@@ -12,6 +12,7 @@
 | `ConnectionString` | Both | Provider-specific connection settings. |
 | `Pooling` | Both | Enable or disable connection pooling. |
 | `BusyTimeoutSeconds` | SQLite | How long to wait for a busy database. Default: 30 seconds. |
+| `ReplicaConnectionString` | PostgreSQL | A read replica for `context.ForReads()`. In code, `ReplicaDataSource` takes a data source you keep owning instead. SQLite refuses both. |
 | `Diagnostics` | Both | [Statement and transaction reporting](diagnostics.md). |
 
 ## Settings sources

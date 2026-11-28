@@ -50,6 +50,20 @@ Streaming row locks also require a captured caller transaction and native suppor
 [connections, transactions, and locks](streaming.md#connections-transactions-and-locks); SQLite buffered emulation
 does not satisfy this streaming requirement.
 
+## Isolation level of a unit of work
+
+`UnitOfWork.BeginAsync(context, IsolationLevel.Serializable)` begins the unit with that level, as the driver takes it.
+A level the provider would run as another level is refused with `CapabilityNotSupportedException` before a connection
+opens (see the `Isolation*` rows of the [capability matrix](providers.md#capability-matrix)); `BeginAsync(context)`
+keeps the provider's default.
+
+## Reads from a replica
+
+With `ReplicaConnectionString` set (PostgreSQL), `context.ForReads()` is a context whose plain queries run on the
+replica. Writes, schema changes and migrations, `ForUpdate`/`ForNoKeyUpdate` and units of work through it are refused
+before a connection opens. The replica may lag: read what you have just written through `context` itself. An
+unavailable replica fails the read with the driver's error; nothing falls back to the primary or retries.
+
 ## Ordering and NULL values
 
 - Every plain order term (`OrderBy`, `OrderByDescending`, `ThenBy`, `ThenByDescending`, `OrderByPredicate`,
