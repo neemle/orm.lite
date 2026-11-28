@@ -1,0 +1,2 @@
+# Tests of the integration tier (tests/Integration) that are skipped ON PURPOSE, one per line: <class>.<test method> TAB
+# <reason>. Empty: none may skip; the PostgreSQL tests run against the leg's throwaway server.

@@ -1,15 +1,8 @@
 namespace Neemle.OrmLite;
 
-/// <summary>A VACUUM in the named mode, of the whole database or of one table.</summary>
-/// <param name="Mode">The VACUUM mode; required.</param>
-public sealed record VacuumRequest(VacuumMode Mode)
+/// <summary>A VACUUM of the whole database.</summary>
+public sealed record VacuumRequest
 {
-    /// <summary>The table to vacuum, by its generated descriptor; null vacuums the whole database.</summary>
-    public EntityDescriptor? Table { get; init; }
-
-    /// <summary>
-    /// The whole budget of the call (the checkpoint, every gate wait and the VACUUM itself); null takes the provider's
-    /// maintenance timeout.
-    /// </summary>
+    /// <summary>The command timeout, passed to the driver in whole seconds rounded up; null keeps the driver's default.</summary>
     public TimeSpan? Timeout { get; init; }
 }

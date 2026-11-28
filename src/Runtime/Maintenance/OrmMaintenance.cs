@@ -1,68 +1,62 @@
+using System.Data.Common;
+
 namespace Neemle.OrmLite;
 
 /// <summary>
-/// Explicit database maintenance for one <see cref="OrmContext"/>: one method per operation, each taking a request whose
-/// mode is required. Every operation runs in the same order: validate the request, honour cancellation, refuse an
-/// unsupported operation or option, refuse to take a writer gate the calling flow already holds, take the gate where
-/// the operation writes, then run one statement on its own Ops-lane connection outside any transaction, and release
-/// everything on success, failure and cancellation. Contention is a returned status, never an exception.
+/// Explicit, database-neutral maintenance for one <see cref="OrmContext"/>. Every call runs one shape: the request is
+/// validated, the capability is checked (an unsupported operation throws <see cref="CapabilityNotSupportedException"/>
+/// before any connection opens), an operation that writes takes the writer gate exactly as an ordinary ORM write does,
+/// the provider's command runs on its own Ops-lane connection outside any transaction with the token and the request's
+/// timeout passed to the driver, and the provider reads the answer. Any exception propagates unchanged; an answer the
+/// provider does not recognise throws <see cref="MaintenanceUnexpectedResponseException"/>.
 /// </summary>
 public sealed partial class OrmMaintenance
 {
     private readonly OrmContext _context;
 
-    private readonly TimeProvider _clock;
-
-    internal OrmMaintenance(OrmContext context)
-        : this(context, TimeProvider.System)
-    {
-    }
-
-    // The production clock made explicit, per instance (ADR D14.2); tests pass their own.
-    internal OrmMaintenance(OrmContext context, TimeProvider clock)
-    {
-        _context = context;
-        _clock = clock;
-    }
-
-    private string ProviderId => _context.Provider.Id;
-
-    // One execution per public call (ADR D14): it owns the token, the one budget (the request's timeout, or the
-    // provider's maintenance timeout), the outcome and the cleanup.
-    private MaintenanceExecution Execution(IMaintenanceProvider port, TimeSpan? timeout, CancellationToken ct) =>
-        new(_context, port, timeout ?? port.MaintenanceTimeout, ct, _clock);
-
-    private static void ValidateMode<TMode>(TMode mode, string name) where TMode : struct, Enum
-    {
-        if (!Enum.IsDefined(mode))
-            throw new ArgumentOutOfRangeException(name, mode, "the mode is not one of the defined " + typeof(TMode).Name + " values; name one explicitly.");
-    }
+    internal OrmMaintenance(OrmContext context) => _context = context;
 
     private static void ValidateTimeout(TimeSpan? timeout)
     {
         if (timeout is { } given && given <= TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException("Timeout", given, "a maintenance timeout must be positive; leave it null for the provider's maintenance timeout.");
+            throw new ArgumentOutOfRangeException("Timeout", given, "a maintenance timeout must be positive; leave it null for the driver's default.");
     }
 
-    // D6 step 3: the operation's capability first, then the option's. A provider without the port is refused by the
-    // operation's capability, before any connection opens.
-    private IMaintenanceProvider Require(Capability operation, string node)
+    // The request's timeout as the driver's CommandTimeout: whole seconds, rounded up, at most int.MaxValue.
+    internal static int? CommandTimeoutSeconds(TimeSpan? timeout) =>
+        timeout is { } given ? (int)Math.Min(int.MaxValue, Math.Ceiling(given.TotalSeconds)) : null;
+
+    private IMaintenanceProvider Require(Capability capability, string method)
     {
-        if (_context.Provider is not IMaintenanceProvider port || _context.Provider.Capabilities.Of(operation) == Support.None)
-            throw new CapabilityNotSupportedException(ProviderId, node, operation);
+        if (_context.Provider is not IMaintenanceProvider port || _context.Provider.Capabilities.Of(capability) == Support.None)
+            throw new CapabilityNotSupportedException(_context.Provider.Id, method, capability);
         return port;
     }
 
-    private void RequireOption(Capability option, string node)
+    // The writer gate (for an operation that writes), then one Ops-lane connection with no transaction; everything is
+    // released by `await using` whatever happens.
+    private async Task<T> RunAsync<T>(bool writes, Func<DbConnection, Task<T>> run, CancellationToken ct)
     {
-        if (_context.Provider.Capabilities.Of(option) == Support.None)
-            throw new CapabilityNotSupportedException(ProviderId, node, option);
+        ct.ThrowIfCancellationRequested();
+        await using var writer = writes ? await _context.Provider.EnterWriteAsync(_context.DataSource, ct) : null;
+        using var lane = DbLane.Enter(DbLaneKind.Ops);
+        await using var connection = await _context.DataSource.OpenConnectionAsync(ct);
+        return await run(connection);
     }
 
-    // A target named by a generated descriptor must be a table: a view has no statistics, indexes or pages of its own.
-    private static void RefuseView(EntityDescriptor? table, string operation)
+    // One command through the diagnosed path (one Maintenance event tagged with the operation); the reader is handed to
+    // the provider's read and disposed after it.
+    private static async Task<T> CommandAsync<T>(
+        DbConnection connection, string text, MaintenanceOperation operation, int? timeout,
+        Func<DbDataReader, ValueTask<T>> read, CancellationToken ct)
     {
-        if (table is { IsView: true })
-            throw new ArgumentException(operation + " targets tables; '" + table.Table + "' is a view.", "Table");
+        await using var command = connection.CreateCommand();
+        command.CommandText = text;
+        if (timeout is { } seconds) command.CommandTimeout = seconds;
+        await using var reader = await command.RunMaintenanceReaderAsync(operation, ct);
+        return await read(reader);
     }
+
+    // A command whose answer carries nothing to read: success is the absence of an exception.
+    private static readonly Func<DbDataReader, ValueTask<bool>> Done = static _ => ValueTask.FromResult(true);
 }

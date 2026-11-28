@@ -509,6 +509,7 @@ int PackageChecks(string location)
                 var report = ReadReport(h, "H");
                 Expect(report, "H", "installed", "sqlite");
                 ExpectStarts(report, "H", "sqlite", "ok rows=1 provider=sqlite global=1");
+                ExpectStarts(report, "H", "maintenance", "ok checkpoint=Completed vacuum=Completed analyze=ok reindex=ok integrity=Completed rows=1");
                 ExpectNotInstalled(report, "H", "postgres", "Neemle.OrmLite.Postgres", "sqlite");
                 ExpectUnset(report, "H", "sqlite");
             }
@@ -547,6 +548,7 @@ int PackageChecks(string location)
                 var report = ReadReport(j, "J");
                 Expect(report, "J", "installed", "postgres,sqlite");
                 ExpectStarts(report, "J", "sqlite", "ok rows=1 provider=sqlite global=1");
+                ExpectStarts(report, "J", "maintenance", "ok checkpoint=Completed vacuum=Completed analyze=ok reindex=ok integrity=Completed rows=1");
                 ExpectStarts(report, "J", "postgres", "NpgsqlException");
                 ExpectUnset(report, "J", "postgres, sqlite");
             }

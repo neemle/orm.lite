@@ -10,5 +10,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Ports.Tests/Ports.Tests.csproj" />
     <Project Path="tests/Tests/Tests.csproj" />
+    <Project Path="tests/Unit/Tests.Unit.csproj" />
+    <Project Path="tests/Integration/Tests.Integration.csproj" />
   </Folder>
 </Solution>

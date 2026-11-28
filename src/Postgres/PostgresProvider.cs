@@ -14,7 +14,7 @@ public sealed partial class PostgresProvider : ISqlProvider, ISchemaDiffProvider
     public const int MaxIdentifierBytes = 63;
 
     public CapabilitySet Capabilities { get; } = CapabilitySet.Everything()
-        .With(Capability.WalCheckpoint, Support.None)
+        .With(Capability.Checkpoint, Support.None)
         .With(Capability.IntegrityCheck, Support.None)
         .WithMaxIdentifierBytes(MaxIdentifierBytes);
 

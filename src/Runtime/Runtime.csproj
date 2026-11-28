@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="$(OrmLiteRoot).Tests" />
+    <InternalsVisibleTo Include="$(OrmLiteRoot).Tests.Unit" />
   </ItemGroup>
 
   <!-- The runtime is typed onto System.Data.Common (DbDataSource/DbConnection/DbCommand/DbDataReader) and

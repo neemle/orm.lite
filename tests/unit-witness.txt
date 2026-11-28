@@ -1,0 +1,14 @@
+# Classes of tests/Unit that must have a Passed result in the unit step of the CI test job, one per line:
+# <class> TAB <reason>. The flag name of the gate says "postgres"; for this list it names the classes that must have run.
+# Written by hand from the test source, never captured from a run.
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceValidationTests	validation before anything else
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceCapabilityGateTests	capability refusal with zero opens, the gate, the Ops lane
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenancePassThroughTests	ct, CommandTimeout and every exception passed through, everything released
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceVacuumPairTests	the SQLite checkpoint-then-VACUUM pair
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDiagnosticsTests	one Maintenance event per command
+Neemle.OrmLite.Tests.Unit.Maintenance.ProviderRenderTests	SQLite and PostgreSQL render goldens
+Neemle.OrmLite.Tests.Unit.Maintenance.SqliteCheckpointReaderTests	the SQLite checkpoint answer table
+Neemle.OrmLite.Tests.Unit.Maintenance.SqliteIntegrityReaderTests	the SQLite integrity answer table
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceContractTests	results, exceptions and port defaults
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceManifestTests	capabilities in code and in the manifests
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDocsTests	the docs page

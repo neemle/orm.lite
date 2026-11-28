@@ -20,7 +20,6 @@ public sealed class UnitOfWork : IAsyncDisposable
 
     private bool _committed;
     private bool _disposed;
-    private WriterFlowMark? _mark;
 
     private UnitOfWork(DbConnection connection, ProviderTransaction started, ISqlProvider provider, TransactionTrace?
             trace)
@@ -32,33 +31,11 @@ public sealed class UnitOfWork : IAsyncDisposable
         _provider = provider;
     }
 
-    // The writer-flow mark is installed here, synchronously, so it flows to the caller; one installed inside the async
-    // core would not. Maintenance reads it to refuse taking a writer gate this flow already holds.
     public static Task<UnitOfWork> BeginAsync(OrmContext context, CancellationToken ct = default) =>
-        BeginMarkedAsync(context, ct, WriterFlow.Enter());
+        BeginCoreAsync(context, ct, false);
 
     internal static Task<UnitOfWork> BeginGraphSaveAsync(OrmContext context, CancellationToken ct) =>
         BeginCoreAsync(context, ct, true);
-
-    // The writer key is read before the transaction begins, so a provider that cannot name it leaves nothing open; the
-    // mark carries it only once the transaction has begun. Any failure closes the mark.
-    private static async Task<UnitOfWork> BeginMarkedAsync(OrmContext context, CancellationToken ct, WriterFlowMark mark)
-    {
-        try
-        {
-            ArgumentNullException.ThrowIfNull(context);
-            var key = (context.Provider as IMaintenanceProvider)?.WriterKeyOf(context.DataSource);
-            var unit = await BeginCoreAsync(context, ct, false);
-            unit._mark = mark;
-            mark.Key = key;
-            return unit;
-        }
-        catch
-        {
-            mark.Close();
-            throw;
-        }
-    }
 
     private static async Task<UnitOfWork> BeginCoreAsync(OrmContext context, CancellationToken ct, bool graphSave)
     {
@@ -148,7 +125,6 @@ public sealed class UnitOfWork : IAsyncDisposable
         _committed = true;
         _trace?.Commit();
         await ReleaseAsync();
-        _mark?.Close();
     }
 
     private async ValueTask ReleaseAsync()
@@ -168,7 +144,6 @@ public sealed class UnitOfWork : IAsyncDisposable
         await cleanup.RunAsync(() => _transaction.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => _connection.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => ReleaseAsync().AsTask());
-        cleanup.Run(() => _mark?.Close());
         cleanup.ThrowIfFailed();
     }
 

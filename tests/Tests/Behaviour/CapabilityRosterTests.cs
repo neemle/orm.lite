@@ -21,20 +21,20 @@ public sealed class CapabilityRosterTests
         var postgres = Postgres.PostgresProvider.Instance.Capabilities;
 
         Assert.Equal(
-            [Capability.WalCheckpoint, Capability.IntegrityCheck],
+            [Capability.Checkpoint, Capability.IntegrityCheck],
             Enum.GetValues<Capability>().Where(c => postgres.Of(c) == Support.None));
         Assert.All(
             Enum.GetValues<Capability>().Where(c => postgres.Of(c) != Support.None),
             c => Assert.Equal(Support.Native, postgres.Of(c)));
         Assert.Equal(
-            [Capability.SessionLock, Capability.IndexNullsOrdering, Capability.VacuumFull, Capability.VacuumTable, Capability.ReindexConcurrently],
+            [Capability.SessionLock, Capability.IndexNullsOrdering],
             Enum.GetValues<Capability>().Where(c => sqlite.Of(c) == Support.None));
         Assert.Equal(
             [Capability.AlterConstraint, Capability.ObjectMarker, Capability.RowHistoryTriggers, Capability.ArrayParameter, Capability.RowLock, Capability.KeyPreservingRowLock, Capability.JsonDocument, Capability.IntervalArithmetic, Capability.NamedLock, Capability.CatalogGuard, Capability.ExactDecimal],
             Enum.GetValues<Capability>().Where(c => sqlite.Of(c) == Support.Emulated));
         Assert.All(
             Enum.GetValues<Capability>().Where(c => sqlite.Of(c) == Support.Native),
-            c => Assert.Contains(c, new[] { Capability.PartialIndex, Capability.NullSafeEquality, Capability.AggregateFilter, Capability.Upsert, Capability.Returning, Capability.IndexCollation, Capability.IndexExpression, Capability.WalCheckpoint, Capability.Vacuum, Capability.Analyze, Capability.Reindex, Capability.IntegrityCheck }));
+            c => Assert.Contains(c, new[] { Capability.PartialIndex, Capability.NullSafeEquality, Capability.AggregateFilter, Capability.Upsert, Capability.Returning, Capability.IndexCollation, Capability.IndexExpression, Capability.Checkpoint, Capability.Vacuum, Capability.Analyze, Capability.Reindex, Capability.IntegrityCheck }));
     }
 }
 

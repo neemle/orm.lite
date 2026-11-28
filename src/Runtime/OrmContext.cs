@@ -33,7 +33,7 @@ namespace Neemle.OrmLite;
         private OrmMaintenance? _maintenance;
 
         /// <summary>
-        /// Explicit database maintenance (WAL checkpoint and the operations that follow it) for this context's database.
+        /// Explicit, database-neutral maintenance (checkpoint, VACUUM, ANALYZE, REINDEX, integrity check) of this context's database.
         /// One instance per context, created on first use.
         /// </summary>
         public OrmMaintenance Maintenance =>

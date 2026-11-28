@@ -1,5 +1,5 @@
 using System.Data.Common;
-using Microsoft.Data.Sqlite;
+using System.Globalization;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Sql;
 
@@ -7,49 +7,120 @@ namespace Neemle.OrmLite.Sqlite;
 
 public sealed partial class SqliteProvider : IMaintenanceProvider
 {
-    private const int SqliteBusy = 5;
-
-    private const int SqliteLocked = 6;
-
     private const string MainSchema = "main";
 
-    /// <summary>The maintenance budget when a request names none: the provider's busy timeout.</summary>
-    public TimeSpan MaintenanceTimeout => BusyTimeout;
-
-    public string? WriterKeyOf(DbDataSource source) => SqliteDatabaseKey.Of(source);
-
-    public async ValueTask<MaintenanceWriteLease> TryEnterWriteAsync(DbDataSource source, TimeSpan timeout, CancellationToken ct)
-    {
-        if (SqliteDatabaseKey.Of(source) is not { } key) return new MaintenanceWriteLease(true, null);
-        var release = await SqliteWriterGate.TryEnterAsync(key, timeout, ct);
-        return new MaintenanceWriteLease(release is not null, release);
-    }
-
-    /// <summary>SQLite serialises in-process writers through the per-database writer gate.</summary>
-    public bool HasWriterGate => true;
-
-    /// <summary>SQLITE_BUSY and SQLITE_LOCKED, extended codes included, are contention.</summary>
-    public bool IsContention(DbException failure) =>
-        failure is SqliteException { SqliteErrorCode: var code } && (code & 0xFF) is SqliteBusy or SqliteLocked;
+    /// <summary><c>PRAGMA wal_checkpoint(TRUNCATE)</c>.</summary>
+    public string RenderCheckpoint() =>
+        new SqlWriter().Atom("PRAGMA").Func("wal_checkpoint").Attach("TRUNCATE").Close().ToString();
 
     /// <summary>
-    /// One second: Microsoft.Data.Sqlite bounds its busy retry only by the command timeout, and a cancellation
-    /// (sqlite3_interrupt) does not stop that loop, so a lock wait is taken one second at a time.
+    /// The one row (busy, log, checkpointed) of <c>wal_checkpoint</c>: busy=1 is Busy; busy=0 with every log frame
+    /// checkpointed is Completed (-1/-1 on a database not in WAL mode included). Anything else is unexpected.
     /// </summary>
-    public TimeSpan? ContentionRetrySlice => TimeSpan.FromSeconds(1);
-
-    public string RenderWalCheckpoint(WalCheckpointMode mode) =>
-        new SqlWriter().Atom("PRAGMA").Func("wal_checkpoint").Attach(CheckpointMode(mode)).Close().ToString();
-
-    private static string CheckpointMode(WalCheckpointMode mode) => mode switch
+    public async ValueTask<MaintenanceStatus> ReadCheckpointAsync(DbDataReader reader, CancellationToken ct)
     {
-        WalCheckpointMode.Passive => "PASSIVE",
-        WalCheckpointMode.Full => "FULL",
-        WalCheckpointMode.Restart => "RESTART",
-        WalCheckpointMode.Truncate => "TRUNCATE",
-        _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "not a WAL checkpoint mode."),
-    };
+        if (reader.FieldCount != 3)
+            throw new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint, "expected 3 columns, got " + reader.FieldCount + ".");
+        if (!await reader.ReadAsync(ct))
+            throw new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint, "expected one row, got none.");
+        var busy = Integer(reader, 0, MaintenanceOperation.Checkpoint);
+        var log = Integer(reader, 1, MaintenanceOperation.Checkpoint);
+        var checkpointed = Integer(reader, 2, MaintenanceOperation.Checkpoint);
+        if (await reader.ReadAsync(ct))
+            throw new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint, "expected one row, got more.");
+        return busy switch
+        {
+            1 => MaintenanceStatus.Busy,
+            0 when log == checkpointed => MaintenanceStatus.Completed,
+            _ => throw new MaintenanceUnexpectedResponseException(
+                MaintenanceOperation.Checkpoint, "busy=" + busy + ", log=" + log + ", checkpointed=" + checkpointed + "."),
+        };
+    }
 
-    // The table exactly as every other statement of the provider names it.
-    private string QuotedTable(EntityDescriptor table) => CreateSerializer().Fragment(new TableRef(table.Table));
+    /// <summary>SQLite checkpoints the log before VACUUM, so VACUUM does not grow it.</summary>
+    public bool CheckpointsBeforeVacuum => true;
+
+    /// <summary><c>VACUUM</c>.</summary>
+    public string RenderVacuum() => new SqlWriter().Atom("VACUUM").ToString();
+
+    /// <summary><c>ANALYZE main</c>, or <c>ANALYZE main.&lt;table&gt;</c>.</summary>
+    public string RenderAnalyze(EntityDescriptor? table) =>
+        Qualified(new SqlWriter().Atom("ANALYZE").Atom(MainSchema), table, null);
+
+    /// <summary><c>REINDEX</c>, <c>REINDEX main.&lt;table&gt;</c> or <c>REINDEX main.&lt;index&gt;</c>.</summary>
+    public string RenderReindex(EntityDescriptor? table, IndexDescriptor? index) =>
+        table is null && index is null
+            ? new SqlWriter().Atom("REINDEX").ToString()
+            : Qualified(new SqlWriter().Atom("REINDEX").Atom(MainSchema), table, index);
+
+    /// <summary><c>PRAGMA integrity_check(N+1); PRAGMA foreign_key_check;</c>.</summary>
+    public string RenderIntegrityCheck(int maxFindings) =>
+        new SqlWriter().Atom("PRAGMA").Func("integrity_check").Int((long)maxFindings + 1).Close().Semicolon()
+            .Atom("PRAGMA").Atom("foreign_key_check").Semicolon().ToString();
+
+    /// <summary>
+    /// Two result sets: integrity_check's one <c>ok</c> row or its message rows, then foreign_key_check's rows (table,
+    /// rowid, parent, fkid), each rendered as one sentence. The first <paramref name="maxFindings"/> findings are kept.
+    /// A missing set, no rows in the first, <c>ok</c> mixed with messages, or other columns or types are unexpected.
+    /// </summary>
+    public async ValueTask<IntegrityCheckResult> ReadIntegrityCheckAsync(DbDataReader reader, int maxFindings, CancellationToken ct)
+    {
+        const MaintenanceOperation op = MaintenanceOperation.IntegrityCheck;
+        var findings = new List<IntegrityFinding>();
+        var total = 0;
+        void Add(string message)
+        {
+            if (total++ < maxFindings) findings.Add(new IntegrityFinding(message));
+        }
+
+        if (reader.FieldCount != 1)
+            throw new MaintenanceUnexpectedResponseException(op, "integrity_check: expected 1 column, got " + reader.FieldCount + ".");
+        var rows = 0;
+        var sound = false;
+        while (await reader.ReadAsync(ct))
+        {
+            rows++;
+            var text = Text(reader, 0, op);
+            if (text == SqliteMaintenanceDataLiterals.Sound) sound = true;
+            else Add(text);
+        }
+        if (rows == 0) throw new MaintenanceUnexpectedResponseException(op, "integrity_check: expected rows, got none.");
+        if (sound && rows > 1) throw new MaintenanceUnexpectedResponseException(op, "integrity_check: ok mixed with messages.");
+        if (!await reader.NextResultAsync(ct))
+            throw new MaintenanceUnexpectedResponseException(op, "foreign_key_check: the result set is missing.");
+        if (reader.FieldCount != 4)
+            throw new MaintenanceUnexpectedResponseException(op, "foreign_key_check: expected 4 columns, got " + reader.FieldCount + ".");
+        while (await reader.ReadAsync(ct))
+        {
+            var table = Text(reader, 0, op);
+            long? rowId = reader.IsDBNull(1) ? null : Integer(reader, 1, op);
+            var parent = Text(reader, 2, op);
+            var foreignKey = Integer(reader, 3, op);
+            Add(table
+                + (rowId is { } id ? SqliteMaintenanceDataLiterals.Row + id.ToString(CultureInfo.InvariantCulture) : "")
+                + SqliteMaintenanceDataLiterals.References + parent
+                + SqliteMaintenanceDataLiterals.ForeignKey + foreignKey.ToString(CultureInfo.InvariantCulture)
+                + SqliteMaintenanceDataLiterals.End);
+        }
+        if (await reader.NextResultAsync(ct))
+            throw new MaintenanceUnexpectedResponseException(op, "expected two result sets, got more.");
+        return new IntegrityCheckResult(
+            total == 0 ? MaintenanceStatus.Completed : MaintenanceStatus.IssuesFound, findings, total > maxFindings);
+    }
+
+    private static long Integer(DbDataReader reader, int ordinal, MaintenanceOperation op) =>
+        reader.GetValue(ordinal) is long value
+            ? value
+            : throw new MaintenanceUnexpectedResponseException(op, "column " + ordinal + " is not an integer.");
+
+    private static string Text(DbDataReader reader, int ordinal, MaintenanceOperation op) =>
+        reader.GetValue(ordinal) is string value
+            ? value
+            : throw new MaintenanceUnexpectedResponseException(op, "column " + ordinal + " is not text.");
+
+    // <writer> or <writer>.<table> or <writer>.<index>, each named exactly as every other statement of the provider names it.
+    private string Qualified(SqlWriter sql, EntityDescriptor? table, IndexDescriptor? index) =>
+        table is not null ? sql.Dot().Attach(CreateSerializer().Fragment(new TableRef(table.Table))).ToString()
+        : index is not null ? sql.Dot().Ident(index.Name).ToString()
+        : sql.ToString();
 }

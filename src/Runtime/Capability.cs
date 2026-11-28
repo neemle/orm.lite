@@ -24,13 +24,10 @@ public enum Capability
     IndexNullsOrdering,
     IndexCollation,
     IndexExpression,
-    WalCheckpoint,
+    Checkpoint,
     Vacuum,
-    VacuumFull,
-    VacuumTable,
     Analyze,
     Reindex,
-    ReindexConcurrently,
     IntegrityCheck,
 }
 

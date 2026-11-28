@@ -211,18 +211,12 @@ internal static class DbCommandDiagnostics
             ? lease.Diagnostics.RunAsync(command, kind, lease, (c, t) => c.ExecuteReaderAsync(behavior, t), static _ => null, ct)
             : command.ExecuteReaderAsync(behavior, ct);
 
-    // A maintenance statement: one event of kind Maintenance that names its operation. The maintenance executor's
-    // execute delegate runs every attempt of the statement inside it, so the event's duration covers them all (ADR
-    // D14.3).
-    internal static Task<DbDataReader> RunMaintenanceReaderAsync(
-        this DbCommand command,
-        MaintenanceOperation operation,
-        Func<DbCommand, CancellationToken, Task<DbDataReader>> execute,
-        CancellationToken ct) =>
+    // A maintenance command: one event of kind Maintenance that names its operation.
+    internal static Task<DbDataReader> RunMaintenanceReaderAsync(this DbCommand command, MaintenanceOperation operation, CancellationToken ct) =>
         Lease(command) is { } lease
             ? lease.Diagnostics.RunAsync(
-                command, StatementKind.Maintenance, lease, execute, static _ => null, ct, operation)
-            : execute(command, ct);
+                command, StatementKind.Maintenance, lease, static (c, t) => c.ExecuteReaderAsync(t), static _ => null, ct, operation)
+            : command.ExecuteReaderAsync(ct);
 
     internal static Task<int> RunGraphSaveNonQueryAsync(this DbCommand command, CancellationToken ct) =>
         Lease(command) is { } lease

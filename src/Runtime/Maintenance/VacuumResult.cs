@@ -1,15 +1,10 @@
 namespace Neemle.OrmLite;
 
 /// <summary>
-/// The outcome of a VACUUM. <see cref="Checkpoint"/> is the WAL checkpoint run before it on a provider that checkpoints
-/// first (SQLite); null when none ran, or when the writer gate was busy before the checkpoint could run.
+/// The outcome of a VACUUM: <see cref="MaintenanceStatus.Completed"/>, or <see cref="MaintenanceStatus.Busy"/> when the
+/// provider's checkpoint before it answered busy and VACUUM was not sent.
 /// </summary>
-public sealed record VacuumResult(
-    string Provider,
-    VacuumMode Mode,
-    string? Table,
-    MaintenanceStatus Status,
-    WalCheckpointResult? Checkpoint) : IMaintenanceResult
+public sealed record VacuumResult(MaintenanceStatus Status) : IMaintenanceResult
 {
     /// <inheritdoc />
     public MaintenanceOperation Operation => MaintenanceOperation.Vacuum;

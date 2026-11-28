@@ -1,0 +1,9 @@
+# Classes of tests/Integration that must have a Passed result in the integration step of the CI test job, one per line:
+# <class> TAB <reason>. With --require-postgres the gate fails when a class listed here is absent or has no Passed result,
+# so the PostgreSQL class cannot be skipped. Written by hand from the test source, never captured from a run.
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteCheckpointTests	checkpoint on real SQLite files
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteVacuumTests	VACUUM on real SQLite files
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteAnalyzeReindexTests	ANALYZE and REINDEX on a real SQLite file
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteIntegrityTests	integrity check on real SQLite databases
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteGateTests	the writer gate, cancellation and refusals on a real SQLite file
+Neemle.OrmLite.Tests.Integration.Maintenance.PostgresMaintenanceTests	server only, skipped by the PostgresFact attribute
