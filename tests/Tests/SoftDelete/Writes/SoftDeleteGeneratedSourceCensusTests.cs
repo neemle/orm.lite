@@ -34,7 +34,11 @@ public sealed class SoftDeleteGeneratedSourceCensusTests
     [Fact(DisplayName = "AC3-r2: the generated DeleteAsync(key) of a soft entity hands the descriptor to the runtime and carries no statement literal of its own; the statement the runtime builds is the soft one")]
     public void The_generated_soft_delete_body_carries_no_statement_literal()
     {
-        Assert.Contains("OrmExec.DeleteAsync(", Run.Generated, StringComparison.Ordinal);
+        // ORML-127 (approval section 701.1, memory process:roster-test-approval): the generated delete now calls the entity
+        // form, which builds its statement with DeleteByKey; that statement is pinned equal to the scalar soft one below.
+        Assert.Contains("OrmExec.DeleteEntityAsync<", Run.Generated, StringComparison.Ordinal);
+        Assert.Equal(DeleteText("CensusSoft"),
+            GeneratedModel.Text(EntityStatements.DeleteByKey(Run.Model.Descriptor("CensusSoft"), [Guid.Empty])));
         Assert.DoesNotContain("UPDATE", Run.Generated, StringComparison.Ordinal);
         Assert.DoesNotContain("DELETE", Run.Generated, StringComparison.Ordinal);
         Assert.DoesNotContain("now()", Run.Generated, StringComparison.OrdinalIgnoreCase);

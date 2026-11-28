@@ -44,6 +44,14 @@ public sealed class NodeTreeTests
     private static IReadOnlyList<Type> DeclaredOverloads(Type visitor) =>
         SortedTypes(visitor.GetMethods().Select(m => m.GetParameters().Single().ParameterType));
 
+    // Amended for ORML-120 with user approval (section 701.1, 2026-11-28, memory process:roster-test-approval):
+    // GeneratedKeyColumn is covered by a second additive extension visitor, IGeneratedKeyNodeVisitor; the extension half
+    // is every extension visitor together.
+    public interface IExtensionNodeVisitor : ILeftJoinNodeVisitor, IGeneratedKeyNodeVisitor;
+
+    private static IReadOnlyList<Type> ExtensionOverloads() =>
+        SortedTypes(DeclaredOverloads(typeof(ILeftJoinNodeVisitor)).Concat(DeclaredOverloads(typeof(IGeneratedKeyNodeVisitor))));
+
     [Fact(DisplayName = "the roster holds one sample of every concrete node type, so a node added without a sample fails here")]
     public void The_roster_covers_every_concrete_node()
     {
@@ -56,11 +64,11 @@ public sealed class NodeTreeTests
         Assert.Empty(core.Intersect(extension));
     }
 
-    [Fact(DisplayName = "the visitor is closed: INodeVisitor has one Visit overload per core node and ILeftJoinNodeVisitor one per extension node, so every concrete node has exactly one rule")]
+    [Fact(DisplayName = "the visitor is closed: INodeVisitor has one Visit overload per core node and the extension visitors one per extension node, so every concrete node has exactly one rule")]
     public void The_visitor_has_one_overload_per_node()
     {
         var core = DeclaredOverloads(typeof(INodeVisitor));
-        var extension = DeclaredOverloads(typeof(ILeftJoinNodeVisitor));
+        var extension = ExtensionOverloads();
 
         Assert.Equal(SortedTypes(NodeRoster.Samples.Select(n => n.GetType())), core);
         Assert.Equal(SortedTypes(NodeRoster.ExtensionSamples.Select(n => n.GetType())), extension);
@@ -83,7 +91,7 @@ public sealed class NodeTreeTests
     [Fact(DisplayName = "every extension node dispatches to its own overload of the extension visitor and refuses a core-only visitor")]
     public void Every_extension_node_dispatches_to_its_own_overload()
     {
-        var proxy = DispatchProxy.Create<ILeftJoinNodeVisitor, Recorder>();
+        var proxy = DispatchProxy.Create<IExtensionNodeVisitor, Recorder>();
         var recorder = (Recorder)(object)proxy;
         var coreOnly = DispatchProxy.Create<INodeVisitor, Recorder>();
 
