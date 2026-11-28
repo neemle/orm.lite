@@ -46,6 +46,7 @@ public sealed class GeneratedKeyGeneratorTests
     [InlineData("[Key, DatabaseGenerated] public long Id { get; set; } [DatabaseGenerated] public long Other { get; set; }", "the one and only key")]
     [InlineData("[Key(Order = 1), DatabaseGenerated] public long A { get; set; } [Key(Order = 2)] public long B { get; set; }", "the one and only key")]
     [InlineData("[Key, DatabaseGenerated] public long Id { get; set; } [Key] private long Lost { get; set; }", "the one and only key")]
+    [InlineData("[Key, DatabaseGenerated] public long Id { get; init; }", "is init-only")]
     public void Unsupported_declarations_are_generator_errors(string members, string reason)
     {
         var result = Generate.Run(Entity(members));
@@ -53,6 +54,15 @@ public sealed class GeneratedKeyGeneratorTests
         var error = result.Single("ORMLITE041");
         Assert.Contains("'Counter'", error.GetMessage());
         Assert.Contains(reason, error.GetMessage());
+        Assert.DoesNotContain(".GeneratedKey()", result.Text);
+    }
+
+    [Fact(DisplayName = "AC-120-03 a table whose only column is the generated key is ORMLITE041 (codex 803 finding 1)")]
+    public void A_key_only_table_is_refused()
+    {
+        var result = Generate.Run("[Table(\"ids\")] public class IdRow { [Key, DatabaseGenerated] public long Id { get; set; } }");
+
+        Assert.Contains("no column besides the key", result.Single("ORMLITE041").GetMessage());
         Assert.DoesNotContain(".GeneratedKey()", result.Text);
     }
 

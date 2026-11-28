@@ -105,22 +105,32 @@ internal static class EntityWriteEmitter
     }
 
     private static CsExpression KeyRow(IReadOnlyList<Prop> parts) =>
-        Syn.Static("OrmExec", "Row").Of(parts.Select(p => (CsExpression)Cs.Id(ParameterOf(p, parts))).ToArray());
+        Syn.Static("OrmExec", "Row").Of(ParameterNames(parts).Select(n => (CsExpression)Cs.Id(n)).ToArray());
 
     private static MethodBuilder<TypeBuilder<FileBuilder>> KeyParameters(
         MethodBuilder<TypeBuilder<FileBuilder>> method, IReadOnlyList<Prop> parts)
     {
-        foreach (var p in parts) method = method.Parameter(Cs.Type(p.Cs), ParameterOf(p, parts));
+        var names = ParameterNames(parts);
+        for (var i = 0; i < parts.Count; i++) method = method.Parameter(Cs.Type(parts[i].Cs), names[i]);
         return method;
     }
 
-    /// <summary>A single key is "key"; a composite part is its property in camel case, kept clear of the other names.</summary>
-    internal static string ParameterOf(Prop p, IReadOnlyList<Prop> parts)
+    /// <summary>
+    /// A single key is "key"; a composite part is its property in camel case, with "Key" appended while that is a C#
+    /// keyword or the name of another parameter.
+    /// </summary>
+    internal static IReadOnlyList<string> ParameterNames(IReadOnlyList<Prop> parts)
     {
-        if (parts.Count == 1) return "key";
-        var name = char.ToLowerInvariant(p.Name[0]) + p.Name.Substring(1);
-        return name is "db" or "conn" or VersionParameter || SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None
-            ? name + "Key"
-            : name;
+        if (parts.Count == 1) return ["key"];
+        var taken = new HashSet<string> { "db", "conn", VersionParameter };
+        var names = new List<string>();
+        foreach (var p in parts)
+        {
+            var name = char.ToLowerInvariant(p.Name[0]) + p.Name.Substring(1);
+            if (SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None) name += "Key";
+            while (!taken.Add(name)) name += "Key";
+            names.Add(name);
+        }
+        return names;
     }
 }

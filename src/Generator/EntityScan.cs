@@ -133,6 +133,7 @@ internal sealed class EntityScan
             KeyOrder = FirstAttr(m, "Neemle.OrmLite.KeyAttribute") is { } key ? NamedInt(key, "Order") : 0,
             Generated = HasAttr(m, "Neemle.OrmLite.DatabaseGeneratedAttribute"),
             Version = HasAttr(m, "Neemle.OrmLite.VersionAttribute"),
+            InitOnly = m.SetMethod!.IsInitOnly,
         };
     }
 

@@ -29,6 +29,13 @@ public sealed class WriteDescriptorTests
     public void A_composite_declaration_names_every_key_once(string names) =>
         Assert.Throws<ArgumentException>(() => TwoKeys().CompositeKey(names.Split(',')));
 
+    [Fact(DisplayName = "AC-119-01 [Key] carries the part's Order, 0 when not given")]
+    public void The_key_attribute_carries_its_order()
+    {
+        Assert.Equal(0, new KeyAttribute().Order);
+        Assert.Equal(2, new KeyAttribute { Order = 2 }.Order);
+    }
+
     [Fact(DisplayName = "AC-119-04 a composite declaration refuses null")]
     public void A_composite_declaration_refuses_null() =>
         Assert.Throws<ArgumentNullException>(() => TwoKeys().CompositeKey(null!));
@@ -40,11 +47,14 @@ public sealed class WriteDescriptorTests
     [InlineData(ColumnType.Text, false)]
     public void Only_an_integral_sole_key_is_generated(ColumnType type, bool accepted)
     {
-        var d = EntityDescriptor.Of("G", "g", true).Property("Id", "id", type, false, true);
+        var d = EntityDescriptor.Of("G", "g", true).Property("Id", "id", type, false, true)
+            .Property("Name", "name", ColumnType.Text, false, false);
 
         if (accepted) Assert.True(d.GeneratedKey().KeyGenerated);
         else Assert.Throws<InvalidOperationException>(() => d.GeneratedKey());
         Assert.Throws<InvalidOperationException>(() => TwoKeys().GeneratedKey());
+        Assert.Throws<InvalidOperationException>(() => EntityDescriptor.Of("K", "k", true)
+            .Property("Id", "id", ColumnType.Int64, false, true).GeneratedKey());
     }
 
     [Fact(DisplayName = "AC-121-01 a row version is a mapped non-nullable long that is not a key, and leaves the SET list")]

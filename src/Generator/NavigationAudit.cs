@@ -77,12 +77,12 @@ internal static class NavigationAudit
     private static string? CollectionReason(Entity e, Collection c, Dictionary<string, Entity> byFull)
     {
         if (WriteModel.Composite(e)) return Composite(e);
-        if (byFull.TryGetValue(c.ChildFull, out var other) && WriteModel.Composite(other)) return Composite(other);
         if (OrmGenerator.KeyedApiWithheld(e)) return null;
         if (OrmGenerator.FirstKey(e) is not { } parentKey)
             return "'" + e.Type + "' has no key property, so its key cannot be matched with the inverse key '"
                 + c.InverseFk + "'";
         if (!byFull.TryGetValue(c.ChildFull, out var child) || OrmGenerator.Dropped(child)) return null;
+        if (WriteModel.Composite(child)) return Composite(child);
         var inverse = child.Props.FirstOrDefault(p => p.Name == c.InverseFk);
         if (inverse is null) return Covers(child, c.InverseFk) ? null : MissingInverse(child, c);
         return NavigationFacts.Comparable(inverse.Cs, parentKey.Cs)

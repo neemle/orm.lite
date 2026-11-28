@@ -30,10 +30,16 @@ internal static class Generate
         internal IEnumerable<Diagnostic> CompileErrors => Compile.Where(d => d.Severity == DiagnosticSeverity.Error);
     }
 
-    internal static Result Run(string source)
+    /// <summary>A library of entity types compiled without the generator, to reference from a fixture.</summary>
+    internal static MetadataReference Library(string source) =>
+        CSharpCompilation.Create("Library" + Guid.NewGuid().ToString("N"),
+            [CSharpSyntaxTree.ParseText("using System; using Neemle.OrmLite; namespace Library;\n" + source)], References.Value,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)).ToMetadataReference();
+
+    internal static Result Run(string source, params MetadataReference[] libraries)
     {
         var compilation = CSharpCompilation.Create("Fixture" + Guid.NewGuid().ToString("N"),
-            [CSharpSyntaxTree.ParseText(Header + source)], References.Value,
+            [CSharpSyntaxTree.ParseText(Header + source)], [.. References.Value, .. libraries],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         var driver = CSharpGeneratorDriver.Create(new OrmGenerator())
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);

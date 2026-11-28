@@ -127,6 +127,69 @@ public sealed class CompositeRelationRefusalTests
         Assert.Empty(result.CompileErrors);
     }
 
+    [Fact(DisplayName = "AC-119-04 a many-to-many towards an entity of another assembly is not refused as composite")]
+    public void Link_towards_an_external_entity()
+    {
+        var library = Generate.Library("[Table(\"tags\")] public class Tag { [Key] public Guid Id { get; set; } }");
+
+        var result = Generate.Run("""
+            [Table("authors")]
+            public class Author
+            {
+                [Key] public Guid Id { get; set; }
+                [ManyToMany("author_tags", "author_id", "tag_id")]
+                public System.Collections.Generic.List<Library.Tag> Tags { get; set; } = new();
+            }
+            """, library);
+
+        Assert.DoesNotContain("ORMLITE026", result.Ids);
+    }
+
+    [Fact(DisplayName = "AC-119-05 several unordered keys beside a foreign key pair keep UnsupportedKey")]
+    public void Unordered_keys_beside_a_foreign_key_stay_refused()
+    {
+        var result = Generate.Run(Tag + """
+            [Table("twins")] public class Twin { [Key] public Guid A { get; set; } [Key] public Guid B { get; set; } }
+            [Table("notes")]
+            public class Note
+            {
+                [Key] public Guid Id { get; set; }
+                public Guid TagId { get; set; }
+                [Reference(nameof(TagId))]
+                [ForeignKey("fk_note_tag", Neemle.OrmLite.Nodes.ReferentialAction.Cascade)]
+                public Tag? Tag { get; set; }
+            }
+            """);
+
+        Assert.Contains(result.Diagnostics, d => d.GetMessage().Contains("UnsupportedKey", StringComparison.Ordinal));
+    }
+
+    [Fact(DisplayName = "AC-119-04 an ordinary collection keeps its loader")]
+    public void An_ordinary_collection_keeps_its_loader()
+    {
+        var result = Generate.Run("""
+            [Table("authors")] public class Author { [Key] public Guid Id { get; set; } public System.Collections.Generic.List<Book> Books { get; set; } = new(); }
+            [Table("books")] public class Book { [Key] public Guid Id { get; set; } public Guid AuthorId { get; set; } }
+            """);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Contains("LoadBooksAsync", result.Text);
+    }
+
+    [Fact(DisplayName = "AC-119-05 a many-to-many on a keyless entity keeps its old refusal, on unordered keys its old silence")]
+    public void Links_keep_their_old_rules()
+    {
+        var keyless = Generate.Run(Tag + """
+            [Table("bags")] public class Bag { public string Name { get; set; } = ""; [ManyToMany("bag_tags", "bag_id", "tag_id")] public System.Collections.Generic.List<Tag> Tags { get; set; } = new(); }
+            """);
+        var unordered = Generate.Run(Tag + """
+            [Table("twins")] public class Twin { [Key] public Guid A { get; set; } [Key] public Guid B { get; set; } [ManyToMany("twin_tags", "twin_id", "tag_id")] public System.Collections.Generic.List<Tag> Tags { get; set; } = new(); }
+            """);
+
+        Assert.Contains("has no key property", keyless.Single("ORMLITE026").GetMessage());
+        Assert.DoesNotContain("ORMLITE026", unordered.Ids);
+    }
+
     [Fact(DisplayName = "AC-119-04 an ordinary relation between two scalar entities keeps its loader")]
     public void Scalar_relations_keep_their_loaders()
     {

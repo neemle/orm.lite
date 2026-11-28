@@ -242,8 +242,9 @@ public sealed class EntityDescriptor
     /// <summary>Declares the sole key as produced by the database (an identity column).</summary>
     public EntityDescriptor GeneratedKey()
     {
-        if (SoleKey is not { Type: ColumnType.Int32 or ColumnType.Int64 })
-            throw new InvalidOperationException(ClrType + ": only a sole int or long key can be produced by the database.");
+        if (SoleKey is not { Type: ColumnType.Int32 or ColumnType.Int64 } || _columns.Count < 2)
+            throw new InvalidOperationException(ClrType + ": only a sole int or long key beside at least one other column "
+                + "can be produced by the database.");
         KeyGenerated = true;
         return this;
     }

@@ -82,7 +82,8 @@ internal static class WriteModel
         if (marked.Count > 1 || !key.IsKey || Keys(e).Count > 1 || !e.LostKeys.IsDefaultOrEmpty)
             return "it must mark the one and only key";
         if (key.Nullable || key.Type is not ("Int32" or "Int64")) return "the key '" + key.Name + "' is not a non-nullable int or long";
-        return null;
+        if (key.InitOnly) return "the key '" + key.Name + "' is init-only, so the produced key cannot be set on the entity";
+        return e.Props.Length == 1 ? "the entity has no column besides the key, so an insert would write nothing" : null;
     }
 
     /// <summary>The row version, or null when there is none or the declaration is refused.</summary>
@@ -96,6 +97,7 @@ internal static class WriteModel
         if (marked.Count > 1) return "it marks " + marked.Count + " properties and an entity has one version";
         var version = marked[0];
         if (version.IsKey) return "'" + version.Name + "' is a key";
+        if (version.InitOnly) return "'" + version.Name + "' is init-only, so the next version cannot be set on the entity";
         return version.Nullable || version.Type != "Int64"
             ? "'" + version.Name + "' is not a non-nullable long"
             : null;
@@ -111,7 +113,7 @@ internal static class WriteModel
 
     internal static void Report(SourceProductionContext spc, Entity e)
     {
-        var at = e.Location ?? Location.None;
+        var at = e.Location;
         if (Declared(e) && CompositeIssue(e) is { } composite)
             spc.ReportDiagnostic(Diagnostic.Create(InvalidCompositeKey, at, e.Type, composite));
         if (GeneratedIssue(e) is { Length: > 0 } generated)

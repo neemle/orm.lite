@@ -53,6 +53,20 @@ public abstract class CompositeKeyTests<TEngine>(TEngine engine) : EngineTests<T
         Assert.Null(await LineOrm.GetAsync(db, conn, order, "C"));
     }
 
+    [SkippableFact(DisplayName = "AC-119-01 a partial key is refused before any SQL: the rows sharing that part stay")]
+    public async Task A_partial_key_deletes_nothing()
+    {
+        var db = Db;
+        var order = Guid.NewGuid();
+        await LineOrm.InsertAsync(db, new Line { OrderId = order, Code = "P1" });
+        await LineOrm.InsertAsync(db, new Line { OrderId = order, Code = "P2" });
+
+        await Assert.ThrowsAsync<ArgumentException>(() => OrmExec.DeleteEntityAsync<Line>(db, LineOrm.Descriptor, [order]));
+
+        Assert.NotNull(await LineOrm.GetAsync(db, order, "P1"));
+        Assert.NotNull(await LineOrm.GetAsync(db, order, "P2"));
+    }
+
     [SkippableFact(DisplayName = "AC-119-02 a duplicate complete key fails with the driver's constraint error")]
     public async Task A_duplicate_key_is_the_drivers_error()
     {

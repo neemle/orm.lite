@@ -20,7 +20,8 @@ public abstract class VersionTests<TEngine>(TEngine engine) : EngineTests<TEngin
         first.Title = "first";
         await DocOrm.UpdateAsync(db, first);
         second.Title = "second";
-        await Assert.ThrowsAsync<OptimisticConcurrencyException>(() => DocOrm.UpdateAsync(db, second));
+        var conflict = await Assert.ThrowsAsync<OptimisticConcurrencyException>(() => DocOrm.UpdateAsync(db, second));
+        Assert.EndsWith("Doc", conflict.Entity);
 
         var stored = (await DocOrm.GetAsync(db, doc.Id))!;
         Assert.Equal(("first", 2L), (stored.Title, stored.Version));

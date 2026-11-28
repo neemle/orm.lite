@@ -34,6 +34,7 @@ public sealed class VersionGeneratorTests
     [InlineData("[Version] public int Version { get; set; }", "'Version' is not a non-nullable long")]
     [InlineData("[Version] public long? Version { get; set; }", "'Version' is not a non-nullable long")]
     [InlineData("[Version] public long A { get; set; } [Version] public long B { get; set; }", "it marks 2 properties")]
+    [InlineData("[Version] public long Version { get; init; }", "'Version' is init-only")]
     public void Unsupported_declarations_are_generator_errors(string members, string reason)
     {
         var result = Generate.Run(Entity(members));

@@ -128,6 +128,20 @@ public sealed class SubscriberTests
         Assert.Equal(3, store.Executed.Count);
     }
 
+    [Fact(DisplayName = "AC-127-01 a context with subscribers for one type runs none for another type")]
+    public async Task Another_type_runs_no_hooks()
+    {
+        var trace = new List<string>();
+        var store = new FakeDatabase();
+        await using var db = store.Context();
+        db.Subscribe(new Recorder("doc", trace));
+
+        await OrmExec.InsertEntityAsync(db, Shapes.Line(), new EntityWriteTests.Line { Code = "A" }, l => [l.Code, l.OrderId, l.Qty]);
+
+        Assert.Empty(trace);
+        Assert.Single(store.Executed);
+    }
+
     [Fact(DisplayName = "AC-127-01 registration refuses a null context or subscriber")]
     public async Task Registration_refuses_null()
     {

@@ -159,6 +159,9 @@ public sealed class OrmGenerator : IIncrementalGenerator
 
         /// <summary>[Version] on the property (ORML-121).</summary>
         public bool Version { get; init; }
+
+        /// <summary>The setter is init-only, so the generated code cannot assign it after construction.</summary>
+        public bool InitOnly { get; init; }
     }
     internal sealed record MemberIssue(string Member, string Reason, Location Location);
     internal sealed record ChildGuard(

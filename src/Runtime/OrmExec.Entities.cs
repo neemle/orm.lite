@@ -32,13 +32,13 @@ public static partial class OrmExec
         var subscribers = OrmSubscribers.Of<T>(db);
         await OrmSubscribers.RunAsync(subscribers, s => s.BeforeInsertAsync(e));
         var row = values(e);
-        await WriteAsync(db, conn, async c =>
-        {
-            await using var cmd = Command(c, Compile(db, EntityStatements.Insert(d, row), StatementKind.Write, d.Table));
-            if (!d.KeyGenerated) return await cmd.RunNonQueryAsync(StatementKind.Write);
-            setKey!(e, Convert.ToInt64(await cmd.RunScalarAsync(StatementKind.Write), CultureInfo.InvariantCulture));
-            return 1;
-        });
+        await WriteAsync(db, conn, c => RunAsync(Command(c, Compile(db, EntityStatements.Insert(d, row), StatementKind.Write, d.Table)),
+            async cmd =>
+            {
+                if (!d.KeyGenerated) return await cmd.RunNonQueryAsync(StatementKind.Write);
+                setKey!(e, Convert.ToInt64(await cmd.RunScalarAsync(StatementKind.Write), CultureInfo.InvariantCulture));
+                return 1;
+            }));
         if (d.Version is not null) setVersion!(e, 1);
         await OrmSubscribers.RunAsync(subscribers, s => s.AfterInsertAsync(e));
     }
@@ -62,11 +62,9 @@ public static partial class OrmExec
         var subscribers = OrmSubscribers.Of<T>(db);
         await OrmSubscribers.RunAsync(subscribers, s => s.BeforeUpdateAsync(e));
         var row = values(e);
-        var rows = await WriteAsync(db, conn, async c =>
-        {
-            await using var cmd = Command(c, Compile(db, EntityStatements.Update(d, row), StatementKind.Write, d.Table));
-            return await cmd.RunNonQueryAsync(StatementKind.Write);
-        });
+        var rows = await WriteAsync(db, conn, c => RunAsync(
+            Command(c, Compile(db, EntityStatements.Update(d, row), StatementKind.Write, d.Table)),
+            cmd => cmd.RunNonQueryAsync(StatementKind.Write)));
         if (d.Version is { } version)
         {
             if (rows == 0) throw new OptimisticConcurrencyException(d.ClrType);
@@ -97,11 +95,9 @@ public static partial class OrmExec
         ArgumentNullException.ThrowIfNull(db);
         var subscribers = OrmSubscribers.Of<T>(db);
         await OrmSubscribers.RunAsync(subscribers, s => s.BeforeDeleteAsync(key));
-        var rows = await WriteAsync(db, conn, async c =>
-        {
-            await using var cmd = Command(c, Compile(db, EntityStatements.DeleteByKey(d, key, version), StatementKind.Write, d.Table));
-            return await cmd.RunNonQueryAsync(StatementKind.Write);
-        });
+        var rows = await WriteAsync(db, conn, c => RunAsync(
+            Command(c, Compile(db, EntityStatements.DeleteByKey(d, key, version), StatementKind.Write, d.Table)),
+            cmd => cmd.RunNonQueryAsync(StatementKind.Write)));
         if (d.Version is not null && rows == 0) throw new OptimisticConcurrencyException(d.ClrType);
         await OrmSubscribers.RunAsync(subscribers, s => s.AfterDeleteAsync(key));
         return rows;
@@ -131,14 +127,29 @@ public static partial class OrmExec
     // unit of work already holds the connection, exactly like the row forms.
     private static async Task<int> WriteAsync(OrmContext db, DbConnection? conn, Func<DbConnection, Task<int>> write)
     {
-        if (conn is not null)
-        {
-            await using var gate = await GateAsync(db, conn);
-            return await write(conn);
-        }
+        if (conn is not null) return await BorrowedWriteAsync(db, conn, write);
         await using var writer = await db.Provider.EnterWriteAsync(db.DataSource);
         await using var owned = await db.DataSource.OpenConnectionAsync();
         return await write(owned);
+    }
+
+    // Runs one command and always disposes it.
+    private static async Task<int> RunAsync(DbCommand cmd, Func<DbCommand, Task<int>> run)
+    {
+        try
+        {
+            return await run(cmd);
+        }
+        finally
+        {
+            await cmd.DisposeAsync();
+        }
+    }
+
+    private static async Task<int> BorrowedWriteAsync(OrmContext db, DbConnection conn, Func<DbConnection, Task<int>> write)
+    {
+        await using var gate = await GateAsync(db, conn);
+        return await write(conn);
     }
 
     private static int IndexOf(EntityDescriptor d, ColumnDescriptor column)

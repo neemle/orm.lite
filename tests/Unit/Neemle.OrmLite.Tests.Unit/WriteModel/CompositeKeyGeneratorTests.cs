@@ -47,6 +47,15 @@ public sealed class CompositeKeyGeneratorTests
         Assert.Contains("OrmExec.Row(key, " + parameter + ")", result.Flat().Replace("Row(id, ", "Row(key, "));
     }
 
+    [Fact(DisplayName = "AC-119-01 parts whose camel-case names would repeat get distinct parameters (codex 803 finding 3)")]
+    public void Colliding_part_names_stay_distinct()
+    {
+        var result = Generate.Run(Entity("[Key(Order = 1)] public int Db { get; set; } [Key(Order = 2)] public int DbKey { get; set; }"));
+
+        Assert.Empty(result.CompileErrors);
+        Assert.Contains("OrmExec.Row(dbKey, dbKeyKey)", result.Flat());
+    }
+
     [Theory(DisplayName = "AC-119-01 two to four parts of Guid, string, int or long are supported")]
     [InlineData("[Key(Order = 1)] public int A { get; set; } [Key(Order = 2)] public long B { get; set; }")]
     [InlineData("[Key(Order = 3)] public int A { get; set; } [Key(Order = 1)] public long B { get; set; } [Key(Order = 2)] public string C { get; set; } = \"\"; [Key(Order = 4)] public Guid D { get; set; }")]

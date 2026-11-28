@@ -73,6 +73,28 @@ public abstract class LifecycleHookTests<TEngine>(TEngine engine) : EngineTests<
         Assert.Null(await TicketOrm.GetAsync(plain, ticket.Id));
     }
 
+    // Implements no hook: the interface's own no-op hooks run.
+    private sealed class Quiet : IEntitySubscriber<Ticket>;
+
+    [SkippableFact(DisplayName = "AC-127-01 a subscriber of no hook changes nothing, and hooks of one type do not run for another")]
+    public async Task Quiet_and_unrelated_writes_are_untouched()
+    {
+        _ = Db;
+        var lines = new List<string>();
+        await using var db = await Engine.OpenAsync();
+        db.Subscribe(new Quiet()).Subscribe(new Trace("t", lines));
+        var ticket = new Ticket { Title = "q" };
+        var doc = new Doc { Id = Guid.NewGuid(), Title = "unrelated" };
+
+        await TicketOrm.InsertAsync(db, ticket);
+        await TicketOrm.UpdateAsync(db, ticket);
+        await TicketOrm.DeleteAsync(db, ticket.Id);
+        await DocOrm.InsertAsync(db, doc);
+
+        Assert.Equal(6, lines.Count);
+        Assert.Equal("unrelated", (await DocOrm.GetAsync(db, doc.Id))!.Title);
+    }
+
     [SkippableFact(DisplayName = "AC-127-02 a Before hook that throws sends nothing: the row keeps its stored values")]
     public async Task A_veto_sends_nothing()
     {
