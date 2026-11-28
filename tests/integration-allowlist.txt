@@ -1,0 +1,2 @@
+# Tests of the Integration tier (tests/Integration) that are skipped ON PURPOSE, one per line: <class>.<test method> TAB <reason>.
+# Empty: none of them may skip. The CI step sets ORMLITE_TEST_POSTGRES, so a skip is a fault, not a choice.

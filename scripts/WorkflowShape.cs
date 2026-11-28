@@ -293,10 +293,12 @@ void GateStep(string run, List<string> f)
 void Variable(List<Node> n, int job, List<string> f)
 {
     var steps = Kids(n, Kid(n, job, "steps"));
-    var test = Find(n, steps, "dotnet test");
+    // The main test step and a tier step (tests/Integration) run against the server; any step of job test that runs
+    // `dotnet test` may carry the variable, and nothing else may.
+    var tests = steps.Where(s => Run(n, s).Contains("dotnet test", StringComparison.Ordinal)).ToHashSet();
     foreach (var i in Enumerable.Range(0, n.Count).Where(i => n[i].Key == "ORMLITE_TEST_POSTGRES"))
-        if (n[n[i].Parent].Key != "env" || test < 0 || n[n[i].Parent].Parent != steps[test])
-            f.Add($"line {n[i].Line}: ORMLITE_TEST_POSTGRES belongs on the env of the test step of job test only");
+        if (n[n[i].Parent].Key != "env" || !tests.Contains(n[n[i].Parent].Parent))
+            f.Add($"line {n[i].Line}: ORMLITE_TEST_POSTGRES belongs on the env of a test step of job test only");
     foreach (var x in n.Where(x => x.Key.StartsWith("ORMLITE_TEST_PG_", StringComparison.Ordinal)))
         f.Add($"line {x.Line}: {x.Key} must not be set in ci.yml (the defaults of tests/compose.yaml are the policy)");
 }
@@ -509,6 +511,7 @@ List<Case> StepCases() => Cases("""
     variable blank~sub~Host=127.0.0.1;Port=55433;Username=postgres~""~non-blank
     variable at job level~ins~    timeout-minutes: 30~    env:\n      ORMLITE_TEST_POSTGRES: Host=a~belongs on the env
     variable on the demo job~ins@demo~  demo-postgres:~    env:\n      ORMLITE_TEST_POSTGRES: Host=a~belongs on the env
+    variable on a step that runs no test~ins~--require-postgres w~        env:\n          ORMLITE_TEST_POSTGRES: Host=a~belongs on the env
     no logger~sub~ --logger "trx;LogFileName=tests.trx"~~lacks `trx;LogFileName=tests.trx`
     another log file name~sub~LogFileName=tests.trx~LogFileName=other.trx~lacks `trx;LogFileName=tests.trx`
     no blame-crash~sub~ --blame-crash~~lacks `--blame-crash`

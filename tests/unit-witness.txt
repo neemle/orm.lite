@@ -1,0 +1,6 @@
+# Classes of the Unit tier (tests/Unit) that must have a Passed result in the Unit step of the CI test job,
+# one per line: <class> TAB <reason>. The flag name of the gate says "postgres"; for this list it names the classes
+# that must have run. Written by hand from the test source, never captured from a run; compared byte for byte.
+Neemle.OrmLite.Tests.Unit.IsolationTests	isolation levels reach the driver or are refused before any connection (ORML-129)
+Neemle.OrmLite.Tests.Unit.ReplicaReadTests	ForReads() reads the replica and refuses writes before any connection (ORML-131)
+Neemle.OrmLite.Tests.Unit.SqliteWalInitTests	the WAL switch at initialization runs outside the pool (ORML-154)
