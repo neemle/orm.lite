@@ -127,10 +127,13 @@ internal sealed class FakeCommand(DriverLog log) : DbCommand
     {
     }
 
-    protected override DbParameter CreateDbParameter() => throw new NotSupportedException();
+    protected override DbParameter CreateDbParameter() => new FakeParameter();
 
-    protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior) =>
-        throw new NotSupportedException("the doubles serve no rows");
+    protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
+    {
+        log.Commands.Add(CommandText);
+        return new DataTable().CreateDataReader();
+    }
 }
 
 internal sealed class FakeParameters : DbParameterCollection
@@ -181,4 +184,46 @@ internal sealed class FakeParameters : DbParameterCollection
     protected override void SetParameter(int index, DbParameter value) => _items[index] = value;
 
     protected override void SetParameter(string parameterName, DbParameter value) => throw new NotSupportedException();
+}
+
+internal sealed class FakeParameter : DbParameter
+{
+    public override DbType DbType { get; set; }
+
+    public override ParameterDirection Direction { get; set; }
+
+    public override bool IsNullable { get; set; }
+
+    [AllowNull]
+    public override string ParameterName { get; set; } = "";
+
+    [AllowNull]
+    public override string SourceColumn { get; set; } = "";
+
+    public override object? Value { get; set; }
+
+    public override bool SourceColumnNullMapping { get; set; }
+
+    public override int Size { get; set; }
+
+    public override void ResetDbType()
+    {
+    }
+}
+
+// The row every query test of this tier reads: registered by hand, as the generator would.
+public sealed record UnitRow(Guid Id, string Name)
+{
+    public const string Table = "unit_rows";
+
+    public static void Register() => OrmMeta.Register<UnitRow>(Table, Column, ["id", "name"]);
+
+    public static UnitRow Map(DbDataReader reader) => new(reader.GetGuid(0), reader.GetString(1));
+
+    private static string Column(string member) => member switch
+    {
+        nameof(Id) => "id",
+        nameof(Name) => "name",
+        _ => throw new ArgumentOutOfRangeException(nameof(member), member, "unknown member"),
+    };
 }

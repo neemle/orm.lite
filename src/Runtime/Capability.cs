@@ -24,6 +24,11 @@ public enum Capability
     IndexNullsOrdering,
     IndexCollation,
     IndexExpression,
+    IsolationReadUncommitted,
+    IsolationReadCommitted,
+    IsolationRepeatableRead,
+    IsolationSerializable,
+    IsolationSnapshot,
 }
 
 public enum Support

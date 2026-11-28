@@ -26,6 +26,15 @@ are listed here. The three packages always carry one version.
   operator, keyword, literal, directive or comment, or one that moved, still fails and a formatting change passes. Regenerating keeps a
   golden that is still the same code. Every other corpus entry (SQL, diagnostics, dumps) is still compared as text.
 
+### Added
+
+- `UnitOfWork.BeginAsync(context, IsolationLevel level)` begins the unit of work with the chosen isolation level, which
+  the driver receives as it is. Each level is a capability (`IsolationReadUncommitted`, `IsolationReadCommitted`,
+  `IsolationRepeatableRead`, `IsolationSerializable`, `IsolationSnapshot`); a level the provider would run as another
+  level is refused with `CapabilityNotSupportedException` before any connection opens, and `Unspecified`, `Chaos` or an
+  undefined value with `ArgumentOutOfRangeException`. PostgreSQL runs ReadCommitted, RepeatableRead and Serializable;
+  SQLite runs Serializable. `BeginAsync(context)` is unchanged (ORML-129).
+
 ### Fixed
 
 - SQLite: the connection that switches a new file database to WAL when `OrmLite.OpenAsync` initializes the provider

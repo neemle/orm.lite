@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Data;
 using System.Data.Common;
 using System.Threading;
 using System.Threading.Tasks;
@@ -32,12 +33,22 @@ public sealed class UnitOfWork : IAsyncDisposable
     }
 
     public static Task<UnitOfWork> BeginAsync(OrmContext context, CancellationToken ct = default) =>
-        BeginCoreAsync(context, ct, false);
+        BeginCoreAsync(context, ct, false, null);
+
+    // Begins with the isolation level the caller chose; the driver receives the level as it is. A level the provider
+    // does not run natively is refused with CapabilityNotSupportedException before any connection opens.
+    public static Task<UnitOfWork> BeginAsync(OrmContext context, IsolationLevel level, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        IsolationSupport.Require(context.Provider, level);
+        return BeginCoreAsync(context, ct, false, level);
+    }
 
     internal static Task<UnitOfWork> BeginGraphSaveAsync(OrmContext context, CancellationToken ct) =>
-        BeginCoreAsync(context, ct, true);
+        BeginCoreAsync(context, ct, true, null);
 
-    private static async Task<UnitOfWork> BeginCoreAsync(OrmContext context, CancellationToken ct, bool graphSave)
+    private static async Task<UnitOfWork> BeginCoreAsync(OrmContext context, CancellationToken ct, bool graphSave,
+        IsolationLevel? level)
     {
         ArgumentNullException.ThrowIfNull(context);
         var connection = graphSave ? await GraphSaveOpen.ConnectionAsync(context, ct)
@@ -45,7 +56,9 @@ public sealed class UnitOfWork : IAsyncDisposable
         var acquired = new GraphSaveAcquire(connection, () => s_open.Remove(connection));
         try
         {
-            var started = await context.Provider.BeginTransactionAsync(connection, context.DataSource, ct);
+            var started = level is { } chosen
+                ? await context.Provider.BeginTransactionAsync(connection, context.DataSource, chosen, ct)
+                : await context.Provider.BeginTransactionAsync(connection, context.DataSource, ct);
             acquired.Started = started;
             s_open.AddOrUpdate(connection, started);
             acquired.Trace = TransactionTrace.Begin(connection);
