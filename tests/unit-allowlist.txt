@@ -1,0 +1,2 @@
+# Tests of the unit tier that are skipped ON PURPOSE, one per line: <class>.<test method> TAB <reason>.
+# Empty: a unit test runs on doubles only, so a skip is a fault, not a choice.

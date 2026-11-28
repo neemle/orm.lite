@@ -1,0 +1,4 @@
+# Classes of the integration tier that must have a Passed result in the integration step of the CI test job,
+# one per line: <class> TAB <reason>. Written by hand from the test source, never captured from a run.
+Neemle.OrmLite.Tests.Integration.MaterializedViewTests	PostgreSQL materialized view lifecycle and the SQLite refusal ran on real databases
+Neemle.OrmLite.Tests.Integration.DevelopmentSchemaSyncTests	development schema sync ran on real SQLite and PostgreSQL

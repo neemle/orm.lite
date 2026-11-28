@@ -617,7 +617,10 @@ namespace Neemle.OrmLite;
         {
             ArgumentNullException.ThrowIfNull(columns);
             var projection = ViewColumns<T, TView>.Define(this, columns);
-            return new ViewDefinition(OrmMeta.Get(typeof(TView)).Table, projection.Build());
+            return new ViewDefinition(OrmMeta.Get(typeof(TView)).Table, projection.Build())
+            {
+                Materialized = OrmMeta.IsMaterializedView(typeof(TView)),
+            };
         }
 
         internal JoinInput JoinSnapshot() =>

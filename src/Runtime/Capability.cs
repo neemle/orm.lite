@@ -24,6 +24,7 @@ public enum Capability
     IndexNullsOrdering,
     IndexCollation,
     IndexExpression,
+    MaterializedView,
 }
 
 public enum Support

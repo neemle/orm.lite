@@ -18,4 +18,5 @@ ExactDecimal=Native
 IndexNullsOrdering=Native
 IndexCollation=Native
 IndexExpression=Native
+MaterializedView=Native
 MaxIdentifierBytes=63

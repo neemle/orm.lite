@@ -111,6 +111,8 @@ public sealed class OrmGenerator : IIncrementalGenerator
     {
         public PolicyMetadata? LoadingPolicy { get; init; }
 
+        public bool IsMaterialized { get; init; }
+
         public GraphSave.SaveSafetyFacts? SaveSafety { get; init; }
 
         public Orphans.OrphanSafetyFacts? OrphanSafety { get; init; }

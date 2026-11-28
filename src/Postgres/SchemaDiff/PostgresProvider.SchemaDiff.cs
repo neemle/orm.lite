@@ -11,4 +11,6 @@ public sealed partial class PostgresProvider
     public Task<ISchemaDiffApplySession> BeginDiffApplyAsync(DbConnection connection,
         SchemaDiffInspection request, CancellationToken ct) =>
         PostgresSchemaEntry.RunAsync(() => PostgresSchemaSession.CreateAsync(this, connection, request, ct), ct);
+
+    public string? DefaultNamespace => "public";
 }

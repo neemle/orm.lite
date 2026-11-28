@@ -158,6 +158,35 @@ jobs:
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/ports.trx tests/ports-allowlist.txt
           --require-postgres tests/ports-witness.txt
+      # The two test tiers (ORML-161): every test is in exactly one of them. Unit runs on doubles only; Integration runs
+      # against real SQLite and the PostgreSQL started above. Each tier has its own TRX and its own skip gate.
+      - name: Run the unit tier, which opens no database
+        timeout-minutes: 10
+        run: >-
+          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
+          --logger "trx;LogFileName=unit.trx" --logger "console;verbosity=detailed"
+          --results-directory TestResults
+          --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini
+          -- xUnit.MaxParallelThreads=1
+      - name: Fail when a unit test skipped
+        run: dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt
+      - name: Run the integration tier against real SQLite and that PostgreSQL
+        timeout-minutes: 10
+        env:
+          ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
+        run: >-
+          dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
+          -c Release --no-build
+          --logger "trx;LogFileName=integration.trx" --logger "console;verbosity=detailed"
+          --results-directory TestResults
+          --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini
+          -- xUnit.MaxParallelThreads=1
+      - name: Fail when an integration test skipped or an integration class did not run and pass
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/integration.trx tests/integration-allowlist.txt
+          --require-postgres tests/integration-witness.txt
       - name: Keep the TRX files and the crash and hang dumps of this leg
         if: always()
         uses: actions/upload-artifact@v7

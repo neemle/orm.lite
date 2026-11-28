@@ -22,7 +22,7 @@ public static class MigrationOps
     public static Node? Inverse(Node op) => op switch
     {
         CreateTable n => new DropTable(n.Table),
-        CreateView { Replace: false } n => new DropView(n.View),
+        CreateView { Replace: false } n => new DropView(n.View) { Materialized = n.Materialized },
         AddColumn n => new DropColumn(n.Table, n.Column.Column),
         CreateIndex n => new DropIndex(n.Index),
         RenameColumn n => n with { From = n.To, To = n.From },

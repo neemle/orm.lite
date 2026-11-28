@@ -11,4 +11,6 @@ public sealed partial class SqliteProvider
     public Task<ISchemaDiffApplySession> BeginDiffApplyAsync(DbConnection connection,
         SchemaDiffInspection request, CancellationToken ct) =>
         SqliteSchemaEntry.RunAsync(() => SqliteSchemaSession.CreateAsync(this, connection, request, ct), ct);
+
+    public string? DefaultNamespace => "main";
 }

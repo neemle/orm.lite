@@ -4,9 +4,13 @@ namespace Neemle.OrmLite;
 
 public sealed record ViewDefinition(string View, Select Query)
 {
+    // True when the view entity is declared [View(Materialized = true)]: CreateView then creates a materialized view.
+    public bool Materialized { get; init; }
+
     public IReadOnlyCollection<string> Reads => ViewDefinitions.Reads(Query);
 
-    public string Marker(ISqlProvider provider) => ViewDefinitions.Marker(provider, new CreateView(View, Query));
+    public string Marker(ISqlProvider provider) =>
+        ViewDefinitions.Marker(provider, new CreateView(View, Query) { Materialized = Materialized });
 }
 
 public static class ViewDefinitions

@@ -143,6 +143,8 @@ namespace Neemle.OrmLite;
 
         private static readonly ConcurrentDictionary<Type, bool> Views = new();
 
+        private static readonly ConcurrentDictionary<Type, bool> MaterializedViews = new();
+
         private static readonly ConcurrentDictionary<Type, EntityDescriptor> ReadDescriptors = new();
 
         public static void Register<T>(string table, Func<string, string> col, ReadOnlySpan<string> columns, SoftDeleteMeta? softDelete = null) where T : class
@@ -170,6 +172,8 @@ namespace Neemle.OrmLite;
             ReadDescriptors[typeof(T)] = descriptor;
             if (descriptor.IsView) Views[typeof(T)] = true;
             else Views.TryRemove(typeof(T), out _);
+            if (descriptor.IsMaterializedView) MaterializedViews[typeof(T)] = true;
+            else MaterializedViews.TryRemove(typeof(T), out _);
         }
 
         public static (string Table, Func<string, string> Col, ImmutableArray<string> Columns) Get(Type t) =>
@@ -179,6 +183,8 @@ namespace Neemle.OrmLite;
             ReadDescriptors.TryGetValue(type, out var descriptor) ? descriptor : null;
 
         public static bool IsView(Type t) => Views.ContainsKey(t);
+
+        internal static bool IsMaterializedView(Type t) => MaterializedViews.ContainsKey(t);
 
         public static bool TryGetSoftDelete(Type t, [MaybeNullWhen(false)] out SoftDeleteMeta softDelete) =>
             SoftDeletes.TryGetValue(t, out softDelete);

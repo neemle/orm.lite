@@ -208,6 +208,7 @@ public abstract partial class StandardSerializer
     {
         W.Ddl(DdlKw.Create);
         if (node.Replace) W.Kw(Kw.Or).Ddl(DdlKw.Replace);
+        if (node.Materialized) W.Ddl(DdlKw.Materialized);
         W.Ddl(DdlKw.View).Ident(node.View).Kw(Kw.As);
         _inlineParameters = true;
         try
@@ -222,7 +223,9 @@ public abstract partial class StandardSerializer
 
     public virtual void Visit(DropView node)
     {
-        W.Ddl(DdlKw.Drop).Ddl(DdlKw.View);
+        W.Ddl(DdlKw.Drop);
+        if (node.Materialized) W.Ddl(DdlKw.Materialized);
+        W.Ddl(DdlKw.View);
         if (node.IfExists) WriteIfExists();
         W.Ident(node.View);
     }

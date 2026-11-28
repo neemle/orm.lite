@@ -293,10 +293,12 @@ void GateStep(string run, List<string> f)
 void Variable(List<Node> n, int job, List<string> f)
 {
     var steps = Kids(n, Kid(n, job, "steps"));
-    var test = Find(n, steps, "dotnet test");
+    // The variable may sit on the env of any step of job test that runs `dotnet test` (the library suite and the
+    // integration tier both need the server), and nowhere else.
+    var tests = steps.Where(s => Run(n, s).Contains("dotnet test", StringComparison.Ordinal)).ToHashSet();
     foreach (var i in Enumerable.Range(0, n.Count).Where(i => n[i].Key == "ORMLITE_TEST_POSTGRES"))
-        if (n[n[i].Parent].Key != "env" || test < 0 || n[n[i].Parent].Parent != steps[test])
-            f.Add($"line {n[i].Line}: ORMLITE_TEST_POSTGRES belongs on the env of the test step of job test only");
+        if (n[n[i].Parent].Key != "env" || !tests.Contains(n[n[i].Parent].Parent))
+            f.Add($"line {n[i].Line}: ORMLITE_TEST_POSTGRES belongs on the env of a test step of job test only");
     foreach (var x in n.Where(x => x.Key.StartsWith("ORMLITE_TEST_PG_", StringComparison.Ordinal)))
         f.Add($"line {x.Line}: {x.Key} must not be set in ci.yml (the defaults of tests/compose.yaml are the policy)");
 }

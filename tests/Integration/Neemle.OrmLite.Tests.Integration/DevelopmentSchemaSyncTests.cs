@@ -1,0 +1,147 @@
+using System.Data.Common;
+using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Sqlite;
+using Xunit;
+
+namespace Neemle.OrmLite.Tests.Integration;
+
+public sealed class DevelopmentSchemaSyncTests
+{
+    private const string Token = "it_sync";
+
+    private static EntityDescriptor Items(bool original = true, bool added = false)
+    {
+        var items = EntityDescriptor.Of("Item", "items", true).Property("Id", "id", ColumnType.Text, false, true);
+        if (original) items.Property("Original", "original", ColumnType.Text, true, false);
+        if (added) items.Property("Added", "added", ColumnType.Text, true, false);
+        return items;
+    }
+
+    private static EntityDescriptor Plain(string table) => EntityDescriptor.Of(table, table, true)
+        .Property("Id", "id", ColumnType.Text, false, true)
+        .Property("Value", "value", ColumnType.Text, true, false);
+
+    private static OrmSchema Model(params EntityDescriptor[] entities) => OrmSchema.Of(Token, entities);
+
+    // The database as it was deployed: items(id, original) from the baseline, and one row.
+    private static async Task<Scratch> DeployedAsync(string provider)
+    {
+        var scratch = await Scratch.OpenAsync(provider);
+        await scratch.Db.MigrateAsync(Model(Items()).Contributions());
+        await scratch.ExecuteAsync("INSERT INTO items(id, original) VALUES ('old', 'kept')");
+        return scratch;
+    }
+
+    private static Task<string?> HistoryAsync(Scratch scratch) =>
+        scratch.ScalarAsync("SELECT count(*) FROM schema_migrations");
+
+    [SkippableTheory(DisplayName = "preview lists the additive changes and writes nothing; apply creates them and keeps the rows; a second apply is NoOp")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task Preview_apply_repeat(string provider)
+    {
+        await using var scratch = await DeployedAsync(provider);
+        var target = Model(Items(added: true), Plain("fresh_items"),
+            EntityDescriptor.Of("Seen", "seen_items", false).View().Property("Id", "id", ColumnType.Text, false, false));
+        var history = await HistoryAsync(scratch);
+
+        var preview = await DevelopmentSchemaSync.PreviewAsync(scratch.Db, target);
+
+        Assert.Equal(SchemaDiffStatus.Changes, preview.Status);
+        Assert.Equal(["CreateTable fresh_items.", "AddNullableColumn items.added"],
+            preview.Changes.Select(c => c.Kind + " " + c.Object.Table + "." + c.Object.Column));
+        Assert.Equal(history, await HistoryAsync(scratch));
+
+        var applied = await DevelopmentSchemaSync.ApplyAsync(scratch.Db, target);
+
+        Assert.Equal(SchemaDiffStatus.Changes, applied.Status);
+        Assert.Equal("kept", await scratch.ScalarAsync("SELECT original FROM items WHERE id = 'old'"));
+        Assert.Equal("1", await scratch.ScalarAsync("SELECT count(*) FROM items WHERE id = 'old' AND added IS NULL"));
+        Assert.Equal("0", await scratch.ScalarAsync("SELECT count(*) FROM fresh_items"));
+        Assert.Equal("1", await scratch.ScalarAsync(
+            "SELECT count(*) FROM schema_migrations WHERE version LIKE '9800_development_sync_000001_%' AND version NOT LIKE '%coverage%'"));
+        var after = await HistoryAsync(scratch);
+
+        Assert.Equal(SchemaDiffStatus.NoOp, (await DevelopmentSchemaSync.PreviewAsync(scratch.Db, target)).Status);
+        Assert.Equal(SchemaDiffStatus.NoOp, (await DevelopmentSchemaSync.ApplyAsync(scratch.Db, target)).Status);
+        Assert.Equal(after, await HistoryAsync(scratch));
+    }
+
+    [SkippableTheory(DisplayName = "a later sync records the next version after the earlier one")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task A_later_sync_takes_the_next_version(string provider)
+    {
+        await using var scratch = await DeployedAsync(provider);
+        await DevelopmentSchemaSync.ApplyAsync(scratch.Db, Model(Items(added: true)));
+
+        await DevelopmentSchemaSync.ApplyAsync(scratch.Db, Model(Items(added: true), Plain("second_items")));
+
+        Assert.Equal("1", await scratch.ScalarAsync(
+            "SELECT count(*) FROM schema_migrations WHERE version LIKE '9800_development_sync_000002_%' AND version NOT LIKE '%coverage%'"));
+        Assert.Equal("0", await scratch.ScalarAsync("SELECT count(*) FROM second_items"));
+    }
+
+    [SkippableTheory(DisplayName = "apply refuses a destructive or unsupported change, lists every change, and applies nothing, not even the safe part")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task Apply_refuses_unsafe_changes(string provider)
+    {
+        await using var scratch = await DeployedAsync(provider);
+        var indexed = Plain("indexed_items").Index("ix_indexed_value", false, false, "value");
+        var history = await HistoryAsync(scratch);
+
+        var error = await Assert.ThrowsAsync<DevelopmentSchemaSyncException>(() =>
+            DevelopmentSchemaSync.ApplyAsync(scratch.Db, Model(Items(original: false, added: true), indexed)));
+
+        Assert.Equal(SchemaDiffStatus.ManualRequired, error.Report.Status);
+        Assert.Contains("DropColumn items.original (Destructive, absent-from-target)", error.Message, StringComparison.Ordinal);
+        Assert.Contains("KeyOrConstraintChange indexed_items (CompatibilityRisk, unsupported-declared-effects)", error.Message, StringComparison.Ordinal);
+        Assert.Contains("AddNullableColumn items.added (Additive", error.Message, StringComparison.Ordinal);
+        Assert.Equal(history, await HistoryAsync(scratch));
+        Assert.Equal("kept", await scratch.ScalarAsync("SELECT original FROM items WHERE id = 'old'"));
+        await Assert.ThrowsAnyAsync<DbException>(() => scratch.ScalarAsync("SELECT added FROM items"));
+    }
+
+    [SkippableFact(DisplayName = "a provider without schema diff, or without a default namespace, is refused and the database is untouched")]
+    public async Task Unsupported_providers_are_refused()
+    {
+        await using var scratch = await DeployedAsync("sqlite");
+        await using var plain = new OrmContext(scratch.Db.DataSource, new WithoutDiff());
+        await using var nameless = new OrmContext(scratch.Db.DataSource, new WithoutNamespace());
+        var history = await HistoryAsync(scratch);
+
+        foreach (var db in new[] { plain, nameless })
+        {
+            var error = await Assert.ThrowsAsync<SchemaDiffException>(() => DevelopmentSchemaSync.ApplyAsync(db, Model(Items(added: true))));
+            Assert.Equal(SchemaDiffError.UnsupportedProvider, error.Error);
+        }
+        Assert.Equal(history, await HistoryAsync(scratch));
+    }
+
+    // The real SQLite provider seen without its schema-diff side.
+    private sealed class WithoutDiff : ISqlProvider
+    {
+        public string Id => SqliteProvider.Instance.Id;
+
+        public CapabilitySet Capabilities => SqliteProvider.Instance.Capabilities;
+
+        public ISerializer CreateSerializer() => SqliteProvider.Instance.CreateSerializer();
+    }
+
+    // The real SQLite provider whose schema-diff side names no default namespace.
+    private sealed class WithoutNamespace : ISqlProvider, ISchemaDiffProvider
+    {
+        public string Id => SqliteProvider.Instance.Id;
+
+        public CapabilitySet Capabilities => SqliteProvider.Instance.Capabilities;
+
+        public ISerializer CreateSerializer() => SqliteProvider.Instance.CreateSerializer();
+
+        public Task<SchemaDiffObservation> InspectAsync(DbConnection connection, SchemaDiffInspection request,
+            CancellationToken ct) => SqliteProvider.Instance.InspectAsync(connection, request, ct);
+
+        public Task<ISchemaDiffApplySession> BeginDiffApplyAsync(DbConnection connection, SchemaDiffInspection request,
+            CancellationToken ct) => SqliteProvider.Instance.BeginDiffApplyAsync(connection, request, ct);
+    }
+}

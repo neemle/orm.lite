@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Globalization;
 using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Sql;
 
 namespace Neemle.OrmLite.Postgres;
 
@@ -18,6 +19,9 @@ public sealed partial class PostgresProvider : ISqlProvider, ISchemaDiffProvider
     public int MaxBindParameters => 65535;
 
     public ISerializer CreateSerializer() => new PostgresSerializer();
+
+    public Statement RefreshMaterializedView(string view) => new(
+        new SqlWriter().Ddl(DdlKw.Refresh).Ddl(DdlKw.Materialized).Ddl(DdlKw.View).Ident(view).ToString(), [], StatementKind.Ddl);
 
     public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
         PostgresActorStamp.StampAsync(connection, actor, ct);

@@ -148,6 +148,33 @@ SQLite file or disposable PostgreSQL 19 fixture for each invocation. The Postgre
 remove the owned fixture after verification. Comparing, generating or exercising a fixture grants no production
 execution authority; deployed destructive changes require their own explicit authorization and recovery plan.
 
+## Materialized views (PostgreSQL)
+
+Declare the view entity with `[View("name", Materialized = true)]`; nothing else changes. The definition is built as
+for any view (`b.From<T>().Where(...).AsView<TView>(...)`), and `CreateView`/`CreateViews` then emit
+`CREATE MATERIALIZED VIEW name AS ...` (the rows are computed when it is created). `DropViews` and the derived Down emit
+`DROP MATERIALIZED VIEW`. Reads use the generated `TViewOrm.Query(db)` and `Map`, like any view, and return the stored
+rows: they do not change when the base tables change. `await db.RefreshMaterializedViewAsync<TView>(ct)` runs
+`REFRESH MATERIALIZED VIEW name`; an error from the server (for example the view does not exist) propagates as is.
+
+SQLite has no materialized views (capability `MaterializedView=None`): a migration that creates or drops one and a
+refresh are refused with `CapabilityNotSupportedException` before a statement runs. PostgreSQL has no
+`CREATE OR REPLACE MATERIALIZED VIEW`; `ReplaceView` of a materialized view reaches the server, which refuses it, so
+drop and create it instead. The runnable case is the demo's
+[`materialized-views` case](../demo/README.md#materialized-views).
+
+## Development schema sync
+
+**Development only.** `DevelopmentSchemaSync` is a thin command over the schema diff above for a database you can throw
+away. `PreviewAsync(db, model)` observes the model's managed tables in the provider's default namespace (`public` on
+PostgreSQL, `main` on SQLite) and returns the `SchemaDiffReport`; it writes nothing. `ApplyAsync(db, model)` applies
+the report only when every change is a missing table or a missing nullable column; any other difference (a dropped or
+renamed column, a type, nullability, default or key change, unknown metadata) throws `DevelopmentSchemaSyncException`
+that lists every change, and nothing is applied, not even the safe part. A completed apply records a
+`9800_development_sync_NNNNNN` version in `schema_migrations` and keeps the existing rows; running it again returns
+`NoOp` and writes nothing. A deployed database changes through reviewed migrations, never through this command. The
+runnable case is the demo's [`schema-sync preview|apply` case](../demo/README.md#development-schema-sync).
+
 ## Migration operations and rollback
 
 A migration body is written with the typed

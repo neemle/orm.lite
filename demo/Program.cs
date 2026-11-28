@@ -50,6 +50,8 @@ if (args.FirstOrDefault() == "joins") return await JoinDemo.RunAsync(args.Skip(1
 if (args.FirstOrDefault() == "graph") return await GraphDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "orphans") return await OrphanDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "graph-save") return await GraphSaveDemo.RunAsync(args.Skip(1).ToArray());
+if (args.FirstOrDefault() == "materialized-views") return await MaterializedViewDemo.RunAsync(args.Skip(1).ToArray());
+if (args.FirstOrDefault() == "schema-sync") return await SchemaSyncDemo.RunAsync(args.Skip(1).ToArray());
 
 // The settings: provider and credentials come from appsettings.json (next to the program) and OrmLite__* environment
 // variables, never from code.
