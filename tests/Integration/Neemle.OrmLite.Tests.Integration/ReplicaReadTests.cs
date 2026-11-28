@@ -1,6 +1,7 @@
 using System.Data;
 using System.Data.Common;
 using Microsoft.Data.Sqlite;
+using Neemle.OrmLite.Nodes;
 using Npgsql;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
@@ -131,6 +132,7 @@ public sealed class PostgresReplicaReadTests
         {
             foreach (var name in names) Environment.SetEnvironmentVariable(section + "__" + name, null);
         }
+        Assert.Null(OrmLiteOptions.Load(section).ReplicaConnectionString);
     }
 
     [SkippableFact(DisplayName = "an unavailable replica fails the read with the driver's error, with no fallback to the primary")]
@@ -187,6 +189,9 @@ public sealed class PostgresReplicaReadTests
             () => GraphSave.SaveAsync<ReplicaItem>(reads, null!),
             () => OrphanCollections.BeginAsync<ReplicaItem, ReplicaItem, Guid, Guid>(reads, null!, Guid.Empty, null!),
             () => SchemaDiffFixtureRunner.RunAsync(reads, null!),
+            () => MigrationRunner.RunAsync(reads.DataSource, reads.Provider, []),
+            () => MigrationRunner.ApplyAsync(reads.DataSource, reads.Provider, []),
+            () => MigrationRunner.RevertAsync(reads.DataSource, reads.Provider, default),
         };
 
         foreach (var refused in refusals)
@@ -200,6 +205,17 @@ public sealed class PostgresReplicaReadTests
         await Assert.ThrowsAsync<GraphSaveException>(() => GraphSave.SaveAsync<ReplicaItem>(null!, null!));
         await Assert.ThrowsAsync<OrphanException>(() => OrphanCollections.BeginAsync<ReplicaItem, ReplicaItem, Guid, Guid>(null!, null!, Guid.Empty, null!));
         await Assert.ThrowsAsync<SchemaDiffException>(() => SchemaDiffFixtureRunner.RunAsync(null!, null!));
+        var irreversible = MigrationContribution.Of("0001_it", Reversibility.Irreversible, []);
+        var notReverted = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => MigrationRunner.RevertAsync(context.DataSource, context.Provider, irreversible));
+        Assert.Contains("Irreversible", notReverted.Message, StringComparison.Ordinal);
+        var descriptor = EntityDescriptor.Of(nameof(ReplicaItem), ReplicaItem.Table, false)
+            .Property(nameof(ReplicaItem.Id), "id", ColumnType.Uuid, false, true)
+            .Property(nameof(ReplicaItem.Name), "name", ColumnType.Text, false, false);
+        Assert.Equal(0, await OrmExec.DeleteAsync(context, descriptor, Guid.NewGuid()));
+        var unregistered = await Assert.ThrowsAsync<InvalidOperationException>(() => context.MigrateAsync());
+        Assert.DoesNotContain("ForReads()", unregistered.Message, StringComparison.Ordinal);
+        await context.MigrateAsync([]);
     }
 
     [SkippableFact(DisplayName = "ForReads() without a replica, and a replica configured twice, are refused")]

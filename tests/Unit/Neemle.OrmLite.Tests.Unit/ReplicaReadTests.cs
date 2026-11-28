@@ -173,6 +173,9 @@ public sealed class ReplicaReadTests
             () => GraphSave.SaveAsync<UnitRow>(reads, null!),
             () => OrphanCollections.BeginAsync<UnitRow, UnitRow, Guid, Guid>(reads, null!, Guid.Empty, null!),
             () => SchemaDiffFixtureRunner.RunAsync(reads, null!),
+            () => MigrationRunner.RunAsync(reads.DataSource, reads.Provider, []),
+            () => MigrationRunner.ApplyAsync(reads.DataSource, reads.Provider, []),
+            () => MigrationRunner.RevertAsync(reads.DataSource, reads.Provider, default),
         };
 
         foreach (var refused in refusals)
@@ -191,6 +194,12 @@ public sealed class ReplicaReadTests
         var before = ReplicaFactory.Instance.Primary.Commands.Count;
 
         await new Query<UnitRow>(context, UnitRow.Map).Where(r => r.Name == "a").DeleteAsync();
+        await new Query<UnitRow>(context, UnitRow.Map).InsertManyAsync(
+            [new Row<UnitRow>().With(r => r.Id, Guid.NewGuid()).With(r => r.Name, "m")]);
+        await OrmExec.DeleteAsync(context, UnitRow.Descriptor(), Guid.NewGuid());
+        var unregistered = await Assert.ThrowsAsync<InvalidOperationException>(() => context.MigrateAsync());
+        Assert.DoesNotContain("ForReads()", unregistered.Message, StringComparison.Ordinal);
+        await context.MigrateAsync([]);
         await using (var unit = await UnitOfWork.BeginAsync(context, IsolationLevel.Serializable))
             await unit.CommitAsync();
 
@@ -198,5 +207,9 @@ public sealed class ReplicaReadTests
         await Assert.ThrowsAsync<GraphSaveException>(() => GraphSave.SaveAsync<UnitRow>(null!, null!));
         await Assert.ThrowsAsync<OrphanException>(() => OrphanCollections.BeginAsync<UnitRow, UnitRow, Guid, Guid>(null!, null!, Guid.Empty, null!));
         await Assert.ThrowsAsync<SchemaDiffException>(() => SchemaDiffFixtureRunner.RunAsync(null!, null!));
+        var irreversible = MigrationContribution.Of("0001_unit", Reversibility.Irreversible, []);
+        var notReverted = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => MigrationRunner.RevertAsync(context.DataSource, context.Provider, irreversible));
+        Assert.Contains("Irreversible", notReverted.Message, StringComparison.Ordinal);
     }
 }

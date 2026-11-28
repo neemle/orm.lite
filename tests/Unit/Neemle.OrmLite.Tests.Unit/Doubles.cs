@@ -2,6 +2,7 @@ using System.Collections;
 using System.Data;
 using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
+using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite.Tests.Unit;
 
@@ -219,6 +220,10 @@ public sealed record UnitRow(Guid Id, string Name)
     public static void Register() => OrmMeta.Register<UnitRow>(Table, Column, ["id", "name"]);
 
     public static UnitRow Map(DbDataReader reader) => new(reader.GetGuid(0), reader.GetString(1));
+
+    public static EntityDescriptor Descriptor() => EntityDescriptor.Of(nameof(UnitRow), Table, false)
+        .Property(nameof(Id), "id", ColumnType.Uuid, false, true)
+        .Property(nameof(Name), "name", ColumnType.Text, false, false);
 
     private static string Column(string member) => member switch
     {

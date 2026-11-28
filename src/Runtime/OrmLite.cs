@@ -22,7 +22,7 @@ public static class OrmLite
             if (replica is not null && !ReferenceEquals(replica, options.ReplicaDataSource)) created.Add(replica);
             await factory.InitializeAsync(options, background, ct);
             var gated = new GatedDataSource(provider, request, background, ops, diagnostics);
-            var reads = replica is null ? null : new GatedDataSource(provider, replica, replica, replica, diagnostics);
+            var reads = replica is null ? null : new GatedDataSource(provider, replica, replica, replica, diagnostics) { ReadsOnly = true };
             return new OrmContext(gated, provider, created.Cast<IAsyncDisposable>().ToList(), reads);
         }
         catch
