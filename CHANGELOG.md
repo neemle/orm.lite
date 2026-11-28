@@ -26,6 +26,13 @@ are listed here. The three packages always carry one version.
   operator, keyword, literal, directive or comment, or one that moved, still fails and a formatting change passes. Regenerating keeps a
   golden that is still the same code. Every other corpus entry (SQL, diagnostics, dumps) is still compared as text.
 
+### Fixed
+
+- SQLite: the connection that switches a new file database to WAL when `OrmLite.OpenAsync` initializes the provider
+  is opened outside the connection pool, so it no longer stays behind in the pool and makes the first
+  `PRAGMA wal_checkpoint(TRUNCATE)` report busy while another connection holds the log. Ordinary leases keep the pool
+  settings of the connection string (ORML-154).
+
 ## 0.1.0
 
 The first public release. The API, the emitted code shape, the runtime type names and the namespaces may change in any

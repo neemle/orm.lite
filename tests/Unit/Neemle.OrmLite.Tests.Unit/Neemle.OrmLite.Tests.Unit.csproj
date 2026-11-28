@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Unit tier: every test here runs on test doubles only (no database file, no server, no network). A test that
+       needs a real SQLite or PostgreSQL belongs to tests/Integration. A test belongs to exactly one tier. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>false</IsAotCompatible>
+    <AssemblyName>Neemle.OrmLite.Tests.Unit</AssemblyName>
+    <RootNamespace>$(AssemblyName)</RootNamespace>
+    <PackageId>$(AssemblyName)</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Runtime/Runtime.csproj" />
+    <ProjectReference Include="../../../src/Sql/Sql.csproj" />
+    <ProjectReference Include="../../../src/Postgres/Postgres.csproj" />
+    <ProjectReference Include="../../../src/Sqlite/Sqlite.csproj" />
+  </ItemGroup>
+
+</Project>
