@@ -89,6 +89,23 @@ public abstract class TypedJoinCases(string provider)
             rows.Select(r => r.Get(name).Value + "/" + (r.Get(title).SourcePresent ? r.Get(title).Value : "")));
     }
 
+    [SkippableFact(DisplayName = "a captured root filter stays in the result WHERE: the filtered-out author is gone even from a LEFT join")]
+    public async Task A_captured_root_filter_stays_in_the_result_where()
+    {
+        await using var db = await OpenAsync();
+        var author = JoinAuthorOrm.Query(db.Context).Where(x => x.Name != "Aster").AsJoinSource("author");
+        var book = JoinBookOrm.Query(db.Context).AsJoinSource("book");
+        var select = new JoinSelection();
+        var name = select.AddRequired(author.Column(x => x.Name), "name");
+        var title = select.Add(book.Column(x => x.Title), "title");
+
+        var rows = await Joined.From(author, Limits).LeftJoin(book, Wrote(author, book))
+            .OrderBy(author.Column(x => x.Name)).ToListAsync(select);
+
+        Assert.Equal(new[] { "Birch/Gamma", "Cedar/" },
+            rows.Select(r => r.Get(name).Value + "/" + (r.Get(title).SourcePresent ? r.Get(title).Value : "")));
+    }
+
     [SkippableFact(DisplayName = "a query stream, which shares the joined read's cursor without its plan check, reads every row")]
     public async Task A_query_stream_reads_every_row()
     {
