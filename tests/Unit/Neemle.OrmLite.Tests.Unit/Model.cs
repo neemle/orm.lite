@@ -18,6 +18,9 @@ public sealed record Loose(long Id, long? ParentId);
 // A descriptor with no [Key] column.
 public sealed record Keyless(long Id, long? ParentId);
 
+// A soft-deleted row type: its reads add "deleted_at IS NULL" unless IncludingDeleted.
+public sealed record Draft(long Id, DateTime? DeletedAt);
+
 internal static class Model
 {
     static Model()
@@ -32,6 +35,8 @@ internal static class Model
             .Property("BranchId", "branch_id", ColumnType.Int64, false, false)
             .Property("Label", "label", ColumnType.Text, false, false));
         OrmMeta.Register<Loose>("loose", Snake, ["id", "parent_id"]);
+        OrmMeta.Register<Draft>("drafts", p => p == "DeletedAt" ? "deleted_at" : "id", ["id", "deleted_at"],
+            new SoftDeleteMeta("DeletedAt"));
         OrmMeta.Register<Keyless>(EntityDescriptor.Of(typeof(Keyless).FullName!, "keyless", true)
             .Property("Id", "id", ColumnType.Int64, false, false)
             .Property("ParentId", "parent_id", ColumnType.Int64, true, false));
@@ -50,6 +55,8 @@ internal static class Model
     internal static Query<Leaf> Leaves(OrmContext db) => new(db, MapLeaf);
 
     internal static Query<Loose> Looses(OrmContext db) => new(db, _ => throw new NotSupportedException());
+
+    internal static Query<Draft> Drafts(OrmContext db) => new(db, _ => throw new NotSupportedException());
 
     internal static Query<Keyless> Keylesses(OrmContext db) => new(db, _ => throw new NotSupportedException());
 

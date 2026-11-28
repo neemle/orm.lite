@@ -55,6 +55,17 @@ public abstract class HierarchySuite<TDatabase>(TDatabase database) where TDatab
     }
 
     [SkippableFact]
+    public async Task The_walk_passes_a_soft_deleted_row_that_the_read_does_not_return()
+    {
+        database.RequireAvailable();
+
+        Assert.Equal(new long[] { 3 },
+            (await Model.SoftBranches(Db).DescendantsAsync(b => b.ParentId, 1L)).Select(b => b.Id));
+        Assert.Equal(new long[] { 2, 3 },
+            (await Model.SoftBranches(Db).IncludingDeleted().DescendantsAsync(b => b.ParentId, 1L)).Select(b => b.Id));
+    }
+
+    [SkippableFact]
     public async Task A_correlated_filter_keeps_its_meaning()
     {
         database.RequireAvailable();

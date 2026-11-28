@@ -12,7 +12,18 @@ public sealed class TerminalCensusDriftGuardTests
         ["AsView"] = "it needs a view entity this census does not register and is not a statement terminal; "
             + "it leaves the alias counter and the bound parameters of the query as they were (ORML-75, pinned in "
             + "Views/AsViewSideEffectTests)",
+        // ORML-115/124, standing §701.1 approval (memory process:roster-test-approval).
+        ["AsCte"] = "the census query carries a Redact, which AsCte refuses; it copies the bound parameters and "
+            + "writes nothing (ORML-115, pinned in Neemle.OrmLite.Tests.Unit CteRenderingTests)",
+        ["AncestorsAsync"] = HierarchyReason,
+        ["DescendantsAsync"] = HierarchyReason,
+        ["CompileAncestors"] = HierarchyReason,
+        ["CompileDescendants"] = HierarchyReason,
     };
+
+    private const string HierarchyReason = "the census entity has no [Key] descriptor, which a hierarchy read needs; "
+        + "the read builds a fresh statement and binds its anchor without adding it to the query (ORML-124, pinned in "
+        + "Neemle.OrmLite.Tests.Unit HierarchyRenderingTests)";
 
     private static List<string> Terminals() => typeof(Query<BehaveNote>)
         .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)

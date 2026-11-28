@@ -14,7 +14,9 @@ public abstract class Database : IAsyncLifetime
         "CREATE TABLE branches (id bigint PRIMARY KEY, parent_id bigint NULL, name text NOT NULL, rank integer NOT NULL);"
         + "CREATE TABLE leaves (id bigint PRIMARY KEY, branch_id bigint NOT NULL, label text NOT NULL);"
         + "CREATE TABLE loose (id bigint PRIMARY KEY, parent_id bigint NULL);"
-        + "CREATE TABLE keyless (id bigint NOT NULL, parent_id bigint NULL)";
+        + "CREATE TABLE keyless (id bigint NOT NULL, parent_id bigint NULL);"
+        + "CREATE TABLE soft_branches (id bigint PRIMARY KEY, parent_id bigint NULL, deleted_at text NULL);"
+        + "INSERT INTO soft_branches (id, parent_id, deleted_at) VALUES (1, NULL, NULL), (2, 1, '2026-01-01'), (3, 2, NULL)";
 
     public OrmContext Context { get; private set; } = null!;
 

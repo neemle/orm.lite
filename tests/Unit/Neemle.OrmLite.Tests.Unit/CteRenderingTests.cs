@@ -125,6 +125,8 @@ public sealed class CteRenderingTests
         Assert.Equal(
             "WITH \"top\" AS (SELECT * FROM \"branches\" WHERE \"rank\" > @p0) SELECT * FROM \"top\"",
             db.Query(cte).RenderSelect());
+        Assert.Equal(2, source.BoundParameters.Count);
+        Assert.Equal("SELECT * FROM \"branches\" WHERE \"rank\" > @p0 AND \"name\" = @p1", source.RenderSelect());
     }
 
     [Fact]
@@ -164,6 +166,19 @@ public sealed class CteRenderingTests
             "WITH \"from_sub\" AS (SELECT * FROM \"branches\" WHERE \"rank\" > @p0) SELECT * FROM \"from_sub\"",
             statement.Text);
         Assert.Equal([("p0", (object?)3)], Bound(statement));
+    }
+
+    [Fact]
+    public void The_definition_keeps_its_own_live_filter_and_the_reader_adds_none()
+    {
+        var db = Model.Pg();
+
+        Assert.Equal(
+            "WITH \"live\" AS (SELECT * FROM \"drafts\" WHERE \"deleted_at\" IS NULL) SELECT * FROM \"live\"",
+            db.Query(Model.Drafts(db).AsCte("live")).RenderSelect());
+        Assert.Equal(
+            "WITH \"every\" AS (SELECT * FROM \"drafts\") SELECT * FROM \"every\"",
+            db.Query(Model.Drafts(db).IncludingDeleted().AsCte("every")).RenderSelect());
     }
 
     [Fact]

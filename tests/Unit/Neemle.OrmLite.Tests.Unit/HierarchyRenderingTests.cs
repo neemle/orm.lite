@@ -59,6 +59,18 @@ public sealed class HierarchyRenderingTests
     }
 
     [Fact]
+    public void Compiling_a_hierarchy_read_leaves_the_query_as_it_was()
+    {
+        var query = Model.Branches(Model.Pg()).Where(b => b.Rank > 1);
+        var before = (query.RenderSelect(), query.BoundParameters.Count);
+
+        query.CompileAncestors(b => b.ParentId, 3L);
+        query.CompileDescendants(b => b.ParentId, 3L);
+
+        Assert.Equal(before, (query.RenderSelect(), query.BoundParameters.Count));
+    }
+
+    [Fact]
     public void A_correlated_filter_reads_the_table_it_names()
     {
         var text = Model.Branches(Model.Pg()).WhereExists<Leaf>((b, l) => l.BranchId == b.Id)

@@ -13,6 +13,9 @@ public sealed record Loose(long Id, long? ParentId);
 // A descriptor with no [Key] column.
 public sealed record Keyless(long Id, long? ParentId);
 
+// A soft-deleted tree row: reads add "deleted_at IS NULL" unless IncludingDeleted.
+public sealed record SoftBranch(long Id, long? ParentId, DateTime? DeletedAt);
+
 internal static class Model
 {
     static Model()
@@ -26,6 +29,11 @@ internal static class Model
             .Property("Id", "id", ColumnType.Int64, false, true)
             .Property("BranchId", "branch_id", ColumnType.Int64, false, false)
             .Property("Label", "label", ColumnType.Text, false, false));
+        OrmMeta.Register<SoftBranch>(EntityDescriptor.Of(typeof(SoftBranch).FullName!, "soft_branches", true)
+            .Property("Id", "id", ColumnType.Int64, false, true)
+            .Property("ParentId", "parent_id", ColumnType.Int64, true, false)
+            .Property("DeletedAt", "deleted_at", ColumnType.Timestamp, true, false)
+            .SoftDelete("DeletedAt", "deleted_at", "soft_branch"));
         OrmMeta.Register<Loose>("loose", p => p == "ParentId" ? "parent_id" : p.ToLowerInvariant(), ["id", "parent_id"]);
         OrmMeta.Register<Keyless>(EntityDescriptor.Of(typeof(Keyless).FullName!, "keyless", true)
             .Property("Id", "id", ColumnType.Int64, false, false)
@@ -35,6 +43,10 @@ internal static class Model
     internal static Query<Branch> Branches(OrmContext db) => new(db, MapBranch);
 
     internal static Query<Leaf> Leaves(OrmContext db) => new(db, MapLeaf);
+
+    internal static Query<SoftBranch> SoftBranches(OrmContext db) =>
+        new(db, r => new(Convert.ToInt64(r.GetValue(r.GetOrdinal("id"))),
+            r.IsDBNull(r.GetOrdinal("parent_id")) ? null : Convert.ToInt64(r.GetValue(r.GetOrdinal("parent_id"))), null));
 
     internal static Query<Loose> Looses(OrmContext db) => new(db, _ => throw new NotSupportedException());
 

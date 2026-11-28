@@ -45,7 +45,8 @@ namespace Neemle.OrmLite;
         {
             var meta = OrmMeta.Get(typeof(T));
             _db = db; _table = cte ?? meta.Table; _map = map; _col = meta.Col;
-            _live = OrmMeta.TryGetSoftDelete(typeof(T), out _softDelete);
+            // A read of a common table expression adds no live filter: the definition applied its own.
+            _live = OrmMeta.TryGetSoftDelete(typeof(T), out _softDelete) & cte is null;
             _overCte = cte is not null;
             _state = new RenderState(db.Provider, _table, _col, _params);
             _exec = new StatementExecutor(db.DataSource, _state);
@@ -61,11 +62,10 @@ namespace Neemle.OrmLite;
             _aggregates = new AggregateClauses(_state, _translator);
         }
 
-        // A query over the rows of a named read. The read already applied its own live filter (or IncludingDeleted),
-        // so this query adds none of its own.
+        // A query over the rows of a named read.
         internal static Query<T> Over(OrmContext db, Cte<T> cte, bool attach)
         {
-            var query = new Query<T>(db, cte.Map, cte.Name) { _live = false };
+            var query = new Query<T>(db, cte.Map, cte.Name);
             if (attach) query._select.Tables.Attach(cte, query._state);
             return query;
         }
