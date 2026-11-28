@@ -21,6 +21,7 @@ internal static class EntityReports
         foreach (var e in entities) SoftDeleteDiagnostics.ReportSoftDeclaration(spc, e);
         foreach (var e in entities) ShapeDiagnostics.ReportCompositeKey(spc, e);
         TableNameAudit.Report(spc, entities);
+        MappingDiagnostics.Report(spc, entities);
         ShapeDiagnostics.ReportMemberIssues(spc, entities);
         foreach (var e in entities)
         {

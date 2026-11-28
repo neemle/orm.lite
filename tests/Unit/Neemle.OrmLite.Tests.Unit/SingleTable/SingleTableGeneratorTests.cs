@@ -1,0 +1,168 @@
+using System.Data;
+using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Tests.Unit.Mapping;
+using Xunit;
+
+namespace Neemle.OrmLite.Tests.Unit.SingleTable;
+
+public sealed class SingleTableGeneratorTests
+{
+    private const string Model = """
+        [SingleTable("messages", "kind")]
+        public abstract class Message
+        {
+            [Key] public Guid Id { get; set; }
+            public string Body { get; set; } = "";
+        }
+
+        [Variant("email")]
+        public sealed class EmailMessage : Message
+        {
+            public string Address { get; set; } = "";
+        }
+
+        [Variant("sms")]
+        public sealed class SmsMessage : Message
+        {
+            public int Segments { get; set; }
+        }
+
+        [Table("plain")]
+        public class Plain { public Guid Id { get; set; } }
+        """;
+
+    private static readonly MappingGenerator Run = MappingGenerator.Run(Model);
+
+    [Fact(DisplayName = "the root maps one managed table over the shared, every variant's (nullable) and the discriminator columns")]
+    public void The_root_maps_the_union()
+    {
+        var root = new GeneratedApi(Run.Load(), "Message").Descriptor;
+
+        Assert.Equal(
+            [
+                ("id", ColumnType.Uuid, false, true), ("body", ColumnType.Text, false, false),
+                ("address", ColumnType.Text, true, false), ("segments", ColumnType.Int32, true, false),
+                ("kind", ColumnType.Text, false, false),
+            ],
+            root.Columns.Select(c => (c.Column, c.Type, c.Nullable, c.Key)).ToArray());
+        Assert.Equal(("messages", true, "kind", (string?)null), (root.Table, root.Managed, root.DiscriminatorColumn, root.DiscriminatorValue));
+    }
+
+    [Fact(DisplayName = "each variant maps the same table, unmanaged, over its own columns and its discriminator value")]
+    public void Each_variant_maps_its_columns()
+    {
+        var email = new GeneratedApi(Run.Load(), "EmailMessage").Descriptor;
+
+        Assert.Equal(["id", "body", "address", "kind"], email.ColumnNames);
+        Assert.Equal(("messages", false, "email"), (email.Table, email.Managed, email.DiscriminatorValue));
+    }
+
+    [Fact(DisplayName = "Values writes the discriminator of the instance's own variant, and null for another variant's columns")]
+    public void Values_write_the_discriminator()
+    {
+        var assembly = Run.Load();
+        var root = new GeneratedApi(assembly, "Message");
+        var sms = Activator.CreateInstance(root.Model("SmsMessage"))!;
+        sms.GetType().GetProperty("Segments")!.SetValue(sms, 3);
+
+        Assert.Equal([null, 3, "sms"], root.Values(sms).Skip(2).ToArray());
+        Assert.Equal("sms", new GeneratedApi(assembly, "SmsMessage").Values(sms).Last());
+    }
+
+    [Fact(DisplayName = "Values of a root instance that is no declared variant throws instead of writing a guessed kind")]
+    public void Values_refuse_an_undeclared_subclass()
+    {
+        var run = MappingGenerator.Run(Model + "public sealed class Other : Message { }");
+        var root = new GeneratedApi(run.Load(), "Message");
+        var other = Activator.CreateInstance(root.Model("Other"))!;
+
+        var error = Assert.Throws<System.Reflection.TargetInvocationException>(() => root.Values(other)).InnerException!;
+
+        Assert.Equal("messages.kind: 'Fixture.Other' is no declared [Variant] of global::Fixture.Message, so the row cannot be "
+            + "read or written as one of its variants.", error.Message);
+    }
+
+    [Fact(DisplayName = "the root Map builds the concrete variant the discriminator names, through a static switch")]
+    public void The_root_map_dispatches()
+    {
+        var root = new GeneratedApi(Run.Load(), "Message");
+        using var email = Row("email", "a@b", DBNull.Value);
+        using var sms = Row("sms", DBNull.Value, 2);
+
+        dynamic first = root.Map(email);
+        dynamic second = root.Map(sms);
+
+        Assert.Equal(("EmailMessage", "a@b"), ((string)first.GetType().Name, (string)first.Address));
+        Assert.Equal(("SmsMessage", 2), ((string)second.GetType().Name, (int)second.Segments));
+        Assert.Contains("switch", Run.Generated);
+    }
+
+    [Fact(DisplayName = "the root Map refuses a discriminator value no variant declares")]
+    public void The_root_map_refuses_an_unknown_value()
+    {
+        var root = new GeneratedApi(Run.Load(), "Message");
+        using var fax = Row("fax", DBNull.Value, DBNull.Value);
+
+        var error = Assert.Throws<InvalidOperationException>(() => root.Map(fax));
+
+        Assert.StartsWith("messages.kind: 'fax' is no declared [Variant] of global::Fixture.Message", error.Message);
+    }
+
+    [Theory(DisplayName = "a family that is not closed and unambiguous is generator error ORMLITE052")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { }", "must be abstract")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public class A : R { }", "must be sealed")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { } [Variant(\"a\")] public sealed class B : R { }", "value 'a' on more than one [Variant] (A, B)")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { public int X { get; set; } } [Variant(\"b\")] public sealed class B : R { public int X { get; set; } }", "column 'x' more than once")]
+    [InlineData("[SingleTable(\"f\", \"id\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { }", "column 'id' more than once")]
+    [InlineData("public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { }", "must derive directly from a [SingleTable] root")]
+    [InlineData("[SingleTable(\"\", \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { }", "needs a table and a discriminator column name")]
+    [InlineData("[SingleTable(null!, \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { }", "needs a table and a discriminator column name")]
+    [InlineData("[SingleTable(\"f\", null!)] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { }", "needs a table and a discriminator column name")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(null!)] public sealed class A : R { }", "needs a non-empty discriminator value")]
+    public void Open_or_ambiguous_families_are_errors(string source, string reason)
+    {
+        var error = MappingGenerator.Run(source).Single("ORMLITE052");
+
+        Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, error.Severity);
+        Assert.Contains(reason, error.GetMessage());
+    }
+
+    [Fact(DisplayName = "a variant's own embedded leaf is read off the variant instance in the root's Values")]
+    public void Variant_leaves_are_read_off_the_variant()
+    {
+        var run = MappingGenerator.Run("""
+            public class Place { public string City { get; set; } = ""; }
+            [SingleTable("f", "kind")] public abstract class R { public Guid Id { get; set; } }
+            [Variant("a")] public sealed class A : R { [Embedded("at")] public Place? At { get; set; } }
+            """);
+        var root = new GeneratedApi(run.Load(), "R");
+        var a = Activator.CreateInstance(root.Model("A"))!;
+
+        Assert.Equal([null, "a"], root.Values(a).Skip(1).ToArray());
+        Assert.Contains("global::Fixture.A v => v.At?.City", run.Generated);
+    }
+
+    [Fact(DisplayName = "a family table is not a second managed table: ORMLITE027 stays quiet, and still fires for two plain tables")]
+    public void Duplicate_table_audit_is_unchanged()
+    {
+        Assert.DoesNotContain("ORMLITE027", Run.Ids);
+
+        var plain = MappingGenerator.Run("[Table(\"t\")] public class A { public Guid Id { get; set; } } [Table(\"t\")] public class B { public Guid Id { get; set; } }");
+
+        Assert.Contains("ORMLITE027", plain.Ids);
+    }
+
+    private static DataTableReader Row(string kind, object address, object segments)
+    {
+        var table = new DataTable();
+        table.Columns.Add("id", typeof(Guid));
+        table.Columns.Add("body", typeof(string));
+        table.Columns.Add("address", typeof(string));
+        table.Columns.Add("segments", typeof(int));
+        table.Columns.Add("kind", typeof(string));
+        table.Rows.Add(Guid.Empty, "b", address, segments, kind);
+        var reader = table.CreateDataReader();
+        reader.Read();
+        return reader;
+    }
+}

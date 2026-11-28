@@ -399,17 +399,15 @@ namespace Neemle.OrmLite;
         }
         private static Expression StripQuote(Expression e) =>
             e is UnaryExpression u && u.NodeType == ExpressionType.Quote ? u.Operand : e;
-        internal static bool IsColumn(Expression e) =>
-            Unwrap(e) is MemberExpression m && m.Expression is ParameterExpression;
-        private static ParameterExpression? ParamOf(Expression e) =>
-            Unwrap(e) is MemberExpression m && m.Expression is ParameterExpression p ? p : null;
+        internal static bool IsColumn(Expression e) => ParamOf(e) is not null;
+        private static ParameterExpression? ParamOf(Expression e) => EmbeddedPath.Root(Unwrap(e));
 
         private ColumnRef Col(MemberExpression m)
         {
             var p = ParamOf(m);
             if (p != null && _state.Scope.TryGetValue(p, out var info))
-                return new ColumnRef(info.Col(m.Member.Name), info.Owner);
-            return new ColumnRef(_state.Col(m.Member.Name));
+                return new ColumnRef(info.Col(EmbeddedPath.Name(m)), info.Owner);
+            return new ColumnRef(_state.Col(EmbeddedPath.Name(m)));
         }
 
         internal static bool IsDecimal(Expression e) =>
@@ -448,7 +446,7 @@ namespace Neemle.OrmLite;
         internal string RawColumnOf(Expression e)
         {
             ComparisonOperands.RequireColumn(e);
-            return _state.Col(((MemberExpression)Unwrap(e)).Member.Name);
+            return _state.Col(EmbeddedPath.Name((MemberExpression)Unwrap(e)));
         }
 
         [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075",

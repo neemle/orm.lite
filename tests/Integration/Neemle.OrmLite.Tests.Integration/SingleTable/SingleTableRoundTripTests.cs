@@ -1,0 +1,130 @@
+using Neemle.OrmLite.Tests.Integration.Mapping;
+using Xunit;
+
+namespace Neemle.OrmLite.Tests.Integration.SingleTable;
+
+public sealed class SingleTableRoundTripTests
+{
+    private const string Model = """
+        using System.Collections.Generic;
+        using System.Linq;
+        using System.Threading.Tasks;
+        using Neemle.OrmLite.Generated;
+
+        [SingleTable("m2_messages", "kind")]
+        public abstract class Message
+        {
+            [Key] public Guid Id { get; set; }
+            public string Body { get; set; } = "";
+        }
+
+        [Variant("email")]
+        public sealed class EmailMessage : Message
+        {
+            public string Address { get; set; } = "";
+        }
+
+        [Variant("sms")]
+        public sealed class SmsMessage : Message
+        {
+            public int Segments { get; set; }
+        }
+
+        public static class Scenario
+        {
+            private static Guid Id(int n) => new Guid(n, 0, 0, new byte[8]);
+
+            public static async Task<IReadOnlyList<string>> RunAsync(OrmContext db)
+            {
+                var lines = new List<string>();
+                await EmailMessageOrm.InsertAsync(db, new EmailMessage { Id = Id(1), Body = "hi", Address = "a@b" });
+                await SmsMessageOrm.InsertAsync(db, new SmsMessage { Id = Id(2), Body = "yo", Segments = 2 });
+                await MessageOrm.InsertAsync(db, new EmailMessage { Id = Id(3), Body = "hey", Address = "c@d" });
+                await MessageOrm.InsertAsync(db, new SmsMessage { Id = Id(4), Body = "sup", Segments = 5 });
+                var all = await MessageOrm.Query(db).OrderBy(m => m.Body).ToListAsync();
+                lines.Add("all: " + string.Join(",", all.Select(Show)));
+                var emails = await EmailMessageOrm.Query(db).OrderBy(m => m.Body).Take(1).ToListAsync();
+                lines.Add("first email: " + string.Join(",", emails.Select(Show)));
+                lines.Add("sms count: " + await SmsMessageOrm.Query(db).CountAsync() + ", long sms: "
+                    + await SmsMessageOrm.Query(db).Where(m => m.Segments > 2).CountAsync());
+                lines.Add("email get of an sms key: " + (await EmailMessageOrm.GetAsync(db, Id(2)) is null ? "null" : "found"));
+                lines.Add("root get: " + Show((await MessageOrm.GetAsync(db, Id(2)))!));
+                lines.Add("email delete of an sms key: " + await EmailMessageOrm.DeleteAsync(db, Id(2)));
+                await EmailMessageOrm.UpdateAsync(db, new EmailMessage { Id = Id(4), Body = "hijack", Address = "x" });
+                lines.Add("after email update of an sms key: " + Show((await MessageOrm.GetAsync(db, Id(4)))!));
+                await MessageOrm.UpdateAsync(db, new EmailMessage { Id = Id(4), Body = "root hijack", Address = "x" });
+                lines.Add("after root update as email of an sms key: " + Show((await MessageOrm.GetAsync(db, Id(4)))!));
+                await EmailMessageOrm.UpdateAsync(db, new EmailMessage { Id = Id(1), Body = "hi!", Address = "z@y" });
+                lines.Add("after email update: " + Show((await EmailMessageOrm.GetAsync(db, Id(1)))!));
+                lines.Add("sms delete: " + await SmsMessageOrm.DeleteAsync(db, Id(2)) + ", left: " + await MessageOrm.Query(db).CountAsync());
+                await OrmExec.InsertAsync(db, MessageOrm.Descriptor, [Id(9), "odd", null, null, "fax"]);
+                try
+                {
+                    await MessageOrm.GetAsync(db, Id(9));
+                    lines.Add("unknown kind: read");
+                }
+                catch (InvalidOperationException e) { lines.Add("unknown kind: " + e.Message); }
+                return lines;
+            }
+
+            private static string Show(Message m) => m switch
+            {
+                EmailMessage e => "email " + e.Body + " " + e.Address,
+                SmsMessage s => "sms " + s.Body + " " + s.Segments,
+                _ => "?",
+            };
+        }
+        """;
+
+    [Theory(DisplayName = "a single-table family round-trips its variants through one table on a real engine")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task Families_round_trip(string provider)
+    {
+        await using var engine = await Engine.OpenAsync(provider);
+
+        var run = MappingGenerator.Run(Model);
+        var lines = await run.ScenarioAsync(engine.Db);
+
+        Assert.Equal(
+            [
+                "all: email hey c@d,email hi a@b,sms sup 5,sms yo 2",
+                "first email: email hey c@d",
+                "sms count: 2, long sms: 1",
+                "email get of an sms key: null",
+                "root get: sms yo 2",
+                "email delete of an sms key: 0",
+                "after email update of an sms key: sms sup 5",
+                "after root update as email of an sms key: sms sup 5",
+                "after email update: email hi! z@y",
+                "sms delete: 1, left: 3",
+                "unknown kind: m2_messages.kind: 'fax' is no declared [Variant] of global::Fixture.Message, so the row "
+                    + "cannot be read or written as one of its variants.",
+            ],
+            lines);
+        Assert.Equal((1, 1), (run.Declarations("Message"), run.Declarations("EmailMessage")));
+    }
+
+    [Theory(DisplayName = "an open or ambiguous family stops the build with ORMLITE052 before any database")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public class R { public Guid Id { get; set; } } [Variant(\"a\")] public class A : R { } [Variant(\"a\")] public sealed class B : R { }")]
+    [InlineData("[SingleTable(\"f\", \"id\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { }")]
+    [InlineData("public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { }")]
+    [InlineData("[SingleTable(null!, null!)] public abstract class R { public Guid Id { get; set; } } [Variant(null!)] public sealed class A : R { }")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"\")] public sealed class A : R { }")]
+    public void Open_families_stop_the_build(string source)
+    {
+        Assert.Contains("ORMLITE052", MappingGenerator.Run(source).Ids);
+    }
+
+    [Fact(DisplayName = "the family table exists once in the catalog, with its discriminator NOT NULL and variant columns nullable")]
+    public async Task The_catalog_holds_one_table()
+    {
+        await using var engine = await Engine.OpenAsync("postgres");
+        var run = MappingGenerator.Run(Model);
+        await run.ScenarioAsync(engine.Db);
+
+        var columns = await Catalog.ColumnsAsync(engine, "m2_messages");
+
+        Assert.Equal(["address:YES", "body:NO", "id:NO", "kind:NO", "segments:YES"], columns);
+    }
+}

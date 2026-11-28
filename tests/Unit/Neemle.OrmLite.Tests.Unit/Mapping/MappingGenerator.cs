@@ -1,0 +1,76 @@
+using System.Collections.Immutable;
+using System.Reflection;
+using System.Runtime.Loader;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Neemle.OrmLite.Generator;
+using Xunit;
+
+namespace Neemle.OrmLite.Tests.Unit.Mapping;
+
+// Drives the entity generator over one fixture source (namespace Fixture, `using Neemle.OrmLite`) and, when asked,
+// compiles and loads what it produced into a collectible context. The generator runs in this process, so the coverage
+// of this tier sees it.
+internal sealed class MappingGenerator
+{
+    private const string Header = "using System; using Neemle.OrmLite; namespace Fixture;\n";
+
+    private static readonly Lazy<MetadataReference[]> References = new(BuildReferences);
+
+    private static int counter;
+
+    private MappingGenerator(ImmutableArray<Diagnostic> diagnostics, string generated, Compilation output)
+    {
+        Diagnostics = diagnostics;
+        Generated = generated;
+        Output = output;
+    }
+
+    internal ImmutableArray<Diagnostic> Diagnostics { get; }
+
+    internal string Generated { get; }
+
+    internal Compilation Output { get; }
+
+    internal IEnumerable<string> Ids => Diagnostics.Select(d => d.Id);
+
+    internal static MappingGenerator Run(string source)
+    {
+        var compilation = CSharpCompilation.Create(
+            "MappingFixture" + Interlocked.Increment(ref counter),
+            [CSharpSyntaxTree.ParseText(Header + source)],
+            References.Value,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
+                nullableContextOptions: NullableContextOptions.Enable));
+        var driver = CSharpGeneratorDriver.Create(new OrmGenerator())
+            .RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
+        var run = driver.GetRunResult();
+        var generated = string.Join("\n", run.Results.SelectMany(r => r.GeneratedSources).Select(s => s.SourceText.ToString()));
+        return new MappingGenerator(run.Diagnostics, generated, output);
+    }
+
+    internal Diagnostic Single(string id) => Assert.Single(Diagnostics, d => d.Id == id);
+
+    internal Assembly Load()
+    {
+        Assert.Empty(Diagnostics);
+        using var stream = new MemoryStream();
+        var emitted = Output.Emit(stream);
+        Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
+        stream.Position = 0;
+        var assembly = new AssemblyLoadContext(null, isCollectible: true).LoadFromStream(stream);
+        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(assembly.ManifestModule.ModuleHandle);
+        return assembly;
+    }
+
+    private static MetadataReference[] BuildReferences()
+    {
+        _ = typeof(OrmContext);
+        var platform = (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string ?? "")
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        return AppDomain.CurrentDomain.GetAssemblies()
+            .Where(a => !a.IsDynamic && !string.IsNullOrEmpty(a.Location)).Select(a => a.Location)
+            .Concat(platform).Distinct(StringComparer.Ordinal)
+            .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path)).ToArray();
+    }
+}

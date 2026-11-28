@@ -1,0 +1,36 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Entity = Neemle.OrmLite.Generator.OrmGenerator.Entity;
+using MappingIssue = Neemle.OrmLite.Generator.OrmGenerator.MappingIssue;
+
+namespace Neemle.OrmLite.Generator;
+
+/// <summary>
+/// Reports the errors of the mapping shapes: embedded value objects (ORMLITE050, ORMLITE051), single-table families
+/// (ORMLITE052) and external mappings (ORMLITE053). Each issue carries its full sentence.
+/// </summary>
+internal static class MappingDiagnostics
+{
+    private static readonly Dictionary<string, DiagnosticDescriptor> Descriptors = new()
+    {
+        [EmbeddedReader.ShapeId] = Error(EmbeddedReader.ShapeId, "An embedded property must hold a buildable class of scalar leaves"),
+        [EmbeddedReader.CollisionId] = Error(EmbeddedReader.CollisionId, "Two mapped properties must not share a column"),
+        [SingleTableReader.Id] = Error(SingleTableReader.Id, "A single-table family must be a closed, unambiguous hierarchy"),
+        [ExternalMappingReader.Id] = Error(ExternalMappingReader.Id, "An external mapping must name one reachable model and its members once"),
+    };
+
+    internal static void Report(SourceProductionContext spc, ImmutableArray<Entity> entities)
+    {
+        foreach (var e in entities) Report(spc, e.MappingIssues);
+    }
+
+    internal static void Report(SourceProductionContext spc, IEnumerable<MappingIssue> issues)
+    {
+        foreach (var issue in issues)
+            spc.ReportDiagnostic(Diagnostic.Create(Descriptors[issue.Id], issue.Location, issue.Message));
+    }
+
+    private static DiagnosticDescriptor Error(string id, string title) =>
+        new(id, title, "{0}", "OrmLite", DiagnosticSeverity.Error, isEnabledByDefault: true);
+}

@@ -62,7 +62,8 @@ public static class EntityStatements
         var assignments = new List<Node>(set.Count);
         for (var i = 0; i < set.Count; i++)
             assignments.Add(new Assignment(new ColumnRef(set[i].Column), Cell(set[i], new Param(i, ValueOf(d, values, set[i]), SetPrefix + i))));
-        var where = new Where(NodeList.Of(KeyTerms(d, key, new Param(set.Count, ValueOf(d, values, key), UpdateKeyAlias))));
+        var kind = d.DiscriminatorDescriptor is { } discriminator ? ValueOf(d, values, discriminator) : null;
+        var where = new Where(NodeList.Of(KeyTerms(d, key, new Param(set.Count, ValueOf(d, values, key), UpdateKeyAlias), kind)));
         return new Update(new TableRef(d.Table), NodeList.Of(assignments), where);
     }
 
@@ -182,10 +183,12 @@ public static class EntityStatements
 
     private static NodeList ColumnList(IEnumerable<string> columns) => NodeList.Of(columns.Select(c => (Node)new ColumnRef(c)));
 
-    private static IEnumerable<Node> KeyTerms(EntityDescriptor d, ColumnDescriptor key, Param value)
+    private static IEnumerable<Node> KeyTerms(EntityDescriptor d, ColumnDescriptor key, Param value, object? kind = null)
     {
         yield return new Compare(CompareOp.Equal, new ColumnRef(key.Column), value);
         if (d.Soft is { } soft) yield return new IsNull(new ColumnRef(soft.Column));
+        if ((kind ?? d.DiscriminatorValue) is { } family)
+            yield return new Compare(CompareOp.Equal, new ColumnRef(d.DiscriminatorColumn!), new Param(value.Ordinal + 1, family, "kind"));
     }
 
     private static ColumnDescriptor RequireKey(EntityDescriptor d) =>

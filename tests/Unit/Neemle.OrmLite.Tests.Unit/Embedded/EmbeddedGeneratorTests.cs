@@ -1,0 +1,202 @@
+using System.Data;
+using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Tests.Unit.Mapping;
+using Xunit;
+
+namespace Neemle.OrmLite.Tests.Unit.Embedded;
+
+public sealed class EmbeddedGeneratorTests
+{
+    private const string Model = """
+        public class Address
+        {
+            public string Street { get; set; } = "";
+            public string? City { get; init; }
+            public int Zip { get; set; }
+            public string Display => Street + City;
+        }
+
+        [Table("customers")]
+        public class Customer
+        {
+            [Key] public Guid Id { get; set; }
+            public string Name { get; set; } = "";
+            [Embedded("home")] public Address Home { get; set; } = new();
+            [Embedded("work")] public Address? Work { get; set; }
+        }
+        """;
+
+    private static readonly MappingGenerator Run = MappingGenerator.Run(Model);
+
+    [Fact(DisplayName = "each scalar leaf of an embedded class is a prefix_leaf column of the owning table")]
+    public void Leaves_are_prefixed_columns()
+    {
+        var api = new GeneratedApi(Run.Load(), "Customer");
+
+        var columns = api.Descriptor.Columns.Select(c => (c.Property, c.Column, c.Type, c.Nullable)).ToArray();
+
+        Assert.Equal(
+            [
+                ("Id", "id", ColumnType.Uuid, false), ("Name", "name", ColumnType.Text, false),
+                ("Home.Street", "home_street", ColumnType.Text, false), ("Home.City", "home_city", ColumnType.Text, true),
+                ("Home.Zip", "home_zip", ColumnType.Int32, false), ("Work.Street", "work_street", ColumnType.Text, true),
+                ("Work.City", "work_city", ColumnType.Text, true), ("Work.Zip", "work_zip", ColumnType.Int32, true),
+            ],
+            columns);
+    }
+
+    [Fact(DisplayName = "Values reads every leaf and writes NULL for each leaf of a null embedded object")]
+    public void Values_flatten_the_objects()
+    {
+        var api = new GeneratedApi(Run.Load(), "Customer");
+        var customer = Activator.CreateInstance(api.Model("Customer"))!;
+        var home = api.Model("Customer").GetProperty("Home")!.GetValue(customer)!;
+        home.GetType().GetProperty("Street")!.SetValue(home, "Main 1");
+        home.GetType().GetProperty("Zip")!.SetValue(home, 42);
+
+        var values = api.Values(customer);
+
+        Assert.Equal(["Main 1", null, 42, null, null, null], values.Skip(2).ToArray());
+    }
+
+    [Fact(DisplayName = "Map builds each embedded object from its own columns and reads all-NULL leaves as null")]
+    public void Map_builds_the_objects()
+    {
+        var api = new GeneratedApi(Run.Load(), "Customer");
+        using var reader = Row(("Main 1", DBNull.Value, 7), (DBNull.Value, DBNull.Value, DBNull.Value));
+
+        var customer = api.Map(reader);
+
+        dynamic built = customer;
+        Assert.Equal("Main 1", (string)built.Home.Street);
+        Assert.Null((string?)built.Home.City);
+        Assert.Equal(7, (int)built.Home.Zip);
+        Assert.Null((object?)built.Work);
+    }
+
+    [Fact(DisplayName = "a nullable embedded object with one leaf set is present, its other leaves stay null")]
+    public void Map_keeps_a_partly_null_object()
+    {
+        var api = new GeneratedApi(Run.Load(), "Customer");
+        using var reader = Row(("Main 1", "Kyiv", 7), ("Side 2", DBNull.Value, 9));
+
+        dynamic built = api.Map(reader);
+
+        Assert.Equal("Side 2", (string)built.Work.Street);
+        Assert.Null((string?)built.Work.City);
+        Assert.Equal("Kyiv", (string)built.Home.City);
+    }
+
+    [Fact(DisplayName = "an init-only or required embedded property is built in the object initializer")]
+    public void Init_only_containers_are_built_in_the_initializer()
+    {
+        var run = MappingGenerator.Run("""
+            public class Money { public decimal Amount { get; set; } public string Currency { get; set; } = ""; }
+
+            [Table("prices")]
+            public class Price
+            {
+                public Guid Id { get; init; }
+                [Embedded("net")] public required Money Net { get; init; }
+            }
+            """);
+        var api = new GeneratedApi(run.Load(), "Price");
+        var table = new DataTable();
+        table.Columns.Add("id", typeof(Guid));
+        table.Columns.Add("net_amount", typeof(decimal));
+        table.Columns.Add("net_currency", typeof(string));
+        table.Rows.Add(Guid.Empty, 1.5m, "EUR");
+        using var reader = table.CreateDataReader();
+        reader.Read();
+
+        dynamic built = api.Map(reader);
+
+        Assert.Equal(1.5m, (decimal)built.Net.Amount);
+        Assert.Equal("EUR", (string)built.Net.Currency);
+    }
+
+    [Fact(DisplayName = "a required embedded property is set in the initializer, or after a [SetsRequiredMembers] constructor")]
+    public void Required_containers_follow_the_constructor()
+    {
+        var run = MappingGenerator.Run("""
+            public class Money { public decimal Amount { get; set; } }
+            [Table("a")] public class A { public Guid Id { get; set; } [Embedded("m")] public required Money M { get; set; } }
+            [Table("b")] public class B
+            {
+                [System.Diagnostics.CodeAnalysis.SetsRequiredMembers] public B() { }
+                public Guid Id { get; set; }
+                [Embedded("m")] public required Money M { get; set; } = new();
+            }
+            """);
+        run.Load();
+
+        Assert.Contains("M = new global::Fixture.Money", run.Generated);
+        Assert.Contains("e.M = new global::Fixture.Money", run.Generated);
+    }
+
+    [Theory(DisplayName = "an embedded declaration the generated code cannot build is generator error ORMLITE050")]
+    [InlineData("public class V { public int A { get; set; } }", "[Embedded(\" \")] public V P { get; set; } = new();", "non-empty column prefix")]
+    [InlineData("public class V { public int A { get; set; } }", "[Embedded(null!)] public V P { get; set; } = new();", "non-empty column prefix")]
+    [InlineData("public struct V { public int A { get; set; } }", "[Embedded(\"p\")] public V P { get; set; }", "not a concrete class")]
+    [InlineData("public abstract class V { public int A { get; set; } }", "[Embedded(\"p\")] public V? P { get; set; }", "not a concrete class")]
+    [InlineData("public class V { public V(int a) { } public int A { get; set; } }", "[Embedded(\"p\")] public V? P { get; set; }", "not a concrete class")]
+    [InlineData("public class V { public int[] A { get; set; } = []; }", "[Embedded(\"p\")] public V P { get; set; } = new();", "is not a scalar column type")]
+    [InlineData("public class V { public int A { get; private set; } }", "[Embedded(\"p\")] public V P { get; set; } = new();", "set accessor is private")]
+    [InlineData("public class V { public int A { get; set; } }", "[Embedded(\"p\")] public V P { get; private set; } = new();", "set accessor is private")]
+    public void Unbuildable_declarations_are_errors(string valueType, string property, string reason)
+    {
+        var run = MappingGenerator.Run(valueType + " [Table(\"t\")] public class T { public Guid Id { get; set; } " + property + " }");
+
+        var error = run.Single("ORMLITE050");
+
+        Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, error.Severity);
+        Assert.Contains("'T.P'", error.GetMessage());
+        Assert.Contains(reason, error.GetMessage());
+    }
+
+    [Fact(DisplayName = "an embedded leaf column that another column already has is generator error ORMLITE051")]
+    public void Column_collisions_are_errors()
+    {
+        var run = MappingGenerator.Run("""
+            public class V { public int Zip { get; set; } }
+            [Table("t")] public class T
+            {
+                public Guid Id { get; set; }
+                [Column("HOME_ZIP")] public int Other { get; set; }
+                [Embedded("home")] public V Home { get; set; } = new();
+                [Embedded("work")] public V Work { get; set; } = new();
+            }
+            """);
+
+        var error = run.Single("ORMLITE051");
+
+        Assert.Contains("'home_zip'", error.GetMessage(), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Other, Home.Zip", error.GetMessage());
+    }
+
+    [Fact(DisplayName = "two scalar properties that share a column, with no embedding, keep the earlier behaviour")]
+    public void Scalar_duplicates_are_not_reported_here()
+    {
+        var run = MappingGenerator.Run("""
+            [Table("t")] public class T
+            {
+                public Guid Id { get; set; }
+                [Column("x")] public int A { get; set; }
+                [Column("x")] public int B { get; set; }
+            }
+            """);
+
+        Assert.DoesNotContain("ORMLITE051", run.Ids);
+    }
+
+    private static DataTableReader Row((object, object, object) home, (object, object, object) work)
+    {
+        var table = new DataTable();
+        foreach (var name in new[] { "id", "name", "home_street", "home_city", "home_zip", "work_street", "work_city", "work_zip" })
+            table.Columns.Add(name, name.EndsWith("zip", StringComparison.Ordinal) ? typeof(int) : name == "id" ? typeof(Guid) : typeof(string));
+        table.Rows.Add(Guid.Empty, "n", home.Item1, home.Item2, home.Item3, work.Item1, work.Item2, work.Item3);
+        var reader = table.CreateDataReader();
+        reader.Read();
+        return reader;
+    }
+}

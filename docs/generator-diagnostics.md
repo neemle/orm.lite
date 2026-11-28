@@ -18,6 +18,10 @@ Find the code from your build output in the section for the affected feature.
 | `ORMLITE026` | Error | A relation, collection or many-to-many navigation cannot be loaded: its foreign key or inverse key is not a mapped property, is of a type that does not fit the key it points at, or the entity on either side has no key or is a view; the diagnostic names the navigation and the reason, and no `Load<Navigation>Async` is generated. |
 | `ORMLITE027` | Error | Two entities with Managed = true map the same table name; the generated baseline would create the table twice. Each is reported and names the others. |
 | `ORMLITE034` | Error | An entity name (table, view, column, index, join table) is over a provider byte limit. |
+| `ORMLITE050` | Error | An `[Embedded(prefix)]` property cannot be flattened: the prefix is empty, its type is not a concrete class with a parameterless constructor, or a leaf is not a scalar column (embedding is one level) or cannot be read and assigned. See [Embedded value objects](entities.md#embedded-value-objects). |
+| `ORMLITE051` | Error | An embedded leaf column (`prefix_leaf`) has the name of another mapped column of the entity (names compared ignoring case); every property that shares it is named. |
+| `ORMLITE052` | Error | A single-table family is not closed or not unambiguous: the `[SingleTable]` root is not abstract, a `[Variant]` is not sealed or does not derive directly from a root, two variants share a discriminator value, or two members (or the discriminator) map one column. See [Single-table inheritance](entities.md#single-table-inheritance). |
+| `ORMLITE053` | Error | An `[ExternalMapping]` cannot be honoured: it names no model type, a model the generated code cannot reach, or an `[ExternalColumn]` that names no public get/set (or init) property or names one twice; or a model is mapped twice, or mapped externally and with ORM attributes (every location is named and no repository is emitted for it). See [External mapping](entities.md#external-mapping). |
 
 ## Soft delete
 

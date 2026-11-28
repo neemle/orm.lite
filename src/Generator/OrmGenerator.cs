@@ -41,8 +41,13 @@ public sealed class OrmGenerator : IIncrementalGenerator
                 static (ctx, _) => EntityReader.ReadEntity((INamedTypeSymbol)ctx.TargetSymbol, true))
             .WithTrackingName(ViewsStep)
             .Collect();
-        var entities = tables.Combine(views)
-            .Select(static (pair, _) => EntityOrder.Of(pair.Left.AddRange(pair.Right)));
+        var families = SingleTableReader.Families(context);
+        context.RegisterSourceOutput(families, static (spc, f) => MappingDiagnostics.Report(spc, f.Issues));
+        var externals = ExternalMappingReader.Mappings(context);
+        context.RegisterSourceOutput(externals, static (spc, f) => MappingDiagnostics.Report(spc, f.Issues));
+        var entities = tables.Combine(views).Combine(families.Combine(externals))
+            .Select(static (pair, _) => EntityOrder.Of(pair.Left.Left.AddRange(pair.Left.Right)
+                .AddRange(pair.Right.Left.Entities).AddRange(pair.Right.Right.Entities)));
 
         var defaultTenant = context.AnalyzerConfigOptionsProvider.Select(static (p, _) =>
             p.GlobalOptions.TryGetValue(DefaultTenantProperty, out var value) ? (value ?? "").Trim() : "");
@@ -128,7 +133,22 @@ public sealed class OrmGenerator : IIncrementalGenerator
         public string Full { get; init; } = "";
 
         public string? NameIssue { get; init; }
+
+        public EquatableArray<MappingIssue> MappingIssues { get; init; } = default;
+
+        public Family? Family { get; init; }
     }
+    internal sealed record Composed(EquatableArray<Entity> Entities, EquatableArray<MappingIssue> Issues);
+    internal sealed record ExternalShape(string Table, EquatableArray<ExternalColumn> Columns)
+    {
+        internal ExternalColumn? Of(string property) => Columns.FirstOrDefault(c => c.Property == property);
+    }
+    internal sealed record ExternalColumn(string Property, string Column, bool Key);
+    internal sealed record Family(string Column, string? Value, EquatableArray<FamilyMember> Members);
+    internal sealed record FamilyMember(string Value, string Type, string Full);
+    internal sealed record MappingIssue(string Id, string Message, Location Location);
+    internal sealed record EmbeddedLeaf(
+        string Container, string Leaf, string ContainerFull, bool ContainerNullable, bool LeafNullable);
     internal sealed record CalculatedProp(Prop Property, string SourceProperty);
     internal sealed record Unmapped(string Property, string TypeName, Location Location, string Note = "");
     internal sealed record SoftDeleteIssue(string Property, string Reason, Location Location);
@@ -149,7 +169,12 @@ public sealed class OrmGenerator : IIncrementalGenerator
         string JoinTable, string ThisKey, string OtherKey, string? OtherSoftColumn);
     internal sealed record Prop(
         string Name, string Column, string Type, string Read, bool IsKey, bool Nullable, string Cs, int Precision = 0,
-        int Scale = 0, bool KeyByName = false, bool InInit = false, bool NullableValue = false);
+        int Scale = 0, bool KeyByName = false, bool InInit = false, bool NullableValue = false)
+    {
+        public EmbeddedLeaf? Embedded { get; init; }
+
+        public string? Variant { get; init; }
+    }
     internal sealed record MemberIssue(string Member, string Reason, Location Location);
     internal sealed record ChildGuard(
         HashSet<string> Dropped,

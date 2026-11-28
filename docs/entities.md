@@ -73,6 +73,66 @@ checkout. Its instructions run the same cases with [JIT](../examples/calculated/
 - [RefusalCases.cs](../examples/calculated/RefusalCases.cs): calculated-property filter/order/projection
   refusals and direct/conditional source redaction, with no SQL execution.
 
+## Embedded value objects
+
+`[Embedded(prefix)]` on a property of a plain class flattens that class into the entity's own table: each public scalar
+property of the class becomes the column `prefix_leaf` (one level; the leaf's `[Column]` name is used as `leaf`). Two
+properties of the same class with different prefixes stay distinct.
+
+```csharp
+public sealed class Address { public string Street { get; set; } = ""; public string? City { get; set; } }
+
+[Table("orders")]
+public sealed class Order
+{
+    [Key] public Guid Id { get; set; }
+    [Embedded("ship")] public Address Shipping { get; set; } = new();   // ship_street, ship_city
+    [Embedded("bill")] public Address? Billing { get; set; }            // bill_street, bill_city (nullable)
+}
+
+var kyiv = await OrderOrm.Query(db).Where(o => o.Shipping.City == "Kyiv").ToListAsync();
+```
+
+A null object writes every leaf NULL, and a row whose leaves are all NULL reads back as null: a present object whose
+leaves are all null is not told apart from an absent one. Insert, update, get and query lambdas (`o.Shipping.City`)
+use the same flattened columns, built by generated code without reflection. Diagnostics: `ORMLITE050`, `ORMLITE051`.
+
+## Single-table inheritance
+
+`[SingleTable(table, discriminatorColumn)]` on an abstract root and `[Variant(value)]` on its sealed direct subclasses
+store the whole family in one table: the root's columns, every variant's own columns (nullable) and a non-null text
+discriminator column. One managed table and one key are created.
+
+```csharp
+[SingleTable("alerts", "kind")] public abstract class Alert { [Key] public Guid Id { get; set; } public string Text { get; set; } = ""; }
+[Variant("mail")] public sealed class MailAlert : Alert { public string To { get; set; } = ""; }
+[Variant("push")] public sealed class PushAlert : Alert { public int Badge { get; set; } }
+```
+
+`AlertOrm` reads and writes the whole family: insert writes the instance's own discriminator, and reading returns the
+concrete variant through a generated switch (an unknown discriminator value throws). `MailAlertOrm` and `PushAlertOrm`
+work on one variant: their queries (and `CountAsync`) add `WHERE kind = value` before ordering and paging, and their
+get, update and delete by key also filter on it, so a variant never reads or changes another variant's row. Diagnostic:
+`ORMLITE052`.
+
+## External mapping
+
+A class you cannot or do not want to annotate is mapped from a static partial class of your own:
+
+```csharp
+public sealed class Partner { public Guid Code { get; set; } public string Name { get; set; } = ""; public string Comment { get; set; } = ""; }
+
+[ExternalMapping(typeof(Partner), "partners")]
+[ExternalColumn(nameof(Partner.Code), "partner_code", Key = true)]
+[ExternalColumn(nameof(Partner.Name), "partner_name")]
+public static partial class PartnerMap { }
+```
+
+The generator emits `PartnerOrm`, the descriptor and the baseline exactly as for a `[Table]` class. Only the listed
+properties are mapped; an unlisted public property is ignored, unless it is `required` (then the model cannot be built
+from a row and the build stops). The model must be reachable from the mapping's assembly. Mapping one model twice, or
+both externally and with ORM attributes, stops the build naming both places. Diagnostic: `ORMLITE053`.
+
 ## Generated API
 
 | Generated type | What it contains |

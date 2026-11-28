@@ -43,7 +43,7 @@ internal static class EntityClassEmitter
             .Body(MapEmitter.MapBody(e, entity, OrmGenerator.FirstKey(e))).End();
         if (!e.IsView)
             cls = cls.Method(Cs.Type("object").Nullable().Array(), "Values").Public().Static().Parameter(entity, "e")
-                .Expression(Syn.Static("OrmExec", "Row").Of(e.Props.Select(p => Cs.Id("e").Dot(p.Name)).ToArray()))
+                .Expression(Syn.Static("OrmExec", "Row").Of(MappingValues.Row(e)))
                 .End();
         cls = cls.Method(Cs.Type("string"), "Column").Public().Static().Parameter(Cs.Type("string"), "prop")
             .Expression(descriptor.Dot("ColumnOf").Of(Cs.Id("prop"))).End();

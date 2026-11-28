@@ -18,12 +18,12 @@ namespace Neemle.OrmLite.Generator;
 /// </summary>
 internal static class EntityReader
 {
-    internal static Entity ReadEntity(INamedTypeSymbol s, bool view)
+    internal static Entity ReadEntity(INamedTypeSymbol s, bool view, OrmGenerator.ExternalShape? external = null)
     {
         var bound = s.IsStatic ? null : Buildability.BoundConstructor(s);
-        var scan = new EntityScan(s, view, Buildability.SetsRequiredMembers(bound));
+        var scan = new EntityScan(s, view, Buildability.SetsRequiredMembers(bound)) { External = external };
         foreach (var m in PropertiesOf(s)) scan.Visit(m);
-        return RelationPolicyReader.Read(s, Assemble(scan, TableOf(s, view), bound));
+        return RelationPolicyReader.Read(s, Assemble(scan, external?.Table ?? TableOf(s, view), bound));
     }
 
     private static string TableOf(INamedTypeSymbol s, bool view) =>
@@ -57,6 +57,7 @@ internal static class EntityReader
             ForeignKeyIntents = ForeignKeyReader.Read(s), Calculated = calculated,
             OneToOneIntents = OneToOneReader.Read(s), SaveSafety = GraphSave.SaveSafetyReader.Read(scan),
             OrphanSafety = Orphans.OrphanSafetyReader.Read(scan),
+            MappingIssues = EmbeddedReader.Issues(scan),
         };
     }
 

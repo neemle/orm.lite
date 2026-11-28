@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using Composed = Neemle.OrmLite.Generator.OrmGenerator.Composed;
+using Entity = Neemle.OrmLite.Generator.OrmGenerator.Entity;
+using ExternalColumn = Neemle.OrmLite.Generator.OrmGenerator.ExternalColumn;
+using ExternalShape = Neemle.OrmLite.Generator.OrmGenerator.ExternalShape;
+using MappingIssue = Neemle.OrmLite.Generator.OrmGenerator.MappingIssue;
+using static Neemle.OrmLite.Generator.SymbolFacts;
+
+namespace Neemle.OrmLite.Generator;
+
+/// <summary>
+/// Reads [ExternalMapping(typeof(Model), table)] markers with their [ExternalColumn] attributes into the same entity model
+/// an attributed [Table] class produces, so the model itself stays untouched and every emitter works unchanged. A model
+/// the generated code cannot reach, a column naming no mappable property, a model mapped twice and a model that is also
+/// attributed are errors (ORMLITE053); the latter two name every location and emit no second repository.
+/// </summary>
+internal static class ExternalMappingReader
+{
+    internal const string Id = "ORMLITE053";
+
+    private const string MarkerAttribute = "Neemle.OrmLite.ExternalMappingAttribute";
+
+    private const string ColumnAttribute = "Neemle.OrmLite.ExternalColumnAttribute";
+
+    private static readonly string[] Attributed =
+    [
+        "Neemle.OrmLite.TableAttribute", "Neemle.OrmLite.ViewAttribute", "Neemle.OrmLite.SingleTableAttribute",
+        "Neemle.OrmLite.VariantAttribute",
+    ];
+
+    internal sealed record Mapping(Entity? Entity, string Model, Location Marker, string? Attributed,
+        EquatableArray<MappingIssue> Issues);
+
+    internal static IncrementalValueProvider<Composed> Mappings(IncrementalGeneratorInitializationContext context) =>
+        context.SyntaxProvider.ForAttributeWithMetadataName(MarkerAttribute,
+                static (n, _) => n is Microsoft.CodeAnalysis.CSharp.Syntax.ClassDeclarationSyntax,
+                static (ctx, _) => Read((INamedTypeSymbol)ctx.TargetSymbol, ctx.SemanticModel.Compilation))
+            .Collect().Select(static (all, _) => Compose(all));
+
+    private static Mapping Read(INamedTypeSymbol marker, Compilation compilation)
+    {
+        var args = FirstAttr(marker, MarkerAttribute)!.ConstructorArguments;
+        var at = LocationOf(marker);
+        if (args[0].Value is not INamedTypeSymbol model)
+            return new Mapping(null, "", at, null, [Issue(at, "[ExternalMapping] on '" + marker.Name + "' names no model type")]);
+        var name = model.ToDisplayString();
+        var columns = AttrsOf(marker, ColumnAttribute).Select(a => new ExternalColumn(
+            a.ConstructorArguments[0].Value as string ?? "", a.ConstructorArguments[1].Value as string ?? "",
+            NamedBool(a, "Key"))).ToImmutableArray();
+        var table = args[1].Value as string ?? "";
+        var issues = MemberIssues(model, columns, at).ToList();
+        if (table.Length == 0 || columns.Any(c => c.Column.Length == 0))
+            issues.Add(Issue(at, "[ExternalMapping] on '" + marker.Name + "' needs a table name and a column name for "
+                + "every [ExternalColumn]"));
+        if (!compilation.IsSymbolAccessibleWithin(model, compilation.Assembly))
+            issues.Add(Issue(at, "model '" + name + "' is not accessible from this assembly, so the generated code "
+                + "cannot name it; make it public (or internal in this assembly)"));
+        var attributed = Attributed.FirstOrDefault(a => HasAttr(model, a));
+        var entity = issues.Count == 0
+            ? EntityReader.ReadEntity(model, false, new ExternalShape(table, columns))
+                with { Location = at }
+            : null;
+        return new Mapping(entity, FullNameOf(model),
+            at, attributed is null ? null : Where(LocationOf(model)), issues.ToImmutableArray());
+    }
+
+    private static IEnumerable<MappingIssue> MemberIssues(INamedTypeSymbol model, ImmutableArray<ExternalColumn> columns, Location at)
+    {
+        var properties = PropertiesOf(model);
+        foreach (var column in columns)
+        {
+            var property = properties.FirstOrDefault(p => p.Name == column.Property);
+            if (property is null || !AccessRules.IsMappable(property))
+                yield return Issue(at, "[ExternalColumn(\"" + column.Property + "\")] names no public property of '"
+                    + model.Name + "' with a get and a set or init accessor");
+        }
+        foreach (var twice in columns.GroupBy(c => c.Property).Where(g => g.Count() > 1))
+            yield return Issue(at, "'" + model.Name + "." + twice.Key + "' has more than one [ExternalColumn]");
+    }
+
+    internal static Composed Compose(ImmutableArray<Mapping> all)
+    {
+        var entities = new List<Entity>();
+        var issues = all.SelectMany(m => m.Issues).ToList();
+        foreach (var group in all.Where(m => m.Model.Length > 0).GroupBy(m => m.Model, StringComparer.Ordinal))
+        {
+            var markers = group.OrderBy(m => Where(m.Marker), StringComparer.Ordinal).ToList();
+            var places = string.Join(", ", markers.Select(m => Where(m.Marker)));
+            if (markers.Count > 1)
+                issues.AddRange(markers.Select(m => Issue(m.Marker, "model '" + group.Key + "' is mapped by more than "
+                    + "one [ExternalMapping] (" + places + "); keep exactly one")));
+            else if (markers[0].Attributed is { } declared)
+                issues.Add(Issue(markers[0].Marker, "model '" + group.Key + "' is declared with ORM attributes at "
+                    + declared + " and mapped by [ExternalMapping] at " + places + "; map it one way only"));
+            else if (markers[0].Entity is { } entity) entities.Add(entity);
+        }
+        return new Composed(entities.ToImmutableArray(), issues.ToImmutableArray());
+    }
+
+    private static string Where(Location location)
+    {
+        var span = location.GetLineSpan();
+        return System.IO.Path.GetFileName(span.Path) + "(" + (span.StartLinePosition.Line + 1) + ","
+            + (span.StartLinePosition.Character + 1) + ")";
+    }
+
+    private static MappingIssue Issue(Location at, string message) => new(Id, message + ".", at);
+}

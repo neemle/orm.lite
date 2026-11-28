@@ -39,7 +39,7 @@ internal static class Buildability
         INamedTypeSymbol s, List<Prop> props, List<Unmapped> unmapped, bool setsRequired, List<MemberIssue> issues)
     {
         if (s.IsStatic || setsRequired) return null;
-        var populated = new HashSet<string>(props.Where(p => p.InInit).Select(p => p.Name));
+        var populated = new HashSet<string>(props.Where(p => p.InInit).Select(p => p.Embedded?.Container ?? p.Name));
         var covered = new HashSet<string>(issues.Select(i => i.Member).Concat(unmapped.Select(u => u.Property)));
         string? first = null;
         foreach (var member in SymbolFacts.ChainOf(s).SelectMany(t => t.GetMembers()))

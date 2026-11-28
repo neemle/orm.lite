@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Immutable;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using EmbeddedLeaf = Neemle.OrmLite.Generator.OrmGenerator.EmbeddedLeaf;
+using MappingIssue = Neemle.OrmLite.Generator.OrmGenerator.MappingIssue;
+using Prop = Neemle.OrmLite.Generator.OrmGenerator.Prop;
+using static Neemle.OrmLite.Generator.SymbolFacts;
+
+namespace Neemle.OrmLite.Generator;
+
+/// <summary>
+/// Reads an [Embedded(prefix)] property: the public scalar properties of its class become columns prefix_leaf of the
+/// owning entity, each a Prop named Container.Leaf that remembers its container. One level only: a leaf that is not a
+/// scalar column, a class the generated code cannot build, or two columns with one name are generator errors.
+/// </summary>
+internal static class EmbeddedReader
+{
+    internal const string Attribute = "Neemle.OrmLite.EmbeddedAttribute";
+
+    internal const string ShapeId = "ORMLITE050";
+
+    internal const string CollisionId = "ORMLITE051";
+
+    internal static void Visit(EntityScan scan, IPropertySymbol m)
+    {
+        var prefix = AttrArg(m, Attribute) ?? "";
+        var type = m.Type.WithNullableAnnotation(NullableAnnotation.None) as INamedTypeSymbol;
+        var issue = ShapeIssue(m, type, prefix) ?? AccessRules.ColumnIssue(m, scan.View, scan.Found.Home);
+        if (issue is not null)
+        {
+            Report(scan, m, issue);
+            return;
+        }
+        var nullable = IsNullable(m);
+        var inInit = m.SetMethod!.IsInitOnly || (m.IsRequired && !scan.SetsRequired);
+        foreach (var leaf in PropertiesOf(type!).Where(AccessRules.IsMappable))
+        {
+            var shape = ColumnTypes.Classify(leaf.Type);
+            var leafIssue = shape is null
+                ? "its leaf '" + leaf.Name + "' of type '" + leaf.Type.ToDisplayString()
+                    + "' is not a scalar column type; an embedded class holds scalar leaves only (one level)"
+                : AccessRules.ColumnIssue(leaf, false, scan.Found.Home);
+            if (leafIssue is not null)
+            {
+                Report(scan, m, leafIssue);
+                continue;
+            }
+            var (read, column, cs) = shape!.Value;
+            var (precision, scale) = NumericShape(leaf);
+            scan.Props.Add(new Prop(
+                m.Name + "." + leaf.Name, prefix + "_" + ColumnOf(leaf), column, read, false,
+                nullable || IsNullable(leaf), cs, precision, scale, false, inInit,
+                NavigationFacts.IsNullableValue(leaf))
+            {
+                Embedded = new EmbeddedLeaf(m.Name, leaf.Name, FullNameOf(type!), nullable, IsNullable(leaf)),
+            });
+        }
+    }
+
+    /// <summary>The issues found while reading, and every column name that two mapped properties share.</summary>
+    internal static ImmutableArray<MappingIssue> Issues(EntityScan scan)
+    {
+        var issues = scan.MappingIssues.ToList();
+        var clashes = scan.Props.GroupBy(p => p.Column, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1 && g.Any(p => p.Embedded is not null));
+        foreach (var clash in clashes)
+            issues.Add(new MappingIssue(CollisionId,
+                "Entity '" + scan.Type.Name + "' maps column '" + clash.Key + "' more than once ("
+                + string.Join(", ", clash.Select(p => p.Name)) + "). Give the [Embedded] property another prefix "
+                + "or rename the column with [Column].",
+                LocationOf(scan.Type)));
+        return issues.ToImmutableArray();
+    }
+
+    private static string? ShapeIssue(IPropertySymbol m, INamedTypeSymbol? type, string prefix) =>
+        string.IsNullOrWhiteSpace(prefix) ? "[Embedded] needs a non-empty column prefix"
+        : type is not { TypeKind: TypeKind.Class, IsAbstract: false } || Buildability.BoundConstructor(type) is null
+            ? "its type '" + m.Type.ToDisplayString() + "' is not a concrete class with a parameterless "
+                + "constructor, so the generated code cannot build it from a row"
+            : null;
+
+    private static void Report(EntityScan scan, IPropertySymbol m, string issue) =>
+        scan.MappingIssues.Add(new MappingIssue(ShapeId,
+            "Embedded property '" + scan.Type.Name + "." + m.Name + "' cannot be mapped: " + issue + ".",
+            LocationOf(m)));
+}

@@ -47,16 +47,23 @@ internal sealed class EntityScan
 
     public List<ManyToMany> Links { get; } = new();
 
+    public List<OrmGenerator.MappingIssue> MappingIssues { get; } = new();
+
+    /// <summary>The [ExternalMapping] columns of a model read from outside it; null for an attributed entity.</summary>
+    public OrmGenerator.ExternalShape? External { get; init; }
+
     /// <summary>A navigation to a parent entity, waiting for its foreign key to be found among the columns.</summary>
     internal sealed record NavRef(string Nav, INamedTypeSymbol Target, string Fk, string? Issue, Location Location);
 
     /// <summary>Sorts one property into the list that it belongs to, or leaves it out.</summary>
     public void Visit(IPropertySymbol m)
     {
+        if (External is not null && External.Of(m.Name) is null) return;
         if (OneToOneReader.Explicit(m)) { OneToOneReader.Visit(this, m); return; }
         if (HasAttr(m, "Neemle.OrmLite.CalculatedLowerAttribute")) { Calculated.Add(m); return; }
         if (!AccessRules.IsMappable(m)) { Found.Exclude(m, KeyLoss.ReasonOf(m), true); return; }
         if (HasAttr(m, "Neemle.OrmLite.NotAColumnAttribute")) return;
+        if (HasAttr(m, EmbeddedReader.Attribute)) { EmbeddedReader.Visit(this, m); return; }
         var reference = FirstAttr(m, "Neemle.OrmLite.ReferenceAttribute");
         if (ChildTableOf(m.Type) is { } child) { AddCollection(m, child, reference); return; }
         if (m.Type is INamedTypeSymbol target && (reference is not null || HasAttr(target, TableAttribute)))
@@ -121,13 +128,14 @@ internal sealed class EntityScan
     private Prop? ReadColumn(IPropertySymbol m, (string read, string type, string cs) shape)
     {
         var (read, type, cs) = shape;
-        var keyed = HasAttr(m, "Neemle.OrmLite.KeyAttribute");
-        var isKey = keyed || m.Name == "Id";
+        var external = External?.Of(m.Name);
+        var keyed = external?.Key ?? HasAttr(m, "Neemle.OrmLite.KeyAttribute");
+        var isKey = keyed || (External is null && m.Name == "Id");
         if (Found.Exclude(m, AccessRules.ColumnIssue(m, View, Found.Home), isKey)) return null;
         var (precision, scale) = NumericShape(m);
         var inInit = m.SetMethod!.IsInitOnly || (m.IsRequired && !SetsRequired);
         return new Prop(
-            m.Name, ColumnOf(m), type, read, isKey, IsNullable(m), cs, precision, scale, isKey && !keyed, inInit,
+            m.Name, external?.Column ?? ColumnOf(m), type, read, isKey, IsNullable(m), cs, precision, scale, isKey && !keyed, inInit,
             NavigationFacts.IsNullableValue(m));
     }
 
