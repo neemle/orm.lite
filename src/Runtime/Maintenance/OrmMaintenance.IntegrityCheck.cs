@@ -1,3 +1,5 @@
+using System.Data.Common;
+
 namespace Neemle.OrmLite;
 
 public sealed partial class OrmMaintenance
@@ -16,10 +18,11 @@ public sealed partial class OrmMaintenance
         var max = request.MaxFindings;
         var text = port.RenderIntegrityCheck(max);
         var timeout = CommandTimeoutSeconds(request.Timeout);
-        return RunAsync(
-            false,
-            connection => CommandAsync(connection, text, MaintenanceOperation.IntegrityCheck, timeout,
-                reader => port.ReadIntegrityCheckAsync(reader, max, ct), ct),
-            ct);
+        return RunAsync(false, connection => IntegrityAsync(connection, port, text, timeout, max, ct), ct);
     }
+
+    private static Task<IntegrityCheckResult> IntegrityAsync(
+        DbConnection connection, IMaintenanceProvider port, string text, int? timeout, int max, CancellationToken ct) =>
+        CommandAsync(connection, text, MaintenanceOperation.IntegrityCheck, timeout,
+            reader => port.ReadIntegrityCheckAsync(reader, max, ct), ct);
 }

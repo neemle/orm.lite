@@ -329,8 +329,13 @@ internal sealed class Rig
         Request = new FakeSource("request", journal);
         Background = new FakeSource("background", journal);
         Ops = new FakeSource("ops", journal);
-        var diagnostics = OrmDiagnostics.Create(provider, new OrmLiteDiagnosticsOptions { Sink = Sink, StatementLevel = OrmLogLevel.Information });
-        Context = new OrmContext(new GatedDataSource(provider, Request, Background, Ops, diagnostics), provider);
+        var factory = new RigFactory("rig-" + Guid.NewGuid().ToString("N"), this);
+        ProviderRegistry.Register(factory);
+        var options = new OrmLiteOptions { Provider = factory.Id };
+        options.Diagnostics.Sink = Sink;
+        options.Diagnostics.StatementLevel = OrmLogLevel.Information;
+        // The factory initializes nothing, so the public open completes synchronously.
+        Context = OrmLite.OpenAsync(options).GetAwaiter().GetResult();
     }
 
     internal Journal Journal { get; }
@@ -360,6 +365,21 @@ internal sealed class Rig
     }
 
     internal static Rig Portless() => new(new Journal(), new PortlessProvider());
+
+    // Opens the rig's lanes through the library's public composition path (OrmLite.OpenAsync).
+    private sealed class RigFactory(string id, Rig rig) : IProviderFactory
+    {
+        public string Id => id;
+
+        public ISqlProvider CreateProvider(OrmLiteOptions options) => rig.Provider;
+
+        public DbDataSource CreateDataSource(OrmLiteOptions options, DbLaneKind lane) => lane switch
+        {
+            DbLaneKind.Request => rig.Request,
+            DbLaneKind.Background => rig.Background,
+            _ => rig.Ops,
+        };
+    }
 }
 
 internal static class Fixtures

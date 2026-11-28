@@ -74,6 +74,7 @@ public sealed class SqliteCheckpointTests
         { "SELECT 'x', 0, 0", "column 0 is not an integer." },
         { "SELECT 0, NULL, 0", "column 1 is not an integer." },
         { "SELECT 0, 0, 0.5", "column 2 is not an integer." },
+        { "SELECT 0, 0, 0; SELECT 1", "expected one result set, got more." },
     };
 
     [Theory(DisplayName = "an answer of the real engine that the SQLite provider does not recognise throws MaintenanceUnexpectedResponseException, and everything is released")]

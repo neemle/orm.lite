@@ -7,3 +7,4 @@ Neemle.OrmLite.Tests.Integration.Maintenance.SqliteAnalyzeReindexTests	ANALYZE a
 Neemle.OrmLite.Tests.Integration.Maintenance.SqliteIntegrityTests	integrity check on real SQLite databases
 Neemle.OrmLite.Tests.Integration.Maintenance.SqliteGateTests	the writer gate, cancellation and refusals on a real SQLite file
 Neemle.OrmLite.Tests.Integration.Maintenance.PostgresMaintenanceTests	server only, skipped by the PostgresFact attribute
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteContractTests	validation, results and diagnostics on a real SQLite file

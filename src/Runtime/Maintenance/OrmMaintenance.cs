@@ -22,9 +22,12 @@ public sealed partial class OrmMaintenance
             throw new ArgumentOutOfRangeException("Timeout", given, "a maintenance timeout must be positive; leave it null for the driver's default.");
     }
 
-    // The request's timeout as the driver's CommandTimeout: whole seconds, rounded up, at most int.MaxValue.
-    internal static int? CommandTimeoutSeconds(TimeSpan? timeout) =>
-        timeout is { } given ? (int)Math.Min(int.MaxValue, Math.Ceiling(given.TotalSeconds)) : null;
+    // The request's timeout as the driver's CommandTimeout: whole seconds, rounded up exactly in ticks, at most
+    // int.MaxValue.
+    private static int? CommandTimeoutSeconds(TimeSpan? timeout) =>
+        timeout is { Ticks: var ticks }
+            ? (int)Math.Min(int.MaxValue, ticks / TimeSpan.TicksPerSecond + (ticks % TimeSpan.TicksPerSecond == 0 ? 0 : 1))
+            : null;
 
     private IMaintenanceProvider Require(Capability capability, string method)
     {

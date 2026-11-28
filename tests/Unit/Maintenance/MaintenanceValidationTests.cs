@@ -90,18 +90,29 @@ public sealed class MaintenanceValidationTests
         Assert.Empty(portless.Journal.Entries);
     }
 
-    [Theory(DisplayName = "the request's timeout becomes CommandTimeout in whole seconds rounded up, at most int.MaxValue")]
+    private static async Task<int> CommandTimeoutOf(TimeSpan timeout)
+    {
+        var rig = Rig.Of();
+        await rig.Maintenance.CheckpointAsync(new CheckpointRequest { Timeout = timeout });
+        return rig.Ops.Commands.Single().CommandTimeout;
+    }
+
+    [Theory(DisplayName = "the request's timeout becomes CommandTimeout in whole seconds rounded up")]
     [InlineData(1, 1)]
     [InlineData(1000, 1)]
     [InlineData(1001, 2)]
     [InlineData(59_999, 60)]
-    public void Timeout_rounds_up(long milliseconds, int seconds) =>
-        Assert.Equal(seconds, OrmMaintenance.CommandTimeoutSeconds(TimeSpan.FromMilliseconds(milliseconds)));
+    public async Task Timeout_rounds_up(long milliseconds, int seconds) =>
+        Assert.Equal(seconds, await CommandTimeoutOf(TimeSpan.FromMilliseconds(milliseconds)));
 
-    [Fact(DisplayName = "a timeout beyond int.MaxValue seconds is int.MaxValue, and none is none")]
-    public void Timeout_clamps()
+    [Fact(DisplayName = "the rounding is exact in ticks: one tick over a whole number of seconds is one second more")]
+    public async Task Timeout_rounds_up_exactly()
     {
-        Assert.Equal(int.MaxValue, OrmMaintenance.CommandTimeoutSeconds(TimeSpan.MaxValue));
-        Assert.Null(OrmMaintenance.CommandTimeoutSeconds(null));
+        Assert.Equal(1_000_000_001, await CommandTimeoutOf(TimeSpan.FromTicks(10_000_000_000_000_001L)));
+        Assert.Equal(1_000_000_000, await CommandTimeoutOf(TimeSpan.FromTicks(10_000_000_000_000_000L)));
+        Assert.Equal(2, await CommandTimeoutOf(TimeSpan.FromTicks(10_000_001L)));
     }
+
+    [Fact(DisplayName = "a timeout beyond int.MaxValue seconds is int.MaxValue")]
+    public async Task Timeout_clamps() => Assert.Equal(int.MaxValue, await CommandTimeoutOf(TimeSpan.MaxValue));
 }

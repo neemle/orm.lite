@@ -36,10 +36,7 @@ namespace Neemle.OrmLite;
         /// Explicit, database-neutral maintenance (checkpoint, VACUUM, ANALYZE, REINDEX, integrity check) of this context's database.
         /// One instance per context, created on first use.
         /// </summary>
-        public OrmMaintenance Maintenance =>
-            Volatile.Read(ref _maintenance)
-            ?? Interlocked.CompareExchange(ref _maintenance, new OrmMaintenance(this), null)
-            ?? _maintenance!;
+        public OrmMaintenance Maintenance => LazyInitializer.EnsureInitialized(ref _maintenance, () => new OrmMaintenance(this));
 
         public const int PingTimeoutSeconds = 2;
 

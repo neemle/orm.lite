@@ -40,7 +40,17 @@ public sealed class SqliteCheckpointReaderTests
         { "text", Rows([typeof(string), typeof(long), typeof(long)], ["0", 0L, 0L]), "column 0 is not an integer." },
         { "null", Rows(Three, [0L, null, 0L]), "column 1 is not an integer." },
         { "real", Rows([typeof(long), typeof(long), typeof(double)], [0L, 0L, 0.0]), "column 2 is not an integer." },
+        { "a second result set", Sets(Rows(Three, [0L, 0L, 0L]), Rows([typeof(long)], [1L])), "expected one result set, got more." },
     };
+
+    // A reader over the result sets of the given single-set readers.
+    private static DataTableReader Sets(params DataTableReader[] readers) =>
+        new(readers.Select(r =>
+        {
+            var table = new DataTable();
+            table.Load(r);
+            return table;
+        }).ToArray());
 
     [Theory(DisplayName = "any other answer throws MaintenanceUnexpectedResponseException naming Checkpoint and the shape")]
     [MemberData(nameof(Unexpected))]
