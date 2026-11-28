@@ -857,6 +857,34 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
             }));
     }
 
+    [SkippableFact(DisplayName = "a materialized view keeps its stored rows until it is refreshed, or creating and refreshing one is refused before any statement runs")]
+    public async Task Capability_MaterializedView()
+    {
+        var view = new CreateView("behave_mv", new Select([new ColumnRef("k")], new TableRef("behave_mv_src"))) { Materialized = true };
+        await ForCapabilityAsync(
+            Capability.MaterializedView,
+            async () =>
+            {
+                await Fixture.ExecuteAsync("CREATE TABLE behave_mv_src (k INTEGER)");
+                await Fixture.ExecuteAsync("INSERT INTO behave_mv_src VALUES (1)");
+                await ApplyAsync(view);
+                await Fixture.ExecuteAsync("INSERT INTO behave_mv_src VALUES (2)");
+
+                Assert.Single(await Fixture.RowsAsync("SELECT k FROM behave_mv"));
+                await Fixture.ExecuteAsync(Ctx.Provider.RefreshMaterializedView("behave_mv").Text);
+                Assert.Equal(2, (await Fixture.RowsAsync("SELECT k FROM behave_mv")).Count);
+            },
+            async db =>
+            {
+                await RefusedAsync(Capability.MaterializedView, () => MigrationRunner.ApplyAsync(db.DataSource, db.Provider, [view]));
+                await RefusedAsync(Capability.MaterializedView, () =>
+                {
+                    db.Provider.RefreshMaterializedView("behave_mv");
+                    return Task.CompletedTask;
+                });
+            });
+    }
+
     private static object? Normal(object? value) => value switch
     {
         long number => number,
