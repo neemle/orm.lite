@@ -17,6 +17,7 @@ namespace Neemle.OrmLite;
         private readonly Func<DbDataReader, T> _map;
         private readonly Func<string, string> _col;
         private readonly List<Node> _where = new List<Node>();
+        private readonly Node? _variant;
         private readonly SoftDeleteMeta? _softDelete;
         private bool _live;
         private readonly List<object?> _params = new List<object?>();
@@ -54,9 +55,9 @@ namespace Neemle.OrmLite;
             _locks = new RowLockClauses(_state, _select);
             _aggregates = new AggregateClauses(_state, _translator);
             // A variant's own value is a declared constant, written as a literal: a parameter bound here would take
-            // slot 0 before a WhereIn sets this query's parameter base.
+            // slot 0 before a WhereIn sets this query's parameter base. WhereNode adds it to every rendered WHERE.
             if (OrmMeta.ReadDescriptor(typeof(T)) is { DiscriminatorValue: { } kind } variant)
-                _where.Add(new Compare(CompareOp.Equal, new ColumnRef(variant.DiscriminatorColumn!), new StringLit(kind)));
+                _variant = new Compare(CompareOp.Equal, new ColumnRef(variant.DiscriminatorColumn!), new StringLit(kind));
         }
 
         public Query<T> IncludingDeleted()
@@ -80,6 +81,7 @@ namespace Neemle.OrmLite;
                 _ => _live,
             };
             if (live) terms.Add(LiveTerm());
+            if (_variant is not null) terms.Add(_variant);
             terms.AddRange(_where);
             return terms.Count == 0 ? null : new Where(NodeList.Of(terms));
         }
