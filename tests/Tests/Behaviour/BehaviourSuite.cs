@@ -406,6 +406,44 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
             }));
     }
 
+    [SkippableFact(DisplayName = "a named read (WITH ... AS) composes with an ordinary read in one statement, or is refused before any statement runs")]
+    public async Task Capability_CommonTableExpression()
+    {
+        await ForCapabilityAsync(
+            Capability.CommonTableExpression,
+            async () =>
+            {
+                var tenant = Guid.NewGuid();
+                await SeedAsync(tenant, ("c1", 1), ("c2", 5), ("c3", 9));
+                var bright = Notes().Where(n => n.TenantId == tenant && n.Stars >= 5).AsCte("bright");
+
+                Assert.Equal(1L, await Ctx.Query(bright).Where(n => n.Stars > 5).CountAsync());
+            },
+            ctx => RefusedAsync(Capability.CommonTableExpression, () =>
+                ctx.Query(new Query<BehaveNote>(ctx, BehaveNote.Map).AsCte("bright")).CountAsync()));
+    }
+
+    [SkippableFact(DisplayName = "NOWAIT and SKIP LOCKED read and lock an unlocked row, or are refused before any statement runs")]
+    public async Task Capability_RowLockWait()
+    {
+        await ForCapabilityAsync(
+            Capability.RowLockWait,
+            async () =>
+            {
+                var tenant = Guid.NewGuid();
+                await SeedAsync(tenant, ("w1", 1));
+                await using var work = await UnitOfWork.BeginAsync(Ctx);
+
+                Assert.Single(await Notes(work).Where(n => n.TenantId == tenant).ForUpdate(LockWait.NoWait).ToListAsync());
+                Assert.Single(await Notes(work).Where(n => n.TenantId == tenant).ForUpdate(LockWait.SkipLocked).ToListAsync());
+            },
+            ctx => RefusedAsync(Capability.RowLockWait, () =>
+            {
+                new Query<BehaveNote>(ctx, BehaveNote.Map).ForUpdate(LockWait.SkipLocked);
+                return Task.CompletedTask;
+            }));
+    }
+
     private async Task NoLostUpdateAsync(Func<Query<BehaveCounter>, Query<BehaveCounter>> locked)
     {
         var id = Guid.NewGuid();
