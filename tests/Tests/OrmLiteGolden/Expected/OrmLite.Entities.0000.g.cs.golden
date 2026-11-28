@@ -57,21 +57,21 @@ public static class FixtureNoteOrm
         global::Neemle.OrmLite.OrmContext db,
         global::GoldenFixtures.FixtureNote e)
     {
-        await OrmExec.InsertAsync(db, Descriptor, Values(e));
+        await OrmExec.InsertEntityAsync(db, Descriptor, e, Values);
     }
 
     public static async global::System.Threading.Tasks.Task UpdateAsync(
         global::Neemle.OrmLite.OrmContext db,
         global::GoldenFixtures.FixtureNote e)
     {
-        await OrmExec.UpdateAsync(db, Descriptor, Values(e));
+        await OrmExec.UpdateEntityAsync(db, Descriptor, e, Values);
     }
 
     public static async global::System.Threading.Tasks.Task<int> DeleteAsync(
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteAsync(db, Descriptor, key);
+        return await OrmExec.DeleteEntityAsync<global::GoldenFixtures.FixtureNote>(db, Descriptor, OrmExec.Row(key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -79,7 +79,7 @@ public static class FixtureNoteOrm
         global::System.Data.Common.DbConnection conn,
         global::GoldenFixtures.FixtureNote e)
     {
-        await OrmExec.InsertAsync(db, conn, Descriptor, Values(e));
+        await OrmExec.InsertEntityAsync(db, conn, Descriptor, e, Values);
     }
 
     public static async global::System.Threading.Tasks.Task<global::GoldenFixtures.FixtureNote?> GetAsync(
@@ -102,7 +102,7 @@ public static class FixtureNoteOrm
         global::System.Data.Common.DbConnection conn,
         global::GoldenFixtures.FixtureNote e)
     {
-        await OrmExec.UpdateAsync(db, conn, Descriptor, Values(e));
+        await OrmExec.UpdateEntityAsync(db, conn, Descriptor, e, Values);
     }
 
     public static async global::System.Threading.Tasks.Task<int> DeleteAsync(
@@ -110,7 +110,11 @@ public static class FixtureNoteOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteAsync(db, conn, Descriptor, key);
+        return await OrmExec.DeleteEntityAsync<global::GoldenFixtures.FixtureNote>(
+            db,
+            conn,
+            Descriptor,
+            OrmExec.Row(key));
     }
 
 public static global::System.Threading.Tasks.Task<global::GoldenFixtures.FixtureNote?> GetAsync(global::Neemle.OrmLite.

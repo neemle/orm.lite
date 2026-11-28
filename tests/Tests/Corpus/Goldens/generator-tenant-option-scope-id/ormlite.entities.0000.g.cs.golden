@@ -68,21 +68,21 @@ public static class NoteOrm
         global::Neemle.OrmLite.OrmContext db,
         global::TenantOption.Note e)
     {
-        await OrmExec.InsertAsync(db, Descriptor, Values(e));
+        await OrmExec.InsertEntityAsync(db, Descriptor, e, Values);
     }
 
     public static async global::System.Threading.Tasks.Task UpdateAsync(
         global::Neemle.OrmLite.OrmContext db,
         global::TenantOption.Note e)
     {
-        await OrmExec.UpdateAsync(db, Descriptor, Values(e));
+        await OrmExec.UpdateEntityAsync(db, Descriptor, e, Values);
     }
 
     public static async global::System.Threading.Tasks.Task<int> DeleteAsync(
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteAsync(db, Descriptor, key);
+        return await OrmExec.DeleteEntityAsync<global::TenantOption.Note>(db, Descriptor, OrmExec.Row(key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -90,7 +90,7 @@ public static class NoteOrm
         global::System.Data.Common.DbConnection conn,
         global::TenantOption.Note e)
     {
-        await OrmExec.InsertAsync(db, conn, Descriptor, Values(e));
+        await OrmExec.InsertEntityAsync(db, conn, Descriptor, e, Values);
     }
 
     public static async global::System.Threading.Tasks.Task<global::TenantOption.Note?> GetAsync(
@@ -113,7 +113,7 @@ public static class NoteOrm
         global::System.Data.Common.DbConnection conn,
         global::TenantOption.Note e)
     {
-        await OrmExec.UpdateAsync(db, conn, Descriptor, Values(e));
+        await OrmExec.UpdateEntityAsync(db, conn, Descriptor, e, Values);
     }
 
     public static async global::System.Threading.Tasks.Task<int> DeleteAsync(
@@ -121,7 +121,7 @@ public static class NoteOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteAsync(db, conn, Descriptor, key);
+        return await OrmExec.DeleteEntityAsync<global::TenantOption.Note>(db, conn, Descriptor, OrmExec.Row(key));
     }
 
 public static global::System.Threading.Tasks.Task<global::TenantOption.Note?> GetAsync(global::Neemle.OrmLite.
