@@ -14,7 +14,8 @@
 # GeneratedLineWrap wraps its long lines. Building these members through Composer means rewriting the string emitters
 # (SaveBindingEmitter, OrphanBootstrapEmitter, Policy*Emitter, OneToOneLoader, JoinCodecEmitter) as typed Composer
 # builders applied before the one render, and splitting into per-type documents before rendering: a generator rewrite
-# with no change in the code it generates, left out of ORML-150 under process:keep-it-simple-speed.
+# with no change in the code it generates, left out of ORML-150 under process:keep-it-simple-speed and owed by
+# ORML-177, which also owns the HELD §803.8 test OrphanAttackReviewTests.F5_Orphan_emission_must_not_parse_generated_csharp.
 GeneratedSourceLayout/GeneratedLineWrap.cs	CSharpSyntaxTree.ParseText	1	wraps lines over 120 characters of the final text, after the augment passes; Composer's RenderOptions.MaxLineLength cannot reach members Composer did not render
 GeneratedSourceLayout/GeneratedSourceLayout.cs	CSharpSyntaxTree.ParseText	1	splits the one rendered and augmented document into one hint file per type (OrmLite.Entities.NNNN.g.cs)
 GraphSave/SaveSourceEmitter.cs	.NormalizeWhitespace	1	graph-save augment pass: lays out each member parsed from SaveBindingEmitter's strings
