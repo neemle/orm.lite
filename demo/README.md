@@ -114,6 +114,9 @@ and the compose file makes a new database each time you bring it up.
   nullable updates, orphan insert/update refusal and physical parent deletion with `SetNull`. See
   [Generated foreign keys](#generated-foreign-keys-chapter-16a) below.
 - **Chapter 17** (`Ledger.cs`): exact decimals, a row lock and a transfer that is all or nothing.
+- **Chapter 17a** (`Hierarchy.cs`): a tree stored as one parent column, read below a row and above it with one
+  `WITH RECURSIVE` statement each, ordered by depth then key and bounded by `maxDepth`; and a query named with `AsCte`
+  and read with `db.Query(cte)`.
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
   duration, and no parameter values.
 

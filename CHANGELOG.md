@@ -5,6 +5,19 @@ are listed here. The three packages always carry one version.
 
 ## Unreleased
 
+### Added
+
+- Common table expressions: `Query.AsCte(name)`, `db.Query(cte)` and `WhereIn(column, cte[, selected])` render one
+  `WITH name AS (...) SELECT` with distinct parameter slots for the definition and the reader (ORML-115). New nodes
+  `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (a visitor that implements the interface directly adds three
+  methods; `StandardSerializer` writes them), and `Select.With`. Capability `CommonTableExpression`.
+- Tree reads: `Query.AncestorsAsync` and `DescendantsAsync` over a nullable parent column, one `WITH RECURSIVE`
+  statement each, ordered by depth then key, bounded by `maxDepth` (default 1000; deeper, or a cycle, is refused)
+  (ORML-124).
+- Row-lock wait policies: `ForUpdate(LockWait.NoWait | LockWait.SkipLocked)` and the same on `ForNoKeyUpdate` render
+  `NOWAIT` and `SKIP LOCKED`; capability `RowLockWait`, Native on PostgreSQL and None on SQLite, where the call is
+  refused before anything runs (ORML-130).
+
 ### Dependencies
 
 - `Neemle.OrmLite` now depends on Neemle.CSharpComposer 0.7.0 (was 0.5.0 in 0.1.0), which the generator renders
@@ -18,6 +31,9 @@ are listed here. The three packages always carry one version.
 
 ### Tests
 
+- Two test tiers with their own projects and coverage: `tests/Unit/Neemle.OrmLite.Tests.Unit` (doubles only) and
+  `tests/Integration/Neemle.OrmLite.Tests.Integration` (real SQLite and the PostgreSQL of `tests/compose.yaml`), each
+  run by its own CI step with a skip gate and a witness list.
 - The goldens of generated C# (the generator golden and the `*.g.cs` entries of the corpus) are now compared as code:
   both sides are parsed with Roslyn and read as one run of tokens and trivia, which must match unit for unit: every
   token by kind and text, every directive and every inactive `#if` branch as its own tokens, every comment by its

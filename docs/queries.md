@@ -50,6 +50,64 @@ Streaming row locks also require a captured caller transaction and native suppor
 [connections, transactions, and locks](streaming.md#connections-transactions-and-locks); SQLite buffered emulation
 does not satisfy this streaming requirement.
 
+### Do not wait for a locked row
+
+`ForUpdate(LockWait.NoWait)` and `ForUpdate(LockWait.SkipLocked)` (and the same on `ForNoKeyUpdate`) say what the read
+does when another transaction holds one of its rows. `NoWait` fails at once with the database's own lock error
+(PostgreSQL `55P03`, `lock_not_available`, a `PostgresException`); the transaction is then aborted and the caller rolls
+it back. `SkipLocked` leaves the locked rows out of the result, the usual shape of a work queue:
+
+```csharp
+await using var work = await UnitOfWork.BeginAsync(db);
+var next = await JobOrm.Query(db).On(work).Where(j => j.State == "ready").OrderBy(j => j.Id).Take(10)
+    .ForUpdate(LockWait.SkipLocked).ToListAsync();
+```
+
+`ForUpdate()` and `LockWait.Wait` wait as before. The capability is `RowLockWait`: Native on PostgreSQL, None on
+SQLite, which has no row locks of its own; there the call throws `CapabilityNotSupportedException` before anything runs.
+
+## Name a read: common table expressions
+
+`AsCte(name)` names a query's rows, filters and bound values as they stand; a later change to the query does not reach
+the name. Read it like a table with `db.Query(cte)`, or filter by it with `WhereIn`. The statement is one
+`WITH name AS (...) SELECT ...`; the parameters of the definition and of the reader never share a slot.
+
+```csharp
+var open = ItemOrm.Query(db).Where(i => i.Closed == null).AsCte("open_items");
+var urgent = await db.Query(open).Where(i => i.Priority > 2).OrderBy(i => i.Id).ToListAsync();
+var owners = await UserOrm.Query(db).WhereIn(u => u.Id, open, i => i.OwnerId).ToListAsync();
+```
+
+- `WhereIn(column, cte)` reads the same column from a named read of the same type; `WhereIn(column, cte, selected)`
+  reads `selected` from a named read of another type.
+- Several named reads may serve one query; two different ones of the same name are refused. A named read made from a
+  query over another named read carries its own definition.
+- Every read terminal works over a named read (rows, projections, scalar, count, sum, aggregates, `GroupBy`). Writes,
+  row locks and joined reads refuse a query that reads one (PostgreSQL would not lock rows read through `WITH`); write
+  or lock by the keys it returns. A named read belongs to its provider. A query with `Redact` cannot be named, and a
+  name may not be the name of the table it reads. An entity with a relation-loading policy reads through the policy,
+  which refuses a named read.
+- The capability is `CommonTableExpression`, Native on PostgreSQL and SQLite.
+
+## Walk a tree: ancestors and descendants
+
+A tree stored as one nullable parent column is read whole in one `WITH RECURSIVE` statement, on the database's own
+recursion. The entity needs a single `[Key]`.
+
+```csharp
+var below = await CategoryOrm.Query(db).DescendantsAsync(c => c.ParentId, rootId);
+var path = await CategoryOrm.Query(db).AncestorsAsync(c => c.ParentId, leafId, includeSelf: true);
+```
+
+- The rows come by depth (1 is the children, or the parent), then by key. `includeSelf` puts the anchor first at
+  depth 0. A missing anchor, a root's ancestors and a leaf's descendants are empty lists.
+- `Where` filters the rows returned; the walk itself follows every row. `Take`, `Skip`, an order and a row lock are
+  refused, because the read has its own order and returns the whole lineage or subtree. An entity with a
+  relation-loading policy is refused, since the read would not load its relations.
+- `maxDepth` (1000 unless given) bounds the walk. A tree deeper than that, or a cycle in the parent column, is refused
+  with an `InvalidOperationException` instead of a cut-short result.
+- `CompileAncestors` and `CompileDescendants` return the statement. The capability is `CommonTableExpression`.
+
 ## Ordering and NULL values
 
 - Every plain order term (`OrderBy`, `OrderByDescending`, `ThenBy`, `ThenByDescending`, `OrderByPredicate`,

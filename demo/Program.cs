@@ -35,6 +35,8 @@
 //   15      Tracker/     deleting a team removes its projects, items and comments through three cascading foreign keys.
 //   16      Tracker/     grouped reports: GROUP BY with HAVING and ordering by an aggregate.
 //   17      Ledger.cs    money with exact decimals: transfers between two accounts in a unit of work.
+//   17a     Hierarchy.cs a tree in one parent column: everything below a row and the path above it, one recursive
+//                        statement each, and a named read (WITH ... AS) filtered like a table.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7 and the counts and times in 18, the printed
@@ -99,6 +101,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var trash = await TrashChapter.RunAsync(db);
     var tracker = await TrackerChapters.RunAsync(db);
     var ledger = await LedgerChapter.RunAsync(db);
+    var hierarchy = await HierarchyChapter.RunAsync(db);
     var reported = report.Print(top: 3);
 
     // "demo ok" requires every value read back to be what was written, and every chapter to have passed.
@@ -109,6 +112,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && trash
         && tracker
         && ledger
+        && hierarchy
         && reported;
 }
 

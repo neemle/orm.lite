@@ -1,0 +1,184 @@
+using Neemle.OrmLite.Postgres;
+using Neemle.OrmLite.Sqlite;
+using Xunit;
+
+namespace Neemle.OrmLite.Tests.Integration;
+
+// ORML-115 on a real database: a named read composes with ordinary reads as one WITH statement, and its parameters
+// and the reader's bind to the right values (a wrong slot would return different rows, not fail).
+public abstract class CteSuite<TDatabase>(TDatabase database) where TDatabase : Database
+{
+    private OrmContext Db => database.Context;
+
+    private static long[] Ids(IEnumerable<Branch> rows) => rows.Select(b => b.Id).ToArray();
+
+    [SkippableFact]
+    public async Task A_query_over_a_cte_filters_the_named_rows()
+    {
+        database.RequireAvailable();
+        var cte = Model.Branches(Db).Where(b => b.Rank > 1).AsCte("top");
+
+        var rows = await Db.Query(cte).Where(b => b.Name != "right").OrderBy(b => b.Id).ToListAsync();
+
+        Assert.Equal(new long[] { 2L, 4, 5, 6, 11 }, Ids(rows));
+    }
+
+    [SkippableFact]
+    public async Task WhereIn_over_a_cte_joins_by_membership_with_parameters_on_both_sides()
+    {
+        database.RequireAvailable();
+        var hot = Model.Leaves(Db).Where(l => l.Label == "hot").AsCte("hot_leaves");
+
+        var rows = await Model.Branches(Db).Where(b => b.Name != "second.a").WhereIn(b => b.Id, hot, l => l.BranchId)
+            .ToListAsync();
+
+        Assert.Equal(new long[] { 2L }, Ids(rows));
+    }
+
+    [SkippableFact]
+    public async Task Two_ctes_read_by_one_statement_keep_their_parameters_apart()
+    {
+        database.RequireAvailable();
+        var ranked = Model.Branches(Db).Where(b => b.Rank >= 2).AsCte("ranked");
+        var named = Model.Branches(Db).Where(b => b.Name == "left" || b.Name == "left.a" || b.Name == "second.a")
+            .AsCte("named");
+
+        var rows = await Db.Query(ranked).Where(b => b.Rank <= 5).WhereIn(b => b.Id, named).OrderBy(b => b.Id)
+            .ToListAsync();
+
+        Assert.Equal(new long[] { 2L, 4, 11 }, Ids(rows));
+    }
+
+    [SkippableFact]
+    public async Task A_cte_over_another_cte_and_the_same_cte_twice_read_the_intended_rows()
+    {
+        database.RequireAvailable();
+        var ranked = Model.Branches(Db).Where(b => b.Rank > 1).AsCte("ranked");
+        var low = Db.Query(ranked).Where(b => b.Rank < 5).AsCte("low");
+
+        var nested = await Db.Query(low).Where(b => b.Name != "left").OrderBy(b => b.Id).ToListAsync();
+        var twice = await Db.Query(ranked).WhereIn(b => b.ParentId, ranked, b => b.Id).OrderBy(b => b.Id).ToListAsync();
+
+        Assert.Equal(new long[] { 3L, 4, 11 }, Ids(nested));
+        Assert.Equal(new long[] { 4L, 5, 6 }, Ids(twice));
+    }
+
+    [SkippableFact]
+    public async Task A_cte_inside_a_WhereIn_subquery_binds_after_the_outer_query()
+    {
+        database.RequireAvailable();
+        var hot = Model.Leaves(Db).Where(l => l.Label == "hot").AsCte("hot_leaves");
+
+        var leaves = await Model.Leaves(Db).Where(l => l.Label != "cold")
+            .WhereIn(l => l.BranchId, (Query<Branch> sub) => sub.Where(b => b.Rank == 2).WhereIn(b => b.Id, hot, l => l.BranchId),
+                b => b.Id)
+            .OrderBy(l => l.Id).ToListAsync();
+
+        Assert.Equal(new long[] { 1L, 3 }, leaves.Select(l => l.Id));
+    }
+
+    [SkippableFact]
+    public async Task An_array_parameter_inside_a_cte_binds_its_own_values()
+    {
+        database.RequireAvailable();
+        long[] picked = [4, 5, 6];
+        var cte = Model.Branches(Db).Where(b => Neemle.OrmLite.Db.AnyOf(b.Id, picked)).AsCte("picked");
+
+        long?[] parents = [2, 4];
+        var rows = await Model.Branches(Db).Where(b => Neemle.OrmLite.Db.AnyOf(b.ParentId, parents)).WhereIn(b => b.Id, cte)
+            .OrderBy(b => b.Id).ToListAsync();
+
+        Assert.Equal(new long[] { 4L, 5, 6 }, Ids(rows));
+    }
+
+    [SkippableFact]
+    public async Task Every_read_terminal_runs_over_the_cte()
+    {
+        database.RequireAvailable();
+        var cte = Model.Branches(Db).Where(b => b.Rank >= 4).AsCte("deep");
+
+        Assert.Equal(3, await Db.Query(cte).CountAsync());
+        Assert.True(await Db.Query(cte).AnyAsync());
+        Assert.False(await Db.Query(cte).Where(b => b.Rank > 100).AnyAsync());
+        Assert.Equal(15, await Db.Query(cte).SumAsync(b => b.Rank));
+        Assert.Equal(3L, Convert.ToInt64((await Db.Query(cte).AggregateCount().AggregatesAsync())[0]));
+        Assert.Equal(new[] { "left.a", "left.a.x", "left.b" },
+            (await Db.Query(cte).OrderBy(b => b.Name).ProjectAsync([b => b.Name], r => r.GetString(0))).ToArray());
+        Assert.Equal("left.a.x", await Db.Query(cte).Where(b => b.Id == 6).ScalarAsync<string>(b => b.Name));
+        Assert.Equal(5L, (await Db.Query(cte).Where(b => b.Id == 5).FirstOrDefaultAsync())!.Id);
+        var grouping = Db.Query(cte).GroupBy(b => b.ParentId);
+        var count = grouping.Count();
+        var groups = await grouping.OrderByKey().ToListAsync();
+        Assert.Equal(new[] { (2L, 2L), (4L, 1L) }, groups.Select(g => (g.Key!.Value, g.Get(count))).ToArray());
+    }
+
+    [SkippableFact]
+    public async Task A_write_over_a_cte_is_refused_and_changes_nothing()
+    {
+        database.RequireAvailable();
+        var cte = Model.Branches(Db).Where(b => b.Rank > 1).AsCte("top");
+
+        var errors = new[]
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Db.Query(cte).Where(b => b.Id == 2).DeleteAsync()),
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Model.Branches(Db).WhereIn(b => b.Id, cte).Set(b => b.Name, "gone").UpdateAsync()),
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Db.Query(cte).InsertManyAsync([new Row<Branch>().With(b => b.Id, 99L)])),
+        };
+
+        Assert.All(errors, e => Assert.Contains("only reads", e.Message));
+
+        Assert.Equal(Model.Forest.Length, await Model.Branches(Db).CountAsync());
+        Assert.Equal(0, await Model.Branches(Db).Where(b => b.Name == "absent").Set(b => b.Name, "gone").UpdateAsync());
+    }
+
+    [SkippableFact]
+    public async Task Locks_masks_and_table_names_that_a_cte_cannot_honour_are_refused()
+    {
+        database.RequireAvailable();
+        var cte = Model.Branches(Db).AsCte("everything");
+
+        var locks = new[]
+        {
+            Assert.Throws<InvalidOperationException>(() => Db.Query(cte).ForUpdate()),
+            Assert.Throws<InvalidOperationException>(() => Db.Query(cte).ForUpdate(LockWait.Wait)),
+            Assert.Throws<InvalidOperationException>(() => Db.Query(cte).ForNoKeyUpdate()),
+            Assert.Throws<InvalidOperationException>(() => Db.Query(cte).ForNoKeyUpdate(LockWait.Wait)),
+        };
+        Assert.All(locks, e => Assert.Contains("takes no row lock", e.Message));
+        Assert.Contains("would hide the table it reads",
+            Assert.Throws<ArgumentException>(() => Model.Branches(Db).AsCte("BRANCHES")).Message);
+        Assert.Contains("cannot be named",
+            Assert.Throws<InvalidOperationException>(() => Model.Branches(Db).Redact(b => b.Name).AsCte("masked")).Message);
+        Assert.Equal(new long[] { 3 }, (await Model.Branches(Db).Where(b => b.Id == 3).WhereIn(b => b.Id, cte).ForUpdate()
+            .ToListAsync()).Select(b => b.Id));
+    }
+
+    [SkippableFact]
+    public void Mismatched_names_providers_and_joins_are_refused_before_any_statement()
+    {
+        database.RequireAvailable();
+        var other = new OrmContext(Db.DataSource,
+            Db.Provider.Id == "sqlite" ? PostgresProvider.Instance : SqliteProvider.Instance);
+        var foreign = Model.Branches(other).AsCte("top");
+        var first = Model.Branches(Db).Where(b => b.Rank > 1).AsCte("same");
+        var second = Model.Branches(Db).Where(b => b.Rank > 2).AsCte("same");
+
+        Assert.Contains("cannot be read by a",
+            Assert.Throws<InvalidOperationException>(() => Db.Query(foreign)).Message);
+        Assert.Contains("two different common table expressions are named same",
+            Assert.Throws<InvalidOperationException>(() => Db.Query(first).WhereIn(b => b.Id, second)).Message);
+        Assert.Equal(JoinError.UnsupportedSource,
+            Assert.Throws<JoinReadException>(() => Db.Query(first).AsJoinSource("t")).Error);
+        Assert.Equal(JoinError.UnsupportedSource,
+            Assert.Throws<JoinReadException>(() => Model.Branches(Db).WhereIn(b => b.Id, first).AsJoinSource("t")).Error);
+        Assert.Equal(JoinError.UnknownSource,
+            Assert.Throws<JoinReadException>(() => Model.Branches(Db).AsJoinSource("t")).Error);
+    }
+}
+
+public sealed class SqliteCteTests(SqliteDatabase database) : CteSuite<SqliteDatabase>(database), IClassFixture<SqliteDatabase>;
+
+public sealed class PostgresCteTests(PostgresDatabase database)
+    : CteSuite<PostgresDatabase>(database), IClassFixture<PostgresDatabase>;

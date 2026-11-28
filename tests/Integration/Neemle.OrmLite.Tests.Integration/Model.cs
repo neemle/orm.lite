@@ -1,0 +1,79 @@
+using System.Data.Common;
+using Neemle.OrmLite.Nodes;
+
+namespace Neemle.OrmLite.Tests.Integration;
+
+public sealed record Branch(long Id, long? ParentId, string Name, int Rank);
+
+public sealed record Leaf(long Id, long BranchId, string Label);
+
+// Registered by table and columns only: no descriptor, so no key to walk a hierarchy by.
+public sealed record Loose(long Id, long? ParentId);
+
+// A descriptor with no [Key] column.
+public sealed record Keyless(long Id, long? ParentId);
+
+internal static class Model
+{
+    static Model()
+    {
+        OrmMeta.Register<Branch>(EntityDescriptor.Of(typeof(Branch).FullName!, "branches", true)
+            .Property("Id", "id", ColumnType.Int64, false, true)
+            .Property("ParentId", "parent_id", ColumnType.Int64, true, false)
+            .Property("Name", "name", ColumnType.Text, false, false)
+            .Property("Rank", "rank", ColumnType.Int32, false, false));
+        OrmMeta.Register<Leaf>(EntityDescriptor.Of(typeof(Leaf).FullName!, "leaves", true)
+            .Property("Id", "id", ColumnType.Int64, false, true)
+            .Property("BranchId", "branch_id", ColumnType.Int64, false, false)
+            .Property("Label", "label", ColumnType.Text, false, false));
+        OrmMeta.Register<Loose>("loose", p => p == "ParentId" ? "parent_id" : p.ToLowerInvariant(), ["id", "parent_id"]);
+        OrmMeta.Register<Keyless>(EntityDescriptor.Of(typeof(Keyless).FullName!, "keyless", true)
+            .Property("Id", "id", ColumnType.Int64, false, false)
+            .Property("ParentId", "parent_id", ColumnType.Int64, true, false));
+    }
+
+    internal static Query<Branch> Branches(OrmContext db) => new(db, MapBranch);
+
+    internal static Query<Leaf> Leaves(OrmContext db) => new(db, MapLeaf);
+
+    internal static Query<Loose> Looses(OrmContext db) => new(db, _ => throw new NotSupportedException());
+
+    internal static Query<Keyless> Keylesses(OrmContext db) => new(db, _ => throw new NotSupportedException());
+
+    internal static Branch MapBranch(DbDataReader r)
+    {
+        var parent = r.GetOrdinal("parent_id");
+        return new(Convert.ToInt64(r.GetValue(r.GetOrdinal("id"))),
+            r.IsDBNull(parent) ? null : Convert.ToInt64(r.GetValue(parent)),
+            r.GetString(r.GetOrdinal("name")),
+            Convert.ToInt32(r.GetValue(r.GetOrdinal("rank"))));
+    }
+
+    internal static Leaf MapLeaf(DbDataReader r) =>
+        new(Convert.ToInt64(r.GetValue(r.GetOrdinal("id"))), Convert.ToInt64(r.GetValue(r.GetOrdinal("branch_id"))),
+            r.GetString(r.GetOrdinal("label")));
+
+    // Two trees and a two-row cycle:
+    //   1 root ── 2 ── 4 ── 6
+    //          │     └ 5
+    //          └ 3
+    //   10 second root ── 11
+    //   20 ⇄ 21 (each the other's parent)
+    internal static readonly Branch[] Forest =
+    [
+        new(1, null, "root", 1), new(2, 1, "left", 2), new(3, 1, "right", 3), new(4, 2, "left.a", 4),
+        new(5, 2, "left.b", 5), new(6, 4, "left.a.x", 6), new(10, null, "second", 1), new(11, 10, "second.a", 2),
+        new(20, 21, "loop.a", 1), new(21, 20, "loop.b", 1),
+    ];
+
+    internal static readonly Leaf[] Leaves3 = [new(1, 2, "hot"), new(2, 3, "cold"), new(3, 11, "hot")];
+
+    internal static async Task SeedAsync(OrmContext db)
+    {
+        await Branches(db).InsertManyAsync(Forest.Select(b => new Row<Branch>()
+            .With(x => x.Id, b.Id).With(x => x.ParentId, b.ParentId).With(x => x.Name, b.Name).With(x => x.Rank, b.Rank))
+            .ToList());
+        await Leaves(db).InsertManyAsync(Leaves3.Select(l => new Row<Leaf>()
+            .With(x => x.Id, l.Id).With(x => x.BranchId, l.BranchId).With(x => x.Label, l.Label)).ToList());
+    }
+}

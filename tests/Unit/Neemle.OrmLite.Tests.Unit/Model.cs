@@ -1,0 +1,81 @@
+using System.Data.Common;
+using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Postgres;
+using Neemle.OrmLite.Sqlite;
+using Neemle.OrmLite.Tests.Unit.Doubles;
+
+namespace Neemle.OrmLite.Tests.Unit;
+
+// A tree row: a key, a nullable parent key in the same table, a name and a rank.
+public sealed record Branch(long Id, long? ParentId, string Name, int Rank);
+
+// Rows that point at branches, to read a WhereIn over a common table expression of another type.
+public sealed record Leaf(long Id, long BranchId, string Label);
+
+// Registered by table and columns only, with no descriptor: there is no key to walk a hierarchy by.
+public sealed record Loose(long Id, long? ParentId);
+
+// A descriptor with no [Key] column.
+public sealed record Keyless(long Id, long? ParentId);
+
+internal static class Model
+{
+    static Model()
+    {
+        OrmMeta.Register<Branch>(EntityDescriptor.Of(typeof(Branch).FullName!, "branches", true)
+            .Property("Id", "id", ColumnType.Int64, false, true)
+            .Property("ParentId", "parent_id", ColumnType.Int64, true, false)
+            .Property("Name", "name", ColumnType.Text, false, false)
+            .Property("Rank", "rank", ColumnType.Int32, false, false));
+        OrmMeta.Register<Leaf>(EntityDescriptor.Of(typeof(Leaf).FullName!, "leaves", true)
+            .Property("Id", "id", ColumnType.Int64, false, true)
+            .Property("BranchId", "branch_id", ColumnType.Int64, false, false)
+            .Property("Label", "label", ColumnType.Text, false, false));
+        OrmMeta.Register<Loose>("loose", Snake, ["id", "parent_id"]);
+        OrmMeta.Register<Keyless>(EntityDescriptor.Of(typeof(Keyless).FullName!, "keyless", true)
+            .Property("Id", "id", ColumnType.Int64, false, false)
+            .Property("ParentId", "parent_id", ColumnType.Int64, true, false));
+    }
+
+    private static string Snake(string property) => property == "ParentId" ? "parent_id" : property.ToLowerInvariant();
+
+    internal static OrmContext Pg(DbDataSource? source = null) =>
+        new(source ?? new ScriptedDataSource(), PostgresProvider.Instance);
+
+    internal static OrmContext Lite(DbDataSource? source = null) =>
+        new(source ?? new ScriptedDataSource(), SqliteProvider.Instance);
+
+    internal static Query<Branch> Branches(OrmContext db) => new(db, MapBranch);
+
+    internal static Query<Leaf> Leaves(OrmContext db) => new(db, MapLeaf);
+
+    internal static Query<Loose> Looses(OrmContext db) => new(db, _ => throw new NotSupportedException());
+
+    internal static Query<Keyless> Keylesses(OrmContext db) => new(db, _ => throw new NotSupportedException());
+
+    internal static Branch MapBranch(DbDataReader r)
+    {
+        var parent = r.GetOrdinal("parent_id");
+        return new(Convert.ToInt64(r.GetValue(r.GetOrdinal("id"))),
+            r.IsDBNull(parent) ? null : Convert.ToInt64(r.GetValue(parent)),
+            r.GetString(r.GetOrdinal("name")),
+            Convert.ToInt32(r.GetValue(r.GetOrdinal("rank"))));
+    }
+
+    internal static Leaf MapLeaf(DbDataReader r) =>
+        new(r.GetInt64(r.GetOrdinal("id")), r.GetInt64(r.GetOrdinal("branch_id")), r.GetString(r.GetOrdinal("label")));
+
+    // The rows a hierarchy read answers with: the branch columns and the depth of each row.
+    internal static System.Data.DataTable Walk(params (long Id, long? Parent, string Name, long Depth)[] rows)
+    {
+        var table = new System.Data.DataTable();
+        table.Columns.Add("id", typeof(long));
+        table.Columns.Add("parent_id", typeof(long));
+        table.Columns.Add("name", typeof(string));
+        table.Columns.Add("rank", typeof(int));
+        table.Columns.Add("orm_depth", typeof(long));
+        foreach (var (id, parent, name, depth) in rows)
+            table.Rows.Add(id, parent is null ? DBNull.Value : parent.Value, name, 0, depth);
+        return table;
+    }
+}

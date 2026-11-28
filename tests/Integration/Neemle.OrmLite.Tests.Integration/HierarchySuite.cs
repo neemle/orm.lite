@@ -1,0 +1,149 @@
+using Xunit;
+
+namespace Neemle.OrmLite.Tests.Integration;
+
+// ORML-124 on a real database: the recursive read returns exactly the lineage or the subtree of the anchor, ordered
+// by depth then key, never a row of a sibling branch or of another tree, and refuses a cycle at the depth bound.
+public abstract class HierarchySuite<TDatabase>(TDatabase database) where TDatabase : Database
+{
+    private OrmContext Db => database.Context;
+
+    private Query<Branch> Branches => Model.Branches(Db);
+
+    private static long[] Ids(IEnumerable<Branch> rows) => rows.Select(b => b.Id).ToArray();
+
+    [SkippableFact]
+    public async Task Descendants_of_a_root_come_level_by_level_then_by_key()
+    {
+        database.RequireAvailable();
+
+        Assert.Equal(new long[] { 2L, 3, 4, 5, 6 }, Ids(await Branches.DescendantsAsync(b => b.ParentId, 1L)));
+        Assert.Equal(new long[] { 1L, 2, 3, 4, 5, 6 }, Ids(await Branches.DescendantsAsync(b => b.ParentId, 1L, includeSelf: true)));
+        Assert.Equal(new long[] { 4L, 5, 6 }, Ids(await Branches.DescendantsAsync(b => b.ParentId, 2L)));
+        Assert.Equal(new long[] { 11L }, Ids(await Branches.DescendantsAsync(b => b.ParentId, 10L)));
+    }
+
+    [SkippableFact]
+    public async Task Ancestors_of_a_leaf_run_nearest_first_to_the_root()
+    {
+        database.RequireAvailable();
+
+        Assert.Equal(new long[] { 4L, 2, 1 }, Ids(await Branches.AncestorsAsync(b => b.ParentId, 6L)));
+        Assert.Equal(new long[] { 6L, 4, 2, 1 }, Ids(await Branches.AncestorsAsync(b => b.ParentId, 6L, includeSelf: true)));
+        Assert.Equal(new long[] { 1L }, Ids(await Branches.AncestorsAsync(b => b.ParentId, 3L)));
+        Assert.Equal(new long[] { 10L }, Ids(await Branches.AncestorsAsync(b => b.ParentId, 11L)));
+    }
+
+    [SkippableFact]
+    public async Task A_root_a_leaf_and_a_missing_anchor_have_nothing_on_the_far_side()
+    {
+        database.RequireAvailable();
+
+        Assert.Empty(await Branches.AncestorsAsync(b => b.ParentId, 1L));
+        Assert.Empty(await Branches.DescendantsAsync(b => b.ParentId, 6L));
+        Assert.Empty(await Branches.DescendantsAsync(b => b.ParentId, 999L));
+        Assert.Empty(await Branches.AncestorsAsync(b => b.ParentId, 999L, includeSelf: true));
+    }
+
+    [SkippableFact]
+    public async Task Where_filters_the_rows_returned_but_not_the_walk()
+    {
+        database.RequireAvailable();
+
+        Assert.Equal(new long[] { 4L, 5, 6 }, Ids(await Branches.Where(b => b.Rank >= 4).DescendantsAsync(b => b.ParentId, 1L)));
+        Assert.Equal(new long[] { 1L }, Ids(await Branches.Where(b => b.Name == "root").AncestorsAsync(b => b.ParentId, 6L)));
+    }
+
+    [SkippableFact]
+    public async Task A_correlated_filter_keeps_its_meaning()
+    {
+        database.RequireAvailable();
+
+        Assert.Equal(new long[] { 2, 3 },
+            Ids(await Branches.WhereExists<Leaf>((b, l) => l.BranchId == b.Id).DescendantsAsync(b => b.ParentId, 1L)));
+    }
+
+    [SkippableFact]
+    public async Task A_type_with_a_relation_loading_policy_is_refused()
+    {
+        database.RequireAvailable();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Governance.Query(Db).AncestorsAsync(g => g.ParentId, 1L));
+
+        Assert.Contains("without the relation-loading policy registered for Governed", error.Message);
+    }
+
+    [SkippableFact]
+    public async Task A_cycle_or_a_hierarchy_deeper_than_the_bound_is_refused()
+    {
+        database.RequireAvailable();
+
+        var down = await Assert.ThrowsAsync<InvalidOperationException>(() => Branches.DescendantsAsync(b => b.ParentId, 20L));
+        var up = await Assert.ThrowsAsync<InvalidOperationException>(() => Branches.AncestorsAsync(b => b.ParentId, 21L, maxDepth: 10));
+        var deep = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Branches.DescendantsAsync(b => b.ParentId, 1L, maxDepth: 2));
+
+        Assert.Contains("descendants of the row read from branches go deeper than 1000 levels", down.Message);
+        Assert.Contains("ancestors of the row read from branches go deeper than 10 levels", up.Message);
+        Assert.Contains("deeper than 2 levels", deep.Message);
+        Assert.Equal(new long[] { 2L, 3, 4, 5, 6 }, Ids(await Branches.DescendantsAsync(b => b.ParentId, 1L, maxDepth: 3)));
+    }
+
+    [SkippableFact]
+    public async Task A_hierarchy_over_a_cte_walks_only_the_named_rows()
+    {
+        database.RequireAvailable();
+        var cte = Branches.Where(b => b.Rank <= 4).AsCte("shallow");
+
+        Assert.Equal(new long[] { 2L, 3, 4 }, Ids(await Db.Query(cte).DescendantsAsync(b => b.ParentId, 1L)));
+    }
+
+    [SkippableFact]
+    public async Task The_compiled_statement_is_the_one_that_runs()
+    {
+        database.RequireAvailable();
+        var compiled = Branches.CompileAncestors(b => b.ParentId, 6L);
+        var walked = Branches.CompileDescendants(b => b.ParentId, 2L, includeSelf: true);
+
+        Assert.Equal(new long[] { 4L, 2, 1 }, await RawIdsAsync(compiled));
+        Assert.Equal(new long[] { 2L, 4, 5, 6 }, await RawIdsAsync(walked));
+    }
+
+    private async Task<long[]> RawIdsAsync(Statement statement)
+    {
+        await using var connection = await Db.DataSource.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = statement.Text;
+        foreach (var p in statement.Parameters) command.AddParam(p.Name, p.Value);
+        await using var reader = await command.ExecuteReaderAsync();
+        var ids = new List<long>();
+        while (await reader.ReadAsync()) ids.Add(Convert.ToInt64(reader.GetValue(reader.GetOrdinal("id"))));
+        return [.. ids];
+    }
+
+    [SkippableFact]
+    public async Task Paging_locks_and_types_without_a_key_are_refused_before_any_statement()
+    {
+        database.RequireAvailable();
+
+        var paged = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Branches.Take(2).DescendantsAsync(b => b.ParentId, 1L));
+        var locked = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Branches.ForUpdate().AncestorsAsync(b => b.ParentId, 6L));
+        Assert.Contains("Loose has no single [Key] column", (await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Model.Looses(Db).DescendantsAsync(l => l.ParentId, 1L))).Message);
+        Assert.Contains("Keyless has no single [Key] column", (await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Model.Keylesses(Db).AncestorsAsync(k => k.ParentId, 1L))).Message);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Branches.DescendantsAsync(b => b.ParentId, 1L, maxDepth: 0));
+
+        Assert.Contains("a hierarchy read returns the whole lineage or subtree", paged.Message);
+        Assert.Contains("a hierarchy read takes no row lock", locked.Message);
+    }
+}
+
+public sealed class SqliteHierarchyTests(SqliteDatabase database)
+    : HierarchySuite<SqliteDatabase>(database), IClassFixture<SqliteDatabase>;
+
+public sealed class PostgresHierarchyTests(PostgresDatabase database)
+    : HierarchySuite<PostgresDatabase>(database), IClassFixture<PostgresDatabase>;

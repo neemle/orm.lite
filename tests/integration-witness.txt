@@ -1,0 +1,9 @@
+# Classes of tests/Integration/Neemle.OrmLite.Tests.Integration that must have a Passed result in the Integration step of
+# the CI test job, one per line: <class> TAB <reason>. The PostgreSQL classes are why the step needs the server.
+# Written by hand from the test source, never captured from a run.
+Neemle.OrmLite.Tests.Integration.SqliteCteTests	common table expressions read the intended rows on SQLite
+Neemle.OrmLite.Tests.Integration.PostgresCteTests	common table expressions read the intended rows on PostgreSQL
+Neemle.OrmLite.Tests.Integration.SqliteHierarchyTests	ancestors and descendants on SQLite
+Neemle.OrmLite.Tests.Integration.PostgresHierarchyTests	ancestors and descendants on PostgreSQL
+Neemle.OrmLite.Tests.Integration.SqliteLockWaitTests	SQLite refuses NOWAIT and SKIP LOCKED by name
+Neemle.OrmLite.Tests.Integration.PostgresLockWaitTests	NOWAIT and SKIP LOCKED under two-connection row contention on PostgreSQL

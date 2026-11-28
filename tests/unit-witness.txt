@@ -1,0 +1,5 @@
+# Classes of tests/Unit/Neemle.OrmLite.Tests.Unit that must have a Passed result in the Unit step of the CI test job,
+# one per line: <class> TAB <reason>. Written by hand from the test source, never captured from a run.
+Neemle.OrmLite.Tests.Unit.CteRenderingTests	common table expressions render as one WITH statement with distinct parameter slots
+Neemle.OrmLite.Tests.Unit.HierarchyRenderingTests	ancestors and descendants render as one WITH RECURSIVE statement and refuse past the depth bound
+Neemle.OrmLite.Tests.Unit.LockWaitRenderingTests	NOWAIT and SKIP LOCKED render on PostgreSQL and are refused on SQLite

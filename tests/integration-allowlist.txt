@@ -1,0 +1,2 @@
+# Tests of the Integration tier that are skipped ON PURPOSE, one per line: <class>.<test method> TAB <reason>.
+# Empty: none of them may skip. The CI test job starts PostgreSQL, so a skipped PostgreSQL test is a fault in the rails.

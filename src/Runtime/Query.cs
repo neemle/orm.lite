@@ -35,12 +35,18 @@ namespace Neemle.OrmLite;
         private readonly RowLockClauses _locks;
         private readonly AggregateClauses _aggregates;
         private readonly List<Node> _projection = new List<Node>();
+        private readonly bool _overCte;
 
-        public Query(OrmContext db, Func<DbDataReader, T> map)
+        public Query(OrmContext db, Func<DbDataReader, T> map) : this(db, map, null)
+        {
+        }
+
+        private Query(OrmContext db, Func<DbDataReader, T> map, string? cte)
         {
             var meta = OrmMeta.Get(typeof(T));
-            _db = db; _table = meta.Table; _map = map; _col = meta.Col;
+            _db = db; _table = cte ?? meta.Table; _map = map; _col = meta.Col;
             _live = OrmMeta.TryGetSoftDelete(typeof(T), out _softDelete);
+            _overCte = cte is not null;
             _state = new RenderState(db.Provider, _table, _col, _params);
             _exec = new StatementExecutor(db.DataSource, _state);
             _select = new SelectClauses(_table);
@@ -53,6 +59,31 @@ namespace Neemle.OrmLite;
             _rows = new RowWrites<T>(_translator, _writes);
             _locks = new RowLockClauses(_state, _select);
             _aggregates = new AggregateClauses(_state, _translator);
+        }
+
+        // A query over the rows of a named read. The read already applied its own live filter (or IncludingDeleted),
+        // so this query adds none of its own.
+        internal static Query<T> Over(OrmContext db, Cte<T> cte, bool attach)
+        {
+            var query = new Query<T>(db, cte.Map, cte.Name) { _live = false };
+            if (attach) query._select.Tables.Attach(cte, query._state);
+            return query;
+        }
+
+        // Names this query's rows, filters and bound values as they stand now.
+        [RequiresCapability(Capability.CommonTableExpression)]
+        public Cte<T> AsCte(string name)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+            if (string.Equals(name, _table, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException(
+                    $"a common table expression named {name} would hide the table it reads; give it another name.",
+                    nameof(name));
+            if (_state.Redactions.Count != 0)
+                throw new InvalidOperationException(
+                    "a query with Redact or RedactWhen cannot be named: a read of the name would not know which "
+                    + "columns were hidden. Name the query without the mask and redact the query that reads it.");
+            return new Cte<T>(name, BuildSelect(), _params.ToList(), _state.ParamBase, _map, _db.Provider);
         }
 
         public Query<T> IncludingDeleted()
@@ -207,7 +238,18 @@ namespace Neemle.OrmLite;
         [RequiresCapability(Capability.RowLock)]
         public Query<T> ForUpdate()
         {
-            _locks.ForUpdate();
+            RefuseCteLock();
+            _locks.ForUpdate(LockWait.Wait);
+            return this;
+        }
+
+        // FOR UPDATE NOWAIT (the database's lock error at once) or FOR UPDATE SKIP LOCKED (the rows nobody holds).
+        [RequiresCapability(Capability.RowLock)]
+        [RequiresCapability(Capability.RowLockWait)]
+        public Query<T> ForUpdate(LockWait wait)
+        {
+            RefuseCteLock();
+            _locks.ForUpdate(wait);
             return this;
         }
 
@@ -215,8 +257,29 @@ namespace Neemle.OrmLite;
         [RequiresCapability(Capability.KeyPreservingRowLock)]
         public Query<T> ForNoKeyUpdate()
         {
-            _locks.ForNoKeyUpdate();
+            RefuseCteLock();
+            _locks.ForNoKeyUpdate(LockWait.Wait);
             return this;
+        }
+
+        [RequiresCapability(Capability.RowLock)]
+        [RequiresCapability(Capability.KeyPreservingRowLock)]
+        [RequiresCapability(Capability.RowLockWait)]
+        public Query<T> ForNoKeyUpdate(LockWait wait)
+        {
+            RefuseCteLock();
+            _locks.ForNoKeyUpdate(wait);
+            return this;
+        }
+
+        // A row lock on a read of a common table expression locks nothing (PostgreSQL leaves the rows a WITH query
+        // read unlocked), so the read that needs the lock is refused instead of served unlocked.
+        private void RefuseCteLock()
+        {
+            if (_overCte)
+                throw new InvalidOperationException(
+                    "a read of a common table expression takes no row lock; lock the rows by their keys in a query "
+                    + "over the table. Nothing was executed.");
         }
 
         public Query<T> OrderByPredicate(Expression<Func<T, bool>> selector)
@@ -334,7 +397,8 @@ namespace Neemle.OrmLite;
 
         private async Task<long> CountRowsAsync()
         {
-            var tree = new Select([new Call(Fn.Count, [new Star()])], new TableRef(_table), WhereNode());
+            var tree = new Select([new Call(Fn.Count, [new Star()])], new TableRef(_table), WhereNode(),
+                With: _select.Tables.With);
             return (long)(await _exec.ScalarAsync(CompileTree(tree)) ?? 0L);
         }
 
@@ -343,7 +407,8 @@ namespace Neemle.OrmLite;
             LongSum.Require(column.Body);
             RefuseClauses("SumAsync", ClauseRule.Aggregate);
             var sum = new Call(Fn.Sum, [_translator.ColumnOf(column.Body)]);
-            var tree = new Select([new Call(Fn.Coalesce, [sum, new IntLit(0)])], new TableRef(_table), WhereNode());
+            var tree = new Select([new Call(Fn.Coalesce, [sum, new IntLit(0)])], new TableRef(_table), WhereNode(),
+                With: _select.Tables.With);
             return System.Convert.ToInt64(await _exec.ScalarAsync(CompileTree(tree)) ?? 0L);
         }
 
@@ -400,7 +465,7 @@ namespace Neemle.OrmLite;
             if (_aggregates.Count == 0)
                 throw new InvalidOperationException("AggregatesAsync needs at least one aggregate term.");
             RefuseClauses("AggregatesAsync", ClauseRule.Aggregate);
-            return new Select(_aggregates.Terms, new TableRef(_table), WhereNode());
+            return new Select(_aggregates.Terms, new TableRef(_table), WhereNode(), With: _select.Tables.With);
         }
 
         public async Task<object?[]> AggregatesAsync() =>
@@ -426,7 +491,64 @@ namespace Neemle.OrmLite;
         {
             RefuseClauses("GroupBy", ClauseRule.Grouping);
             return new(_translator, _state, _exec, _db.Provider, _table, () => WhereNode(),
-                () => RefuseClauses("GroupBy", ClauseRule.Grouping));
+                () => RefuseClauses("GroupBy", ClauseRule.Grouping), () => _select.Tables.With);
+        }
+
+        // The rows above the anchor row: its parent, that row's parent, and so on to the root, nearest first. Where
+        // filters the rows returned; the walk itself follows the parent column through every row. A row with no
+        // parent ends the walk; a hierarchy deeper than maxDepth, or a cycle, is refused.
+        [RequiresCapability(Capability.CommonTableExpression)]
+        public async Task<List<T>> AncestorsAsync(Expression<Func<T, object?>> parentKey, object anchorKey,
+            bool includeSelf = false, int maxDepth = HierarchyStatement.DefaultMaxDepth) =>
+            await HierarchyAsync(Hierarchy("AncestorsAsync", parentKey, true, includeSelf, maxDepth), anchorKey);
+
+        // The rows below the anchor row, level by level: depth 1 is its children, then their children; within a
+        // level by key.
+        [RequiresCapability(Capability.CommonTableExpression)]
+        public async Task<List<T>> DescendantsAsync(Expression<Func<T, object?>> parentKey, object anchorKey,
+            bool includeSelf = false, int maxDepth = HierarchyStatement.DefaultMaxDepth) =>
+            await HierarchyAsync(Hierarchy("DescendantsAsync", parentKey, false, includeSelf, maxDepth), anchorKey);
+
+        public Statement CompileAncestors(Expression<Func<T, object?>> parentKey, object anchorKey,
+            bool includeSelf = false, int maxDepth = HierarchyStatement.DefaultMaxDepth) =>
+            CompileHierarchy(Hierarchy("AncestorsAsync", parentKey, true, includeSelf, maxDepth), anchorKey);
+
+        public Statement CompileDescendants(Expression<Func<T, object?>> parentKey, object anchorKey,
+            bool includeSelf = false, int maxDepth = HierarchyStatement.DefaultMaxDepth) =>
+            CompileHierarchy(Hierarchy("DescendantsAsync", parentKey, false, includeSelf, maxDepth), anchorKey);
+
+        private HierarchyStatement.Shape Hierarchy(
+            string operation, Expression<Func<T, object?>> parentKey, bool ancestors, bool includeSelf, int maxDepth)
+        {
+            ArgumentNullException.ThrowIfNull(parentKey);
+            ArgumentOutOfRangeException.ThrowIfLessThan(maxDepth, 1);
+            RefuseClauses(operation, ClauseRule.Hierarchy);
+            var key = OrmMeta.ReadDescriptor(typeof(T))?.SoleKey
+                ?? throw new InvalidOperationException(
+                    $"{operation} walks {typeof(T).Name} by its key, and {typeof(T).Name} has no single [Key] column.");
+            if (PolicyReadHooks<T>.Rows is not null)
+                throw new InvalidOperationException(
+                    $"{operation} reads rows without the relation-loading policy registered for {typeof(T).Name}; "
+                    + "read the keys with it and load the rows through ToListAsync. Nothing was executed.");
+            return new(_table, key.Column, _translator.ColumnNameOf(parentKey.Body), ancestors, includeSelf, maxDepth);
+        }
+
+        private Statement CompileHierarchy(HierarchyStatement.Shape shape, object anchorKey)
+        {
+            ArgumentNullException.ThrowIfNull(anchorKey);
+            var anchor = new Param(_state.ParamBase + _params.Count, anchorKey);
+            var tree = HierarchyStatement.Build(
+                shape, anchor, SelectedColumns(), WhereNode()?.Terms ?? NodeList.Empty, _select.Tables.Tables);
+            return CompileTree(tree);
+        }
+
+        private async Task<List<T>> HierarchyAsync(HierarchyStatement.Shape shape, object anchorKey)
+        {
+            var map = OneToOneReadMap.Wrap(_map, _state.Redactions.Count != 0);
+            var rows = await _exec.RowsAsync(CompileHierarchy(shape, anchorKey),
+                r => (map(r), Convert.ToInt64(r.GetValue(r.GetOrdinal(HierarchyStatement.Depth)),
+                    System.Globalization.CultureInfo.InvariantCulture)));
+            return HierarchyStatement.Checked(rows, shape);
         }
 
         public Query<T> WhereIn<TOther>(
@@ -447,6 +569,23 @@ namespace Neemle.OrmLite;
             _params.AddRange(sub._params);
             return this;
         }
+
+        // column IN (SELECT selected FROM cte), with WITH cte AS (...) in front of the statement.
+        [RequiresCapability(Capability.CommonTableExpression)]
+        public Query<T> WhereIn<TOther>(
+            Expression<Func<T, object?>> column, Cte<TOther> cte, Expression<Func<TOther, object?>> selected)
+        {
+            ArgumentNullException.ThrowIfNull(cte);
+            var query = Query<TOther>.Over(_db, cte, attach: false).BuildProject(new[] { selected });
+            var target = _translator.PlainColumnOf(column.Body);
+            _select.Tables.Attach(cte, _state);
+            _where.Add(new InSubquery(target, query));
+            return this;
+        }
+
+        // column IN (SELECT column FROM cte): the same column on both sides.
+        [RequiresCapability(Capability.CommonTableExpression)]
+        public Query<T> WhereIn(Expression<Func<T, object?>> column, Cte<T> cte) => WhereIn(column, cte, column);
 
         public Statement CompileInsertMany(IReadOnlyList<Row<T>> rows) =>
             CompileWrite(_rows.InsertMany(rows).Tree);
@@ -577,9 +716,25 @@ namespace Neemle.OrmLite;
         public async Task<int> RestoreAsync(IReadOnlyCollection<Guid> ids, Guid? tenantId) =>
             await _exec.NonQueryAsync(CompileRestore(ids, tenantId));
 
-        private Statement CompileWrite(Node tree) => _compiler.Write(tree);
+        private Statement CompileWrite(Node tree)
+        {
+            RefuseCteWrite();
+            return _compiler.Write(tree);
+        }
 
-        private Statement CompileQueryWrite(string operation, Node tree) => _compiler.QueryWrite(operation, tree);
+        private Statement CompileQueryWrite(string operation, Node tree)
+        {
+            RefuseCteWrite();
+            return _compiler.QueryWrite(operation, tree);
+        }
+
+        private void RefuseCteWrite()
+        {
+            if (_overCte || _select.Tables.Count != 0)
+                throw new InvalidOperationException(
+                    "a query that reads a common table expression only reads; write by the keys it returns. "
+                    + "Nothing was executed.");
+        }
 
         private void RefuseClauses(string operation, ClauseRule rule) => ClauseGuard.Require(_select, operation, rule);
 
@@ -620,8 +775,11 @@ namespace Neemle.OrmLite;
             return new ViewDefinition(OrmMeta.Get(typeof(TView)).Table, projection.Build());
         }
 
-        internal JoinInput JoinSnapshot() =>
-            JoinInput.Of(GraphSnapshot, _state, StreamBorrowed, _aggregates.Count, _live);
+        internal JoinInput JoinSnapshot()
+        {
+            if (_overCte || _select.Tables.Count != 0) throw new JoinReadException(JoinError.UnsupportedSource);
+            return JoinInput.Of(GraphSnapshot, _state, StreamBorrowed, _aggregates.Count, _live);
+        }
 
         internal GraphQueryState<T> GraphSnapshot() => new(_db, BuildSelect(), _map)
         {
