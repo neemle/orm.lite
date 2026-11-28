@@ -159,6 +159,28 @@ public sealed class SingleTableGeneratorTests
         Assert.Contains("\"c\" => COrm.Map(r)", run.Generated);
     }
 
+    [Fact(DisplayName = "a family next to a declared foreign key keeps the schema baseline: its variants share the root's table")]
+    public void Families_beside_foreign_keys_keep_the_baseline()
+    {
+        var run = MappingGenerator.Run(Model + """
+
+            [Table("m2_fk_parents")] public class FkParent { [Key] public Guid Id { get; set; } }
+            [Table("m2_fk_children")] public class FkChild
+            {
+                [Key] public Guid Id { get; set; }
+                public Guid? ParentId { get; set; }
+                [Reference(nameof(ParentId))] [ForeignKey("fk_m2_child_parent", Neemle.OrmLite.Nodes.ReferentialAction.SetNull)] public FkParent? Parent { get; set; }
+            }
+            """);
+
+        var assembly = run.Load();
+        var migrations = assembly.GetType("Neemle.OrmLite.Generated." + run.Output.AssemblyName + "Migrations", throwOnError: true)!;
+
+        var contributions = (MigrationContribution[])migrations.GetField("Contributions")!.GetValue(null)!;
+
+        Assert.NotEmpty(contributions);
+    }
+
     [Fact(DisplayName = "a family table is not a second managed table: ORMLITE027 stays quiet, and still fires for two plain tables")]
     public void Duplicate_table_audit_is_unchanged()
     {

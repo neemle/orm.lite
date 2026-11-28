@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Unit.Mapping;
 
-// Drives the entity generator over one fixture source (namespace Fixture, `using Neemle.OrmLite`) and, when asked,
+// Drives the entity and migration generators over one fixture source (namespace Fixture, `using Neemle.OrmLite`) and, when asked,
 // compiles and loads what it produced into a collectible context. The generator runs in this process, so the coverage
 // of this tier sees it.
 internal sealed class MappingGenerator
@@ -58,7 +58,7 @@ internal sealed class MappingGenerator
             References.Value.Concat(extra),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: NullableContextOptions.Enable));
-        var driver = CSharpGeneratorDriver.Create(new OrmGenerator())
+        var driver = CSharpGeneratorDriver.Create(new OrmGenerator(), new MigrationGenerator())
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
         var run = driver.GetRunResult();
         var generated = string.Join("\n", run.Results.SelectMany(r => r.GeneratedSources).Select(s => s.SourceText.ToString()));

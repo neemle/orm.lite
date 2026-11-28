@@ -148,6 +148,38 @@ public sealed class SingleTableRoundTripTests
         Assert.Equal(["Fixture.B+V"], await run.ScenarioAsync(engine.Db));
     }
 
+    [Fact(DisplayName = "a family next to a declared foreign key migrates and round-trips: its variants share the root's table")]
+    public async Task Families_beside_foreign_keys_migrate()
+    {
+        await using var engine = await Engine.OpenAsync("postgres");
+        var run = MappingGenerator.Run("""
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            using Neemle.OrmLite.Generated;
+
+            [SingleTable("m2_fk_family", "kind")] public abstract class R { public Guid Id { get; set; } }
+            [Variant("a")] public sealed class A : R { public string Note { get; set; } = ""; }
+            [Table("m2_fk_parents")] public class FkParent { [Key] public Guid Id { get; set; } }
+            [Table("m2_fk_children")] public class FkChild
+            {
+                [Key] public Guid Id { get; set; }
+                public Guid? ParentId { get; set; }
+                [Reference(nameof(ParentId))] [ForeignKey("fk_m2_child_parent", Neemle.OrmLite.Nodes.ReferentialAction.SetNull)] public FkParent? Parent { get; set; }
+            }
+
+            public static class Scenario
+            {
+                public static async Task<IReadOnlyList<string>> RunAsync(OrmContext db)
+                {
+                    await AOrm.InsertAsync(db, new A { Id = Guid.Empty, Note = "n" });
+                    return [((A)(await ROrm.GetAsync(db, Guid.Empty))!).Note];
+                }
+            }
+            """);
+
+        Assert.Equal(["n"], await run.ScenarioAsync(engine.Db));
+    }
+
     [Fact(DisplayName = "the family table exists once in the catalog, with its discriminator NOT NULL and variant columns nullable")]
     public async Task The_catalog_holds_one_table()
     {

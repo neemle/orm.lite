@@ -57,7 +57,8 @@ internal sealed class ForeignKeyAnalysis
     private void ValidateTables()
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var e in _entities)
+        // A single-table variant maps its family root's table; the root alone stands for it here.
+        foreach (var e in _entities.Where(e => e.Family?.Value is null))
         {
             if (!IdentifierDiagnostics.ForeignKeyNamesFit(e, _providers)) _valid = false;
             if (e.Managed && OrmGenerator.Refused(e)) Error(e, null, "UnsupportedKey");
