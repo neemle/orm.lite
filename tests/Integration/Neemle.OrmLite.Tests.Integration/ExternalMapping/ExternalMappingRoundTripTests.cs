@@ -72,6 +72,20 @@ public sealed class ExternalMappingRoundTripTests
         Assert.Equal(["age:YES", "contact_id:NO", "full_name:NO", "legacy_id:NO"], await Catalog.ColumnsAsync(engine, "m2_contacts"));
     }
 
+    [Theory(DisplayName = "a model in another assembly that the mapping's assembly cannot reach stops the build")]
+    [InlineData("public class M { public Guid Id { get; protected internal set; } }", "ORMLITE023")]
+    [InlineData("public class M { protected internal M() { } public Guid Id { get; set; } }", "ORMLITE053")]
+    [InlineData("public class M { internal M() { } public Guid Id { get; set; } }", "ORMLITE024")]
+    [InlineData("public class M { public M(int a) { } public Guid Id { get; set; } }", "ORMLITE024")]
+    public void Unreachable_referenced_models_stop_the_build(string library, string id)
+    {
+        var run = MappingGenerator.Run(
+            "[ExternalMapping(typeof(Library.M), \"m\")] [ExternalColumn(nameof(Library.M.Id), \"id\", Key = true)] public static partial class MMap { }",
+            library);
+
+        Assert.Contains(id, run.Ids);
+    }
+
     [Theory(DisplayName = "a mapping the generated code cannot honour stops the build with ORMLITE053 before any database")]
     [InlineData("public class M { public Guid Id { get; set; } } [ExternalMapping(typeof(M), \"m\")] [ExternalColumn(\"Missing\", \"x\")] [ExternalColumn(nameof(M.Id), \"a\")] [ExternalColumn(nameof(M.Id), \"b\")] public static partial class MMap { }")]
     [InlineData("public static class Outer { private class M { public Guid Id { get; set; } } [ExternalMapping(typeof(M), \"m\")] public static partial class MMap { } }")]

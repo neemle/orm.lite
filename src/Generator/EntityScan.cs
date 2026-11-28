@@ -17,12 +17,14 @@ internal sealed class EntityScan
 {
     private const string TableAttribute = "Neemle.OrmLite.TableAttribute";
 
-    public EntityScan(INamedTypeSymbol type, bool view, bool setsRequired)
+    /// <param name="home">The assembly the generated code is compiled into when it is not the type's own (an external
+    /// mapping of a referenced model); accessibility is judged from there.</param>
+    public EntityScan(INamedTypeSymbol type, bool view, bool setsRequired, IAssemblySymbol? home = null)
     {
         Type = type;
         View = view;
         SetsRequired = setsRequired;
-        Found = new Findings(type.ContainingAssembly);
+        Found = new Findings(home ?? type.ContainingAssembly);
     }
 
     public INamedTypeSymbol Type { get; }
@@ -135,8 +137,8 @@ internal sealed class EntityScan
         var (precision, scale) = NumericShape(m);
         var inInit = m.SetMethod!.IsInitOnly || (m.IsRequired && !SetsRequired);
         return new Prop(
-            m.Name, external?.Column ?? ColumnOf(m), type, read, isKey, IsNullable(m), cs, precision, scale, isKey && !keyed, inInit,
-            NavigationFacts.IsNullableValue(m));
+            m.Name, external?.Column ?? ColumnOf(m), type, read, isKey, IsNullable(m), cs, precision, scale,
+            isKey && !keyed, inInit, NavigationFacts.IsNullableValue(m));
     }
 
     private static ManyToMany ManyToManyOf(IPropertySymbol m, INamedTypeSymbol child, AttributeData attribute)

@@ -45,6 +45,9 @@ public sealed class SingleTableRoundTripTests
                 lines.Add("all: " + string.Join(",", all.Select(Show)));
                 var emails = await EmailMessageOrm.Query(db).OrderBy(m => m.Body).Take(1).ToListAsync();
                 lines.Add("first email: " + string.Join(",", emails.Select(Show)));
+                var withSms = await MessageOrm.Query(db).Where(m => m.Body != "none")
+                    .WhereIn<SmsMessage>(m => m.Id, q => q.Where(s => s.Segments >= 5), s => s.Id).ToListAsync();
+                lines.Add("in long sms: " + string.Join(",", withSms.Select(Show)));
                 lines.Add("sms count: " + await SmsMessageOrm.Query(db).CountAsync() + ", long sms: "
                     + await SmsMessageOrm.Query(db).Where(m => m.Segments > 2).CountAsync());
                 lines.Add("email get of an sms key: " + (await EmailMessageOrm.GetAsync(db, Id(2)) is null ? "null" : "found"));
@@ -90,6 +93,7 @@ public sealed class SingleTableRoundTripTests
             [
                 "all: email hey c@d,email hi a@b,sms sup 5,sms yo 2",
                 "first email: email hey c@d",
+                "in long sms: sms sup 5",
                 "sms count: 2, long sms: 1",
                 "email get of an sms key: null",
                 "root get: sms yo 2",
@@ -114,6 +118,34 @@ public sealed class SingleTableRoundTripTests
     public void Open_families_stop_the_build(string source)
     {
         Assert.Contains("ORMLITE052", MappingGenerator.Run(source).Ids);
+    }
+
+    [Fact(DisplayName = "variants with colliding class names round-trip through their disambiguated repositories")]
+    public async Task Renamed_variants_round_trip()
+    {
+        await using var engine = await Engine.OpenAsync("sqlite");
+        var run = MappingGenerator.Run("""
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            using Neemle.OrmLite.Generated;
+
+            [SingleTable("m2_renamed", "kind")] public abstract class R { public Guid Id { get; set; } }
+            public static class A { [Variant("a")] public sealed class V : R { } }
+            public static class B { [Variant("b")] public sealed class V : R { } }
+            [Variant("c")] public sealed class C : R { }
+            [Table("m2_plain")] public class P { public Guid Id { get; set; } }
+
+            public static class Scenario
+            {
+                public static async Task<IReadOnlyList<string>> RunAsync(OrmContext db)
+                {
+                    await ROrm.InsertAsync(db, new B.V { Id = Guid.Empty });
+                    return [(await ROrm.GetAsync(db, Guid.Empty))!.GetType().FullName!];
+                }
+            }
+            """);
+
+        Assert.Equal(["Fixture.B+V"], await run.ScenarioAsync(engine.Db));
     }
 
     [Fact(DisplayName = "the family table exists once in the catalog, with its discriminator NOT NULL and variant columns nullable")]

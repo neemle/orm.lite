@@ -55,6 +55,16 @@ public sealed class SingleTableStatementTests
         Assert.Equal(["radius"], Root.SetColumns.Select(c => c.Column));
     }
 
+    [Fact(DisplayName = "an ordinary entity's update by key keeps its plain key filter")]
+    public void Ordinary_updates_are_unchanged()
+    {
+        var plain = EntityDescriptor.Of("Plain", "plain", true)
+            .Property("Id", "id", ColumnType.Uuid, false, true)
+            .Property("Name", "name", ColumnType.Text, false, false);
+
+        Assert.Equal("UPDATE \"plain\" SET \"name\" = @s0 WHERE \"id\" = @key", Sql(EntityStatements.Update(plain, [Guid.Empty, "n"])));
+    }
+
     [Fact(DisplayName = "a variant query filters on its discriminator in WHERE, before ordering and paging, and so does its count")]
     public void Variant_queries_filter_in_sql()
     {
@@ -64,9 +74,24 @@ public sealed class SingleTableStatementTests
         var all = new Query<Shape>(db, _ => new Circle()).RenderSelect();
 
         Assert.Equal(
-            "SELECT * FROM \"shapes\" WHERE \"kind\" = @p0 AND \"radius\" > @p1 ORDER BY \"radius\" ASC NULLS LAST LIMIT 3 OFFSET 2",
+            "SELECT * FROM \"shapes\" WHERE \"kind\" = 'circle' AND \"radius\" > @p0 ORDER BY \"radius\" ASC NULLS LAST LIMIT 3 OFFSET 2",
             page);
         Assert.DoesNotContain("kind", all);
+    }
+
+    [Fact(DisplayName = "a variant subquery under WhereIn keeps the outer parameters: its discriminator is a literal")]
+    public void Variant_subqueries_keep_the_outer_parameters()
+    {
+        var db = ClosedDataSource.Context();
+
+        var statement = new Query<Shape>(db, _ => new Circle()).Where(s => s.Id != Guid.Empty)
+            .WhereIn<Circle>(s => s.Id, q => q.Where(c => c.Radius > 4), c => c.Id).CompileSelect();
+
+        Assert.Equal(
+            "SELECT * FROM \"shapes\" WHERE \"id\" <> @p0 AND \"id\" IN (SELECT \"id\" FROM \"shapes\" WHERE \"kind\" = 'circle' "
+            + "AND \"radius\" > @p1)",
+            statement.Text);
+        Assert.Equal([Guid.Empty, (object)4], statement.Parameters.Select(p => p.Value));
     }
 
     [Fact(DisplayName = "the discriminator is a non-null text column appended to the descriptor")]

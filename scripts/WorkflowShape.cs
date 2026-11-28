@@ -295,8 +295,9 @@ void Variable(List<Node> n, int job, List<string> f)
     var steps = Kids(n, Kid(n, job, "steps"));
     var test = Find(n, steps, "dotnet test");
     foreach (var i in Enumerable.Range(0, n.Count).Where(i => n[i].Key == "ORMLITE_TEST_POSTGRES"))
-        if (n[n[i].Parent].Key != "env" || test < 0 || n[n[i].Parent].Parent != steps[test])
-            f.Add($"line {n[i].Line}: ORMLITE_TEST_POSTGRES belongs on the env of the test step of job test only");
+        if (n[n[i].Parent].Key != "env" || test < 0
+            || !steps.Any(s => n[n[i].Parent].Parent == s && Run(n, s).Contains("dotnet test", StringComparison.Ordinal)))
+            f.Add($"line {n[i].Line}: ORMLITE_TEST_POSTGRES belongs on the env of the test steps of job test only");
     foreach (var x in n.Where(x => x.Key.StartsWith("ORMLITE_TEST_PG_", StringComparison.Ordinal)))
         f.Add($"line {x.Line}: {x.Key} must not be set in ci.yml (the defaults of tests/compose.yaml are the policy)");
 }

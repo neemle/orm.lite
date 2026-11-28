@@ -142,6 +142,23 @@ public sealed class SingleTableGeneratorTests
         Assert.Contains("global::Fixture.A v => v.At?.City", run.Generated);
     }
 
+    [Fact(DisplayName = "variants whose class names collide dispatch to their disambiguated repositories")]
+    public void Renamed_variants_dispatch_to_their_repositories()
+    {
+        var run = MappingGenerator.Run("""
+            [SingleTable("f", "kind")] public abstract class R { public Guid Id { get; set; } }
+            public static class A { [Variant("a")] public sealed class V : R { } }
+            public static class B { [Variant("b")] public sealed class V : R { } }
+            [Variant("c")] public sealed class C : R { }
+            [Table("p")] public class P { public Guid Id { get; set; } }
+            """);
+        var root = new GeneratedApi(run.Load(), "R");
+        using var reader = Kind("b");
+
+        Assert.Equal("Fixture.B+V", root.Map(reader).GetType().FullName);
+        Assert.Contains("\"c\" => COrm.Map(r)", run.Generated);
+    }
+
     [Fact(DisplayName = "a family table is not a second managed table: ORMLITE027 stays quiet, and still fires for two plain tables")]
     public void Duplicate_table_audit_is_unchanged()
     {
@@ -150,6 +167,17 @@ public sealed class SingleTableGeneratorTests
         var plain = MappingGenerator.Run("[Table(\"t\")] public class A { public Guid Id { get; set; } } [Table(\"t\")] public class B { public Guid Id { get; set; } }");
 
         Assert.Contains("ORMLITE027", plain.Ids);
+    }
+
+    private static DataTableReader Kind(string kind)
+    {
+        var table = new DataTable();
+        table.Columns.Add("id", typeof(Guid));
+        table.Columns.Add("kind", typeof(string));
+        table.Rows.Add(Guid.Empty, kind);
+        var reader = table.CreateDataReader();
+        reader.Read();
+        return reader;
     }
 
     private static DataTableReader Row(string kind, object address, object segments)

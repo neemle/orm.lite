@@ -53,8 +53,10 @@ namespace Neemle.OrmLite;
             _rows = new RowWrites<T>(_translator, _writes);
             _locks = new RowLockClauses(_state, _select);
             _aggregates = new AggregateClauses(_state, _translator);
+            // A variant's own value is a declared constant, written as a literal: a parameter bound here would take
+            // slot 0 before a WhereIn sets this query's parameter base.
             if (OrmMeta.ReadDescriptor(typeof(T)) is { DiscriminatorValue: { } kind } variant)
-                _where.Add(new Compare(CompareOp.Equal, new ColumnRef(variant.DiscriminatorColumn!), _state.Bind(kind)));
+                _where.Add(new Compare(CompareOp.Equal, new ColumnRef(variant.DiscriminatorColumn!), new StringLit(kind)));
         }
 
         public Query<T> IncludingDeleted()

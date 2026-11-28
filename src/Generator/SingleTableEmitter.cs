@@ -16,7 +16,7 @@ internal static class SingleTableEmitter
         ? descriptor.Dot("Discriminator").Of(Syn.Str(f.Column), f.Value is null ? Syn.Null : Syn.Str(f.Value))
         : descriptor;
 
-    /// <summary>The discriminator value of an instance: the variant's own value, or for the root its runtime type's.</summary>
+    /// <summary>The discriminator value of an instance: the variant's own, or for the root its runtime type's.</summary>
     internal static CsExpression Value(Entity e, Family f) => f.Value is { } value
         ? Syn.Str(value)
         : Cs.SwitchExpression(Cs.Id("e"),

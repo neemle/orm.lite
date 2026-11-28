@@ -34,12 +34,28 @@ internal sealed class MappingGenerator
 
     internal IEnumerable<string> Ids => Diagnostics.Select(d => d.Id);
 
-    internal static MappingGenerator Run(string source)
+    internal static MappingGenerator Run(string source) => Run(source, []);
+
+    // The fixture compiled against one more assembly, built from `library` (namespace Library, no ORM reference used):
+    // a model the fixture maps from outside its own assembly.
+    internal static MappingGenerator Run(string source, string library)
+    {
+        var compiled = CSharpCompilation.Create(
+            "MappingLibrary" + Interlocked.Increment(ref counter),
+            [CSharpSyntaxTree.ParseText("using System; namespace Library;\n" + library)],
+            References.Value,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var image = new MemoryStream();
+        Assert.True(compiled.Emit(image).Success);
+        return Run(source, [MetadataReference.CreateFromImage(image.ToArray())]);
+    }
+
+    private static MappingGenerator Run(string source, MetadataReference[] extra)
     {
         var compilation = CSharpCompilation.Create(
             "MappingFixture" + Interlocked.Increment(ref counter),
             [CSharpSyntaxTree.ParseText(Header + source)],
-            References.Value,
+            References.Value.Concat(extra),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: NullableContextOptions.Enable));
         var driver = CSharpGeneratorDriver.Create(new OrmGenerator())

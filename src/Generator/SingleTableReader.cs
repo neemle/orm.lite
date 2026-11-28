@@ -105,6 +105,13 @@ internal static class SingleTableReader
                 + "its root, its variants and its discriminator; rename one with [Column]");
     }
 
+    /// <summary>The family with each variant's class name token after the generator disambiguated shared names.</summary>
+    internal static Family Renamed(Family family, Func<string, string> token) => family with
+    {
+        Members = family.Members.Select(m => m with { Type = token(m.Full) is { Length: > 0 } t ? t : m.Type })
+            .ToImmutableArray(),
+    };
+
     private static MappingIssue Issue(Entity e, string message) =>
         new(Id, message + ".", e.Location!);
 }

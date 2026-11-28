@@ -101,5 +101,6 @@ internal static class EntityNaming
         ManyToMany = e.ManyToMany
             .Select(m => m with { OtherType = Mapped(tokens, m.OtherFull, m.OtherType) })
             .ToImmutableArray(),
+        Family = e.Family is { } family ? SingleTableReader.Renamed(family, full => Mapped(tokens, full, "")) : null,
     };
 }

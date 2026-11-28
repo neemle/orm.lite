@@ -84,6 +84,31 @@ public sealed class ExternalMappingGeneratorTests
         Assert.Contains(reason, error.GetMessage());
     }
 
+    [Theory(DisplayName = "a model in another assembly is judged from the mapping's assembly, not the model's")]
+    [InlineData("public class M { public Guid Id { get; protected internal set; } }", "ORMLITE023", "set accessor")]
+    [InlineData("public class M { protected internal M() { } public Guid Id { get; set; } }", "ORMLITE053", "parameterless constructor of 'Library.M' is not accessible")]
+    [InlineData("public class M { internal M() { } public Guid Id { get; set; } }", "ORMLITE024", "cannot be built")]
+    [InlineData("public class M { public M(int a) { } public Guid Id { get; set; } }", "ORMLITE024", "cannot be built")]
+    public void Referenced_models_are_judged_from_the_mapping(string library, string id, string reason)
+    {
+        var run = MappingGenerator.Run(
+            "[ExternalMapping(typeof(Library.M), \"m\")] [ExternalColumn(nameof(Library.M.Id), \"id\", Key = true)] public static partial class MMap { }",
+            library);
+
+        Assert.Contains(run.Diagnostics, d => d.Id == id && d.GetMessage().Contains(reason, StringComparison.Ordinal));
+    }
+
+    [Fact(DisplayName = "a public model in another assembly with public accessors maps without a diagnostic")]
+    public void Referenced_public_models_map()
+    {
+        var run = MappingGenerator.Run(
+            "[ExternalMapping(typeof(Library.M), \"m\")] [ExternalColumn(nameof(Library.M.Id), \"id\", Key = true)] public static partial class MMap { }",
+            "public class M { public Guid Id { get; set; } }");
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Contains("public static class MOrm", run.Generated);
+    }
+
     [Fact(DisplayName = "two mappings of one model are errors that name both locations, and no repository is emitted")]
     public void Two_mappings_are_errors()
     {

@@ -13,8 +13,8 @@ using static Neemle.OrmLite.Generator.SymbolFacts;
 namespace Neemle.OrmLite.Generator;
 
 /// <summary>
-/// Reads [ExternalMapping(typeof(Model), table)] markers with their [ExternalColumn] attributes into the same entity model
-/// an attributed [Table] class produces, so the model itself stays untouched and every emitter works unchanged. A model
+/// Reads [ExternalMapping(typeof(Model), table)] markers with their [ExternalColumn] attributes into the same entity
+/// model an attributed [Table] class produces, so the model itself stays untouched and every emitter works unchanged. A model
 /// the generated code cannot reach, a column naming no mappable property, a model mapped twice and a model that is also
 /// attributed are errors (ORMLITE053); the latter two name every location and emit no second repository.
 /// </summary>
@@ -46,7 +46,8 @@ internal static class ExternalMappingReader
         var args = FirstAttr(marker, MarkerAttribute)!.ConstructorArguments;
         var at = LocationOf(marker);
         if (args[0].Value is not INamedTypeSymbol model)
-            return new Mapping(null, "", at, null, [Issue(at, "[ExternalMapping] on '" + marker.Name + "' names no model type")]);
+            return new Mapping(null, "", at, null,
+                [Issue(at, "[ExternalMapping] on '" + marker.Name + "' names no model type")]);
         var name = model.ToDisplayString();
         var columns = AttrsOf(marker, ColumnAttribute).Select(a => new ExternalColumn(
             a.ConstructorArguments[0].Value as string ?? "", a.ConstructorArguments[1].Value as string ?? "",
@@ -59,16 +60,21 @@ internal static class ExternalMappingReader
         if (!compilation.IsSymbolAccessibleWithin(model, compilation.Assembly))
             issues.Add(Issue(at, "model '" + name + "' is not accessible from this assembly, so the generated code "
                 + "cannot name it; make it public (or internal in this assembly)"));
+        else if (Buildability.BoundConstructor(model) is { } ctor
+                 && !compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly))
+            issues.Add(Issue(at, "the parameterless constructor of '" + name + "' is not accessible from this "
+                + "assembly, so the generated code cannot build it from a row"));
         var attributed = Attributed.FirstOrDefault(a => HasAttr(model, a));
         var entity = issues.Count == 0
-            ? EntityReader.ReadEntity(model, false, new ExternalShape(table, columns))
+            ? EntityReader.ReadEntity(model, false, new ExternalShape(table, columns), compilation.Assembly)
                 with { Location = at }
             : null;
         return new Mapping(entity, FullNameOf(model),
             at, attributed is null ? null : Where(LocationOf(model)), issues.ToImmutableArray());
     }
 
-    private static IEnumerable<MappingIssue> MemberIssues(INamedTypeSymbol model, ImmutableArray<ExternalColumn> columns, Location at)
+    private static IEnumerable<MappingIssue> MemberIssues(
+        INamedTypeSymbol model, ImmutableArray<ExternalColumn> columns, Location at)
     {
         var properties = PropertiesOf(model);
         foreach (var column in columns)
