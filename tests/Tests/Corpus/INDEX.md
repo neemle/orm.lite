@@ -1045,6 +1045,7 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `MigrationBuilder.Add/1` | appends an already built operation node; the nodes it receives are the ones the typed methods build, pinned by Nodes/DdlOperationTests |
 | `MigrationBuilder.AddDecimalColumn/6` | typed decimal column; the corpus predates typed columns, text pinned by Nodes/DdlOperationTests |
 | `MigrationBuilder.DropForeignKey/2` | typed inverse of AddForeignKey added with the reversibility classifier, pinned by Nodes/MigrationReversibilityTests |
+| `OrmContext.ForReads/0` | returns the context over the configured read replica; emits no text of its own, its queries render as the context's; routing and the refusals before IO are pinned by the Unit and Integration tier ReplicaReadTests (ORML-131) |
 | `OrmContext.MigrateAsync/1` | applies the contributions the generated assemblies registered through MigrationRunner.RunAsync, whose transcripts are the generator-*/migration-runner-* entries; MigrateAsyncTests apply them |
 | `OrmContext.MigrateAsync/2` | forwards explicit contributions to MigrationRunner.RunAsync, whose transcripts are the generator-*/migration-runner-* entries; MigrateAsyncTests apply them |
 | `Query.BuildAggregates/0` | internal tree builder beneath CompileAggregates; the corpus pins the text it compiles to and QueryTreeTests pin the tree |
@@ -1067,6 +1068,7 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `RowHistoryDdl.Preamble/1` | public form of PreambleFor under the library default actor setting, for the provider it is given; its text is pinned by row-history/ddl-preamble-under-the-default-actor-setting |
 | `RowHistoryDdl.SetHash/2` | the form of SetHash that names the actor setting; under the library default it equals SetHash, which the hash/set-hash-vectors entry pins, and a custom setting is pinned by Ports.Tests/MigrationIdentityTests |
 | `TableBuilder.DecimalColumn/6` | typed decimal column; the corpus predates typed columns, text pinned by Nodes/DdlOperationTests |
+| `UnitOfWork.BeginAsync/3` | begins the unit with the caller's isolation level through the provider's level-taking BeginTransactionAsync; emits no text of its own (the driver's BEGIN); the level reaching the server and the refusals are pinned by the Unit and Integration tier IsolationTests (ORML-129) |
 | `UpsertSet.ToJsonDocumentParam/2` | data constructor of an upsert term for a JSON document; the term renders no text, the upsert text is pinned by the query-upsert entries |
 | `UpsertSet.ToParam/2` | data constructor of an upsert term; the term renders no text, the upsert text is pinned by the query-upsert entries |
 
