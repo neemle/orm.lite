@@ -67,6 +67,28 @@ public sealed class DevelopmentSchemaSyncTests
         Assert.Equal(after, await HistoryAsync(scratch));
     }
 
+    [SkippableTheory(DisplayName = "an empty database is created from the model, a second apply is NoOp, and a later column is added on top")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task An_empty_database_is_created(string provider)
+    {
+        await using var scratch = await Scratch.OpenAsync(provider);
+
+        var created = await DevelopmentSchemaSync.ApplyAsync(scratch.Db, Model(Items(), Plain("fresh_items")));
+
+        Assert.Equal(["CreateTable", "CreateTable"], created.Changes.Select(c => c.Kind.ToString()));
+        Assert.Equal("1", await scratch.ScalarAsync("SELECT count(*) FROM schema_migrations WHERE version = '0000_baseline_it_sync'"));
+        await scratch.ExecuteAsync("INSERT INTO items(id, original) VALUES ('old', 'kept')");
+        Assert.Equal(SchemaDiffStatus.NoOp, (await DevelopmentSchemaSync.ApplyAsync(scratch.Db, Model(Items(), Plain("fresh_items")))).Status);
+
+        var added = await DevelopmentSchemaSync.ApplyAsync(scratch.Db, Model(Items(added: true), Plain("fresh_items")));
+
+        Assert.Equal(["AddNullableColumn"], added.Changes.Select(c => c.Kind.ToString()));
+        Assert.Equal("kept", await scratch.ScalarAsync("SELECT original FROM items WHERE id = 'old'"));
+        Assert.Equal("1", await scratch.ScalarAsync(
+            "SELECT count(*) FROM schema_migrations WHERE version LIKE '9800_development_sync_000002_%' AND version NOT LIKE '%coverage%'"));
+    }
+
     [SkippableTheory(DisplayName = "a later sync records the next version after the earlier one")]
     [InlineData("sqlite")]
     [InlineData("postgres")]

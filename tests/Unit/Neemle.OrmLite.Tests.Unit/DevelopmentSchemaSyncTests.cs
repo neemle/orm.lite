@@ -124,6 +124,32 @@ public sealed class DevelopmentSchemaSyncTests
             StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "a development sync that only left its coverage row still counts: the next one takes the following number")]
+    public async Task A_coverage_row_counts_as_a_sync()
+    {
+        var (db, database) = Open(Items(added: false));
+        database.Applied.Add(DevelopmentSchemaSync.VersionPrefix + "000003_abc__schema_diff_coverage_def");
+        var runner = new Runner();
+
+        await ApplyWith(db, Model(Items(added: true)), runner);
+
+        Assert.StartsWith(DevelopmentSchemaSync.VersionPrefix + "000004_", Assert.Single(runner.Requests).Artifact.Version,
+            StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "a database that holds none of the model's tables is created from the model's baseline")]
+    public async Task An_empty_database_is_created_fresh()
+    {
+        var (db, database) = Open();
+        database.Applied.Clear();
+        var runner = new Runner();
+
+        var report = await ApplyWith(db, Model(Items(added: true), Fresh()), runner);
+
+        Assert.Equal([SchemaDiffChangeKind.CreateTable, SchemaDiffChangeKind.CreateTable], report.Changes.Select(c => c.Kind));
+        Assert.Equal(SchemaDiffFixtureMode.FreshCurrentBaseline, Assert.Single(runner.Requests).Mode);
+    }
+
     [Fact(DisplayName = "apply refuses a destructive difference, lists it and runs nothing")]
     public async Task Apply_refuses_a_destructive_change()
     {

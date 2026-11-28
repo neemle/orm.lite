@@ -14,8 +14,6 @@ public static class DevelopmentSchemaSync
 
     internal const string ScopeId = "development";
 
-    private const string CoverageMarker = "__schema_diff_coverage";
-
     internal static readonly SchemaDiffLimits Limits = new(512, 8192, 8192, 1024, 4096);
 
     public static async Task<SchemaDiffReport> PreviewAsync(OrmContext context, OrmSchema model,
@@ -38,8 +36,11 @@ public static class DevelopmentSchemaSync
         if (report.Status == SchemaDiffStatus.NoOp) return report;
         if (report.Status != SchemaDiffStatus.Changes) throw new DevelopmentSchemaSyncException(report);
         var artifact = SchemaDiff.Emit(report, new(NextVersion(report), "OrmLite.Development", "DevelopmentSync"));
-        await run(context, new(artifact, SchemaDiffFixtureMode.UpgradeObserved,
-            new(artifact.ReviewDigest, ScopeId), new(model, [])), ct);
+        // A database that holds none of the model's tables yet is created from the model's baseline; one that holds
+        // some is upgraded by the observed additive changes.
+        var mode = report.Comparison.Before.Tables.Any(t => t.Exists.GetKnown())
+            ? SchemaDiffFixtureMode.UpgradeObserved : SchemaDiffFixtureMode.FreshCurrentBaseline;
+        await run(context, new(artifact, mode, new(artifact.ReviewDigest, ScopeId), new(model, [])), ct);
         return report;
     }
 
@@ -53,12 +54,14 @@ public static class DevelopmentSchemaSync
         return new(model, model.Token, new(ScopeId, space, owned), Limits);
     }
 
+    // The next number after the highest development sync in the history (its version or its coverage row).
     internal static string NextVersion(SchemaDiffReport report)
     {
-        var applied = report.Comparison.Before.History.AppliedVersions.GetKnown();
-        var done = applied.Count(v => v.StartsWith(VersionPrefix, StringComparison.Ordinal)
-            && !v.Contains(CoverageMarker, StringComparison.Ordinal));
-        return VersionPrefix + (done + 1).ToString("D6", CultureInfo.InvariantCulture);
+        var last = report.Comparison.Before.History.AppliedVersions.GetKnown()
+            .Where(v => v.StartsWith(VersionPrefix, StringComparison.Ordinal))
+            .Select(v => int.Parse(v.AsSpan(VersionPrefix.Length, 6), CultureInfo.InvariantCulture))
+            .DefaultIfEmpty(0).Max();
+        return VersionPrefix + (last + 1).ToString("D6", CultureInfo.InvariantCulture);
     }
 }
 
