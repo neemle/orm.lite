@@ -42,7 +42,7 @@ namespace Neemle.OrmLite;
             _db = db; _table = meta.Table; _map = map; _col = meta.Col;
             _live = OrmMeta.TryGetSoftDelete(typeof(T), out _softDelete);
             _state = new RenderState(db.Provider, _table, _col, _params);
-            _exec = new StatementExecutor(db.DataSource, _state);
+            _exec = new StatementExecutor(db.DataSource, _state) { ReadsOnly = db.ReadsOnly };
             _select = new SelectClauses(_table);
             _translator = new PredicateTranslator(_state);
             _setClauses = new SetClauses(_state.Quote);
@@ -207,6 +207,7 @@ namespace Neemle.OrmLite;
         [RequiresCapability(Capability.RowLock)]
         public Query<T> ForUpdate()
         {
+            _db.RequirePrimary(nameof(ForUpdate));
             _locks.ForUpdate();
             return this;
         }
@@ -215,6 +216,7 @@ namespace Neemle.OrmLite;
         [RequiresCapability(Capability.KeyPreservingRowLock)]
         public Query<T> ForNoKeyUpdate()
         {
+            _db.RequirePrimary(nameof(ForNoKeyUpdate));
             _locks.ForNoKeyUpdate();
             return this;
         }

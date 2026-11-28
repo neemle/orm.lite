@@ -7,6 +7,9 @@ public static class OrmLite
     public static async Task<OrmContext> OpenAsync(OrmLiteOptions options, CancellationToken ct = default)
     {
         var factory = ProviderRegistry.Resolve(options);
+        if (!string.IsNullOrWhiteSpace(options.ReplicaConnectionString) && options.ReplicaDataSource is not null)
+            throw new InvalidOperationException(
+                "set OrmLite:ReplicaConnectionString or OrmLiteOptions.ReplicaDataSource, not both.");
         var provider = factory.CreateProvider(options);
         var diagnostics = OrmDiagnostics.Create(provider, options.Diagnostics);
         var created = new List<DbDataSource>();
@@ -15,9 +18,12 @@ public static class OrmLite
             var request = Lane(factory, options, DbLaneKind.Request, created);
             var background = Lane(factory, options, DbLaneKind.Background, created);
             var ops = Lane(factory, options, DbLaneKind.Ops, created);
+            var replica = factory.CreateReplicaDataSource(options);
+            if (replica is not null && !ReferenceEquals(replica, options.ReplicaDataSource)) created.Add(replica);
             await factory.InitializeAsync(options, background, ct);
             var gated = new GatedDataSource(provider, request, background, ops, diagnostics);
-            return new OrmContext(gated, provider, created.Cast<IAsyncDisposable>().ToList());
+            var reads = replica is null ? null : new GatedDataSource(provider, replica, replica, replica, diagnostics);
+            return new OrmContext(gated, provider, created.Cast<IAsyncDisposable>().ToList(), reads);
         }
         catch
         {

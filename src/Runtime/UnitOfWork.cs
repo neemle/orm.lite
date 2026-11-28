@@ -40,6 +40,7 @@ public sealed class UnitOfWork : IAsyncDisposable
     public static Task<UnitOfWork> BeginAsync(OrmContext context, IsolationLevel level, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(context);
+        context.RequirePrimary(nameof(UnitOfWork));
         IsolationSupport.Require(context.Provider, level);
         return BeginCoreAsync(context, ct, false, level);
     }
@@ -51,6 +52,7 @@ public sealed class UnitOfWork : IAsyncDisposable
         IsolationLevel? level)
     {
         ArgumentNullException.ThrowIfNull(context);
+        context.RequirePrimary(nameof(UnitOfWork));
         var connection = graphSave ? await GraphSaveOpen.ConnectionAsync(context, ct)
             : await context.DataSource.OpenConnectionAsync(ct);
         var acquired = new GraphSaveAcquire(connection, () => s_open.Remove(connection));

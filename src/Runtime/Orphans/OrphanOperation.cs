@@ -4,6 +4,7 @@ internal sealed class OrphanOperation
 {
     internal OrphanOperation(OrmContext context, IOrphanCollection relation, object parentKey, OrphanOptions options)
     {
+        if (context is { ReadsOnly: true }) throw OrmContext.ReplicaRefusal(nameof(OrphanCollections));
         if (context is null || relation is null || parentKey is null || options is null)
             throw OrphanRefusal.At(OrphanError.InvalidRequest);
         Context = context;

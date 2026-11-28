@@ -5,6 +5,7 @@ public static class GraphSave
     public static Task<GraphSaveResult> SaveAsync<T>(OrmContext context, GraphSaveRequest<T> request,
         CancellationToken ct = default) where T : class
     {
+        if (context is { ReadsOnly: true }) throw OrmContext.ReplicaRefusal(nameof(GraphSave));
         try
         {
             if (context?.DataSource is null) throw GraphSaveRefusal.At(GraphSaveError.InvalidRequest);

@@ -13,6 +13,7 @@ public sealed partial class OrmLiteOptions
     [
         nameof(Provider), nameof(ConnectionString), nameof(Host), nameof(Port), nameof(Database),
         nameof(Username), nameof(Password), nameof(Path), nameof(Pooling), nameof(BusyTimeoutSeconds),
+        nameof(ReplicaConnectionString),
     ];
 
     private const string DiagnosticsPrefix = "Diagnostics:";
@@ -123,6 +124,7 @@ public sealed partial class OrmLiteOptions
             case nameof(Path): Path = value; break;
             case nameof(Pooling): Pooling = Boolean(value, source); break;
             case nameof(BusyTimeoutSeconds): BusyTimeoutSeconds = Integer(value, source); break;
+            case nameof(ReplicaConnectionString): ReplicaConnectionString = value; break;
             default:
                 if (name.StartsWith(DiagnosticsPrefix, StringComparison.OrdinalIgnoreCase))
                 {
@@ -146,6 +148,7 @@ public sealed partial class OrmLiteOptions
         Path = other.Path ?? Path;
         Pooling = other.Pooling ?? Pooling;
         BusyTimeoutSeconds = other.BusyTimeoutSeconds ?? BusyTimeoutSeconds;
+        ReplicaConnectionString = other.ReplicaConnectionString ?? ReplicaConnectionString;
         Diagnostics.Overlay(other.Diagnostics);
     }
 

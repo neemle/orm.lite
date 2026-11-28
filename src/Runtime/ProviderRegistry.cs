@@ -12,6 +12,14 @@ public interface IProviderFactory
     DbDataSource CreateDataSource(OrmLiteOptions options, DbLaneKind lane);
 
     Task InitializeAsync(OrmLiteOptions options, DbDataSource source, CancellationToken ct) => Task.CompletedTask;
+
+    // The read replica of OrmContext.ForReads(), or null when the options configure none. A provider that routes reads
+    // to a replica overrides this; the default refuses a configured replica rather than ignoring it.
+    DbDataSource? CreateReplicaDataSource(OrmLiteOptions options) =>
+        string.IsNullOrWhiteSpace(options.ReplicaConnectionString) && options.ReplicaDataSource is null
+            ? null
+            : throw new InvalidOperationException(
+                $"provider '{Id}' does not route reads to a replica; remove OrmLite:ReplicaConnectionString and OrmLiteOptions.ReplicaDataSource.");
 }
 
 public static class ProviderRegistry
