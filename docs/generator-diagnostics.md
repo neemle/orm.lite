@@ -11,13 +11,16 @@ Find the code from your build output in the section for the affected feature.
 | Code | Severity | Meaning |
 | --- | --- | --- |
 | `ORMLITE001` | Error | OrmGenerator has no column mapping for a property's CLR type; the message names the supported types, Jsonb and `[NotAColumn]` as the ways out, and adds a sentence when the property is a key (no keyed api) or a required member (the entity cannot be built from a row). Before this refusal the type switch fell back to a text column, so an unmapped type compiled and ran as text. |
-| `ORMLITE022` | Error | An entity declares more than one key property; no keyed get, update or delete is built. |
+| `ORMLITE022` | Error | An entity declares more than one key property and none has an Order; no keyed get, update or delete is built. Number the parts with `[Key(Order = n)]` to declare one composite key. |
 | `ORMLITE023` | Error | A property the generated code cannot read, assign or populate (accessor, init, required), or a `[Key]` property it would skip silently (get-only, set-only, not public); such a key counts as a lost key and the keyed get, update and delete are withheld. |
 | `ORMLITE024` | Error | An entity type the generated code cannot build: static, abstract or no usable ctor. |
 | `ORMLITE025` | Error | An entity the generated code cannot name (generic, file-local, unreachable). |
-| `ORMLITE026` | Error | A relation, collection or many-to-many navigation cannot be loaded: its foreign key or inverse key is not a mapped property, is of a type that does not fit the key it points at, or the entity on either side has no key or is a view; the diagnostic names the navigation and the reason, and no `Load<Navigation>Async` is generated. |
+| `ORMLITE026` | Error | A relation, collection or many-to-many navigation cannot be loaded: its foreign key or inverse key is not a mapped property, is of a type that does not fit the key it points at, or the entity on either side has no key, has a composite key or is a view; the diagnostic names the navigation and the reason, and no `Load<Navigation>Async` is generated. |
 | `ORMLITE027` | Error | Two entities with Managed = true map the same table name; the generated baseline would create the table twice. Each is reported and names the others. |
 | `ORMLITE034` | Error | An entity name (table, view, column, index, join table) is over a provider byte limit. |
+| `ORMLITE040` | Error | A composite key declaration is not supported: a key part has no Order or repeats one, the Orders are not 1 to n, a part is nullable or not a Guid, string, int or long, or there are more than 4 parts. The diagnostic names the entity and the reason; no keyed get, update or delete is built. |
+| `ORMLITE041` | Error | `[DatabaseGenerated]` is not on the sole non-nullable int or long key of a table (or marks a view, several properties, or a non-key); the key is written as an ordinary key. |
+| `ORMLITE042` | Error | `[Version]` is not on one non-nullable long property that is not a key (or marks a view or several properties); the property is written as an ordinary column. |
 
 ## Soft delete
 

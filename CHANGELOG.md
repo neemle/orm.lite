@@ -5,6 +5,26 @@ are listed here. The three packages always carry one version.
 
 ## Unreleased
 
+### Added
+
+- Composite keys: two to four `[Key(Order = n)]` properties form one key; the generated `GetAsync`, `UpdateAsync`
+  and `DeleteAsync` take every part (update and delete return the affected row count) and the baseline creates one
+  ordered `PRIMARY KEY`. A composite key in a relation, foreign key or graph is refused (`ORMLITE026`, `UnsupportedKey`);
+  an invalid declaration is `ORMLITE040`.
+- Database-generated keys: `[Key, DatabaseGenerated]` on an int or long key; the insert uses `RETURNING` and sets the
+  key on the entity (PostgreSQL identity, SQLite `INTEGER PRIMARY KEY`); otherwise `ORMLITE041`.
+- Row versions: `[Version]` on a long; the generated update and delete match it and throw
+  `OptimisticConcurrencyException` when no row matched; otherwise `ORMLITE042`.
+- Lifecycle hooks: `db.Subscribe(IEntitySubscriber<T>)` runs Before/After hooks around the generated insert, update
+  and delete. The generated write members now call the entity forms of `OrmExec` (`InsertEntityAsync`,
+  `UpdateEntityAsync`, `DeleteEntityAsync`, `GetByKeyAsync`); their signatures are unchanged for single-key entities.
+
+### Tests
+
+- Two test tiers of their own: `tests/Unit/Neemle.OrmLite.Tests.Unit` (no database engine, guarded) and
+  `tests/Integration/Neemle.OrmLite.Tests.Integration` (generated repositories against SQLite and PostgreSQL), each a
+  step of the CI test job with its own skip gate.
+
 ### Dependencies
 
 - `Neemle.OrmLite` now depends on Neemle.CSharpComposer 0.7.0 (was 0.5.0 in 0.1.0), which the generator renders

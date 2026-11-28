@@ -13,6 +13,22 @@ dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts -m:1   # the three packa
 dotnet run --project demo                          # the demo on SQLite, a consumer of the packages in ./artifacts
 ```
 
+## Test tiers
+
+New tests go into exactly one tier. `tests/Unit/Neemle.OrmLite.Tests.Unit` reaches no database engine (SQLite included),
+no process, no network and no file: the generator runs over in-memory sources and the runtime against the ADO.NET doubles
+of its `Doubles/` folder; `TierGuardTests` fails when the assembly references a driver.
+`tests/Integration/Neemle.OrmLite.Tests.Integration` runs the generated repositories of its `Model/` entities (the
+generator runs as an analyzer, as in a consumer) against a fresh SQLite file and a fresh PostgreSQL database of the
+server `ORMLITE_TEST_POSTGRES` names. Each tier is its own CI step with its own TRX and skip gate
+(`tests/unit-*.txt`, `tests/integration-*.txt`). `tests/Tests` is the older mixed suite; add nothing to it.
+
+```bash
+dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit -c Release --collect "XPlat Code Coverage"
+ORMLITE_TEST_POSTGRES='Host=127.0.0.1;Port=55433;Username=postgres' \
+  dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration -c Release --collect "XPlat Code Coverage"
+```
+
 ## Build and release versions
 
 Project and package versions come from Git. The build configuration controls optimisation and does not select

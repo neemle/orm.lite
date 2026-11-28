@@ -158,6 +158,36 @@ jobs:
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/ports.trx tests/ports-allowlist.txt
           --require-postgres tests/ports-witness.txt
+      # The two test tiers of process:test-tiers, each its own project and its own TRX: the Unit tier reaches no
+      # database engine, the Integration tier runs the generated repositories against SQLite and this PostgreSQL.
+      - name: Run the Unit tier, which reaches no database engine
+        timeout-minutes: 10
+        run: >-
+          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
+          --logger "trx;LogFileName=unit.trx" --logger "console;verbosity=detailed"
+          --results-directory TestResults
+          --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini
+          -- xUnit.MaxParallelThreads=1
+      - name: Fail when a Unit test skipped or a Unit test class did not run and pass
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt
+          --require-postgres tests/unit-witness.txt
+      - name: Run the Integration tier against SQLite and the PostgreSQL of tests/compose.yaml
+        timeout-minutes: 10
+        env:
+          ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
+        run: >-
+          dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj -c Release
+          --no-build --logger "trx;LogFileName=integration.trx" --logger "console;verbosity=detailed"
+          --results-directory TestResults
+          --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini
+          -- xUnit.MaxParallelThreads=1
+      - name: Fail on a skipped Integration test and on a PostgreSQL class that did not run
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/integration.trx tests/integration-allowlist.txt
+          --require-postgres tests/integration-witness.txt
       - name: Keep the TRX files and the crash and hang dumps of this leg
         if: always()
         uses: actions/upload-artifact@v7

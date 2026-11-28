@@ -1,0 +1,148 @@
+using Neemle.OrmLite.Tests.Unit.Doubles;
+
+namespace Neemle.OrmLite.Tests.Unit.Runtime;
+
+/// <summary>ORML-127 AC-127-01/02/03: registration, order, mutation and failure of the lifecycle hooks.</summary>
+public sealed class SubscriberTests
+{
+    private static readonly Guid Id = Guid.Parse("00000000-0000-0000-0000-000000000001");
+
+    private static object?[] Values(EntityWriteTests.Doc e) => [e.Id, e.Version, e.Title];
+
+    private sealed class Recorder(string name, List<string> trace) : IEntitySubscriber<EntityWriteTests.Doc>
+    {
+        public Func<EntityWriteTests.Doc, ValueTask>? Before { get; init; }
+
+        public Func<EntityWriteTests.Doc, ValueTask>? After { get; init; }
+
+        public ValueTask BeforeInsertAsync(EntityWriteTests.Doc entity) => Note("before insert " + entity.Title, entity, Before);
+
+        public ValueTask AfterInsertAsync(EntityWriteTests.Doc entity) => Note("after insert " + entity.Version, entity, After);
+
+        public ValueTask BeforeUpdateAsync(EntityWriteTests.Doc entity) => Note("before update " + entity.Version, entity, Before);
+
+        public ValueTask AfterUpdateAsync(EntityWriteTests.Doc entity) => Note("after update " + entity.Version, entity, After);
+
+        public ValueTask BeforeDeleteAsync(IReadOnlyList<object?> key)
+        {
+            trace.Add(name + " before delete " + key[0]);
+            return default;
+        }
+
+        public ValueTask AfterDeleteAsync(IReadOnlyList<object?> key)
+        {
+            trace.Add(name + " after delete " + key.Count);
+            return default;
+        }
+
+        private ValueTask Note(string what, EntityWriteTests.Doc entity, Func<EntityWriteTests.Doc, ValueTask>? then)
+        {
+            trace.Add(name + " " + what);
+            return then?.Invoke(entity) ?? default;
+        }
+    }
+
+    private sealed class Silent : IEntitySubscriber<EntityWriteTests.Doc>;
+
+    [Fact(DisplayName = "AC-127-01 hooks run in registration order around each generated write, typed per entity")]
+    public async Task Hooks_run_in_order_around_the_write()
+    {
+        var trace = new List<string>();
+        var store = new FakeDatabase().Answer(1).Answer(1).Answer(1);
+        await using var db = store.Context();
+        db.Subscribe(new Recorder("one", trace)).Subscribe(new Recorder("two", trace));
+        var doc = new EntityWriteTests.Doc { Id = Id, Title = "t" };
+
+        await OrmExec.InsertEntityAsync(db, Shapes.Doc(), doc, Values, null, (d, v) => d.Version = v);
+        await OrmExec.UpdateEntityAsync(db, Shapes.Doc(), doc, Values, (d, v) => d.Version = v);
+        await OrmExec.DeleteEntityAsync<EntityWriteTests.Doc>(db, Shapes.Doc(), [Id], doc.Version);
+
+        Assert.Equal(
+        [
+            "one before insert t", "two before insert t", "one after insert 1", "two after insert 1",
+            "one before update 1", "two before update 1", "one after update 2", "two after update 2",
+            "one before delete " + Id, "two before delete " + Id, "one after delete 1", "two after delete 1",
+        ], trace);
+    }
+
+    [Fact(DisplayName = "AC-127-03 a Before hook may change the entity, and the change is what is written")]
+    public async Task A_before_hook_change_is_written()
+    {
+        var store = new FakeDatabase();
+        await using var db = store.Context();
+        db.Subscribe(new Recorder("stamp", []) { Before = d => { d.Title = "stamped"; return default; } });
+
+        await OrmExec.InsertEntityAsync(db, Shapes.Doc(), new EntityWriteTests.Doc { Id = Id, Title = "t" }, Values, null, (d, v) => d.Version = v);
+
+        Assert.Equal("stamped", store.Executed[0].Values["p2"]);
+    }
+
+    [Fact(DisplayName = "AC-127-02 a Before hook that throws aborts the call: no SQL is sent and no later hook runs")]
+    public async Task A_throwing_before_hook_sends_nothing()
+    {
+        var trace = new List<string>();
+        var store = new FakeDatabase();
+        await using var db = store.Context();
+        db.Subscribe(new Recorder("veto", trace) { Before = _ => throw new InvalidOperationException("veto") })
+            .Subscribe(new Recorder("next", trace));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            OrmExec.UpdateEntityAsync(db, Shapes.Doc(), new EntityWriteTests.Doc { Id = Id }, Values, (d, v) => d.Version = v));
+
+        Assert.Empty(store.Executed);
+        Assert.Equal(["veto before update 0"], trace);
+    }
+
+    [Fact(DisplayName = "AC-127-02 an After hook that throws reaches the caller after the write happened")]
+    public async Task A_throwing_after_hook_follows_the_write()
+    {
+        var store = new FakeDatabase();
+        await using var db = store.Context();
+        db.Subscribe(new Recorder("late", []) { After = _ => throw new InvalidOperationException("late") });
+        var doc = new EntityWriteTests.Doc { Id = Id, Title = "t" };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            OrmExec.InsertEntityAsync(db, Shapes.Doc(), doc, Values, null, (d, v) => d.Version = v));
+
+        Assert.Single(store.Executed);
+        Assert.Equal(1L, doc.Version);
+    }
+
+    [Fact(DisplayName = "AC-127-01 a subscriber that implements no hook changes nothing; other types and contexts are not affected")]
+    public async Task Default_hooks_do_nothing_and_registrations_are_scoped()
+    {
+        var trace = new List<string>();
+        var store = new FakeDatabase();
+        await using var db = store.Context();
+        await using var other = store.Context();
+        db.Subscribe(new Silent());
+        other.Subscribe(new Recorder("other context", trace));
+        db.Subscribe<EntityWriteTests.Line>(new LineRecorder(trace));
+        var doc = new EntityWriteTests.Doc { Id = Id, Title = "t" };
+
+        await OrmExec.InsertEntityAsync(db, Shapes.Doc(), doc, Values, null, (d, v) => d.Version = v);
+        await OrmExec.UpdateEntityAsync(db, Shapes.Doc(), doc, Values, (d, v) => d.Version = v);
+        await OrmExec.DeleteEntityAsync<EntityWriteTests.Doc>(db, Shapes.Doc(), [Id], 2L);
+
+        Assert.Empty(trace);
+        Assert.Equal(3, store.Executed.Count);
+    }
+
+    [Fact(DisplayName = "AC-127-01 registration refuses a null context or subscriber")]
+    public async Task Registration_refuses_null()
+    {
+        await using var db = new FakeDatabase().Context();
+
+        Assert.Throws<ArgumentNullException>(() => OrmSubscribers.Subscribe(null!, new Silent()));
+        Assert.Throws<ArgumentNullException>(() => db.Subscribe<EntityWriteTests.Doc>(null!));
+    }
+
+    private sealed class LineRecorder(List<string> trace) : IEntitySubscriber<EntityWriteTests.Line>
+    {
+        public ValueTask BeforeInsertAsync(EntityWriteTests.Line entity)
+        {
+            trace.Add("line");
+            return default;
+        }
+    }
+}

@@ -207,12 +207,67 @@ public sealed class EntityDescriptor
 
     public ColumnDescriptor? Key => _columns.FirstOrDefault(c => c.Key);
 
+    private string[]? _compositeKey;
+
+    /// <summary>
+    /// Declares the key flags of this descriptor as ONE composite key, in the order given (the [Key(Order = n)] order).
+    /// Every name must be a key property and every key property must be named once.
+    /// </summary>
+    public EntityDescriptor CompositeKey(params string[] properties)
+    {
+        ArgumentNullException.ThrowIfNull(properties);
+        var keys = _columns.Where(c => c.Key).Select(c => c.Property).ToHashSet(StringComparer.Ordinal);
+        if (properties.Length != keys.Count || properties.Distinct(StringComparer.Ordinal).Count() != keys.Count
+            || !properties.All(keys.Contains))
+            throw new ArgumentException(
+                ClrType + ": a composite key names every [Key] property exactly once.", nameof(properties));
+        _compositeKey = properties;
+        return this;
+    }
+
+    /// <summary>
+    /// The key columns in key order: the declared composite order, else the key flags in column order. Empty when the
+    /// entity has no key.
+    /// </summary>
+    public IReadOnlyList<ColumnDescriptor> KeyColumns => _compositeKey is { } order
+        ? order.Select(p => _columns.First(c => c.Property == p)).ToList()
+        : _columns.Where(c => c.Key).ToList();
+
+    /// <summary>True when the key flags were declared as one ordered composite key.</summary>
+    public bool IsCompositeKey => _compositeKey is not null;
+
+    /// <summary>True when the database produces the value of the sole key on insert.</summary>
+    public bool KeyGenerated { get; private set; }
+
+    /// <summary>Declares the sole key as produced by the database (an identity column).</summary>
+    public EntityDescriptor GeneratedKey()
+    {
+        if (SoleKey is not { Type: ColumnType.Int32 or ColumnType.Int64 })
+            throw new InvalidOperationException(ClrType + ": only a sole int or long key can be produced by the database.");
+        KeyGenerated = true;
+        return this;
+    }
+
+    /// <summary>The row version column of optimistic concurrency, or null.</summary>
+    public ColumnDescriptor? Version { get; private set; }
+
+    /// <summary>Declares a long column as the row version.</summary>
+    public EntityDescriptor RowVersion(string property)
+    {
+        var column = _columns.FirstOrDefault(c => c.Property == property);
+        if (column is not { Type: ColumnType.Int64, Nullable: false, Key: false })
+            throw new ArgumentException(ClrType + ": a row version is a mapped long property that is not a key.",
+                nameof(property));
+        Version = column;
+        return this;
+    }
+
     public ColumnDescriptor? SoleKey => _columns.Count(c => c.Key) == 1 ? _columns.First(c => c.Key) : null;
 
     public string? SoftColumn => Soft is null ? null : Soft.Column;
 
     public IReadOnlyList<ColumnDescriptor> SetColumns =>
-        Key is null ? [] : _columns.Where(c => !c.Key && c.Property != Soft?.Property).ToList();
+        Key is null ? [] : _columns.Where(c => !c.Key && c.Property != Soft?.Property && !ReferenceEquals(c, Version)).ToList();
 
     public IReadOnlyList<string> ColumnNames => _columns.Select(c => c.Column).ToArray();
 

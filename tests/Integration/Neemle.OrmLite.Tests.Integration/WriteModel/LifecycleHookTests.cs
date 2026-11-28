@@ -1,0 +1,107 @@
+using Neemle.OrmLite.Generated;
+using Neemle.OrmLite.Tests.Integration.Model;
+
+namespace Neemle.OrmLite.Tests.Integration.WriteModel;
+
+/// <summary>ORML-127 AC-127-01/02/03/04 on a real engine: hooks around the generated CRUD and what reaches the table.</summary>
+public abstract class LifecycleHookTests<TEngine>(TEngine engine) : EngineTests<TEngine>(engine) where TEngine : Engine
+{
+    private sealed class Trace(string name, List<string> lines) : IEntitySubscriber<Ticket>
+    {
+        public bool VetoUpdate { get; init; }
+
+        public bool FailAfterInsert { get; init; }
+
+        public ValueTask BeforeInsertAsync(Ticket entity)
+        {
+            entity.Title += "+" + name;
+            lines.Add(name + " before insert");
+            return default;
+        }
+
+        public ValueTask AfterInsertAsync(Ticket entity)
+        {
+            lines.Add(name + " after insert " + (entity.Id > 0));
+            return FailAfterInsert ? throw new InvalidOperationException("after") : default;
+        }
+
+        public ValueTask BeforeUpdateAsync(Ticket entity)
+        {
+            lines.Add(name + " before update");
+            return VetoUpdate ? throw new InvalidOperationException("veto") : default;
+        }
+
+        public ValueTask AfterUpdateAsync(Ticket entity)
+        {
+            lines.Add(name + " after update");
+            return default;
+        }
+
+        public ValueTask BeforeDeleteAsync(IReadOnlyList<object?> key)
+        {
+            lines.Add(name + " before delete");
+            return default;
+        }
+
+        public ValueTask AfterDeleteAsync(IReadOnlyList<object?> key)
+        {
+            lines.Add(name + " after delete");
+            return default;
+        }
+    }
+
+    [SkippableFact(DisplayName = "AC-127-01/03 hooks run in registration order; a Before change is what the table holds")]
+    public async Task Hooks_run_in_order_and_before_changes_are_written()
+    {
+        var plain = Db;
+        var lines = new List<string>();
+        await using var db = await Engine.OpenAsync();
+        db.Subscribe(new Trace("a", lines)).Subscribe(new Trace("b", lines));
+        var ticket = new Ticket { Title = "t" };
+
+        await TicketOrm.InsertAsync(db, ticket);
+        Assert.Equal("t+a+b", (await TicketOrm.GetAsync(plain, ticket.Id))!.Title);
+        await TicketOrm.UpdateAsync(db, ticket);
+        await TicketOrm.DeleteAsync(db, ticket.Id);
+
+        Assert.Equal(
+        [
+            "a before insert", "b before insert", "a after insert True", "b after insert True",
+            "a before update", "b before update", "a after update", "b after update",
+            "a before delete", "b before delete", "a after delete", "b after delete",
+        ], lines);
+        Assert.Null(await TicketOrm.GetAsync(plain, ticket.Id));
+    }
+
+    [SkippableFact(DisplayName = "AC-127-02 a Before hook that throws sends nothing: the row keeps its stored values")]
+    public async Task A_veto_sends_nothing()
+    {
+        var plain = Db;
+        var ticket = new Ticket { Title = "kept" };
+        await TicketOrm.InsertAsync(plain, ticket);
+        await using var db = await Engine.OpenAsync();
+        db.Subscribe(new Trace("v", []) { VetoUpdate = true });
+
+        ticket.Title = "lost";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => TicketOrm.UpdateAsync(db, ticket));
+
+        Assert.Equal("kept", (await TicketOrm.GetAsync(plain, ticket.Id))!.Title);
+    }
+
+    [SkippableFact(DisplayName = "AC-127-02 an After hook that throws reaches the caller; the row was written")]
+    public async Task A_late_failure_follows_the_write()
+    {
+        _ = Db;
+        await using var db = await Engine.OpenAsync();
+        db.Subscribe(new Trace("late", []) { FailAfterInsert = true });
+        var ticket = new Ticket { Title = "late" };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => TicketOrm.InsertAsync(db, ticket));
+
+        Assert.Equal("late+late", (await TicketOrm.GetAsync(db, ticket.Id))!.Title);
+    }
+}
+
+public sealed class SqliteLifecycleHookTests(SqliteEngine engine) : LifecycleHookTests<SqliteEngine>(engine);
+
+public sealed class PostgresLifecycleHookTests(PostgresEngine engine) : LifecycleHookTests<PostgresEngine>(engine);

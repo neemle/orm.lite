@@ -7,7 +7,7 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
-public static class OrmExec
+public static partial class OrmExec
 {
     public static object?[] Row(params object?[] values) => values;
 

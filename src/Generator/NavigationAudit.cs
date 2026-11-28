@@ -51,12 +51,18 @@ internal static class NavigationAudit
         foreach (var c in e.Collections)
             if (CollectionReason(e, c, byFull) is { } reason) yield return (c.Nav, reason);
         foreach (var m in e.ManyToMany)
-            if (LinkReason(e) is { } reason) yield return (m.Nav, reason);
+            if (LinkReason(e, m, byFull) is { } reason) yield return (m.Nav, reason);
     }
+
+    // ORML-119: a composite key takes part in no relation, from either end.
+    private static string Composite(Entity e) =>
+        "'" + e.Type + "' has a composite key, and a relation to or from an entity with a composite key is not supported";
 
     private static string? RelationReason(Entity e, Relation r, Dictionary<string, Entity> byFull)
     {
+        if (WriteModel.Composite(e)) return Composite(e);
         if (!byFull.TryGetValue(r.TargetFull, out var target) || OrmGenerator.Dropped(target)) return null;
+        if (WriteModel.Composite(target)) return Composite(target);
         if (r.FkCs is null) return Covers(e, r.FkProp) || Covers(e, r.Nav) ? Silent : MissingForeignKey(e, r);
         if (OrmGenerator.KeyedApiWithheld(target)) return null;
         if (target.IsView) return "'" + target.Type + "' is a view, which has no get by key to load it with";
@@ -70,6 +76,8 @@ internal static class NavigationAudit
 
     private static string? CollectionReason(Entity e, Collection c, Dictionary<string, Entity> byFull)
     {
+        if (WriteModel.Composite(e)) return Composite(e);
+        if (byFull.TryGetValue(c.ChildFull, out var other) && WriteModel.Composite(other)) return Composite(other);
         if (OrmGenerator.KeyedApiWithheld(e)) return null;
         if (OrmGenerator.FirstKey(e) is not { } parentKey)
             return "'" + e.Type + "' has no key property, so its key cannot be matched with the inverse key '"
@@ -83,10 +91,14 @@ internal static class NavigationAudit
                 + " but the key '" + parentKey.Name + "' of '" + e.Type + "' is " + NavigationFacts.Short(parentKey.Cs);
     }
 
-    private static string? LinkReason(Entity e) =>
-        OrmGenerator.KeyedApiWithheld(e) || OrmGenerator.FirstKey(e) is not null
+    private static string? LinkReason(Entity e, OrmGenerator.ManyToMany m, Dictionary<string, Entity> byFull)
+    {
+        if (WriteModel.Composite(e)) return Composite(e);
+        if (byFull.TryGetValue(m.OtherFull, out var other) && WriteModel.Composite(other)) return Composite(other);
+        return OrmGenerator.KeyedApiWithheld(e) || OrmGenerator.FirstKey(e) is not null
             ? null
             : "'" + e.Type + "' has no key property, so the link table cannot be addressed by its key";
+    }
 
     private static string MissingForeignKey(Entity e, Relation r) =>
         "its foreign key '" + r.FkProp + "' is not a mapped property of '" + e.Type + "'. Add that property, name "

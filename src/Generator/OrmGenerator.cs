@@ -149,7 +149,17 @@ public sealed class OrmGenerator : IIncrementalGenerator
         string JoinTable, string ThisKey, string OtherKey, string? OtherSoftColumn);
     internal sealed record Prop(
         string Name, string Column, string Type, string Read, bool IsKey, bool Nullable, string Cs, int Precision = 0,
-        int Scale = 0, bool KeyByName = false, bool InInit = false, bool NullableValue = false);
+        int Scale = 0, bool KeyByName = false, bool InInit = false, bool NullableValue = false)
+    {
+        /// <summary>The [Key(Order = n)] position, 0 when not given (ORML-119).</summary>
+        public int KeyOrder { get; init; }
+
+        /// <summary>[DatabaseGenerated] on the property (ORML-120).</summary>
+        public bool Generated { get; init; }
+
+        /// <summary>[Version] on the property (ORML-121).</summary>
+        public bool Version { get; init; }
+    }
     internal sealed record MemberIssue(string Member, string Reason, Location Location);
     internal sealed record ChildGuard(
         HashSet<string> Dropped,

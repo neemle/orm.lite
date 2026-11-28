@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Integration tier (process:test-tiers). Every test here runs the generated repositories of the entities in
+       Model/ (the generator runs as an analyzer, as in a consumer) against a REAL engine: a fresh SQLite file and a fresh
+       PostgreSQL database of the server ORMLITE_TEST_POSTGRES names (tests/compose.yaml). A PostgreSQL class skips when
+       the variable is unset; the CI test job sets it and the skip gate fails on a class of
+       tests/integration-witness.txt that did not run. Tests that need no engine belong to
+       tests/Unit/Neemle.OrmLite.Tests.Unit. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>false</IsAotCompatible>
+    <AssemblyName>Neemle.OrmLite.Tests.Integration</AssemblyName>
+    <RootNamespace>Neemle.OrmLite.Tests.Integration</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Xunit.SkippableFact" Version="1.5.23" />
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.13" />
+    <PackageReference Include="Npgsql" Version="10.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Analyzer Include="$(NuGetPackageRoot)neemle.csharpcomposer/$(OrmLiteComposerVersion)/lib/net10.0/Neemle.CSharpComposer.dll" />
+    <ProjectReference Include="../../../src/Runtime/Runtime.csproj" />
+    <ProjectReference Include="../../../src/Generator/Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../src/Sql/Sql.csproj" />
+    <ProjectReference Include="../../../src/Postgres/Postgres.csproj" />
+    <ProjectReference Include="../../../src/Sqlite/Sqlite.csproj" />
+  </ItemGroup>
+
+</Project>

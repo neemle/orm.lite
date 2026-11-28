@@ -128,7 +128,12 @@ internal sealed class EntityScan
         var inInit = m.SetMethod!.IsInitOnly || (m.IsRequired && !SetsRequired);
         return new Prop(
             m.Name, ColumnOf(m), type, read, isKey, IsNullable(m), cs, precision, scale, isKey && !keyed, inInit,
-            NavigationFacts.IsNullableValue(m));
+            NavigationFacts.IsNullableValue(m))
+        {
+            KeyOrder = FirstAttr(m, "Neemle.OrmLite.KeyAttribute") is { } key ? NamedInt(key, "Order") : 0,
+            Generated = HasAttr(m, "Neemle.OrmLite.DatabaseGeneratedAttribute"),
+            Version = HasAttr(m, "Neemle.OrmLite.VersionAttribute"),
+        };
     }
 
     private static ManyToMany ManyToManyOf(IPropertySymbol m, INamedTypeSymbol child, AttributeData attribute)

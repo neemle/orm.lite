@@ -1,0 +1,2 @@
+# Tests of the Unit tier (tests/Unit/Neemle.OrmLite.Tests.Unit) that are skipped ON PURPOSE, one per line:
+# <class>.<test method> TAB <reason>. Empty: a Unit test needs nothing outside the process, so it never skips.
