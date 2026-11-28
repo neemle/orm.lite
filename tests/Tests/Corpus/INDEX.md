@@ -1010,7 +1010,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
 | `MigrationBuilder` | 24 | 21 | 3 |
-| `OrmContext` | 5 | 3 | 2 |
+| `OrmContext` | 6 | 3 | 3 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `OrmLiteSettings` | 2 | 2 | 0 |
 | `Query` | 119 | 103 | 16 |
@@ -1023,9 +1023,9 @@ Method: the surface is every public method (and, for the types marked internal b
 | `SoftRestore` | 3 | 3 | 0 |
 | `SoftTrashRead` | 5 | 5 | 0 |
 | `TableBuilder` | 5 | 4 | 1 |
-| `UnitOfWork` | 5 | 5 | 0 |
+| `UnitOfWork` | 6 | 5 | 1 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 245 | 209 | 36 |
+| total | 247 | 209 | 38 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 

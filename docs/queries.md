@@ -54,7 +54,7 @@ does not satisfy this streaming requirement.
 
 `UnitOfWork.BeginAsync(context, IsolationLevel.Serializable)` begins the unit with that level, as the driver takes it.
 A level the provider would run as another level is refused with `CapabilityNotSupportedException` before a connection
-opens (see the `Isolation*` rows of the [capability matrix](providers.md#capability-matrix)); `BeginAsync(context)`
+opens (see `TransactionIsolation` in the [capability matrix](providers.md#capability-matrix)); `BeginAsync(context)`
 keeps the provider's default.
 
 ## Reads from a replica

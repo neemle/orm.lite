@@ -33,7 +33,7 @@ public sealed class UnitOfWork : IAsyncDisposable
     }
 
     public static Task<UnitOfWork> BeginAsync(OrmContext context, CancellationToken ct = default) =>
-        BeginCoreAsync(context, ct, false, null);
+        BeginCoreAsync(context, ct, false);
 
     // Begins with the isolation level the caller chose; the driver receives the level as it is. A level the provider
     // does not run natively is refused with CapabilityNotSupportedException before any connection opens.
@@ -46,10 +46,10 @@ public sealed class UnitOfWork : IAsyncDisposable
     }
 
     internal static Task<UnitOfWork> BeginGraphSaveAsync(OrmContext context, CancellationToken ct) =>
-        BeginCoreAsync(context, ct, true, null);
+        BeginCoreAsync(context, ct, true);
 
     private static async Task<UnitOfWork> BeginCoreAsync(OrmContext context, CancellationToken ct, bool graphSave,
-        IsolationLevel? level)
+        IsolationLevel? level = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         context.RequirePrimary(nameof(UnitOfWork));

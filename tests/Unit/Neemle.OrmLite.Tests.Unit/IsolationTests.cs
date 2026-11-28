@@ -45,19 +45,19 @@ public sealed class IsolationTests
     }
 
     [Theory(DisplayName = "a level the provider would run as another level is refused before any connection opens")]
-    [InlineData("postgres", IsolationLevel.ReadUncommitted, Capability.IsolationReadUncommitted)]
-    [InlineData("postgres", IsolationLevel.Snapshot, Capability.IsolationSnapshot)]
-    [InlineData("sqlite", IsolationLevel.ReadUncommitted, Capability.IsolationReadUncommitted)]
-    [InlineData("sqlite", IsolationLevel.ReadCommitted, Capability.IsolationReadCommitted)]
-    [InlineData("sqlite", IsolationLevel.RepeatableRead, Capability.IsolationRepeatableRead)]
-    [InlineData("sqlite", IsolationLevel.Snapshot, Capability.IsolationSnapshot)]
-    public async Task Unsupported_levels_are_refused_before_io(string provider, IsolationLevel level, Capability expected)
+    [InlineData("postgres", IsolationLevel.ReadUncommitted)]
+    [InlineData("postgres", IsolationLevel.Snapshot)]
+    [InlineData("sqlite", IsolationLevel.ReadUncommitted)]
+    [InlineData("sqlite", IsolationLevel.ReadCommitted)]
+    [InlineData("sqlite", IsolationLevel.RepeatableRead)]
+    [InlineData("sqlite", IsolationLevel.Snapshot)]
+    public async Task Unsupported_levels_are_refused_before_io(string provider, IsolationLevel level)
     {
         var (context, source) = Context(provider == "postgres" ? PostgresProvider.Instance : SqliteProvider.Instance);
 
         var refusal = await Assert.ThrowsAsync<CapabilityNotSupportedException>(() => UnitOfWork.BeginAsync(context, level));
 
-        Assert.Equal(expected, refusal.Capability);
+        Assert.Equal(Capability.TransactionIsolation, refusal.Capability);
         Assert.Equal(provider, refusal.Provider);
         Assert.Contains(level.ToString(), refusal.Message, StringComparison.Ordinal);
         Assert.Equal(0, source.Log.Created);
@@ -80,15 +80,25 @@ public sealed class IsolationTests
     public async Task Null_context_is_refused() =>
         await Assert.ThrowsAsync<ArgumentNullException>(() => UnitOfWork.BeginAsync(null!, IsolationLevel.Serializable));
 
-    [Fact(DisplayName = "the capability tables state the isolation levels each engine runs as itself")]
-    public void Capability_tables()
+    [Fact(DisplayName = "each engine lists the isolation levels it runs as themselves, and both state the capability")]
+    public void Level_lists()
     {
-        Assert.Equal(
-            [Support.None, Support.Native, Support.Native, Support.Native, Support.None],
-            Levels(PostgresProvider.Instance));
-        Assert.Equal(
-            [Support.None, Support.None, Support.None, Support.Native, Support.None],
-            Levels(SqliteProvider.Instance));
+        Assert.Equal([IsolationLevel.ReadCommitted, IsolationLevel.RepeatableRead, IsolationLevel.Serializable],
+            PostgresProvider.Instance.IsolationLevels);
+        Assert.Equal([IsolationLevel.Serializable], SqliteProvider.Instance.IsolationLevels);
+        Assert.Equal(Support.Native, PostgresProvider.Instance.Capabilities.Of(Capability.TransactionIsolation));
+        Assert.Equal(Support.Native, SqliteProvider.Instance.Capabilities.Of(Capability.TransactionIsolation));
+    }
+
+    [Fact(DisplayName = "a provider that lists no levels leaves every level to its driver")]
+    public async Task A_third_provider_passes_every_level_through()
+    {
+        var (context, source) = Context(new ThirdProvider());
+
+        await using (var unit = await UnitOfWork.BeginAsync(context, IsolationLevel.Snapshot))
+            await unit.CommitAsync();
+
+        Assert.Equal([IsolationLevel.Snapshot], source.Log.Begun);
     }
 
     [Fact(DisplayName = "SQLite takes its writer gate and hands a Serializable level to its own connection type")]
@@ -104,13 +114,17 @@ public sealed class IsolationTests
 
         Assert.Empty(source.Log.Begun);
     }
+}
 
-    private static Support[] Levels(ISqlProvider provider) =>
-    [
-        provider.Capabilities.Of(Capability.IsolationReadUncommitted),
-        provider.Capabilities.Of(Capability.IsolationReadCommitted),
-        provider.Capabilities.Of(Capability.IsolationRepeatableRead),
-        provider.Capabilities.Of(Capability.IsolationSerializable),
-        provider.Capabilities.Of(Capability.IsolationSnapshot),
-    ];
+// A provider that overrides nothing of the transaction surface: the default port.
+internal sealed class ThirdProvider : ISqlProvider
+{
+    public string Id => "third";
+
+    public CapabilitySet Capabilities { get; } = CapabilitySet.Everything();
+
+    public ISerializer CreateSerializer() => PostgresProvider.Instance.CreateSerializer();
+
+    public Task StampActorAsync(System.Data.Common.DbConnection connection, DbActorValue actor, CancellationToken ct) =>
+        Task.CompletedTask;
 }

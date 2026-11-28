@@ -64,6 +64,18 @@ public sealed class PostgresIsolationTests
         Assert.Equal("serializable", await IsolationOf(unit));
     }
 
+    [SkippableFact(DisplayName = "a provider that lists no levels of its own hands every level to the driver as it is")]
+    public async Task A_third_provider_leaves_the_level_to_the_driver()
+    {
+        await using var server = PostgresServer.Require();
+        await using var source = Npgsql.NpgsqlDataSource.Create(await server.CreateDatabaseAsync());
+        var context = new OrmContext(source, new ThirdProvider());
+
+        await using var unit = await UnitOfWork.BeginAsync(context, IsolationLevel.Snapshot);
+
+        Assert.Equal("repeatable read", await IsolationOf(unit));
+    }
+
     internal static Task<OrmContext> OpenAsync(string database)
     {
         PostgresProviderFactory.Register();
@@ -149,4 +161,14 @@ public sealed class SqliteIsolationTests : IDisposable
     }
 
     public void Dispose() => _files.Dispose();
+}
+
+// A provider that overrides nothing of the transaction surface: the default port of ISqlProvider.
+internal sealed class ThirdProvider : ISqlProvider
+{
+    public string Id => "third";
+
+    public CapabilitySet Capabilities { get; } = CapabilitySet.Everything();
+
+    public ISerializer CreateSerializer() => PostgresProvider.Instance.CreateSerializer();
 }

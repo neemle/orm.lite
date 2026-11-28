@@ -29,10 +29,10 @@ are listed here. The three packages always carry one version.
 ### Added
 
 - `UnitOfWork.BeginAsync(context, IsolationLevel level)` begins the unit of work with the chosen isolation level, which
-  the driver receives as it is. Each level is a capability (`IsolationReadUncommitted`, `IsolationReadCommitted`,
-  `IsolationRepeatableRead`, `IsolationSerializable`, `IsolationSnapshot`); a level the provider would run as another
-  level is refused with `CapabilityNotSupportedException` before any connection opens, and `Unspecified`, `Chaos` or an
-  undefined value with `ArgumentOutOfRangeException`. PostgreSQL runs ReadCommitted, RepeatableRead and Serializable;
+  the driver receives as it is. Choosing a level is the capability `TransactionIsolation`, and
+  `ISqlProvider.IsolationLevels` lists the levels the engine runs as themselves; any other level is refused with
+  `CapabilityNotSupportedException` before any connection opens, and `Unspecified`, `Chaos` or an undefined value with
+  `ArgumentOutOfRangeException`. PostgreSQL runs ReadCommitted, RepeatableRead and Serializable;
   SQLite runs Serializable. `BeginAsync(context)` is unchanged (ORML-129).
 - `OrmContext.ForReads()` returns a context over a read replica for plain queries, configured with
   `OrmLite:ReplicaConnectionString` or `OrmLiteOptions.ReplicaDataSource` (PostgreSQL; the context owns a replica it

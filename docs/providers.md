@@ -43,9 +43,7 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `JsonDocument` | `Jsonb` properties and the `Db.Json*` markers | Native | Emulated |
 | `RowHistoryTriggers` | the change history of a `[SoftDelete]` table | Native | Emulated |
 | `ExactDecimal` | exact `decimal` columns (`[Numeric(p, s)]`): compare, order, index, sum | Native | Emulated |
-| `IsolationReadCommitted`, `IsolationRepeatableRead` | `UnitOfWork.BeginAsync(context, level)` with that level | Native | None |
-| `IsolationSerializable` | `UnitOfWork.BeginAsync(context, IsolationLevel.Serializable)` | Native | Native |
-| `IsolationReadUncommitted`, `IsolationSnapshot` | levels the engine would run as another level | None | None |
+| `TransactionIsolation` | `UnitOfWork.BeginAsync(context, level)`; the levels each engine runs as themselves | Native (ReadCommitted, RepeatableRead, Serializable) | Native (Serializable) |
 
 ### Grouped query behavior
 
