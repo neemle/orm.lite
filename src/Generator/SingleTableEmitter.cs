@@ -33,7 +33,9 @@ internal static class SingleTableEmitter
     {
         var reader = Cs.Id("r");
         var kind = reader.Dot("GetString").Of(reader.Dot("GetOrdinal").Of(Syn.Str(f.Column)));
-        var arms = f.Members
+        // A value two variants declare is ORMLITE052 and fails the build; its first variant keeps the one arm the value
+        // has, so the generated code still compiles and the family's error is the one the build reports.
+        var arms = f.Members.DistinctBy(m => m.Value, System.StringComparer.Ordinal)
             .Select(m => Cs.Arm(Cs.ConstantPattern(Syn.Str(m.Value)), Cs.Id(m.Type + "Orm").Dot("Map").Of(reader), null!))
             .Append(Cs.Arm(Cs.VarPattern("k"), Cs.ThrowExpression(Unknown(e, Cs.Id("k"))), null!));
         return Cs.Tree(Syn.SymReturn(Cs.SwitchExpression(kind, [.. arms])));
