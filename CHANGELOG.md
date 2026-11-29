@@ -7,9 +7,10 @@ are listed here. The three packages always carry one version.
 
 ### Entity mapping
 
-- `[Embedded(prefix)]` flattens a plain class into its entity's table as `prefix_leaf` columns; a row whose leaves are
-  all NULL reads back as a null object, and an `[Index("Container.Leaf")]` on the entity indexes a leaf. An `[Index]`
-  on the embedded property or on a leaf of its class is refused (`ORMLITE054`).
+- `[Embedded(prefix)]` flattens a plain class into its entity's table as `prefix_leaf` columns. On a nullable property
+  (`Address?`) a row whose leaves are all NULL reads back as a null object; a non-nullable property is always present,
+  and writing it while it holds null throws an `ArgumentException`. An `[Index("Container.Leaf")]` on the entity
+  indexes a leaf; an `[Index]` on the embedded property or on a leaf of its class is refused (`ORMLITE054`).
 - `[SingleTable(table, column)]` on an abstract root with sealed `[Variant(value)]` subclasses stores a family in one
   table with a discriminator; the root's repository reads the concrete variant and a variant's repository only sees its
   own rows. References, collections and many-to-many work on a family; soft delete, `[ForeignKey]`, one-to-one and

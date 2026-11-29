@@ -91,6 +91,10 @@ public sealed class FamilyRelationTests
                 await KidOrm.Query(db).UpsertAsync(
                     new Row<Kid>().With(k => k.Id, Id(23)).With(k => k.RId, Id(97)).With(k => k.BeeId, Id(98)),
                     [k => k.Id], OnConflict.DoUpdate, [UpsertSet<Kid>.Inserted(k => k.RId)]);
+                await BOrm.Query(db).UpsertAsync(
+                    new Row<B>().With(x => x.Id, Id(60)).With(x => x.N, "fresh").With(x => x.PId, Id(1)).With(x => x.Y, 5),
+                    [x => x.Id], OnConflict.DoUpdate, [UpsertSet<B>.Inserted(x => x.N)]);
+                var fresh = await ROrm.GetAsync(db, Id(60));
                 string rootRows;
                 try
                 {
@@ -115,6 +119,7 @@ public sealed class FamilyRelationTests
                         + (holder.Bee is null ? "null" : holder.Bee.GetType().Name),
                     "exists b: by bee " + existsBee + ", by owner " + existsOwner,
                     "plain upsert: " + ((await KidOrm.GetAsync(db, Id(23)))!.RId == Id(97)),
+                    "fresh variant upsert: " + fresh?.GetType().Name + " " + fresh?.N + " " + (fresh as B)?.Y,
                     "root rows: " + rootRows + ", join: " + join,
                 ];
             }
@@ -139,6 +144,7 @@ public sealed class FamilyRelationTests
                 "holder: owner B 7, bee at an A row null",
                 "exists b: by bee 0, by owner 1",
                 "plain upsert: True",
+                "fresh variant upsert: B fresh 5",
                 "root rows: m2_rel_family is the table of a single-table family, join: UnsupportedSource",
             ],
             lines);
