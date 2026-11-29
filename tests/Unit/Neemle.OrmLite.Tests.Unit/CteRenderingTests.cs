@@ -514,4 +514,25 @@ public sealed class CteRenderingTests
             + "SELECT coalesce(sum(\"id\"), 0) FROM \"top\"", source.Executed[3].Text);
         Assert.All(source.Executed, e => Assert.Equal([("p0", (object?)1)], e.Parameters));
     }
+
+    // A WhereIn or WhereExists refused as it is added reads no table, so the names it would have read stay free.
+    [Fact]
+    public void A_refused_WhereIn_or_WhereExists_reads_no_table()
+    {
+        foreach (var db in new[] { Model.Pg(), Model.Lite() })
+        {
+            var branches = Model.Branches(db);
+            var over = db.Query(Model.Branches(db).AsCte("leaves"));
+
+            Assert.Throws<NotSupportedException>(() =>
+                branches.WhereIn(b => b.Id + 1, (Query<Leaf> s) => s, l => l.BranchId));
+            Assert.Contains("would hide that table", Assert.Throws<InvalidOperationException>(() =>
+                over.WhereExists<Leaf>((b, l) => l.BranchId == b.Id && Db.Exists<Loose>(x => x.Id == b.Id))).Message);
+
+            Assert.Equal("WITH \"leaves\" AS (SELECT * FROM \"branches\") SELECT * FROM \"leaves\"",
+                db.Query(branches.AsCte("leaves")).RenderSelect());
+            Assert.Equal("WITH \"loose\" AS (WITH \"leaves\" AS (SELECT * FROM \"branches\") SELECT * FROM \"leaves\") "
+                + "SELECT * FROM \"loose\"", db.Query(over.AsCte("loose")).RenderSelect());
+        }
+    }
 }

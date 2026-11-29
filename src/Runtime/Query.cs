@@ -581,8 +581,9 @@ namespace Neemle.OrmLite;
                 throw new InvalidOperationException(
                     "A WhereIn builder must return the query instance it was given.");
             var query = sub.BuildProject(new[] { selected });
+            var target = _translator.PlainColumnOf(column.Body);
             _state.Footprint.Merge(sub._state.Footprint);
-            _where.Add(new InSubquery(_translator.PlainColumnOf(column.Body), query));
+            _where.Add(new InSubquery(target, query));
             _params.AddRange(sub._params);
             return this;
         }

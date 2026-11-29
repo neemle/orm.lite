@@ -376,6 +376,23 @@ public abstract class CteSuite<TDatabase>(TDatabase database) where TDatabase : 
             rows.Select(b => b.Id));
     }
 
+    // A WhereIn or WhereExists refused as it is added reads no table, so the names it would have read stay free.
+    [SkippableFact]
+    public async Task A_refused_WhereIn_or_WhereExists_reads_no_table()
+    {
+        database.RequireAvailable();
+        var branches = Model.Branches(Db);
+        var over = Db.Query(Model.Branches(Db).AsCte("leaves"));
+
+        Assert.Throws<NotSupportedException>(() => branches.WhereIn(b => b.Id + 1, (Query<Leaf> s) => s, l => l.BranchId));
+        Assert.Throws<InvalidOperationException>(() => over.WhereExists<Leaf>((b, l) =>
+            l.BranchId == b.Id && global::Neemle.OrmLite.Db.Exists<Loose>(x => x.Id == b.Id)));
+        var all = (await Model.Branches(Db).OrderBy(b => b.Id).ToListAsync()).Select(b => b.Id).ToArray();
+
+        Assert.Equal(all, (await Db.Query(branches.AsCte("leaves")).OrderBy(b => b.Id).ToListAsync()).Select(b => b.Id));
+        Assert.Equal(all, (await Db.Query(over.AsCte("loose")).OrderBy(b => b.Id).ToListAsync()).Select(b => b.Id));
+    }
+
     [SkippableFact]
     public void Mismatched_names_providers_and_joins_are_refused_before_any_statement()
     {
