@@ -142,6 +142,9 @@ public sealed class OrmGenerator : IIncrementalGenerator
     {
         public string TargetFull { get; init; } = "";
 
+        /// <summary>The target declares more than one [Key], wherever it is declared (ORML-119).</summary>
+        public bool TargetSeveralKeys { get; init; }
+
         public string? FkCs { get; init; }
 
         public bool FkValue { get; init; }
@@ -149,10 +152,17 @@ public sealed class OrmGenerator : IIncrementalGenerator
     internal sealed record Collection(string Nav, string ChildType, string InverseFk, string ParentKey)
     {
         public string ChildFull { get; init; } = "";
+
+        /// <summary>The child declares more than one [Key], wherever it is declared (ORML-119).</summary>
+        public bool ChildSeveralKeys { get; init; }
     }
     internal sealed record ManyToMany(
         string Nav, string OtherType, string OtherFull, string OtherTable, string OtherKeyCol, string OtherKeyCs,
-        string JoinTable, string ThisKey, string OtherKey, string? OtherSoftColumn);
+        string JoinTable, string ThisKey, string OtherKey, string? OtherSoftColumn)
+    {
+        /// <summary>The other end declares more than one [Key], wherever it is declared (ORML-119).</summary>
+        public bool OtherSeveralKeys { get; init; }
+    }
     internal sealed record Prop(
         string Name, string Column, string Type, string Read, bool IsKey, bool Nullable, string Cs, int Precision = 0,
         int Scale = 0, bool KeyByName = false, bool InInit = false, bool NullableValue = false)

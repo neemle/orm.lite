@@ -151,7 +151,7 @@ internal sealed class EntityScan
         var args = attribute.ConstructorArguments;
         return new ManyToMany(m.Name, child.Name, oFull, oTable, oKeyCol, oKeyCs,
             args[0].Value as string ?? "", args[1].Value as string ?? "", args[2].Value as string ?? "",
-            SoftDeleteReader.SoftColumnOf(child));
+            SoftDeleteReader.SoftColumnOf(child)) { OtherSeveralKeys = SeveralKeys(child) };
     }
 
     private static (string Table, string KeyCol, string KeyCs, string Full) EntityMeta(INamedTypeSymbol t)

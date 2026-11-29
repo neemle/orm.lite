@@ -55,12 +55,16 @@ internal static class NavigationAudit
     }
 
     // ORML-119: a composite key takes part in no relation, from either end.
-    private static string Composite(Entity e) =>
-        "'" + e.Type + "' has a composite key, and a relation to or from an entity with a composite key is not supported";
+    private static string Composite(Entity e) => Composite(e.Type);
+
+    private static string Composite(string type) =>
+        "'" + type + "' has a composite key, and a relation to or from an entity with a composite key is not supported";
 
     private static string? RelationReason(Entity e, Relation r, Dictionary<string, Entity> byFull)
     {
         if (WriteModel.Composite(e)) return Composite(e);
+        // An entity of a referenced assembly is not in this model: its key count comes from its symbol.
+        if (!byFull.ContainsKey(r.TargetFull) && r.TargetSeveralKeys) return Composite(r.TargetType);
         if (!byFull.TryGetValue(r.TargetFull, out var target) || OrmGenerator.Dropped(target)) return null;
         if (WriteModel.Composite(target)) return Composite(target);
         if (r.FkCs is null) return Covers(e, r.FkProp) || Covers(e, r.Nav) ? Silent : MissingForeignKey(e, r);
@@ -81,6 +85,7 @@ internal static class NavigationAudit
         if (OrmGenerator.FirstKey(e) is not { } parentKey)
             return "'" + e.Type + "' has no key property, so its key cannot be matched with the inverse key '"
                 + c.InverseFk + "'";
+        if (!byFull.ContainsKey(c.ChildFull) && c.ChildSeveralKeys) return Composite(c.ChildType);
         if (!byFull.TryGetValue(c.ChildFull, out var child) || OrmGenerator.Dropped(child)) return null;
         if (WriteModel.Composite(child)) return Composite(child);
         var inverse = child.Props.FirstOrDefault(p => p.Name == c.InverseFk);
@@ -94,7 +99,8 @@ internal static class NavigationAudit
     private static string? LinkReason(Entity e, OrmGenerator.ManyToMany m, Dictionary<string, Entity> byFull)
     {
         if (WriteModel.Composite(e)) return Composite(e);
-        if (byFull.TryGetValue(m.OtherFull, out var other) && WriteModel.Composite(other)) return Composite(other);
+        if (byFull.TryGetValue(m.OtherFull, out var other) ? WriteModel.Composite(other) : m.OtherSeveralKeys)
+            return Composite(m.OtherType);
         return OrmGenerator.KeyedApiWithheld(e) || OrmGenerator.FirstKey(e) is not null
             ? null
             : "'" + e.Type + "' has no key property, so the link table cannot be addressed by its key";

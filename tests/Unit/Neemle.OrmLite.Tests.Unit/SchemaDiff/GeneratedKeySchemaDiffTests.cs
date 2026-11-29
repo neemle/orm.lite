@@ -35,11 +35,14 @@ public sealed class GeneratedKeySchemaDiffTests
                 SchemaFact<bool>.Known(false), SchemaFact<bool>.Known(identity), SchemaFact<string?>.Known(null)));
 
     private static SchemaObservedTable Existing(string table, string keyType, bool keyIdentity, bool noteIdentity = false,
-        params string[] constrained) =>
+        params (string Column, string Digest)[] constrained) =>
         new(table, SchemaFact<bool>.Known(true),
             [Column("id", keyType, true, keyIdentity), Column("note", "text", false, noteIdentity)],
             new(None(), SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Known(
-                constrained.Select(c => new SchemaObjectStamp("constraint", c, "digest-" + c)).ToArray()), None(), None()));
+                constrained.Select(c => new SchemaObjectStamp("constraint", c.Column, c.Digest)).ToArray()), None(), None()));
+
+    // The digest SQLite reports for "id" integer NOT NULL PRIMARY KEY AUTOINCREMENT CHECK ("id" <= 2147483647).
+    private const string IntRange = "686c4c48b58c453e8e799a90395d19d22e3bd2d77f8fdd96e0fa754239f356dc";
 
     private static SchemaObservedTable Missing(string table) => new(table, SchemaFact<bool>.Known(false), [],
         new(None(), None(), None(), None()));
@@ -177,15 +180,17 @@ public sealed class GeneratedKeySchemaDiffTests
         Assert.NotEqual(b.Version, a.Version);
     }
 
-    [Theory(DisplayName = "AC-120-01 a SQLite identity is compared by its int-range CHECK, the one thing that tells an int identity from a long one (QA round 3, F22)")]
-    [InlineData(ColumnType.Int32, true, SchemaDiffStatus.NoOp)]
-    [InlineData(ColumnType.Int64, false, SchemaDiffStatus.NoOp)]
-    [InlineData(ColumnType.Int32, false, SchemaDiffStatus.ManualRequired)]
-    [InlineData(ColumnType.Int64, true, SchemaDiffStatus.ManualRequired)]
-    public void A_sqlite_identity_is_held_to_its_range(ColumnType key, bool checkedRange, SchemaDiffStatus status)
+    [Theory(DisplayName = "AC-120-01 a SQLite identity is compared by its key column's constraint: exactly the baseline's int-range CHECK for an int, none for a long (QA round 3 F22, fresh pass R1-F3)")]
+    [InlineData(ColumnType.Int32, "id", IntRange, SchemaDiffStatus.NoOp)]
+    [InlineData(ColumnType.Int64, "note", "unrelated", SchemaDiffStatus.NoOp)]
+    [InlineData(ColumnType.Int32, "note", IntRange, SchemaDiffStatus.ManualRequired)]
+    [InlineData(ColumnType.Int64, "id", IntRange, SchemaDiffStatus.ManualRequired)]
+    [InlineData(ColumnType.Int32, "id", "check-id-at-least-zero", SchemaDiffStatus.ManualRequired)]
+    [InlineData(ColumnType.Int64, "id", "check-id-at-least-zero", SchemaDiffStatus.ManualRequired)]
+    public void A_sqlite_identity_is_held_to_its_range(ColumnType key, string column, string digest, SchemaDiffStatus status)
     {
         var report = Compare(Target(Sqlite, Entity("items", key, true)), Sqlite,
-            Existing("items", "integer", true, false, checkedRange ? ["id"] : ["note"]));
+            Existing("items", "integer", true, false, (column, digest)));
 
         Assert.Equal(status, report.Status);
         Assert.Equal(status != SchemaDiffStatus.NoOp, report.Changes.Any(c => c.Category == "identity-range"));

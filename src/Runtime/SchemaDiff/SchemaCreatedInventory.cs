@@ -36,6 +36,19 @@ internal static class SchemaCreatedInventory
     private static string SequenceName(SchemaDesiredTable table) =>
         table.Name + "_" + table.Columns.Single(c => c.Key).Column + "_seq";
 
+    // ORML-120: the key column of an int identity the baseline builds on SQLite, "key" integer NOT NULL PRIMARY KEY
+    // AUTOINCREMENT CHECK ("key" <= 2147483647), as the token stream SQLite's observer fingerprints: each entry is a
+    // token's kind and its text, {0} standing for the column name.
+    private static readonly string[] SqliteIntRangeTokens =
+    [
+        "Identifier {0}", "Word integer", "Word NOT", "Word NULL", "Word PRIMARY", "Word KEY", "Word AUTOINCREMENT",
+        "Word CHECK", "Symbol (", "Identifier {0}", "Symbol <", "Symbol =", "Word 2147483647", "Symbol )",
+    ];
+
+    /// <summary>ORML-120: the digest SQLite's observer reports for the key column of a baseline int identity.</summary>
+    internal static string SqliteIntRange(string column) => SchemaLocalRoles.Digest(SqliteIntRangeTokens
+        .Select(t => t.Split(' ', 2)).SelectMany(t => new[] { t[0], t[1] == "{0}" ? column : t[1] }).ToArray());
+
     internal static SchemaObservedTableFacts Facts(SchemaDesiredTable table, string profile)
     {
         if (profile == "postgres:schema-diff-v1") return Postgres(table);

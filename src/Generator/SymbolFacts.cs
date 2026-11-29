@@ -16,6 +16,13 @@ internal static class SymbolFacts
     internal static bool HasAttr(ISymbol s, string name) =>
         s.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == name);
 
+    /// <summary>
+    /// ORML-119: whether the entity declares more than one [Key], read from its symbol so it also holds for an entity of
+    /// a referenced assembly, whose model this compilation does not build.
+    /// </summary>
+    internal static bool SeveralKeys(INamedTypeSymbol t) =>
+        PropertiesOf(t).Count(p => HasAttr(p, "Neemle.OrmLite.KeyAttribute")) > 1;
+
     internal static AttributeData? FirstAttr(ISymbol s, string name) =>
         s.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == name);
 

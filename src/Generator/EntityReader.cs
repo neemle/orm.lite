@@ -72,6 +72,7 @@ internal static class EntityReader
             var relation = new Relation(n.Nav, n.Target.Name, n.Fk, fk?.Nullable ?? false)
             {
                 TargetFull = FullNameOf(n.Target),
+                TargetSeveralKeys = SeveralKeys(n.Target),
                 FkCs = fk?.Cs,
                 FkValue = fk?.NullableValue ?? false,
             };
@@ -82,5 +83,8 @@ internal static class EntityReader
     }
 
     private static Collection CollectionOf((string Nav, INamedTypeSymbol Child, string InvFk) c, string parentKey) =>
-        new Collection(c.Nav, c.Child.Name, c.InvFk, parentKey) { ChildFull = FullNameOf(c.Child) };
+        new Collection(c.Nav, c.Child.Name, c.InvFk, parentKey)
+        {
+            ChildFull = FullNameOf(c.Child), ChildSeveralKeys = SeveralKeys(c.Child),
+        };
 }

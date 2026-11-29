@@ -34,6 +34,16 @@ public sealed class GraphSaveRefusalTests
         Assert.Contains("GraphSaveEntityBinding<global::Fixture.Note", dense);
     }
 
+    [Fact(DisplayName = "AC-120/121 an entity with a generated key or a row version gets no orphan binding; an ordinary one keeps it (fresh pass R1-F1)")]
+    public void No_orphan_binding_for_the_write_model()
+    {
+        var dense = System.Text.RegularExpressions.Regex.Replace(Generate.Run(Entities).Text, @"\s+", "");
+
+        Assert.DoesNotContain("OrphanEntityBinding<global::Fixture.Ticket", dense);
+        Assert.DoesNotContain("OrphanEntityBinding<global::Fixture.Doc", dense);
+        Assert.Contains("OrphanEntityBinding<global::Fixture.Note", dense);
+    }
+
     private static IEnumerable<Microsoft.CodeAnalysis.Diagnostic> Calls(string type) =>
         Generate.Analyze(new GraphSaveWriteModelAnalyzer(), Entities + """
             public static class Calls

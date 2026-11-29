@@ -143,8 +143,9 @@ them as `unsupported-create-effects` (`ManualRequired`), so the baseline or a ma
 Adding a column to an existing identity table is also `ManualRequired` in two cases: on PostgreSQL, where the identity
 sequence is a dependency outside the table, and for an `int` identity on SQLite, whose int-range `CHECK` is a constraint
 of the table. On SQLite an `int` and a `long` identity are both stored as an `AUTOINCREMENT` integer, so schema diff
-compares the int-range `CHECK` instead: an `int` identity without it, or a `long` identity with it, is reported as
-`identity-range` (`ManualRequired`).
+compares the key column's constraint instead: an `int` identity must carry exactly the int-range `CHECK` the baseline
+builds, and a `long` identity none. Anything else on the key column (no `CHECK`, or another one such as
+`CHECK (id >= 0)`) is reported as `identity-range` (`ManualRequired`).
 
 When a SQLite migration rebuilds an `AUTOINCREMENT` table (for example to add a column with an expression default),
 the rebuilt table keeps the table's high-water mark in `sqlite_sequence`, so a key whose row was deleted before the

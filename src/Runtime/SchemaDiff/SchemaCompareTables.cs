@@ -50,14 +50,16 @@ internal static class SchemaCompareTables
     }
 
     // ORML-120: SQLite stores an int and a long identity alike, as an AUTOINCREMENT integer; only the CHECK of an int key
-    // holds it to the int range, and SQLite reports that CHECK as a constraint of the key column. An int key without it,
-    // or a long key with it, is a different table.
+    // holds it to the int range, and SQLite reports a column with a CHECK as a constraint of that column. The key column
+    // of an int identity must be exactly the one the baseline builds, and a long identity's must carry no constraint:
+    // any other (CHECK (id >= 0), say) is a different table.
     private static void IdentityRange(SchemaCompareState state, SchemaDesiredTable desired, SchemaObservedTable actual)
     {
         if (state.Observation.ProviderProfile != SchemaCreatedInventory.SqliteProfile) return;
         var key = desired.Columns.Single(c => c.Key);
-        var held = actual.Facts.Constraints.GetKnown().Any(c => c.Name == key.Column);
-        if (held != (key.Type == ColumnType.Int32))
+        var found = actual.Facts.Constraints.GetKnown().Where(c => c.Name == key.Column).Select(c => c.DefinitionDigest);
+        string[] expected = key.Type == ColumnType.Int32 ? [SchemaCreatedInventory.SqliteIntRange(key.Column)] : [];
+        if (!found.SequenceEqual(expected))
             state.Change(SchemaDiffChangeKind.KeyOrConstraintChange, new(desired.Name, key.Column),
                 SchemaDiffImpact.CompatibilityRisk, "identity-range");
     }
