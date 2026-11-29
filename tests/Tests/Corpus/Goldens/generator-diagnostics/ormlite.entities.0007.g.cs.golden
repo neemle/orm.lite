@@ -72,9 +72,8 @@ public static class DuplicateIndexNameOrm
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.DuplicateIndexName>(db, OrmExec.Row(key));
-        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.DuplicateIndexName>(
-            db,
+        return await OrmSubscribers.AfterDeleteAsync(
+            await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.DuplicateIndexName>(db, OrmExec.Row(key)),
             OrmExec.Row(key),
             await OrmExec.DeleteAsync(db, Descriptor, key));
     }
@@ -115,9 +114,8 @@ public static class DuplicateIndexNameOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.DuplicateIndexName>(db, OrmExec.Row(key));
-        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.DuplicateIndexName>(
-            db,
+        return await OrmSubscribers.AfterDeleteAsync(
+            await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.DuplicateIndexName>(db, OrmExec.Row(key)),
             OrmExec.Row(key),
             await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }

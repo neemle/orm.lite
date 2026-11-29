@@ -12,6 +12,10 @@ public sealed class GraphSaveRefusalTests
         [Table("tickets")] public class Ticket { [Key, DatabaseGenerated] public long Id { get; set; } public string Title { get; set; } = ""; }
         [Table("docs")] public class Doc { [Key] public Guid Id { get; set; } [Version] public long Version { get; set; } public string Title { get; set; } = ""; }
         [Table("notes")] public class Note { [Key] public long Id { get; set; } public string Title { get; set; } = ""; }
+        public abstract class Versioned { [Version] public long Version { get; set; } }
+        [Table("revisions")] public class Revision : Versioned { [Key] public Guid Id { get; set; } public string Title { get; set; } = ""; }
+        public abstract class Produced { [Key, DatabaseGenerated] public long Id { get; set; } }
+        [Table("entries")] public class Entry : Produced { public string Title { get; set; } = ""; }
         """;
 
     [Fact(DisplayName = "AC-120/121 an entity with a generated key or a row version gets no graph binding; an ordinary one keeps it")]
@@ -25,6 +29,8 @@ public sealed class GraphSaveRefusalTests
         Assert.Empty(result.Diagnostics);
         Assert.DoesNotContain("GraphSaveEntityBinding<global::Fixture.Ticket", dense);
         Assert.DoesNotContain("GraphSaveEntityBinding<global::Fixture.Doc", dense);
+        Assert.DoesNotContain("GraphSaveEntityBinding<global::Fixture.Revision", dense);
+        Assert.DoesNotContain("GraphSaveEntityBinding<global::Fixture.Entry", dense);
         Assert.Contains("GraphSaveEntityBinding<global::Fixture.Note", dense);
     }
 
@@ -35,9 +41,11 @@ public sealed class GraphSaveRefusalTests
                 public static System.Threading.Tasks.Task<GraphSaveResult> Save(OrmContext db, GraphSaveRequest<
             """ + type + "> request) => GraphSave.SaveAsync(db, request);\n}");
 
-    [Theory(DisplayName = "AC-120/121 GraphSave.SaveAsync of such an entity is ORMLITE043 naming the property")]
+    [Theory(DisplayName = "AC-120/121 GraphSave.SaveAsync of such an entity is ORMLITE043 naming the property, an inherited one too (QA round 3, F23)")]
     [InlineData("Ticket", "'Id' is [DatabaseGenerated]")]
     [InlineData("Doc", "'Version' is [Version]")]
+    [InlineData("Revision", "'Version' is [Version]")]
+    [InlineData("Entry", "'Id' is [DatabaseGenerated]")]
     public void A_graph_save_of_the_write_model_is_refused(string type, string reason)
     {
         var error = Assert.Single(Calls(type));

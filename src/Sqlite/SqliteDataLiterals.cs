@@ -16,6 +16,17 @@ internal static class SqliteDataLiterals
 
     internal const string RebuildSuffix = "__orm_rebuild";
 
+    // ORML-120: the copy of a rebuilt AUTOINCREMENT table takes the original's sqlite_sequence row; {0} is the copy and
+    // {1} the original, each a SQL string literal.
+    internal const string KeepSequence =
+        "INSERT INTO \"sqlite_sequence\" (\"name\", \"seq\") SELECT {0}, \"seq\" FROM \"sqlite_sequence\" WHERE \"name\" = {1}";
+
+    internal const string Quote = "'";
+
+    internal const string DoubledQuote = "''";
+
+    internal const string Autoincrement = "AUTOINCREMENT";
+
     internal const string MarkerTable = "orm_object_markers";
 
     internal const string MarkerKeyColumn = "object_key";

@@ -139,6 +139,61 @@ public abstract class GeneratedKeySchemaDiffTests<TEngine>(TEngine engine)
         Assert.True(again.Status == SchemaDiffStatus.NoOp, Show(again));
     }
 
+    [SkippableFact(DisplayName = "AC-120-01 PostgreSQL identity sequences may not share a name with a requested table or another sequence; SQLite has none (QA round 3, F21)")]
+    public async Task Sequence_names_are_unique_on_postgres()
+    {
+        var existing = "it_sd_existing_seq";
+        var token = "it_sd_seq";
+        var context = await ContextAsync();
+        // it_sd_sq_y (key id) and it_sd_sq (key y_id) would both get it_sd_sq_y_id_seq; it_sd_sx_id_seq is the
+        // sequence of it_sd_sx and also a requested table.
+        var twin = EntityDescriptor.Of("Twin", "it_sd_sq", true)
+            .Property("Id", "y_id", ColumnType.Int64, false, true)
+            .Property("Name", "name", ColumnType.Text, false, false)
+            .GeneratedKey();
+        var after = OrmSchema.Of(token, Plain(existing), Generated("it_sd_sq_y", ColumnType.Int64), twin,
+            Generated("it_sd_sx", ColumnType.Int64), Plain("it_sd_sx_id_seq"));
+        await context.MigrateAsync(OrmSchema.Of(token, Plain(existing)).Contributions());
+
+        var report = await CompareAsync(Target(after, existing, "it_sd_sq_y", "it_sd_sq", "it_sd_sx", "it_sd_sx_id_seq"));
+
+        var refused = report.Changes.Where(c => c.Category == "unsupported-create-effects").Select(c => c.Object.Table)
+            .Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(Sqlite ? [] : ["it_sd_sq", "it_sd_sq_y", "it_sd_sx", "it_sd_sx_id_seq"], refused);
+        Assert.True(Sqlite == (report.Status == SchemaDiffStatus.Changes), Show(report));
+    }
+
+    [SkippableFact(DisplayName = "AC-120-01 an int identity table compared against a long identity target is a change on both engines (QA round 3, F22)")]
+    public async Task An_int_identity_is_not_a_long_one()
+    {
+        var table = "it_sd_range";
+        await (await ContextAsync()).MigrateAsync(OrmSchema.Of(table, Generated(table, ColumnType.Int32)).Contributions());
+
+        var report = await CompareAsync(Target(OrmSchema.Of(table, Generated(table, ColumnType.Int64)), table));
+
+        Assert.Equal(SchemaDiffStatus.ManualRequired, report.Status);
+        Assert.Equal(Sqlite, report.Changes.Any(c => c.Category == "identity-range"));
+    }
+
+    [SkippableTheory(DisplayName = "AC-120-01 adding a column to an identity table is ManualRequired on PostgreSQL and for an int identity on SQLite (QA round 3, F19)")]
+    [InlineData(ColumnType.Int64)]
+    [InlineData(ColumnType.Int32)]
+    public async Task Adding_a_column_to_an_identity_table(ColumnType key)
+    {
+        var table = "it_sd_add_" + key.ToString().ToLowerInvariant();
+        await (await ContextAsync()).MigrateAsync(OrmSchema.Of(table, Generated(table, key)).Contributions());
+        var wider = EntityDescriptor.Of("Wider" + table, table, true)
+            .Property("Id", "id", key, false, true)
+            .Property("Name", "name", ColumnType.Text, false, false)
+            .Property("Extra", "extra", ColumnType.Text, true, false)
+            .GeneratedKey();
+
+        var report = await CompareAsync(Target(OrmSchema.Of(table, wider), table));
+
+        var expected = Sqlite && key == ColumnType.Int64 ? SchemaDiffStatus.Changes : SchemaDiffStatus.ManualRequired;
+        Assert.True(report.Status == expected, Show(report));
+    }
+
     [SkippableFact(DisplayName = "AC-120-01 a generated-key table whose PostgreSQL sequence name would be truncated is refused there and created on SQLite")]
     public async Task A_long_identity_name_is_refused_on_postgres()
     {

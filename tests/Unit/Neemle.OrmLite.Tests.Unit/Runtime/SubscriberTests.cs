@@ -45,12 +45,9 @@ public sealed class SubscriberTests
     private sealed class Silent : IEntitySubscriber<EntityWriteTests.Doc>;
 
     // What the generated DeleteAsync of a versioned entity does: its delete hooks around the complete-key delete.
-    private static async Task<int> DeleteAsync(OrmContext db, long version)
-    {
-        await OrmSubscribers.BeforeDeleteAsync<EntityWriteTests.Doc>(db, OrmExec.Row(Id));
-        return await OrmSubscribers.AfterDeleteAsync<EntityWriteTests.Doc>(
-            db, OrmExec.Row(Id), await OrmExec.DeleteEntityAsync(db, Shapes.Doc(), OrmExec.Row(Id), version));
-    }
+    private static async Task<int> DeleteAsync(OrmContext db, long version) =>
+        await OrmSubscribers.AfterDeleteAsync(await OrmSubscribers.BeforeDeleteAsync<EntityWriteTests.Doc>(db, OrmExec.Row(Id)),
+            OrmExec.Row(Id), await OrmExec.DeleteEntityAsync(db, Shapes.Doc(), OrmExec.Row(Id), version));
 
     [Fact(DisplayName = "AC-127-01 hooks run in registration order around each generated write, typed per entity")]
     public async Task Hooks_run_in_order_around_the_write()
@@ -190,7 +187,34 @@ public sealed class SubscriberTests
         Assert.Equal(["array False, read-only True"], trace);
         Assert.Equal(Id, key[0]);
         Assert.Equal(7, await OrmSubscribers.AfterDeleteAsync<EntityWriteTests.Doc>(db, key, 7));
-        await Assert.ThrowsAsync<ArgumentNullException>(() => OrmSubscribers.BeforeDeleteAsync<EntityWriteTests.Doc>(null!, key));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => OrmSubscribers.BeforeDeleteAsync<EntityWriteTests.Doc>(null!, key).AsTask());
+        await Assert.ThrowsAsync<ArgumentNullException>(() => OrmSubscribers.AfterDeleteAsync<EntityWriteTests.Doc>((OrmContext)null!, key, 1));
+        await Assert.ThrowsAsync<ArgumentNullException>(
+            () => OrmSubscribers.AfterDeleteAsync((EntityDeleteHooks<EntityWriteTests.Doc>)null!, key, 1));
+    }
+
+    private sealed class Enlisting(OrmContext db, List<string> trace) : IEntitySubscriber<EntityWriteTests.Doc>
+    {
+        public ValueTask BeforeDeleteAsync(IReadOnlyList<object?> key)
+        {
+            db.Subscribe(new Recorder("late", trace));
+            trace.Add("enlist");
+            return default;
+        }
+    }
+
+    [Fact(DisplayName = "AC-127-01 a subscriber registered by a BeforeDelete hook gets neither hook of that delete, both of the next (QA round 3, R2-6)")]
+    public async Task A_subscriber_registered_during_a_delete_waits_for_the_next()
+    {
+        var trace = new List<string>();
+        await using var db = new FakeDatabase().Context();
+        db.Subscribe(new Enlisting(db, trace));
+
+        await DeleteAsync(db, 1);
+        trace.Add("next");
+        await DeleteAsync(db, 1);
+
+        Assert.Equal(["enlist", "next", "enlist", "late before delete " + Id, "late after delete 1"], trace);
     }
 
     [Fact(DisplayName = "AC-127-01 a subscriber registered after a call runs from the next call on")]

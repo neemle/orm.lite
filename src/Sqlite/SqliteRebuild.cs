@@ -91,12 +91,26 @@ internal sealed partial class SqliteMigrationUnit
 
         var plan = new List<Node>(found.Drops());
         plan.Add(new SqliteCreateTableFrom(temporary, edit.Nodes, edit.Tail));
+        if (Autoincrement(current.Sql)) plan.Add(KeepSequence(current.Name, temporary));
         plan.Add(new SqliteCopyRows(current.Name, temporary, NodeList.Of(copied)));
         plan.Add(new DropTable(current.Name));
         plan.Add(new SqliteRenameTable(temporary, current.Name));
         plan.AddRange(found.Restores(owned, regenerated));
         return Compile(plan);
     }
+
+    // ORML-120: dropping an AUTOINCREMENT table drops its row in sqlite_sequence, so the copy would start again after its
+    // largest surviving key and hand out the key of a row deleted before the rebuild. The copy takes the original's high
+    // water mark before any row arrives; the rename then carries that row over to the table's own name.
+    private static bool Autoincrement(string sql) =>
+        SqliteSqlText.Tokenize(sql).Any(t => t.IsWord(SqliteDataLiterals.Autoincrement));
+
+    private static Node KeepSequence(string table, string copy) => new SqliteStored(string.Format(
+        System.Globalization.CultureInfo.InvariantCulture, SqliteDataLiterals.KeepSequence, Text(copy), Text(table)));
+
+    private static string Text(string value) => SqliteDataLiterals.Quote
+        + value.Replace(SqliteDataLiterals.Quote, SqliteDataLiterals.DoubledQuote, StringComparison.Ordinal)
+        + SqliteDataLiterals.Quote;
 
     private static async Task<List<Node>> CopiedColumnsAsync(
         SqliteCatalog catalog, string table, IReadOnlyCollection<string> remaining, CancellationToken ct) =>

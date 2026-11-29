@@ -6,23 +6,35 @@ internal static class SchemaCreatedInventory
 {
     private const string PostgresProfile = "postgres:schema-diff-v1";
 
+    internal const string SqliteProfile = "sqlite:schema-diff-v1";
+
     // A namespace and a sequence name, both lowercase identifiers PostgreSQL neither quotes nor truncates.
     private static readonly System.Text.RegularExpressions.Regex Plain = new(
         @"^[a-z_][a-z0-9_]{0,62}\.[a-z_][a-z0-9_]{0,62}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>
     /// ORML-120: whether schema diff can create this table with the same identity the migration baseline builds. On
-    /// PostgreSQL the identity sequence must get its plain default name; SQLite holds an int identity to the int range
-    /// with a CHECK, an effect schema diff does not create, so only a long identity table is created there.
+    /// PostgreSQL the identity sequence must get its plain default name, and that name lives beside the tables: a table
+    /// that would take the name of a requested identity's sequence, or an identity whose sequence name another requested
+    /// table or sequence takes, is not created as asked. SQLite holds an int identity to the int range with a CHECK, an
+    /// effect schema diff does not create, so only a long identity table is created there.
     /// </summary>
-    internal static bool Creatable(SchemaDesiredTable table, string profile) => !table.KeyGenerated
-        || (profile == PostgresProfile
-            ? Plain.IsMatch(Sequence(table))
-            : table.Columns.Single(c => c.Key).Type == ColumnType.Int64);
+    internal static bool Creatable(SchemaDesiredTable table, string profile, IReadOnlyList<SchemaDesiredTable> requested) =>
+        profile == PostgresProfile ? PostgresCreatable(table, requested)
+            : !table.KeyGenerated || table.Columns.Single(c => c.Key).Type == ColumnType.Int64;
 
-    // PostgreSQL's own name for the sequence of an identity column, with its namespace: <ns>.<table>_<column>_seq.
-    private static string Sequence(SchemaDesiredTable table) =>
-        table.Namespace + "." + table.Name + "_" + table.Columns.Single(c => c.Key).Column + "_seq";
+    private static bool PostgresCreatable(SchemaDesiredTable table, IReadOnlyList<SchemaDesiredTable> requested)
+    {
+        var names = requested.Select(t => t.Name)
+            .Concat(requested.Where(t => t.KeyGenerated).Select(SequenceName)).ToList();
+        if (names.Count(n => n == table.Name) != 1) return false;
+        return !table.KeyGenerated || Plain.IsMatch(table.Namespace + "." + SequenceName(table))
+            && names.Count(n => n == SequenceName(table)) == 1;
+    }
+
+    // PostgreSQL's own name for the sequence of an identity column: <table>_<column>_seq, in the table's namespace.
+    private static string SequenceName(SchemaDesiredTable table) =>
+        table.Name + "_" + table.Columns.Single(c => c.Key).Column + "_seq";
 
     internal static SchemaObservedTableFacts Facts(SchemaDesiredTable table, string profile)
     {
@@ -55,7 +67,7 @@ internal static class SchemaCreatedInventory
     // ORML-120: the identity sequence as PostgreSQL reports it, an internal dependency on the key column's position.
     private static SchemaObjectStamp Identity(SchemaDesiredTable table)
     {
-        var sequence = Sequence(table);
+        var sequence = table.Namespace + "." + SequenceName(table);
         var position = table.Columns.TakeWhile(c => !c.Key).Count() + 1;
         return new("dependent-external:i", "sequence:" + sequence, SchemaDiffCanonical.Hash(sequence + ":"
             + position.ToString(System.Globalization.CultureInfo.InvariantCulture)));

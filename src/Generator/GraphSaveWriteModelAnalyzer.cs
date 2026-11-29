@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
@@ -38,8 +37,9 @@ public sealed class GraphSaveWriteModelAnalyzer : DiagnosticAnalyzer
     {
         var method = ((IInvocationOperation)context.Operation).TargetMethod;
         if (method.Name != "SaveAsync" || method.ContainingType.ToDisplayString() != GraphSaveType) return;
-        var entity = method.TypeArguments[0];
-        foreach (var property in entity.GetMembers().OfType<IPropertySymbol>())
+        // The properties the mapping reads, inherited ones included (a mark on a base class property counts too).
+        if (method.TypeArguments[0] is not INamedTypeSymbol entity) return;
+        foreach (var property in SymbolFacts.PropertiesOf(entity))
         {
             var reason = Reason(property);
             if (reason is null) continue;

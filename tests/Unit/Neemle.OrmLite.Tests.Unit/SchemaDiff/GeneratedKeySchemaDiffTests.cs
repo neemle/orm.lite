@@ -34,10 +34,12 @@ public sealed class GeneratedKeySchemaDiffTests
             SchemaFact<int>.Known(key ? 1 : 0), new(SchemaFact<SchemaDefault>.Known(new(SchemaDefaultKind.None)),
                 SchemaFact<bool>.Known(false), SchemaFact<bool>.Known(identity), SchemaFact<string?>.Known(null)));
 
-    private static SchemaObservedTable Existing(string table, string keyType, bool keyIdentity, bool noteIdentity = false) =>
+    private static SchemaObservedTable Existing(string table, string keyType, bool keyIdentity, bool noteIdentity = false,
+        params string[] constrained) =>
         new(table, SchemaFact<bool>.Known(true),
             [Column("id", keyType, true, keyIdentity), Column("note", "text", false, noteIdentity)],
-            new(None(), None(), None(), None()));
+            new(None(), SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Known(
+                constrained.Select(c => new SchemaObjectStamp("constraint", c, "digest-" + c)).ToArray()), None(), None()));
 
     private static SchemaObservedTable Missing(string table) => new(table, SchemaFact<bool>.Known(false), [],
         new(None(), None(), None(), None()));
@@ -121,12 +123,96 @@ public sealed class GeneratedKeySchemaDiffTests
         Assert.DoesNotContain("\"note\" text GENERATED", text, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "AC-120-01 observing a generated-key target copies it before reading the catalog; a test double is not a server")]
-    public async Task Observing_copies_the_target_first()
+    // A provider double whose catalog is the hand-built observation of the target it is asked about.
+    private sealed class Inspecting : ISqlProvider, ISchemaDiffProvider
     {
-        await using var db = new FakeDatabase().Context();
+        public SchemaDiffInspection? Request { get; private set; }
 
-        await Assert.ThrowsAnyAsync<Exception>(() => Diff.ObserveAsync(db, Target(Postgres, Entity("items", ColumnType.Int64, true))));
+        public string Id => "postgres";
+
+        public CapabilitySet Capabilities => Postgres_.Provider.Capabilities;
+
+        public ISerializer CreateSerializer() => Postgres_.Provider.CreateSerializer();
+
+        public Task<SchemaDiffObservation> InspectAsync(System.Data.Common.DbConnection connection,
+            SchemaDiffInspection request, CancellationToken ct)
+        {
+            Request = request;
+            return Task.FromResult(SchemaDiffObservation.FromFacts(new("unit-database", Postgres, true),
+                [Existing("items", "bigint", true)],
+                new(SchemaFact<bool>.Known(true), SchemaFact<IReadOnlyList<string>>.Known([OrmSchema.BaselinePrefix + "unit_sd"])),
+                new(request.Target, Postgres)));
+        }
+
+        public Task<ISchemaDiffApplySession> BeginDiffApplyAsync(System.Data.Common.DbConnection connection,
+            SchemaDiffInspection request, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    [Fact(DisplayName = "AC-120-01 observing a generated-key target inspects a copy that keeps the generated key (QA round 3, R3M12)")]
+    public async Task Observing_copies_the_target_with_its_generated_key()
+    {
+        var provider = new Inspecting();
+        await using var db = new OrmContext(new FakeDatabase().Source(), provider);
+        var target = Target(Postgres, Entity("items", ColumnType.Int64, true));
+
+        var observation = await Diff.ObserveAsync(db, target);
+
+        Assert.True(provider.Request!.Target.Schema.Entities.Single().KeyGenerated);
+        Assert.NotSame(target, provider.Request.Target);
+        Assert.Equal(SchemaDiffStatus.NoOp, Diff.Compare(target, observation).Status);
+    }
+
+    [Fact(DisplayName = "AC-120-01 two recipes that differ only in whether an existing table's key is generated have different versions (QA round 3, R3M7)")]
+    public void The_generated_key_of_an_existing_table_is_part_of_the_version()
+    {
+        var generated = Target(Postgres, Entity("items", ColumnType.Int64, true), Entity("other", ColumnType.Int64, false));
+        var plain = Target(Postgres, Entity("items", ColumnType.Int64, false), Entity("other", ColumnType.Int64, false));
+
+        var a = Diff.Emit(Compare(generated, Postgres, Existing("items", "bigint", true), Missing("other")),
+            new("0099_unit", "Unit.Recipes", "Recipe"));
+        var b = Diff.Emit(Compare(plain, Postgres, Existing("items", "bigint", false), Missing("other")),
+            new("0099_unit", "Unit.Recipes", "Recipe"));
+
+        Assert.DoesNotContain("Generated = true", a.CSharpSource, StringComparison.Ordinal);
+        Assert.NotEqual(b.Version, a.Version);
+    }
+
+    [Theory(DisplayName = "AC-120-01 a SQLite identity is compared by its int-range CHECK, the one thing that tells an int identity from a long one (QA round 3, F22)")]
+    [InlineData(ColumnType.Int32, true, SchemaDiffStatus.NoOp)]
+    [InlineData(ColumnType.Int64, false, SchemaDiffStatus.NoOp)]
+    [InlineData(ColumnType.Int32, false, SchemaDiffStatus.ManualRequired)]
+    [InlineData(ColumnType.Int64, true, SchemaDiffStatus.ManualRequired)]
+    public void A_sqlite_identity_is_held_to_its_range(ColumnType key, bool checkedRange, SchemaDiffStatus status)
+    {
+        var report = Compare(Target(Sqlite, Entity("items", key, true)), Sqlite,
+            Existing("items", "integer", true, false, checkedRange ? ["id"] : ["note"]));
+
+        Assert.Equal(status, report.Status);
+        Assert.Equal(status != SchemaDiffStatus.NoOp, report.Changes.Any(c => c.Category == "identity-range"));
+    }
+
+    [Theory(DisplayName = "AC-120-01 a PostgreSQL identity sequence may not share its name with a requested table or another identity's sequence (QA round 3, F21)")]
+    [InlineData(Postgres, "unsupported-create-effects")]
+    [InlineData(Sqlite, "plain-managed-table")]
+    public void Sequence_names_are_unique_on_postgres(string profile, string category)
+    {
+        // items_y has the sequence items_y_id_seq, and so has items with its key y_id; the table owner_id_seq takes the
+        // name of the sequence of owner, which on its own would be created (a plain table never is refused for it).
+        var other = EntityDescriptor.Of("Other", "items", true)
+            .Property("Id", "y_id", ColumnType.Int64, false, true).GeneratedKey();
+        var target = Target(profile, Entity("items_y", ColumnType.Int64, true), other, Entity("plain", ColumnType.Int64, false),
+            Entity("owner_id_seq", ColumnType.Int64, false));
+        var owner = Target(profile, Entity("owner", ColumnType.Int64, true), Entity("owner_id_seq", ColumnType.Int64, false));
+
+        var report = Compare(target, profile, Missing("items"), Missing("items_y"), Missing("plain"), Missing("owner_id_seq"));
+        var squatted = Compare(owner, profile, Missing("owner"), Missing("owner_id_seq"));
+
+        Assert.Equal(category, report.Changes.Single(c => c.Object.Table == "items").Category);
+        Assert.Equal(category, report.Changes.Single(c => c.Object.Table == "items_y").Category);
+        Assert.Equal("plain-managed-table", report.Changes.Single(c => c.Object.Table == "plain").Category);
+        Assert.Equal("plain-managed-table", report.Changes.Single(c => c.Object.Table == "owner_id_seq").Category);
+        Assert.Equal(category, squatted.Changes.Single(c => c.Object.Table == "owner").Category);
+        Assert.Equal(category, squatted.Changes.Single(c => c.Object.Table == "owner_id_seq").Category);
     }
 
     private static class Postgres_

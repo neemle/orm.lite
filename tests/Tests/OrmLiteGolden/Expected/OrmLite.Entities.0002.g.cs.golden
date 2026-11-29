@@ -142,9 +142,8 @@ public static class GoldenBookOrm
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        await OrmSubscribers.BeforeDeleteAsync<global::GoldenFixtures.GoldenBook>(db, OrmExec.Row(key));
-        return await OrmSubscribers.AfterDeleteAsync<global::GoldenFixtures.GoldenBook>(
-            db,
+        return await OrmSubscribers.AfterDeleteAsync(
+            await OrmSubscribers.BeforeDeleteAsync<global::GoldenFixtures.GoldenBook>(db, OrmExec.Row(key)),
             OrmExec.Row(key),
             await OrmExec.DeleteAsync(db, Descriptor, key));
     }
@@ -185,9 +184,8 @@ public static class GoldenBookOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        await OrmSubscribers.BeforeDeleteAsync<global::GoldenFixtures.GoldenBook>(db, OrmExec.Row(key));
-        return await OrmSubscribers.AfterDeleteAsync<global::GoldenFixtures.GoldenBook>(
-            db,
+        return await OrmSubscribers.AfterDeleteAsync(
+            await OrmSubscribers.BeforeDeleteAsync<global::GoldenFixtures.GoldenBook>(db, OrmExec.Row(key)),
             OrmExec.Row(key),
             await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }

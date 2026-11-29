@@ -122,6 +122,56 @@ public abstract class LifecycleHookTests<TEngine>(TEngine engine) : EngineTests<
 
         Assert.Equal("late+late", (await TicketOrm.GetAsync(db, ticket.Id))!.Title);
     }
+
+    private sealed class Enlisting(OrmContext db, List<string> lines) : IEntitySubscriber<Ticket>
+    {
+        public ValueTask BeforeDeleteAsync(IReadOnlyList<object?> key)
+        {
+            db.Subscribe(new Trace("late", lines));
+            lines.Add("enlist");
+            return default;
+        }
+    }
+
+    [SkippableFact(DisplayName = "AC-127-01 a subscriber registered by a BeforeDelete hook gets neither hook of that delete (QA round 3, R2-6)")]
+    public async Task A_subscriber_registered_during_a_delete_waits_for_the_next()
+    {
+        var plain = Db;
+        var lines = new List<string>();
+        await using var db = await Engine.OpenAsync();
+        db.Subscribe(new Enlisting(db, lines));
+        var first = new Ticket { Title = "first" };
+        var second = new Ticket { Title = "second" };
+        await TicketOrm.InsertAsync(plain, first);
+        await TicketOrm.InsertAsync(plain, second);
+
+        Assert.Equal(1, await TicketOrm.DeleteAsync(db, first.Id));
+        lines.Add("next");
+        Assert.Equal(1, await TicketOrm.DeleteAsync(db, second.Id));
+
+        Assert.Equal(["enlist", "next", "enlist", "late before delete", "late after delete"], lines);
+        Assert.Null(await TicketOrm.GetAsync(plain, second.Id));
+    }
+
+    [SkippableFact(DisplayName = "AC-127-01 a hand-written delete runs the delete hooks of the subscribers registered at each call")]
+    public async Task A_hand_written_delete_runs_the_hooks()
+    {
+        var plain = Db;
+        var lines = new List<string>();
+        await using var db = await Engine.OpenAsync();
+        db.Subscribe(new Trace("h", lines));
+        var ticket = new Ticket { Title = "hand" };
+        await TicketOrm.InsertAsync(plain, ticket);
+        var key = OrmExec.Row(ticket.Id);
+
+        await OrmSubscribers.BeforeDeleteAsync<Ticket>(db, key);
+        var rows = await OrmSubscribers.AfterDeleteAsync<Ticket>(db, key,
+            await OrmExec.DeleteAsync(db, TicketOrm.Descriptor, ticket.Id));
+
+        Assert.Equal(1, rows);
+        Assert.Equal(["h before delete", "h after delete"], lines);
+        Assert.Null(await TicketOrm.GetAsync(plain, ticket.Id));
+    }
 }
 
 public sealed class SqliteLifecycleHookTests(SqliteEngine engine) : LifecycleHookTests<SqliteEngine>(engine);

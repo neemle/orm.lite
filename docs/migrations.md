@@ -136,10 +136,19 @@ them as `unsupported-create-effects` (`ManualRequired`), so the baseline or a ma
 
 - an `int` identity table on SQLite, whose int-range `CHECK` schema diff does not create;
 - a PostgreSQL table whose identity sequence name (`<namespace>.<table>_<column>_seq`) is not a plain lowercase
-  identifier of at most 63 bytes.
+  identifier of at most 63 bytes;
+- a PostgreSQL identity table whose sequence name is also the name of another table in the target, or of another
+  identity's sequence, and a table whose name is the sequence name of an identity in the target.
 
-On PostgreSQL the identity sequence is a dependency outside the table, so adding a column to an identity table is also
-`ManualRequired`.
+Adding a column to an existing identity table is also `ManualRequired` in two cases: on PostgreSQL, where the identity
+sequence is a dependency outside the table, and for an `int` identity on SQLite, whose int-range `CHECK` is a constraint
+of the table. On SQLite an `int` and a `long` identity are both stored as an `AUTOINCREMENT` integer, so schema diff
+compares the int-range `CHECK` instead: an `int` identity without it, or a `long` identity with it, is reported as
+`identity-range` (`ManualRequired`).
+
+When a SQLite migration rebuilds an `AUTOINCREMENT` table (for example to add a column with an expression default),
+the rebuilt table keeps the table's high-water mark in `sqlite_sequence`, so a key whose row was deleted before the
+rebuild is never handed out again.
 
 The runnable demo uses the same cases and assertions on PostgreSQL and SQLite, in JIT and NativeAOT:
 

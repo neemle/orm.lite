@@ -71,9 +71,8 @@ public static class MemberOrm
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        await OrmSubscribers.BeforeDeleteAsync<global::CorpusEntities.Member>(db, OrmExec.Row(key));
-        return await OrmSubscribers.AfterDeleteAsync<global::CorpusEntities.Member>(
-            db,
+        return await OrmSubscribers.AfterDeleteAsync(
+            await OrmSubscribers.BeforeDeleteAsync<global::CorpusEntities.Member>(db, OrmExec.Row(key)),
             OrmExec.Row(key),
             await OrmExec.DeleteAsync(db, Descriptor, key));
     }
@@ -114,9 +113,8 @@ public static class MemberOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        await OrmSubscribers.BeforeDeleteAsync<global::CorpusEntities.Member>(db, OrmExec.Row(key));
-        return await OrmSubscribers.AfterDeleteAsync<global::CorpusEntities.Member>(
-            db,
+        return await OrmSubscribers.AfterDeleteAsync(
+            await OrmSubscribers.BeforeDeleteAsync<global::CorpusEntities.Member>(db, OrmExec.Row(key)),
             OrmExec.Row(key),
             await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }

@@ -13,7 +13,9 @@ internal static class SchemaRecipeIdentity
         foreach (var table in target.Desired.OrderBy(t => t.Name, StringComparer.Ordinal))
         {
             w.Add("table"); w.Add(table.Name);
-            // ORML-120: written only for a generated key, so the identity of every other target stays as it was.
+            // ORML-120: written only for a generated key, so the identity of every other target stays as it was. The
+            // nodes need no token of their own: a recipe's nodes must be the ones its target compares to (the copy
+            // refuses any other), so the flag of a node is fixed by this one.
             if (table.KeyGenerated) w.Add("generated-key");
             w.Add(table.Columns.Count.ToString(CultureInfo.InvariantCulture));
             foreach (var column in table.Columns.OrderBy(c => c.Column, StringComparer.Ordinal))
@@ -58,7 +60,6 @@ internal static class SchemaRecipeIdentity
             case DropTable drop: w.Add(drop.Table); break;
             case DropColumn drop: w.Add(drop.Table); w.Add(drop.Column); break;
             case ColumnDef column:
-                if (column.Generated) w.Add("generated");
                 w.Add(column.Column); w.Add(column.Nullable.ToString()); w.Add(column.PrimaryKey.ToString());
                 Node(w, column.Type); if (column.Default is { } value) Node(w, value); else w.Add(null); break;
             case TypeRef type: w.Add(type.Kind.ToString()); break;

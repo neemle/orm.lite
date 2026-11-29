@@ -31,7 +31,7 @@ public sealed class CompositeKeyGeneratorTests
         Assert.Contains("Task<int> UpdateAsync( global::Neemle.OrmLite.OrmContext db, global::Fixture.Line e) { return await OrmExec.UpdateEntityAsync(db, Descriptor, e, Values);", text);
         Assert.Contains("Task<int> DeleteAsync( global::Neemle.OrmLite.OrmContext db, global::System.Guid orderId, string code)", text);
         Assert.Contains("await OrmExec.DeleteEntityAsync(db, conn, Descriptor, OrmExec.Row(orderId, code))", text);
-        Assert.Contains("await OrmSubscribers.BeforeDeleteAsync<global::Fixture.Line>(db, OrmExec.Row(orderId, code));", text);
+        Assert.Contains("return await OrmSubscribers.AfterDeleteAsync( await OrmSubscribers.BeforeDeleteAsync<global::Fixture.Line>(db, OrmExec.Row(orderId, code)), OrmExec.Row(orderId, code), await OrmExec.DeleteEntityAsync(db, Descriptor, OrmExec.Row(orderId, code)));", text);
     }
 
     [Theory(DisplayName = "AC-119-01 a part named like another parameter or a keyword gets the Key suffix")]

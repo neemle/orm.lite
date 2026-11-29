@@ -17,7 +17,7 @@ public sealed class VersionGeneratorTests
         Assert.Contains(".RowVersion(\"Version\")", text);
         Assert.Contains("OrmExec.InsertEntityAsync(db, Descriptor, e, Values, null, (row, value) => row.Version = value);", text);
         Assert.Contains("await OrmExec.UpdateEntityAsync(db, Descriptor, e, Values, (row, value) => row.Version = value);", text);
-        Assert.Contains("global::System.Guid key, long version) { await OrmSubscribers.BeforeDeleteAsync<global::Fixture.Doc>(db, OrmExec.Row(key));", text);
+        Assert.Contains("global::System.Guid key, long version) { return await OrmSubscribers.AfterDeleteAsync( await OrmSubscribers.BeforeDeleteAsync<global::Fixture.Doc>(db, OrmExec.Row(key)), OrmExec.Row(key), await OrmExec.DeleteEntityAsync(db, Descriptor, OrmExec.Row(key), version));", text);
         Assert.Contains("await OrmExec.DeleteEntityAsync(db, Descriptor, OrmExec.Row(key), version)", text);
     }
 
