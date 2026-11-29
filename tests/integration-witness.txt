@@ -30,3 +30,4 @@ Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteJsonColumnTests	ORML-159 [J
 Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresJsonColumnTests	ORML-159 [JsonColumn] round trips, query helpers and change detection on PostgreSQL
 Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteVariantJsonColumnTests	a variant's own [JsonColumn] round-trips through the codec from the variant and root repositories on SQLite (ORML-123, ORML-159)
 Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresVariantJsonColumnTests	a variant's own [JsonColumn] round-trips through the codec from the variant and root repositories on PostgreSQL (ORML-123, ORML-159)
+Neemle.OrmLite.Tests.Integration.SingleTable.PlainOverrideInheritanceTests	a plain override keeps the root's [NotAColumn] and calculated mapping on SQLite and PostgreSQL (ORML-257)

@@ -108,16 +108,17 @@ internal static class SingleTableReader
     }
 
     /// <summary>
-    /// Whether an override maps its root member otherwise than the root. One that maps a column where the root maps none,
-    /// or none where the root maps one, does. An attributed override of a root column does when its own mapping is not
-    /// the root's, compared whole (column, type, read, key, nullability, precision and scale, embedded leaf) apart from
-    /// how the variant's constructor sets it and whether its key is one by name: an override that repeats the root's
-    /// mapping exactly is the root's member. An attributed override of a root member that is no column ([NotAColumn] or
-    /// calculated) does too.
+    /// Whether an override maps its root member otherwise than the root. One that maps no column where the root maps one
+    /// does. An attributed override of a root column does when its own mapping is not the root's, compared whole (column,
+    /// type, read, key, nullability, precision and scale, embedded leaf) apart from how the variant's constructor sets it
+    /// and whether its key is one by name: an override that repeats the root's mapping exactly is the root's member. Of a
+    /// root member that is no column ([NotAColumn] or calculated), only an attributed override does; a plain one keeps the
+    /// root's mapping (ORML-257, see <see cref="Inheriting"/>).
     /// </summary>
     private static bool Differs(OrmGenerator.Prop? root, OrmGenerator.Prop? own, bool attributed)
     {
-        if (root is null || own is null) return root != own || attributed;
+        if (root is null) return attributed;
+        if (own is null) return true;
         return attributed && own with { InInit = root.InInit, KeyByName = root.KeyByName } != root;
     }
 
@@ -173,19 +174,30 @@ internal static class SingleTableReader
     /// <summary>
     /// The variant with each property the root declares mapped exactly as the root maps it (an override of an abstract or
     /// virtual root property carries no attribute of its own, yet it is the same column of the same shape; only how the
-    /// variant's own constructor sets it stays the variant's), and each collection the root
-    /// declares keyed as the root's (its default inverse key is named after the root, not the variant).
+    /// variant's own constructor sets it stays the variant's), each plain override of a root member that is no column
+    /// left out as the root leaves it out, taking the root's calculated field where the root's member is one (ORML-257),
+    /// and each collection the root declares keyed as the root's (its default inverse key is named after the root, not the
+    /// variant).
     /// </summary>
-    private static Variant Inheriting(Root root, Variant v) => v with
+    private static Variant Inheriting(Root root, Variant v)
     {
-        Entity = v.Entity with
+        var plain = new HashSet<string>(v.Overrides.Where(n => !v.Attributed.Contains(n)
+            && root.Entity.Props.All(r => r.Name != n)), StringComparer.Ordinal);
+        var calculated = root.Entity.Calculated.Where(c => plain.Contains(c.Property.Name)
+            && v.Entity.Calculated.All(o => o.Property.Name != c.Property.Name));
+        return v with
         {
-            Props = v.Entity.Props.Select(p => root.Entity.Props.FirstOrDefault(r => r.Name == p.Name) is { } r
-                ? r with { InInit = p.InInit } : p).ToImmutableArray(),
-            Collections = v.Entity.Collections.Select(c => root.Entity.Collections.FirstOrDefault(r => r.Nav == c.Nav)
-                is { } r ? c with { InverseFk = r.InverseFk } : c).ToImmutableArray(),
-        },
-    };
+            Entity = v.Entity with
+            {
+                Props = v.Entity.Props.Where(p => !plain.Contains(p.Name))
+                    .Select(p => root.Entity.Props.FirstOrDefault(r => r.Name == p.Name) is { } r
+                        ? r with { InInit = p.InInit } : p).ToImmutableArray(),
+                Calculated = v.Entity.Calculated.Concat(calculated).ToImmutableArray(),
+                Collections = v.Entity.Collections.Select(c => root.Entity.Collections.FirstOrDefault(r => r.Nav == c.Nav)
+                    is { } r ? c with { InverseFk = r.InverseFk } : c).ToImmutableArray(),
+            },
+        };
+    }
 
     /// <summary>
     /// The variant without the navigations it redeclares: they are refused (ORMLITE055), and leaving them would only add

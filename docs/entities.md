@@ -132,8 +132,8 @@ work on one variant: their queries (and `CountAsync`) add `WHERE kind = value` b
 get, update and delete by key also filter on it, so a variant never reads or changes another variant's row. A variant's
 `override` of a root column property is the root's member: it takes the root's column and the root's whole mapping (type,
 nullability, `[Numeric]` shape and key). A plain `override` (no ORM attribute) of a root `[NotAColumn]` or
-`[CalculatedLower]` property is refused (`ORMLITE055`): mark the override of a `[NotAColumn]` root property
-`[NotAColumn]` like the root's. Diagnostic: `ORMLITE052` (also for two variants that declare one
+`[CalculatedLower]` property keeps the root's mapping too: no column, or the root's calculated field, which the variant
+reads as the root does. Diagnostic: `ORMLITE052` (also for two variants that declare one
 property name on different columns, for a root or variant that is also a `[Table]` or `[View]`, and for a name the
 family's table is read or written under twice: its columns, the read aliases of the root's calculated fields and the
 discriminator share one name space, compared case-insensitively; an embedded leaf that repeats a column of a family
@@ -156,9 +156,9 @@ takes a root name other than by a plain `override` (see above), and an `override
 property (an `override` of a scalar root property, the key included, is the root's column and stays supported); and an
 `override` that maps a root member otherwise than the root: an override whose own attributes map a root column
 differently from the root (an override that repeats the root's mapping exactly is accepted), one marked `[NotAColumn]`
-over a root column, or one mapping as a column what the root leaves out (an override marked
-`[NotAColumn]` like its root member is fine, and a plain `override` of a root `[NotAColumn]` or `[CalculatedLower]`
-property counts as mapping a column where the root maps none).
+over a root column, or one whose own attributes map as a column what the root leaves out (an override marked
+`[NotAColumn]` like its root member is fine, and so is a plain `override` of a root `[NotAColumn]` or
+`[CalculatedLower]` property, which keeps the root's mapping).
 
 A variant's query keeps to its rows on every path: its upsert and bulk insert write its discriminator, and an upsert
 updates only a conflicting row of its own kind. A bulk insert splits its rows into statements by the parameters each

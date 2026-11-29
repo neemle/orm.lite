@@ -51,3 +51,5 @@ Neemle.OrmLite.Tests.Unit.Runtime.DefaultValuesInsertTests	ORML-266 a row naming
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnGeneratorTests	ORML-159 the generated code of a [JsonColumn] property calls the bound codec, and a missing or unusable binding is a generator error
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnRuntimeTests	ORML-159 [JsonColumn] documents, the descriptor writer and the Row and Set conversion against the ADO.NET double
 Neemle.OrmLite.Tests.Unit.SingleTable.VariantJsonColumnTests	a variant's own [JsonColumn] goes through the bound codec in the variant's and the root's generated code and is reported once when unbound (ORML-123, ORML-159)
+Neemle.OrmLite.Tests.Unit.SingleTable.PlainNonColumnOverrideReviewTests	§803 reviewer test: a plain override keeps the root's [NotAColumn] or calculated mapping (ORML-123 new fresh FULL R1-2, ORML-257)
+Neemle.OrmLite.Tests.Unit.SingleTable.PlainOverrideInheritanceTests	a plain override of a root [NotAColumn] or calculated member keeps the root's mapping; an attributed one is ORMLITE055 (ORML-257)
