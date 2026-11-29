@@ -122,9 +122,12 @@ get, update and delete by key also filter on it, so a variant never reads or cha
 `override` of a root property uses the root's column. Diagnostic: `ORMLITE052` (also for two variants that declare one
 property name on different columns, and for a root or variant that is also a `[Table]` or `[View]`).
 
-A family takes part in no soft delete and no relation: `[SoftDelete]` on the root or a variant, a navigation,
-collection, many-to-many, one-to-one or `[ForeignKey]` on a family member, a navigation of another entity to a family
-member, and an `[Index]` on a variant (declare it on the root, which owns the table) are refused with `ORMLITE055`.
+A family keeps its navigations: a `[Reference]` on the root (loaded through the root and every variant) or on a
+variant, a collection or many-to-many on the root (a collection with no `[Reference]` is keyed `<Root>Id` for every
+variant), and another entity's reference to the root (the row's own variant comes back) or to a variant (null when
+the row is another variant). Refused with `ORMLITE055`: `[SoftDelete]` on the root or a variant, a `[ForeignKey]` or a
+one-to-one on a family member (reported where it is declared), and an `[Index]` on a variant (declare it on the root,
+which owns the table).
 
 ## External mapping
 

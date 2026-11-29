@@ -135,21 +135,21 @@ public sealed class SingleTableGeneratorTests
 
     private const string Other = "[Table(\"o\")] public class O { public Guid Id { get; set; } public Guid RId { get; set; } } ";
 
-    [Theory(DisplayName = "a family member with soft delete, a relation or a variant [Index] is generator error ORMLITE055")]
-    [InlineData("[SoftDelete] " + Family + "[Variant(\"a\")] public sealed class A : R { }", "'R' is part of a single-table family and declares soft delete or a relation")]
-    [InlineData(Family + Other + "[Variant(\"a\")] public sealed class A : R { public Guid OId { get; set; } [Reference(nameof(OId))] public O? O { get; set; } }", "'A' is part of a single-table family and declares soft delete or a relation")]
-    [InlineData(Family + Other + "[Variant(\"a\")] public sealed class A : R { public List<O> Os { get; set; } = []; }", "'A' is part of a single-table family and declares soft delete or a relation")]
-    [InlineData(Family + Other + "[Variant(\"a\")] public sealed class A : R { [ManyToMany(\"a_o\", \"a_id\", \"o_id\")] public List<O> Os { get; set; } = []; }", "'A' is part of a single-table family and declares soft delete or a relation")]
-    [InlineData(Family + Other + "[Variant(\"a\")] public sealed class A : R { [InverseOneToOne(nameof(global::Fixture.O.RId))] public O? O { get; set; } }", "'A' is part of a single-table family and declares soft delete or a relation")]
-    [InlineData(Family + "[Variant(\"a\")] public sealed class A : R { [ForeignKey(\"fk\", Neemle.OrmLite.Nodes.ReferentialAction.Cascade)] public Guid OId { get; set; } }", "'A' is part of a single-table family and declares soft delete or a relation")]
+    [Theory(DisplayName = "a family member with soft delete, a [ForeignKey], a one-to-one or a variant [Index] is generator error ORMLITE055")]
+    [InlineData("[SoftDelete] " + Family + "[Variant(\"a\")] public sealed class A : R { }", "'R' is part of a single-table family and declares [SoftDelete]")]
+    [InlineData(Family + "[Variant(\"a\")] [SoftDelete] public sealed class A : R { }", "'A' is part of a single-table family and declares [SoftDelete]")]
+    [InlineData(Other + "[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } public Guid? OId { get; set; } [Reference(nameof(OId))] [ForeignKey(\"fk\", Neemle.OrmLite.Nodes.ReferentialAction.SetNull)] public O? O { get; set; } } [Variant(\"a\")] public sealed class A : R { }", "'R' is part of a single-table family and declares [SoftDelete], a [ForeignKey] or a one-to-one")]
+    [InlineData(Family + "[Variant(\"a\")] public sealed class A : R { [ForeignKey(\"fk\", Neemle.OrmLite.Nodes.ReferentialAction.Cascade)] public Guid OId { get; set; } }", "'A' is part of a single-table family and declares [SoftDelete], a [ForeignKey] or a one-to-one")]
+    [InlineData(Other + "[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } [InverseOneToOne(nameof(global::Fixture.O.RId))] public O? O { get; set; } } [Variant(\"a\")] public sealed class A : R { }", "'R' is part of a single-table family and declares [SoftDelete], a [ForeignKey] or a one-to-one")]
+    [InlineData(Family + Other + "[Variant(\"a\")] public sealed class A : R { [InverseOneToOne(nameof(global::Fixture.O.RId))] public O? O { get; set; } }", "'A' is part of a single-table family and declares [SoftDelete], a [ForeignKey] or a one-to-one")]
     [InlineData(Family + "[Variant(\"a\")] [Index(\"Code\")] public sealed class A : R { public string Code { get; set; } = \"\"; }", "'A' is part of a single-table family and declares an [Index]")]
-    [InlineData(Family + "[Table(\"o\")] public class O { public Guid Id { get; set; } public Guid RId { get; set; } [Reference(nameof(RId))] public R? R { get; set; } } [Variant(\"a\")] public sealed class A : R { }", "'O' has a relation to a single-table family member")]
     public void Unsupported_family_combinations_are_errors(string source, string reason)
     {
         var run = MappingGenerator.Run("using System.Collections.Generic; " + source);
 
         var error = Assert.Single(run.Diagnostics, d => d.Id == "ORMLITE055");
         Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, error.Severity);
+        Assert.DoesNotContain(run.Diagnostics, d => d.Id == "ORMLITE026");
         Assert.Contains(reason, error.GetMessage());
     }
 
@@ -165,6 +165,30 @@ public sealed class SingleTableGeneratorTests
         Assert.Equal(
             [("Id", "id"), ("Name", "title"), ("Extra", "extra"), ("<discriminator>", "kind")],
             new GeneratedApi(assembly, "A").Descriptor.Columns.Select(c => (c.Property, c.Column)).ToArray());
+    }
+
+    [Fact(DisplayName = "a family keeps its navigations: references, collections and many-to-many build without a diagnostic")]
+    public void Family_navigations_are_kept()
+    {
+        var run = MappingGenerator.Run("""
+            using System.Collections.Generic;
+            [Table("p")] public class P { public Guid Id { get; set; } }
+            [Table("c")] public class C { public Guid Id { get; set; } public Guid RId { get; set; } public Guid BId { get; set; } [Reference(nameof(RId))] public R? Owner { get; set; } [Reference(nameof(BId))] public B? Bee { get; set; } }
+            [Table("o")] public class O { public Guid Id { get; set; } }
+            [SingleTable("f", "kind")] public abstract class R
+            {
+                public Guid Id { get; set; }
+                public Guid PId { get; set; }
+                [Reference(nameof(PId))] public P? Parent { get; set; }
+                public List<C> Kids { get; set; } = [];
+                [ManyToMany("f_o", "f_id", "o_id")] public List<O> Os { get; set; } = [];
+            }
+            [Variant("a")] public sealed class A : R { public Guid QId { get; set; } [Reference(nameof(QId))] public P? Other { get; set; } }
+            [Variant("b")] public sealed class B : R { [Reference("BId")] public List<C> Bees { get; set; } = []; }
+            """);
+
+        run.Load();
+        Assert.Contains("LoadKidsAsync", run.Generated);
     }
 
     [Fact(DisplayName = "an [Index] on the root of a family is kept: the root owns the table")]

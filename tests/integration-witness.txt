@@ -5,5 +5,5 @@ Neemle.OrmLite.Tests.Integration.Joins.PostgresTypedJoinTests	typed INNER and LE
 Neemle.OrmLite.Tests.Integration.Joins.SqliteTypedJoinTests	typed INNER and LEFT joins and the predicate depth bound on a real SQLite (ORML-149, ORML-151)
 Neemle.OrmLite.Tests.Integration.Embedded.EmbeddedRoundTripTests	embedded objects round-trip on SQLite and PostgreSQL and a leaf index reaches the catalog
 Neemle.OrmLite.Tests.Integration.ExternalMapping.ExternalMappingRoundTripTests	the marker class round-trips an external model and the catalog holds its columns
-Neemle.OrmLite.Tests.Integration.Mapping.RefusalRemedyTests	each refusal names a remedy that builds a real PostgreSQL table
 Neemle.OrmLite.Tests.Integration.SingleTable.SingleTableRoundTripTests	a family round-trips through one table and its catalog and index are checked
+Neemle.OrmLite.Tests.Integration.SingleTable.FamilyRelationTests	a family's references, collections and many-to-many load on SQLite and PostgreSQL (ORML-123)

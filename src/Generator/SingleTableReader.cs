@@ -87,8 +87,9 @@ internal static class SingleTableReader
     }
 
     /// <summary>
-    /// The variant with each property the root declares mapped to the root's column: an override of an abstract or
-    /// virtual root property carries no attribute of its own, yet it is the same column.
+    /// The variant with each property the root declares mapped to the root's column (an override of an abstract or
+    /// virtual root property carries no attribute of its own, yet it is the same column), and each collection the root
+    /// declares keyed as the root's (its default inverse key is named after the root, not the variant).
     /// </summary>
     private static Variant Inheriting(Root root, Variant v) => v with
     {
@@ -96,6 +97,8 @@ internal static class SingleTableReader
         {
             Props = v.Entity.Props.Select(p => root.Entity.Props.FirstOrDefault(r => r.Name == p.Name) is { } r
                 ? p with { Column = r.Column } : p).ToImmutableArray(),
+            Collections = v.Entity.Collections.Select(c => root.Entity.Collections.FirstOrDefault(r => r.Nav == c.Nav)
+                is { } r ? c with { InverseFk = r.InverseFk } : c).ToImmutableArray(),
         },
     };
 
@@ -124,9 +127,8 @@ internal static class SingleTableReader
         foreach (var value in members.GroupBy(v => v.Value, StringComparer.Ordinal).Where(g => g.Count() > 1))
             yield return Issue(root.Entity, "'" + name + "' declares the discriminator value '" + value.Key
                 + "' on more than one [Variant] (" + string.Join(", ", value.Select(v => v.Entity.Type)) + ")");
-        foreach (var e in members.Select(v => v.Entity).Prepend(root.Entity).Where(Combined))
-            yield return Unsupported(e, "declares soft delete or a relation (navigation, collection, many-to-many, "
-                + "one-to-one or foreign key)");
+        foreach (var e in members.Select(v => v.Entity).Prepend(root.Entity).Where(e => Combined(e, root.Entity)))
+            yield return Unsupported(e, "declares [SoftDelete], a [ForeignKey] or a one-to-one");
         foreach (var v in members.Where(v => !v.Entity.Indexes.IsEmpty))
             yield return Unsupported(v.Entity, "declares an [Index]; a variant creates no table, so declare the index "
                 + "on the root");
@@ -142,20 +144,13 @@ internal static class SingleTableReader
     }
 
     /// <summary>
-    /// A navigation of any entity that targets a family member: refused, a family takes part in no relation. (A
-    /// collection or many-to-many of family members is no relation at all: its element type carries no [Table].)
+    /// What a member declares that a family cannot honour: soft delete (a variant's own delete and its queries would not
+    /// see the root's), and a [ForeignKey] or one-to-one, whose constraint would point at or from a variant that owns no
+    /// table. A variant inherits the root's declarations; only its own are reported on it.
     /// </summary>
-    internal static IEnumerable<MappingIssue> Inbound(ImmutableArray<Entity> entities)
-    {
-        var family = new HashSet<string>(entities.Where(e => e.Family is not null).Select(e => e.Full));
-        return entities.Where(e => e.Relations.Any(r => family.Contains(r.TargetFull)))
-            .Select(e => new MappingIssue(UnsupportedId, "'" + e.Type + "' has a relation to a single-table family "
-                + "member, which is not supported: a family takes part in no relation. Map the key as a plain column "
-                + "and query the family directly.", e.Location!));
-    }
-
-    private static bool Combined(Entity e) => e.Soft is not null || !e.Relations.IsEmpty || !e.Collections.IsEmpty
-        || !e.ManyToMany.IsEmpty || !e.OneToOneIntents.IsEmpty || !e.ForeignKeyIntents.IsEmpty;
+    private static bool Combined(Entity e, Entity root) => e.Soft is not null
+        || e.ForeignKeyIntents.Any(f => ReferenceEquals(e, root) || root.ForeignKeyIntents.All(r => r.Navigation != f.Navigation))
+        || e.OneToOneIntents.Any(o => ReferenceEquals(e, root) || root.OneToOneIntents.All(r => r.Navigation != o.Navigation));
 
     private static MappingIssue Unsupported(Entity e, string what) =>
         new(UnsupportedId, "'" + e.Type + "' is part of a single-table family and " + what + ", which a family does not "
