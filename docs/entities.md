@@ -126,8 +126,10 @@ A family keeps its navigations: a `[Reference]` on the root (loaded through the 
 variant, a collection or many-to-many on the root (a collection with no `[Reference]` is keyed `<Root>Id` for every
 variant; a variant's own collection keeps its own key), and another entity's reference to the root (the row's own variant comes back) or to a variant (null when
 the row is another variant). Refused with `ORMLITE055`: `[SoftDelete]` on the root or a variant, a `[ForeignKey]` or a
-one-to-one on a family member (reported where it is declared), and a `[ManyToMany]` or an `[Index]` that a variant
-declares itself (declare it on the root, which owns the table).
+one-to-one on a family member (reported where it is declared); a `[ManyToMany]`, an `[Index]` or a `[Key]` that a
+variant declares itself (declare it on the root, which owns the table and the key); and a variant member that declares
+a root member again, by `new` or `override`: any root navigation or embedded property, or a root column hidden with
+`new` (an `override` of a scalar root property is the root's column and stays supported).
 
 ## External mapping
 

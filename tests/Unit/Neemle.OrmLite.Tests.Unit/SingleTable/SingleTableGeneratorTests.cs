@@ -144,6 +144,17 @@ public sealed class SingleTableGeneratorTests
     [InlineData(Family + Other + "[Variant(\"a\")] public sealed class A : R { [InverseOneToOne(nameof(global::Fixture.O.RId))] public O? O { get; set; } }", "'A' is part of a single-table family and declares [SoftDelete], a [ForeignKey] or a one-to-one")]
     [InlineData(Family + "[Variant(\"a\")] [Index(\"Code\")] public sealed class A : R { public string Code { get; set; } = \"\"; }", "'A' is part of a single-table family and declares an [Index]")]
     [InlineData(Family + Other + "[Variant(\"a\")] public sealed class A : R { [ManyToMany(\"a_o\", \"a_id\", \"o_id\")] public List<O> Os { get; set; } = []; }", "'A' is part of a single-table family and declares a [ManyToMany] of its own")]
+    [InlineData(Other + "[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } [ManyToMany(\"f_o\", \"f_id\", \"o_id\")] public List<O> Tags { get; set; } = []; } [Variant(\"a\")] public sealed class A : R { [ManyToMany(\"a_o\", \"a_id\", \"o_id\")] public List<O> Others { get; set; } = []; }", "'A' is part of a single-table family and declares a [ManyToMany] of its own")]
+    [InlineData(Other + "[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } [ManyToMany(\"f_o\", \"f_id\", \"o_id\")] public List<O> Os { get; set; } = []; } [Variant(\"a\")] public sealed class A : R { [ManyToMany(\"a_o\", \"a_id\", \"o_id\")] public new List<O> Os { get; set; } = []; }", "'A' is part of a single-table family and declares 'Os' again, which its root 'R' already maps")]
+    [InlineData(Other + "[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } public List<O> Os { get; set; } = []; } [Variant(\"a\")] public sealed class A : R { [Reference(\"AId\")] public new List<O> Os { get; set; } = []; }", "'A' is part of a single-table family and declares 'Os' again, which its root 'R' already maps")]
+    [InlineData(Other + "[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } public virtual List<O> Os { get; set; } = []; } [Variant(\"a\")] public sealed class A : R { public override List<O> Os { get; set; } = []; }", "'A' is part of a single-table family and declares 'Os' again, which its root 'R' already maps")]
+    [InlineData(Other + "[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } public Guid OId { get; set; } [Reference(nameof(OId))] public O? O { get; set; } } [Variant(\"a\")] public sealed class A : R { [Reference(nameof(OId))] public new O? O { get; set; } }", "'A' is part of a single-table family and declares 'O' again, which its root 'R' already maps")]
+    [InlineData(Other + "[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } public Guid OId { get; set; } [Reference(nameof(OId))] public virtual O? O { get; set; } } [Variant(\"a\")] public sealed class A : R { public override O? O { get; set; } }", "'A' is part of a single-table family and declares 'O' again, which its root 'R' already maps")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } public string Code { get; set; } = \"\"; } [Variant(\"a\")] public sealed class A : R { [Column(\"a_code\")] public new string Code { get; set; } = \"\"; }", "'A' is part of a single-table family and declares 'Code' again, which its root 'R' already maps")]
+    [InlineData("public class V { public string City { get; set; } = \"\"; } [SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } [Embedded(\"home\")] public V Home { get; set; } = new(); } [Variant(\"a\")] public sealed class A : R { [Embedded(\"h2\")] public new V Home { get; set; } = new(); }", "'A' is part of a single-table family and declares 'Home' again, which its root 'R' already maps")]
+    [InlineData("public class V { public string City { get; set; } = \"\"; } [SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } [Embedded(\"home\")] public virtual V Home { get; set; } = new(); } [Variant(\"a\")] public sealed class A : R { [Embedded(\"home\")] public override V Home { get; set; } = new(); }", "'A' is part of a single-table family and declares 'Home' again, which its root 'R' already maps")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { [Key] public Guid Other { get; set; } }", "'A' is part of a single-table family and declares a key of its own")]
+    [InlineData(Family + "[Variant(\"a\")] public sealed class A : R { [Index] public string Code { get; set; } = \"\"; }", "'A' is part of a single-table family and declares an [Index] of its own")]
     public void Unsupported_family_combinations_are_errors(string source, string reason)
     {
         var run = MappingGenerator.Run("using System.Collections.Generic; " + source);
@@ -151,6 +162,7 @@ public sealed class SingleTableGeneratorTests
         var error = Assert.Single(run.Diagnostics, d => d.Id == "ORMLITE055");
         Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, error.Severity);
         Assert.DoesNotContain(run.Diagnostics, d => d.Id == "ORMLITE026");
+        Assert.DoesNotContain("on the root, which", error.GetMessage());
         Assert.Contains(reason, error.GetMessage());
     }
 
@@ -192,6 +204,17 @@ public sealed class SingleTableGeneratorTests
         Assert.Contains("LoadKidsAsync", run.Generated);
         Assert.DoesNotContain("c.AId", run.Generated);
         Assert.Contains("c.BId == e.Id", run.Generated);
+    }
+
+    [Fact(DisplayName = "a property-level [Index] on the root is the root's: a variant inheriting it is not refused")]
+    public void Inherited_property_indexes_are_kept()
+    {
+        var run = MappingGenerator.Run("""
+            [SingleTable("f", "kind")] public abstract class R { public Guid Id { get; set; } [Index] public string Code { get; set; } = ""; }
+            [Variant("a")] public sealed class A : R { }
+            """);
+
+        Assert.Equal("ix_f_code", Assert.Single(new GeneratedApi(run.Load(), "R").Descriptor.Indexes).Name);
     }
 
     [Fact(DisplayName = "an [Index] on the root of a family is kept: the root owns the table")]

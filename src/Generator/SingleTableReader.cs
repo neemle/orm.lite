@@ -31,7 +31,9 @@ internal static class SingleTableReader
 
     internal sealed record Root(Entity Entity, string Column, bool Abstract, bool Tabled);
 
-    internal sealed record Variant(Entity Entity, string Value, string? Base, bool Sealed, bool Tabled);
+    /// <summary>A variant, with the names of the properties its own class declares: hiding ones and overrides.</summary>
+    internal sealed record Variant(Entity Entity, string Value, string? Base, bool Sealed, bool Tabled,
+        EquatableArray<string> Hides, EquatableArray<string> Overrides, bool OwnIndex);
 
     internal static IncrementalValueProvider<Composed> Families(IncrementalGeneratorInitializationContext context)
     {
@@ -51,9 +53,31 @@ internal static class SingleTableReader
         return new Root(entity, args[1].Value as string ?? "", s.IsAbstract, Tabled(s));
     }
 
-    private static Variant ReadVariant(INamedTypeSymbol s) => new(
-        EntityReader.ReadEntity(s, false) with { Managed = false }, AttrArg(s, VariantAttribute) ?? "",
-        s.BaseType is { } b && HasAttr(b, RootAttribute) ? FullNameOf(b) : null, s.IsSealed, Tabled(s));
+    private static Variant ReadVariant(INamedTypeSymbol s)
+    {
+        var own = s.GetMembers().OfType<IPropertySymbol>().Where(p => !p.IsStatic).ToList();
+        return new Variant(
+            EntityReader.ReadEntity(s, false) with { Managed = false }, AttrArg(s, VariantAttribute) ?? "",
+            s.BaseType is { } b && HasAttr(b, RootAttribute) ? FullNameOf(b) : null, s.IsSealed, Tabled(s),
+            own.Where(p => !p.IsOverride).Select(p => p.Name).ToImmutableArray(),
+            own.Where(p => p.IsOverride).Select(p => p.Name).ToImmutableArray(),
+            HasAttr(s, IndexReader.IndexAttributeName) || own.Any(p => HasAttr(p, IndexReader.IndexAttributeName)));
+    }
+
+    /// <summary>
+    /// The root members a variant declares again, which a family does not support: any navigation of the root (hidden
+    /// or overridden), and a column of the root that the variant hides with `new` (an override of a scalar root
+    /// property is the root's column, see <see cref="Inheriting"/>).
+    /// </summary>
+    private static HashSet<string> Redeclared(Entity root, Variant v)
+    {
+        var navigations = root.Relations.Select(r => r.Nav).Concat(root.Collections.Select(c => c.Nav))
+            .Concat(root.ManyToMany.Select(m => m.Nav)).Concat(root.OneToOneIntents.Select(o => o.Navigation))
+            .Concat(root.Props.Where(p => p.Embedded is not null).Select(p => p.Embedded!.Container)).ToList();
+        var columns = root.Props.Select(p => p.Name);
+        return new HashSet<string>(v.Overrides.Where(navigations.Contains)
+            .Concat(v.Hides.Where(n => navigations.Contains(n) || columns.Contains(n))), StringComparer.Ordinal);
+    }
 
     /// <summary>A class that is also a [Table] or [View] is read as that entity too: a family member cannot be one.</summary>
     private static bool Tabled(INamedTypeSymbol s) =>
@@ -78,6 +102,7 @@ internal static class SingleTableReader
                 .OrderBy(v => v.Entity.Full, StringComparer.Ordinal).Select(v => Inheriting(root, v)).ToList();
             var union = Union(root, members);
             issues.AddRange(IssuesOf(root, members, union));
+            members = members.Select(v => Stripped(root, v)).ToList();
             var family = members.Select(v => new FamilyMember(v.Value, v.Entity.Type, v.Entity.Full)).ToImmutableArray();
             entities.Add(root.Entity with { Props = union.ToImmutableArray(), Family = new Family(root.Column, null, family) });
             entities.AddRange(members.Select(v =>
@@ -101,6 +126,24 @@ internal static class SingleTableReader
                 is { } r ? c with { InverseFk = r.InverseFk } : c).ToImmutableArray(),
         },
     };
+
+    /// <summary>
+    /// The variant without the navigations it redeclares: they are refused (ORMLITE055), and leaving them would only add
+    /// follow-on diagnostics about a member the variant must not declare.
+    /// </summary>
+    private static Variant Stripped(Root root, Variant v)
+    {
+        var redeclared = Redeclared(root.Entity, v);
+        return v with
+        {
+            Entity = v.Entity with
+            {
+                Relations = v.Entity.Relations.Where(r => !redeclared.Contains(r.Nav)).ToImmutableArray(),
+                Collections = v.Entity.Collections.Where(c => !redeclared.Contains(c.Nav)).ToImmutableArray(),
+                ManyToMany = v.Entity.ManyToMany.Where(m => !redeclared.Contains(m.Nav)).ToImmutableArray(),
+            },
+        };
+    }
 
     private static List<OrmGenerator.Prop> Union(Root root, List<Variant> members)
     {
@@ -128,13 +171,22 @@ internal static class SingleTableReader
             yield return Issue(root.Entity, "'" + name + "' declares the discriminator value '" + value.Key
                 + "' on more than one [Variant] (" + string.Join(", ", value.Select(v => v.Entity.Type)) + ")");
         foreach (var e in members.Select(v => v.Entity).Prepend(root.Entity).Where(e => Combined(e, root.Entity)))
-            yield return Unsupported(e, "declares [SoftDelete], a [ForeignKey] or a one-to-one");
+            yield return Unsupported(e, "declares [SoftDelete], a [ForeignKey] or a one-to-one, which a family does "
+                + "not support");
+        foreach (var v in members)
+            foreach (var member in Redeclared(root.Entity, v).OrderBy(n => n, StringComparer.Ordinal))
+                yield return Unsupported(v.Entity, "declares '" + member + "' again, which its root '" + name
+                    + "' already maps. A variant uses the root's member as it is: remove '" + member
+                    + "' from the variant, or give it another name");
         foreach (var v in members.Where(v => v.Entity.ManyToMany.Any(m => root.Entity.ManyToMany.All(r => r.Nav != m.Nav))))
-            yield return Unsupported(v.Entity, "declares a [ManyToMany] of its own; a variant creates no table, so its "
-                + "link table would never be created. Declare the many-to-many on the root");
-        foreach (var v in members.Where(v => !v.Entity.Indexes.IsEmpty))
-            yield return Unsupported(v.Entity, "declares an [Index]; a variant creates no table, so declare the index "
-                + "on the root");
+            yield return Unsupported(v.Entity, "declares a [ManyToMany] of its own. A variant has no table of its own, "
+                + "so the link table would never be created: declare the many-to-many on the root");
+        foreach (var v in members.Where(v => v.Entity.Props.Any(p => p.IsKey && root.Entity.Props.All(r => r.Name != p.Name))))
+            yield return Unsupported(v.Entity, "declares a key of its own. The root's key is the key of every row of "
+                + "the family: remove the variant's [Key]");
+        foreach (var v in members.Where(v => v.OwnIndex))
+            yield return Unsupported(v.Entity, "declares an [Index] of its own. A variant has no table of its own, so "
+                + "the index would never be created: declare it on the root");
         foreach (var twice in union.GroupBy(p => p.Name, StringComparer.Ordinal)
                      .Where(g => g.Select(p => p.Column).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1))
             yield return Issue(root.Entity, "'" + name + "' has more than one variant property '" + twice.Key + "' on "
@@ -156,8 +208,7 @@ internal static class SingleTableReader
         || e.OneToOneIntents.Any(o => ReferenceEquals(e, root) || root.OneToOneIntents.All(r => r.Navigation != o.Navigation));
 
     private static MappingIssue Unsupported(Entity e, string what) =>
-        new(UnsupportedId, "'" + e.Type + "' is part of a single-table family and " + what + ", which a family does not "
-            + "support.", e.Location!);
+        new(UnsupportedId, "'" + e.Type + "' is part of a single-table family and " + what + ".", e.Location!);
 
     /// <summary>The family with each variant's class name token after the generator disambiguated shared names.</summary>
     internal static Family Renamed(Family family, Func<string, string> token) => family with

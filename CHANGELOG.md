@@ -13,7 +13,8 @@ are listed here. The three packages always carry one version.
 - `[SingleTable(table, column)]` on an abstract root with sealed `[Variant(value)]` subclasses stores a family in one
   table with a discriminator; the root's repository reads the concrete variant and a variant's repository only sees its
   own rows. References, collections and many-to-many work on a family; soft delete, `[ForeignKey]`, one-to-one and
-  a variant's own many-to-many or index are refused (`ORMLITE055`).
+  a variant's own many-to-many, index or key, and a variant member that redeclares a root member, are refused
+  (`ORMLITE055`).
 - `[ExternalMapping(typeof(Model), table)]` with `[ExternalColumn]` on a static partial class maps a model that carries
   no ORM attribute; the generator fills that class with the model's repository.
 - Generator errors `ORMLITE050` to `ORMLITE055` name what a mapping cannot do.
