@@ -15,3 +15,7 @@ Neemle.OrmLite.Tests.Unit.SingleTable.FamilyReadPathTests	graph requests to a fa
 Neemle.OrmLite.Tests.Unit.SingleTable.OverriddenKeyReviewTests	§803 reviewer test: an overridden root key stays the variant key (ORML-123 R2-3)
 Neemle.OrmLite.Tests.Unit.ExternalMapping.ConflictingPropertyAttributeReviewTests	§803 reviewer test: an ORM attribute on an externally mapped model property is ORMLITE053 (ORML-125 R2-5)
 Neemle.OrmLite.Tests.Unit.Embedded.RequiredEmbeddedFieldReviewTests	§803 reviewer test: a required member of an embedded class is ORMLITE050 (ORML-122 R2-7)
+Neemle.OrmLite.Tests.Unit.ExternalMapping.ClassAttributeConflictReviewTests	§803 reviewer test: a class-level [Index] on an externally mapped model is ORMLITE053 (ORML-125 R1-4)
+Neemle.OrmLite.Tests.Unit.SingleTable.ExcludedOverrideReviewTests	§803 reviewer test: a variant override marked [NotAColumn] over a root column is ORMLITE055 (ORML-123 R1-1)
+Neemle.OrmLite.Tests.Unit.Embedded.ReferencedConstructorReviewTests	§803 reviewer test: an embedded class constructor the consumer cannot reach is ORMLITE050 (ORML-122 R1-3)
+Neemle.OrmLite.Tests.Unit.SingleTable.VariantCalculatedReviewTests	§803 reviewer test: a calculated field of a variant's own is ORMLITE055 (ORML-123 R1-2)
