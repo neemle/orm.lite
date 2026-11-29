@@ -32,3 +32,5 @@ Neemle.OrmLite.Tests.Unit.Runtime.KeyDeclarationEveryPathTests	ORML-264 every ke
 Neemle.OrmLite.Tests.Unit.Runtime.ClockKeyRefusalTests	ORML-265 WithNow on the generated key is refused before SQL
 Neemle.OrmLite.Tests.Unit.Runtime.DefaultValuesInsertTests	ORML-266 a row naming no column is DEFAULT VALUES; several such rows or an upsert are refused before SQL
 Neemle.OrmLite.Tests.Unit.Maintenance.DiscardedFindingAllocationTests	section 803 FULL round 1 P1 reviewer test, admitted: a finding past MaxFindings is never rendered (ORML-138, ORML-294)
+Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnGeneratorTests	ORML-159 the generated code of a [JsonColumn] property calls the bound codec, and a missing or unusable binding is a generator error
+Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnRuntimeTests	ORML-159 [JsonColumn] documents, the descriptor writer and the Row and Set conversion against the ADO.NET double

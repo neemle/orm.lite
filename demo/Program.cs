@@ -37,6 +37,7 @@
 //   17      Ledger.cs    money with exact decimals: transfers between two accounts in a unit of work.
 //   17a-17d EntityWrites.cs  a composite key, a key the database generates, a row version that refuses a stale save,
 //                        and lifecycle hooks around the generated insert, update and delete.
+//   17e     JsonColumns.cs  a JSON column read and written as a typed property through the codec the build names.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7 and the counts and times in 18, the printed
@@ -102,6 +103,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var tracker = await TrackerChapters.RunAsync(db);
     var ledger = await LedgerChapter.RunAsync(db);
     var writes = await EntityWritesChapter.RunAsync(db);
+    var json = await JsonColumnChapter.RunAsync(db);
     var reported = report.Print(top: 3);
 
     // "demo ok" requires every value read back to be what was written, and every chapter to have passed.
@@ -113,6 +115,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && tracker
         && ledger
         && writes
+        && json
         && reported;
 }
 

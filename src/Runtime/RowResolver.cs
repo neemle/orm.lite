@@ -39,7 +39,12 @@ namespace Neemle.OrmLite;
         {
             if (row is null) throw new ArgumentNullException(nameof(row));
             var values = new Dictionary<string, object?>();
-            foreach (var (column, value) in row.Values) values.Add(RawNameOf(translator, column), value);
+            var descriptor = OrmMeta.ReadDescriptor(typeof(T));
+            foreach (var (column, value) in row.Values)
+            {
+                var name = RawNameOf(translator, column);
+                values.Add(name, descriptor is null ? value : descriptor.Document(name, value));
+            }
             var clock = ResolveRegistered(translator, row.Clock);
             // ORML-265 (P3R2-F2): a database-clock column (WithNow) is named by the row like a value, so it is refused too.
             RefuseGeneratedKey<T>(values.Keys.Concat(clock), parameter);

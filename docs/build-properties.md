@@ -9,6 +9,7 @@ Set these MSBuild properties in a C# project’s `.csproj` file. For database co
 | --- | --- | --- |
 | [`OrmLiteActorSetting`](#postgresql-actor-setting) | `ormlite.actor` | PostgreSQL setting used to identify the acting user. |
 | [`OrmLiteDefaultTenant`](#default-tenant-property) | `TenantId` | Tenant property for soft-delete entities without an explicit tenant mapping. |
+| [`OrmLiteJsonCodec`](#json-codec) | (none) | Static codec class that reads and writes `[JsonColumn]` properties. |
 | [`OrmLiteProviders`](#provider-capability-checks) | Providers referenced by the project | Provider capabilities the analyzer checks at build time. |
 | [`OrmLiteRegisterProviders`](#provider-registration) | Automatic in C# projects | Whether the build emits provider registration. |
 
@@ -38,6 +39,21 @@ The initializer and automatic provider registration are generated for C# project
 
 Use a valid C# identifier for the mapped tenant property. The generator uses it when a soft-delete entity has no
 explicit tenant mapping. A bad identifier raises [`ORMLITE014`](generator-diagnostics.md#build-configuration).
+
+## JSON codec
+
+The full name (`Namespace.Type`, a nested type as `Namespace.Outer+Inner`) of a non-generic static class with
+`string Write<T>(T value)` and `T Read<T>(string json)`. The generated code of every
+[`[JsonColumn]` property](entities.md#json-columns-as-typed-properties) calls it; nothing else does, so a project with
+no such property needs no value. A `[JsonColumn]` property without it raises
+[`ORMLITE044`](generator-diagnostics.md#build-configuration), and a value that names no such class raises `ORMLITE045`.
+
+```xml
+<PropertyGroup>
+  <OrmLiteJsonCodec>Neemle.JsonLite.JsonCodec</OrmLiteJsonCodec>
+  <JsonLiteRootAttributes>Neemle.OrmLite.JsonColumnAttribute</JsonLiteRootAttributes>
+</PropertyGroup>
+```
 
 ## Provider capability checks
 

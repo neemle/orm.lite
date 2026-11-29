@@ -60,7 +60,7 @@ Find the code from your build output in the section for the affected feature.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |
-| `ORMLITE015` | Error | An entity declaration (a LiveOnly index, a Jsonb property, `[SoftDelete]` or a declared index) needs a capability that a provider named in OrmLiteProviders declares as None in its capability manifest; the diagnostic names the entity, the declaration, the capability and the provider. |
+| `ORMLITE015` | Error | An entity declaration (a LiveOnly index, a Jsonb or `[JsonColumn]` property, `[SoftDelete]` or a declared index) needs a capability that a provider named in OrmLiteProviders declares as None in its capability manifest; the diagnostic names the entity, the declaration, the capability and the provider. |
 | `ORMLITE016` | Error | A call of a member marked `[RequiresCapability]`, or of a MigrationBuilder, IndexTerm or DDL helper member that needs a capability (listed in BuilderCapabilities), needs a capability that a provider named in OrmLiteProviders declares as None in its capability manifest; the diagnostic names the member, the capability and the provider. |
 | `ORMLITE019` | Warning | A provider named in OrmLiteProviders has no ormlite.capabilities.`<provider>`.txt additional file, so no declaration is checked against it. |
 
@@ -71,6 +71,8 @@ Find the code from your build output in the section for the affected feature.
 | `ORMLITE014` | Error | The OrmLiteDefaultTenant build property is set to a value that is not a C# identifier; the value names the tenant property a `[SoftDelete]` entity carries when it declares no Tenant, and a bad value is refused rather than replaced by the library default. |
 | `ORMLITE032` | Error | Use a lowercase `prefix.name` for `OrmLiteActorSetting`. See [Build properties](build-properties.md#postgresql-actor-setting). |
 | `ORMLITE033` | Warning | The actor setting initializer is generated for C# projects. See [Build properties](build-properties.md#postgresql-actor-setting). |
+| `ORMLITE044` | Error | A `[JsonColumn]` property, and the build property `OrmLiteJsonCodec` is not set. The diagnostic names the entity and the property; until the codec is bound the entity's row mapper and values throw `NotSupportedException`. See [Build properties](build-properties.md#json-codec). |
+| `ORMLITE045` | Error | `OrmLiteJsonCodec` names no usable codec: no single accessible type of that name, a generic type, or no static `string Write<T>(T value)` or `T Read<T>(string json)`. Reported only when the project has a `[JsonColumn]` property; the diagnostic names the value and the reason. |
 
 ## Generator failures
 
