@@ -48,9 +48,9 @@ internal static class RowLockWaitDemo
 
         // NOWAIT aborted the contender's transaction. Run SKIP LOCKED in a new transaction while the first holds.
         await using var skipping = await UnitOfWork.BeginAsync(db);
-        var rows = await LedgerAccountOrm.Query(db).On(skipping)
-            .Where(account => account.Id == locked || account.Id == available)
-            .ForUpdate(LockWait.SkipLocked).ToListAsync();
+        var eligible = LedgerAccountOrm.Query(db).On(skipping)
+            .Where(account => account.Id == locked || account.Id == available);
+        var rows = await WithWait(eligible, LockWait.SkipLocked).ToListAsync();
         return rows.Count == 1 && rows[0].Id == available;
     }
 
@@ -59,8 +59,8 @@ internal static class RowLockWaitDemo
         await using var contender = await UnitOfWork.BeginAsync(db);
         try
         {
-            await LedgerAccountOrm.Query(db).On(contender).Where(account => account.Id == locked)
-                .ForUpdate(LockWait.NoWait).ToListAsync();
+            var query = LedgerAccountOrm.Query(db).On(contender).Where(account => account.Id == locked);
+            await WithWait(query, LockWait.NoWait).ToListAsync();
             return false;
         }
         catch (PostgresException error) when (error.SqlState == PostgresErrorCodes.LockNotAvailable)
@@ -80,7 +80,7 @@ internal static class RowLockWaitDemo
     {
         try
         {
-            _ = LedgerAccountOrm.Query(db).ForUpdate(policy);
+            _ = WithWait(LedgerAccountOrm.Query(db), policy);
             return false;
         }
         catch (CapabilityNotSupportedException error) when (error.Capability == Capability.RowLockWait)
@@ -88,4 +88,10 @@ internal static class RowLockWaitDemo
             return true;
         }
     }
+
+    // This demo runs a provider-specific operation and deliberately checks the other provider's refusal.
+    // The analyzer checks both configured providers at every call site. The public method still validates at runtime.
+#pragma warning disable ORMLITE016
+    private static Query<LedgerAccount> WithWait(Query<LedgerAccount> query, LockWait policy) => query.ForUpdate(policy);
+#pragma warning restore ORMLITE016
 }
