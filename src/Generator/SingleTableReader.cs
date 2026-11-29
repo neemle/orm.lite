@@ -31,9 +31,14 @@ internal static class SingleTableReader
 
     internal sealed record Root(Entity Entity, string Column, bool Abstract, bool Tabled);
 
-    /// <summary>A variant, with the names of the properties its own class declares: hiding ones and overrides.</summary>
+    /// <summary>
+    /// A variant, with the names of the properties its own class declares: hiding ones, overrides, and the overrides
+    /// that carry an ORM attribute other than [NotAColumn] or [Index] (those two are judged on their own).
+    /// </summary>
     internal sealed record Variant(Entity Entity, string Value, string? Base, bool Sealed, bool Tabled,
-        EquatableArray<string> Hides, EquatableArray<string> Overrides, bool OwnIndex);
+        EquatableArray<string> Hides, EquatableArray<string> Overrides, bool OwnIndex, EquatableArray<string> Attributed);
+
+    private static readonly string[] Judged = ["Neemle.OrmLite.NotAColumnAttribute", IndexReader.IndexAttributeName];
 
     internal static IncrementalValueProvider<Composed> Families(IncrementalGeneratorInitializationContext context)
     {
@@ -61,7 +66,23 @@ internal static class SingleTableReader
             s.BaseType is { } b && HasAttr(b, RootAttribute) ? FullNameOf(b) : null, s.IsSealed, Tabled(s),
             own.Where(p => !p.IsOverride).Select(p => p.Name).ToImmutableArray(),
             own.Where(p => p.IsOverride).Select(p => p.Name).ToImmutableArray(),
-            HasAttr(s, IndexReader.IndexAttributeName) || own.Any(p => HasAttr(p, IndexReader.IndexAttributeName)));
+            HasAttr(s, IndexReader.IndexAttributeName) || own.Any(p => HasAttr(p, IndexReader.IndexAttributeName)),
+            own.Where(p => p.IsOverride
+                    && p.GetAttributes().Any(a => IsOrmAttribute(a) && !Judged.Contains(AttributeName(a))))
+                .Select(p => p.Name).ToImmutableArray());
+    }
+
+    /// <summary>
+    /// The root members a variant overrides and maps otherwise than the root: with an ORM attribute of its own, as a
+    /// column the root leaves out, or left out ([NotAColumn]) where the root maps a column. Each would make the root's
+    /// reads and writes of the variant's rows disagree with the variant's own. Navigations are judged by
+    /// <see cref="Redeclared"/>.
+    /// </summary>
+    private static IEnumerable<string> Remapped(Entity root, Variant v)
+    {
+        var redeclared = Redeclared(root, v);
+        return v.Overrides.Where(n => !redeclared.Contains(n) && (v.Attributed.Contains(n)
+            || root.Props.Any(p => p.Name == n) != v.Entity.Props.Any(p => p.Name == n)));
     }
 
     /// <summary>
@@ -112,8 +133,9 @@ internal static class SingleTableReader
     }
 
     /// <summary>
-    /// The variant with each property the root declares mapped to the root's column and key (an override of an abstract
-    /// or virtual root property carries no attribute of its own, yet it is the same column), and each collection the root
+    /// The variant with each property the root declares mapped exactly as the root maps it (an override of an abstract or
+    /// virtual root property carries no attribute of its own, yet it is the same column of the same shape; only how the
+    /// variant's own constructor sets it stays the variant's), and each collection the root
     /// declares keyed as the root's (its default inverse key is named after the root, not the variant).
     /// </summary>
     private static Variant Inheriting(Root root, Variant v) => v with
@@ -121,7 +143,7 @@ internal static class SingleTableReader
         Entity = v.Entity with
         {
             Props = v.Entity.Props.Select(p => root.Entity.Props.FirstOrDefault(r => r.Name == p.Name) is { } r
-                ? p with { Column = r.Column, IsKey = r.IsKey } : p).ToImmutableArray(),
+                ? r with { InInit = p.InInit } : p).ToImmutableArray(),
             Collections = v.Entity.Collections.Select(c => root.Entity.Collections.FirstOrDefault(r => r.Nav == c.Nav)
                 is { } r ? c with { InverseFk = r.InverseFk } : c).ToImmutableArray(),
         },
@@ -178,6 +200,16 @@ internal static class SingleTableReader
                 yield return Unsupported(v.Entity, "declares '" + member + "' again, which its root '" + name
                     + "' already maps. A variant uses the root's member as it is: remove '" + member
                     + "' from the variant, or give it another name");
+        foreach (var v in members)
+            foreach (var member in Remapped(root.Entity, v).OrderBy(n => n, StringComparer.Ordinal))
+                yield return Unsupported(v.Entity, "maps '" + member + "' otherwise than its root '" + name + "'. An "
+                    + "override is the root's member and keeps the root's mapping: declare the mapping on the root "
+                    + "alone, and mark the override [NotAColumn] only where the root's member is one");
+        foreach (var v in members)
+            foreach (var field in v.Entity.Calculated
+                         .Where(c => root.Entity.Calculated.All(r => r.Property.Name != c.Property.Name)))
+                yield return Unsupported(v.Entity, "declares the calculated field '" + field.Property.Name + "' of its "
+                    + "own. The root reads every row of the family and has no such field: declare it on the root");
         foreach (var v in members.Where(v => v.Entity.ManyToMany.Any(m => root.Entity.ManyToMany.All(r => r.Nav != m.Nav))))
             yield return Unsupported(v.Entity, "declares a [ManyToMany] of its own. A variant has no table of its own, "
                 + "so the link table would never be created: declare the many-to-many on the root");

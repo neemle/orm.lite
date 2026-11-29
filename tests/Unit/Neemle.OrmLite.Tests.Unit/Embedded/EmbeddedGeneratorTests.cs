@@ -176,6 +176,8 @@ public sealed class EmbeddedGeneratorTests
     [InlineData("public class V { public required int[] Codes { get; set; } = []; public int A { get; set; } }", "[Embedded(\"p\")] public V? P { get; set; }", "is not a scalar column type")]
     [InlineData("public class V<X> { public int A { get; set; } }", "[Embedded(\"p\")] public V<string> P { get; set; } = new();", "its type 'Fixture.V<string>' is generic")]
     [InlineData("", "[Embedded(\"p\")] public int[] P { get; set; } = [];", "not a concrete class")]
+    [InlineData("public class V { [Key] public int A { get; set; } }", "[Embedded(\"p\")] public V? P { get; set; }", "its leaf 'A' carries [Key], which a leaf of an embedded class does not take")]
+    [InlineData("public class V { public string A { get; set; } = \"\"; [CalculatedLower(nameof(A))] public string B { get; set; } = \"\"; }", "[Embedded(\"p\")] public V? P { get; set; }", "its leaf 'B' carries [CalculatedLower]")]
     public void Unbuildable_declarations_are_errors(string valueType, string property, string reason)
     {
         var run = MappingGenerator.Run(valueType + " [Table(\"t\")] public class T { public Guid Id { get; set; } " + property + " }");
@@ -185,6 +187,47 @@ public sealed class EmbeddedGeneratorTests
         Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, error.Severity);
         Assert.Contains("'T.P'", error.GetMessage());
         Assert.Contains(reason, error.GetMessage());
+    }
+
+    [Theory(DisplayName = "an embedded class of another assembly is judged from the entity's assembly: what it cannot reach is ORMLITE050")]
+    [InlineData("public class V { protected internal V() { } public int A { get; set; } }", "the parameterless constructor of 'Library.V' is not accessible from this assembly")]
+    [InlineData("public class V { public int A { get; protected internal set; } }", "set accessor is not accessible")]
+    [InlineData("public class V { public int A { protected internal get; set; } }", "get accessor is not accessible")]
+    public void Referenced_classes_are_judged_from_the_entity(string library, string reason)
+    {
+        var run = MappingGenerator.Run("[Table(\"t\")] public class T { public Guid Id { get; set; } [Embedded(\"p\")] public Library.V? P { get; set; } }", library);
+
+        var error = run.Single("ORMLITE050");
+
+        Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, error.Severity);
+        Assert.Contains("'T.P'", error.GetMessage());
+        Assert.Contains(reason, error.GetMessage());
+    }
+
+    [Fact(DisplayName = "an embedded class with internal members maps in its own assembly, and a public one maps from another")]
+    public void Reachable_classes_map()
+    {
+        var local = MappingGenerator.Run("public class V { internal V() { } public int A { internal get; internal set; } } [Table(\"t\")] public class T { public Guid Id { get; set; } [Embedded(\"p\")] public V? P { get; set; } }");
+        var referenced = MappingGenerator.Run("[Table(\"t\")] public class T { public Guid Id { get; set; } [Embedded(\"p\")] public Library.V? P { get; set; } }",
+            "public class V { public int A { get; set; } }");
+
+        Assert.Empty(local.Diagnostics);
+        Assert.Empty(referenced.Diagnostics);
+        Assert.Equal(["id", "p_a"], new GeneratedApi(referenced.Load(), "T").Descriptor.ColumnNames);
+    }
+
+    [Fact(DisplayName = "a leaf takes [Column], [Numeric] and another library's attributes, and [NotAColumn] leaves a property of the class out")]
+    public void Leaf_attributes_shape_the_columns()
+    {
+        var run = MappingGenerator.Run("""
+            public sealed class NoteAttribute : System.Attribute { }
+            public class V { [Column("town"), Note] public string City { get; set; } = ""; [Numeric(10, 2)] public decimal Fee { get; set; } [NotAColumn] public string Note { get; set; } = ""; }
+            [Table("t")] public class T { public Guid Id { get; set; } [Embedded("p")] public V? P { get; set; } }
+            """);
+        var columns = new GeneratedApi(run.Load(), "T").Descriptor.Columns;
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Equal([("p_town", 0, 0), ("p_fee", 10, 2)], columns.Skip(1).Select(c => (c.Column, c.Precision, c.Scale)));
     }
 
     [Fact(DisplayName = "an entity-level [Index] names an embedded leaf by Container.Leaf and indexes its prefixed column")]

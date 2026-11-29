@@ -156,6 +156,12 @@ public sealed class SingleTableGeneratorTests
     [InlineData("public class V { public string City { get; set; } = \"\"; } [SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } [Embedded(\"home\")] public virtual V Home { get; set; } = new(); } [Variant(\"a\")] public sealed class A : R { [Embedded(\"home\")] public override V Home { get; set; } = new(); }", "'A' is part of a single-table family and declares 'Home' again, which its root 'R' already maps")]
     [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { [Key] public Guid Other { get; set; } }", "'A' is part of a single-table family and has a key of its own, 'Other'")]
     [InlineData(Family + "[Variant(\"a\")] public sealed class A : R { [Index] public string Code { get; set; } = \"\"; }", "'A' is part of a single-table family and declares an [Index] of its own")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } public abstract string Name { get; set; } } [Variant(\"a\")] public sealed class A : R { [Column(\"a_name\")] public override string Name { get; set; } = \"\"; }", "'A' is part of a single-table family and maps 'Name' otherwise than its root 'R'")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } [Column(\"body\")] public abstract string Text { get; set; } } [Variant(\"a\")] public sealed class A : R { [NotAColumn] public override string Text { get; set; } = \"\"; }", "'A' is part of a single-table family and maps 'Text' otherwise than its root 'R'")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } [NotAColumn] public abstract string Note { get; set; } } [Variant(\"a\")] public sealed class A : R { public override string Note { get; set; } = \"\"; }", "'A' is part of a single-table family and maps 'Note' otherwise than its root 'R'")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } public string Text { get; set; } = \"\"; [CalculatedLower(nameof(Text))] public abstract string Low { get; set; } } [Variant(\"a\")] public sealed class A : R { public override string Low { get; set; } = \"\"; }", "'A' is part of a single-table family and maps 'Low' otherwise than its root 'R'")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } public abstract string Name { get; set; } } [Variant(\"a\")] public sealed class A : R { [Index] public override string Name { get; set; } = \"\"; }", "'A' is part of a single-table family and declares an [Index] of its own")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { public string Text { get; set; } = \"\"; [CalculatedLower(nameof(Text))] public string Low { get; set; } = \"\"; }", "'A' is part of a single-table family and declares the calculated field 'Low' of its own")]
     public void Unsupported_family_combinations_are_errors(string source, string reason)
     {
         var run = MappingGenerator.Run("using System.Collections.Generic; " + source);
@@ -179,6 +185,45 @@ public sealed class SingleTableGeneratorTests
         Assert.Equal(
             [("Id", "id"), ("Name", "title"), ("Extra", "extra"), ("<discriminator>", "kind")],
             new GeneratedApi(assembly, "A").Descriptor.Columns.Select(c => (c.Property, c.Column)).ToArray());
+    }
+
+    [Fact(DisplayName = "a variant's override takes the root's whole mapping: a [Numeric] shape declared on the root applies to it")]
+    public void Overrides_take_the_root_shape()
+    {
+        var run = MappingGenerator.Run("""
+            [SingleTable("f", "kind")] public abstract class R { public Guid Id { get; set; } [Numeric(10, 2)] public abstract decimal Price { get; set; } }
+            [Variant("a")] public sealed class A : R { public override decimal Price { get; set; } }
+            """);
+        var assembly = run.Load();
+
+        var price = new GeneratedApi(assembly, "A").Descriptor.Columns.Single(c => c.Property == "Price");
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Equal((10, 2), (price.Precision, price.Scale));
+        Assert.Equal(new GeneratedApi(assembly, "R").Descriptor.Columns.Single(c => c.Property == "Price"), price);
+    }
+
+    [Fact(DisplayName = "an override marked [NotAColumn] like its root member (and another library's attribute), and a root calculated field, build without a diagnostic")]
+    public void Overrides_that_keep_the_root_mapping_build()
+    {
+        var run = MappingGenerator.Run("""
+            [SingleTable("f", "kind")] public abstract class R
+            {
+                public Guid Id { get; set; }
+                public string Text { get; set; } = "";
+                [CalculatedLower(nameof(Text))] public string Low { get; set; } = "";
+                [NotAColumn] public abstract string Note { get; set; }
+            }
+            public sealed class NoteAttribute : System.Attribute { }
+            [Variant("a")] public sealed class A : R { [NotAColumn, Note] public override string Note { get; set; } = ""; }
+            """);
+        var assembly = run.Load();
+
+        var a = new GeneratedApi(assembly, "A").Descriptor;
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Equal(["id", "text", "kind"], a.ColumnNames);
+        Assert.Equal(["Low"], a.Calculated.Select(c => c.Property));
     }
 
     [Fact(DisplayName = "a family keeps its navigations: references, collections and many-to-many build without a diagnostic")]

@@ -16,8 +16,9 @@ namespace Neemle.OrmLite.Generator;
 /// <summary>
 /// Reads [ExternalMapping(typeof(Model), table)] markers with their [ExternalColumn] attributes into the same entity
 /// model an attributed [Table] class produces, so the model itself stays untouched and every emitter works unchanged. A model
-/// the generated code cannot reach, a column naming no mappable property, a model mapped twice and a model that is also
-/// attributed are errors (ORMLITE053); the latter two name every location and emit no second repository.
+/// the generated code cannot reach, a column naming no mappable property, a model mapped twice and a model that also
+/// carries an ORM attribute of its own ([Table], [Index], [SoftDelete] and any other) are errors (ORMLITE053); the latter
+/// two name every location and emit no second repository.
 /// </summary>
 internal static class ExternalMappingReader
 {
@@ -26,12 +27,6 @@ internal static class ExternalMappingReader
     private const string MarkerAttribute = "Neemle.OrmLite.ExternalMappingAttribute";
 
     private const string ColumnAttribute = "Neemle.OrmLite.ExternalColumnAttribute";
-
-    private static readonly string[] Attributed =
-    [
-        "Neemle.OrmLite.TableAttribute", "Neemle.OrmLite.ViewAttribute", "Neemle.OrmLite.SingleTableAttribute",
-        "Neemle.OrmLite.VariantAttribute",
-    ];
 
     internal sealed record Mapping(Entity? Entity, string Model, Location Marker, string? Attributed,
         EquatableArray<MappingIssue> Issues);
@@ -68,7 +63,7 @@ internal static class ExternalMappingReader
                  && !compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly))
             issues.Add(Issue(at, "the parameterless constructor of '" + name + "' is not accessible from this "
                 + "assembly, so the generated code cannot build it from a row"));
-        var attributed = Attributed.FirstOrDefault(a => HasAttr(model, a));
+        var attributed = model.GetAttributes().FirstOrDefault(IsOrmAttribute);
         var entity = issues.Count == 0
             ? EntityReader.ReadEntity(model, false, new ExternalShape(table, columns), compilation.Assembly)
                 with { Location = at, Marker = new ExternalMarker(NamespaceOf(marker), marker.Name) }
@@ -91,8 +86,7 @@ internal static class ExternalMappingReader
         foreach (var twice in columns.GroupBy(c => c.Property).Where(g => g.Count() > 1))
             yield return Issue(at, "'" + model.Name + "." + twice.Key + "' has more than one [ExternalColumn]");
         foreach (var property in properties)
-            foreach (var attribute in property.GetAttributes()
-                         .Where(a => (a.AttributeClass + "").StartsWith("Neemle.OrmLite.", StringComparison.Ordinal)))
+            foreach (var attribute in property.GetAttributes().Where(IsOrmAttribute))
                 yield return Issue(at, "'" + model.Name + "." + property.Name + "' carries ["
                     + attribute.AttributeClass!.Name.Replace("Attribute", "") + "], an ORM attribute, at "
                     + Where(LocationOf(property)) + "; a model mapped by [ExternalMapping] "

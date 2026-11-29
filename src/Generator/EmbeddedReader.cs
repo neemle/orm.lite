@@ -12,8 +12,9 @@ namespace Neemle.OrmLite.Generator;
 
 /// <summary>
 /// Reads an [Embedded(prefix)] property: the public scalar properties of its class become columns prefix_leaf of the
-/// owning entity, each a Prop named Container.Leaf that remembers its container. One level only: a leaf that is not a
-/// scalar column, a class the generated code cannot build, or two columns with one name are generator errors, and so is
+/// owning entity, each a Prop named Container.Leaf that remembers its container ([NotAColumn] leaves one out). One level
+/// only: a leaf that is not a scalar column or carries an ORM attribute other than [Column], [Numeric] or [NotAColumn], a
+/// class the generated code cannot build, or two columns with one name are generator errors, and so is
 /// an [Index] on the embedded property or on a leaf (ORMLITE054): index leaves by name in an [Index] on the entity.
 /// </summary>
 internal static class EmbeddedReader
@@ -26,17 +27,21 @@ internal static class EmbeddedReader
 
     internal const string LeafIndexId = "ORMLITE054";
 
+    /// <summary>The ORM attributes a leaf takes: [Index] is judged on its own (ORMLITE054), [NotAColumn] leaves it out.</summary>
+    private static readonly string[] LeafAttributes =
+        ["Neemle.OrmLite.ColumnAttribute", "Neemle.OrmLite.NumericAttribute", IndexReader.IndexAttributeName];
+
     internal static void Visit(EntityScan scan, IPropertySymbol m)
     {
         var prefix = AttrArg(m, Attribute) ?? "";
         var type = m.Type.WithNullableAnnotation(NullableAnnotation.None) as INamedTypeSymbol;
-        var issue = ShapeIssue(m, type, prefix) ?? AccessRules.ColumnIssue(m, scan.View, scan.Found.Home);
+        var issue = ShapeIssue(m, type, prefix, scan.Found.Home) ?? AccessRules.ColumnIssue(m, scan.View, scan.Found.Home);
         if (issue is not null)
         {
             Report(scan, m, issue);
             return;
         }
-        var leaves = PropertiesOf(type!).Where(AccessRules.IsMappable).Select(p => p.Name).ToList();
+        var leaves = LeavesOf(type!).Select(p => p.Name).ToList();
         if (RequiredOf(type!).FirstOrDefault(n => !leaves.Contains(n)) is { } unset
             && !Buildability.SetsRequiredMembers(Buildability.BoundConstructor(type!)))
         {
@@ -53,12 +58,17 @@ internal static class EmbeddedReader
                 LocationOf(m)));
         var nullable = IsNullable(m);
         var inInit = m.SetMethod!.IsInitOnly || (m.IsRequired && !scan.SetsRequired);
-        foreach (var leaf in PropertiesOf(type!).Where(AccessRules.IsMappable))
+        foreach (var leaf in LeavesOf(type!))
         {
             var shape = ColumnTypes.Classify(leaf.Type);
             var leafIssue = shape is null
                 ? "its leaf '" + leaf.Name + "' of type '" + leaf.Type.ToDisplayString()
                     + "' is not a scalar column type; an embedded class holds scalar leaves only (one level)"
+                : leaf.GetAttributes().FirstOrDefault(a => IsOrmAttribute(a)
+                    && !LeafAttributes.Contains(AttributeName(a))) is { } other
+                    ? "its leaf '" + leaf.Name + "' carries [" + other.AttributeClass!.Name.Replace("Attribute", "")
+                        + "], which a leaf of an embedded class does not take; only [Column], [Numeric] and [NotAColumn] "
+                        + "apply to a leaf"
                 : AccessRules.ColumnIssue(leaf, false, scan.Found.Home);
             if (leafIssue is not null)
             {
@@ -98,14 +108,21 @@ internal static class EmbeddedReader
         return issues.ToImmutableArray();
     }
 
-    private static string? ShapeIssue(IPropertySymbol m, INamedTypeSymbol? type, string prefix) =>
+    private static string? ShapeIssue(IPropertySymbol m, INamedTypeSymbol? type, string prefix, IAssemblySymbol? home) =>
         string.IsNullOrWhiteSpace(prefix) ? "[Embedded] needs a non-empty column prefix"
         : type is { IsGenericType: true }
             ? "its type '" + m.Type.ToDisplayString() + "' is generic; an embedded class is a non-generic class"
         : type is not { TypeKind: TypeKind.Class, IsAbstract: false } || Buildability.BoundConstructor(type) is null
             ? "its type '" + m.Type.ToDisplayString() + "' is not a concrete class with a parameterless "
                 + "constructor, so the generated code cannot build it from a row"
+        : !AccessRules.Usable(Buildability.BoundConstructor(type)!.DeclaredAccessibility, AccessRules.Reaches(type, home))
+            ? "the parameterless constructor of '" + type.ToDisplayString() + "' is not accessible from this "
+                + "assembly, so the generated code cannot build it from a row"
             : null;
+
+    /// <summary>The public get/set properties of an embedded class that are not marked [NotAColumn].</summary>
+    private static IEnumerable<IPropertySymbol> LeavesOf(INamedTypeSymbol type) =>
+        PropertiesOf(type).Where(p => AccessRules.IsMappable(p) && !HasAttr(p, "Neemle.OrmLite.NotAColumnAttribute"));
 
     private static IEnumerable<string> RequiredOf(INamedTypeSymbol type)
     {

@@ -10,14 +10,17 @@ are listed here. The three packages always carry one version.
 - `[Embedded(prefix)]` flattens a plain class into its entity's table as `prefix_leaf` columns. On a nullable property
   (`Address?`) a row whose leaves are all NULL reads back as a null object; a non-nullable property is always present,
   and writing it while it holds null throws an `ArgumentException`. An `[Index("Container.Leaf")]` on the entity
-  indexes a leaf; an `[Index]` on the embedded property or on a leaf of its class is refused (`ORMLITE054`).
+  indexes a leaf; an `[Index]` on the embedded property or on a leaf of its class is refused (`ORMLITE054`). A leaf
+  takes `[Column]` and `[Numeric]`, and `[NotAColumn]` leaves a property of the class out.
 - `[SingleTable(table, column)]` on an abstract root with sealed `[Variant(value)]` subclasses stores a family in one
   table with a discriminator; the root's repository reads the concrete variant and a variant's repository only sees its
   own rows. References, collections and many-to-many work on a family; soft delete, `[ForeignKey]`, one-to-one and
-  a variant's own many-to-many, index or key, and a variant member that redeclares a root member, are refused
-  (`ORMLITE055`).
+  a variant's own many-to-many, index, key or calculated field, a variant member that redeclares a root member, and a
+  variant override that maps a root member otherwise than the root, are refused (`ORMLITE055`); a plain override takes
+  the root member's whole mapping.
 - `[ExternalMapping(typeof(Model), table)]` with `[ExternalColumn]` on a static partial class maps a model that carries
-  no ORM attribute; the generator fills that class with the model's repository.
+  no ORM attribute; the generator fills that class with the model's repository. An ORM attribute on the model, on a
+  property or on the class (`[Index]`, `[SoftDelete]` and the like), is refused (`ORMLITE053`).
 - A variant's upsert and bulk insert write its discriminator and never update a sibling's row; `WhereExists` and graph
   references to a variant read only its rows. A family is not a typed join source.
 - Generator errors `ORMLITE050` to `ORMLITE055` name what a mapping cannot do.

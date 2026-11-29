@@ -203,6 +203,21 @@ public sealed class ExternalMappingGeneratorTests
         Assert.DoesNotContain("class MOrm", run.Generated);
     }
 
+    [Theory(DisplayName = "any class-level ORM attribute on an externally mapped model is ORMLITE053, and no repository is emitted")]
+    [InlineData("[Index(nameof(Name), Unique = true)]")]
+    [InlineData("[SoftDelete(Tenant = SoftDeleteAttribute.Platform)]")]
+    [InlineData("[RelationLoadLimits(MaxDepth = 2)]")]
+    public void Class_attributes_on_the_model_are_errors(string attribute)
+    {
+        var run = MappingGenerator.Run(attribute + """
+             public class M { public Guid Id { get; set; } public string Name { get; set; } = ""; public DateTime? DeletedAt { get; set; } }
+            [ExternalMapping(typeof(M), "x")] [ExternalColumn(nameof(M.Id), "id", Key = true)] public static partial class MMap { }
+            """);
+
+        Assert.Contains("is declared with ORM attributes at", run.Single("ORMLITE053").GetMessage());
+        Assert.DoesNotContain("class MOrm", run.Generated);
+    }
+
     [Fact(DisplayName = "a model that is attributed and externally mapped is an error naming both locations")]
     public void Attributed_and_external_is_an_error()
     {

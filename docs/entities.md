@@ -102,8 +102,11 @@ use the same flattened columns, built by generated code without reflection.
 To index a leaf, name it as `Container.Leaf` in an `[Index]` on the entity, for example
 `[Index("Shipping.City")]` on `Order`; the index covers `ship_city`. An `[Index]` on the embedded property itself, or on
 a property of the embedded class, is refused (`ORMLITE054`): the class has no table of its own and the property maps
-several columns. The embedded class must be a non-generic concrete class with a parameterless constructor, and each of
-its `required` members must be a public scalar property (or its constructor carries `[SetsRequiredMembers]`).
+several columns. The embedded class must be a non-generic concrete class with a parameterless constructor that the
+entity's assembly can call (a `protected internal` constructor of a class in another assembly is refused, and so is a
+leaf accessor the entity's assembly cannot reach), and each of its `required` members must be a public scalar property
+(or its constructor carries `[SetsRequiredMembers]`). A leaf takes `[Column]` (the part after the prefix) and
+`[Numeric]`; `[NotAColumn]` leaves a property of the class out, and any other ORM attribute on a leaf is refused.
 Diagnostics: `ORMLITE050`, `ORMLITE051`, `ORMLITE054`.
 
 ## Single-table inheritance
@@ -122,7 +125,8 @@ discriminator column. One managed table and one key are created.
 concrete variant through a generated switch (an unknown discriminator value throws). `MailAlertOrm` and `PushAlertOrm`
 work on one variant: their queries (and `CountAsync`) add `WHERE kind = value` before ordering and paging, and their
 get, update and delete by key also filter on it, so a variant never reads or changes another variant's row. A variant's
-`override` of a root property uses the root's column. Diagnostic: `ORMLITE052` (also for two variants that declare one
+`override` of a root property is the root's member: it takes the root's column and the root's whole mapping (type,
+nullability, `[Numeric]` shape and key). Diagnostic: `ORMLITE052` (also for two variants that declare one
 property name on different columns, and for a root or variant that is also a `[Table]` or `[View]`).
 
 A family keeps its navigations: a `[Reference]` on the root (loaded through the root and every variant) or on a
@@ -130,9 +134,13 @@ variant, a collection or many-to-many on the root (a collection with no `[Refere
 variant; a variant's own collection keeps its own key), and another entity's reference to the root (the row's own variant comes back) or to a variant (null when
 the row is another variant). Refused with `ORMLITE055`: `[SoftDelete]` on the root or a variant, a `[ForeignKey]` or a
 one-to-one on a family member (reported where it is declared); a `[ManyToMany]`, an `[Index]` or a `[Key]` that a
-variant declares itself (declare it on the root, which owns the table and the key); and a variant member that declares
-a root member again, by `new` or `override`: any root navigation or embedded property, or a root column hidden with
-`new` (an `override` of a scalar root property, the key included, is the root's column and stays supported).
+variant declares itself (declare it on the root, which owns the table and the key); a `[CalculatedLower]` field that a
+variant declares itself (the root reads every row and has no such field: declare it on the root); a variant member that
+declares a root member again, by `new` or `override`: any root navigation or embedded property, or a root column hidden
+with `new` (an `override` of a scalar root property, the key included, is the root's column and stays supported); and
+an `override` that maps a root member otherwise than the root: one carrying an ORM attribute such as `[Column]`, `[Key]`
+or `[NotAColumn]` over a root column, or mapping as a column what the root leaves out (an override marked
+`[NotAColumn]` like its root member is fine).
 
 A variant's query keeps to its rows on every path: its upsert and bulk insert write its discriminator, and an upsert
 updates only a conflicting row of its own kind; `WhereExists` over a variant and a graph reference to a variant read
@@ -160,7 +168,8 @@ the baseline exactly as for a `[Table]` class; both share one descriptor. The ma
 properties are mapped; an ORM attribute on a property of the model (`[NotAColumn]`, `[Column]` and the like) is refused
 with `ORMLITE053`, since the mapping is declared on the marker alone; an unlisted public property is ignored, unless it is `required` (then the model cannot be built
 from a row and the build stops). The model must be reachable from the mapping's assembly. Mapping one model twice, or
-both externally and with ORM attributes, stops the build naming both places. Diagnostic: `ORMLITE053`.
+mapping it externally while the model itself carries an ORM attribute (`[Table]`, `[Index]`, `[SoftDelete]`,
+`[RelationLoadLimits]` or any other), stops the build naming both places. Diagnostic: `ORMLITE053`.
 
 ## Generated API
 

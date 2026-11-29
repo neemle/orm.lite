@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -15,6 +16,13 @@ internal static class SymbolFacts
 
     internal static bool HasAttr(ISymbol s, string name) =>
         s.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == name);
+
+    /// <summary>The full name of an attribute's class.</summary>
+    internal static string AttributeName(AttributeData a) => a.AttributeClass!.ToDisplayString();
+
+    /// <summary>Whether an attribute is one of this library's own.</summary>
+    internal static bool IsOrmAttribute(AttributeData a) =>
+        AttributeName(a).StartsWith("Neemle.OrmLite.", StringComparison.Ordinal);
 
     internal static AttributeData? FirstAttr(ISymbol s, string name) =>
         s.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == name);

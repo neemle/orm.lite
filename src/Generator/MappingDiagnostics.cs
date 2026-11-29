@@ -21,7 +21,8 @@ internal static class MappingDiagnostics
         [EmbeddedReader.LeafIndexId] =
             Error(EmbeddedReader.LeafIndexId, "An [Index] on an embedded class's property is not read"),
         [SingleTableReader.UnsupportedId] =
-            Error(SingleTableReader.UnsupportedId, "A single-table family takes no soft delete, foreign key, one-to-one, variant many-to-many or variant index"),
+            Error(SingleTableReader.UnsupportedId, "A single-table family takes no soft delete, foreign key or one-to-one, "
+                + "and its root alone maps keys, indexes, links, calculated fields and its own members"),
         [SingleTableReader.Id] =
             Error(SingleTableReader.Id, "A single-table family must be a closed, unambiguous hierarchy"),
         [ExternalMappingReader.Id] =
