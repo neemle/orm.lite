@@ -64,8 +64,8 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
     /// Two result sets: integrity_check's one <c>ok</c> row or its message rows, then foreign_key_check's rows (table,
     /// rowid, parent, fkid), each rendered as one sentence. The first <paramref name="maxFindings"/> findings are kept; a
     /// finding past them is checked and counted, never rendered, and a foreign-key row past them has its cells checked by
-    /// type only, never read. A missing set, no rows in the first, <c>ok</c> mixed
-    /// with messages, or other columns or types are unexpected.
+    /// type only, never read. A missing set, no rows in the first, <c>ok</c> mixed with messages, or other columns or types
+    /// are unexpected.
     /// </summary>
     public async ValueTask<IntegrityCheckResult> ReadIntegrityCheckAsync(DbDataReader reader, int maxFindings, CancellationToken ct)
     {

@@ -37,27 +37,36 @@ public sealed partial class OrmMaintenance
     }
 
     // The writer gate (for an operation that writes), then one Ops-lane connection with no transaction; everything is
-    // released by `await using` whatever happens.
+    // released by `await using` whatever happens, connection then lane then writer. The blocks end before the return,
+    // so no return leaves a finally that awaits.
     private async Task<T> RunAsync<T>(bool writes, Func<DbConnection, Task<T>> run, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        await using var writer = writes ? await _context.Provider.EnterWriteAsync(_context.DataSource, ct) : null;
-        using var lane = DbLane.Enter(DbLaneKind.Ops);
-        await using var connection = await _context.DataSource.OpenConnectionAsync(ct);
-        return await run(connection);
+        T result;
+        await using (var writer = writes ? await _context.Provider.EnterWriteAsync(_context.DataSource, ct) : null)
+        {
+            using var lane = DbLane.Enter(DbLaneKind.Ops);
+            await using (var connection = await _context.DataSource.OpenConnectionAsync(ct))
+                result = await run(connection);
+        }
+        return result;
     }
 
     // One command through the diagnosed path (one Maintenance event tagged with the operation); the reader is handed to
-    // the provider's read and disposed after it.
+    // the provider's read and disposed after it, then the command. The blocks end before the return, as in RunAsync.
     private static async Task<T> CommandAsync<T>(
         DbConnection connection, string text, MaintenanceOperation operation, int? timeout,
         Func<DbDataReader, ValueTask<T>> read, CancellationToken ct)
     {
-        await using var command = connection.CreateCommand();
-        command.CommandText = text;
-        if (timeout is { } seconds) command.CommandTimeout = seconds;
-        await using var reader = await command.RunMaintenanceReaderAsync(operation, ct);
-        return await read(reader);
+        T result;
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = text;
+            if (timeout is { } seconds) command.CommandTimeout = seconds;
+            await using (var reader = await command.RunMaintenanceReaderAsync(operation, ct))
+                result = await read(reader);
+        }
+        return result;
     }
 
     // A command whose answer carries nothing to read: success is the absence of an exception.
