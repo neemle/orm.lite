@@ -1,6 +1,6 @@
 // What this file shows
 //   A tree stored the plain way, one parent column per row, read whole in one statement each way: everything below a
-//   row (DescendantsAsync) and the path from a row up to its root (AncestorsAsync). It is chapter 17e of the output.
+//   row (DescendantsAsync) and the path from a row up to its root (AncestorsAsync). It is chapter 17f of the output.
 //
 // Library features exercised here
 //   Query<T>.DescendantsAsync(parentKey, anchorKey) and AncestorsAsync(parentKey, anchorKey, includeSelf): one
@@ -56,7 +56,7 @@ internal static class HierarchyChapter
 
         var belowText = string.Join(", ", below.Select(c => c.Name));
         var aboveText = string.Join(", ", above.Select(c => c.Name));
-        Console.WriteLine($"17e. hierarchy: below books {belowText}; above epic fantasy {aboveText}; {underFiction} under fiction");
+        Console.WriteLine($"17f. hierarchy: below books {belowText}; above epic fantasy {aboveText}; {underFiction} under fiction");
         // Expected: the subtree level by level, the lineage nearest first, and fantasy and poetry under fiction.
         return belowText == "fiction, science, fantasy, poetry, epic fantasy"
             && aboveText == "epic fantasy, fantasy, fiction, books"

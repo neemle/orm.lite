@@ -9,6 +9,7 @@
     <AssemblyName>OrmLiteDemo</AssemblyName>
     <RootNamespace>OrmLiteDemo</RootNamespace>
     <OrmLiteUsesPackedPackages>true</OrmLiteUsesPackedPackages>
+    <OrmLiteJsonCodec>OrmLiteDemo.DemoJson</OrmLiteJsonCodec>
   </PropertyGroup>
 
   <ItemGroup>
