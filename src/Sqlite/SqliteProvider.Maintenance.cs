@@ -62,18 +62,16 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
 
     /// <summary>
     /// Two result sets: integrity_check's one <c>ok</c> row or its message rows, then foreign_key_check's rows (table,
-    /// rowid, parent, fkid), each rendered as one sentence. The first <paramref name="maxFindings"/> findings are kept.
-    /// A missing set, no rows in the first, <c>ok</c> mixed with messages, or other columns or types are unexpected.
+    /// rowid, parent, fkid), each rendered as one sentence. The first <paramref name="maxFindings"/> findings are kept; a
+    /// finding past them is checked and counted, never rendered. A missing set, no rows in the first, <c>ok</c> mixed
+    /// with messages, or other columns or types are unexpected.
     /// </summary>
     public async ValueTask<IntegrityCheckResult> ReadIntegrityCheckAsync(DbDataReader reader, int maxFindings, CancellationToken ct)
     {
         const MaintenanceOperation op = MaintenanceOperation.IntegrityCheck;
         var findings = new List<IntegrityFinding>();
         var total = 0;
-        void Add(string message)
-        {
-            if (total++ < maxFindings) findings.Add(new IntegrityFinding(message));
-        }
+        bool Keep() => total++ < maxFindings;
 
         if (reader.FieldCount != 1)
             throw new MaintenanceUnexpectedResponseException(op, "integrity_check: expected 1 column, got " + reader.FieldCount + ".");
@@ -84,7 +82,7 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
             rows++;
             var text = Text(reader, 0, op);
             if (text == SqliteMaintenanceDataLiterals.Sound) sound = true;
-            else Add(text);
+            else if (Keep()) findings.Add(new IntegrityFinding(text));
         }
         if (rows == 0) throw new MaintenanceUnexpectedResponseException(op, "integrity_check: expected rows, got none.");
         if (sound && rows > 1) throw new MaintenanceUnexpectedResponseException(op, "integrity_check: ok mixed with messages.");
@@ -98,11 +96,12 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
             long? rowId = reader.IsDBNull(1) ? null : Integer(reader, 1, op);
             var parent = Text(reader, 2, op);
             var foreignKey = Integer(reader, 3, op);
-            Add(table
+            if (!Keep()) continue;
+            findings.Add(new IntegrityFinding(table
                 + (rowId is { } id ? SqliteMaintenanceDataLiterals.Row + id.ToString(CultureInfo.InvariantCulture) : "")
                 + SqliteMaintenanceDataLiterals.References + parent
                 + SqliteMaintenanceDataLiterals.ForeignKey + foreignKey.ToString(CultureInfo.InvariantCulture)
-                + SqliteMaintenanceDataLiterals.End);
+                + SqliteMaintenanceDataLiterals.End));
         }
         if (await reader.NextResultAsync(ct))
             throw new MaintenanceUnexpectedResponseException(op, "expected two result sets, got more.");
