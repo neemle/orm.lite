@@ -30,3 +30,6 @@ Neemle.OrmLite.Tests.Unit.Mapping.AmbiguousMappingConstructorReviewTests	§803 r
 Neemle.OrmLite.Tests.Unit.ExternalMapping.MarkerMemberNameCollisionReviewTests	§803 reviewer test: a marker named like a member it receives is ORMLITE053 (ORML-125 new fresh FULL R1-4, ORML-258)
 Neemle.OrmLite.Tests.Unit.SingleTable.UnusedFamilyJoinCodecReviewTests	§803 reviewer test: a family registers no join codecs (ORML-123 new fresh FULL R1-5, ORML-259)
 Neemle.OrmLite.Tests.Unit.Mapping.ConstructorBindingTests	the generated new T() binds the parameterless constructor or the only one callable without arguments, and refuses several (ORML-122, ORML-125, ORML-261)
+Neemle.OrmLite.Tests.Unit.SingleTable.IdenticalAttributedOverrideReviewTests	§803 reviewer test: an override that repeats its root's mapping exactly is allowed (ORML-123 new fresh FULL R2-1, ORML-268)
+Neemle.OrmLite.Tests.Unit.SingleTable.RecordFamilyReviewTests	§803 reviewer test: a family of record classes receives its repositories (ORML-123 new fresh FULL R2-2, ORML-269)
+Neemle.OrmLite.Tests.Unit.ExternalMapping.FileLocalMarkerReviewTests	§803 reviewer test: a file-local marker is ORMLITE053 (ORML-125 new fresh FULL R2-3, ORML-270)
