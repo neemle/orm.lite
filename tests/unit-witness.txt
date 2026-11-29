@@ -8,3 +8,4 @@ Neemle.OrmLite.Tests.Unit.Joins.QueryStreamCursorTests	a query stream reads thro
 Neemle.OrmLite.Tests.Unit.MaterializedViewTests	materialized view rendering, capability and refresh on doubles (ORML-126)
 Neemle.OrmLite.Tests.Unit.MaterializedViewGeneratorTests	the generator describes [View(Materialized = true)] as a materialized view (ORML-126)
 Neemle.OrmLite.Tests.Unit.DevelopmentSchemaSyncTests	development schema sync decisions on a scripted schema-diff provider (ORML-118)
+Neemle.OrmLite.Tests.Unit.SqliteStorageTypeTests	the SQLite declared-type mapping, bool as boolean, as a pure function (ORML-118)
