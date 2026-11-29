@@ -28,3 +28,4 @@ Neemle.OrmLite.Tests.Integration.WriteModel.PostgresIdentityOptionTests	ORML-255
 Neemle.OrmLite.Tests.Integration.Maintenance.CheckpointCallerBlockingTests	section 803 FULL round 1 P2 reviewer test, admitted: a busy checkpoint returns its task before waiting (ORML-137)
 Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteJsonColumnTests	ORML-159 [JsonColumn] round trips, query helpers and change detection on a real SQLite
 Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresJsonColumnTests	ORML-159 [JsonColumn] round trips, query helpers and change detection on PostgreSQL
+Neemle.OrmLite.Tests.Integration.Maintenance.DiscardedSqliteIdentifierAllocationTests	section 803 FULL round 2 P1 reviewer test, admitted: a foreign-key row past MaxFindings decodes no identifier (ORML-138, ORML-298)
