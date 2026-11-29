@@ -57,8 +57,11 @@ if (result.Status == MaintenanceStatus.Busy) { /* a reader holds the log; try ag
 
 ## VACUUM
 
-`VacuumAsync` rebuilds the whole database to reclaim free space. On SQLite it first runs the checkpoint, under the
-same gate on the same connection: when the checkpoint answers `Busy`, VACUUM is not sent and the result is `Busy`.
+`VacuumAsync` reclaims free space, and what that means depends on the provider. On SQLite it rebuilds the database
+file, returning free pages to the operating system. On PostgreSQL it runs plain `VACUUM`, which makes the space of dead
+rows reusable and may truncate empty pages at the end of a table, but does not rebuild tables or return most of the
+space to the operating system. On SQLite it first runs the checkpoint, under the same gate on the same connection:
+when the checkpoint answers `Busy`, VACUUM is not sent and the result is `Busy`.
 
 ```csharp
 (await db.Maintenance.VacuumAsync(new VacuumRequest { Timeout = TimeSpan.FromMinutes(5) })).ThrowIfNotComplete();
