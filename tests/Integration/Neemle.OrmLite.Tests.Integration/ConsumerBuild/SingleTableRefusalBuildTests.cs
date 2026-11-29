@@ -1,20 +1,18 @@
 namespace Neemle.OrmLite.Tests.Integration.ConsumerBuild;
 
 // Each refusal of a single-table family (SingleTableReader) as a package consumer meets it: the packed generator runs
-// inside the compiler of a real `dotnet build`, which fails with the one ORMLITE error at the fixture's own token and
-// writes no assembly (TL ruling f6938f06, section 2b). The Unit tier asserts the same refusals as Diagnostic objects of an
-// in-memory driver; the fixtures here are this tier's own.
+// inside the compiler of a real `dotnet build`, which fails with the ORMLITE error at the fixture's own token and writes no
+// assembly (TL ruling f6938f06, section 2b). The Unit tier asserts the same refusals as Diagnostic objects of an in-memory
+// driver; the fixtures here are this tier's own.
 public sealed class SingleTableRefusalBuildTests
 {
-    [SkippableFact]
-    public void A_variant_that_maps_an_override_otherwise_than_its_root_fails_the_consumer_build()
+    private const string Closed = "ORMLITE052";
+
+    private const string Unsupported = "ORMLITE055";
+
+    internal static readonly Dictionary<string, ConsumerBuild.Refusal> Rows = new()
     {
-        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
-        ConsumerBuild.Build("""
-            using Neemle.OrmLite;
-
-            namespace Consumer;
-
+        ["an override mapped otherwise than its root"] = new(Unsupported, ["maps 'Text' otherwise than its root 'Root'"], """
             [SingleTable("remap_family", "kind")]
             public abstract class Root
             {
@@ -28,6 +26,316 @@ public sealed class SingleTableRefusalBuildTests
             {
                 [Column("other_text")] public override string Text { get; set; } = "";
             }
-            """).AssertRefused("ORMLITE055", "maps 'Text' otherwise than its root 'Root'");
+            """),
+        ["an override left out where its root maps a column"] = new(Unsupported, ["maps 'Text' otherwise than its root 'Note'"], """
+            [SingleTable("left_out_family", "kind")]
+            public abstract class Note
+            {
+                public Guid Id { get; set; }
+
+                [Column("body")] public abstract string Text { get; set; }
+            }
+
+            [Variant("plain")]
+            public sealed class /*@*/PlainNote : Note
+            {
+                [NotAColumn] public override string Text { get; set; } = "";
+            }
+            """),
+        ["a root without a table"] = new(Closed, ["[SingleTable] on 'Shape' needs a table and a discriminator column name"], """
+            [SingleTable(null!, "kind")]
+            public abstract class /*@*/Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("circle")] public sealed class Circle : Shape { }
+            """),
+        ["a root without a discriminator column"] = new(Closed, ["[SingleTable] on 'Shape' needs a table and a discriminator column name"], """
+            [SingleTable("shapes", null!)]
+            public abstract class /*@*/Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("circle")] public sealed class Circle : Shape { }
+            """),
+        ["a variant without a discriminator value"] = new(Closed, ["[Variant] on 'Circle' needs a non-empty discriminator value"], """
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant(null!)] public sealed class /*@*/Circle : Shape { }
+            """),
+        ["a concrete root"] = new(Closed, ["[SingleTable] root 'Shape' must be abstract"], """
+            [SingleTable("shapes", "kind")]
+            public class /*@*/Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("circle")] public sealed class Circle : Shape { }
+            """),
+        ["an unsealed variant"] = new(Closed, ["[Variant] class 'Circle' must be sealed"], """
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("circle")] public class /*@*/Circle : Shape { }
+            """),
+        ["one discriminator value on two variants"] = new(Closed, ["declares the discriminator value 'round' on more than one [Variant] (Circle, Disc)"], """
+            [SingleTable("shapes", "kind")]
+            public abstract class /*@*/Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("round")] public sealed class Circle : Shape { }
+
+            [Variant("round")] public sealed class Disc : Shape { }
+            """),
+        ["a variant that is also a table"] = new(Closed, ["'Circle' is a [SingleTable] root or [Variant] and also a [Table] or [View]"], """
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("circle")] [Table("circles")] public sealed class /*@*/Circle : Shape { }
+            """),
+        ["a root that is also a view"] = new(Closed,
+            ["'Shape' is a [SingleTable] root or [Variant] and also a [Table] or [View]", "[Variant] class 'Circle' must derive directly from a [SingleTable] root"], """
+            [SingleTable("shapes", "kind")] [View("shape_view")]
+            public class /*@*/Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("circle")] public sealed class /*@*/Circle : Shape { }
+            """),
+        ["a variant of a class that is no root"] = new(Closed, ["[Variant] class 'Square' must derive directly from a [SingleTable] root"], """
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("circle")] public sealed class Circle : Shape { }
+
+            public abstract class Polygon
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("square")] public sealed class /*@*/Square : Polygon { }
+            """),
+        ["a root with soft delete"] = new(Unsupported, ["'Shape' is part of a single-table family and declares [SoftDelete]"], """
+            [SoftDelete(Tenant = SoftDeleteAttribute.Platform)] [SingleTable("shapes", "kind")]
+            public abstract class /*@*/Shape
+            {
+                public Guid Id { get; set; }
+
+                public DateTime? DeletedAt { get; set; }
+            }
+
+            [Variant("circle")] public sealed class Circle : Shape { }
+            """),
+        ["a root with a foreign key"] = new(Unsupported, ["'Shape' is part of a single-table family and declares [SoftDelete], a [ForeignKey]"], """
+            [Table("canvases")]
+            public class Canvas
+            {
+                public Guid Id { get; set; }
+            }
+
+            [SingleTable("shapes", "kind")]
+            public abstract class /*@*/Shape
+            {
+                public Guid Id { get; set; }
+
+                public Guid? CanvasId { get; set; }
+
+                [Reference(nameof(CanvasId))] [ForeignKey("fk_shapes_canvas", Neemle.OrmLite.Nodes.ReferentialAction.SetNull)]
+                public Canvas? Canvas { get; set; }
+            }
+            """),
+        ["a root with a one-to-one"] = new(Unsupported, ["'Shape' is part of a single-table family and declares [SoftDelete], a [ForeignKey] or a one-to-one"], """
+            [Table("details")]
+            public class Detail
+            {
+                [Key] public Guid Id { get; set; }
+
+                public Guid? ShapeId { get; set; }
+
+                [OneToOne(nameof(ShapeId), nameof(Shape.Detail))]
+                [ForeignKey("fk_details_shape", Neemle.OrmLite.Nodes.ReferentialAction.Restrict), OneToOneUnique("uq_details_shape")]
+                public Shape? Shape { get; set; }
+            }
+
+            [SingleTable("shapes", "kind")]
+            public abstract class /*@*/Shape
+            {
+                public Guid Id { get; set; }
+
+                [InverseOneToOne(nameof(Detail.Shape))] public Detail? Detail { get; set; }
+            }
+            """),
+        ["a variant that declares its root's members again"] = new(Unsupported,
+            ["declares 'Code' again, which its root 'Shape' already maps", "declares 'Canvas' again, which its root 'Shape' already maps", "declares 'Name' again, which its root 'Shape' already maps"], """
+            [Table("canvases")]
+            public class Canvas
+            {
+                public Guid Id { get; set; }
+            }
+
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape
+            {
+                public Guid Id { get; set; }
+
+                public string Code { get; set; } = "";
+
+                public string Name { get; set; } = "";
+
+                public Guid CanvasId { get; set; }
+
+                [Reference(nameof(CanvasId))] public virtual Canvas? Canvas { get; set; }
+            }
+
+            [Variant("circle")]
+            public sealed class /*@*/Circle : Shape
+            {
+                public new string Code { get; set; } = "";
+
+                public new string Name { get; set; } = "";
+
+                public override Canvas? Canvas { get; set; }
+            }
+            """),
+        ["a variant's own calculated field"] = new(Unsupported, ["declares the calculated field 'TagLow' of its own"], """
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape
+            {
+                public Guid Id { get; set; }
+
+                public string Text { get; set; } = "";
+
+                [CalculatedLower(nameof(Text))] public virtual string Low { get; set; } = "";
+            }
+
+            [Variant("circle")]
+            public sealed class /*@*/Circle : Shape
+            {
+                [System.ComponentModel.Description("inherits the root's calculated field")]
+                public override string Low { get; set; } = "";
+
+                public string Tag { get; set; } = "";
+
+                [CalculatedLower(nameof(Tag))] public string TagLow { get; set; } = "";
+            }
+            """),
+        ["a variant's own many-to-many"] = new(Unsupported, ["'Circle' is part of a single-table family and declares a [ManyToMany] of its own"], """
+            using System.Collections.Generic;
+
+            [Table("tags")]
+            public class Tag
+            {
+                public Guid Id { get; set; }
+            }
+
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape
+            {
+                public Guid Id { get; set; }
+
+                [ManyToMany("shape_tags", "shape_id", "tag_id")] public List<Tag> Tags { get; set; } = [];
+            }
+
+            [Variant("circle")]
+            public sealed class /*@*/Circle : Shape
+            {
+                [ManyToMany("circle_tags", "circle_id", "tag_id")] public List<Tag> Marks { get; set; } = [];
+            }
+            """),
+        ["a variant's own key"] = new(Unsupported, ["'Circle' is part of a single-table family and has a key of its own, 'Serial'"], """
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape
+            {
+                public string Name { get; set; } = "";
+            }
+
+            [Variant("circle")]
+            public sealed class /*@*/Circle : Shape
+            {
+                [Key] public Guid Serial { get; set; }
+            }
+            """),
+        ["a variant's own class index"] = new(Unsupported, ["'Circle' is part of a single-table family and declares an [Index] of its own"], """
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("circle")] [Index("Radius")]
+            public sealed class /*@*/Circle : Shape
+            {
+                public int Radius { get; set; }
+            }
+            """),
+        ["a variant's own property index"] = new(Unsupported, ["'Circle' is part of a single-table family and declares an [Index] of its own"], """
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("circle")]
+            public sealed class /*@*/Circle : Shape
+            {
+                [Index] public int Radius { get; set; }
+            }
+            """),
+        ["one variant property name on two columns"] = new(Closed, ["has more than one variant property 'Size' on different columns (circle_size, square_size)"], """
+            [SingleTable("shapes", "kind")]
+            public abstract class /*@*/Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("circle")]
+            public sealed class Circle : Shape
+            {
+                [Column("circle_size")] public int Size { get; set; }
+            }
+
+            [Variant("square")]
+            public sealed class Square : Shape
+            {
+                [Column("square_size")] public int Size { get; set; }
+            }
+            """),
+        ["a discriminator named like a column"] = new(Closed, ["'Shape' maps column 'id' more than once"], """
+            [SingleTable("shapes", "id")]
+            public abstract class /*@*/Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("circle")] public sealed class Circle : Shape { }
+            """),
+    };
+
+    public static TheoryData<string> Cases => [.. Rows.Keys];
+
+    [SkippableTheory]
+    [MemberData(nameof(Cases))]
+    public void A_family_the_generator_refuses_fails_the_consumer_build(string shape)
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+        Rows[shape].AssertRefused();
     }
 }

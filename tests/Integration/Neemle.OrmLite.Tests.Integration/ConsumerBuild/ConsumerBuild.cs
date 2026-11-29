@@ -33,23 +33,39 @@ internal static partial class ConsumerBuild
     public static bool Available => Feed is not null;
 
     /// <summary>
-    /// Builds a consumer whose one source file is <paramref name="source"/>. The source marks the token the compiler is
-    /// expected to report with <c>/*@*/</c> right before it; the mark is removed and its line and column are returned.
+    /// Builds a consumer whose one source file is <paramref name="source"/>, in namespace Consumer with
+    /// <c>using Neemle.OrmLite</c> (the in-process driver of Mapping/ reads the same text in namespace Fixture). The
+    /// source marks each token the compiler is expected to report with <c>/*@*/</c> right before it; the marks are removed
+    /// and their lines and columns are returned. A <paramref name="library"/> is built as a project of its own (namespace
+    /// Library, no ORM reference) that the consumer references, for a model or class from another assembly.
     /// </summary>
-    public static Result Build(string source)
+    public static Result Build(string source, string? library = null)
     {
         var feed = Path.GetFullPath(Feed ?? throw new InvalidOperationException(PackagesVariable + " is not set"));
         var version = CoreVersion(feed);
         var dir = Path.Combine(Work.Value, "c" + Interlocked.Increment(ref counter));
-        Directory.CreateDirectory(dir);
-        var (text, at) = Unmark(source);
-        File.WriteAllText(Path.Combine(dir, FixtureFile), text);
-        File.WriteAllText(Path.Combine(dir, "Consumer.csproj"),
+        var consumer = Path.Combine(dir, "Consumer");
+        Directory.CreateDirectory(consumer);
+        var (text, marks) = Unmark(Prefix + source);
+        File.WriteAllText(Path.Combine(consumer, FixtureFile), text);
+        var references = "<PackageReference Include=\"Neemle.OrmLite\" Version=\"" + version + "\" />";
+        if (library is not null)
+        {
+            var lib = Path.Combine(dir, "Library");
+            Directory.CreateDirectory(lib);
+            File.WriteAllText(Path.Combine(lib, "Library.cs"), "namespace Library;\n" + library);
+            File.WriteAllText(Path.Combine(lib, "Library.csproj"),
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework>"
+                + "<ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><NuGetAudit>false</NuGetAudit>"
+                + "</PropertyGroup></Project>\n");
+            references += "\n    <ProjectReference Include=\"../Library/Library.csproj\" />";
+        }
+        File.WriteAllText(Path.Combine(consumer, "Consumer.csproj"),
             File.ReadAllText(Path.Combine(Root.Value, "tests", "PackConsumer", "Consumer.csproj.template"))
                 .Replace("__OUTPUT__", "Library")
-                .Replace("__REFERENCES__", "<PackageReference Include=\"Neemle.OrmLite\" Version=\"" + version + "\" />"));
+                .Replace("__REFERENCES__", references));
         File.WriteAllText(Path.Combine(dir, "nuget.config"), NuGetConfig(feed));
-        var (code, output) = Run(dir);
+        var (code, output) = Run(consumer);
         AssertSameGenerator(version);
         var errors = ErrorLine().Matches(output)
             .Select(m => new Error(Path.GetFileName(m.Groups["file"].Value), int.Parse(m.Groups["line"].Value),
@@ -58,19 +74,28 @@ internal static partial class ConsumerBuild
             .ToList();
         var ids = OrmLiteId().Matches(output).Select(m => m.Value).Distinct().ToList();
         var written = new[] { "bin", "obj" }
-            .Any(o => File.Exists(Path.Combine(dir, o, "Release", "net10.0", "Consumer.dll")));
-        return new Result(code, errors, ids, written, at, output);
+            .Any(o => File.Exists(Path.Combine(consumer, o, "Release", "net10.0", "Consumer.dll")));
+        return new Result(code, errors, ids, written, marks, output);
     }
 
-    private static (string Text, (int Line, int Column) At) Unmark(string source)
+    private const string Prefix = "using Neemle.OrmLite;\nnamespace Consumer;\n";
+
+    /// <summary>The fixture text without its marks, and the line and column (1-based) each mark stood at.</summary>
+    internal static (string Text, IReadOnlyList<(int Line, int Column)> Marks) Unmark(string source)
     {
-        var index = source.IndexOf(Mark, StringComparison.Ordinal);
-        if (index < 0 || source.IndexOf(Mark, index + 1, StringComparison.Ordinal) >= 0)
-            throw new ArgumentException("the fixture must carry exactly one " + Mark + " mark", nameof(source));
-        var before = source[..index];
-        var line = before.Count(c => c == '\n') + 1;
-        var column = index - (before.LastIndexOf('\n') + 1) + 1;
-        return (before + source[(index + Mark.Length)..], (line, column));
+        var marks = new List<(int, int)>();
+        var text = new System.Text.StringBuilder();
+        var rest = source;
+        for (var index = rest.IndexOf(Mark, StringComparison.Ordinal); index >= 0;
+             index = rest.IndexOf(Mark, StringComparison.Ordinal))
+        {
+            text.Append(rest[..index]);
+            var before = text.ToString();
+            marks.Add((before.Count(c => c == '\n') + 1, before.Length - (before.LastIndexOf('\n') + 1) + 1));
+            rest = rest[(index + Mark.Length)..];
+        }
+        if (marks.Count == 0) throw new ArgumentException("the fixture carries no " + Mark + " mark", nameof(source));
+        return (text.Append(rest).ToString(), marks);
     }
 
     // The one core package of the feed, Neemle.OrmLite.<version>.nupkg; the provider packages carry one more name part.
@@ -163,7 +188,7 @@ internal static partial class ConsumerBuild
     [GeneratedRegex(@"^Neemle\.OrmLite\.(?<version>\d[^/\\]*)\.nupkg$")]
     private static partial Regex CorePackage();
 
-    [GeneratedRegex(@"^(?<file>[^\r\n]+?)\((?<line>\d+),(?<column>\d+)\): error (?<id>[A-Z]+\d+): (?<message>[^\r\n]*?) \[[^\r\n]*\]\r?$",
+    [GeneratedRegex(@"^(?<file>[^\r\n]+?)\((?<line>\d+),(?<column>\d+)\): error (?<id>[A-Z]+\d+): (?<message>[^\r\n]*) \[[^\[\]\r\n]*\.csproj\]\r?$",
         RegexOptions.Multiline)]
     private static partial Regex ErrorLine();
 
@@ -173,21 +198,35 @@ internal static partial class ConsumerBuild
     internal sealed record Error(string File, int Line, int Column, string Id, string Message);
 
     internal sealed record Result(int ExitCode, IReadOnlyList<Error> Errors, IReadOnlyList<string> OrmLiteIds,
-        bool AssemblyWritten, (int Line, int Column) Marked, string Output)
+        bool AssemblyWritten, IReadOnlyList<(int Line, int Column)> Marks, string Output)
     {
         /// <summary>
-        /// The build failed with exactly one compiler error, <paramref name="id"/> at the marked token of the fixture
-        /// file with <paramref name="fragment"/> in its message; no assembly was written and no other ORMLITE id was
-        /// reported anywhere in the build output.
+        /// The build failed, and its compiler errors are exactly one per fragment: each is <paramref name="id"/>, stands
+        /// at one of the marked tokens of the fixture file, and carries its fragment in its message; every mark has one.
+        /// No assembly was written and no other ORMLITE id was reported anywhere in the build output.
         /// </summary>
-        public void AssertRefused(string id, string fragment)
+        public void AssertRefused(string id, params string[] fragments)
         {
             Assert.True(ExitCode != 0, "the consumer build succeeded:\n" + Output);
-            var error = Assert.Single(Errors);
-            Assert.Equal((FixtureFile, Marked.Line, Marked.Column, id), (error.File, error.Line, error.Column, error.Id));
-            Assert.Contains(fragment, error.Message, StringComparison.Ordinal);
+            Assert.True(Errors.Count == fragments.Length,
+                "expected " + fragments.Length + " error(s), the build reported:\n" + Output);
+            foreach (var error in Errors)
+            {
+                Assert.Equal((FixtureFile, id), (error.File, error.Id));
+                Assert.Contains((error.Line, error.Column), Marks);
+            }
+            foreach (var fragment in fragments.Distinct())
+                Assert.Equal(fragments.Count(f => f == fragment),
+                    Errors.Count(e => e.Message.Contains(fragment, StringComparison.Ordinal)));
+            Assert.All(Marks, m => Assert.Contains(Errors, e => (e.Line, e.Column) == m));
             Assert.Equal([id], OrmLiteIds);
             Assert.False(AssemblyWritten, "the refused consumer build wrote its assembly");
         }
+    }
+
+    /// <summary>One refusal arm: the fixture source (marked), its id and one message fragment per expected error.</summary>
+    internal sealed record Refusal(string Id, string[] Fragments, string Source, string? Library = null)
+    {
+        public void AssertRefused() => Build(Source, Library).AssertRefused(Id, Fragments);
     }
 }

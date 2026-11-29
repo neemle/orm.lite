@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Neemle.OrmLite.Generator;
 using Xunit;
 
@@ -56,7 +57,13 @@ internal sealed class MappingGenerator
     // The fixture plus one more file in the global namespace (`using Neemle.OrmLite`, no namespace declaration).
     internal static MappingGenerator WithGlobal(string source, string global) => Run(source, [], global);
 
-    private static MappingGenerator Run(string source, MetadataReference[] extra, string global = "", byte[]? library = null)
+    // The fixture with build properties the generator reads as a consumer's MSBuild would pass them
+    // (build_property.<Name>, for example OrmLiteJsonCodec).
+    internal static MappingGenerator WithBuildProperties(string source, IReadOnlyDictionary<string, string> properties) =>
+        Run(source, [], properties: properties);
+
+    private static MappingGenerator Run(string source, MetadataReference[] extra, string global = "", byte[]? library = null,
+        IReadOnlyDictionary<string, string>? properties = null)
     {
         var compilation = CSharpCompilation.Create(
             "MappingFixture" + Interlocked.Increment(ref counter),
@@ -65,7 +72,9 @@ internal sealed class MappingGenerator
             References.Value.Concat(extra),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: NullableContextOptions.Enable));
-        var driver = CSharpGeneratorDriver.Create(new OrmGenerator(), new MigrationGenerator())
+        var driver = CSharpGeneratorDriver.Create(
+                [new OrmGenerator().AsSourceGenerator(), new MigrationGenerator().AsSourceGenerator()],
+                optionsProvider: new BuildProperties(properties ?? new Dictionary<string, string>()))
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
         var run = driver.GetRunResult();
         var generated = string.Join("\n", run.Results.SelectMany(r => r.GeneratedSources).Select(s => s.SourceText.ToString()));
@@ -125,5 +134,26 @@ internal sealed class MappingGenerator
             .Where(a => !a.IsDynamic && !string.IsNullOrEmpty(a.Location)).Select(a => a.Location)
             .Concat(platform).Distinct(StringComparer.Ordinal)
             .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path)).ToArray();
+    }
+}
+
+// The build properties of one fixture run, as the compiler hands an analyzer a consumer's CompilerVisibleProperty values.
+internal sealed class BuildProperties(IReadOnlyDictionary<string, string> properties) : AnalyzerConfigOptionsProvider
+{
+    public override AnalyzerConfigOptions GlobalOptions { get; } = new Options(properties);
+
+    public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => GlobalOptions;
+
+    public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => GlobalOptions;
+
+    private sealed class Options(IReadOnlyDictionary<string, string> properties) : AnalyzerConfigOptions
+    {
+        public override bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)
+        {
+            const string Prefix = "build_property.";
+            value = null;
+            return key.StartsWith(Prefix, StringComparison.Ordinal)
+                && properties.TryGetValue(key[Prefix.Length..], out value);
+        }
     }
 }
