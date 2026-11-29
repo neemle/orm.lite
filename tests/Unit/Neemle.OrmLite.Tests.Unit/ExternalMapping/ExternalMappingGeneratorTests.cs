@@ -188,6 +188,16 @@ public sealed class ExternalMappingGeneratorTests
         Assert.Contains("'M.Note' cannot be handled by the generated code: it is required", required.Single("ORMLITE023").GetMessage());
     }
 
+    [Fact(DisplayName = "a static model cannot be mapped externally: it is refused as a static persistence type")]
+    public void Static_models_are_refused()
+    {
+        var run = MappingGenerator.Run(
+            "public static class M { public static Guid Id { get; set; } } [ExternalMapping(typeof(M), \"m\")] public static partial class MMap { }");
+
+        Assert.Contains(run.Diagnostics, d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error
+            && d.GetMessage().Contains("it is a static class", StringComparison.Ordinal));
+    }
+
     [Fact(DisplayName = "a public model in another assembly with public accessors maps without a diagnostic")]
     public void Referenced_public_models_map()
     {
