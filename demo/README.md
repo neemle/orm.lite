@@ -38,8 +38,8 @@ to add, and there is no default provider.
 
 ## How to read the demo
 
-The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17,
-and then `demo ok`.
+The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
+the entity-write chapters 17a to 17d and the hierarchy chapter 17e between 17 and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
@@ -62,6 +62,8 @@ related writes. Invoke it with `graph-save sqlite` or `graph-save postgres`; it 
 9. **`Ledger.cs`** (chapter 17: exact decimals and a transfer in a unit of work) and **`SlowQueryReport.cs`** (chapter 18:
    seeing the SQL the library ran). **`ScratchDatabase.cs`** is housekeeping: it makes and removes the temporary
    SQLite file.
+10. **[EntityWrites.cs](EntityWrites.cs)** (chapters 17a to 17d): a composite key, a database-generated key, a row
+    version that refuses a stale save, and lifecycle hooks around the generated writes.
 
 Each chapter of `Tracker/Chapters.cs` opens with a heading comment that says what it shows and what differs per
 provider; read it beside the chapter's code.
@@ -114,7 +116,7 @@ and the compose file makes a new database each time you bring it up.
   nullable updates, orphan insert/update refusal and physical parent deletion with `SetNull`. See
   [Generated foreign keys](#generated-foreign-keys-chapter-16a) below.
 - **Chapter 17** (`Ledger.cs`): exact decimals, a row lock and a transfer that is all or nothing.
-- **Chapter 17a** (`Hierarchy.cs`): a tree stored as one parent column, read below a row and above it with one
+- **Chapter 17e** (`Hierarchy.cs`): a tree stored as one parent column, read below a row and above it with one
   `WITH RECURSIVE` statement each, ordered by depth then key and bounded by `maxDepth`; and a query named with `AsCte`
   and read with `db.Query(cte)`.
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
@@ -205,6 +207,11 @@ comments.
 | 16a | a finite typed graph over two paged authors: Books, Tags and Books → Editor, plus overflow without a partial returned list ([Graph/GraphChapter.cs](Graph/GraphChapter.cs)) |
 | 16a | a fresh generated FK: exact catalog name/endpoints/action, nullable writes, orphan refusal and physical `SetNull` ([ForeignKeys/ForeignKeyChapter.cs](ForeignKeys/ForeignKeyChapter.cs)) |
 | 17 | a ledger of decimal accounts: a transfer in one unit of work, an overdraft refused (`Ledger.cs`) |
+| 17a | a composite key `[Key(Order = n)]`: get, update and delete take the whole key; siblings sharing one part are untouched ([EntityWrites.cs](EntityWrites.cs)) |
+| 17b | `[Key, DatabaseGenerated]`: the database numbers the rows and the insert sets the number on the entity ([EntityWrites.cs](EntityWrites.cs)) |
+| 17c | `[Version]`: of two editors of one version the second save throws `OptimisticConcurrencyException` and changes nothing ([EntityWrites.cs](EntityWrites.cs)) |
+| 17d | `db.Subscribe(...)`: lifecycle hooks in order; a Before hook stamps the row and refuses an empty text before any SQL ([EntityWrites.cs](EntityWrites.cs)) |
+| 17e | a tree in one parent column: everything below a row and the path above it, one `WITH RECURSIVE` statement each, and a named read (`AsCte`, `db.Query(cte)`) filtered like a table ([Hierarchy.cs](Hierarchy.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what

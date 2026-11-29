@@ -9,3 +9,18 @@ Neemle.OrmLite.Tests.Integration.SqliteHierarchyTests	ancestors and descendants 
 Neemle.OrmLite.Tests.Integration.PostgresHierarchyTests	ancestors and descendants on PostgreSQL (ORML-124)
 Neemle.OrmLite.Tests.Integration.SqliteLockWaitTests	SQLite refuses NOWAIT and SKIP LOCKED by name (ORML-130)
 Neemle.OrmLite.Tests.Integration.PostgresLockWaitTests	NOWAIT and SKIP LOCKED under two-connection row contention on PostgreSQL (ORML-130)
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresCompositeKeyTests	ORML-119 composite keys on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresGeneratedKeyTests	ORML-120 identity keys on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresVersionTests	ORML-121 row versions on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresLifecycleHookTests	ORML-127 lifecycle hooks on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresWriteBoundaryTests	ORML-119/120/121/127 limits, refusals and combined shapes on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresGeneratedKeySchemaDiffTests	ORML-120 schema diff of generated-key tables on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresIdentityPolicyP3Tests	section 803 FULL pass 3 round 1 P3-F3 reviewer test, admitted: PostgreSQL identity policy drift is ManualRequired (ORML-255)
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresCompositeKeyDeclarationTests	ORML-253 an incomplete composite key declaration refuses update and delete on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresGeneratedKeyBulkWriteTests	ORML-252 generated-key bulk, upsert and Set refusals and the identity regression on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.SqliteDefaultIdentityRowP3R2Tests	section 803 FULL pass 3 round 2 P3R2-F3 reviewer test, admitted: an all-default row inserts and receives an identity on SQLite (ORML-266)
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresDefaultIdentityRowP3R2Tests	section 803 FULL pass 3 round 2 P3R2-F3 reviewer test, admitted: an all-default row inserts and receives an identity on PostgreSQL (ORML-266)
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresKeyDeclarationEveryPathTests	ORML-264 an invalid composite key declaration touches nothing on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresClockKeyRefusalTests	ORML-265 WithNow on the generated key writes nothing on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresDefaultValuesInsertTests	ORML-266 several rows naming no column, or an upsert of one, are refused and write nothing on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresIdentityOptionTests	ORML-255 a non-baseline identity sequence option is identity-policy on PostgreSQL

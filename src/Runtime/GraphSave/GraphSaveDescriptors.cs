@@ -6,6 +6,9 @@ internal static class GraphSaveDescriptors
     {
         if (!source.Managed || source.IsView || source.SoleKey is null || !SafeSoft(source.Soft))
             throw GraphSaveRefusal.At(GraphSaveError.UnsupportedMapping);
+        // ORML-120/121: a graph writes the key it is given and checks no version, so such an entity is refused here too,
+        // whoever supplies its binding.
+        if (!PlainWrites(source)) throw GraphSaveRefusal.At(GraphSaveError.UnsupportedMapping);
         if (source.Columns.Count == 0 || source.Columns.Select(c => c.Column).Distinct().Count() != source.Columns.Count
             || source.Columns.Select(c => c.Property).Distinct().Count() != source.Columns.Count)
             throw GraphSaveRefusal.At(GraphSaveError.UnsupportedMapping);
@@ -24,7 +27,11 @@ internal static class GraphSaveDescriptors
         left.Table == right.Table && left.ClrType == right.ClrType && left.Managed == right.Managed
         && left.IsView == right.IsView && left.Columns.SequenceEqual(right.Columns)
         && left.ManyToMany.SequenceEqual(right.ManyToMany) && left.ForeignKeys.SequenceEqual(right.ForeignKeys)
-        && SameSoft(left.Soft, right.Soft);
+        && SameSoft(left.Soft, right.Soft) && PlainWrites(right);
+
+    // Neither a database-generated key nor a row version (a frozen copy never has one, so this also notices either
+    // being declared on the registered descriptor afterwards).
+    private static bool PlainWrites(EntityDescriptor descriptor) => !descriptor.KeyGenerated && descriptor.Version is null;
 
     private static bool SafeSoft(SoftDeletion? soft) => soft is null || soft.Platform
         && soft.TenantColumn is null && soft.LabelColumn is null && soft.Owners.Count == 0

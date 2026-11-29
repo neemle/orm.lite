@@ -3,7 +3,7 @@ namespace Neemle.OrmLite;
 internal static class SchemaCompareColumns
 {
     internal static void Existing(SchemaCompareState state, string table,
-        ColumnDescriptor desired, SchemaObservedColumn actual)
+        ColumnDescriptor desired, SchemaObservedColumn actual, bool generated = false)
     {
         var item = new SchemaObjectRef(table, desired.Column);
         var type = SchemaPhysicalTypes.Target(desired, state.Observation.ProviderProfile);
@@ -14,11 +14,11 @@ internal static class SchemaCompareColumns
         }
         if (type != actual.Type.GetKnown())
             state.Change(SchemaDiffChangeKind.TypeChange, item, SchemaDiffImpact.CompatibilityRisk, "physical-type");
-        Semantics(state, item, desired, actual);
+        Semantics(state, item, desired, actual, generated);
     }
 
     private static void Semantics(SchemaCompareState state, SchemaObjectRef item,
-        ColumnDescriptor desired, SchemaObservedColumn actual)
+        ColumnDescriptor desired, SchemaObservedColumn actual, bool generated)
     {
         if ((desired.Nullable && !desired.Key) != actual.Nullable.GetKnown())
             state.Change(SchemaDiffChangeKind.NullabilityChange, item,
@@ -27,6 +27,12 @@ internal static class SchemaCompareColumns
             state.Change(SchemaDiffChangeKind.KeyOrConstraintChange, item, SchemaDiffImpact.CompatibilityRisk, "key");
         if (SchemaPhysicalTypes.Default(desired) != actual.Facts.Default.GetKnown().Kind)
             state.Change(SchemaDiffChangeKind.DefaultChange, item, SchemaDiffImpact.CompatibilityRisk, "default");
+        // ORML-120: the key of a generated-key table must be an identity column, and that identity is then expected,
+        // not an effect; an identity anywhere else stays a difference, as before.
+        var identityKey = generated && desired.Key;
+        if (identityKey && !actual.Facts.Identity.GetKnown())
+            state.Change(SchemaDiffChangeKind.KeyOrConstraintChange, item, SchemaDiffImpact.CompatibilityRisk, "identity");
+        if (identityKey) actual = actual with { Facts = actual.Facts with { Identity = SchemaFact<bool>.Known(false) } };
         if (actual.Facts.Generated.GetKnown() || actual.Facts.Identity.GetKnown()
             || actual.Facts.Collation.GetKnown() is not null)
             state.Change(SchemaDiffChangeKind.KeyOrConstraintChange, item, SchemaDiffImpact.CompatibilityRisk,

@@ -518,13 +518,32 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
     {
         W.Kw(Kw.Insert).Kw(Kw.Into);
         Write(node.Into);
-        W.Open();
-        WriteSeparated(node.Columns);
-        W.Close();
-        W.Kw(Kw.Values);
-        WriteSeparated(node.Rows);
+        if (node.Columns.Count == 0)
+            DefaultValues(node);
+        else
+        {
+            W.Open();
+            WriteSeparated(node.Columns);
+            W.Close();
+            W.Kw(Kw.Values);
+            WriteSeparated(node.Rows);
+        }
         if (node.Conflict is not null) Write(node.Conflict);
         if (node.Returning is not null) Write(node.Returning);
+    }
+
+    // ORML-266 (P3R2-F3): an insert that names no column takes every column's default. "()" VALUES "()" is a syntax
+    // error on both engines; DEFAULT VALUES is the standard form both accept, and it inserts exactly ONE row, so an
+    // insert of several such rows is refused rather than silently inserting one. SQLite does not accept ON CONFLICT
+    // after DEFAULT VALUES, so an upsert of such a row is refused on every engine alike, before any SQL runs.
+    private void DefaultValues(Insert node)
+    {
+        if (node.Rows.Count != 1 || node.Conflict is not null)
+            throw new InvalidOperationException(
+                "an insert that names no column takes every column's default (DEFAULT VALUES), which is one row per "
+                + "statement and has no ON CONFLICT clause; this insert has " + node.Rows.Count + " row(s)"
+                + (node.Conflict is null ? "" : " and an ON CONFLICT clause") + ", so it is refused before any SQL.");
+        W.Ddl(DdlKw.Default).Kw(Kw.Values);
     }
 
     public virtual void Visit(Update node)
