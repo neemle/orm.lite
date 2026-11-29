@@ -27,7 +27,7 @@ internal sealed class TableFootprint
     }
 
     // Refuses a read of the table that a name hides, recording nothing: a view definition reads the query without
-    // changing it (ViewColumns.Join).
+    // changing it (ViewColumns.Build).
     internal void Check(string table)
     {
         if (_names.TryGetValue(table, out var named)) throw Hides(named.Name, table);

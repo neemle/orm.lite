@@ -267,6 +267,10 @@ public abstract class CteSuite<TDatabase>(TDatabase database) where TDatabase : 
 
         Assert.Contains("the common table expression leaves has the name of the table leaves", error.Message);
         await MigrationRunner.ApplyAsync(Db.DataSource, Db.Provider, [new CreateView(view.View, view.Query)]);
+        // Checking the Join recorded no read of leaves on the query (QA MR3), so the name leaves is still free for it.
+        Assert.Contains("\"leaves\" AS", query.WhereIn(b => b.Rank,
+            Model.Branches(Db).Where(b => b.Rank == 2).AsCte("leaves"), x => x.Rank).RenderSelect(),
+            StringComparison.Ordinal);
         try
         {
             Assert.Equal(new long[] { 1L, 3 }, (await new Query<BranchLeaf>(Db, r => new BranchLeaf(0, 0))
@@ -278,6 +282,25 @@ public abstract class CteSuite<TDatabase>(TDatabase database) where TDatabase : 
         }
     }
 
+    // QA F-QA-5 (V3, V3d): a name attached inside the column lambda, after the Join, made the stored view join the
+    // named rows ([] instead of [2]). The definition is checked when it is built, so it is refused before CREATE VIEW.
+    [SkippableFact]
+    public void A_cte_attached_after_the_view_join_is_refused_before_create_view()
+    {
+        database.RequireAvailable();
+        var query = new MigrationBuilder(Db.Provider).From<Branch>();
+        var leaves = Model.SoftBranches(Db).AsCte("leaves");
+
+        var error = Assert.Throws<InvalidOperationException>(() => query.AsView<BranchLeaf>(c =>
+        {
+            c.Join<Leaf, Branch>((b, l) => l.Id == b.Id);
+            query.WhereIn(b => b.Rank, leaves, x => x.ParentId);
+            c.Column(v => v.Id, b => b.Id).Column<Leaf>(v => v.LeafId, l => l.Id);
+        }));
+
+        Assert.Contains("the common table expression leaves has the name of the table leaves", error.Message);
+    }
+
     // QA F-QA-4 (N9, N9b): PostgreSQL cuts a name to 63 bytes, so a longer one could hide a table or collide with a
     // second definition (42712). AsCte refuses it there; SQLite keeps whole names and reads it.
     [SkippableFact]
@@ -285,7 +308,8 @@ public abstract class CteSuite<TDatabase>(TDatabase database) where TDatabase : 
     {
         database.RequireAvailable();
         var kept = new string('n', 63);
-        var longer = new string('n', 64);
+        // 63 characters, 64 UTF-8 bytes: a limit counted in characters would let it through (QA MR6).
+        var longer = new string('n', 62) + "\u00e9";
 
         Assert.Equal(new long[] { 2L, 11 }, Ids(await Model.Branches(Db)
             .WhereIn(b => b.Id, Model.Branches(Db).Where(b => b.Rank == 2).AsCte(kept), x => x.Id)

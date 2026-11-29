@@ -377,6 +377,25 @@ public sealed class CteRenderingTests
             .RenderSelect(), StringComparison.Ordinal);
     }
 
+    // QA F-QA-5: a name attached to the query after the Join, inside the column lambda, hides the joined table just
+    // the same; the definition is checked as a whole when it is built, so the order does not matter.
+    [Fact]
+    public void A_cte_attached_after_the_view_join_is_refused()
+    {
+        var db = Model.Pg();
+        var query = Model.Branches(db);
+        var leaves = Model.Branches(db).AsCte("leaves");
+
+        var error = Assert.Throws<InvalidOperationException>(() => query.AsView<BranchLeaf>(c =>
+        {
+            c.Join<Leaf, Branch>((b, l) => l.BranchId == b.Id);
+            query.WhereIn(b => b.Rank, leaves, x => x.Rank);
+            c.Column(v => v.Id, b => b.Id).Column<Leaf>(v => v.LeafId, l => l.Id);
+        }));
+
+        Assert.Contains("the common table expression leaves has the name of the table leaves", error.Message);
+    }
+
     // QA F-QA-4: PostgreSQL keeps 63 bytes of a name, so a longer one could be cut into a table's name or a second
     // definition's; AsCte refuses it where the provider declares a limit, as the DDL and the joins do.
     [Fact]
