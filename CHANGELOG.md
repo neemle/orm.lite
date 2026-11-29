@@ -16,7 +16,7 @@ are listed here. The three packages always carry one version.
   when any part of it reads a named read.
 - Tree reads: `Query.AncestorsAsync` and `DescendantsAsync` over a nullable parent column, one `WITH RECURSIVE`
   statement each, ordered by depth then key, bounded by `maxDepth` (default 1000; deeper, or a cycle, is refused)
-  (ORML-124).
+  (ORML-124). A tree read over a query that reads a table named `orm_hierarchy` is refused.
 - Row-lock wait policies: `ForUpdate(LockWait.NoWait | LockWait.SkipLocked)` and the same on `ForNoKeyUpdate` render
   `NOWAIT` and `SKIP LOCKED`; capability `RowLockWait`, Native on PostgreSQL and None on SQLite, where the call is
   refused before anything runs (ORML-130).

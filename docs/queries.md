@@ -115,6 +115,8 @@ var path = await CategoryOrm.Query(db).AncestorsAsync(c => c.ParentId, leafId, i
   relation-loading policy is refused, since the read would not load its relations.
 - `maxDepth` (1000 unless given) bounds the walk. A tree deeper than that, or a cycle in the parent column, is refused
   with an `InvalidOperationException` instead of a cut-short result.
+- The walk is named `orm_hierarchy` in the statement, so a tree read over a query that reads a table of that name is
+  refused before anything runs.
 - `CompileAncestors` and `CompileDescendants` return the statement. The capability is `CommonTableExpression`.
 
 ## Ordering and NULL values
