@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Reflection;
 using Neemle.OrmLite.Generated;
 using Neemle.OrmLite.Tests.Integration.Model;
 
@@ -90,8 +91,13 @@ public abstract class CompositeKeyTests<TEngine>(TEngine engine) : EngineTests<T
     public async Task The_primary_key_is_ordered()
     {
         _ = Db;
+        // The [Key(Order = n)] numbers the model carries at run time are the order the engine's catalog reports.
+        var declared = typeof(Line).GetProperties()
+            .Select(p => (Column: LineOrm.Descriptor.ColumnOf(p.Name), Key: p.GetCustomAttribute<KeyAttribute>()))
+            .Where(p => p.Key is not null).OrderBy(p => p.Key!.Order).Select(p => p.Column);
 
         Assert.Equal("order_id,code", await Engine.TextAsync(PrimaryKeyColumnsSql));
+        Assert.Equal("order_id,code", string.Join(",", declared));
     }
 
     [SkippableFact(DisplayName = "AC-119-02 a composite entity lives beside an ordinary foreign key pair in one baseline")]
