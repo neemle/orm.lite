@@ -41,15 +41,28 @@ internal static class EntityClassEmitter
             .Initialize(DescriptorEmitter.Describe(e, e.Full, allTables)).End();
         cls = cls.Method(entity, "Map").Public().Static().Parameter(Syn.Reader, "r")
             .Body(MapEmitter.MapBody(e, entity, OrmGenerator.FirstKey(e))).End();
-        if (!e.IsView)
-            cls = cls.Method(Cs.Type("object").Nullable().Array(), "Values").Public().Static().Parameter(entity, "e")
-                .Expression(Syn.Static("OrmExec", "Row").Of(e.Props.Select(p => Cs.Id("e").Dot(p.Name)).ToArray()))
-                .End();
+        if (!e.IsView) cls = Values(cls, e, entity);
         cls = cls.Method(Cs.Type("string"), "Column").Public().Static().Parameter(Cs.Type("string"), "prop")
             .Expression(descriptor.Dot("ColumnOf").Of(Cs.Id("prop"))).End();
         var query = Cs.Generic(Syn.LiteNamespace + "Query", entity);
         return cls.Method(query, "Query").Public().Static().Parameter(Syn.Context, "db")
             .Body(Cs.Tree(Syn.SymReturn(Syn.SymNew(query, Syn.Sym("db"), Syn.Sym("Map"))))).End();
+    }
+
+    private static TypeBuilder<FileBuilder> Values(TypeBuilder<FileBuilder> cls, Entity e, CsType entity)
+    {
+        var method = cls.Method(Cs.Type("object").Nullable().Array(), "Values").Public().Static().Parameter(entity, "e");
+        if (JsonCodecBinding.Unbound(e)) return method.Body(MapEmitter.Throws(MapEmitter.UnboundText(e))).End();
+        return method.Expression(Syn.Static("OrmExec", "Row").Of(e.Props.Select(ValueOf).ToArray())).End();
+    }
+
+    private static CsExpression ValueOf(Prop p)
+    {
+        var value = Cs.Id("e").Dot(p.Name);
+        if (!JsonCodecBinding.IsJson(p)) return value;
+        var type = p.JsonType!.ToCs();
+        return Syn.Qualified(Syn.LiteNamespace + "JsonColumns").Dot("Document").OfTypes(type)
+            .Of(value, Syn.Qualified(p.Codec!).Dot("Write").OfTypes(type));
     }
 
     private static TypeBuilder<FileBuilder> ReadOnly(TypeBuilder<FileBuilder> cls, Entity e)

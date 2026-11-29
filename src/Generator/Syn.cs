@@ -43,6 +43,26 @@ internal static class Syn
 
     internal static CsExpression Static(string type, string member) => Cs.Id(type).Member(member);
 
+    /// <summary>A name written global::A.B, as an expression.</summary>
+    internal static CsExpression Qualified(string name)
+    {
+        var parts = Parts(name);
+        var e = Cs.Id("global").Member(parts[0]) with { AliasAccess = true };
+        foreach (var part in parts.Skip(1)) e = e.Member(part);
+        return e;
+    }
+
+    /// <summary>A name written global::A.B, as a symbol.</summary>
+    internal static CsSymbol SymQualified(string name)
+    {
+        var parts = Parts(name);
+        var s = Cs.Symbol(parts[0], new() { Target = Sym("global"), AliasAccess = true });
+        foreach (var part in parts.Skip(1)) s = SymMember(s, part);
+        return s;
+    }
+
+    private static string[] Parts(string name) => name.Substring(SymbolFacts.GlobalPrefix.Length).Split('.');
+
     internal static CsStatement GiveAwaited(CsExpression expression) => Cs.Return(Cs.Await(expression));
 
     internal static CsSymbol Sym(string name) => Cs.Symbol(name);
