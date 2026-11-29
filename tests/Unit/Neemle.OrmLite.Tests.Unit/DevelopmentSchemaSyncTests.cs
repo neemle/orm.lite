@@ -178,6 +178,39 @@ public sealed class DevelopmentSchemaSyncTests
         Assert.Empty(runner.Created);
     }
 
+    private static EntityDescriptor Flags(bool flag)
+    {
+        var flags = EntityDescriptor.Of("Flags", "flags", true)
+            .Property("Id", "id", ColumnType.Text, false, true)
+            .Property("Active", "active", ColumnType.Bool, false, false)
+            .Property("Rank", "rank", ColumnType.Int32, false, false);
+        if (flag) flags.Property("Flag", "flag", ColumnType.Bool, true, false);
+        return flags;
+    }
+
+    [Fact(DisplayName = "SQLite: a bool column stored as boolean matches the model, so a migrated bool table is NoOp (QA F2)")]
+    public async Task A_sqlite_bool_column_matches()
+    {
+        var (db, _) = Open(Flags(flag: true));
+
+        var report = await DevelopmentSchemaSync.PreviewAsync(db, Model(Flags(flag: true)));
+
+        Assert.Equal(SchemaDiffStatus.NoOp, report.Status);
+        Assert.Empty(report.Changes);
+    }
+
+    [Fact(DisplayName = "SQLite: a missing nullable bool column is an additive change the upgrade applies (QA F2)")]
+    public async Task A_missing_sqlite_bool_column_is_additive()
+    {
+        var (db, _) = Open(Flags(flag: false));
+        var runner = new Runner();
+
+        var report = await ApplyWith(db, Model(Flags(flag: true)), runner);
+
+        Assert.Equal([(SchemaDiffChangeKind.AddNullableColumn, "flag")], report.Changes.Select(c => (c.Kind, c.Object.Column)));
+        Assert.Equal(SchemaDiffFixtureMode.UpgradeObserved, Assert.Single(runner.Requests).Mode);
+    }
+
     [Fact(DisplayName = "apply refuses a destructive difference, lists it and runs nothing")]
     public async Task Apply_refuses_a_destructive_change()
     {

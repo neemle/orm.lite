@@ -127,6 +127,63 @@ public sealed class DevelopmentSchemaSyncTests
         Assert.Equal(SchemaDiffStatus.NoOp, (await DevelopmentSchemaSync.ApplyAsync(scratch.Db, model)).Status);
     }
 
+    private static EntityDescriptor Flags(string table, bool flag = true)
+    {
+        var flags = EntityDescriptor.Of(table, table, true)
+            .Property("Id", "id", ColumnType.Text, false, true)
+            .Property("Active", "active", ColumnType.Bool, false, false)
+            .Property("Rank", "rank", ColumnType.Int32, false, false);
+        if (flag) flags.Property("Flag", "flag", ColumnType.Bool, true, false);
+        return flags;
+    }
+
+    [SkippableTheory(DisplayName = "a new model with bool columns is created, then converges: Preview and Apply are NoOp (QA F2)")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task A_new_bool_model_converges(string provider)
+    {
+        await using var scratch = await Scratch.OpenAsync(provider);
+        var model = OrmSchema.Of("qa_f2_new", Flags("flag_items"));
+
+        await DevelopmentSchemaSync.ApplyAsync(scratch.Db, model);
+
+        Assert.Equal(SchemaDiffStatus.NoOp, (await DevelopmentSchemaSync.PreviewAsync(scratch.Db, model)).Status);
+        Assert.Equal(SchemaDiffStatus.NoOp, (await DevelopmentSchemaSync.ApplyAsync(scratch.Db, model)).Status);
+    }
+
+    [SkippableTheory(DisplayName = "a missing bool table and a missing bool column of a migrated model are applied, then NoOp (QA F2)")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task Missing_bool_table_and_column_are_applied(string provider)
+    {
+        await using var scratch = await Scratch.OpenAsync(provider);
+        await scratch.Db.MigrateAsync(OrmSchema.Of("qa_f2_up", Flags("flag_a", flag: false)).Contributions());
+        await scratch.ExecuteAsync("INSERT INTO flag_a(id) VALUES ('old')");
+        var model = OrmSchema.Of("qa_f2_up", Flags("flag_a"), Flags("flag_b"));
+
+        var applied = await DevelopmentSchemaSync.ApplyAsync(scratch.Db, model);
+
+        Assert.Equal(["AddNullableColumn flag_a.flag", "CreateTable flag_b."],
+            applied.Changes.Select(c => c.Kind + " " + c.Object.Table + "." + c.Object.Column));
+        Assert.Equal("1", await scratch.ScalarAsync("SELECT count(*) FROM flag_a WHERE id = 'old' AND flag IS NULL"));
+        Assert.Equal(SchemaDiffStatus.NoOp, (await DevelopmentSchemaSync.ApplyAsync(scratch.Db, model)).Status);
+    }
+
+    [SkippableTheory(DisplayName = "a database migrated from a model with bool columns previews NoOp (QA F2)")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task A_migrated_bool_model_previews_noop(string provider)
+    {
+        await using var scratch = await Scratch.OpenAsync(provider);
+        var model = OrmSchema.Of("qa_f2_old", Flags("flag_items"));
+        await scratch.Db.MigrateAsync(model.Contributions());
+
+        var report = await DevelopmentSchemaSync.PreviewAsync(scratch.Db, model);
+
+        Assert.Equal(SchemaDiffStatus.NoOp, report.Status);
+        Assert.Empty(report.Changes);
+    }
+
     [SkippableTheory(DisplayName = "a later sync records the next version after the earlier one")]
     [InlineData("sqlite")]
     [InlineData("postgres")]

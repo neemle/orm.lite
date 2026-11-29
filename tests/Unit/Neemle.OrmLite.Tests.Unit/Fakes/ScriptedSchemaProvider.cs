@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.Fakes;
@@ -48,15 +49,32 @@ internal sealed class ScriptedSchemaProvider : ISqlProvider, ISchemaDiffProvider
         return new(name, SchemaFact<bool>.Known(true), table.Columns.Select(Column).ToList(), facts);
     }
 
-    // The scripted tables hold text columns only: SQLite stores them as text, and a required nonkey text column
-    // carries the empty-text default the baseline gives it.
+    // The scripted tables hold text, int and bool columns, observed as the SQLite schema-diff reader reports what the
+    // SQLite serializer writes (text, integer, boolean); a required nonkey column carries the default the baseline gives
+    // it (empty text, zero, false).
     private static SchemaObservedColumn Column(ColumnDescriptor c) => new(
         c.Column,
-        SchemaFact<SchemaStorageType>.Known(new("text", null, null)),
+        SchemaFact<SchemaStorageType>.Known(new(Storage(c.Type), null, null)),
         SchemaFact<bool>.Known(c.Nullable && !c.Key),
         SchemaFact<int>.Known(c.Key ? 1 : 0),
-        new(SchemaFact<SchemaDefault>.Known(new(c.Key || c.Nullable ? SchemaDefaultKind.None : SchemaDefaultKind.EmptyText)),
+        new(SchemaFact<SchemaDefault>.Known(new(Default(c))),
             SchemaFact<bool>.Known(false), SchemaFact<bool>.Known(false), SchemaFact<string?>.Known(null)));
+
+    private static string Storage(ColumnType type) => type switch
+    {
+        ColumnType.Bool => "boolean",
+        ColumnType.Int32 => "integer",
+        _ => "text",
+    };
+
+    private static SchemaDefaultKind Default(ColumnDescriptor c) =>
+        c.Key || c.Nullable ? SchemaDefaultKind.None
+        : c.Type switch
+        {
+            ColumnType.Bool => SchemaDefaultKind.False,
+            ColumnType.Int32 => SchemaDefaultKind.Zero,
+            _ => SchemaDefaultKind.EmptyText,
+        };
 }
 
 // A provider that has no schema-diff support at all.

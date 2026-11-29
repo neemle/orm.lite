@@ -17,6 +17,10 @@ internal sealed class RecordingDataSource : DbDataSource
 
     protected override DbConnection CreateDbConnection() => new RecordingConnection(this);
 
+    // A data-source command, as a driver's own: it opens its connection when it runs.
+    protected override DbCommand CreateDbCommand(string? commandText = null) =>
+        new RecordingCommand(this, opensConnection: true) { CommandText = commandText ?? "" };
+
     internal void Open() => Opened++;
 
     private sealed class RecordingConnection(RecordingDataSource owner) : DbConnection
@@ -49,7 +53,7 @@ internal sealed class RecordingDataSource : DbDataSource
         protected override DbCommand CreateDbCommand() => new RecordingCommand(owner);
     }
 
-    private sealed class RecordingCommand(RecordingDataSource owner) : DbCommand
+    private sealed class RecordingCommand(RecordingDataSource owner, bool opensConnection = false) : DbCommand
     {
         [AllowNull]
         public override string CommandText { get; set; } = "";
@@ -72,6 +76,7 @@ internal sealed class RecordingDataSource : DbDataSource
 
         public override int ExecuteNonQuery()
         {
+            if (opensConnection) owner.Open();
             owner.Executed.Add(CommandText);
             return 0;
         }

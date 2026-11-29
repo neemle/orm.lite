@@ -25,7 +25,8 @@ internal static class SchemaPhysicalTypes
     private static SchemaStorageType? Sqlite(ColumnDescriptor column) => column.Type switch
     {
         ColumnType.Text or ColumnType.Uuid or ColumnType.Timestamp or ColumnType.Date => new("text", null, null),
-        ColumnType.Int32 or ColumnType.Int64 or ColumnType.Bool => new("integer", null, null),
+        ColumnType.Int32 or ColumnType.Int64 => new("integer", null, null),
+        ColumnType.Bool => new("boolean", null, null),
         ColumnType.Double => new("real", null, null),
         _ => null,
     };
