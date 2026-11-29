@@ -544,7 +544,8 @@ namespace Neemle.OrmLite;
                 throw new InvalidOperationException(
                     $"{operation} names its walk {HierarchyStatement.Name}, and this query reads a table of that name, "
                     + "which the walk would hide. Nothing was executed.");
-            return new(_table, key.Column, _translator.ColumnNameOf(parentKey.Body), ancestors, includeSelf, maxDepth);
+            return new(_table, key.Column, _translator.ColumnNameOf(parentKey.Body), ancestors, includeSelf, maxDepth,
+                OrmMeta.Get(typeof(T)).Columns);
         }
 
         private Statement CompileHierarchy(HierarchyStatement.Shape shape, object anchorKey)
@@ -560,7 +561,7 @@ namespace Neemle.OrmLite;
         {
             var map = OneToOneReadMap.Wrap(_map, _state.Redactions.Count != 0);
             var rows = await _exec.RowsAsync(CompileHierarchy(shape, anchorKey),
-                // The walk's depth is the last column; a stored column of the same name comes earlier and is not it.
+                // The walk's depth is the last column, whatever name it was given.
                 r => (map(r), Convert.ToInt64(r.GetValue(r.FieldCount - 1),
                     System.Globalization.CultureInfo.InvariantCulture)));
             return HierarchyStatement.Checked(rows, shape);

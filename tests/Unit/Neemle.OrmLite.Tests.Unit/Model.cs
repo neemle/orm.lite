@@ -21,6 +21,9 @@ public sealed record BranchLeaf(long Id, long LeafId);
 // A row of a table named like the walk of a tree read (orm_hierarchy); never created, only refused.
 public sealed record Walked(long Id);
 
+// A branch read with three more mapped columns named like the walk of a tree read: orm_depth, orm_key, orm_parent.
+public sealed record DeepBranch(long Id, long? ParentId, long OrmDepth, long OrmKey, long OrmParent);
+
 // A descriptor with no [Key] column.
 public sealed record Keyless(long Id, long? ParentId);
 
@@ -43,6 +46,12 @@ internal static class Model
         OrmMeta.Register<Loose>("loose", Snake, ["id", "parent_id"]);
         OrmMeta.Register<BranchLeaf>("branch_leaf", p => p == "LeafId" ? "leaf_id" : "id", ["id", "leaf_id"]);
         OrmMeta.Register<Walked>("orm_hierarchy", _ => "id", ["id"]);
+        OrmMeta.Register<DeepBranch>(EntityDescriptor.Of(typeof(DeepBranch).FullName!, "branches", true)
+            .Property("Id", "id", ColumnType.Int64, false, true)
+            .Property("ParentId", "parent_id", ColumnType.Int64, true, false)
+            .Property("OrmDepth", "orm_depth", ColumnType.Int64, false, false)
+            .Property("OrmKey", "orm_key", ColumnType.Int64, false, false)
+            .Property("OrmParent", "orm_parent", ColumnType.Int64, false, false));
         OrmMeta.Register<Draft>("drafts", p => p == "DeletedAt" ? "deleted_at" : "id", ["id", "deleted_at"],
             new SoftDeleteMeta("DeletedAt"));
         OrmMeta.Register<Keyless>(EntityDescriptor.Of(typeof(Keyless).FullName!, "keyless", true)
@@ -61,6 +70,15 @@ internal static class Model
     internal static Query<Branch> Branches(OrmContext db) => new(db, MapBranch);
 
     internal static Query<Leaf> Leaves(OrmContext db) => new(db, MapLeaf);
+
+    // A masked column reads as NULL; it maps to -1 so a masked read can be told from a stored value.
+    internal static Query<DeepBranch> DeepBranches(OrmContext db) => new(db, r => new(
+        Convert.ToInt64(r.GetValue(r.GetOrdinal("id"))),
+        r.IsDBNull(r.GetOrdinal("parent_id")) ? null : Convert.ToInt64(r.GetValue(r.GetOrdinal("parent_id"))),
+        Long(r, "orm_depth"), Long(r, "orm_key"), Long(r, "orm_parent")));
+
+    private static long Long(DbDataReader r, string column) =>
+        r.IsDBNull(r.GetOrdinal(column)) ? -1 : Convert.ToInt64(r.GetValue(r.GetOrdinal(column)));
 
     internal static Query<Loose> Looses(OrmContext db) => new(db, _ => throw new NotSupportedException());
 

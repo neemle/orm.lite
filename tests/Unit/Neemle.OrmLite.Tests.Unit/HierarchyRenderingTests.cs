@@ -13,7 +13,7 @@ public sealed class HierarchyRenderingTests
         + "WHERE \"branches\".\"id\" = @p0 UNION ALL SELECT \"branches\".\"id\" AS \"orm_key\", "
         + "\"branches\".\"parent_id\" AS \"orm_parent\", \"orm_hierarchy\".\"orm_depth\" + 1 AS \"orm_depth\" "
         + $"FROM \"branches\" JOIN \"orm_hierarchy\" ON {join} WHERE \"orm_hierarchy\".\"orm_depth\" <= {max}) "
-        + "SELECT *, \"orm_hierarchy\".\"orm_depth\" FROM \"branches\" "
+        + "SELECT \"id\", \"parent_id\", \"name\", \"rank\", \"orm_hierarchy\".\"orm_depth\" FROM \"branches\" "
         + "JOIN \"orm_hierarchy\" ON \"branches\".\"id\" = \"orm_hierarchy\".\"orm_key\" "
         + $"WHERE (\"orm_hierarchy\".\"orm_depth\" > {max} OR {filters}) "
         + "ORDER BY \"orm_hierarchy\".\"orm_depth\" ASC, \"branches\".\"id\" ASC";
@@ -90,6 +90,48 @@ public sealed class HierarchyRenderingTests
             .WhereIn(b => b.Id, (Query<Walked> s) => s, x => x.Id).CompileDescendants(b => b.ParentId, 1L));
 
         Assert.Contains("names its walk orm_hierarchy, and this query reads a table of that name", error.Message);
+    }
+
+    // QA F-QA-6: the read listed * and named the walk's columns orm_key, orm_parent and orm_depth, so an entity mapping
+    // columns of those names read the walk's values and its filters were ambiguous. The walk now takes names the entity
+    // does not map, and the read lists the mapped columns.
+    [Fact]
+    public void An_entity_with_columns_named_like_the_walk_gets_walk_columns_of_other_names()
+    {
+        var text = Model.DeepBranches(Model.Pg()).Where(d => d.OrmDepth == 0)
+            .CompileDescendants(d => d.ParentId, 1L).Text;
+        var masked = Model.DeepBranches(Model.Pg()).Redact(d => d.OrmDepth)
+            .CompileAncestors(d => d.ParentId, 6L).Text;
+
+        Assert.Contains("SELECT \"branches\".\"id\" AS \"orm_key_1\", \"branches\".\"parent_id\" AS \"orm_parent_1\", "
+            + "0 AS \"orm_depth_1\" FROM", text, StringComparison.Ordinal);
+        Assert.Contains("SELECT \"id\", \"parent_id\", \"orm_depth\", \"orm_key\", \"orm_parent\", "
+            + "\"orm_hierarchy\".\"orm_depth_1\" FROM \"branches\"", text, StringComparison.Ordinal);
+        Assert.Contains("(\"orm_depth\" = @p0 AND \"orm_hierarchy\".\"orm_depth_1\" >= 1)", text, StringComparison.Ordinal);
+        Assert.Contains("SELECT \"id\", \"parent_id\", NULL AS \"orm_depth\", \"orm_key\", \"orm_parent\", "
+            + "\"orm_hierarchy\".\"orm_depth_1\" FROM \"branches\"", masked, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_entity_with_columns_named_like_the_walk_reads_its_own_values_and_the_depth_by_position()
+    {
+        static System.Data.DataTable Rows(params (long Id, long Depth)[] rows)
+        {
+            var table = new System.Data.DataTable();
+            foreach (var column in new[] { "id", "parent_id", "orm_depth", "orm_key", "orm_parent", "orm_depth_1" })
+                table.Columns.Add(column, typeof(long));
+            foreach (var (id, depth) in rows) table.Rows.Add(id, 1L, 0L, 999L, 1L, depth);
+            return table;
+        }
+        var source = new ScriptedDataSource().Returns(Rows((2, 1), (3, 1))).Returns(Rows((2, 1), (4, 3)));
+        var db = Model.Pg(source);
+
+        var rows = await Model.DeepBranches(db).DescendantsAsync(d => d.ParentId, 1L);
+        var deep = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Model.DeepBranches(db).DescendantsAsync(d => d.ParentId, 1L, maxDepth: 2));
+
+        Assert.Equal([new DeepBranch(2, 1, 0, 999, 1), new DeepBranch(3, 1, 0, 999, 1)], rows);
+        Assert.Contains("deeper than 2 levels", deep.Message);
     }
 
     [Fact]

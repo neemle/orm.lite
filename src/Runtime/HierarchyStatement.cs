@@ -13,23 +13,20 @@ namespace Neemle.OrmLite;
 //     UNION ALL
 //     SELECT t.key, t.parent, h.orm_depth + 1 FROM t JOIN orm_hierarchy h ON <the next row up or down>
 //     WHERE h.orm_depth <= max)
-//   SELECT ..., h.orm_depth FROM t JOIN orm_hierarchy h ON t.key = h.orm_key
+//   SELECT <the mapped columns, or the query's column list>, h.orm_depth
+//   FROM t JOIN orm_hierarchy h ON t.key = h.orm_key
 //   WHERE h.orm_depth > max OR (<the query's filters> AND h.orm_depth >= first)
 //   ORDER BY h.orm_depth, t.key
 //
 // The walk carries keys only, and the rows are read from the table itself, so the query's own filters (a correlated
 // WhereExists included) mean what they mean in any other read. The walk stops one row past the depth bound. That row is
 // always returned, filters or not, so a hierarchy deeper than the bound, or one with a cycle, is seen by the reader and
-// refused instead of being cut short in silence.
+// refused instead of being cut short in silence. The walk's columns take names no mapped column of the entity has
+// (orm_key_1 when the entity maps orm_key, and so on), and the read lists the mapped columns instead of *, so a filter,
+// a mask or a mapped column read never meets a walk column of the same name; the reader takes the depth by position.
 internal static class HierarchyStatement
 {
     internal const string Name = "orm_hierarchy";
-
-    internal const string Depth = "orm_depth";
-
-    private const string Key = "orm_key";
-
-    private const string Parent = "orm_parent";
 
     internal const int DefaultMaxDepth = 1000;
 
@@ -39,43 +36,59 @@ internal static class HierarchyStatement
         string ParentColumn,
         bool Ancestors,
         bool IncludeSelf,
-        int MaxDepth);
+        int MaxDepth,
+        IReadOnlyCollection<string> Mapped);
 
     internal static Select Build(Shape shape, Param anchor, IEnumerable<Node> selected, IEnumerable<Node> filters,
         IEnumerable<CommonTable> outer)
     {
         var table = new TableRef(shape.Table);
         var walked = new TableRef(Name);
+        var names = new WalkNames(Free("orm_key", shape.Mapped), Free("orm_parent", shape.Mapped),
+            Free("orm_depth", shape.Mapped));
         var key = new ColumnRef(shape.KeyColumn, table);
         var seed = new Select(
-            Walk(shape, table, new IntLit(0)),
+            Walk(shape, table, new IntLit(0), names),
             table,
             new Where(NodeList.Of([new Compare(CompareOp.Equal, key, anchor)])));
         var next = shape.Ancestors
-            ? new Compare(CompareOp.Equal, key, new ColumnRef(Parent, walked))
-            : new Compare(CompareOp.Equal, new ColumnRef(shape.ParentColumn, table), new ColumnRef(Key, walked));
-        var depth = new ColumnRef(Depth, walked);
+            ? new Compare(CompareOp.Equal, key, new ColumnRef(names.Parent, walked))
+            : new Compare(CompareOp.Equal, new ColumnRef(shape.ParentColumn, table), new ColumnRef(names.Key, walked));
+        var depth = new ColumnRef(names.Depth, walked);
         var step = new Select(
-            Walk(shape, table, new Plus(depth, new IntLit(1))),
+            Walk(shape, table, new Plus(depth, new IntLit(1)), names),
             table,
             new Where(NodeList.Of([new Compare(CompareOp.LessOrEqual, depth, new IntLit(shape.MaxDepth))])),
             Joins: NodeList.Of([new InnerJoin(walked, next)]));
         var kept = filters.Append(new Compare(CompareOp.GreaterOrEqual, depth, new IntLit(shape.IncludeSelf ? 0 : 1)))
             .Aggregate((left, right) => new And(left, right));
         return new Select(
-            NodeList.Of(selected.Append(depth)),
+            NodeList.Of(selected
+                .SelectMany(n => n is Star ? shape.Mapped.Select(c => (Node)new ColumnRef(c)) : new[] { n })
+                .Append(depth)),
             table,
             new Where(NodeList.Of([new Or(new Compare(CompareOp.Greater, depth, new IntLit(shape.MaxDepth)), kept)])),
             new OrderBy(NodeList.Of([new OrderTerm(depth, false), new OrderTerm(key, false)])),
-            Joins: NodeList.Of([new InnerJoin(walked, new Compare(CompareOp.Equal, key, new ColumnRef(Key, walked)))]),
+            Joins: NodeList.Of([
+                new InnerJoin(walked, new Compare(CompareOp.Equal, key, new ColumnRef(names.Key, walked)))]),
             With: new With(NodeList.Of(outer.Append(new CommonTable(Name, new UnionAll(seed, step)))), Recursive: true));
     }
 
-    private static NodeList Walk(Shape shape, TableRef table, Node depth) =>
+    // The name, or the first of name_1, name_2, ... that no mapped column of the entity has.
+    private static string Free(string name, IReadOnlyCollection<string> mapped)
+    {
+        var free = name;
+        for (var n = 1; mapped.Contains(free, StringComparer.OrdinalIgnoreCase); n++) free = name + "_" + n;
+        return free;
+    }
+
+    private sealed record WalkNames(string Key, string Parent, string Depth);
+
+    private static NodeList Walk(Shape shape, TableRef table, Node depth, WalkNames names) =>
         NodeList.Of([
-            new Aliased(new ColumnRef(shape.KeyColumn, table), Key),
-            new Aliased(new ColumnRef(shape.ParentColumn, table), Parent),
-            new Aliased(depth, Depth),
+            new Aliased(new ColumnRef(shape.KeyColumn, table), names.Key),
+            new Aliased(new ColumnRef(shape.ParentColumn, table), names.Parent),
+            new Aliased(depth, names.Depth),
         ]);
 
     internal static List<T> Checked<T>(List<(T Row, long Depth)> rows, Shape shape)

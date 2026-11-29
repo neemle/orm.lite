@@ -126,6 +126,46 @@ public abstract class HierarchySuite<TDatabase>(TDatabase database) where TDatab
         Assert.Contains("names its walk orm_hierarchy, and this query reads a table of that name", error.Message);
     }
 
+    // QA F-QA-6: with stored columns named like the walk's (orm_depth, orm_key, orm_parent) mapped by the entity, the read
+    // returned the walk's values in their place (SQLite), failed on a cast, or found a filter or mask on them ambiguous.
+    // Each read now returns the stored values, filters and masks on them work, and the bound and the cycle still refuse.
+    [SkippableFact]
+    public async Task An_entity_with_columns_named_like_the_walk_reads_its_own_values()
+    {
+        database.RequireAvailable();
+        await database.ExecuteAsync("ALTER TABLE branches ADD COLUMN orm_depth integer NOT NULL DEFAULT 0");
+        await database.ExecuteAsync("ALTER TABLE branches ADD COLUMN orm_key bigint NOT NULL DEFAULT 999");
+        await database.ExecuteAsync("ALTER TABLE branches ADD COLUMN orm_parent bigint NOT NULL DEFAULT 1");
+        try
+        {
+            static string Rows(IEnumerable<DeepBranch> rows) =>
+                string.Join(",", rows.Select(d => $"{d.Id}:{d.OrmDepth}/{d.OrmKey}/{d.OrmParent}"));
+            var deep = Model.DeepBranches(Db);
+
+            Assert.Equal("2:0/999/1,3:0/999/1,4:0/999/1,5:0/999/1,6:0/999/1",
+                Rows(await deep.DescendantsAsync(d => d.ParentId, 1L)));
+            Assert.Equal("4:0/999/1,2:0/999/1,1:0/999/1", Rows(await deep.AncestorsAsync(d => d.ParentId, 6L)));
+            Assert.Equal("6:0/999/1,4:0/999/1,2:0/999/1,1:0/999/1",
+                Rows(await deep.AncestorsAsync(d => d.ParentId, 6L, includeSelf: true)));
+            Assert.Equal("2:0/999/1,3:0/999/1,4:0/999/1,5:0/999/1,6:0/999/1",
+                Rows(await Model.DeepBranches(Db).Where(d => d.OrmDepth == 0).DescendantsAsync(d => d.ParentId, 1L)));
+            Assert.Equal("2:0/999/1,3:0/999/1,4:0/999/1,5:0/999/1,6:0/999/1",
+                Rows(await Model.DeepBranches(Db).Where(d => d.OrmKey == 999).DescendantsAsync(d => d.ParentId, 1L)));
+            Assert.Equal("4:-1/999/1,2:-1/999/1,1:-1/999/1",
+                Rows(await Model.DeepBranches(Db).Redact(d => d.OrmDepth).AncestorsAsync(d => d.ParentId, 6L)));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Model.DeepBranches(Db).DescendantsAsync(d => d.ParentId, 1L, maxDepth: 2));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Model.DeepBranches(Db).Redact(d => d.OrmDepth).DescendantsAsync(d => d.ParentId, 20L));
+        }
+        finally
+        {
+            await database.ExecuteAsync("ALTER TABLE branches DROP COLUMN orm_depth");
+            await database.ExecuteAsync("ALTER TABLE branches DROP COLUMN orm_key");
+            await database.ExecuteAsync("ALTER TABLE branches DROP COLUMN orm_parent");
+        }
+    }
+
     // §803 provenance: ORML-124 FULL round 2 (reviewer-authored; placed unchanged).
     [SkippableFact]
     public async Task Stored_depth_column_cannot_disable_the_hierarchy_bound()
