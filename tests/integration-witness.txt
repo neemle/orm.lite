@@ -3,6 +3,13 @@
 # they ran. Written by hand from the test source, never captured from a run; compared byte for byte.
 Neemle.OrmLite.Tests.Integration.Joins.PostgresTypedJoinTests	typed INNER and LEFT joins and the predicate depth bound on a real PostgreSQL (ORML-149, ORML-151)
 Neemle.OrmLite.Tests.Integration.Joins.SqliteTypedJoinTests	typed INNER and LEFT joins and the predicate depth bound on a real SQLite (ORML-149, ORML-151)
+Neemle.OrmLite.Tests.Integration.SqliteCteTests	common table expressions read the intended rows on SQLite (ORML-115)
+Neemle.OrmLite.Tests.Integration.PostgresCteTests	common table expressions read the intended rows on PostgreSQL (ORML-115)
+Neemle.OrmLite.Tests.Integration.SqliteHierarchyTests	ancestors and descendants on SQLite (ORML-124)
+Neemle.OrmLite.Tests.Integration.PostgresHierarchyTests	ancestors and descendants on PostgreSQL (ORML-124)
+Neemle.OrmLite.Tests.Integration.SqliteLockWaitTests	SQLite refuses NOWAIT and SKIP LOCKED by name (ORML-130)
+Neemle.OrmLite.Tests.Integration.PostgresLockWaitTests	NOWAIT and SKIP LOCKED under two-connection row contention on PostgreSQL (ORML-130)
+Neemle.OrmLite.Tests.Integration.PostgresLockPrecedenceTests	the last lock call decides the row lock PostgreSQL holds (ORML-233)
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresCompositeKeyTests	ORML-119 composite keys on PostgreSQL
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresGeneratedKeyTests	ORML-120 identity keys on PostgreSQL
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresVersionTests	ORML-121 row versions on PostgreSQL

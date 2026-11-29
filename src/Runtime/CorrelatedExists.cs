@@ -19,7 +19,8 @@ namespace Neemle.OrmLite;
             var alias = state.NextAlias();
             state.Scope[outer] = (new TableRef(state.Table), state.Col);
             state.Scope[inner] = (new AliasRef(alias), meta.Col);
-            var body = state.Scoped(predicate.Parameters, mark, () => translator.Translate(predicate.Body));
-            return new Exists(translator.CorrelatedSelect(other, meta.Table, alias, [new IntLit(1)], body));
+            // The inner read is recorded inside the scope, so a refused read gives back what the predicate read too.
+            return new Exists(state.Scoped(predicate.Parameters, mark, () =>
+                translator.CorrelatedSelect(other, meta.Table, alias, [new IntLit(1)], translator.Translate(predicate.Body))));
         }
     }

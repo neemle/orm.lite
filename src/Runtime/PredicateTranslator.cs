@@ -361,6 +361,7 @@ namespace Neemle.OrmLite;
         internal Select CorrelatedSelect(Type other, string table, string alias, NodeList columns, Node body)
         {
             var live = _state.LiveTermOf(other, alias, OrmMeta.Get(other).Col);
+            _state.Footprint.Read(table);
             return new Select(
                 columns,
                 new TableRef(table, alias),

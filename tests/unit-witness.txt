@@ -5,6 +5,11 @@ Neemle.OrmLite.Tests.Unit.Gates.GeneratorRoslynParseCensusTests	every Roslyn par
 Neemle.OrmLite.Tests.Unit.Joins.JoinPlanValidationTests	a joined read validates its plan per execution, never per row (ORML-151)
 Neemle.OrmLite.Tests.Unit.Joins.JoinPredicateDepthTests	a join predicate nests at most 128 levels at any node limit (ORML-151)
 Neemle.OrmLite.Tests.Unit.Joins.QueryStreamCursorTests	a query stream reads through the cursor joined reads share, without a plan check (ORML-151)
+Neemle.OrmLite.Tests.Unit.CteRenderingTests	common table expressions render as one WITH statement with distinct parameter slots (ORML-115)
+Neemle.OrmLite.Tests.Unit.HierarchyRenderingTests	ancestors and descendants render as one WITH RECURSIVE statement and refuse past the depth bound (ORML-124)
+Neemle.OrmLite.Tests.Unit.LockWaitRenderingTests	NOWAIT and SKIP LOCKED render on PostgreSQL and are refused on SQLite (ORML-130)
+Neemle.OrmLite.Tests.Unit.LockStrengthRound2Tests	section 803 FULL pass 2 round 2 R2-L1 reviewer test, admitted: the last lock call replaces the earlier strength and wait (ORML-233)
+Neemle.OrmLite.Tests.Unit.LockPrecedenceTests	the last lock call decides strength and wait policy (ORML-233)
 Neemle.OrmLite.Tests.Unit.TierGuardTests	the Unit tier references no database driver
 Neemle.OrmLite.Tests.Unit.WriteModel.CompositeKeyGeneratorTests	ORML-119 generated composite-key members and refusals
 Neemle.OrmLite.Tests.Unit.Runtime.EntityWriteTests	ORML-119/120/121 entity writes against the ADO.NET double

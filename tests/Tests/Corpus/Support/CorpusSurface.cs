@@ -100,6 +100,18 @@ public static class CorpusSurface
         ["RowHistoryDdl.Preamble/1"] = "public form of PreambleFor under the library default actor setting, for the provider it is given; its text is pinned by row-history/ddl-preamble-under-the-default-actor-setting",
         ["RowHistoryDdl.SetHash/2"] = "the form of SetHash that names the actor setting; under the library default it equals SetHash, which the hash/set-hash-vectors entry pins, and a custom setting is pinned by Ports.Tests/MigrationIdentityTests",
         ["RowHistoryDdl.Install/1"] ="node factory beneath Reconcile; the statements it lowers to are pinned by the row-history/ddl-reconcile-* entries",
+        // ORML-115/124/130, standing §701.1 approval (memory process:roster-test-approval): the text of these members
+        // is pinned by the goldens of tests/Unit/Neemle.OrmLite.Tests.Unit and executed by
+        // tests/Integration/Neemle.OrmLite.Tests.Integration on SQLite and PostgreSQL.
+        ["Query.Over/3"] = "internal factory of the query over a common table expression behind db.Query(cte) and WhereIn(column, cte); its text is pinned by Unit CteRenderingTests",
+        ["Query.AsCte/1"] = "names the query's select as a common table expression and emits no statement itself; the WITH text is pinned by Unit CteRenderingTests",
+        ["Query.WhereIn/2"] = "WhereIn(column, cte) over the same column; the WITH and IN text is pinned by Unit CteRenderingTests",
+        ["Query.ForUpdate/1"] = "ForUpdate(LockWait): NOWAIT and SKIP LOCKED after FOR UPDATE, pinned by Unit LockWaitRenderingTests",
+        ["Query.ForNoKeyUpdate/1"] = "ForNoKeyUpdate(LockWait): NOWAIT and SKIP LOCKED after FOR NO KEY UPDATE, pinned by Unit LockWaitRenderingTests",
+        ["Query.AncestorsAsync/4"] = "runs CompileAncestors; the WITH RECURSIVE text is pinned by Unit HierarchyRenderingTests",
+        ["Query.DescendantsAsync/4"] = "runs CompileDescendants; the WITH RECURSIVE text is pinned by Unit HierarchyRenderingTests",
+        ["Query.CompileAncestors/4"] = "the WITH RECURSIVE statement of AncestorsAsync, pinned by Unit HierarchyRenderingTests",
+        ["Query.CompileDescendants/4"] = "the WITH RECURSIVE statement of DescendantsAsync, pinned by Unit HierarchyRenderingTests",
     };
 
     public static IReadOnlyList<Type> SurveyedTypes => Types.Select(t => t.Type).ToList();

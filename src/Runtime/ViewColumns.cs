@@ -8,6 +8,7 @@ public sealed class ViewColumns<TSource, TView>
     private readonly Query<TSource> _query;
     private readonly List<Aliased> _terms = [];
     private readonly List<Node> _joins = [];
+    private readonly List<string> _joined = [];
     private readonly Dictionary<Type, (Node? Owner, Func<string, string> Col)> _tables;
 
     internal ViewColumns(Query<TSource> query)
@@ -38,6 +39,7 @@ public sealed class ViewColumns<TSource, TView>
     {
         ArgumentNullException.ThrowIfNull(on);
         var meta = OrmMeta.Get(typeof(TJoined));
+        _joined.Add(meta.Table);
         var mark = _query.State.AliasMark;
         var alias = _query.State.NextAlias();
         var scope = _query.State.Scope;
@@ -72,6 +74,9 @@ public sealed class ViewColumns<TSource, TView>
         var missing = expected.Where(c => !given.Contains(c)).ToList();
         if (missing.Count > 0)
             throw new InvalidOperationException(typeof(TView).Name + " has columns the definition does not fill: " + string.Join(", ", missing) + ".");
+        // A joined table is read inside the stored view; checked here against every name the query has by now, so a
+        // name attached after the Join is caught too. Checking records nothing: the definition leaves the query as it was.
+        foreach (var table in _joined) _query.State.Footprint.Check(table);
         return _query.BuildView(_terms, _joins.Count == 0 ? null : NodeList.Of(_joins));
     }
 

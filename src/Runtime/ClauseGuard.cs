@@ -21,6 +21,7 @@ namespace Neemle.OrmLite;
         Aggregate,
         Grouping,
         Scalar,
+        Hierarchy,
     }
 
     internal static class ClauseGuard
@@ -75,6 +76,9 @@ namespace Neemle.OrmLite;
             ClauseRule.Aggregate =>
                 "an aggregate covers every row that matches Where, so a query that pages its rows would be "
                 + "answered over a different set of rows.",
+            ClauseRule.Hierarchy =>
+                "a hierarchy read returns the whole lineage or subtree in its own order, depth then key, so a page "
+                + "or an order set on the query would be dropped.",
             _ => "a grouping covers every row that matches Where, and a page or an order set on the query is "
                 + "dropped by it.",
         };
@@ -87,6 +91,8 @@ namespace Neemle.OrmLite;
                 "an aggregate returns no row to lock, so the row lock set on the query would be dropped.",
             ClauseRule.Scalar =>
                 "a scalar read takes no row lock, so the row lock set on the query would be dropped.",
+            ClauseRule.Hierarchy =>
+                "a hierarchy read takes no row lock, so the row lock set on the query would be dropped.",
             _ => "a grouping returns no row to lock, so the row lock set on the query would be dropped.",
         };
 
@@ -104,6 +110,7 @@ namespace Neemle.OrmLite;
                 + "and write by those keys, or filter the write with WhereIn over a subquery that carries the "
                 + string.Join(" and ", PagingNames(refused)) + ".",
             ClauseRule.Aggregate => "Remove the paging; an ordering alone is allowed and changes nothing.",
+            ClauseRule.Hierarchy => "Remove the paging and the ordering; Where filters the rows it returns.",
             _ => "Put the paging and the ordering on the grouping itself.",
         };
 
