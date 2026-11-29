@@ -37,6 +37,16 @@ public sealed class ExternalMappingRefusalBuildTests
             [ExternalMapping(typeof(Contact), "contacts")] [ExternalColumn(nameof(Contact.Id), "id", Key = true)]
             public partial class /*@*/ContactMap { }
             """),
+        // A model without properties: the build reads the marker's model attributes before any member's, which is the
+        // first use of that check in the compiler process.
+        ["a marker that is not static, on a model without properties"] = new(Id, ["'TagMap' is not one"], """
+            public class Tag
+            {
+            }
+
+            [ExternalMapping(typeof(Tag), "tags")]
+            public partial class /*@*/TagMap { }
+            """),
         ["a nested marker"] = new(Id, ["'ContactMap' is not one"], Contact + """
             public static class Maps
             {
