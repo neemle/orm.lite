@@ -5,6 +5,14 @@ are listed here. The three packages always carry one version.
 
 ## Unreleased
 
+### Typed joins
+
+- A join predicate (an ON, a result WHERE or a captured source filter) nests at most 128 levels deep, whatever
+  `JoinLimits.MaxPredicateNodes` allows, and an ON counts one more level for each captured filter of its right source;
+  a deeper one is refused with `JoinError.LimitExceeded` before any SQL is built.
+- A joined read validates its plan when it is compiled, before its command and before it publishes the rows, no longer
+  once more for every row it reads.
+
 ### Added
 
 - Composite keys: two to four `[Key(Order = n)]` properties form one key; the generated `GetAsync`, `UpdateAsync`
@@ -21,9 +29,9 @@ are listed here. The three packages always carry one version.
 
 ### Tests
 
-- Two test tiers of their own: `tests/Unit/Neemle.OrmLite.Tests.Unit` (no database engine, guarded) and
-  `tests/Integration/Neemle.OrmLite.Tests.Integration` (generated repositories against SQLite and PostgreSQL), each a
-  step of the CI test job with its own skip gate.
+- The write-model tests live in the two tiers: generator and runtime refusals on doubles in
+  `tests/Unit/Neemle.OrmLite.Tests.Unit` (with a guard against a driver reference), the generated repositories against
+  real SQLite and PostgreSQL in `tests/Integration/Neemle.OrmLite.Tests.Integration`.
 
 ### Dependencies
 

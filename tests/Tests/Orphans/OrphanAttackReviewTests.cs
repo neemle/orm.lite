@@ -1,6 +1,6 @@
 // Provenance (§3.3): ORML-113, FULL, round 1 (§803) - reviewer-authored, screened by QA (triage e45e083a).
 // F1 (SEC-113-02) and F2 (SEC-113-01) are committed with assertions unchanged. F3 and F5 are HELD (§803.8): each
-// carries a Skip naming the item that owes its redesign (ORML-152, ORML-150) and is allow-listed in
+// carries a Skip naming the item that owes its redesign (ORML-152, ORML-177) and is allow-listed in
 // tests/skip-allowlist.txt; neither is weakened. The reviewer withdrew F4, so it is not committed. The only edits are
 // this header, the two HELD Skip markers and the removal of F4 with the one using only it needed.
 using System.Collections.Concurrent;
@@ -22,7 +22,7 @@ public sealed class OrphanAttackReviewTests
         + "still makes history-backed SoftDelete refuse with UnverifiedEffects "
         + "(§803 ORML-113 FULL 3daf6e6a round 1, triage e45e083a).";
 
-    private const string F5Held = "HELD (§803.8): ORML-150 owes the redesign. The orphan emitters parse "
+    private const string F5Held = "HELD (§803.8): ORML-177 owes the redesign. The orphan emitters parse "
         + "generated C# with Roslyn instead of building it through Composer "
         + "(§803 ORML-113 FULL 3daf6e6a round 1, triage e45e083a).";
 
