@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Data.Common;
-using System.Linq;
 using System.Threading.Tasks;
 
 namespace Neemle.OrmLite;
@@ -11,12 +10,7 @@ namespace Neemle.OrmLite;
     {
         public static IReadOnlyList<IReadOnlyList<ResolvedRow>> Split(IReadOnlyList<ResolvedRow> rows, int capacity)
         {
-            if (rows.Count == 0) return new[] { rows };
-            // ORML-266 (P3R2-F3): a row naming no column at all is DEFAULT VALUES, one row per statement; the chunks of a
-            // call run in one transaction, so N such rows insert N rows or none.
-            if (rows[0].Values.Count == 0 && rows[0].Clock.Count == 0)
-                return rows.Select(r => (IReadOnlyList<ResolvedRow>)new[] { r }).ToArray();
-            if (rows[0].Values.Count == 0) return new[] { rows };
+            if (rows.Count == 0 || rows[0].Values.Count == 0) return new[] { rows };
             var width = rows[0].Values.Count;
             var perChunk = capacity / width;
             if (perChunk <= 0)

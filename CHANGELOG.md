@@ -48,10 +48,9 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
-- A `Query().InsertManyAsync` row that names no column inserts every column's default with `DEFAULT VALUES`,
-  one statement per such row in one transaction, on both providers (it rendered `() VALUES ()`, a syntax error).
-  One compiled statement of several such rows, and an upsert of one, throw `InvalidOperationException` before any
-  SQL.
+- A `Query().InsertManyAsync` of one row that names no column inserts every column's default with
+  `DEFAULT VALUES` on both providers (it rendered `() VALUES ()`, a syntax error). `DEFAULT VALUES` is exactly one
+  row, so several such rows in one call, and an upsert of one, throw `InvalidOperationException` before any SQL.
 
 ### Tests
 

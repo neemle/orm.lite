@@ -4,30 +4,26 @@ using Neemle.OrmLite.Tests.Integration.Model;
 namespace Neemle.OrmLite.Tests.Integration.WriteModel;
 
 /// <summary>
-/// ORML-266 (fresh §803 pass 3 round 2 P3R2-F3) on a real engine: rows that name no column insert every column's
-/// default through DEFAULT VALUES, one statement per row in one transaction, so N such rows get N fresh identities on
-/// both providers. One statement of several such rows, and an upsert of one, are refused before any SQL.
+/// ORML-266 (fresh §803 pass 3 round 2 P3R2-F3) on a real engine: a row that names no column inserts every column's
+/// default through DEFAULT VALUES (the admitted reviewer test covers its identity). DEFAULT VALUES is exactly one row,
+/// so several such rows, and an upsert of one, are refused before any SQL on both providers.
 /// </summary>
 public abstract class DefaultValuesInsertEngineTests<TEngine>(TEngine engine) : EngineTests<TEngine>(engine)
     where TEngine : Engine
 {
     private Task<long> CountAsync() => Engine.ScalarAsync("SELECT COUNT(*) FROM it_tickets");
 
-    [SkippableFact(DisplayName = "ORML-266 InsertManyAsync of three rows naming no column inserts three rows with fresh identities")]
-    public async Task Several_default_rows_each_get_an_identity()
+    [SkippableFact(DisplayName = "ORML-266 InsertManyAsync of several rows naming no column is refused and writes nothing")]
+    public async Task Several_default_rows_through_insert_many_write_nothing()
     {
         var db = Db;
         var before = await CountAsync();
-        var last = await Engine.ScalarAsync("SELECT COALESCE(MAX(id), 0) FROM it_tickets");
 
-        Assert.Equal(3, await TicketOrm.Query(db).InsertManyAsync(
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => TicketOrm.Query(db).InsertManyAsync(
             [new Row<Ticket>(), new Row<Ticket>(), new Row<Ticket>()]));
 
-        Assert.Equal(before + 3, await CountAsync());
-        Assert.Equal(3, await Engine.ScalarAsync("SELECT COUNT(*) FROM it_tickets WHERE id > " + last + " AND title = ''"));
-        var next = new Ticket { Title = "after-defaults" };
-        await TicketOrm.InsertAsync(db, next);
-        Assert.True(next.Id > last + 2);
+        Assert.Contains("this insert has 3 row(s)", error.Message, StringComparison.Ordinal);
+        Assert.Equal(before, await CountAsync());
     }
 
     [SkippableFact(DisplayName = "ORML-266 rows naming only a database-clock column are still one statement of several rows")]
