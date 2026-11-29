@@ -30,6 +30,30 @@ public abstract class DefaultValuesInsertEngineTests<TEngine>(TEngine engine) : 
         Assert.True(next.Id > last + 2);
     }
 
+    [SkippableFact(DisplayName = "ORML-266 rows naming only a database-clock column are still one statement of several rows")]
+    public async Task Clock_only_rows_are_one_statement()
+    {
+        var db = Db;
+        var before = await CountAsync();
+
+        Assert.Equal(2, await TicketOrm.Query(db).InsertManyAsync(
+            [new Row<Ticket>().WithNow(t => t.Title), new Row<Ticket>().WithNow(t => t.Title)]));
+
+        Assert.Equal(before + 2, await CountAsync());
+    }
+
+    [SkippableFact(DisplayName = "ORML-266 an InsertManyAsync of no row is refused and writes nothing")]
+    public async Task No_row_is_refused()
+    {
+        var db = Db;
+        var before = await CountAsync();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => TicketOrm.Query(db).InsertManyAsync([]));
+
+        Assert.Equal("InsertManyAsync needs at least one row.", error.Message);
+        Assert.Equal(before, await CountAsync());
+    }
+
     [SkippableFact(DisplayName = "ORML-266 one statement of several rows naming no column, or an upsert of one, is refused and writes nothing")]
     public async Task Several_default_rows_in_one_statement_or_an_upsert_write_nothing()
     {

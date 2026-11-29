@@ -141,6 +141,18 @@ public sealed class DefaultValuesInsertTests
         Assert.Equal(["commit"], Assert.Single(begun).Ends);
     }
 
+    [Fact(DisplayName = "ORML-266 an InsertManyAsync of no row is refused before any SQL")]
+    public async Task No_row_is_refused()
+    {
+        var store = new FakeDatabase();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Query(store, Postgres.PostgresProvider.Instance).InsertManyAsync([]));
+
+        Assert.Equal("InsertManyAsync needs at least one row.", error.Message);
+        Assert.Empty(store.Executed);
+    }
+
     [Fact(DisplayName = "ORML-266 InsertManyAsync of rows naming only a database-clock column stays one statement of several rows")]
     public async Task Clock_only_rows_stay_one_statement()
     {

@@ -282,7 +282,14 @@ public sealed class EntityDescriptor
     /// <see cref="KeyColumns"/>, so every keyed path (get, delete, generated insert, graph, orphan and join metadata)
     /// refuses an invalid composite declaration in that one place.
     /// </summary>
-    public ColumnDescriptor? SoleKey => KeyColumns is [var only] ? only : null;
+    public ColumnDescriptor? SoleKey
+    {
+        get
+        {
+            var keys = KeyColumns;
+            return keys.Count == 1 ? keys[0] : null;
+        }
+    }
 
     public string? SoftColumn => Soft is null ? null : Soft.Column;
 

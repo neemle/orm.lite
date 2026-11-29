@@ -61,6 +61,30 @@ public abstract class KeyDeclarationEveryPathEngineTests<TEngine>(TEngine engine
         Assert.Equal(ticket.Title, (await TicketOrm.GetAsync(db, ticket.Id))!.Title);
     }
 
+    [SkippableFact(DisplayName = "ORML-264 the single-key get and delete still refuse a valid two-part key and a keyless descriptor")]
+    public async Task The_single_key_paths_refuse_two_parts_and_no_key()
+    {
+        var db = Db;
+        var order = Guid.NewGuid();
+        await LineOrm.InsertAsync(db, new Line { OrderId = order, Code = "S1", Qty = 1 });
+        var twoParts = EntityDescriptor.Of("Line", "it_lines", true)
+            .Property("Code", "code", ColumnType.Text, false, true)
+            .Property("OrderId", "order_id", ColumnType.Uuid, false, true)
+            .Property("Qty", "qty", ColumnType.Int32, false, false)
+            .CompositeKey("OrderId", "Code");
+        var keyless = EntityDescriptor.Of("Line", "it_lines", true)
+            .Property("Code", "code", ColumnType.Text, false, false)
+            .Property("Qty", "qty", ColumnType.Int32, false, false);
+
+        var composite = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => OrmExec.GetAsync(db, twoParts, order, _ => new Line()));
+        var none = await Assert.ThrowsAsync<InvalidOperationException>(() => OrmExec.DeleteAsync(db, keyless, "S1"));
+
+        Assert.StartsWith("Line has more than one [Key] property", composite.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Line has no [Key] property", none.Message, StringComparison.Ordinal);
+        Assert.Equal(1, (await LineOrm.GetAsync(db, order, "S1"))!.Qty);
+    }
+
     [SkippableFact(DisplayName = "ORML-264 a composite key that names every key part but repeats one refuses update and delete (QA mutant R2)")]
     public async Task A_repeat_that_names_every_key_touches_nothing()
     {
