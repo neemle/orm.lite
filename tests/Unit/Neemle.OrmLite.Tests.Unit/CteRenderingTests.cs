@@ -377,6 +377,19 @@ public sealed class CteRenderingTests
             .RenderSelect(), StringComparison.Ordinal);
     }
 
+    // §803 FULL round 2: a correlated filter's generated alias s0 captured the outer qualifier of a query over a CTE
+    // named s0; an alias spelled like the table the query reads is skipped.
+    [Fact]
+    public void A_correlated_alias_skips_the_name_of_the_cte_the_query_reads()
+    {
+        var db = Model.Pg();
+
+        var text = db.Query(Model.Branches(db).AsCte("S0")).WhereExists<Leaf>((b, l) => l.Id == b.Id).RenderSelect();
+
+        Assert.Contains("EXISTS (SELECT 1 FROM \"leaves\" s1 WHERE s1.\"id\" = \"S0\".\"id\")", text,
+            StringComparison.Ordinal);
+    }
+
     // QA F-QA-5: a name attached to the query after the Join, inside the column lambda, hides the joined table just
     // the same; the definition is checked as a whole when it is built, so the order does not matter.
     [Fact]

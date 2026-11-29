@@ -38,7 +38,13 @@ namespace Neemle.OrmLite;
 
         internal Dictionary<ParameterExpression, (Node? Owner, Func<string, string> Col)> Scope { get; } = new();
 
-        internal string NextAlias() => "s" + _aliasCount++;
+        // An alias spelled like the table the query reads would capture the outer qualifier of a correlated filter
+        // ("s0"."id" read as the alias): a common table expression may be named s0. Such an alias is skipped.
+        internal string NextAlias()
+        {
+            var alias = "s" + _aliasCount++;
+            return string.Equals(alias, Table, StringComparison.OrdinalIgnoreCase) ? NextAlias() : alias;
+        }
 
         internal int AliasMark => _aliasCount;
 

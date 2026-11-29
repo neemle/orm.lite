@@ -346,6 +346,21 @@ public abstract class CteSuite<TDatabase>(TDatabase database) where TDatabase : 
         Assert.Equal(new long[] { 1L, 3 }, (await Nested().ToListAsync()).Select(l => l.Id).Order().ToArray());
     }
 
+    // §803 provenance: ORML-115 FULL round 2 (reviewer-authored; placed unchanged).
+    [SkippableFact]
+    public async Task Cte_name_cannot_capture_a_correlated_filter_alias()
+    {
+        database.RequireAvailable();
+        var cte = Model.Branches(Db).AsCte("s0");
+
+        var rows = await Db.Query(cte)
+            .WhereExists<Leaf>((b, l) => l.Id == b.Id)
+            .OrderBy(b => b.Id)
+            .ToListAsync();
+
+        Assert.Equal(new long[] { 1, 2, 3 }, rows.Select(b => b.Id).ToArray());
+    }
+
     [SkippableFact]
     public void Mismatched_names_providers_and_joins_are_refused_before_any_statement()
     {

@@ -114,6 +114,37 @@ public abstract class HierarchySuite<TDatabase>(TDatabase database) where TDatab
         Assert.Empty(await Branches.Where(b => b.Name == "root").DescendantsAsync(b => b.ParentId, 1L));
     }
 
+    // §803 FULL round 2 text finding: a query reading a table named orm_hierarchy is refused before any statement.
+    [SkippableFact]
+    public async Task A_query_that_reads_a_table_named_like_the_walk_is_refused()
+    {
+        database.RequireAvailable();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Branches.WhereIn(b => b.Id, (Query<Walked> s) => s, x => x.Id).DescendantsAsync(b => b.ParentId, 1L));
+
+        Assert.Contains("names its walk orm_hierarchy, and this query reads a table of that name", error.Message);
+    }
+
+    // §803 provenance: ORML-124 FULL round 2 (reviewer-authored; placed unchanged).
+    [SkippableFact]
+    public async Task Stored_depth_column_cannot_disable_the_hierarchy_bound()
+    {
+        database.RequireAvailable();
+        await database.ExecuteAsync(
+            "ALTER TABLE branches ADD COLUMN orm_depth integer NOT NULL DEFAULT 0");
+        try
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Branches.DescendantsAsync(b => b.ParentId, 1L, maxDepth: 2));
+        }
+        finally
+        {
+            await database.ExecuteAsync(
+                "ALTER TABLE branches DROP COLUMN orm_depth");
+        }
+    }
+
     [SkippableFact]
     public async Task A_hierarchy_over_a_cte_walks_only_the_named_rows()
     {

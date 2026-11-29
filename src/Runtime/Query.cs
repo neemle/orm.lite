@@ -540,6 +540,10 @@ namespace Neemle.OrmLite;
                 throw new InvalidOperationException(
                     $"{operation} reads rows without the relation-loading policy registered for {typeof(T).Name}; "
                     + "read the keys with it and load the rows through ToListAsync. Nothing was executed.");
+            if (_state.Footprint.Mentions(HierarchyStatement.Name))
+                throw new InvalidOperationException(
+                    $"{operation} names its walk {HierarchyStatement.Name}, and this query reads a table of that name, "
+                    + "which the walk would hide. Nothing was executed.");
             return new(_table, key.Column, _translator.ColumnNameOf(parentKey.Body), ancestors, includeSelf, maxDepth);
         }
 
@@ -556,7 +560,8 @@ namespace Neemle.OrmLite;
         {
             var map = OneToOneReadMap.Wrap(_map, _state.Redactions.Count != 0);
             var rows = await _exec.RowsAsync(CompileHierarchy(shape, anchorKey),
-                r => (map(r), Convert.ToInt64(r.GetValue(r.GetOrdinal(HierarchyStatement.Depth)),
+                // The walk's depth is the last column; a stored column of the same name comes earlier and is not it.
+                r => (map(r), Convert.ToInt64(r.GetValue(r.FieldCount - 1),
                     System.Globalization.CultureInfo.InvariantCulture)));
             return HierarchyStatement.Checked(rows, shape);
         }

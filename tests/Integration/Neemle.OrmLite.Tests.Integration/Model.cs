@@ -13,6 +13,9 @@ public sealed record Loose(long Id, long? ParentId);
 // A view row: a branch and one of its leaves (a view defined from a branch query with a Join).
 public sealed record BranchLeaf(long Id, long LeafId);
 
+// A row of a table named like the walk of a tree read (orm_hierarchy); never created, only refused.
+public sealed record Walked(long Id);
+
 // A descriptor with no [Key] column.
 public sealed record Keyless(long Id, long? ParentId);
 
@@ -39,6 +42,7 @@ internal static class Model
             .SoftDelete("DeletedAt", "deleted_at", "soft_branch"));
         OrmMeta.Register<Loose>("loose", p => p == "ParentId" ? "parent_id" : p.ToLowerInvariant(), ["id", "parent_id"]);
         OrmMeta.Register<BranchLeaf>("branch_leaf", p => p == "LeafId" ? "leaf_id" : "id", ["id", "leaf_id"]);
+        OrmMeta.Register<Walked>("orm_hierarchy", _ => "id", ["id"]);
         OrmMeta.Register<Keyless>(EntityDescriptor.Of(typeof(Keyless).FullName!, "keyless", true)
             .Property("Id", "id", ColumnType.Int64, false, false)
             .Property("ParentId", "parent_id", ColumnType.Int64, true, false));

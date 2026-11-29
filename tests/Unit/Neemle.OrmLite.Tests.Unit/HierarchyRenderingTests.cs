@@ -81,6 +81,17 @@ public sealed class HierarchyRenderingTests
             + "WHERE s0.\"branch_id\" = \"branches\".\"id\") AND", text, StringComparison.Ordinal);
     }
 
+    // §803 FULL round 2: the walk is named orm_hierarchy, so a query that reads a table of that name is refused
+    // instead of sending a statement whose walk would read itself.
+    [Fact]
+    public void A_query_that_reads_a_table_named_like_the_walk_is_refused()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Model.Branches(Model.Pg())
+            .WhereIn(b => b.Id, (Query<Walked> s) => s, x => x.Id).CompileDescendants(b => b.ParentId, 1L));
+
+        Assert.Contains("names its walk orm_hierarchy, and this query reads a table of that name", error.Message);
+    }
+
     [Fact]
     public void A_type_with_a_relation_loading_policy_is_refused()
     {
