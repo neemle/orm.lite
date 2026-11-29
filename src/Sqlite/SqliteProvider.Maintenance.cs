@@ -63,7 +63,8 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
     /// <summary>
     /// Two result sets: integrity_check's one <c>ok</c> row or its message rows, then foreign_key_check's rows (table,
     /// rowid, parent, fkid), each rendered as one sentence. The first <paramref name="maxFindings"/> findings are kept; a
-    /// finding past them is checked and counted, never rendered. A missing set, no rows in the first, <c>ok</c> mixed
+    /// finding past them is checked and counted, never rendered, and a foreign-key row past them has its cells checked by
+    /// type only, never read. A missing set, no rows in the first, <c>ok</c> mixed
     /// with messages, or other columns or types are unexpected.
     /// </summary>
     public async ValueTask<IntegrityCheckResult> ReadIntegrityCheckAsync(DbDataReader reader, int maxFindings, CancellationToken ct)
@@ -92,15 +93,16 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
             throw new MaintenanceUnexpectedResponseException(op, "foreign_key_check: expected 4 columns, got " + reader.FieldCount + ".");
         while (await reader.ReadAsync(ct))
         {
-            var table = Text(reader, 0, op);
-            long? rowId = reader.IsDBNull(1) ? null : Integer(reader, 1, op);
-            var parent = Text(reader, 2, op);
-            var foreignKey = Integer(reader, 3, op);
+            // Every row's cells are checked by type, which decodes nothing; only a kept row's values are read.
+            IsText(reader, 0, op);
+            if (!reader.IsDBNull(1)) IsInteger(reader, 1, op);
+            IsText(reader, 2, op);
+            IsInteger(reader, 3, op);
             if (!Keep()) continue;
-            findings.Add(new IntegrityFinding(table
-                + (rowId is { } id ? SqliteMaintenanceDataLiterals.Row + id.ToString(CultureInfo.InvariantCulture) : "")
-                + SqliteMaintenanceDataLiterals.References + parent
-                + SqliteMaintenanceDataLiterals.ForeignKey + foreignKey.ToString(CultureInfo.InvariantCulture)
+            findings.Add(new IntegrityFinding(reader.GetString(0)
+                + (reader.IsDBNull(1) ? "" : SqliteMaintenanceDataLiterals.Row + reader.GetInt64(1).ToString(CultureInfo.InvariantCulture))
+                + SqliteMaintenanceDataLiterals.References + reader.GetString(2)
+                + SqliteMaintenanceDataLiterals.ForeignKey + reader.GetInt64(3).ToString(CultureInfo.InvariantCulture)
                 + SqliteMaintenanceDataLiterals.End));
         }
         if (await reader.NextResultAsync(ct))
@@ -113,6 +115,19 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
         reader.GetValue(ordinal) is long value
             ? value
             : throw new MaintenanceUnexpectedResponseException(op, "column " + ordinal + " is not an integer.");
+
+    // The type checks of Integer and Text, answered from the current row's storage class without reading its value.
+    private static void IsInteger(DbDataReader reader, int ordinal, MaintenanceOperation op)
+    {
+        if (reader.IsDBNull(ordinal) || reader.GetFieldType(ordinal) != typeof(long))
+            throw new MaintenanceUnexpectedResponseException(op, "column " + ordinal + " is not an integer.");
+    }
+
+    private static void IsText(DbDataReader reader, int ordinal, MaintenanceOperation op)
+    {
+        if (reader.IsDBNull(ordinal) || reader.GetFieldType(ordinal) != typeof(string))
+            throw new MaintenanceUnexpectedResponseException(op, "column " + ordinal + " is not text.");
+    }
 
     private static string Text(DbDataReader reader, int ordinal, MaintenanceOperation op) =>
         reader.GetValue(ordinal) is string value

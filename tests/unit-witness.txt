@@ -34,3 +34,4 @@ Neemle.OrmLite.Tests.Unit.Runtime.DefaultValuesInsertTests	ORML-266 a row naming
 Neemle.OrmLite.Tests.Unit.Maintenance.DiscardedFindingAllocationTests	section 803 FULL round 1 P1 reviewer test, admitted: a finding past MaxFindings is never rendered (ORML-138, ORML-294)
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnGeneratorTests	ORML-159 the generated code of a [JsonColumn] property calls the bound codec, and a missing or unusable binding is a generator error
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnRuntimeTests	ORML-159 [JsonColumn] documents, the descriptor writer and the Row and Set conversion against the ADO.NET double
+Neemle.OrmLite.Tests.Unit.Maintenance.SqliteIntegrityDiscardedRowTests	ORML-298 a foreign-key row past MaxFindings is checked by type and never read
