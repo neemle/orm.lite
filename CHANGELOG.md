@@ -18,6 +18,14 @@ are listed here. The three packages always carry one version.
   `NOWAIT` and `SKIP LOCKED`; capability `RowLockWait`, Native on PostgreSQL and None on SQLite, where the call is
   refused before anything runs (ORML-130).
 
+### Typed joins
+
+- A join predicate (an ON, a result WHERE or a captured source filter) nests at most 128 levels deep, whatever
+  `JoinLimits.MaxPredicateNodes` allows, and an ON counts one more level for each captured filter of its right source;
+  a deeper one is refused with `JoinError.LimitExceeded` before any SQL is built.
+- A joined read validates its plan when it is compiled, before its command and before it publishes the rows, no longer
+  once more for every row it reads.
+
 ### Dependencies
 
 - `Neemle.OrmLite` now depends on Neemle.CSharpComposer 0.7.0 (was 0.5.0 in 0.1.0), which the generator renders
@@ -31,9 +39,9 @@ are listed here. The three packages always carry one version.
 
 ### Tests
 
-- Two test tiers with their own projects and coverage: `tests/Unit/Neemle.OrmLite.Tests.Unit` (doubles only) and
-  `tests/Integration/Neemle.OrmLite.Tests.Integration` (real SQLite and the PostgreSQL of `tests/compose.yaml`), each
-  run by its own CI step with a skip gate and a witness list.
+- Common table expressions, tree reads and row-lock wait policies are tested in the Unit tier (SQL goldens on
+  doubles) and in the Integration tier (real SQLite and the PostgreSQL of `tests/compose.yaml`), each class on its
+  tier's witness list.
 - The goldens of generated C# (the generator golden and the `*.g.cs` entries of the corpus) are now compared as code:
   both sides are parsed with Roslyn and read as one run of tokens and trivia, which must match unit for unit: every
   token by kind and text, every directive and every inactive `#if` branch as its own tokens, every comment by its

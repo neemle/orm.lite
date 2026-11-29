@@ -1,10 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Unit tier: every test here runs on doubles only. No database, no driver, no container, no file: a rendered
-       statement is compared with its golden text, and a read runs against an in-memory command double. A test that
-       needs a real SQLite or PostgreSQL belongs to tests/Integration/Neemle.OrmLite.Tests.Integration. Each test lives in
-       exactly one tier, and coverage is measured per tier. The project carries its full name, so the name the tests
-       directory derives from the folder is replaced here. -->
+  <!-- The Unit tier: tests that run on doubles only. No database, no server, no driver connection: a test that needs a
+       real SQLite or PostgreSQL belongs to tests/Integration/Neemle.OrmLite.Tests.Integration. A test lives in exactly
+       one tier, and each tier's coverage is measured on its own. The project reaches the library through its public
+       API only (no InternalsVisibleTo). The folder carries the full name, so the assembly name is set here. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -12,14 +11,16 @@
     <IsPackable>false</IsPackable>
     <IsAotCompatible>false</IsAotCompatible>
     <AssemblyName>Neemle.OrmLite.Tests.Unit</AssemblyName>
-    <RootNamespace>Neemle.OrmLite.Tests.Unit</RootNamespace>
+    <RootNamespace>$(AssemblyName)</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
-    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="coverlet.collector" Version="6.0.2" />
+    <!-- Read-only parsing of src/Generator by the generator census (Gates), never a compilation of it. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
   </ItemGroup>
 
   <ItemGroup>
