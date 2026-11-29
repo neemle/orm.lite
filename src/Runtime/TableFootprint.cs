@@ -17,10 +17,20 @@ internal sealed class TableFootprint
 
     internal bool Mentions(string name) => _reads.ContainsKey(name) || _names.ContainsKey(name);
 
+    // The statement defines a name somewhere, its own WITH or a subquery's.
+    internal bool Names => _names.Count != 0;
+
     internal void Read(string table)
     {
-        if (_names.TryGetValue(table, out var named)) throw Hides(named.Name, table);
+        Check(table);
         _reads.TryAdd(table, table);
+    }
+
+    // Refuses a read of the table that a name hides, recording nothing: a view definition reads the query without
+    // changing it (ViewColumns.Join).
+    internal void Check(string table)
+    {
+        if (_names.TryGetValue(table, out var named)) throw Hides(named.Name, table);
     }
 
     internal void Name(string name, object source)

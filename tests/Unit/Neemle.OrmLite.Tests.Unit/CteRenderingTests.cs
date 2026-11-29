@@ -1,3 +1,4 @@
+using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Tests.Unit.Doubles;
 using Xunit;
 
@@ -349,6 +350,65 @@ public sealed class CteRenderingTests
         // The refused definition left no read of loose behind, so the name loose is still admitted.
         Assert.StartsWith("WITH \"loose\" AS", query.WhereIn(b => b.Id, Model.Branches(db).AsCte("loose"), x => x.Id)
             .RenderSelect(), StringComparison.Ordinal);
+    }
+
+    // QA F-QA-3: the Join of a view defined from a query reads its table inside the stored view, where a name of the
+    // query's WITH would hide it. Refused before the definition exists; checking records nothing on the query.
+    [Fact]
+    public void A_view_join_of_a_table_a_cte_name_hides_is_refused()
+    {
+        var db = Model.Pg();
+        var hiding = Model.Branches(db).WhereIn(b => b.Rank, Model.Branches(db).AsCte("leaves"), x => x.Rank);
+        var query = Model.Branches(db).WhereIn(b => b.Id, Model.Branches(db).Where(b => b.Rank == 2).AsCte("rank_two"),
+            x => x.Id);
+
+        var error = Assert.Throws<InvalidOperationException>(() => hiding.AsView<BranchLeaf>(c => c
+            .Join<Leaf, Branch>((b, l) => l.BranchId == b.Id).Column(v => v.Id, b => b.Id)
+            .Column<Leaf>(v => v.LeafId, l => l.Id)));
+        var view = query.AsView<BranchLeaf>(c => c.Join<Leaf, Branch>((b, l) => l.BranchId == b.Id)
+            .Column(v => v.Id, b => b.Id).Column<Leaf>(v => v.LeafId, l => l.Id));
+
+        Assert.Contains("the common table expression leaves has the name of the table leaves", error.Message);
+        var text = PostgresProvider.Instance.CreateSerializer().Serialize(view.Query).Text;
+        Assert.StartsWith("WITH \"rank_two\" AS", text, StringComparison.Ordinal);
+        Assert.Contains("JOIN \"leaves\"", text, StringComparison.Ordinal);
+        // The view's Join left no read of leaves on the query, so the name leaves is still free for it.
+        Assert.Contains("WITH \"rank_two\" AS", query.WhereIn(b => b.Id, Model.Branches(db).AsCte("leaves"), x => x.Id)
+            .RenderSelect(), StringComparison.Ordinal);
+    }
+
+    // QA F-QA-4: PostgreSQL keeps 63 bytes of a name, so a longer one could be cut into a table's name or a second
+    // definition's; AsCte refuses it where the provider declares a limit, as the DDL and the joins do.
+    [Fact]
+    public void A_name_longer_than_the_provider_keeps_is_refused()
+    {
+        var kept = new string('n', 63);
+        var cut = new string('n', 62) + "\u00e9";
+
+        var error = Assert.Throws<IdentifierTooLongException>(() => Model.Branches(Model.Pg()).AsCte(cut));
+
+        Assert.Equal((64, 63), (error.Bytes, error.Limit));
+        Assert.Contains("common table expression", error.Message);
+        Assert.Equal(kept, Model.Branches(Model.Pg()).AsCte(kept).Name);
+        Assert.Equal(cut, Model.Branches(Model.Lite()).AsCte(cut).Name);
+    }
+
+    // The documented rule: a query that reads a named read only reads, also when only a WhereIn subquery reads it.
+    [Fact]
+    public void A_write_whose_subquery_reads_a_cte_is_refused()
+    {
+        var source = new ScriptedDataSource();
+        var db = Model.Pg(source);
+        var none = Model.Branches(db).Where(b => b.Rank == 99).AsCte("none");
+        Query<Leaf> Nested() => Model.Leaves(db)
+            .WhereIn(l => l.BranchId, (Query<Branch> s) => s.WhereIn(b => b.Id, none, x => x.Id), b => b.Id);
+
+        Assert.Contains("only reads", Assert.Throws<InvalidOperationException>(() => Nested().RenderDelete()).Message);
+        Assert.Contains("only reads", Assert.Throws<InvalidOperationException>(() =>
+            Nested().Set(l => l.Label, "z").RenderUpdate()).Message);
+        Assert.StartsWith("SELECT * FROM \"leaves\" WHERE \"branch_id\" IN (WITH \"none\" AS",
+            Nested().RenderSelect(), StringComparison.Ordinal);
+        Assert.Empty(source.Executed);
     }
 
     [Fact]

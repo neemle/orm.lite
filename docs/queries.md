@@ -83,15 +83,19 @@ var owners = await UserOrm.Query(db).WhereIn(u => u.Id, open, i => i.OwnerId).To
 - Several named reads may serve one query. A named read made from a query over another named read carries its own
   definition.
 - A name must not hide a table: a name equal to a table the statement reads anywhere (the reading query, a `WhereIn`
-  subquery, a correlated filter, another definition) is refused, since that read would return the named rows instead.
-  So are two different named reads of one name and `orm_hierarchy`, the name the tree reads give their walk. Names are
-  compared ignoring case, as SQLite does. `AsCte` throws an `ArgumentException` for `orm_hierarchy` and for a table the
-  named query reads itself; joining reads throws an `InvalidOperationException`. Both happen as the query is composed,
-  before anything runs. `db.Query(cte)` reads the name itself and is not a read of a table of that name.
-- Every read terminal works over a named read (rows, projections, scalar, count, sum, aggregates, `GroupBy`). Writes,
-  row locks and joined reads refuse a query that reads one (PostgreSQL would not lock rows read through `WITH`); write
-  or lock by the keys it returns. A named read belongs to its provider. A query with `Redact` cannot be named. An
-  entity with a relation-loading policy reads through the policy, which refuses a named read.
+  subquery, a correlated filter, another definition, a `Join` of a view defined from the query) is refused, since that
+  read would return the named rows instead. So are two different named reads of one name and `orm_hierarchy`, the name
+  the tree reads give their walk. Names are compared ignoring case, as SQLite does. `AsCte` throws an
+  `ArgumentException` for `orm_hierarchy` and for a table the named query reads itself; joining reads throws an
+  `InvalidOperationException`. Both happen as the query is composed, before anything runs. `db.Query(cte)` reads the
+  name itself and is not a read of a table of that name. A name longer than the provider keeps (63 bytes on
+  PostgreSQL, which would cut it and could then hide a table) is refused by `AsCte` with an
+  `IdentifierTooLongException`.
+- Every read terminal works over a named read (rows, projections, scalar, count, sum, aggregates, `GroupBy`). Writes
+  (also when only a `WhereIn` subquery reads a named read), row locks and joined reads refuse a query that reads one
+  (PostgreSQL would not lock rows read through `WITH`); write or lock by the keys it returns. A named read belongs to
+  its provider. A query with `Redact` cannot be named. An entity with a relation-loading policy reads through the
+  policy, which refuses a named read.
 - The capability is `CommonTableExpression`, Native on PostgreSQL and SQLite.
 
 ## Walk a tree: ancestors and descendants

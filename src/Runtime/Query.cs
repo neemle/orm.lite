@@ -81,6 +81,9 @@ namespace Neemle.OrmLite;
                 throw new ArgumentException(
                     $"{name} is the name the tree reads (AncestorsAsync, DescendantsAsync) give their own walk; give "
                     + "the common table expression another name.", nameof(name));
+            var bytes = System.Text.Encoding.UTF8.GetByteCount(name);
+            if (_db.Provider.Capabilities.MaxIdentifierBytes is { } limit && bytes > limit)
+                throw new IdentifierTooLongException(_db.Provider.Id, "common table expression", name, bytes, limit);
             if (_state.Footprint.Mentions(name))
                 throw new ArgumentException(
                     $"a common table expression named {name} would hide the table it reads; give it another name.",
@@ -738,7 +741,8 @@ namespace Neemle.OrmLite;
 
         private void RefuseCteWrite()
         {
-            if (_overCte || _select.Tables.Count != 0)
+            // A name anywhere in the statement, its own WITH or a WhereIn subquery's, makes it a read.
+            if (_state.Footprint.Names)
                 throw new InvalidOperationException(
                     "a query that reads a common table expression only reads; write by the keys it returns. "
                     + "Nothing was executed.");

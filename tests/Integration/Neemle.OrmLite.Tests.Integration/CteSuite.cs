@@ -1,3 +1,4 @@
+using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
 using Xunit;
@@ -240,8 +241,85 @@ public abstract class CteSuite<TDatabase>(TDatabase database) where TDatabase : 
             Assert.Throws<ArgumentException>(() => Db.Query(top).AsCte("TOP")).Message);
         Assert.Throws<InvalidOperationException>(() => query.WhereIn(b => b.Id, hiding, x => x.Id));
         Assert.Equal(new long[] { 2L, 3, 11 }, (await query.ToListAsync()).Select(b => b.Id).Order().ToArray());
-        Assert.Equal(new long[] { 2L, 11 }, (await query.WhereIn(b => b.Id, top, x => x.Id).ToListAsync())
+        // The refused definition read loose; that read did not stay on the query, so a name loose is still admitted
+        // (QA MF10: an attach checked without its probe copy would leave the read behind and refuse this).
+        var looseNamed = Model.Branches(Db).Where(b => b.Rank == 2).AsCte("loose");
+        Assert.Equal(new long[] { 2L, 11 }, (await query.WhereIn(b => b.Id, looseNamed, x => x.Id).ToListAsync())
             .Select(b => b.Id).Order().ToArray());
+    }
+
+    // QA F-QA-3 (N1): a view defined from a query with a CTE named leaves joined the CTE rows instead of the table
+    // leaves. Refused before CREATE VIEW; under a harmless name the stored view joins the real leaves.
+    [SkippableFact]
+    public async Task A_view_join_of_a_table_a_cte_name_hides_is_refused_before_create_view()
+    {
+        database.RequireAvailable();
+        var hiding = new MigrationBuilder(Db.Provider).From<Branch>()
+            .WhereIn(b => b.Rank, Model.SoftBranches(Db).AsCte("leaves"), x => x.ParentId);
+        var query = new MigrationBuilder(Db.Provider).From<Branch>()
+            .WhereIn(b => b.Rank, Model.Branches(Db).Where(b => b.Rank == 2).AsCte("rank_two"), x => x.Rank);
+
+        var error = Assert.Throws<InvalidOperationException>(() => hiding.AsView<BranchLeaf>(c => c
+            .Join<Leaf, Branch>((b, l) => l.BranchId == b.Id).Column(v => v.Id, b => b.Id)
+            .Column<Leaf>(v => v.LeafId, l => l.Id)));
+        var view = query.AsView<BranchLeaf>(c => c.Join<Leaf, Branch>((b, l) => l.BranchId == b.Id)
+            .Column(v => v.Id, b => b.Id).Column<Leaf>(v => v.LeafId, l => l.Id));
+
+        Assert.Contains("the common table expression leaves has the name of the table leaves", error.Message);
+        await MigrationRunner.ApplyAsync(Db.DataSource, Db.Provider, [new CreateView(view.View, view.Query)]);
+        try
+        {
+            Assert.Equal(new long[] { 1L, 3 }, (await new Query<BranchLeaf>(Db, r => new BranchLeaf(0, 0))
+                .ProjectAsync([v => v.LeafId], r => Convert.ToInt64(r.GetValue(0)))).Order().ToArray());
+        }
+        finally
+        {
+            await database.ExecuteAsync("DROP VIEW branch_leaf");
+        }
+    }
+
+    // QA F-QA-4 (N9, N9b): PostgreSQL cuts a name to 63 bytes, so a longer one could hide a table or collide with a
+    // second definition (42712). AsCte refuses it there; SQLite keeps whole names and reads it.
+    [SkippableFact]
+    public async Task A_name_longer_than_the_provider_keeps_is_refused()
+    {
+        database.RequireAvailable();
+        var kept = new string('n', 63);
+        var longer = new string('n', 64);
+
+        Assert.Equal(new long[] { 2L, 11 }, Ids(await Model.Branches(Db)
+            .WhereIn(b => b.Id, Model.Branches(Db).Where(b => b.Rank == 2).AsCte(kept), x => x.Id)
+            .OrderBy(b => b.Id).ToListAsync()));
+        if (Db.Provider.Capabilities.MaxIdentifierBytes is { } limit)
+        {
+            var error = Assert.Throws<IdentifierTooLongException>(() => Model.Branches(Db).AsCte(longer));
+            Assert.Equal((64, limit), (error.Bytes, error.Limit));
+        }
+        else
+        {
+            Assert.Equal(new long[] { 2L, 11 }, Ids(await Model.Branches(Db)
+                .WhereIn(b => b.Id, Model.Branches(Db).Where(b => b.Rank == 2).AsCte(longer), x => x.Id)
+                .OrderBy(b => b.Id).ToListAsync()));
+        }
+    }
+
+    // QA N2, N2b: a write whose WhereIn subquery reads a CTE ran; the documented rule refuses it, and nothing changes.
+    [SkippableFact]
+    public async Task A_write_whose_subquery_reads_a_cte_is_refused_and_changes_nothing()
+    {
+        database.RequireAvailable();
+        var hot = Model.Branches(Db).Where(b => b.Rank == 2).AsCte("rank_two");
+        Query<Leaf> Nested() => Model.Leaves(Db)
+            .WhereIn(l => l.BranchId, (Query<Branch> s) => s.WhereIn(b => b.Id, hot, x => x.Id), b => b.Id);
+
+        Assert.Contains("only reads",
+            (await Assert.ThrowsAsync<InvalidOperationException>(() => Nested().DeleteAsync())).Message);
+        Assert.Contains("only reads", (await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Nested().Set(l => l.Label, "gone").UpdateAsync())).Message);
+
+        Assert.Equal(Model.Leaves3.Length, await Model.Leaves(Db).CountAsync());
+        Assert.Empty(await Model.Leaves(Db).Where(l => l.Label == "gone").ToListAsync());
+        Assert.Equal(new long[] { 1L, 3 }, (await Nested().ToListAsync()).Select(l => l.Id).Order().ToArray());
     }
 
     [SkippableFact]

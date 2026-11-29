@@ -38,6 +38,7 @@ public sealed class ViewColumns<TSource, TView>
     {
         ArgumentNullException.ThrowIfNull(on);
         var meta = OrmMeta.Get(typeof(TJoined));
+        _query.State.Footprint.Check(meta.Table);
         var mark = _query.State.AliasMark;
         var alias = _query.State.NextAlias();
         var scope = _query.State.Scope;
