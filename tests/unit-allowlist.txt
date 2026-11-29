@@ -8,3 +8,10 @@ Neemle.OrmLite.Tests.Unit.SingleTable.FamilyCollectionTargetReviewTests.A_collec
 # orchestrator decided the contract against them; the routing record is on ORML-122.
 Neemle.OrmLite.Tests.Unit.Embedded.EmbeddedNullContractReviewTests.All_null_leaves_read_as_null	HELD: R2-6 contract decision
 Neemle.OrmLite.Tests.Unit.Embedded.EmbeddedNullContractReviewTests.A_null_container_writes_null_leaves	HELD: R2-6 contract decision
+# SingleTable/HiddenKeyFieldReviewTests.cs, CalculatedDiscriminatorCollisionReviewTests.cs and
+# HiddenCalculatedPropertyReviewTests.cs: §803 reviewer tests HELD per §803.8 (ORML-123 fresh FULL r2, R2-1..R2-3),
+# routing record a762322b on ORML-123. ORML-241, ORML-242 and ORML-243 owe the redesign; remove each line with its
+# test's Skip when its item lands.
+Neemle.OrmLite.Tests.Unit.SingleTable.HiddenKeyFieldReviewTests.A_field_cannot_redirect_the_inherited_key_mapping	HELD for ORML-241
+Neemle.OrmLite.Tests.Unit.SingleTable.CalculatedDiscriminatorCollisionReviewTests.A_calculated_alias_cannot_be_the_discriminator_column	HELD for ORML-242
+Neemle.OrmLite.Tests.Unit.SingleTable.HiddenCalculatedPropertyReviewTests.A_variant_cannot_replace_a_root_calculation_by_name	HELD for ORML-243

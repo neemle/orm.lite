@@ -19,3 +19,5 @@ Neemle.OrmLite.Tests.Unit.ExternalMapping.ClassAttributeConflictReviewTests	§80
 Neemle.OrmLite.Tests.Unit.SingleTable.ExcludedOverrideReviewTests	§803 reviewer test: a variant override marked [NotAColumn] over a root column is ORMLITE055 (ORML-123 R1-1)
 Neemle.OrmLite.Tests.Unit.Embedded.ReferencedConstructorReviewTests	§803 reviewer test: an embedded class constructor the consumer cannot reach is ORMLITE050 (ORML-122 R1-3)
 Neemle.OrmLite.Tests.Unit.SingleTable.VariantCalculatedReviewTests	§803 reviewer test: a calculated field of a variant's own is ORMLITE055 (ORML-123 R1-2)
+Neemle.OrmLite.Tests.Unit.Embedded.AccessibleConstructorOverloadReviewTests	§803 reviewer test: an inaccessible parameterless constructor does not hide an accessible optional-parameter one (ORML-122 R2-6)
+Neemle.OrmLite.Tests.Unit.ExternalMapping.MarkerNamespaceShadowReviewTests	§803 reviewer test: a marker class named Neemle still compiles its repository references (ORML-125 R2-5)
