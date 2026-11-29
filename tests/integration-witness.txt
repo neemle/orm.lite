@@ -25,3 +25,4 @@ Neemle.OrmLite.Tests.Integration.WriteModel.PostgresKeyDeclarationEveryPathTests
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresClockKeyRefusalTests	ORML-265 WithNow on the generated key writes nothing on PostgreSQL
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresDefaultValuesInsertTests	ORML-266 several rows naming no column, or an upsert of one, are refused and write nothing on PostgreSQL
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresIdentityOptionTests	ORML-255 a non-baseline identity sequence option is identity-policy on PostgreSQL
+Neemle.OrmLite.Tests.Integration.Maintenance.CheckpointCallerBlockingTests	section 803 FULL round 1 P2 reviewer test, admitted: a busy checkpoint returns its task before waiting (ORML-137)
