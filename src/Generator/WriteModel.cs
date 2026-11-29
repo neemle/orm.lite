@@ -106,18 +106,26 @@ internal static class WriteModel
             : null;
     }
 
-    // ORML-120/121: a mark on a property that is not a column (excluded with [NotAColumn], or not mappable) would vanish.
+    // ORML-120/121: a mark on a property that is not a column (excluded with [NotAColumn], not mappable, or an indexer,
+    // fresh §803 pass 2 R2-F1) would vanish.
     private static string? Unmapped(Entity e, EquatableArray<string> marks) =>
         marks.FirstOrDefault(m => e.Props.All(p => p.Name != m)) is { } name
-            ? "'" + name + "' is not a mapped column (it is excluded, for example with [NotAColumn]), so it is never written"
+            ? "'" + name + (name == WellKnownMemberNames.Indexer
+                ? "' is an indexer, not a mapped column"
+                : "' is not a mapped column (it is excluded, for example with [NotAColumn])") + ", so it is never written"
             : null;
 
-    // ORML-119: the only key is part 1 at most; a higher Order means a part of a composite key is missing.
-    private static string? LoneOrderIssue(Entity e) =>
-        !e.IsView && Keys(e) is [{ KeyOrder: > 1 } lone]
-            ? "'" + lone.Name + "' is the only key and has [Key(Order = " + lone.KeyOrder + ")], so the other parts are "
-                + "missing; number every part from 1, or leave the Order out of a single key"
-            : null;
+    /// <summary>
+    /// ORML-119: the only key is part 1 at most; a higher Order means a part of a composite key is missing. Such an entity
+    /// is ORMLITE040 and gets no keyed get, update or delete (fresh §803 pass 2 R2-F3).
+    /// </summary>
+    internal static bool LoneOrder(Entity e) => !e.IsView && Keys(e) is [{ KeyOrder: > 1 }];
+
+    private static string? LoneOrderIssue(Entity e) => LoneOrder(e) ? LoneOrderReason(Keys(e)[0]) : null;
+
+    private static string LoneOrderReason(Prop lone) =>
+        "'" + lone.Name + "' is the only key and has [Key(Order = " + lone.KeyOrder + ")], so the other parts are "
+            + "missing; number every part from 1, or leave the Order out of a single key";
 
     /// <summary>The descriptor calls of the write shape, after the columns.</summary>
     internal static CsExpression Describe(CsExpression d, Entity e)

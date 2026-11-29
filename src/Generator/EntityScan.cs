@@ -56,11 +56,20 @@ internal sealed class EntityScan
     /// <summary>The properties marked [DatabaseGenerated] (ORML-120), mapped or not.</summary>
     public List<string> GeneratedMarks { get; } = new();
 
-    /// <summary>Sorts one property into the list that it belongs to, or leaves it out.</summary>
-    public void Visit(IPropertySymbol m)
+    /// <summary>
+    /// Keeps the write marks of a property, mapped or not. An indexer only goes through here (it is never a column),
+    /// so a mark on it reaches WriteModel and is refused instead of vanishing (fresh §803 pass 2, R2-F1).
+    /// </summary>
+    public void Mark(IPropertySymbol m)
     {
         if (HasAttr(m, "Neemle.OrmLite.VersionAttribute")) VersionMarks.Add(m.Name);
         if (HasAttr(m, "Neemle.OrmLite.DatabaseGeneratedAttribute")) GeneratedMarks.Add(m.Name);
+    }
+
+    /// <summary>Sorts one property into the list that it belongs to, or leaves it out.</summary>
+    public void Visit(IPropertySymbol m)
+    {
+        Mark(m);
         if (OneToOneReader.Explicit(m)) { OneToOneReader.Visit(this, m); return; }
         if (HasAttr(m, "Neemle.OrmLite.CalculatedLowerAttribute")) { Calculated.Add(m); return; }
         if (!AccessRules.IsMappable(m)) { Found.Exclude(m, KeyLoss.ReasonOf(m), true); return; }

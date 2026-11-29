@@ -121,4 +121,8 @@ internal static class SymbolFacts
                 if (!p.IsIndexer && SymbolEqualityComparer.Default.Equals(winners[p.Name], p)) ordered.Add(p);
         return ordered;
     }
+
+    /// <summary>The indexers of the type and its base classes: never columns, but a write mark on one is refused.</summary>
+    internal static IEnumerable<IPropertySymbol> IndexersOf(INamedTypeSymbol s) =>
+        ChainOf(s).SelectMany(t => t.GetMembers().OfType<IPropertySymbol>()).Where(p => p.IsIndexer);
 }

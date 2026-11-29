@@ -67,7 +67,8 @@ public sealed class OrmGenerator : IIncrementalGenerator
 
     internal static Prop? FirstKey(Entity e) => e.Props.FirstOrDefault(p => p.IsKey);
 
-    internal static bool KeyedApiWithheld(Entity e) => Refused(e) || !e.LostKeys.IsDefaultOrEmpty;
+    internal static bool KeyedApiWithheld(Entity e) =>
+        Refused(e) || !e.LostKeys.IsDefaultOrEmpty || WriteModel.LoneOrder(e);
 
     private static void RegisterOutputs(
         IncrementalGeneratorInitializationContext context,
