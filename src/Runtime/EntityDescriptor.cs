@@ -218,18 +218,34 @@ public sealed class EntityDescriptor
     /// </summary>
     public EntityDescriptor CompositeKey(params string[] properties)
     {
-        _compositeKey = properties;
+        ArgumentNullException.ThrowIfNull(properties);
+        _compositeKey = properties.ToArray();
         _keyColumns = null;
         return this;
     }
 
     /// <summary>
     /// The key columns in key order: the declared composite order, else the key flags in column order. Empty when the
-    /// entity has no key. Built once per declaration.
+    /// entity has no key. Built once per declaration; a composite order that does not name every key property exactly
+    /// once throws <see cref="InvalidOperationException"/>, so no keyed statement matches a subset of the key.
     /// </summary>
     public IReadOnlyList<ColumnDescriptor> KeyColumns => _keyColumns ??= _compositeKey is { } order
-        ? order.Select(p => _columns.First(c => c.Property == p)).ToArray()
+        ? CompositeColumns(order)
         : _columns.Where(c => c.Key).ToArray();
+
+    // ORML-253 (fresh §803 pass 3 P3-F1): every declared name resolves to a column, no name repeats, and the names are
+    // exactly the key-flagged properties; anything else would let an update or delete match on part of the key.
+    private ColumnDescriptor[] CompositeColumns(string[] order)
+    {
+        var keys = _columns.Where(c => c.Key).Select(c => c.Property).ToArray();
+        var columns = order.Select(p => _columns.FirstOrDefault(c => c.Property == p)).ToArray();
+        if (columns.Any(c => c is null) || order.Distinct(StringComparer.Ordinal).Count() != order.Length
+            || !keys.ToHashSet(StringComparer.Ordinal).SetEquals(order))
+            throw new InvalidOperationException(ClrType + " declares the composite key (" + string.Join(", ", order)
+                + ") over the key properties (" + string.Join(", ", keys) + "); a composite key names every key "
+                + "property exactly once.");
+        return columns!;
+    }
 
     /// <summary>True when the key flags were declared as one ordered composite key.</summary>
     public bool IsCompositeKey => _compositeKey is not null;

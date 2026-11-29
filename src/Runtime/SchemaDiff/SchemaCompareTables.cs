@@ -46,7 +46,22 @@ internal static class SchemaCompareTables
         foreach (var extra in actual.Columns.Where(c => desired.Columns.All(d => d.Column != c.Name)))
             state.Change(SchemaDiffChangeKind.DropColumn, new(desired.Name, extra.Name),
                 SchemaDiffImpact.Destructive, "absent-from-target");
-        if (desired.KeyGenerated) IdentityRange(state, desired, actual);
+        if (!desired.KeyGenerated) return;
+        IdentityRange(state, desired, actual);
+        IdentityPolicy(state, desired, actual);
+    }
+
+    // ORML-255 (fresh §803 pass 3 P3-F3): PostgreSQL's observer stamps an identity whose generation mode or sequence
+    // options are not the baseline's under the identity-policy name. Such an identity numbers rows differently from the
+    // one the target describes (GENERATED ALWAYS refuses an explicit key, CYCLE hands keys out again), so it is reviewed
+    // by hand.
+    private static void IdentityPolicy(SchemaCompareState state, SchemaDesiredTable desired, SchemaObservedTable actual)
+    {
+        var stamps = actual.Facts.DependentObjects.GetKnown();
+        if (stamps.Any(s => s.Name.StartsWith("identity-policy:", StringComparison.Ordinal)))
+            state.Change(SchemaDiffChangeKind.KeyOrConstraintChange,
+                new(desired.Name, desired.Columns.Single(c => c.Key).Column), SchemaDiffImpact.CompatibilityRisk,
+                "identity-policy");
     }
 
     // ORML-120: SQLite stores an int and a long identity alike, as an AUTOINCREMENT integer; only the CHECK of an int key

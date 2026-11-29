@@ -23,6 +23,22 @@ internal static class SymbolFacts
     internal static bool SeveralKeys(INamedTypeSymbol t) =>
         PropertiesOf(t).Count(p => HasAttr(p, "Neemle.OrmLite.KeyAttribute")) > 1;
 
+    internal const string VersionAttribute = "Neemle.OrmLite.VersionAttribute";
+
+    internal const string DatabaseGeneratedAttribute = "Neemle.OrmLite.DatabaseGeneratedAttribute";
+
+    /// <summary>
+    /// ORML-254 (fresh §803 pass 3 P3-F2): whether a [Version] or [DatabaseGenerated] mark is in effect on the property:
+    /// declared on it or on any property it overrides. Both attributes are inherited, so an override that does not
+    /// repeat the mark keeps it; Roslyn's GetAttributes reads only the declaration itself.
+    /// </summary>
+    internal static bool HasWriteMark(IPropertySymbol property, string mark)
+    {
+        for (var p = property; p is not null; p = p.OverriddenProperty)
+            if (HasAttr(p, mark)) return true;
+        return false;
+    }
+
     internal static AttributeData? FirstAttr(ISymbol s, string name) =>
         s.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == name);
 

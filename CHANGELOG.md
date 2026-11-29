@@ -17,12 +17,18 @@ are listed here. The three packages always carry one version.
 
 - Composite keys: two to four `[Key(Order = n)]` properties form one key; the generated `GetAsync`, `UpdateAsync`
   and `DeleteAsync` take every part (update and delete return the affected row count) and the baseline creates one
-  ordered `PRIMARY KEY`. A composite key in a relation, foreign key or graph is refused (`ORMLITE026`, `UnsupportedKey`);
+  ordered `PRIMARY KEY`. `EntityDescriptor.CompositeKey(...)` must name every key property exactly once: any other
+  list (an unknown, missing or repeated name) throws `InvalidOperationException` before a keyed statement is built. A composite key in a relation, foreign key or graph is refused (`ORMLITE026`, `UnsupportedKey`);
   an invalid declaration is `ORMLITE040`, and such an entity (a single key numbered above 1 included) gets no keyed
   get, update or delete.
 - Database-generated keys: `[Key, DatabaseGenerated]` on an int or long key; the insert uses `RETURNING` and sets the
   key on the entity (PostgreSQL identity, SQLite `INTEGER PRIMARY KEY AUTOINCREMENT`, an int key held to the int
-  range); an insert that returns no row throws; otherwise `ORMLITE041` (a mark on an indexer included).
+  range); an insert that returns no row throws; otherwise `ORMLITE041` (a mark on an indexer included). For such an
+  entity, a `Query().InsertManyAsync` or `Query().UpsertAsync` row that names the key, and a `Query().Set` (or
+  `UpsertSet`) assignment to it, throw `ArgumentException` before any SQL on both providers; a row that leaves the key
+  out is numbered by the database. Schema diff reports a PostgreSQL identity whose generation mode or sequence options
+  are not the baseline's (`GENERATED ALWAYS`, `CYCLE`, another bound, start, increment or cache) as `identity-policy`,
+  which needs a manual review. An override of a `[DatabaseGenerated]` or `[Version]` property keeps the mark.
 - Row versions: `[Version]` on a long; the generated update and delete match it and throw
   `OptimisticConcurrencyException` when no row matched, and so does the row-form `OrmExec.UpdateAsync`, while
   `OrmExec.DeleteAsync` by a key alone refuses a versioned descriptor; a version at `long.MaxValue` is refused before
