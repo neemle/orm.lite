@@ -52,6 +52,43 @@ public sealed class MaterializedViewTests
         Assert.Equal("0", await scratch.ScalarAsync("SELECT count(*) FROM pg_class WHERE relname IN ('mv_snapshot', 'mv_plain')"));
     }
 
+    [SkippableFact(DisplayName = "PostgreSQL: the diagnostics sink reports the refresh as a Ddl statement, as the provider builds it (QA F3)")]
+    public async Task Postgres_refresh_is_reported_as_ddl()
+    {
+        await using var scratch = await Scratch.OpenAsync("postgres");
+        await MigrationRunner.ApplyAsync(scratch.Db.DataSource, scratch.Db.Provider, OrmSchema.Of("mvit", MvSourceOrm.Descriptor).Baseline());
+        await MigrationRunner.ApplyAsync(scratch.Db.DataSource, scratch.Db.Provider,
+            new MigrationBuilder(scratch.Db.Provider).CreateView(Snapshot(scratch.Db)).Nodes);
+        var sink = new RecordingSink();
+        var options = new OrmLiteOptions { Provider = "postgres", ConnectionString = scratch.PostgresConnection };
+        options.Diagnostics.Sink = sink;
+        options.Diagnostics.StatementLevel = OrmLogLevel.Debug;
+        await using var observed = await OrmLite.OpenAsync(options);
+
+        await observed.RefreshMaterializedViewAsync<MvSnapshot>();
+
+        var refresh = Assert.Single(sink.Statements, s => s.Text.StartsWith("REFRESH MATERIALIZED VIEW", StringComparison.Ordinal));
+        Assert.Equal(StatementKind.Ddl, refresh.Kind);
+        Assert.Null(refresh.Error);
+    }
+
+    private sealed class RecordingSink : IOrmDiagnosticsSink
+    {
+        private readonly List<StatementEvent> _statements = [];
+
+        public IReadOnlyList<StatementEvent> Statements
+        {
+            get { lock (_statements) return _statements.ToArray(); }
+        }
+
+        public void OnStatement(StatementEvent statement)
+        {
+            lock (_statements) _statements.Add(statement);
+        }
+
+        public void OnTransaction(TransactionEvent transaction) { }
+    }
+
     [SkippableFact(DisplayName = "PostgreSQL: the derived Down drops the materialized view, and a refresh of a missing one is the server's error")]
     public async Task Postgres_down_and_driver_error()
     {

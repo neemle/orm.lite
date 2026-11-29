@@ -12,7 +12,7 @@ public static class MaterializedViews
             throw new InvalidOperationException(
                 "'" + table + "' is not a materialized view; declare it [View(..., Materialized = true)].");
         var statement = db.Provider.RefreshMaterializedView(table);
-        using var cmd = db.DataSource.CreateCommand(statement.Text);
+        using var cmd = StatementCommand.Create(db.DataSource, null, null, statement);
         await cmd.ExecuteNonQueryAsync(ct);
     }
 }
