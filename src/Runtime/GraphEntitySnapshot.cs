@@ -11,6 +11,7 @@ internal sealed class GraphEntitySnapshot
         Columns = binding.Descriptor.Columns.ToArray();
         Calculated = binding.Descriptor.Calculated.ToArray();
         SoftColumn = binding.Descriptor.SoftColumn;
+        Kind = SingleTable.Filter(binding.Descriptor);
         Navigations = binding.Navigations.ToArray();
     }
 
@@ -19,6 +20,7 @@ internal sealed class GraphEntitySnapshot
     internal ColumnDescriptor[] Columns { get; }
     internal CalculatedDescriptor[] Calculated { get; }
     internal string? SoftColumn { get; }
+    internal Node? Kind { get; }
     internal IGraphNavigationBinding[] Navigations { get; }
 
     internal NodeList Projection(IReadOnlyDictionary<string, Node> masks)

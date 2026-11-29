@@ -112,8 +112,8 @@ internal static class SingleTableReader
     }
 
     /// <summary>
-    /// The variant with each property the root declares mapped to the root's column (an override of an abstract or
-    /// virtual root property carries no attribute of its own, yet it is the same column), and each collection the root
+    /// The variant with each property the root declares mapped to the root's column and key (an override of an abstract
+    /// or virtual root property carries no attribute of its own, yet it is the same column), and each collection the root
     /// declares keyed as the root's (its default inverse key is named after the root, not the variant).
     /// </summary>
     private static Variant Inheriting(Root root, Variant v) => v with
@@ -121,7 +121,7 @@ internal static class SingleTableReader
         Entity = v.Entity with
         {
             Props = v.Entity.Props.Select(p => root.Entity.Props.FirstOrDefault(r => r.Name == p.Name) is { } r
-                ? p with { Column = r.Column } : p).ToImmutableArray(),
+                ? p with { Column = r.Column, IsKey = r.IsKey } : p).ToImmutableArray(),
             Collections = v.Entity.Collections.Select(c => root.Entity.Collections.FirstOrDefault(r => r.Nav == c.Nav)
                 is { } r ? c with { InverseFk = r.InverseFk } : c).ToImmutableArray(),
         },
@@ -181,9 +181,10 @@ internal static class SingleTableReader
         foreach (var v in members.Where(v => v.Entity.ManyToMany.Any(m => root.Entity.ManyToMany.All(r => r.Nav != m.Nav))))
             yield return Unsupported(v.Entity, "declares a [ManyToMany] of its own. A variant has no table of its own, "
                 + "so the link table would never be created: declare the many-to-many on the root");
-        foreach (var v in members.Where(v => v.Entity.Props.Any(p => p.IsKey && root.Entity.Props.All(r => r.Name != p.Name))))
-            yield return Unsupported(v.Entity, "declares a key of its own. The root's key is the key of every row of "
-                + "the family: remove the variant's [Key]");
+        foreach (var v in members)
+            foreach (var key in v.Entity.Props.Where(p => p.IsKey && root.Entity.Props.All(r => r.Name != p.Name)))
+                yield return Unsupported(v.Entity, "has a key of its own, '" + key.Name + "'. The root's key is the key "
+                    + "of every row of the family: drop the [Key], or rename the property if the name Id makes it a key");
         foreach (var v in members.Where(v => v.OwnIndex))
             yield return Unsupported(v.Entity, "declares an [Index] of its own. A variant has no table of its own, so "
                 + "the index would never be created: declare it on the root");

@@ -90,6 +90,14 @@ internal static class ExternalMappingReader
         }
         foreach (var twice in columns.GroupBy(c => c.Property).Where(g => g.Count() > 1))
             yield return Issue(at, "'" + model.Name + "." + twice.Key + "' has more than one [ExternalColumn]");
+        foreach (var property in properties)
+            foreach (var attribute in property.GetAttributes()
+                         .Where(a => (a.AttributeClass + "").StartsWith("Neemle.OrmLite.", StringComparison.Ordinal)))
+                yield return Issue(at, "'" + model.Name + "." + property.Name + "' carries ["
+                    + attribute.AttributeClass!.Name.Replace("Attribute", "") + "], an ORM attribute, at "
+                    + Where(LocationOf(property)) + "; a model mapped by [ExternalMapping] "
+                    + "is mapped there alone, so remove the attribute and map the property with [ExternalColumn] or "
+                    + "leave it out");
     }
 
     internal static Composed Compose(ImmutableArray<Mapping> all)

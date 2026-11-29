@@ -11,3 +11,7 @@ Neemle.OrmLite.Tests.Unit.ExternalMapping.ExternalMappingGeneratorTests	the mark
 Neemle.OrmLite.Tests.Unit.Mapping.DeclarationAttributeTests	the mapping attributes are declarations only (ORML-122, ORML-123, ORML-125)
 Neemle.OrmLite.Tests.Unit.SingleTable.SingleTableGeneratorTests	the generator maps a closed family to one table and refuses what it does not support (ORML-123)
 Neemle.OrmLite.Tests.Unit.SingleTable.SingleTableStatementTests	a variant statement carries its discriminator filter (ORML-123)
+Neemle.OrmLite.Tests.Unit.SingleTable.FamilyReadPathTests	graph requests to a family are planned and a family is no typed join source (ORML-123)
+Neemle.OrmLite.Tests.Unit.SingleTable.OverriddenKeyReviewTests	§803 reviewer test: an overridden root key stays the variant key (ORML-123 R2-3)
+Neemle.OrmLite.Tests.Unit.ExternalMapping.ConflictingPropertyAttributeReviewTests	§803 reviewer test: an ORM attribute on an externally mapped model property is ORMLITE053 (ORML-125 R2-5)
+Neemle.OrmLite.Tests.Unit.Embedded.RequiredEmbeddedFieldReviewTests	§803 reviewer test: a required member of an embedded class is ORMLITE050 (ORML-122 R2-7)

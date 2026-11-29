@@ -17,6 +17,8 @@ are listed here. The three packages always carry one version.
   (`ORMLITE055`).
 - `[ExternalMapping(typeof(Model), table)]` with `[ExternalColumn]` on a static partial class maps a model that carries
   no ORM attribute; the generator fills that class with the model's repository.
+- A variant's upsert and bulk insert write its discriminator and never update a sibling's row; `WhereExists` and graph
+  references to a variant read only its rows. A family is not a typed join source.
 - Generator errors `ORMLITE050` to `ORMLITE055` name what a mapping cannot do.
 
 ### Typed joins

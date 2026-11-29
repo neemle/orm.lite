@@ -84,6 +84,27 @@ public sealed class FamilyRelationTests
                 var holder = (await HolderOrm.GetAsync(db, Id(50)))!;
                 await HolderOrm.LoadOwnerAsync(db, conn, holder);
                 await HolderOrm.LoadBeeAsync(db, conn, holder);
+                var existsBee = await HolderOrm.Query(db).WhereExists<B>((h, x) => x.Id == h.BId).CountAsync();
+                var existsOwner = await HolderOrm.Query(db).WhereExists<B>((h, x) => x.Id == h.RId).CountAsync();
+                await KidOrm.Query(db).InsertManyAsync(
+                    [new Row<Kid>().With(k => k.Id, Id(23)).With(k => k.RId, Id(98)).With(k => k.BeeId, Id(98))]);
+                await KidOrm.Query(db).UpsertAsync(
+                    new Row<Kid>().With(k => k.Id, Id(23)).With(k => k.RId, Id(97)).With(k => k.BeeId, Id(98)),
+                    [k => k.Id], OnConflict.DoUpdate, [UpsertSet<Kid>.Inserted(k => k.RId)]);
+                string rootRows;
+                try
+                {
+                    await ROrm.Query(db).InsertManyAsync([new Row<R>().With(r => r.Id, Id(70))]);
+                    rootRows = "written";
+                }
+                catch (InvalidOperationException e) { rootRows = e.Message.Split(',')[0]; }
+                string join;
+                try
+                {
+                    _ = AOrm.Query(db).AsJoinSource("a");
+                    join = "joined";
+                }
+                catch (JoinReadException e) { join = e.Error.ToString(); }
                 return
                 [
                     "a: parent " + a.Parent?.N + ", other " + a.Other?.N + ", kids " + a.Kids.Count,
@@ -92,6 +113,9 @@ public sealed class FamilyRelationTests
                     "a via root: kids " + viaRoot.Kids.Count + ", tags " + string.Join(",", viaRoot.Tags.Select(t => t.L)),
                     "holder: owner " + holder.Owner?.GetType().Name + " " + (holder.Owner as B)?.Y + ", bee at an A row "
                         + (holder.Bee is null ? "null" : holder.Bee.GetType().Name),
+                    "exists b: by bee " + existsBee + ", by owner " + existsOwner,
+                    "plain upsert: " + ((await KidOrm.GetAsync(db, Id(23)))!.RId == Id(97)),
+                    "root rows: " + rootRows + ", join: " + join,
                 ];
             }
         }
@@ -113,6 +137,9 @@ public sealed class FamilyRelationTests
                 "b: own bees True, root kids 0",
                 "a via root: kids 2, tags tag",
                 "holder: owner B 7, bee at an A row null",
+                "exists b: by bee 0, by owner 1",
+                "plain upsert: True",
+                "root rows: m2_rel_family is the table of a single-table family, join: UnsupportedSource",
             ],
             lines);
     }

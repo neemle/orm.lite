@@ -77,6 +77,8 @@ internal static class GraphPlanner
         node.MayBePartial = masks.Count != 0;
         node.Shape = new Select(target.Projection(masks), new TableRef(target.Table),
             target.SoftColumn is null ? null : new Where([new IsNull(new ColumnRef(target.SoftColumn))]));
+        // A variant reads only rows of its kind. A family takes no soft delete (ORMLITE055), so there is no WHERE yet.
+        if (target.Kind is { } kind) node.Shape = node.Shape with { Where = new Where([kind]) };
         node.ReservedParameters = StatementCompiler.Compile(node.Shape, plan.Query.Database.Provider,
             StatementKind.Read, target.Table).Parameters.Count;
         if (node.ReservedParameters >= plan.Query.Database.Provider.MaxBindParameters)

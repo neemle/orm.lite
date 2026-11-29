@@ -91,6 +91,25 @@ public sealed class ExternalMappingGeneratorTests
             | (isPublic ? System.Reflection.BindingFlags.Public : System.Reflection.BindingFlags.NonPublic))
         .Select(m => m.Name).Order(StringComparer.Ordinal).ToArray();
 
+    [Fact(DisplayName = "an attribute that is not an ORM attribute on a model property leaves the mapping as it is")]
+    public void Other_attributes_are_ignored()
+    {
+        var run = MappingGenerator.Run(
+            "public class M { [System.ComponentModel.Description(\"d\")] public Guid Id { get; set; } } [ExternalMapping(typeof(M), \"m\")] [ExternalColumn(nameof(M.Id), \"id\", Key = true)] public static partial class MMap { }");
+
+        run.Load();
+        Assert.Empty(run.Diagnostics);
+    }
+
+    [Fact(DisplayName = "an ORM attribute on a model property names the property and both places")]
+    public void Orm_attributes_on_members_name_the_property()
+    {
+        var run = MappingGenerator.Run(
+            "public class M { public Guid Id { get; set; } [NotAColumn] public string N { get; set; } = \"\"; } [ExternalMapping(typeof(M), \"m\")] [ExternalColumn(nameof(M.Id), \"id\", Key = true)] public static partial class MMap { }");
+
+        Assert.Contains("'M.N' carries [NotAColumn], an ORM attribute, at (", run.Single("ORMLITE053").GetMessage());
+    }
+
     [Fact(DisplayName = "the generated Map reads the renamed columns and leaves an unmapped property at its default")]
     public void Map_reads_the_renamed_columns()
     {

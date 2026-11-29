@@ -49,15 +49,15 @@ namespace Neemle.OrmLite;
             _setClauses = new SetClauses(_state.Quote);
             _set = new SetTerms(_state, _translator, _setClauses);
             _json = new JsonClauses(_state, _translator, _setClauses);
-            _writes = new WriteStatements(_state, _softDelete);
+            var descriptor = OrmMeta.ReadDescriptor(typeof(T));
+            _writes = new WriteStatements(_state, _softDelete, SingleTable.Kind(descriptor));
             _compiler = new WriteCompiler(_state, _select, _softDelete, OrmMeta.IsView(typeof(T)));
             _rows = new RowWrites<T>(_translator, _writes);
             _locks = new RowLockClauses(_state, _select);
             _aggregates = new AggregateClauses(_state, _translator);
             // A variant's own value is a declared constant, written as a literal: a parameter bound here would take
             // slot 0 before a WhereIn sets this query's parameter base. WhereNode adds it to every rendered WHERE.
-            if (OrmMeta.ReadDescriptor(typeof(T)) is { DiscriminatorValue: { } kind } variant)
-                _variant = new Compare(CompareOp.Equal, new ColumnRef(variant.DiscriminatorColumn!), new StringLit(kind));
+            _variant = SingleTable.Filter(descriptor);
         }
 
         public Query<T> IncludingDeleted()

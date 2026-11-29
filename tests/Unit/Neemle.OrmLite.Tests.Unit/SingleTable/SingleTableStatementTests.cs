@@ -17,6 +17,13 @@ public sealed class SingleTableStatementTests
         public int Radius { get; set; }
     }
 
+    public sealed class Dot
+    {
+        public Guid Id { get; set; }
+
+        public int Size { get; set; }
+    }
+
     private static readonly EntityDescriptor Root = EntityDescriptor.Of("Shape", "shapes", true)
         .Property("Id", "id", ColumnType.Uuid, false, true)
         .Property("Radius", "radius", ColumnType.Int32, true, false)
@@ -31,6 +38,9 @@ public sealed class SingleTableStatementTests
     {
         OrmMeta.Register<Shape>(Root);
         OrmMeta.Register<Circle>(CircleOnly);
+        OrmMeta.Register<Dot>(EntityDescriptor.Of("Dot", "dots", true)
+            .Property("Id", "id", ColumnType.Uuid, false, true)
+            .Property("Size", "size", ColumnType.Int32, false, false));
     }
 
     private static string Sql(Node tree) => StatementCompiler.Compile(tree, PostgresProvider.Instance, StatementKind.Write).Text;
@@ -92,6 +102,62 @@ public sealed class SingleTableStatementTests
             + "AND \"radius\" > @p1)",
             statement.Text);
         Assert.Equal([Guid.Empty, (object)4], statement.Parameters.Select(p => p.Value));
+    }
+
+    [Fact(DisplayName = "a variant's upsert writes its kind and updates only a conflicting row of that kind")]
+    public void Variant_upserts_keep_to_their_kind()
+    {
+        var circles = new Query<Circle>(ClosedDataSource.Context(), _ => new Circle());
+
+        var (sql, parameters) = circles.RenderUpsert(
+            new Row<Circle>().With(c => c.Id, Guid.Empty).With(c => c.Radius, 3), [c => c.Id], OnConflict.DoUpdate,
+            [UpsertSet<Circle>.Inserted(c => c.Radius)]);
+
+        Assert.Equal(
+            "INSERT INTO \"shapes\" (\"id\", \"radius\", \"kind\") VALUES (@p0, @p1, @p2) ON CONFLICT (\"id\") DO UPDATE "
+            + "SET \"radius\" = @p3 WHERE \"shapes\".\"kind\" = 'circle'",
+            sql);
+        Assert.Equal([Guid.Empty, (object)3, "circle", 3], parameters);
+    }
+
+    [Fact(DisplayName = "a variant's bulk insert writes its kind on every row; the root's refuses, as its rows name no variant")]
+    public void Bulk_inserts_carry_the_kind()
+    {
+        var db = ClosedDataSource.Context();
+
+        var (sql, parameters) = new Query<Circle>(db, _ => new Circle()).RenderInsertMany(
+            [new Row<Circle>().With(c => c.Id, Guid.Empty).With(c => c.Radius, 1)]);
+        var root = Assert.Throws<InvalidOperationException>(() => new Query<Shape>(db, _ => new Circle())
+            .RenderInsertMany([new Row<Shape>().With(s => s.Id, Guid.Empty)]));
+
+        Assert.Equal("INSERT INTO \"shapes\" (\"id\", \"radius\", \"kind\") VALUES (@p0, @p1, @p2)", sql);
+        Assert.Equal([Guid.Empty, (object)1, "circle"], parameters);
+        Assert.StartsWith("shapes is the table of a single-table family, and a bulk insert through its root names no variant",
+            root.Message);
+    }
+
+    [Fact(DisplayName = "an entity outside a family upserts and bulk inserts its own columns only")]
+    public async Task Ordinary_row_writes_are_unchanged()
+    {
+        var dots = new Query<Dot>(ClosedDataSource.Context(), _ => new Dot());
+        var row = new Row<Dot>().With(d => d.Id, Guid.Empty).With(d => d.Size, 2);
+
+        var upsert = dots.RenderUpsert(row, [d => d.Id], OnConflict.DoUpdate, [UpsertSet<Dot>.Inserted(d => d.Size)]).Sql;
+        var insert = dots.RenderInsertMany([row]).Sql;
+        var executed = await Assert.ThrowsAsync<InvalidOperationException>(() => dots.InsertManyAsync([row]));
+
+        Assert.Equal("INSERT INTO \"dots\" (\"id\", \"size\") VALUES (@p0, @p1) ON CONFLICT (\"id\") DO UPDATE SET \"size\" = @p2", upsert);
+        Assert.Equal("INSERT INTO \"dots\" (\"id\", \"size\") VALUES (@p0, @p1)", insert);
+        Assert.Equal("the Unit tier opens no connection", executed.Message);
+    }
+
+    [Fact(DisplayName = "an EXISTS over a variant counts only rows of its kind")]
+    public void Exists_over_a_variant_filters_on_its_kind()
+    {
+        var sql = new Query<Shape>(ClosedDataSource.Context(), _ => new Circle())
+            .WhereExists<Circle>((s, c) => c.Radius == 2).RenderSelect();
+
+        Assert.EndsWith("\"kind\" = 'circle')", sql);
     }
 
     [Fact(DisplayName = "the discriminator is a non-null text column appended to the descriptor")]

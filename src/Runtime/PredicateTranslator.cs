@@ -345,10 +345,11 @@ namespace Neemle.OrmLite;
         internal Select CorrelatedSelect(Type other, string table, string alias, NodeList columns, Node body)
         {
             var live = _state.LiveTermOf(other, alias, OrmMeta.Get(other).Col);
+            var kind = SingleTable.Filter(OrmMeta.ReadDescriptor(other), new AliasRef(alias));
             return new Select(
                 columns,
                 new TableRef(table, alias),
-                new Where(live is null ? [body] : [body, live]));
+                new Where(NodeList.Of(new[] { body, live, kind }.OfType<Node>())));
         }
 
         private static bool IsNowMarker(Expression e) =>

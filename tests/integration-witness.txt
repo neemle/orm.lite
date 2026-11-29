@@ -7,3 +7,5 @@ Neemle.OrmLite.Tests.Integration.Embedded.EmbeddedRoundTripTests	embedded object
 Neemle.OrmLite.Tests.Integration.ExternalMapping.ExternalMappingRoundTripTests	the marker class round-trips an external model and the catalog holds its columns
 Neemle.OrmLite.Tests.Integration.SingleTable.SingleTableRoundTripTests	a family round-trips through one table and its catalog and index are checked
 Neemle.OrmLite.Tests.Integration.SingleTable.FamilyRelationTests	a family's references, collections and many-to-many load on SQLite and PostgreSQL (ORML-123)
+Neemle.OrmLite.Tests.Integration.SingleTable.VariantGraphReferenceReviewTests	§803 reviewer test: a graph reference to a variant does not read a sibling row (ORML-123 R2-2)
+Neemle.OrmLite.Tests.Integration.SingleTable.VariantRowWriteReviewTests	§803 reviewer test: variant row writes keep to their kind (ORML-123 R2-1)

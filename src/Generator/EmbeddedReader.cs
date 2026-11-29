@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -33,6 +34,15 @@ internal static class EmbeddedReader
         if (issue is not null)
         {
             Report(scan, m, issue);
+            return;
+        }
+        var leaves = PropertiesOf(type!).Where(AccessRules.IsMappable).Select(p => p.Name).ToList();
+        if (RequiredOf(type!).FirstOrDefault(n => !leaves.Contains(n)) is { } unset
+            && !Buildability.SetsRequiredMembers(Buildability.BoundConstructor(type!)))
+        {
+            Report(scan, m, "its member '" + unset + "' is required, and the generated code sets only the class's "
+                + "public scalar properties; make it one, drop required, or give the class a [SetsRequiredMembers] "
+                + "constructor");
             return;
         }
         if (HasAttr(m, IndexReader.IndexAttributeName))
@@ -96,6 +106,14 @@ internal static class EmbeddedReader
             ? "its type '" + m.Type.ToDisplayString() + "' is not a concrete class with a parameterless "
                 + "constructor, so the generated code cannot build it from a row"
             : null;
+
+    private static IEnumerable<string> RequiredOf(INamedTypeSymbol type)
+    {
+        for (var t = type; t is not null; t = t.BaseType)
+            foreach (var member in t.GetMembers())
+                if (member is IFieldSymbol { IsRequired: true } or IPropertySymbol { IsRequired: true })
+                    yield return member.Name;
+    }
 
     private static void Report(EntityScan scan, IPropertySymbol m, string issue) =>
         scan.MappingIssues.Add(new MappingIssue(ShapeId,

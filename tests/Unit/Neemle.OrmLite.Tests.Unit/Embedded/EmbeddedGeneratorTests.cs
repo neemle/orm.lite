@@ -74,6 +74,35 @@ public sealed class EmbeddedGeneratorTests
         Assert.Null((object?)built.Work);
     }
 
+    [Fact(DisplayName = "a non-nullable embedded object is present with all-NULL leaves, and holding null is an ArgumentException")]
+    public void Non_nullable_containers_are_always_present()
+    {
+        var api = new GeneratedApi(Run.Load(), "Customer");
+        using var reader = Row(("Main 1", DBNull.Value, 0), (DBNull.Value, DBNull.Value, DBNull.Value));
+        dynamic built = api.Map(reader);
+        var customer = Activator.CreateInstance(api.Model("Customer"))!;
+        api.Model("Customer").GetProperty("Home")!.SetValue(customer, null);
+
+        var refused = Assert.Throws<System.Reflection.TargetInvocationException>(() => api.Values(customer)).InnerException;
+
+        Assert.Null((string?)built.Home.City);
+        Assert.Equal(
+            "the [Embedded] property 'Home' is not nullable but holds null; assign an object, or declare the property "
+            + "nullable to store a null object as NULL leaves. (Parameter 'Home')",
+            Assert.IsType<ArgumentException>(refused).Message);
+    }
+
+    [Theory(DisplayName = "a required member of an embedded class builds when it is a scalar leaf or a constructor sets it")]
+    [InlineData("public class V { public required int A { get; set; } }")]
+    [InlineData("public class V { [System.Diagnostics.CodeAnalysis.SetsRequiredMembers] public V() { } public required int Token; public int A { get; set; } }")]
+    public void Settable_required_members_build(string valueType)
+    {
+        var run = MappingGenerator.Run(valueType + " [Table(\"t\")] public class T { public Guid Id { get; set; } [Embedded(\"p\")] public V? P { get; set; } }");
+
+        run.Load();
+        Assert.Empty(run.Diagnostics);
+    }
+
     [Fact(DisplayName = "a nullable embedded object with one leaf set is present, its other leaves stay null")]
     public void Map_keeps_a_partly_null_object()
     {
@@ -143,6 +172,8 @@ public sealed class EmbeddedGeneratorTests
     [InlineData("public class V { public int[] A { get; set; } = []; }", "[Embedded(\"p\")] public V P { get; set; } = new();", "is not a scalar column type")]
     [InlineData("public class V { public int A { get; private set; } }", "[Embedded(\"p\")] public V P { get; set; } = new();", "set accessor is private")]
     [InlineData("public class V { public int A { get; set; } }", "[Embedded(\"p\")] public V P { get; private set; } = new();", "set accessor is private")]
+    [InlineData("public class B { public required int Token; } public class V : B { public int A { get; set; } }", "[Embedded(\"p\")] public V? P { get; set; }", "its member 'Token' is required")]
+    [InlineData("public class V { public required int[] Codes { get; set; } = []; public int A { get; set; } }", "[Embedded(\"p\")] public V? P { get; set; }", "is not a scalar column type")]
     [InlineData("public class V<X> { public int A { get; set; } }", "[Embedded(\"p\")] public V<string> P { get; set; } = new();", "its type 'Fixture.V<string>' is generic")]
     [InlineData("", "[Embedded(\"p\")] public int[] P { get; set; } = [];", "not a concrete class")]
     public void Unbuildable_declarations_are_errors(string valueType, string property, string reason)

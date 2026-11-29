@@ -92,6 +92,13 @@ public sealed class EmbeddedRoundTripTests
                 lines.Add("price " + Amount(price.Net) + " gross " + Amount(price.Gross));
                 await TaxOrm.InsertAsync(db, new Tax { Id = A, Due = new Money { Amount = 2m, Currency = "UAH" } });
                 lines.Add("tax " + Amount((await TaxOrm.GetAsync(db, A))!.Due));
+                try
+                {
+                    await CustomerOrm.InsertAsync(db, new Customer { Id = Guid.NewGuid(), Name = "c", Home = null! });
+                    lines.Add("null home: written");
+                }
+                catch (ArgumentException e) { lines.Add("null home: refused, " + e.ParamName); }
+                lines.Add("customers: " + await CustomerOrm.Query(db).CountAsync());
                 return lines;
             }
 
@@ -126,6 +133,8 @@ public sealed class EmbeddedRoundTripTests
                 "masked scalar: null",
                 "price 12.50 EUR gross 15.00 EUR",
                 "tax 2.00 UAH",
+                "null home: refused, Home",
+                "customers: 2",
             ],
             lines);
         Assert.Equal(1, run.Declarations("Customer", "Home"));

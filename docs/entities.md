@@ -93,14 +93,17 @@ public sealed class Order
 var kyiv = await OrderOrm.Query(db).Where(o => o.Shipping.City == "Kyiv").ToListAsync();
 ```
 
-A null object writes every leaf NULL, and a row whose leaves are all NULL reads back as null: a present object whose
-leaves are all null is not told apart from an absent one. Insert, update, get and query lambdas (`o.Shipping.City`)
+For a nullable container (`Address?`), a null object writes every leaf NULL, and a row whose leaves are all NULL reads
+back as null: a present object whose leaves are all null is not told apart from an absent one. A non-nullable container
+(`Address`) is always present: a row with all-NULL leaves reads back as an object with null leaves, and writing an
+entity whose non-nullable container holds null throws an `ArgumentException` that names the property. Insert, update, get and query lambdas (`o.Shipping.City`)
 use the same flattened columns, built by generated code without reflection.
 
 To index a leaf, name it as `Container.Leaf` in an `[Index]` on the entity, for example
 `[Index("Shipping.City")]` on `Order`; the index covers `ship_city`. An `[Index]` on the embedded property itself, or on
 a property of the embedded class, is refused (`ORMLITE054`): the class has no table of its own and the property maps
-several columns. The embedded class must be a non-generic concrete class with a parameterless constructor.
+several columns. The embedded class must be a non-generic concrete class with a parameterless constructor, and each of
+its `required` members must be a public scalar property (or its constructor carries `[SetsRequiredMembers]`).
 Diagnostics: `ORMLITE050`, `ORMLITE051`, `ORMLITE054`.
 
 ## Single-table inheritance
@@ -129,7 +132,12 @@ the row is another variant). Refused with `ORMLITE055`: `[SoftDelete]` on the ro
 one-to-one on a family member (reported where it is declared); a `[ManyToMany]`, an `[Index]` or a `[Key]` that a
 variant declares itself (declare it on the root, which owns the table and the key); and a variant member that declares
 a root member again, by `new` or `override`: any root navigation or embedded property, or a root column hidden with
-`new` (an `override` of a scalar root property is the root's column and stays supported).
+`new` (an `override` of a scalar root property, the key included, is the root's column and stays supported).
+
+A variant's query keeps to its rows on every path: its upsert and bulk insert write its discriminator, and an upsert
+updates only a conflicting row of its own kind; `WhereExists` over a variant and a graph reference to a variant read
+only rows of that variant. The root's `Row<T>` writes (upsert, bulk insert) are refused, as such a row names no
+variant: write through the variant's query. A family is not a source of a typed join (`JoinError.UnsupportedSource`).
 
 ## External mapping
 
@@ -149,7 +157,8 @@ The generator fills the marker `PartnerMap` with the repository: `Table`, `Descr
 `await PartnerMap.InsertAsync(db, partner)`. Its members forward to `PartnerOrm`, which is emitted with the descriptor and
 the baseline exactly as for a `[Table]` class; both share one descriptor. The marker must be a top-level, non-generic
 `static partial class`, and its members are internal when the model is internal. Only the listed
-properties are mapped; an unlisted public property is ignored, unless it is `required` (then the model cannot be built
+properties are mapped; an ORM attribute on a property of the model (`[NotAColumn]`, `[Column]` and the like) is refused
+with `ORMLITE053`, since the mapping is declared on the marker alone; an unlisted public property is ignored, unless it is `required` (then the model cannot be built
 from a row and the build stops). The model must be reachable from the mapping's assembly. Mapping one model twice, or
 both externally and with ORM attributes, stops the build naming both places. Diagnostic: `ORMLITE053`.
 

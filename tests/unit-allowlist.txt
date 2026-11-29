@@ -1,2 +1,10 @@
 # Tests of the Unit tier (tests/Unit/Neemle.OrmLite.Tests.Unit) that are skipped ON PURPOSE, one per line:
-# <class>.<test method> TAB <reason>. Empty: they run on doubles only, so a skip is a fault, not a choice.
+# <class>.<test method> TAB <reason>. They run on doubles only, so a skip is a fault, not a choice; the only entries are
+# §803.8 HELD reviewer tests, each with the item that owes it.
+# SingleTable/FamilyCollectionTargetReviewTests.cs: a §803 reviewer test HELD per §803.8 (ORML-123 FULL r2, R2-4).
+# ORML-178 owes a collection of single-table family members. Remove this line with the test's Skip when it lands.
+Neemle.OrmLite.Tests.Unit.SingleTable.FamilyCollectionTargetReviewTests.A_collection_can_contain_family_members	HELD for ORML-178
+# Embedded/EmbeddedNullContractReviewTests.cs: §803 reviewer tests HELD per §803.8 (ORML-122 FULL r2, R2-6). The
+# orchestrator decided the contract against them; the routing record is on ORML-122.
+Neemle.OrmLite.Tests.Unit.Embedded.EmbeddedNullContractReviewTests.All_null_leaves_read_as_null	HELD: R2-6 contract decision
+Neemle.OrmLite.Tests.Unit.Embedded.EmbeddedNullContractReviewTests.A_null_container_writes_null_leaves	HELD: R2-6 contract decision
