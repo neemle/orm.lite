@@ -286,6 +286,71 @@ public sealed class CteRenderingTests
                 .RenderSelect());
     }
 
+    // QA F-QA-2: a name equal to a table read anywhere else in the statement would make that read return the named
+    // rows. Each case is refused while the query is composed; the cases carry QA's probe numbers.
+    [Fact]
+    public void A_cte_named_like_a_table_read_anywhere_in_the_statement_is_refused()
+    {
+        var db = Model.Pg();
+        var leavesCte = Model.Branches(db).Where(b => b.Rank == 2).AsCte("leaves");
+        var looseCte = Model.Branches(db).Where(b => b.Rank == 2).AsCte("loose");
+        var allLoose = Model.Looses(db).AsCte("all_loose");
+        string Hides(Func<object> compose) => Assert.Throws<InvalidOperationException>(compose).Message;
+
+        Assert.Contains("the common table expression leaves has the name of the table leaves that the statement also "
+            + "reads", Hides(() => Model.Branches(db).WhereIn(b => b.Rank, leavesCte, x => x.Rank)
+                .WhereIn(b => b.Id, (Query<Leaf> sub) => sub, l => l.Id)));                                        // P1
+        Assert.Contains("has the name of the table leaves", Hides(() => Model.Branches(db)
+            .WhereIn(b => b.Id, (Query<Leaf> sub) => sub, l => l.Id).WhereIn(b => b.Rank, leavesCte, x => x.Rank))); // P1b
+        Assert.Contains("has the name of the table loose", Hides(() => Model.Branches(db)
+            .WhereIn(b => b.Id, looseCte, x => x.Id).WhereIn(b => b.Id, allLoose, x => x.Id)));                   // P2
+        Assert.Contains("has the name of the table loose", Hides(() => Model.Branches(db)
+            .WhereIn(b => b.Id, allLoose, x => x.Id).WhereIn(b => b.Id, looseCte, x => x.Id)));                    // P2b
+        Assert.Contains("has the name of the table loose", Hides(() => db.Query(looseCte)
+            .WhereIn(b => b.Id, (Query<Loose> sub) => sub, x => x.Id)));                                           // P3
+        Assert.Contains("has the name of the table loose", Hides(() => Model.Branches(db)
+            .WhereIn(b => b.Id, (Query<Loose> sub) => sub, x => x.Id)
+            .WhereIn(b => b.Id, Model.Branches(db).AsCte("LOOSE"), x => x.Id)));                                   // P8
+        Assert.Contains("has the name of the table leaves", Hides(() => Model.Branches(db)
+            .WhereIn(b => b.Id, leavesCte, x => x.Id).WhereExists<Leaf>((b, l) => l.BranchId == b.Id)));
+        Assert.Contains("has the name of the table leaves", Hides(() => Model.Branches(db)
+            .WhereExists<Leaf>((b, l) => l.BranchId == b.Id).WhereIn(b => b.Id, leavesCte, x => x.Id)));
+        Assert.Contains("two different common table expressions are named top and Top", Hides(() => Model.Branches(db)
+            .WhereIn(b => b.Id, Model.Branches(db).AsCte("top"), x => x.Id)
+            .WhereIn(b => b.Id, Model.Branches(db).Where(b => b.Rank > 1).AsCte("Top"), x => x.Id)));             // P6
+    }
+
+    [Fact]
+    public void A_name_the_query_reads_or_the_tree_reads_use_cannot_be_given()
+    {
+        var db = Model.Pg();
+        var top = Model.Branches(db).AsCte("top");
+
+        Assert.Contains("orm_hierarchy is the name the tree reads", Assert.Throws<ArgumentException>(() =>
+            Model.Branches(db).AsCte("ORM_Hierarchy")).Message.ToLowerInvariant());                              // P5
+        Assert.Contains("would hide the table it reads", Assert.Throws<ArgumentException>(() =>
+            Model.Branches(db).WhereIn(b => b.Id, (Query<Leaf> sub) => sub, l => l.BranchId).AsCte("Leaves")).Message); // P7
+        Assert.Contains("would hide the table it reads",
+            Assert.Throws<ArgumentException>(() => db.Query(top).AsCte("TOP")).Message);
+    }
+
+    [Fact]
+    public void A_refused_name_leaves_the_query_as_it_was()
+    {
+        var db = Model.Pg();
+        var query = Model.Branches(db).WhereIn(b => b.Id, (Query<Leaf> sub) => sub, l => l.BranchId);
+        var before = query.RenderSelect();
+        var hiding = Model.Branches(db).WhereIn(b => b.Id, Model.Looses(db).AsCte("reads_loose"), x => x.Id)
+            .AsCte("leaves");
+
+        Assert.Throws<InvalidOperationException>(() => query.WhereIn(b => b.Id, hiding, x => x.Id));
+
+        Assert.Equal(before, query.RenderSelect());
+        // The refused definition left no read of loose behind, so the name loose is still admitted.
+        Assert.StartsWith("WITH \"loose\" AS", query.WhereIn(b => b.Id, Model.Branches(db).AsCte("loose"), x => x.Id)
+            .RenderSelect(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_cte_of_one_provider_is_refused_by_a_query_of_another()
     {

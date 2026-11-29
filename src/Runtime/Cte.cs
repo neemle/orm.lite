@@ -12,7 +12,7 @@ namespace Neemle.OrmLite;
 public sealed class Cte<T>
 {
     internal Cte(string name, Select body, IReadOnlyList<object?> parameters, int parameterBase,
-        Func<DbDataReader, T> map, ISqlProvider provider)
+        Func<DbDataReader, T> map, ISqlProvider provider, TableFootprint footprint)
     {
         Name = name;
         Body = body;
@@ -20,6 +20,7 @@ public sealed class Cte<T>
         ParameterBase = parameterBase;
         Map = map;
         Provider = provider;
+        Footprint = footprint;
     }
 
     public string Name { get; }
@@ -34,4 +35,7 @@ public sealed class Cte<T>
     internal Func<DbDataReader, T> Map { get; }
 
     internal ISqlProvider Provider { get; }
+
+    // The tables the definition reads and the names it defines, as they stood when it was named.
+    internal TableFootprint Footprint { get; }
 }

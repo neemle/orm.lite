@@ -49,6 +49,8 @@ namespace Neemle.OrmLite;
             _live = OrmMeta.TryGetSoftDelete(typeof(T), out _softDelete) & cte is null;
             _overCte = cte is not null;
             _state = new RenderState(db.Provider, _table, _col, _params);
+            // A query over a named read reads no table of that name; Over names it instead.
+            if (cte is null) _state.Footprint.Read(_table);
             _exec = new StatementExecutor(db.DataSource, _state);
             _select = new SelectClauses(_table);
             _translator = new PredicateTranslator(_state);
@@ -66,7 +68,7 @@ namespace Neemle.OrmLite;
         internal static Query<T> Over(OrmContext db, Cte<T> cte, bool attach)
         {
             var query = new Query<T>(db, cte.Map, cte.Name);
-            if (attach) query._select.Tables.Attach(cte, query._state, reads: true);
+            if (attach) query._select.Tables.Attach(cte, query._state);
             return query;
         }
 
@@ -75,7 +77,11 @@ namespace Neemle.OrmLite;
         public Cte<T> AsCte(string name)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
-            if (string.Equals(name, _table, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(name, HierarchyStatement.Name, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException(
+                    $"{name} is the name the tree reads (AncestorsAsync, DescendantsAsync) give their own walk; give "
+                    + "the common table expression another name.", nameof(name));
+            if (_state.Footprint.Mentions(name))
                 throw new ArgumentException(
                     $"a common table expression named {name} would hide the table it reads; give it another name.",
                     nameof(name));
@@ -83,7 +89,8 @@ namespace Neemle.OrmLite;
                 throw new InvalidOperationException(
                     "a query with Redact or RedactWhen cannot be named: a read of the name would not know which "
                     + "columns were hidden. Name the query without the mask and redact the query that reads it.");
-            return new Cte<T>(name, BuildSelect(), _params.ToList(), _state.ParamBase, _map, _db.Provider);
+            return new Cte<T>(name, BuildSelect(), _params.ToList(), _state.ParamBase, _map, _db.Provider,
+                _state.Footprint.Copy());
         }
 
         public Query<T> IncludingDeleted()
@@ -565,6 +572,7 @@ namespace Neemle.OrmLite;
                 throw new InvalidOperationException(
                     "A WhereIn builder must return the query instance it was given.");
             var query = sub.BuildProject(new[] { selected });
+            _state.Footprint.Merge(sub._state.Footprint);
             _where.Add(new InSubquery(_translator.PlainColumnOf(column.Body), query));
             _params.AddRange(sub._params);
             return this;

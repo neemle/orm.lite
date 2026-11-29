@@ -80,13 +80,18 @@ var owners = await UserOrm.Query(db).WhereIn(u => u.Id, open, i => i.OwnerId).To
 
 - `WhereIn(column, cte)` reads the same column from a named read of the same type; `WhereIn(column, cte, selected)`
   reads `selected` from a named read of another type.
-- Several named reads may serve one query; two different ones of the same name are refused. A named read made from a
-  query over another named read carries its own definition.
+- Several named reads may serve one query. A named read made from a query over another named read carries its own
+  definition.
+- A name must not hide a table: a name equal to a table the statement reads anywhere (the reading query, a `WhereIn`
+  subquery, a correlated filter, another definition) is refused, since that read would return the named rows instead.
+  So are two different named reads of one name and `orm_hierarchy`, the name the tree reads give their walk. Names are
+  compared ignoring case, as SQLite does. `AsCte` throws an `ArgumentException` for `orm_hierarchy` and for a table the
+  named query reads itself; joining reads throws an `InvalidOperationException`. Both happen as the query is composed,
+  before anything runs. `db.Query(cte)` reads the name itself and is not a read of a table of that name.
 - Every read terminal works over a named read (rows, projections, scalar, count, sum, aggregates, `GroupBy`). Writes,
   row locks and joined reads refuse a query that reads one (PostgreSQL would not lock rows read through `WITH`); write
-  or lock by the keys it returns. A named read belongs to its provider. A query with `Redact` cannot be named, and a
-  name may not be the name of the table it reads. An entity with a relation-loading policy reads through the policy,
-  which refuses a named read.
+  or lock by the keys it returns. A named read belongs to its provider. A query with `Redact` cannot be named. An
+  entity with a relation-loading policy reads through the policy, which refuses a named read.
 - The capability is `CommonTableExpression`, Native on PostgreSQL and SQLite.
 
 ## Walk a tree: ancestors and descendants

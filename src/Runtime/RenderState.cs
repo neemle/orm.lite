@@ -26,6 +26,9 @@ namespace Neemle.OrmLite;
 
         internal List<object?> Params { get; }
 
+        // The tables the statement reads and the common table expressions it names (TableFootprint).
+        internal TableFootprint Footprint { get; } = new();
+
         // Redact and RedactWhen: the column (by its SQL name) to what the query returns in its place.
         internal Dictionary<string, Node> Redactions { get; } = new();
 

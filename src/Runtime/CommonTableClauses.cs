@@ -18,25 +18,16 @@ internal sealed class CommonTableClauses
 
     internal With? With => _tables.Count == 0 ? null : new With(NodeList.Of(Tables));
 
-    // reads: the query reads the named read itself (db.Query(cte)), so its table is the name and hides nothing. A
-    // query over a named read attached it first, so the same read filtering it again returns above.
-    internal void Attach<TOther>(Cte<TOther> cte, RenderState state, bool reads = false)
+    // The footprint refuses a name that hides a table the statement reads and a second definition of one name, so
+    // what reaches the list is either new or the very read already attached, which is defined once.
+    internal void Attach<TOther>(Cte<TOther> cte, RenderState state)
     {
         if (cte.Provider.Id != state.Provider.Id)
             throw new InvalidOperationException(
                 $"the common table expression {cte.Name} was made for {cte.Provider.Id} and cannot be read by a "
                 + $"{state.Provider.Id} query.");
-        foreach (var (source, table) in _tables)
-        {
-            if (table.Table != cte.Name) continue;
-            if (ReferenceEquals(source, cte)) return;
-            throw new InvalidOperationException(
-                $"two different common table expressions are named {cte.Name} in one query; give each its own name.");
-        }
-        if (!reads && string.Equals(cte.Name, state.Table, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException(
-                $"the common table expression {cte.Name} has the name of the table {state.Table} that the query "
-                + "reads, so it would hide that table; give it another name.");
+        state.Footprint.Admit(cte.Footprint, cte.Name, cte);
+        if (_tables.Any(t => ReferenceEquals(t.Source, cte))) return;
         var slot = state.ParamBase + state.Params.Count;
         state.Params.AddRange(cte.Parameters);
         _tables.Add((cte, new CommonTable(cte.Name, cte.Body, slot - cte.ParameterBase)));

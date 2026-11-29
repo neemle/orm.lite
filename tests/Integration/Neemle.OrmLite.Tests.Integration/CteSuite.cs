@@ -174,6 +174,76 @@ public abstract class CteSuite<TDatabase>(TDatabase database) where TDatabase : 
             (await Db.Query(shadow).ToListAsync()).Select(l => l.BranchId).Order().ToArray());
     }
 
+    // QA F-QA-2: a name equal to a table read anywhere else in the statement made that read return the named rows
+    // (QA probes P1, P2, P3, P4, P8 returned wrong rows on both providers). Each is refused before any statement; the
+    // same reads under names that hide nothing return the true rows.
+    [SkippableFact]
+    public async Task A_cte_named_like_a_table_read_anywhere_in_the_statement_is_refused()
+    {
+        database.RequireAvailable();
+        var leavesCte = Model.Branches(Db).Where(b => b.Rank == 2).AsCte("leaves");
+        var looseCte = Model.Branches(Db).Where(b => b.Rank == 2).AsCte("loose");
+        var allLoose = Model.Looses(Db).AsCte("all_loose");
+        string Hides(Func<object> compose) => Assert.Throws<InvalidOperationException>(compose).Message;
+
+        Assert.Contains("has the name of the table leaves", Hides(() => Model.Branches(Db)
+            .WhereIn(b => b.Rank, leavesCte, x => x.Rank).WhereIn(b => b.Id, (Query<Leaf> sub) => sub, l => l.Id))); // P1
+        Assert.Contains("has the name of the table leaves", Hides(() => Model.Branches(Db)
+            .WhereIn(b => b.Id, (Query<Leaf> sub) => sub, l => l.Id).WhereIn(b => b.Rank, leavesCte, x => x.Rank))); // P1b
+        Assert.Contains("has the name of the table loose", Hides(() => Model.Branches(Db)
+            .WhereIn(b => b.Id, looseCte, x => x.Id).WhereIn(b => b.Id, allLoose, x => x.Id)));                   // P2
+        Assert.Contains("has the name of the table loose", Hides(() => Model.Branches(Db)
+            .WhereIn(b => b.Id, allLoose, x => x.Id).WhereIn(b => b.Id, looseCte, x => x.Id)));                    // P2b
+        Assert.Contains("has the name of the table loose", Hides(() => Db.Query(looseCte)
+            .WhereIn(b => b.Id, (Query<Loose> sub) => sub, x => x.Id)));                                           // P3
+        var p4 = await Assert.ThrowsAsync<InvalidOperationException>(() => Model.Branches(Db)
+            .WhereIn(b => b.Id, allLoose, x => x.Id).WhereIn(b => b.Id, looseCte, x => x.Id)
+            .DescendantsAsync(b => b.ParentId, 1L));                                                               // P4
+        Assert.Contains("has the name of the table loose", p4.Message);
+        Assert.Contains("has the name of the table loose", Hides(() => Model.Branches(Db)
+            .WhereIn(b => b.Id, (Query<Loose> sub) => sub, x => x.Id)
+            .WhereIn(b => b.Id, Model.Branches(Db).AsCte("LOOSE"), x => x.Id)));                                   // P8
+        Assert.Contains("has the name of the table branches", Hides(() => Model.Branches(Db)
+            .WhereIn(b => b.Id, Model.Leaves(Db).AsCte("BRANCHES"), l => l.BranchId)));                            // case variant
+        Assert.Contains("has the name of the table leaves", Hides(() => Model.Branches(Db)
+            .WhereIn(b => b.Id, leavesCte, x => x.Id).WhereExists<Leaf>((b, l) => l.BranchId == b.Id)));
+        Assert.Contains("has the name of the table leaves", Hides(() => Model.Branches(Db)
+            .WhereExists<Leaf>((b, l) => l.BranchId == b.Id).WhereIn(b => b.Id, leavesCte, x => x.Id)));
+
+        var rankTwo = Model.Branches(Db).Where(b => b.Rank == 2).AsCte("rank_two");
+        Assert.Equal(new long[] { 2L }, (await Model.Branches(Db).WhereIn(b => b.Rank, rankTwo, x => x.Rank)
+            .WhereIn(b => b.Id, (Query<Leaf> sub) => sub, l => l.Id)
+            .ProjectAsync([b => b.Id], r => Convert.ToInt64(r.GetValue(0)))).Order().ToArray());
+        Assert.Empty(await Model.Branches(Db).WhereIn(b => b.Id, rankTwo, x => x.Id)
+            .WhereIn(b => b.Id, (Query<Loose> sub) => sub, x => x.Id).ToListAsync());
+    }
+
+    // QA P5, P6, P7: the walk's own name, two names that differ only by case and a name the definition itself reads
+    // raised provider errors or read the wrong rows; each is refused by name before any statement.
+    [SkippableFact]
+    public async Task Reserved_case_variant_and_self_read_names_are_refused()
+    {
+        database.RequireAvailable();
+        var top = Model.Branches(Db).Where(b => b.Rank == 2).AsCte("top");
+        var query = Model.Branches(Db).WhereIn(b => b.Id, (Query<Leaf> sub) => sub, l => l.BranchId);
+        var hiding = Model.Branches(Db).WhereIn(b => b.Id, Model.Looses(Db).AsCte("reads_loose"), x => x.Id)
+            .AsCte("leaves");
+
+        Assert.Contains("is the name the tree reads", Assert.Throws<ArgumentException>(() =>
+            Model.Branches(Db).Where(b => b.Rank == 2).AsCte("orm_hierarchy")).Message);                            // P5
+        Assert.Contains("two different common table expressions are named top and Top",
+            Assert.Throws<InvalidOperationException>(() => Model.Branches(Db).WhereIn(b => b.Id, top, x => x.Id)
+                .WhereIn(b => b.Id, Model.Branches(Db).Where(b => b.Rank >= 2).AsCte("Top"), x => x.Id)).Message); // P6
+        Assert.Contains("would hide the table it reads", Assert.Throws<ArgumentException>(() =>
+            Model.Branches(Db).WhereIn(b => b.Id, (Query<Leaf> sub) => sub, l => l.BranchId).AsCte("leaves")).Message); // P7
+        Assert.Contains("would hide the table it reads",
+            Assert.Throws<ArgumentException>(() => Db.Query(top).AsCte("TOP")).Message);
+        Assert.Throws<InvalidOperationException>(() => query.WhereIn(b => b.Id, hiding, x => x.Id));
+        Assert.Equal(new long[] { 2L, 3, 11 }, (await query.ToListAsync()).Select(b => b.Id).Order().ToArray());
+        Assert.Equal(new long[] { 2L, 11 }, (await query.WhereIn(b => b.Id, top, x => x.Id).ToListAsync())
+            .Select(b => b.Id).Order().ToArray());
+    }
+
     [SkippableFact]
     public void Mismatched_names_providers_and_joins_are_refused_before_any_statement()
     {

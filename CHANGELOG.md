@@ -10,7 +10,9 @@ are listed here. The three packages always carry one version.
 - Common table expressions: `Query.AsCte(name)`, `db.Query(cte)` and `WhereIn(column, cte[, selected])` render one
   `WITH name AS (...) SELECT` with distinct parameter slots for the definition and the reader (ORML-115). New nodes
   `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (a visitor that implements the interface directly adds three
-  methods; `StandardSerializer` writes them), and `Select.With`. Capability `CommonTableExpression`.
+  methods; `StandardSerializer` writes them), and `Select.With`. Capability `CommonTableExpression`. A name equal to a
+  table the statement reads anywhere, two named reads whose names differ only by case and `orm_hierarchy` are refused
+  while the query is composed.
 - Tree reads: `Query.AncestorsAsync` and `DescendantsAsync` over a nullable parent column, one `WITH RECURSIVE`
   statement each, ordered by depth then key, bounded by `maxDepth` (default 1000; deeper, or a cycle, is refused)
   (ORML-124).
