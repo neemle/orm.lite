@@ -69,11 +69,17 @@ var next = await JobOrm.Query(db).On(work).Where(j => j.State == "ready").OrderB
 `ForUpdate()` and `LockWait.Wait` wait as before. The capability is `RowLockWait`: Native on PostgreSQL, None on
 SQLite, which has no row locks of its own; there the call throws `CapabilityNotSupportedException` before anything runs.
 
+The [row-lock wait demo](../demo/RowLockWaitDemo.cs) holds one PostgreSQL row in a separate transaction and checks
+both the native error and the unlocked subset. On SQLite it checks both refusals and the default read.
+See the [JIT and NativeAOT commands](../demo/README.md#run-the-query-chapters-with-jit-or-nativeaot).
+
 ## Name a read: common table expressions
 
 `AsCte(name)` names a query's rows, filters and bound values as they stand; a later change to the query does not reach
 the name. Read it like a table with `db.Query(cte)`, or filter by it with `WhereIn`. The statement is one
 `WITH name AS (...) SELECT ...`; the parameters of the definition and of the reader never share a slot.
+
+The [named-read and hierarchy demo](../demo/Hierarchy.cs) checks the result of a CTE and both directions of a tree walk.
 
 ```csharp
 var open = ItemOrm.Query(db).Where(i => i.Closed == null).AsCte("open_items");
