@@ -361,6 +361,21 @@ public abstract class CteSuite<TDatabase>(TDatabase database) where TDatabase : 
         Assert.Equal(new long[] { 1, 2, 3 }, rows.Select(b => b.Id).ToArray());
     }
 
+    // A filter refused while it was translated reads no table, so the name it would have read stays free.
+    [SkippableFact]
+    public async Task A_refused_filter_leaves_the_name_of_the_table_it_named_free()
+    {
+        database.RequireAvailable();
+        var query = Model.Branches(Db);
+
+        Assert.Throws<NotSupportedException>(() =>
+            query.Where(b => global::Neemle.OrmLite.Db.Exists<Leaf>(l => l.BranchId == b.Id) && b.Name.Trim() == "root"));
+        var rows = await Db.Query(query.AsCte("leaves")).OrderBy(b => b.Id).ToListAsync();
+
+        Assert.Equal((await Model.Branches(Db).OrderBy(b => b.Id).ToListAsync()).Select(b => b.Id),
+            rows.Select(b => b.Id));
+    }
+
     [SkippableFact]
     public void Mismatched_names_providers_and_joins_are_refused_before_any_statement()
     {

@@ -88,9 +88,9 @@ var owners = await UserOrm.Query(db).WhereIn(u => u.Id, open, i => i.OwnerId).To
   the tree reads give their walk. Names are compared ignoring case, as SQLite does. `AsCte` throws an
   `ArgumentException` for `orm_hierarchy` and for a table the named query reads itself; joining reads throws an
   `InvalidOperationException`. Both happen as the query is composed, before anything runs. `db.Query(cte)` reads the
-  name itself and is not a read of a table of that name. A name longer than the provider keeps (63 bytes on
-  PostgreSQL, which would cut it and could then hide a table) is refused by `AsCte` with an
-  `IdentifierTooLongException`.
+  name itself and is not a read of a table of that name, and a filter refused as it was added reads nothing. A name
+  longer than the provider keeps (63 bytes on PostgreSQL, which would cut it and could then hide a table) is refused
+  by `AsCte` with an `IdentifierTooLongException`.
 - Every read terminal works over a named read (rows, projections, scalar, count, sum, aggregates, `GroupBy`). Writes
   (also when only a `WhereIn` subquery reads a named read), row locks and joined reads refuse a query that reads one
   (PostgreSQL would not lock rows read through `WITH`); write or lock by the keys it returns. A named read belongs to

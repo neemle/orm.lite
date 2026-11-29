@@ -49,11 +49,12 @@ namespace Neemle.OrmLite;
         internal int AliasMark => _aliasCount;
 
         // Runs a translation that has pushed `parameters` into Scope. They leave the scope however it ends, and when
-        // it throws the parameters it bound and the aliases it took (back to `aliasMark`) are given back, so the same
-        // query renders and executes as if the failed call had not been made.
+        // it throws the parameters it bound, the aliases it took (back to `aliasMark`) and the tables it read are given
+        // back, so the same query renders, executes and is named as if the failed call had not been made.
         internal T Scoped<T>(IReadOnlyList<ParameterExpression> parameters, int aliasMark, Func<T> translate)
         {
             var bound = Params.Count;
+            var footprint = Footprint.Copy();
             try
             {
                 return translate();
@@ -62,6 +63,7 @@ namespace Neemle.OrmLite;
             {
                 _aliasCount = aliasMark;
                 Params.RemoveRange(bound, Params.Count - bound);
+                Footprint.Restore(footprint);
                 throw;
             }
             finally

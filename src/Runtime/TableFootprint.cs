@@ -64,6 +64,14 @@ internal sealed class TableFootprint
         return copy;
     }
 
+    // Puts back what a copy held: a translation that failed reads nothing (RenderState.Scoped).
+    internal void Restore(TableFootprint copy)
+    {
+        _reads.Clear();
+        _names.Clear();
+        Add(copy, null, null);
+    }
+
     private void Add(TableFootprint other, string? name, object? source)
     {
         foreach (var table in other._reads.Values) Read(table);
