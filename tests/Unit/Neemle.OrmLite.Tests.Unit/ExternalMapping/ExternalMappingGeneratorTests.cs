@@ -91,6 +91,44 @@ public sealed class ExternalMappingGeneratorTests
             | (isPublic ? System.Reflection.BindingFlags.Public : System.Reflection.BindingFlags.NonPublic))
         .Select(m => m.Name).Order(StringComparer.Ordinal).ToArray();
 
+    [Fact(DisplayName = "two [ExternalColumn]s on one column, compared ignoring case, are ORMLITE053 naming both, and no repository is emitted")]
+    public void Shared_columns_are_errors()
+    {
+        var run = MappingGenerator.Run("""
+            public class M { public Guid Id { get; set; } public int First { get; set; } public int Second { get; set; } }
+            [ExternalMapping(typeof(M), "m")] [ExternalColumn(nameof(M.Id), "id", Key = true)]
+            [ExternalColumn(nameof(M.First), "value")] [ExternalColumn(nameof(M.Second), "VALUE")]
+            public static partial class MMap { }
+            """);
+
+        var error = run.Single("ORMLITE053");
+        Assert.Equal("'M' maps column 'value' more than once (First, Second); give each [ExternalColumn] a column of its own "
+            + "(names are compared ignoring case).", error.GetMessage());
+        Assert.DoesNotContain("class MOrm", run.Generated);
+        Assert.DoesNotContain("partial class MMap", run.Generated);
+    }
+
+    [Fact(DisplayName = "a marker named like any member it receives is ORMLITE053, and no repository is emitted")]
+    public void Markers_named_like_their_members_are_errors()
+    {
+        var marker = Run.Load().GetType("Fixture.ContactMap", throwOnError: true)!;
+        var received = marker.GetMembers(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public
+                | System.Reflection.BindingFlags.DeclaredOnly)
+            .Select(m => m.Name).Distinct().Order(StringComparer.Ordinal).ToArray();
+
+        Assert.Equal(["Column", "DeleteAsync", "Descriptor", "GetAsync", "InsertAsync", "Map", "Query", "Table",
+            "UpdateAsync", "Values"], received);
+        foreach (var name in received)
+        {
+            var run = MappingGenerator.Run("public class M { public Guid Id { get; set; } } [ExternalMapping(typeof(M), \"m\")] "
+                + "[ExternalColumn(nameof(M.Id), \"id\", Key = true)] public static partial class " + name + " { }");
+
+            Assert.Equal("marker class '" + name + "' has the name of a member the generator declares on it, and a member "
+                + "cannot be named like its class; rename the marker.", run.Single("ORMLITE053").GetMessage());
+            Assert.DoesNotContain("class MOrm", run.Generated);
+        }
+    }
+
     [Fact(DisplayName = "an attribute that is not an ORM attribute on a model property leaves the mapping as it is")]
     public void Other_attributes_are_ignored()
     {

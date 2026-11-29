@@ -95,6 +95,81 @@ public sealed class VariantMemberRuleTests
             error.GetMessage());
     }
 
+    [Fact(DisplayName = "a root calculated alias that repeats a root column is one ORMLITE052 for the family, with no ORMLITE023")]
+    public void Calculated_alias_clashes_are_judged_once_by_the_family()
+    {
+        var run = MappingGenerator.Run("""
+            [SingleTable("f", "kind")] public abstract class R
+            {
+                public Guid Id { get; set; }
+                [Column("text")] public string Text { get; set; } = "";
+                [CalculatedLower(nameof(Text)), Column("TEXT")] public string Low { get; set; } = "";
+            }
+            [Variant("a")] public sealed class A : R { }
+            """);
+
+        var error = Assert.Single(run.Diagnostics);
+        Assert.Equal("ORMLITE052", error.Id);
+        Assert.Contains("maps column 'text' more than once across its root, its variants, its calculated fields' read "
+            + "aliases and its discriminator", error.GetMessage());
+    }
+
+    [Theory(DisplayName = "an ordinary entity keeps ORMLITE023 for a calculated alias that is empty or repeats a column or an alias")]
+    [InlineData("[Column(\"text\")] public string Text { get; set; } = \"\"; [CalculatedLower(nameof(Text)), Column(\"TEXT\")] public string Low { get; set; } = \"\";")]
+    [InlineData("public string Text { get; set; } = \"\"; [CalculatedLower(nameof(Text)), Column(\"low\")] public string Low { get; set; } = \"\"; [CalculatedLower(nameof(Text)), Column(\"LOW\")] public string Low2 { get; set; } = \"\";")]
+    [InlineData("public string Text { get; set; } = \"\"; [CalculatedLower(nameof(Text)), Column(\" \")] public string Low { get; set; } = \"\";")]
+    public void Ordinary_calculated_alias_clashes_stay_ORMLITE023(string members)
+    {
+        var run = MappingGenerator.Run("[Table(\"t\")] public class T { public Guid Id { get; set; } " + members + " }");
+
+        var error = Assert.Single(run.Diagnostics);
+        Assert.Equal("ORMLITE023", error.Id);
+        Assert.Contains("a calculated field needs a distinct nonempty read alias", error.GetMessage());
+    }
+
+    private const string Reusing = """
+        [Variant("a")] public sealed class A : R
+        {
+            private int cache;
+            public int Seen { get; set; }
+            public int Mine() => cache;
+        }
+        """;
+
+    [Fact(DisplayName = "a variant member named like a private root member, which it cannot see, hides nothing and builds")]
+    public void Variants_may_reuse_private_root_names()
+    {
+        var run = MappingGenerator.Run("""
+            [SingleTable("f", "kind")] public abstract class R { public Guid Id { get; set; } private int cache; public int Peek() => cache; }
+            """ + Reusing);
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Equal(["id", "seen", "kind"], new GeneratedApi(run.Load(), "A").Descriptor.ColumnNames);
+    }
+
+    [Fact(DisplayName = "a variant member named like an internal member of a root base in another assembly hides nothing and builds")]
+    public void Variants_may_reuse_internal_names_of_other_assemblies()
+    {
+        var run = MappingGenerator.Run("""
+            [SingleTable("f", "kind")] public abstract class R : Library.Stamped { public Guid Id { get; set; } }
+            """ + Reusing, "public abstract class Stamped { internal int cache; }");
+
+        Assert.Empty(run.Diagnostics);
+        Assert.DoesNotContain(run.Output.GetDiagnostics(), d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
+    }
+
+    [Fact(DisplayName = "a variant field named like a protected root field, even without `new`, is ORMLITE055")]
+    public void Variants_cannot_reuse_names_they_see()
+    {
+        var run = MappingGenerator.Run("""
+            [SingleTable("f", "kind")] public abstract class R { public Guid Id { get; set; } protected int seen; }
+            [Variant("a")] public sealed class A : R { private int seen; public int Mine() => seen; }
+            """);
+
+        var error = Assert.Single(run.Diagnostics, d => d.Id == "ORMLITE055");
+        Assert.Equal("'A' is part of a single-table family and " + string.Format(Message, "seen"), error.GetMessage());
+    }
+
     public abstract class Shape
     {
         public Guid Id { get; set; }

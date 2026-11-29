@@ -16,14 +16,22 @@ are listed here. The three packages always carry one version.
   table with a discriminator; the root's repository reads the concrete variant and a variant's repository only sees its
   own rows. References, collections and many-to-many work on a family. A variant only adds members: any property or
   field it declares with a name the root (or a base of the root) already has, by `new` or as a field, is refused
-  (`ORMLITE055`), and a plain override of a root virtual or abstract property takes the root member's whole mapping.
+  (`ORMLITE055`); a root member the variant cannot see (private, or internal to another assembly) is not hidden. A plain
+  override of a root virtual or abstract column property takes the root member's whole mapping; a plain override of a
+  root `[NotAColumn]` or calculated property is refused (`ORMLITE055`).
   Soft delete, `[ForeignKey]`, one-to-one, a variant's own many-to-many, index, key or calculated field, and an
   override that maps a root member otherwise than the root are refused too (`ORMLITE055`). The family's columns, the
   read aliases of the root's calculated fields and the discriminator share one name space; a name used twice is
-  refused (`ORMLITE052`).
+  refused (`ORMLITE052`), once: a calculated alias of a family member is not also reported as `ORMLITE023`. A family gets
+  no typed join registrations.
 - `[ExternalMapping(typeof(Model), table)]` with `[ExternalColumn]` on a static partial class maps a model that carries
   no ORM attribute; the generator fills that class with the model's repository. An ORM attribute on the model, on a
-  property or on the class (`[Index]`, `[SoftDelete]` and the like), is refused (`ORMLITE053`).
+  property or on the class (`[Index]`, `[SoftDelete]` and the like), is refused (`ORMLITE053`), and so are two
+  `[ExternalColumn]`s on one column (compared ignoring case) and a marker named like a member it receives (`Map`,
+  `Query`, `Table` and the others).
+- The generated `new T()` of an entity, an embedded class or an externally mapped model calls the parameterless
+  constructor, otherwise the only constructor callable without arguments. Two or more of those with no parameterless
+  one are refused (`ORMLITE024`, `ORMLITE050`, `ORMLITE053`) instead of generating code that does not compile.
 - A variant's upsert and bulk insert write its discriminator and never update a sibling's row, and a bulk insert counts
   the discriminator among the parameters that size each statement; `WhereExists` and graph references to a variant
   read only its rows. A family is not a typed join source.

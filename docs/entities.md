@@ -105,7 +105,8 @@ a property of the embedded class, is refused (`ORMLITE054`): the class has no ta
 several columns. The embedded class must be a non-generic concrete class with a parameterless constructor that the
 entity's assembly can call (a `protected internal` constructor of a class in another assembly is refused, and so is a
 leaf accessor the entity's assembly cannot reach; such a constructor does not hide an accessible one that takes only
-optional parameters, which is then the one called), and each of its `required` members must be a public scalar property
+optional parameters, which is then the one called; two or more constructors callable without arguments with no
+parameterless one are refused, as `new` would not know which to call), and each of its `required` members must be a public scalar property
 (or the constructor called carries `[SetsRequiredMembers]`). A leaf takes `[Column]` (the part after the prefix) and
 `[Numeric]`; `[NotAColumn]` leaves a property of the class out, and any other ORM attribute on a leaf is refused.
 Diagnostics: `ORMLITE050`, `ORMLITE051`, `ORMLITE054`.
@@ -126,14 +127,17 @@ discriminator column. One managed table and one key are created.
 concrete variant through a generated switch (an unknown discriminator value throws). `MailAlertOrm` and `PushAlertOrm`
 work on one variant: their queries (and `CountAsync`) add `WHERE kind = value` before ordering and paging, and their
 get, update and delete by key also filter on it, so a variant never reads or changes another variant's row. A variant's
-`override` of a root property is the root's member: it takes the root's column and the root's whole mapping (type,
-nullability, `[Numeric]` shape and key). Diagnostic: `ORMLITE052` (also for two variants that declare one
+`override` of a root column property is the root's member: it takes the root's column and the root's whole mapping (type,
+nullability, `[Numeric]` shape and key). A plain `override` (no ORM attribute) of a root `[NotAColumn]` or
+`[CalculatedLower]` property is refused (`ORMLITE055`): mark the override of a `[NotAColumn]` root property
+`[NotAColumn]` like the root's. Diagnostic: `ORMLITE052` (also for two variants that declare one
 property name on different columns, for a root or variant that is also a `[Table]` or `[View]`, and for a name the
 family's table is read or written under twice: its columns, the read aliases of the root's calculated fields and the
 discriminator share one name space, compared case-insensitively).
 
 A variant only adds members. Each instance property or field it declares has a name that neither the root nor a base
-of the root has, mapped or not, or it is an `override` of a root virtual or abstract property that keeps the root's
+of the root has where the variant can see it, mapped or not (a private root member, or an internal one of another
+assembly, is not hidden by a variant member of its name), or it is an `override` of a root virtual or abstract property that keeps the root's
 mapping. Any other member that takes a root name, declared with `new` or as a field, is refused with `ORMLITE055`:
 remove it from the variant or give it another name.
 
@@ -148,7 +152,8 @@ takes a root name other than by a plain `override` (see above), and an `override
 property (an `override` of a scalar root property, the key included, is the root's column and stays supported); and an
 `override` that maps a root member otherwise than the root: one carrying an ORM attribute such as `[Column]`, `[Key]`
 or `[NotAColumn]` over a root column, or mapping as a column what the root leaves out (an override marked
-`[NotAColumn]` like its root member is fine).
+`[NotAColumn]` like its root member is fine, and a plain `override` of a root `[NotAColumn]` or `[CalculatedLower]`
+property counts as mapping a column where the root maps none).
 
 A variant's query keeps to its rows on every path: its upsert and bulk insert write its discriminator, and an upsert
 updates only a conflicting row of its own kind. A bulk insert splits its rows into statements by the parameters each
@@ -177,7 +182,10 @@ the baseline exactly as for a `[Table]` class; both share one descriptor. The ma
 properties are mapped; an ORM attribute on a property of the model (`[NotAColumn]`, `[Column]` and the like) is refused
 with `ORMLITE053`, since the mapping is declared on the marker alone; an unlisted public property is ignored, unless it is `required` (then the model cannot be built
 from a row and the build stops). The model and a constructor callable without arguments must be reachable from the
-mapping's assembly; as for an embedded class, an unreachable one does not hide a reachable overload. Mapping one model twice, or
+mapping's assembly; as for an embedded class, an unreachable one does not hide a reachable overload, and two or more
+constructors callable without arguments with no parameterless one are refused. Two `[ExternalColumn]`s on one column
+(compared ignoring case) are refused naming both properties, and so is a marker named like a member it receives
+(`Table`, `Descriptor`, `Map`, `Values`, `Column`, `Query`, `InsertAsync`, `UpdateAsync`, `GetAsync`, `DeleteAsync`). Mapping one model twice, or
 mapping it externally while the model itself carries an ORM attribute (`[Table]`, `[Index]`, `[SoftDelete]`,
 `[RelationLoadLimits]` or any other), stops the build naming both places. Diagnostic: `ORMLITE053`.
 
@@ -197,7 +205,9 @@ and rollback.
 - A column is a public instance property with an accessible getter and an accessible setter or init accessor.
   The generator supports `required` and init-only properties.
 - A private setter or unusable key produces [`ORMLITE023`](generator-diagnostics.md#entity-mapping).
-  Indexers are excluded. A type the generator cannot construct produces `ORMLITE024`.
+  Indexers are excluded. A type the generator cannot construct produces `ORMLITE024`. The generated `new T()` calls the
+  parameterless constructor, otherwise the only constructor callable without arguments; two or more of those with no
+  parameterless one (optional-parameter and `params` ones alike) are refused rather than ranked.
 - Navigation keys must map to compatible columns. Only one managed entity may map a given table.
 - Set [`OrmLiteProviders`](build-properties.md#provider-capability-checks) to validate declarations and calls
   against the providers you target.

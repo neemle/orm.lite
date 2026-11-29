@@ -29,3 +29,4 @@ Neemle.OrmLite.Tests.Unit.ExternalMapping.DuplicateExternalColumnReviewTests	§8
 Neemle.OrmLite.Tests.Unit.Mapping.AmbiguousMappingConstructorReviewTests	§803 reviewer test: two constructors callable with no arguments are a generator error (ORML-122, ORML-125 new fresh FULL R1-3, ORML-261)
 Neemle.OrmLite.Tests.Unit.ExternalMapping.MarkerMemberNameCollisionReviewTests	§803 reviewer test: a marker named like a member it receives is ORMLITE053 (ORML-125 new fresh FULL R1-4, ORML-258)
 Neemle.OrmLite.Tests.Unit.SingleTable.UnusedFamilyJoinCodecReviewTests	§803 reviewer test: a family registers no join codecs (ORML-123 new fresh FULL R1-5, ORML-259)
+Neemle.OrmLite.Tests.Unit.Mapping.ConstructorBindingTests	the generated new T() binds the parameterless constructor or the only one callable without arguments, and refuses several (ORML-122, ORML-125, ORML-261)

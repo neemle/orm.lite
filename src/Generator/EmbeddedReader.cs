@@ -98,8 +98,7 @@ internal static class EmbeddedReader
     internal static ImmutableArray<MappingIssue> Issues(EntityScan scan)
     {
         var issues = scan.MappingIssues.ToList();
-        var clashes = scan.Props.GroupBy(p => p.Column, StringComparer.OrdinalIgnoreCase)
-            .Where(g => g.Count() > 1 && g.Any(p => p.Embedded is not null));
+        var clashes = ColumnClashes.DuplicateColumns(scan.Props).Where(g => g.Any(p => p.Embedded is not null));
         foreach (var clash in clashes)
             issues.Add(new MappingIssue(CollisionId,
                 "Entity '" + scan.Type.Name + "' maps column '" + clash.Key + "' more than once ("
@@ -113,9 +112,14 @@ internal static class EmbeddedReader
         string.IsNullOrWhiteSpace(prefix) ? "[Embedded] needs a non-empty column prefix"
         : type is { IsGenericType: true }
             ? "its type '" + m.Type.ToDisplayString() + "' is generic; an embedded class is a non-generic class"
-        : type is not { TypeKind: TypeKind.Class, IsAbstract: false } || Buildability.BoundConstructor(type) is null
+        : type is not { TypeKind: TypeKind.Class, IsAbstract: false }
+          || (Buildability.BoundConstructor(type) is null && !Buildability.Ambiguous(type))
             ? "its type '" + m.Type.ToDisplayString() + "' is not a concrete class with a parameterless "
                 + "constructor, so the generated code cannot build it from a row"
+        : Buildability.Ambiguous(type, AccessRules.Reaches(type, home))
+            ? "the class '" + type.ToDisplayString() + "' has " + Buildability.AmbiguousText + " and none is "
+                + "parameterless, so the generated code cannot choose one; declare a parameterless constructor, or keep "
+                + "one constructor whose parameters are all optional"
         : Buildability.BoundConstructor(type, AccessRules.Reaches(type, home)) is null
             ? "the parameterless constructor of '" + type.ToDisplayString() + "' is not accessible from this "
                 + "assembly, so the generated code cannot build it from a row"

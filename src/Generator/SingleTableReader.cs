@@ -49,7 +49,7 @@ internal static class SingleTableReader
             static (ctx, _) => ReadRoot((INamedTypeSymbol)ctx.TargetSymbol)).Collect();
         var variants = context.SyntaxProvider.ForAttributeWithMetadataName(VariantAttribute,
             static (n, _) => n is Microsoft.CodeAnalysis.CSharp.Syntax.ClassDeclarationSyntax,
-            static (ctx, _) => ReadVariant((INamedTypeSymbol)ctx.TargetSymbol)).Collect();
+            static (ctx, _) => ReadVariant((INamedTypeSymbol)ctx.TargetSymbol, ctx.SemanticModel.Compilation)).Collect();
         return roots.Combine(variants).Select(static (pair, _) => Compose(pair.Left, pair.Right));
     }
 
@@ -60,13 +60,13 @@ internal static class SingleTableReader
         return new Root(entity, args[1].Value as string ?? "", s.IsAbstract, Tabled(s));
     }
 
-    private static Variant ReadVariant(INamedTypeSymbol s)
+    private static Variant ReadVariant(INamedTypeSymbol s, Compilation compilation)
     {
         var own = s.GetMembers().OfType<IPropertySymbol>().Where(p => !p.IsStatic).ToList();
         return new Variant(
             EntityReader.ReadEntity(s, false) with { Managed = false }, AttrArg(s, VariantAttribute) ?? "",
             s.BaseType is { } b && HasAttr(b, RootAttribute) ? FullNameOf(b) : null, s.IsSealed, Tabled(s),
-            HidesOf(s),
+            HidesOf(s, compilation),
             own.Where(p => p.IsOverride).Select(p => p.Name).ToImmutableArray(),
             HasAttr(s, IndexReader.IndexAttributeName) || own.Any(p => HasAttr(p, IndexReader.IndexAttributeName)),
             own.Where(p => p.IsOverride
@@ -76,13 +76,16 @@ internal static class SingleTableReader
 
     /// <summary>
     /// The names of the variant's own instance properties and fields (not overrides, not compiler-generated) that an
-    /// instance property or field of its root or the root's bases already has, mapped or not. A variant only adds members:
-    /// such a member, declared with `new` or not, would read or write something other than the root's member of that name.
+    /// instance property or field of its root or the root's bases already has, mapped or not, and that the variant can
+    /// see. A variant only adds members: such a member, declared with `new` or not, would read or write something other
+    /// than the root's member of that name. A root member the variant cannot see (private, or internal to another
+    /// assembly) is not hidden by it; a column the two might share is still judged by the family's name space (ORMLITE052).
     /// </summary>
-    private static ImmutableArray<string> HidesOf(INamedTypeSymbol s)
+    private static ImmutableArray<string> HidesOf(INamedTypeSymbol s, Compilation compilation)
     {
-        var taken = new HashSet<string>(ChainOf(s.BaseType!).SelectMany(t => t.GetMembers()).Where(Instance)
-            .Select(m => m.Name), StringComparer.Ordinal);
+        var taken = new HashSet<string>(ChainOf(s.BaseType!).SelectMany(t => t.GetMembers())
+            .Where(m => Instance(m) && compilation.IsSymbolAccessibleWithin(m, s)).Select(m => m.Name),
+            StringComparer.Ordinal);
         return s.GetMembers().Where(m => Instance(m) && !m.IsOverride && taken.Contains(m.Name)).Select(m => m.Name)
             .ToImmutableArray();
     }
@@ -114,6 +117,9 @@ internal static class SingleTableReader
             .Concat(root.Props.Where(p => p.Embedded is not null).Select(p => p.Embedded!.Container)).ToList();
         return new HashSet<string>(v.Overrides.Where(navigations.Contains).Concat(v.Hides), StringComparer.Ordinal);
     }
+
+    /// <summary>Whether the class is declared a family member: a [SingleTable] root or a [Variant].</summary>
+    internal static bool IsMember(INamedTypeSymbol s) => HasAttr(s, RootAttribute) || HasAttr(s, VariantAttribute);
 
     /// <summary>A class that is also a [Table] or [View] is read as that entity too: a family member cannot be one.</summary>
     private static bool Tabled(INamedTypeSymbol s) =>

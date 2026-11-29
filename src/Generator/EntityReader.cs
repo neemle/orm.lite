@@ -22,16 +22,18 @@ internal static class EntityReader
         INamedTypeSymbol s, bool view, OrmGenerator.ExternalShape? external = null, IAssemblySymbol? home = null,
         string? table = null)
     {
-        var bound = s.IsStatic ? null : Buildability.BoundConstructor(s, AccessRules.Reaches(s, home));
+        var reach = AccessRules.Reaches(s, home);
+        var bound = s.IsStatic ? null : Buildability.BoundConstructor(s, reach);
         var scan = new EntityScan(s, view, Buildability.SetsRequiredMembers(bound), home) { External = external };
         foreach (var m in PropertiesOf(s)) scan.Visit(m);
-        return RelationPolicyReader.Read(s, Assemble(scan, table ?? external?.Table ?? TableOf(s, view), bound));
+        var typeIssue = Buildability.TypeIssueOf(s, bound, Buildability.Ambiguous(s, reach));
+        return RelationPolicyReader.Read(s, Assemble(scan, table ?? external?.Table ?? TableOf(s, view), typeIssue));
     }
 
     private static string TableOf(INamedTypeSymbol s, bool view) =>
         AttrArg(s, view ? "Neemle.OrmLite.ViewAttribute" : "Neemle.OrmLite.TableAttribute") ?? Snake(s.Name);
 
-    private static Entity Assemble(EntityScan scan, string table, IMethodSymbol? bound)
+    private static Entity Assemble(EntityScan scan, string table, string? typeIssue)
     {
         var s = scan.Type;
         var props = scan.Props;
@@ -39,7 +41,6 @@ internal static class EntityReader
         var found = scan.Found;
         var indexes = IndexReader.ReadIndexes(s, table, props, scan.OnProperties);
         var relations = ResolveRelations(scan.Navs, props, found);
-        var typeIssue = Buildability.TypeIssueOf(s, bound);
         var requiredMissing = Buildability.AddRequiredIssues(
             s, props.Concat(calculated.Select(c => c.Property)).ToList(),
             scan.UnmappedProps, scan.SetsRequired, found.Issues);

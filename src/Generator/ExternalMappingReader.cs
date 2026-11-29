@@ -16,7 +16,8 @@ namespace Neemle.OrmLite.Generator;
 /// <summary>
 /// Reads [ExternalMapping(typeof(Model), table)] markers with their [ExternalColumn] attributes into the same entity
 /// model an attributed [Table] class produces, so the model itself stays untouched and every emitter works unchanged. A model
-/// the generated code cannot reach, a column naming no mappable property, a model mapped twice and a model that also
+/// the generated code cannot reach or cannot build unambiguously, a marker named like a member it receives, a column
+/// naming no mappable property, two properties on one column (ignoring case), a model mapped twice and a model that also
 /// carries an ORM attribute of its own ([Table], [Index], [SoftDelete] and any other) are errors (ORMLITE053); the latter
 /// two name every location and emit no second repository.
 /// </summary>
@@ -53,12 +54,19 @@ internal static class ExternalMappingReader
         if (!marker.IsStatic || marker.ContainingType is not null || marker.Arity > 0 || !IsPartial(marker))
             issues.Add(Issue(at, "[ExternalMapping] goes on a top-level, non-generic static partial class, which receives the "
                 + "generated repository members; '" + marker.Name + "' is not one"));
+        if (ExternalMarkerEmitter.MemberNames.Contains(marker.Name))
+            issues.Add(Issue(at, "marker class '" + marker.Name + "' has the name of a member the generator declares on "
+                + "it, and a member cannot be named like its class; rename the marker"));
         if (table.Length == 0 || columns.Any(c => c.Column.Length == 0))
             issues.Add(Issue(at, "[ExternalMapping] on '" + marker.Name + "' needs a table name and a column name for "
                 + "every [ExternalColumn]"));
         if (!compilation.IsSymbolAccessibleWithin(model, compilation.Assembly))
             issues.Add(Issue(at, "model '" + name + "' is not accessible from this assembly, so the generated code "
                 + "cannot name it; make it public (or internal in this assembly)"));
+        else if (Buildability.Ambiguous(model, AccessRules.Reaches(model, compilation.Assembly)))
+            issues.Add(Issue(at, "'" + name + "' has " + Buildability.AmbiguousText + " and none is parameterless, so "
+                + "the generated code cannot choose one; declare a parameterless constructor, or keep one constructor "
+                + "whose parameters are all optional"));
         else if (Buildability.BoundConstructor(model) is not null
                  && Buildability.BoundConstructor(model, AccessRules.Reaches(model, compilation.Assembly)) is null)
             issues.Add(Issue(at, "the parameterless constructor of '" + name + "' is not accessible from this "
@@ -68,7 +76,13 @@ internal static class ExternalMappingReader
             ? EntityReader.ReadEntity(model, false, new ExternalShape(table, columns), compilation.Assembly)
                 with { Location = at, Marker = new ExternalMarker(NamespaceOf(marker), marker.Name) }
             : null;
-        return new Mapping(entity, FullNameOf(model),
+        var clashes = entity is null ? new List<MappingIssue>() : ColumnClashes.DuplicateColumns(entity.Props)
+            .Select(c => Issue(at, "'" + model.Name + "' maps column '" + c.Key + "' more than once ("
+                + string.Join(", ", c.Select(p => p.Name)) + "); give each [ExternalColumn] a column of its own "
+                + "(names are compared ignoring case)"))
+            .ToList();
+        issues.AddRange(clashes);
+        return new Mapping(clashes.Count == 0 ? entity : null, FullNameOf(model),
             at, attributed is null ? null : Where(LocationOf(model)), issues.ToImmutableArray());
     }
 
