@@ -31,3 +31,4 @@ Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresJsonColumnTests	ORML-159 
 Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteVariantJsonColumnTests	a variant's own [JsonColumn] round-trips through the codec from the variant and root repositories on SQLite (ORML-123, ORML-159)
 Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresVariantJsonColumnTests	a variant's own [JsonColumn] round-trips through the codec from the variant and root repositories on PostgreSQL (ORML-123, ORML-159)
 Neemle.OrmLite.Tests.Integration.SingleTable.PlainOverrideInheritanceTests	a plain override keeps the root's [NotAColumn] and calculated mapping on SQLite and PostgreSQL (ORML-257)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.SingleTableRefusalBuildTests	a single-table family refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
