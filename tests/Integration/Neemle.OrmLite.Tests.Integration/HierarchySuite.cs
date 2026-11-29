@@ -166,6 +166,43 @@ public abstract class HierarchySuite<TDatabase>(TDatabase database) where TDatab
         }
     }
 
+    // QA F-QA-7 (E6, E6b): a calculated field read under the walk's depth name made SQLite return the walk's depth in
+    // its place (1, 1, 2, 2, 3 instead of node2..node6). A mapped ORM_DEPTH (QA M2) and mapped orm_key and orm_key_1
+    // (QA M3) are the case and the counting the walk's names must handle too.
+    [SkippableFact]
+    public async Task The_walk_avoids_every_name_the_read_returns()
+    {
+        database.RequireAvailable();
+        const string Tree = "(1, NULL, 'NODE1'), (2, 1, 'NODE2'), (3, 1, 'NODE3'), (4, 2, 'NODE4'), (5, 2, 'NODE5'), (6, 4, 'NODE6')";
+        await database.ExecuteAsync("CREATE TABLE calc_tree (id bigint PRIMARY KEY, parent_id bigint NULL, "
+            + "orm_depth bigint NOT NULL DEFAULT 9, name text NOT NULL)");
+        await database.ExecuteAsync("CREATE TABLE coll_tree (id bigint PRIMARY KEY, parent_id bigint NULL, name text NOT NULL, "
+            + "orm_key bigint NOT NULL DEFAULT 999, orm_key_1 bigint NOT NULL DEFAULT 998, \"ORM_DEPTH\" bigint NOT NULL DEFAULT 7)");
+        try
+        {
+            await database.ExecuteAsync("INSERT INTO calc_tree (id, parent_id, name) VALUES " + Tree);
+            await database.ExecuteAsync("INSERT INTO coll_tree (id, parent_id, name) VALUES " + Tree);
+
+            Assert.Equal("2:node2,3:node3,4:node4,5:node5,6:node6", string.Join(",",
+                (await Model.CalcTrees(Db).DescendantsAsync(c => c.ParentId, 1L)).Select(c => $"{c.Id}:{c.Low}")));
+            Assert.Equal("6:node6,4:node4,2:node2,1:node1", string.Join(",",
+                (await Model.CalcTrees(Db).AncestorsAsync(c => c.ParentId, 6L, includeSelf: true)).Select(c => $"{c.Id}:{c.Low}")));
+            Assert.Equal("2:9:node2,3:9:node3,4:9:node4,5:9:node5,6:9:node6", string.Join(",",
+                (await Model.CalcTrees2(Db).DescendantsAsync(c => c.ParentId, 1L)).Select(c => $"{c.Id}:{c.OrmDepth}:{c.Low}")));
+            Assert.Equal("2:999/998/7,3:999/998/7,4:999/998/7,5:999/998/7,6:999/998/7", string.Join(",",
+                (await Model.CollTrees(Db).DescendantsAsync(c => c.ParentId, 1L)).Select(c => $"{c.Id}:{c.K}/{c.K1}/{c.D}")));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Model.CalcTrees2(Db).DescendantsAsync(c => c.ParentId, 1L, maxDepth: 2));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Model.CollTrees(Db).DescendantsAsync(c => c.ParentId, 1L, maxDepth: 2));
+        }
+        finally
+        {
+            await database.ExecuteAsync("DROP TABLE calc_tree");
+            await database.ExecuteAsync("DROP TABLE coll_tree");
+        }
+    }
+
     // §803 provenance: ORML-124 FULL round 2 (reviewer-authored; placed unchanged).
     [SkippableFact]
     public async Task Stored_depth_column_cannot_disable_the_hierarchy_bound()

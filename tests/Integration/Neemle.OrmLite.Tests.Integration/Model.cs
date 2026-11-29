@@ -19,6 +19,14 @@ public sealed record Walked(long Id);
 // A branch read with three more mapped columns named like the walk of a tree read: orm_depth, orm_key, orm_parent.
 public sealed record DeepBranch(long Id, long? ParentId, long OrmDepth, long OrmKey, long OrmParent);
 
+// Tree rows whose read returns a name the walk would otherwise use: a calculated field read as orm_depth; a mapped
+// orm_depth beside a calculated field read as orm_depth_1; mapped orm_key, orm_key_1 and a case variant ORM_DEPTH.
+public sealed record CalcTree(long Id, long? ParentId, string Name, string Low);
+
+public sealed record CalcTree2(long Id, long? ParentId, long OrmDepth, string Name, string Low);
+
+public sealed record CollTree(long Id, long? ParentId, long K, long K1, long D);
+
 // A descriptor with no [Key] column.
 public sealed record Keyless(long Id, long? ParentId);
 
@@ -52,6 +60,23 @@ internal static class Model
             .Property("OrmDepth", "orm_depth", ColumnType.Int64, false, false)
             .Property("OrmKey", "orm_key", ColumnType.Int64, false, false)
             .Property("OrmParent", "orm_parent", ColumnType.Int64, false, false));
+        OrmMeta.Register<CalcTree>(EntityDescriptor.Of(typeof(CalcTree).FullName!, "calc_tree", true)
+            .Property("Id", "id", ColumnType.Int64, false, true)
+            .Property("ParentId", "parent_id", ColumnType.Int64, true, false)
+            .Property("Name", "name", ColumnType.Text, false, false)
+            .CalculatedLower("Low", "orm_depth", "Name"));
+        OrmMeta.Register<CalcTree2>(EntityDescriptor.Of(typeof(CalcTree2).FullName!, "calc_tree", true)
+            .Property("Id", "id", ColumnType.Int64, false, true)
+            .Property("ParentId", "parent_id", ColumnType.Int64, true, false)
+            .Property("OrmDepth", "orm_depth", ColumnType.Int64, false, false)
+            .Property("Name", "name", ColumnType.Text, false, false)
+            .CalculatedLower("Low", "orm_depth_1", "Name"));
+        OrmMeta.Register<CollTree>(EntityDescriptor.Of(typeof(CollTree).FullName!, "coll_tree", true)
+            .Property("Id", "id", ColumnType.Int64, false, true)
+            .Property("ParentId", "parent_id", ColumnType.Int64, true, false)
+            .Property("K", "orm_key", ColumnType.Int64, false, false)
+            .Property("K1", "orm_key_1", ColumnType.Int64, false, false)
+            .Property("D", "ORM_DEPTH", ColumnType.Int64, false, false));
         OrmMeta.Register<Keyless>(EntityDescriptor.Of(typeof(Keyless).FullName!, "keyless", true)
             .Property("Id", "id", ColumnType.Int64, false, false)
             .Property("ParentId", "parent_id", ColumnType.Int64, true, false));
@@ -66,6 +91,19 @@ internal static class Model
         Convert.ToInt64(r.GetValue(r.GetOrdinal("id"))),
         r.IsDBNull(r.GetOrdinal("parent_id")) ? null : Convert.ToInt64(r.GetValue(r.GetOrdinal("parent_id"))),
         Long(r, "orm_depth"), Long(r, "orm_key"), Long(r, "orm_parent")));
+
+    internal static Query<CalcTree> CalcTrees(OrmContext db) => new(db, r => new(
+        Long(r, "id"), Parent(r), r.GetString(r.GetOrdinal("name")), r.GetString(r.GetOrdinal("orm_depth"))));
+
+    internal static Query<CalcTree2> CalcTrees2(OrmContext db) => new(db, r => new(
+        Long(r, "id"), Parent(r), Long(r, "orm_depth"), r.GetString(r.GetOrdinal("name")),
+        r.GetString(r.GetOrdinal("orm_depth_1"))));
+
+    internal static Query<CollTree> CollTrees(OrmContext db) => new(db, r => new(
+        Long(r, "id"), Parent(r), Long(r, "orm_key"), Long(r, "orm_key_1"), Long(r, "ORM_DEPTH")));
+
+    private static long? Parent(DbDataReader r) =>
+        r.IsDBNull(r.GetOrdinal("parent_id")) ? null : Convert.ToInt64(r.GetValue(r.GetOrdinal("parent_id")));
 
     private static long Long(DbDataReader r, string column) =>
         r.IsDBNull(r.GetOrdinal(column)) ? -1 : Convert.ToInt64(r.GetValue(r.GetOrdinal(column)));

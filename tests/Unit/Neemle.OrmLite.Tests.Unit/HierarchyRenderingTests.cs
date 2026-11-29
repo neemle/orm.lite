@@ -112,6 +112,22 @@ public sealed class HierarchyRenderingTests
             + "\"orm_hierarchy\".\"orm_depth_1\" FROM \"branches\"", masked, StringComparison.Ordinal);
     }
 
+    // QA F-QA-7: the walk's names avoided only the mapped columns, so a calculated field read as orm_depth (or as the
+    // orm_depth_1 the walk moved to) shared its name with the walk's depth. The walk now avoids every name the read
+    // returns, ignoring case (a mapped ORM_DEPTH), and counts on past orm_key_1.
+    [Fact]
+    public void The_walk_avoids_every_name_the_read_returns()
+    {
+        var calc = Model.CalcTrees(Model.Pg()).CompileDescendants(c => c.ParentId, 1L).Text;
+        var calc2 = Model.CalcTrees2(Model.Pg()).CompileDescendants(c => c.ParentId, 1L).Text;
+        var coll = Model.CollTrees(Model.Pg()).CompileDescendants(c => c.ParentId, 1L).Text;
+
+        Assert.Contains("AS \"orm_depth\", \"orm_hierarchy\".\"orm_depth_1\" FROM \"calc_tree\"", calc, StringComparison.Ordinal);
+        Assert.Contains("AS \"orm_depth_1\", \"orm_hierarchy\".\"orm_depth_2\" FROM \"calc_tree\"", calc2, StringComparison.Ordinal);
+        Assert.Contains("SELECT \"coll_tree\".\"id\" AS \"orm_key_2\", \"coll_tree\".\"parent_id\" AS \"orm_parent\", "
+            + "0 AS \"orm_depth_1\" FROM", coll, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task An_entity_with_columns_named_like_the_walk_reads_its_own_values_and_the_depth_by_position()
     {
