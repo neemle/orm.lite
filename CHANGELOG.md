@@ -16,6 +16,59 @@ are listed here. The three packages always carry one version.
   `Checkpoint` and `IntegrityCheck` (SQLite only), `Vacuum`, `Analyze` and `Reindex` (both providers). Diagnostics report
   maintenance commands as `StatementKind.Maintenance` with `StatementEvent.Operation` naming the operation.
 
+### Typed joins
+
+- A join predicate (an ON, a result WHERE or a captured source filter) nests at most 128 levels deep, whatever
+  `JoinLimits.MaxPredicateNodes` allows, and an ON counts one more level for each captured filter of its right source;
+  a deeper one is refused with `JoinError.LimitExceeded` before any SQL is built.
+- A joined read validates its plan when it is compiled, before its command and before it publishes the rows, no longer
+  once more for every row it reads.
+
+### Added
+
+- Composite keys: two to four `[Key(Order = n)]` properties form one key; the generated `GetAsync`, `UpdateAsync`
+  and `DeleteAsync` take every part (update and delete return the affected row count) and the baseline creates one
+  ordered `PRIMARY KEY`. `EntityDescriptor.CompositeKey(...)` must name every key property exactly once: any other
+  list (an unknown, missing or repeated name, or no name at all) throws `InvalidOperationException` before a keyed
+  statement is built, and every keyed path reads the key from that one check (the single-key get, delete and
+  generated insert included). A composite key in a relation, foreign key or graph is refused (`ORMLITE026`, `UnsupportedKey`);
+  an invalid declaration is `ORMLITE040`, and such an entity (a single key numbered above 1 included) gets no keyed
+  get, update or delete.
+- Database-generated keys: `[Key, DatabaseGenerated]` on an int or long key; the insert uses `RETURNING` and sets the
+  key on the entity (PostgreSQL identity, SQLite `INTEGER PRIMARY KEY AUTOINCREMENT`, an int key held to the int
+  range); an insert that returns no row throws; otherwise `ORMLITE041` (a mark on an indexer included). For such an
+  entity, a `Query().InsertManyAsync` or `Query().UpsertAsync` row that names the key (a value or `WithNow`), and a `Query().Set` (or
+  `UpsertSet`) assignment to it, throw `ArgumentException` before any SQL on both providers; a row that leaves the key
+  out is numbered by the database. Schema diff reports a PostgreSQL identity whose generation mode or sequence options
+  are not the baseline's (`GENERATED ALWAYS`, `CYCLE`, another bound, start, increment or cache) as `identity-policy`,
+  which needs a manual review. An override of a `[DatabaseGenerated]` or `[Version]` property keeps the mark.
+- Row versions: `[Version]` on a long; the generated update and delete match it and throw
+  `OptimisticConcurrencyException` when no row matched, and so does the row-form `OrmExec.UpdateAsync`, while
+  `OrmExec.DeleteAsync` by a key alone refuses a versioned descriptor; a version at `long.MaxValue` is refused before
+  any SQL; otherwise `ORMLITE042` (a mark on an indexer included).
+- A graph save of an entity with a database-generated key or a row version is refused: `ORMLITE043` at the
+  `GraphSave.SaveAsync` call, `GraphSaveError.UnsupportedMapping` at run time; so is an orphan-collection replacement
+  with such a parent or child: `ORMLITE043` at the `OrphanCollections.BeginAsync` call, `OrphanError.UnsupportedMapping`
+  at run time.
+- Lifecycle hooks: `db.Subscribe(IEntitySubscriber<T>)` runs Before/After hooks around the generated insert, update
+  and delete. The generated insert and update call the entity forms of `OrmExec` (`InsertEntityAsync`,
+  `UpdateEntityAsync`); the generated delete runs `OrmSubscribers.BeforeDeleteAsync`/`AfterDeleteAsync` around
+  `OrmExec.DeleteAsync` (single key) or `OrmExec.DeleteEntityAsync` (composite or versioned key), each hook with a
+  read-only copy of the key; a composite get calls `GetByKeyAsync`. The signatures of the generated members are
+  unchanged for single-key entities.
+
+### Fixed
+
+- A `Query().InsertManyAsync` of one row that names no column inserts every column's default with
+  `DEFAULT VALUES` on both providers (it rendered `() VALUES ()`, a syntax error). `DEFAULT VALUES` is exactly one
+  row, so several such rows in one call, and an upsert of one, throw `InvalidOperationException` before any SQL.
+
+### Tests
+
+- The write-model tests live in the two tiers: generator and runtime refusals on doubles in
+  `tests/Unit/Neemle.OrmLite.Tests.Unit` (with a guard against a driver reference), the generated repositories against
+  real SQLite and PostgreSQL in `tests/Integration/Neemle.OrmLite.Tests.Integration`.
+
 ### Dependencies
 
 - `Neemle.OrmLite` now depends on Neemle.CSharpComposer 0.7.0 (was 0.5.0 in 0.1.0), which the generator renders

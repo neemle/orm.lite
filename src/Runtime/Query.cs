@@ -45,7 +45,7 @@ namespace Neemle.OrmLite;
             _exec = new StatementExecutor(db.DataSource, _state);
             _select = new SelectClauses(_table);
             _translator = new PredicateTranslator(_state);
-            _setClauses = new SetClauses(_state.Quote);
+            _setClauses = new SetClauses(_state.Quote, column => RowResolver.RefuseGeneratedKey<T>([column], "column"));
             _set = new SetTerms(_state, _translator, _setClauses);
             _json = new JsonClauses(_state, _translator, _setClauses);
             _writes = new WriteStatements(_state, _softDelete);

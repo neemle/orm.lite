@@ -10,9 +10,12 @@ internal static class SaveBindingEmitter
 {
     internal const string Runtime = "global::Neemle.OrmLite.";
 
+    // ORML-120/121: a graph writes the key it is given and checks no version, so an entity whose key the database produces
+    // or that carries a row version gets no binding (ORMLITE043 names the SaveAsync call; the runtime refuses the type).
     internal static bool Supported(Entity e) => e.Managed && !e.IsView && GraphEmitter.Supported(e)
         && e.SaveSafety is { PhysicalValuesSafe: true } && e.LoadingPolicy is null
-        && OrmGenerator.FirstKey(e)!.Type != "Json" && SafeSoft(e.Soft);
+        && OrmGenerator.FirstKey(e)!.Type != "Json" && SafeSoft(e.Soft)
+        && e.GeneratedMarks.IsDefaultOrEmpty && e.VersionMarks.IsDefaultOrEmpty;
 
     private static bool SafeSoft(OrmGenerator.SoftDeclaration? soft) => soft is null || soft.Platform
         && !soft.TenantDeclared && soft.LabelName is null && soft.OwnerColumns.IsEmpty

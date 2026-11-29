@@ -17,6 +17,7 @@ internal static class SchemaSnapshotCopies
         foreach (var column in table.Columns)
             entity.Property(column.Property, column.Column, column.Type, column.Nullable, column.Key,
                 column.Precision, column.Scale);
+        entity.KeyGenerated = table.KeyGenerated;
         return entity;
     }
 

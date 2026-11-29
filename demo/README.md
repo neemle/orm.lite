@@ -38,8 +38,8 @@ to add, and there is no default provider.
 
 ## How to read the demo
 
-The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17,
-and then `demo ok`.
+The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
+the entity-write chapters 17a to 17d between 17 and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
@@ -62,6 +62,8 @@ related writes. Invoke it with `graph-save sqlite` or `graph-save postgres`; it 
 9. **`Ledger.cs`** (chapter 17: exact decimals and a transfer in a unit of work) and **`SlowQueryReport.cs`** (chapter 18:
    seeing the SQL the library ran). **`ScratchDatabase.cs`** is housekeeping: it makes and removes the temporary
    SQLite file.
+10. **[EntityWrites.cs](EntityWrites.cs)** (chapters 17a to 17d): a composite key, a database-generated key, a row
+    version that refuses a stale save, and lifecycle hooks around the generated writes.
 
 Each chapter of `Tracker/Chapters.cs` opens with a heading comment that says what it shows and what differs per
 provider; read it beside the chapter's code.
@@ -202,6 +204,10 @@ comments.
 | 16a | a finite typed graph over two paged authors: Books, Tags and Books → Editor, plus overflow without a partial returned list ([Graph/GraphChapter.cs](Graph/GraphChapter.cs)) |
 | 16a | a fresh generated FK: exact catalog name/endpoints/action, nullable writes, orphan refusal and physical `SetNull` ([ForeignKeys/ForeignKeyChapter.cs](ForeignKeys/ForeignKeyChapter.cs)) |
 | 17 | a ledger of decimal accounts: a transfer in one unit of work, an overdraft refused (`Ledger.cs`) |
+| 17a | a composite key `[Key(Order = n)]`: get, update and delete take the whole key; siblings sharing one part are untouched ([EntityWrites.cs](EntityWrites.cs)) |
+| 17b | `[Key, DatabaseGenerated]`: the database numbers the rows and the insert sets the number on the entity ([EntityWrites.cs](EntityWrites.cs)) |
+| 17c | `[Version]`: of two editors of one version the second save throws `OptimisticConcurrencyException` and changes nothing ([EntityWrites.cs](EntityWrites.cs)) |
+| 17d | `db.Subscribe(...)`: lifecycle hooks in order; a Before hook stamps the row and refuses an empty text before any SQL ([EntityWrites.cs](EntityWrites.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
@@ -508,7 +514,9 @@ non-total order remain unspecified. Joins do not save entities or populate navig
 
 `JoinLimits` supplies five positive finite bounds: sources (at most four), selected columns, predicate nodes,
 parameters and materialized rows. The example values are fixture budgets, not production defaults. Provider parameter
-capacity also applies. Take above the row bound refuses; overflow throws without returning a successful prefix.
+capacity also applies. Whatever the predicate-node bound, a predicate (an ON, a result WHERE or a captured source
+filter) nests at most 128 levels deep, and an ON counts one more level for each captured filter of its right source,
+which is ANDed onto it; a deeper one is refused with `LimitExceeded` before any SQL is built. Take above the row bound refuses; overflow throws without returning a successful prefix.
 These bounds do not bound database join cardinality, execution-plan cost or latency.
 
 The supported source is an ordinary registered table with one nonnullable scalar primary key and generated scalar

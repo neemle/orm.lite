@@ -5,13 +5,13 @@
 // it (B54) is that a green build hid skipped PostgreSQL tests; this guard fails when an edit drops the compose step,
 // the variable, the logger or the gate step, loosens either compose file (image tag, exec-form health check, every
 // port on loopback, no network_mode, tmpfs), or the supply-chain posture of the workflow (triggers, permissions,
-// action pins, runner class, no ORMLITE_TEST_PG_* override of the image policy). A test project of its own tier (the
-// integration tier) may run against the same server in a step after the main gate: that step sets the variable, writes
-// a TRX of its own and is followed by a gate on that TRX with --require-postgres, so its PostgreSQL classes cannot be
-// skipped either. The build and compose steps, every `dotnet test` step and every `SkipGate.cs -- check` step of job
-// test (the main, zone, ports and each tier's, whether or not it sets the variable) and job test itself run
-// unconditionally: no `if:` other than `success()` (ADR e8c50bcc D14.6). Other steps, such as the artifact upload,
-// may keep `if: always()`.
+// action pins, runner class, no ORMLITE_TEST_PG_* override of the image policy). The Integration tier (a step running
+// `dotnet test tests/Integration/`) may run against the same server in a step after the main gate: that step sets the
+// variable, writes a TRX of its own and is followed by a gate on that TRX with --require-postgres, so its PostgreSQL
+// classes cannot be skipped either. The build and compose steps, every `dotnet test` step and every
+// `SkipGate.cs -- check` step of job test (the main, zone, ports and each tier's, whether or not it sets the variable)
+// and job test itself run unconditionally: no `if:` other than `success()` (ADR e8c50bcc D14.6). Other steps, such as
+// the artifact upload, may keep `if: always()`.
 //   dotnet run scripts/WorkflowShape.cs -- check [<ci.yml> [<tests-compose> [<demo-compose>]]]
 //                                                               exit 0 pass, 1 shape failure, 2 usage
 //   dotnet run scripts/WorkflowShape.cs -- self-test          no workflow needed; every assertion has a negative case
@@ -339,14 +339,17 @@ void GateStep(string run, List<string> f)
         if (!run.Contains(token, StringComparison.Ordinal)) f.Add("the gate step lacks `" + token + "`");
 }
 
+// The variable belongs on the env of the main test step and of the Integration-tier test step of job test, nowhere else.
 void Variable(List<Node> n, int job, List<string> f)
 {
     var steps = Kids(n, Kid(n, job, "steps"));
     var test = Find(n, steps, "dotnet test");
     var gate = Find(n, steps, "SkipGate.cs -- check");
-    var tests = (gate >= 0 ? Tiers(n, steps, gate, []) : []).Append(test >= 0 ? steps[test] : -2).ToHashSet();
+    var tiers = gate >= 0 ? Tiers(n, steps, gate, []) : [];
+    var integration = tiers.Where(s => Run(n, s).Contains("dotnet test tests/Integration/", StringComparison.Ordinal));
+    var owners = integration.Append(test >= 0 ? steps[test] : -2).ToHashSet();
     foreach (var i in Enumerable.Range(0, n.Count).Where(i => n[i].Key == "ORMLITE_TEST_POSTGRES"))
-        if (n[n[i].Parent].Key != "env" || test < 0 || !tests.Contains(n[n[i].Parent].Parent))
+        if (n[n[i].Parent].Key != "env" || test < 0 || !owners.Contains(n[n[i].Parent].Parent))
             f.Add($"line {n[i].Line}: ORMLITE_TEST_POSTGRES belongs on the env of the test step of job test only");
     foreach (var x in n.Where(x => x.Key.StartsWith("ORMLITE_TEST_PG_", StringComparison.Ordinal)))
         f.Add($"line {x.Line}: {x.Key} must not be set in ci.yml (the defaults of tests/compose.yaml are the policy)");
@@ -392,11 +395,11 @@ string FxTest() => """
           dotnet test Neemle.OrmLite.slnx -c Release --no-build --logger "trx;LogFileName=tests.trx"
           --results-directory TestResults --blame-crash --blame-hang-timeout 10m
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w
-      - name: Tier
+      - name: Integration
         env:
           ORMLITE_TEST_POSTGRES: Host=tier
         run: >-
-          dotnet test X --no-build
+          dotnet test tests/Integration/I.csproj --no-build
           --logger "trx;LogFileName=tier.trx" --results-directory TestResults --blame-crash --blame-hang-timeout 5m
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier.trx a --require-postgres b
       - name: Unit
@@ -572,6 +575,7 @@ List<Case> StepCases() => Cases("""
     variable removed~drop~ORMLITE_TEST_POSTGRES~~does not set ORMLITE_TEST_POSTGRES
     variable blank~sub~Host=127.0.0.1;Port=55433;Username=postgres~""~non-blank
     variable at job level~ins~    timeout-minutes: 30~    env:\n      ORMLITE_TEST_POSTGRES: Host=a~belongs on the env
+    variable on an Integration step that runs another project~sub~tests/Integration/I.csproj~tests/Other/I.csproj~belongs on the env
     variable on the demo job~ins@demo~  demo-postgres:~    env:\n      ORMLITE_TEST_POSTGRES: Host=a~belongs on the env
     no logger~sub~ --logger "trx;LogFileName=tests.trx"~~lacks `trx;LogFileName=tests.trx`
     another log file name~sub~LogFileName=tests.trx~LogFileName=other.trx~lacks `trx;LogFileName=tests.trx`
@@ -597,15 +601,15 @@ List<Case> TierCases() => Cases("""
     tier gate without the witness list~sub~ --require-postgres b~~has no gate step checking its own TRX
     tier writes the main TRX~sub~LogFileName=tier.trx~LogFileName=tests.trx~has no gate step checking
     tier test without a host~sub~Host=tier~""~the tier test step does not set
-    tier test without --no-build~sub~dotnet test X --no-build~dotnet test X~the tier test step lacks `--no-build`
-    tier test with a filter~sub~dotnet test X --no-build~dotnet test X --no-build --filter Y~the tier test step must not use --filter
+    tier test without --no-build~sub~dotnet test tests/Integration/I.csproj --no-build~dotnet test tests/Integration/I.csproj~the tier test step lacks `--no-build`
+    tier test with a filter~sub~I.csproj --no-build~I.csproj --no-build --filter Y~the tier test step must not use --filter
     tier test without blame-crash~sub~tier.trx" --results-directory TestResults --blame-crash~tier.trx" --results-directory TestResults~the tier test step lacks `--blame-crash`
-    variable on a step that runs no test~sub~dotnet test X~dotnet echo X~belongs on the env of the test step
+    variable on a step that runs no test~sub~dotnet test tests/Integration/~dotnet echo tests/Integration/~belongs on the env of the test step
     an image on the tier test step~ins~ORMLITE_TEST_POSTGRES: Host=tier~          ORMLITE_TEST_PG_IMAGE: neemle/pg.lite:18~ORMLITE_TEST_PG_IMAGE must not be set
-    if false on the tier test step~ins~- name: Tier~        if: false~a step has `if: false`
-    an expression false on the tier test step~ins~- name: Tier~        if: ${{ false }}~a step has `if: ${{ false }}`
+    if false on the tier test step~ins~- name: Integration~        if: false~a step has `if: false`
+    an expression false on the tier test step~ins~- name: Integration~        if: ${{ false }}~a step has `if: ${{ false }}`
     if false on the tier gate step~ins~check TestResults/tier.trx~        if: false~a step has `if: false`
-    success() on a tier step is the default written out~ins~- name: Tier~        if: success()~
+    success() on a tier step is the default written out~ins~- name: Integration~        if: success()~
     if false on the unit tier test step~ins~- name: Unit~        if: false~a step has `if: false`
     an expression false on the unit tier test step~ins~- name: Unit~        if: ${{ false }}~a step has `if: ${{ false }}`
     if false on the unit tier gate step~ins~check TestResults/unit.trx~        if: false~a step has `if: false`

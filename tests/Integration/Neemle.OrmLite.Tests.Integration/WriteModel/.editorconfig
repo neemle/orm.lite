@@ -1,0 +1,7 @@
+# OrphanVersionFreshAttackTests is an admitted §803 reviewer test (FULL pass 2, round 1), kept byte for byte: it calls
+# OrphanCollections.BeginAsync with a concrete versioned child to prove the RUN-TIME refusal (UnsupportedMapping) and
+# that the newer row survives. Round 2 (R2-F2, ORML-249) made that call ORMLITE043 at build time; this file alone turns
+# the build-time diagnostic off so the run-time defence keeps its test. Every other call site keeps ORMLITE043 as an
+# error (tests/Unit WriteModel/OrphanCallRefusalTests).
+[OrphanVersionFreshAttackTests.cs]
+dotnet_diagnostic.ORMLITE043.severity = none

@@ -23,7 +23,14 @@ internal static class SchemaSourceNodes
         _ => throw new SchemaDiffException(SchemaDiffError.InvalidArtifact),
     };
 
-    private static string Column(SchemaSourceBuilder w, ColumnDef column) =>
+    private static string Column(SchemaSourceBuilder w, ColumnDef column)
+    {
+        // ORML-120: the identity column of a new generated-key table keeps its flag in the emitted source.
+        var plain = Plain(w, column);
+        return column.Generated ? w.Expression("N.ColumnDef", plain + " with { Generated = true }") : plain;
+    }
+
+    private static string Plain(SchemaSourceBuilder w, ColumnDef column) =>
         w.Call("N.ColumnDef", "new N.ColumnDef", w.Text(column.Column), Write(w, column.Type),
             SchemaSourceTarget.Boolean(column.Nullable), SchemaSourceTarget.Boolean(column.PrimaryKey),
             column.Default is { } value ? Write(w, value) : "null");
