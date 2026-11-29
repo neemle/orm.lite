@@ -128,7 +128,14 @@ work on one variant: their queries (and `CountAsync`) add `WHERE kind = value` b
 get, update and delete by key also filter on it, so a variant never reads or changes another variant's row. A variant's
 `override` of a root property is the root's member: it takes the root's column and the root's whole mapping (type,
 nullability, `[Numeric]` shape and key). Diagnostic: `ORMLITE052` (also for two variants that declare one
-property name on different columns, and for a root or variant that is also a `[Table]` or `[View]`).
+property name on different columns, for a root or variant that is also a `[Table]` or `[View]`, and for a name the
+family's table is read or written under twice: its columns, the read aliases of the root's calculated fields and the
+discriminator share one name space, compared case-insensitively).
+
+A variant only adds members. Each instance property or field it declares has a name that neither the root nor a base
+of the root has, mapped or not, or it is an `override` of a root virtual or abstract property that keeps the root's
+mapping. Any other member that takes a root name, declared with `new` or as a field, is refused with `ORMLITE055`:
+remove it from the variant or give it another name.
 
 A family keeps its navigations: a `[Reference]` on the root (loaded through the root and every variant) or on a
 variant, a collection or many-to-many on the root (a collection with no `[Reference]` is keyed `<Root>Id` for every
@@ -137,14 +144,15 @@ the row is another variant). Refused with `ORMLITE055`: `[SoftDelete]` on the ro
 one-to-one on a family member (reported where it is declared); a `[ManyToMany]`, an `[Index]` or a `[Key]` that a
 variant declares itself (declare it on the root, which owns the table and the key); a `[CalculatedLower]` field that a
 variant declares itself (the root reads every row and has no such field: declare it on the root); a variant member that
-declares a root member again, by `new` or `override`: any root navigation or embedded property, or a root column hidden
-with `new` (an `override` of a scalar root property, the key included, is the root's column and stays supported); and
-an `override` that maps a root member otherwise than the root: one carrying an ORM attribute such as `[Column]`, `[Key]`
+takes a root name other than by a plain `override` (see above), and an `override` of a root navigation or embedded
+property (an `override` of a scalar root property, the key included, is the root's column and stays supported); and an
+`override` that maps a root member otherwise than the root: one carrying an ORM attribute such as `[Column]`, `[Key]`
 or `[NotAColumn]` over a root column, or mapping as a column what the root leaves out (an override marked
 `[NotAColumn]` like its root member is fine).
 
 A variant's query keeps to its rows on every path: its upsert and bulk insert write its discriminator, and an upsert
-updates only a conflicting row of its own kind; `WhereExists` over a variant and a graph reference to a variant read
+updates only a conflicting row of its own kind. A bulk insert splits its rows into statements by the parameters each
+row binds, the discriminator included, so no statement exceeds the provider's bind-parameter limit; `WhereExists` over a variant and a graph reference to a variant read
 only rows of that variant. The root's `Row<T>` writes (upsert, bulk insert) are refused, as such a row names no
 variant: write through the variant's query. A family is not a source of a typed join (`JoinError.UnsupportedSource`).
 

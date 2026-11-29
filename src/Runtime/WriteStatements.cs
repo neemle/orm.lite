@@ -147,28 +147,40 @@ namespace Neemle.OrmLite;
             return new Returning(ColumnList(returning));
         }
 
+        // The columns a bulk insert binds a parameter for on every row: the row's values, then a variant's discriminator.
+        // Database-clock columns take no parameter. Rendering and chunk sizing both read this one list, so a chunk is
+        // never sized by fewer parameters than its statement binds.
+        internal IReadOnlyList<string> BoundInsertColumns(ResolvedRow first)
+        {
+            var columns = first.Values.Keys.ToList();
+            if (Own("bulk insert") is { } kind) columns.Add(kind.Column);
+            return columns;
+        }
+
         internal BuiltWrite InsertMany(IReadOnlyList<ResolvedRow> resolvedRows)
         {
             if (resolvedRows.Count == 0)
                 throw new InvalidOperationException("InsertManyAsync needs at least one row.");
             var clock = resolvedRows[0].Clock;
-            var columns = resolvedRows[0].Values.Keys.ToList();
-            var own = Own("bulk insert");
+            var columns = BoundInsertColumns(resolvedRows[0]);
             var bound = new List<object?>();
             var rows = new List<Node>(resolvedRows.Count);
             foreach (var resolved in resolvedRows)
             {
-                var cells = new List<Node>(columns.Count + clock.Count + 1);
-                foreach (var column in columns) cells.Add(Bound(resolved.Values[column], bound));
-                if (own is { } variant) cells.Add(Bound(variant.Value, bound));
+                var cells = new List<Node>(columns.Count + clock.Count);
+                foreach (var column in columns) cells.Add(Bound(BoundValue(resolved, column), bound));
                 foreach (var _ in clock) cells.Add(new ClockNow());
                 rows.Add(new ValuesRow(NodeList.Of(cells)));
             }
-            if (own is { } kind) columns.Add(kind.Column);
             var tree = new Insert(
                 new TableRef(_state.Table), ColumnList(columns.Concat(clock)), NodeList.Of(rows));
             return new BuiltWrite(tree, bound);
         }
+
+        // A bound column's value on one row: the discriminator is the variant's value, every other column the row's.
+        // (A family's discriminator never names a value column: ORMLITE052.)
+        private object? BoundValue(ResolvedRow row, string column) =>
+            _kind is { } kind && column == kind.Column ? kind.Value : row.Values[column];
 
         internal Node PurgeByKey(IReadOnlyCollection<Guid> ids, Guid? tenantId)
         {

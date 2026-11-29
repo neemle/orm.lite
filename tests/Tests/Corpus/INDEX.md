@@ -1005,7 +1005,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `DbLane` | 2 | 2 | 0 |
 | `ForeignKeyActionDdl` | 3 | 3 | 0 |
 | `GatedDataSource` | 1 | 1 | 0 |
-| `InsertManyChunks` | 2 | 1 | 1 |
+| `InsertManyChunks` | 3 | 1 | 2 |
 | `LikePattern` | 4 | 0 | 4 |
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
@@ -1025,7 +1025,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 5 | 5 | 0 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 245 | 209 | 36 |
+| total | 246 | 209 | 37 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 
@@ -1038,6 +1038,7 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `ConstraintColumns..ctor/2` | record constructor of the result type; the type emits no text, ConstraintColumns.ForAsync is pinned by the executed/constraint-columns-* transcripts |
 | `DbExtensions.AddParam/3` | converts a value to the ADO.NET parameter it binds and emits no statement; pinned by DbExtensionsAddParamTests |
 | `InsertManyChunks.RunAsync/5` | internal runner reached only through Query.InsertManyAsync; its transcripts are the executed/insert-many-* entries |
+| `InsertManyChunks.Split/3` | the form of Split/2 that Query.InsertManyAsync calls with the width of WriteStatements.BoundInsertColumns (a variant's discriminator included); Split/2 forwards its rows' value count to it, so split-boundaries pins its chunking, and VariantBulkCapacityReviewTests and VariantMemberRuleTests pin the discriminator width |
 | `LikePattern.Contains/1` | wraps EscapeLiteral in the percent signs of a LIKE pattern, pinned by LikePatternTests |
 | `LikePattern.EndsWith/1` | prepends the percent sign to EscapeLiteral, pinned by LikePatternTests |
 | `LikePattern.EscapeLiteral/1` | escape helper beneath every Contains, StartsWith and EndsWith predicate; its text is pinned by LikePatternTests |

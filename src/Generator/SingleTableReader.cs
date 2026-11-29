@@ -17,7 +17,8 @@ namespace Neemle.OrmLite.Generator;
 /// subclasses become ONE managed root entity over the union of all columns (each variant's own columns nullable) and one
 /// unmanaged entity per variant over the same table. Both carry the Family that the emitters turn into the
 /// discriminator column, its value and the read dispatch. A root that is not abstract, a variant that is not sealed or
-/// not a direct subclass of a root, a value two variants share and a column two members share are errors.
+/// not a direct subclass of a root, a value two variants share and a name the family's table reads twice are errors. A
+/// variant only adds members: one that declares a name its root's chain already has is refused (ORMLITE055).
 /// </summary>
 internal static class SingleTableReader
 {
@@ -32,8 +33,9 @@ internal static class SingleTableReader
     internal sealed record Root(Entity Entity, string Column, bool Abstract, bool Tabled);
 
     /// <summary>
-    /// A variant, with the names of the properties its own class declares: hiding ones, overrides, and the overrides
-    /// that carry an ORM attribute other than [NotAColumn] or [Index] (those two are judged on their own).
+    /// A variant, with the names its own class declares: the instance properties and fields whose name its root's chain
+    /// already has (each one is refused, see <see cref="HidesOf"/>), its property overrides, and the overrides that carry
+    /// an ORM attribute other than [NotAColumn] or [Index] (those two are judged on their own).
     /// </summary>
     internal sealed record Variant(Entity Entity, string Value, string? Base, bool Sealed, bool Tabled,
         EquatableArray<string> Hides, EquatableArray<string> Overrides, bool OwnIndex, EquatableArray<string> Attributed);
@@ -64,13 +66,28 @@ internal static class SingleTableReader
         return new Variant(
             EntityReader.ReadEntity(s, false) with { Managed = false }, AttrArg(s, VariantAttribute) ?? "",
             s.BaseType is { } b && HasAttr(b, RootAttribute) ? FullNameOf(b) : null, s.IsSealed, Tabled(s),
-            own.Where(p => !p.IsOverride).Select(p => p.Name).ToImmutableArray(),
+            HidesOf(s),
             own.Where(p => p.IsOverride).Select(p => p.Name).ToImmutableArray(),
             HasAttr(s, IndexReader.IndexAttributeName) || own.Any(p => HasAttr(p, IndexReader.IndexAttributeName)),
             own.Where(p => p.IsOverride
                     && p.GetAttributes().Any(a => IsOrmAttribute(a) && !Judged.Contains(AttributeName(a))))
                 .Select(p => p.Name).ToImmutableArray());
     }
+
+    /// <summary>
+    /// The names of the variant's own instance properties and fields (not overrides, not compiler-generated) that an
+    /// instance property or field of its root or the root's bases already has, mapped or not. A variant only adds members:
+    /// such a member, declared with `new` or not, would read or write something other than the root's member of that name.
+    /// </summary>
+    private static ImmutableArray<string> HidesOf(INamedTypeSymbol s)
+    {
+        var taken = new HashSet<string>(ChainOf(s.BaseType!).SelectMany(t => t.GetMembers()).Where(Instance)
+            .Select(m => m.Name), StringComparer.Ordinal);
+        return s.GetMembers().Where(m => Instance(m) && !m.IsOverride && taken.Contains(m.Name)).Select(m => m.Name)
+            .ToImmutableArray();
+    }
+
+    private static bool Instance(ISymbol m) => m is IPropertySymbol or IFieldSymbol && !m.IsStatic && !m.IsImplicitlyDeclared;
 
     /// <summary>
     /// The root members a variant overrides and maps otherwise than the root: with an ORM attribute of its own, as a
@@ -86,18 +103,16 @@ internal static class SingleTableReader
     }
 
     /// <summary>
-    /// The root members a variant declares again, which a family does not support: any navigation of the root (hidden
-    /// or overridden), and a column of the root that the variant hides with `new` (an override of a scalar root
-    /// property is the root's column, see <see cref="Inheriting"/>).
+    /// The root members a variant declares again, which a family does not support: every name its root's chain already
+    /// has that the variant declares other than by override, and every navigation or embedded container of the root it
+    /// overrides (an override of a scalar root property is the root's column, see <see cref="Inheriting"/>).
     /// </summary>
     private static HashSet<string> Redeclared(Entity root, Variant v)
     {
         var navigations = root.Relations.Select(r => r.Nav).Concat(root.Collections.Select(c => c.Nav))
             .Concat(root.ManyToMany.Select(m => m.Nav)).Concat(root.OneToOneIntents.Select(o => o.Navigation))
             .Concat(root.Props.Where(p => p.Embedded is not null).Select(p => p.Embedded!.Container)).ToList();
-        var columns = root.Props.Select(p => p.Name);
-        return new HashSet<string>(v.Overrides.Where(navigations.Contains)
-            .Concat(v.Hides.Where(n => navigations.Contains(n) || columns.Contains(n))), StringComparer.Ordinal);
+        return new HashSet<string>(v.Overrides.Where(navigations.Contains).Concat(v.Hides), StringComparer.Ordinal);
     }
 
     /// <summary>A class that is also a [Table] or [View] is read as that entity too: a family member cannot be one.</summary>
@@ -198,7 +213,7 @@ internal static class SingleTableReader
         foreach (var v in members)
             foreach (var member in Redeclared(root.Entity, v).OrderBy(n => n, StringComparer.Ordinal))
                 yield return Unsupported(v.Entity, "declares '" + member + "' again, which its root '" + name
-                    + "' already maps. A variant uses the root's member as it is: remove '" + member
+                    + "' already maps or declares. A variant only adds members of its own: remove '" + member
                     + "' from the variant, or give it another name");
         foreach (var v in members)
             foreach (var member in Remapped(root.Entity, v).OrderBy(n => n, StringComparer.Ordinal))
@@ -225,11 +240,20 @@ internal static class SingleTableReader
             yield return Issue(root.Entity, "'" + name + "' has more than one variant property '" + twice.Key + "' on "
                 + "different columns (" + string.Join(", ", twice.Select(p => p.Column)) + "); a property name maps one "
                 + "column across the family, so rename one property");
-        foreach (var column in union.Select(p => p.Column).Append(root.Column)
-                     .GroupBy(c => c, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+        foreach (var column in Occupied(root, union).GroupBy(c => c, StringComparer.OrdinalIgnoreCase)
+                     .Where(g => g.Count() > 1))
             yield return Issue(root.Entity, "'" + name + "' maps column '" + column.Key + "' more than once across "
-                + "its root, its variants and its discriminator; rename one with [Column]");
+                + "its root, its variants, its calculated fields' read aliases and its discriminator; rename one with "
+                + "[Column]");
     }
+
+    /// <summary>
+    /// Every name the family's one table is read and written under: each column of the union, each read alias of the
+    /// root's calculated fields (a variant inherits them, and declares none of its own) and the discriminator. They share
+    /// one name space, compared as the databases do, case-insensitively; a projected name goes here and nowhere else.
+    /// </summary>
+    private static IEnumerable<string> Occupied(Root root, List<OrmGenerator.Prop> union) =>
+        union.Select(p => p.Column).Concat(root.Entity.Calculated.Select(c => c.Property.Column)).Append(root.Column);
 
     /// <summary>
     /// What a member declares that a family cannot honour: soft delete (a variant's own delete and its queries would not

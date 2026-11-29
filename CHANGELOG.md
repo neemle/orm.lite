@@ -14,15 +14,19 @@ are listed here. The three packages always carry one version.
   takes `[Column]` and `[Numeric]`, and `[NotAColumn]` leaves a property of the class out.
 - `[SingleTable(table, column)]` on an abstract root with sealed `[Variant(value)]` subclasses stores a family in one
   table with a discriminator; the root's repository reads the concrete variant and a variant's repository only sees its
-  own rows. References, collections and many-to-many work on a family; soft delete, `[ForeignKey]`, one-to-one and
-  a variant's own many-to-many, index, key or calculated field, a variant member that redeclares a root member, and a
-  variant override that maps a root member otherwise than the root, are refused (`ORMLITE055`); a plain override takes
-  the root member's whole mapping.
+  own rows. References, collections and many-to-many work on a family. A variant only adds members: any property or
+  field it declares with a name the root (or a base of the root) already has, by `new` or as a field, is refused
+  (`ORMLITE055`), and a plain override of a root virtual or abstract property takes the root member's whole mapping.
+  Soft delete, `[ForeignKey]`, one-to-one, a variant's own many-to-many, index, key or calculated field, and an
+  override that maps a root member otherwise than the root are refused too (`ORMLITE055`). The family's columns, the
+  read aliases of the root's calculated fields and the discriminator share one name space; a name used twice is
+  refused (`ORMLITE052`).
 - `[ExternalMapping(typeof(Model), table)]` with `[ExternalColumn]` on a static partial class maps a model that carries
   no ORM attribute; the generator fills that class with the model's repository. An ORM attribute on the model, on a
   property or on the class (`[Index]`, `[SoftDelete]` and the like), is refused (`ORMLITE053`).
-- A variant's upsert and bulk insert write its discriminator and never update a sibling's row; `WhereExists` and graph
-  references to a variant read only its rows. A family is not a typed join source.
+- A variant's upsert and bulk insert write its discriminator and never update a sibling's row, and a bulk insert counts
+  the discriminator among the parameters that size each statement; `WhereExists` and graph references to a variant
+  read only its rows. A family is not a typed join source.
 - Generator errors `ORMLITE050` to `ORMLITE055` name what a mapping cannot do.
 
 ### Typed joins
