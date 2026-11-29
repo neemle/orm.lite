@@ -9,10 +9,6 @@ namespace Neemle.OrmLite;
 
     internal static class InsertManyChunks
     {
-        // Rows that bind their values only (no discriminator), as the statement-corpus cases split them.
-        public static IReadOnlyList<IReadOnlyList<ResolvedRow>> Split(IReadOnlyList<ResolvedRow> rows, int capacity) =>
-            Split(rows, capacity, rows.Take(1).Sum(first => first.Values.Count));
-
         // `width` is the number of parameters each row binds (WriteStatements.BoundInsertColumns): a chunk holds as many
         // rows as fit in `capacity`, the provider's MaxBindParameters. A width of 0 binds nothing, so nothing is split.
         public static IReadOnlyList<IReadOnlyList<ResolvedRow>> Split(IReadOnlyList<ResolvedRow> rows, int capacity, int width)

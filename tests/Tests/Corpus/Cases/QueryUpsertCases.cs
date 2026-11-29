@@ -83,11 +83,11 @@ internal static class QueryUpsertCases
             foreach (var (rows, width, capacity) in new[] { (0, 3, 9), (1, 3, 9), (3, 3, 9), (4, 3, 9), (7, 3, 6), (5, 3, 7), (6, 1, 2), (2, 0, 5), (2, 3, 3) })
             {
                 var input = Enumerable.Range(0, rows).Select(_ => Resolved(width)).ToList();
-                var chunks = InsertManyChunks.Split(input, capacity);
+                var chunks = InsertManyChunks.Split(input, capacity, width);
                 lines.Add("rows=" + rows + " width=" + width + " capacity=" + capacity + " -> " + chunks.Count + " chunk(s) of " + string.Join(", ", chunks.Select(x => x.Count)));
             }
             return CorpusFormat.Lines(lines);
         });
-        run.Rec.Refusal(M, "split-row-wider-than-capacity", () => InsertManyChunks.Split([new ResolvedRow(new Dictionary<string, object?> { ["a"] = 1, ["b"] = 2, ["c"] = 3 }, [])], 2));
+        run.Rec.Refusal(M, "split-row-wider-than-capacity", () => InsertManyChunks.Split([new ResolvedRow(new Dictionary<string, object?> { ["a"] = 1, ["b"] = 2, ["c"] = 3 }, [])], 2, 3));
     }
 }
