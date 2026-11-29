@@ -25,14 +25,8 @@ public static class DevelopmentSchemaSync
     }
 
     // Returns the report it applied; its Status is NoOp when the database already matches the model.
-    public static Task<SchemaDiffReport> ApplyAsync(OrmContext context, OrmSchema model,
-        CancellationToken ct = default) =>
-        ApplyAsync(context, model, SchemaDiffFixtureRunner.RunAsync, MigrationRunner.RunAsync, ct);
-
-    internal static async Task<SchemaDiffReport> ApplyAsync(OrmContext context, OrmSchema model,
-        Func<OrmContext, SchemaDiffFixtureRequest, CancellationToken, Task<SchemaDiffApplyResult>> upgrade,
-        Func<System.Data.Common.DbDataSource, ISqlProvider, IEnumerable<MigrationContribution>, CancellationToken, Task> create,
-        CancellationToken ct)
+    public static async Task<SchemaDiffReport> ApplyAsync(OrmContext context, OrmSchema model,
+        CancellationToken ct = default)
     {
         var target = Target(context, model);
         var report = SchemaDiff.Compare(target, await SchemaDiff.ObserveAsync(context, target, ct));
@@ -43,11 +37,11 @@ public static class DevelopmentSchemaSync
         {
             // Without the model's baseline the comparison admits no existing model table, so every change is a
             // CreateTable of a plain table, and the model's own migrations create exactly those tables.
-            await create(context.DataSource, context.Provider, model.Contributions(), ct);
+            await MigrationRunner.RunAsync(context.DataSource, context.Provider, model.Contributions(), ct);
             return report;
         }
         var artifact = SchemaDiff.Emit(report, new(NextVersion(report), "OrmLite.Development", "DevelopmentSync"));
-        await upgrade(context, new(artifact, SchemaDiffFixtureMode.UpgradeObserved,
+        await SchemaDiffFixtureRunner.RunAsync(context, new(artifact, SchemaDiffFixtureMode.UpgradeObserved,
             new(artifact.ReviewDigest, ScopeId), new(model, [])), ct);
         return report;
     }
