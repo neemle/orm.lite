@@ -18,13 +18,15 @@ are listed here. The three packages always carry one version.
 - Composite keys: two to four `[Key(Order = n)]` properties form one key; the generated `GetAsync`, `UpdateAsync`
   and `DeleteAsync` take every part (update and delete return the affected row count) and the baseline creates one
   ordered `PRIMARY KEY`. `EntityDescriptor.CompositeKey(...)` must name every key property exactly once: any other
-  list (an unknown, missing or repeated name) throws `InvalidOperationException` before a keyed statement is built. A composite key in a relation, foreign key or graph is refused (`ORMLITE026`, `UnsupportedKey`);
+  list (an unknown, missing or repeated name, or no name at all) throws `InvalidOperationException` before a keyed
+  statement is built, and every keyed path reads the key from that one check (the single-key get, delete and
+  generated insert included). A composite key in a relation, foreign key or graph is refused (`ORMLITE026`, `UnsupportedKey`);
   an invalid declaration is `ORMLITE040`, and such an entity (a single key numbered above 1 included) gets no keyed
   get, update or delete.
 - Database-generated keys: `[Key, DatabaseGenerated]` on an int or long key; the insert uses `RETURNING` and sets the
   key on the entity (PostgreSQL identity, SQLite `INTEGER PRIMARY KEY AUTOINCREMENT`, an int key held to the int
   range); an insert that returns no row throws; otherwise `ORMLITE041` (a mark on an indexer included). For such an
-  entity, a `Query().InsertManyAsync` or `Query().UpsertAsync` row that names the key, and a `Query().Set` (or
+  entity, a `Query().InsertManyAsync` or `Query().UpsertAsync` row that names the key (a value or `WithNow`), and a `Query().Set` (or
   `UpsertSet`) assignment to it, throw `ArgumentException` before any SQL on both providers; a row that leaves the key
   out is numbered by the database. Schema diff reports a PostgreSQL identity whose generation mode or sequence options
   are not the baseline's (`GENERATED ALWAYS`, `CYCLE`, another bound, start, increment or cache) as `identity-policy`,
@@ -43,6 +45,13 @@ are listed here. The three packages always carry one version.
   `OrmExec.DeleteAsync` (single key) or `OrmExec.DeleteEntityAsync` (composite or versioned key), each hook with a
   read-only copy of the key; a composite get calls `GetByKeyAsync`. The signatures of the generated members are
   unchanged for single-key entities.
+
+### Fixed
+
+- A `Query().InsertManyAsync` row that names no column inserts every column's default with `DEFAULT VALUES`,
+  one statement per such row in one transaction, on both providers (it rendered `() VALUES ()`, a syntax error).
+  One compiled statement of several such rows, and an upsert of one, throw `InvalidOperationException` before any
+  SQL.
 
 ### Tests
 

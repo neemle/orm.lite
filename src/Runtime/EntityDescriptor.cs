@@ -235,11 +235,12 @@ public sealed class EntityDescriptor
 
     // ORML-253 (fresh §803 pass 3 P3-F1): every declared name resolves to a column, no name repeats, and the names are
     // exactly the key-flagged properties; anything else would let an update or delete match on part of the key.
+    // ORML-264 (P3R2-F1): an empty declaration is refused too, so no keyed statement matches on its row version alone.
     private ColumnDescriptor[] CompositeColumns(string[] order)
     {
         var keys = _columns.Where(c => c.Key).Select(c => c.Property).ToArray();
         var columns = order.Select(p => _columns.FirstOrDefault(c => c.Property == p)).ToArray();
-        if (columns.Any(c => c is null) || order.Distinct(StringComparer.Ordinal).Count() != order.Length
+        if (order.Length == 0 || columns.Any(c => c is null) || order.Distinct(StringComparer.Ordinal).Count() != order.Length
             || !keys.ToHashSet(StringComparer.Ordinal).SetEquals(order))
             throw new InvalidOperationException(ClrType + " declares the composite key (" + string.Join(", ", order)
                 + ") over the key properties (" + string.Join(", ", keys) + "); a composite key names every key "
@@ -276,7 +277,12 @@ public sealed class EntityDescriptor
         return this;
     }
 
-    public ColumnDescriptor? SoleKey => _columns.Count(c => c.Key) == 1 ? _columns.First(c => c.Key) : null;
+    /// <summary>
+    /// The key column when the key has exactly one part, else null. ORML-264 (P3R2-F1): it is read from the validated
+    /// <see cref="KeyColumns"/>, so every keyed path (get, delete, generated insert, graph, orphan and join metadata)
+    /// refuses an invalid composite declaration in that one place.
+    /// </summary>
+    public ColumnDescriptor? SoleKey => KeyColumns is [var only] ? only : null;
 
     public string? SoftColumn => Soft is null ? null : Soft.Column;
 
