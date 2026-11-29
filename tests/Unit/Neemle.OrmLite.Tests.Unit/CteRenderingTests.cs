@@ -270,6 +270,23 @@ public sealed class CteRenderingTests
     }
 
     [Fact]
+    public void A_cte_named_like_the_table_of_the_query_that_filters_by_it_is_refused()
+    {
+        var db = Model.Pg();
+        var hot = Model.Leaves(db).Where(l => l.Label == "hot").AsCte("Branches");
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            Model.Branches(db).WhereIn(b => b.Id, hot, l => l.BranchId));
+
+        Assert.Contains("the common table expression Branches has the name of the table branches", error.Message);
+        // Read directly, the named read is the table of the query, so the same name hides nothing.
+        Assert.Equal(
+            "WITH \"branches\" AS (SELECT * FROM \"leaves\" WHERE \"label\" = @p0) SELECT * FROM \"branches\" WHERE \"branch_id\" > @p1",
+            db.Query(Model.Leaves(db).Where(l => l.Label == "hot").AsCte("branches")).Where(l => l.BranchId > 1)
+                .RenderSelect());
+    }
+
+    [Fact]
     public void A_cte_of_one_provider_is_refused_by_a_query_of_another()
     {
         var cte = Model.Branches(Model.Pg()).AsCte("top");

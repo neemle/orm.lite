@@ -155,6 +155,25 @@ public abstract class CteSuite<TDatabase>(TDatabase database) where TDatabase : 
             .ToListAsync()).Select(b => b.Id));
     }
 
+    // QA F-QA-1: a named read called like the table of the query that filters by it would hide that table and
+    // return wrong rows ([] instead of 2, 11); it is refused, and under another name the same read is right.
+    [SkippableFact]
+    public async Task A_cte_named_like_the_table_that_filters_by_it_is_refused()
+    {
+        database.RequireAvailable();
+        var shadow = Model.Leaves(Db).Where(l => l.Label == "hot").AsCte("branches");
+        var hot = Model.Leaves(Db).Where(l => l.Label == "hot").AsCte("hot");
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            Model.Branches(Db).WhereIn(b => b.Id, shadow, l => l.BranchId));
+
+        Assert.Contains("has the name of the table branches", error.Message);
+        Assert.Equal(new long[] { 2L, 11 }, (await Model.Branches(Db).WhereIn(b => b.Id, hot, l => l.BranchId)
+            .ProjectAsync([b => b.Id], r => Convert.ToInt64(r.GetValue(0)))).Order().ToArray());
+        Assert.Equal(new long[] { 2L, 11 },
+            (await Db.Query(shadow).ToListAsync()).Select(l => l.BranchId).Order().ToArray());
+    }
+
     [SkippableFact]
     public void Mismatched_names_providers_and_joins_are_refused_before_any_statement()
     {

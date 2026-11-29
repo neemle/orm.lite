@@ -7,7 +7,7 @@ using Xunit;
 namespace Neemle.OrmLite.Tests.Integration;
 
 // One real database per test class: SQLite in a scratch file, PostgreSQL as a fresh database on the server that
-// ORMLITE_INTEGRATION_POSTGRES names (tests/compose.yaml). Both get the same two tables and the same rows.
+// ORMLITE_TEST_POSTGRES names (tests/compose.yaml). Both get the same two tables and the same rows.
 public abstract class Database : IAsyncLifetime
 {
     private const string Schema =
@@ -73,7 +73,7 @@ public sealed class SqliteDatabase : Database
 
 public sealed class PostgresDatabase : Database
 {
-    public const string Variable = "ORMLITE_INTEGRATION_POSTGRES";
+    public const string Variable = "ORMLITE_TEST_POSTGRES";
 
     private readonly string _name = "ormlite_it_" + Guid.NewGuid().ToString("N");
 

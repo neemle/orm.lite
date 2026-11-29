@@ -66,7 +66,7 @@ namespace Neemle.OrmLite;
         internal static Query<T> Over(OrmContext db, Cte<T> cte, bool attach)
         {
             var query = new Query<T>(db, cte.Map, cte.Name);
-            if (attach) query._select.Tables.Attach(cte, query._state);
+            if (attach) query._select.Tables.Attach(cte, query._state, reads: true);
             return query;
         }
 

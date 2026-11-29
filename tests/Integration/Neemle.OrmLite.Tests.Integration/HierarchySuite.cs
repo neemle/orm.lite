@@ -101,6 +101,19 @@ public abstract class HierarchySuite<TDatabase>(TDatabase database) where TDatab
         Assert.Equal(new long[] { 2L, 3, 4, 5, 6 }, Ids(await Branches.DescendantsAsync(b => b.ParentId, 1L, maxDepth: 3)));
     }
 
+    // A filter that drops every row of the walk does not hide a cycle: the probe row past the bound still refuses.
+    [SkippableFact]
+    public async Task A_cycle_is_refused_even_when_the_filter_keeps_none_of_its_rows()
+    {
+        database.RequireAvailable();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Branches.Where(b => b.Name == "root").DescendantsAsync(b => b.ParentId, 20L, maxDepth: 5));
+
+        Assert.Contains("descendants of the row read from branches go deeper than 5 levels", error.Message);
+        Assert.Empty(await Branches.Where(b => b.Name == "root").DescendantsAsync(b => b.ParentId, 1L));
+    }
+
     [SkippableFact]
     public async Task A_hierarchy_over_a_cte_walks_only_the_named_rows()
     {

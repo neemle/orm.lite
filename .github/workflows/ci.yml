@@ -173,12 +173,11 @@ jobs:
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt
           --require-postgres tests/unit-witness.txt
-      # The Integration tier: real SQLite and the PostgreSQL of tests/compose.yaml. It reads its own variable, so
-      # ORMLITE_TEST_POSTGRES stays on the main test step alone (scripts/WorkflowShape.cs).
+      # The Integration tier: real SQLite and the PostgreSQL of tests/compose.yaml.
       - name: Run the Integration tier against SQLite and the PostgreSQL server
         timeout-minutes: 10
         env:
-          ORMLITE_INTEGRATION_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
+          ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
         run: >-
           dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
           -c Release --no-build

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- The Integration tier: every test here runs against a real database, SQLite in a scratch file and PostgreSQL
-       from tests/compose.yaml (ORMLITE_INTEGRATION_POSTGRES names it; without it the PostgreSQL tests skip and the CI gate
+       from tests/compose.yaml (ORMLITE_TEST_POSTGRES names it; without it the PostgreSQL tests skip and the CI gate
        fails on the witness list). A test that runs on doubles only belongs to tests/Unit/Neemle.OrmLite.Tests.Unit. Each
        test lives in exactly one tier, and coverage is measured per tier. The project carries its full name, so the
        name the tests directory derives from the folder is replaced here. -->
