@@ -248,4 +248,64 @@ public sealed class VariantMemberRuleTests
         Assert.StartsWith("rule_shapes is the table of a single-table family, and a bulk insert through its root names no variant",
             root.Message);
     }
+
+    [Fact(DisplayName = "an override whose own attributes repeat its root's mapping exactly builds: the key by [Key] and a required override included")]
+    public void Overrides_that_repeat_the_root_mapping_build()
+    {
+        var run = MappingGenerator.Run("""
+            [SingleTable("f", "kind")] public abstract class R
+            {
+                public virtual Guid Id { get; set; }
+                [Numeric(10, 2)] public virtual decimal Price { get; set; }
+                [Column("stored_text")] public virtual string Text { get; set; } = "";
+            }
+            [Variant("a")] public sealed class A : R
+            {
+                [Key] public override Guid Id { get; set; }
+                [Numeric(10, 2)] public override decimal Price { get; set; }
+                [Column("stored_text")] public required override string Text { get; set; }
+            }
+            """);
+        var assembly = run.Load();
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Equal(["id", "price", "stored_text", "kind"], new GeneratedApi(assembly, "A").Descriptor.ColumnNames);
+    }
+
+    [Theory(DisplayName = "an override whose own attributes map a root column otherwise than the root in any part is ORMLITE055")]
+    [InlineData("[Numeric(10, 2)] public virtual decimal Price { get; set; }", "[Numeric(12, 2)] public override decimal Price { get; set; }", "Price")]
+    [InlineData("public virtual string Code { get; set; } = \"\";", "[Key] public override string Code { get; set; } = \"\";", "Code")]
+    public void Overrides_that_map_a_root_column_otherwise_are_errors(string root, string variant, string member)
+    {
+        var run = MappingGenerator.Run("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } "
+            + root + " } [Variant(\"a\")] public sealed class A : R { " + variant + " }");
+
+        var error = Assert.Single(run.Diagnostics, d => d.Id == "ORMLITE055");
+        Assert.StartsWith("'A' is part of a single-table family and maps '" + member + "' otherwise than its root 'R'.",
+            error.GetMessage());
+    }
+
+    // An embedded leaf addr_city beside a property mapped to addr_city, on a class that `attribute` makes an entity.
+    private static string EmbeddedClash(string attribute, string declaration, string rest) =>
+        "public class Address { public string? City { get; set; } } [" + attribute + "] public " + declaration
+        + " { public Guid Id { get; set; } [Column(\"addr_city\")] public string City { get; set; } = \"\"; "
+        + "[Embedded(\"addr\")] public Address? Address { get; set; } } " + rest;
+
+    [Fact(DisplayName = "an embedded leaf that repeats a column of a family is one ORMLITE052 for the family, with no ORMLITE051")]
+    public void Embedded_clashes_are_judged_once_by_the_family()
+    {
+        var run = MappingGenerator.Run(EmbeddedClash("SingleTable(\"f\", \"kind\")", "abstract class R",
+            "[Variant(\"a\")] public sealed class A : R { }"));
+
+        Assert.Equal(["ORMLITE052"], run.Ids);
+        Assert.Contains("maps column 'addr_city' more than once", run.Single("ORMLITE052").GetMessage());
+    }
+
+    [Fact(DisplayName = "an embedded leaf that repeats a column of an ordinary entity stays one ORMLITE051")]
+    public void Ordinary_embedded_clashes_stay_ORMLITE051()
+    {
+        var run = MappingGenerator.Run(EmbeddedClash("Table(\"t\")", "class T", ""));
+
+        Assert.Equal(["ORMLITE051"], run.Ids);
+    }
 }

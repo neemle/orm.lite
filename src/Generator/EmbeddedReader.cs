@@ -94,10 +94,14 @@ internal static class EmbeddedReader
         }
     }
 
-    /// <summary>The issues found while reading, and every column name that two mapped properties share.</summary>
+    /// <summary>
+    /// The issues found while reading, and every column name that two mapped properties share. A single-table family
+    /// member leaves its column clashes to the family, which judges them once over its whole name space (ORMLITE052).
+    /// </summary>
     internal static ImmutableArray<MappingIssue> Issues(EntityScan scan)
     {
         var issues = scan.MappingIssues.ToList();
+        if (SingleTableReader.IsMember(scan.Type)) return issues.ToImmutableArray();
         var clashes = ColumnClashes.DuplicateColumns(scan.Props).Where(g => g.Any(p => p.Embedded is not null));
         foreach (var clash in clashes)
             issues.Add(new MappingIssue(CollisionId,

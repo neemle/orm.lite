@@ -8,6 +8,7 @@ namespace Neemle.OrmLite.Tests.Unit.SingleTable;
 // planned for a variant target and for the root (the variant's kind filter is a literal, so it takes no bind slot and
 // the plan reaches the data source), and a family is no source of a typed join. The rows these paths read are checked
 // on real engines in the Integration tier (VariantGraphReferenceReviewTests, FamilyRelationTests).
+[Collection("GraphRegistry")]
 public sealed class FamilyReadPathTests
 {
     private const string Source = """

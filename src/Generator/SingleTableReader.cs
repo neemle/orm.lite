@@ -45,10 +45,10 @@ internal static class SingleTableReader
     internal static IncrementalValueProvider<Composed> Families(IncrementalGeneratorInitializationContext context)
     {
         var roots = context.SyntaxProvider.ForAttributeWithMetadataName(RootAttribute,
-            static (n, _) => n is Microsoft.CodeAnalysis.CSharp.Syntax.ClassDeclarationSyntax,
+            static (n, _) => OrmGenerator.IsEntityDeclaration(n),
             static (ctx, _) => ReadRoot((INamedTypeSymbol)ctx.TargetSymbol)).Collect();
         var variants = context.SyntaxProvider.ForAttributeWithMetadataName(VariantAttribute,
-            static (n, _) => n is Microsoft.CodeAnalysis.CSharp.Syntax.ClassDeclarationSyntax,
+            static (n, _) => OrmGenerator.IsEntityDeclaration(n),
             static (ctx, _) => ReadVariant((INamedTypeSymbol)ctx.TargetSymbol, ctx.SemanticModel.Compilation)).Collect();
         return roots.Combine(variants).Select(static (pair, _) => Compose(pair.Left, pair.Right));
     }
@@ -93,16 +93,32 @@ internal static class SingleTableReader
     private static bool Instance(ISymbol m) => m is IPropertySymbol or IFieldSymbol && !m.IsStatic && !m.IsImplicitlyDeclared;
 
     /// <summary>
-    /// The root members a variant overrides and maps otherwise than the root: with an ORM attribute of its own, as a
-    /// column the root leaves out, or left out ([NotAColumn]) where the root maps a column. Each would make the root's
-    /// reads and writes of the variant's rows disagree with the variant's own. Navigations are judged by
+    /// The root members a variant overrides and maps otherwise than the root: as a column the root leaves out, left out
+    /// ([NotAColumn]) where the root maps a column, or with ORM attributes of its own that map a root column differently
+    /// from the root. Each would make the root's reads and writes of the variant's rows disagree with the variant's own.
+    /// <paramref name="v"/> is the variant as read, before <see cref="Inheriting"/> gives it the root's mapping, so an
+    /// attributed override of a root column is judged by its own mapping. Navigations are judged by
     /// <see cref="Redeclared"/>.
     /// </summary>
     private static IEnumerable<string> Remapped(Entity root, Variant v)
     {
         var redeclared = Redeclared(root, v);
-        return v.Overrides.Where(n => !redeclared.Contains(n) && (v.Attributed.Contains(n)
-            || root.Props.Any(p => p.Name == n) != v.Entity.Props.Any(p => p.Name == n)));
+        return v.Overrides.Where(n => !redeclared.Contains(n) && Differs(root.Props.FirstOrDefault(p => p.Name == n),
+            v.Entity.Props.FirstOrDefault(p => p.Name == n), v.Attributed.Contains(n)));
+    }
+
+    /// <summary>
+    /// Whether an override maps its root member otherwise than the root. One that maps a column where the root maps none,
+    /// or none where the root maps one, does. An attributed override of a root column does when its own mapping is not
+    /// the root's, compared whole (column, type, read, key, nullability, precision and scale, embedded leaf) apart from
+    /// how the variant's constructor sets it and whether its key is one by name: an override that repeats the root's
+    /// mapping exactly is the root's member. An attributed override of a root member that is no column ([NotAColumn] or
+    /// calculated) does too.
+    /// </summary>
+    private static bool Differs(OrmGenerator.Prop? root, OrmGenerator.Prop? own, bool attributed)
+    {
+        if (root is null || own is null) return root != own || attributed;
+        return attributed && own with { InInit = root.InInit, KeyByName = root.KeyByName } != root;
     }
 
     /// <summary>
@@ -140,10 +156,11 @@ internal static class SingleTableReader
                 + "' must derive directly from a [SingleTable] root declared in this compilation")));
         foreach (var root in roots.OrderBy(r => r.Entity.Full, StringComparer.Ordinal))
         {
-            var members = variants.Where(v => v.Base == root.Entity.Full)
-                .OrderBy(v => v.Entity.Full, StringComparer.Ordinal).Select(v => Inheriting(root, v)).ToList();
+            var own = variants.Where(v => v.Base == root.Entity.Full)
+                .OrderBy(v => v.Entity.Full, StringComparer.Ordinal).ToList();
+            var members = own.Select(v => Inheriting(root, v)).ToList();
             var union = Union(root, members);
-            issues.AddRange(IssuesOf(root, members, union));
+            issues.AddRange(IssuesOf(root, own, members, union));
             members = members.Select(v => Stripped(root, v)).ToList();
             var family = members.Select(v => new FamilyMember(v.Value, v.Entity.Type, v.Entity.Full)).ToImmutableArray();
             entities.Add(root.Entity with { Props = union.ToImmutableArray(), Family = new Family(root.Column, null, family) });
@@ -197,7 +214,8 @@ internal static class SingleTableReader
         return union;
     }
 
-    private static IEnumerable<MappingIssue> IssuesOf(Root root, List<Variant> members, List<OrmGenerator.Prop> union)
+    private static IEnumerable<MappingIssue> IssuesOf(Root root, List<Variant> own, List<Variant> members,
+        List<OrmGenerator.Prop> union)
     {
         var name = root.Entity.Type;
         if (root.Entity.Table.Length == 0 || root.Column.Length == 0)
@@ -221,7 +239,7 @@ internal static class SingleTableReader
                 yield return Unsupported(v.Entity, "declares '" + member + "' again, which its root '" + name
                     + "' already maps or declares. A variant only adds members of its own: remove '" + member
                     + "' from the variant, or give it another name");
-        foreach (var v in members)
+        foreach (var v in own)
             foreach (var member in Remapped(root.Entity, v).OrderBy(n => n, StringComparer.Ordinal))
                 yield return Unsupported(v.Entity, "maps '" + member + "' otherwise than its root '" + name + "'. An "
                     + "override is the root's member and keeps the root's mapping: declare the mapping on the root "

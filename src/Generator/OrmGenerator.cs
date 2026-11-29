@@ -93,7 +93,11 @@ public sealed class OrmGenerator : IIncrementalGenerator
                 () => EntityEmitter.EmitEntities(spc, pair.Left.Left, pair.Left.Right, pair.Right)));
     }
 
-    private static bool IsEntityDeclaration(SyntaxNode node) =>
+    /// <summary>
+    /// A declaration an entity may have: a class or a record class (a record struct is no entity). Ordinary entities and
+    /// single-table families are discovered with this one predicate.
+    /// </summary>
+    internal static bool IsEntityDeclaration(SyntaxNode node) =>
         node is ClassDeclarationSyntax
         || (node is RecordDeclarationSyntax
             && node.RawKind == (int)Microsoft.CodeAnalysis.CSharp.SyntaxKind.RecordDeclaration);

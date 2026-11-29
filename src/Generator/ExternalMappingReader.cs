@@ -51,9 +51,10 @@ internal static class ExternalMappingReader
             NamedBool(a, "Key"))).ToImmutableArray();
         var table = args[1].Value as string ?? "";
         var issues = MemberIssues(model, columns, at).ToList();
-        if (!marker.IsStatic || marker.ContainingType is not null || marker.Arity > 0 || !IsPartial(marker))
-            issues.Add(Issue(at, "[ExternalMapping] goes on a top-level, non-generic static partial class, which receives the "
-                + "generated repository members; '" + marker.Name + "' is not one"));
+        if (!marker.IsStatic || marker.ContainingType is not null || marker.Arity > 0 || !IsPartial(marker)
+            || marker.IsFileLocal)
+            issues.Add(Issue(at, "[ExternalMapping] goes on a top-level, non-generic, non-file-local static partial class, "
+                + "which receives the generated repository members; '" + marker.Name + "' is not one"));
         if (ExternalMarkerEmitter.MemberNames.Contains(marker.Name))
             issues.Add(Issue(at, "marker class '" + marker.Name + "' has the name of a member the generator declares on "
                 + "it, and a member cannot be named like its class; rename the marker"));

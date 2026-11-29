@@ -109,6 +109,49 @@ public sealed class SingleTableRoundTripTests
         Assert.Equal((1, 1), (run.Declarations("Message"), run.Declarations("EmailMessage")));
     }
 
+    [Theory(DisplayName = "a family of record classes round-trips: a record variant inserted is read back through the root as that variant")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task Record_families_round_trip(string provider)
+    {
+        await using var engine = await Engine.OpenAsync(provider);
+        var run = MappingGenerator.Run("""
+            using System.Collections.Generic;
+            using System.Linq;
+            using System.Threading.Tasks;
+            using Neemle.OrmLite.Generated;
+
+            [SingleTable("m2_record_family", "kind")]
+            public abstract record class Entry
+            {
+                public Guid Id { get; set; }
+                public string Text { get; set; } = "";
+            }
+
+            [Variant("note")] public sealed record class Note : Entry { public int Amount { get; set; } }
+            [Variant("flag")] public sealed record class Flag : Entry { public bool On { get; set; } }
+
+            public static class Scenario
+            {
+                private static Guid Id(int n) => new Guid(n, 0, 0, new byte[8]);
+
+                public static async Task<IReadOnlyList<string>> RunAsync(OrmContext db)
+                {
+                    var note = new Note { Id = Id(1), Text = "n", Amount = 7 };
+                    await NoteOrm.InsertAsync(db, note);
+                    await EntryOrm.InsertAsync(db, new Flag { Id = Id(2), Text = "f", On = true });
+                    var read = await EntryOrm.GetAsync(db, Id(1));
+                    var all = await EntryOrm.Query(db).OrderBy(e => e.Text).ToListAsync();
+                    return [read is Note n ? "note " + n.Amount + " equal " + (n == note) : "not a note",
+                        string.Join(",", all.Select(e => e.GetType().Name + " " + e.Text)),
+                        "flags " + await FlagOrm.Query(db).CountAsync()];
+                }
+            }
+            """);
+
+        Assert.Equal(["note 7 equal True", "Flag f,Note n", "flags 1"], await run.ScenarioAsync(engine.Db));
+    }
+
     [Fact(DisplayName = "variants with colliding class names round-trip through their disambiguated repositories")]
     public async Task Renamed_variants_round_trip()
     {

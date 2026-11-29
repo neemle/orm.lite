@@ -294,4 +294,19 @@ public sealed class ExternalMappingGeneratorTests
             run.Single("ORMLITE053").GetMessage());
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(run.Generated, "class MOrm"));
     }
+
+    [Fact(DisplayName = "a file-local model is refused once, ORMLITE025, and the marker gets no member that names it")]
+    public void File_local_models_are_refused()
+    {
+        var run = MappingGenerator.Run("""
+            file class M { public Guid Id { get; set; } }
+            [ExternalMapping(typeof(M), "file_local_model")] [ExternalColumn(nameof(M.Id), "id", Key = true)]
+            public static partial class MMap { }
+            """);
+
+        var error = Assert.Single(run.Diagnostics);
+        Assert.Equal("ORMLITE025", error.Id);
+        Assert.Contains("it is a file-local type, which the generated file cannot name", error.GetMessage());
+        Assert.Empty(run.Output.GetDiagnostics().Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error));
+    }
 }

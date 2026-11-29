@@ -115,7 +115,8 @@ Diagnostics: `ORMLITE050`, `ORMLITE051`, `ORMLITE054`.
 
 `[SingleTable(table, discriminatorColumn)]` on an abstract root and `[Variant(value)]` on its sealed direct subclasses
 store the whole family in one table: the root's columns, every variant's own columns (nullable) and a non-null text
-discriminator column. One managed table and one key are created.
+discriminator column. One managed table and one key are created. A root and its variants may be classes or record
+classes.
 
 ```csharp
 [SingleTable("alerts", "kind")] public abstract class Alert { [Key] public Guid Id { get; set; } public string Text { get; set; } = ""; }
@@ -133,7 +134,8 @@ nullability, `[Numeric]` shape and key). A plain `override` (no ORM attribute) o
 `[NotAColumn]` like the root's. Diagnostic: `ORMLITE052` (also for two variants that declare one
 property name on different columns, for a root or variant that is also a `[Table]` or `[View]`, and for a name the
 family's table is read or written under twice: its columns, the read aliases of the root's calculated fields and the
-discriminator share one name space, compared case-insensitively).
+discriminator share one name space, compared case-insensitively; an embedded leaf that repeats a column of a family
+member is reported here once, not as `ORMLITE051`).
 
 A variant only adds members. Each instance property or field it declares has a name that neither the root nor a base
 of the root has where the variant can see it, mapped or not (a private root member, or an internal one of another
@@ -150,8 +152,9 @@ variant declares itself (declare it on the root, which owns the table and the ke
 variant declares itself (the root reads every row and has no such field: declare it on the root); a variant member that
 takes a root name other than by a plain `override` (see above), and an `override` of a root navigation or embedded
 property (an `override` of a scalar root property, the key included, is the root's column and stays supported); and an
-`override` that maps a root member otherwise than the root: one carrying an ORM attribute such as `[Column]`, `[Key]`
-or `[NotAColumn]` over a root column, or mapping as a column what the root leaves out (an override marked
+`override` that maps a root member otherwise than the root: an override whose own attributes map a root column
+differently from the root (an override that repeats the root's mapping exactly is accepted), one marked `[NotAColumn]`
+over a root column, or one mapping as a column what the root leaves out (an override marked
 `[NotAColumn]` like its root member is fine, and a plain `override` of a root `[NotAColumn]` or `[CalculatedLower]`
 property counts as mapping a column where the root maps none).
 
@@ -178,7 +181,8 @@ The generator fills the marker `PartnerMap` with the repository: `Table`, `Descr
 `Query`, `InsertAsync`, and with a key `GetAsync`, `UpdateAsync` and `DeleteAsync` (each also with a connection), so
 `await PartnerMap.InsertAsync(db, partner)`. Its members forward to `PartnerOrm`, which is emitted with the descriptor and
 the baseline exactly as for a `[Table]` class; both share one descriptor. The marker must be a top-level, non-generic
-`static partial class`, and its members are internal when the model is internal. Only the listed
+`static partial class` that is not file-local (the generated file extends it from another file), and its members
+are internal when the model is internal. Only the listed
 properties are mapped; an ORM attribute on a property of the model (`[NotAColumn]`, `[Column]` and the like) is refused
 with `ORMLITE053`, since the mapping is declared on the marker alone; an unlisted public property is ignored, unless it is `required` (then the model cannot be built
 from a row and the build stops). The model and a constructor callable without arguments must be reachable from the
