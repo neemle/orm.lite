@@ -27,7 +27,7 @@ public abstract class Database : IAsyncLifetime
         if (Unavailable is not null) return;
         Context = await OpenAsync();
         foreach (var statement in Schema.Split(';')) await ExecuteAsync(statement);
-        await Model.SeedAsync(Context);
+        await QueryModel.SeedAsync(Context);
     }
 
     public async Task DisposeAsync()

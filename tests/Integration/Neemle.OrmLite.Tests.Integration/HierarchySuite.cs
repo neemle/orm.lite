@@ -8,7 +8,7 @@ public abstract class HierarchySuite<TDatabase>(TDatabase database) where TDatab
 {
     private OrmContext Db => database.Context;
 
-    private Query<Branch> Branches => Model.Branches(Db);
+    private Query<Branch> Branches => QueryModel.Branches(Db);
 
     private static long[] Ids(IEnumerable<Branch> rows) => rows.Select(b => b.Id).ToArray();
 
@@ -60,9 +60,9 @@ public abstract class HierarchySuite<TDatabase>(TDatabase database) where TDatab
         database.RequireAvailable();
 
         Assert.Equal(new long[] { 3 },
-            (await Model.SoftBranches(Db).DescendantsAsync(b => b.ParentId, 1L)).Select(b => b.Id));
+            (await QueryModel.SoftBranches(Db).DescendantsAsync(b => b.ParentId, 1L)).Select(b => b.Id));
         Assert.Equal(new long[] { 2, 3 },
-            (await Model.SoftBranches(Db).IncludingDeleted().DescendantsAsync(b => b.ParentId, 1L)).Select(b => b.Id));
+            (await QueryModel.SoftBranches(Db).IncludingDeleted().DescendantsAsync(b => b.ParentId, 1L)).Select(b => b.Id));
     }
 
     [SkippableFact]
@@ -140,7 +140,7 @@ public abstract class HierarchySuite<TDatabase>(TDatabase database) where TDatab
         {
             static string Rows(IEnumerable<DeepBranch> rows) =>
                 string.Join(",", rows.Select(d => $"{d.Id}:{d.OrmDepth}/{d.OrmKey}/{d.OrmParent}"));
-            var deep = Model.DeepBranches(Db);
+            var deep = QueryModel.DeepBranches(Db);
 
             Assert.Equal("2:0/999/1,3:0/999/1,4:0/999/1,5:0/999/1,6:0/999/1",
                 Rows(await deep.DescendantsAsync(d => d.ParentId, 1L)));
@@ -148,15 +148,15 @@ public abstract class HierarchySuite<TDatabase>(TDatabase database) where TDatab
             Assert.Equal("6:0/999/1,4:0/999/1,2:0/999/1,1:0/999/1",
                 Rows(await deep.AncestorsAsync(d => d.ParentId, 6L, includeSelf: true)));
             Assert.Equal("2:0/999/1,3:0/999/1,4:0/999/1,5:0/999/1,6:0/999/1",
-                Rows(await Model.DeepBranches(Db).Where(d => d.OrmDepth == 0).DescendantsAsync(d => d.ParentId, 1L)));
+                Rows(await QueryModel.DeepBranches(Db).Where(d => d.OrmDepth == 0).DescendantsAsync(d => d.ParentId, 1L)));
             Assert.Equal("2:0/999/1,3:0/999/1,4:0/999/1,5:0/999/1,6:0/999/1",
-                Rows(await Model.DeepBranches(Db).Where(d => d.OrmKey == 999).DescendantsAsync(d => d.ParentId, 1L)));
+                Rows(await QueryModel.DeepBranches(Db).Where(d => d.OrmKey == 999).DescendantsAsync(d => d.ParentId, 1L)));
             Assert.Equal("4:-1/999/1,2:-1/999/1,1:-1/999/1",
-                Rows(await Model.DeepBranches(Db).Redact(d => d.OrmDepth).AncestorsAsync(d => d.ParentId, 6L)));
+                Rows(await QueryModel.DeepBranches(Db).Redact(d => d.OrmDepth).AncestorsAsync(d => d.ParentId, 6L)));
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                Model.DeepBranches(Db).DescendantsAsync(d => d.ParentId, 1L, maxDepth: 2));
+                QueryModel.DeepBranches(Db).DescendantsAsync(d => d.ParentId, 1L, maxDepth: 2));
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                Model.DeepBranches(Db).Redact(d => d.OrmDepth).DescendantsAsync(d => d.ParentId, 20L));
+                QueryModel.DeepBranches(Db).Redact(d => d.OrmDepth).DescendantsAsync(d => d.ParentId, 20L));
         }
         finally
         {
@@ -184,17 +184,17 @@ public abstract class HierarchySuite<TDatabase>(TDatabase database) where TDatab
             await database.ExecuteAsync("INSERT INTO coll_tree (id, parent_id, name) VALUES " + Tree);
 
             Assert.Equal("2:node2,3:node3,4:node4,5:node5,6:node6", string.Join(",",
-                (await Model.CalcTrees(Db).DescendantsAsync(c => c.ParentId, 1L)).Select(c => $"{c.Id}:{c.Low}")));
+                (await QueryModel.CalcTrees(Db).DescendantsAsync(c => c.ParentId, 1L)).Select(c => $"{c.Id}:{c.Low}")));
             Assert.Equal("6:node6,4:node4,2:node2,1:node1", string.Join(",",
-                (await Model.CalcTrees(Db).AncestorsAsync(c => c.ParentId, 6L, includeSelf: true)).Select(c => $"{c.Id}:{c.Low}")));
+                (await QueryModel.CalcTrees(Db).AncestorsAsync(c => c.ParentId, 6L, includeSelf: true)).Select(c => $"{c.Id}:{c.Low}")));
             Assert.Equal("2:9:node2,3:9:node3,4:9:node4,5:9:node5,6:9:node6", string.Join(",",
-                (await Model.CalcTrees2(Db).DescendantsAsync(c => c.ParentId, 1L)).Select(c => $"{c.Id}:{c.OrmDepth}:{c.Low}")));
+                (await QueryModel.CalcTrees2(Db).DescendantsAsync(c => c.ParentId, 1L)).Select(c => $"{c.Id}:{c.OrmDepth}:{c.Low}")));
             Assert.Equal("2:999/998/7,3:999/998/7,4:999/998/7,5:999/998/7,6:999/998/7", string.Join(",",
-                (await Model.CollTrees(Db).DescendantsAsync(c => c.ParentId, 1L)).Select(c => $"{c.Id}:{c.K}/{c.K1}/{c.D}")));
+                (await QueryModel.CollTrees(Db).DescendantsAsync(c => c.ParentId, 1L)).Select(c => $"{c.Id}:{c.K}/{c.K1}/{c.D}")));
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                Model.CalcTrees2(Db).DescendantsAsync(c => c.ParentId, 1L, maxDepth: 2));
+                QueryModel.CalcTrees2(Db).DescendantsAsync(c => c.ParentId, 1L, maxDepth: 2));
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                Model.CollTrees(Db).DescendantsAsync(c => c.ParentId, 1L, maxDepth: 2));
+                QueryModel.CollTrees(Db).DescendantsAsync(c => c.ParentId, 1L, maxDepth: 2));
         }
         finally
         {
@@ -264,9 +264,9 @@ public abstract class HierarchySuite<TDatabase>(TDatabase database) where TDatab
         var locked = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             Branches.ForUpdate().AncestorsAsync(b => b.ParentId, 6L));
         Assert.Contains("Loose has no single [Key] column", (await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            Model.Looses(Db).DescendantsAsync(l => l.ParentId, 1L))).Message);
+            QueryModel.Looses(Db).DescendantsAsync(l => l.ParentId, 1L))).Message);
         Assert.Contains("Keyless has no single [Key] column", (await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            Model.Keylesses(Db).AncestorsAsync(k => k.ParentId, 1L))).Message);
+            QueryModel.Keylesses(Db).AncestorsAsync(k => k.ParentId, 1L))).Message);
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Branches.DescendantsAsync(b => b.ParentId, 1L, maxDepth: 0));
 
         Assert.Contains("a hierarchy read returns the whole lineage or subtree", paged.Message);

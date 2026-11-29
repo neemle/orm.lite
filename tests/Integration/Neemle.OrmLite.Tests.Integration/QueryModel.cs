@@ -33,9 +33,9 @@ public sealed record Keyless(long Id, long? ParentId);
 // A soft-deleted tree row: reads add "deleted_at IS NULL" unless IncludingDeleted.
 public sealed record SoftBranch(long Id, long? ParentId, DateTime? DeletedAt);
 
-internal static class Model
+internal static class QueryModel
 {
-    static Model()
+    static QueryModel()
     {
         OrmMeta.Register<Branch>(EntityDescriptor.Of(typeof(Branch).FullName!, "branches", true)
             .Property("Id", "id", ColumnType.Int64, false, true)

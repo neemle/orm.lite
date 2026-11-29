@@ -25,7 +25,7 @@ public sealed class PostgresLockWaitTests(PostgresDatabase database) : IClassFix
         await using var connection = new NpgsqlConnection(database.ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        return await read(Model.Branches(Db).On(connection, transaction));
+        return await read(QueryModel.Branches(Db).On(connection, transaction));
     }
 
     [SkippableFact]
@@ -93,7 +93,7 @@ public sealed class PostgresLockWaitTests(PostgresDatabase database) : IClassFix
     {
         database.RequireAvailable();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => Model.Branches(Db).ForUpdate((LockWait)42));
+        Assert.Throws<ArgumentOutOfRangeException>(() => QueryModel.Branches(Db).ForUpdate((LockWait)42));
     }
 }
 
@@ -106,16 +106,16 @@ public sealed class SqliteLockWaitTests(SqliteDatabase database) : IClassFixture
     [Fact]
     public async Task A_wait_policy_is_refused_and_the_default_wait_reads()
     {
-        var noWait = Assert.Throws<CapabilityNotSupportedException>(() => Model.Branches(Db).ForUpdate(LockWait.NoWait));
-        var skip = Assert.Throws<CapabilityNotSupportedException>(() => Model.Branches(Db).ForUpdate(LockWait.SkipLocked));
+        var noWait = Assert.Throws<CapabilityNotSupportedException>(() => QueryModel.Branches(Db).ForUpdate(LockWait.NoWait));
+        var skip = Assert.Throws<CapabilityNotSupportedException>(() => QueryModel.Branches(Db).ForUpdate(LockWait.SkipLocked));
         var keyed = Assert.Throws<CapabilityNotSupportedException>(() =>
-            Model.Branches(Db).ForNoKeyUpdate(LockWait.SkipLocked));
+            QueryModel.Branches(Db).ForNoKeyUpdate(LockWait.SkipLocked));
 
         Assert.Equal(Capability.RowLockWait, noWait.Capability);
         Assert.Contains("cannot fail at once on a locked row", noWait.Message);
         Assert.Contains("cannot skip a locked row", skip.Message);
         Assert.Equal("ForNoKeyUpdate", keyed.Node);
-        Assert.Equal(new long[] { 3L }, (await Model.Branches(Db).Where(b => b.Id == 3).ForUpdate(LockWait.Wait).ToListAsync())
+        Assert.Equal(new long[] { 3L }, (await QueryModel.Branches(Db).Where(b => b.Id == 3).ForUpdate(LockWait.Wait).ToListAsync())
             .Select(b => b.Id));
     }
 }
