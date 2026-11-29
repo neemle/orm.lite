@@ -68,7 +68,7 @@ public sealed class VariantGraphReferenceReviewTests
             }
             """;
 
-        await using var engine = await Engine.OpenAsync(provider);
+        await using var engine = await MappingEngine.OpenAsync(provider);
         var actual = await MappingGenerator.Run(source).ScenarioAsync(engine.Db);
 
         Assert.Equal(new[] { "null", "null" }, actual);

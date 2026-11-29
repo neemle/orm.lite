@@ -131,7 +131,7 @@ public sealed class FamilyRelationTests
     [InlineData("postgres")]
     public async Task Family_navigations_load(string provider)
     {
-        await using var engine = await Engine.OpenAsync(provider);
+        await using var engine = await MappingEngine.OpenAsync(provider);
 
         var lines = await MappingGenerator.Run(Model).ScenarioAsync(engine.Db);
 

@@ -40,6 +40,8 @@ internal static class ForeignKeyValidation
     internal static void SchemaEntity(EntityDescriptor entity)
     {
         Shape(entity);
+        // A declared composite key (ORML-119) is one ordered primary key; only undeclared extra key flags are refused.
+        if (entity.IsCompositeKey) return;
         if (entity.Managed && !entity.IsView && entity.Columns.Count(c => c.Key) > 1)
             throw Fail(ForeignKeyDeclarationError.UnsupportedKey, entity.Table);
     }

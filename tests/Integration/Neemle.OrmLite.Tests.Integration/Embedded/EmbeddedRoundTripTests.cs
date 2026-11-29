@@ -116,7 +116,7 @@ public sealed class EmbeddedRoundTripTests
     [InlineData("postgres")]
     public async Task Embedded_objects_round_trip(string provider)
     {
-        await using var engine = await Engine.OpenAsync(provider);
+        await using var engine = await MappingEngine.OpenAsync(provider);
 
         var run = MappingGenerator.Run(Model);
         var lines = await run.ScenarioAsync(engine.Db);
@@ -143,7 +143,7 @@ public sealed class EmbeddedRoundTripTests
     [Fact(DisplayName = "an entity-level [Index] over an embedded leaf is a real index on the prefixed column")]
     public async Task Leaf_indexes_reach_the_catalog()
     {
-        await using var engine = await Engine.OpenAsync("postgres");
+        await using var engine = await MappingEngine.OpenAsync("postgres");
         await MappingGenerator.Run(Model).ScenarioAsync(engine.Db);
 
         Assert.Equal(

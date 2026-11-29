@@ -72,7 +72,8 @@ public sealed class OrmGenerator : IIncrementalGenerator
 
     internal static Prop? FirstKey(Entity e) => e.Props.FirstOrDefault(p => p.IsKey);
 
-    internal static bool KeyedApiWithheld(Entity e) => Refused(e) || !e.LostKeys.IsDefaultOrEmpty;
+    internal static bool KeyedApiWithheld(Entity e) =>
+        Refused(e) || !e.LostKeys.IsDefaultOrEmpty || WriteModel.LoneOrder(e);
 
     private static void RegisterOutputs(
         IncrementalGeneratorInitializationContext context,
@@ -143,6 +144,12 @@ public sealed class OrmGenerator : IIncrementalGenerator
         public Family? Family { get; init; }
 
         public ExternalMarker? Marker { get; init; }
+
+        /// <summary>Every property marked [Version], mapped or not (ORML-121).</summary>
+        public EquatableArray<string> VersionMarks { get; init; } = default;
+
+        /// <summary>Every property marked [DatabaseGenerated], mapped or not (ORML-120).</summary>
+        public EquatableArray<string> GeneratedMarks { get; init; } = default;
     }
     internal sealed record ExternalMarker(string Namespace, string Name);
     internal sealed record Composed(EquatableArray<Entity> Entities, EquatableArray<MappingIssue> Issues);
@@ -163,6 +170,9 @@ public sealed class OrmGenerator : IIncrementalGenerator
     {
         public string TargetFull { get; init; } = "";
 
+        /// <summary>The target declares more than one [Key], wherever it is declared (ORML-119).</summary>
+        public bool TargetSeveralKeys { get; init; }
+
         public string? FkCs { get; init; }
 
         public bool FkValue { get; init; }
@@ -170,10 +180,17 @@ public sealed class OrmGenerator : IIncrementalGenerator
     internal sealed record Collection(string Nav, string ChildType, string InverseFk, string ParentKey)
     {
         public string ChildFull { get; init; } = "";
+
+        /// <summary>The child declares more than one [Key], wherever it is declared (ORML-119).</summary>
+        public bool ChildSeveralKeys { get; init; }
     }
     internal sealed record ManyToMany(
         string Nav, string OtherType, string OtherFull, string OtherTable, string OtherKeyCol, string OtherKeyCs,
-        string JoinTable, string ThisKey, string OtherKey, string? OtherSoftColumn);
+        string JoinTable, string ThisKey, string OtherKey, string? OtherSoftColumn)
+    {
+        /// <summary>The other end declares more than one [Key], wherever it is declared (ORML-119).</summary>
+        public bool OtherSeveralKeys { get; init; }
+    }
     internal sealed record Prop(
         string Name, string Column, string Type, string Read, bool IsKey, bool Nullable, string Cs, int Precision = 0,
         int Scale = 0, bool KeyByName = false, bool InInit = false, bool NullableValue = false)
@@ -181,6 +198,18 @@ public sealed class OrmGenerator : IIncrementalGenerator
         public EmbeddedLeaf? Embedded { get; init; }
 
         public string? Variant { get; init; }
+
+        /// <summary>The [Key(Order = n)] position, 0 when not given (ORML-119).</summary>
+        public int KeyOrder { get; init; }
+
+        /// <summary>[DatabaseGenerated] on the property (ORML-120).</summary>
+        public bool Generated { get; init; }
+
+        /// <summary>[Version] on the property (ORML-121).</summary>
+        public bool Version { get; init; }
+
+        /// <summary>The setter is init-only, so the generated code cannot assign it after construction.</summary>
+        public bool InitOnly { get; init; }
     }
     internal sealed record MemberIssue(string Member, string Reason, Location Location);
     internal sealed record ChildGuard(

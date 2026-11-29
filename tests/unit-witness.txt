@@ -33,3 +33,18 @@ Neemle.OrmLite.Tests.Unit.Mapping.ConstructorBindingTests	the generated new T() 
 Neemle.OrmLite.Tests.Unit.SingleTable.IdenticalAttributedOverrideReviewTests	§803 reviewer test: an override that repeats its root's mapping exactly is allowed (ORML-123 new fresh FULL R2-1, ORML-268)
 Neemle.OrmLite.Tests.Unit.SingleTable.RecordFamilyReviewTests	§803 reviewer test: a family of record classes receives its repositories (ORML-123 new fresh FULL R2-2, ORML-269)
 Neemle.OrmLite.Tests.Unit.ExternalMapping.FileLocalMarkerReviewTests	§803 reviewer test: a file-local marker is ORMLITE053 (ORML-125 new fresh FULL R2-3, ORML-270)
+Neemle.OrmLite.Tests.Unit.TierGuardTests	the Unit tier references no database driver
+Neemle.OrmLite.Tests.Unit.WriteModel.CompositeKeyGeneratorTests	ORML-119 generated composite-key members and refusals
+Neemle.OrmLite.Tests.Unit.Runtime.EntityWriteTests	ORML-119/120/121 entity writes against the ADO.NET double
+Neemle.OrmLite.Tests.Unit.Runtime.SubscriberTests	ORML-127 hook order, mutation and failure
+Neemle.OrmLite.Tests.Unit.WriteModel.IndexerWriteMarksR2Tests	section 803 FULL pass 2 round 2 R2-F1 reviewer test, admitted: a write mark on an indexer is ORMLITE041/042 (ORML-248)
+Neemle.OrmLite.Tests.Unit.Runtime.IncompleteCompositeP3Tests	section 803 FULL pass 3 round 1 P3-F1 reviewer test, admitted: an incomplete or repeated composite key refuses update/delete before SQL (ORML-253)
+Neemle.OrmLite.Tests.Unit.WriteModel.InheritedWriteOverridesP3Tests	section 803 FULL pass 3 round 1 P3-F2 reviewer test, admitted: an override keeps an inherited [Version]/[DatabaseGenerated] mark (ORML-254)
+Neemle.OrmLite.Tests.Unit.Runtime.CompositeKeyDeclarationTests	ORML-253 a composite key names every key property exactly once
+Neemle.OrmLite.Tests.Unit.Runtime.GeneratedKeyWriteRefusalTests	ORML-252 generated-key bulk, upsert and Set refusals run no SQL
+Neemle.OrmLite.Tests.Unit.SchemaDiff.IdentityPolicyObservationTests	ORML-255 the PostgreSQL identity policy is observed and compared
+Neemle.OrmLite.Tests.Unit.Runtime.CompositeValidationP3R2Tests	section 803 FULL pass 3 round 2 P3R2-F1 reviewer test, admitted: an empty or invalid composite key declaration refuses every keyed path before SQL (ORML-264)
+Neemle.OrmLite.Tests.Unit.Runtime.GeneratedClockKeyP3R2Tests	section 803 FULL pass 3 round 2 P3R2-F2 reviewer test, admitted: a WithNow on the generated key is refused before SQL (ORML-265)
+Neemle.OrmLite.Tests.Unit.Runtime.KeyDeclarationEveryPathTests	ORML-264 every keyed path refuses an empty, misnamed or repeated composite key declaration before SQL
+Neemle.OrmLite.Tests.Unit.Runtime.ClockKeyRefusalTests	ORML-265 WithNow on the generated key is refused before SQL
+Neemle.OrmLite.Tests.Unit.Runtime.DefaultValuesInsertTests	ORML-266 a row naming no column is DEFAULT VALUES; several such rows or an upsert are refused before SQL

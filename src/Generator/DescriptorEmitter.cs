@@ -22,7 +22,7 @@ internal static class DescriptorEmitter
     {
         var d = Syn.Static("EntityDescriptor", "Of").Of(Syn.Str(full), Cs.Id("Table"), Syn.Flag(e.Managed));
         if (e.IsView) d = d.Dot("View").Of();
-        d = SingleTableEmitter.Discriminator(Columns(d, e), e);
+        d = WriteModel.Describe(SingleTableEmitter.Discriminator(Columns(d, e), e), e);
         d = Indexes(d, e);
         d = Links(d, e, allTables);
         return SoftDelete(OneToOneEmitter.Describe(ForeignKeyEmitter.Describe(d, e), e), e);

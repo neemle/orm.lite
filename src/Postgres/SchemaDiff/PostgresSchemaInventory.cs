@@ -12,7 +12,8 @@ internal static class PostgresSchemaInventory
             read.Request.Target.Limits.MaxCatalogObjects, ct);
         foreach (var _ in rows) read.Object();
         var roles = await PostgresSchemaRoles.ReadAsync(read, relation, ct);
-        rows = PostgresSchemaRoles.Normalize(rows, roles, table);
+        rows = await PostgresSchemaIdentity.StampAsync(read, relation,
+            PostgresSchemaRoles.Normalize(rows, roles, table), ct);
         return new SchemaObservedTableFacts(Select(rows, "index"), Select(rows, "constraint:"),
             Select(rows, "trigger"), roles.Any(r => (string)r[2]! == "toast-unsupported")
                 ? SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Unsupported("toast-options")

@@ -2,7 +2,7 @@ using Neemle.OrmLite;
 
 namespace OrmLiteDemo;
 
-// The models of chapter 17a (MappingChapter.cs): three ways to shape the mapping of a class to a table.
+// The models of chapter 17e (MappingChapter.cs): three ways to shape the mapping of a class to a table.
 
 // An embedded value object: Address has no table of its own. [Embedded("ship")] flattens its scalar properties into
 // columns ship_street and ship_city of demo_orders; a null Billing writes NULL into bill_street and bill_city and reads

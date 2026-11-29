@@ -7,13 +7,13 @@ namespace Neemle.OrmLite.Tests.Integration.Mapping;
 
 // One fresh database on a real engine: a SQLite file in its own temp folder, or a new database on the PostgreSQL server
 // that ORMLITE_TEST_POSTGRES names (tests/compose.yaml). Disposing removes it.
-internal sealed class Engine : IAsyncDisposable
+internal sealed class MappingEngine : IAsyncDisposable
 {
     private const string Variable = "ORMLITE_TEST_POSTGRES";
 
     private readonly Func<Task> _drop;
 
-    private Engine(OrmContext db, Func<Task> drop)
+    private MappingEngine(OrmContext db, Func<Task> drop)
     {
         Db = db;
         _drop = drop;
@@ -21,7 +21,7 @@ internal sealed class Engine : IAsyncDisposable
 
     internal OrmContext Db { get; }
 
-    internal static Task<Engine> OpenAsync(string provider) =>
+    internal static Task<MappingEngine> OpenAsync(string provider) =>
         provider == "sqlite" ? SqliteAsync() : PostgresAsync();
 
     public async ValueTask DisposeAsync()
@@ -30,12 +30,12 @@ internal sealed class Engine : IAsyncDisposable
         await _drop();
     }
 
-    private static async Task<Engine> SqliteAsync()
+    private static async Task<MappingEngine> SqliteAsync()
     {
         SqliteProviderFactory.Register();
         var folder = Directory.CreateTempSubdirectory("ormlite-m2-").FullName;
         var db = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(folder, "m2.db") });
-        return new Engine(db, () =>
+        return new MappingEngine(db, () =>
         {
             SqliteConnection.ClearAllPools();
             Directory.Delete(folder, true);
@@ -43,7 +43,7 @@ internal sealed class Engine : IAsyncDisposable
         });
     }
 
-    private static async Task<Engine> PostgresAsync()
+    private static async Task<MappingEngine> PostgresAsync()
     {
         var server = Environment.GetEnvironmentVariable(Variable);
         if (string.IsNullOrEmpty(server))
@@ -57,7 +57,7 @@ internal sealed class Engine : IAsyncDisposable
             Provider = "postgres",
             ConnectionString = new NpgsqlConnectionStringBuilder(server) { Database = name }.ConnectionString,
         });
-        return new Engine(db, async () =>
+        return new MappingEngine(db, async () =>
         {
             NpgsqlConnection.ClearAllPools();
             await using var admin = NpgsqlDataSource.Create(server);

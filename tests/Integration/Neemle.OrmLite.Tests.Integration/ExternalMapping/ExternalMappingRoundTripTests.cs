@@ -64,7 +64,7 @@ public sealed class ExternalMappingRoundTripTests
     [InlineData("postgres")]
     public async Task External_models_round_trip(string provider)
     {
-        await using var engine = await Engine.OpenAsync(provider);
+        await using var engine = await MappingEngine.OpenAsync(provider);
 
         var run = MappingGenerator.Run(Model);
         var lines = await run.ScenarioAsync(engine.Db);
@@ -81,7 +81,7 @@ public sealed class ExternalMappingRoundTripTests
     [Fact(DisplayName = "the external table holds exactly the mapped columns under their declared names")]
     public async Task The_catalog_holds_the_mapped_columns()
     {
-        await using var engine = await Engine.OpenAsync("postgres");
+        await using var engine = await MappingEngine.OpenAsync("postgres");
         await MappingGenerator.Run(Model).ScenarioAsync(engine.Db);
 
         Assert.Equal(["age:YES", "contact_id:NO", "full_name:NO", "legacy_id:NO"], await Catalog.ColumnsAsync(engine, "m2_contacts"));
@@ -92,7 +92,7 @@ public sealed class ExternalMappingRoundTripTests
     [InlineData("postgres")]
     public async Task Keyless_and_key_only_markers_round_trip(string provider)
     {
-        await using var engine = await Engine.OpenAsync(provider);
+        await using var engine = await MappingEngine.OpenAsync(provider);
         var run = MappingGenerator.WithGlobal("""
             using System.Collections.Generic;
             using System.Linq;

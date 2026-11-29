@@ -153,6 +153,7 @@ public sealed class EntityDescriptor
     {
         var (declaredPrecision, declaredScale) = type == ColumnType.Decimal ? DecimalShape(property, precision, scale) : (0, 0);
         _columns.Add(new ColumnDescriptor(property, column, type, nullable, key, declaredPrecision, declaredScale));
+        _keyColumns = null;
         return this;
     }
 
@@ -229,12 +230,94 @@ public sealed class EntityDescriptor
 
     public ColumnDescriptor? Key => _columns.FirstOrDefault(c => c.Key);
 
-    public ColumnDescriptor? SoleKey => _columns.Count(c => c.Key) == 1 ? _columns.First(c => c.Key) : null;
+    private string[]? _compositeKey;
+
+    private IReadOnlyList<ColumnDescriptor>? _keyColumns;
+
+    /// <summary>
+    /// Declares the key flags of this descriptor as ONE composite key, in the order given (the [Key(Order = n)] order).
+    /// The generated descriptor names every [Key] property once; the generator refuses any other shape (ORMLITE040).
+    /// </summary>
+    public EntityDescriptor CompositeKey(params string[] properties)
+    {
+        ArgumentNullException.ThrowIfNull(properties);
+        _compositeKey = properties.ToArray();
+        _keyColumns = null;
+        return this;
+    }
+
+    /// <summary>
+    /// The key columns in key order: the declared composite order, else the key flags in column order. Empty when the
+    /// entity has no key. Built once per declaration; a composite order that does not name every key property exactly
+    /// once throws <see cref="InvalidOperationException"/>, so no keyed statement matches a subset of the key.
+    /// </summary>
+    public IReadOnlyList<ColumnDescriptor> KeyColumns => _keyColumns ??= _compositeKey is { } order
+        ? CompositeColumns(order)
+        : _columns.Where(c => c.Key).ToArray();
+
+    // ORML-253 (fresh §803 pass 3 P3-F1): every declared name resolves to a column, no name repeats, and the names are
+    // exactly the key-flagged properties; anything else would let an update or delete match on part of the key.
+    // ORML-264 (P3R2-F1): an empty declaration is refused too, so no keyed statement matches on its row version alone.
+    private ColumnDescriptor[] CompositeColumns(string[] order)
+    {
+        var keys = _columns.Where(c => c.Key).Select(c => c.Property).ToArray();
+        var columns = order.Select(p => _columns.FirstOrDefault(c => c.Property == p)).ToArray();
+        if (order.Length == 0 || columns.Any(c => c is null) || order.Distinct(StringComparer.Ordinal).Count() != order.Length
+            || !keys.ToHashSet(StringComparer.Ordinal).SetEquals(order))
+            throw new InvalidOperationException(ClrType + " declares the composite key (" + string.Join(", ", order)
+                + ") over the key properties (" + string.Join(", ", keys) + "); a composite key names every key "
+                + "property exactly once.");
+        return columns!;
+    }
+
+    /// <summary>True when the key flags were declared as one ordered composite key.</summary>
+    public bool IsCompositeKey => _compositeKey is not null;
+
+    /// <summary>
+    /// True when the database produces the value of the sole key on insert. The generator declares it only on a sole
+    /// int or long key beside at least one other column (ORMLITE041).
+    /// </summary>
+    public bool KeyGenerated { get; internal set; }
+
+    /// <summary>Declares the sole key as produced by the database (an identity column).</summary>
+    public EntityDescriptor GeneratedKey()
+    {
+        KeyGenerated = true;
+        return this;
+    }
+
+    /// <summary>The row version column of optimistic concurrency, or null.</summary>
+    public ColumnDescriptor? Version { get; private set; }
+
+    /// <summary>
+    /// Declares a mapped column as the row version. The generator declares it only on one non-nullable long property
+    /// that is not a key (ORMLITE042).
+    /// </summary>
+    public EntityDescriptor RowVersion(string property)
+    {
+        Version = _columns.First(c => c.Property == property);
+        return this;
+    }
+
+    /// <summary>
+    /// The key column when the key has exactly one part, else null. ORML-264 (P3R2-F1): it is read from the validated
+    /// <see cref="KeyColumns"/>, so every keyed path (get, delete, generated insert, graph, orphan and join metadata)
+    /// refuses an invalid composite declaration in that one place.
+    /// </summary>
+    public ColumnDescriptor? SoleKey
+    {
+        get
+        {
+            var keys = KeyColumns;
+            return keys.Count == 1 ? keys[0] : null;
+        }
+    }
 
     public string? SoftColumn => Soft is null ? null : Soft.Column;
 
     public IReadOnlyList<ColumnDescriptor> SetColumns =>
-        Key is null ? [] : _columns.Where(c => !c.Key && c.Property != Soft?.Property && !ReferenceEquals(c, DiscriminatorDescriptor)).ToList();
+        Key is null ? [] : _columns.Where(c => !c.Key && c.Property != Soft?.Property
+            && !ReferenceEquals(c, DiscriminatorDescriptor) && !ReferenceEquals(c, Version)).ToList();
 
     public IReadOnlyList<string> ColumnNames => _columns.Select(c => c.Column).ToArray();
 

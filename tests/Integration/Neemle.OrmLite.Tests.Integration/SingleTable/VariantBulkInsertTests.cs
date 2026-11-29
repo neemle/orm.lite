@@ -62,7 +62,7 @@ public sealed class VariantBulkInsertTests
             }
             """;
 
-        await using var engine = await Engine.OpenAsync(provider);
+        await using var engine = await MappingEngine.OpenAsync(provider);
         var actual = await MappingGenerator.Run(source).ScenarioAsync(engine.Db);
 
         Assert.Equal(new[] { "6", "InsertManyAsync needs at least one row.", "3", "0", "A a1, A a2, A a3" }, actual);

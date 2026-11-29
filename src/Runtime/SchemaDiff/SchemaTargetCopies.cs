@@ -21,6 +21,7 @@ internal static class SchemaTargetCopies
             entity.Property(column.Property, column.Column, column.Type, column.Nullable, column.Key,
                 column.Precision, column.Scale);
         if (source.IsView) entity.View();
+        entity.KeyGenerated = source.KeyGenerated;
         foreach (var index in SchemaDiffNames.Limited(source.Indexes, limits.MaxCatalogObjects))
             entity.Index(index.Name, index.Unique, index.LiveOnly,
                 SchemaDiffNames.Limited(index.Terms, limits.MaxColumns).ToArray())

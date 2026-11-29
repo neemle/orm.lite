@@ -26,6 +26,7 @@ internal static class EntityReader
         var bound = s.IsStatic ? null : Buildability.BoundConstructor(s, reach);
         var scan = new EntityScan(s, view, Buildability.SetsRequiredMembers(bound), home) { External = external };
         foreach (var m in PropertiesOf(s)) scan.Visit(m);
+        foreach (var indexer in IndexersOf(s)) scan.Mark(indexer);
         var typeIssue = Buildability.TypeIssueOf(s, bound, Buildability.Ambiguous(s, reach));
         return RelationPolicyReader.Read(s, Assemble(scan, table ?? external?.Table ?? TableOf(s, view), typeIssue));
     }
@@ -61,6 +62,7 @@ internal static class EntityReader
             OneToOneIntents = OneToOneReader.Read(s), SaveSafety = GraphSave.SaveSafetyReader.Read(scan),
             OrphanSafety = Orphans.OrphanSafetyReader.Read(scan),
             MappingIssues = EmbeddedReader.Issues(scan),
+            VersionMarks = scan.VersionMarks.ToImmutableArray(), GeneratedMarks = scan.GeneratedMarks.ToImmutableArray(),
         };
     }
 
@@ -75,6 +77,7 @@ internal static class EntityReader
             var relation = new Relation(n.Nav, n.Target.Name, n.Fk, fk?.Nullable ?? false)
             {
                 TargetFull = FullNameOf(n.Target),
+                TargetSeveralKeys = SeveralKeys(n.Target),
                 FkCs = fk?.Cs,
                 FkValue = fk?.NullableValue ?? false,
             };
@@ -85,5 +88,8 @@ internal static class EntityReader
     }
 
     private static Collection CollectionOf((string Nav, INamedTypeSymbol Child, string InvFk) c, string parentKey) =>
-        new Collection(c.Nav, c.Child.Name, c.InvFk, parentKey) { ChildFull = FullNameOf(c.Child) };
+        new Collection(c.Nav, c.Child.Name, c.InvFk, parentKey)
+        {
+            ChildFull = FullNameOf(c.Child), ChildSeveralKeys = SeveralKeys(c.Child),
+        };
 }

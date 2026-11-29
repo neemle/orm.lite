@@ -8,13 +8,16 @@ namespace Neemle.OrmLite;
     internal sealed class SetClauses
     {
         private readonly Func<string, string> _quote;
+        private readonly Action<string> _assigning;
         private readonly List<Node> _sets = new List<Node>();
         private readonly List<string> _setColumns = new List<string>();
         private bool _mirrored;
 
-        internal SetClauses(Func<string, string> quote)
+        // assigning sees every assigned column first; it refuses the database-generated key (ORML-252).
+        internal SetClauses(Func<string, string> quote, Action<string> assigning)
         {
             _quote = quote;
+            _assigning = assigning;
         }
 
         internal int Count => _sets.Count;
@@ -23,6 +26,7 @@ namespace Neemle.OrmLite;
 
         internal void Add(string column, Node value)
         {
+            _assigning(column);
             if (_mirrored)
                 throw new InvalidOperationException(
                     "this statement already merges into a JSON document, and a Set() after it would "

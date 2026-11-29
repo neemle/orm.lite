@@ -33,7 +33,8 @@ internal static class ShapeDiagnostics
             + "delete by key on several keys would act on every row that shares the first, so none is "
             + "generated for '{0}'. Keep one [Key] (a property named Id is a key even without [Key]: remove "
             + "the other [Key], or rename the Id property and keep its column with [Column]), declare no key "
-            + "to insert and query only, or address rows by their columns through Query().Where(...).",
+            + "to insert and query only, address rows by their columns through Query().Where(...), or make the keys one "
+            + "composite key by numbering every part with [Key(Order = n)] from 1.",
         category: "OrmLite",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
@@ -102,7 +103,7 @@ internal static class ShapeDiagnostics
 
     internal static void ReportCompositeKey(SourceProductionContext spc, Entity e)
     {
-        if (!OrmGenerator.Refused(e)) return;
+        if (!OrmGenerator.Refused(e) || WriteModel.Declared(e)) return;
         var keys = e.Props.Where(p => p.IsKey).Select(KeyLabel).ToList();
         var location = e.Location ?? Location.None;
         spc.ReportDiagnostic(Diagnostic.Create(CompositeKey, location, e.Type, keys.Count, string.Join(", ", keys)));

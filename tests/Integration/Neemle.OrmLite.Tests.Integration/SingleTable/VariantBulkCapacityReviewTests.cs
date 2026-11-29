@@ -54,7 +54,7 @@ public sealed class VariantBulkCapacityReviewTests
             }
             """;
 
-        await using var engine = await Engine.OpenAsync(provider);
+        await using var engine = await MappingEngine.OpenAsync(provider);
         var expected =
             (engine.Db.Provider.MaxBindParameters / 2 + 1).ToString();
 

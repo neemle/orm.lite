@@ -84,7 +84,7 @@ public sealed class SingleTableRoundTripTests
     [InlineData("postgres")]
     public async Task Families_round_trip(string provider)
     {
-        await using var engine = await Engine.OpenAsync(provider);
+        await using var engine = await MappingEngine.OpenAsync(provider);
 
         var run = MappingGenerator.Run(Model);
         var lines = await run.ScenarioAsync(engine.Db);
@@ -114,7 +114,7 @@ public sealed class SingleTableRoundTripTests
     [InlineData("postgres")]
     public async Task Record_families_round_trip(string provider)
     {
-        await using var engine = await Engine.OpenAsync(provider);
+        await using var engine = await MappingEngine.OpenAsync(provider);
         var run = MappingGenerator.Run("""
             using System.Collections.Generic;
             using System.Linq;
@@ -155,7 +155,7 @@ public sealed class SingleTableRoundTripTests
     [Fact(DisplayName = "variants with colliding class names round-trip through their disambiguated repositories")]
     public async Task Renamed_variants_round_trip()
     {
-        await using var engine = await Engine.OpenAsync("sqlite");
+        await using var engine = await MappingEngine.OpenAsync("sqlite");
         var run = MappingGenerator.Run("""
             using System.Collections.Generic;
             using System.Threading.Tasks;
@@ -183,7 +183,7 @@ public sealed class SingleTableRoundTripTests
     [Fact(DisplayName = "a family next to a declared foreign key migrates and round-trips: its variants share the root's table")]
     public async Task Families_beside_foreign_keys_migrate()
     {
-        await using var engine = await Engine.OpenAsync("postgres");
+        await using var engine = await MappingEngine.OpenAsync("postgres");
         var run = MappingGenerator.Run("""
             using System.Collections.Generic;
             using System.Threading.Tasks;
@@ -215,7 +215,7 @@ public sealed class SingleTableRoundTripTests
     [Fact(DisplayName = "the family table exists once in the catalog, with its discriminator NOT NULL and variant columns nullable")]
     public async Task The_catalog_holds_one_table()
     {
-        await using var engine = await Engine.OpenAsync("postgres");
+        await using var engine = await MappingEngine.OpenAsync("postgres");
         var run = MappingGenerator.Run(Model);
         await run.ScenarioAsync(engine.Db);
 
@@ -229,7 +229,7 @@ public sealed class SingleTableRoundTripTests
     [InlineData("postgres")]
     public async Task Overrides_keep_the_root_column(string provider)
     {
-        await using var engine = await Engine.OpenAsync(provider);
+        await using var engine = await MappingEngine.OpenAsync(provider);
         var run = MappingGenerator.Run("""
             using System.Collections.Generic;
             using System.Linq;

@@ -24,6 +24,29 @@ internal static class SymbolFacts
     internal static bool IsOrmAttribute(AttributeData a) =>
         AttributeName(a).StartsWith("Neemle.OrmLite.", StringComparison.Ordinal);
 
+    /// <summary>
+    /// ORML-119: whether the entity declares more than one [Key], read from its symbol so it also holds for an entity of
+    /// a referenced assembly, whose model this compilation does not build.
+    /// </summary>
+    internal static bool SeveralKeys(INamedTypeSymbol t) =>
+        PropertiesOf(t).Count(p => HasAttr(p, "Neemle.OrmLite.KeyAttribute")) > 1;
+
+    internal const string VersionAttribute = "Neemle.OrmLite.VersionAttribute";
+
+    internal const string DatabaseGeneratedAttribute = "Neemle.OrmLite.DatabaseGeneratedAttribute";
+
+    /// <summary>
+    /// ORML-254 (fresh §803 pass 3 P3-F2): whether a [Version] or [DatabaseGenerated] mark is in effect on the property:
+    /// declared on it or on any property it overrides. Both attributes are inherited, so an override that does not
+    /// repeat the mark keeps it; Roslyn's GetAttributes reads only the declaration itself.
+    /// </summary>
+    internal static bool HasWriteMark(IPropertySymbol property, string mark)
+    {
+        for (var p = property; p is not null; p = p.OverriddenProperty)
+            if (HasAttr(p, mark)) return true;
+        return false;
+    }
+
     internal static AttributeData? FirstAttr(ISymbol s, string name) =>
         s.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == name);
 
@@ -122,4 +145,8 @@ internal static class SymbolFacts
                 if (!p.IsIndexer && SymbolEqualityComparer.Default.Equals(winners[p.Name], p)) ordered.Add(p);
         return ordered;
     }
+
+    /// <summary>The indexers of the type and its base classes: never columns, but a write mark on one is refused.</summary>
+    internal static IEnumerable<IPropertySymbol> IndexersOf(INamedTypeSymbol s) =>
+        ChainOf(s).SelectMany(t => t.GetMembers().OfType<IPropertySymbol>()).Where(p => p.IsIndexer);
 }
