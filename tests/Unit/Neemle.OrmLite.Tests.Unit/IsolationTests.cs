@@ -114,6 +114,34 @@ public sealed class IsolationTests
 
         Assert.Empty(source.Log.Begun);
     }
+
+    [Fact(DisplayName = "a provider that states TransactionIsolation=None is refused before any connection opens")]
+    public async Task A_provider_without_the_capability_is_refused_before_io()
+    {
+        var (context, source) = Context(new NoIsolationProvider());
+
+        var refusal = await Assert.ThrowsAsync<CapabilityNotSupportedException>(() =>
+            UnitOfWork.BeginAsync(context, IsolationLevel.Serializable));
+
+        Assert.Equal(Capability.TransactionIsolation, refusal.Capability);
+        Assert.Equal("no-isolation", refusal.Provider);
+        Assert.Equal(0, source.Log.Created);
+        Assert.Empty(source.Log.Begun);
+    }
+}
+
+// A provider that states TransactionIsolation=None and keeps the default level list of ISqlProvider.
+internal sealed class NoIsolationProvider : ISqlProvider
+{
+    public string Id => "no-isolation";
+
+    public CapabilitySet Capabilities { get; } =
+        CapabilitySet.Everything().With(Capability.TransactionIsolation, Support.None);
+
+    public ISerializer CreateSerializer() => PostgresProvider.Instance.CreateSerializer();
+
+    public Task StampActorAsync(System.Data.Common.DbConnection connection, DbActorValue actor, CancellationToken ct) =>
+        Task.CompletedTask;
 }
 
 // A provider that overrides nothing of the transaction surface: the default port.

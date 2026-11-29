@@ -32,6 +32,14 @@ internal sealed class FakeSource(string connectionString, DriverLog? log = null)
         Log.Created++;
         return new FakeConnection(Log) { ConnectionString = connectionString };
     }
+
+    public bool Disposed { get; private set; }
+
+    protected override void Dispose(bool disposing)
+    {
+        Disposed = true;
+        base.Dispose(disposing);
+    }
 }
 
 internal sealed class FakeConnection(DriverLog log) : DbConnection

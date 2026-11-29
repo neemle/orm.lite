@@ -76,6 +76,21 @@ public sealed class PostgresIsolationTests
         Assert.Equal("repeatable read", await IsolationOf(unit));
     }
 
+    [SkippableFact(DisplayName = "a provider stating TransactionIsolation=None is refused a level; its default begin still works")]
+    public async Task A_provider_without_the_capability_is_refused()
+    {
+        await using var server = PostgresServer.Require();
+        await using var source = Npgsql.NpgsqlDataSource.Create(await server.CreateDatabaseAsync());
+        var context = new OrmContext(source, new NoIsolationProvider());
+
+        var refusal = await Assert.ThrowsAsync<CapabilityNotSupportedException>(() =>
+            UnitOfWork.BeginAsync(context, IsolationLevel.Serializable));
+
+        Assert.Equal(Capability.TransactionIsolation, refusal.Capability);
+        await using var unit = await UnitOfWork.BeginAsync(context);
+        Assert.Equal("read committed", await IsolationOf(unit));
+    }
+
     internal static Task<OrmContext> OpenAsync(string database)
     {
         PostgresProviderFactory.Register();
@@ -169,6 +184,17 @@ internal sealed class ThirdProvider : ISqlProvider
     public string Id => "third";
 
     public CapabilitySet Capabilities { get; } = CapabilitySet.Everything();
+
+    public ISerializer CreateSerializer() => PostgresProvider.Instance.CreateSerializer();
+}
+
+// A provider that states TransactionIsolation=None and keeps the default level list of ISqlProvider.
+internal sealed class NoIsolationProvider : ISqlProvider
+{
+    public string Id => "no-isolation";
+
+    public CapabilitySet Capabilities { get; } =
+        CapabilitySet.Everything().With(Capability.TransactionIsolation, Support.None);
 
     public ISerializer CreateSerializer() => PostgresProvider.Instance.CreateSerializer();
 }

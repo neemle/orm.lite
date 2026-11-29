@@ -37,6 +37,7 @@ public sealed class UnitOfWork : IAsyncDisposable
 
     // Begins with the isolation level the caller chose; the driver receives the level as it is. A level the provider
     // does not run natively is refused with CapabilityNotSupportedException before any connection opens.
+    [RequiresCapability(Capability.TransactionIsolation)]
     public static Task<UnitOfWork> BeginAsync(OrmContext context, IsolationLevel level, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(context);

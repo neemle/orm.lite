@@ -73,6 +73,24 @@ public sealed class ReplicaReadTests
         Assert.Contains(ReplicaFactory.Instance.Created!.Log.Commands, c => c.Contains(UnitRow.Table, StringComparison.Ordinal));
     }
 
+    [Fact(DisplayName = "the context disposes the replica it opened from the connection string, never a given one")]
+    public async Task Replica_from_the_connection_string_is_disposed_with_the_context()
+    {
+        var context = await OrmLite.OpenAsync(new OrmLiteOptions
+        {
+            Provider = ReplicaFactory.ProviderId,
+            ReplicaConnectionString = "Host=from-string",
+        });
+        var opened = ReplicaFactory.Instance.Created!;
+        Assert.False(opened.Disposed);
+        await context.DisposeAsync();
+        Assert.True(opened.Disposed);
+
+        var given = new FakeSource("Host=given");
+        await (await OpenAsync(given)).DisposeAsync();
+        Assert.False(given.Disposed);
+    }
+
     [Fact(DisplayName = "setting both a replica connection string and a replica data source is refused")]
     public async Task Both_is_refused() =>
         await Assert.ThrowsAsync<InvalidOperationException>(() => OrmLite.OpenAsync(new OrmLiteOptions
