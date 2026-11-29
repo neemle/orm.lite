@@ -85,8 +85,46 @@ public sealed class DevelopmentSchemaSyncTests
 
         Assert.Equal(["AddNullableColumn"], added.Changes.Select(c => c.Kind.ToString()));
         Assert.Equal("kept", await scratch.ScalarAsync("SELECT original FROM items WHERE id = 'old'"));
-        Assert.Equal("1", await scratch.ScalarAsync(
-            "SELECT count(*) FROM schema_migrations WHERE version LIKE '9800_development_sync_000002_%' AND version NOT LIKE '%coverage%'"));
+        Assert.Equal("9800_development_sync_000001", await scratch.ScalarAsync(
+            "SELECT substr(version, 1, 28) FROM schema_migrations WHERE version LIKE '9800%'"));
+    }
+
+    [SkippableTheory(DisplayName = "a second model synced into a database that already holds another model is created, whatever the history holds (QA R1)")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task A_second_model_is_created_beside_the_first(string provider)
+    {
+        await using var scratch = await Scratch.OpenAsync(provider);
+        await DevelopmentSchemaSync.ApplyAsync(scratch.Db, OrmSchema.Of("qa_a", Plain("a_items")));
+        await scratch.Db.MigrateAsync(OrmSchema.Of("qa_m", Plain("m_items")).Contributions());
+        var second = OrmSchema.Of("qa_b", Plain("b_items"));
+
+        var preview = await DevelopmentSchemaSync.PreviewAsync(scratch.Db, second);
+        var applied = await DevelopmentSchemaSync.ApplyAsync(scratch.Db, second);
+
+        Assert.Equal(["CreateTable b_items"], preview.Changes.Select(c => c.Kind + " " + c.Object.Table));
+        Assert.Equal(preview.Changes, applied.Changes);
+        Assert.Equal("0", await scratch.ScalarAsync("SELECT count(*) FROM b_items"));
+        Assert.Equal(SchemaDiffStatus.NoOp, (await DevelopmentSchemaSync.ApplyAsync(scratch.Db, second)).Status);
+    }
+
+    [SkippableTheory(DisplayName = "a table dropped from a migrated model is created again, as the preview shows (QA R2)")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task A_dropped_table_of_a_migrated_model_is_created_again(string provider)
+    {
+        await using var scratch = await Scratch.OpenAsync(provider);
+        var model = OrmSchema.Of("qa_p3", Plain("small"));
+        await scratch.Db.MigrateAsync(model.Contributions());
+        await scratch.ExecuteAsync("DROP TABLE small");
+
+        var preview = await DevelopmentSchemaSync.PreviewAsync(scratch.Db, model);
+        var applied = await DevelopmentSchemaSync.ApplyAsync(scratch.Db, model);
+
+        Assert.Equal(["CreateTable small"], preview.Changes.Select(c => c.Kind + " " + c.Object.Table));
+        Assert.Equal(preview.Changes, applied.Changes);
+        Assert.Equal("0", await scratch.ScalarAsync("SELECT count(*) FROM small"));
+        Assert.Equal(SchemaDiffStatus.NoOp, (await DevelopmentSchemaSync.ApplyAsync(scratch.Db, model)).Status);
     }
 
     [SkippableTheory(DisplayName = "a later sync records the next version after the earlier one")]

@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Reflection;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
@@ -37,25 +38,35 @@ public sealed class DevelopmentSchemaSyncTests
         return (new OrmContext(new RecordingDataSource(), database), database);
     }
 
-    // DevelopmentSchemaSync hands the reviewed artifact to SchemaDiffFixtureRunner through an internal overload that
-    // takes the runner. The Runtime grants its internals to the library test assembly only (a roster test pins that), so
-    // the unit tier reaches the overload by reflection and passes a recording runner in place of the real one.
+    // DevelopmentSchemaSync hands the reviewed artifact to SchemaDiffFixtureRunner, or a new model's contributions to
+    // MigrationRunner, through an internal overload that takes both. The Runtime grants its internals to the library test
+    // assembly only (a roster test pins that), so the unit tier reaches the overload by reflection and passes recorders.
     private static Task<SchemaDiffReport> ApplyWith(OrmContext db, OrmSchema model, Runner runner)
     {
         var method = typeof(DevelopmentSchemaSync).GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
             .Single(m => m.Name == nameof(DevelopmentSchemaSync.ApplyAsync));
-        var run = new Func<OrmContext, SchemaDiffFixtureRequest, CancellationToken, Task<SchemaDiffApplyResult>>(runner.RunAsync);
-        return (Task<SchemaDiffReport>)method.Invoke(null, [db, model, run, CancellationToken.None])!;
+        var upgrade = new Func<OrmContext, SchemaDiffFixtureRequest, CancellationToken, Task<SchemaDiffApplyResult>>(runner.RunAsync);
+        var create = new Func<DbDataSource, ISqlProvider, IEnumerable<MigrationContribution>, CancellationToken, Task>(runner.CreateAsync);
+        return (Task<SchemaDiffReport>)method.Invoke(null, [db, model, upgrade, create, CancellationToken.None])!;
     }
 
     private sealed class Runner
     {
         public List<SchemaDiffFixtureRequest> Requests { get; } = [];
 
+        public List<string> Created { get; } = [];
+
         public Task<SchemaDiffApplyResult> RunAsync(OrmContext context, SchemaDiffFixtureRequest request, CancellationToken ct)
         {
             Requests.Add(request);
             return Task.FromResult<SchemaDiffApplyResult>(null!);
+        }
+
+        public Task CreateAsync(DbDataSource source, ISqlProvider provider, IEnumerable<MigrationContribution> contributions,
+            CancellationToken ct)
+        {
+            Created.AddRange(contributions.Select(c => c.Version));
+            return Task.CompletedTask;
         }
     }
 
@@ -137,17 +148,34 @@ public sealed class DevelopmentSchemaSyncTests
             StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "a database that holds none of the model's tables is created from the model's baseline")]
-    public async Task An_empty_database_is_created_fresh()
+    [Fact(DisplayName = "a model whose baseline is not in the history is created by its own migrations, whatever else the history holds")]
+    public async Task A_new_model_is_created_by_its_migrations()
     {
         var (db, database) = Open();
         database.Applied.Clear();
+        database.Applied.Add("0000_baseline_other");
+        database.Applied.Add(DevelopmentSchemaSync.VersionPrefix + "000001_abc");
         var runner = new Runner();
+        var model = Model(Items(added: true), Fresh());
 
-        var report = await ApplyWith(db, Model(Items(added: true), Fresh()), runner);
+        var report = await ApplyWith(db, model, runner);
 
         Assert.Equal([SchemaDiffChangeKind.CreateTable, SchemaDiffChangeKind.CreateTable], report.Changes.Select(c => c.Kind));
-        Assert.Equal(SchemaDiffFixtureMode.FreshCurrentBaseline, Assert.Single(runner.Requests).Mode);
+        Assert.Equal(model.Contributions().Select(c => c.Version), runner.Created);
+        Assert.Empty(runner.Requests);
+    }
+
+    [Fact(DisplayName = "a model whose baseline is in the history but whose tables are gone gets them back as an observed upgrade")]
+    public async Task A_migrated_model_without_tables_is_upgraded()
+    {
+        var (db, _) = Open();
+        var runner = new Runner();
+
+        var report = await ApplyWith(db, Model(Items(added: true)), runner);
+
+        Assert.Equal([SchemaDiffChangeKind.CreateTable], report.Changes.Select(c => c.Kind));
+        Assert.Equal(SchemaDiffFixtureMode.UpgradeObserved, Assert.Single(runner.Requests).Mode);
+        Assert.Empty(runner.Created);
     }
 
     [Fact(DisplayName = "apply refuses a destructive difference, lists it and runs nothing")]

@@ -5,7 +5,8 @@ namespace Neemle.OrmLite;
 // DEVELOPMENT ONLY: brings the tables of a model into a database by applying the safe additive changes (a missing
 // table, a missing nullable column). It is a thin facade over SchemaDiff: Preview observes and compares; Apply refuses
 // anything else (a dropped or renamed column, a type, nullability, default or key change, unknown metadata) by throwing
-// a DevelopmentSchemaSyncException that lists every change, before any statement runs. It records a
+// a DevelopmentSchemaSyncException that lists every change, before any statement runs. A model whose baseline is not
+// in the history yet is created by its own migrations; otherwise the additions are recorded as one
 // 9800_development_sync_NNNNNN version in schema_migrations. Do not point it at a database whose data matters: a
 // deployed schema changes through reviewed migrations.
 public static class DevelopmentSchemaSync
@@ -25,22 +26,29 @@ public static class DevelopmentSchemaSync
 
     // Returns the report it applied; its Status is NoOp when the database already matches the model.
     public static Task<SchemaDiffReport> ApplyAsync(OrmContext context, OrmSchema model,
-        CancellationToken ct = default) => ApplyAsync(context, model, SchemaDiffFixtureRunner.RunAsync, ct);
+        CancellationToken ct = default) =>
+        ApplyAsync(context, model, SchemaDiffFixtureRunner.RunAsync, MigrationRunner.RunAsync, ct);
 
     internal static async Task<SchemaDiffReport> ApplyAsync(OrmContext context, OrmSchema model,
-        Func<OrmContext, SchemaDiffFixtureRequest, CancellationToken, Task<SchemaDiffApplyResult>> run,
+        Func<OrmContext, SchemaDiffFixtureRequest, CancellationToken, Task<SchemaDiffApplyResult>> upgrade,
+        Func<System.Data.Common.DbDataSource, ISqlProvider, IEnumerable<MigrationContribution>, CancellationToken, Task> create,
         CancellationToken ct)
     {
         var target = Target(context, model);
         var report = SchemaDiff.Compare(target, await SchemaDiff.ObserveAsync(context, target, ct));
         if (report.Status == SchemaDiffStatus.NoOp) return report;
         if (report.Status != SchemaDiffStatus.Changes) throw new DevelopmentSchemaSyncException(report);
+        if (!report.Comparison.Before.History.AppliedVersions.GetKnown()
+                .Contains(OrmSchema.BaselinePrefix + model.Token, StringComparer.Ordinal))
+        {
+            // Without the model's baseline the comparison admits no existing model table, so every change is a
+            // CreateTable of a plain table, and the model's own migrations create exactly those tables.
+            await create(context.DataSource, context.Provider, model.Contributions(), ct);
+            return report;
+        }
         var artifact = SchemaDiff.Emit(report, new(NextVersion(report), "OrmLite.Development", "DevelopmentSync"));
-        // A database that holds none of the model's tables yet is created from the model's baseline; one that holds
-        // some is upgraded by the observed additive changes.
-        var mode = report.Comparison.Before.Tables.Any(t => t.Exists.GetKnown())
-            ? SchemaDiffFixtureMode.UpgradeObserved : SchemaDiffFixtureMode.FreshCurrentBaseline;
-        await run(context, new(artifact, mode, new(artifact.ReviewDigest, ScopeId), new(model, [])), ct);
+        await upgrade(context, new(artifact, SchemaDiffFixtureMode.UpgradeObserved,
+            new(artifact.ReviewDigest, ScopeId), new(model, [])), ct);
         return report;
     }
 

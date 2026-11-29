@@ -170,9 +170,12 @@ away. `PreviewAsync(db, model)` observes the model's managed tables in the provi
 PostgreSQL, `main` on SQLite) and returns the `SchemaDiffReport`; it writes nothing. `ApplyAsync(db, model)` applies
 the report only when every change is a missing table or a missing nullable column; any other difference (a dropped or
 renamed column, a type, nullability, default or key change, unknown metadata) throws `DevelopmentSchemaSyncException`
-that lists every change, and nothing is applied, not even the safe part. A completed apply records a
-`9800_development_sync_NNNNNN` version in `schema_migrations` and keeps the existing rows; running it again returns
-`NoOp` and writes nothing. A deployed database changes through reviewed migrations, never through this command. The
+that lists every change, and nothing is applied, not even the safe part. What a completed apply records in
+`schema_migrations` depends on the database: when the model's baseline (`0000_baseline_<token>`) is not in the history
+yet, none of the model's tables exists, and apply runs the model's own generated migrations, which create those tables
+and record the baseline (and the model's generated index and reconciliation versions); when the baseline is there, apply
+adds the missing tables and nullable columns and records one `9800_development_sync_NNNNNN` version. Either way the
+existing rows are kept, and running it again returns `NoOp` and writes nothing. A deployed database changes through reviewed migrations, never through this command. The
 runnable case is the demo's [`schema-sync preview|apply` case](../demo/README.md#development-schema-sync).
 
 ## Migration operations and rollback
