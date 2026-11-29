@@ -44,6 +44,14 @@ public sealed class SubscriberTests
 
     private sealed class Silent : IEntitySubscriber<EntityWriteTests.Doc>;
 
+    // What the generated DeleteAsync of a versioned entity does: its delete hooks around the complete-key delete.
+    private static async Task<int> DeleteAsync(OrmContext db, long version)
+    {
+        await OrmSubscribers.BeforeDeleteAsync<EntityWriteTests.Doc>(db, OrmExec.Row(Id));
+        return await OrmSubscribers.AfterDeleteAsync<EntityWriteTests.Doc>(
+            db, OrmExec.Row(Id), await OrmExec.DeleteEntityAsync(db, Shapes.Doc(), OrmExec.Row(Id), version));
+    }
+
     [Fact(DisplayName = "AC-127-01 hooks run in registration order around each generated write, typed per entity")]
     public async Task Hooks_run_in_order_around_the_write()
     {
@@ -55,7 +63,7 @@ public sealed class SubscriberTests
 
         await OrmExec.InsertEntityAsync(db, Shapes.Doc(), doc, Values, null, (d, v) => d.Version = v);
         await OrmExec.UpdateEntityAsync(db, Shapes.Doc(), doc, Values, (d, v) => d.Version = v);
-        await OrmExec.DeleteEntityAsync<EntityWriteTests.Doc>(db, Shapes.Doc(), [Id], doc.Version);
+        await DeleteAsync(db, doc.Version);
 
         Assert.Equal(
         [
@@ -122,7 +130,7 @@ public sealed class SubscriberTests
 
         await OrmExec.InsertEntityAsync(db, Shapes.Doc(), doc, Values, null, (d, v) => d.Version = v);
         await OrmExec.UpdateEntityAsync(db, Shapes.Doc(), doc, Values, (d, v) => d.Version = v);
-        await OrmExec.DeleteEntityAsync<EntityWriteTests.Doc>(db, Shapes.Doc(), [Id], 2L);
+        await DeleteAsync(db, 2L);
 
         Assert.Empty(trace);
         Assert.Equal(3, store.Executed.Count);
@@ -158,5 +166,66 @@ public sealed class SubscriberTests
             trace.Add("line");
             return default;
         }
+    }
+
+    private sealed class Retarget(List<string> trace) : IEntitySubscriber<EntityWriteTests.Doc>
+    {
+        public ValueTask BeforeDeleteAsync(IReadOnlyList<object?> key)
+        {
+            trace.Add("array " + (key is object?[]) + ", read-only " + ((ICollection<object?>)key).IsReadOnly);
+            return default;
+        }
+    }
+
+    [Fact(DisplayName = "AC-127-01 a delete hook gets a read-only copy of the key, so it cannot change the row the delete removes")]
+    public async Task A_delete_hook_gets_a_read_only_copy()
+    {
+        var trace = new List<string>();
+        await using var db = new FakeDatabase().Context();
+        db.Subscribe(new Retarget(trace));
+        var key = OrmExec.Row(Id);
+
+        await OrmSubscribers.BeforeDeleteAsync<EntityWriteTests.Doc>(db, key);
+
+        Assert.Equal(["array False, read-only True"], trace);
+        Assert.Equal(Id, key[0]);
+        Assert.Equal(7, await OrmSubscribers.AfterDeleteAsync<EntityWriteTests.Doc>(db, key, 7));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => OrmSubscribers.BeforeDeleteAsync<EntityWriteTests.Doc>(null!, key));
+    }
+
+    [Fact(DisplayName = "AC-127-01 a subscriber registered after a call runs from the next call on")]
+    public async Task A_later_registration_applies_to_the_next_call()
+    {
+        var trace = new List<string>();
+        var store = new FakeDatabase();
+        await using var db = store.Context();
+        db.Subscribe(new Recorder("first", trace));
+        var doc = new EntityWriteTests.Doc { Id = Id, Title = "t" };
+
+        await OrmExec.InsertEntityAsync(db, Shapes.Doc(), doc, Values, null, (d, v) => d.Version = v);
+        db.Subscribe(new Recorder("second", trace));
+        await OrmExec.InsertEntityAsync(db, Shapes.Doc(), doc, Values, null, (d, v) => d.Version = v);
+
+        Assert.Equal(["first before insert t", "first after insert 1", "first before insert t", "second before insert t",
+            "first after insert 1", "second after insert 1"], trace);
+    }
+
+    private static async Task<long> AllocatedFor(int count)
+    {
+        await using var db = new FakeDatabase().Context();
+        var subscriber = new Silent();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < count; i++) db.Subscribe(subscriber);
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    [Fact(DisplayName = "AC-127-01 registering N subscribers costs work in proportion to N, not N squared")]
+    public async Task Registration_grows_linearly()
+    {
+        _ = await AllocatedFor(128);
+        var small = await AllocatedFor(1024);
+        var large = await AllocatedFor(2048);
+
+        Assert.True(large <= 3 * small, "doubling the registrations allocated " + small + " -> " + large + " bytes");
     }
 }

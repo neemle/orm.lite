@@ -128,6 +128,12 @@ public sealed class OrmGenerator : IIncrementalGenerator
         public string Full { get; init; } = "";
 
         public string? NameIssue { get; init; }
+
+        /// <summary>Every property marked [Version], mapped or not (ORML-121).</summary>
+        public EquatableArray<string> VersionMarks { get; init; } = default;
+
+        /// <summary>Every property marked [DatabaseGenerated], mapped or not (ORML-120).</summary>
+        public EquatableArray<string> GeneratedMarks { get; init; } = default;
     }
     internal sealed record CalculatedProp(Prop Property, string SourceProperty);
     internal sealed record Unmapped(string Property, string TypeName, Location Location, string Note = "");

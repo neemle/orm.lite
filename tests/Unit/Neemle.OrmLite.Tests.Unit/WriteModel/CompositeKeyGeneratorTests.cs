@@ -30,7 +30,8 @@ public sealed class CompositeKeyGeneratorTests
         Assert.Contains("OrmExec.GetByKeyAsync(db, conn, Descriptor, OrmExec.Row(orderId, code), Map)", text);
         Assert.Contains("Task<int> UpdateAsync( global::Neemle.OrmLite.OrmContext db, global::Fixture.Line e) { return await OrmExec.UpdateEntityAsync(db, Descriptor, e, Values);", text);
         Assert.Contains("Task<int> DeleteAsync( global::Neemle.OrmLite.OrmContext db, global::System.Guid orderId, string code)", text);
-        Assert.Contains("OrmExec.DeleteEntityAsync<global::Fixture.Line>(db, conn, Descriptor, OrmExec.Row(orderId, code))", text);
+        Assert.Contains("await OrmExec.DeleteEntityAsync(db, conn, Descriptor, OrmExec.Row(orderId, code))", text);
+        Assert.Contains("await OrmSubscribers.BeforeDeleteAsync<global::Fixture.Line>(db, OrmExec.Row(orderId, code));", text);
     }
 
     [Theory(DisplayName = "AC-119-01 a part named like another parameter or a keyword gets the Key suffix")]
@@ -76,6 +77,7 @@ public sealed class CompositeKeyGeneratorTests
     [InlineData("[Key(Order = 1)] public int A { get; set; } [Key(Order = 3)] public int B { get; set; }", "the orders are 1, 3")]
     [InlineData("[Key(Order = 1)] public int A { get; set; } [Key(Order = 2)] public int? B { get; set; }", "the part 'B' is nullable")]
     [InlineData("[Key(Order = 1)] public int A { get; set; } [Key(Order = 2)] public DateTime B { get; set; }", "the part 'B' is not a Guid, string, int or long")]
+    [InlineData("[Key(Order = 1)] public int A { get; set; } [Key(Order = 2)] public DayOfWeek B { get; set; }", "the part 'B' is not a Guid, string, int or long")]
     public void Invalid_declarations_are_generator_errors(string keys, string reason)
     {
         var result = Generate.Run(Entity(keys));
@@ -106,6 +108,14 @@ public sealed class CompositeKeyGeneratorTests
         Assert.Empty(result.Diagnostics);
         Assert.Contains("OrmExec.GetAsync(db, Descriptor, key, Map)", result.Flat());
         Assert.DoesNotContain(".CompositeKey(", result.Text);
+    }
+
+    [Fact(DisplayName = "AC-119-04 a single key with an Order above 1 is ORMLITE040: the other parts are missing")]
+    public void A_single_key_numbered_above_one_is_refused()
+    {
+        var result = Generate.Run(Entity("[Key(Order = 2)] public Guid Id { get; set; }"));
+
+        Assert.Contains("the other parts are missing", result.Single("ORMLITE040").GetMessage());
     }
 
     [Fact(DisplayName = "AC-119-04 a composite entity that lost a part keeps only the members that need no key")]

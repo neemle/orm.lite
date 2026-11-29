@@ -47,6 +47,7 @@ public sealed class GeneratedKeyGeneratorTests
     [InlineData("[Key(Order = 1), DatabaseGenerated] public long A { get; set; } [Key(Order = 2)] public long B { get; set; }", "the one and only key")]
     [InlineData("[Key, DatabaseGenerated] public long Id { get; set; } [Key] private long Lost { get; set; }", "the one and only key")]
     [InlineData("[Key, DatabaseGenerated] public long Id { get; init; }", "is init-only")]
+    [InlineData("[Key] public long Id { get; set; } [NotAColumn, DatabaseGenerated] public long Other { get; set; }", "'Other' is not a mapped column")]
     public void Unsupported_declarations_are_generator_errors(string members, string reason)
     {
         var result = Generate.Run(Entity(members));

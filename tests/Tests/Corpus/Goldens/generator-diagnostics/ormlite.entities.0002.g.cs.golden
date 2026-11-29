@@ -73,10 +73,11 @@ public static class SoftColumnWrongTypeOrm
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusDiagnostics.SoftColumnWrongType>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.SoftColumnWrongType>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.SoftColumnWrongType>(
             db,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -115,11 +116,11 @@ public static class SoftColumnWrongTypeOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusDiagnostics.SoftColumnWrongType>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.SoftColumnWrongType>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.SoftColumnWrongType>(
             db,
-            conn,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }
 
 public static global::System.Threading.Tasks.Task<global::CorpusDiagnostics.SoftColumnWrongType?> GetAsync(global::

@@ -63,10 +63,11 @@ public static class SoftNamedTenantMissingOrm
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusDiagnostics.SoftNamedTenantMissing>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.SoftNamedTenantMissing>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.SoftNamedTenantMissing>(
             db,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -97,11 +98,11 @@ public static class SoftNamedTenantMissingOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusDiagnostics.SoftNamedTenantMissing>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.SoftNamedTenantMissing>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.SoftNamedTenantMissing>(
             db,
-            conn,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }
 
 public static global::System.Threading.Tasks.Task<global::CorpusDiagnostics.SoftNamedTenantMissing?> GetAsync(global::

@@ -57,10 +57,11 @@ public static class UnmappedTypeOrm
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusDiagnostics.UnmappedType>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.UnmappedType>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.UnmappedType>(
             db,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -91,11 +92,11 @@ public static class UnmappedTypeOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusDiagnostics.UnmappedType>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.UnmappedType>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.UnmappedType>(
             db,
-            conn,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }
 
 public static global::System.Threading.Tasks.Task<global::CorpusDiagnostics.UnmappedType?> GetAsync(global::Neemle.

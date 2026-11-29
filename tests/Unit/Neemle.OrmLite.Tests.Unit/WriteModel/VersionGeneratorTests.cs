@@ -17,7 +17,8 @@ public sealed class VersionGeneratorTests
         Assert.Contains(".RowVersion(\"Version\")", text);
         Assert.Contains("OrmExec.InsertEntityAsync(db, Descriptor, e, Values, null, (row, value) => row.Version = value);", text);
         Assert.Contains("await OrmExec.UpdateEntityAsync(db, Descriptor, e, Values, (row, value) => row.Version = value);", text);
-        Assert.Contains("global::System.Guid key, long version) { return await OrmExec.DeleteEntityAsync<global::Fixture.Doc>(db, Descriptor, OrmExec.Row(key), version);", text);
+        Assert.Contains("global::System.Guid key, long version) { await OrmSubscribers.BeforeDeleteAsync<global::Fixture.Doc>(db, OrmExec.Row(key));", text);
+        Assert.Contains("await OrmExec.DeleteEntityAsync(db, Descriptor, OrmExec.Row(key), version)", text);
     }
 
     [Fact(DisplayName = "AC-121-04 an unversioned model keeps the delete by key alone")]
@@ -27,7 +28,8 @@ public sealed class VersionGeneratorTests
 
         Assert.Empty(result.Diagnostics);
         Assert.DoesNotContain(".RowVersion(", result.Text);
-        Assert.Contains("OrmExec.DeleteEntityAsync<global::Fixture.Doc>(db, Descriptor, OrmExec.Row(key));", result.Flat());
+        Assert.Contains("await OrmExec.DeleteAsync(db, Descriptor, key)", result.Flat());
+        Assert.DoesNotContain("DeleteEntityAsync", result.Text);
     }
 
     [Theory(DisplayName = "AC-121-01 [Version] anywhere but on one non-nullable long that is not a key is ORMLITE042")]
@@ -35,6 +37,7 @@ public sealed class VersionGeneratorTests
     [InlineData("[Version] public long? Version { get; set; }", "'Version' is not a non-nullable long")]
     [InlineData("[Version] public long A { get; set; } [Version] public long B { get; set; }", "it marks 2 properties")]
     [InlineData("[Version] public long Version { get; init; }", "'Version' is init-only")]
+    [InlineData("[NotAColumn, Version] public long Version { get; set; }", "'Version' is not a mapped column")]
     public void Unsupported_declarations_are_generator_errors(string members, string reason)
     {
         var result = Generate.Run(Entity(members));

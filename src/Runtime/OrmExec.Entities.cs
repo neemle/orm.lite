@@ -29,6 +29,8 @@ public static partial class OrmExec
         Func<T, object?[]> values, Action<T, long>? setKey, Action<T, long>? setVersion) where T : class
     {
         ArgumentNullException.ThrowIfNull(db);
+        var assignKey = Setter(d.KeyGenerated, setKey, nameof(setKey));
+        var assignVersion = Setter(d.Version is not null, setVersion, nameof(setVersion));
         var subscribers = OrmSubscribers.Of<T>(db);
         await OrmSubscribers.RunAsync(subscribers, s => s.BeforeInsertAsync(e));
         var row = values(e);
@@ -36,12 +38,23 @@ public static partial class OrmExec
             async cmd =>
             {
                 if (!d.KeyGenerated) return await cmd.RunNonQueryAsync(StatementKind.Write);
-                setKey!(e, Convert.ToInt64(await cmd.RunScalarAsync(StatementKind.Write), CultureInfo.InvariantCulture));
+                // No returned row means the database inserted none (a trigger may suppress it): never a key of 0.
+                var key = await cmd.RunScalarAsync(StatementKind.Write)
+                    ?? throw new InvalidOperationException(d.ClrType + ": the insert returned no key, so the database "
+                        + "inserted no row.");
+                assignKey!(e, Convert.ToInt64(key, CultureInfo.InvariantCulture));
                 return 1;
             }));
-        if (d.Version is not null) setVersion!(e, 1);
+        assignVersion?.Invoke(e, 1);
         await OrmSubscribers.RunAsync(subscribers, s => s.AfterInsertAsync(e));
     }
+
+    // A write shape that produces a key or a version needs the setter that hands it back; it is refused before any hook
+    // or SQL rather than after the row is written.
+    private static Action<T, long>? Setter<T>(bool needed, Action<T, long>? setter, string name) =>
+        needed && setter is null
+            ? throw new ArgumentNullException(name, "this descriptor's write hands back a value and needs " + name + ".")
+            : setter;
 
     /// <summary>The generated update: returns the affected row count; a versioned entity that matched no row throws.</summary>
     public static Task<int> UpdateEntityAsync<T>(OrmContext db, EntityDescriptor d, T e, Func<T, object?[]> values,
@@ -59,6 +72,7 @@ public static partial class OrmExec
         Func<T, object?[]> values, Action<T, long>? setVersion) where T : class
     {
         ArgumentNullException.ThrowIfNull(db);
+        var assignVersion = Setter(d.Version is not null, setVersion, nameof(setVersion));
         var subscribers = OrmSubscribers.Of<T>(db);
         await OrmSubscribers.RunAsync(subscribers, s => s.BeforeUpdateAsync(e));
         var row = values(e);
@@ -67,39 +81,42 @@ public static partial class OrmExec
             cmd => cmd.RunNonQueryAsync(StatementKind.Write)));
         if (d.Version is { } version)
         {
-            if (rows == 0) throw new OptimisticConcurrencyException(d.ClrType);
-            setVersion!(e, Convert.ToInt64(row[IndexOf(d, version)], CultureInfo.InvariantCulture) + 1);
+            Matched(d, rows);
+            assignVersion!(e, Convert.ToInt64(row[IndexOf(d, version)], CultureInfo.InvariantCulture) + 1);
         }
         await OrmSubscribers.RunAsync(subscribers, s => s.AfterUpdateAsync(e));
         return rows;
     }
 
-    /// <summary>
-    /// The generated delete by the complete key: returns the affected row count; a versioned entity also matches
-    /// <paramref name="version"/> and throws when no row matched.
-    /// </summary>
-    public static Task<int> DeleteEntityAsync<T>(OrmContext db, EntityDescriptor d, object?[] key, object? version = null)
-        where T : class =>
-        DeleteEntityCoreAsync<T>(db, null, d, key, version);
-
-    public static Task<int> DeleteEntityAsync<T>(OrmContext db, DbConnection conn, EntityDescriptor d, object?[] key,
-        object? version = null) where T : class
+    // ORML-121: a versioned write that matched no row was outdated; it changed nothing and says so.
+    private static void Matched(EntityDescriptor d, int rows)
     {
-        ArgumentNullException.ThrowIfNull(conn);
-        return DeleteEntityCoreAsync<T>(db, conn, d, key, version);
+        if (rows == 0) throw new OptimisticConcurrencyException(d.ClrType);
     }
 
-    private static async Task<int> DeleteEntityCoreAsync<T>(OrmContext db, DbConnection? conn, EntityDescriptor d,
-        object?[] key, object? version) where T : class
+    /// <summary>
+    /// The delete by the complete key (ORML-119): returns the affected row count; a versioned entity also matches
+    /// <paramref name="version"/> and throws when no row matched (ORML-121). The generated DeleteAsync runs the delete
+    /// hooks of the entity around this call (ORML-127).
+    /// </summary>
+    public static Task<int> DeleteEntityAsync(OrmContext db, EntityDescriptor d, object?[] key, object? version = null) =>
+        DeleteEntityCoreAsync(db, null, d, key, version);
+
+    public static Task<int> DeleteEntityAsync(OrmContext db, DbConnection conn, EntityDescriptor d, object?[] key,
+        object? version = null)
+    {
+        ArgumentNullException.ThrowIfNull(conn);
+        return DeleteEntityCoreAsync(db, conn, d, key, version);
+    }
+
+    private static async Task<int> DeleteEntityCoreAsync(OrmContext db, DbConnection? conn, EntityDescriptor d,
+        object?[] key, object? version)
     {
         ArgumentNullException.ThrowIfNull(db);
-        var subscribers = OrmSubscribers.Of<T>(db);
-        await OrmSubscribers.RunAsync(subscribers, s => s.BeforeDeleteAsync(key));
         var rows = await WriteAsync(db, conn, c => RunAsync(
             Command(c, Compile(db, EntityStatements.DeleteByKey(d, key, version), StatementKind.Write, d.Table)),
             cmd => cmd.RunNonQueryAsync(StatementKind.Write)));
-        if (d.Version is not null && rows == 0) throw new OptimisticConcurrencyException(d.ClrType);
-        await OrmSubscribers.RunAsync(subscribers, s => s.AfterDeleteAsync(key));
+        if (d.Version is not null) Matched(d, rows);
         return rows;
     }
 
@@ -108,8 +125,9 @@ public static partial class OrmExec
         Func<DbDataReader, T> map) where T : class
     {
         ArgumentNullException.ThrowIfNull(db);
-        await using var conn = await db.DataSource.OpenConnectionAsync();
-        return await GetByKeyAsync(db, conn, d, key, map);
+        T? found = null;
+        await OwnedAsync(db, async conn => found = await GetByKeyAsync(db, conn, d, key, map));
+        return found;
     }
 
     public static async Task<T?> GetByKeyAsync<T>(OrmContext db, DbConnection conn, EntityDescriptor d, object?[] key,
@@ -118,9 +136,48 @@ public static partial class OrmExec
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(conn);
         ArgumentNullException.ThrowIfNull(map);
-        await using var cmd = Command(conn, Compile(db, EntityStatements.GetByKey(d, key), StatementKind.Read, d.Table));
-        await using var r = await cmd.RunReaderAsync(StatementKind.Read);
-        return await r.ReadAsync() ? map(r) : null;
+        T? found = null;
+        await ReadAsync(Command(conn, Compile(db, EntityStatements.GetByKey(d, key), StatementKind.Read, d.Table)),
+            async r =>
+            {
+                if (await r.ReadAsync()) found = map(r);
+            });
+        return found;
+    }
+
+    // Opens a connection of its own for one read and always disposes it.
+    private static async Task OwnedAsync(OrmContext db, Func<DbConnection, Task> use)
+    {
+        var conn = await db.DataSource.OpenConnectionAsync();
+        try
+        {
+            await use(conn);
+        }
+        finally
+        {
+            await conn.DisposeAsync();
+        }
+    }
+
+    // Runs one reading command and always disposes the reader and the command.
+    private static async Task ReadAsync(DbCommand cmd, Func<DbDataReader, Task> read)
+    {
+        try
+        {
+            var r = await cmd.RunReaderAsync(StatementKind.Read);
+            try
+            {
+                await read(r);
+            }
+            finally
+            {
+                await r.DisposeAsync();
+            }
+        }
+        finally
+        {
+            await cmd.DisposeAsync();
+        }
     }
 
     // The owned form takes the provider's write gate and its own connection; the borrowed form takes the gate unless a

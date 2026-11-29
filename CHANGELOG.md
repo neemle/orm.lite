@@ -20,12 +20,20 @@ are listed here. The three packages always carry one version.
   ordered `PRIMARY KEY`. A composite key in a relation, foreign key or graph is refused (`ORMLITE026`, `UnsupportedKey`);
   an invalid declaration is `ORMLITE040`.
 - Database-generated keys: `[Key, DatabaseGenerated]` on an int or long key; the insert uses `RETURNING` and sets the
-  key on the entity (PostgreSQL identity, SQLite `INTEGER PRIMARY KEY`); otherwise `ORMLITE041`.
+  key on the entity (PostgreSQL identity, SQLite `INTEGER PRIMARY KEY AUTOINCREMENT`, an int key held to the int
+  range); an insert that returns no row throws; otherwise `ORMLITE041`.
 - Row versions: `[Version]` on a long; the generated update and delete match it and throw
-  `OptimisticConcurrencyException` when no row matched; otherwise `ORMLITE042`.
+  `OptimisticConcurrencyException` when no row matched, and so does the row-form `OrmExec.UpdateAsync`, while
+  `OrmExec.DeleteAsync` by a key alone refuses a versioned descriptor; a version at `long.MaxValue` is refused before
+  any SQL; otherwise `ORMLITE042`.
+- A graph save of an entity with a database-generated key or a row version is refused: `ORMLITE043` at the
+  `GraphSave.SaveAsync` call, `GraphSaveError.UnsupportedMapping` at run time.
 - Lifecycle hooks: `db.Subscribe(IEntitySubscriber<T>)` runs Before/After hooks around the generated insert, update
-  and delete. The generated write members now call the entity forms of `OrmExec` (`InsertEntityAsync`,
-  `UpdateEntityAsync`, `DeleteEntityAsync`, `GetByKeyAsync`); their signatures are unchanged for single-key entities.
+  and delete. The generated insert and update call the entity forms of `OrmExec` (`InsertEntityAsync`,
+  `UpdateEntityAsync`); the generated delete runs `OrmSubscribers.BeforeDeleteAsync`/`AfterDeleteAsync` around
+  `OrmExec.DeleteAsync` (single key) or `OrmExec.DeleteEntityAsync` (composite or versioned key), each hook with a
+  read-only copy of the key; a composite get calls `GetByKeyAsync`. The signatures of the generated members are
+  unchanged for single-key entities.
 
 ### Tests
 

@@ -7,4 +7,4 @@ Neemle.OrmLite.Tests.Integration.WriteModel.PostgresCompositeKeyTests	ORML-119 c
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresGeneratedKeyTests	ORML-120 identity keys on PostgreSQL
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresVersionTests	ORML-121 row versions on PostgreSQL
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresLifecycleHookTests	ORML-127 lifecycle hooks on PostgreSQL
-Neemle.OrmLite.Tests.Integration.WriteModel.PostgresDeclarationRefusalTests	ORML-119/120/121 declaration refusals on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresWriteBoundaryTests	ORML-119/120/121/127 limits, refusals and combined shapes on PostgreSQL

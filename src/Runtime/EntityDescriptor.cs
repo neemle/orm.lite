@@ -131,6 +131,7 @@ public sealed class EntityDescriptor
     {
         var (declaredPrecision, declaredScale) = type == ColumnType.Decimal ? DecimalShape(property, precision, scale) : (0, 0);
         _columns.Add(new ColumnDescriptor(property, column, type, nullable, key, declaredPrecision, declaredScale));
+        _keyColumns = null;
         return this;
     }
 
@@ -209,42 +210,39 @@ public sealed class EntityDescriptor
 
     private string[]? _compositeKey;
 
+    private IReadOnlyList<ColumnDescriptor>? _keyColumns;
+
     /// <summary>
     /// Declares the key flags of this descriptor as ONE composite key, in the order given (the [Key(Order = n)] order).
-    /// Every name must be a key property and every key property must be named once.
+    /// The generated descriptor names every [Key] property once; the generator refuses any other shape (ORMLITE040).
     /// </summary>
     public EntityDescriptor CompositeKey(params string[] properties)
     {
-        ArgumentNullException.ThrowIfNull(properties);
-        var keys = _columns.Where(c => c.Key).Select(c => c.Property).ToHashSet(StringComparer.Ordinal);
-        if (properties.Length != keys.Count || properties.Distinct(StringComparer.Ordinal).Count() != keys.Count
-            || !properties.All(keys.Contains))
-            throw new ArgumentException(
-                ClrType + ": a composite key names every [Key] property exactly once.", nameof(properties));
         _compositeKey = properties;
+        _keyColumns = null;
         return this;
     }
 
     /// <summary>
     /// The key columns in key order: the declared composite order, else the key flags in column order. Empty when the
-    /// entity has no key.
+    /// entity has no key. Built once per declaration.
     /// </summary>
-    public IReadOnlyList<ColumnDescriptor> KeyColumns => _compositeKey is { } order
-        ? order.Select(p => _columns.First(c => c.Property == p)).ToList()
-        : _columns.Where(c => c.Key).ToList();
+    public IReadOnlyList<ColumnDescriptor> KeyColumns => _keyColumns ??= _compositeKey is { } order
+        ? order.Select(p => _columns.First(c => c.Property == p)).ToArray()
+        : _columns.Where(c => c.Key).ToArray();
 
     /// <summary>True when the key flags were declared as one ordered composite key.</summary>
     public bool IsCompositeKey => _compositeKey is not null;
 
-    /// <summary>True when the database produces the value of the sole key on insert.</summary>
+    /// <summary>
+    /// True when the database produces the value of the sole key on insert. The generator declares it only on a sole
+    /// int or long key beside at least one other column (ORMLITE041).
+    /// </summary>
     public bool KeyGenerated { get; private set; }
 
     /// <summary>Declares the sole key as produced by the database (an identity column).</summary>
     public EntityDescriptor GeneratedKey()
     {
-        if (SoleKey is not { Type: ColumnType.Int32 or ColumnType.Int64 } || _columns.Count < 2)
-            throw new InvalidOperationException(ClrType + ": only a sole int or long key beside at least one other column "
-                + "can be produced by the database.");
         KeyGenerated = true;
         return this;
     }
@@ -252,14 +250,13 @@ public sealed class EntityDescriptor
     /// <summary>The row version column of optimistic concurrency, or null.</summary>
     public ColumnDescriptor? Version { get; private set; }
 
-    /// <summary>Declares a long column as the row version.</summary>
+    /// <summary>
+    /// Declares a mapped column as the row version. The generator declares it only on one non-nullable long property
+    /// that is not a key (ORMLITE042).
+    /// </summary>
     public EntityDescriptor RowVersion(string property)
     {
-        var column = _columns.FirstOrDefault(c => c.Property == property);
-        if (column is not { Type: ColumnType.Int64, Nullable: false, Key: false })
-            throw new ArgumentException(ClrType + ": a row version is a mapped long property that is not a key.",
-                nameof(property));
-        Version = column;
+        Version = _columns.First(c => c.Property == property);
         return this;
     }
 

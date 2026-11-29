@@ -62,7 +62,7 @@ public abstract class CompositeKeyTests<TEngine>(TEngine engine) : EngineTests<T
         await LineOrm.InsertAsync(db, new Line { OrderId = order, Code = "P1" });
         await LineOrm.InsertAsync(db, new Line { OrderId = order, Code = "P2" });
 
-        await Assert.ThrowsAsync<ArgumentException>(() => OrmExec.DeleteEntityAsync<Line>(db, LineOrm.Descriptor, [order]));
+        await Assert.ThrowsAsync<ArgumentException>(() => OrmExec.DeleteEntityAsync(db, LineOrm.Descriptor, [order]));
 
         Assert.NotNull(await LineOrm.GetAsync(db, order, "P1"));
         Assert.NotNull(await LineOrm.GetAsync(db, order, "P2"));

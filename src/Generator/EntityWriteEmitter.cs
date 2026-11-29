@@ -81,16 +81,22 @@ internal static class EntityWriteEmitter
             .Body(composite ? Cs.Return(call) : Cs.Statement(call)).End();
     }
 
+    // The delete runs the entity's delete hooks around the statement (ORML-127): a single key without a version keeps the
+    // scalar OrmExec.DeleteAsync, a composite or versioned key the complete-key form. Each hook gets its own copy of the
+    // key, so no hook can change the row the statement deletes.
     private static TypeBuilder<FileBuilder> Delete(
         TypeBuilder<FileBuilder> cls, CsType entity, IReadOnlyList<Prop> parts, Prop? version, bool withConnection)
     {
         var args = Head(withConnection);
-        args.Add(KeyRow(parts));
+        var scalar = parts.Count == 1 && version is null;
+        args.Add(scalar ? Cs.Id("key") : KeyRow(parts));
         if (version is not null) args.Add(Cs.Id(VersionParameter));
         var method = KeyParameters(Start(cls, Syn.TaskOf(Cs.Int), "DeleteAsync", withConnection), parts);
         if (version is not null) method = method.Parameter(Cs.Type(version.Cs), VersionParameter);
-        return method.Body(Syn.GiveAwaited(Syn.Static("OrmExec", "DeleteEntityAsync").OfTypes(entity).Of(args.ToArray())))
-            .End();
+        var delete = Cs.Await(Syn.Static("OrmExec", scalar ? "DeleteAsync" : "DeleteEntityAsync").Of(args.ToArray()));
+        var before = Syn.Static("OrmSubscribers", "BeforeDeleteAsync").OfTypes(entity).Of(Cs.Id("db"), KeyRow(parts));
+        var after = Syn.Static("OrmSubscribers", "AfterDeleteAsync").OfTypes(entity).Of(Cs.Id("db"), KeyRow(parts), delete);
+        return method.Body(Cs.Statement(Cs.Await(before)), Syn.GiveAwaited(after)).End();
     }
 
     private static TypeBuilder<FileBuilder> Get(

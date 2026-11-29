@@ -67,7 +67,11 @@ internal static class InternalEntityOrm
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusEntities.InternalEntity>(db, Descriptor, OrmExec.Row(key));
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusEntities.InternalEntity>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusEntities.InternalEntity>(
+            db,
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -106,11 +110,11 @@ internal static class InternalEntityOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusEntities.InternalEntity>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusEntities.InternalEntity>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusEntities.InternalEntity>(
             db,
-            conn,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }
 
 public static global::System.Threading.Tasks.Task<global::CorpusEntities.InternalEntity?> GetAsync(global::Neemle.

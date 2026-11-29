@@ -10,7 +10,8 @@ namespace Neemle.OrmLite;
 /// A Before hook runs before any SQL is sent: it may change the entity (the change is written), and an exception from it
 /// aborts the call with nothing sent. An After hook runs once the database has acknowledged the write: an exception from
 /// it reaches the caller, and the write has already happened. A delete takes a key, not an entity, so its hooks receive
-/// the key values in key order. Bulk writes, Query Set/Delete and raw SQL do not run hooks.
+/// a read-only copy of the key values in key order. Bulk writes, Query Set/Delete, graph save and raw SQL do not run
+/// hooks.
 /// </summary>
 public interface IEntitySubscriber<in T> where T : class
 {

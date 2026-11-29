@@ -50,9 +50,17 @@ internal sealed class EntityScan
     /// <summary>A navigation to a parent entity, waiting for its foreign key to be found among the columns.</summary>
     internal sealed record NavRef(string Nav, INamedTypeSymbol Target, string Fk, string? Issue, Location Location);
 
+    /// <summary>The properties marked [Version] (ORML-121), mapped or not, so a mark on an excluded one is reported.</summary>
+    public List<string> VersionMarks { get; } = new();
+
+    /// <summary>The properties marked [DatabaseGenerated] (ORML-120), mapped or not.</summary>
+    public List<string> GeneratedMarks { get; } = new();
+
     /// <summary>Sorts one property into the list that it belongs to, or leaves it out.</summary>
     public void Visit(IPropertySymbol m)
     {
+        if (HasAttr(m, "Neemle.OrmLite.VersionAttribute")) VersionMarks.Add(m.Name);
+        if (HasAttr(m, "Neemle.OrmLite.DatabaseGeneratedAttribute")) GeneratedMarks.Add(m.Name);
         if (OneToOneReader.Explicit(m)) { OneToOneReader.Visit(this, m); return; }
         if (HasAttr(m, "Neemle.OrmLite.CalculatedLowerAttribute")) { Calculated.Add(m); return; }
         if (!AccessRules.IsMappable(m)) { Found.Exclude(m, KeyLoss.ReasonOf(m), true); return; }

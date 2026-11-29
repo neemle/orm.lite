@@ -69,10 +69,11 @@ public static class LiveOnlyOnPlainEntityOrm
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusDiagnostics.LiveOnlyOnPlainEntity>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.LiveOnlyOnPlainEntity>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.LiveOnlyOnPlainEntity>(
             db,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -111,11 +112,11 @@ public static class LiveOnlyOnPlainEntityOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusDiagnostics.LiveOnlyOnPlainEntity>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.LiveOnlyOnPlainEntity>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.LiveOnlyOnPlainEntity>(
             db,
-            conn,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }
 
 public static global::System.Threading.Tasks.Task<global::CorpusDiagnostics.LiveOnlyOnPlainEntity?> GetAsync(global::

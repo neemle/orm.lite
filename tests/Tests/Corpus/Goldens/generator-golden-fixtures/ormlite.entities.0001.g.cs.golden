@@ -100,7 +100,11 @@ public static class GoldenAuthorOrm
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::GoldenFixtures.GoldenAuthor>(db, Descriptor, OrmExec.Row(key));
+        await OrmSubscribers.BeforeDeleteAsync<global::GoldenFixtures.GoldenAuthor>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::GoldenFixtures.GoldenAuthor>(
+            db,
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -139,11 +143,11 @@ public static class GoldenAuthorOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::GoldenFixtures.GoldenAuthor>(
+        await OrmSubscribers.BeforeDeleteAsync<global::GoldenFixtures.GoldenAuthor>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::GoldenFixtures.GoldenAuthor>(
             db,
-            conn,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task LoadBooksAsync(

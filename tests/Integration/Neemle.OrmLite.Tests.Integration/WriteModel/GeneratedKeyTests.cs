@@ -57,7 +57,7 @@ public sealed class SqliteGeneratedKeyTests(SqliteEngine engine) : GeneratedKeyT
 {
     protected override string IdentitySql => "SELECT sql FROM sqlite_master WHERE name = 'it_tickets'";
 
-    protected override string IdentityAnswer => "\"id\" INTEGER PRIMARY KEY";
+    protected override string IdentityAnswer => "\"id\" integer NOT NULL PRIMARY KEY AUTOINCREMENT";
 }
 
 public sealed class PostgresGeneratedKeyTests(PostgresEngine engine) : GeneratedKeyTests<PostgresEngine>(engine)

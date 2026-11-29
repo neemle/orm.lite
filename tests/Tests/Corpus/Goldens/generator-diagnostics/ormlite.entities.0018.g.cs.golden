@@ -61,10 +61,11 @@ public static class SoftKeyNotGuidOrm
         global::Neemle.OrmLite.OrmContext db,
         int key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusDiagnostics.SoftKeyNotGuid>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.SoftKeyNotGuid>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.SoftKeyNotGuid>(
             db,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -95,11 +96,11 @@ public static class SoftKeyNotGuidOrm
         global::System.Data.Common.DbConnection conn,
         int key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusDiagnostics.SoftKeyNotGuid>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.SoftKeyNotGuid>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.SoftKeyNotGuid>(
             db,
-            conn,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }
 
 public static global::System.Threading.Tasks.Task<global::CorpusDiagnostics.SoftKeyNotGuid?> GetAsync(global::Neemle.

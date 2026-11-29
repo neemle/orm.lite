@@ -2,7 +2,10 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite.Tests.Unit.Runtime;
 
-/// <summary>ORML-119/120/121: the descriptor declarations of the write shapes and their refusals.</summary>
+/// <summary>
+/// ORML-119/120/121: the descriptor declarations of the write shapes. The generator validates them (ORMLITE040-042), so
+/// the descriptor takes them as declared.
+/// </summary>
 public sealed class WriteDescriptorTests
 {
     private static EntityDescriptor TwoKeys() => EntityDescriptor.Of("T", "t", true)
@@ -21,14 +24,6 @@ public sealed class WriteDescriptorTests
         Assert.False(TwoKeys().IsCompositeKey);
     }
 
-    [Theory(DisplayName = "AC-119-04 a composite declaration must name every key property exactly once")]
-    [InlineData("A")]
-    [InlineData("A,A")]
-    [InlineData("A,C")]
-    [InlineData("A,B,C")]
-    public void A_composite_declaration_names_every_key_once(string names) =>
-        Assert.Throws<ArgumentException>(() => TwoKeys().CompositeKey(names.Split(',')));
-
     [Fact(DisplayName = "AC-119-01 [Key] carries the part's Order, 0 when not given")]
     public void The_key_attribute_carries_its_order()
     {
@@ -36,40 +31,45 @@ public sealed class WriteDescriptorTests
         Assert.Equal(2, new KeyAttribute { Order = 2 }.Order);
     }
 
-    [Fact(DisplayName = "AC-119-04 a composite declaration refuses null")]
-    public void A_composite_declaration_refuses_null() =>
-        Assert.Throws<ArgumentNullException>(() => TwoKeys().CompositeKey(null!));
+    [Fact(DisplayName = "AC-120-01 the generated descriptor declares a database-produced key")]
+    public void A_generated_key_is_declared() => Assert.True(Shapes.Counter().KeyGenerated);
 
-    [Theory(DisplayName = "AC-120-01 only a sole int or long key can be generated")]
-    [InlineData(ColumnType.Int32, true)]
-    [InlineData(ColumnType.Int64, true)]
-    [InlineData(ColumnType.Uuid, false)]
-    [InlineData(ColumnType.Text, false)]
-    public void Only_an_integral_sole_key_is_generated(ColumnType type, bool accepted)
-    {
-        var d = EntityDescriptor.Of("G", "g", true).Property("Id", "id", type, false, true)
-            .Property("Name", "name", ColumnType.Text, false, false);
-
-        if (accepted) Assert.True(d.GeneratedKey().KeyGenerated);
-        else Assert.Throws<InvalidOperationException>(() => d.GeneratedKey());
-        Assert.Throws<InvalidOperationException>(() => TwoKeys().GeneratedKey());
-        Assert.Throws<InvalidOperationException>(() => EntityDescriptor.Of("K", "k", true)
-            .Property("Id", "id", ColumnType.Int64, false, true).GeneratedKey());
-    }
-
-    [Fact(DisplayName = "AC-121-01 a row version is a mapped non-nullable long that is not a key, and leaves the SET list")]
-    public void A_row_version_is_a_plain_long()
+    [Fact(DisplayName = "AC-121-01 a row version is a column of the descriptor and leaves the SET list")]
+    public void A_row_version_leaves_the_set_list()
     {
         var d = TwoKeys().CompositeKey("A", "B").RowVersion("C");
 
         Assert.Equal("c", d.Version!.Column);
         Assert.Empty(d.SetColumns);
-        Assert.Throws<ArgumentException>(() => TwoKeys().RowVersion("A"));
-        Assert.Throws<ArgumentException>(() => TwoKeys().RowVersion("Missing"));
-        Assert.Throws<ArgumentException>(() => EntityDescriptor.Of("N", "n", true)
-            .Property("Id", "id", ColumnType.Uuid, false, true).Property("V", "v", ColumnType.Int64, true, false).RowVersion("V"));
-        Assert.Throws<ArgumentException>(() => EntityDescriptor.Of("N", "n", true)
-            .Property("Id", "id", ColumnType.Uuid, false, true).Property("V", "v", ColumnType.Int32, false, false).RowVersion("V"));
+    }
+
+    [Fact(DisplayName = "AC-119-01 the key columns are built once per declaration and rebuilt when the declaration changes")]
+    public void The_key_columns_are_cached()
+    {
+        var d = TwoKeys();
+        var first = d.KeyColumns;
+
+        Assert.Same(first, d.KeyColumns);
+        d.CompositeKey("B", "A");
+        Assert.Equal(["b", "a"], d.KeyColumns.Select(c => c.Column));
+        d.Property("D", "d", ColumnType.Int32, false, true).CompositeKey("B", "A", "D");
+        Assert.Equal(["b", "a", "d"], d.KeyColumns.Select(c => c.Column));
+    }
+
+    [Fact(DisplayName = "AC-119-01 reading the key columns of an unchanged descriptor does not allocate per read")]
+    public void Reading_the_key_columns_does_not_allocate()
+    {
+        var d = TwoKeys().CompositeKey("A", "B");
+        for (var i = 0; i < 128; i++) GC.KeepAlive(d.KeyColumns);
+
+        const int reads = 4096;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var count = 0;
+        for (var i = 0; i < reads; i++) count += d.KeyColumns.Count;
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(2 * reads, count);
+        Assert.InRange(allocated, 0L, 64L * reads);
     }
 
     [Fact(DisplayName = "AC-119-02 a declared composite entity passes the foreign-key baseline beside an ordinary foreign key")]

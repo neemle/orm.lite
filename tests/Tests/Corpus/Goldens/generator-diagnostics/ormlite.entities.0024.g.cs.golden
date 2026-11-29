@@ -74,10 +74,11 @@ public static class SoftLabelNotTextOrm
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusDiagnostics.SoftLabelNotText>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.SoftLabelNotText>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.SoftLabelNotText>(
             db,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -116,11 +117,11 @@ public static class SoftLabelNotTextOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusDiagnostics.SoftLabelNotText>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.SoftLabelNotText>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.SoftLabelNotText>(
             db,
-            conn,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }
 
 public static global::System.Threading.Tasks.Task<global::CorpusDiagnostics.SoftLabelNotText?> GetAsync(global::Neemle.

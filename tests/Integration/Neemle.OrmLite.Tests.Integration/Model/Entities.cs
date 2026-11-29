@@ -72,3 +72,27 @@ public sealed class Child
     [Neemle.OrmLite.ForeignKey("fk_it_child_parent", Nodes.ReferentialAction.Cascade)]
     public Parent? Parent { get; set; }
 }
+
+// ORML-120 + ORML-121: a database-generated key and a row version on one entity.
+[Table("it_versioned_tickets")]
+public sealed class VersionedTicket
+{
+    [Key, DatabaseGenerated] public long Id { get; set; }
+
+    [Version] public long Version { get; set; }
+
+    public string Title { get; set; } = "";
+}
+
+// ORML-119 + ORML-121: a composite key and a row version on one entity.
+[Table("it_versioned_lines")]
+public sealed class VersionedLine
+{
+    [Key(Order = 1)] public Guid OrderId { get; set; }
+
+    [Key(Order = 2)] public string Code { get; set; } = "";
+
+    [Version] public long Version { get; set; }
+
+    public int Qty { get; set; }
+}

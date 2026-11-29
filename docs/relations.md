@@ -586,7 +586,10 @@ Only supplied safe auto-properties and concrete Lists are traversed; missing or 
 
 Supported mappings are generated managed non-view entities with one supported caller-supplied scalar key, ordinary
 references/collections and pure managed Guid-key links with the known pair key. Unsupported generated/composite keys,
-custom/payload joins, unsafe getters/custom collections and policy-specialized mappings refuse. Known projected or
+custom/payload joins, unsafe getters/custom collections and policy-specialized mappings refuse. An entity with a
+`[DatabaseGenerated]` key or a `[Version]` gets no graph binding, since a graph writes the key it is given and checks no
+version: `GraphSave.SaveAsync` of it is [`ORMLITE043`](generator-diagnostics.md#entity-mapping) at build time and
+`GraphSaveError.UnsupportedMapping` (outcome `NotStarted`) at run time, and a navigation to it is not traversed. Known projected or
 masked partial input refuses before a transaction, with no hidden full-row reread or promotion. Manual objects remain
 explicit host-authorized full-payload requests; missing provenance is not authorization or proof of completeness.
 

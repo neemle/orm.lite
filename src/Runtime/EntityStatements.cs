@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Neemle.OrmLite.Nodes;
 
@@ -99,7 +100,8 @@ public static class EntityStatements
         var key = keys.Select(k => ValueOf(d, values, k)).ToList();
         var terms = KeyTerms(d, keys, key, set.Count, UpdateKeyAlias).ToList();
         if (d.Version is { } expected)
-            terms.Add(new Compare(CompareOp.Equal, new ColumnRef(expected.Column), new Param(set.Count + keys.Count, ValueOf(d, values, expected), VersionAlias)));
+            terms.Add(new Compare(CompareOp.Equal, new ColumnRef(expected.Column),
+                new Param(set.Count + keys.Count, Advancing(d, ValueOf(d, values, expected)), VersionAlias)));
         return new Update(new TableRef(d.Table), NodeList.Of(assignments), new Where(NodeList.Of(terms)));
     }
 
@@ -122,7 +124,8 @@ public static class EntityStatements
         RequireTable(d);
         var terms = KeyTerms(d, RequireKeys(d, key), key, 0, KeyAlias).ToList();
         if (d.Version is { } expected)
-            terms.Add(new Compare(CompareOp.Equal, new ColumnRef(expected.Column), new Param(key.Count, version, VersionAlias)));
+            terms.Add(new Compare(CompareOp.Equal, new ColumnRef(expected.Column),
+                new Param(key.Count, d.Soft is null ? version : Advancing(d, version), VersionAlias)));
         var where = new Where(NodeList.Of(terms));
         if (d.Soft is null) return new Delete(new TableRef(d.Table), where);
         var assignments = new List<Node> { new Assignment(new ColumnRef(d.Soft.Column), new ClockNow()) };
@@ -177,7 +180,7 @@ public static class EntityStatements
             return created;
         }
         created.Add(new CreateTable(d.Table, NodeList.Of(d.Columns.Select(c =>
-            d.KeyGenerated && c.Key ? new GeneratedKeyColumn(c.Column, c.Type) : (Node)Definition(c)))));
+            Definition(c) with { Generated = d.KeyGenerated && c.Key }))));
         return created;
     }
 
@@ -262,13 +265,19 @@ public static class EntityStatements
         if (d.Soft is { } soft) yield return new IsNull(new ColumnRef(soft.Column));
     }
 
+    // A declared composite key is taken whole; anything else is the sole key, refused as before when there is none.
     private static IReadOnlyList<ColumnDescriptor> RequireKeys(EntityDescriptor d)
     {
         var keys = d.KeyColumns;
-        if (keys.Count == 0) throw NoKey(d);
-        if (keys.Count > 1 && !d.IsCompositeKey) throw CompositeKey(d);
-        return keys;
+        return d.IsCompositeKey ? keys : [RequireKey(d)];
     }
+
+    // ORML-121: a statement that advances the version refuses the largest one before any SQL, rather than let it wrap.
+    private static object? Advancing(EntityDescriptor d, object? version) =>
+        Convert.ToInt64(version, CultureInfo.InvariantCulture) == long.MaxValue
+            ? throw new InvalidOperationException(d.ClrType + ": the row version is at its largest value and cannot "
+                + "advance, so nothing was written.")
+            : version;
 
     private static IReadOnlyList<ColumnDescriptor> RequireKeys(EntityDescriptor d, IReadOnlyList<object?> key)
     {

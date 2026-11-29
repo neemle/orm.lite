@@ -57,6 +57,7 @@ internal static class EntityReader
             ForeignKeyIntents = ForeignKeyReader.Read(s), Calculated = calculated,
             OneToOneIntents = OneToOneReader.Read(s), SaveSafety = GraphSave.SaveSafetyReader.Read(scan),
             OrphanSafety = Orphans.OrphanSafetyReader.Read(scan),
+            VersionMarks = scan.VersionMarks.ToImmutableArray(), GeneratedMarks = scan.GeneratedMarks.ToImmutableArray(),
         };
     }
 

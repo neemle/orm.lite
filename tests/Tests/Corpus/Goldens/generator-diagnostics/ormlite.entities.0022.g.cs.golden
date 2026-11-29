@@ -61,10 +61,11 @@ public static class SoftUnknownNamesOrm
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusDiagnostics.SoftUnknownNames>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.SoftUnknownNames>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.SoftUnknownNames>(
             db,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -95,11 +96,11 @@ public static class SoftUnknownNamesOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusDiagnostics.SoftUnknownNames>(
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.SoftUnknownNames>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusDiagnostics.SoftUnknownNames>(
             db,
-            conn,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }
 
 public static global::System.Threading.Tasks.Task<global::CorpusDiagnostics.SoftUnknownNames?> GetAsync(global::Neemle.

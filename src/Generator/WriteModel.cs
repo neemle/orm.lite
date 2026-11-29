@@ -65,7 +65,8 @@ internal static class WriteModel
                 + ", each once";
         if (keys.FirstOrDefault(k => k.Nullable) is { } nullable)
             return "the part '" + nullable.Name + "' is nullable";
-        return keys.FirstOrDefault(k => !PartTypes.Contains(k.Type)) is { } other
+        // The storage type alone would let an enum through (it is stored as text); the part must be read as one of the four.
+        return keys.FirstOrDefault(k => !PartTypes.Contains(k.Type) || k.Read == "Enum") is { } other
             ? "the part '" + other.Name + "' is not a Guid, string, int or long"
             : null;
     }
@@ -75,6 +76,7 @@ internal static class WriteModel
 
     private static string? GeneratedIssue(Entity e)
     {
+        if (Unmapped(e, e.GeneratedMarks) is { } excluded) return excluded;
         var marked = e.Props.Where(p => p.Generated).ToList();
         if (marked.Count == 0) return "";
         var key = marked[0];
@@ -91,6 +93,7 @@ internal static class WriteModel
 
     private static string? VersionIssue(Entity e)
     {
+        if (Unmapped(e, e.VersionMarks) is { } excluded) return excluded;
         var marked = e.Props.Where(p => p.Version).ToList();
         if (marked.Count == 0) return "";
         if (e.IsView) return "a view is not written";
@@ -103,6 +106,19 @@ internal static class WriteModel
             : null;
     }
 
+    // ORML-120/121: a mark on a property that is not a column (excluded with [NotAColumn], or not mappable) would vanish.
+    private static string? Unmapped(Entity e, EquatableArray<string> marks) =>
+        marks.FirstOrDefault(m => e.Props.All(p => p.Name != m)) is { } name
+            ? "'" + name + "' is not a mapped column (it is excluded, for example with [NotAColumn]), so it is never written"
+            : null;
+
+    // ORML-119: the only key is part 1 at most; a higher Order means a part of a composite key is missing.
+    private static string? LoneOrderIssue(Entity e) =>
+        !e.IsView && Keys(e) is [{ KeyOrder: > 1 } lone]
+            ? "'" + lone.Name + "' is the only key and has [Key(Order = " + lone.KeyOrder + ")], so the other parts are "
+                + "missing; number every part from 1, or leave the Order out of a single key"
+            : null;
+
     /// <summary>The descriptor calls of the write shape, after the columns.</summary>
     internal static CsExpression Describe(CsExpression d, Entity e)
     {
@@ -114,7 +130,7 @@ internal static class WriteModel
     internal static void Report(SourceProductionContext spc, Entity e)
     {
         var at = e.Location;
-        if (Declared(e) && CompositeIssue(e) is { } composite)
+        if ((Declared(e) ? CompositeIssue(e) : LoneOrderIssue(e)) is { } composite)
             spc.ReportDiagnostic(Diagnostic.Create(InvalidCompositeKey, at, e.Type, composite));
         if (GeneratedIssue(e) is { Length: > 0 } generated)
             spc.ReportDiagnostic(Diagnostic.Create(InvalidGeneratedKey, at, e.Type, generated));

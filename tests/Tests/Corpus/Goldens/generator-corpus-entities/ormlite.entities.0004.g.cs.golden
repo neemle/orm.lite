@@ -118,7 +118,11 @@ public static class WorkItemOrm
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusEntities.WorkItem>(db, Descriptor, OrmExec.Row(key));
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusEntities.WorkItem>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusEntities.WorkItem>(
+            db,
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -157,7 +161,11 @@ public static class WorkItemOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::CorpusEntities.WorkItem>(db, conn, Descriptor, OrmExec.Row(key));
+        await OrmSubscribers.BeforeDeleteAsync<global::CorpusEntities.WorkItem>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::CorpusEntities.WorkItem>(
+            db,
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task LoadProjectAsync(

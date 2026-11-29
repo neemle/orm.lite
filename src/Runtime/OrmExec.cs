@@ -50,7 +50,9 @@ public static partial class OrmExec
     {
         await using var cmd = Command(conn, Compile(db, EntityStatements.Update(d, values), StatementKind.Write, d.Table
             ));
-        await cmd.RunNonQueryAsync(StatementKind.Write);
+        var rows = await cmd.RunNonQueryAsync(StatementKind.Write);
+        // ORML-121: the row form keeps the version contract of the entity form: an outdated row changes nothing and throws.
+        if (d.Version is not null) Matched(d, rows);
     }
 
     public static async Task<T?> GetAsync<T>(OrmContext db, EntityDescriptor d, object? key, Func<DbDataReader, T> map)
@@ -101,6 +103,10 @@ public static partial class OrmExec
 
     private static async Task<int> DeleteCoreAsync(OrmContext db, DbConnection conn, EntityDescriptor d, object? key)
     {
+        // ORML-121: a key alone could remove a row changed since it was read, so a versioned row is refused here.
+        if (d.Version is not null)
+            throw new InvalidOperationException(d.ClrType + " carries a row version: delete it by its key and version with "
+                + "OrmExec.DeleteEntityAsync (the generated DeleteAsync does), so a row changed since it was read stays.");
         await using var cmd = Command(conn, Compile(db, EntityStatements.Delete(d, key), StatementKind.Write, d.Table));
         return await cmd.RunNonQueryAsync(StatementKind.Write);
     }

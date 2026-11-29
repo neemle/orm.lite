@@ -78,7 +78,11 @@ public static class NamedOrm
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::TenantOption.Named>(db, Descriptor, OrmExec.Row(key));
+        await OrmSubscribers.BeforeDeleteAsync<global::TenantOption.Named>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::TenantOption.Named>(
+            db,
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -117,7 +121,11 @@ public static class NamedOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::TenantOption.Named>(db, conn, Descriptor, OrmExec.Row(key));
+        await OrmSubscribers.BeforeDeleteAsync<global::TenantOption.Named>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::TenantOption.Named>(
+            db,
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }
 
 public static global::System.Threading.Tasks.Task<global::TenantOption.Named?> GetAsync(global::Neemle.OrmLite.

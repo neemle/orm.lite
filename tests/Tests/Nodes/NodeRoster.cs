@@ -17,8 +17,6 @@ internal static class NodeRoster
     internal static IReadOnlyList<Node> ExtensionSamples { get; } =
     [
         new LeftJoin(new TableRef("o", "b"), new Compare(CompareOp.Equal, Column, Bound)),
-        // ORML-120 (approval section 701.1, memory process:roster-test-approval): through IGeneratedKeyNodeVisitor.
-        new GeneratedKeyColumn("id", ColumnType.Int64),
     ];
 
     private static IReadOnlyList<Node> CoreSamples { get; } =

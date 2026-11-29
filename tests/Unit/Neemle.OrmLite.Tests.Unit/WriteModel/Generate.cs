@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Neemle.OrmLite.Generator;
 
 namespace Neemle.OrmLite.Tests.Unit.WriteModel;
@@ -46,6 +47,16 @@ internal static class Generate
         var run = driver.GetRunResult();
         var text = string.Join("\n", run.Results.SelectMany(r => r.GeneratedSources).Select(s => s.SourceText.ToString()));
         return new Result(run.Diagnostics, text, output.GetDiagnostics());
+    }
+
+    /// <summary>The diagnostics of one analyzer over a fixture source (no generator run).</summary>
+    internal static ImmutableArray<Diagnostic> Analyze(DiagnosticAnalyzer analyzer, string source)
+    {
+        var compilation = CSharpCompilation.Create("Fixture" + Guid.NewGuid().ToString("N"),
+            [CSharpSyntaxTree.ParseText(Header + source)], References.Value,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+        return compilation.WithAnalyzers([analyzer]).GetAnalyzerDiagnosticsAsync().GetAwaiter().GetResult();
     }
 
     /// <summary>The generated text with runs of whitespace collapsed, so a test can look for one member.</summary>

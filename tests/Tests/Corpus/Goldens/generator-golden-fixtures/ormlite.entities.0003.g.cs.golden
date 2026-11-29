@@ -67,7 +67,11 @@ public static class GoldenTagOrm
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::GoldenFixtures.GoldenTag>(db, Descriptor, OrmExec.Row(key));
+        await OrmSubscribers.BeforeDeleteAsync<global::GoldenFixtures.GoldenTag>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::GoldenFixtures.GoldenTag>(
+            db,
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -106,11 +110,11 @@ public static class GoldenTagOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteEntityAsync<global::GoldenFixtures.GoldenTag>(
+        await OrmSubscribers.BeforeDeleteAsync<global::GoldenFixtures.GoldenTag>(db, OrmExec.Row(key));
+        return await OrmSubscribers.AfterDeleteAsync<global::GoldenFixtures.GoldenTag>(
             db,
-            conn,
-            Descriptor,
-            OrmExec.Row(key));
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }
 
 public static global::System.Threading.Tasks.Task<global::GoldenFixtures.GoldenTag?> GetAsync(global::Neemle.OrmLite.
