@@ -46,7 +46,6 @@ internal static class RowLockWaitDemo
             .ForUpdate().FirstOrDefaultAsync();
         if (held is null || !await NoWaitRejectedAsync(db, locked)) return false;
 
-        // NOWAIT aborted the contender's transaction. Run SKIP LOCKED in a new transaction while the first holds.
         await using var skipping = await UnitOfWork.BeginAsync(db);
         var eligible = LedgerAccountOrm.Query(db).On(skipping)
             .Where(account => account.Id == locked || account.Id == available);
@@ -89,9 +88,8 @@ internal static class RowLockWaitDemo
         }
     }
 
-    // This demo runs a provider-specific operation and deliberately checks the other provider's refusal.
-    // The analyzer checks both configured providers at every call site. The public method still validates at runtime.
 #pragma warning disable ORMLITE016
-    private static Query<LedgerAccount> WithWait(Query<LedgerAccount> query, LockWait policy) => query.ForUpdate(policy);
+    private static Query<LedgerAccount> WithWait(Query<LedgerAccount> query, LockWait policy) =>
+        query.ForUpdate(policy);
 #pragma warning restore ORMLITE016
 }

@@ -40,7 +40,6 @@
 //   17e     JsonColumns.cs  a JSON column read and written as a typed property through the codec the build names.
 //   17f     Hierarchy.cs a tree in one parent column: everything below a row and the path above it, one recursive
 //                        statement each, and a named read (WITH ... AS) filtered like a table.
-//   17g     RowLockWaitDemo.cs: NOWAIT and SKIP LOCKED under PostgreSQL row contention; SQLite refuses both.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7 and the counts and times in 18, the printed
