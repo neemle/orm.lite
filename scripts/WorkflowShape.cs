@@ -8,8 +8,10 @@
 // action pins, runner class, no ORMLITE_TEST_PG_* override of the image policy). A test project of its own tier (the
 // integration tier) may run against the same server in a step after the main gate: that step sets the variable, writes
 // a TRX of its own and is followed by a gate on that TRX with --require-postgres, so its PostgreSQL classes cannot be
-// skipped either. Every required step (build, the main compose, test and gate steps, and each such tier's test and
-// gate steps) and job test itself run unconditionally: no `if:` other than `success()` (ADR e8c50bcc D14.6).
+// skipped either. The build and compose steps, every `dotnet test` step and every `SkipGate.cs -- check` step of job
+// test (the main, zone, ports and each tier's, whether or not it sets the variable) and job test itself run
+// unconditionally: no `if:` other than `success()` (ADR e8c50bcc D14.6). Other steps, such as the artifact upload,
+// may keep `if: always()`.
 //   dotnet run scripts/WorkflowShape.cs -- check [<ci.yml> [<tests-compose> [<demo-compose>]]]
 //                                                               exit 0 pass, 1 shape failure, 2 usage
 //   dotnet run scripts/WorkflowShape.cs -- self-test          no workflow needed; every assertion has a negative case
@@ -270,7 +272,8 @@ void Steps(List<Node> n, int job, List<string> f)
         if (at[k] < 0) f.Add("job test has no step running `" + order[k] + "`");
         else if (k > 0 && at[k - 1] >= at[k])
             f.Add("the step `" + order[k] + "` must come after `" + order[k - 1] + "`");
-    foreach (var s in at.Where(s => s >= 0).Select(s => steps[s])) Unconditional(n, s, f);
+    var runsTests = steps.Where(s => order[2..].Any(token => Run(n, s).Contains(token, StringComparison.Ordinal)));
+    foreach (var s in at.Where(s => s >= 0).Select(s => steps[s]).Union(runsTests)) Unconditional(n, s, f);
     if (at[3] >= 0) Tiers(n, steps, at[3], f);
     if (at[2] >= 0) TestStep(n, steps[at[2]], f);
     if (at[3] >= 0) GateStep(Run(n, steps[at[3]]), f);
@@ -304,8 +307,6 @@ List<int> Tiers(List<Node> n, List<int> steps, int gate, List<string> f)
             f.Add($"line {line}: the tier test step has no gate step checking its own TRX with --require-postgres");
             continue;
         }
-        Unconditional(n, steps[s], f);
-        Unconditional(n, steps[own], f);
         tiers.Add(steps[s]);
     }
     return tiers;
@@ -398,6 +399,12 @@ string FxTest() => """
           dotnet test X --no-build
           --logger "trx;LogFileName=tier.trx" --results-directory TestResults --blame-crash --blame-hang-timeout 5m
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier.trx a --require-postgres b
+      - name: Unit
+        run: dotnet test U --no-build --logger "trx;LogFileName=unit.trx" --results-directory TestResults
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx unit-allow --require-postgres unit-wit
+      - name: Keep
+        if: always()
+        uses: actions/upload-artifact@v7
 """ + "\n";
 
 string FxAot() => """
@@ -599,6 +606,11 @@ List<Case> TierCases() => Cases("""
     an expression false on the tier test step~ins~- name: Tier~        if: ${{ false }}~a step has `if: ${{ false }}`
     if false on the tier gate step~ins~check TestResults/tier.trx~        if: false~a step has `if: false`
     success() on a tier step is the default written out~ins~- name: Tier~        if: success()~
+    if false on the unit tier test step~ins~- name: Unit~        if: false~a step has `if: false`
+    an expression false on the unit tier test step~ins~- name: Unit~        if: ${{ false }}~a step has `if: ${{ false }}`
+    if false on the unit tier gate step~ins~check TestResults/unit.trx~        if: false~a step has `if: false`
+    always() on the unit tier gate step~ins~check TestResults/unit.trx~        if: always()~a step has `if: always()`
+    success() on the unit tier gate step is the default written out~ins~check TestResults/unit.trx~        if: success()~
     """);
 
 List<Case> PostureCases() => Cases("""
