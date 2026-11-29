@@ -22,7 +22,7 @@ internal static class SchemaNodeCopies
             || type.Kind is ColumnType.Json or ColumnType.Decimal || type.Precision != 0 || type.Scale != 0)
             throw new SchemaDiffException(SchemaDiffError.InvalidArtifact);
         return new ColumnDef(SchemaDiffNames.Required(column.Column), type with { }, column.Nullable,
-            column.PrimaryKey, Default(column.Default));
+            column.PrimaryKey, Default(column.Default)) { Generated = column.Generated };
     }
 
     private static Node? Default(Node? node) => node switch

@@ -4,6 +4,26 @@ namespace Neemle.OrmLite;
 
 internal static class SchemaCreatedInventory
 {
+    private const string PostgresProfile = "postgres:schema-diff-v1";
+
+    // A namespace and a sequence name, both lowercase identifiers PostgreSQL neither quotes nor truncates.
+    private static readonly System.Text.RegularExpressions.Regex Plain = new(
+        @"^[a-z_][a-z0-9_]{0,62}\.[a-z_][a-z0-9_]{0,62}$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// ORML-120: whether schema diff can create this table with the same identity the migration baseline builds. On
+    /// PostgreSQL the identity sequence must get its plain default name; SQLite holds an int identity to the int range
+    /// with a CHECK, an effect schema diff does not create, so only a long identity table is created there.
+    /// </summary>
+    internal static bool Creatable(SchemaDesiredTable table, string profile) => !table.KeyGenerated
+        || (profile == PostgresProfile
+            ? Plain.IsMatch(Sequence(table))
+            : table.Columns.Single(c => c.Key).Type == ColumnType.Int64);
+
+    // PostgreSQL's own name for the sequence of an identity column, with its namespace: <ns>.<table>_<column>_seq.
+    private static string Sequence(SchemaDesiredTable table) =>
+        table.Namespace + "." + table.Name + "_" + table.Columns.Single(c => c.Key).Column + "_seq";
+
     internal static SchemaObservedTableFacts Facts(SchemaDesiredTable table, string profile)
     {
         if (profile == "postgres:schema-diff-v1") return Postgres(table);
@@ -28,7 +48,17 @@ internal static class SchemaCreatedInventory
                 dependent.Add(SchemaLocalRoles.Default(column.Column));
         }
         dependent.AddRange(constraints.Select(SchemaLocalRoles.ConstraintDependency));
+        if (table.KeyGenerated) dependent.Add(Identity(table));
         return new(Known(indexes), Known(constraints), Known([]), Known(dependent));
+    }
+
+    // ORML-120: the identity sequence as PostgreSQL reports it, an internal dependency on the key column's position.
+    private static SchemaObjectStamp Identity(SchemaDesiredTable table)
+    {
+        var sequence = Sequence(table);
+        var position = table.Columns.TakeWhile(c => !c.Key).Count() + 1;
+        return new("dependent-external:i", "sequence:" + sequence, SchemaDiffCanonical.Hash(sequence + ":"
+            + position.ToString(System.Globalization.CultureInfo.InvariantCulture)));
     }
 
     private static SchemaObservedTableFacts Sqlite(SchemaDesiredTable table)

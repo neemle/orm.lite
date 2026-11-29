@@ -24,7 +24,8 @@ internal static class SchemaCompareTables
         var operation = state.Target.Baseline.OfType<CreateTable>().SingleOrDefault(t => t.Table == desired.Name);
         if (operation is null || desired.Columns.Count == 0 || operation.Constraints is { Count: > 0 }
             || desired.Columns.Any(c => SchemaPhysicalTypes.Target(c, state.Observation.ProviderProfile) is null)
-            || actual.Facts.DependentObjects.GetKnown().Count > 0)
+            || actual.Facts.DependentObjects.GetKnown().Count > 0
+            || !SchemaCreatedInventory.Creatable(desired, state.Observation.ProviderProfile))
         {
             state.Change(SchemaDiffChangeKind.KeyOrConstraintChange, item, SchemaDiffImpact.CompatibilityRisk,
                 "unsupported-create-effects");
@@ -40,7 +41,7 @@ internal static class SchemaCompareTables
         {
             var found = actual.Columns.SingleOrDefault(c => c.Name == column.Column);
             if (found is null) SchemaCompareAdd.Column(state, desired, actual, column);
-            else SchemaCompareColumns.Existing(state, desired.Name, column, found);
+            else SchemaCompareColumns.Existing(state, desired.Name, column, found, desired.KeyGenerated);
         }
         foreach (var extra in actual.Columns.Where(c => desired.Columns.All(d => d.Column != c.Name)))
             state.Change(SchemaDiffChangeKind.DropColumn, new(desired.Name, extra.Name),

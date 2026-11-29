@@ -17,7 +17,7 @@ internal static class SchemaAfterProjection
         var desired = before.Target.Desired.Single(t => t.Name == table.Name);
         if (up.OfType<CreateTable>().Any(n => n.Table == table.Name))
             return new(table.Name, SchemaFact<bool>.Known(true),
-                desired.Columns.Select(c => Column(c, before.ProviderProfile)).ToArray(),
+                desired.Columns.Select(c => Column(c, before.ProviderProfile, desired.KeyGenerated && c.Key)).ToArray(),
                 SchemaCreatedInventory.Facts(desired, before.ProviderProfile));
         var columns = table.Columns.ToList();
         var added = up.OfType<AddColumn>().Where(n => n.Table == table.Name).ToArray();
@@ -38,10 +38,10 @@ internal static class SchemaAfterProjection
             dependencies.Append(SchemaLocalRoles.Toast()).ToArray()) };
     }
 
-    private static SchemaObservedColumn Column(ColumnDescriptor column, string profile) =>
+    private static SchemaObservedColumn Column(ColumnDescriptor column, string profile, bool identity = false) =>
         new(column.Column, SchemaFact<SchemaStorageType>.Known(SchemaPhysicalTypes.Target(column, profile)
             ?? throw new SchemaDiffException(SchemaDiffError.InvalidArtifact)),
             SchemaFact<bool>.Known(column.Nullable && !column.Key), SchemaFact<int>.Known(column.Key ? 1 : 0),
             new(SchemaFact<SchemaDefault>.Known(new(SchemaPhysicalTypes.Default(column))),
-                SchemaFact<bool>.Known(false), SchemaFact<bool>.Known(false), SchemaFact<string?>.Known(null)));
+                SchemaFact<bool>.Known(false), SchemaFact<bool>.Known(identity), SchemaFact<string?>.Known(null)));
 }

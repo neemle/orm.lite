@@ -56,6 +56,17 @@ public sealed class WriteDescriptorTests
         Assert.Equal(["b", "a", "d"], d.KeyColumns.Select(c => c.Column));
     }
 
+    [Fact(DisplayName = "AC-119-01 a key property declared after the key columns were read is one of them (QA round 2, mutant R2M10)")]
+    public void A_later_key_property_resets_the_key_columns()
+    {
+        var d = TwoKeys();
+        Assert.Equal(["a", "b"], d.KeyColumns.Select(c => c.Column));
+
+        d.Property("D", "d", ColumnType.Int32, false, true);
+
+        Assert.Equal(["a", "b", "d"], d.KeyColumns.Select(c => c.Column));
+    }
+
     [Fact(DisplayName = "AC-119-01 reading the key columns of an unchanged descriptor does not allocate per read")]
     public void Reading_the_key_columns_does_not_allocate()
     {

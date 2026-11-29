@@ -238,7 +238,7 @@ public sealed class EntityDescriptor
     /// True when the database produces the value of the sole key on insert. The generator declares it only on a sole
     /// int or long key beside at least one other column (ORMLITE041).
     /// </summary>
-    public bool KeyGenerated { get; private set; }
+    public bool KeyGenerated { get; internal set; }
 
     /// <summary>Declares the sole key as produced by the database (an identity column).</summary>
     public EntityDescriptor GeneratedKey()
