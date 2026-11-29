@@ -1,2 +1,2 @@
-# Tests of the integration tier that are skipped ON PURPOSE, one per line: <class>.<test method> TAB <reason>.
-# Empty: the CI test job starts PostgreSQL, so no integration test may skip.
+# Tests of the Integration tier (tests/Integration/Neemle.OrmLite.Tests.Integration) that are skipped ON PURPOSE, one
+# per line: <class>.<test method> TAB <reason>. Empty: the CI step gives them their PostgreSQL, so a skip is a fault.
