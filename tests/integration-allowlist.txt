@@ -1,6 +1,3 @@
 # Tests of the Integration tier (tests/Integration/Neemle.OrmLite.Tests.Integration) that are skipped ON PURPOSE, one
 # per line: <class>.<test method> TAB <reason>. The CI step gives them their PostgreSQL, so a skip is a fault; the only
 # entries are §803.8 HELD reviewer tests, each with the item that owes it.
-# SingleTable/VariantBulkCapacityReviewTests.cs: a §803 reviewer test HELD per §803.8 (ORML-123 fresh FULL r2, R2-4),
-# routing record a762322b on ORML-123. ORML-244 owes the redesign; remove this line with the test's Skip when it lands.
-Neemle.OrmLite.Tests.Integration.SingleTable.VariantBulkCapacityReviewTests.Chunking_counts_the_discriminator_parameter	HELD for ORML-244

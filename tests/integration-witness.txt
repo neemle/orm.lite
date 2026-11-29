@@ -9,3 +9,5 @@ Neemle.OrmLite.Tests.Integration.SingleTable.SingleTableRoundTripTests	a family 
 Neemle.OrmLite.Tests.Integration.SingleTable.FamilyRelationTests	a family's references, collections and many-to-many load on SQLite and PostgreSQL (ORML-123)
 Neemle.OrmLite.Tests.Integration.SingleTable.VariantGraphReferenceReviewTests	§803 reviewer test: a graph reference to a variant does not read a sibling row (ORML-123 R2-2)
 Neemle.OrmLite.Tests.Integration.SingleTable.VariantRowWriteReviewTests	§803 reviewer test: variant row writes keep to their kind (ORML-123 R2-1)
+Neemle.OrmLite.Tests.Integration.SingleTable.VariantBulkCapacityReviewTests	§803 reviewer test: a variant bulk insert chunk counts the discriminator parameter (ORML-123 fresh FULL R2-4, ORML-244)
+Neemle.OrmLite.Tests.Integration.SingleTable.VariantBulkInsertTests	a bulk insert binds the columns it renders on SQLite and PostgreSQL (ORML-123)

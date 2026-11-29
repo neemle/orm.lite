@@ -1,6 +1,4 @@
 // Provenance (§3.3): ORML-123, FULL pass, round 2 (fresh FULL pass at a4ce5f6); reviewer-authored, placed unchanged.
-// HELD (§803.8): routing record a762322b on ORML-123 -> ORML-244 owes the redesign. The only edits are this header and
-// the Skip; the test is allow-listed in tests/integration-allowlist.txt. Remove both when ORML-244 lands; it must pass.
 using System.Threading.Tasks;
 using Neemle.OrmLite.Tests.Integration.Mapping;
 using Xunit;
@@ -9,7 +7,7 @@ namespace Neemle.OrmLite.Tests.Integration.SingleTable;
 
 public sealed class VariantBulkCapacityReviewTests
 {
-    [Theory(Skip = "HELD: §803.8 routing record a762322b -> ORML-244")]
+    [Theory]
     [InlineData("sqlite")]
     [InlineData("postgres")]
     public async Task Chunking_counts_the_discriminator_parameter(
