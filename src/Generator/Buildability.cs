@@ -21,9 +21,14 @@ internal static class Buildability
         + "and its Map throws NotSupportedException. Make it a mapped column, drop required, "
         + "or give the parameterless constructor [SetsRequiredMembers]";
 
-    internal static IMethodSymbol? BoundConstructor(INamedTypeSymbol s) =>
+    /// <summary>
+    /// The constructor the generated <c>new T()</c> binds to: the one with the fewest parameters among those callable
+    /// without arguments and usable from the generated code. <paramref name="local"/> is false when the generated code
+    /// sits in another assembly than <paramref name="s"/> (a referenced class), where only a public one is usable.
+    /// </summary>
+    internal static IMethodSymbol? BoundConstructor(INamedTypeSymbol s, bool local = true) =>
         s.InstanceConstructors
-            .Where(c => AccessRules.Usable(c.DeclaredAccessibility)
+            .Where(c => AccessRules.Usable(c.DeclaredAccessibility, local)
                 && c.Parameters.All(p => p.IsOptional || p.IsParams))
             .OrderBy(c => c.Parameters.Length)
             .FirstOrDefault();

@@ -104,8 +104,9 @@ To index a leaf, name it as `Container.Leaf` in an `[Index]` on the entity, for 
 a property of the embedded class, is refused (`ORMLITE054`): the class has no table of its own and the property maps
 several columns. The embedded class must be a non-generic concrete class with a parameterless constructor that the
 entity's assembly can call (a `protected internal` constructor of a class in another assembly is refused, and so is a
-leaf accessor the entity's assembly cannot reach), and each of its `required` members must be a public scalar property
-(or its constructor carries `[SetsRequiredMembers]`). A leaf takes `[Column]` (the part after the prefix) and
+leaf accessor the entity's assembly cannot reach; such a constructor does not hide an accessible one that takes only
+optional parameters, which is then the one called), and each of its `required` members must be a public scalar property
+(or the constructor called carries `[SetsRequiredMembers]`). A leaf takes `[Column]` (the part after the prefix) and
 `[Numeric]`; `[NotAColumn]` leaves a property of the class out, and any other ORM attribute on a leaf is refused.
 Diagnostics: `ORMLITE050`, `ORMLITE051`, `ORMLITE054`.
 
@@ -167,7 +168,8 @@ the baseline exactly as for a `[Table]` class; both share one descriptor. The ma
 `static partial class`, and its members are internal when the model is internal. Only the listed
 properties are mapped; an ORM attribute on a property of the model (`[NotAColumn]`, `[Column]` and the like) is refused
 with `ORMLITE053`, since the mapping is declared on the marker alone; an unlisted public property is ignored, unless it is `required` (then the model cannot be built
-from a row and the build stops). The model must be reachable from the mapping's assembly. Mapping one model twice, or
+from a row and the build stops). The model and a constructor callable without arguments must be reachable from the
+mapping's assembly; as for an embedded class, an unreachable one does not hide a reachable overload. Mapping one model twice, or
 mapping it externally while the model itself carries an ORM attribute (`[Table]`, `[Index]`, `[SoftDelete]`,
 `[RelationLoadLimits]` or any other), stops the build naming both places. Diagnostic: `ORMLITE053`.
 

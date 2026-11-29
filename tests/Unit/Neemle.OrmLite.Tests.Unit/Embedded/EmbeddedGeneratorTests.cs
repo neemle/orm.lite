@@ -204,6 +204,19 @@ public sealed class EmbeddedGeneratorTests
         Assert.Contains(reason, error.GetMessage());
     }
 
+    [Fact(DisplayName = "an embedded class of another assembly is built by its accessible constructor, which also decides its required members")]
+    public void Referenced_classes_use_the_accessible_constructor()
+    {
+        const string entity = "[Table(\"t\")] public class T { public Guid Id { get; set; } [Embedded(\"p\")] public Library.V? P { get; set; } }";
+        const string hidden = "[System.Diagnostics.CodeAnalysis.SetsRequiredMembers] protected internal V() { } public V(int unused = 0) { }";
+        var plain = MappingGenerator.Run(entity, "public class V { " + hidden + " public int A { get; set; } }");
+        var required = MappingGenerator.Run(entity, "public class V { " + hidden + " public required int Token; public int A { get; set; } }");
+
+        Assert.Empty(plain.Diagnostics);
+        Assert.Equal(["id", "p_a"], new GeneratedApi(plain.Load(), "T").Descriptor.ColumnNames);
+        Assert.Contains("its member 'Token' is required", required.Single("ORMLITE050").GetMessage());
+    }
+
     [Fact(DisplayName = "an embedded class with internal members maps in its own assembly, and a public one maps from another")]
     public void Reachable_classes_map()
     {

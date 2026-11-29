@@ -42,8 +42,9 @@ internal static class EmbeddedReader
             return;
         }
         var leaves = LeavesOf(type!).Select(p => p.Name).ToList();
+        var bound = Buildability.BoundConstructor(type!, AccessRules.Reaches(type!, scan.Found.Home));
         if (RequiredOf(type!).FirstOrDefault(n => !leaves.Contains(n)) is { } unset
-            && !Buildability.SetsRequiredMembers(Buildability.BoundConstructor(type!)))
+            && !Buildability.SetsRequiredMembers(bound))
         {
             Report(scan, m, "its member '" + unset + "' is required, and the generated code sets only the class's "
                 + "public scalar properties; make it one, drop required, or give the class a [SetsRequiredMembers] "
@@ -115,7 +116,7 @@ internal static class EmbeddedReader
         : type is not { TypeKind: TypeKind.Class, IsAbstract: false } || Buildability.BoundConstructor(type) is null
             ? "its type '" + m.Type.ToDisplayString() + "' is not a concrete class with a parameterless "
                 + "constructor, so the generated code cannot build it from a row"
-        : !AccessRules.Usable(Buildability.BoundConstructor(type)!.DeclaredAccessibility, AccessRules.Reaches(type, home))
+        : Buildability.BoundConstructor(type, AccessRules.Reaches(type, home)) is null
             ? "the parameterless constructor of '" + type.ToDisplayString() + "' is not accessible from this "
                 + "assembly, so the generated code cannot build it from a row"
             : null;

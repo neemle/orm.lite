@@ -31,7 +31,9 @@ internal static class ExternalMarkerEmitter
     {
         var file = Cs.Document().Header(EntityEmitter.Header).Nullable(NullableMode.Enable);
         if (marker.Namespace.Length > 0) file = file.Namespace(marker.Namespace);
-        var orm = Cs.Id("Neemle").Member("OrmLite").Member("Generated").Member(e.Type + "Orm");
+        // global:: qualified, so a marker or namespace named Neemle cannot capture the reference
+        var orm = (Cs.Id("global").Member("Neemle") with { AliasAccess = true })
+            .Member("OrmLite").Member("Generated").Member(e.Type + "Orm");
         var entity = Cs.Type(e.Full);
         var key = OrmGenerator.KeyedApiWithheld(e) ? null : OrmGenerator.FirstKey(e);
         var cls = file.Class(marker.Name).Static().Partial()

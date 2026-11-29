@@ -174,6 +174,20 @@ public sealed class ExternalMappingGeneratorTests
         Assert.Contains(run.Diagnostics, d => d.Id == id && d.GetMessage().Contains(reason, StringComparison.Ordinal));
     }
 
+    [Fact(DisplayName = "a model in another assembly is built by its accessible constructor, which also decides its required members")]
+    public void Referenced_models_use_the_accessible_constructor()
+    {
+        const string marker = "[ExternalMapping(typeof(Library.M), \"m\")] [ExternalColumn(nameof(Library.M.Id), \"id\", Key = true)] public static partial class MMap { }";
+        const string hidden = "[System.Diagnostics.CodeAnalysis.SetsRequiredMembers] protected internal M() { } public M(int unused = 0) { }";
+        var plain = MappingGenerator.Run(marker, "public class M { " + hidden + " public Guid Id { get; set; } }");
+        var required = MappingGenerator.Run(marker, "public class M { " + hidden + " public Guid Id { get; set; } public required string Note { get; set; } }");
+
+        Assert.Empty(plain.Diagnostics);
+        Assert.Contains("public static class MOrm", plain.Generated);
+        Assert.DoesNotContain(plain.Output.GetDiagnostics(), d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
+        Assert.Contains("'M.Note' cannot be handled by the generated code: it is required", required.Single("ORMLITE023").GetMessage());
+    }
+
     [Fact(DisplayName = "a public model in another assembly with public accessors maps without a diagnostic")]
     public void Referenced_public_models_map()
     {

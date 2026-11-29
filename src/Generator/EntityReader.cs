@@ -22,7 +22,7 @@ internal static class EntityReader
         INamedTypeSymbol s, bool view, OrmGenerator.ExternalShape? external = null, IAssemblySymbol? home = null,
         string? table = null)
     {
-        var bound = s.IsStatic ? null : Buildability.BoundConstructor(s);
+        var bound = s.IsStatic ? null : Buildability.BoundConstructor(s, AccessRules.Reaches(s, home));
         var scan = new EntityScan(s, view, Buildability.SetsRequiredMembers(bound), home) { External = external };
         foreach (var m in PropertiesOf(s)) scan.Visit(m);
         return RelationPolicyReader.Read(s, Assemble(scan, table ?? external?.Table ?? TableOf(s, view), bound));

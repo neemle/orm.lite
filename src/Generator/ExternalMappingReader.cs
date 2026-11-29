@@ -59,8 +59,8 @@ internal static class ExternalMappingReader
         if (!compilation.IsSymbolAccessibleWithin(model, compilation.Assembly))
             issues.Add(Issue(at, "model '" + name + "' is not accessible from this assembly, so the generated code "
                 + "cannot name it; make it public (or internal in this assembly)"));
-        else if (Buildability.BoundConstructor(model) is { } ctor
-                 && !compilation.IsSymbolAccessibleWithin(ctor, compilation.Assembly))
+        else if (Buildability.BoundConstructor(model) is not null
+                 && Buildability.BoundConstructor(model, AccessRules.Reaches(model, compilation.Assembly)) is null)
             issues.Add(Issue(at, "the parameterless constructor of '" + name + "' is not accessible from this "
                 + "assembly, so the generated code cannot build it from a row"));
         var attributed = model.GetAttributes().FirstOrDefault(IsOrmAttribute);
