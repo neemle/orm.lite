@@ -5,7 +5,8 @@ namespace Neemle.OrmLite.Tests.Integration.SingleTable;
 
 // The navigations a single-table family keeps, loaded on a real engine: a reference declared on the root (through the
 // root and a variant) or on a variant, a reference from another entity to the root (the right variant comes back) or to
-// a variant, a root collection with and without a named key, and a many-to-many on the root.
+// a variant, a root collection with and without a named key, a variant's own collection of the same child type under
+// its own key, and a many-to-many on the root.
 public sealed class FamilyRelationTests
 {
     private const string Model = """
@@ -16,7 +17,7 @@ public sealed class FamilyRelationTests
 
         [Table("m2_rel_parents")] public class P { public Guid Id { get; set; } public string N { get; set; } = ""; }
         [Table("m2_rel_tags")] public class O { public Guid Id { get; set; } public string L { get; set; } = ""; }
-        [Table("m2_rel_kids")] public class Kid { public Guid Id { get; set; } public Guid RId { get; set; } }
+        [Table("m2_rel_kids")] public class Kid { public Guid Id { get; set; } public Guid RId { get; set; } public Guid BeeId { get; set; } }
         [Table("m2_rel_notes")] public class Note { public Guid Id { get; set; } public Guid NoteOwnerId { get; set; } }
         [Table("m2_rel_holders")]
         public class Holder
@@ -41,7 +42,12 @@ public sealed class FamilyRelationTests
         }
 
         [Variant("a")] public sealed class A : R { public Guid QId { get; set; } [Reference(nameof(QId))] public P? Other { get; set; } }
-        [Variant("b")] public sealed class B : R { public int Y { get; set; } }
+        [Variant("b")]
+        public sealed class B : R
+        {
+            public int Y { get; set; }
+            [Reference(nameof(global::Fixture.Kid.BeeId))] public List<Kid> Bees { get; set; } = [];
+        }
 
         public static class Scenario
         {
@@ -55,6 +61,7 @@ public sealed class FamilyRelationTests
                 await ROrm.InsertAsync(db, new B { Id = Id(11), N = "bee", PId = Id(2), Y = 7 });
                 await KidOrm.InsertAsync(db, new Kid { Id = Id(20), RId = Id(10) });
                 await KidOrm.InsertAsync(db, new Kid { Id = Id(21), RId = Id(10) });
+                await KidOrm.InsertAsync(db, new Kid { Id = Id(22), RId = Id(99), BeeId = Id(11) });
                 await NoteOrm.InsertAsync(db, new Note { Id = Id(30), NoteOwnerId = Id(11) });
                 await OOrm.InsertAsync(db, new O { Id = Id(40), L = "tag" });
                 await HolderOrm.InsertAsync(db, new Holder { Id = Id(50), RId = Id(11), BId = Id(10) });
@@ -68,6 +75,9 @@ public sealed class FamilyRelationTests
                 var b = (await ROrm.GetAsync(db, Id(11)))!;
                 await ROrm.LoadParentAsync(db, conn, b);
                 await ROrm.LoadNotesAsync(db, b);
+                var bee = (await BOrm.GetAsync(db, Id(11)))!;
+                await BOrm.LoadBeesAsync(db, bee);
+                await BOrm.LoadKidsAsync(db, bee);
                 var viaRoot = (await ROrm.GetAsync(db, Id(10)))!;
                 await ROrm.LoadKidsAsync(db, viaRoot);
                 await ROrm.LoadTagsAsync(db, conn, viaRoot);
@@ -78,6 +88,7 @@ public sealed class FamilyRelationTests
                 [
                     "a: parent " + a.Parent?.N + ", other " + a.Other?.N + ", kids " + a.Kids.Count,
                     "b via root: " + b.GetType().Name + ", parent " + b.Parent?.N + ", notes " + b.Notes.Count,
+                    "b: own bees " + string.Join(",", bee.Bees.Select(k => k.Id == Id(22))) + ", root kids " + bee.Kids.Count,
                     "a via root: kids " + viaRoot.Kids.Count + ", tags " + string.Join(",", viaRoot.Tags.Select(t => t.L)),
                     "holder: owner " + holder.Owner?.GetType().Name + " " + (holder.Owner as B)?.Y + ", bee at an A row "
                         + (holder.Bee is null ? "null" : holder.Bee.GetType().Name),
@@ -99,6 +110,7 @@ public sealed class FamilyRelationTests
             [
                 "a: parent first, other second, kids 2",
                 "b via root: B, parent second, notes 1",
+                "b: own bees True, root kids 0",
                 "a via root: kids 2, tags tag",
                 "holder: owner B 7, bee at an A row null",
             ],

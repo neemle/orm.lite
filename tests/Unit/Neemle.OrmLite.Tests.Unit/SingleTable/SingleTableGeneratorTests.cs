@@ -143,6 +143,7 @@ public sealed class SingleTableGeneratorTests
     [InlineData(Other + "[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } [InverseOneToOne(nameof(global::Fixture.O.RId))] public O? O { get; set; } } [Variant(\"a\")] public sealed class A : R { }", "'R' is part of a single-table family and declares [SoftDelete], a [ForeignKey] or a one-to-one")]
     [InlineData(Family + Other + "[Variant(\"a\")] public sealed class A : R { [InverseOneToOne(nameof(global::Fixture.O.RId))] public O? O { get; set; } }", "'A' is part of a single-table family and declares [SoftDelete], a [ForeignKey] or a one-to-one")]
     [InlineData(Family + "[Variant(\"a\")] [Index(\"Code\")] public sealed class A : R { public string Code { get; set; } = \"\"; }", "'A' is part of a single-table family and declares an [Index]")]
+    [InlineData(Family + Other + "[Variant(\"a\")] public sealed class A : R { [ManyToMany(\"a_o\", \"a_id\", \"o_id\")] public List<O> Os { get; set; } = []; }", "'A' is part of a single-table family and declares a [ManyToMany] of its own")]
     public void Unsupported_family_combinations_are_errors(string source, string reason)
     {
         var run = MappingGenerator.Run("using System.Collections.Generic; " + source);
@@ -189,6 +190,8 @@ public sealed class SingleTableGeneratorTests
 
         run.Load();
         Assert.Contains("LoadKidsAsync", run.Generated);
+        Assert.DoesNotContain("c.AId", run.Generated);
+        Assert.Contains("c.BId == e.Id", run.Generated);
     }
 
     [Fact(DisplayName = "an [Index] on the root of a family is kept: the root owns the table")]

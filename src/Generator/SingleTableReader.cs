@@ -129,6 +129,9 @@ internal static class SingleTableReader
                 + "' on more than one [Variant] (" + string.Join(", ", value.Select(v => v.Entity.Type)) + ")");
         foreach (var e in members.Select(v => v.Entity).Prepend(root.Entity).Where(e => Combined(e, root.Entity)))
             yield return Unsupported(e, "declares [SoftDelete], a [ForeignKey] or a one-to-one");
+        foreach (var v in members.Where(v => v.Entity.ManyToMany.Any(m => root.Entity.ManyToMany.All(r => r.Nav != m.Nav))))
+            yield return Unsupported(v.Entity, "declares a [ManyToMany] of its own; a variant creates no table, so its "
+                + "link table would never be created. Declare the many-to-many on the root");
         foreach (var v in members.Where(v => !v.Entity.Indexes.IsEmpty))
             yield return Unsupported(v.Entity, "declares an [Index]; a variant creates no table, so declare the index "
                 + "on the root");
