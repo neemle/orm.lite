@@ -16,8 +16,10 @@ dotnet run --project demo                          # the demo on SQLite, a consu
 ## Test tiers
 
 New tests go into exactly one tier. `tests/Unit/Neemle.OrmLite.Tests.Unit` reaches no database engine (SQLite included),
-no process, no network and no file: the generator runs over in-memory sources and the runtime against the ADO.NET doubles
-of its `Doubles/` folder; `TierGuardTests` fails when the assembly references a driver.
+no process and no network, and reads no file other than committed repository files (docs, manifests, sources), read-only
+and resolved from the checkout root: the generator runs over in-memory sources and the runtime against the ADO.NET
+doubles of its `Doubles/` folder; `TierGuardTests` fails when the assembly references a driver. The tier runs from a
+checkout only (`dotnet test` above).
 `tests/Integration/Neemle.OrmLite.Tests.Integration` runs the generated repositories of its `Model/` entities (the
 generator runs as an analyzer, as in a consumer) against a fresh SQLite file and a fresh PostgreSQL database of the
 server `ORMLITE_TEST_POSTGRES` names. Each tier is its own CI step with its own TRX and skip gate
