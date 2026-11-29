@@ -20,3 +20,5 @@ Neemle.OrmLite.Tests.Unit.Runtime.GeneratedClockKeyP3R2Tests	section 803 FULL pa
 Neemle.OrmLite.Tests.Unit.Runtime.KeyDeclarationEveryPathTests	ORML-264 every keyed path refuses an empty, misnamed or repeated composite key declaration before SQL
 Neemle.OrmLite.Tests.Unit.Runtime.ClockKeyRefusalTests	ORML-265 WithNow on the generated key is refused before SQL
 Neemle.OrmLite.Tests.Unit.Runtime.DefaultValuesInsertTests	ORML-266 a row naming no column is DEFAULT VALUES; several such rows or an upsert are refused before SQL
+Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnGeneratorTests	ORML-159 the generated code of a [JsonColumn] property calls the bound codec, and a missing or unusable binding is a generator error
+Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnRuntimeTests	ORML-159 [JsonColumn] documents, the descriptor writer and the Row and Set conversion against the ADO.NET double
