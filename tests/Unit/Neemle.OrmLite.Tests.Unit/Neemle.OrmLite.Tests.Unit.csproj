@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The Unit tier: every test here runs in-process against doubles only. No database engine (SQLite included), no
-       process, no network and no file writes. The generator is driven over fixture sources through CSharpGeneratorDriver
-       and the runtime is exercised over an OrmContext whose data source is never opened. A test that needs a real
-       engine belongs to tests/Integration/Neemle.OrmLite.Tests.Integration, never here. -->
+  <!-- The Unit tier: tests that run on doubles only. No database, no server, no driver connection: a test that needs a
+       real SQLite or PostgreSQL belongs to tests/Integration/Neemle.OrmLite.Tests.Integration. A test lives in exactly
+       one tier, and each tier's coverage is measured on its own. The project reaches the library through its public
+       API only (no InternalsVisibleTo). The folder carries the full name, so the assembly name is set here. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -11,7 +11,7 @@
     <IsPackable>false</IsPackable>
     <IsAotCompatible>false</IsAotCompatible>
     <AssemblyName>Neemle.OrmLite.Tests.Unit</AssemblyName>
-    <RootNamespace>Neemle.OrmLite.Tests.Unit</RootNamespace>
+    <RootNamespace>$(AssemblyName)</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,7 +19,8 @@
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <PackageReference Include="coverlet.collector" Version="6.0.2" />
-    <!-- The generator is referenced as an ORDINARY assembly: the tests drive it and read its output. -->
+    <!-- Read-only parsing of src/Generator by the generator census (Gates), and the driver that runs the generator,
+         referenced below as an ordinary assembly, over fixture sources in this process (Mapping). -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
   </ItemGroup>
 

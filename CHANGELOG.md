@@ -5,6 +5,26 @@ are listed here. The three packages always carry one version.
 
 ## Unreleased
 
+### Entity mapping
+
+- `[Embedded(prefix)]` flattens a plain class into its entity's table as `prefix_leaf` columns; a row whose leaves are
+  all NULL reads back as a null object, and an `[Index("Container.Leaf")]` on the entity indexes a leaf. An `[Index]`
+  on the embedded property or on a leaf of its class is refused (`ORMLITE054`).
+- `[SingleTable(table, column)]` on an abstract root with sealed `[Variant(value)]` subclasses stores a family in one
+  table with a discriminator; the root's repository reads the concrete variant and a variant's repository only sees its
+  own rows. Soft delete, relations and variant indexes are refused for a family (`ORMLITE055`).
+- `[ExternalMapping(typeof(Model), table)]` with `[ExternalColumn]` on a static partial class maps a model that carries
+  no ORM attribute; the generator fills that class with the model's repository.
+- Generator errors `ORMLITE050` to `ORMLITE055` name what a mapping cannot do.
+
+### Typed joins
+
+- A join predicate (an ON, a result WHERE or a captured source filter) nests at most 128 levels deep, whatever
+  `JoinLimits.MaxPredicateNodes` allows, and an ON counts one more level for each captured filter of its right source;
+  a deeper one is refused with `JoinError.LimitExceeded` before any SQL is built.
+- A joined read validates its plan when it is compiled, before its command and before it publishes the rows, no longer
+  once more for every row it reads.
+
 ### Dependencies
 
 - `Neemle.OrmLite` now depends on Neemle.CSharpComposer 0.7.0 (was 0.5.0 in 0.1.0), which the generator renders

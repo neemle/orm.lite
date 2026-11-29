@@ -1,5 +1,8 @@
-# Classes of the Integration tier that must have a Passed result in its CI step, one per line: <class> TAB <reason>.
-# Each one reaches PostgreSQL. Written by hand from the test source, never captured from a run.
+# Classes of the Integration tier that must have a Passed result in the Integration step of the CI test job, one per
+# line: <class> TAB <reason>. The PostgreSQL classes skip without ORMLITE_TEST_POSTGRES, so this list is what proves
+# they ran. Written by hand from the test source, never captured from a run; compared byte for byte.
+Neemle.OrmLite.Tests.Integration.Joins.PostgresTypedJoinTests	typed INNER and LEFT joins and the predicate depth bound on a real PostgreSQL (ORML-149, ORML-151)
+Neemle.OrmLite.Tests.Integration.Joins.SqliteTypedJoinTests	typed INNER and LEFT joins and the predicate depth bound on a real SQLite (ORML-149, ORML-151)
 Neemle.OrmLite.Tests.Integration.Embedded.EmbeddedRoundTripTests	embedded objects round-trip on SQLite and PostgreSQL and a leaf index reaches the catalog
 Neemle.OrmLite.Tests.Integration.ExternalMapping.ExternalMappingRoundTripTests	the marker class round-trips an external model and the catalog holds its columns
 Neemle.OrmLite.Tests.Integration.Mapping.RefusalRemedyTests	each refusal names a remedy that builds a real PostgreSQL table
