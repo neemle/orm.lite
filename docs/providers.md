@@ -86,6 +86,11 @@ and values its columns allocate, so defining a view twice from one query gives t
   normalisation variants that reach one file by two names are not recognised. The minimum engine
   version is checked when a connection opens.
 - Several processes may write one SQLite file only through that busy timeout.
+- SQLite's driver runs commands synchronously, so while another connection holds the database's write lock every
+  writing call (a write, a unit of work or a maintenance call that writes) can block the calling thread for up to its
+  command timeout before its task is returned, then completes or throws `SqliteException` unchanged. That timeout is
+  a maintenance request's `Timeout` when it has one, else the driver's default: the busy timeout above, unless the
+  connection string sets `Default Timeout` itself.
 ### Enums and null comparisons
 
 - An enum column is stored as its member name, so a database ranks two of them alphabetically and not by value. A

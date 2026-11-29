@@ -26,7 +26,10 @@ integrity check, and the provider decides how its engine does it. Nothing runs o
    PostgreSQL there is no gate. The integrity check only reads and takes no gate.
 4. The command runs on its own connection from the Ops lane, outside any transaction. The cancellation token goes to
    the gate, the open and the command. `Timeout` is the driver's `CommandTimeout`, in whole seconds rounded up; without
-   it the driver's default applies.
+   it the driver's default applies. On SQLite the driver runs commands synchronously, so while another connection holds
+   the database's write lock a writing call can block the calling thread for up to its timeout (the request's
+   `Timeout`, else the driver's default) before its task is returned, then completes or throws `SqliteException`
+   unchanged.
 5. The provider reads the command's answer and the call returns the result.
 
 Each call ends in one of three ways:
