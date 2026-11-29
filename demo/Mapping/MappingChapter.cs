@@ -4,7 +4,7 @@
 //     leaf (o => o.Shipping.City == ...), and a cleared Billing reads back as null.
 //   - Single-table inheritance: mail and push alerts share demo_alerts; the root query returns both concrete types, a
 //     variant query filters on the kind column in SQL, and a variant cannot read another variant's row by key.
-//   - External mapping: Partner, a class with no ORM attribute, is stored through PartnerOrm with renamed columns.
+//   - External mapping: Partner, a class with no ORM attribute, is stored through its marker PartnerMap with renamed columns.
 //   Prints three lines; the same on SQLite and PostgreSQL.
 
 using Neemle.OrmLite;
@@ -63,10 +63,10 @@ internal static class MappingChapter
     private static async Task<bool> ExternalAsync(OrmContext db)
     {
         var partner = new Partner { Code = Guid.NewGuid(), Name = "Acme", Comment = "kept in memory only" };
-        await PartnerOrm.InsertAsync(db, partner);
-        var read = await PartnerOrm.Query(db).Where(p => p.Code == partner.Code).ToListAsync();
+        await PartnerMap.InsertAsync(db, partner);
+        var read = await PartnerMap.Query(db).Where(p => p.Code == partner.Code).ToListAsync();
         var ok = read is [{ Name: "Acme", Comment: "" }];
-        await PartnerOrm.DeleteAsync(db, partner.Code);
+        await PartnerMap.DeleteAsync(db, partner.Code);
         Console.WriteLine($"     external mapping: stored and read an attribute-free model {ok}");
         return ok;
     }

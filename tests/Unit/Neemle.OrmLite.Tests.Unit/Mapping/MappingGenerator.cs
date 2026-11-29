@@ -50,11 +50,15 @@ internal sealed class MappingGenerator
         return Run(source, [MetadataReference.CreateFromImage(image.ToArray())]);
     }
 
-    private static MappingGenerator Run(string source, MetadataReference[] extra)
+    // The fixture plus one more file in the global namespace (`using Neemle.OrmLite`, no namespace declaration).
+    internal static MappingGenerator WithGlobal(string source, string global) => Run(source, [], global);
+
+    private static MappingGenerator Run(string source, MetadataReference[] extra, string global = "")
     {
         var compilation = CSharpCompilation.Create(
             "MappingFixture" + Interlocked.Increment(ref counter),
-            [CSharpSyntaxTree.ParseText(Header + source)],
+            [CSharpSyntaxTree.ParseText(Header + source),
+                CSharpSyntaxTree.ParseText("using System; using Neemle.OrmLite;\n" + global)],
             References.Value.Concat(extra),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: NullableContextOptions.Enable));

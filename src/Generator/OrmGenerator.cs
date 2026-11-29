@@ -137,7 +137,10 @@ public sealed class OrmGenerator : IIncrementalGenerator
         public EquatableArray<MappingIssue> MappingIssues { get; init; } = default;
 
         public Family? Family { get; init; }
+
+        public ExternalMarker? Marker { get; init; }
     }
+    internal sealed record ExternalMarker(string Namespace, string Name);
     internal sealed record Composed(EquatableArray<Entity> Entities, EquatableArray<MappingIssue> Issues);
     internal sealed record ExternalShape(string Table, EquatableArray<ExternalColumn> Columns)
     {

@@ -18,6 +18,10 @@ internal static class MappingDiagnostics
             Error(EmbeddedReader.ShapeId, "An embedded property must hold a buildable class of scalar leaves"),
         [EmbeddedReader.CollisionId] =
             Error(EmbeddedReader.CollisionId, "Two mapped properties must not share a column"),
+        [EmbeddedReader.LeafIndexId] =
+            Error(EmbeddedReader.LeafIndexId, "An [Index] on an embedded class's property is not read"),
+        [SingleTableReader.UnsupportedId] =
+            Error(SingleTableReader.UnsupportedId, "A single-table family takes no soft delete, relation or variant index"),
         [SingleTableReader.Id] =
             Error(SingleTableReader.Id, "A single-table family must be a closed, unambiguous hierarchy"),
         [ExternalMappingReader.Id] =
@@ -27,6 +31,7 @@ internal static class MappingDiagnostics
     internal static void Report(SourceProductionContext spc, ImmutableArray<Entity> entities)
     {
         foreach (var e in entities) Report(spc, e.MappingIssues);
+        Report(spc, SingleTableReader.Inbound(entities));
     }
 
     internal static void Report(SourceProductionContext spc, IEnumerable<MappingIssue> issues)

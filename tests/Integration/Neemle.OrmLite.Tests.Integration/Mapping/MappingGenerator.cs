@@ -19,11 +19,14 @@ internal sealed class MappingGenerator
 
     private static int counter;
 
-    private MappingGenerator(ImmutableArray<Diagnostic> diagnostics, string generated, Compilation output)
+    private readonly byte[]? _library;
+
+    private MappingGenerator(ImmutableArray<Diagnostic> diagnostics, string generated, Compilation output, byte[]? library)
     {
         Diagnostics = diagnostics;
         Generated = generated;
         Output = output;
+        _library = library;
     }
 
     internal ImmutableArray<Diagnostic> Diagnostics { get; }
@@ -47,14 +50,18 @@ internal sealed class MappingGenerator
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         using var image = new MemoryStream();
         Assert.True(compiled.Emit(image).Success);
-        return Run(source, [MetadataReference.CreateFromImage(image.ToArray())]);
+        return Run(source, [MetadataReference.CreateFromImage(image.ToArray())], library: image.ToArray());
     }
 
-    private static MappingGenerator Run(string source, MetadataReference[] extra)
+    // The fixture plus one more file in the global namespace (`using Neemle.OrmLite`, no namespace declaration).
+    internal static MappingGenerator WithGlobal(string source, string global) => Run(source, [], global);
+
+    private static MappingGenerator Run(string source, MetadataReference[] extra, string global = "", byte[]? library = null)
     {
         var compilation = CSharpCompilation.Create(
             "MappingFixture" + Interlocked.Increment(ref counter),
-            [CSharpSyntaxTree.ParseText(Header + source)],
+            [CSharpSyntaxTree.ParseText(Header + source),
+                CSharpSyntaxTree.ParseText("using System; using Neemle.OrmLite;\n" + global)],
             References.Value.Concat(extra),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: NullableContextOptions.Enable));
@@ -62,7 +69,7 @@ internal sealed class MappingGenerator
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
         var run = driver.GetRunResult();
         var generated = string.Join("\n", run.Results.SelectMany(r => r.GeneratedSources).Select(s => s.SourceText.ToString()));
-        return new MappingGenerator(run.Diagnostics, generated, output);
+        return new MappingGenerator(run.Diagnostics, generated, output, library);
     }
 
     internal Diagnostic Single(string id) => Assert.Single(Diagnostics, d => d.Id == id);
@@ -71,14 +78,20 @@ internal sealed class MappingGenerator
     // an application would call it, and the lines it returns are what the test compares.
     internal async Task<IReadOnlyList<string>> ScenarioAsync(OrmContext db)
     {
-        var assembly = Load();
-        var token = Output.AssemblyName!;
-        var contributions = (MigrationContribution[])assembly
-            .GetType("Neemle.OrmLite.Generated." + token + "Migrations", throwOnError: true)!
-            .GetField("Contributions")!.GetValue(null)!;
-        await db.MigrateAsync(contributions);
+        var assembly = await MigrateAsync(db);
         var run = assembly.GetType("Fixture.Scenario", throwOnError: true)!.GetMethod("RunAsync")!;
         return await (Task<IReadOnlyList<string>>)run.Invoke(null, [db])!;
+    }
+
+    // Loads the fixture and migrates its own baseline onto the database.
+    internal async Task<Assembly> MigrateAsync(OrmContext db)
+    {
+        var assembly = Load();
+        var contributions = (MigrationContribution[])assembly
+            .GetType("Neemle.OrmLite.Generated." + Output.AssemblyName! + "Migrations", throwOnError: true)!
+            .GetField("Contributions")!.GetValue(null)!;
+        await db.MigrateAsync(contributions);
+        return assembly;
     }
 
     // The Neemle.OrmLite attributes one fixture type (or one of its properties) carries at runtime, read back by reflection.
@@ -96,7 +109,9 @@ internal sealed class MappingGenerator
         var emitted = Output.Emit(stream);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
         stream.Position = 0;
-        var assembly = new AssemblyLoadContext(null, isCollectible: true).LoadFromStream(stream);
+        var context = new AssemblyLoadContext(null, isCollectible: true);
+        if (_library is not null) context.LoadFromStream(new MemoryStream(_library));
+        var assembly = context.LoadFromStream(stream);
         System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(assembly.ManifestModule.ModuleHandle);
         return assembly;
     }

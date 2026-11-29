@@ -6,6 +6,7 @@ using Microsoft.CodeAnalysis;
 using Composed = Neemle.OrmLite.Generator.OrmGenerator.Composed;
 using Entity = Neemle.OrmLite.Generator.OrmGenerator.Entity;
 using ExternalColumn = Neemle.OrmLite.Generator.OrmGenerator.ExternalColumn;
+using ExternalMarker = Neemle.OrmLite.Generator.OrmGenerator.ExternalMarker;
 using ExternalShape = Neemle.OrmLite.Generator.OrmGenerator.ExternalShape;
 using MappingIssue = Neemle.OrmLite.Generator.OrmGenerator.MappingIssue;
 using static Neemle.OrmLite.Generator.SymbolFacts;
@@ -54,6 +55,9 @@ internal static class ExternalMappingReader
             NamedBool(a, "Key"))).ToImmutableArray();
         var table = args[1].Value as string ?? "";
         var issues = MemberIssues(model, columns, at).ToList();
+        if (!marker.IsStatic || marker.ContainingType is not null || marker.Arity > 0 || !IsPartial(marker))
+            issues.Add(Issue(at, "[ExternalMapping] goes on a top-level, non-generic static partial class, which receives the "
+                + "generated repository members; '" + marker.Name + "' is not one"));
         if (table.Length == 0 || columns.Any(c => c.Column.Length == 0))
             issues.Add(Issue(at, "[ExternalMapping] on '" + marker.Name + "' needs a table name and a column name for "
                 + "every [ExternalColumn]"));
@@ -67,7 +71,7 @@ internal static class ExternalMappingReader
         var attributed = Attributed.FirstOrDefault(a => HasAttr(model, a));
         var entity = issues.Count == 0
             ? EntityReader.ReadEntity(model, false, new ExternalShape(table, columns), compilation.Assembly)
-                with { Location = at }
+                with { Location = at, Marker = new ExternalMarker(NamespaceOf(marker), marker.Name) }
             : null;
         return new Mapping(entity, FullNameOf(model),
             at, attributed is null ? null : Where(LocationOf(model)), issues.ToImmutableArray());
@@ -106,6 +110,13 @@ internal static class ExternalMappingReader
         }
         return new Composed(entities.ToImmutableArray(), issues.ToImmutableArray());
     }
+
+    private static bool IsPartial(INamedTypeSymbol marker) => marker.DeclaringSyntaxReferences.All(r =>
+        ((Microsoft.CodeAnalysis.CSharp.Syntax.ClassDeclarationSyntax)r.GetSyntax()).Modifiers
+            .Any(m => m.IsKind(Microsoft.CodeAnalysis.CSharp.SyntaxKind.PartialKeyword)));
+
+    private static string NamespaceOf(INamedTypeSymbol marker) =>
+        marker.ContainingNamespace.IsGlobalNamespace ? "" : marker.ContainingNamespace.ToDisplayString();
 
     private static string Where(Location location)
     {

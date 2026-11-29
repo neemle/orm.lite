@@ -1,0 +1,2 @@
+# Tests of the Integration tier that are skipped ON PURPOSE, one per line: <class>.<test method> TAB <reason>.
+# Empty: none of them may skip. The CI step names the PostgreSQL of tests/compose.yaml, so nothing has a reason to.

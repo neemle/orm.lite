@@ -293,11 +293,14 @@ void GateStep(string run, List<string> f)
 void Variable(List<Node> n, int job, List<string> f)
 {
     var steps = Kids(n, Kid(n, job, "steps"));
-    var test = Find(n, steps, "dotnet test");
+    // The server is named to the library test step and to the Integration tier step, never to the Unit tier or any
+    // other step: a Unit test that reached for an engine would then fail instead of quietly using one.
+    var owners = new[] { Find(n, steps, "dotnet test"), Find(n, steps, "dotnet test tests/Integration/") }
+        .Where(s => s >= 0).Select(s => steps[s]).ToList();
     foreach (var i in Enumerable.Range(0, n.Count).Where(i => n[i].Key == "ORMLITE_TEST_POSTGRES"))
-        if (n[n[i].Parent].Key != "env" || test < 0
-            || !steps.Any(s => n[n[i].Parent].Parent == s && Run(n, s).Contains("dotnet test", StringComparison.Ordinal)))
-            f.Add($"line {n[i].Line}: ORMLITE_TEST_POSTGRES belongs on the env of the test steps of job test only");
+        if (n[n[i].Parent].Key != "env" || !owners.Contains(n[n[i].Parent].Parent))
+            f.Add($"line {n[i].Line}: ORMLITE_TEST_POSTGRES belongs on the env of the test step or the Integration tier "
+                + "step of job test only");
     foreach (var x in n.Where(x => x.Key.StartsWith("ORMLITE_TEST_PG_", StringComparison.Ordinal)))
         f.Add($"line {x.Line}: {x.Key} must not be set in ci.yml (the defaults of tests/compose.yaml are the policy)");
 }
@@ -510,6 +513,7 @@ List<Case> StepCases() => Cases("""
     variable blank~sub~Host=127.0.0.1;Port=55433;Username=postgres~""~non-blank
     variable at job level~ins~    timeout-minutes: 30~    env:\n      ORMLITE_TEST_POSTGRES: Host=a~belongs on the env
     variable on the demo job~ins@demo~  demo-postgres:~    env:\n      ORMLITE_TEST_POSTGRES: Host=a~belongs on the env
+    variable on the Unit tier step~ins~--require-postgres w~      - name: Unit\n        env:\n          ORMLITE_TEST_POSTGRES: Host=a\n        run: dotnet test tests/Unit/U.csproj~belongs on the env
     no logger~sub~ --logger "trx;LogFileName=tests.trx"~~lacks `trx;LogFileName=tests.trx`
     another log file name~sub~LogFileName=tests.trx~LogFileName=other.trx~lacks `trx;LogFileName=tests.trx`
     no blame-crash~sub~ --blame-crash~~lacks `--blame-crash`

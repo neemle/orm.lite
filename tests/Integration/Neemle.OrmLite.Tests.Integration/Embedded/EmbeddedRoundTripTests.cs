@@ -19,6 +19,7 @@ public sealed class EmbeddedRoundTripTests
         }
 
         [Table("m2_customers")]
+        [Index("Home.City", "Name", Unique = true)]
         public class Customer
         {
             [Key] public Guid Id { get; set; }
@@ -128,5 +129,16 @@ public sealed class EmbeddedRoundTripTests
             ],
             lines);
         Assert.Equal(1, run.Declarations("Customer", "Home"));
+    }
+
+    [Fact(DisplayName = "an entity-level [Index] over an embedded leaf is a real index on the prefixed column")]
+    public async Task Leaf_indexes_reach_the_catalog()
+    {
+        await using var engine = await Engine.OpenAsync("postgres");
+        await MappingGenerator.Run(Model).ScenarioAsync(engine.Db);
+
+        Assert.Equal(
+            ["CREATE UNIQUE INDEX ix_m2_customers_home_city_name ON public.m2_customers USING btree (home_city, name)"],
+            await Catalog.IndexesAsync(engine, "m2_customers"));
     }
 }

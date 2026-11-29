@@ -1,0 +1,6 @@
+# Classes of the Integration tier that must have a Passed result in its CI step, one per line: <class> TAB <reason>.
+# Each one reaches PostgreSQL. Written by hand from the test source, never captured from a run.
+Neemle.OrmLite.Tests.Integration.Embedded.EmbeddedRoundTripTests	embedded objects round-trip on SQLite and PostgreSQL and a leaf index reaches the catalog
+Neemle.OrmLite.Tests.Integration.ExternalMapping.ExternalMappingRoundTripTests	the marker class round-trips an external model and the catalog holds its columns
+Neemle.OrmLite.Tests.Integration.Mapping.RefusalRemedyTests	each refusal names a remedy that builds a real PostgreSQL table
+Neemle.OrmLite.Tests.Integration.SingleTable.SingleTableRoundTripTests	a family round-trips through one table and its catalog and index are checked

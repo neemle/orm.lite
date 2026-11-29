@@ -45,9 +45,9 @@ public sealed class SingleTableRoundTripTests
                 lines.Add("all: " + string.Join(",", all.Select(Show)));
                 var emails = await EmailMessageOrm.Query(db).OrderBy(m => m.Body).Take(1).ToListAsync();
                 lines.Add("first email: " + string.Join(",", emails.Select(Show)));
-                var withSms = await MessageOrm.Query(db).Where(m => m.Body != "none")
-                    .WhereIn<SmsMessage>(m => m.Id, q => q.Where(s => s.Segments >= 5), s => s.Id).ToListAsync();
-                lines.Add("in long sms: " + string.Join(",", withSms.Select(Show)));
+                var withSms = await MessageOrm.Query(db).Where(m => m.Body != "sup")
+                    .WhereIn<SmsMessage>(m => m.Id, q => q.Where(s => s.Segments >= 2), s => s.Id).ToListAsync();
+                lines.Add("in sms but not sup: " + string.Join(",", withSms.Select(Show)));
                 lines.Add("sms count: " + await SmsMessageOrm.Query(db).CountAsync() + ", long sms: "
                     + await SmsMessageOrm.Query(db).Where(m => m.Segments > 2).CountAsync());
                 lines.Add("email get of an sms key: " + (await EmailMessageOrm.GetAsync(db, Id(2)) is null ? "null" : "found"));
@@ -93,7 +93,7 @@ public sealed class SingleTableRoundTripTests
             [
                 "all: email hey c@d,email hi a@b,sms sup 5,sms yo 2",
                 "first email: email hey c@d",
-                "in long sms: sms sup 5",
+                "in sms but not sup: sms yo 2",
                 "sms count: 2, long sms: 1",
                 "email get of an sms key: null",
                 "root get: sms yo 2",
@@ -107,17 +107,6 @@ public sealed class SingleTableRoundTripTests
             ],
             lines);
         Assert.Equal((1, 1), (run.Declarations("Message"), run.Declarations("EmailMessage")));
-    }
-
-    [Theory(DisplayName = "an open or ambiguous family stops the build with ORMLITE052 before any database")]
-    [InlineData("[SingleTable(\"f\", \"kind\")] public class R { public Guid Id { get; set; } } [Variant(\"a\")] public class A : R { } [Variant(\"a\")] public sealed class B : R { }")]
-    [InlineData("[SingleTable(\"f\", \"id\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { }")]
-    [InlineData("public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { }")]
-    [InlineData("[SingleTable(null!, null!)] public abstract class R { public Guid Id { get; set; } } [Variant(null!)] public sealed class A : R { }")]
-    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"\")] public sealed class A : R { }")]
-    public void Open_families_stop_the_build(string source)
-    {
-        Assert.Contains("ORMLITE052", MappingGenerator.Run(source).Ids);
     }
 
     [Fact(DisplayName = "variants with colliding class names round-trip through their disambiguated repositories")]
@@ -190,5 +179,39 @@ public sealed class SingleTableRoundTripTests
         var columns = await Catalog.ColumnsAsync(engine, "m2_messages");
 
         Assert.Equal(["address:YES", "body:NO", "id:NO", "kind:NO", "segments:YES"], columns);
+    }
+
+    [Theory(DisplayName = "a variant's override of a root property is the root's column, read and written from both sides")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task Overrides_keep_the_root_column(string provider)
+    {
+        await using var engine = await Engine.OpenAsync(provider);
+        var run = MappingGenerator.Run("""
+            using System.Collections.Generic;
+            using System.Linq;
+            using System.Threading.Tasks;
+            using Neemle.OrmLite.Generated;
+
+            [SingleTable("m2_items", "kind")] [Index("Name")]
+            public abstract class Item { public Guid Id { get; set; } [Column("title")] public abstract string Name { get; set; } }
+            [Variant("a")] public sealed class A : Item { public override string Name { get; set; } = ""; }
+
+            public static class Scenario
+            {
+                public static async Task<IReadOnlyList<string>> RunAsync(OrmContext db)
+                {
+                    await AOrm.InsertAsync(db, new A { Id = new Guid(1, 0, 0, new byte[8]), Name = "via variant" });
+                    await ItemOrm.InsertAsync(db, new A { Id = new Guid(2, 0, 0, new byte[8]), Name = "via root" });
+                    var viaRoot = (await ItemOrm.Query(db).OrderBy(i => i.Name).ToListAsync()).Select(i => i.Name);
+                    var viaVariant = (await AOrm.Query(db).Where(a => a.Name == "via root").ToListAsync()).Select(a => a.Name);
+                    return [string.Join(",", viaRoot), string.Join(",", viaVariant), AOrm.Column("Name")];
+                }
+            }
+            """);
+
+        Assert.Equal(["via root,via variant", "via root", "title"], await run.ScenarioAsync(engine.Db));
+        if (provider == "postgres")
+            Assert.Equal(["CREATE INDEX ix_m2_items_title ON public.m2_items USING btree (title)"], await Catalog.IndexesAsync(engine, "m2_items"));
     }
 }

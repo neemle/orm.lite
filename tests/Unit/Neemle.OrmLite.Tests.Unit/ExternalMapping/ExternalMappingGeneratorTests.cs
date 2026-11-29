@@ -39,6 +39,58 @@ public sealed class ExternalMappingGeneratorTests
         Assert.Contains("public static async global::System.Threading.Tasks.Task<int> DeleteAsync", Run.Generated);
     }
 
+    [Fact(DisplayName = "the marker class receives the repository members, sharing the model repository's descriptor")]
+    public void The_marker_receives_the_repository()
+    {
+        var assembly = Run.Load();
+        var marker = assembly.GetType("Fixture.ContactMap", throwOnError: true)!;
+        var api = new GeneratedApi(assembly, "Contact");
+        var contact = Activator.CreateInstance(api.Model("Contact"))!;
+
+        Assert.Equal(
+            ["Column", "DeleteAsync", "DeleteAsync", "GetAsync", "GetAsync", "InsertAsync", "InsertAsync", "Map", "Query",
+                "UpdateAsync", "UpdateAsync", "Values"],
+            Members(marker, isPublic: true));
+        Assert.Equal("contacts", marker.GetField("Table")!.GetRawConstantValue());
+        Assert.Same(api.Descriptor, marker.GetField("Descriptor")!.GetValue(null));
+        Assert.Equal("full_name", marker.GetMethod("Column")!.Invoke(null, ["Name"]));
+        Assert.Equal(api.Values(contact), (object?[])marker.GetMethod("Values")!.Invoke(null, [contact])!);
+        Assert.Equal(api.Query(ClosedDataSource.Context()).GetType(),
+            marker.GetMethod("Query")!.Invoke(null, [ClosedDataSource.Context()])!.GetType());
+    }
+
+    [Fact(DisplayName = "a global-namespace marker of an internal model gets internal members, without the keyed ones when keyless")]
+    public void Global_markers_of_internal_keyless_models()
+    {
+        var run = MappingGenerator.WithGlobal(
+            "internal class Note { public string Text { get; set; } = \"\"; }",
+            "[ExternalMapping(typeof(Fixture.Note), \"notes\")] [ExternalColumn(nameof(Fixture.Note.Text), \"text\")] public static partial class NoteMap { }");
+
+        var marker = run.Load().GetType("NoteMap", throwOnError: true)!;
+
+        Assert.Empty(Members(marker, isPublic: true));
+        Assert.Equal(["Column", "InsertAsync", "InsertAsync", "Map", "Query", "Values"], Members(marker, isPublic: false));
+        Assert.True(marker.GetField("Descriptor", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.IsAssembly);
+    }
+
+    [Fact(DisplayName = "a key-only model's marker gets get and delete but no update: there is nothing to set")]
+    public void Key_only_markers_have_no_update()
+    {
+        var run = MappingGenerator.Run(
+            "public class K { public Guid Id { get; set; } } [ExternalMapping(typeof(K), \"k\")] [ExternalColumn(nameof(K.Id), \"id\", Key = true)] public static partial class KMap { }");
+
+        var marker = run.Load().GetType("Fixture.KMap", throwOnError: true)!;
+
+        Assert.Equal(
+            ["Column", "DeleteAsync", "DeleteAsync", "GetAsync", "GetAsync", "InsertAsync", "InsertAsync", "Map", "Query", "Values"],
+            Members(marker, isPublic: true));
+    }
+
+    private static string[] Members(Type marker, bool isPublic) => marker
+        .GetMethods(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly
+            | (isPublic ? System.Reflection.BindingFlags.Public : System.Reflection.BindingFlags.NonPublic))
+        .Select(m => m.Name).Order(StringComparer.Ordinal).ToArray();
+
     [Fact(DisplayName = "the generated Map reads the renamed columns and leaves an unmapped property at its default")]
     public void Map_reads_the_renamed_columns()
     {
@@ -76,9 +128,14 @@ public sealed class ExternalMappingGeneratorTests
     [InlineData("public class M { public Guid Id { get; set; } } [ExternalMapping(typeof(M), \"m\")] [ExternalColumn(null!, \"x\")] public static partial class MMap { }", "[ExternalColumn(\"\")] names no public property")]
     [InlineData("public class M { public Guid Id { get; set; } } [ExternalMapping(typeof(M), \"m\")] [ExternalColumn(nameof(M.Id), null!)] public static partial class MMap { }", "needs a table name and a column name")]
     [InlineData("public class M { public Guid Id { get; set; } } [ExternalMapping(typeof(M), null!)] [ExternalColumn(nameof(M.Id), \"id\")] public static partial class MMap { }", "needs a table name and a column name")]
+    [InlineData("public class M { public Guid Id { get; set; } } [ExternalMapping(typeof(M), \"m\")] public partial class MMap { }", "'MMap' is not one")]
+    [InlineData("public class M { public Guid Id { get; set; } } public static class Outer { [ExternalMapping(typeof(M), \"m\")] public static partial class MMap { } }", "'MMap' is not one")]
+    [InlineData("public class M { public Guid Id { get; set; } } [ExternalMapping(typeof(M), \"m\")] public static partial class MMap<T> { }", "'MMap' is not one")]
+    [InlineData("public class M { public Guid Id { get; set; } } [ExternalMapping(typeof(M), \"m\")] public static class MMap { }", "'MMap' is not one")]
     public void Unusable_mappings_are_errors(string source, string reason)
     {
-        var error = MappingGenerator.Run(source).Single("ORMLITE053");
+        var error = Assert.Single(MappingGenerator.Run(source).Diagnostics,
+            d => d.Id == "ORMLITE053" && d.GetMessage().Contains(reason, StringComparison.Ordinal));
 
         Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, error.Severity);
         Assert.Contains(reason, error.GetMessage());

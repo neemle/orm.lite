@@ -34,16 +34,26 @@ public sealed class ExternalMappingRoundTripTests
             public static async Task<IReadOnlyList<string>> RunAsync(OrmContext db)
             {
                 var lines = new List<string>();
-                await ContactOrm.InsertAsync(db, new Contact { ContactId = Id(1), Id = Id(7), Name = "Ann", Age = 30, Note = "x" });
-                await ContactOrm.InsertAsync(db, new Contact { ContactId = Id(2), Name = "Bob" });
-                var ann = (await ContactOrm.GetAsync(db, Id(1)))!;
+                await ContactMap.InsertAsync(db, new Contact { ContactId = Id(1), Id = Id(7), Name = "Ann", Age = 30, Note = "x" });
+                await using (var conn = await db.DataSource.OpenConnectionAsync())
+                    await ContactMap.InsertAsync(db, conn, new Contact { ContactId = Id(2), Name = "Bob" });
+                var ann = (await ContactMap.GetAsync(db, Id(1)))!;
                 lines.Add(ann.Name + " " + ann.Age + " legacy=" + (ann.Id == Id(7)) + " note=" + ann.Note);
-                var adults = await ContactOrm.Query(db).Where(c => c.Age >= 18).OrderBy(c => c.Name).ToListAsync();
+                var adults = await ContactMap.Query(db).Where(c => c.Age >= 18).OrderBy(c => c.Name).ToListAsync();
                 lines.Add("adults: " + string.Join(",", adults.Select(c => c.Name)));
                 ann.Name = "Anna";
-                await ContactOrm.UpdateAsync(db, ann);
-                lines.Add("renamed: " + (await ContactOrm.GetAsync(db, Id(1)))!.Name);
-                lines.Add("deleted: " + await ContactOrm.DeleteAsync(db, Id(2)) + ", left: " + await ContactOrm.Query(db).CountAsync());
+                await ContactMap.UpdateAsync(db, ann);
+                lines.Add("renamed: " + (await ContactMap.GetAsync(db, Id(1)))!.Name);
+                await using (var conn = await db.DataSource.OpenConnectionAsync())
+                {
+                    var bob = (await ContactMap.GetAsync(db, conn, Id(2)))!;
+                    bob.Age = 9;
+                    await ContactMap.UpdateAsync(db, conn, bob);
+                    lines.Add("bob " + (await ContactMap.GetAsync(db, Id(2)))!.Age + " via " + ContactMap.Column("Name")
+                        + " of " + ContactMap.Table + ", same descriptor: " + ReferenceEquals(ContactMap.Descriptor, ContactOrm.Descriptor));
+                    lines.Add("deleted over conn: " + await ContactMap.DeleteAsync(db, conn, Id(2)));
+                }
+                lines.Add("deleted: " + await ContactMap.DeleteAsync(db, Id(1)) + ", left: " + await ContactMap.Query(db).CountAsync());
                 return lines;
             }
         }
@@ -59,7 +69,12 @@ public sealed class ExternalMappingRoundTripTests
         var run = MappingGenerator.Run(Model);
         var lines = await run.ScenarioAsync(engine.Db);
 
-        Assert.Equal(["Ann 30 legacy=True note=not stored", "adults: Ann", "renamed: Anna", "deleted: 1, left: 1"], lines);
+        Assert.Equal(
+            [
+                "Ann 30 legacy=True note=not stored", "adults: Ann", "renamed: Anna",
+                "bob 9 via full_name of m2_contacts, same descriptor: True", "deleted over conn: 1", "deleted: 1, left: 0",
+            ],
+            lines);
         Assert.Equal((5, 0), (run.Declarations("ContactMap"), run.Declarations("Contact")));
     }
 
@@ -72,29 +87,42 @@ public sealed class ExternalMappingRoundTripTests
         Assert.Equal(["age:YES", "contact_id:NO", "full_name:NO", "legacy_id:NO"], await Catalog.ColumnsAsync(engine, "m2_contacts"));
     }
 
-    [Theory(DisplayName = "a model in another assembly that the mapping's assembly cannot reach stops the build")]
-    [InlineData("public class M { public Guid Id { get; protected internal set; } }", "ORMLITE023")]
-    [InlineData("public class M { protected internal M() { } public Guid Id { get; set; } }", "ORMLITE053")]
-    [InlineData("public class M { internal M() { } public Guid Id { get; set; } }", "ORMLITE024")]
-    [InlineData("public class M { public M(int a) { } public Guid Id { get; set; } }", "ORMLITE024")]
-    public void Unreachable_referenced_models_stop_the_build(string library, string id)
+    [Theory(DisplayName = "a global-namespace marker of an internal keyless model, and a key-only model's marker, round-trip")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task Keyless_and_key_only_markers_round_trip(string provider)
     {
-        var run = MappingGenerator.Run(
-            "[ExternalMapping(typeof(Library.M), \"m\")] [ExternalColumn(nameof(Library.M.Id), \"id\", Key = true)] public static partial class MMap { }",
-            library);
+        await using var engine = await Engine.OpenAsync(provider);
+        var run = MappingGenerator.WithGlobal("""
+            using System.Collections.Generic;
+            using System.Linq;
+            using System.Threading.Tasks;
 
-        Assert.Contains(id, run.Ids);
-    }
+            internal class Note { public string Text { get; set; } = ""; }
+            public class Tag { public Guid Id { get; set; } }
 
-    [Theory(DisplayName = "a mapping the generated code cannot honour stops the build with ORMLITE053 before any database")]
-    [InlineData("public class M { public Guid Id { get; set; } } [ExternalMapping(typeof(M), \"m\")] [ExternalColumn(\"Missing\", \"x\")] [ExternalColumn(nameof(M.Id), \"a\")] [ExternalColumn(nameof(M.Id), \"b\")] public static partial class MMap { }")]
-    [InlineData("public static class Outer { private class M { public Guid Id { get; set; } } [ExternalMapping(typeof(M), \"m\")] public static partial class MMap { } }")]
-    [InlineData("[ExternalMapping(typeof(int[]), \"m\")] public static partial class MMap { }")]
-    [InlineData("public class M { public Guid Id { get; set; } } [ExternalMapping(typeof(M), null!)] [ExternalColumn(null!, null!)] public static partial class MMap { }")]
-    [InlineData("public class M { public Guid Id { get; set; } } [ExternalMapping(typeof(M), \"a\")] public static partial class A { } [ExternalMapping(typeof(M), \"b\")] public static partial class B { }")]
-    [InlineData("[Table(\"m\")] public class M { public Guid Id { get; set; } } [ExternalMapping(typeof(M), \"x\")] public static partial class MMap { }")]
-    public void Unusable_mappings_stop_the_build(string source)
-    {
-        Assert.Contains("ORMLITE053", MappingGenerator.Run(source).Ids);
+            [ExternalMapping(typeof(Tag), "m2_tags")] [ExternalColumn(nameof(Tag.Id), "id", Key = true)]
+            public static partial class TagMap { }
+
+            public static class Scenario
+            {
+                public static async Task<IReadOnlyList<string>> RunAsync(OrmContext db)
+                {
+                    await global::NoteMap.InsertAsync(db, new Note { Text = "a" });
+                    await using (var conn = await db.DataSource.OpenConnectionAsync())
+                        await global::NoteMap.InsertAsync(db, conn, new Note { Text = "b" });
+                    var notes = await global::NoteMap.Query(db).OrderBy(n => n.Text).ToListAsync();
+                    await TagMap.InsertAsync(db, new Tag { Id = Guid.Empty });
+                    return
+                    [
+                        "notes: " + string.Join(",", notes.Select(n => n.Text)) + " in " + global::NoteMap.Table,
+                        "tag: " + ((await TagMap.GetAsync(db, Guid.Empty)) is not null) + ", deleted " + await TagMap.DeleteAsync(db, Guid.Empty),
+                    ];
+                }
+            }
+            """,
+            "[ExternalMapping(typeof(Fixture.Note), \"m2_notes\")] [ExternalColumn(nameof(Fixture.Note.Text), \"text\")] public static partial class NoteMap { }");
+
+        Assert.Equal(["notes: a,b in m2_notes", "tag: True, deleted 1"], await run.ScenarioAsync(engine.Db));
     }
 }

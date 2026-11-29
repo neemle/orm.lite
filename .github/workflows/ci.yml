@@ -169,6 +169,8 @@ jobs:
           --blame-crash --blame-crash-dump-type mini
           --blame-hang-timeout 5m --blame-hang-dump-type mini
           -- xUnit.MaxParallelThreads=1
+      - name: Fail when a Unit tier test skipped
+        run: dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt
       - name: Run the Integration tier against real SQLite and the PostgreSQL of tests/compose.yaml
         timeout-minutes: 10
         env:
@@ -180,6 +182,10 @@ jobs:
           --blame-crash --blame-crash-dump-type mini
           --blame-hang-timeout 5m --blame-hang-dump-type mini
           -- xUnit.MaxParallelThreads=1
+      - name: Fail when an Integration tier test skipped or a PostgreSQL-backed class did not run and pass
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/integration.trx tests/integration-allowlist.txt
+          --require-postgres tests/integration-witness.txt
       - name: Keep the TRX files and the crash and hang dumps of this leg
         if: always()
         uses: actions/upload-artifact@v7

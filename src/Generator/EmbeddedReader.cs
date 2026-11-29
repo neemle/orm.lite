@@ -12,7 +12,8 @@ namespace Neemle.OrmLite.Generator;
 /// <summary>
 /// Reads an [Embedded(prefix)] property: the public scalar properties of its class become columns prefix_leaf of the
 /// owning entity, each a Prop named Container.Leaf that remembers its container. One level only: a leaf that is not a
-/// scalar column, a class the generated code cannot build, or two columns with one name are generator errors.
+/// scalar column, a class the generated code cannot build, or two columns with one name are generator errors, and so is
+/// an [Index] on the embedded property or on a leaf (ORMLITE054): index leaves by name in an [Index] on the entity.
 /// </summary>
 internal static class EmbeddedReader
 {
@@ -21,6 +22,8 @@ internal static class EmbeddedReader
     internal const string ShapeId = "ORMLITE050";
 
     internal const string CollisionId = "ORMLITE051";
+
+    internal const string LeafIndexId = "ORMLITE054";
 
     internal static void Visit(EntityScan scan, IPropertySymbol m)
     {
@@ -32,6 +35,12 @@ internal static class EmbeddedReader
             Report(scan, m, issue);
             return;
         }
+        if (HasAttr(m, IndexReader.IndexAttributeName))
+            scan.MappingIssues.Add(new MappingIssue(LeafIndexId,
+                "[Index] on embedded property '" + scan.Type.Name + "." + m.Name + "' is not read: it maps to several "
+                + "columns. Name its leaves in an [Index] on '" + scan.Type.Name + "' instead, as [Index(\""
+                + m.Name + ".Leaf\")].",
+                LocationOf(m)));
         var nullable = IsNullable(m);
         var inInit = m.SetMethod!.IsInitOnly || (m.IsRequired && !scan.SetsRequired);
         foreach (var leaf in PropertiesOf(type!).Where(AccessRules.IsMappable))
@@ -46,6 +55,12 @@ internal static class EmbeddedReader
                 Report(scan, m, leafIssue);
                 continue;
             }
+            if (HasAttr(leaf, IndexReader.IndexAttributeName))
+                scan.MappingIssues.Add(new MappingIssue(LeafIndexId,
+                    "[Index] on '" + leaf.ContainingType.Name + "." + leaf.Name + "' is not read: an embedded class has no "
+                    + "table of its own. Declare the index on the entity instead, as [Index(\"" + m.Name + "." + leaf.Name
+                    + "\")] on '" + scan.Type.Name + "'.",
+                    LocationOf(leaf)));
             var (read, column, cs) = shape!.Value;
             var (precision, scale) = NumericShape(leaf);
             scan.Props.Add(new Prop(
@@ -75,6 +90,8 @@ internal static class EmbeddedReader
 
     private static string? ShapeIssue(IPropertySymbol m, INamedTypeSymbol? type, string prefix) =>
         string.IsNullOrWhiteSpace(prefix) ? "[Embedded] needs a non-empty column prefix"
+        : type is { IsGenericType: true }
+            ? "its type '" + m.Type.ToDisplayString() + "' is generic; an embedded class is a non-generic class"
         : type is not { TypeKind: TypeKind.Class, IsAbstract: false } || Buildability.BoundConstructor(type) is null
             ? "its type '" + m.Type.ToDisplayString() + "' is not a concrete class with a parameterless "
                 + "constructor, so the generated code cannot build it from a row"

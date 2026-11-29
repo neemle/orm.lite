@@ -119,12 +119,65 @@ public sealed class SingleTableGeneratorTests
     [InlineData("[SingleTable(null!, \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { }", "needs a table and a discriminator column name")]
     [InlineData("[SingleTable(\"f\", null!)] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { }", "needs a table and a discriminator column name")]
     [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(null!)] public sealed class A : R { }", "needs a non-empty discriminator value")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { [Column(\"a_code\")] public string Code { get; set; } = \"\"; } [Variant(\"b\")] public sealed class B : R { [Column(\"b_code\")] public string Code { get; set; } = \"\"; }", "more than one variant property 'Code' on different columns (a_code, b_code)")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] [Table(\"x\")] public sealed class A : R { }", "'A' is a [SingleTable] root or [Variant] and also a [Table] or [View]")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] [View(\"v\")] public abstract class R { public Guid Id { get; set; } } [Variant(\"a\")] public sealed class A : R { }", "'R' is a [SingleTable] root or [Variant] and also a [Table] or [View]")]
     public void Open_or_ambiguous_families_are_errors(string source, string reason)
     {
-        var error = MappingGenerator.Run(source).Single("ORMLITE052");
+        var error = Assert.Single(MappingGenerator.Run(source).Diagnostics,
+            d => d.Id == "ORMLITE052" && d.GetMessage().Contains(reason, StringComparison.Ordinal));
 
         Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, error.Severity);
         Assert.Contains(reason, error.GetMessage());
+    }
+
+    private const string Family = "[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } public DateTime? DeletedAt { get; set; } } ";
+
+    private const string Other = "[Table(\"o\")] public class O { public Guid Id { get; set; } public Guid RId { get; set; } } ";
+
+    [Theory(DisplayName = "a family member with soft delete, a relation or a variant [Index] is generator error ORMLITE055")]
+    [InlineData("[SoftDelete] " + Family + "[Variant(\"a\")] public sealed class A : R { }", "'R' is part of a single-table family and declares soft delete or a relation")]
+    [InlineData(Family + Other + "[Variant(\"a\")] public sealed class A : R { public Guid OId { get; set; } [Reference(nameof(OId))] public O? O { get; set; } }", "'A' is part of a single-table family and declares soft delete or a relation")]
+    [InlineData(Family + Other + "[Variant(\"a\")] public sealed class A : R { public List<O> Os { get; set; } = []; }", "'A' is part of a single-table family and declares soft delete or a relation")]
+    [InlineData(Family + Other + "[Variant(\"a\")] public sealed class A : R { [ManyToMany(\"a_o\", \"a_id\", \"o_id\")] public List<O> Os { get; set; } = []; }", "'A' is part of a single-table family and declares soft delete or a relation")]
+    [InlineData(Family + Other + "[Variant(\"a\")] public sealed class A : R { [InverseOneToOne(nameof(global::Fixture.O.RId))] public O? O { get; set; } }", "'A' is part of a single-table family and declares soft delete or a relation")]
+    [InlineData(Family + "[Variant(\"a\")] public sealed class A : R { [ForeignKey(\"fk\", Neemle.OrmLite.Nodes.ReferentialAction.Cascade)] public Guid OId { get; set; } }", "'A' is part of a single-table family and declares soft delete or a relation")]
+    [InlineData(Family + "[Variant(\"a\")] [Index(\"Code\")] public sealed class A : R { public string Code { get; set; } = \"\"; }", "'A' is part of a single-table family and declares an [Index]")]
+    [InlineData(Family + "[Table(\"o\")] public class O { public Guid Id { get; set; } public Guid RId { get; set; } [Reference(nameof(RId))] public R? R { get; set; } } [Variant(\"a\")] public sealed class A : R { }", "'O' has a relation to a single-table family member")]
+    public void Unsupported_family_combinations_are_errors(string source, string reason)
+    {
+        var run = MappingGenerator.Run("using System.Collections.Generic; " + source);
+
+        var error = Assert.Single(run.Diagnostics, d => d.Id == "ORMLITE055");
+        Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, error.Severity);
+        Assert.Contains(reason, error.GetMessage());
+    }
+
+    [Fact(DisplayName = "a variant's override of a root property maps the root's column in the variant's own descriptor")]
+    public void Overrides_keep_the_root_column()
+    {
+        var run = MappingGenerator.Run("""
+            [SingleTable("f", "kind")] public abstract class R { public Guid Id { get; set; } [Column("title")] public abstract string Name { get; set; } }
+            [Variant("a")] public sealed class A : R { public override string Name { get; set; } = ""; public int Extra { get; set; } }
+            """);
+        var assembly = run.Load();
+
+        Assert.Equal(
+            [("Id", "id"), ("Name", "title"), ("Extra", "extra"), ("<discriminator>", "kind")],
+            new GeneratedApi(assembly, "A").Descriptor.Columns.Select(c => (c.Property, c.Column)).ToArray());
+    }
+
+    [Fact(DisplayName = "an [Index] on the root of a family is kept: the root owns the table")]
+    public void Root_indexes_are_kept()
+    {
+        var run = MappingGenerator.Run("""
+            [SingleTable("f", "kind")] [Index("Code")] public abstract class R { public Guid Id { get; set; } public string Code { get; set; } = ""; }
+            [Variant("a")] public sealed class A : R { }
+            """);
+
+        var index = Assert.Single(new GeneratedApi(run.Load(), "R").Descriptor.Indexes);
+        Assert.Equal("ix_f_code", index.Name);
+        Assert.Equal(["code"], index.Terms.Select(t => t.Column).ToArray());
     }
 
     [Fact(DisplayName = "a variant's own embedded leaf is read off the variant instance in the root's Values")]

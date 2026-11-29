@@ -47,7 +47,8 @@ public sealed class PushAlert : Alert
 }
 
 // An external mapping: Partner carries no ORM attribute (think of a class from a package you cannot edit). PartnerMap
-// maps it from the outside; the generator emits PartnerOrm exactly as for a [Table] class. Comment is not mapped.
+// maps it from the outside, and the generator fills PartnerMap with the repository (forwarding to PartnerOrm, emitted
+// exactly as for a [Table] class). Comment is not mapped.
 public sealed class Partner
 {
     public Guid Code { get; set; }

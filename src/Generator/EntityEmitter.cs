@@ -42,6 +42,7 @@ internal static class EntityEmitter
         source = Orphans.OrphanSourceEmitter.Augment(source, emitted, blocked);
         source = Joins.JoinSourceEmitter.Augment(source, emitted);
         foreach (var (hint, text) in SourceLayout.Entities(source)) spc.AddSource(hint, text);
+        ExternalMarkerEmitter.Emit(spc, emitted);
     }
 
     internal static FileBuilder NewFile() =>

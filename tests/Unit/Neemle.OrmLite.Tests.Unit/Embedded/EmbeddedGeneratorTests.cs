@@ -143,6 +143,8 @@ public sealed class EmbeddedGeneratorTests
     [InlineData("public class V { public int[] A { get; set; } = []; }", "[Embedded(\"p\")] public V P { get; set; } = new();", "is not a scalar column type")]
     [InlineData("public class V { public int A { get; private set; } }", "[Embedded(\"p\")] public V P { get; set; } = new();", "set accessor is private")]
     [InlineData("public class V { public int A { get; set; } }", "[Embedded(\"p\")] public V P { get; private set; } = new();", "set accessor is private")]
+    [InlineData("public class V<X> { public int A { get; set; } }", "[Embedded(\"p\")] public V<string> P { get; set; } = new();", "its type 'Fixture.V<string>' is generic")]
+    [InlineData("", "[Embedded(\"p\")] public int[] P { get; set; } = [];", "not a concrete class")]
     public void Unbuildable_declarations_are_errors(string valueType, string property, string reason)
     {
         var run = MappingGenerator.Run(valueType + " [Table(\"t\")] public class T { public Guid Id { get; set; } " + property + " }");
@@ -152,6 +154,49 @@ public sealed class EmbeddedGeneratorTests
         Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, error.Severity);
         Assert.Contains("'T.P'", error.GetMessage());
         Assert.Contains(reason, error.GetMessage());
+    }
+
+    [Fact(DisplayName = "an entity-level [Index] names an embedded leaf by Container.Leaf and indexes its prefixed column")]
+    public void Entity_indexes_name_leaves()
+    {
+        var run = MappingGenerator.Run("""
+            public class Address { public string? City { get; set; } }
+            [Table("t")] [Index("Home.City", "Name", Unique = true)]
+            public class T { public Guid Id { get; set; } public string Name { get; set; } = ""; [Embedded("home")] public Address Home { get; set; } = new(); }
+            """);
+
+        var index = Assert.Single(new GeneratedApi(run.Load(), "T").Descriptor.Indexes);
+
+        Assert.Equal(("ix_t_home_city_name", true), (index.Name, index.Unique));
+        Assert.Equal(["home_city", "name"], index.Terms.Select(t => t.Column).ToArray());
+    }
+
+    [Theory(DisplayName = "an index term that is no property or column names the embedded leaf whose column it matches but for case")]
+    [InlineData("home_City", "'home_City' is not a property or column of the entity; the embedded leaf of column 'home_city' is named 'Home.City'")]
+    [InlineData("Nothing", "'Nothing' is not a property or column of the entity")]
+    public void Index_terms_name_the_leaf(string term, string message)
+    {
+        var run = MappingGenerator.Run("public class Address { public string? City { get; set; } } [Table(\"t\")] [Index(\"" + term
+            + "\")] public class T { public Guid Id { get; set; } [Embedded(\"home\")] public Address Home { get; set; } = new(); }");
+
+        var text = run.Single("ORMLITE020").GetMessage();
+
+        Assert.Contains(message, text);
+        Assert.Equal(term == "home_City", text.Contains("embedded leaf", StringComparison.Ordinal));
+    }
+
+    [Theory(DisplayName = "an [Index] on an embedded property or on a leaf of its class is generator error ORMLITE054")]
+    [InlineData("public class V { [Index] public int A { get; set; } }", "[Embedded(\"p\")] public V P { get; set; } = new();", "[Index] on 'V.A' is not read", "[Index(\"P.A\")] on 'T'")]
+    [InlineData("public class V { public int A { get; set; } }", "[Embedded(\"p\")] [Index] public V P { get; set; } = new();", "[Index] on embedded property 'T.P' is not read", "[Index(\"P.Leaf\")]")]
+    public void Embedded_property_indexes_are_errors(string valueType, string property, string reason, string advice)
+    {
+        var run = MappingGenerator.Run(valueType + " [Table(\"t\")] public class T { public Guid Id { get; set; } " + property + " }");
+
+        var error = run.Single("ORMLITE054");
+
+        Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, error.Severity);
+        Assert.Contains(reason, error.GetMessage());
+        Assert.Contains(advice, error.GetMessage());
     }
 
     [Fact(DisplayName = "an embedded leaf column that another column already has is generator error ORMLITE051")]
