@@ -36,6 +36,9 @@ are listed here. The three packages always carry one version.
   the discriminator among the parameters that size each statement; `WhereExists` and graph references to a variant
   read only its rows. A family is not a typed join source.
 - Generator errors `ORMLITE050` to `ORMLITE055` name what a mapping cannot do.
+- With typed JSON columns: a variant's own `[JsonColumn]` member works as on any entity, through the bound codec from the
+  variant's and the root's repositories, and a missing codec binding names it once; a property marked both
+  `[Embedded]` and `[JsonColumn]` is refused (`ORMLITE050`).
 
 ### Typed joins
 

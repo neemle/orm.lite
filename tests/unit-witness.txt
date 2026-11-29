@@ -50,3 +50,4 @@ Neemle.OrmLite.Tests.Unit.Runtime.ClockKeyRefusalTests	ORML-265 WithNow on the g
 Neemle.OrmLite.Tests.Unit.Runtime.DefaultValuesInsertTests	ORML-266 a row naming no column is DEFAULT VALUES; several such rows or an upsert are refused before SQL
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnGeneratorTests	ORML-159 the generated code of a [JsonColumn] property calls the bound codec, and a missing or unusable binding is a generator error
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnRuntimeTests	ORML-159 [JsonColumn] documents, the descriptor writer and the Row and Set conversion against the ADO.NET double
+Neemle.OrmLite.Tests.Unit.SingleTable.VariantJsonColumnTests	a variant's own [JsonColumn] goes through the bound codec in the variant's and the root's generated code and is reported once when unbound (ORML-123, ORML-159)

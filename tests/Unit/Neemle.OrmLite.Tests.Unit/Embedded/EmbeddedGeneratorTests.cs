@@ -178,6 +178,8 @@ public sealed class EmbeddedGeneratorTests
     [InlineData("", "[Embedded(\"p\")] public int[] P { get; set; } = [];", "not a concrete class")]
     [InlineData("public class V { [Key] public int A { get; set; } }", "[Embedded(\"p\")] public V? P { get; set; }", "its leaf 'A' carries [Key], which a leaf of an embedded class does not take")]
     [InlineData("public class V { public string A { get; set; } = \"\"; [CalculatedLower(nameof(A))] public string B { get; set; } = \"\"; }", "[Embedded(\"p\")] public V? P { get; set; }", "its leaf 'B' carries [CalculatedLower]")]
+    [InlineData("public class V { public int A { get; set; } }", "[Embedded(\"p\"), JsonColumn] public V P { get; set; } = new();", "it is also [JsonColumn]; a property is either embedded (one column per leaf) or one JSON column, so keep one of the two attributes")]
+    [InlineData("public class V { public int A { get; set; } }", "[JsonColumn, Embedded(\"p\")] public V? P { get; set; }", "it is also [JsonColumn]")]
     public void Unbuildable_declarations_are_errors(string valueType, string property, string reason)
     {
         var run = MappingGenerator.Run(valueType + " [Table(\"t\")] public class T { public Guid Id { get; set; } " + property + " }");

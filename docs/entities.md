@@ -109,6 +109,8 @@ optional parameters, which is then the one called; two or more constructors call
 parameterless one are refused, as `new` would not know which to call), and each of its `required` members must be a public scalar property
 (or the constructor called carries `[SetsRequiredMembers]`). A leaf takes `[Column]` (the part after the prefix) and
 `[Numeric]`; `[NotAColumn]` leaves a property of the class out, and any other ORM attribute on a leaf is refused.
+A property is either embedded or a [JSON column](#json-columns-as-typed-properties): one marked both `[Embedded]` and
+`[JsonColumn]` is refused (`ORMLITE050`); keep one of the two attributes.
 Diagnostics: `ORMLITE050`, `ORMLITE051`, `ORMLITE054`.
 
 ## Single-table inheritance
@@ -261,6 +263,11 @@ public sealed class Setting
   binding that names no usable codec is `ORMLITE045`. There is no reflection fallback: until the binding is fixed the
   entity's row mapper and values throw `NotSupportedException` rather than lose a column.
 - `Jsonb` properties are unchanged and need no binding.
+- A variant of a [single-table family](#single-table-inheritance) may have `[JsonColumn]` members of its own. They work
+  as on any entity: the variant's repository and the root's (which writes them off the variant instance) go through the
+  same codec, and a sibling variant's row leaves the column NULL. Without the binding each is reported once, under the
+  variant that declares it.
+- A property cannot be both `[Embedded]` and `[JsonColumn]` (`ORMLITE050`).
 
 [Neemle.JsonLite](https://github.com/neemle/json.lite) has a codec of this shape, `Neemle.JsonLite.JsonCodec`, and
 generates the reader and writer of each type at build time. Name the attribute as one of its roots and it generates

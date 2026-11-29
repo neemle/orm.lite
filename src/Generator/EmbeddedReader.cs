@@ -113,7 +113,10 @@ internal static class EmbeddedReader
     }
 
     private static string? ShapeIssue(IPropertySymbol m, INamedTypeSymbol? type, string prefix, IAssemblySymbol? home) =>
-        string.IsNullOrWhiteSpace(prefix) ? "[Embedded] needs a non-empty column prefix"
+        HasAttr(m, JsonCodecBinding.AttributeName)
+            ? "it is also [JsonColumn]; a property is either embedded (one column per leaf) or one JSON column, so keep "
+                + "one of the two attributes"
+        : string.IsNullOrWhiteSpace(prefix) ? "[Embedded] needs a non-empty column prefix"
         : type is { IsGenericType: true }
             ? "its type '" + m.Type.ToDisplayString() + "' is generic; an embedded class is a non-generic class"
         : type is not { TypeKind: TypeKind.Class, IsAbstract: false }
