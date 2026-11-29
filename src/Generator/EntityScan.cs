@@ -83,6 +83,14 @@ internal sealed class EntityScan
         if (!AccessRules.IsMappable(m)) { Found.Exclude(m, KeyLoss.ReasonOf(m), true); return; }
         if (HasAttr(m, "Neemle.OrmLite.NotAColumnAttribute")) return;
         if (HasAttr(m, EmbeddedReader.Attribute)) { EmbeddedReader.Visit(this, m); return; }
+        if (HasAttr(m, JsonCodecBinding.AttributeName))
+        {
+            if (IsUnresolved(m.Type)) return;
+            var type = JsonCodecBinding.TypeArgument(m.Type);
+            AddColumn(m, (JsonCodecBinding.ReadKind, "Json", type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)),
+                JsonTypeShape.Of(type));
+            return;
+        }
         var reference = FirstAttr(m, "Neemle.OrmLite.ReferenceAttribute");
         if (ChildTableOf(m.Type) is { } child) { AddCollection(m, child, reference); return; }
         if (m.Type is INamedTypeSymbol target && (reference is not null || HasAttr(target, TableAttribute)))
@@ -130,8 +138,14 @@ internal sealed class EntityScan
             AddUnmapped(m);
             return;
         }
-        var declared = ReadColumn(m, classified.Value);
+        AddColumn(m, classified.Value);
+    }
+
+    private void AddColumn(IPropertySymbol m, (string read, string type, string cs) shape, JsonTypeShape? json = null)
+    {
+        var declared = ReadColumn(m, shape);
         if (declared is null) return;
+        if (json is not null) declared = declared with { JsonType = json };
         Props.Add(declared);
         foreach (var index in AttrsOf(m, IndexReader.IndexAttributeName))
             OnProperties.Add((declared, index));

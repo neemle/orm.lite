@@ -218,6 +218,64 @@ written as if the declaration were absent. The [demo](../demo/EntityWrites.cs) r
 | `[Version]` on one non-nullable `long` that is not a key | Optimistic concurrency. `InsertAsync` writes 1 and sets it on the entity. `UpdateAsync` runs `SET ..., version = version + 1 WHERE key = @k AND version = @v` and, on success, sets the next version on the entity. `DeleteAsync(db, key, version)` matches the version too (a soft delete also advances it). When no row matches, the row was changed or removed since it was read: the call throws `OptimisticConcurrencyException` and nothing is written; there is no probe and no retry. A version at `long.MaxValue` cannot advance: the update and the soft delete throw `InvalidOperationException` before any SQL. The row forms keep the contract: `OrmExec.UpdateAsync` of a versioned descriptor throws `OptimisticConcurrencyException` when no row matched, and `OrmExec.DeleteAsync` by a key alone refuses a versioned descriptor (delete it with its version). A graph save of a versioned entity is refused (`ORMLITE043` at the call, `UnsupportedMapping` at run time), and so is an orphan-collection replacement of it (`ORMLITE043` at an `OrphanCollections.BeginAsync` call with it as parent or child): it gets no orphan binding, and one registered through the public API is refused with `UnsupportedMapping`. `InsertManyAsync`, `Query().UpsertAsync(...)`, `Query().Set(...).UpdateAsync()`, `Query().DeleteAsync()` and raw SQL do not check or advance the version. A mark on a property that is not a column (for example `[NotAColumn]`, or an indexer) and anything else is `ORMLITE042`. |
 | `db.Subscribe(IEntitySubscriber<T>)` | Lifecycle hooks around the generated insert, update and delete of `T` on that context, in registration order (typed, no reflection, NativeAOT-safe). `Before*` hooks run before any SQL: they may change the entity (the change is what is written), and an exception from one aborts the call with nothing sent. `After*` hooks run once the database acknowledged the write: an exception from one reaches the caller, and the write has already happened (inside your unit of work it is not committed yet). Delete hooks receive a read-only copy of the key values in key order, since a delete takes a key; a hook cannot change the row the delete removes. Each write runs the subscribers registered when it starts: one registered by a hook takes part from the next write, so it never gets the `After*` hook of a write whose `Before*` hook it missed. Bulk writes, `Query` set and delete, graph save and raw SQL run no hooks. |
 
+## JSON columns as typed properties
+
+A property of any type (a record, a class, a struct, a list, a dictionary, each also nullable) is stored as a JSON
+column when it is marked `[JsonColumn]`. The column is the provider's JSON type, `jsonb` on PostgreSQL and JSON text
+on SQLite, exactly as for a `Jsonb` property; only the C# side is typed. Orm.Lite has no JSON serializer of its own:
+the generated code calls the static codec the [`OrmLiteJsonCodec`](build-properties.md#json-codec) build property
+names, a class with `string Write<T>(T value)` and `T Read<T>(string json)`.
+
+```csharp
+public sealed record Preferences(string Theme, int Size, IReadOnlyList<string> Tags);
+
+[Table("settings")]
+public sealed class Setting
+{
+    [Key] public Guid Id { get; set; }
+
+    [JsonColumn] public Preferences Prefs { get; set; } = new("light", 1, []);
+
+    [JsonColumn] public List<string>? Labels { get; set; }
+}
+```
+
+```xml
+<PropertyGroup>
+  <OrmLiteJsonCodec>MyApp.Json.DbJson</OrmLiteJsonCodec>
+</PropertyGroup>
+```
+
+- The row mapper reads the column with `DbJson.Read<T>(text)`; the generated insert and update write
+  `DbJson.Write<T>(value)` as a JSON document. A null value of a nullable property is SQL `NULL`, never the JSON
+  `null`.
+- A typed value given to `Row<T>.With` (for `InsertManyAsync` and `UpsertAsync`) or to `Query().Set` and
+  `SetCoalesce` is written through the same codec. A `Jsonb` is written as it is; a value of any other type throws
+  `ArgumentException` naming the property type.
+- The database sees a JSON document, as it does for a `Jsonb` property, so everything that works on a JSON column
+  works here: `SetJsonMerge` and the other JSON assignments, the row history (writing the same document again records
+  no change, as for a `Jsonb`), and the query helpers `Db.JsonKeyEquals`, `Db.JsonHasKey`, `Db.JsonArrayContainsString`
+  and `Db.JsonArrayContainsAny`, which take a `[JsonColumn]` property as their first argument and refuse a column that
+  is not JSON with `NotSupportedException`.
+- Without the binding, a `[JsonColumn]` property is [`ORMLITE044`](generator-diagnostics.md#build-configuration); a
+  binding that names no usable codec is `ORMLITE045`. There is no reflection fallback: until the binding is fixed the
+  entity's row mapper and values throw `NotSupportedException` rather than lose a column.
+- `Jsonb` properties are unchanged and need no binding.
+
+[Neemle.JsonLite](https://github.com/neemle/json.lite) has a codec of this shape, `Neemle.JsonLite.JsonCodec`, and
+generates the reader and writer of each type at build time. Name the attribute as one of its roots and it generates
+the codec of every `[JsonColumn]` property type, without either library referencing the other:
+
+```xml
+<PropertyGroup>
+  <OrmLiteJsonCodec>Neemle.JsonLite.JsonCodec</OrmLiteJsonCodec>
+  <JsonLiteRootAttributes>Neemle.OrmLite.JsonColumnAttribute</JsonLiteRootAttributes>
+</PropertyGroup>
+```
+
+The [demo](../demo/README.md#typed-json-columns) binds a small codec of its own built on System.Text.Json source
+generation.
+
 ## Column and entity rules
 
 - A column is a public instance property with an accessible getter and an accessible setter or init accessor.

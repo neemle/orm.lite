@@ -37,6 +37,9 @@ internal static class DescriptorEmitter
                     Syn.Str(p.Name), Syn.Str(p.Column), ColumnType(p), Syn.Flag(p.Nullable), Syn.Flag(p.IsKey),
                     Cs.Literal(p.Precision), Cs.Literal(p.Scale),
                 ]);
+        foreach (var p in e.Props.Where(p => JsonCodecBinding.IsJson(p) && p.Codec is not null))
+            d = d.Dot("JsonColumn").Of(Syn.Str(p.Name), Syn.Qualified(Syn.LiteNamespace + "JsonColumns").Dot("Writer")
+                .OfTypes(p.JsonType!.ToCs()).Of(Syn.Qualified(p.Codec!).Dot("Write").OfTypes(p.JsonType!.ToCs())));
         foreach (var field in e.Calculated)
             d = d.Dot("CalculatedLower").Of(
                 Syn.Str(field.Property.Name), Syn.Str(field.Property.Column), Syn.Str(field.SourceProperty));

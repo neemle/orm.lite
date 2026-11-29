@@ -45,9 +45,15 @@ public sealed class OrmGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(families, static (spc, f) => MappingDiagnostics.Report(spc, f.Issues));
         var externals = ExternalMappingReader.Mappings(context);
         context.RegisterSourceOutput(externals, static (spc, f) => MappingDiagnostics.Report(spc, f.Issues));
+        var codec = context.AnalyzerConfigOptionsProvider.Combine(context.CompilationProvider)
+            .Select(static (pair, _) => JsonCodecBinding.Read(pair.Left, pair.Right));
         var entities = tables.Combine(views).Combine(families.Combine(externals))
             .Select(static (pair, _) => EntityOrder.Of(pair.Left.Left.AddRange(pair.Left.Right)
-                .AddRange(pair.Right.Left.Entities).AddRange(pair.Right.Right.Entities)));
+                .AddRange(pair.Right.Left.Entities).AddRange(pair.Right.Right.Entities)))
+            .Combine(codec)
+            .Select(static (pair, _) => JsonCodecBinding.Bind(pair.Left, pair.Right));
+        context.RegisterSourceOutput(
+            entities.Combine(codec), static (spc, pair) => JsonCodecBinding.Report(spc, pair.Left, pair.Right));
 
         var defaultTenant = context.AnalyzerConfigOptionsProvider.Select(static (p, _) =>
             p.GlobalOptions.TryGetValue(DefaultTenantProperty, out var value) ? (value ?? "").Trim() : "");
@@ -210,6 +216,12 @@ public sealed class OrmGenerator : IIncrementalGenerator
 
         /// <summary>The setter is init-only, so the generated code cannot assign it after construction.</summary>
         public bool InitOnly { get; init; }
+
+        /// <summary>The codec a [JsonColumn] property is read and written through, null when none is bound.</summary>
+        public string? Codec { get; init; }
+
+        /// <summary>The type a [JsonColumn] property is read and written as.</summary>
+        public JsonTypeShape? JsonType { get; init; }
     }
     internal sealed record MemberIssue(string Member, string Reason, Location Location);
     internal sealed record ChildGuard(

@@ -39,7 +39,8 @@ to add, and there is no default provider.
 ## How to read the demo
 
 The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
-the entity-write chapters 17a to 17d and the mapping-shapes chapter (17e) between 17 and 18, and then `demo ok`.
+the entity-write chapters 17a to 17d, the typed JSON column chapter 17e and the mapping-shapes chapter (17f) between 17
+and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
@@ -64,7 +65,7 @@ related writes. Invoke it with `graph-save sqlite` or `graph-save postgres`; it 
    SQLite file.
 10. **[EntityWrites.cs](EntityWrites.cs)** (chapters 17a to 17d): a composite key, a database-generated key, a row
     version that refuses a stale save, and lifecycle hooks around the generated writes.
-11. **[Mapping/MappingChapter.cs](Mapping/MappingChapter.cs)**: chapter 17e stores an embedded value object, a
+11. **[Mapping/MappingChapter.cs](Mapping/MappingChapter.cs)**: chapter 17f stores an embedded value object, a
     single-table family and an externally mapped attribute-free class; [the models](Mapping/MappingModels.cs) show the
     `[Embedded]`, `[SingleTable]`/`[Variant]` and `[ExternalMapping]`/`[ExternalColumn]` declarations.
 
@@ -119,6 +120,8 @@ and the compose file makes a new database each time you bring it up.
   nullable updates, orphan insert/update refusal and physical parent deletion with `SetNull`. See
   [Generated foreign keys](#generated-foreign-keys-chapter-16a) below.
 - **Chapter 17** (`Ledger.cs`): exact decimals, a row lock and a transfer that is all or nothing.
+- **Chapter 17e** ([JsonColumns.cs](JsonColumns.cs)): a JSON column read and written as a typed property through the
+  codec the build names. See [Typed JSON columns](#typed-json-columns) below.
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
   duration, and no parameter values.
 
@@ -211,7 +214,8 @@ comments.
 | 17b | `[Key, DatabaseGenerated]`: the database numbers the rows and the insert sets the number on the entity ([EntityWrites.cs](EntityWrites.cs)) |
 | 17c | `[Version]`: of two editors of one version the second save throws `OptimisticConcurrencyException` and changes nothing ([EntityWrites.cs](EntityWrites.cs)) |
 | 17d | `db.Subscribe(...)`: lifecycle hooks in order; a Before hook stamps the row and refuses an empty text before any SQL ([EntityWrites.cs](EntityWrites.cs)) |
-| 17e | mapping shapes: an embedded `Address` filtered on a leaf and cleared to null, a single-table alert family read polymorphically and per variant, and an attribute-free class mapped from outside ([Mapping/MappingChapter.cs](Mapping/MappingChapter.cs)) |
+| 17e | `[JsonColumn]`: a record and a list stored as JSON through the codec the build names, replaced with `Set` and found with `Db.JsonKeyEquals` ([JsonColumns.cs](JsonColumns.cs)) |
+| 17f | mapping shapes: an embedded `Address` filtered on a leaf and cleared to null, a single-table alert family read polymorphically and per variant, and an attribute-free class mapped from outside ([Mapping/MappingChapter.cs](Mapping/MappingChapter.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
@@ -535,6 +539,24 @@ and transaction, with no automatic commit, rollback, replacement or retry. Cance
 discards the result list and cleans up owned resources. Original errors remain sensitive programmatic diagnostics;
 do not automatically log their inner exceptions. The public chapter checks pre-cancellation and ordinary ownership,
 not injected native transport or cleanup failures.
+
+## Typed JSON columns
+
+`Board.Layout` is a record and `Board.Watchers` a list, each marked `[JsonColumn]`: the column is `jsonb` on PostgreSQL and
+JSON text on SQLite, and the generated code reads and writes it through `DemoJson`, the codec
+`<OrmLiteJsonCodec>OrmLiteDemo.DemoJson</OrmLiteJsonCodec>` in `OrmLiteDemo.csproj` names. `DemoJson` is
+System.Text.Json with source-generated metadata, so nothing is reflected over; any static class with
+`string Write<T>(T value)` and `T Read<T>(string json)` will do. With Neemle.JsonLite the two lines are:
+
+```xml
+<OrmLiteJsonCodec>Neemle.JsonLite.JsonCodec</OrmLiteJsonCodec>
+<JsonLiteRootAttributes>Neemle.OrmLite.JsonColumnAttribute</JsonLiteRootAttributes>
+```
+
+The second line makes json.lite generate the codec of every `[JsonColumn]` property type; neither library references
+the other. The chapter inserts a board, reads it back typed, replaces the layout with `Query().Set(...)` and finds it
+again with `Db.JsonKeyEquals` on a key inside the typed column. See
+[JSON columns as typed properties](../docs/entities.md#json-columns-as-typed-properties).
 
 ## Soft delete, restore and history
 

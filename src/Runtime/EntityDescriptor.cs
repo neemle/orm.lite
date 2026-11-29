@@ -61,6 +61,8 @@ public sealed class EntityDescriptor
 
     private readonly List<LinkIntent> _linkForeignKeys = [];
 
+    private readonly Dictionary<string, Func<object, string>> _documents = new(StringComparer.Ordinal);
+
     internal sealed record LinkIntent(string Navigation, LinkForeignKeyEnd End, LinkForeignKeyDeclaration Declaration);
 
     private EntityDescriptor(string clrType, string table, bool managed)
@@ -156,6 +158,20 @@ public sealed class EntityDescriptor
         _keyColumns = null;
         return this;
     }
+
+    /// <summary>The codec writer of a JSON column, which turns a typed value of a <see cref="JsonColumnAttribute"/> property into its document.</summary>
+    public EntityDescriptor JsonColumn(string property, Func<object, string> write)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        var column = _columns.FirstOrDefault(c => c.Property == property);
+        if (column is not { Type: ColumnType.Json })
+            throw new ArgumentException("A JSON column codec needs a JSON property described before it.", nameof(property));
+        _documents[column.Column] = write;
+        return this;
+    }
+
+    internal object? Document(string column, object? value) =>
+        value is null or Jsonb || !_documents.TryGetValue(column, out var write) ? value : Jsonb.FromStorage(write(value));
 
     public EntityDescriptor CalculatedLower(string property, string alias, string sourceProperty)
     {

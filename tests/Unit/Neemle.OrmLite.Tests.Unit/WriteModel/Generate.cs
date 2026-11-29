@@ -37,12 +37,19 @@ internal static class Generate
             [CSharpSyntaxTree.ParseText("using System; using Neemle.OrmLite; namespace Library;\n" + source)], References.Value,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)).ToMetadataReference();
 
-    internal static Result Run(string source, params MetadataReference[] libraries)
+    internal static Result Run(string source, params MetadataReference[] libraries) => Run(source, BuildProperties.None, libraries);
+
+    /// <summary>The generator run with the given build properties (build_property.* keys).</summary>
+    internal static Result Run(string source, BuildProperties options, params MetadataReference[] libraries) =>
+        Run(source, options, [], libraries);
+
+    /// <summary>The generator run with build properties and additional files, such as provider capability manifests.</summary>
+    internal static Result Run(string source, BuildProperties options, AdditionalText[] texts, params MetadataReference[] libraries)
     {
         var compilation = CSharpCompilation.Create("Fixture" + Guid.NewGuid().ToString("N"),
             [CSharpSyntaxTree.ParseText(Header + source)], [.. References.Value, .. libraries],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
-        var driver = CSharpGeneratorDriver.Create(new OrmGenerator())
+        var driver = CSharpGeneratorDriver.Create([new OrmGenerator().AsSourceGenerator()], texts, optionsProvider: options)
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
         var run = driver.GetRunResult();
         var text = string.Join("\n", run.Results.SelectMany(r => r.GeneratedSources).Select(s => s.SourceText.ToString()));
@@ -62,4 +69,27 @@ internal static class Generate
     /// <summary>The generated text with runs of whitespace collapsed, so a test can look for one member.</summary>
     internal static string Flat(this Result result) =>
         System.Text.RegularExpressions.Regex.Replace(result.Text, @"\s+", " ");
+}
+
+/// <summary>Build properties for an in-memory generator run, as the compiler passes them from MSBuild.</summary>
+internal sealed class BuildProperties(Dictionary<string, string> values) : AnalyzerConfigOptionsProvider
+{
+    internal static readonly BuildProperties None = new([]);
+
+    private sealed class Global(Dictionary<string, string> values) : AnalyzerConfigOptions
+    {
+        public override bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value) =>
+            values.TryGetValue(key, out value);
+    }
+
+    public override AnalyzerConfigOptions GlobalOptions { get; } = new Global(values);
+
+    internal static BuildProperties Of(string key, string value) => Of((key, value));
+
+    internal static BuildProperties Of(params (string Key, string Value)[] pairs) =>
+        new(pairs.ToDictionary(p => "build_property." + p.Key, p => p.Value));
+
+    public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => GlobalOptions;
+
+    public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => GlobalOptions;
 }

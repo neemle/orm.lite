@@ -203,6 +203,7 @@ namespace Neemle.OrmLite;
             if (!IsColumn(mc.Arguments[0]))
                 throw new NotSupportedException(
                     "Db.JsonKeyEquals's first argument must be a column of the entity being queried.");
+            RequireJsonColumn(mc);
             var key = RenderState.RequireKey(Eval(mc.Arguments[1]) as string
                 ?? throw new ArgumentNullException("key", "a JSON key must be a string."));
             var value = Eval(mc.Arguments[2]) as string
@@ -268,12 +269,25 @@ namespace Neemle.OrmLite;
             return new ILike(resolved, parameter, LikePattern.EscapeChar);
         }
 
+        private static void RequireJsonColumn(MethodCallExpression mc)
+        {
+            var member = (MemberExpression)Unwrap(mc.Arguments[0]);
+            if (member.Type == typeof(Jsonb)) return;
+            var column = OrmMeta.ReadDescriptor(member.Expression!.Type)?.Columns
+                .FirstOrDefault(c => c.Property == member.Member.Name);
+            if (column is { Type: ColumnType.Json }) return;
+            throw new NotSupportedException(
+                "Db." + mc.Method.Name + "'s first argument must be a JSON column: a Jsonb property or a [JsonColumn] one, "
+                + "and " + member.Member.Name + " is not.");
+        }
+
         private Node TranslateJsonHasKey(MethodCallExpression mc)
         {
             _state.RequireJsonDocument("test for a key inside a JSON document");
             if (!IsColumn(mc.Arguments[0]))
                 throw new NotSupportedException(
                     "Db.JsonHasKey's first argument must be a column of the entity being queried.");
+            RequireJsonColumn(mc);
             var key = RenderState.RequireKey(Eval(mc.Arguments[1]) as string
                 ?? throw new ArgumentNullException("key", "a JSON key must be a string."));
             var document = Col((MemberExpression)Unwrap(mc.Arguments[0]));
@@ -286,6 +300,7 @@ namespace Neemle.OrmLite;
             if (!IsColumn(mc.Arguments[0]))
                 throw new NotSupportedException(
                     "Db.JsonArrayContainsString's first argument must be a column of the entity being queried.");
+            RequireJsonColumn(mc);
             var key = RenderState.RequireKey(Eval(mc.Arguments[1]) as string
                 ?? throw new ArgumentNullException("key", "a JSON key must be a string."));
             var value = Eval(mc.Arguments[2]) as string
@@ -306,6 +321,7 @@ namespace Neemle.OrmLite;
             if (!IsColumn(mc.Arguments[0]))
                 throw new NotSupportedException(
                     "Db.JsonArrayContainsAny's first argument must be a column of the entity being queried.");
+            RequireJsonColumn(mc);
             var key = RenderState.RequireKey(Eval(mc.Arguments[1]) as string
                 ?? throw new ArgumentNullException("key", "a JSON key must be a string."));
             var values = Eval(mc.Arguments[2]) as IReadOnlyList<string>;

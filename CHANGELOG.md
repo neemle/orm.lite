@@ -47,6 +47,14 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- Typed JSON columns: `[JsonColumn]` on a property of any type stores it as a JSON column (`jsonb` on PostgreSQL, JSON
+  text on SQLite) read and written through the static codec the new `OrmLiteJsonCodec` build property names
+  (`string Write<T>(T)` and `T Read<T>(string)`), with no reflection and no serializer in the library. The generated
+  row mapper, insert and update call it; a typed value in a `Row<T>` (InsertManyAsync,
+  UpsertAsync) or a `Query().Set`/`SetCoalesce` is written through it too, a null is SQL NULL, and
+  `Db.JsonKeyEquals`, `Db.JsonHasKey`, `Db.JsonArrayContainsString` and `Db.JsonArrayContainsAny` take such a
+  property (a column that is not JSON is refused). A missing binding is `ORMLITE044`, an unusable one `ORMLITE045`.
+  `Jsonb` is unchanged.
 - Composite keys: two to four `[Key(Order = n)]` properties form one key; the generated `GetAsync`, `UpdateAsync`
   and `DeleteAsync` take every part (update and delete return the affected row count) and the baseline creates one
   ordered `PRIMARY KEY`. `EntityDescriptor.CompositeKey(...)` must name every key property exactly once: any other
