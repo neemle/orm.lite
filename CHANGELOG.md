@@ -21,6 +21,12 @@ are listed here. The three packages always carry one version.
   `NOWAIT` and `SKIP LOCKED`; capability `RowLockWait`, Native on PostgreSQL and None on SQLite, where the call is
   refused before anything runs (ORML-130).
 
+### Changed
+
+- Of several lock calls on one query the last one decides, strength and wait together: `ForNoKeyUpdate().ForUpdate()`
+  is now `FOR UPDATE` (it was `FOR NO KEY UPDATE`, the key-preserving lock kept over a later plain one), and
+  `ForNoKeyUpdate(LockWait.SkipLocked).ForUpdate(LockWait.NoWait)` is `FOR UPDATE NOWAIT` (ORML-233).
+
 ### Typed joins
 
 - A join predicate (an ON, a result WHERE or a captured source filter) nests at most 128 levels deep, whatever

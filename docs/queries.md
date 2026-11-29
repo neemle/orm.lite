@@ -46,6 +46,9 @@ rows a query reads. What a terminal does with them depends on what it is:
   and the writes. They return no row to lock or lock the rows they change by themselves, so the lock was dropped
   without a word before. Read the rows with the lock in a unit of work, then count, sum or write by their keys.
 
+Of several lock calls on one query the last one decides, and nothing of an earlier call, neither its strength nor its
+wait, is kept: `ForNoKeyUpdate(LockWait.SkipLocked).ForUpdate(LockWait.NoWait)` is `FOR UPDATE NOWAIT`.
+
 Streaming row locks also require a captured caller transaction and native support for the requested lock. See
 [connections, transactions, and locks](streaming.md#connections-transactions-and-locks); SQLite buffered emulation
 does not satisfy this streaming requirement.

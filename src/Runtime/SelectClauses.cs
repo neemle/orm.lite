@@ -42,9 +42,11 @@ namespace Neemle.OrmLite;
 
         internal CommonTableClauses Tables { get; } = new();
 
+        // ORML-233: the last lock call decides; it replaces the strength and the wait policy of any earlier one.
         internal void LockRows(LockWait wait = LockWait.Wait)
         {
             _rowLock = true;
+            _rowLockKeyPreserving = false;
             _lockWait = wait;
         }
 
