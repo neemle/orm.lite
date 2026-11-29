@@ -5,7 +5,11 @@ internal static class OrphanDescriptorEquality
     internal static bool Same(EntityDescriptor left, EntityDescriptor right) =>
         left.ClrType == right.ClrType && left.Table == right.Table && left.Managed == right.Managed
         && left.IsView == right.IsView && left.Columns.SequenceEqual(right.Columns)
-        && Relations(left, right) && Protection(left, right);
+        && Relations(left, right) && Protection(left, right) && PlainWrites(right);
+
+    // ORML-120/121: neither a database-generated key nor a row version. A copy never has one, so comparing a copy with
+    // the registered descriptor also notices either being declared on it afterwards.
+    internal static bool PlainWrites(EntityDescriptor descriptor) => !descriptor.KeyGenerated && descriptor.Version is null;
 
     private static bool Relations(EntityDescriptor left, EntityDescriptor right) =>
         left.ForeignKeys.SequenceEqual(right.ForeignKeys) && left.ManyToMany.SequenceEqual(right.ManyToMany)

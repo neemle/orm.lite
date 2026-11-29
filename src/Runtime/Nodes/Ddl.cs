@@ -71,6 +71,12 @@ public sealed record NamedParam(string Parameter, object? Value) : Leaf
 
 public sealed record ColumnDef(string Column, Node Type, bool Nullable = true, bool PrimaryKey = false, Node? Default = null) : Node
 {
+    /// <summary>
+    /// ORML-120: the database produces the value of this int or long primary key on insert; each provider spells its
+    /// native identity column.
+    /// </summary>
+    public bool Generated { get; init; }
+
     public override IReadOnlyList<Node> Children() => Slots(Type, Default);
 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);

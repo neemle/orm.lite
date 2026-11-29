@@ -60,7 +60,7 @@ internal sealed class ForeignKeyAnalysis
         foreach (var e in _entities)
         {
             if (!IdentifierDiagnostics.ForeignKeyNamesFit(e, _providers)) _valid = false;
-            if (e.Managed && OrmGenerator.Refused(e)) Error(e, null, "UnsupportedKey");
+            if (e.Managed && OrmGenerator.Refused(e) && !WriteModel.Composite(e)) Error(e, null, "UnsupportedKey");
             if (!ValidName(e.Table) || !names.Add(e.Table)) Error(e, null, "InvalidName or ConflictingDeclaration");
             var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var p in e.Props)
