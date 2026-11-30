@@ -1,6 +1,8 @@
 namespace Neemle.OrmLite;
 
-/// <summary>The outcome of a checkpoint: <see cref="MaintenanceStatus.Completed"/> or <see cref="MaintenanceStatus.Busy"/>.</summary>
+/// <summary>
+/// The outcome of a checkpoint: <see cref="MaintenanceStatus.Completed"/> or <see cref="MaintenanceStatus.Busy"/>.
+/// </summary>
 public sealed record CheckpointResult(MaintenanceStatus Status) : IMaintenanceResult
 {
     /// <inheritdoc />

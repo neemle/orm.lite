@@ -5,7 +5,8 @@ namespace Neemle.OrmLite.Tests.Unit.Maintenance;
 // D15.2 step 1: a request is validated before anything else, the capability included.
 public sealed class MaintenanceValidationTests
 {
-    [Theory(DisplayName = "a timeout of zero or less throws ArgumentOutOfRangeException naming Timeout, before the capability and with nothing touched")]
+    [Theory(DisplayName = "a timeout of zero or less throws ArgumentOutOfRangeException naming Timeout, before the" +
+        " capability and with nothing touched")]
     [InlineData(0)]
     [InlineData(-1)]
     public async Task Timeout_must_be_positive(double seconds)
@@ -14,8 +15,10 @@ public sealed class MaintenanceValidationTests
         var rig = Rig.Of();
         var request = new CheckpointRequest { Timeout = TimeSpan.FromSeconds(seconds) };
 
-        var refused = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => portless.Maintenance.CheckpointAsync(request));
-        var again = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => rig.Maintenance.CheckpointAsync(request));
+        var refused = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            portless.Maintenance.CheckpointAsync(request));
+        var again = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            rig.Maintenance.CheckpointAsync(request));
 
         Assert.Equal("Timeout", refused.ParamName);
         Assert.Equal("Timeout", again.ParamName);

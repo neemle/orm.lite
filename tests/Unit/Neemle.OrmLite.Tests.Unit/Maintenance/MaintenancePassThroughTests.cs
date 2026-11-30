@@ -2,7 +2,8 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Unit.Maintenance;
 
-// D15.2: ct and the timeout go to the driver; every exception propagates as the same instance and everything is released.
+// D15.2: ct and the timeout go to the driver; every exception propagates as the same instance and everything is
+// released.
 public sealed class MaintenancePassThroughTests
 {
     [Fact(DisplayName = "the caller's token reaches the gate, the open, the command and the provider's read")]
@@ -48,7 +49,8 @@ public sealed class MaintenancePassThroughTests
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
-        var thrown = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => rig.Maintenance.CheckpointAsync(ct: cts.Token));
+        var thrown = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            rig.Maintenance.CheckpointAsync(ct: cts.Token));
 
         Assert.Equal(cts.Token, thrown.CancellationToken);
         Assert.Empty(rig.Journal.Entries);
@@ -79,7 +81,8 @@ public sealed class MaintenancePassThroughTests
         Assert.Equal(["gate", "open:ops", "dispose-connection", "gate-release"], rig.Journal.Entries);
     }
 
-    [Fact(DisplayName = "an exception from the command propagates as the same instance after one execute, and everything is released")]
+    [Fact(DisplayName = "an exception from the command propagates as the same instance after one execute, and" +
+        " everything is released")]
     public async Task Execute_failure()
     {
         var failure = new InvalidOperationException("execute");
@@ -96,13 +99,15 @@ public sealed class MaintenancePassThroughTests
         Assert.Equal(rig.Journal.Count("gate"), rig.Journal.Count("gate-release"));
     }
 
-    [Fact(DisplayName = "an exception from the provider's read propagates as the same instance, and the reader, command, connection and gate are released")]
+    [Fact(DisplayName = "an exception from the provider's read propagates as the same instance, and the reader," +
+        " command, connection and gate are released")]
     public async Task Read_failure()
     {
         var failure = new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint, "scripted");
         var rig = Rig.Of(j => new ScriptedProvider(j) { ReadFailure = failure });
 
-        var thrown = await Assert.ThrowsAsync<MaintenanceUnexpectedResponseException>(() => rig.Maintenance.CheckpointAsync());
+        var thrown = await Assert.ThrowsAsync<MaintenanceUnexpectedResponseException>(() =>
+            rig.Maintenance.CheckpointAsync());
 
         Assert.Same(failure, thrown);
         Assert.Single(rig.Executed);

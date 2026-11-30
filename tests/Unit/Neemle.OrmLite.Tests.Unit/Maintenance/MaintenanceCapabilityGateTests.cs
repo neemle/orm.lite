@@ -5,13 +5,16 @@ namespace Neemle.OrmLite.Tests.Unit.Maintenance;
 // D15.1 capabilities and D15.2 step 2: an unsupported operation is refused before any connection opens.
 public sealed class MaintenanceCapabilityGateTests
 {
-    [Fact(DisplayName = "a provider declaring the operation's capability None is refused by name, with no gate, open or command")]
+    [Fact(DisplayName = "a provider declaring the operation's capability None is refused by name, with no gate," +
+        " open or command")]
     public async Task Declared_none_is_refused()
     {
         var capability = Capability.Checkpoint;
-        var rig = Rig.Of(j => new ScriptedProvider(j) { Capabilities = CapabilitySet.Everything().With(capability, Support.None) });
+        var rig = Rig.Of(j => new ScriptedProvider(j) { Capabilities = CapabilitySet.Everything().With(capability,
+            Support.None) });
 
-        var refused = await Assert.ThrowsAsync<CapabilityNotSupportedException>(() => rig.Maintenance.CheckpointAsync());
+        var refused = await Assert.ThrowsAsync<CapabilityNotSupportedException>(() =>
+            rig.Maintenance.CheckpointAsync());
 
         Assert.Equal(capability, refused.Capability);
         Assert.Equal("scripted", refused.Provider);
@@ -20,12 +23,14 @@ public sealed class MaintenanceCapabilityGateTests
         Assert.Empty(rig.Sink.Statements);
     }
 
-    [Fact(DisplayName = "a provider without the maintenance port is refused by the operation's capability, with no open")]
+    [Fact(DisplayName = "a provider without the maintenance port is refused by the operation's capability, with no" +
+        " open")]
     public async Task Portless_is_refused()
     {
         var rig = Rig.Portless();
 
-        var refused = await Assert.ThrowsAsync<CapabilityNotSupportedException>(() => rig.Maintenance.CheckpointAsync());
+        var refused = await Assert.ThrowsAsync<CapabilityNotSupportedException>(() =>
+            rig.Maintenance.CheckpointAsync());
 
         Assert.Equal(Capability.Checkpoint, refused.Capability);
         Assert.Equal("portless", refused.Provider);
@@ -37,21 +42,24 @@ public sealed class MaintenanceCapabilityGateTests
     public async Task Emulated_runs()
     {
         var capability = Capability.Checkpoint;
-        var rig = Rig.Of(j => new ScriptedProvider(j) { Capabilities = CapabilitySet.Everything().With(capability, Support.Emulated) });
+        var rig = Rig.Of(j => new ScriptedProvider(j) { Capabilities = CapabilitySet.Everything().With(capability,
+            Support.Emulated) });
 
         await rig.Maintenance.CheckpointAsync();
 
         Assert.Single(rig.Executed);
     }
 
-    [Fact(DisplayName = "an operation that writes takes the writer gate exactly once, before the open, and releases it last")]
+    [Fact(DisplayName = "an operation that writes takes the writer gate exactly once, before the open, and releases" +
+        " it last")]
     public async Task Writing_operations_take_the_gate()
     {
         var rig = Rig.Of();
 
         await rig.Maintenance.CheckpointAsync();
 
-        Assert.Equal(["gate", "open:ops", "execute:checkpoint", "read", "close", "dispose-connection", "gate-release"], rig.Journal.Entries);
+        Assert.Equal(["gate", "open:ops", "execute:checkpoint", "read", "close", "dispose-connection", "gate-release"],
+            rig.Journal.Entries);
     }
 
     [Fact(DisplayName = "a gate that is a no-op (PostgreSQL) holds nothing and the call still runs")]
@@ -61,10 +69,12 @@ public sealed class MaintenanceCapabilityGateTests
 
         await rig.Maintenance.CheckpointAsync();
 
-        Assert.Equal(["gate", "open:ops", "execute:checkpoint", "read", "close", "dispose-connection"], rig.Journal.Entries);
+        Assert.Equal(["gate", "open:ops", "execute:checkpoint", "read", "close", "dispose-connection"],
+            rig.Journal.Entries);
     }
 
-    [Fact(DisplayName = "the command runs on its own connection from the Ops lane, outside any transaction, and the caller's lane is left as it was")]
+    [Fact(DisplayName = "the command runs on its own connection from the Ops lane, outside any transaction, and the" +
+        " caller's lane is left as it was")]
     public async Task Ops_lane_without_transaction()
     {
         var rig = Rig.Of();

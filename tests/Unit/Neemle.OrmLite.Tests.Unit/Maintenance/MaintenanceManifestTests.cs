@@ -12,7 +12,8 @@ public sealed class MaintenanceManifestTests
         { Capability.Checkpoint, Support.Native, Support.None },
     };
 
-    [Theory(DisplayName = "SQLite and PostgreSQL declare each maintenance capability at its level, in code and in their manifest")]
+    [Theory(DisplayName = "SQLite and PostgreSQL declare each maintenance capability at its level, in code and in" +
+        " their manifest")]
     [MemberData(nameof(Levels))]
     public void Declared(Capability capability, Support sqlite, Support postgres)
     {
@@ -27,22 +28,12 @@ public sealed class MaintenanceManifestTests
     {
         foreach (var lines in new[] { Manifest("Sqlite", "sqlite"), Manifest("Postgres", "postgres") })
             Assert.DoesNotContain(lines, l => l.StartsWith("WalCheckpoint=", StringComparison.Ordinal)
-                || l.StartsWith("VacuumFull=", StringComparison.Ordinal) || l.StartsWith("VacuumTable=", StringComparison.Ordinal)
+                || l.StartsWith("VacuumFull=", StringComparison.Ordinal) || l.StartsWith("VacuumTable=",
+                    StringComparison.Ordinal)
                 || l.StartsWith("ReindexConcurrently=", StringComparison.Ordinal));
     }
 
     private static string[] Manifest(string folder, string provider) =>
-        File.ReadAllLines(Path.Combine(Repository.Root, "src", folder, "assets", "ormlite.capabilities." + provider + ".txt"));
-}
-
-internal static class Repository
-{
-    internal static string Root { get; } = Locate();
-
-    private static string Locate()
-    {
-        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
-            if (File.Exists(Path.Combine(d.FullName, "Neemle.OrmLite.slnx"))) return d.FullName;
-        throw new DirectoryNotFoundException("Neemle.OrmLite.slnx not found above " + AppContext.BaseDirectory);
-    }
+        File.ReadAllLines(Path.Combine(Repository.Root, "src", folder, "assets",
+            "ormlite.capabilities." + provider + ".txt"));
 }

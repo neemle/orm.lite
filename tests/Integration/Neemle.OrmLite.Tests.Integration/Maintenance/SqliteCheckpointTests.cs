@@ -6,7 +6,8 @@ namespace Neemle.OrmLite.Tests.Integration.Maintenance;
 // AC-137-02/03/09 on a real SQLite file.
 public sealed class SqliteCheckpointTests
 {
-    [Fact(DisplayName = "a WAL file with committed writes checkpoints Completed, leaves a 0-byte -wal file, and a fresh connection reads every row")]
+    [Fact(DisplayName = "a WAL file with committed writes checkpoints Completed, leaves a 0-byte -wal file, and a" +
+        " fresh connection reads every row")]
     public async Task Completed_and_truncated()
     {
         await using var db = await SqliteDatabase.WalAsync();
@@ -24,7 +25,8 @@ public sealed class SqliteCheckpointTests
         Assert.Equal("PRAGMA wal_checkpoint(TRUNCATE)", statement.Text);
     }
 
-    [Fact(DisplayName = "while another connection holds a read snapshot the checkpoint answers Busy; once the reader ends it is Completed")]
+    [Fact(DisplayName = "while another connection holds a read snapshot the checkpoint answers Busy; once the" +
+        " reader ends it is Completed")]
     public async Task Busy_then_completed()
     {
         await using var db = await SqliteDatabase.WalAsync(busyTimeoutSeconds: 1);
@@ -77,14 +79,16 @@ public sealed class SqliteCheckpointTests
         { "SELECT 0, 0, 0; SELECT 1", "expected one result set, got more." },
     };
 
-    [Theory(DisplayName = "an answer of the real engine that the SQLite provider does not recognise throws MaintenanceUnexpectedResponseException, and everything is released")]
+    [Theory(DisplayName = "an answer of the real engine that the SQLite provider does not recognise throws" +
+        " MaintenanceUnexpectedResponseException, and everything is released")]
     [MemberData(nameof(Unrecognised))]
     public async Task Unexpected_answer(string text, string detail)
     {
         await using var db = await SqliteDatabase.WalAsync();
         var (maintenance, _) = db.With(new RenderedBy(text));
 
-        var thrown = await Assert.ThrowsAsync<MaintenanceUnexpectedResponseException>(() => maintenance.CheckpointAsync());
+        var thrown = await Assert.ThrowsAsync<MaintenanceUnexpectedResponseException>(() =>
+            maintenance.CheckpointAsync());
 
         Assert.Equal(MaintenanceOperation.Checkpoint, thrown.Operation);
         Assert.EndsWith(detail, thrown.Message, StringComparison.Ordinal);

@@ -26,7 +26,8 @@ public sealed class MaintenanceContractTests
         Assert.Contains("Checkpoint", capabilities);
     }
 
-    [Fact(DisplayName = "ThrowIfNotComplete passes a complete result and throws MaintenanceIncompleteException carrying the result otherwise")]
+    [Fact(DisplayName = "ThrowIfNotComplete passes a complete result and throws MaintenanceIncompleteException" +
+        " carrying the result otherwise")]
     public void Throw_if_not_complete()
     {
         new CheckpointResult(MaintenanceStatus.Completed).ThrowIfNotComplete();
@@ -42,10 +43,12 @@ public sealed class MaintenanceContractTests
     [Fact(DisplayName = "MaintenanceUnexpectedResponseException names the operation and the detail")]
     public void Unexpected_message()
     {
-        var thrown = new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint, "expected one row, got none.");
+        var thrown = new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint,
+            "expected one row, got none.");
 
         Assert.Equal(MaintenanceOperation.Checkpoint, thrown.Operation);
-        Assert.Equal("maintenance operation Checkpoint got an answer the provider does not recognise: expected one row, got none.", thrown.Message);
+        Assert.Equal("maintenance operation Checkpoint got an answer the provider does not recognise: expected one" +
+            " row, got none.", thrown.Message);
     }
 
     [Fact(DisplayName = "the port's defaults throw NotSupportedException naming the member")]
@@ -54,15 +57,18 @@ public sealed class MaintenanceContractTests
         IMaintenanceProvider port = new BarePort();
         using var reader = new DataTableReader(new DataTable());
 
-        Assert.Contains("RenderCheckpoint", Assert.Throws<NotSupportedException>(() => port.RenderCheckpoint()).Message, StringComparison.Ordinal);
+        Assert.Contains("RenderCheckpoint", Assert.Throws<NotSupportedException>(() => port.RenderCheckpoint()).Message,
+            StringComparison.Ordinal);
         Assert.Contains("ReadCheckpointAsync",
-            (await Assert.ThrowsAsync<NotSupportedException>(() => port.ReadCheckpointAsync(reader, default).AsTask())).Message, StringComparison.Ordinal);
+            (await Assert.ThrowsAsync<NotSupportedException>(() => port.ReadCheckpointAsync(reader, default).AsTask()))
+                .Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "the checkpoint request carries only a timeout")]
     public void Request_shapes()
     {
-        static string[] Props(Type t) => [.. t.GetProperties().Select(p => p.Name).Where(n => n != "EqualityContract").Order()];
+        static string[] Props(Type t) => [.. t.GetProperties().Select(p => p.Name).Where(n => n != "EqualityContract")
+            .Order()];
 
         Assert.Equal(["Timeout"], Props(typeof(CheckpointRequest)));
     }

@@ -6,6 +6,7 @@ public enum MaintenanceStatus
     /// <summary>The command did all of its work.</summary>
     Completed = 1,
 
-    /// <summary>The command itself answered that it could not finish (a SQLite checkpoint a reader still needs).</summary>
+    /// <summary>The command itself answered that it could not finish (a SQLite checkpoint a reader still
+    /// needs).</summary>
     Busy,
 }

@@ -6,7 +6,8 @@ namespace Neemle.OrmLite.Tests.Unit.Maintenance;
 // D15.2 step 5: one diagnosed event per command, kind Maintenance with the operation tag, and no connection text.
 public sealed class MaintenanceDiagnosticsTests
 {
-    [Fact(DisplayName = "each call reports exactly one Maintenance event naming its operation, with the provider's text and no connection-string text")]
+    [Fact(DisplayName = "each call reports exactly one Maintenance event naming its operation, with the provider's" +
+        " text and no connection-string text")]
     public async Task One_event()
     {
         var rig = Rig.Of();
@@ -44,7 +45,8 @@ public sealed class MaintenanceDiagnosticsTests
         using var listener = new ActivityListener
         {
             ShouldListenTo = source => source.Name == "Neemle.OrmLite",
-            Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            Sample = static (ref ActivityCreationOptions<ActivityContext> _) =>
+                ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activity => tags.Add(activity.GetTagItem("orm.operation")),
         };
         ActivitySource.AddActivityListener(listener);
@@ -65,6 +67,7 @@ public sealed class MaintenanceDiagnosticsTests
         var result = await maintenance.CheckpointAsync();
 
         Assert.Equal(MaintenanceStatus.Completed, result.Status);
-        Assert.Equal(["gate", "open:plain", "execute:checkpoint", "read", "close", "dispose-connection", "gate-release"], journal.Entries);
+        Assert.Equal(["gate", "open:plain", "execute:checkpoint", "read", "close", "dispose-connection",
+            "gate-release"], journal.Entries);
     }
 }

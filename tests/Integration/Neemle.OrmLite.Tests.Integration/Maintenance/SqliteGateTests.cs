@@ -6,7 +6,8 @@ namespace Neemle.OrmLite.Tests.Integration.Maintenance;
 // AC-137-06/07/08: the gate as an ordinary write takes it, cancellation, and refusals on a real SQLite file.
 public sealed class SqliteGateTests
 {
-    [Fact(DisplayName = "a writing operation waits for a unit of work holding the writer gate, as an ordinary write does, and then completes")]
+    [Fact(DisplayName = "a writing operation waits for a unit of work holding the writer gate, as an ordinary write" +
+        " does, and then completes")]
     public async Task Waits_for_a_unit_of_work()
     {
         await using var db = await SqliteDatabase.WalAsync(busyTimeoutSeconds: 10);
@@ -23,14 +24,16 @@ public sealed class SqliteGateTests
         Assert.NotEmpty(db.Sink.Maintenance);
     }
 
-    [Fact(DisplayName = "when the gate stays taken past the busy timeout the call throws what an ordinary write throws")]
+    [Fact(DisplayName = "when the gate stays taken past the busy timeout the call throws what an ordinary write" +
+        " throws")]
     public async Task Gate_timeout_is_the_ordinary_exception()
     {
         await using var db = await SqliteDatabase.WalAsync(busyTimeoutSeconds: 1);
         var (run, release) = await Wait.HoldGateAsync(db.Context);
 
         var maintenance = await Assert.ThrowsAsync<SqliteException>(() => db.Maintenance.CheckpointAsync());
-        var ordinary = await Assert.ThrowsAsync<SqliteException>(async () => { await using var unit = await UnitOfWork.BeginAsync(db.Context); });
+        var ordinary = await Assert.ThrowsAsync<SqliteException>(async () => { await using var unit =
+            await UnitOfWork.BeginAsync(db.Context); });
         release.SetResult();
         await run;
 
@@ -75,7 +78,8 @@ public sealed class SqliteGateTests
         Assert.Equal(0, source.Opens);
     }
 
-    [Fact(DisplayName = "a port that renders but cannot read the answer fails with NotSupportedException after the command ran")]
+    [Fact(DisplayName = "a port that renders but cannot read the answer fails with NotSupportedException after the" +
+        " command ran")]
     public async Task Render_only_port()
     {
         await using var db = await SqliteDatabase.WalAsync();
@@ -95,7 +99,8 @@ public sealed class SqliteGateTests
 
         public ISerializer CreateSerializer() => Neemle.OrmLite.Sqlite.SqliteProvider.Instance.CreateSerializer();
 
-        public string RenderCheckpoint() => ((IMaintenanceProvider)Neemle.OrmLite.Sqlite.SqliteProvider.Instance).RenderCheckpoint();
+        public string RenderCheckpoint() => ((IMaintenanceProvider)Neemle.OrmLite.Sqlite.SqliteProvider.Instance)
+            .RenderCheckpoint();
 
     }
 }

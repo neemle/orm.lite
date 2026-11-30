@@ -14,8 +14,8 @@ public interface IMaintenanceProvider
     string RenderCheckpoint() => throw Unsupported(nameof(RenderCheckpoint));
 
     /// <summary>
-    /// The status the checkpoint answered; throws <see cref="MaintenanceUnexpectedResponseException"/> for an answer the
-    /// provider does not recognise.
+    /// The status the checkpoint answered; throws <see cref="MaintenanceUnexpectedResponseException"/> for an answer
+    /// the provider does not recognise.
     /// </summary>
     ValueTask<MaintenanceStatus> ReadCheckpointAsync(DbDataReader reader, CancellationToken ct) =>
         throw Unsupported(nameof(ReadCheckpointAsync));

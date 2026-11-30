@@ -18,7 +18,8 @@ public sealed class MaintenanceDocsTests
 
     [Fact(DisplayName = "the docs index links the maintenance page")]
     public void Linked() =>
-        Assert.Contains("(maintenance.md)", File.ReadAllText(Path.Combine(Repository.Root, "docs", "README.md")), StringComparison.Ordinal);
+        Assert.Contains("(maintenance.md)", File.ReadAllText(Path.Combine(Repository.Root, "docs", "README.md")),
+            StringComparison.Ordinal);
 
     [Theory(DisplayName = "each operation has a section with its method and an example")]
     [InlineData("Checkpoint", "CheckpointAsync")]
@@ -30,13 +31,15 @@ public sealed class MaintenanceDocsTests
         Assert.Contains("```csharp", section, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "the page states the outcomes: Completed and Busy, errors as they are, the unexpected-answer exception, ThrowIfNotComplete and the refusals")]
+    [Fact(DisplayName = "the page states the outcomes: Completed and Busy, errors as they are, the" +
+        " unexpected-answer exception, ThrowIfNotComplete and the refusals")]
     public void Outcomes()
     {
         var page = Page;
         foreach (var fact in new[]
         {
-            "MaintenanceStatus.Busy", "MaintenanceUnexpectedResponseException", "ThrowIfNotComplete", "CapabilityNotSupportedException",
+            "MaintenanceStatus.Busy", "MaintenanceUnexpectedResponseException", "ThrowIfNotComplete",
+                "CapabilityNotSupportedException",
             "CommandTimeout", "propagate",
         })
             Assert.Contains(fact, page, StringComparison.Ordinal);
@@ -48,7 +51,8 @@ public sealed class MaintenanceDocsTests
         var page = Page;
         foreach (var gone in new[]
         {
-            "WalCheckpointMode", "VacuumMode", "AnalyzeScope", "ReindexScope", "ReindexMode", "IntegrityCheckMode", "CheckpointWalAsync",
+            "WalCheckpointMode", "VacuumMode", "AnalyzeScope", "ReindexScope", "ReindexMode", "IntegrityCheckMode",
+                "CheckpointWalAsync",
             "lock_timeout", "budget", "NotRun", "NotWal", "Partial", "VacuumFull", "CONCURRENTLY",
         })
             Assert.DoesNotContain(gone, page, StringComparison.Ordinal);

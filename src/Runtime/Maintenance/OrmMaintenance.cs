@@ -19,19 +19,22 @@ public sealed partial class OrmMaintenance
     private static void ValidateTimeout(TimeSpan? timeout)
     {
         if (timeout is { } given && given <= TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException("Timeout", given, "a maintenance timeout must be positive; leave it null for the driver's default.");
+            throw new ArgumentOutOfRangeException("Timeout", given,
+                "a maintenance timeout must be positive; leave it null for the driver's default.");
     }
 
     // The request's timeout as the driver's CommandTimeout: whole seconds, rounded up exactly in ticks, at most
     // int.MaxValue.
     private static int? CommandTimeoutSeconds(TimeSpan? timeout) =>
         timeout is { Ticks: var ticks }
-            ? (int)Math.Min(int.MaxValue, ticks / TimeSpan.TicksPerSecond + (ticks % TimeSpan.TicksPerSecond == 0 ? 0 : 1))
+            ? (int)Math.Min(int.MaxValue,
+                ticks / TimeSpan.TicksPerSecond + (ticks % TimeSpan.TicksPerSecond == 0 ? 0 : 1))
             : null;
 
     private IMaintenanceProvider Require(Capability capability, string method)
     {
-        if (_context.Provider is not IMaintenanceProvider port || _context.Provider.Capabilities.Of(capability) == Support.None)
+        if (_context.Provider is not IMaintenanceProvider port
+            || _context.Provider.Capabilities.Of(capability) == Support.None)
             throw new CapabilityNotSupportedException(_context.Provider.Id, method, capability);
         return port;
     }
