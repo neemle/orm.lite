@@ -43,3 +43,8 @@ Neemle.OrmLite.Tests.Integration.Mapping.AcceptedShapeRoundTripTests	constructor
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.ExternalMappingRefusalBuildTests	an [ExternalMapping] refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.EmbeddedRefusalBuildTests	an [Embedded] refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.EntityShapeRefusalBuildTests	an entity-shape refusal M2 changed fails a real consumer build of the packed generator (TL ruling f6938f06)
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteCheckpointTests	checkpoint on real SQLite files
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteGateTests	the writer gate, cancellation and refusals on a real SQLite file
+Neemle.OrmLite.Tests.Integration.Maintenance.PostgresMaintenanceTests	server only, skipped by the PostgresFact attribute
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteContractTests	validation, results and diagnostics on a real SQLite file
+Neemle.OrmLite.Tests.Integration.Maintenance.CheckpointCallerBlockingTests	section 803 FULL round 1 P2 reviewer test, admitted: a busy checkpoint returns its task before waiting (ORML-137)

@@ -28,6 +28,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <PackageReference Include="Xunit.SkippableFact" Version="1.5.23" />
     <PackageReference Include="coverlet.collector" Version="6.0.2" />
+    <!-- The drivers the maintenance tests (Maintenance) open directly, at the versions the providers use. -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.13" />
     <PackageReference Include="Npgsql" Version="10.0.3" />
     <!-- The driver that runs the generator over fixture sources in this process (Mapping), whose output then runs on
