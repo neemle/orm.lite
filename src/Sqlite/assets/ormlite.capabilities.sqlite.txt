@@ -25,3 +25,4 @@ Vacuum=Native
 Analyze=Native
 Reindex=Native
 IntegrityCheck=Native
+TransactionIsolation=Native

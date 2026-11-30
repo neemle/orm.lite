@@ -50,6 +50,7 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `Analyze` | `Maintenance.AnalyzeAsync` of the database or one table ([maintenance](maintenance.md#analyze)) | Native | Native |
 | `Reindex` | `Maintenance.ReindexAsync` of the database, a table or an index ([maintenance](maintenance.md#reindex)) | Native | Native |
 | `IntegrityCheck` | `Maintenance.CheckIntegrityAsync` ([maintenance](maintenance.md#integrity-check)) | None, refused by name (use `amcheck`) | Native |
+| `TransactionIsolation` | `UnitOfWork.BeginAsync(context, level)`; the levels each engine runs as themselves | Native (ReadCommitted, RepeatableRead, Serializable) | Native (Serializable) |
 
 ### Grouped query behavior
 

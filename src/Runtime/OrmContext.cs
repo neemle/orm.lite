@@ -11,6 +11,7 @@ namespace Neemle.OrmLite;
     public sealed class OrmContext : IAsyncDisposable
     {
         private readonly IReadOnlyList<IAsyncDisposable> _owned;
+        private readonly OrmContext? _reads;
 
         internal PolicyLifetime PolicyLifetime { get; } = new();
 
@@ -23,11 +24,13 @@ namespace Neemle.OrmLite;
         {
         }
 
-        internal OrmContext(DbDataSource dataSource, ISqlProvider provider, IReadOnlyList<IAsyncDisposable> owned)
+        internal OrmContext(DbDataSource dataSource, ISqlProvider provider, IReadOnlyList<IAsyncDisposable> owned,
+            DbDataSource? replica = null)
         {
             DataSource = dataSource;
             Provider = provider ?? throw new ArgumentNullException(nameof(provider));
             _owned = owned;
+            if (replica is not null) _reads = new OrmContext(replica, provider, [], null) { ReadsOnly = true };
         }
 
         private OrmMaintenance? _maintenance;
@@ -35,10 +38,36 @@ namespace Neemle.OrmLite;
         /// <summary>
         /// Explicit, database-neutral maintenance (checkpoint, VACUUM, ANALYZE, REINDEX, integrity check) of this
         /// context's database.
-        /// One instance per context, created on first use.
+        /// One instance per context, created on first use. The context ForReads() returns refuses it: maintenance
+        /// needs the primary database.
         /// </summary>
-        public OrmMaintenance Maintenance => LazyInitializer.EnsureInitialized(ref _maintenance, () =>
-            new OrmMaintenance(this));
+        public OrmMaintenance Maintenance
+        {
+            get
+            {
+                RequirePrimary(nameof(Maintenance));
+                return LazyInitializer.EnsureInitialized(ref _maintenance, () => new OrmMaintenance(this));
+            }
+        }
+
+        // True for the context ForReads() returns: its data source is the read replica, and it refuses every write,
+        // DDL, migration, row lock and unit of work before any connection opens.
+        internal bool ReadsOnly { get; private init; }
+
+        // A context over the configured read replica, for plain queries that may read slightly stale data. This
+        // context stays the primary: writes, locks, units of work and reads that must see a write go through it.
+        public OrmContext ForReads() => ReadsOnly ? this : _reads ?? throw new InvalidOperationException(
+            "ForReads() needs a read replica: set OrmLite:ReplicaConnectionString or OrmLiteOptions.ReplicaDataSource "
+            + "before OrmLite.OpenAsync.");
+
+        internal void RequirePrimary(string operation)
+        {
+            if (ReadsOnly) throw ReplicaRefusal(operation);
+        }
+
+        internal static InvalidOperationException ReplicaRefusal(string operation) => new(
+            operation + " needs the primary database, and a context from ForReads() runs plain reads on the replica "
+            + "only. Use the context ForReads() was called on.");
 
         public const int PingTimeoutSeconds = 2;
 
@@ -57,16 +86,23 @@ namespace Neemle.OrmLite;
             }
         }
 
-        public Task MigrateAsync(CancellationToken ct = default) =>
-            MigrationRunner.RunAsync(DataSource, Provider, OrmMigrationRegistry.Collect(), ct);
+        public Task MigrateAsync(CancellationToken ct = default)
+        {
+            RequirePrimary(nameof(MigrateAsync));
+            return MigrationRunner.RunAsync(DataSource, Provider, OrmMigrationRegistry.Collect(), ct);
+        }
 
-        public Task MigrateAsync(IEnumerable<MigrationContribution> contributions, CancellationToken ct = default) =>
-            MigrationRunner.RunAsync(DataSource, Provider, contributions, ct);
+        public Task MigrateAsync(IEnumerable<MigrationContribution> contributions, CancellationToken ct = default)
+        {
+            RequirePrimary(nameof(MigrateAsync));
+            return MigrationRunner.RunAsync(DataSource, Provider, contributions, ct);
+        }
 
         public async ValueTask DisposeAsync()
         {
             var cleanup = new PolicyCleanupSteps();
             await cleanup.RunAsync(PolicyLifetime.CloseAsync);
+            if (_reads is not null) await cleanup.RunAsync(() => _reads.DisposeAsync().AsTask());
             foreach (var owned in _owned) await cleanup.RunAsync(() => owned.DisposeAsync().AsTask());
             cleanup.ThrowIfFailed();
         }

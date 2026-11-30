@@ -25,4 +25,5 @@ Vacuum=Native
 Analyze=Native
 Reindex=Native
 IntegrityCheck=None
+TransactionIsolation=Native
 MaxIdentifierBytes=63

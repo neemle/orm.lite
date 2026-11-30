@@ -28,6 +28,17 @@ public sealed class PostgresProviderFactory : IProviderFactory
         await PostgresServerVersion.RequireAsync(connection, ct);
     }
 
+    // The replica of OrmContext.ForReads(): the caller's data source as it is, or one opened from the replica connection
+    // string (with the Pooling option, as the primary). Nothing connects here; an unavailable replica fails the read.
+    public DbDataSource? CreateReplicaDataSource(OrmLiteOptions options)
+    {
+        if (options.ReplicaDataSource is { } given) return given;
+        if (string.IsNullOrWhiteSpace(options.ReplicaConnectionString)) return null;
+        var builder = new NpgsqlConnectionStringBuilder(options.ReplicaConnectionString);
+        if (options.Pooling is { } pooling) builder.Pooling = pooling;
+        return NpgsqlDataSource.Create(builder.ConnectionString);
+    }
+
     internal static string ConnectionStringOf(OrmLiteOptions options)
     {
         Refuse(options.Path, nameof(options.Path));

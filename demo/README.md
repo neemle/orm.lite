@@ -50,6 +50,36 @@ related writes. Invoke it with `graph-save sqlite` or `graph-save postgres`; it 
 The opt-in maintenance chapter demonstrates [checkpoint](#checkpoint-a-scratch-database) and
 [VACUUM](#vacuum-a-scratch-database) on both providers.
 
+The [connections chapter](#try-transaction-isolation-and-replica-reads) uses the same project and ledger model
+to demonstrate explicit isolation and replica routing.
+
+## Try transaction isolation and replica reads
+
+The [connections case](ConnectionDemo.cs) uses the [ledger account model](Ledger.cs) and the same
+[entry point](Program.cs) as the numbered demo. It reads a row inside a real Serializable transaction and
+checks that both providers refuse Snapshot isolation. The numbered run also checks isolation.
+
+The PostgreSQL case opens two throwaway databases on the configured server, gives the same account key a
+different value in each, and checks that `ForReads()` sees the replica value and refuses a unit of work.
+The SQLite case checks the replica configuration refusal and then reads the account on its regular connection.
+Exit zero and `connections chapter ok; scratch removed` require all checks and scratch cleanup to succeed.
+
+From the repository root, [build the local packages](#run-it) and use these commands. Start the throwaway
+PostgreSQL server using the [PostgreSQL setup above](#the-same-demo-on-postgresql) before running its case.
+
+```sh
+dotnet run --project demo -c Release -p:DemoTfm=net10.0 -- connections sqlite
+export ORMLITE_GRAPH_POSTGRES='Host=localhost;Port=55432;Username=postgres;Database=postgres'
+dotnet run --project demo -c Release -p:DemoTfm=net10.0 -- connections postgres
+
+dotnet publish demo -c Release -p:DemoTfm=net10.0 -r linux-arm64 -p:PublishAot=true -o artifacts/connections
+./artifacts/connections/OrmLiteDemo connections sqlite
+./artifacts/connections/OrmLiteDemo connections postgres
+```
+
+For .NET 11, use its SDK and set `DemoTfm=net11.0` in both commands. Choose the NativeAOT runtime identifier
+that matches the machine running the binary.
+
 ### Order of reading
 
 1. **`Program.cs`**: the whole program in one screen, and the roadmap of chapters in its header comment. Read it first.

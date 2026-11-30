@@ -31,6 +31,7 @@ public enum Capability
     Analyze,
     Reindex,
     IntegrityCheck,
+    TransactionIsolation,
 }
 
 public enum Support

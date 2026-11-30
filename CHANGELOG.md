@@ -162,6 +162,31 @@ are listed here. The three packages always carry one version.
   operator, keyword, literal, directive or comment, or one that moved, still fails and a formatting change passes. Regenerating keeps a
   golden that is still the same code. Every other corpus entry (SQL, diagnostics, dumps) is still compared as text.
 
+### Added
+
+- `UnitOfWork.BeginAsync(context, IsolationLevel level)` begins the unit of work with the chosen isolation level, which
+  the driver receives as it is. Choosing a level is the capability `TransactionIsolation`, and
+  `ISqlProvider.IsolationLevels` lists the levels the engine runs as themselves; any other level is refused with
+  `CapabilityNotSupportedException` before any connection opens, and `Unspecified`, `Chaos` or an undefined value with
+  `ArgumentOutOfRangeException`. PostgreSQL runs ReadCommitted, RepeatableRead and Serializable;
+  SQLite runs Serializable. `BeginAsync(context)` is unchanged (ORML-129).
+- `OrmContext.ForReads()` returns a context over a read replica for plain queries, configured with
+  `OrmLite:ReplicaConnectionString` or `OrmLiteOptions.ReplicaDataSource` (PostgreSQL; the context owns a replica it
+  opened from the connection string, and the caller keeps owning a data source it gave). Writes, DDL and migrations,
+  `ForUpdate`/`ForNoKeyUpdate`, units of work, graph saves, orphan replacements, the generated entity writes,
+  `Maintenance` and an advisory session lock on its data source through that context are refused
+  before any connection opens, and a refused generated delete runs no `BeforeDelete` hook; the normal context is
+  unchanged and is the read-after-write path. An unavailable replica fails the read with the driver's error (no
+  fallback, no retry). On SQLite, or any provider that does not route reads, a configured replica is refused at
+  `OrmLite.OpenAsync` (ORML-131).
+
+### Fixed
+
+- SQLite: the connection that switches a new file database to WAL when `OrmLite.OpenAsync` initializes the provider
+  is opened outside the connection pool, so it no longer stays behind in the pool and makes the first
+  `PRAGMA wal_checkpoint(TRUNCATE)` report busy while another connection holds the log. Ordinary leases keep the pool
+  settings of the connection string (ORML-154).
+
 ## 0.1.0
 
 The first public release. The API, the emitted code shape, the runtime type names and the namespaces may change in any

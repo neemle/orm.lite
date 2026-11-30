@@ -16,6 +16,7 @@
 | `ApplicationName` | PostgreSQL | The name the server shows for the connections (`application_name`). SQLite refuses it. |
 | `CommandTimeoutSeconds` | Both | How long a statement may run (PostgreSQL), or how long SQLite waits on a busy database. |
 | `BusyTimeoutSeconds` | SQLite | How long to wait for a busy database. Default: 30 seconds. |
+| `ReplicaConnectionString` | PostgreSQL | A read replica for `context.ForReads()`. In code, `ReplicaDataSource` takes a data source you keep owning instead. SQLite refuses both. |
 | `Diagnostics` | Both | [Statement and transaction reporting](diagnostics.md). |
 
 ## Settings sources

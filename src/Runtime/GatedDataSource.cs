@@ -26,6 +26,10 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
 
     public ISqlProvider Provider => _provider;
 
+    // Set on the data source of a ForReads() context (the read replica): the migration runner refuses it before any
+    // connection opens.
+    internal bool ReadsOnly { get; init; }
+
     public override string ConnectionString => _background.ConnectionString;
 
     private static DbDataSource Checked(ISqlProvider? provider, DbDataSource? source, string name)
