@@ -98,6 +98,11 @@ are listed here. The three packages always carry one version.
   `JOIN "leaves"`) is no longer refused as ambiguous: PostgreSQL 42702, SQLite "ambiguous column name". The subquery and
   the common table expression overloads are both covered; a query that is not a view definition renders as before
   (ORML-179).
+- A query whose ordering was replaced no longer keeps the tables the replaced order terms read, so `AsCte(name)` and the
+  other checks that refuse a name hiding a table the statement reads no longer refuse `OrderByPredicate(b =>
+  Db.Exists<Leaf>(...)).OrderBy(...).AsCte("leaves")` (the rendered statement does not read `leaves`). A read is counted
+  once per clause: a table another clause still reads, and the reads of terms added with `ThenBy`, stay refused
+  (ORML-301).
 
 ### Tests
 

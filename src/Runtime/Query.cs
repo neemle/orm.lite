@@ -52,7 +52,7 @@ namespace Neemle.OrmLite;
             // A query over a named read reads no table of that name; Over names it instead.
             if (cte is null) _state.Footprint.Read(_table);
             _exec = new StatementExecutor(db.DataSource, _state);
-            _select = new SelectClauses(_table);
+            _select = new SelectClauses(_table, _state.Footprint);
             _translator = new PredicateTranslator(_state);
             _setClauses = new SetClauses(_state.Quote, column => RowResolver.RefuseGeneratedKey<T>([column], "column"));
             _set = new SetTerms(_state, _translator, _setClauses, OrmMeta.ReadDescriptor(typeof(T)));
@@ -293,10 +293,10 @@ namespace Neemle.OrmLite;
         }
 
         public Query<T> OrderByPredicate(Expression<Func<T, bool>> selector)
-        { _select.ReplaceOrder(PlainOrder.Of(PredicateTerm(selector), false)); return this; }
+        { _select.ReplaceOrder(() => PlainOrder.Of(PredicateTerm(selector), false)); return this; }
 
         public Query<T> ThenByPredicate(Expression<Func<T, bool>> selector)
-        { _select.AddOrder(PlainOrder.Of(PredicateTerm(selector), false)); return this; }
+        { _select.AddOrder(() => PlainOrder.Of(PredicateTerm(selector), false)); return this; }
 
         [RequiresCapability(Capability.JsonDocument)]
         public Query<T> OrderByMovedFieldNumberOrEpochMillis(
@@ -322,7 +322,7 @@ namespace Neemle.OrmLite;
             Expression<Func<TOther, object?>> column,
             JsonKeyOrdering ordering)
         {
-            _select.ReplaceOrder(_json.KeyOfTerm(typeof(TOther), correlation, column, ordering));
+            _select.ReplaceOrder(() => _json.KeyOfTerm(typeof(TOther), correlation, column, ordering));
             return this;
         }
 
@@ -331,7 +331,7 @@ namespace Neemle.OrmLite;
             Expression<Func<T, TOther, bool>> correlation,
             Expression<Func<TOther, object?>> column,
             JsonKeyOrdering ordering)
-        { _select.AddOrder(_json.KeyOfTerm(typeof(TOther), correlation, column, ordering)); return this; }
+        { _select.AddOrder(() => _json.KeyOfTerm(typeof(TOther), correlation, column, ordering)); return this; }
 
         private Node PredicateTerm(Expression<Func<T, bool>> selector) =>
             new Group(_translator.Predicate(selector.Parameters[0], selector.Body));

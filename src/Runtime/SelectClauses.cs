@@ -8,14 +8,17 @@ namespace Neemle.OrmLite;
     internal sealed class SelectClauses
     {
         private readonly string _table;
+        private readonly TableFootprint _footprint;
         private readonly List<Node> _orders = new List<Node>();
+        private readonly List<string> _orderReads = new List<string>();
         private bool _rowLock;
         private bool _rowLockKeyPreserving;
         private LockWait _lockWait;
 
-        internal SelectClauses(string table)
+        internal SelectClauses(string table, TableFootprint? footprint = null)
         {
             _table = table;
+            _footprint = footprint ?? new TableFootprint();
         }
 
         private int? _limit;
@@ -34,11 +37,36 @@ namespace Neemle.OrmLite;
 
         internal void ReplaceOrder(Node term)
         {
+            ReleaseOrderReads();
             _orders.Clear();
             _orders.Add(term);
         }
 
+        // The term is built here, so the tables it reads belong to the ordering and leave with it. It is built first: a
+        // term that fails leaves the earlier ordering and its reads as they were, and one that reads a table the old
+        // ordering read counts it twice before the old read is given back.
+        internal void ReplaceOrder(Func<Node> term)
+        {
+            var built = _footprint.Recording(term, out var reads);
+            ReleaseOrderReads();
+            _orders.Clear();
+            _orders.Add(built);
+            _orderReads.AddRange(reads);
+        }
+
         internal void AddOrder(Node term) => _orders.Add(term);
+
+        internal void AddOrder(Func<Node> term)
+        {
+            _orders.Add(_footprint.Recording(term, out var reads));
+            _orderReads.AddRange(reads);
+        }
+
+        private void ReleaseOrderReads()
+        {
+            _footprint.Release(_orderReads);
+            _orderReads.Clear();
+        }
 
         internal CommonTableClauses Tables { get; } = new();
 
