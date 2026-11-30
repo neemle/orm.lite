@@ -188,8 +188,6 @@ public sealed class ReplicaReadTests
                 [new Row<UnitRow>().With(r => r.Id, Guid.NewGuid()).With(r => r.Name, "m")]),
             () => Task.FromResult(Q().ForUpdate()),
             () => Task.FromResult(Q().ForNoKeyUpdate()),
-            () => Task.FromResult(Q().ForUpdate(LockWait.NoWait)),
-            () => Task.FromResult(Q().ForNoKeyUpdate(LockWait.SkipLocked)),
             () => GraphSave.SaveAsync<UnitRow>(reads, null!),
             () => OrphanCollections.BeginAsync<UnitRow, UnitRow, Guid, Guid>(reads, null!, Guid.Empty, null!),
             () => SchemaDiffFixtureRunner.RunAsync(reads, null!),
@@ -202,6 +200,25 @@ public sealed class ReplicaReadTests
         {
             var refusal = await Assert.ThrowsAsync<InvalidOperationException>(refused);
             Assert.Contains("ForReads()", refusal.Message, StringComparison.Ordinal);
+        }
+        Assert.Equal(0, replica.Log.Opens);
+        Assert.Empty(replica.Log.Commands);
+    }
+
+    [Fact(DisplayName = "the row-lock overloads that take a LockWait are refused through ForReads() before any connection opens")]
+    public async Task Lock_wait_row_locks_are_refused_before_io()
+    {
+        var replica = new DriverSource("Host=replica");
+        await using var context = await OpenAsync(replica);
+        var reads = context.ForReads();
+        Query<UnitRow> Q() => new Query<UnitRow>(reads, UnitRow.Map).Where(r => r.Name == "a");
+
+        foreach (var wait in new[] { LockWait.Wait, LockWait.NoWait, LockWait.SkipLocked })
+        {
+            var forUpdate = Assert.Throws<InvalidOperationException>(() => Q().ForUpdate(wait));
+            Assert.Contains("ForReads()", forUpdate.Message, StringComparison.Ordinal);
+            var forNoKeyUpdate = Assert.Throws<InvalidOperationException>(() => Q().ForNoKeyUpdate(wait));
+            Assert.Contains("ForReads()", forNoKeyUpdate.Message, StringComparison.Ordinal);
         }
         Assert.Equal(0, replica.Log.Opens);
         Assert.Empty(replica.Log.Commands);

@@ -186,8 +186,6 @@ public sealed class PostgresReplicaReadTests
             () => new Query<ReplicaItem>(reads, ReplicaItem.Map).InsertManyAsync([row]),
             () => Task.FromResult(Q().ForUpdate()),
             () => Task.FromResult(Q().ForNoKeyUpdate()),
-            () => Task.FromResult(Q().ForUpdate(LockWait.NoWait)),
-            () => Task.FromResult(Q().ForNoKeyUpdate(LockWait.SkipLocked)),
             () => GraphSave.SaveAsync<ReplicaItem>(reads, null!),
             () => OrphanCollections.BeginAsync<ReplicaItem, ReplicaItem, Guid, Guid>(reads, null!, Guid.Empty, null!),
             () => SchemaDiffFixtureRunner.RunAsync(reads, null!),
@@ -218,6 +216,31 @@ public sealed class PostgresReplicaReadTests
         var unregistered = await Assert.ThrowsAsync<InvalidOperationException>(() => context.MigrateAsync());
         Assert.DoesNotContain("ForReads()", unregistered.Message, StringComparison.Ordinal);
         await context.MigrateAsync([]);
+    }
+
+    [SkippableFact(DisplayName = "the row-lock overloads that take a LockWait are refused through ForReads() before any connection opens")]
+    public async Task Lock_wait_row_locks_are_refused()
+    {
+        await using var server = PostgresServer.Require();
+        var (primary, replica) = await TwoDatabasesAsync(server);
+        ReplicaItem.Register();
+        PostgresProviderFactory.Register();
+        await using var counting = new OpenCountingSource(NpgsqlDataSource.Create(replica));
+        await using var context = await OrmLite.OpenAsync(new OrmLiteOptions
+        {
+            Provider = "postgres", ConnectionString = primary, ReplicaDataSource = counting,
+        });
+        var reads = context.ForReads();
+        Query<ReplicaItem> Q() => new Query<ReplicaItem>(reads, ReplicaItem.Map).Where(i => i.Name == "on replica");
+
+        foreach (var wait in new[] { LockWait.Wait, LockWait.NoWait, LockWait.SkipLocked })
+        {
+            var forUpdate = Assert.Throws<InvalidOperationException>(() => Q().ForUpdate(wait));
+            Assert.Contains("ForReads()", forUpdate.Message, StringComparison.Ordinal);
+            var forNoKeyUpdate = Assert.Throws<InvalidOperationException>(() => Q().ForNoKeyUpdate(wait));
+            Assert.Contains("ForReads()", forNoKeyUpdate.Message, StringComparison.Ordinal);
+        }
+        Assert.Equal(0, counting.Opens);
     }
 
     [SkippableFact(DisplayName = "ForReads() without a replica, and a replica configured twice, are refused")]
