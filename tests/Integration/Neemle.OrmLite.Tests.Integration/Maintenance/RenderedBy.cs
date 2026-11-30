@@ -25,8 +25,18 @@ internal sealed class RenderedBy(string text) : ISqlProvider, IMaintenanceProvid
     public ValueTask<IAsyncDisposable?> EnterWriteAsync(DbDataSource source, CancellationToken ct = default) =>
         SqliteProvider.Instance.EnterWriteAsync(source, ct);
 
+    public bool CheckpointsBeforeVacuum => true;
+
     public string RenderCheckpoint() => text;
+
+    public string RenderVacuum() => Inner.RenderVacuum();
+
+    public string RenderIntegrityCheck(int maxFindings) => text;
 
     public ValueTask<MaintenanceStatus> ReadCheckpointAsync(DbDataReader reader, CancellationToken ct) =>
         Inner.ReadCheckpointAsync(reader, ct);
+
+    public ValueTask<IntegrityCheckResult> ReadIntegrityCheckAsync(
+        DbDataReader reader, int maxFindings, CancellationToken ct) =>
+        Inner.ReadIntegrityCheckAsync(reader, maxFindings, ct);
 }

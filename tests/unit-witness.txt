@@ -18,6 +18,17 @@ Neemle.OrmLite.Tests.Unit.HierarchyRenderingTests	ancestors and descendants rend
 Neemle.OrmLite.Tests.Unit.LockWaitRenderingTests	NOWAIT and SKIP LOCKED render on PostgreSQL and are refused on SQLite (ORML-130)
 Neemle.OrmLite.Tests.Unit.LockStrengthRound2Tests	section 803 FULL pass 2 round 2 R2-L1 reviewer test, admitted: the last lock call replaces the earlier strength and wait (ORML-233)
 Neemle.OrmLite.Tests.Unit.LockPrecedenceTests	the last lock call decides strength and wait policy (ORML-233)
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceValidationTests	validation before anything else
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceCapabilityGateTests	capability refusal with zero opens, the gate, the Ops lane
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenancePassThroughTests	ct, CommandTimeout and every exception passed through, everything released
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceVacuumPairTests	the SQLite checkpoint-then-VACUUM pair
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDiagnosticsTests	one Maintenance event per command
+Neemle.OrmLite.Tests.Unit.Maintenance.ProviderRenderTests	SQLite and PostgreSQL render goldens
+Neemle.OrmLite.Tests.Unit.Maintenance.SqliteCheckpointReaderTests	the SQLite checkpoint answer table
+Neemle.OrmLite.Tests.Unit.Maintenance.SqliteIntegrityReaderTests	the SQLite integrity answer table
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceContractTests	results, exceptions and port defaults
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceManifestTests	capabilities in code and in the manifests
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDocsTests	the docs page
 Neemle.OrmLite.Tests.Unit.TierGuardTests	the Unit tier references no database driver
 Neemle.OrmLite.Tests.Unit.WriteModel.CompositeKeyGeneratorTests	ORML-119 generated composite-key members and refusals
 Neemle.OrmLite.Tests.Unit.Runtime.EntityWriteTests	ORML-119/120/121 entity writes against the ADO.NET double
@@ -33,17 +44,18 @@ Neemle.OrmLite.Tests.Unit.Runtime.GeneratedClockKeyP3R2Tests	section 803 FULL pa
 Neemle.OrmLite.Tests.Unit.Runtime.KeyDeclarationEveryPathTests	ORML-264 every keyed path refuses an empty, misnamed or repeated composite key declaration before SQL
 Neemle.OrmLite.Tests.Unit.Runtime.ClockKeyRefusalTests	ORML-265 WithNow on the generated key is refused before SQL
 Neemle.OrmLite.Tests.Unit.Runtime.DefaultValuesInsertTests	ORML-266 a row naming no column is DEFAULT VALUES; several such rows or an upsert are refused before SQL
+Neemle.OrmLite.Tests.Unit.Maintenance.DiscardedFindingAllocationTests	section 803 FULL round 1 P1 reviewer test, admitted: a finding past MaxFindings is never rendered (ORML-138, ORML-294)
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnGeneratorTests	ORML-159 the generated code of a [JsonColumn] property calls the bound codec, and a missing or unusable binding is a generator error
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnRuntimeTests	ORML-159 [JsonColumn] documents, the descriptor writer and the Row and Set conversion against the ADO.NET double
-Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceValidationTests	validation before anything else
-Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceCapabilityGateTests	capability refusal with zero opens, the gate, the Ops lane
-Neemle.OrmLite.Tests.Unit.Maintenance.MaintenancePassThroughTests	ct, CommandTimeout and every exception passed through, everything released
-Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDiagnosticsTests	one Maintenance event per command
-Neemle.OrmLite.Tests.Unit.Maintenance.ProviderRenderTests	SQLite and PostgreSQL render goldens
-Neemle.OrmLite.Tests.Unit.Maintenance.SqliteCheckpointReaderTests	the SQLite checkpoint answer table
-Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceContractTests	results, exceptions and port defaults
-Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceManifestTests	capabilities in code and in the manifests
-Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDocsTests	the docs page
+Neemle.OrmLite.Tests.Unit.Maintenance.SqliteIntegrityDiscardedRowTests	ORML-298 a foreign-key row past MaxFindings is checked by type and never read
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceCapabilityGateOperationsTests	capability refusal, the gate and the Ops lane for the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceContractOperationsTests	results, exceptions, port defaults and the neutral members of the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDiagnosticsOperationsTests	one Maintenance event per VACUUM, ANALYZE, REINDEX and integrity command
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDocsOperationsTests	the docs page sections of the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceManifestOperationsTests	the capabilities of the VACUUM, ANALYZE, REINDEX and integrity operations in code and in the manifests
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenancePassThroughOperationsTests	ct, CommandTimeout and every exception passed through for the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceValidationOperationsTests	validation before anything else for the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.ProviderRenderOperationsTests	SQLite and PostgreSQL render goldens of VACUUM, ANALYZE, REINDEX and the integrity check
 Neemle.OrmLite.Tests.Unit.IsolationTests	isolation levels reach the driver or are refused before any connection (ORML-129)
 Neemle.OrmLite.Tests.Unit.ReplicaReadTests	ForReads() reads the replica and refuses writes before any connection (ORML-131)
 Neemle.OrmLite.Tests.Unit.ReplicaEntityWriteTests	ForReads() refuses the generated-entity writes, the advisory session lock and maintenance before any connection (ORML-131)

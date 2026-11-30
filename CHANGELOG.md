@@ -20,10 +20,15 @@ are listed here. The three packages always carry one version.
 - Row-lock wait policies: `ForUpdate(LockWait.NoWait | LockWait.SkipLocked)` and the same on `ForNoKeyUpdate` render
   `NOWAIT` and `SKIP LOCKED`; capability `RowLockWait`, Native on PostgreSQL and None on SQLite, where the call is
   refused before anything runs (ORML-130).
-- `OrmContext.Maintenance.CheckpointAsync` checkpoints SQLite and reports `Completed` or the engine's own `Busy`.
-  PostgreSQL refuses `Capability.Checkpoint` before opening a connection. Driver errors propagate unchanged.
-  Diagnostics record the operation as `StatementKind.Maintenance`.
-  The [Checkpoint guide](docs/maintenance.md#checkpoint) links to the runnable demo (ORML-137).
+- `OrmContext.Maintenance` runs simple, database-neutral maintenance commands through the optional
+  `IMaintenanceProvider` port ([maintenance](docs/maintenance.md)): `CheckpointAsync`, `VacuumAsync`, `AnalyzeAsync`,
+  `ReindexAsync` and `CheckIntegrityAsync`. Each takes the writer gate as an ordinary write does (the integrity check
+  reads only), runs one provider-rendered command on an Ops-lane connection with the token and `Timeout` passed to the
+  driver, and returns `Completed`, the command's own `Busy` or `IssuesFound`; any error propagates unchanged, and an
+  answer the provider does not recognise throws `MaintenanceUnexpectedResponseException`. New capabilities
+  `Checkpoint` and `IntegrityCheck` (SQLite only), `Vacuum`, `Analyze` and `Reindex` (both providers). Diagnostics report
+  maintenance commands as `StatementKind.Maintenance` with `StatementEvent.Operation` naming the operation. The
+  [Checkpoint guide](docs/maintenance.md#checkpoint) links to the runnable demo.
 - Typed pool and session options on `OrmLiteOptions`: `MaxPoolSize`, `MinPoolSize`, `ApplicationName` and
   `CommandTimeoutSeconds`, bound from settings, the environment and JSON like the existing keys and applied by the
   provider to the data source it creates (ORML-275). PostgreSQL maps them to `Maximum Pool Size`, `Minimum Pool Size`,

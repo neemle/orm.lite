@@ -15,6 +15,7 @@ public sealed partial class PostgresProvider : ISqlProvider, ISchemaDiffProvider
 
     public CapabilitySet Capabilities { get; } = CapabilitySet.Everything()
         .With(Capability.Checkpoint, Support.None)
+        .With(Capability.IntegrityCheck, Support.None)
         .WithMaxIdentifierBytes(MaxIdentifierBytes);
 
     // PostgreSQL runs READ UNCOMMITTED as READ COMMITTED, and Npgsql begins Snapshot as REPEATABLE READ: both would be

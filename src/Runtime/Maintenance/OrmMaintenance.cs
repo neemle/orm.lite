@@ -39,14 +39,14 @@ public sealed partial class OrmMaintenance
         return port;
     }
 
-    // The writer gate, then one Ops-lane connection with no transaction; everything is
+    // The writer gate (for an operation that writes), then one Ops-lane connection with no transaction; everything is
     // released by `await using` whatever happens, connection then lane then writer. The blocks end before the return,
     // so no return leaves a finally that awaits.
-    private async Task<T> RunAsync<T>(Func<DbConnection, Task<T>> run, CancellationToken ct)
+    private async Task<T> RunAsync<T>(bool writes, Func<DbConnection, Task<T>> run, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         T result;
-        await using (var writer = await _context.Provider.EnterWriteAsync(_context.DataSource, ct))
+        await using (var writer = writes ? await _context.Provider.EnterWriteAsync(_context.DataSource, ct) : null)
         {
             using var lane = DbLane.Enter(DbLaneKind.Ops);
             await using (var connection = await _context.DataSource.OpenConnectionAsync(ct))
@@ -71,4 +71,7 @@ public sealed partial class OrmMaintenance
         }
         return result;
     }
+
+    // A command whose answer carries nothing to read: success is the absence of an exception.
+    private static readonly Func<DbDataReader, ValueTask<bool>> Done = static _ => ValueTask.FromResult(true);
 }

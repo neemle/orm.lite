@@ -5,7 +5,13 @@
 // it (B54) is that a green build hid skipped PostgreSQL tests; this guard fails when an edit drops the compose step,
 // the variable, the logger or the gate step, loosens either compose file (image tag, exec-form health check, every
 // port on loopback, no network_mode, tmpfs), or the supply-chain posture of the workflow (triggers, permissions,
-// action pins, runner class, no ORMLITE_TEST_PG_* override of the image policy).
+// action pins, runner class, no ORMLITE_TEST_PG_* override of the image policy). The Integration tier (a step running
+// `dotnet test tests/Integration/`) may run against the same server in a step after the main gate: that step sets the
+// variable, writes a TRX of its own and is followed by a gate on that TRX with --require-postgres, so its PostgreSQL
+// classes cannot be skipped either. The build and compose steps, every `dotnet test` step and every
+// `SkipGate.cs -- check` step of job test (the main, zone, ports and each tier's, whether or not it sets the variable)
+// and job test itself run unconditionally: no `if:` other than `success()` (ADR e8c50bcc D14.6). Other steps, such as
+// the artifact upload, may keep `if: always()`.
 //   dotnet run scripts/WorkflowShape.cs -- check [<ci.yml> [<tests-compose> [<demo-compose>]]]
 //                                                               exit 0 pass, 1 shape failure, 2 usage
 //   dotnet run scripts/WorkflowShape.cs -- self-test          no workflow needed; every assertion has a negative case
@@ -241,6 +247,7 @@ void TestJob(List<Node> n, int job, List<string> f)
     if (labels.Contains("self-hosted", StringComparison.OrdinalIgnoreCase))
         f.Add("job test runs on a self-hosted runner (trust authentication is accepted on hosted runners only)");
     if (Text(n, Kid(n, job, "needs")) != "static") f.Add("job test must have `needs: static`");
+    Unconditional(n, job, f);
     foreach (var i in Under(n, job).Where(i => n[i].Key == "continue-on-error"))
         f.Add($"line {n[i].Line}: continue-on-error inside job test");
     Steps(n, job, f);
@@ -265,11 +272,53 @@ void Steps(List<Node> n, int job, List<string> f)
         if (at[k] < 0) f.Add("job test has no step running `" + order[k] + "`");
         else if (k > 0 && at[k - 1] >= at[k])
             f.Add("the step `" + order[k] + "` must come after `" + order[k - 1] + "`");
-    foreach (var s in at.Where(s => s >= 0).Select(s => steps[s]))
-        if (Text(n, Kid(n, s, "if")) is { Length: > 0 } c && c != "success()")
-            f.Add($"line {n[s].Line}: a step has `if: {c}`");
+    var runsTests = steps.Where(s => order[2..].Any(token => Run(n, s).Contains(token, StringComparison.Ordinal)));
+    foreach (var s in at.Where(s => s >= 0).Select(s => steps[s]).Union(runsTests)) Unconditional(n, s, f);
+    if (at[3] >= 0) Tiers(n, steps, at[3], f);
     if (at[2] >= 0) TestStep(n, steps[at[2]], f);
     if (at[3] >= 0) GateStep(Run(n, steps[at[3]]), f);
+}
+
+// ---- tier steps: a `dotnet test` after the main gate that sets the variable, with its own TRX and its own gate ----
+
+bool SetsVariable(List<Node> n, int step) => Kid(n, Kid(n, step, "env"), "ORMLITE_TEST_POSTGRES") >= 0;
+
+List<int> Tiers(List<Node> n, List<int> steps, int gate, List<string> f)
+{
+    var tiers = new List<int>();
+    for (var s = gate + 1; s < steps.Count; s++)
+    {
+        var run = Run(n, steps[s]);
+        if (!SetsVariable(n, steps[s]) || !run.Contains("dotnet test", StringComparison.Ordinal)) continue;
+        var line = n[steps[s]].Line;
+        if (!Text(n, Kid(n, Kid(n, steps[s], "env"), "ORMLITE_TEST_POSTGRES")).StartsWith("Host=", StringComparison.Ordinal))
+            f.Add($"line {line}: the tier test step does not set ORMLITE_TEST_POSTGRES to Host=...");
+        foreach (var token in new[] { "--no-build", "--results-directory TestResults", "--blame-crash", "--blame-hang-timeout" })
+            if (!run.Contains(token, StringComparison.Ordinal))
+                f.Add($"line {line}: the tier test step lacks `{token}`");
+        if (run.Contains("--filter", StringComparison.Ordinal)) f.Add($"line {line}: the tier test step must not use --filter");
+        var at = run.IndexOf("trx;LogFileName=", StringComparison.Ordinal);
+        var trx = at < 0 ? "" : new string(run[(at + "trx;LogFileName=".Length)..].TakeWhile(c => c != '"' && c != ' ').ToArray());
+        var own = trx.Length == 0 || trx == "tests.trx" ? -1 : steps.FindIndex(s + 1, g =>
+            Run(n, g).Contains("SkipGate.cs -- check TestResults/" + trx, StringComparison.Ordinal)
+            && Run(n, g).Contains("--require-postgres", StringComparison.Ordinal));
+        if (own < 0)
+        {
+            f.Add($"line {line}: the tier test step has no gate step checking its own TRX with --require-postgres");
+            continue;
+        }
+        tiers.Add(steps[s]);
+    }
+    return tiers;
+}
+
+// A required step or job runs unconditionally: no `if:` at all, or exactly `success()`, the default written out.
+// Anything else (`false`, `${{ false }}`, `0`, an expression, `always()`, `cancelled()`) can switch it off or run it
+// on failure.
+void Unconditional(List<Node> n, int node, List<string> f)
+{
+    if (Text(n, Kid(n, node, "if")) is { Length: > 0 } c && c != "success()")
+        f.Add($"line {n[node].Line}: {(n[node].Key == "-" ? "a step" : "job " + n[node].Key)} has `if: {c}`");
 }
 
 void TestStep(List<Node> n, int step, List<string> f)
@@ -295,10 +344,12 @@ void Variable(List<Node> n, int job, List<string> f)
 {
     var steps = Kids(n, Kid(n, job, "steps"));
     var test = Find(n, steps, "dotnet test");
-    var integration = Find(n, steps, "dotnet test tests/Integration/");
-    var owners = new[] { test, integration }.Where(s => s >= 0).Select(s => steps[s]).ToHashSet();
+    var gate = Find(n, steps, "SkipGate.cs -- check");
+    var tiers = gate >= 0 ? Tiers(n, steps, gate, []) : [];
+    var integration = tiers.Where(s => Run(n, s).Contains("dotnet test tests/Integration/", StringComparison.Ordinal));
+    var owners = integration.Append(test >= 0 ? steps[test] : -2).ToHashSet();
     foreach (var i in Enumerable.Range(0, n.Count).Where(i => n[i].Key == "ORMLITE_TEST_POSTGRES"))
-        if (n[n[i].Parent].Key != "env" || !owners.Contains(n[n[i].Parent].Parent))
+        if (n[n[i].Parent].Key != "env" || test < 0 || !owners.Contains(n[n[i].Parent].Parent))
             f.Add($"line {n[i].Line}: ORMLITE_TEST_POSTGRES belongs on the env of the test step of job test only");
     foreach (var x in n.Where(x => x.Key.StartsWith("ORMLITE_TEST_PG_", StringComparison.Ordinal)))
         f.Add($"line {x.Line}: {x.Key} must not be set in ci.yml (the defaults of tests/compose.yaml are the policy)");
@@ -346,8 +397,17 @@ string FxTest() => """
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w
       - name: Integration
         env:
-          ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
-        run: dotnet test tests/Integration/I.csproj --no-build
+          ORMLITE_TEST_POSTGRES: Host=tier
+        run: >-
+          dotnet test tests/Integration/I.csproj --no-build
+          --logger "trx;LogFileName=tier.trx" --results-directory TestResults --blame-crash --blame-hang-timeout 5m
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier.trx a --require-postgres b
+      - name: Unit
+        run: dotnet test U --no-build --logger "trx;LogFileName=unit.trx" --results-directory TestResults
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx unit-allow --require-postgres unit-wit
+      - name: Keep
+        if: always()
+        uses: actions/upload-artifact@v7
 """ + "\n";
 
 string FxAot() => """
@@ -469,7 +529,7 @@ int SelfTest()
 {
     var good = Judge(Good(), FxCompose(), FxDemoCompose());
     if (good.Count > 0) Console.Error.WriteLine("SELF-TEST FAIL: the fixture is refused: " + string.Join(" | ", good));
-    var cases = ServiceCases().Concat(StepCases()).Concat(PostureCases()).Concat(ReaderCases()).ToList();
+    var cases = ServiceCases().Concat(StepCases()).Concat(TierCases()).Concat(PostureCases()).Concat(ReaderCases()).ToList();
     var failed = cases.Count(c => !Holds(c)) + (good.Count > 0 ? 1 : 0);
     Console.WriteLine("self-test: 1 passing fixture and " + cases.Count + " mutated cases, " + failed + " failed");
     return failed == 0 ? 0 : 1;
@@ -537,10 +597,32 @@ List<Case> StepCases() => Cases("""
     gate without the allow-list~sub~tests/skip-allowlist.txt~x.txt~lacks `tests/skip-allowlist.txt`
     """);
 
+List<Case> TierCases() => Cases("""
+    tier without its gate~drop~check TestResults/tier.trx~~has no gate step checking its own TRX
+    tier gate without the witness list~sub~ --require-postgres b~~has no gate step checking its own TRX
+    tier writes the main TRX~sub~LogFileName=tier.trx~LogFileName=tests.trx~has no gate step checking
+    tier test without a host~sub~Host=tier~""~the tier test step does not set
+    tier test without --no-build~sub~dotnet test tests/Integration/I.csproj --no-build~dotnet test tests/Integration/I.csproj~the tier test step lacks `--no-build`
+    tier test with a filter~sub~I.csproj --no-build~I.csproj --no-build --filter Y~the tier test step must not use --filter
+    tier test without blame-crash~sub~tier.trx" --results-directory TestResults --blame-crash~tier.trx" --results-directory TestResults~the tier test step lacks `--blame-crash`
+    variable on a step that runs no test~sub~dotnet test tests/Integration/~dotnet echo tests/Integration/~belongs on the env of the test step
+    an image on the tier test step~ins~ORMLITE_TEST_POSTGRES: Host=tier~          ORMLITE_TEST_PG_IMAGE: neemle/pg.lite:18~ORMLITE_TEST_PG_IMAGE must not be set
+    if false on the tier test step~ins~- name: Integration~        if: false~a step has `if: false`
+    an expression false on the tier test step~ins~- name: Integration~        if: ${{ false }}~a step has `if: ${{ false }}`
+    if false on the tier gate step~ins~check TestResults/tier.trx~        if: false~a step has `if: false`
+    success() on a tier step is the default written out~ins~- name: Integration~        if: success()~
+    if false on the unit tier test step~ins~- name: Unit~        if: false~a step has `if: false`
+    an expression false on the unit tier test step~ins~- name: Unit~        if: ${{ false }}~a step has `if: ${{ false }}`
+    if false on the unit tier gate step~ins~check TestResults/unit.trx~        if: false~a step has `if: false`
+    always() on the unit tier gate step~ins~check TestResults/unit.trx~        if: always()~a step has `if: always()`
+    success() on the unit tier gate step is the default written out~ins~check TestResults/unit.trx~        if: success()~
+    """);
+
 List<Case> PostureCases() => Cases("""
     no timeout~drop~timeout-minutes~~no numeric timeout-minutes
     a self-hosted runner~sub~runs-on: ubuntu-latest~runs-on: self-hosted~self-hosted runner
     no needs on the test job~drop~    needs: static~~job test must have `needs: static`
+    if false on the test job~ins~    timeout-minutes: 30~    if: false~job test has `if: false`
     the wrong needs on the test job~sub~    needs: static~    needs: demo-postgres~job test must have `needs: static`
     a list of needs on the test job~sub~    needs: static~    needs: [static]~job test must have `needs: static`
     a write permission~sub~contents: read~contents: write~is not read

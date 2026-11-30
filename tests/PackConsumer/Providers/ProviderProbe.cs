@@ -42,6 +42,7 @@ public static class ProviderProbe
         return "ok rows=" + rows.Count + " provider=" + db.Provider.Id + " global=" + global.Count;
     }
 
+    // Each SQLite maintenance operation through the packed packages (ADR e8c50bcc v8 D15.5 E2E).
     private static async Task<string> Maintenance()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "maint-" + Guid.NewGuid().ToString("N") + ".db");
@@ -49,8 +50,13 @@ public static class ProviderProbe
         await db.MigrateAsync();
         await ProbeDocOrm.InsertAsync(db, new ProbeDoc { Id = Guid.NewGuid(), Name = "kept" });
         var checkpoint = await db.Maintenance.CheckpointAsync();
+        var vacuum = await db.Maintenance.VacuumAsync();
+        await db.Maintenance.AnalyzeAsync(new AnalyzeRequest { Table = ProbeDocOrm.Descriptor });
+        await db.Maintenance.ReindexAsync();
+        var integrity = await db.Maintenance.CheckIntegrityAsync();
         var rows = await ProbeDocOrm.Query(db).Where(d => d.Name == "kept").ToListAsync();
-        return "ok checkpoint=" + checkpoint.Status + " rows=" + rows.Count;
+        return "ok checkpoint=" + checkpoint.Status + " vacuum=" + vacuum.Status + " analyze=ok reindex=ok integrity="
+            + integrity.Status + " rows=" + rows.Count;
     }
 
     private static async Task<string> Postgres()
