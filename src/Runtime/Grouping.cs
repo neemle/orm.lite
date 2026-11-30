@@ -16,7 +16,8 @@ namespace Neemle.OrmLite;
         ISqlProvider Provider,
         string Table,
         Func<Where?> Where,
-        Action RefuseClauses);
+        Action RefuseClauses,
+        Func<With?> With);
 
     internal static class GroupValue
     {
@@ -185,6 +186,7 @@ namespace Neemle.OrmLite;
                 _orders.Count > 0 ? new OrderBy(NodeList.Of(_orders)) : null,
                 _limit is int limit ? new Limit(limit) : null,
                 _offset is int offset ? new Offset(offset) : null,
+                With: _host.With(),
                 GroupBy: _keys,
                 Having: _having.Count == 0 ? null : _having.Aggregate((left, right) => new And(left, right)));
 

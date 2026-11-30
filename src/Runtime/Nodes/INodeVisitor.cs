@@ -65,4 +65,7 @@ public partial interface INodeVisitor
     void Visit(JsonRemoveKey node);
     void Visit(JsonObjectOf node);
     void Visit(JsonIntOrZero node);
+    void Visit(With node);
+    void Visit(CommonTable node);
+    void Visit(UnionAll node);
 }

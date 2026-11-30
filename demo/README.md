@@ -39,7 +39,8 @@ to add, and there is no default provider.
 ## How to read the demo
 
 The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
-the entity-write chapters 17a to 17d and the typed JSON column chapter 17e between 17 and 18, and then `demo ok`.
+the entity-write chapters 17a to 17d, the typed JSON column chapter 17e and the hierarchy chapter 17f between 17 and
+18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
@@ -118,6 +119,9 @@ and the compose file makes a new database each time you bring it up.
 - **Chapter 17** (`Ledger.cs`): exact decimals, a row lock and a transfer that is all or nothing.
 - **Chapter 17e** ([JsonColumns.cs](JsonColumns.cs)): a JSON column read and written as a typed property through the
   codec the build names. See [Typed JSON columns](#typed-json-columns) below.
+- **Chapter 17f** (`Hierarchy.cs`): a tree stored as one parent column, read below a row and above it with one
+  `WITH RECURSIVE` statement each, ordered by depth then key and bounded by `maxDepth`; and a query named with `AsCte`
+  and read with `db.Query(cte)`.
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
   duration, and no parameter values.
 
@@ -211,10 +215,37 @@ comments.
 | 17c | `[Version]`: of two editors of one version the second save throws `OptimisticConcurrencyException` and changes nothing ([EntityWrites.cs](EntityWrites.cs)) |
 | 17d | `db.Subscribe(...)`: lifecycle hooks in order; a Before hook stamps the row and refuses an empty text before any SQL ([EntityWrites.cs](EntityWrites.cs)) |
 | 17e | `[JsonColumn]`: a record and a list stored as JSON through the codec the build names, replaced with `Set` and found with `Db.JsonKeyEquals` ([JsonColumns.cs](JsonColumns.cs)) |
+| 17f | a tree in one parent column: everything below a row and the path above it, one `WITH RECURSIVE` statement each, and a named read (`AsCte`, `db.Query(cte)`) filtered like a table ([Hierarchy.cs](Hierarchy.cs)) |
+| 17g | one transaction holds an account row while another tries `NOWAIT` or `SKIP LOCKED` on PostgreSQL. SQLite reads the row with the default policy and refuses both explicit alternatives ([RowLockWaitDemo.cs](RowLockWaitDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
 the sink received.
+
+### Run the query chapters with JIT or NativeAOT
+
+The [query-sql entry](Program.cs) runs the [tree and named-read cases](Hierarchy.cs) and the
+[row-lock wait case](RowLockWaitDemo.cs) using the same [account model](Ledger.cs) and assertions as the
+full demo. It creates and removes a scratch database. For PostgreSQL, start the throwaway server with
+`docker compose -f demo/compose.yaml up -d --wait` and set `ORMLITE_GRAPH_POSTGRES` to its
+administrator connection string.
+
+```sh
+dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts -m:1
+dotnet run --project demo -c Release -p:DemoTfm=net10.0 -- query-sql sqlite
+dotnet run --project demo -c Release -p:DemoTfm=net10.0 -- query-sql postgres
+```
+
+With the NativeAOT prerequisites installed, publish for the machine running the binary. For example, on Linux ARM64.
+
+```sh
+dotnet publish demo -c Release -p:DemoTfm=net10.0 -r linux-arm64 -p:PublishAot=true -o artifacts/query-sql-net10
+./artifacts/query-sql-net10/OrmLiteDemo query-sql sqlite
+./artifacts/query-sql-net10/OrmLiteDemo query-sql postgres
+```
+
+For .NET 11 use its SDK, `-p:DemoTfm=net11.0` and a separate native output directory. Both providers
+finish with `query-sql chapter ok; scratch removed` after all checks pass and the scratch database is gone.
 
 The run ends with `demo ok` only when every read-back value is what was written: the seeded row, the updated stars,
 the query result, the delete, the trash count, the restore and the history entries with their actor,
