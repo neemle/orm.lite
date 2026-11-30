@@ -186,6 +186,8 @@ public sealed class PostgresReplicaReadTests
             () => new Query<ReplicaItem>(reads, ReplicaItem.Map).InsertManyAsync([row]),
             () => Task.FromResult(Q().ForUpdate()),
             () => Task.FromResult(Q().ForNoKeyUpdate()),
+            () => Task.FromResult(Q().ForUpdate(LockWait.NoWait)),
+            () => Task.FromResult(Q().ForNoKeyUpdate(LockWait.SkipLocked)),
             () => GraphSave.SaveAsync<ReplicaItem>(reads, null!),
             () => OrphanCollections.BeginAsync<ReplicaItem, ReplicaItem, Guid, Guid>(reads, null!, Guid.Empty, null!),
             () => SchemaDiffFixtureRunner.RunAsync(reads, null!),

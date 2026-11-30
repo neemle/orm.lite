@@ -188,6 +188,8 @@ public sealed class ReplicaReadTests
                 [new Row<UnitRow>().With(r => r.Id, Guid.NewGuid()).With(r => r.Name, "m")]),
             () => Task.FromResult(Q().ForUpdate()),
             () => Task.FromResult(Q().ForNoKeyUpdate()),
+            () => Task.FromResult(Q().ForUpdate(LockWait.NoWait)),
+            () => Task.FromResult(Q().ForNoKeyUpdate(LockWait.SkipLocked)),
             () => GraphSave.SaveAsync<UnitRow>(reads, null!),
             () => OrphanCollections.BeginAsync<UnitRow, UnitRow, Guid, Guid>(reads, null!, Guid.Empty, null!),
             () => SchemaDiffFixtureRunner.RunAsync(reads, null!),
