@@ -2,6 +2,14 @@
 # <class> TAB <reason>. The flag name of the gate says "postgres"; for this list it names the classes that must have
 # run. Written by hand from the test source, never captured from a run; compared byte for byte.
 Neemle.OrmLite.Tests.Unit.Gates.GeneratorRoslynParseCensusTests	every Roslyn parse of emitted text in the generator is a recorded exception (ORML-150)
+Neemle.OrmLite.Tests.Unit.UrlOptions.UrlBindingTests	Url binds from pairs, the environment, a file and Load (ORML-293)
+Neemle.OrmLite.Tests.Unit.UrlOptions.PostgresUrlTests	a postgres URL maps every part and query option, and every refusal names OrmLite:Url (ORML-293)
+Neemle.OrmLite.Tests.Unit.UrlOptions.SqliteUrlTests	a sqlite URL maps the file, mode and cache, and every refusal names OrmLite:Url (ORML-293)
+Neemle.OrmLite.Tests.Unit.UrlOptions.UrlQueryGuardTests	a query holding an @ and a key that is not a plain name are refused without echoing any part of the URL, on both providers (ORML-293)
+Neemle.OrmLite.Tests.Unit.UrlOptions.UrlBoundaryGapTests	an empty query value, the edges of the valid ranges and a plain ConnectionString with pooling off left to the driver (ORML-293)
+Neemle.OrmLite.Tests.Unit.PoolOptions.PoolOptionsBindingTests	the four pool settings bind from pairs, the environment, a file and Load (ORML-275)
+Neemle.OrmLite.Tests.Unit.PoolOptions.PostgresPoolOptionsTests	the postgres factory applies the typed pool options and refuses the conflicts by name (ORML-275)
+Neemle.OrmLite.Tests.Unit.PoolOptions.SqlitePoolOptionsTests	the sqlite factory applies the command timeout and refuses the options it cannot honour (ORML-275)
 Neemle.OrmLite.Tests.Unit.Joins.JoinPlanValidationTests	a joined read validates its plan per execution, never per row (ORML-151)
 Neemle.OrmLite.Tests.Unit.Joins.JoinPredicateDepthTests	a join predicate nests at most 128 levels at any node limit (ORML-151)
 Neemle.OrmLite.Tests.Unit.Joins.QueryStreamCursorTests	a query stream reads through the cursor joined reads share, without a plan check (ORML-151)
@@ -48,3 +56,7 @@ Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceManifestOperationsTests	the cap
 Neemle.OrmLite.Tests.Unit.Maintenance.MaintenancePassThroughOperationsTests	ct, CommandTimeout and every exception passed through for the VACUUM, ANALYZE, REINDEX and integrity operations
 Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceValidationOperationsTests	validation before anything else for the VACUUM, ANALYZE, REINDEX and integrity operations
 Neemle.OrmLite.Tests.Unit.Maintenance.ProviderRenderOperationsTests	SQLite and PostgreSQL render goldens of VACUUM, ANALYZE, REINDEX and the integrity check
+Neemle.OrmLite.Tests.Unit.StarQualifierRenderingTests	a Star qualifier is quoted unless a bare spelling reads the same (ORML-181)
+Neemle.OrmLite.Tests.Unit.WhereInQualificationTests	a WhereIn column is written with its table in a stored view that joins a same-named column (ORML-179)
+Neemle.OrmLite.Tests.Unit.OrderReadsFootprintTests	a replaced ordering gives back the tables its terms read, a shared read stays (ORML-301)
+Neemle.OrmLite.Tests.Unit.ViewJoinReadsTests	a view join's correlated read stays with the view definition and is still checked at build (ORML-302)

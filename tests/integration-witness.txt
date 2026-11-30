@@ -2,6 +2,10 @@
 # line: <class> TAB <reason>. The PostgreSQL classes skip without ORMLITE_TEST_POSTGRES, so this list is what proves
 # they ran. Written by hand from the test source, never captured from a run; compared byte for byte.
 Neemle.OrmLite.Tests.Integration.Joins.PostgresTypedJoinTests	typed INNER and LEFT joins and the predicate depth bound on a real PostgreSQL (ORML-149, ORML-151)
+Neemle.OrmLite.Tests.Integration.UrlOptions.PostgresUrlTests	OrmLite.OpenAsync connects through a postgres URL on a real PostgreSQL (ORML-293)
+Neemle.OrmLite.Tests.Integration.UrlOptions.SqliteUrlTests	OrmLite.OpenAsync opens the file a sqlite URL names with its mode and cache (ORML-293)
+Neemle.OrmLite.Tests.Integration.PoolOptions.PostgresPoolOptionsTests	two option sets get independent pools of their own size on a real PostgreSQL (ORML-275)
+Neemle.OrmLite.Tests.Integration.PoolOptions.SqlitePoolOptionsTests	the command timeout reaches real SQLite connections and the other pool options are refused (ORML-275)
 Neemle.OrmLite.Tests.Integration.Joins.SqliteTypedJoinTests	typed INNER and LEFT joins and the predicate depth bound on a real SQLite (ORML-149, ORML-151)
 Neemle.OrmLite.Tests.Integration.SqliteCteTests	common table expressions read the intended rows on SQLite (ORML-115)
 Neemle.OrmLite.Tests.Integration.PostgresCteTests	common table expressions read the intended rows on PostgreSQL (ORML-115)
@@ -44,3 +48,12 @@ Neemle.OrmLite.Tests.Integration.Maintenance.SqliteIntegrityDiscardedRowTests	OR
 Neemle.OrmLite.Tests.Integration.Maintenance.PostgresMaintenanceOperationsTests	server only, skipped by the PostgresFact attribute: VACUUM, ANALYZE and REINDEX
 Neemle.OrmLite.Tests.Integration.Maintenance.SqliteContractOperationsTests	validation, results and diagnostics on a real SQLite file for the VACUUM, ANALYZE, REINDEX and integrity operations
 Neemle.OrmLite.Tests.Integration.Maintenance.SqliteGateOperationsTests	the writer gate, cancellation and refusals on a real SQLite file for the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Integration.SqliteStarQualifierTests	a Star qualifier names its table on real SQLite (ORML-181)
+Neemle.OrmLite.Tests.Integration.PostgresStarQualifierTests	a mixed-case Star qualifier reads its table on real PostgreSQL (ORML-181)
+Neemle.OrmLite.Tests.Integration.SqliteWhereInQualificationTests	a joined view filtered by WhereIn is created and read on real SQLite (ORML-179)
+Neemle.OrmLite.Tests.Integration.PostgresWhereInQualificationTests	a joined view filtered by WhereIn is created and read on real PostgreSQL (ORML-179)
+Neemle.OrmLite.Tests.Integration.SqliteOrderReadsFootprintTests	a query whose order read was replaced is named and read on real SQLite (ORML-301)
+Neemle.OrmLite.Tests.Integration.PostgresOrderReadsFootprintTests	a query whose order read was replaced is named and read on real PostgreSQL (ORML-301)
+Neemle.OrmLite.Tests.Integration.PostgresOrderJsonReadsFootprintTests	a replaced cross-table JSON order frees its table name on real PostgreSQL (ORML-301)
+Neemle.OrmLite.Tests.Integration.SqliteViewJoinReadsTests	a query is named after the table its view join read, on real SQLite (ORML-302)
+Neemle.OrmLite.Tests.Integration.PostgresViewJoinReadsTests	a query is named after the table its view join read, on real PostgreSQL (ORML-302)
