@@ -8,6 +8,9 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
 
     private bool _inlineParameters;
 
+    // The offset of the CommonTable being written: its parameters move onto the slots its reader reserved for them.
+    private int _parameterShift;
+
     protected SqlWriter W { get; } = new();
 
     public SerializedStatement Serialize(Node root)
@@ -24,7 +27,9 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
 
     protected virtual string ParameterPrefix => "@";
 
-    protected virtual string ParameterName(int ordinal) => "p" + ordinal.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    // A parameter written inside a CommonTable is named by the slot its reader reserved for it.
+    protected virtual string ParameterName(int ordinal) =>
+        "p" + (ordinal + _parameterShift).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     protected virtual string FunctionName(Fn function) => function switch
     {
@@ -134,7 +139,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
         }
         var name = node.Alias ?? ParameterName(node.Ordinal);
         W.Param(ParameterPrefix, name);
-        _parameters.Add(new StatementParameter(node.Ordinal, name, node.Value));
+        _parameters.Add(new StatementParameter(node.Ordinal + _parameterShift, name, node.Value));
     }
 
     public virtual void Visit(RowLock node)
@@ -147,6 +152,36 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
         if (node.Strength != RowLockStrength.Update)
             throw new NotSupportedException($"{GetType().Name} has no spelling for a {node.Strength} row lock.");
         W.Kw(Kw.For).Kw(Kw.Update);
+    }
+
+    // NOWAIT or SKIP LOCKED after the lock of any strength; nothing for the default wait.
+    private void WriteLockWait(LockWait wait)
+    {
+        if (wait == LockWait.NoWait) W.Atom("NOWAIT");
+        else if (wait == LockWait.SkipLocked) W.Atom("SKIP").Atom("LOCKED");
+    }
+
+    public virtual void Visit(With node)
+    {
+        W.Atom("WITH");
+        if (node.Recursive) W.Atom("RECURSIVE");
+        WriteSeparated(node.Tables);
+    }
+
+    public virtual void Visit(CommonTable node)
+    {
+        W.Ident(node.Table).Kw(Kw.As).Open();
+        _parameterShift += node.ParameterOffset;
+        Write(node.Query);
+        _parameterShift -= node.ParameterOffset;
+        W.Close();
+    }
+
+    public virtual void Visit(UnionAll node)
+    {
+        Write(node.Left);
+        W.Atom("UNION").Atom("ALL");
+        Write(node.Right);
     }
 
     public virtual void Visit(ColumnRef node)
@@ -388,6 +423,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
 
     public virtual void Visit(Select node)
     {
+        if (node.With is not null) Write(node.With);
         W.Kw(Kw.Select);
         WriteSeparated(node.Columns);
         if (node.From is not null)
@@ -410,7 +446,11 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
         }
         if (node.OrderBy is not null) Write(node.OrderBy);
         WritePaging(node.Limit, node.Offset);
-        if (node.Lock is not null) Write(node.Lock);
+        if (node.Lock is not null)
+        {
+            Write(node.Lock);
+            WriteLockWait(node.Lock.Wait);
+        }
     }
 
     protected virtual void WritePaging(Limit? limit, Offset? offset)
@@ -478,13 +518,32 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
     {
         W.Kw(Kw.Insert).Kw(Kw.Into);
         Write(node.Into);
-        W.Open();
-        WriteSeparated(node.Columns);
-        W.Close();
-        W.Kw(Kw.Values);
-        WriteSeparated(node.Rows);
+        if (node.Columns.Count == 0)
+            DefaultValues(node);
+        else
+        {
+            W.Open();
+            WriteSeparated(node.Columns);
+            W.Close();
+            W.Kw(Kw.Values);
+            WriteSeparated(node.Rows);
+        }
         if (node.Conflict is not null) Write(node.Conflict);
         if (node.Returning is not null) Write(node.Returning);
+    }
+
+    // ORML-266 (P3R2-F3): an insert that names no column takes every column's default. "()" VALUES "()" is a syntax
+    // error on both engines; DEFAULT VALUES is the standard form both accept, and it inserts exactly ONE row, so an
+    // insert of several such rows is refused rather than silently inserting one. SQLite does not accept ON CONFLICT
+    // after DEFAULT VALUES, so an upsert of such a row is refused on every engine alike, before any SQL runs.
+    private void DefaultValues(Insert node)
+    {
+        if (node.Rows.Count != 1 || node.Conflict is not null)
+            throw new InvalidOperationException(
+                "an insert that names no column takes every column's default (DEFAULT VALUES), which is one row per "
+                + "statement and has no ON CONFLICT clause; this insert has " + node.Rows.Count + " row(s)"
+                + (node.Conflict is null ? "" : " and an ON CONFLICT clause") + ", so it is refused before any SQL.");
+        W.Ddl(DdlKw.Default).Kw(Kw.Values);
     }
 
     public virtual void Visit(Update node)

@@ -110,6 +110,8 @@ internal static class CapabilityDiagnostics
     {
         foreach (var p in e.Props.Where(p => p.Read == "Jsonb"))
             yield return (JsonDocumentCapability, "the Jsonb property '" + p.Name + "'", Location.None);
+        foreach (var p in e.Props.Where(JsonCodecBinding.IsJson))
+            yield return (JsonDocumentCapability, "the [JsonColumn] property '" + p.Name + "'", Location.None);
         foreach (var p in e.Props.Where(p => p.Read == "Decimal"))
             yield return (ExactDecimalCapability, "the decimal property '" + p.Name + "'", Location.None);
     }

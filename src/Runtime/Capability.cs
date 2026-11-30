@@ -24,6 +24,9 @@ public enum Capability
     IndexNullsOrdering,
     IndexCollation,
     IndexExpression,
+    CommonTableExpression,
+    RowLockWait,
+    Checkpoint,
     TransactionIsolation,
 }
 

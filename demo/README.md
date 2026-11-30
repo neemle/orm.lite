@@ -38,13 +38,17 @@ to add, and there is no default provider.
 
 ## How to read the demo
 
-The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17,
-and then `demo ok`.
+The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
+the entity-write chapters 17a to 17d, the typed JSON column chapter 17e and the hierarchy chapter 17f between 17 and
+18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
 The separately selected [graph-save chapter](#save-an-explicit-graph) uses the same project to demonstrate atomic
 related writes. Invoke it with `graph-save sqlite` or `graph-save postgres`; it is not part of the default numbered run.
+
+The opt-in [maintenance chapter](#checkpoint-a-scratch-database) checks a committed row around a checkpoint request
+on both providers.
 
 ### Order of reading
 
@@ -62,6 +66,8 @@ related writes. Invoke it with `graph-save sqlite` or `graph-save postgres`; it 
 9. **`Ledger.cs`** (chapter 17: exact decimals and a transfer in a unit of work) and **`SlowQueryReport.cs`** (chapter 18:
    seeing the SQL the library ran). **`ScratchDatabase.cs`** is housekeeping: it makes and removes the temporary
    SQLite file.
+10. **[EntityWrites.cs](EntityWrites.cs)** (chapters 17a to 17d): a composite key, a database-generated key, a row
+    version that refuses a stale save, and lifecycle hooks around the generated writes.
 
 Each chapter of `Tracker/Chapters.cs` opens with a heading comment that says what it shows and what differs per
 provider; read it beside the chapter's code.
@@ -114,6 +120,11 @@ and the compose file makes a new database each time you bring it up.
   nullable updates, orphan insert/update refusal and physical parent deletion with `SetNull`. See
   [Generated foreign keys](#generated-foreign-keys-chapter-16a) below.
 - **Chapter 17** (`Ledger.cs`): exact decimals, a row lock and a transfer that is all or nothing.
+- **Chapter 17e** ([JsonColumns.cs](JsonColumns.cs)): a JSON column read and written as a typed property through the
+  codec the build names. See [Typed JSON columns](#typed-json-columns) below.
+- **Chapter 17f** (`Hierarchy.cs`): a tree stored as one parent column, read below a row and above it with one
+  `WITH RECURSIVE` statement each, ordered by depth then key and bounded by `maxDepth`; and a query named with `AsCte`
+  and read with `db.Query(cte)`.
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
   duration, and no parameter values.
 
@@ -202,10 +213,42 @@ comments.
 | 16a | a finite typed graph over two paged authors: Books, Tags and Books → Editor, plus overflow without a partial returned list ([Graph/GraphChapter.cs](Graph/GraphChapter.cs)) |
 | 16a | a fresh generated FK: exact catalog name/endpoints/action, nullable writes, orphan refusal and physical `SetNull` ([ForeignKeys/ForeignKeyChapter.cs](ForeignKeys/ForeignKeyChapter.cs)) |
 | 17 | a ledger of decimal accounts: a transfer in one unit of work, an overdraft refused (`Ledger.cs`) |
+| 17a | a composite key `[Key(Order = n)]`: get, update and delete take the whole key; siblings sharing one part are untouched ([EntityWrites.cs](EntityWrites.cs)) |
+| 17b | `[Key, DatabaseGenerated]`: the database numbers the rows and the insert sets the number on the entity ([EntityWrites.cs](EntityWrites.cs)) |
+| 17c | `[Version]`: of two editors of one version the second save throws `OptimisticConcurrencyException` and changes nothing ([EntityWrites.cs](EntityWrites.cs)) |
+| 17d | `db.Subscribe(...)`: lifecycle hooks in order; a Before hook stamps the row and refuses an empty text before any SQL ([EntityWrites.cs](EntityWrites.cs)) |
+| 17e | `[JsonColumn]`: a record and a list stored as JSON through the codec the build names, replaced with `Set` and found with `Db.JsonKeyEquals` ([JsonColumns.cs](JsonColumns.cs)) |
+| 17f | a tree in one parent column: everything below a row and the path above it, one `WITH RECURSIVE` statement each, and a named read (`AsCte`, `db.Query(cte)`) filtered like a table ([Hierarchy.cs](Hierarchy.cs)) |
+| 17g | one transaction holds an account row while another tries `NOWAIT` or `SKIP LOCKED` on PostgreSQL. SQLite reads the row with the default policy and refuses both explicit alternatives ([RowLockWaitDemo.cs](RowLockWaitDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
 the sink received.
+
+### Run the query chapters with JIT or NativeAOT
+
+The [query-sql entry](Program.cs) runs the [tree and named-read cases](Hierarchy.cs) and the
+[row-lock wait case](RowLockWaitDemo.cs) using the same [account model](Ledger.cs) and assertions as the
+full demo. It creates and removes a scratch database. For PostgreSQL, start the throwaway server with
+`docker compose -f demo/compose.yaml up -d --wait` and set `ORMLITE_GRAPH_POSTGRES` to its
+administrator connection string.
+
+```sh
+dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts -m:1
+dotnet run --project demo -c Release -p:DemoTfm=net10.0 -- query-sql sqlite
+dotnet run --project demo -c Release -p:DemoTfm=net10.0 -- query-sql postgres
+```
+
+With the NativeAOT prerequisites installed, publish for the machine running the binary. For example, on Linux ARM64.
+
+```sh
+dotnet publish demo -c Release -p:DemoTfm=net10.0 -r linux-arm64 -p:PublishAot=true -o artifacts/query-sql-net10
+./artifacts/query-sql-net10/OrmLiteDemo query-sql sqlite
+./artifacts/query-sql-net10/OrmLiteDemo query-sql postgres
+```
+
+For .NET 11 use its SDK, `-p:DemoTfm=net11.0` and a separate native output directory. Both providers
+finish with `query-sql chapter ok; scratch removed` after all checks pass and the scratch database is gone.
 
 The run ends with `demo ok` only when every read-back value is what was written: the seeded row, the updated stars,
 the query result, the delete, the trash count, the restore and the history entries with their actor,
@@ -305,6 +348,26 @@ of their existing rows. The tracker's manually owned foreign keys and migrations
 loader-only `[Reference]` declaration adds no database constraint. See the
 [relation guide](../docs/relations.md#3-choose-how-to-create-foreign-keys) and
 [upgrade guidance](../docs/migrations.md#foreign-keys-fresh-baseline-and-existing-databases).
+
+## Checkpoint a scratch database
+
+[The maintenance chapter](MaintenanceDemo.cs) is selected by [the ordinary demo entry point](Program.cs). It migrates
+a scratch database, inserts a [note](Note.cs), and reads it through the generated repository before and after
+`db.Maintenance.CheckpointAsync()`. SQLite reports `Completed`. PostgreSQL reports the typed refusal for
+`Capability.Checkpoint`. Both runs check the same row values and remove the scratch database before reporting success.
+See [the checkpoint API](../docs/maintenance.md#checkpoint).
+
+From the repository root, after [packing the packages](#run-it):
+
+```sh
+dotnet run --project demo -- maintenance sqlite
+docker compose -f demo/compose.yaml up -d --wait
+ORMLITE_GRAPH_POSTGRES='Host=localhost;Port=55432;Username=postgres;Database=postgres' \
+  dotnet run --project demo -- maintenance postgres
+docker compose -f demo/compose.yaml down -v
+```
+
+PostgreSQL uses the connection in `ORMLITE_GRAPH_POSTGRES` to create and drop a uniquely named scratch database.
 
 ## Save an explicit graph
 
@@ -508,7 +571,9 @@ non-total order remain unspecified. Joins do not save entities or populate navig
 
 `JoinLimits` supplies five positive finite bounds: sources (at most four), selected columns, predicate nodes,
 parameters and materialized rows. The example values are fixture budgets, not production defaults. Provider parameter
-capacity also applies. Take above the row bound refuses; overflow throws without returning a successful prefix.
+capacity also applies. Whatever the predicate-node bound, a predicate (an ON, a result WHERE or a captured source
+filter) nests at most 128 levels deep, and an ON counts one more level for each captured filter of its right source,
+which is ANDed onto it; a deeper one is refused with `LimitExceeded` before any SQL is built. Take above the row bound refuses; overflow throws without returning a successful prefix.
 These bounds do not bound database join cardinality, execution-plan cost or latency.
 
 The supported source is an ordinary registered table with one nonnullable scalar primary key and generated scalar
@@ -523,6 +588,24 @@ and transaction, with no automatic commit, rollback, replacement or retry. Cance
 discards the result list and cleans up owned resources. Original errors remain sensitive programmatic diagnostics;
 do not automatically log their inner exceptions. The public chapter checks pre-cancellation and ordinary ownership,
 not injected native transport or cleanup failures.
+
+## Typed JSON columns
+
+`Board.Layout` is a record and `Board.Watchers` a list, each marked `[JsonColumn]`: the column is `jsonb` on PostgreSQL and
+JSON text on SQLite, and the generated code reads and writes it through `DemoJson`, the codec
+`<OrmLiteJsonCodec>OrmLiteDemo.DemoJson</OrmLiteJsonCodec>` in `OrmLiteDemo.csproj` names. `DemoJson` is
+System.Text.Json with source-generated metadata, so nothing is reflected over; any static class with
+`string Write<T>(T value)` and `T Read<T>(string json)` will do. With Neemle.JsonLite the two lines are:
+
+```xml
+<OrmLiteJsonCodec>Neemle.JsonLite.JsonCodec</OrmLiteJsonCodec>
+<JsonLiteRootAttributes>Neemle.OrmLite.JsonColumnAttribute</JsonLiteRootAttributes>
+```
+
+The second line makes json.lite generate the codec of every `[JsonColumn]` property type; neither library references
+the other. The chapter inserts a board, reads it back typed, replaces the layout with `Query().Set(...)` and finds it
+again with `Db.JsonKeyEquals` on a key inside the typed column. See
+[JSON columns as typed properties](../docs/entities.md#json-columns-as-typed-properties).
 
 ## Soft delete, restore and history
 

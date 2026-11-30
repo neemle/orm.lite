@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Neemle.OrmLite.Nodes;
 
@@ -22,15 +23,39 @@ public static class EntityStatements
 
     private const string OtherTableAlias = "o";
 
+    private const string VersionAlias = "v";
+
     private const string JoinTableAlias = "j";
 
     public static Node Insert(EntityDescriptor d, IReadOnlyList<object?> values)
     {
         RequireTable(d);
         RequireWidth(d, values);
-        var cells = d.Columns.Select((c, i) => Cell(c, new Param(i, values[i], InsertPrefix + i))).ToList();
+        if (d.KeyGenerated) return GeneratedInsert(d, values);
+        var cells = d.Columns.Select((c, i) => Cell(c, new Param(i, InsertValue(d, c, values[i]), InsertPrefix + i))).ToList();
         return InsertOf(d, cells);
     }
+
+    // ORML-120: the database produces the key, so the key column is left out and the row's new key is returned.
+    private static Insert GeneratedInsert(EntityDescriptor d, IReadOnlyList<object?> values)
+    {
+        var key = d.SoleKey!;
+        var columns = new List<string>();
+        var cells = new List<Node>();
+        for (var i = 0; i < d.Columns.Count; i++)
+        {
+            var c = d.Columns[i];
+            if (ReferenceEquals(c, key)) continue;
+            columns.Add(c.Column);
+            cells.Add(Cell(c, new Param(cells.Count, InsertValue(d, c, values[i]), InsertPrefix + cells.Count)));
+        }
+        return new Insert(new TableRef(d.Table), ColumnList(columns), [new ValuesRow(NodeList.Of(cells))],
+            Returning: new Returning([new ColumnRef(key.Column)]));
+    }
+
+    // ORML-121: a new row starts at version 1, whatever the entity carried.
+    private static object? InsertValue(EntityDescriptor d, ColumnDescriptor c, object? value) =>
+        ReferenceEquals(c, d.Version) ? 1L : value;
 
     public static InvalidOperationException ReadOnlyView(string table) =>
         new(table + " is a view; a view is read-only, so no insert, update or delete can be built on it.");
@@ -51,19 +76,33 @@ public static class EntityStatements
             new Where(NodeList.Of(terms)));
     }
 
+    /// <summary>ORML-119: the get by the complete key, every key part bound and joined with AND, in key order.</summary>
+    public static Node GetByKey(EntityDescriptor d, IReadOnlyList<object?> key)
+    {
+        var terms = KeyTerms(d, RequireKeys(d, key), key, 0, KeyAlias);
+        return new Select(NodeList.Of(EntityProjection.Selected(d)), new TableRef(d.Table),
+            new Where(NodeList.Of(terms)));
+    }
+
     public static Node Update(EntityDescriptor d, IReadOnlyList<object?> values)
     {
         RequireTable(d);
         RequireWidth(d, values);
-        var key = RequireKey(d);
+        var keys = RequireKeys(d);
         var set = d.SetColumns;
         if (set.Count == 0)
             throw new InvalidOperationException(d.ClrType + " has no column outside its key to update.");
-        var assignments = new List<Node>(set.Count);
+        var assignments = new List<Node>(set.Count + 1);
         for (var i = 0; i < set.Count; i++)
             assignments.Add(new Assignment(new ColumnRef(set[i].Column), Cell(set[i], new Param(i, ValueOf(d, values, set[i]), SetPrefix + i))));
-        var where = new Where(NodeList.Of(KeyTerms(d, key, new Param(set.Count, ValueOf(d, values, key), UpdateKeyAlias))));
-        return new Update(new TableRef(d.Table), NodeList.Of(assignments), where);
+        if (d.Version is { } version)
+            assignments.Add(new Assignment(new ColumnRef(version.Column), new Plus(new ColumnRef(version.Column), new IntLit(1))));
+        var key = keys.Select(k => ValueOf(d, values, k)).ToList();
+        var terms = KeyTerms(d, keys, key, set.Count, UpdateKeyAlias).ToList();
+        if (d.Version is { } expected)
+            terms.Add(new Compare(CompareOp.Equal, new ColumnRef(expected.Column),
+                new Param(set.Count + keys.Count, Advancing(d, ValueOf(d, values, expected)), VersionAlias)));
+        return new Update(new TableRef(d.Table), NodeList.Of(assignments), new Where(NodeList.Of(terms)));
     }
 
     public static Node Delete(EntityDescriptor d, object? key)
@@ -74,6 +113,25 @@ public static class EntityStatements
         return d.Soft is null
             ? new Delete(new TableRef(d.Table), where)
             : new Update(new TableRef(d.Table), [new Assignment(new ColumnRef(d.Soft.Column), new ClockNow())], where);
+    }
+
+    /// <summary>
+    /// ORML-119/121: the delete by the complete key. A versioned entity also matches the version it carries, and its soft
+    /// delete advances the version like any other change.
+    /// </summary>
+    public static Node DeleteByKey(EntityDescriptor d, IReadOnlyList<object?> key, object? version = null)
+    {
+        RequireTable(d);
+        var terms = KeyTerms(d, RequireKeys(d, key), key, 0, KeyAlias).ToList();
+        if (d.Version is { } expected)
+            terms.Add(new Compare(CompareOp.Equal, new ColumnRef(expected.Column),
+                new Param(key.Count, d.Soft is null ? version : Advancing(d, version), VersionAlias)));
+        var where = new Where(NodeList.Of(terms));
+        if (d.Soft is null) return new Delete(new TableRef(d.Table), where);
+        var assignments = new List<Node> { new Assignment(new ColumnRef(d.Soft.Column), new ClockNow()) };
+        if (d.Version is { } advanced)
+            assignments.Add(new Assignment(new ColumnRef(advanced.Column), new Plus(new ColumnRef(advanced.Column), new IntLit(1))));
+        return new Update(new TableRef(d.Table), NodeList.Of(assignments), where);
     }
 
     public static Node LoadLinked(EntityDescriptor d, ManyToManyDescriptor link, object? thisKey) =>
@@ -113,7 +171,16 @@ public static class EntityStatements
     {
         var created = new List<Node>();
         if (!d.Managed) return created;
-        created.Add(new CreateTable(d.Table, NodeList.Of(d.Columns.Select(Definition))));
+        if (d.IsCompositeKey)
+        {
+            // ORML-119: one ordered PRIMARY KEY over every part; each part is NOT NULL and none is a key on its own.
+            var parts = d.Columns.Select(c => c.Key ? new ColumnDef(c.Column, new TypeRef(c.Type, c.Precision, c.Scale), false) : (Node)Definition(c))
+                .Append(new TablePrimaryKey(ColumnList(d.KeyColumns.Select(k => k.Column))));
+            created.Add(new CreateTable(d.Table, NodeList.Of(parts)));
+            return created;
+        }
+        created.Add(new CreateTable(d.Table, NodeList.Of(d.Columns.Select(c =>
+            Definition(c) with { Generated = d.KeyGenerated && c.Key }))));
         return created;
     }
 
@@ -186,6 +253,40 @@ public static class EntityStatements
     {
         yield return new Compare(CompareOp.Equal, new ColumnRef(key.Column), value);
         if (d.Soft is { } soft) yield return new IsNull(new ColumnRef(soft.Column));
+    }
+
+    // One equality per key part, each part its own parameter; a single key keeps the plain alias it always had.
+    private static IEnumerable<Node> KeyTerms(
+        EntityDescriptor d, IReadOnlyList<ColumnDescriptor> keys, IReadOnlyList<object?> values, int first, string alias)
+    {
+        for (var i = 0; i < keys.Count; i++)
+            yield return new Compare(CompareOp.Equal, new ColumnRef(keys[i].Column),
+                new Param(first + i, values[i], keys.Count == 1 ? alias : alias + i));
+        if (d.Soft is { } soft) yield return new IsNull(new ColumnRef(soft.Column));
+    }
+
+    // A declared composite key is taken whole; anything else is the sole key, refused as before when there is none.
+    private static IReadOnlyList<ColumnDescriptor> RequireKeys(EntityDescriptor d)
+    {
+        var keys = d.KeyColumns;
+        return d.IsCompositeKey ? keys : [RequireKey(d)];
+    }
+
+    // ORML-121: a statement that advances the version refuses the largest one before any SQL, rather than let it wrap.
+    private static object? Advancing(EntityDescriptor d, object? version) =>
+        Convert.ToInt64(version, CultureInfo.InvariantCulture) == long.MaxValue
+            ? throw new InvalidOperationException(d.ClrType + ": the row version is at its largest value and cannot "
+                + "advance, so nothing was written.")
+            : version;
+
+    private static IReadOnlyList<ColumnDescriptor> RequireKeys(EntityDescriptor d, IReadOnlyList<object?> key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        var keys = RequireKeys(d);
+        if (key.Count != keys.Count)
+            throw new ArgumentException(d.ClrType + " has a key of " + keys.Count + " part(s) and " + key.Count
+                + " value(s) were given; a keyed statement takes the complete key.", nameof(key));
+        return keys;
     }
 
     private static ColumnDescriptor RequireKey(EntityDescriptor d) =>

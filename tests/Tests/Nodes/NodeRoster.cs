@@ -67,6 +67,10 @@ internal static class NodeRoster
         new Offset(1),
         new InnerJoin(new TableRef("o", "a"), new Compare(CompareOp.Equal, Column, Bound)),
         Sub,
+        // ORML-115, standing §701.1 approval (memory process:roster-test-approval): the common table expression nodes.
+        new With([new CommonTable("w", Sub)]),
+        new CommonTable("w", Sub, 1),
+        new UnionAll(Sub, Sub),
         new Assignment(Column, Bound),
         new ValuesRow([Bound]),
         new Returning([Column]),

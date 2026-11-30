@@ -35,12 +35,37 @@ namespace Neemle.OrmLite;
             return names;
         }
 
-        internal static ResolvedRow ResolveRow<T>(PredicateTranslator translator, Row<T> row)
+        internal static ResolvedRow ResolveRow<T>(PredicateTranslator translator, Row<T> row, string parameter = "row")
         {
             if (row is null) throw new ArgumentNullException(nameof(row));
             var values = new Dictionary<string, object?>();
-            foreach (var (column, value) in row.Values) values.Add(RawNameOf(translator, column), value);
-            return new ResolvedRow(values, ResolveRegistered(translator, row.Clock));
+            var descriptor = OrmMeta.ReadDescriptor(typeof(T));
+            foreach (var (column, value) in row.Values)
+            {
+                var name = RawNameOf(translator, column);
+                values.Add(name, descriptor is null ? value : descriptor.Document(name, value));
+            }
+            var clock = ResolveRegistered(translator, row.Clock);
+            // ORML-265 (P3R2-F2): a database-clock column (WithNow) is named by the row like a value, so it is refused too.
+            RefuseGeneratedKey<T>(values.Keys.Concat(clock), parameter);
+            return new ResolvedRow(values, clock);
+        }
+
+        /// <summary>
+        /// ORML-252: the database produces the key of a [DatabaseGenerated] entity (BY DEFAULT on PostgreSQL,
+        /// AUTOINCREMENT on SQLite), so an InsertManyAsync or UpsertAsync row or an assignment that names it is refused
+        /// before any SQL. A key written this way would not advance PostgreSQL's identity, and a later generated insert
+        /// would collide with it, while SQLite would go on; a row that leaves the key out is the database's to number.
+        /// </summary>
+        internal static void RefuseGeneratedKey<T>(IEnumerable<string> columns, string parameter)
+        {
+            if (OrmMeta.ReadDescriptor(typeof(T)) is not { KeyGenerated: true } descriptor) return;
+            foreach (var column in columns)
+                if (descriptor.KeyColumns.Any(k => k.Column == column))
+                    throw new ArgumentException(
+                        "\"" + column + "\" is the database-generated key of " + typeof(T).Name + ": the database "
+                        + "produces this key, so a row or an assignment may not name it. Leave it out and the database "
+                        + "numbers the row.", parameter);
         }
 
         internal static IReadOnlyList<UpsertSet> ResolveSets<T>(
@@ -51,6 +76,7 @@ namespace Neemle.OrmLite;
             foreach (var set in sets)
             {
                 var column = RawNameOf(translator, set.Column);
+                RefuseGeneratedKey<T>([column], nameof(sets));
                 if (set.IncrementBy is not null) resolved.Add(UpsertSet.Increment(column, set.IncrementBy.Value));
                 else if (set.IsNow) resolved.Add(UpsertSet.Now(column));
                 else if (row.Values.ContainsKey(column)) resolved.Add(UpsertSet.ToParam(column, 0));
@@ -66,7 +92,7 @@ namespace Neemle.OrmLite;
             PredicateTranslator translator, IReadOnlyList<Row<T>> rows)
         {
             if (rows is null) throw new ArgumentNullException(nameof(rows));
-            var resolved = rows.Select(r => ResolveRow(translator, r)).ToList();
+            var resolved = rows.Select(r => ResolveRow(translator, r, nameof(rows))).ToList();
             foreach (var r in resolved)
                 if (!r.Clock.SequenceEqual(resolved[0].Clock))
                     throw new ArgumentException(

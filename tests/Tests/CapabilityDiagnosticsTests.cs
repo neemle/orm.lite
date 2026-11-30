@@ -215,6 +215,12 @@ public static class Use { public static void Locked(OrmContext db) => new Query<
             ["UnitOfWork.LockSharedAsync"] = Capability.NamedLock,
             ["UnitOfWork.BeginAsync"] = Capability.TransactionIsolation,
             ["AdvisorySessionLocks.TryLeaseAsync"] = Capability.SessionLock,
+            // ORML-115/124, standing §701.1 approval (memory process:roster-test-approval).
+            ["Query`1.AsCte"] = Capability.CommonTableExpression,
+            ["Query`1.WhereIn"] = Capability.CommonTableExpression,
+            ["Query`1.AncestorsAsync"] = Capability.CommonTableExpression,
+            ["Query`1.DescendantsAsync"] = Capability.CommonTableExpression,
+            ["CteQueries.Query"] = Capability.CommonTableExpression,
         };
 
         var marked = typeof(OrmContext).Assembly.GetTypes()

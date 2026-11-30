@@ -5,6 +5,93 @@ are listed here. The three packages always carry one version.
 
 ## Unreleased
 
+### Added
+
+- Common table expressions: `Query.AsCte(name)`, `db.Query(cte)` and `WhereIn(column, cte[, selected])` render one
+  `WITH name AS (...) SELECT` with distinct parameter slots for the definition and the reader (ORML-115). New nodes
+  `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (a visitor that implements the interface directly adds three
+  methods; `StandardSerializer` writes them), and `Select.With`. Capability `CommonTableExpression`. A name equal to a
+  table the statement reads anywhere (a view `Join` included), two named reads whose names differ only by case,
+  `orm_hierarchy` and a name longer than the provider keeps are refused while the query is composed; a write is refused
+  when any part of it reads a named read.
+- Tree reads: `Query.AncestorsAsync` and `DescendantsAsync` over a nullable parent column, one `WITH RECURSIVE`
+  statement each, ordered by depth then key, bounded by `maxDepth` (default 1000; deeper, or a cycle, is refused)
+  (ORML-124). A tree read over a query that reads a table named `orm_hierarchy` is refused.
+- Row-lock wait policies: `ForUpdate(LockWait.NoWait | LockWait.SkipLocked)` and the same on `ForNoKeyUpdate` render
+  `NOWAIT` and `SKIP LOCKED`; capability `RowLockWait`, Native on PostgreSQL and None on SQLite, where the call is
+  refused before anything runs (ORML-130).
+- `OrmContext.Maintenance.CheckpointAsync` checkpoints SQLite and reports `Completed` or the engine's own `Busy`.
+  PostgreSQL refuses `Capability.Checkpoint` before opening a connection. Driver errors propagate unchanged.
+  Diagnostics record the operation as `StatementKind.Maintenance`.
+  The [Checkpoint guide](docs/maintenance.md#checkpoint) links to the runnable demo (ORML-137).
+
+### Changed
+
+- Of several lock calls on one query the last one decides, strength and wait together: `ForNoKeyUpdate().ForUpdate()`
+  is now `FOR UPDATE` (it was `FOR NO KEY UPDATE`, the key-preserving lock kept over a later plain one), and
+  `ForNoKeyUpdate(LockWait.SkipLocked).ForUpdate(LockWait.NoWait)` is `FOR UPDATE NOWAIT` (ORML-233).
+
+### Typed joins
+
+- A join predicate (an ON, a result WHERE or a captured source filter) nests at most 128 levels deep, whatever
+  `JoinLimits.MaxPredicateNodes` allows, and an ON counts one more level for each captured filter of its right source;
+  a deeper one is refused with `JoinError.LimitExceeded` before any SQL is built.
+- A joined read validates its plan when it is compiled, before its command and before it publishes the rows, no longer
+  once more for every row it reads.
+
+### Added
+
+- Typed JSON columns: `[JsonColumn]` on a property of any type stores it as a JSON column (`jsonb` on PostgreSQL, JSON
+  text on SQLite) read and written through the static codec the new `OrmLiteJsonCodec` build property names
+  (`string Write<T>(T)` and `T Read<T>(string)`), with no reflection and no serializer in the library. The generated
+  row mapper, insert and update call it; a typed value in a `Row<T>` (InsertManyAsync,
+  UpsertAsync) or a `Query().Set`/`SetCoalesce` is written through it too, a null is SQL NULL, and
+  `Db.JsonKeyEquals`, `Db.JsonHasKey`, `Db.JsonArrayContainsString` and `Db.JsonArrayContainsAny` take such a
+  property (a column that is not JSON is refused). A missing binding is `ORMLITE044`, an unusable one `ORMLITE045`.
+  `Jsonb` is unchanged.
+- Composite keys: two to four `[Key(Order = n)]` properties form one key; the generated `GetAsync`, `UpdateAsync`
+  and `DeleteAsync` take every part (update and delete return the affected row count) and the baseline creates one
+  ordered `PRIMARY KEY`. `EntityDescriptor.CompositeKey(...)` must name every key property exactly once: any other
+  list (an unknown, missing or repeated name, or no name at all) throws `InvalidOperationException` before a keyed
+  statement is built, and every keyed path reads the key from that one check (the single-key get, delete and
+  generated insert included). A composite key in a relation, foreign key or graph is refused (`ORMLITE026`, `UnsupportedKey`);
+  an invalid declaration is `ORMLITE040`, and such an entity (a single key numbered above 1 included) gets no keyed
+  get, update or delete.
+- Database-generated keys: `[Key, DatabaseGenerated]` on an int or long key; the insert uses `RETURNING` and sets the
+  key on the entity (PostgreSQL identity, SQLite `INTEGER PRIMARY KEY AUTOINCREMENT`, an int key held to the int
+  range); an insert that returns no row throws; otherwise `ORMLITE041` (a mark on an indexer included). For such an
+  entity, a `Query().InsertManyAsync` or `Query().UpsertAsync` row that names the key (a value or `WithNow`), and a `Query().Set` (or
+  `UpsertSet`) assignment to it, throw `ArgumentException` before any SQL on both providers; a row that leaves the key
+  out is numbered by the database. Schema diff reports a PostgreSQL identity whose generation mode or sequence options
+  are not the baseline's (`GENERATED ALWAYS`, `CYCLE`, another bound, start, increment or cache) as `identity-policy`,
+  which needs a manual review. An override of a `[DatabaseGenerated]` or `[Version]` property keeps the mark.
+- Row versions: `[Version]` on a long; the generated update and delete match it and throw
+  `OptimisticConcurrencyException` when no row matched, and so does the row-form `OrmExec.UpdateAsync`, while
+  `OrmExec.DeleteAsync` by a key alone refuses a versioned descriptor; a version at `long.MaxValue` is refused before
+  any SQL; otherwise `ORMLITE042` (a mark on an indexer included).
+- A graph save of an entity with a database-generated key or a row version is refused: `ORMLITE043` at the
+  `GraphSave.SaveAsync` call, `GraphSaveError.UnsupportedMapping` at run time; so is an orphan-collection replacement
+  with such a parent or child: `ORMLITE043` at the `OrphanCollections.BeginAsync` call, `OrphanError.UnsupportedMapping`
+  at run time.
+- Lifecycle hooks: `db.Subscribe(IEntitySubscriber<T>)` runs Before/After hooks around the generated insert, update
+  and delete. The generated insert and update call the entity forms of `OrmExec` (`InsertEntityAsync`,
+  `UpdateEntityAsync`); the generated delete runs `OrmSubscribers.BeforeDeleteAsync`/`AfterDeleteAsync` around
+  `OrmExec.DeleteAsync` (single key) or `OrmExec.DeleteEntityAsync` (composite or versioned key), each hook with a
+  read-only copy of the key; a composite get calls `GetByKeyAsync`. The signatures of the generated members are
+  unchanged for single-key entities.
+
+### Fixed
+
+- A `Query().InsertManyAsync` of one row that names no column inserts every column's default with
+  `DEFAULT VALUES` on both providers (it rendered `() VALUES ()`, a syntax error). `DEFAULT VALUES` is exactly one
+  row, so several such rows in one call, and an upsert of one, throw `InvalidOperationException` before any SQL.
+
+### Tests
+
+- The write-model tests live in the two tiers: generator and runtime refusals on doubles in
+  `tests/Unit/Neemle.OrmLite.Tests.Unit` (with a guard against a driver reference), the generated repositories against
+  real SQLite and PostgreSQL in `tests/Integration/Neemle.OrmLite.Tests.Integration`.
+
 ### Dependencies
 
 - `Neemle.OrmLite` now depends on Neemle.CSharpComposer 0.7.0 (was 0.5.0 in 0.1.0), which the generator renders
@@ -18,6 +105,9 @@ are listed here. The three packages always carry one version.
 
 ### Tests
 
+- Common table expressions, tree reads and row-lock wait policies are tested in the Unit tier (SQL goldens on
+  doubles) and in the Integration tier (real SQLite and the PostgreSQL of `tests/compose.yaml`), each class on its
+  tier's witness list.
 - The goldens of generated C# (the generator golden and the `*.g.cs` entries of the corpus) are now compared as code:
   both sides are parsed with Roslyn and read as one run of tokens and trivia, which must match unit for unit: every
   token by kind and text, every directive and every inactive `#if` branch as its own tokens, every comment by its

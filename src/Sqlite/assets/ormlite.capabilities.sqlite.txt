@@ -18,4 +18,7 @@ ExactDecimal=Emulated
 IndexNullsOrdering=None
 IndexCollation=Native
 IndexExpression=Native
+CommonTableExpression=Native
+RowLockWait=None
+Checkpoint=Native
 TransactionIsolation=Native

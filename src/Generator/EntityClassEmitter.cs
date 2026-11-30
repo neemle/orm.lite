@@ -27,7 +27,7 @@ internal static class EntityClassEmitter
         cls = GraphEmitter.Members(cls, e, entities, scope);
         if (e.IsView) return ReadOnly(cls, e).End();
 
-        cls = WriteMembers(cls, e, entity, key);
+        cls = EntityWriteEmitter.Members(cls, e, entity, key);
         cls = LoaderEmitter.Loaders(cls, e, entity, key, scope);
         return cls.End();
     }
@@ -41,10 +41,7 @@ internal static class EntityClassEmitter
             .Initialize(DescriptorEmitter.Describe(e, e.Full, allTables)).End();
         cls = cls.Method(entity, "Map").Public().Static().Parameter(Syn.Reader, "r")
             .Body(MapEmitter.MapBody(e, entity, OrmGenerator.FirstKey(e))).End();
-        if (!e.IsView)
-            cls = cls.Method(Cs.Type("object").Nullable().Array(), "Values").Public().Static().Parameter(entity, "e")
-                .Expression(Syn.Static("OrmExec", "Row").Of(e.Props.Select(p => Cs.Id("e").Dot(p.Name)).ToArray()))
-                .End();
+        if (!e.IsView) cls = Values(cls, e, entity);
         cls = cls.Method(Cs.Type("string"), "Column").Public().Static().Parameter(Cs.Type("string"), "prop")
             .Expression(descriptor.Dot("ColumnOf").Of(Cs.Id("prop"))).End();
         var query = Cs.Generic(Syn.LiteNamespace + "Query", entity);
@@ -52,19 +49,20 @@ internal static class EntityClassEmitter
             .Body(Cs.Tree(Syn.SymReturn(Syn.SymNew(query, Syn.Sym("db"), Syn.Sym("Map"))))).End();
     }
 
-    private static TypeBuilder<FileBuilder> WriteMembers(
-        TypeBuilder<FileBuilder> cls, Entity e, CsType entity, Prop? key)
+    private static TypeBuilder<FileBuilder> Values(TypeBuilder<FileBuilder> cls, Entity e, CsType entity)
     {
-        var hasSet = key is not null && e.Props.Any(p => !p.IsKey && p.Name != e.SoftDeleteColumn);
-        cls = Write(cls, "InsertAsync", entity, false);
-        if (hasSet) cls = Write(cls, "UpdateAsync", entity, false);
-        if (key is not null) cls = KeyedDelete(cls, key, false);
-        cls = Write(cls, "InsertAsync", entity, true);
-        if (key is null) return cls;
-        cls = KeyedGet(cls, entity, key, false);
-        cls = KeyedGet(cls, entity, key, true);
-        if (hasSet) cls = Write(cls, "UpdateAsync", entity, true);
-        return KeyedDelete(cls, key, true);
+        var method = cls.Method(Cs.Type("object").Nullable().Array(), "Values").Public().Static().Parameter(entity, "e");
+        if (JsonCodecBinding.Unbound(e)) return method.Body(MapEmitter.Throws(MapEmitter.UnboundText(e))).End();
+        return method.Expression(Syn.Static("OrmExec", "Row").Of(e.Props.Select(ValueOf).ToArray())).End();
+    }
+
+    private static CsExpression ValueOf(Prop p)
+    {
+        var value = Cs.Id("e").Dot(p.Name);
+        if (!JsonCodecBinding.IsJson(p)) return value;
+        var type = p.JsonType!.ToCs();
+        return Syn.Qualified(Syn.LiteNamespace + "JsonColumns").Dot("Document").OfTypes(type)
+            .Of(value, Syn.Qualified(p.Codec!).Dot("Write").OfTypes(type));
     }
 
     private static TypeBuilder<FileBuilder> ReadOnly(TypeBuilder<FileBuilder> cls, Entity e)
@@ -76,46 +74,5 @@ internal static class EntityClassEmitter
                 .Parameter(Cs.Type("object").Nullable().Array(), "arguments", "params")
                 .Body(Cs.Tree(Syn.SymThrow(Syn.SymNew(Syn.Sys("NotSupportedException"), Syn.SymValue(message))))).End();
         return cls;
-    }
-
-    private static TypeBuilder<FileBuilder> Write(
-        TypeBuilder<FileBuilder> cls, string name, CsType entity, bool withConnection)
-    {
-        var args = new List<CsExpression> { Cs.Id("db") };
-        if (withConnection) args.Add(Cs.Id("conn"));
-        args.Add(Cs.Id("Descriptor"));
-        args.Add(Cs.Id("Values").Of(Cs.Id("e")));
-        var method = cls.Method(Syn.TaskType, name).Public().Static().Async().Parameter(Syn.Context, "db");
-        if (withConnection) method = method.Parameter(Syn.Connection, "conn");
-        return method.Parameter(entity, "e")
-            .Body(Cs.Statement(Cs.Await(Syn.Static("OrmExec", name).Of(args.ToArray())))).End();
-    }
-
-    private static TypeBuilder<FileBuilder> KeyedDelete(TypeBuilder<FileBuilder> cls, Prop key, bool withConnection)
-    {
-        var args = new List<CsExpression> { Cs.Id("db") };
-        if (withConnection) args.Add(Cs.Id("conn"));
-        args.Add(Cs.Id("Descriptor"));
-        args.Add(Cs.Id("key"));
-        var method = cls.Method(Syn.TaskOf(Cs.Int), "DeleteAsync").Public().Static().Async()
-            .Parameter(Syn.Context, "db");
-        if (withConnection) method = method.Parameter(Syn.Connection, "conn");
-        return method.Parameter(Cs.Type(key.Cs), "key")
-            .Body(Syn.GiveAwaited(Syn.Static("OrmExec", "DeleteAsync").Of(args.ToArray()))).End();
-    }
-
-    private static TypeBuilder<FileBuilder> KeyedGet(
-        TypeBuilder<FileBuilder> cls, CsType entity, Prop key, bool withConnection)
-    {
-        var args = new List<CsExpression> { Cs.Id("db") };
-        if (withConnection) args.Add(Cs.Id("conn"));
-        args.Add(Cs.Id("Descriptor"));
-        args.Add(Cs.Id("key"));
-        args.Add(Cs.Id("Map"));
-        var method = cls.Method(Syn.TaskOf(entity.Nullable()), "GetAsync").Public().Static().Async()
-            .Parameter(Syn.Context, "db");
-        if (withConnection) method = method.Parameter(Syn.Connection, "conn");
-        return method.Parameter(Cs.Type(key.Cs), "key")
-            .Body(Syn.GiveAwaited(Syn.Static("OrmExec", "GetAsync").Of(args.ToArray()))).End();
     }
 }

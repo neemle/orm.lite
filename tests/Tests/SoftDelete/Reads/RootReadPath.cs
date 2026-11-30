@@ -51,7 +51,33 @@ public sealed record RootReadPath(
         new("ProjectionAsync", [nameof(Query<SoftRoot>.ProjectionAsync), nameof(Query<SoftRoot>.RenderProjection)],
             async q => (await q.ProjectColumn(r => r.Rank).OrderBy(r => r.Rank).ProjectionAsync(reader => Convert.ToInt64(reader.GetValue(0)))).ToArray(),
             [SoftDeleteDb.LiveRank], [SoftDeleteDb.LiveRank, SoftDeleteDb.DeletedRank]),
+
+        // ORML-124, standing §701.1 approval (memory process:roster-test-approval): a hierarchy read walks a type by
+        // its single [Key]; the soft root is registered without one, so both reads refuse before any statement and
+        // no row, live or soft-deleted, comes back. The live filter over a walked tree is executed in
+        // tests/Integration/Neemle.OrmLite.Tests.Integration (HierarchySuite, soft-deleted branch).
+        new("AncestorsAsync and DescendantsAsync",
+            [nameof(Query<SoftRoot>.AncestorsAsync), nameof(Query<SoftRoot>.DescendantsAsync)],
+            async q =>
+            [
+                await RefusedAsync(() => q.AncestorsAsync(r => r.Id, SoftDeleteDb.LiveRootId)),
+                await RefusedAsync(() => q.DescendantsAsync(r => r.Id, SoftDeleteDb.DeletedRootId)),
+            ],
+            [1, 1], [1, 1]),
     ];
+
+    private static async Task<long> RefusedAsync(Func<Task<List<SoftRoot>>> read)
+    {
+        try
+        {
+            await read();
+            return 0;
+        }
+        catch (InvalidOperationException error) when (error.Message.Contains("has no single [Key] column", StringComparison.Ordinal))
+        {
+            return 1;
+        }
+    }
 
     public static RootReadPath Named(string name) => Census.Single(p => p.Name == name);
 }

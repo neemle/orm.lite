@@ -118,6 +118,9 @@ public sealed class JoinLeftVisitorTests
         public void Visit(JsonRemoveKey node) => Record("JsonRemoveKey", node);
         public void Visit(JsonObjectOf node) => Record("JsonObjectOf", node);
         public void Visit(JsonIntOrZero node) => Record("JsonIntOrZero", node);
+        public void Visit(With node) => Record("With", node);
+        public void Visit(CommonTable node) => Record("CommonTable", node);
+        public void Visit(UnionAll node) => Record("UnionAll", node);
         public void Visit(TypeRef node) => Record("TypeRef", node);
         public void Visit(RawSql node) => Record("RawSql", node);
         public void Visit(BareLit node) => Record("BareLit", node);

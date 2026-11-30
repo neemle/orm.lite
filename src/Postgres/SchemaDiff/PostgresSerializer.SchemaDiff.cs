@@ -18,6 +18,8 @@ public sealed partial class PostgresSerializer
         W.Ident(node.Column); Write(node.Type);
         if (!node.Nullable || node.PrimaryKey)
             W.Ddl(DdlKw.Constraint).Ident(StrictName(_schemaDiffTable, node.Column, "nn")).Kw(Kw.Not).Kw(Kw.Null);
+        // ORML-120: the same identity the migration baseline creates.
+        if (node.Generated) W.Atom("GENERATED").Kw(Kw.By).Ddl(DdlKw.Default).Kw(Kw.As).Atom("IDENTITY");
         if (node.PrimaryKey)
             W.Ddl(DdlKw.Constraint).Ident(StrictName(_schemaDiffTable, node.Column, "pk"))
                 .Ddl(DdlKw.Primary).Kw(Kw.Key);

@@ -33,6 +33,15 @@ namespace Neemle.OrmLite;
             if (replica is not null) _reads = new OrmContext(replica, provider, [], null) { ReadsOnly = true };
         }
 
+        private OrmMaintenance? _maintenance;
+
+        /// <summary>
+        /// Explicit, database-neutral maintenance of this context's database.
+        /// One instance per context, created on first use.
+        /// </summary>
+        public OrmMaintenance Maintenance => LazyInitializer.EnsureInitialized(ref _maintenance, () =>
+            new OrmMaintenance(this));
+
         // True for the context ForReads() returns: its data source is the read replica, and it refuses every write,
         // DDL, migration, row lock and unit of work before any connection opens.
         internal bool ReadsOnly { get; private init; }

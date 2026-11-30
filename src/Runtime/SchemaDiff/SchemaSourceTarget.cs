@@ -29,7 +29,7 @@ internal static class SchemaSourceTarget
             entity = w.Call("R.EntityDescriptor", entity + ".Property", w.Text(column.Property), w.Text(column.Column),
                 "N.ColumnType." + column.Type, Boolean(column.Nullable), Boolean(column.Key),
                 Number(column.Precision), Number(column.Scale));
-        return entity;
+        return table.KeyGenerated ? w.Call("R.EntityDescriptor", entity + ".GeneratedKey") : entity;
     }
 
     internal static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
