@@ -26,6 +26,7 @@ public enum Capability
     IndexExpression,
     CommonTableExpression,
     RowLockWait,
+    Checkpoint,
 }
 
 public enum Support

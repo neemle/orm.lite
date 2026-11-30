@@ -20,6 +20,10 @@ are listed here. The three packages always carry one version.
 - Row-lock wait policies: `ForUpdate(LockWait.NoWait | LockWait.SkipLocked)` and the same on `ForNoKeyUpdate` render
   `NOWAIT` and `SKIP LOCKED`; capability `RowLockWait`, Native on PostgreSQL and None on SQLite, where the call is
   refused before anything runs (ORML-130).
+- `OrmContext.Maintenance.CheckpointAsync` checkpoints SQLite and reports `Completed` or the engine's own `Busy`.
+  PostgreSQL refuses `Capability.Checkpoint` before opening a connection. Driver errors propagate unchanged.
+  Diagnostics record the operation as `StatementKind.Maintenance`.
+  The [Checkpoint guide](docs/maintenance.md#checkpoint) links to the runnable demo (ORML-137).
 
 ### Changed
 

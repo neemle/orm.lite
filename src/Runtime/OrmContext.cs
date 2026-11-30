@@ -30,6 +30,15 @@ namespace Neemle.OrmLite;
             _owned = owned;
         }
 
+        private OrmMaintenance? _maintenance;
+
+        /// <summary>
+        /// Explicit, database-neutral maintenance of this context's database.
+        /// One instance per context, created on first use.
+        /// </summary>
+        public OrmMaintenance Maintenance => LazyInitializer.EnsureInitialized(ref _maintenance, () =>
+            new OrmMaintenance(this));
+
         public const int PingTimeoutSeconds = 2;
 
         public async Task<bool> PingAsync()

@@ -1,0 +1,74 @@
+using System.Data.Common;
+
+namespace Neemle.OrmLite;
+
+/// <summary>
+/// Explicit, database-neutral maintenance for one <see cref="OrmContext"/>. Every call runs one shape: the request is
+/// validated, the capability is checked (an unsupported operation throws <see cref="CapabilityNotSupportedException"/>
+/// before any connection opens), an operation that writes takes the writer gate exactly as an ordinary ORM write does,
+/// the provider's command runs on its own Ops-lane connection outside any transaction with the token and the request's
+/// timeout passed to the driver, and the provider reads the answer. Any exception propagates unchanged; an answer the
+/// provider does not recognise throws <see cref="MaintenanceUnexpectedResponseException"/>.
+/// </summary>
+public sealed partial class OrmMaintenance
+{
+    private readonly OrmContext _context;
+
+    internal OrmMaintenance(OrmContext context) => _context = context;
+
+    private static void ValidateTimeout(TimeSpan? timeout)
+    {
+        if (timeout is { } given && given <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException("Timeout", given,
+                "a maintenance timeout must be positive; leave it null for the driver's default.");
+    }
+
+    // The request's timeout as the driver's CommandTimeout: whole seconds, rounded up exactly in ticks, at most
+    // int.MaxValue.
+    private static int? CommandTimeoutSeconds(TimeSpan? timeout) =>
+        timeout is { Ticks: var ticks }
+            ? (int)Math.Min(int.MaxValue,
+                ticks / TimeSpan.TicksPerSecond + (ticks % TimeSpan.TicksPerSecond == 0 ? 0 : 1))
+            : null;
+
+    private IMaintenanceProvider Require(Capability capability, string method)
+    {
+        if (_context.Provider is not IMaintenanceProvider port
+            || _context.Provider.Capabilities.Of(capability) == Support.None)
+            throw new CapabilityNotSupportedException(_context.Provider.Id, method, capability);
+        return port;
+    }
+
+    // The writer gate, then one Ops-lane connection with no transaction; everything is
+    // released by `await using` whatever happens, connection then lane then writer. The blocks end before the return,
+    // so no return leaves a finally that awaits.
+    private async Task<T> RunAsync<T>(Func<DbConnection, Task<T>> run, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        T result;
+        await using (var writer = await _context.Provider.EnterWriteAsync(_context.DataSource, ct))
+        {
+            using var lane = DbLane.Enter(DbLaneKind.Ops);
+            await using (var connection = await _context.DataSource.OpenConnectionAsync(ct))
+                result = await run(connection);
+        }
+        return result;
+    }
+
+    // One command through the diagnosed path (one Maintenance event tagged with the operation); the reader is handed to
+    // the provider's read and disposed after it, then the command. The blocks end before the return, as in RunAsync.
+    private static async Task<T> CommandAsync<T>(
+        DbConnection connection, string text, MaintenanceOperation operation, int? timeout,
+        Func<DbDataReader, ValueTask<T>> read, CancellationToken ct)
+    {
+        T result;
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = text;
+            if (timeout is { } seconds) command.CommandTimeout = seconds;
+            await using (var reader = await command.RunMaintenanceReaderAsync(operation, ct))
+                result = await read(reader);
+        }
+        return result;
+    }
+}

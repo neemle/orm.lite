@@ -47,6 +47,9 @@ This section gives a reading order for someone who has not seen the library.
 The separately selected [graph-save chapter](#save-an-explicit-graph) uses the same project to demonstrate atomic
 related writes. Invoke it with `graph-save sqlite` or `graph-save postgres`; it is not part of the default numbered run.
 
+The opt-in [maintenance chapter](#checkpoint-a-scratch-database) checks a committed row around a checkpoint request
+on both providers.
+
 ### Order of reading
 
 1. **`Program.cs`**: the whole program in one screen, and the roadmap of chapters in its header comment. Read it first.
@@ -345,6 +348,26 @@ of their existing rows. The tracker's manually owned foreign keys and migrations
 loader-only `[Reference]` declaration adds no database constraint. See the
 [relation guide](../docs/relations.md#3-choose-how-to-create-foreign-keys) and
 [upgrade guidance](../docs/migrations.md#foreign-keys-fresh-baseline-and-existing-databases).
+
+## Checkpoint a scratch database
+
+[The maintenance chapter](MaintenanceDemo.cs) is selected by [the ordinary demo entry point](Program.cs). It migrates
+a scratch database, inserts a [note](Note.cs), and reads it through the generated repository before and after
+`db.Maintenance.CheckpointAsync()`. SQLite reports `Completed`. PostgreSQL reports the typed refusal for
+`Capability.Checkpoint`. Both runs check the same row values and remove the scratch database before reporting success.
+See [the checkpoint API](../docs/maintenance.md#checkpoint).
+
+From the repository root, after [packing the packages](#run-it):
+
+```sh
+dotnet run --project demo -- maintenance sqlite
+docker compose -f demo/compose.yaml up -d --wait
+ORMLITE_GRAPH_POSTGRES='Host=localhost;Port=55432;Username=postgres;Database=postgres' \
+  dotnet run --project demo -- maintenance postgres
+docker compose -f demo/compose.yaml down -v
+```
+
+PostgreSQL uses the connection in `ORMLITE_GRAPH_POSTGRES` to create and drop a uniquely named scratch database.
 
 ## Save an explicit graph
 

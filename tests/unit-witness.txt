@@ -27,3 +27,12 @@ Neemle.OrmLite.Tests.Unit.Runtime.ClockKeyRefusalTests	ORML-265 WithNow on the g
 Neemle.OrmLite.Tests.Unit.Runtime.DefaultValuesInsertTests	ORML-266 a row naming no column is DEFAULT VALUES; several such rows or an upsert are refused before SQL
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnGeneratorTests	ORML-159 the generated code of a [JsonColumn] property calls the bound codec, and a missing or unusable binding is a generator error
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnRuntimeTests	ORML-159 [JsonColumn] documents, the descriptor writer and the Row and Set conversion against the ADO.NET double
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceValidationTests	validation before anything else
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceCapabilityGateTests	capability refusal with zero opens, the gate, the Ops lane
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenancePassThroughTests	ct, CommandTimeout and every exception passed through, everything released
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDiagnosticsTests	one Maintenance event per command
+Neemle.OrmLite.Tests.Unit.Maintenance.ProviderRenderTests	SQLite and PostgreSQL render goldens
+Neemle.OrmLite.Tests.Unit.Maintenance.SqliteCheckpointReaderTests	the SQLite checkpoint answer table
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceContractTests	results, exceptions and port defaults
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceManifestTests	capabilities in code and in the manifests
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDocsTests	the docs page
