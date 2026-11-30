@@ -134,12 +134,18 @@ A level the provider would run as another level is refused with `CapabilityNotSu
 opens (see `TransactionIsolation` in the [capability matrix](providers.md#capability-matrix)); `BeginAsync(context)`
 keeps the provider's default.
 
+The [connection demo](../demo/ConnectionDemo.cs) verifies the level inside a real transaction and checks the
+unsupported-level refusal on both providers. [Run the connections chapter](../demo/README.md#try-transaction-isolation-and-replica-reads).
+
 ## Reads from a replica
 
 With `ReplicaConnectionString` set (PostgreSQL), `context.ForReads()` is a context whose plain queries run on the
 replica. Writes, schema changes and migrations, `ForUpdate`/`ForNoKeyUpdate` and units of work through it are refused
 before a connection opens. The replica may lag: read what you have just written through `context` itself. An
 unavailable replica fails the read with the driver's error; nothing falls back to the primary or retries.
+
+The [connection demo](../demo/ConnectionDemo.cs) reads different rows for the same key on two PostgreSQL databases
+and shows SQLite's replica configuration refusal. [Run the connections chapter](../demo/README.md#try-transaction-isolation-and-replica-reads).
 
 ## Ordering and NULL values
 
