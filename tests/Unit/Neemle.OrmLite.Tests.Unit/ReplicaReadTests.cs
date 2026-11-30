@@ -16,13 +16,13 @@ public sealed class ReplicaReadTests
         UnitRow.Register();
     }
 
-    private static Task<OrmContext> OpenAsync(FakeSource replica) =>
+    private static Task<OrmContext> OpenAsync(DriverSource replica) =>
         OrmLite.OpenAsync(new OrmLiteOptions { Provider = ReplicaFactory.ProviderId, ReplicaDataSource = replica });
 
     [Fact(DisplayName = "a plain query of ForReads() runs on the replica data source and the normal context's on the primary")]
     public async Task Reads_go_to_the_replica()
     {
-        var replica = new FakeSource("Host=replica");
+        var replica = new DriverSource("Host=replica");
         var primaryBefore = ReplicaFactory.Instance.Primary.Commands.Count;
         await using var context = await OpenAsync(replica);
         var reads = context.ForReads();
@@ -40,7 +40,7 @@ public sealed class ReplicaReadTests
     [Fact(DisplayName = "ForReads() returns one replica context, and ForReads() of that context is itself")]
     public async Task ForReads_is_stable()
     {
-        await using var context = await OpenAsync(new FakeSource("Host=replica"));
+        await using var context = await OpenAsync(new DriverSource("Host=replica"));
 
         Assert.Same(context.ForReads(), context.ForReads());
         Assert.Same(context.ForReads(), context.ForReads().ForReads());
@@ -54,13 +54,13 @@ public sealed class ReplicaReadTests
 
         var refusal = Assert.Throws<InvalidOperationException>(() => context.ForReads());
         Assert.Contains("ReplicaConnectionString", refusal.Message, StringComparison.Ordinal);
-        Assert.Throws<InvalidOperationException>(() => new OrmContext(new FakeSource("Host=x"), PostgresProvider.Instance).ForReads());
+        Assert.Throws<InvalidOperationException>(() => new OrmContext(new DriverSource("Host=x"), PostgresProvider.Instance).ForReads());
     }
 
     [Fact(DisplayName = "a replica opened from the connection string is owned and disposed with the context; a given data source is the caller's")]
     public async Task Replica_ownership()
     {
-        var given = new FakeSource("Host=given");
+        var given = new DriverSource("Host=given");
         await (await OpenAsync(given)).DisposeAsync();
         Assert.Empty(await new Query<UnitRow>(new OrmContext(given, PostgresProvider.Instance), UnitRow.Map).ToListAsync());
 
@@ -86,7 +86,7 @@ public sealed class ReplicaReadTests
         await context.DisposeAsync();
         Assert.True(opened.Disposed);
 
-        var given = new FakeSource("Host=given");
+        var given = new DriverSource("Host=given");
         await (await OpenAsync(given)).DisposeAsync();
         Assert.False(given.Disposed);
     }
@@ -97,7 +97,7 @@ public sealed class ReplicaReadTests
         {
             Provider = ReplicaFactory.ProviderId,
             ReplicaConnectionString = "Host=a",
-            ReplicaDataSource = new FakeSource("Host=b"),
+            ReplicaDataSource = new DriverSource("Host=b"),
         }));
 
     [Fact(DisplayName = "a provider that does not route reads refuses a configured replica and opens without one")]
@@ -107,7 +107,7 @@ public sealed class ReplicaReadTests
             new OrmLiteOptions { Provider = NoReplicaFactory.ProviderId, ReplicaConnectionString = "Host=r" }));
         Assert.Contains("'" + NoReplicaFactory.ProviderId + "' does not route reads", byString.Message, StringComparison.Ordinal);
         await Assert.ThrowsAsync<InvalidOperationException>(() => OrmLite.OpenAsync(
-            new OrmLiteOptions { Provider = NoReplicaFactory.ProviderId, ReplicaDataSource = new FakeSource("Host=r") }));
+            new OrmLiteOptions { Provider = NoReplicaFactory.ProviderId, ReplicaDataSource = new DriverSource("Host=r") }));
         await using var plain = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = NoReplicaFactory.ProviderId, ReplicaConnectionString = " " });
         Assert.Throws<InvalidOperationException>(() => plain.ForReads());
     }
@@ -129,7 +129,7 @@ public sealed class ReplicaReadTests
     public async Task Postgres_replica_data_source()
     {
         var factory = PostgresProviderFactory.Instance;
-        var given = new FakeSource("Host=given");
+        var given = new DriverSource("Host=given");
 
         Assert.Same(given, factory.CreateReplicaDataSource(new OrmLiteOptions { ReplicaDataSource = given }));
         Assert.Null(factory.CreateReplicaDataSource(new OrmLiteOptions()));
@@ -163,10 +163,10 @@ public sealed class ReplicaReadTests
     [Fact(DisplayName = "writes, DDL, migrations, row locks and units of work through ForReads() are refused before any connection opens")]
     public async Task Writes_through_reads_are_refused_before_io()
     {
-        var replica = new FakeSource("Host=replica");
+        var replica = new DriverSource("Host=replica");
         await using var context = await OpenAsync(replica);
         var reads = context.ForReads();
-        var connection = new FakeConnection(replica.Log);
+        var connection = new DriverConnection(replica.Log);
         Query<UnitRow> Q() => new Query<UnitRow>(reads, UnitRow.Map).Where(r => r.Name == "a");
 
         var refusals = new List<Func<Task>>
@@ -208,7 +208,7 @@ public sealed class ReplicaReadTests
     [Fact(DisplayName = "the primary context still writes, and the guards let a missing context through to their own refusal")]
     public async Task The_primary_still_writes()
     {
-        await using var context = await OpenAsync(new FakeSource("Host=replica"));
+        await using var context = await OpenAsync(new DriverSource("Host=replica"));
         var before = ReplicaFactory.Instance.Primary.Commands.Count;
 
         await new Query<UnitRow>(context, UnitRow.Map).Where(r => r.Name == "a").DeleteAsync();

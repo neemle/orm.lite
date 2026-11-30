@@ -14,19 +14,19 @@ internal sealed class ReplicaFactory : IProviderFactory
 
     public DriverLog Primary { get; } = new();
 
-    public FakeSource? Created { get; private set; }
+    public DriverSource? Created { get; private set; }
 
     public string Id => ProviderId;
 
     public ISqlProvider CreateProvider(OrmLiteOptions options) => PostgresProvider.Instance;
 
-    public DbDataSource CreateDataSource(OrmLiteOptions options, DbLaneKind lane) => new FakeSource("Host=primary", Primary);
+    public DbDataSource CreateDataSource(OrmLiteOptions options, DbLaneKind lane) => new DriverSource("Host=primary", Primary);
 
     public DbDataSource? CreateReplicaDataSource(OrmLiteOptions options)
     {
         if (options.ReplicaDataSource is { } given) return given;
         if (options.ReplicaConnectionString is null) return null;
-        return Created = new FakeSource(options.ReplicaConnectionString);
+        return Created = new DriverSource(options.ReplicaConnectionString);
     }
 }
 
@@ -41,5 +41,5 @@ internal sealed class NoReplicaFactory : IProviderFactory
 
     public ISqlProvider CreateProvider(OrmLiteOptions options) => PostgresProvider.Instance;
 
-    public DbDataSource CreateDataSource(OrmLiteOptions options, DbLaneKind lane) => new FakeSource("Host=primary");
+    public DbDataSource CreateDataSource(OrmLiteOptions options, DbLaneKind lane) => new DriverSource("Host=primary");
 }

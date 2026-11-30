@@ -21,7 +21,7 @@ internal sealed class DriverLog
     public int Created { get; set; }
 }
 
-internal sealed class FakeSource(string connectionString, DriverLog? log = null) : DbDataSource
+internal sealed class DriverSource(string connectionString, DriverLog? log = null) : DbDataSource
 {
     public DriverLog Log { get; } = log ?? new DriverLog();
 
@@ -30,7 +30,7 @@ internal sealed class FakeSource(string connectionString, DriverLog? log = null)
     protected override DbConnection CreateDbConnection()
     {
         Log.Created++;
-        return new FakeConnection(Log) { ConnectionString = connectionString };
+        return new DriverConnection(Log) { ConnectionString = connectionString };
     }
 
     public bool Disposed { get; private set; }
@@ -42,7 +42,7 @@ internal sealed class FakeSource(string connectionString, DriverLog? log = null)
     }
 }
 
-internal sealed class FakeConnection(DriverLog log) : DbConnection
+internal sealed class DriverConnection(DriverLog log) : DbConnection
 {
     private ConnectionState _state = ConnectionState.Closed;
 
@@ -76,13 +76,13 @@ internal sealed class FakeConnection(DriverLog log) : DbConnection
     protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel)
     {
         log.Begun.Add(isolationLevel);
-        return new FakeTransaction(this, isolationLevel);
+        return new DriverTransaction(this, isolationLevel);
     }
 
-    protected override DbCommand CreateDbCommand() => new FakeCommand(log) { Connection = this };
+    protected override DbCommand CreateDbCommand() => new DriverCommand(log) { Connection = this };
 }
 
-internal sealed class FakeTransaction(DbConnection connection, IsolationLevel level) : DbTransaction
+internal sealed class DriverTransaction(DbConnection connection, IsolationLevel level) : DbTransaction
 {
     public override IsolationLevel IsolationLevel => level;
 
@@ -97,7 +97,7 @@ internal sealed class FakeTransaction(DbConnection connection, IsolationLevel le
     }
 }
 
-internal sealed class FakeCommand(DriverLog log) : DbCommand
+internal sealed class DriverCommand(DriverLog log) : DbCommand
 {
     [AllowNull]
     public override string CommandText { get; set; } = "";
@@ -112,7 +112,7 @@ internal sealed class FakeCommand(DriverLog log) : DbCommand
 
     protected override DbConnection? DbConnection { get; set; }
 
-    protected override DbParameterCollection DbParameterCollection { get; } = new FakeParameters();
+    protected override DbParameterCollection DbParameterCollection { get; } = new DriverParameters();
 
     protected override DbTransaction? DbTransaction { get; set; }
 
@@ -136,7 +136,7 @@ internal sealed class FakeCommand(DriverLog log) : DbCommand
     {
     }
 
-    protected override DbParameter CreateDbParameter() => new FakeParameter();
+    protected override DbParameter CreateDbParameter() => new DriverParameter();
 
     protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
     {
@@ -145,7 +145,7 @@ internal sealed class FakeCommand(DriverLog log) : DbCommand
     }
 }
 
-internal sealed class FakeParameters : DbParameterCollection
+internal sealed class DriverParameters : DbParameterCollection
 {
     private readonly List<object> _items = [];
 
@@ -195,7 +195,7 @@ internal sealed class FakeParameters : DbParameterCollection
     protected override void SetParameter(string parameterName, DbParameter value) => throw new NotSupportedException();
 }
 
-internal sealed class FakeParameter : DbParameter
+internal sealed class DriverParameter : DbParameter
 {
     public override DbType DbType { get; set; }
 

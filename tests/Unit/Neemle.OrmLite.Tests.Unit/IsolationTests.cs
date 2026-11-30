@@ -9,9 +9,9 @@ namespace Neemle.OrmLite.Tests.Unit;
 // natively is refused with CapabilityNotSupportedException before any connection opens.
 public sealed class IsolationTests
 {
-    private static (OrmContext Context, FakeSource Source) Context(ISqlProvider provider)
+    private static (OrmContext Context, DriverSource Source) Context(ISqlProvider provider)
     {
-        var source = new FakeSource("Host=fake");
+        var source = new DriverSource("Host=fake");
         return (new OrmContext(source, provider), source);
     }
 
@@ -104,8 +104,8 @@ public sealed class IsolationTests
     [Fact(DisplayName = "SQLite takes its writer gate and hands a Serializable level to its own connection type")]
     public async Task Sqlite_begin_with_a_level_hands_it_to_its_connection()
     {
-        var source = new FakeSource("Data Source=" + Path.Combine(Path.GetTempPath(), "never-opened-" + Guid.NewGuid().ToString("N") + ".db"));
-        var foreign = new FakeConnection(source.Log);
+        var source = new DriverSource("Data Source=" + Path.Combine(Path.GetTempPath(), "never-opened-" + Guid.NewGuid().ToString("N") + ".db"));
+        var foreign = new DriverConnection(source.Log);
 
         await Assert.ThrowsAsync<InvalidCastException>(() =>
             SqliteProvider.Instance.BeginTransactionAsync(foreign, source, IsolationLevel.Serializable).AsTask());

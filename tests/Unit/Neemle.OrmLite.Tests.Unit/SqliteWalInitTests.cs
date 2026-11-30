@@ -10,7 +10,7 @@ public sealed class SqliteWalInitTests
     public async Task The_switch_runs_unpooled()
     {
         var given = "Data Source=" + Path.Combine(Path.GetTempPath(), "never-opened.db") + ";Pooling=True";
-        var source = new FakeSource(given);
+        var source = new DriverSource(given);
 
         await SqliteProviderFactory.Instance.InitializeAsync(new OrmLiteOptions(), source, CancellationToken.None);
 
@@ -23,7 +23,7 @@ public sealed class SqliteWalInitTests
     [Fact(DisplayName = "a source with no database file opens no connection at initialization")]
     public async Task No_file_no_switch()
     {
-        var source = new FakeSource("");
+        var source = new DriverSource("");
 
         await SqliteProviderFactory.Instance.InitializeAsync(new OrmLiteOptions(), source, CancellationToken.None);
 
