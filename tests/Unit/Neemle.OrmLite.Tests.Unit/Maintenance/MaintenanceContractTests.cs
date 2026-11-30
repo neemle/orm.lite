@@ -14,16 +14,18 @@ public sealed class MaintenanceContractTests
         Assert.False(new CheckpointResult(MaintenanceStatus.Busy).IsComplete);
     }
 
-    [Fact(DisplayName = "the enums hold only the neutral members: two statuses and the Checkpoint operation")]
+    [Fact(DisplayName = "the enums hold only the neutral members: three statuses, five operations, five capabilities")]
     public void Neutral_members()
     {
-        Assert.Equal(["Completed", "Busy"], Enum.GetNames<MaintenanceStatus>());
+        Assert.Equal(["Completed", "Busy", "IssuesFound"], Enum.GetNames<MaintenanceStatus>());
         Assert.Equal(1, (int)MaintenanceStatus.Completed);
-        Assert.Equal(["Checkpoint"], Enum.GetNames<MaintenanceOperation>());
+        Assert.Equal(["Checkpoint", "Vacuum", "Analyze", "Reindex", "IntegrityCheck"],
+            Enum.GetNames<MaintenanceOperation>());
         var capabilities = Enum.GetNames<Capability>();
         foreach (var gone in new[] { "WalCheckpoint", "VacuumFull", "VacuumTable", "ReindexConcurrently" })
             Assert.DoesNotContain(gone, capabilities);
-        Assert.Contains("Checkpoint", capabilities);
+        foreach (var kept in new[] { "Checkpoint", "Vacuum", "Analyze", "Reindex", "IntegrityCheck" })
+            Assert.Contains(kept, capabilities);
     }
 
     [Fact(DisplayName = "ThrowIfNotComplete passes a complete result and throws MaintenanceIncompleteException" +
