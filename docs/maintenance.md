@@ -55,6 +55,10 @@ var result = await db.Maintenance.CheckpointAsync();
 if (result.Status == MaintenanceStatus.Busy) { /* a reader holds the log; try again later */ }
 ```
 
+The [runnable maintenance case](../demo/MaintenanceDemo.cs) checks a committed [note](../demo/Note.cs) before and after
+the call. The same [demo entry point](../demo/Program.cs) checks SQLite completion and the typed PostgreSQL refusal.
+See [the run commands](../demo/README.md#checkpoint-a-scratch-database).
+
 ## VACUUM
 
 `VacuumAsync` reclaims free space, and what that means depends on the provider. On SQLite it rebuilds the database
