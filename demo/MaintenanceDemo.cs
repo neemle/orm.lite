@@ -20,7 +20,7 @@ internal static class MaintenanceDemo
             var db = scratch.Context;
             var schema = OrmSchema.Of("demo_maintenance", NoteOrm.Descriptor);
             await db.MigrateAsync(schema.Contributions());
-            ok = args.Length == 3 ? await VacuumAsync(db) : await CheckpointCaseAsync(db);
+            ok = args.Length == 2 ? await VacuumAsync(db) : await CheckpointCaseAsync(db);
         }
 
         ok &= scratch.CleanupSucceeded;
