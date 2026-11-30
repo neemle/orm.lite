@@ -41,11 +41,12 @@ public sealed record Select(
     RowLock? Lock = null,
     NodeList? Joins = null,
     NodeList? GroupBy = null,
-    Node? Having = null) : Node
+    Node? Having = null,
+    With? With = null) : Node
 {
     public override IReadOnlyList<Node> Children() =>
         [
-            .. Columns, .. Slots(From), .. (Joins ?? NodeList.Empty), .. Slots(Where),
+            .. Slots(With), .. Columns, .. Slots(From), .. (Joins ?? NodeList.Empty), .. Slots(Where),
             .. (GroupBy ?? NodeList.Empty), .. Slots(Having, OrderBy, Limit, Offset, Lock),
         ];
 

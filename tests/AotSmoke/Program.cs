@@ -64,6 +64,12 @@ if (Environment.GetEnvironmentVariable("ORMLITE_AOT_POSTGRES") is { Length: > 0 
 }
 
 // The runtime this binary was compiled for; the CI leg compares it with the .NET version it was started for.
+if (!await SubscriberProbe.RunAsync())
+{
+    Console.Error.WriteLine("lifecycle subscriber smoke failed");
+    return 1;
+}
+
 Console.WriteLine("aot runtime: " + Environment.Version);
 Console.WriteLine("aot smoke ok");
 return 0;

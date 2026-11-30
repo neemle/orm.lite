@@ -30,6 +30,7 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
         .With(Capability.CatalogGuard, Support.Emulated)
         .With(Capability.ExactDecimal, Support.Emulated)
         .With(Capability.IndexNullsOrdering, Support.None)
+        .With(Capability.RowLockWait, Support.None)
         .With(Capability.MaterializedView, Support.None);
 
     public int MaxBindParameters => BindParameterLimit;

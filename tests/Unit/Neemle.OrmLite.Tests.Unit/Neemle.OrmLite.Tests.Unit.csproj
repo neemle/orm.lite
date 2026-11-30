@@ -19,7 +19,8 @@
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <PackageReference Include="coverlet.collector" Version="6.0.2" />
-    <!-- Read-only parsing of src/Generator by the generator census (Gates), never a compilation of it. -->
+    <!-- Read-only parsing of src/Generator by the generator census (Gates), and the in-memory generator runs of
+         WriteModel/ over fixture sources. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
   </ItemGroup>
 
@@ -28,8 +29,8 @@
     <ProjectReference Include="../../../src/Sql/Sql.csproj" />
     <ProjectReference Include="../../../src/Postgres/Postgres.csproj" />
     <ProjectReference Include="../../../src/Sqlite/Sqlite.csproj" />
-    <!-- Driven in process over fixture sources by the generator unit tests (ORML-126): an ordinary reference, not an
-         analyzer, so it never runs over this project. -->
+    <!-- An ordinary reference: the tests drive the generator over fixture sources and read its output; it never runs as an
+         analyzer over this project. -->
     <ProjectReference Include="../../../src/Generator/Generator.csproj" />
   </ItemGroup>
 

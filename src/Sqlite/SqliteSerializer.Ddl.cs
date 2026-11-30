@@ -50,11 +50,22 @@ public sealed partial class SqliteSerializer : ISqliteVisitor
         }
         if (!node.Nullable || node.PrimaryKey) W.Kw(Kw.Not).Kw(Kw.Null);
         if (node.PrimaryKey) W.Ddl(DdlKw.Primary).Kw(Kw.Key);
+        if (node.Generated) WriteGenerated(node);
         if (node.Default is not null)
         {
             W.Ddl(DdlKw.Default);
             Write(node.Default is Cast { Type: CastType.Json, Operand: StringLit document } ? document : node.Default);
         }
+    }
+
+    // ORML-120: an integer PRIMARY KEY is SQLite's rowid, filled in when an insert leaves it out. AUTOINCREMENT never
+    // hands out a key again after its row is deleted; an int key is held to the int range, so an insert past it fails
+    // on the constraint instead of committing a row the entity cannot address.
+    private void WriteGenerated(ColumnDef node)
+    {
+        W.Atom("AUTOINCREMENT");
+        if (node.Type is TypeRef { Kind: ColumnType.Int32 })
+            W.Atom(SqliteJsonDataLiterals.CheckKeyword).Open().Ident(node.Column).Atom("<=").Int(int.MaxValue).Close();
     }
 
     public override void Visit(AddColumn node)

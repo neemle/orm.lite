@@ -114,7 +114,7 @@ public sealed class QueryTreeTests
         Assert.Equal(new TableRef("corpus_tasks"), all.From);
     }
 
-    [Fact(DisplayName = "order, paging and the row lock become their own nodes, a later OrderBy replaces the earlier terms and the key-preserving lock wins over the plain one")]
+    [Fact(DisplayName = "order, paging and the row lock become their own nodes, a later OrderBy replaces the earlier terms and the last lock call decides the strength")]
     public void Order_paging_and_locks_become_nodes()
     {
         var ordered = Of<CorpusNote>()
@@ -132,7 +132,7 @@ public sealed class QueryTreeTests
         Assert.Equal(new RowLock(RowLockStrength.KeyPreserving), ordered.Lock);
         Assert.Equal(new OrderBy([new OrderTerm(Col("views"), true, NullsPlacement.Last)]), replaced.OrderBy);
         Assert.Null(replaced.Lock);
-        Assert.Equal(new RowLock(RowLockStrength.KeyPreserving), Of<CorpusNote>().ForNoKeyUpdate().ForUpdate().BuildSelect().Lock);
+        Assert.Equal(new RowLock(RowLockStrength.Update), Of<CorpusNote>().ForNoKeyUpdate().ForUpdate().BuildSelect().Lock);
     }
 
     [Fact(DisplayName = "redaction replaces one column of the select list with NULL or with a CASE over the predicate, and keeps the others as plain columns")]

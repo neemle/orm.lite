@@ -36,7 +36,15 @@ namespace Neemle.OrmLite;
             throw new InvalidOperationException("Db.JsonKeyEquals is a query marker and cannot be executed directly.");
 
         [RequiresCapability(Capability.JsonDocument)]
+        public static bool JsonKeyEquals<TDocument>(TDocument? column, string key, string value, JsonValueOrder order) =>
+            throw new InvalidOperationException("Db.JsonKeyEquals is a query marker and cannot be executed directly.");
+
+        [RequiresCapability(Capability.JsonDocument)]
         public static bool JsonHasKey(Jsonb? column, string key) =>
+            throw new InvalidOperationException("Db.JsonHasKey is a query marker and cannot be executed directly.");
+
+        [RequiresCapability(Capability.JsonDocument)]
+        public static bool JsonHasKey<TDocument>(TDocument? column, string key) =>
             throw new InvalidOperationException("Db.JsonHasKey is a query marker and cannot be executed directly.");
 
         [RequiresCapability(Capability.JsonDocument)]
@@ -44,7 +52,15 @@ namespace Neemle.OrmLite;
             throw new InvalidOperationException("Db.JsonArrayContainsString is a query marker and cannot be executed directly.");
 
         [RequiresCapability(Capability.JsonDocument)]
+        public static bool JsonArrayContainsString<TDocument>(TDocument? column, string key, string value) =>
+            throw new InvalidOperationException("Db.JsonArrayContainsString is a query marker and cannot be executed directly.");
+
+        [RequiresCapability(Capability.JsonDocument)]
         public static bool JsonArrayContainsAny(Jsonb? column, string key, IReadOnlyList<string> values) =>
+            throw new InvalidOperationException("Db.JsonArrayContainsAny is a query marker and cannot be executed directly.");
+
+        [RequiresCapability(Capability.JsonDocument)]
+        public static bool JsonArrayContainsAny<TDocument>(TDocument? column, string key, IReadOnlyList<string> values) =>
             throw new InvalidOperationException("Db.JsonArrayContainsAny is a query marker and cannot be executed directly.");
 
         [RequiresCapability(Capability.JsonDocument)]

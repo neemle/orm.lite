@@ -50,13 +50,38 @@ internal sealed class EntityScan
     /// <summary>A navigation to a parent entity, waiting for its foreign key to be found among the columns.</summary>
     internal sealed record NavRef(string Nav, INamedTypeSymbol Target, string Fk, string? Issue, Location Location);
 
+    /// <summary>The properties marked [Version] (ORML-121), mapped or not, so a mark on an excluded one is reported.</summary>
+    public List<string> VersionMarks { get; } = new();
+
+    /// <summary>The properties marked [DatabaseGenerated] (ORML-120), mapped or not.</summary>
+    public List<string> GeneratedMarks { get; } = new();
+
+    /// <summary>
+    /// Keeps the write marks of a property, mapped or not. An indexer only goes through here (it is never a column),
+    /// so a mark on it reaches WriteModel and is refused instead of vanishing (fresh §803 pass 2, R2-F1).
+    /// </summary>
+    public void Mark(IPropertySymbol m)
+    {
+        if (HasWriteMark(m, VersionAttribute)) VersionMarks.Add(m.Name);
+        if (HasWriteMark(m, DatabaseGeneratedAttribute)) GeneratedMarks.Add(m.Name);
+    }
+
     /// <summary>Sorts one property into the list that it belongs to, or leaves it out.</summary>
     public void Visit(IPropertySymbol m)
     {
+        Mark(m);
         if (OneToOneReader.Explicit(m)) { OneToOneReader.Visit(this, m); return; }
         if (HasAttr(m, "Neemle.OrmLite.CalculatedLowerAttribute")) { Calculated.Add(m); return; }
         if (!AccessRules.IsMappable(m)) { Found.Exclude(m, KeyLoss.ReasonOf(m), true); return; }
         if (HasAttr(m, "Neemle.OrmLite.NotAColumnAttribute")) return;
+        if (HasAttr(m, JsonCodecBinding.AttributeName))
+        {
+            if (IsUnresolved(m.Type)) return;
+            var type = JsonCodecBinding.TypeArgument(m.Type);
+            AddColumn(m, (JsonCodecBinding.ReadKind, "Json", type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)),
+                JsonTypeShape.Of(type));
+            return;
+        }
         var reference = FirstAttr(m, "Neemle.OrmLite.ReferenceAttribute");
         if (ChildTableOf(m.Type) is { } child) { AddCollection(m, child, reference); return; }
         if (m.Type is INamedTypeSymbol target && (reference is not null || HasAttr(target, TableAttribute)))
@@ -104,8 +129,14 @@ internal sealed class EntityScan
             AddUnmapped(m);
             return;
         }
-        var declared = ReadColumn(m, classified.Value);
+        AddColumn(m, classified.Value);
+    }
+
+    private void AddColumn(IPropertySymbol m, (string read, string type, string cs) shape, JsonTypeShape? json = null)
+    {
+        var declared = ReadColumn(m, shape);
         if (declared is null) return;
+        if (json is not null) declared = declared with { JsonType = json };
         Props.Add(declared);
         foreach (var index in AttrsOf(m, IndexReader.IndexAttributeName))
             OnProperties.Add((declared, index));
@@ -128,7 +159,13 @@ internal sealed class EntityScan
         var inInit = m.SetMethod!.IsInitOnly || (m.IsRequired && !SetsRequired);
         return new Prop(
             m.Name, ColumnOf(m), type, read, isKey, IsNullable(m), cs, precision, scale, isKey && !keyed, inInit,
-            NavigationFacts.IsNullableValue(m));
+            NavigationFacts.IsNullableValue(m))
+        {
+            KeyOrder = FirstAttr(m, "Neemle.OrmLite.KeyAttribute") is { } key ? NamedInt(key, "Order") : 0,
+            Generated = HasWriteMark(m, DatabaseGeneratedAttribute),
+            Version = HasWriteMark(m, VersionAttribute),
+            InitOnly = m.SetMethod!.IsInitOnly,
+        };
     }
 
     private static ManyToMany ManyToManyOf(IPropertySymbol m, INamedTypeSymbol child, AttributeData attribute)
@@ -137,7 +174,7 @@ internal sealed class EntityScan
         var args = attribute.ConstructorArguments;
         return new ManyToMany(m.Name, child.Name, oFull, oTable, oKeyCol, oKeyCs,
             args[0].Value as string ?? "", args[1].Value as string ?? "", args[2].Value as string ?? "",
-            SoftDeleteReader.SoftColumnOf(child));
+            SoftDeleteReader.SoftColumnOf(child)) { OtherSeveralKeys = SeveralKeys(child) };
     }
 
     private static (string Table, string KeyCol, string KeyCs, string Full) EntityMeta(INamedTypeSymbol t)

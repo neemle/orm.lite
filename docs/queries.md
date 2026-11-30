@@ -46,9 +46,87 @@ rows a query reads. What a terminal does with them depends on what it is:
   and the writes. They return no row to lock or lock the rows they change by themselves, so the lock was dropped
   without a word before. Read the rows with the lock in a unit of work, then count, sum or write by their keys.
 
+Of several lock calls on one query the last one decides, and nothing of an earlier call, neither its strength nor its
+wait, is kept: `ForNoKeyUpdate(LockWait.SkipLocked).ForUpdate(LockWait.NoWait)` is `FOR UPDATE NOWAIT`.
+
 Streaming row locks also require a captured caller transaction and native support for the requested lock. See
 [connections, transactions, and locks](streaming.md#connections-transactions-and-locks); SQLite buffered emulation
 does not satisfy this streaming requirement.
+
+### Do not wait for a locked row
+
+`ForUpdate(LockWait.NoWait)` and `ForUpdate(LockWait.SkipLocked)` (and the same on `ForNoKeyUpdate`) say what the read
+does when another transaction holds one of its rows. `NoWait` fails at once with the database's own lock error
+(PostgreSQL `55P03`, `lock_not_available`, a `PostgresException`); the transaction is then aborted and the caller rolls
+it back. `SkipLocked` leaves the locked rows out of the result, the usual shape of a work queue:
+
+```csharp
+await using var work = await UnitOfWork.BeginAsync(db);
+var next = await JobOrm.Query(db).On(work).Where(j => j.State == "ready").OrderBy(j => j.Id).Take(10)
+    .ForUpdate(LockWait.SkipLocked).ToListAsync();
+```
+
+`ForUpdate()` and `LockWait.Wait` wait as before. The capability is `RowLockWait`: Native on PostgreSQL, None on
+SQLite, which has no row locks of its own; there the call throws `CapabilityNotSupportedException` before anything runs.
+
+The [row-lock wait demo](../demo/RowLockWaitDemo.cs) holds one PostgreSQL row in a separate transaction and checks
+both the native error and the unlocked subset. On SQLite it checks both refusals and the default read.
+See the [JIT and NativeAOT commands](../demo/README.md#run-the-query-chapters-with-jit-or-nativeaot).
+
+## Name a read: common table expressions
+
+`AsCte(name)` names a query's rows, filters and bound values as they stand; a later change to the query does not reach
+the name. Read it like a table with `db.Query(cte)`, or filter by it with `WhereIn`. The statement is one
+`WITH name AS (...) SELECT ...`; the parameters of the definition and of the reader never share a slot.
+
+The [named-read and hierarchy demo](../demo/Hierarchy.cs) checks the result of a CTE and both directions of a tree walk.
+
+```csharp
+var open = ItemOrm.Query(db).Where(i => i.Closed == null).AsCte("open_items");
+var urgent = await db.Query(open).Where(i => i.Priority > 2).OrderBy(i => i.Id).ToListAsync();
+var owners = await UserOrm.Query(db).WhereIn(u => u.Id, open, i => i.OwnerId).ToListAsync();
+```
+
+- `WhereIn(column, cte)` reads the same column from a named read of the same type; `WhereIn(column, cte, selected)`
+  reads `selected` from a named read of another type.
+- Several named reads may serve one query. A named read made from a query over another named read carries its own
+  definition.
+- A name must not hide a table: a name equal to a table the statement reads anywhere (the reading query, a `WhereIn`
+  subquery, a correlated filter, another definition, a `Join` of a view defined from the query) is refused, since that
+  read would return the named rows instead. So are two different named reads of one name and `orm_hierarchy`, the name
+  the tree reads give their walk. Names are compared ignoring case, as SQLite does. `AsCte` throws an
+  `ArgumentException` for `orm_hierarchy` and for a table the named query reads itself; joining reads throws an
+  `InvalidOperationException`. Both happen as the query is composed, before anything runs. `db.Query(cte)` reads the
+  name itself and is not a read of a table of that name, and a filter refused as it was added reads nothing. A name
+  longer than the provider keeps (63 bytes on PostgreSQL, which would cut it and could then hide a table) is refused
+  by `AsCte` with an `IdentifierTooLongException`.
+- Every read terminal works over a named read (rows, projections, scalar, count, sum, aggregates, `GroupBy`). Writes
+  (also when only a `WhereIn` subquery reads a named read), row locks and joined reads refuse a query that reads one
+  (PostgreSQL would not lock rows read through `WITH`); write or lock by the keys it returns. A named read belongs to
+  its provider. A query with `Redact` cannot be named. An entity with a relation-loading policy reads through the
+  policy, which refuses a named read.
+- The capability is `CommonTableExpression`, Native on PostgreSQL and SQLite.
+
+## Walk a tree: ancestors and descendants
+
+A tree stored as one nullable parent column is read whole in one `WITH RECURSIVE` statement, on the database's own
+recursion. The entity needs a single `[Key]`.
+
+```csharp
+var below = await CategoryOrm.Query(db).DescendantsAsync(c => c.ParentId, rootId);
+var path = await CategoryOrm.Query(db).AncestorsAsync(c => c.ParentId, leafId, includeSelf: true);
+```
+
+- The rows come by depth (1 is the children, or the parent), then by key. `includeSelf` puts the anchor first at
+  depth 0. A missing anchor, a root's ancestors and a leaf's descendants are empty lists.
+- `Where` filters the rows returned; the walk itself follows every row. `Take`, `Skip`, an order and a row lock are
+  refused, because the read has its own order and returns the whole lineage or subtree. An entity with a
+  relation-loading policy is refused, since the read would not load its relations.
+- `maxDepth` (1000 unless given) bounds the walk. A tree deeper than that, or a cycle in the parent column, is refused
+  with an `InvalidOperationException` instead of a cut-short result.
+- The walk is named `orm_hierarchy` in the statement, so a tree read over a query that reads a table of that name is
+  refused before anything runs.
+- `CompileAncestors` and `CompileDescendants` return the statement. The capability is `CommonTableExpression`.
 
 ## Ordering and NULL values
 

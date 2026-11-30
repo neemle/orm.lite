@@ -14,8 +14,13 @@
     <IsAotCompatible>false</IsAotCompatible>
     <AssemblyName>Neemle.OrmLite.Tests.Integration</AssemblyName>
     <RootNamespace>$(AssemblyName)</RootNamespace>
+    <OrmLiteJsonCodec>Neemle.OrmLite.Tests.Integration.Model.ModelJsonCodec</OrmLiteJsonCodec>
     <IntegrationComposerPackage>neemle.csharpcomposer/$(OrmLiteComposerVersion)</IntegrationComposerPackage>
   </PropertyGroup>
+
+  <ItemGroup>
+    <CompilerVisibleProperty Include="OrmLiteJsonCodec" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
@@ -23,6 +28,9 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <PackageReference Include="Xunit.SkippableFact" Version="1.5.23" />
     <PackageReference Include="coverlet.collector" Version="6.0.2" />
+    <!-- The drivers the maintenance tests (Maintenance) open directly, at the versions the providers use. -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.13" />
+    <PackageReference Include="Npgsql" Version="10.0.3" />
   </ItemGroup>
 
   <!-- The generator's own dependency, which an analyzer project reference does not bring, as in tests/AotSmoke: the

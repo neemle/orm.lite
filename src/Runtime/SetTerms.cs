@@ -12,18 +12,23 @@ namespace Neemle.OrmLite;
         private readonly RenderState _state;
         private readonly PredicateTranslator _translator;
         private readonly SetClauses _sets;
+        private readonly EntityDescriptor? _descriptor;
 
-        internal SetTerms(RenderState state, PredicateTranslator translator, SetClauses sets)
+        internal SetTerms(RenderState state, PredicateTranslator translator, SetClauses sets, EntityDescriptor? descriptor)
         {
             _state = state;
             _translator = translator;
             _sets = sets;
+            _descriptor = descriptor;
         }
+
+        private object? Document(string column, object? value) =>
+            _descriptor is null ? value : _descriptor.Document(column, value);
 
         internal void Value(Expression column, object? value)
         {
             var target = _translator.ColumnNameOf(column);
-            _sets.Add(target, _state.BindValue(value));
+            _sets.Add(target, _state.BindValue(Document(target, value)));
         }
 
         internal void Now(Expression column) => _sets.Add(_translator.ColumnNameOf(column), new ClockNow());
@@ -31,7 +36,7 @@ namespace Neemle.OrmLite;
         internal void CoalesceValue(Expression column, object? value)
         {
             var target = _translator.ColumnNameOf(column);
-            _sets.Add(target, new Coalesce(_state.BindValue(value), new ColumnRef(target)));
+            _sets.Add(target, new Coalesce(_state.BindValue(Document(target, value)), new ColumnRef(target)));
         }
 
         internal void NowPlusMinutes(Expression column, int minutes)

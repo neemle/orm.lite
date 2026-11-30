@@ -123,6 +123,8 @@ public abstract partial class StandardSerializer
         W.Ident(node.Column);
         Write(node.Type);
         if (!node.Nullable) W.Kw(Kw.Not).Kw(Kw.Null);
+        // ORML-120: the SQL standard identity column (PostgreSQL spells it this way).
+        if (node.Generated) W.Atom("GENERATED").Kw(Kw.By).Ddl(DdlKw.Default).Kw(Kw.As).Atom("IDENTITY");
         if (node.PrimaryKey) W.Ddl(DdlKw.Primary).Kw(Kw.Key);
         if (node.Default is not null)
         {

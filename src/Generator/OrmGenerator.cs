@@ -41,8 +41,14 @@ public sealed class OrmGenerator : IIncrementalGenerator
                 static (ctx, _) => EntityReader.ReadEntity((INamedTypeSymbol)ctx.TargetSymbol, true))
             .WithTrackingName(ViewsStep)
             .Collect();
+        var codec = context.AnalyzerConfigOptionsProvider.Combine(context.CompilationProvider)
+            .Select(static (pair, _) => JsonCodecBinding.Read(pair.Left, pair.Right));
         var entities = tables.Combine(views)
-            .Select(static (pair, _) => EntityOrder.Of(pair.Left.AddRange(pair.Right)));
+            .Select(static (pair, _) => EntityOrder.Of(pair.Left.AddRange(pair.Right)))
+            .Combine(codec)
+            .Select(static (pair, _) => JsonCodecBinding.Bind(pair.Left, pair.Right));
+        context.RegisterSourceOutput(
+            entities.Combine(codec), static (spc, pair) => JsonCodecBinding.Report(spc, pair.Left, pair.Right));
 
         var defaultTenant = context.AnalyzerConfigOptionsProvider.Select(static (p, _) =>
             p.GlobalOptions.TryGetValue(DefaultTenantProperty, out var value) ? (value ?? "").Trim() : "");
@@ -67,7 +73,8 @@ public sealed class OrmGenerator : IIncrementalGenerator
 
     internal static Prop? FirstKey(Entity e) => e.Props.FirstOrDefault(p => p.IsKey);
 
-    internal static bool KeyedApiWithheld(Entity e) => Refused(e) || !e.LostKeys.IsDefaultOrEmpty;
+    internal static bool KeyedApiWithheld(Entity e) =>
+        Refused(e) || !e.LostKeys.IsDefaultOrEmpty || WriteModel.LoneOrder(e);
 
     private static void RegisterOutputs(
         IncrementalGeneratorInitializationContext context,
@@ -130,6 +137,12 @@ public sealed class OrmGenerator : IIncrementalGenerator
         public string Full { get; init; } = "";
 
         public string? NameIssue { get; init; }
+
+        /// <summary>Every property marked [Version], mapped or not (ORML-121).</summary>
+        public EquatableArray<string> VersionMarks { get; init; } = default;
+
+        /// <summary>Every property marked [DatabaseGenerated], mapped or not (ORML-120).</summary>
+        public EquatableArray<string> GeneratedMarks { get; init; } = default;
     }
     internal sealed record CalculatedProp(Prop Property, string SourceProperty);
     internal sealed record Unmapped(string Property, string TypeName, Location Location, string Note = "");
@@ -138,6 +151,9 @@ public sealed class OrmGenerator : IIncrementalGenerator
     {
         public string TargetFull { get; init; } = "";
 
+        /// <summary>The target declares more than one [Key], wherever it is declared (ORML-119).</summary>
+        public bool TargetSeveralKeys { get; init; }
+
         public string? FkCs { get; init; }
 
         public bool FkValue { get; init; }
@@ -145,13 +161,39 @@ public sealed class OrmGenerator : IIncrementalGenerator
     internal sealed record Collection(string Nav, string ChildType, string InverseFk, string ParentKey)
     {
         public string ChildFull { get; init; } = "";
+
+        /// <summary>The child declares more than one [Key], wherever it is declared (ORML-119).</summary>
+        public bool ChildSeveralKeys { get; init; }
     }
     internal sealed record ManyToMany(
         string Nav, string OtherType, string OtherFull, string OtherTable, string OtherKeyCol, string OtherKeyCs,
-        string JoinTable, string ThisKey, string OtherKey, string? OtherSoftColumn);
+        string JoinTable, string ThisKey, string OtherKey, string? OtherSoftColumn)
+    {
+        /// <summary>The other end declares more than one [Key], wherever it is declared (ORML-119).</summary>
+        public bool OtherSeveralKeys { get; init; }
+    }
     internal sealed record Prop(
         string Name, string Column, string Type, string Read, bool IsKey, bool Nullable, string Cs, int Precision = 0,
-        int Scale = 0, bool KeyByName = false, bool InInit = false, bool NullableValue = false);
+        int Scale = 0, bool KeyByName = false, bool InInit = false, bool NullableValue = false)
+    {
+        /// <summary>The [Key(Order = n)] position, 0 when not given (ORML-119).</summary>
+        public int KeyOrder { get; init; }
+
+        /// <summary>[DatabaseGenerated] on the property (ORML-120).</summary>
+        public bool Generated { get; init; }
+
+        /// <summary>[Version] on the property (ORML-121).</summary>
+        public bool Version { get; init; }
+
+        /// <summary>The setter is init-only, so the generated code cannot assign it after construction.</summary>
+        public bool InitOnly { get; init; }
+
+        /// <summary>The codec a [JsonColumn] property is read and written through, null when none is bound.</summary>
+        public string? Codec { get; init; }
+
+        /// <summary>The type a [JsonColumn] property is read and written as.</summary>
+        public JsonTypeShape? JsonType { get; init; }
+    }
     internal sealed record MemberIssue(string Member, string Reason, Location Location);
     internal sealed record ChildGuard(
         HashSet<string> Dropped,

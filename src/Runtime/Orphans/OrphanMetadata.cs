@@ -18,6 +18,8 @@ internal sealed class OrphanMetadata
             throw OrphanRefusal.At(OrphanError.UnsupportedMapping);
         if (descriptor.Soft is { } soft && (!soft.Platform || soft.TenantColumn is not null || soft.Owners.Count != 0))
             throw OrphanRefusal.At(OrphanError.UnsupportedVisibility);
+        // ORML-120/121: a replacement writes the keys it is given and checks no version.
+        if (!OrphanDescriptorEquality.PlainWrites(descriptor)) throw OrphanRefusal.At(OrphanError.UnsupportedMapping);
         _original = descriptor;
         _frozen = OrphanDescriptorCopy.Copy(descriptor);
     }

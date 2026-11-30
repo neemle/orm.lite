@@ -55,12 +55,15 @@ public sealed record Param(int Ordinal, object? Value, string? Alias = null) : L
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 
-public sealed record RowLock(RowLockStrength Strength) : Leaf
+public sealed record RowLock(RowLockStrength Strength, LockWait Wait = LockWait.Wait) : Leaf
 {
-    public override IReadOnlyList<Capability> Requires() =>
-        Strength == RowLockStrength.KeyPreserving
-            ? [Capability.RowLock, Capability.KeyPreservingRowLock]
-            : [Capability.RowLock];
+    public override IReadOnlyList<Capability> Requires()
+    {
+        List<Capability> required = [Capability.RowLock];
+        if (Strength == RowLockStrength.KeyPreserving) required.Add(Capability.KeyPreservingRowLock);
+        if (Wait != LockWait.Wait) required.Add(Capability.RowLockWait);
+        return required;
+    }
 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }

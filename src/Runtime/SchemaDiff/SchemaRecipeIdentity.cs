@@ -13,6 +13,10 @@ internal static class SchemaRecipeIdentity
         foreach (var table in target.Desired.OrderBy(t => t.Name, StringComparer.Ordinal))
         {
             w.Add("table"); w.Add(table.Name);
+            // ORML-120: written only for a generated key, so the identity of every other target stays as it was. The
+            // nodes need no token of their own: a recipe's nodes must be the ones its target compares to (the copy
+            // refuses any other), so the flag of a node is fixed by this one.
+            if (table.KeyGenerated) w.Add("generated-key");
             w.Add(table.Columns.Count.ToString(CultureInfo.InvariantCulture));
             foreach (var column in table.Columns.OrderBy(c => c.Column, StringComparer.Ordinal))
             {

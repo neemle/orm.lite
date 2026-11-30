@@ -56,14 +56,19 @@ public static class SoftNamedTenantMissingOrm
         global::Neemle.OrmLite.OrmContext db,
         global::CorpusDiagnostics.SoftNamedTenantMissing e)
     {
-        await OrmExec.InsertAsync(db, Descriptor, Values(e));
+        await OrmExec.InsertEntityAsync(db, Descriptor, e, Values);
     }
 
     public static async global::System.Threading.Tasks.Task<int> DeleteAsync(
         global::Neemle.OrmLite.OrmContext db,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteAsync(db, Descriptor, key);
+        return await OrmSubscribers.AfterDeleteAsync(
+            await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.SoftNamedTenantMissing>(
+                db,
+                OrmExec.Row(key)),
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, Descriptor, key));
     }
 
     public static async global::System.Threading.Tasks.Task InsertAsync(
@@ -71,7 +76,7 @@ public static class SoftNamedTenantMissingOrm
         global::System.Data.Common.DbConnection conn,
         global::CorpusDiagnostics.SoftNamedTenantMissing e)
     {
-        await OrmExec.InsertAsync(db, conn, Descriptor, Values(e));
+        await OrmExec.InsertEntityAsync(db, conn, Descriptor, e, Values);
     }
 
     public static async global::System.Threading.Tasks.Task<global::CorpusDiagnostics.SoftNamedTenantMissing?> GetAsync(
@@ -94,7 +99,12 @@ public static class SoftNamedTenantMissingOrm
         global::System.Data.Common.DbConnection conn,
         global::System.Guid key)
     {
-        return await OrmExec.DeleteAsync(db, conn, Descriptor, key);
+        return await OrmSubscribers.AfterDeleteAsync(
+            await OrmSubscribers.BeforeDeleteAsync<global::CorpusDiagnostics.SoftNamedTenantMissing>(
+                db,
+                OrmExec.Row(key)),
+            OrmExec.Row(key),
+            await OrmExec.DeleteAsync(db, conn, Descriptor, key));
     }
 
 public static global::System.Threading.Tasks.Task<global::CorpusDiagnostics.SoftNamedTenantMissing?> GetAsync(global::
