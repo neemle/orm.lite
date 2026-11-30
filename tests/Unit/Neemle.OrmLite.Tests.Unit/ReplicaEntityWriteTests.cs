@@ -27,6 +27,10 @@ public sealed class ReplicaEntityWriteTests
 
         public ValueTask AfterUpdateAsync(UnitRow entity) => Note();
 
+        public ValueTask BeforeDeleteAsync(IReadOnlyList<object?> key) => Note();
+
+        public ValueTask AfterDeleteAsync(IReadOnlyList<object?> key) => Note();
+
         private ValueTask Note()
         {
             Calls++;
@@ -52,6 +56,19 @@ public sealed class ReplicaEntityWriteTests
             ("delete", _) => OrmExec.DeleteEntityAsync(db, connection, d, [row.Id]),
             _ => throw new ArgumentOutOfRangeException(nameof(write), write, "unknown entity write"),
         };
+    }
+
+    // What the generated DeleteAsync does (EntityWriteEmitter.Delete): the Before hooks, then the delete, then the After
+    // hooks of the subscribers whose Before hooks ran. With a connection the delete is the given-connection form.
+    private static async Task<int> GeneratedDelete(OrmContext db, DbConnection? connection, UnitRow row)
+    {
+        object?[] key = [row.Id];
+        var hooks = await OrmSubscribers.BeforeDeleteAsync<UnitRow>(db, key);
+        var d = UnitRow.Descriptor();
+        var rows = connection is null
+            ? await OrmExec.DeleteEntityAsync(db, d, key)
+            : await OrmExec.DeleteEntityAsync(db, connection, d, key);
+        return await OrmSubscribers.AfterDeleteAsync(hooks, key, rows);
     }
 
     [Theory(DisplayName = "an entity insert, update or delete through ForReads() is refused before any hook, gate or connection, owned or on a given connection")]
@@ -138,5 +155,61 @@ public sealed class ReplicaEntityWriteTests
             () => AdvisorySessionLocks.TryLeaseAsync(context.Provider, context.DataSource, 7, default));
         Assert.DoesNotContain("ForReads()", control.Message, StringComparison.Ordinal);
         Assert.Equal(primaryBefore + 1, ReplicaFactory.Instance.Primary.Opens);
+    }
+
+    [Theory(DisplayName = "a generated delete through ForReads() is refused before its BeforeDelete hooks run, owned or on a given connection")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_generated_delete_through_reads_runs_no_delete_hook(bool borrowed)
+    {
+        var replica = new DriverSource("Host=replica");
+        await using var context = await OpenAsync(replica);
+        var reads = context.ForReads();
+        var hooks = new Hooks();
+        reads.Subscribe(hooks);
+        var primaryBefore = ReplicaFactory.Instance.Primary.Commands.Count;
+        DbConnection? given = borrowed ? new DriverConnection(replica.Log) : null;
+
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => GeneratedDelete(reads, given, new UnitRow(Guid.NewGuid(), "x")));
+
+        Assert.Contains("ForReads()", refusal.Message, StringComparison.Ordinal);
+        Assert.Equal(0, hooks.Calls);
+        Assert.Equal(0, replica.Log.Opens);
+        Assert.Empty(replica.Log.Commands);
+        Assert.Equal(primaryBefore, ReplicaFactory.Instance.Primary.Commands.Count);
+    }
+
+    [Fact(DisplayName = "the BeforeDelete entry point of the generated delete refuses through ForReads() before it runs a hook")]
+    public async Task The_before_delete_entry_refuses_through_reads()
+    {
+        var replica = new DriverSource("Host=replica");
+        await using var context = await OpenAsync(replica);
+        var reads = context.ForReads();
+        var hooks = new Hooks();
+        reads.Subscribe(hooks);
+
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await OrmSubscribers.BeforeDeleteAsync<UnitRow>(reads, [Guid.NewGuid()]));
+
+        Assert.Contains("ForReads()", refusal.Message, StringComparison.Ordinal);
+        Assert.Equal(0, hooks.Calls);
+    }
+
+    [Fact(DisplayName = "the primary context runs a generated delete on the primary with its BeforeDelete and AfterDelete hooks")]
+    public async Task The_primary_runs_generated_delete_hooks()
+    {
+        var replica = new DriverSource("Host=replica");
+        await using var context = await OpenAsync(replica);
+        var hooks = new Hooks();
+        context.Subscribe(hooks);
+        var before = ReplicaFactory.Instance.Primary.Commands.Count;
+
+        await GeneratedDelete(context, null, new UnitRow(Guid.NewGuid(), "x"));
+
+        Assert.Contains(
+            ReplicaFactory.Instance.Primary.Commands.Skip(before), c => c.StartsWith("DELETE", StringComparison.Ordinal));
+        Assert.Equal(2, hooks.Calls);
+        Assert.Empty(replica.Log.Commands);
     }
 }

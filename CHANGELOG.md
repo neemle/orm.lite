@@ -129,9 +129,10 @@ are listed here. The three packages always carry one version.
   opened from the connection string, and the caller keeps owning a data source it gave). Writes, DDL and migrations,
   `ForUpdate`/`ForNoKeyUpdate`, units of work, graph saves, orphan replacements, the generated entity writes,
   `Maintenance` and an advisory session lock on its data source through that context are refused
-  before any connection opens; the normal context is unchanged and is the read-after-write path. An unavailable
-  replica fails the read with the driver's error (no fallback, no retry). On SQLite, or any provider that does not
-  route reads, a configured replica is refused at `OrmLite.OpenAsync` (ORML-131).
+  before any connection opens, and a refused generated delete runs no `BeforeDelete` hook; the normal context is
+  unchanged and is the read-after-write path. An unavailable replica fails the read with the driver's error (no
+  fallback, no retry). On SQLite, or any provider that does not route reads, a configured replica is refused at
+  `OrmLite.OpenAsync` (ORML-131).
 
 ### Fixed
 
