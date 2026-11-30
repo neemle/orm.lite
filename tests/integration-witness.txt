@@ -34,3 +34,5 @@ Neemle.OrmLite.Tests.Integration.Maintenance.SqliteContractTests	validation, res
 Neemle.OrmLite.Tests.Integration.Maintenance.CheckpointCallerBlockingTests	section 803 FULL round 1 P2 reviewer test, admitted: a busy checkpoint returns its task before waiting (ORML-137)
 Neemle.OrmLite.Tests.Integration.SqliteStarQualifierTests	a Star qualifier names its table on real SQLite (ORML-181)
 Neemle.OrmLite.Tests.Integration.PostgresStarQualifierTests	a mixed-case Star qualifier reads its table on real PostgreSQL (ORML-181)
+Neemle.OrmLite.Tests.Integration.SqliteWhereInQualificationTests	a joined view filtered by WhereIn is created and read on real SQLite (ORML-179)
+Neemle.OrmLite.Tests.Integration.PostgresWhereInQualificationTests	a joined view filtered by WhereIn is created and read on real PostgreSQL (ORML-179)

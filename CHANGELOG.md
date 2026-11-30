@@ -93,6 +93,11 @@ are listed here. The three packages always carry one version.
   common table expression named in mixed case (`new Star("Mixed")` rendered `Mixed.*` and PostgreSQL read it as
   `mixed`), or a name with a quote, a space or a leading digit, whose embedded quote is now doubled. A plain lowercase
   qualifier such as the alias `o` keeps its bare spelling (ORML-181).
+- `WhereIn` writes its column with its table when the query is a view definition (`MigrationBuilder.From<T>()`), as `Where`
+  already did, so a stored view that joins a table with a column of the same name (`"branches"."id" IN (...)` beside
+  `JOIN "leaves"`) is no longer refused as ambiguous: PostgreSQL 42702, SQLite "ambiguous column name". The subquery and
+  the common table expression overloads are both covered; a query that is not a view definition renders as before
+  (ORML-179).
 
 ### Tests
 

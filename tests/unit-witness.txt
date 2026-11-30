@@ -37,3 +37,4 @@ Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceContractTests	results, exceptio
 Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceManifestTests	capabilities in code and in the manifests
 Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDocsTests	the docs page
 Neemle.OrmLite.Tests.Unit.StarQualifierRenderingTests	a Star qualifier is quoted unless a bare spelling reads the same (ORML-181)
+Neemle.OrmLite.Tests.Unit.WhereInQualificationTests	a WhereIn column is written with its table in a stored view that joins a same-named column (ORML-179)
