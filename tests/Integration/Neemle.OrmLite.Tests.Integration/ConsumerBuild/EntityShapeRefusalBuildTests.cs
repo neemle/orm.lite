@@ -128,6 +128,73 @@ public sealed class EntityShapeRefusalBuildTests
             """),
     };
 
+    [SkippableFact]
+    public void A_set_null_foreign_key_on_a_required_column_withholds_schema_and_migrations()
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+        var result = ConsumerBuild.Build("""
+            using Neemle.OrmLite.Nodes;
+
+            [Table("customers")]
+            public class Customer
+            {
+                [Key] public Guid Id { get; set; }
+            }
+
+            [Table("shipments")]
+            public class Shipment
+            {
+                [Key] public Guid Id { get; set; }
+                public Guid CustomerId { get; set; }
+
+                [Reference(nameof(CustomerId))]
+                [/*@*/ForeignKey("fk_shipments_customer", ReferentialAction.SetNull)]
+                public Customer? Customer { get; set; }
+            }
+            """);
+        result.AssertRefused("ORMLITE035",
+            "Foreign key on 'shipments.Customer': NonNullableSetNull. The generated schema baseline is withheld.");
+
+        var generated = result.ReadGeneratedSources();
+        Assert.Contains("class ShipmentOrm", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("class ConsumerSchema", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("class ConsumerMigrations", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("class OrmMigrationsInit", generated, StringComparison.Ordinal);
+    }
+
+    [SkippableFact]
+    public void A_reference_to_a_view_withholds_the_loader_and_keeps_schema_and_migrations()
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+        var result = ConsumerBuild.Build("""
+            [View("dispatch_snapshots")]
+            public class DispatchSnapshot
+            {
+                [Key] public Guid Id { get; set; }
+            }
+
+            [Table("deliveries")]
+            public class /*@*/Delivery
+            {
+                [Key] public Guid Id { get; set; }
+                public Guid? SnapshotId { get; set; }
+
+                [Reference(nameof(SnapshotId))]
+                public DispatchSnapshot? Snapshot { get; set; }
+            }
+            """);
+        result.AssertRefused("ORMLITE026",
+            "Navigation 'Delivery.Snapshot' cannot be loaded: 'DispatchSnapshot' is a view, "
+            + "which has no get by key to load it with. No LoadSnapshotAsync is generated for it.");
+
+        var generated = result.ReadGeneratedSources();
+        Assert.Contains("class DeliveryOrm", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("LoadSnapshotAsync", generated, StringComparison.Ordinal);
+        Assert.Contains("class ConsumerSchema", generated, StringComparison.Ordinal);
+        Assert.Contains("class ConsumerMigrations", generated, StringComparison.Ordinal);
+        Assert.Contains("class OrmMigrationsInit", generated, StringComparison.Ordinal);
+    }
+
     public static TheoryData<string> Cases => [.. Rows.Keys];
 
     [SkippableTheory]
