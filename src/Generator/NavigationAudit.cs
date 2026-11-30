@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -28,7 +29,7 @@ internal static class NavigationAudit
         isEnabledByDefault: true);
 
     internal static HashSet<(string Entity, string Nav)> Report(
-        SourceProductionContext spc, ImmutableArray<Entity> all)
+        Action<Diagnostic> report, ImmutableArray<Entity> all)
     {
         var blocked = new HashSet<(string Entity, string Nav)>();
         var byFull = new Dictionary<string, Entity>();
@@ -39,7 +40,7 @@ internal static class NavigationAudit
                 blocked.Add((e.Full, nav));
                 if (reason.Length == 0) continue;
                 var at = e.Location ?? Location.None;
-                spc.ReportDiagnostic(Diagnostic.Create(NotLoadable, at, e.Type, nav, reason));
+                report(Diagnostic.Create(NotLoadable, at, e.Type, nav, reason));
             }
         return blocked;
     }

@@ -468,4 +468,49 @@ public sealed class SingleTableGeneratorTests
                 Assert.Equal("Extra", error.Location.SourceTree!.GetText().ToString(error.Location.SourceSpan));
             });
     }
+
+    private const string InvalidForeignKeyAndMigration = """
+        using Neemle.OrmLite.Nodes;
+
+        [SingleTable("targets", "kind")]
+        public abstract class Target { [Key] public Guid Id { get; set; } }
+
+        [Variant("child")]
+        public sealed class ChildTarget : Target { }
+
+        [Table("samples")]
+        public class Sample
+        {
+            [Key] public Guid Id { get; set; }
+            public Guid? TargetId { get; set; }
+
+            [Reference(nameof(TargetId))]
+            [ForeignKey("", ReferentialAction.Restrict)]
+            public Target? Target { get; set; }
+        }
+
+        [Migration("0001_invalid", default)]
+        public sealed class InvalidMigration : Migration
+        {
+            public override void Up(MigrationBuilder builder) => builder.Raw("postgres", "SELECT 1");
+        }
+        """;
+
+    [Fact]
+    public void A_withheld_foreign_key_schema_still_reports_authored_migration_errors()
+    {
+        var result = MappingGenerator.Run(InvalidForeignKeyAndMigration);
+        var foreignKey = result.Single("ORMLITE035");
+        var migration = result.Single("ORMLITE006");
+        Assert.Contains("'samples.Target': InvalidName", foreignKey.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("0001_invalid", migration.GetMessage(), StringComparison.Ordinal);
+        Assert.Equal(2, result.Diagnostics.Length);
+        Assert.DoesNotContain("class " + result.Output.AssemblyName + "Schema", result.Generated,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("class " + result.Output.AssemblyName + "Migrations", result.Generated,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("class OrmMigrationsInit", result.Generated, StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Output.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
+    }
 }

@@ -29,6 +29,35 @@ public sealed class OrmGenerator : IIncrementalGenerator
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
+        var asmToken = context.CompilationProvider.Select(static (c, _) => AsmToken(c));
+        var inputs = ReadInputs(context, reportIssues: true);
+        context.RegisterSourceOutput(inputs.Combine(asmToken), static (spc, pair) => GeneratorGuard.Run(
+            spc, nameof(OrmGenerator),
+            () => EntityEmitter.EmitEntities(spc, pair.Left.Entities, pair.Right, pair.Left.Providers)));
+    }
+
+    internal static IncrementalValueProvider<(ImmutableArray<Entity> Entities, ProviderSet Providers)> ReadInputs(
+        IncrementalGeneratorInitializationContext context, bool reportIssues)
+    {
+        var defaultTenant = context.AnalyzerConfigOptionsProvider.Select(static (p, _) =>
+            p.GlobalOptions.TryGetValue(DefaultTenantProperty, out var value) ? (value ?? "").Trim() : "");
+        var providers = context.AnalyzerConfigOptionsProvider.Combine(context.AdditionalTextsProvider.Collect())
+            .Select(static (pair, ct) => CapabilityManifest.Read(pair.Left, pair.Right, ct));
+        if (reportIssues)
+        {
+            context.RegisterSourceOutput(defaultTenant, static (spc, value) =>
+                SoftDeleteDiagnostics.ReportDefaultTenant(spc, value));
+            context.RegisterSourceOutput(providers, static (spc, set) =>
+                CapabilityDiagnostics.ReportProviders(spc, set));
+        }
+
+        return ReadMappings(context, reportIssues).Combine(defaultTenant)
+            .Select(static (pair, _) => DefaultTenants.Resolve(pair.Left, pair.Right)).Combine(providers);
+    }
+
+    private static IncrementalValueProvider<ImmutableArray<Entity>> ReadMappings(
+        IncrementalGeneratorInitializationContext context, bool reportIssues)
+    {
         var tables = context.SyntaxProvider
             .ForAttributeWithMetadataName("Neemle.OrmLite.TableAttribute",
                 static (n, _) => IsEntityDeclaration(n),
@@ -42,9 +71,7 @@ public sealed class OrmGenerator : IIncrementalGenerator
             .WithTrackingName(ViewsStep)
             .Collect();
         var families = SingleTableReader.Families(context);
-        context.RegisterSourceOutput(families, static (spc, f) => MappingDiagnostics.Report(spc, f.Issues));
         var externals = ExternalMappingReader.Mappings(context);
-        context.RegisterSourceOutput(externals, static (spc, f) => MappingDiagnostics.Report(spc, f.Issues));
         var codec = context.AnalyzerConfigOptionsProvider.Combine(context.CompilationProvider)
             .Select(static (pair, _) => JsonCodecBinding.Read(pair.Left, pair.Right));
         var entities = tables.Combine(views).Combine(families.Combine(externals))
@@ -53,14 +80,14 @@ public sealed class OrmGenerator : IIncrementalGenerator
                     .AddRange(pair.Right.Right.Entities))))
             .Combine(codec)
             .Select(static (pair, _) => JsonCodecBinding.Bind(pair.Left, pair.Right));
-        context.RegisterSourceOutput(
-            entities.Combine(codec), static (spc, pair) => JsonCodecBinding.Report(spc, pair.Left, pair.Right));
-
-        var defaultTenant = context.AnalyzerConfigOptionsProvider.Select(static (p, _) =>
-            p.GlobalOptions.TryGetValue(DefaultTenantProperty, out var value) ? (value ?? "").Trim() : "");
-        var resolved = entities.Combine(defaultTenant)
-            .Select(static (pair, _) => DefaultTenants.Resolve(pair.Left, pair.Right));
-        RegisterOutputs(context, resolved, defaultTenant);
+        if (reportIssues)
+        {
+            context.RegisterSourceOutput(families, static (spc, f) => MappingDiagnostics.Report(spc, f.Issues));
+            context.RegisterSourceOutput(externals, static (spc, f) => MappingDiagnostics.Report(spc, f.Issues));
+            context.RegisterSourceOutput(entities.Combine(codec), static (spc, pair) =>
+                JsonCodecBinding.Report(spc, pair.Left, pair.Right));
+        }
+        return entities;
     }
 
     internal static string AsmToken(Compilation c)
@@ -81,25 +108,6 @@ public sealed class OrmGenerator : IIncrementalGenerator
 
     internal static bool KeyedApiWithheld(Entity e) =>
         Refused(e) || !e.LostKeys.IsDefaultOrEmpty || WriteModel.LoneOrder(e);
-
-    private static void RegisterOutputs(
-        IncrementalGeneratorInitializationContext context,
-        IncrementalValueProvider<ImmutableArray<Entity>> resolved,
-        IncrementalValueProvider<string> defaultTenant)
-    {
-        var asmToken = context.CompilationProvider.Select(static (c, _) => AsmToken(c));
-        context.RegisterSourceOutput(
-            defaultTenant, static (spc, value) => SoftDeleteDiagnostics.ReportDefaultTenant(spc, value));
-        var providers = context.AnalyzerConfigOptionsProvider
-            .Combine(context.AdditionalTextsProvider.Collect())
-            .Select(static (pair, ct) => CapabilityManifest.Read(pair.Left, pair.Right, ct));
-        context.RegisterSourceOutput(providers, static (spc, set) => CapabilityDiagnostics.ReportProviders(spc, set));
-        context.RegisterSourceOutput(
-            resolved.Combine(asmToken).Combine(providers),
-            static (spc, pair) => GeneratorGuard.Run(
-                spc, nameof(OrmGenerator),
-                () => EntityEmitter.EmitEntities(spc, pair.Left.Left, pair.Left.Right, pair.Right)));
-    }
 
     /// <summary>
     /// A declaration an entity may have: a class or a record class (a record struct is no entity). Ordinary entities and

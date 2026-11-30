@@ -25,17 +25,15 @@ internal static class EntityEmitter
         SourceProductionContext spc, ImmutableArray<Entity> all, string asmToken, ProviderSet providers)
     {
         EntityReports.Report(spc, all, providers);
-        var pairs = new OneToOneAnalysis(spc, all, providers);
-        all = pairs.Resolve();
-        var blocked = NavigationAudit.Report(spc, all);
-        var foreignKeys = new ForeignKeyAnalysis(spc, all, blocked, providers);
-        var named = EntityNaming.Disambiguated(foreignKeys.Resolve());
+        var relationships = RelationshipSchema.Resolve(all, providers, spc.ReportDiagnostic);
+        var blocked = relationships.Blocked;
+        var named = EntityNaming.Disambiguated(relationships.Entities);
         var policyBlocked = new HashSet<(string Entity, string Nav)>(blocked);
         policyBlocked.UnionWith(named.SelectMany(e => e.OneToOneIntents.Select(i => (e.Full, i.Navigation))));
         PolicyDiagnostics.Report(spc, named, policyBlocked);
         var dropped = new HashSet<string>(named.Where(OrmGenerator.Dropped).Select(e => e.Type));
         var emitted = named.Where(e => !OrmGenerator.Dropped(e)).ToImmutableArray();
-        var source = EntitiesSource(emitted, asmToken, dropped, blocked, foreignKeys.Valid && pairs.Valid);
+        var source = EntitiesSource(emitted, asmToken, dropped, blocked, relationships.IsEligible);
         source = PolicySourceEmitter.Augment(source, emitted, policyBlocked);
         source = OneToOneEmitter.Augment(source, emitted);
         source = GraphSave.SaveSourceEmitter.Augment(source, emitted);

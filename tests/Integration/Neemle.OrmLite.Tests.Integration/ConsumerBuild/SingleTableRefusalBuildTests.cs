@@ -563,6 +563,59 @@ public sealed class SingleTableRefusalBuildTests
             "'Statement' is part of a single-table family and declares [SoftDelete], a [ForeignKey] or a one-to-one");
     }
 
+    [SkippableFact]
+    public void A_mismatched_variant_pair_retains_the_independent_inverse_diagnostic()
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+        var result = ConsumerBuild.Build("""
+            using Neemle.OrmLite.Nodes;
+
+            [Table("audit_cards")]
+            public class AuditCard
+            {
+                [Key] public Guid Id { get; set; }
+
+                [InverseOneToOne(nameof(AnnotatedInvoice.AuditCard))]
+                public AnnotatedInvoice? /*@*/Invoice { get; set; }
+            }
+
+            [Table("dispatch_notes")]
+            public class DispatchNote
+            {
+                [Key] public Guid Id { get; set; }
+
+                [InverseOneToOne(nameof(AnnotatedInvoice.AuditCard))]
+                public AnnotatedInvoice? Invoice { get; set; }
+            }
+
+            [SingleTable("invoices", "kind")]
+            public abstract class Invoice { [Key] public Guid Id { get; set; } }
+
+            [Variant("annotated")]
+            public sealed class /*@*/AnnotatedInvoice : Invoice
+            {
+                public Guid? NoteId { get; set; }
+
+                [OneToOne(nameof(NoteId), nameof(global::Consumer.DispatchNote.Invoice))]
+                [ForeignKey("fk_annotated_invoice_note", ReferentialAction.Restrict)]
+                [OneToOneUnique("uq_annotated_invoice_note")]
+                public DispatchNote? AuditCard { get; set; }
+            }
+            """);
+        Assert.True(result.ExitCode != 0, result.Output);
+        Assert.False(result.AssemblyWritten, result.Output);
+        Assert.True(result.Errors.Count == 2, result.Output);
+        Assert.Equal(new[] { "ORMLITE036", Unsupported }, result.OrmLiteIds.Order(StringComparer.Ordinal));
+        var errors = result.Errors.OrderBy(e => e.Line).ToArray();
+        Assert.Equal(("Fixture.cs", "ORMLITE036", result.Marks[0]), (errors[0].File, errors[0].Id,
+            (errors[0].Line, errors[0].Column)));
+        Assert.Contains("'AuditCard.Invoice': InvalidInverse", errors[0].Message, StringComparison.Ordinal);
+        Assert.Equal(("Fixture.cs", Unsupported, result.Marks[1]), (errors[1].File, errors[1].Id,
+            (errors[1].Line, errors[1].Column)));
+        Assert.Contains("'AnnotatedInvoice' is part of a single-table family", errors[1].Message,
+            StringComparison.Ordinal);
+    }
+
     public static TheoryData<string> Cases => [.. Rows.Keys];
 
     [SkippableTheory]
