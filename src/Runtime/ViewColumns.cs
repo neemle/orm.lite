@@ -9,6 +9,7 @@ public sealed class ViewColumns<TSource, TView>
     private readonly List<Aliased> _terms = [];
     private readonly List<Node> _joins = [];
     private readonly List<string> _joined = [];
+    private readonly List<string> _joinReads = [];
     private readonly Dictionary<Type, (Node? Owner, Func<string, string> Col)> _tables;
 
     internal ViewColumns(Query<TSource> query)
@@ -45,7 +46,13 @@ public sealed class ViewColumns<TSource, TView>
         var scope = _query.State.Scope;
         scope[on.Parameters[0]] = Table<TOn>();
         scope[on.Parameters[1]] = (new AliasRef(alias), meta.Col);
+        var footprint = _query.State.Footprint;
+        var before = footprint.Copy();
         var condition = _query.State.Scoped(on.Parameters, mark, () => _query.Translator.Translate(on.Body));
+        // What the condition reads (a correlated Exists) is read inside the stored view, not by the query: it goes back
+        // to the definition, which Build checks against the names the query has by then.
+        _joinReads.AddRange(footprint.ReadsBeyond(before));
+        footprint.Restore(before);
         _tables[typeof(TJoined)] = (new AliasRef(alias), meta.Col);
         var live = _query.State.LiveTermOf(typeof(TJoined), alias, meta.Col);
         _joins.Add(new InnerJoin(new TableRef(meta.Table, alias), live is null ? condition : new And(condition, live)));
@@ -76,7 +83,7 @@ public sealed class ViewColumns<TSource, TView>
             throw new InvalidOperationException(typeof(TView).Name + " has columns the definition does not fill: " + string.Join(", ", missing) + ".");
         // A joined table is read inside the stored view; checked here against every name the query has by now, so a
         // name attached after the Join is caught too. Checking records nothing: the definition leaves the query as it was.
-        foreach (var table in _joined) _query.State.Footprint.Check(table);
+        foreach (var table in _joined.Concat(_joinReads)) _query.State.Footprint.Check(table);
         return _query.BuildView(_terms, _joins.Count == 0 ? null : NodeList.Of(_joins));
     }
 

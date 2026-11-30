@@ -85,6 +85,28 @@ are listed here. The three packages always carry one version.
 - A `Query().InsertManyAsync` of one row that names no column inserts every column's default with
   `DEFAULT VALUES` on both providers (it rendered `() VALUES ()`, a syntax error). `DEFAULT VALUES` is exactly one
   row, so several such rows in one call, and an upsert of one, throw `InvalidOperationException` before any SQL.
+- A hand-built mixed-case bare alias used as a `Star` qualifier (`TableRef("t", "Mixed")` with `Star("Mixed")`) now
+  fails on PostgreSQL with 42P01 where it previously worked, because the qualifier is quoted from now on (write such an
+  alias in lowercase), and a reserved-word qualifier (a table named `order`) is still written bare; see the next entry
+  (ORML-181).
+- A `Star` qualifier is written as a quoted identifier when its bare spelling would not name the same table: a table or
+  common table expression named in mixed case (`new Star("Mixed")` rendered `Mixed.*` and PostgreSQL read it as
+  `mixed`), or a name with a quote, a space or a leading digit, whose embedded quote is now doubled. A plain lowercase
+  qualifier such as the alias `o` keeps its bare spelling (ORML-181).
+- `WhereIn` writes its column with its table when the query is a view definition (`MigrationBuilder.From<T>()`), as `Where`
+  already did, so a stored view that joins a table with a column of the same name (`"branches"."id" IN (...)` beside
+  `JOIN "leaves"`) is no longer refused as ambiguous: PostgreSQL 42702, SQLite "ambiguous column name". The subquery and
+  the common table expression overloads are both covered; a query that is not a view definition renders as before
+  (ORML-179).
+- A query whose ordering was replaced no longer keeps the tables the replaced order terms read, so `AsCte(name)` and the
+  other checks that refuse a name hiding a table the statement reads no longer refuse `OrderByPredicate(b =>
+  Db.Exists<Leaf>(...)).OrderBy(...).AsCte("leaves")` (the rendered statement does not read `leaves`). A read is counted
+  once per clause: a table another clause still reads, and the reads of terms added with `ThenBy`, stay refused
+  (ORML-301).
+- A table that the `Join` of a view definition reads through a correlated `Db.Exists` belongs to the stored view, not to
+  the query it was defined from: `query.AsView(...)` no longer makes `query.AsCte("loose")` refuse the name of that
+  table. The definition still refuses, before `CREATE VIEW`, a common table expression that hides such a table, whether
+  the name was attached before the `Join` or after it inside the column lambda (ORML-302).
 
 ### Tests
 

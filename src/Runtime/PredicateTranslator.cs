@@ -18,10 +18,16 @@ namespace Neemle.OrmLite;
             _state = state;
         }
 
-        internal Node Predicate(ParameterExpression root, Expression body)
+        internal Node Predicate(ParameterExpression root, Expression body) => Rooted(root, () => Translate(body));
+
+        // The column a WhereIn tests belongs to the source like the columns of Where: in a stored view that joins a table
+        // with a column of the same name it is written with its table, or the view is ambiguous.
+        internal Node InOperand(ParameterExpression root, Expression body) => Rooted(root, () => PlainColumnOf(body));
+
+        private Node Rooted(ParameterExpression root, Func<Node> translate)
         {
             _state.Scope[root] = (_state.Qualified ? new TableRef(_state.Table) : null, _state.Col);
-            return _state.Scoped([root], _state.AliasMark, () => Translate(body));
+            return _state.Scoped([root], _state.AliasMark, translate);
         }
 
         internal Node Translate(Expression e)
