@@ -22,6 +22,13 @@ Neemle.OrmLite.Tests.Integration.PostgresHierarchyTests	ancestors and descendant
 Neemle.OrmLite.Tests.Integration.SqliteLockWaitTests	SQLite refuses NOWAIT and SKIP LOCKED by name (ORML-130)
 Neemle.OrmLite.Tests.Integration.PostgresLockWaitTests	NOWAIT and SKIP LOCKED under two-connection row contention on PostgreSQL (ORML-130)
 Neemle.OrmLite.Tests.Integration.PostgresLockPrecedenceTests	the last lock call decides the row lock PostgreSQL holds (ORML-233)
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteCheckpointTests	checkpoint on real SQLite files
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteVacuumTests	VACUUM on real SQLite files
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteAnalyzeReindexTests	ANALYZE and REINDEX on a real SQLite file
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteIntegrityTests	integrity check on real SQLite databases
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteGateTests	the writer gate, cancellation and refusals on a real SQLite file
+Neemle.OrmLite.Tests.Integration.Maintenance.PostgresMaintenanceTests	server only, skipped by the PostgresFact attribute
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteContractTests	validation, results and diagnostics on a real SQLite file
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresCompositeKeyTests	ORML-119 composite keys on PostgreSQL
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresGeneratedKeyTests	ORML-120 identity keys on PostgreSQL
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresVersionTests	ORML-121 row versions on PostgreSQL
@@ -37,6 +44,7 @@ Neemle.OrmLite.Tests.Integration.WriteModel.PostgresKeyDeclarationEveryPathTests
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresClockKeyRefusalTests	ORML-265 WithNow on the generated key writes nothing on PostgreSQL
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresDefaultValuesInsertTests	ORML-266 several rows naming no column, or an upsert of one, are refused and write nothing on PostgreSQL
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresIdentityOptionTests	ORML-255 a non-baseline identity sequence option is identity-policy on PostgreSQL
+Neemle.OrmLite.Tests.Integration.Maintenance.CheckpointCallerBlockingTests	section 803 FULL round 1 P2 reviewer test, admitted: a busy checkpoint returns its task before waiting (ORML-137)
 Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteJsonColumnTests	ORML-159 [JsonColumn] round trips, query helpers and change detection on a real SQLite
 Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresJsonColumnTests	ORML-159 [JsonColumn] round trips, query helpers and change detection on PostgreSQL
 Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteVariantJsonColumnTests	a variant's own [JsonColumn] round-trips through the codec from the variant and root repositories on SQLite (ORML-123, ORML-159)
@@ -52,6 +60,15 @@ Neemle.OrmLite.Tests.Integration.Maintenance.SqliteGateTests	the writer gate, ca
 Neemle.OrmLite.Tests.Integration.Maintenance.PostgresMaintenanceTests	server only, skipped by the PostgresFact attribute
 Neemle.OrmLite.Tests.Integration.Maintenance.SqliteContractTests	validation, results and diagnostics on a real SQLite file
 Neemle.OrmLite.Tests.Integration.Maintenance.CheckpointCallerBlockingTests	section 803 FULL round 1 P2 reviewer test, admitted: a busy checkpoint returns its task before waiting (ORML-137)
+Neemle.OrmLite.Tests.Integration.Maintenance.DiscardedSqliteIdentifierAllocationTests	section 803 FULL round 2 P1 reviewer test, admitted: a foreign-key row past MaxFindings decodes no identifier (ORML-138, ORML-298)
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteIntegrityDiscardedRowTests	ORML-298 a foreign-key row past MaxFindings is checked by its own storage class and never read
+# HELD (section 803.8, TL routing record 302660ed): every case of the class below is skipped and allow-listed in
+# tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ",
+# together with the removal of the Skip when ORML-305 lands.
+# Neemle.OrmLite.Tests.Integration.Maintenance.RawWriterCallerBlockingTests	section 803 FULL fresh pass round 1 F1-P1 reviewer test, admitted: a writing maintenance call returns its task before a SQLite file-lock wait (ORML-138, ORML-305)
+Neemle.OrmLite.Tests.Integration.Maintenance.PostgresMaintenanceOperationsTests	server only, skipped by the PostgresFact attribute: VACUUM, ANALYZE and REINDEX
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteContractOperationsTests	validation, results and diagnostics on a real SQLite file for the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteGateOperationsTests	the writer gate, cancellation and refusals on a real SQLite file for the VACUUM, ANALYZE, REINDEX and integrity operations
 Neemle.OrmLite.Tests.Integration.PostgresIsolationTests	server only: the server runs the chosen level (ORML-129)
 Neemle.OrmLite.Tests.Integration.SqliteIsolationTests	a Serializable unit on a SQLite file (ORML-129)
 Neemle.OrmLite.Tests.Integration.PostgresReplicaReadTests	server only: reads reach the replica database (ORML-131)

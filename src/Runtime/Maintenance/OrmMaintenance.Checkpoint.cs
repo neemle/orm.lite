@@ -14,6 +14,7 @@ public sealed partial class OrmMaintenance
         var text = port.RenderCheckpoint();
         var timeout = CommandTimeoutSeconds(request.Timeout);
         return RunAsync(
+            true,
             async connection => new CheckpointResult(await CommandAsync(
                 connection, text, MaintenanceOperation.Checkpoint, timeout,
                 reader => port.ReadCheckpointAsync(reader, ct), ct)),

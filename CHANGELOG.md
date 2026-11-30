@@ -20,10 +20,15 @@ are listed here. The three packages always carry one version.
 - Row-lock wait policies: `ForUpdate(LockWait.NoWait | LockWait.SkipLocked)` and the same on `ForNoKeyUpdate` render
   `NOWAIT` and `SKIP LOCKED`; capability `RowLockWait`, Native on PostgreSQL and None on SQLite, where the call is
   refused before anything runs (ORML-130).
-- `OrmContext.Maintenance.CheckpointAsync` checkpoints SQLite and reports `Completed` or the engine's own `Busy`.
-  PostgreSQL refuses `Capability.Checkpoint` before opening a connection. Driver errors propagate unchanged.
-  Diagnostics record the operation as `StatementKind.Maintenance`.
-  The [Checkpoint guide](docs/maintenance.md#checkpoint) links to the runnable demo (ORML-137).
+- `OrmContext.Maintenance` runs simple, database-neutral maintenance commands through the optional
+  `IMaintenanceProvider` port ([maintenance](docs/maintenance.md)): `CheckpointAsync`, `VacuumAsync`, `AnalyzeAsync`,
+  `ReindexAsync` and `CheckIntegrityAsync`. Each takes the writer gate as an ordinary write does (the integrity check
+  reads only), runs one provider-rendered command on an Ops-lane connection with the token and `Timeout` passed to the
+  driver, and returns `Completed`, the command's own `Busy` or `IssuesFound`; any error propagates unchanged, and an
+  answer the provider does not recognise throws `MaintenanceUnexpectedResponseException`. New capabilities
+  `Checkpoint` and `IntegrityCheck` (SQLite only), `Vacuum`, `Analyze` and `Reindex` (both providers). Diagnostics report
+  maintenance commands as `StatementKind.Maintenance` with `StatementEvent.Operation` naming the operation. The
+  [Checkpoint guide](docs/maintenance.md#checkpoint) links to the runnable demo.
 - Typed pool and session options on `OrmLiteOptions`: `MaxPoolSize`, `MinPoolSize`, `ApplicationName` and
   `CommandTimeoutSeconds`, bound from settings, the environment and JSON like the existing keys and applied by the
   provider to the data source it creates (ORML-275). PostgreSQL maps them to `Maximum Pool Size`, `Minimum Pool Size`,
@@ -171,14 +176,15 @@ are listed here. The three packages always carry one version.
 
 ### Dependencies
 
-- `Neemle.OrmLite` now depends on Neemle.CSharpComposer 0.7.0 (was 0.5.0 in 0.1.0), which the generator renders
+- `Neemle.OrmLite` now depends on Neemle.CSharpComposer 0.7.1 (was 0.5.0 in 0.1.0), which the generator renders
   through. The release notes of [0.6.0](https://github.com/neemle/cs-composer/releases/tag/v0.6.0),
   [0.6.1](https://github.com/neemle/cs-composer/releases/tag/v0.6.1) and
   [0.7.0](https://github.com/neemle/cs-composer/releases/tag/v0.7.0) list a parse nesting limit, parser and edit
   fixes, and, in 0.7.0, one formatter behind every render. The generator builds its documents and renders them, so no
   API change of these releases touches it; the generated code now comes in the 0.7.0 layout, a single untyped lambda
   parameter is written without parentheses (`e => e.Id`) and `value` is no longer written as `@value`. Neither changes
-  what the code means.
+  what the code means. [0.7.1](https://github.com/neemle/cs-composer/releases/tag/v0.7.1) changes no library code
+  (package icon, README and release-notes link only), so the generated code is the same as with 0.7.0.
 
 ### Tests
 

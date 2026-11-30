@@ -73,6 +73,17 @@ internal sealed class SqliteDatabase : IAsyncDisposable
         return new SqliteDatabase(directory, path, raw, sink, context, null);
     }
 
+    // A shared-cache in-memory database, kept alive by one open connection for the test's lifetime.
+    internal static async Task<SqliteDatabase> MemoryAsync()
+    {
+        var raw = "Data Source=maint-" + Guid.NewGuid().ToString("N") + ";Mode=Memory;Cache=Shared";
+        var keeper = new SqliteConnection(raw);
+        await keeper.OpenAsync();
+        var sink = new MaintenanceSink();
+        var context = await OrmLite.OpenAsync(Options(sink, o => o.ConnectionString = raw));
+        return new SqliteDatabase("", "", raw, sink, context, keeper);
+    }
+
     private static OrmLiteOptions Options(MaintenanceSink sink, Action<OrmLiteOptions> configure)
     {
         SqliteProviderFactory.Register();
@@ -108,6 +119,12 @@ internal sealed class SqliteDatabase : IAsyncDisposable
     {
         await using var connection = await RawAsync();
         return await Sql.LongAsync(connection, sql);
+    }
+
+    internal async Task<List<string>> DumpAsync(string sql)
+    {
+        await using var connection = await RawAsync();
+        return await Sql.DumpAsync(connection, sql);
     }
 
     internal string FileHash() => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path)));

@@ -36,7 +36,8 @@ namespace Neemle.OrmLite;
         private OrmMaintenance? _maintenance;
 
         /// <summary>
-        /// Explicit, database-neutral maintenance of this context's database.
+        /// Explicit, database-neutral maintenance (checkpoint, VACUUM, ANALYZE, REINDEX, integrity check) of this
+        /// context's database.
         /// One instance per context, created on first use. The context ForReads() returns refuses it: maintenance
         /// needs the primary database.
         /// </summary>

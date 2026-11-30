@@ -20,6 +20,37 @@ public interface IMaintenanceProvider
     ValueTask<MaintenanceStatus> ReadCheckpointAsync(DbDataReader reader, CancellationToken ct) =>
         throw Unsupported(nameof(ReadCheckpointAsync));
 
+    /// <summary>
+    /// True when VACUUM runs after the provider's checkpoint, under the same gate entry and on the same connection.
+    /// </summary>
+    bool CheckpointsBeforeVacuum => false;
+
+    /// <summary>VACUUM of the whole database.</summary>
+    string RenderVacuum() => throw Unsupported(nameof(RenderVacuum));
+
+    /// <summary>ANALYZE of <paramref name="table"/>, or of the whole database when it is null.</summary>
+    string RenderAnalyze(EntityDescriptor? table) => throw Unsupported(nameof(RenderAnalyze));
+
+    /// <summary>
+    /// REINDEX of <paramref name="table"/>, of <paramref name="index"/>, or of the whole database when both are null.
+    /// </summary>
+    string RenderReindex(EntityDescriptor? table, IndexDescriptor? index) =>
+        throw Unsupported(nameof(RenderReindex));
+
+    /// <summary>
+    /// The integrity check of the whole database, reporting at least <paramref name="maxFindings"/> + 1 findings when
+    /// there are that many.
+    /// </summary>
+    string RenderIntegrityCheck(int maxFindings) => throw Unsupported(nameof(RenderIntegrityCheck));
+
+    /// <summary>
+    /// The result the integrity check answered, keeping the first <paramref name="maxFindings"/> findings; throws
+    /// <see cref="MaintenanceUnexpectedResponseException"/> for an answer the provider does not recognise.
+    /// </summary>
+    ValueTask<IntegrityCheckResult> ReadIntegrityCheckAsync(
+        DbDataReader reader, int maxFindings, CancellationToken ct) =>
+        throw Unsupported(nameof(ReadIntegrityCheckAsync));
+
     private static NotSupportedException Unsupported(string member) =>
         new("this maintenance provider does not implement " + member + ".");
 }

@@ -47,8 +47,8 @@ This section gives a reading order for someone who has not seen the library.
 The separately selected [graph-save chapter](#save-an-explicit-graph) uses the same project to demonstrate atomic
 related writes. Invoke it with `graph-save sqlite` or `graph-save postgres`; it is not part of the default numbered run.
 
-The opt-in [maintenance chapter](#checkpoint-a-scratch-database) checks a committed row around a checkpoint request
-on both providers.
+The opt-in maintenance chapter demonstrates [checkpoint](#checkpoint-a-scratch-database) and
+[VACUUM](#vacuum-a-scratch-database) on both providers.
 
 The [connections chapter](#try-transaction-isolation-and-replica-reads) uses the same project and ledger model
 to demonstrate explicit isolation and replica routing.
@@ -429,6 +429,33 @@ docker compose -f demo/compose.yaml down -v
 ```
 
 PostgreSQL uses the connection in `ORMLITE_GRAPH_POSTGRES` to create and drop a uniquely named scratch database.
+
+## VACUUM a scratch database
+
+The [VACUUM case](MaintenanceDemo.cs) writes two [notes](Note.cs), deletes one through the generated repository,
+and calls [`VacuumAsync`](../docs/maintenance.md#vacuum). Both providers must report `Completed`. The case checks
+the retained row's values, confirms the deleted row stays absent and checks scratch cleanup.
+
+From the repository root, after [packing the packages](#run-it), run the same case on either provider:
+
+```sh
+dotnet run --project demo -c Release -- maintenance sqlite vacuum
+docker compose -f demo/compose.yaml up -d --wait
+export ORMLITE_GRAPH_POSTGRES='Host=localhost;Port=55432;Username=postgres;Database=postgres'
+dotnet run --project demo -c Release -- maintenance postgres vacuum
+```
+
+For NativeAOT on Linux ARM64, use the same project and arguments:
+
+```sh
+dotnet publish demo -c Release -p:DemoTfm=net10.0 -r linux-arm64 -p:PublishAot=true -o artifacts/vacuum-native-net10
+artifacts/vacuum-native-net10/OrmLiteDemo maintenance sqlite vacuum
+artifacts/vacuum-native-net10/OrmLiteDemo maintenance postgres vacuum
+```
+
+With the .NET 11 SDK, set `-p:DemoTfm=net11.0` and use a separate publish output directory. On PostgreSQL, use the
+disposable server above with an account that can create and drop scratch databases. After the PostgreSQL runs,
+stop it with `docker compose -f demo/compose.yaml down -v`.
 
 ## Save an explicit graph
 
