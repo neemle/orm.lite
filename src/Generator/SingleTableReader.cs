@@ -245,7 +245,7 @@ internal static class SingleTableReader
     {
         var redeclared = Redeclared(root.Entity, v);
         var refusedContainers = v.Entity.Unmapped.Select(u => u.Property)
-            .Where(name => redeclared.Contains(name) && v.Overrides.Contains(name)
+            .Where(name => v.Overrides.Contains(name)
                 && root.Entity.Props.Any(p => p.Embedded?.Container == name))
             .ToImmutableArray();
         return v with
