@@ -79,8 +79,21 @@ internal sealed class MappingGenerator
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
         stream.Position = 0;
         var assembly = new AssemblyLoadContext(null, isCollectible: true).LoadFromStream(stream);
+        var registered = OrmMigrationRegistry.Tokens;
         System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(assembly.ManifestModule.ModuleHandle);
+        Unregister(OrmMigrationRegistry.Tokens.Except(registered, StringComparer.Ordinal));
         return assembly;
+    }
+
+    // The module constructor of a loaded fixture registers its migrations in the process-wide registry, where they
+    // would outlive the fixture and answer every later `MigrateAsync()` of this test assembly (a test that expects the
+    // refusal of an empty registry would see them). The registry has no removal, so the fixture's tokens are taken out of
+    // its dictionary: no test reads them back, each runs its fixture's contributions explicitly.
+    private static void Unregister(IEnumerable<string> tokens)
+    {
+        var sources = (System.Collections.Concurrent.ConcurrentDictionary<string, Func<IReadOnlyList<MigrationContribution>>>)
+            typeof(OrmMigrationRegistry).GetField("Sources", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+        foreach (var token in tokens) sources.TryRemove(token, out _);
     }
 
     private static MetadataReference[] BuildReferences()
