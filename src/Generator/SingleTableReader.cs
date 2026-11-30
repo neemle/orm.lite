@@ -239,12 +239,15 @@ internal static class SingleTableReader
     }
 
     /// <summary>
-    /// The variant without the navigations it redeclares: they are refused (ORMLITE055), and leaving them would only add
-    /// follow-on diagnostics about a member the variant must not declare.
+    /// Drop follow-on findings for redeclared navigations and mapped embedded containers already refused by ORMLITE055.
     /// </summary>
     private static Variant Stripped(Root root, Variant v)
     {
         var redeclared = Redeclared(root.Entity, v);
+        var refusedContainers = v.Entity.Unmapped.Select(u => u.Property)
+            .Where(name => redeclared.Contains(name) && v.Overrides.Contains(name)
+                && root.Entity.Props.Any(p => p.Embedded?.Container == name))
+            .ToImmutableArray();
         return v with
         {
             Entity = v.Entity with
@@ -252,6 +255,9 @@ internal static class SingleTableReader
                 Relations = v.Entity.Relations.Where(r => !redeclared.Contains(r.Nav)).ToImmutableArray(),
                 Collections = v.Entity.Collections.Where(c => !redeclared.Contains(c.Nav)).ToImmutableArray(),
                 ManyToMany = v.Entity.ManyToMany.Where(m => !redeclared.Contains(m.Nav)).ToImmutableArray(),
+                Unmapped = v.Entity.Unmapped.Where(u => !refusedContainers.Contains(u.Property)).ToImmutableArray(),
+                ExcludedMembers = v.Entity.ExcludedMembers.Union(refusedContainers, StringComparer.Ordinal)
+                    .ToImmutableArray(),
             },
         };
     }
