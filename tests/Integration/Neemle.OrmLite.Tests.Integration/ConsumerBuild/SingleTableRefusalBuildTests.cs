@@ -329,6 +329,61 @@ public sealed class SingleTableRefusalBuildTests
             """),
     };
 
+    [SkippableFact]
+    public void A_variant_relationship_foreign_key_has_only_the_family_diagnostic()
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+        var result = ConsumerBuild.Build("""
+            [Table("canvases")]
+            public class Canvas { public Guid Id { get; set; } }
+
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape { public Guid Id { get; set; } }
+
+            [Variant("circle")]
+            public sealed class /*@*/Circle : Shape
+            {
+                public Guid? CanvasId { get; set; }
+
+                [Reference(nameof(CanvasId))]
+                [ForeignKey("fk_circles_canvas", Neemle.OrmLite.Nodes.ReferentialAction.SetNull)]
+                public Canvas? Canvas { get; set; }
+            }
+            """);
+        result.AssertRefused(Unsupported, "'Circle' is part of a single-table family");
+    }
+
+    [SkippableFact]
+    public void A_variant_relationship_one_to_one_has_only_the_family_diagnostic()
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+        var result = ConsumerBuild.Build("""
+            [Table("details")]
+            public class Detail
+            {
+                [Key] public Guid Id { get; set; }
+
+                public Guid? CircleId { get; set; }
+
+                [OneToOne(nameof(CircleId), nameof(global::Consumer.Circle.Detail))]
+                [ForeignKey("fk_details_circle", Neemle.OrmLite.Nodes.ReferentialAction.Restrict)]
+                [OneToOneUnique("uq_details_circle")]
+                public Circle? Circle { get; set; }
+            }
+
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape { public Guid Id { get; set; } }
+
+            [Variant("circle")]
+            public sealed class /*@*/Circle : Shape
+            {
+                [InverseOneToOne(nameof(global::Consumer.Detail.Circle))]
+                public Detail? Detail { get; set; }
+            }
+            """);
+        result.AssertRefused(Unsupported, "'Circle' is part of a single-table family");
+    }
+
     public static TheoryData<string> Cases => [.. Rows.Keys];
 
     [SkippableTheory]

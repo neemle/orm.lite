@@ -48,8 +48,9 @@ public sealed class OrmGenerator : IIncrementalGenerator
         var codec = context.AnalyzerConfigOptionsProvider.Combine(context.CompilationProvider)
             .Select(static (pair, _) => JsonCodecBinding.Read(pair.Left, pair.Right));
         var entities = tables.Combine(views).Combine(families.Combine(externals))
-            .Select(static (pair, _) => EntityOrder.Of(pair.Left.Left.AddRange(pair.Left.Right)
-                .AddRange(pair.Right.Left.Entities).AddRange(pair.Right.Right.Entities)))
+            .Select(static (pair, _) => EntityOrder.Of(SingleTableReader.WithoutRefusedRelationships(
+                pair.Left.Left.AddRange(pair.Left.Right).AddRange(pair.Right.Left.Entities)
+                    .AddRange(pair.Right.Right.Entities))))
             .Combine(codec)
             .Select(static (pair, _) => JsonCodecBinding.Bind(pair.Left, pair.Right));
         context.RegisterSourceOutput(

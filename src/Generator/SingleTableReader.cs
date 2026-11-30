@@ -172,6 +172,45 @@ internal static class SingleTableReader
     }
 
     /// <summary>
+    /// ORMLITE055 refuses relationship constraints declared by a family variant. Keep these intents out of the
+    /// generic analyzers, including an exact reciprocal one-to-one declared on another entity.
+    /// </summary>
+    internal static ImmutableArray<Entity> WithoutRefusedRelationships(ImmutableArray<Entity> entities)
+    {
+        var variants = entities.Where(e => e.Family?.Value is not null
+                && (!e.ForeignKeyIntents.IsEmpty || !e.OneToOneIntents.IsEmpty))
+            .ToDictionary(e => e.Full, StringComparer.Ordinal);
+        if (variants.Count == 0) return entities;
+
+        return entities.Select(e =>
+        {
+            if (e.Family?.Value is not null)
+                return WithoutOneToOnes(e with { ForeignKeyIntents = default }, e.OneToOneIntents);
+
+            var counterparts = e.OneToOneIntents.Where(intent => variants.TryGetValue(intent.Target, out var variant)
+                && variant.OneToOneIntents.Any(other => other.Target == e.Full
+                    && (Reciprocal(intent, other) || Reciprocal(other, intent)))).ToImmutableArray();
+            return WithoutOneToOnes(e, counterparts);
+        }).ToImmutableArray();
+    }
+
+    private static bool Reciprocal(OneToOneIntent owner, OneToOneIntent inverse) =>
+        owner.Owner && !inverse.Owner && owner.Navigation == inverse.ForeignKey && owner.Inverse == inverse.Navigation;
+
+    private static Entity WithoutOneToOnes(Entity entity, EquatableArray<OneToOneIntent> refused)
+    {
+        if (refused.IsEmpty) return entity;
+
+        return entity with
+        {
+            OneToOneIntents = entity.OneToOneIntents.Where(i => !refused.Contains(i)).ToImmutableArray(),
+            Relations = entity.Relations.Where(r => !refused.Any(i => i.Navigation == r.Nav)).ToImmutableArray(),
+            ForeignKeyIntents = entity.ForeignKeyIntents.Where(f => f.End is not null
+                || !refused.Any(i => i.Owner && i.Navigation == f.Navigation)).ToImmutableArray(),
+        };
+    }
+
+    /// <summary>
     /// The variant with each property the root declares mapped exactly as the root maps it (an override of an abstract or
     /// virtual root property carries no attribute of its own, yet it is the same column of the same shape; only how the
     /// variant's own constructor sets it stays the variant's), each plain override of a root member that is no column
