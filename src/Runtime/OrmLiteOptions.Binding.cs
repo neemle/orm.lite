@@ -11,7 +11,7 @@ public sealed partial class OrmLiteOptions
 
     private static readonly string[] KnownSettings =
     [
-        nameof(Provider), nameof(ConnectionString), nameof(Host), nameof(Port), nameof(Database),
+        nameof(Provider), nameof(ConnectionString), nameof(Url), nameof(Host), nameof(Port), nameof(Database),
         nameof(MaxPoolSize), nameof(MinPoolSize), nameof(ApplicationName), nameof(CommandTimeoutSeconds),
         nameof(Username), nameof(Password), nameof(Path), nameof(Pooling), nameof(BusyTimeoutSeconds),
     ];
@@ -116,6 +116,7 @@ public sealed partial class OrmLiteOptions
         {
             case nameof(Provider): Provider = value; break;
             case nameof(ConnectionString): ConnectionString = value; break;
+            case nameof(Url): Url = value; break;
             case nameof(Host): Host = value; break;
             case nameof(Port): Port = Integer(value, source); break;
             case nameof(Database): Database = value; break;
@@ -143,6 +144,7 @@ public sealed partial class OrmLiteOptions
     {
         Provider = other.Provider ?? Provider;
         ConnectionString = other.ConnectionString ?? ConnectionString;
+        Url = other.Url ?? Url;
         Host = other.Host ?? Host;
         Port = other.Port ?? Port;
         Database = other.Database ?? Database;

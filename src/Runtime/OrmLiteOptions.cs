@@ -6,6 +6,11 @@ public sealed partial class OrmLiteOptions
 
     public string? ConnectionString { get; set; }
 
+    // A connection URL, postgres://user:password@host:port/database?option=value or sqlite:file.db?mode=rwc, which the
+    // provider reads in place of ConnectionString and the discrete options; it is refused beside any of them
+    // (docs/configuration.md).
+    public string? Url { get; set; }
+
     public string? Host { get; set; }
 
     public int? Port { get; set; }

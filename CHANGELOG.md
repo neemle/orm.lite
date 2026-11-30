@@ -33,6 +33,16 @@ are listed here. The three packages always carry one version.
   pooling off and, on SQLite, a timeout below 1 or one beside `BusyTimeoutSeconds` are refused by option name before any
   connection opens. Each lane of a context still has its own pool, so two option sets give independent pools of their
   own sizes. See [Configure the connection](docs/configuration.md#pool-and-timeout-options).
+- `OrmLite:Url`, a connection URL for both providers (ORML-293): `postgres://user:password@host:port/database?sslmode=...`
+  (also `postgresql://`; query options `sslmode`, `schema`, `application_name`, `max_pool_size`, `min_pool_size`,
+  `command_timeout`) and `sqlite:file.db?mode=rwc&cache=shared`. The user, password and database are percent-decoded.
+  A URL beside `ConnectionString` or a discrete option, an unmapped, empty, repeated or invalid query option, a query
+  that holds an `@` (write it `%40`, as a `?` or `#` in a user or password is `%3F` or `%23`), a database name that
+  holds a raw `@` (write it `%40`; an unescaped `/` in a password otherwise reads as the start of the database), a query option whose name
+  is not a plain name and a URL the provider cannot read are refused by name, and a message never carries the URL, the
+  user, the password or a name that is not a plain name; the absolute SQLite form resolves `.` and `..` before the file
+  opens. A typed option (`ApplicationName`, the pool sizes, `CommandTimeoutSeconds`) beside the same setting in the URL
+  is refused as it is beside a `ConnectionString`. See [Connection URLs](docs/configuration.md#connection-urls).
 
 ### Changed
 

@@ -52,6 +52,7 @@ public sealed class SqliteProviderFactory : IProviderFactory
 
     internal static string ConnectionStringOf(OrmLiteOptions options)
     {
+        if (!string.IsNullOrWhiteSpace(options.Url)) UrlSettings.RefuseBeside(options);
         Refuse(options.Host, nameof(options.Host));
         Refuse(options.Port, nameof(options.Port));
         Refuse(options.Database, nameof(options.Database));
@@ -60,9 +61,7 @@ public sealed class SqliteProviderFactory : IProviderFactory
         Refuse(options.MaxPoolSize, nameof(options.MaxPoolSize));
         Refuse(options.MinPoolSize, nameof(options.MinPoolSize));
         Refuse(options.ApplicationName, nameof(options.ApplicationName));
-        var builder = string.IsNullOrWhiteSpace(options.ConnectionString)
-            ? new SqliteConnectionStringBuilder { DataSource = RequirePath(options), Mode = SqliteOpenMode.ReadWriteCreate }
-            : new SqliteConnectionStringBuilder(options.ConnectionString);
+        var builder = BaseBuilder(options);
         var given = Keywords(builder.ConnectionString);
         if (!given.Contains("foreignkeys")) builder.ForeignKeys = true;
         if (!given.Contains("recursivetriggers")) builder.RecursiveTriggers = true;
@@ -74,6 +73,18 @@ public sealed class SqliteProviderFactory : IProviderFactory
                 + "set it in one place.");
         if (options.Pooling is { } pooling) builder.Pooling = pooling;
         return builder.ConnectionString;
+    }
+
+    // The connection the options start from: the URL, or the connection string, or the path.
+    private static SqliteConnectionStringBuilder BaseBuilder(OrmLiteOptions options)
+    {
+        if (!string.IsNullOrWhiteSpace(options.Url)) return SqliteUrl.Parse(options.Url);
+        return string.IsNullOrWhiteSpace(options.ConnectionString)
+            ? new SqliteConnectionStringBuilder
+            {
+                DataSource = RequirePath(options), Mode = SqliteOpenMode.ReadWriteCreate,
+            }
+            : new SqliteConnectionStringBuilder(options.ConnectionString);
     }
 
     private static HashSet<string> Keywords(string connectionString) =>

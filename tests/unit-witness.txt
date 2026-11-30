@@ -2,6 +2,11 @@
 # <class> TAB <reason>. The flag name of the gate says "postgres"; for this list it names the classes that must have
 # run. Written by hand from the test source, never captured from a run; compared byte for byte.
 Neemle.OrmLite.Tests.Unit.Gates.GeneratorRoslynParseCensusTests	every Roslyn parse of emitted text in the generator is a recorded exception (ORML-150)
+Neemle.OrmLite.Tests.Unit.UrlOptions.UrlBindingTests	Url binds from pairs, the environment, a file and Load (ORML-293)
+Neemle.OrmLite.Tests.Unit.UrlOptions.PostgresUrlTests	a postgres URL maps every part and query option, and every refusal names OrmLite:Url (ORML-293)
+Neemle.OrmLite.Tests.Unit.UrlOptions.SqliteUrlTests	a sqlite URL maps the file, mode and cache, and every refusal names OrmLite:Url (ORML-293)
+Neemle.OrmLite.Tests.Unit.UrlOptions.UrlQueryGuardTests	a query holding an @ and a key that is not a plain name are refused without echoing any part of the URL, on both providers (ORML-293)
+Neemle.OrmLite.Tests.Unit.UrlOptions.UrlBoundaryGapTests	an empty query value, the edges of the valid ranges and a plain ConnectionString with pooling off left to the driver (ORML-293)
 Neemle.OrmLite.Tests.Unit.PoolOptions.PoolOptionsBindingTests	the four pool settings bind from pairs, the environment, a file and Load (ORML-275)
 Neemle.OrmLite.Tests.Unit.PoolOptions.PostgresPoolOptionsTests	the postgres factory applies the typed pool options and refuses the conflicts by name (ORML-275)
 Neemle.OrmLite.Tests.Unit.PoolOptions.SqlitePoolOptionsTests	the sqlite factory applies the command timeout and refuses the options it cannot honour (ORML-275)

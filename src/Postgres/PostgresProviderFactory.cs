@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Neemle.OrmLite.Sql;
 using Npgsql;
 
 namespace Neemle.OrmLite.Postgres;
@@ -31,9 +32,7 @@ public sealed class PostgresProviderFactory : IProviderFactory
     {
         Refuse(options.Path, nameof(options.Path));
         Refuse(options.BusyTimeoutSeconds, nameof(options.BusyTimeoutSeconds));
-        var builder = string.IsNullOrWhiteSpace(options.ConnectionString)
-            ? new NpgsqlConnectionStringBuilder()
-            : new NpgsqlConnectionStringBuilder(options.ConnectionString);
+        var builder = BaseBuilder(options);
         if (options.Host is not null) builder.Host = options.Host;
         if (options.Port is { } port) builder.Port = port;
         if (options.Database is not null) builder.Database = options.Database;
@@ -45,6 +44,17 @@ public sealed class PostgresProviderFactory : IProviderFactory
         if (string.IsNullOrWhiteSpace(builder.Host))
             throw new InvalidOperationException("provider 'postgres' needs OrmLite:Host (or OrmLite:ConnectionString).");
         return builder.ConnectionString;
+    }
+
+    // The connection the options start from: the URL, or the connection string, or nothing.
+    private static NpgsqlConnectionStringBuilder BaseBuilder(OrmLiteOptions options)
+    {
+        if (string.IsNullOrWhiteSpace(options.Url))
+            return string.IsNullOrWhiteSpace(options.ConnectionString)
+                ? new NpgsqlConnectionStringBuilder()
+                : new NpgsqlConnectionStringBuilder(options.ConnectionString);
+        UrlSettings.RefuseBeside(options);
+        return PostgresUrl.Parse(options.Url);
     }
 
     // The typed pool options (ApplyPool) and session options (ApplySession). A keyword the connection string already
@@ -89,19 +99,28 @@ public sealed class PostgresProviderFactory : IProviderFactory
 
     private static void RequirePool(NpgsqlConnectionStringBuilder builder, OrmLiteOptions options)
     {
-        if (options.MaxPoolSize is null && options.MinPoolSize is null) return;
+        var source = PoolSizeSource(builder, options);
+        if (source is null) return;
         if (!builder.Pooling)
-        {
-            var sized = options.MaxPoolSize is null ? nameof(options.MinPoolSize) : nameof(options.MaxPoolSize);
             throw new InvalidOperationException(
-                $"OrmLite:{sized} has no pool to size while pooling is off (Pooling=false); "
-                + "enable pooling or remove it.");
-        }
+                $"{source} has no pool to size while pooling is off (Pooling=false); enable pooling or remove it.");
         if (builder.MinPoolSize > builder.MaxPoolSize)
             throw new InvalidOperationException(
                 $"OrmLite:MinPoolSize is {builder.MinPoolSize}, above the maximum pool size of "
-                + $"{builder.MaxPoolSize} (OrmLite:MaxPoolSize or the ConnectionString); "
+                + $"{builder.MaxPoolSize} (OrmLite:MaxPoolSize, OrmLite:Url or the ConnectionString); "
                 + "the minimum cannot exceed the maximum.");
+    }
+
+    // Which option set a pool size (null when none was set through an option or the URL): the sizes of a plain
+    // ConnectionString stay the driver's to judge, as before.
+    private static string? PoolSizeSource(NpgsqlConnectionStringBuilder builder, OrmLiteOptions options)
+    {
+        if (options.MaxPoolSize is not null) return "OrmLite:MaxPoolSize";
+        if (options.MinPoolSize is not null) return "OrmLite:MinPoolSize";
+        var keys = new DbConnectionStringBuilder { ConnectionString = builder.ConnectionString };
+        var sized = keys.ContainsKey(PostgresPoolDataLiterals.MaximumPoolSize)
+            || keys.ContainsKey(PostgresPoolDataLiterals.MinimumPoolSize);
+        return sized && !string.IsNullOrWhiteSpace(options.Url) ? "OrmLite:Url" : null;
     }
 
     private static void RequireUnset(DbConnectionStringBuilder given, string keyword, string option)

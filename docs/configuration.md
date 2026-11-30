@@ -10,6 +10,7 @@
 | `Path` | SQLite | Database file path. |
 | `Host`, `Port`, `Database`, `Username`, `Password` | PostgreSQL | Server address, database, and credentials. |
 | `ConnectionString` | Both | Provider-specific connection settings. |
+| `Url` | Both | The connection as one URL, in place of `ConnectionString` and the discrete options. [Connection URLs](#connection-urls). |
 | `Pooling` | Both | Enable or disable connection pooling. |
 | `MaxPoolSize`, `MinPoolSize` | PostgreSQL | Largest and smallest number of pooled connections. [Pool and timeout options](#pool-and-timeout-options). SQLite refuses both. |
 | `ApplicationName` | PostgreSQL | The name the server shows for the connections (`application_name`). SQLite refuses it. |
@@ -101,5 +102,49 @@ any connection opens:
 - On SQLite, `MaxPoolSize`, `MinPoolSize` and `ApplicationName`, which it has no meaning for, as `Host` is refused there.
 - On SQLite, `CommandTimeoutSeconds` below 1 (0 waits forever on a busy database), beside `BusyTimeoutSeconds` (one
   driver setting, so only one of the two), and beside a `Default Timeout` or `Command Timeout` in the connection string.
+
+## Connection URLs
+
+`Url` gives the whole connection in one setting, in place of `ConnectionString` or `Host`, `Port`, `Database`,
+`Username`, `Password` and `Path`. It binds like every other key (`OrmLite:Url`, `OrmLite__Url`, the JSON file) and
+`Provider` still says which database it is for:
+
+```json
+{ "OrmLite": { "Provider": "postgres", "Url": "postgres://app:s%40fe@db.example:5432/orders?sslmode=require&schema=billing" } }
+{ "OrmLite": { "Provider": "sqlite", "Url": "sqlite:///var/data/notes.db?mode=rwc&cache=shared" } }
+```
+
+A URL beside `ConnectionString` or any of the discrete options is refused naming both, so there is one place to say
+where the database is. Typed options that are not part of the connection (`Pooling`, `BusyTimeoutSeconds`, the
+[pool and timeout options](#pool-and-timeout-options)) still apply, and one the URL also carries is refused by the
+typed option's name, as it is beside a `ConnectionString`.
+
+**PostgreSQL** reads `postgres://` and `postgresql://` URLs: `user:password@` (percent-decoded; a `@`, `:`, `/`, `?`,
+`#` or `%` in either is written `%40`, `%3A`, `%2F`, `%3F`, `%23`, `%25`), `host` (an IPv6 address in brackets),
+`:port` and `/database`. An `@` in a query value is written `%40` too: a query that holds a literal `@` is refused
+before any of it is read, and so is a raw `@` in the database name, which is written `%40` (a password with a `/` in it
+otherwise reads as a host and a database). The query options are all mapped, and any other is refused by name:
+
+| Query option | Becomes | Values |
+| --- | --- | --- |
+| `sslmode` | `SSL Mode` | `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full` |
+| `schema` | `Search Path` | the schema name |
+| `application_name` | `Application Name` | any name |
+| `max_pool_size`, `min_pool_size` | `Maximum Pool Size`, `Minimum Pool Size` | whole numbers, at least 1 and at least 0 |
+| `command_timeout` | `Command Timeout` | whole seconds, at least 0 |
+
+**SQLite** reads `sqlite:` URLs: `sqlite:notes.db` (relative to the working directory), `sqlite:///var/data/notes.db`
+and `sqlite:///C:/data/notes.db` (a drive), percent-decoded. The absolute form is normalised by URI rules: `.` and `..`
+segments are resolved before the file opens (`sqlite:///a/../b.db` opens `/b.db`); the relative form keeps the path as
+given. A URL with a host is refused. The query options are
+`mode` (`ro`, `rw`, `rwc`, `memory`; the default is `rwc`) and `cache` (`shared`, `private`, `default`).
+
+Refused, each naming `OrmLite:Url` and, for a query option, its key: a URL the provider cannot read (another scheme, a
+fragment, a database name with a slash, a port that is not a number), a query option that is not mapped, an empty
+one, one without a value, one given twice, one whose value is not valid, a query that holds an `@` and a query option whose
+name is not a plain name (1 to 64 letters, digits, `_`, `.` or `-`; it is refused without being repeated). A message
+never repeats the URL, the user, the password or a value that was not understood, and repeats a query option's name
+only when it is a plain name, so a password in a URL does not reach a log through an error, even when an unescaped `?`
+in it makes the rest read as the query.
 
 For compile-time options, see [Build properties](build-properties.md).
