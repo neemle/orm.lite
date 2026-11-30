@@ -616,6 +616,58 @@ public sealed class SingleTableRefusalBuildTests
             StringComparison.Ordinal);
     }
 
+    private const string HiddenEmbeddedContainer = """
+
+        public sealed class Address
+        {
+            public string City { get; set; } = "";
+        }
+
+        [SingleTable("deliveries", "kind")]
+        public abstract class Delivery
+        {
+            [Key] public Guid Id { get; set; }
+
+            [Embedded("origin")]
+            public Address Origin { get; set; } = new();
+        }
+
+        [Variant("express")]
+        public sealed class /*@*/ExpressDelivery : Delivery
+        {
+            public new Address Origin { get; set; } = new();
+            public Address /*@*/Extra { get; set; } = new();
+        }
+        """;
+
+    [SkippableFact]
+    public void A_hidden_embedded_container_reports_the_family_error_and_keeps_unrelated_errors()
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+        var result = ConsumerBuild.Build(HiddenEmbeddedContainer);
+        Assert.True(result.ExitCode != 0, result.Output);
+        Assert.False(result.AssemblyWritten, result.Output);
+        Assert.True(result.Errors.Count == 2, result.Output);
+        Assert.DoesNotContain("error CS", result.Output, StringComparison.Ordinal);
+        Assert.Equal(new[] { "ORMLITE001", Unsupported }, result.OrmLiteIds.Order(StringComparer.Ordinal));
+        var errors = result.Errors.OrderBy(e => e.Line).ToArray();
+        Assert.Equal(("Fixture.cs", Unsupported, result.Marks[0]), (errors[0].File, errors[0].Id,
+            (errors[0].Line, errors[0].Column)));
+        Assert.Contains("'ExpressDelivery' is part of a single-table family and declares 'Origin' again",
+            errors[0].Message, StringComparison.Ordinal);
+        Assert.Equal(("Fixture.cs", "ORMLITE001", result.Marks[1]), (errors[1].File, errors[1].Id,
+            (errors[1].Line, errors[1].Column)));
+        Assert.Contains("no column mapping for property 'ExpressDelivery.Extra'", errors[1].Message,
+            StringComparison.Ordinal);
+
+        var generated = result.ReadGeneratedSources();
+        Assert.Contains("class ExpressDeliveryOrm", generated, StringComparison.Ordinal);
+        Assert.Contains(".Property(\"Origin.City\", \"origin_city\"", generated, StringComparison.Ordinal);
+        Assert.Contains("class ConsumerSchema", generated, StringComparison.Ordinal);
+        Assert.Contains("class ConsumerMigrations", generated, StringComparison.Ordinal);
+        Assert.Contains("class OrmMigrationsInit", generated, StringComparison.Ordinal);
+    }
+
     public static TheoryData<string> Cases => [.. Rows.Keys];
 
     [SkippableTheory]

@@ -195,6 +195,51 @@ public sealed class EntityShapeRefusalBuildTests
         Assert.Contains("class OrmMigrationsInit", generated, StringComparison.Ordinal);
     }
 
+    private const string ForeignKeySchemaWithInvalidTable = """
+        using Neemle.OrmLite.Nodes;
+
+        [Table(" ")]
+        public class /*@*/InvalidTable
+        {
+            [Key] public Guid Id { get; set; }
+        }
+
+        [Table("customers")]
+        public class Customer
+        {
+            [Key] public Guid Id { get; set; }
+        }
+
+        [Table("shipments")]
+        public class Shipment
+        {
+            [Key] public Guid Id { get; set; }
+            public Guid CustomerId { get; set; }
+
+            [Reference(nameof(CustomerId))]
+            [ForeignKey("fk_shipments_customer", ReferentialAction.Restrict)]
+            public Customer? Customer { get; set; }
+        }
+        """;
+
+    [SkippableFact]
+    public void An_invalid_table_in_a_foreign_key_schema_withholds_schema_and_migrations()
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+        var result = ConsumerBuild.Build(ForeignKeySchemaWithInvalidTable);
+        result.AssertRefused("ORMLITE035",
+            "Foreign key on '<invalid>.<schema>': InvalidName or ConflictingDeclaration. "
+            + "The generated schema baseline is withheld.");
+        Assert.DoesNotContain("error CS", result.Output, StringComparison.Ordinal);
+
+        var generated = result.ReadGeneratedSources();
+        Assert.Contains("class CustomerOrm", generated, StringComparison.Ordinal);
+        Assert.Contains("class ShipmentOrm", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("class ConsumerSchema", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("class ConsumerMigrations", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("class OrmMigrationsInit", generated, StringComparison.Ordinal);
+    }
+
     public static TheoryData<string> Cases => [.. Rows.Keys];
 
     [SkippableTheory]
