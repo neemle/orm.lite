@@ -67,6 +67,7 @@ Neemle.OrmLite.Tests.Unit.SingleTable.VariantJsonColumnTests	a variant's own [Js
 Neemle.OrmLite.Tests.Unit.SingleTable.PlainNonColumnOverrideReviewTests	§803 reviewer test: a plain override keeps the root's [NotAColumn] or calculated mapping (ORML-123 new fresh FULL R1-2, ORML-257)
 Neemle.OrmLite.Tests.Unit.SingleTable.PlainOverrideInheritanceTests	a plain override of a root [NotAColumn] or calculated member keeps the root's mapping; an attributed one is ORMLITE055 (ORML-257)
 Neemle.OrmLite.Tests.Unit.SingleTable.DuplicateDiscriminatorTests	a discriminator value on two variants is ORMLITE052 alone, with generated code that compiles (ORML-123)
+Neemle.OrmLite.Tests.Unit.SingleTable.RefusedRelationshipScopeTests	a relationship ORMLITE055 did not refuse is still judged by the generic analyses: a one-to-one aimed at a variant without a pairing one back, and a link foreign key (ORML-123)
 Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceValidationTests	validation before anything else
 Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceCapabilityGateTests	capability refusal with zero opens, the gate, the Ops lane
 Neemle.OrmLite.Tests.Unit.Maintenance.MaintenancePassThroughTests	ct, CommandTimeout and every exception passed through, everything released
