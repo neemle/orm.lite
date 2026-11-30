@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Neemle.OrmLite;
 
@@ -60,6 +61,10 @@ internal sealed class TableFootprint
             _recording = outer;
         }
     }
+
+    // The tables this footprint reads that the other one does not.
+    internal IEnumerable<string> ReadsBeyond(TableFootprint other) =>
+        _reads.Values.Where(r => !other._reads.ContainsKey(r.Table)).Select(r => r.Table);
 
     private void Count(string table, int count) =>
         _reads[table] = _reads.TryGetValue(table, out var read) ? (read.Table, read.Count + count) : (table, count);

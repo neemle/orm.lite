@@ -39,3 +39,5 @@ Neemle.OrmLite.Tests.Integration.PostgresWhereInQualificationTests	a joined view
 Neemle.OrmLite.Tests.Integration.SqliteOrderReadsFootprintTests	a query whose order read was replaced is named and read on real SQLite (ORML-301)
 Neemle.OrmLite.Tests.Integration.PostgresOrderReadsFootprintTests	a query whose order read was replaced is named and read on real PostgreSQL (ORML-301)
 Neemle.OrmLite.Tests.Integration.PostgresOrderJsonReadsFootprintTests	a replaced cross-table JSON order frees its table name on real PostgreSQL (ORML-301)
+Neemle.OrmLite.Tests.Integration.SqliteViewJoinReadsTests	a query is named after the table its view join read, on real SQLite (ORML-302)
+Neemle.OrmLite.Tests.Integration.PostgresViewJoinReadsTests	a query is named after the table its view join read, on real PostgreSQL (ORML-302)

@@ -103,6 +103,10 @@ are listed here. The three packages always carry one version.
   Db.Exists<Leaf>(...)).OrderBy(...).AsCte("leaves")` (the rendered statement does not read `leaves`). A read is counted
   once per clause: a table another clause still reads, and the reads of terms added with `ThenBy`, stay refused
   (ORML-301).
+- A table that the `Join` of a view definition reads through a correlated `Db.Exists` belongs to the stored view, not to
+  the query it was defined from: `query.AsView(...)` no longer makes `query.AsCte("loose")` refuse the name of that
+  table. The definition still refuses, before `CREATE VIEW`, a common table expression that hides such a table, whether
+  the name was attached before the `Join` or after it inside the column lambda (ORML-302).
 
 ### Tests
 
