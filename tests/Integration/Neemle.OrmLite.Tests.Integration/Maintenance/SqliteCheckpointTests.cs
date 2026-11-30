@@ -91,4 +91,29 @@ public sealed class SqliteCheckpointTests
         Assert.DoesNotContain(db.Path, thrown.Message, StringComparison.Ordinal);
         Assert.Equal(MaintenanceStatus.Completed, (await db.Maintenance.CheckpointAsync()).Status);
     }
+
+    [Fact(DisplayName = "ThrowIfNotComplete reports the real Busy checkpoint result and its operation")]
+    public async Task Busy_result_guard_reports_the_checkpoint()
+    {
+        await using var db = await SqliteDatabase.WalAsync(busyTimeoutSeconds: 1);
+        await db.ExecAsync("CREATE TABLE items (id INTEGER PRIMARY KEY)");
+        await db.ExecAsync("INSERT INTO items VALUES (1)");
+        await using var reader = await db.RawAsync();
+        await using var snapshot = reader.BeginTransaction(deferred: true);
+        await using (var read = reader.CreateCommand())
+        {
+            read.Transaction = snapshot;
+            read.CommandText = "SELECT count(*) FROM items";
+            await read.ExecuteScalarAsync();
+        }
+        await db.ExecAsync("INSERT INTO items VALUES (2)");
+
+        var result = await db.Maintenance.CheckpointAsync();
+        var error = Assert.Throws<MaintenanceIncompleteException>(() => result.ThrowIfNotComplete());
+
+        Assert.Equal(MaintenanceStatus.Busy, result.Status);
+        Assert.Same(result, error.Result);
+        Assert.Equal(MaintenanceOperation.Checkpoint, error.Result.Operation);
+        await snapshot.RollbackAsync();
+    }
 }
