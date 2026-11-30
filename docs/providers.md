@@ -46,6 +46,7 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `RowHistoryTriggers` | the change history of a `[SoftDelete]` table | Native | Emulated |
 | `ExactDecimal` | exact `decimal` columns (`[Numeric(p, s)]`): compare, order, index, sum | Native | Emulated |
 | `Checkpoint` | `Maintenance.CheckpointAsync` ([maintenance](maintenance.md#checkpoint)) | None, refused by name | Native |
+| `TransactionIsolation` | `UnitOfWork.BeginAsync(context, level)`; the levels each engine runs as themselves | Native (ReadCommitted, RepeatableRead, Serializable) | Native (Serializable) |
 
 ### Grouped query behavior
 

@@ -1,3 +1,5 @@
+using System.Data.Common;
+
 namespace Neemle.OrmLite;
 
 public sealed partial class OrmLiteOptions
@@ -37,6 +39,13 @@ public sealed partial class OrmLiteOptions
     public int? CommandTimeoutSeconds { get; set; }
 
     public int? BusyTimeoutSeconds { get; set; }
+
+    // A read replica for OrmContext.ForReads(): a connection string the provider opens a data source from (the
+    // context owns and disposes it), or a data source the caller built and keeps owning. Set one or neither. A
+    // provider that does not route reads to a replica refuses either at OrmLite.OpenAsync.
+    public string? ReplicaConnectionString { get; set; }
+
+    public DbDataSource? ReplicaDataSource { get; set; }
 
     public OrmLiteDiagnosticsOptions Diagnostics { get; } = new();
 }

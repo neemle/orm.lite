@@ -27,6 +27,7 @@ public enum Capability
     CommonTableExpression,
     RowLockWait,
     Checkpoint,
+    TransactionIsolation,
 }
 
 public enum Support

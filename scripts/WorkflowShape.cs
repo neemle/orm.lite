@@ -517,6 +517,7 @@ List<Case> StepCases() => Cases("""
     variable at job level~ins~    timeout-minutes: 30~    env:\n      ORMLITE_TEST_POSTGRES: Host=a~belongs on the env
     variable on an Integration step that runs another project~sub~tests/Integration/I.csproj~tests/Other/I.csproj~belongs on the env
     variable on the demo job~ins@demo~  demo-postgres:~    env:\n      ORMLITE_TEST_POSTGRES: Host=a~belongs on the env
+    variable on a step that runs no test~ins~--require-postgres w~        env:\n          ORMLITE_TEST_POSTGRES: Host=a~belongs on the env
     no logger~sub~ --logger "trx;LogFileName=tests.trx"~~lacks `trx;LogFileName=tests.trx`
     another log file name~sub~LogFileName=tests.trx~LogFileName=other.trx~lacks `trx;LogFileName=tests.trx`
     no blame-crash~sub~ --blame-crash~~lacks `--blame-crash`

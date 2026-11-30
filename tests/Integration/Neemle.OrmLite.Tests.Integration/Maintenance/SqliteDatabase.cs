@@ -50,7 +50,6 @@ internal sealed class SqliteDatabase : IAsyncDisposable
         var sink = new MaintenanceSink();
         var context = await OrmLite.OpenAsync(Options(sink, o => { o.Path = path; o.BusyTimeoutSeconds =
             busyTimeoutSeconds; }));
-        SqliteConnection.ClearAllPools();
         var keeper = new SqliteConnection(raw);
         await keeper.OpenAsync();
         await Sql.LongAsync(keeper, "SELECT count(*) FROM sqlite_master");
@@ -66,7 +65,6 @@ internal sealed class SqliteDatabase : IAsyncDisposable
         var sink = new MaintenanceSink();
         var context = await OrmLite.OpenAsync(Options(sink, o => { o.Path = path; o.BusyTimeoutSeconds =
             busyTimeoutSeconds; }));
-        SqliteConnection.ClearAllPools();
         await using (var back = new SqliteConnection(raw))
         {
             await back.OpenAsync();

@@ -128,9 +128,9 @@ internal sealed class OrmSqliteConnection(string connectionString, Version minim
         return transaction;
     }
 
-    internal SqliteTransaction BeginWriteTransaction()
+    internal SqliteTransaction BeginWriteTransaction(IsolationLevel level = IsolationLevel.Unspecified)
     {
-        var transaction = BeginTransaction(deferred: false);
+        var transaction = BeginTransaction(level, deferred: false);
         Track(transaction);
         _writeTransaction = true;
         return transaction;

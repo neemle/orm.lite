@@ -20,12 +20,19 @@ public sealed class SqliteProviderFactory : IProviderFactory
     public async Task InitializeAsync(OrmLiteOptions options, DbDataSource source, CancellationToken ct)
     {
         if (SqliteDatabaseKey.Of(source) is null) return;
+        // The switch runs on a connection outside the pool: a pooled connection that switched a new file to WAL made the
+        // first TRUNCATE checkpoint report busy while another connection held the log (ORML-154). Ordinary leases keep
+        // the pool settings of the connection string.
         await using var connection = source.CreateConnection();
+        connection.ConnectionString = Unpooled(connection.ConnectionString);
         await connection.OpenAsync(ct);
         await using var command = connection.CreateCommand();
         command.CommandText = new SqlWriter().Atom("PRAGMA").Atom("journal_mode").Atom("=").Atom("WAL").ToString();
         await command.ExecuteScalarAsync(ct);
     }
+
+    private static string Unpooled(string connectionString) =>
+        new SqliteConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString;
 
     internal static TimeSpan BusyTimeoutOf(OrmLiteOptions options)
     {

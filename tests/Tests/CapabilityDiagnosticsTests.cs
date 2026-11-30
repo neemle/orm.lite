@@ -213,6 +213,7 @@ public static class Use { public static void Locked(OrmContext db) => new Query<
             ["Query`1.SetJsonMerge"] = Capability.JsonDocument,
             ["UnitOfWork.LockAsync"] = Capability.NamedLock,
             ["UnitOfWork.LockSharedAsync"] = Capability.NamedLock,
+            ["UnitOfWork.BeginAsync"] = Capability.TransactionIsolation,
             ["AdvisorySessionLocks.TryLeaseAsync"] = Capability.SessionLock,
             // ORML-115/124, standing §701.1 approval (memory process:roster-test-approval).
             ["Query`1.AsCte"] = Capability.CommonTableExpression,
