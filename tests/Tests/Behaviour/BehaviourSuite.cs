@@ -895,6 +895,22 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
             }));
     }
 
+    [SkippableFact(DisplayName = "a checkpoint of the shared database completes, or is refused before any connection opens")]
+    public async Task Capability_Checkpoint()
+    {
+        await ForCapabilityAsync(
+            Capability.Checkpoint,
+            async () =>
+            {
+                await Fixture.ExecuteAsync("INSERT INTO behave_counters VALUES ('wal-" + Guid.NewGuid().ToString("N") + "', 1)");
+
+                var result = await Ctx.Maintenance.CheckpointAsync();
+
+                Assert.Equal(MaintenanceStatus.Completed, result.Status);
+            },
+            ctx => RefusedAsync(Capability.Checkpoint, () => ctx.Maintenance.CheckpointAsync()));
+    }
+
     private static object? Normal(object? value) => value switch
     {
         long number => number,
