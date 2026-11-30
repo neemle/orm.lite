@@ -20,4 +20,6 @@ IndexCollation=Native
 IndexExpression=Native
 CommonTableExpression=Native
 RowLockWait=Native
+Checkpoint=None
+TransactionIsolation=Native
 MaxIdentifierBytes=63

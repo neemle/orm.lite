@@ -47,6 +47,39 @@ This section gives a reading order for someone who has not seen the library.
 The separately selected [graph-save chapter](#save-an-explicit-graph) uses the same project to demonstrate atomic
 related writes. Invoke it with `graph-save sqlite` or `graph-save postgres`; it is not part of the default numbered run.
 
+The opt-in [maintenance chapter](#checkpoint-a-scratch-database) checks a committed row around a checkpoint request
+on both providers.
+
+The [connections chapter](#try-transaction-isolation-and-replica-reads) uses the same project and ledger model
+to demonstrate explicit isolation and replica routing.
+
+## Try transaction isolation and replica reads
+
+The [connections case](ConnectionDemo.cs) uses the [ledger account model](Ledger.cs) and the same
+[entry point](Program.cs) as the numbered demo. It reads a row inside a real Serializable transaction and
+checks that both providers refuse Snapshot isolation. The numbered run also checks isolation.
+
+The PostgreSQL case opens two throwaway databases on the configured server, gives the same account key a
+different value in each, and checks that `ForReads()` sees the replica value and refuses a unit of work.
+The SQLite case checks the replica configuration refusal and then reads the account on its regular connection.
+Exit zero and `connections chapter ok; scratch removed` require all checks and scratch cleanup to succeed.
+
+From the repository root, [build the local packages](#run-it) and use these commands. Start the throwaway
+PostgreSQL server using the [PostgreSQL setup above](#the-same-demo-on-postgresql) before running its case.
+
+```sh
+dotnet run --project demo -c Release -p:DemoTfm=net10.0 -- connections sqlite
+export ORMLITE_GRAPH_POSTGRES='Host=localhost;Port=55432;Username=postgres;Database=postgres'
+dotnet run --project demo -c Release -p:DemoTfm=net10.0 -- connections postgres
+
+dotnet publish demo -c Release -p:DemoTfm=net10.0 -r linux-arm64 -p:PublishAot=true -o artifacts/connections
+./artifacts/connections/OrmLiteDemo connections sqlite
+./artifacts/connections/OrmLiteDemo connections postgres
+```
+
+For .NET 11, use its SDK and set `DemoTfm=net11.0` in both commands. Choose the NativeAOT runtime identifier
+that matches the machine running the binary.
+
 ### Order of reading
 
 1. **`Program.cs`**: the whole program in one screen, and the roadmap of chapters in its header comment. Read it first.
@@ -152,10 +185,37 @@ and the compose file makes a new database each time you bring it up.
 | `OrmLite:Diagnostics:SlowThresholdMilliseconds` | `5` | a statement that took at least this many milliseconds is flagged `Slow` (and reported at the slow level, `Warning` by default); `0` switches it off |
 
 There is no `Path`, so on SQLite `ScratchDatabase.cs` makes a temporary file. The other settings the block accepts are
-`ConnectionString`, `Host`, `Port`, `Database`, `Username`, `Password`, `Path`, `Pooling` and `BusyTimeoutSeconds`; the
-`Diagnostics` block takes further settings (see [SQL diagnostics](../docs/diagnostics.md)). The sink itself is code, not a setting, which is why `Program.cs` assigns `options.Diagnostics.Sink`
+`ConnectionString`, `Url`, `Host`, `Port`, `Database`, `Username`, `Password`, `Path`, `Pooling`, `MaxPoolSize`, `MinPoolSize`,
+`ApplicationName`, `CommandTimeoutSeconds` and `BusyTimeoutSeconds`; the pool and timeout settings are shown by the
+[pool chapter](#pool-and-timeout-settings-pool-chapter). The `Diagnostics` block takes further settings (see [SQL diagnostics](../docs/diagnostics.md)). The sink itself is code, not a setting, which is why `Program.cs` assigns `options.Diagnostics.Sink`
 before opening the database: asking for reports with no sink is a start-up error. `compose.yaml` carries its own
 comments.
+
+### Pool and timeout settings (pool chapter)
+
+[PoolDemo.cs](PoolDemo.cs) binds `MaxPoolSize`, `MinPoolSize`, `ApplicationName` and `CommandTimeoutSeconds` from
+settings and shows what each provider does with them. Run it from the repository root after the pack step above:
+
+    dotnet run --project demo -- pool sqlite       # no setup: the command timeout is the busy wait; MaxPoolSize is refused
+    ORMLITE_GRAPH_POSTGRES='Host=127.0.0.1;Port=55432;Username=postgres' dotnet run --project demo -- pool postgres
+
+On PostgreSQL it opens two option sets with `MaxPoolSize` 2 and 4 and shows that each pool fills at its own size, that
+the server reports the `ApplicationName` that was set, and that a keyword set both as an option and in the connection
+string is refused by name. The last line is `pool chapter ok` or `pool chapter FAILED` (exit code 1). See
+[Configure the connection](../docs/configuration.md#pool-and-timeout-options).
+
+### Connection URLs (url chapter)
+
+[UrlDemo.cs](UrlDemo.cs) opens the database from one `OrmLite:Url` setting instead of a connection string or the discrete
+keys. Run it from the repository root after the pack step above:
+
+    dotnet run --project demo -- url sqlite        # no setup: a sqlite: URL with mode and cache, and the refusals
+    ORMLITE_GRAPH_POSTGRES='Host=127.0.0.1;Port=55432;Username=postgres' dotnet run --project demo -- url postgres
+
+It shows the options of the URL taking effect (the database file, `application_name`, `schema`), a URL beside `Path` or
+`Host` refused by name, and a query option that is not mapped refused by name, with the password of the URL absent from
+the message. The last line is `url chapter ok` or `url chapter FAILED` (exit code 1). See
+[Connection URLs](../docs/configuration.md#connection-urls).
 
 ## The whole idea
 
@@ -345,6 +405,26 @@ of their existing rows. The tracker's manually owned foreign keys and migrations
 loader-only `[Reference]` declaration adds no database constraint. See the
 [relation guide](../docs/relations.md#3-choose-how-to-create-foreign-keys) and
 [upgrade guidance](../docs/migrations.md#foreign-keys-fresh-baseline-and-existing-databases).
+
+## Checkpoint a scratch database
+
+[The maintenance chapter](MaintenanceDemo.cs) is selected by [the ordinary demo entry point](Program.cs). It migrates
+a scratch database, inserts a [note](Note.cs), and reads it through the generated repository before and after
+`db.Maintenance.CheckpointAsync()`. SQLite reports `Completed`. PostgreSQL reports the typed refusal for
+`Capability.Checkpoint`. Both runs check the same row values and remove the scratch database before reporting success.
+See [the checkpoint API](../docs/maintenance.md#checkpoint).
+
+From the repository root, after [packing the packages](#run-it):
+
+```sh
+dotnet run --project demo -- maintenance sqlite
+docker compose -f demo/compose.yaml up -d --wait
+ORMLITE_GRAPH_POSTGRES='Host=localhost;Port=55432;Username=postgres;Database=postgres' \
+  dotnet run --project demo -- maintenance postgres
+docker compose -f demo/compose.yaml down -v
+```
+
+PostgreSQL uses the connection in `ORMLITE_GRAPH_POSTGRES` to create and drop a uniquely named scratch database.
 
 ## Save an explicit graph
 

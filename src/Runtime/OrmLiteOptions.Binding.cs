@@ -11,8 +11,10 @@ public sealed partial class OrmLiteOptions
 
     private static readonly string[] KnownSettings =
     [
-        nameof(Provider), nameof(ConnectionString), nameof(Host), nameof(Port), nameof(Database),
+        nameof(Provider), nameof(ConnectionString), nameof(Url), nameof(Host), nameof(Port), nameof(Database),
+        nameof(MaxPoolSize), nameof(MinPoolSize), nameof(ApplicationName), nameof(CommandTimeoutSeconds),
         nameof(Username), nameof(Password), nameof(Path), nameof(Pooling), nameof(BusyTimeoutSeconds),
+        nameof(ReplicaConnectionString),
     ];
 
     private const string DiagnosticsPrefix = "Diagnostics:";
@@ -115,6 +117,7 @@ public sealed partial class OrmLiteOptions
         {
             case nameof(Provider): Provider = value; break;
             case nameof(ConnectionString): ConnectionString = value; break;
+            case nameof(Url): Url = value; break;
             case nameof(Host): Host = value; break;
             case nameof(Port): Port = Integer(value, source); break;
             case nameof(Database): Database = value; break;
@@ -122,7 +125,12 @@ public sealed partial class OrmLiteOptions
             case nameof(Password): Password = value; break;
             case nameof(Path): Path = value; break;
             case nameof(Pooling): Pooling = Boolean(value, source); break;
+            case nameof(MaxPoolSize): MaxPoolSize = Integer(value, source); break;
+            case nameof(MinPoolSize): MinPoolSize = Integer(value, source); break;
+            case nameof(ApplicationName): ApplicationName = value; break;
+            case nameof(CommandTimeoutSeconds): CommandTimeoutSeconds = Integer(value, source); break;
             case nameof(BusyTimeoutSeconds): BusyTimeoutSeconds = Integer(value, source); break;
+            case nameof(ReplicaConnectionString): ReplicaConnectionString = value; break;
             default:
                 if (name.StartsWith(DiagnosticsPrefix, StringComparison.OrdinalIgnoreCase))
                 {
@@ -138,6 +146,7 @@ public sealed partial class OrmLiteOptions
     {
         Provider = other.Provider ?? Provider;
         ConnectionString = other.ConnectionString ?? ConnectionString;
+        Url = other.Url ?? Url;
         Host = other.Host ?? Host;
         Port = other.Port ?? Port;
         Database = other.Database ?? Database;
@@ -145,7 +154,12 @@ public sealed partial class OrmLiteOptions
         Password = other.Password ?? Password;
         Path = other.Path ?? Path;
         Pooling = other.Pooling ?? Pooling;
+        MaxPoolSize = other.MaxPoolSize ?? MaxPoolSize;
+        MinPoolSize = other.MinPoolSize ?? MinPoolSize;
+        ApplicationName = other.ApplicationName ?? ApplicationName;
+        CommandTimeoutSeconds = other.CommandTimeoutSeconds ?? CommandTimeoutSeconds;
         BusyTimeoutSeconds = other.BusyTimeoutSeconds ?? BusyTimeoutSeconds;
+        ReplicaConnectionString = other.ReplicaConnectionString ?? ReplicaConnectionString;
         Diagnostics.Overlay(other.Diagnostics);
     }
 

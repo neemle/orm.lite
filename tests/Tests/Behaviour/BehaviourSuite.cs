@@ -895,6 +895,40 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
             }));
     }
 
+    [SkippableFact(DisplayName = "a checkpoint of the shared database completes, or is refused before any" +
+        " connection opens")]
+    public async Task Capability_Checkpoint()
+    {
+        await ForCapabilityAsync(
+            Capability.Checkpoint,
+            async () =>
+            {
+                await Fixture.ExecuteAsync("INSERT INTO behave_counters VALUES ('wal-" + Guid.NewGuid()
+                    .ToString("N") + "', 1)");
+
+                var result = await Ctx.Maintenance.CheckpointAsync();
+
+                Assert.Equal(MaintenanceStatus.Completed, result.Status);
+            },
+            ctx => RefusedAsync(Capability.Checkpoint, () => ctx.Maintenance.CheckpointAsync()));
+    }
+
+    [SkippableFact(DisplayName = "a unit of work begins at Serializable, a level both engines run as itself, and commits, or the level is refused before any connection is opened")]
+    public async Task Capability_TransactionIsolation()
+    {
+        await ForCapabilityAsync(
+            Capability.TransactionIsolation,
+            async () =>
+            {
+                await using var work = await UnitOfWork.BeginAsync(Ctx, System.Data.IsolationLevel.Serializable);
+                Assert.Equal(System.Data.IsolationLevel.Serializable, work.Transaction.IsolationLevel);
+                await work.CommitAsync();
+                Assert.True(work.Committed);
+            },
+            ctx => RefusedAsync(Capability.TransactionIsolation,
+                () => UnitOfWork.BeginAsync(ctx, System.Data.IsolationLevel.Serializable)));
+    }
+
     private static object? Normal(object? value) => value switch
     {
         long number => number,

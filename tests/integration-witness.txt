@@ -2,6 +2,10 @@
 # line: <class> TAB <reason>. The PostgreSQL classes skip without ORMLITE_TEST_POSTGRES, so this list is what proves
 # they ran. Written by hand from the test source, never captured from a run; compared byte for byte.
 Neemle.OrmLite.Tests.Integration.Joins.PostgresTypedJoinTests	typed INNER and LEFT joins and the predicate depth bound on a real PostgreSQL (ORML-149, ORML-151)
+Neemle.OrmLite.Tests.Integration.UrlOptions.PostgresUrlTests	OrmLite.OpenAsync connects through a postgres URL on a real PostgreSQL (ORML-293)
+Neemle.OrmLite.Tests.Integration.UrlOptions.SqliteUrlTests	OrmLite.OpenAsync opens the file a sqlite URL names with its mode and cache (ORML-293)
+Neemle.OrmLite.Tests.Integration.PoolOptions.PostgresPoolOptionsTests	two option sets get independent pools of their own size on a real PostgreSQL (ORML-275)
+Neemle.OrmLite.Tests.Integration.PoolOptions.SqlitePoolOptionsTests	the command timeout reaches real SQLite connections and the other pool options are refused (ORML-275)
 Neemle.OrmLite.Tests.Integration.Joins.SqliteTypedJoinTests	typed INNER and LEFT joins and the predicate depth bound on a real SQLite (ORML-149, ORML-151)
 Neemle.OrmLite.Tests.Integration.SqliteCteTests	common table expressions read the intended rows on SQLite (ORML-115)
 Neemle.OrmLite.Tests.Integration.PostgresCteTests	common table expressions read the intended rows on PostgreSQL (ORML-115)
@@ -27,3 +31,23 @@ Neemle.OrmLite.Tests.Integration.WriteModel.PostgresDefaultValuesInsertTests	ORM
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresIdentityOptionTests	ORML-255 a non-baseline identity sequence option is identity-policy on PostgreSQL
 Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteJsonColumnTests	ORML-159 [JsonColumn] round trips, query helpers and change detection on a real SQLite
 Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresJsonColumnTests	ORML-159 [JsonColumn] round trips, query helpers and change detection on PostgreSQL
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteCheckpointTests	checkpoint on real SQLite files
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteGateTests	the writer gate, cancellation and refusals on a real SQLite file
+Neemle.OrmLite.Tests.Integration.Maintenance.PostgresMaintenanceTests	server only, skipped by the PostgresFact attribute
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteContractTests	validation, results and diagnostics on a real SQLite file
+Neemle.OrmLite.Tests.Integration.Maintenance.CheckpointCallerBlockingTests	section 803 FULL round 1 P2 reviewer test, admitted: a busy checkpoint returns its task before waiting (ORML-137)
+Neemle.OrmLite.Tests.Integration.PostgresIsolationTests	server only: the server runs the chosen level (ORML-129)
+Neemle.OrmLite.Tests.Integration.SqliteIsolationTests	a Serializable unit on a SQLite file (ORML-129)
+Neemle.OrmLite.Tests.Integration.PostgresReplicaReadTests	server only: reads reach the replica database (ORML-131)
+Neemle.OrmLite.Tests.Integration.PostgresReplicaEntityWriteTests	server only: ForReads() refuses the generated-entity writes, the advisory session lock and maintenance with no connection opened (ORML-131)
+Neemle.OrmLite.Tests.Integration.SqliteReplicaReadTests	SQLite refuses a replica (ORML-131)
+Neemle.OrmLite.Tests.Integration.SqliteWalInitTests	the first TRUNCATE checkpoint of a new WAL file is not busy (ORML-154)
+Neemle.OrmLite.Tests.Integration.SqliteStarQualifierTests	a Star qualifier names its table on real SQLite (ORML-181)
+Neemle.OrmLite.Tests.Integration.PostgresStarQualifierTests	a mixed-case Star qualifier reads its table on real PostgreSQL (ORML-181)
+Neemle.OrmLite.Tests.Integration.SqliteWhereInQualificationTests	a joined view filtered by WhereIn is created and read on real SQLite (ORML-179)
+Neemle.OrmLite.Tests.Integration.PostgresWhereInQualificationTests	a joined view filtered by WhereIn is created and read on real PostgreSQL (ORML-179)
+Neemle.OrmLite.Tests.Integration.SqliteOrderReadsFootprintTests	a query whose order read was replaced is named and read on real SQLite (ORML-301)
+Neemle.OrmLite.Tests.Integration.PostgresOrderReadsFootprintTests	a query whose order read was replaced is named and read on real PostgreSQL (ORML-301)
+Neemle.OrmLite.Tests.Integration.PostgresOrderJsonReadsFootprintTests	a replaced cross-table JSON order frees its table name on real PostgreSQL (ORML-301)
+Neemle.OrmLite.Tests.Integration.SqliteViewJoinReadsTests	a query is named after the table its view join read, on real SQLite (ORML-302)
+Neemle.OrmLite.Tests.Integration.PostgresViewJoinReadsTests	a query is named after the table its view join read, on real PostgreSQL (ORML-302)

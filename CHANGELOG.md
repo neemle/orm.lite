@@ -20,6 +20,29 @@ are listed here. The three packages always carry one version.
 - Row-lock wait policies: `ForUpdate(LockWait.NoWait | LockWait.SkipLocked)` and the same on `ForNoKeyUpdate` render
   `NOWAIT` and `SKIP LOCKED`; capability `RowLockWait`, Native on PostgreSQL and None on SQLite, where the call is
   refused before anything runs (ORML-130).
+- `OrmContext.Maintenance.CheckpointAsync` checkpoints SQLite and reports `Completed` or the engine's own `Busy`.
+  PostgreSQL refuses `Capability.Checkpoint` before opening a connection. Driver errors propagate unchanged.
+  Diagnostics record the operation as `StatementKind.Maintenance`.
+  The [Checkpoint guide](docs/maintenance.md#checkpoint) links to the runnable demo (ORML-137).
+- Typed pool and session options on `OrmLiteOptions`: `MaxPoolSize`, `MinPoolSize`, `ApplicationName` and
+  `CommandTimeoutSeconds`, bound from settings, the environment and JSON like the existing keys and applied by the
+  provider to the data source it creates (ORML-275). PostgreSQL maps them to `Maximum Pool Size`, `Minimum Pool Size`,
+  `Application Name` and `Command Timeout`; SQLite honours `CommandTimeoutSeconds` (its busy wait, and the Default
+  Timeout of the connection) and refuses the other three by name. A value the connection string also carries, a maximum
+  below 1, a minimum above the maximum or below 0, a negative timeout, a blank application name, pool sizes with
+  pooling off and, on SQLite, a timeout below 1 or one beside `BusyTimeoutSeconds` are refused by option name before any
+  connection opens. Each lane of a context still has its own pool, so two option sets give independent pools of their
+  own sizes. See [Configure the connection](docs/configuration.md#pool-and-timeout-options).
+- `OrmLite:Url`, a connection URL for both providers (ORML-293): `postgres://user:password@host:port/database?sslmode=...`
+  (also `postgresql://`; query options `sslmode`, `schema`, `application_name`, `max_pool_size`, `min_pool_size`,
+  `command_timeout`) and `sqlite:file.db?mode=rwc&cache=shared`. The user, password and database are percent-decoded.
+  A URL beside `ConnectionString` or a discrete option, an unmapped, empty, repeated or invalid query option, a query
+  that holds an `@` (write it `%40`, as a `?` or `#` in a user or password is `%3F` or `%23`), a database name that
+  holds a raw `@` (write it `%40`; an unescaped `/` in a password otherwise reads as the start of the database), a query option whose name
+  is not a plain name and a URL the provider cannot read are refused by name, and a message never carries the URL, the
+  user, the password or a name that is not a plain name; the absolute SQLite form resolves `.` and `..` before the file
+  opens. A typed option (`ApplicationName`, the pool sizes, `CommandTimeoutSeconds`) beside the same setting in the URL
+  is refused as it is beside a `ConnectionString`. See [Connection URLs](docs/configuration.md#connection-urls).
 
 ### Changed
 
@@ -81,6 +104,28 @@ are listed here. The three packages always carry one version.
 - A `Query().InsertManyAsync` of one row that names no column inserts every column's default with
   `DEFAULT VALUES` on both providers (it rendered `() VALUES ()`, a syntax error). `DEFAULT VALUES` is exactly one
   row, so several such rows in one call, and an upsert of one, throw `InvalidOperationException` before any SQL.
+- A hand-built mixed-case bare alias used as a `Star` qualifier (`TableRef("t", "Mixed")` with `Star("Mixed")`) now
+  fails on PostgreSQL with 42P01 where it previously worked, because the qualifier is quoted from now on (write such an
+  alias in lowercase), and a reserved-word qualifier (a table named `order`) is still written bare; see the next entry
+  (ORML-181).
+- A `Star` qualifier is written as a quoted identifier when its bare spelling would not name the same table: a table or
+  common table expression named in mixed case (`new Star("Mixed")` rendered `Mixed.*` and PostgreSQL read it as
+  `mixed`), or a name with a quote, a space or a leading digit, whose embedded quote is now doubled. A plain lowercase
+  qualifier such as the alias `o` keeps its bare spelling (ORML-181).
+- `WhereIn` writes its column with its table when the query is a view definition (`MigrationBuilder.From<T>()`), as `Where`
+  already did, so a stored view that joins a table with a column of the same name (`"branches"."id" IN (...)` beside
+  `JOIN "leaves"`) is no longer refused as ambiguous: PostgreSQL 42702, SQLite "ambiguous column name". The subquery and
+  the common table expression overloads are both covered; a query that is not a view definition renders as before
+  (ORML-179).
+- A query whose ordering was replaced no longer keeps the tables the replaced order terms read, so `AsCte(name)` and the
+  other checks that refuse a name hiding a table the statement reads no longer refuse `OrderByPredicate(b =>
+  Db.Exists<Leaf>(...)).OrderBy(...).AsCte("leaves")` (the rendered statement does not read `leaves`). A read is counted
+  once per clause: a table another clause still reads, and the reads of terms added with `ThenBy`, stay refused
+  (ORML-301).
+- A table that the `Join` of a view definition reads through a correlated `Db.Exists` belongs to the stored view, not to
+  the query it was defined from: `query.AsView(...)` no longer makes `query.AsCte("loose")` refuse the name of that
+  table. The definition still refuses, before `CREATE VIEW`, a common table expression that hides such a table, whether
+  the name was attached before the `Join` or after it inside the column lambda (ORML-302).
 
 ### Tests
 
@@ -112,6 +157,31 @@ are listed here. The three packages always carry one version.
   where it cannot change the meaning. Composer promises equivalent code, not a fixed layout, so a different identifier,
   operator, keyword, literal, directive or comment, or one that moved, still fails and a formatting change passes. Regenerating keeps a
   golden that is still the same code. Every other corpus entry (SQL, diagnostics, dumps) is still compared as text.
+
+### Added
+
+- `UnitOfWork.BeginAsync(context, IsolationLevel level)` begins the unit of work with the chosen isolation level, which
+  the driver receives as it is. Choosing a level is the capability `TransactionIsolation`, and
+  `ISqlProvider.IsolationLevels` lists the levels the engine runs as themselves; any other level is refused with
+  `CapabilityNotSupportedException` before any connection opens, and `Unspecified`, `Chaos` or an undefined value with
+  `ArgumentOutOfRangeException`. PostgreSQL runs ReadCommitted, RepeatableRead and Serializable;
+  SQLite runs Serializable. `BeginAsync(context)` is unchanged (ORML-129).
+- `OrmContext.ForReads()` returns a context over a read replica for plain queries, configured with
+  `OrmLite:ReplicaConnectionString` or `OrmLiteOptions.ReplicaDataSource` (PostgreSQL; the context owns a replica it
+  opened from the connection string, and the caller keeps owning a data source it gave). Writes, DDL and migrations,
+  `ForUpdate`/`ForNoKeyUpdate`, units of work, graph saves, orphan replacements, the generated entity writes,
+  `Maintenance` and an advisory session lock on its data source through that context are refused
+  before any connection opens, and a refused generated delete runs no `BeforeDelete` hook; the normal context is
+  unchanged and is the read-after-write path. An unavailable replica fails the read with the driver's error (no
+  fallback, no retry). On SQLite, or any provider that does not route reads, a configured replica is refused at
+  `OrmLite.OpenAsync` (ORML-131).
+
+### Fixed
+
+- SQLite: the connection that switches a new file database to WAL when `OrmLite.OpenAsync` initializes the provider
+  is opened outside the connection pool, so it no longer stays behind in the pool and makes the first
+  `PRAGMA wal_checkpoint(TRUNCATE)` report busy while another connection holds the log. Ordinary leases keep the pool
+  settings of the connection string (ORML-154).
 
 ## 0.1.0
 

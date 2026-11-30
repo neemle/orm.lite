@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Neemle.OrmLite;
 using Npgsql;
 
@@ -7,22 +8,29 @@ internal sealed class GraphDemoDatabase : IAsyncDisposable
 {
     private NpgsqlDataSource? _admin;
     private string? _database;
+    private string? _connectionString;
     private string? _directory;
     internal OrmContext Context { get; private set; } = null!;
     internal bool CleanupSucceeded { get; private set; } = true;
 
-    internal static async Task<GraphDemoDatabase> OpenAsync(string provider)
+    internal static async Task<GraphDemoDatabase> OpenAsync(string provider, DbDataSource? replica = null)
     {
         var scratch = new GraphDemoDatabase();
         try
         {
             Neemle.OrmLite.Sqlite.SqliteProviderFactory.Register();
             Neemle.OrmLite.Postgres.PostgresProviderFactory.Register();
-            scratch.Context = await OrmLite.OpenAsync(await scratch.OptionsAsync(provider));
+            var options = await scratch.OptionsAsync(provider);
+            options.ReplicaDataSource = replica;
+            scratch.Context = await OrmLite.OpenAsync(options);
             return scratch;
         }
         catch { await scratch.DisposeAsync(); throw; }
     }
+
+    internal DbDataSource CreatePostgresDataSource() =>
+        NpgsqlDataSource.Create(_connectionString
+            ?? throw new InvalidOperationException("Use a scratch PostgreSQL database"));
 
     private async Task<OrmLiteOptions> OptionsAsync(string provider)
     {
@@ -41,8 +49,9 @@ internal sealed class GraphDemoDatabase : IAsyncDisposable
         command.CommandText = "CREATE DATABASE \"" + name + "\"";
         await command.ExecuteNonQueryAsync();
         _database = name;
-        return new() { Provider = "postgres", ConnectionString =
-            new NpgsqlConnectionStringBuilder(server) { Database = name, Pooling = false }.ConnectionString };
+        var builder = new NpgsqlConnectionStringBuilder(server) { Database = name, Pooling = false };
+        _connectionString = builder.ConnectionString;
+        return new() { Provider = "postgres", ConnectionString = _connectionString };
     }
 
     private async Task DropAsync()

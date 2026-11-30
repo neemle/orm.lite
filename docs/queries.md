@@ -127,6 +127,27 @@ var path = await CategoryOrm.Query(db).AncestorsAsync(c => c.ParentId, leafId, i
 - The walk is named `orm_hierarchy` in the statement, so a tree read over a query that reads a table of that name is
   refused before anything runs.
 - `CompileAncestors` and `CompileDescendants` return the statement. The capability is `CommonTableExpression`.
+## Isolation level of a unit of work
+
+`UnitOfWork.BeginAsync(context, IsolationLevel.Serializable)` begins the unit with that level, as the driver takes it.
+A level the provider would run as another level is refused with `CapabilityNotSupportedException` before a connection
+opens (see `TransactionIsolation` in the [capability matrix](providers.md#capability-matrix)); `BeginAsync(context)`
+keeps the provider's default.
+
+The [connection demo](../demo/ConnectionDemo.cs) verifies the level inside a real transaction and checks the
+unsupported-level refusal on both providers. [Run the connections chapter](../demo/README.md#try-transaction-isolation-and-replica-reads).
+
+## Reads from a replica
+
+With `ReplicaConnectionString` set (PostgreSQL), `context.ForReads()` is a context whose plain queries run on the
+replica. Writes (the generated entity writes included), schema changes and migrations, `ForUpdate`/`ForNoKeyUpdate`,
+units of work, advisory session locks on its data source and `Maintenance` through it are refused before a connection
+opens, and a refused delete runs no `BeforeDelete` hook. The replica may lag: read what you have just written through
+`context` itself. An unavailable replica fails the read with the driver's error; nothing falls back to the primary or
+retries.
+
+The [connection demo](../demo/ConnectionDemo.cs) reads different rows for the same key on two PostgreSQL databases
+and shows SQLite's replica configuration refusal. [Run the connections chapter](../demo/README.md#try-transaction-isolation-and-replica-reads).
 
 ## Ordering and NULL values
 

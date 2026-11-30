@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Neemle.OrmLite;
 
@@ -12,8 +13,13 @@ namespace Neemle.OrmLite;
 // db.Query(cte) is not a read of its own name.
 internal sealed class TableFootprint
 {
-    private readonly Dictionary<string, string> _reads = new(StringComparer.OrdinalIgnoreCase);
+    // A table counts once per read, so a clause that leaves the statement (an order that is replaced) gives back its own
+    // reads and keeps a table that another clause still reads.
+    private readonly Dictionary<string, (string Table, int Count)> _reads = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string Name, object Source)> _names = new(StringComparer.OrdinalIgnoreCase);
+
+    // The tables read while Recording runs, one entry per read.
+    private List<string>? _recording;
 
     internal bool Mentions(string name) => _reads.ContainsKey(name) || _names.ContainsKey(name);
 
@@ -23,8 +29,45 @@ internal sealed class TableFootprint
     internal void Read(string table)
     {
         Check(table);
-        _reads.TryAdd(table, table);
+        Count(table, 1);
+        _recording?.Add(table);
     }
+
+    // Gives back one read of each table named; a table nobody reads any more is no longer read.
+    internal void Release(IEnumerable<string> tables)
+    {
+        foreach (var table in tables)
+        {
+            if (!_reads.TryGetValue(table, out var read)) continue;
+            if (read.Count > 1) _reads[table] = (read.Table, read.Count - 1);
+            else _reads.Remove(table);
+        }
+    }
+
+    // Runs a translation and says which tables it read.
+    internal T Recording<T>(Func<T> translate, out IReadOnlyList<string> reads)
+    {
+        var journal = new List<string>();
+        var outer = _recording;
+        _recording = journal;
+        try
+        {
+            var result = translate();
+            reads = journal;
+            return result;
+        }
+        finally
+        {
+            _recording = outer;
+        }
+    }
+
+    // The tables this footprint reads that the other one does not.
+    internal IEnumerable<string> ReadsBeyond(TableFootprint other) =>
+        _reads.Values.Where(r => !other._reads.ContainsKey(r.Table)).Select(r => r.Table);
+
+    private void Count(string table, int count) =>
+        _reads[table] = _reads.TryGetValue(table, out var read) ? (read.Table, read.Count + count) : (table, count);
 
     // Refuses a read of the table that a name hides, recording nothing: a view definition reads the query without
     // changing it (ViewColumns.Build).
@@ -42,7 +85,7 @@ internal sealed class TableFootprint
                 $"two different common table expressions are named {named.Name} and {name} in one statement; give each "
                 + "its own name (names are compared ignoring case).");
         }
-        if (_reads.TryGetValue(name, out var table)) throw Hides(name, table);
+        if (_reads.TryGetValue(name, out var read)) throw Hides(name, read.Table);
         _names.Add(name, (name, source));
     }
 
@@ -74,7 +117,11 @@ internal sealed class TableFootprint
 
     private void Add(TableFootprint other, string? name, object? source)
     {
-        foreach (var table in other._reads.Values) Read(table);
+        foreach (var (table, count) in other._reads.Values)
+        {
+            Check(table);
+            Count(table, count);
+        }
         foreach (var (named, from) in other._names.Values) Name(named, from);
         if (name is not null) Name(name, source!);
     }

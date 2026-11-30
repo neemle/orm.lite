@@ -29,6 +29,7 @@ public static partial class OrmExec
         Func<T, object?[]> values, Action<T, long>? setKey, Action<T, long>? setVersion) where T : class
     {
         ArgumentNullException.ThrowIfNull(db);
+        db.RequirePrimary("a write");
         var assignKey = Setter(d.KeyGenerated, setKey, nameof(setKey));
         var assignVersion = Setter(d.Version is not null, setVersion, nameof(setVersion));
         var subscribers = OrmSubscribers.Of<T>(db);
@@ -72,6 +73,7 @@ public static partial class OrmExec
         Func<T, object?[]> values, Action<T, long>? setVersion) where T : class
     {
         ArgumentNullException.ThrowIfNull(db);
+        db.RequirePrimary("a write");
         var assignVersion = Setter(d.Version is not null, setVersion, nameof(setVersion));
         var subscribers = OrmSubscribers.Of<T>(db);
         await OrmSubscribers.RunAsync(subscribers, s => s.BeforeUpdateAsync(e));
@@ -113,6 +115,7 @@ public static partial class OrmExec
         object?[] key, object? version)
     {
         ArgumentNullException.ThrowIfNull(db);
+        db.RequirePrimary("a write");
         var rows = await WriteAsync(db, conn, c => RunAsync(
             Command(c, Compile(db, EntityStatements.DeleteByKey(d, key, version), StatementKind.Write, d.Table)),
             cmd => cmd.RunNonQueryAsync(StatementKind.Write)));
