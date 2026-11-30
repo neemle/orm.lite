@@ -54,6 +54,21 @@ are listed here. The three packages always carry one version.
 - Of several lock calls on one query the last one decides, strength and wait together: `ForNoKeyUpdate().ForUpdate()`
   is now `FOR UPDATE` (it was `FOR NO KEY UPDATE`, the key-preserving lock kept over a later plain one), and
   `ForNoKeyUpdate(LockWait.SkipLocked).ForUpdate(LockWait.NoWait)` is `FOR UPDATE NOWAIT` (ORML-233).
+- An override now keeps the mapping attributes of the property it overrides, as C# attributes are inherited: `[Key]`
+  (so an unannotated override no longer silently loses its key), `[Column]`, `[Index]`, `[ForeignKey]`, `[Reference]`,
+  `[Numeric]`, `[JsonColumn]`, `[CalculatedLower]`, `[ManyToMany]`, the link and one-to-one attributes and
+  `[RelationLoad]` take effect on it, also through generic, abstract and aliased bases. For each attribute the nearest
+  declaration wins and replaces a farther one whole. Models that compiled before can now be refused: a get-only or
+  set-only override of a `[Key]` property (`ORMLITE023`); a base `[Key]` overridden without an attribute beside the
+  entity's own `[Key]` (`ORMLITE022`; mark the override `[NotAColumn]` to leave it out); a restated `[Key]` mixed with an
+  unrestated numbered part (`ORMLITE040`); `[CalculatedLower]` on an override of an indexed property (`ORMLITE023`);
+  an inherited `[RelationLoad]` on a class that does not carry `[RelationLoadLimits]` itself, since the limits
+  attribute is not inherited (`ORMLITE037`; repeat the limits on the mapped class); a model mapped by
+  `[ExternalMapping]` whose override of a base property inherits an ORM attribute such as `[NotAColumn]` (`ORMLITE053`,
+  as when the attribute is written on the model's own property; the column used to be silently left out); and a leaf of
+  an `[Embedded]` class that overrides a leaf carrying `[Index]` (`ORMLITE054`, as for a leaf that declares it).
+  A link or navigation to an entity whose `[Key]` and `Id` are both left out with `[NotAColumn]` targets the default
+  `id` column of type `Guid`, as for an entity without a key (ORML-262).
 
 ### Entity mapping
 

@@ -76,12 +76,12 @@ public sealed class GraphSaveWriteModelAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-    // A mark inherited through an override counts as declared (fresh §803 pass 3 P3-F2, ORML-254).
+    // A mark inherited through an override counts as declared (SymbolFacts.EffectiveAttrs; ORML-254, ORML-262).
     private static (string What, string Effect)? Reason(IPropertySymbol property)
     {
-        if (SymbolFacts.HasWriteMark(property, SymbolFacts.DatabaseGeneratedAttribute))
+        if (SymbolFacts.HasAttr(property, SymbolFacts.DatabaseGeneratedAttribute))
             return ("[DatabaseGenerated]", "write the key the entity carries instead of the one the database produces");
-        if (SymbolFacts.HasWriteMark(property, SymbolFacts.VersionAttribute))
+        if (SymbolFacts.HasAttr(property, SymbolFacts.VersionAttribute))
             return ("[Version]", "write without matching or advancing the row version");
         return null;
     }

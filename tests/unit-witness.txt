@@ -64,6 +64,9 @@ Neemle.OrmLite.Tests.Unit.Runtime.SubscriberTests	ORML-127 hook order, mutation 
 Neemle.OrmLite.Tests.Unit.WriteModel.IndexerWriteMarksR2Tests	section 803 FULL pass 2 round 2 R2-F1 reviewer test, admitted: a write mark on an indexer is ORMLITE041/042 (ORML-248)
 Neemle.OrmLite.Tests.Unit.Runtime.IncompleteCompositeP3Tests	section 803 FULL pass 3 round 1 P3-F1 reviewer test, admitted: an incomplete or repeated composite key refuses update/delete before SQL (ORML-253)
 Neemle.OrmLite.Tests.Unit.WriteModel.InheritedWriteOverridesP3Tests	section 803 FULL pass 3 round 1 P3-F2 reviewer test, admitted: an override keeps an inherited [Version]/[DatabaseGenerated] mark (ORML-254)
+Neemle.OrmLite.Tests.Unit.WriteModel.InheritedAttributesThroughOverridesTests	a mapping attribute declared on a property is in effect on its overrides: every property attribute the generator reads, through a Base, Mid and Row chain, nearest declaration wins (ORML-262)
+Neemle.OrmLite.Tests.Unit.WriteModel.OverrideAttackTests	section 803 FULL round 1 reviewer tests, admitted: a key left out with [NotAColumn] is not a link target, and inherited [RelationLoad] still needs the limits on the mapped class (ORML-262)
+Neemle.OrmLite.Tests.Unit.WriteModel.OverrideRound2AttackTests	section 803 FULL round 2 reviewer tests, admitted: an inherited exclusion on a model of [ExternalMapping] is refused (ORML-262, R2-2); R2-1 and R2-3 HELD
 Neemle.OrmLite.Tests.Unit.Runtime.CompositeKeyDeclarationTests	ORML-253 a composite key names every key property exactly once
 Neemle.OrmLite.Tests.Unit.Runtime.GeneratedKeyWriteRefusalTests	ORML-252 generated-key bulk, upsert and Set refusals run no SQL
 Neemle.OrmLite.Tests.Unit.SchemaDiff.IdentityPolicyObservationTests	ORML-255 the PostgreSQL identity policy is observed and compared

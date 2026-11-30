@@ -68,7 +68,7 @@ internal static class SingleTableReader
             s.BaseType is { } b && HasAttr(b, RootAttribute) ? FullNameOf(b) : null, s.IsSealed, Tabled(s),
             HidesOf(s, compilation),
             own.Where(p => p.IsOverride).Select(p => p.Name).ToImmutableArray(),
-            HasAttr(s, IndexReader.IndexAttributeName) || own.Any(p => HasAttr(p, IndexReader.IndexAttributeName)),
+            HasAttr(s, IndexReader.IndexAttributeName) || own.Any(p => DeclaresAttr(p, IndexReader.IndexAttributeName)),
             own.Where(p => p.IsOverride
                     && p.GetAttributes().Any(a => IsOrmAttribute(a) && !Judged.Contains(AttributeName(a))))
                 .Select(p => p.Name).ToImmutableArray());

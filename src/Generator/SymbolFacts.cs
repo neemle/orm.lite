@@ -14,8 +14,7 @@ internal static class SymbolFacts
 {
     internal const string GlobalPrefix = "global::";
 
-    internal static bool HasAttr(ISymbol s, string name) =>
-        s.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == name);
+    internal static bool HasAttr(ISymbol s, string name) => AttrsOf(s, name).Any();
 
     /// <summary>The full name of an attribute's class.</summary>
     internal static string AttributeName(AttributeData a) => a.AttributeClass!.ToDisplayString();
@@ -28,30 +27,53 @@ internal static class SymbolFacts
     /// ORML-119: whether the entity declares more than one [Key], read from its symbol so it also holds for an entity of
     /// a referenced assembly, whose model this compilation does not build.
     /// </summary>
-    internal static bool SeveralKeys(INamedTypeSymbol t) =>
-        PropertiesOf(t).Count(p => HasAttr(p, "Neemle.OrmLite.KeyAttribute")) > 1;
+    internal static bool SeveralKeys(INamedTypeSymbol t) => PropertiesOf(t).Count(IsMappedKey) > 1;
+
+    /// <summary>
+    /// A [Key] property that is a column: one marked [NotAColumn] (also through an override of a keyed property) is left
+    /// out of the model and cannot be the key a link or a navigation targets (ORML-262).
+    /// </summary>
+    internal static bool IsMappedKey(IPropertySymbol p) =>
+        HasAttr(p, "Neemle.OrmLite.KeyAttribute") && !HasAttr(p, "Neemle.OrmLite.NotAColumnAttribute");
 
     internal const string VersionAttribute = "Neemle.OrmLite.VersionAttribute";
 
     internal const string DatabaseGeneratedAttribute = "Neemle.OrmLite.DatabaseGeneratedAttribute";
 
     /// <summary>
-    /// ORML-254 (fresh §803 pass 3 P3-F2): whether a [Version] or [DatabaseGenerated] mark is in effect on the property:
-    /// declared on it or on any property it overrides. Both attributes are inherited, so an override that does not
-    /// repeat the mark keeps it; Roslyn's GetAttributes reads only the declaration itself.
+    /// Whether the symbol itself carries the attribute, for the places that mean "declared on this member" (a variant's
+    /// own [Index], ORML-262) and not "in effect on it": inheritance through an override does not count.
     /// </summary>
-    internal static bool HasWriteMark(IPropertySymbol property, string mark)
-    {
-        for (var p = property; p is not null; p = p.OverriddenProperty)
-            if (HasAttr(p, mark)) return true;
-        return false;
-    }
+    internal static bool DeclaresAttr(ISymbol s, string name) => s.GetAttributes().Any(a => ClassNameOf(a) == name);
 
-    internal static AttributeData? FirstAttr(ISymbol s, string name) =>
-        s.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == name);
+    internal static AttributeData? FirstAttr(ISymbol s, string name) => AttrsOf(s, name).FirstOrDefault();
 
     internal static IEnumerable<AttributeData> AttrsOf(ISymbol s, string name) =>
-        s.GetAttributes().Where(a => a.AttributeClass?.ToDisplayString() == name);
+        EffectiveAttrs(s).Where(a => ClassNameOf(a) == name);
+
+    // The full name of the attribute class; an attribute whose class does not resolve has none and matches no name
+    // (Concat writes a null as an empty string).
+    private static string ClassNameOf(AttributeData attribute) => string.Concat(attribute.AttributeClass);
+
+    /// <summary>
+    /// ORML-262 (ORML-254 for [Version] and [DatabaseGenerated]): the attributes in effect on a symbol, the one place that
+    /// decides it. The mapping attributes are inherited (AttributeUsage Inherited, the default), so an override that does
+    /// not repeat one has it, while Roslyn's GetAttributes reads only the declaration itself. Per attribute class the
+    /// nearest declaration along the chain of overridden properties supplies all its instances, and a nearer one replaces
+    /// a farther one whole (never merged, so an override that restates an [Index] does not add a second one). A symbol that
+    /// is not an overriding property has no chain and keeps its own declaration. Every attribute read of a property goes
+    /// through here; reading GetAttributes on a property directly brings the defect back.
+    /// </summary>
+    internal static IEnumerable<AttributeData> EffectiveAttrs(ISymbol s)
+    {
+        var seen = new HashSet<INamedTypeSymbol?>(SymbolEqualityComparer.Default);
+        for (var d = s; d is not null; d = (d as IPropertySymbol)?.OverriddenProperty)
+        {
+            var nearer = d.GetAttributes().Where(a => !seen.Contains(a.AttributeClass)).ToList();
+            foreach (var a in nearer) seen.Add(a.AttributeClass);
+            foreach (var a in nearer) yield return a;
+        }
+    }
 
     internal static bool NamedBool(AttributeData a, string name) =>
         a.NamedArguments.Any(n => n.Key == name && n.Value.Value is true);

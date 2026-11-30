@@ -69,8 +69,8 @@ internal sealed class EntityScan
     /// </summary>
     public void Mark(IPropertySymbol m)
     {
-        if (HasWriteMark(m, VersionAttribute)) VersionMarks.Add(m.Name);
-        if (HasWriteMark(m, DatabaseGeneratedAttribute)) GeneratedMarks.Add(m.Name);
+        if (HasAttr(m, VersionAttribute)) VersionMarks.Add(m.Name);
+        if (HasAttr(m, DatabaseGeneratedAttribute)) GeneratedMarks.Add(m.Name);
     }
 
     /// <summary>Sorts one property into the list that it belongs to, or leaves it out.</summary>
@@ -172,8 +172,8 @@ internal sealed class EntityScan
             isKey && !keyed, inInit, NavigationFacts.IsNullableValue(m))
         {
             KeyOrder = FirstAttr(m, "Neemle.OrmLite.KeyAttribute") is { } key ? NamedInt(key, "Order") : 0,
-            Generated = HasWriteMark(m, DatabaseGeneratedAttribute),
-            Version = HasWriteMark(m, VersionAttribute),
+            Generated = HasAttr(m, DatabaseGeneratedAttribute),
+            Version = HasAttr(m, VersionAttribute),
             InitOnly = m.SetMethod!.IsInitOnly,
         };
     }
@@ -191,8 +191,8 @@ internal sealed class EntityScan
     {
         var table = AttrArg(t, TableAttribute) ?? Snake(t.Name);
         var members = PropertiesOf(t);
-        var keyProp = members.FirstOrDefault(p => HasAttr(p, "Neemle.OrmLite.KeyAttribute"))
-                      ?? members.FirstOrDefault(p => p.Name == "Id");
+        var keyProp = members.FirstOrDefault(IsMappedKey)
+                      ?? members.FirstOrDefault(p => p.Name == "Id" && !HasAttr(p, "Neemle.OrmLite.NotAColumnAttribute"));
         var keyCol = keyProp is null ? "id" : ColumnOf(keyProp);
         var keyCs = keyProp is null
             ? "global::System.Guid"

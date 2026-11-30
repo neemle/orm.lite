@@ -29,7 +29,7 @@ internal static class RelationPolicyReader
     private static void ReadProperty(IPropertySymbol property, List<PolicyDeclaration> declarations,
         List<PolicyIssue> issues)
     {
-        var attributes = property.GetAttributes().Where(a => Is(a, ModeAttribute)).ToArray();
+        var attributes = AttrsOf(property, ModeAttribute).ToArray();
         if (attributes.Length == 0) return;
         var mode = attributes[0].ConstructorArguments.FirstOrDefault().Value;
         if (attributes.Length != 1 || mode is not int value || value < 0 || value > 2)
