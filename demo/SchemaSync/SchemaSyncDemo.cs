@@ -28,7 +28,8 @@ internal static class SchemaSyncDemo
         try
         {
             scratch = await GraphDemoDatabase.OpenAsync(provider);
-            Console.WriteLine("schema-sync " + verb + " provider=" + scratch.Context.Provider.Id + " runtime=" + Environment.Version);
+            Console.WriteLine("schema-sync " + verb + " provider=" + scratch.Context.Provider.Id + " runtime="
+                + Environment.Version);
             await DeployAsync(scratch.Context);
             ok = verb == "preview" ? await PreviewAsync(scratch.Context) : await ApplyAsync(scratch.Context);
         }
@@ -44,7 +45,8 @@ internal static class SchemaSyncDemo
     {
         await db.MigrateAsync(SchemaSyncModel.Deployed().Contributions());
         var seed = new MigrationBuilder(db.Provider)
-            .InsertData("demo_sync_items", ["id", "title"], [Guid.Parse("30000000-0000-0000-0000-000000000001"), "kept"]);
+            .InsertData("demo_sync_items", ["id", "title"],
+                [Guid.Parse("30000000-0000-0000-0000-000000000001"), "kept"]);
         await MigrationRunner.ApplyAsync(db.DataSource, db.Provider, seed.Nodes);
     }
 

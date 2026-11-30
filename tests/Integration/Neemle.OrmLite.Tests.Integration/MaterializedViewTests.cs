@@ -52,11 +52,13 @@ public sealed class MaterializedViewTests
         Assert.Equal("0", await scratch.ScalarAsync("SELECT count(*) FROM pg_class WHERE relname IN ('mv_snapshot', 'mv_plain')"));
     }
 
-    [SkippableFact(DisplayName = "PostgreSQL: the diagnostics sink reports the refresh as a Ddl statement, as the provider builds it (QA F3)")]
+    [SkippableFact(DisplayName =
+        "PostgreSQL: the diagnostics sink reports the refresh as a Ddl statement, as the provider builds it (QA F3)")]
     public async Task Postgres_refresh_is_reported_as_ddl()
     {
         await using var scratch = await Scratch.OpenAsync("postgres");
-        await MigrationRunner.ApplyAsync(scratch.Db.DataSource, scratch.Db.Provider, OrmSchema.Of("mvit", MvSourceOrm.Descriptor).Baseline());
+        await MigrationRunner.ApplyAsync(scratch.Db.DataSource, scratch.Db.Provider,
+            OrmSchema.Of("mvit", MvSourceOrm.Descriptor).Baseline());
         await MigrationRunner.ApplyAsync(scratch.Db.DataSource, scratch.Db.Provider,
             new MigrationBuilder(scratch.Db.Provider).CreateView(Snapshot(scratch.Db)).Nodes);
         var sink = new RecordingSink();
@@ -67,7 +69,8 @@ public sealed class MaterializedViewTests
 
         await observed.RefreshMaterializedViewAsync<MvSnapshot>();
 
-        var refresh = Assert.Single(sink.Statements, s => s.Text.StartsWith("REFRESH MATERIALIZED VIEW", StringComparison.Ordinal));
+        var refresh = Assert.Single(sink.Statements,
+            s => s.Text.StartsWith("REFRESH MATERIALIZED VIEW", StringComparison.Ordinal));
         Assert.Equal(StatementKind.Ddl, refresh.Kind);
         Assert.Null(refresh.Error);
     }

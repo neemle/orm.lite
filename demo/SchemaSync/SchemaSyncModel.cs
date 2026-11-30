@@ -9,24 +9,6 @@ using Neemle.OrmLite.Nodes;
 
 namespace OrmLiteDemo;
 
-[Table("demo_sync_items")]
-public sealed class SyncItem
-{
-    [Key] public Guid Id { get; set; }
-
-    public string Title { get; set; } = "";
-
-    public string? Note { get; set; }
-}
-
-[Table("demo_sync_tags")]
-public sealed class SyncTag
-{
-    [Key] public Guid Id { get; set; }
-
-    public string? Label { get; set; }
-}
-
 internal static class SchemaSyncModel
 {
     internal const string Token = "demo_schema_sync";
@@ -40,7 +22,8 @@ internal static class SchemaSyncModel
         .Property("Title", "title", ColumnType.Text, false, false));
 
     // A model that would need a destructive change: demo_sync_items without Title.
-    internal static OrmSchema Destructive() => OrmSchema.Of(Token, EntityDescriptor.Of("SyncItem", "demo_sync_items", true)
-        .Property("Id", "id", ColumnType.Uuid, false, true)
-        .Property("Note", "note", ColumnType.Text, true, false));
+    internal static OrmSchema Destructive() =>
+        OrmSchema.Of(Token, EntityDescriptor.Of("SyncItem", "demo_sync_items", true)
+            .Property("Id", "id", ColumnType.Uuid, false, true)
+            .Property("Note", "note", ColumnType.Text, true, false));
 }

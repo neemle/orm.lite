@@ -72,13 +72,17 @@ public sealed class DevelopmentSchemaSyncTests
 
         Assert.Equal(SchemaDiffStatus.Changes, report.Status);
         Assert.Equal(
-            [(SchemaDiffChangeKind.CreateTable, "fresh_items", (string?)null), (SchemaDiffChangeKind.AddNullableColumn, "items", "added")],
+            [
+                (SchemaDiffChangeKind.CreateTable, "fresh_items", (string?)null),
+                (SchemaDiffChangeKind.AddNullableColumn, "items", "added")
+            ],
             report.Changes.Select(c => (c.Kind, c.Object.Table, c.Object.Column)));
         Assert.All(report.Changes, c => Assert.Equal(SchemaDiffImpact.Additive, c.Impact));
         Assert.Empty(source.Executed);
     }
 
-    [Fact(DisplayName = "apply runs the additive change as one recorded development sync, after which the database matches")]
+    [Fact(DisplayName =
+        "apply runs the additive change as one recorded development sync, after which the database matches")]
     public async Task Apply_runs_the_additive_change_as_a_sync()
     {
         var model = Model(Items(added: true));
@@ -87,14 +91,20 @@ public sealed class DevelopmentSchemaSyncTests
         var report = await DevelopmentSchemaSync.ApplyAsync(db, model);
 
         Assert.Equal(SchemaDiffStatus.Changes, report.Status);
-        Assert.Equal(["ALTER TABLE \"items\" ADD COLUMN \"added\" text", "INSERT INTO \"schema_migrations\" (\"version\") VALUES (@v)"],
+        Assert.Equal(
+            [
+                "ALTER TABLE \"items\" ADD COLUMN \"added\" text",
+                "INSERT INTO \"schema_migrations\" (\"version\") VALUES (@v)"
+            ],
             source.Executed);
         Assert.Equal(["rollback", "commit"], source.Finished);
-        Assert.StartsWith(DevelopmentSchemaSync.VersionPrefix + "000001_", Assert.Single(Syncs(database)), StringComparison.Ordinal);
+        Assert.StartsWith(DevelopmentSchemaSync.VersionPrefix + "000001_", Assert.Single(Syncs(database)),
+            StringComparison.Ordinal);
         Assert.Equal(SchemaDiffStatus.NoOp, (await DevelopmentSchemaSync.PreviewAsync(db, model)).Status);
     }
 
-    [Fact(DisplayName = "the version counts the development syncs already applied, ignoring their coverage rows and other migrations")]
+    [Fact(DisplayName =
+        "the version counts the development syncs already applied, ignoring their coverage rows and other migrations")]
     public async Task The_version_counts_earlier_syncs()
     {
         var model = Model(Items(added: true));
@@ -105,10 +115,12 @@ public sealed class DevelopmentSchemaSyncTests
 
         await DevelopmentSchemaSync.ApplyAsync(db, model);
 
-        Assert.Single(Syncs(database), v => v.StartsWith(DevelopmentSchemaSync.VersionPrefix + "000002_", StringComparison.Ordinal));
+        Assert.Single(Syncs(database),
+            v => v.StartsWith(DevelopmentSchemaSync.VersionPrefix + "000002_", StringComparison.Ordinal));
     }
 
-    [Fact(DisplayName = "a development sync that only left its coverage row still counts: the next one takes the following number")]
+    [Fact(DisplayName =
+        "a development sync that only left its coverage row still counts: the next one takes the following number")]
     public async Task A_coverage_row_counts_as_a_sync()
     {
         var model = Model(Items(added: true));
@@ -117,10 +129,13 @@ public sealed class DevelopmentSchemaSyncTests
 
         await DevelopmentSchemaSync.ApplyAsync(db, model);
 
-        Assert.Single(Syncs(database), v => v.StartsWith(DevelopmentSchemaSync.VersionPrefix + "000004_", StringComparison.Ordinal));
+        Assert.Single(Syncs(database),
+            v => v.StartsWith(DevelopmentSchemaSync.VersionPrefix + "000004_", StringComparison.Ordinal));
     }
 
-    [Fact(DisplayName = "a model whose baseline is not in the history is created by its own migrations, whatever else the history holds")]
+    [Fact(DisplayName =
+        "a model whose baseline is not in the history is created by its own migrations, whatever " +
+        "else the history holds")]
     public async Task A_new_model_is_created_by_its_migrations()
     {
         var model = Model(Items(added: true), Fresh());
@@ -131,15 +146,19 @@ public sealed class DevelopmentSchemaSyncTests
 
         var report = await DevelopmentSchemaSync.ApplyAsync(db, model);
 
-        Assert.Equal([SchemaDiffChangeKind.CreateTable, SchemaDiffChangeKind.CreateTable], report.Changes.Select(c => c.Kind));
-        Assert.Contains(source.Executed, sql => sql.StartsWith("CREATE TABLE IF NOT EXISTS \"fresh_items\"", StringComparison.Ordinal));
-        Assert.Contains(source.Executed, sql => sql.StartsWith("CREATE TABLE IF NOT EXISTS \"items\"", StringComparison.Ordinal));
+        Assert.Equal([SchemaDiffChangeKind.CreateTable, SchemaDiffChangeKind.CreateTable],
+            report.Changes.Select(c => c.Kind));
+        Assert.Contains(source.Executed,
+            sql => sql.StartsWith("CREATE TABLE IF NOT EXISTS \"fresh_items\"", StringComparison.Ordinal));
+        Assert.Contains(source.Executed,
+            sql => sql.StartsWith("CREATE TABLE IF NOT EXISTS \"items\"", StringComparison.Ordinal));
         Assert.Subset(database.Applied.ToHashSet(), model.Contributions().Select(c => c.Version).ToHashSet());
         Assert.Single(Syncs(database));
         Assert.Equal(SchemaDiffStatus.NoOp, (await DevelopmentSchemaSync.PreviewAsync(db, model)).Status);
     }
 
-    [Fact(DisplayName = "a model whose baseline is in the history but whose tables are gone gets them back as one development sync")]
+    [Fact(DisplayName =
+        "a model whose baseline is in the history but whose tables are gone gets them back as one development sync")]
     public async Task A_migrated_model_without_tables_is_upgraded()
     {
         var model = Model(Counters());
@@ -149,7 +168,8 @@ public sealed class DevelopmentSchemaSyncTests
 
         Assert.Equal([SchemaDiffChangeKind.CreateTable], report.Changes.Select(c => c.Kind));
         Assert.StartsWith("CREATE TABLE \"counters\"", source.Executed[0], StringComparison.Ordinal);
-        Assert.StartsWith(DevelopmentSchemaSync.VersionPrefix + "000001_", Assert.Single(Syncs(database)), StringComparison.Ordinal);
+        Assert.StartsWith(DevelopmentSchemaSync.VersionPrefix + "000001_", Assert.Single(Syncs(database)),
+            StringComparison.Ordinal);
         Assert.Equal(SchemaDiffStatus.NoOp, (await DevelopmentSchemaSync.PreviewAsync(db, model)).Status);
     }
 
@@ -163,7 +183,8 @@ public sealed class DevelopmentSchemaSyncTests
         return flags;
     }
 
-    [Fact(DisplayName = "SQLite: a bool column stored as boolean matches the model, so a migrated bool table is NoOp (QA F2)")]
+    [Fact(DisplayName =
+        "SQLite: a bool column stored as boolean matches the model, so a migrated bool table is NoOp (QA F2)")]
     public async Task A_sqlite_bool_column_matches()
     {
         var model = Model(Flags(flag: true));
@@ -175,7 +196,8 @@ public sealed class DevelopmentSchemaSyncTests
         Assert.Empty(report.Changes);
     }
 
-    [Fact(DisplayName = "SQLite: a missing nullable bool column is an additive change the apply adds as boolean (QA F2)")]
+    [Fact(DisplayName =
+        "SQLite: a missing nullable bool column is an additive change the apply adds as boolean (QA F2)")]
     public async Task A_missing_sqlite_bool_column_is_additive()
     {
         var model = Model(Flags(flag: true));
@@ -183,7 +205,8 @@ public sealed class DevelopmentSchemaSyncTests
 
         var report = await DevelopmentSchemaSync.ApplyAsync(db, model);
 
-        Assert.Equal([(SchemaDiffChangeKind.AddNullableColumn, "flag")], report.Changes.Select(c => (c.Kind, c.Object.Column)));
+        Assert.Equal([(SchemaDiffChangeKind.AddNullableColumn, "flag")],
+            report.Changes.Select(c => (c.Kind, c.Object.Column)));
         Assert.Equal("ALTER TABLE \"flags\" ADD COLUMN \"flag\" boolean", source.Executed[0]);
         Assert.Single(Syncs(database));
     }
@@ -194,21 +217,25 @@ public sealed class DevelopmentSchemaSyncTests
         var model = Model(Items(added: true));
         var (db, _, source) = Open(model, Items(added: true, extra: true));
 
-        var error = await Assert.ThrowsAsync<DevelopmentSchemaSyncException>(() => DevelopmentSchemaSync.ApplyAsync(db, model));
+        var error = await Assert.ThrowsAsync<DevelopmentSchemaSyncException>(() =>
+            DevelopmentSchemaSync.ApplyAsync(db, model));
 
         Assert.Equal(SchemaDiffStatus.ManualRequired, error.Report.Status);
         Assert.Contains("nothing was applied (ManualRequired)", error.Message, StringComparison.Ordinal);
-        Assert.Contains("DropColumn items.extra (Destructive, absent-from-target)", error.Message, StringComparison.Ordinal);
+        Assert.Contains("DropColumn items.extra (Destructive, absent-from-target)",
+            error.Message, StringComparison.Ordinal);
         Assert.Empty(source.Executed);
     }
 
-    [Fact(DisplayName = "apply refuses an additive change that comes with a destructive one: nothing of the safe part runs")]
+    [Fact(DisplayName =
+        "apply refuses an additive change that comes with a destructive one: nothing of the safe part runs")]
     public async Task Apply_refuses_a_mixed_plan_whole()
     {
         var model = Model(Items(added: true));
         var (db, _, source) = Open(model, Items(added: false, extra: true));
 
-        var error = await Assert.ThrowsAsync<DevelopmentSchemaSyncException>(() => DevelopmentSchemaSync.ApplyAsync(db, model));
+        var error = await Assert.ThrowsAsync<DevelopmentSchemaSyncException>(() =>
+            DevelopmentSchemaSync.ApplyAsync(db, model));
 
         Assert.Contains("AddNullableColumn items.added (Additive", error.Message, StringComparison.Ordinal);
         Assert.Contains("DropColumn items.extra (Destructive", error.Message, StringComparison.Ordinal);
@@ -222,7 +249,8 @@ public sealed class DevelopmentSchemaSyncTests
         var (db, database, source) = Open(model, Items(added: true));
         database.UnknownTable = "items";
 
-        var error = await Assert.ThrowsAsync<DevelopmentSchemaSyncException>(() => DevelopmentSchemaSync.ApplyAsync(db, model));
+        var error = await Assert.ThrowsAsync<DevelopmentSchemaSyncException>(() =>
+            DevelopmentSchemaSync.ApplyAsync(db, model));
 
         Assert.Equal(SchemaDiffStatus.Incomplete, error.Report.Status);
         Assert.Contains("UnknownMetadata items (Unknown, existence)", error.Message, StringComparison.Ordinal);
@@ -236,14 +264,16 @@ public sealed class DevelopmentSchemaSyncTests
         var (db, database, source) = Open(model, Items(added: true));
         database.Consistent = false;
 
-        var error = await Assert.ThrowsAsync<DevelopmentSchemaSyncException>(() => DevelopmentSchemaSync.ApplyAsync(db, model));
+        var error = await Assert.ThrowsAsync<DevelopmentSchemaSyncException>(() =>
+            DevelopmentSchemaSync.ApplyAsync(db, model));
 
         Assert.Contains("Changes: [].", error.Message, StringComparison.Ordinal);
         Assert.Contains("inconsistent-observation", error.Message, StringComparison.Ordinal);
         Assert.Empty(source.Executed);
     }
 
-    [Fact(DisplayName = "a provider without schema diff, or without a default namespace, is refused before any connection")]
+    [Fact(DisplayName =
+        "a provider without schema diff, or without a default namespace, is refused before any connection")]
     public async Task Unsupported_providers_are_refused()
     {
         var source = new RecordingDataSource();
@@ -253,8 +283,10 @@ public sealed class DevelopmentSchemaSyncTests
 
         foreach (var db in new[] { plain, nameless })
         {
-            var preview = await Assert.ThrowsAsync<SchemaDiffException>(() => DevelopmentSchemaSync.PreviewAsync(db, model));
-            var apply = await Assert.ThrowsAsync<SchemaDiffException>(() => DevelopmentSchemaSync.ApplyAsync(db, model));
+            var preview = await Assert.ThrowsAsync<SchemaDiffException>(() =>
+                DevelopmentSchemaSync.PreviewAsync(db, model));
+            var apply = await Assert.ThrowsAsync<SchemaDiffException>(() =>
+                DevelopmentSchemaSync.ApplyAsync(db, model));
             Assert.Equal(SchemaDiffError.UnsupportedProvider, preview.Error);
             Assert.Equal(SchemaDiffError.UnsupportedProvider, apply.Error);
         }
@@ -266,7 +298,8 @@ public sealed class DevelopmentSchemaSyncTests
     {
         var (db, _, _) = Open(Model(Items(true)));
 
-        await Assert.ThrowsAsync<ArgumentNullException>(() => DevelopmentSchemaSync.PreviewAsync(null!, Model(Items(true))));
+        await Assert.ThrowsAsync<ArgumentNullException>(() =>
+            DevelopmentSchemaSync.PreviewAsync(null!, Model(Items(true))));
         await Assert.ThrowsAsync<ArgumentNullException>(() => DevelopmentSchemaSync.PreviewAsync(db, null!));
     }
 

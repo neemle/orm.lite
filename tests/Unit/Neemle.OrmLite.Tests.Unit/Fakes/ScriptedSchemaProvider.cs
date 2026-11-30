@@ -44,7 +44,8 @@ internal sealed class ScriptedSchemaProvider : ISqlProvider, ISchemaDiffProvider
     public Task<ISchemaDiffApplySession> BeginDiffApplyAsync(DbConnection connection, SchemaDiffInspection request,
         CancellationToken ct) => Task.FromResult<ISchemaDiffApplySession>(new Session(this, request));
 
-    public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) => Task.CompletedTask;
+    public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
+        Task.CompletedTask;
 
     public List<EntityDescriptor> Model { get; } = [];
 
@@ -79,11 +80,13 @@ internal sealed class ScriptedSchemaProvider : ISqlProvider, ISchemaDiffProvider
 
         private sealed class Unit(IMigrationUnit inner) : IMigrationUnit
         {
-            public Task<IReadOnlyList<Statement>> PlanAsync(Node operation, DbTransaction transaction, CancellationToken ct) =>
+            public Task<IReadOnlyList<Statement>> PlanAsync(Node operation, DbTransaction transaction,
+                CancellationToken ct) =>
                 operation is ReconcileIndexes ? Task.FromResult<IReadOnlyList<Statement>>([])
                     : inner.PlanAsync(operation, transaction, ct);
 
-            public Task VerifyAsync(DbTransaction transaction, CancellationToken ct) => inner.VerifyAsync(transaction, ct);
+            public Task VerifyAsync(DbTransaction transaction, CancellationToken ct) =>
+                inner.VerifyAsync(transaction, ct);
 
             public ValueTask DisposeAsync() => inner.DisposeAsync();
         }
@@ -101,7 +104,8 @@ internal sealed class ScriptedSchemaProvider : ISqlProvider, ISchemaDiffProvider
         {
             var lowered = (CreateTable)owner.Lower(operation);
             var written = ((ISchemaDiffDdlSerializer)owner.CreateSerializer()).SerializeStrictCreate(lowered);
-            return Task.FromResult<IReadOnlyList<Statement>>([new(written.Text, written.Parameters.ToArray(), StatementKind.Ddl)]);
+            return Task.FromResult<IReadOnlyList<Statement>>(
+                [new(written.Text, written.Parameters.ToArray(), StatementKind.Ddl)]);
         }
 
         public Task<SchemaRestoration> RestoreAndVerifyAsync(CancellationToken ct) =>
@@ -110,7 +114,8 @@ internal sealed class ScriptedSchemaProvider : ISqlProvider, ISchemaDiffProvider
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
-    private static SchemaFact<IReadOnlyList<SchemaObjectStamp>> None() => SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Known([]);
+    private static SchemaFact<IReadOnlyList<SchemaObjectStamp>> None() =>
+        SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Known([]);
 
     private SchemaObservedTable Observe(string name)
     {
@@ -122,7 +127,8 @@ internal sealed class ScriptedSchemaProvider : ISqlProvider, ISchemaDiffProvider
     }
 
     // The scripted tables hold text, int and bool columns, observed as the SQLite schema-diff reader reports what the
-    // SQLite serializer writes (text, integer, boolean); a required nonkey column carries the default the baseline gives
+    // SQLite serializer writes (text, integer, boolean); a required nonkey column carries the default the baseline
+    // gives
     // it (empty text, zero, false). They report no index, so a table the apply creates has an integer key: a text key
     // also brings SQLite's automatic primary-key index, which the Integration tier checks on real SQLite.
     private static SchemaObservedColumn Column(ColumnDescriptor c) => new(
@@ -148,30 +154,4 @@ internal sealed class ScriptedSchemaProvider : ISqlProvider, ISchemaDiffProvider
             ColumnType.Int32 => SchemaDefaultKind.Zero,
             _ => SchemaDefaultKind.EmptyText,
         };
-}
-
-// A provider that has no schema-diff support at all.
-internal sealed class NoDiffProvider : ISqlProvider
-{
-    public string Id => "plain";
-
-    public CapabilitySet Capabilities => CapabilitySet.Everything();
-
-    public ISerializer CreateSerializer() => SqliteProvider.Instance.CreateSerializer();
-}
-
-// A provider that supports schema diff but names no default namespace (the interface default).
-internal sealed class NoNamespaceProvider : ISqlProvider, ISchemaDiffProvider
-{
-    public string Id => "sqlite";
-
-    public CapabilitySet Capabilities => SqliteProvider.Instance.Capabilities;
-
-    public ISerializer CreateSerializer() => SqliteProvider.Instance.CreateSerializer();
-
-    public Task<SchemaDiffObservation> InspectAsync(DbConnection connection, SchemaDiffInspection request,
-        CancellationToken ct) => throw new NotSupportedException();
-
-    public Task<ISchemaDiffApplySession> BeginDiffApplyAsync(DbConnection connection, SchemaDiffInspection request,
-        CancellationToken ct) => throw new NotSupportedException();
 }
