@@ -155,10 +155,24 @@ and the compose file makes a new database each time you bring it up.
 | `OrmLite:Diagnostics:SlowThresholdMilliseconds` | `5` | a statement that took at least this many milliseconds is flagged `Slow` (and reported at the slow level, `Warning` by default); `0` switches it off |
 
 There is no `Path`, so on SQLite `ScratchDatabase.cs` makes a temporary file. The other settings the block accepts are
-`ConnectionString`, `Host`, `Port`, `Database`, `Username`, `Password`, `Path`, `Pooling` and `BusyTimeoutSeconds`; the
-`Diagnostics` block takes further settings (see [SQL diagnostics](../docs/diagnostics.md)). The sink itself is code, not a setting, which is why `Program.cs` assigns `options.Diagnostics.Sink`
+`ConnectionString`, `Host`, `Port`, `Database`, `Username`, `Password`, `Path`, `Pooling`, `MaxPoolSize`, `MinPoolSize`,
+`ApplicationName`, `CommandTimeoutSeconds` and `BusyTimeoutSeconds`; the pool and timeout settings are shown by the
+[pool chapter](#pool-and-timeout-settings-pool-chapter). The `Diagnostics` block takes further settings (see [SQL diagnostics](../docs/diagnostics.md)). The sink itself is code, not a setting, which is why `Program.cs` assigns `options.Diagnostics.Sink`
 before opening the database: asking for reports with no sink is a start-up error. `compose.yaml` carries its own
 comments.
+
+### Pool and timeout settings (pool chapter)
+
+[PoolDemo.cs](PoolDemo.cs) binds `MaxPoolSize`, `MinPoolSize`, `ApplicationName` and `CommandTimeoutSeconds` from
+settings and shows what each provider does with them. Run it from the repository root after the pack step above:
+
+    dotnet run --project demo -- pool sqlite       # no setup: the command timeout is the busy wait; MaxPoolSize is refused
+    ORMLITE_GRAPH_POSTGRES='Host=127.0.0.1;Port=55432;Username=postgres' dotnet run --project demo -- pool postgres
+
+On PostgreSQL it opens two option sets with `MaxPoolSize` 2 and 4 and shows that each pool fills at its own size, that
+the server reports the `ApplicationName` that was set, and that a keyword set both as an option and in the connection
+string is refused by name. The last line is `pool chapter ok` or `pool chapter FAILED` (exit code 1). See
+[Configure the connection](../docs/configuration.md#pool-and-timeout-options).
 
 ## The whole idea
 

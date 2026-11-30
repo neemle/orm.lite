@@ -20,6 +20,17 @@ public sealed partial class OrmLiteOptions
 
     public bool? Pooling { get; set; }
 
+    // Pool and session settings the provider applies to the data source it creates for each lane of a context. A
+    // value the provider cannot honour, or that the connection string already carries, is refused by name when the
+    // data source is created (docs/configuration.md).
+    public int? MaxPoolSize { get; set; }
+
+    public int? MinPoolSize { get; set; }
+
+    public string? ApplicationName { get; set; }
+
+    public int? CommandTimeoutSeconds { get; set; }
+
     public int? BusyTimeoutSeconds { get; set; }
 
     public OrmLiteDiagnosticsOptions Diagnostics { get; } = new();

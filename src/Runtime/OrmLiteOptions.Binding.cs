@@ -12,6 +12,7 @@ public sealed partial class OrmLiteOptions
     private static readonly string[] KnownSettings =
     [
         nameof(Provider), nameof(ConnectionString), nameof(Host), nameof(Port), nameof(Database),
+        nameof(MaxPoolSize), nameof(MinPoolSize), nameof(ApplicationName), nameof(CommandTimeoutSeconds),
         nameof(Username), nameof(Password), nameof(Path), nameof(Pooling), nameof(BusyTimeoutSeconds),
     ];
 
@@ -122,6 +123,10 @@ public sealed partial class OrmLiteOptions
             case nameof(Password): Password = value; break;
             case nameof(Path): Path = value; break;
             case nameof(Pooling): Pooling = Boolean(value, source); break;
+            case nameof(MaxPoolSize): MaxPoolSize = Integer(value, source); break;
+            case nameof(MinPoolSize): MinPoolSize = Integer(value, source); break;
+            case nameof(ApplicationName): ApplicationName = value; break;
+            case nameof(CommandTimeoutSeconds): CommandTimeoutSeconds = Integer(value, source); break;
             case nameof(BusyTimeoutSeconds): BusyTimeoutSeconds = Integer(value, source); break;
             default:
                 if (name.StartsWith(DiagnosticsPrefix, StringComparison.OrdinalIgnoreCase))
@@ -145,6 +150,10 @@ public sealed partial class OrmLiteOptions
         Password = other.Password ?? Password;
         Path = other.Path ?? Path;
         Pooling = other.Pooling ?? Pooling;
+        MaxPoolSize = other.MaxPoolSize ?? MaxPoolSize;
+        MinPoolSize = other.MinPoolSize ?? MinPoolSize;
+        ApplicationName = other.ApplicationName ?? ApplicationName;
+        CommandTimeoutSeconds = other.CommandTimeoutSeconds ?? CommandTimeoutSeconds;
         BusyTimeoutSeconds = other.BusyTimeoutSeconds ?? BusyTimeoutSeconds;
         Diagnostics.Overlay(other.Diagnostics);
     }

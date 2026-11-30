@@ -29,6 +29,20 @@ public sealed class SqliteProviderFactory : IProviderFactory
 
     internal static TimeSpan BusyTimeoutOf(OrmLiteOptions options)
     {
+        // The driver defines the wait for a busy database as the command timeout too (Default Timeout), so
+        // CommandTimeoutSeconds sets the same one value as BusyTimeoutSeconds, and both together are refused.
+        if (options.CommandTimeoutSeconds is { } command)
+        {
+            if (options.BusyTimeoutSeconds is not null)
+                throw new InvalidOperationException(
+                    "OrmLite:CommandTimeoutSeconds and OrmLite:BusyTimeoutSeconds both set the one Default Timeout "
+                    + "of a SQLite connection; set only one.");
+            if (command < 1)
+                throw new InvalidOperationException(
+                    $"OrmLite:CommandTimeoutSeconds is {command}, and a timeout below one second is refused: "
+                    + "0 makes SQLite wait forever on a busy database.");
+            return TimeSpan.FromSeconds(command);
+        }
         if (options.BusyTimeoutSeconds is not { } seconds) return SqliteProvider.DefaultBusyTimeout;
         if (seconds < 1)
             throw new InvalidOperationException(
@@ -43,6 +57,9 @@ public sealed class SqliteProviderFactory : IProviderFactory
         Refuse(options.Database, nameof(options.Database));
         Refuse(options.Username, nameof(options.Username));
         Refuse(options.Password, nameof(options.Password));
+        Refuse(options.MaxPoolSize, nameof(options.MaxPoolSize));
+        Refuse(options.MinPoolSize, nameof(options.MinPoolSize));
+        Refuse(options.ApplicationName, nameof(options.ApplicationName));
         var builder = string.IsNullOrWhiteSpace(options.ConnectionString)
             ? new SqliteConnectionStringBuilder { DataSource = RequirePath(options), Mode = SqliteOpenMode.ReadWriteCreate }
             : new SqliteConnectionStringBuilder(options.ConnectionString);
@@ -51,6 +68,10 @@ public sealed class SqliteProviderFactory : IProviderFactory
         if (!given.Contains("recursivetriggers")) builder.RecursiveTriggers = true;
         if (!given.Contains("defaulttimeout") && !given.Contains("commandtimeout"))
             builder.DefaultTimeout = (int)BusyTimeoutOf(options).TotalSeconds;
+        else if (options.CommandTimeoutSeconds is not null)
+            throw new InvalidOperationException(
+                "OrmLite:CommandTimeoutSeconds is set and the ConnectionString carries a Default Timeout as well; "
+                + "set it in one place.");
         if (options.Pooling is { } pooling) builder.Pooling = pooling;
         return builder.ConnectionString;
     }

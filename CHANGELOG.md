@@ -24,6 +24,15 @@ are listed here. The three packages always carry one version.
   PostgreSQL refuses `Capability.Checkpoint` before opening a connection. Driver errors propagate unchanged.
   Diagnostics record the operation as `StatementKind.Maintenance`.
   The [Checkpoint guide](docs/maintenance.md#checkpoint) links to the runnable demo (ORML-137).
+- Typed pool and session options on `OrmLiteOptions`: `MaxPoolSize`, `MinPoolSize`, `ApplicationName` and
+  `CommandTimeoutSeconds`, bound from settings, the environment and JSON like the existing keys and applied by the
+  provider to the data source it creates (ORML-275). PostgreSQL maps them to `Maximum Pool Size`, `Minimum Pool Size`,
+  `Application Name` and `Command Timeout`; SQLite honours `CommandTimeoutSeconds` (its busy wait, and the Default
+  Timeout of the connection) and refuses the other three by name. A value the connection string also carries, a maximum
+  below 1, a minimum above the maximum or below 0, a negative timeout, a blank application name, pool sizes with
+  pooling off and, on SQLite, a timeout below 1 or one beside `BusyTimeoutSeconds` are refused by option name before any
+  connection opens. Each lane of a context still has its own pool, so two option sets give independent pools of their
+  own sizes. See [Configure the connection](docs/configuration.md#pool-and-timeout-options).
 
 ### Changed
 
