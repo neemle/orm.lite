@@ -36,3 +36,4 @@ Neemle.OrmLite.Tests.Unit.Maintenance.SqliteCheckpointReaderTests	the SQLite che
 Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceContractTests	results, exceptions and port defaults
 Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceManifestTests	capabilities in code and in the manifests
 Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDocsTests	the docs page
+Neemle.OrmLite.Tests.Unit.StarQualifierRenderingTests	a Star qualifier is quoted unless a bare spelling reads the same (ORML-181)

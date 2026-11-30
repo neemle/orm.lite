@@ -85,6 +85,14 @@ are listed here. The three packages always carry one version.
 - A `Query().InsertManyAsync` of one row that names no column inserts every column's default with
   `DEFAULT VALUES` on both providers (it rendered `() VALUES ()`, a syntax error). `DEFAULT VALUES` is exactly one
   row, so several such rows in one call, and an upsert of one, throw `InvalidOperationException` before any SQL.
+- A hand-built mixed-case bare alias used as a `Star` qualifier (`TableRef("t", "Mixed")` with `Star("Mixed")`) now
+  fails on PostgreSQL with 42P01 where it previously worked, because the qualifier is quoted from now on (write such an
+  alias in lowercase), and a reserved-word qualifier (a table named `order`) is still written bare; see the next entry
+  (ORML-181).
+- A `Star` qualifier is written as a quoted identifier when its bare spelling would not name the same table: a table or
+  common table expression named in mixed case (`new Star("Mixed")` rendered `Mixed.*` and PostgreSQL read it as
+  `mixed`), or a name with a quote, a space or a leading digit, whose embedded quote is now doubled. A plain lowercase
+  qualifier such as the alias `o` keeps its bare spelling (ORML-181).
 
 ### Tests
 
