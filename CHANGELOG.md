@@ -90,14 +90,15 @@ are listed here. The three packages always carry one version.
 
 ### Dependencies
 
-- `Neemle.OrmLite` now depends on Neemle.CSharpComposer 0.7.0 (was 0.5.0 in 0.1.0), which the generator renders
+- `Neemle.OrmLite` now depends on Neemle.CSharpComposer 0.7.1 (was 0.5.0 in 0.1.0), which the generator renders
   through. The release notes of [0.6.0](https://github.com/neemle/cs-composer/releases/tag/v0.6.0),
   [0.6.1](https://github.com/neemle/cs-composer/releases/tag/v0.6.1) and
   [0.7.0](https://github.com/neemle/cs-composer/releases/tag/v0.7.0) list a parse nesting limit, parser and edit
   fixes, and, in 0.7.0, one formatter behind every render. The generator builds its documents and renders them, so no
   API change of these releases touches it; the generated code now comes in the 0.7.0 layout, a single untyped lambda
   parameter is written without parentheses (`e => e.Id`) and `value` is no longer written as `@value`. Neither changes
-  what the code means.
+  what the code means. [0.7.1](https://github.com/neemle/cs-composer/releases/tag/v0.7.1) changes no library code
+  (package icon, README and release-notes link only), so the generated code is the same as with 0.7.0.
 
 ### Tests
 
