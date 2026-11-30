@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Neemle.OrmLite.Sql;
 using Npgsql;
 
 namespace Neemle.OrmLite.Postgres;
@@ -31,18 +32,110 @@ public sealed class PostgresProviderFactory : IProviderFactory
     {
         Refuse(options.Path, nameof(options.Path));
         Refuse(options.BusyTimeoutSeconds, nameof(options.BusyTimeoutSeconds));
-        var builder = string.IsNullOrWhiteSpace(options.ConnectionString)
-            ? new NpgsqlConnectionStringBuilder()
-            : new NpgsqlConnectionStringBuilder(options.ConnectionString);
+        var builder = BaseBuilder(options);
         if (options.Host is not null) builder.Host = options.Host;
         if (options.Port is { } port) builder.Port = port;
         if (options.Database is not null) builder.Database = options.Database;
         if (options.Username is not null) builder.Username = options.Username;
         if (options.Password is not null) builder.Password = options.Password;
         if (options.Pooling is { } pooling) builder.Pooling = pooling;
+        ApplyPool(builder, options);
+        ApplySession(builder, options);
         if (string.IsNullOrWhiteSpace(builder.Host))
             throw new InvalidOperationException("provider 'postgres' needs OrmLite:Host (or OrmLite:ConnectionString).");
         return builder.ConnectionString;
+    }
+
+    // The connection the options start from: the URL, or the connection string, or nothing.
+    private static NpgsqlConnectionStringBuilder BaseBuilder(OrmLiteOptions options)
+    {
+        if (string.IsNullOrWhiteSpace(options.Url))
+            return string.IsNullOrWhiteSpace(options.ConnectionString)
+                ? new NpgsqlConnectionStringBuilder()
+                : new NpgsqlConnectionStringBuilder(options.ConnectionString);
+        UrlSettings.RefuseBeside(options);
+        return PostgresUrl.Parse(options.Url);
+    }
+
+    // The typed pool options (ApplyPool) and session options (ApplySession). A keyword the connection string already
+    // carries is refused rather than overridden (two places for one value leave no honest answer to which wins), and a
+    // value that cannot work is refused by its option name here, before the driver would fail at the first connection.
+    private static void ApplyPool(NpgsqlConnectionStringBuilder builder, OrmLiteOptions options)
+    {
+        var given = new DbConnectionStringBuilder { ConnectionString = builder.ConnectionString };
+        if (options.MaxPoolSize is { } max)
+        {
+            RequireUnset(given, PostgresPoolDataLiterals.MaximumPoolSize, nameof(options.MaxPoolSize));
+            RequireAtLeast(max, 1, nameof(options.MaxPoolSize));
+            builder.MaxPoolSize = max;
+        }
+        if (options.MinPoolSize is { } min)
+        {
+            RequireUnset(given, PostgresPoolDataLiterals.MinimumPoolSize, nameof(options.MinPoolSize));
+            RequireAtLeast(min, 0, nameof(options.MinPoolSize));
+            builder.MinPoolSize = min;
+        }
+        RequirePool(builder, options);
+    }
+
+    private static void ApplySession(NpgsqlConnectionStringBuilder builder, OrmLiteOptions options)
+    {
+        var given = new DbConnectionStringBuilder { ConnectionString = builder.ConnectionString };
+        if (options.ApplicationName is { } name)
+        {
+            RequireUnset(given, PostgresPoolDataLiterals.ApplicationName, nameof(options.ApplicationName));
+            if (string.IsNullOrWhiteSpace(name))
+                throw new InvalidOperationException(
+                    "OrmLite:ApplicationName is blank; give it a name or remove it.");
+            builder.ApplicationName = name;
+        }
+        if (options.CommandTimeoutSeconds is { } timeout)
+        {
+            RequireUnset(given, PostgresPoolDataLiterals.CommandTimeout, nameof(options.CommandTimeoutSeconds));
+            RequireAtLeast(timeout, 0, nameof(options.CommandTimeoutSeconds));
+            builder.CommandTimeout = timeout;
+        }
+    }
+
+    private static void RequirePool(NpgsqlConnectionStringBuilder builder, OrmLiteOptions options)
+    {
+        var source = PoolSizeSource(builder, options);
+        if (source is null) return;
+        if (!builder.Pooling)
+            throw new InvalidOperationException(
+                $"{source} has no pool to size while pooling is off (Pooling=false); enable pooling or remove it.");
+        if (builder.MinPoolSize > builder.MaxPoolSize)
+            throw new InvalidOperationException(
+                $"OrmLite:MinPoolSize is {builder.MinPoolSize}, above the maximum pool size of "
+                + $"{builder.MaxPoolSize} (OrmLite:MaxPoolSize, OrmLite:Url or the ConnectionString); "
+                + "the minimum cannot exceed the maximum.");
+    }
+
+    // Which option set a pool size (null when none was set through an option or the URL): the sizes of a plain
+    // ConnectionString stay the driver's to judge, as before.
+    private static string? PoolSizeSource(NpgsqlConnectionStringBuilder builder, OrmLiteOptions options)
+    {
+        if (options.MaxPoolSize is not null) return "OrmLite:MaxPoolSize";
+        if (options.MinPoolSize is not null) return "OrmLite:MinPoolSize";
+        var keys = new DbConnectionStringBuilder { ConnectionString = builder.ConnectionString };
+        var sized = keys.ContainsKey(PostgresPoolDataLiterals.MaximumPoolSize)
+            || keys.ContainsKey(PostgresPoolDataLiterals.MinimumPoolSize);
+        return sized && !string.IsNullOrWhiteSpace(options.Url) ? "OrmLite:Url" : null;
+    }
+
+    private static void RequireUnset(DbConnectionStringBuilder given, string keyword, string option)
+    {
+        if (given.ContainsKey(keyword))
+            throw new InvalidOperationException(
+                $"OrmLite:{option} is set and the ConnectionString carries '{keyword}' as well; "
+                + "set it in one place.");
+    }
+
+    private static void RequireAtLeast(int value, int least, string option)
+    {
+        if (value < least)
+            throw new InvalidOperationException(
+                $"OrmLite:{option} is {value}, and a value below {least} is refused.");
     }
 
     private static void Refuse(object? value, string option)

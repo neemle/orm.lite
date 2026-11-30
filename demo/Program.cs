@@ -58,6 +58,8 @@ if (args.FirstOrDefault() == "graph") return await GraphDemo.RunAsync(args.Skip(
 if (args.FirstOrDefault() == "orphans") return await OrphanDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "graph-save") return await GraphSaveDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "query-sql") return await RowLockWaitDemo.RunChapterAsync(args.Skip(1).ToArray());
+if (args.FirstOrDefault() == "pool") return await PoolDemo.RunAsync(args.Skip(1).ToArray());
+if (args.FirstOrDefault() == "url") return await UrlDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "maintenance") return await MaintenanceDemo.RunAsync(args.Skip(1).ToArray());
 
 // The settings: provider and credentials come from appsettings.json (next to the program) and OrmLite__* environment
