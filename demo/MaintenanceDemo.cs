@@ -7,9 +7,9 @@ internal static class MaintenanceDemo
 {
     internal static async Task<int> RunAsync(string[] args)
     {
-        if (args is not ["sqlite" or "postgres"])
+        if (args is not (["sqlite" or "postgres"] or ["sqlite" or "postgres", "vacuum"]))
         {
-            Console.Error.WriteLine("Usage: maintenance sqlite|postgres");
+            Console.Error.WriteLine("Usage: maintenance sqlite|postgres [vacuum]");
             return 1;
         }
 
@@ -20,20 +20,42 @@ internal static class MaintenanceDemo
             var db = scratch.Context;
             var schema = OrmSchema.Of("demo_maintenance", NoteOrm.Descriptor);
             await db.MigrateAsync(schema.Contributions());
-            var note = new Note { Id = Guid.NewGuid(), Title = "checkpoint note", Body = "committed", Stars = 3 };
-            await NoteOrm.InsertAsync(db, note);
-
-            var before = await NoteOrm.GetAsync(db, note.Id);
-            var checkpoint = await CheckpointAsync(db);
-            var after = await NoteOrm.GetAsync(db, note.Id);
-            var preserved = Matches(before, note) && Matches(after, note);
-            Console.WriteLine(preserved ? "committed note preserved" : "committed note read FAILED");
-            ok = checkpoint && preserved;
+            ok = args.Length == 3 ? await VacuumAsync(db) : await CheckpointCaseAsync(db);
         }
 
         ok &= scratch.CleanupSucceeded;
         Console.WriteLine(ok ? "maintenance chapter ok; scratch removed" : "maintenance chapter FAILED");
         return ok ? 0 : 1;
+    }
+
+    private static async Task<bool> CheckpointCaseAsync(OrmContext db)
+    {
+        var note = new Note { Id = Guid.NewGuid(), Title = "checkpoint note", Body = "committed", Stars = 3 };
+        await NoteOrm.InsertAsync(db, note);
+
+        var before = await NoteOrm.GetAsync(db, note.Id);
+        var checkpoint = await CheckpointAsync(db);
+        var after = await NoteOrm.GetAsync(db, note.Id);
+        var preserved = Matches(before, note) && Matches(after, note);
+        Console.WriteLine(preserved ? "committed note preserved" : "committed note read FAILED");
+        return checkpoint && preserved;
+    }
+
+    private static async Task<bool> VacuumAsync(OrmContext db)
+    {
+        var retained = new Note { Id = Guid.NewGuid(), Title = "retained note", Body = "keep", Stars = 3 };
+        var deleted = new Note { Id = Guid.NewGuid(), Title = "disposable note", Body = "remove", Stars = 1 };
+        await NoteOrm.InsertAsync(db, retained);
+        await NoteOrm.InsertAsync(db, deleted);
+        await NoteOrm.DeleteAsync(db, deleted.Id);
+
+        var result = await db.Maintenance.VacuumAsync();
+        Console.WriteLine($"vacuum: {result.Status}");
+        var preserved = Matches(await NoteOrm.GetAsync(db, retained.Id), retained);
+        var absent = await NoteOrm.GetAsync(db, deleted.Id) is null;
+        Console.WriteLine(preserved && absent
+            ? "retained note preserved; deleted note absent" : "vacuum row check FAILED");
+        return result.Status == MaintenanceStatus.Completed && preserved && absent;
     }
 
     private static async Task<bool> CheckpointAsync(OrmContext db)

@@ -71,6 +71,9 @@ when the checkpoint answers `Busy`, VACUUM is not sent and the result is `Busy`.
 (await db.Maintenance.VacuumAsync(new VacuumRequest { Timeout = TimeSpan.FromMinutes(5) })).ThrowIfNotComplete();
 ```
 
+The [runnable VACUUM case](../demo/MaintenanceDemo.cs) checks that the retained [note](../demo/Note.cs) is intact and
+the deleted note stays absent. See [the SQLite and PostgreSQL run commands](../demo/README.md#vacuum-a-scratch-database).
+
 ## ANALYZE
 
 `AnalyzeAsync` refreshes the planner statistics of one table, or of the whole database when `Table` is null. Data is
