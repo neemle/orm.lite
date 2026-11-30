@@ -75,7 +75,10 @@ internal static partial class ConsumerBuild
         var ids = OrmLiteId().Matches(output).Select(m => m.Value).Distinct().ToList();
         var written = new[] { "bin", "obj" }
             .Any(o => File.Exists(Path.Combine(consumer, o, "Release", "net10.0", "Consumer.dll")));
-        return new Result(code, errors, ids, written, marks, output);
+        return new Result(code, errors, ids, written, marks, output)
+        {
+            GeneratedDirectory = Path.Combine(consumer, "gen"),
+        };
     }
 
     private const string Prefix = "using Neemle.OrmLite;\nnamespace Consumer;\n";
@@ -200,6 +203,11 @@ internal static partial class ConsumerBuild
     internal sealed record Result(int ExitCode, IReadOnlyList<Error> Errors, IReadOnlyList<string> OrmLiteIds,
         bool AssemblyWritten, IReadOnlyList<(int Line, int Column)> Marks, string Output)
     {
+        internal string GeneratedDirectory { get; init; } = "";
+
+        internal string ReadGeneratedSources() => string.Join("\n", Directory
+            .EnumerateFiles(GeneratedDirectory, "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
+
         /// <summary>
         /// The build failed, and its compiler errors are exactly one per fragment: each is <paramref name="id"/>, stands
         /// at one of the marked tokens of the fixture file, and carries its fragment in its message; every mark has one.

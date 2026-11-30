@@ -384,6 +384,123 @@ public sealed class SingleTableRefusalBuildTests
         result.AssertRefused(Unsupported, "'Circle' is part of a single-table family");
     }
 
+    [SkippableFact]
+    public void A_variant_owned_pair_leaves_the_ordinary_pairs_and_join_constraints_intact()
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+        var result = ConsumerBuild.Build("""
+            using Neemle.OrmLite.Nodes;
+
+            [Table("publishers")]
+            public class Publisher
+            {
+                [Key] public Guid Id { get; set; }
+
+                [InverseOneToOne(nameof(AuditCard.Publisher))]
+                public AuditCard? Card { get; set; }
+            }
+
+            [Table("labels")]
+            public class Label { [Key] public Guid Id { get; set; } }
+
+            [Table("audit_cards")]
+            public class AuditCard
+            {
+                [Key] public Guid Id { get; set; }
+                public Guid? PublisherId { get; set; }
+
+                [InverseOneToOne(nameof(AnnotatedInvoice.AuditCard))]
+                public AnnotatedInvoice? Invoice { get; set; }
+
+                [OneToOne(nameof(PublisherId), nameof(global::Consumer.Publisher.Card))]
+                [ForeignKey("fk_audit_card_publisher", ReferentialAction.Restrict)]
+                [OneToOneUnique("uq_audit_card_publisher")]
+                public Publisher? Publisher { get; set; }
+
+                [ManyToMany("audit_card_labels", "card_id", "label_id")]
+                [LinkForeignKey(LinkForeignKeyEnd.Target, "fk_audit_card_labels_label", ReferentialAction.Cascade)]
+                public List<Label> Labels { get; set; } = [];
+            }
+
+            [SingleTable("invoices", "kind")]
+            public abstract class Invoice { [Key] public Guid Id { get; set; } }
+
+            [Variant("annotated")]
+            public sealed class /*@*/AnnotatedInvoice : Invoice
+            {
+                public Guid? AuditCardId { get; set; }
+
+                [OneToOne(nameof(AuditCardId), nameof(global::Consumer.AuditCard.Invoice))]
+                [ForeignKey("fk_annotated_invoice_card", ReferentialAction.Restrict)]
+                [OneToOneUnique("uq_annotated_invoice_card")]
+                public AuditCard? AuditCard { get; set; }
+            }
+            """);
+        result.AssertRefused(Unsupported, "'AnnotatedInvoice' is part of a single-table family");
+
+        var generated = result.ReadGeneratedSources();
+        Assert.Contains("\"fk_audit_card_publisher\"", generated, StringComparison.Ordinal);
+        Assert.Contains("\"uq_audit_card_publisher\"", generated, StringComparison.Ordinal);
+        Assert.Contains("\"fk_audit_card_labels_label\"", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"fk_annotated_invoice_card\"", generated, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"uq_annotated_invoice_card\"", generated, StringComparison.Ordinal);
+    }
+
+    [SkippableFact]
+    public void Inherited_root_constraints_report_the_declaring_roots()
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+        var result = ConsumerBuild.Build("""
+            using Neemle.OrmLite.Nodes;
+
+            [Table("hubs")]
+            public class Hub { [Key] public Guid Id { get; set; } }
+
+            [SingleTable("deliveries", "kind")]
+            public abstract class /*@*/Delivery
+            {
+                [Key] public Guid Id { get; set; }
+                public Guid? HubId { get; set; }
+
+                [Reference(nameof(HubId))]
+                [ForeignKey("fk_deliveries_hub", ReferentialAction.Restrict)]
+                public Hub? Hub { get; set; }
+            }
+
+            [Variant("express")]
+            public sealed class ExpressDelivery : Delivery { }
+
+            [Table("ledger_entries")]
+            public class LedgerEntry
+            {
+                [Key] public Guid Id { get; set; }
+                public Guid? StatementId { get; set; }
+
+                [OneToOne(nameof(StatementId), nameof(global::Consumer.Statement.Entry))]
+                [ForeignKey("fk_ledger_entries_statement", ReferentialAction.Restrict)]
+                [OneToOneUnique("uq_ledger_entries_statement")]
+                public Statement? Statement { get; set; }
+            }
+
+            [SingleTable("statements", "kind")]
+            public abstract class /*@*/Statement
+            {
+                [Key] public Guid Id { get; set; }
+
+                [InverseOneToOne(nameof(LedgerEntry.Statement))]
+                public LedgerEntry? Entry { get; set; }
+            }
+
+            [Variant("annual")]
+            public sealed class AnnualStatement : Statement { }
+            """);
+        const string reason = " is part of a single-table family and declares [SoftDelete], a [ForeignKey] or a one-to-one";
+        result.AssertRefused(Unsupported, "'Delivery'" + reason, "'Statement'" + reason);
+        var errors = result.Errors.OrderBy(e => e.Line).ToArray();
+        Assert.StartsWith("'Delivery'", errors[0].Message, StringComparison.Ordinal);
+        Assert.StartsWith("'Statement'", errors[1].Message, StringComparison.Ordinal);
+    }
+
     public static TheoryData<string> Cases => [.. Rows.Keys];
 
     [SkippableTheory]
