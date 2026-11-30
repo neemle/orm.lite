@@ -7,6 +7,14 @@ Neemle.OrmLite.Tests.Integration.UrlOptions.SqliteUrlTests	OrmLite.OpenAsync ope
 Neemle.OrmLite.Tests.Integration.PoolOptions.PostgresPoolOptionsTests	two option sets get independent pools of their own size on a real PostgreSQL (ORML-275)
 Neemle.OrmLite.Tests.Integration.PoolOptions.SqlitePoolOptionsTests	the command timeout reaches real SQLite connections and the other pool options are refused (ORML-275)
 Neemle.OrmLite.Tests.Integration.Joins.SqliteTypedJoinTests	typed INNER and LEFT joins and the predicate depth bound on a real SQLite (ORML-149, ORML-151)
+Neemle.OrmLite.Tests.Integration.Embedded.EmbeddedRoundTripTests	embedded objects round-trip on SQLite and PostgreSQL and a leaf index reaches the catalog
+Neemle.OrmLite.Tests.Integration.ExternalMapping.ExternalMappingRoundTripTests	the marker class round-trips an external model and the catalog holds its columns
+Neemle.OrmLite.Tests.Integration.SingleTable.SingleTableRoundTripTests	a family round-trips through one table and its catalog and index are checked
+Neemle.OrmLite.Tests.Integration.SingleTable.FamilyRelationTests	a family's references, collections and many-to-many load on SQLite and PostgreSQL (ORML-123)
+Neemle.OrmLite.Tests.Integration.SingleTable.VariantGraphReferenceReviewTests	§803 reviewer test: a graph reference to a variant does not read a sibling row (ORML-123 R2-2)
+Neemle.OrmLite.Tests.Integration.SingleTable.VariantRowWriteReviewTests	§803 reviewer test: variant row writes keep to their kind (ORML-123 R2-1)
+Neemle.OrmLite.Tests.Integration.SingleTable.VariantBulkCapacityReviewTests	§803 reviewer test: a variant bulk insert chunk counts the discriminator parameter (ORML-123 fresh FULL R2-4, ORML-244)
+Neemle.OrmLite.Tests.Integration.SingleTable.VariantBulkInsertTests	a bulk insert binds the columns it renders on SQLite and PostgreSQL (ORML-123)
 Neemle.OrmLite.Tests.Integration.SqliteCteTests	common table expressions read the intended rows on SQLite (ORML-115)
 Neemle.OrmLite.Tests.Integration.PostgresCteTests	common table expressions read the intended rows on PostgreSQL (ORML-115)
 Neemle.OrmLite.Tests.Integration.SqliteHierarchyTests	ancestors and descendants on SQLite (ORML-124)
@@ -39,6 +47,14 @@ Neemle.OrmLite.Tests.Integration.WriteModel.PostgresIdentityOptionTests	ORML-255
 Neemle.OrmLite.Tests.Integration.Maintenance.CheckpointCallerBlockingTests	section 803 FULL round 1 P2 reviewer test, admitted: a busy checkpoint returns its task before waiting (ORML-137)
 Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteJsonColumnTests	ORML-159 [JsonColumn] round trips, query helpers and change detection on a real SQLite
 Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresJsonColumnTests	ORML-159 [JsonColumn] round trips, query helpers and change detection on PostgreSQL
+Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteVariantJsonColumnTests	a variant's own [JsonColumn] round-trips through the codec from the variant and root repositories on SQLite (ORML-123, ORML-159)
+Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresVariantJsonColumnTests	a variant's own [JsonColumn] round-trips through the codec from the variant and root repositories on PostgreSQL (ORML-123, ORML-159)
+Neemle.OrmLite.Tests.Integration.SingleTable.PlainOverrideInheritanceTests	a plain override keeps the root's [NotAColumn] and calculated mapping on SQLite and PostgreSQL (ORML-257)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.SingleTableRefusalBuildTests	a single-table family refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
+Neemle.OrmLite.Tests.Integration.Mapping.AcceptedShapeRoundTripTests	constructors, calculated aliases, embedded objects, a leaf-column index and a codec-bound JSON column run on SQLite and PostgreSQL (TL ruling f6938f06)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.ExternalMappingRefusalBuildTests	an [ExternalMapping] refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.EmbeddedRefusalBuildTests	an [Embedded] refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.EntityShapeRefusalBuildTests	an entity-shape refusal M2 changed fails a real consumer build of the packed generator (TL ruling f6938f06)
 Neemle.OrmLite.Tests.Integration.Maintenance.DiscardedSqliteIdentifierAllocationTests	section 803 FULL round 2 P1 reviewer test, admitted: a foreign-key row past MaxFindings decodes no identifier (ORML-138, ORML-298)
 Neemle.OrmLite.Tests.Integration.Maintenance.SqliteIntegrityDiscardedRowTests	ORML-298 a foreign-key row past MaxFindings is checked by its own storage class and never read
 # HELD (section 803.8, TL routing record 302660ed): every case of the class below is skipped and allow-listed in

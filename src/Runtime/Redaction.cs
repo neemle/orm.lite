@@ -60,6 +60,6 @@ namespace Neemle.OrmLite;
         private static string NameOf(Expression column)
         {
             while (column is UnaryExpression { NodeType: ExpressionType.Convert } convert) column = convert.Operand;
-            return column is MemberExpression member ? member.Member.Name : "";
+            return EmbeddedPath.Name((MemberExpression)column);
         }
     }

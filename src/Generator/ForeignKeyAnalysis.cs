@@ -15,7 +15,7 @@ internal sealed class ForeignKeyAnalysis
         "Foreign key on '{0}.{1}': {2}. The generated schema baseline is withheld.", "OrmLite",
         DiagnosticSeverity.Error, true);
 
-    private readonly SourceProductionContext _context;
+    private readonly Action<Diagnostic> _report;
     private readonly ProviderSet _providers;
     private readonly ImmutableArray<Entity> _entities;
     private readonly Dictionary<string, Entity> _byFull;
@@ -26,10 +26,10 @@ internal sealed class ForeignKeyAnalysis
     private readonly Dictionary<string, HashSet<string>> _parents = new(StringComparer.Ordinal);
     private bool _valid = true;
 
-    internal ForeignKeyAnalysis(SourceProductionContext context, ImmutableArray<Entity> entities,
+    internal ForeignKeyAnalysis(Action<Diagnostic> report, ImmutableArray<Entity> entities,
         HashSet<(string Entity, string Nav)> blocked, ProviderSet providers)
     {
-        _context = context;
+        _report = report;
         _providers = providers;
         _entities = entities;
         _blocked = blocked;
@@ -57,7 +57,8 @@ internal sealed class ForeignKeyAnalysis
     private void ValidateTables()
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var e in _entities)
+        // A single-table variant maps its family root's table; the root alone stands for it here.
+        foreach (var e in _entities.Where(e => e.Family?.Value is null))
         {
             if (!IdentifierDiagnostics.ForeignKeyNamesFit(e, _providers)) _valid = false;
             if (e.Managed && OrmGenerator.Refused(e) && !WriteModel.Composite(e)) Error(e, null, "UnsupportedKey");
@@ -233,7 +234,7 @@ internal sealed class ForeignKeyAnalysis
     private void Error(Entity entity, ForeignKeyIntent? intent, string reason)
     {
         _valid = false;
-        _context.ReportDiagnostic(Diagnostic.Create(Invalid, intent?.Location ?? entity.Location ?? Location.None,
+        _report(Diagnostic.Create(Invalid, intent?.Location ?? entity.Location ?? Location.None,
             ValidName(entity.Table) ? entity.Table : "<invalid>", intent?.Navigation ?? "<schema>", reason));
     }
 

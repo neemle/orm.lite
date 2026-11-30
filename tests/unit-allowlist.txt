@@ -1,2 +1,5 @@
 # Tests of the Unit tier (tests/Unit/Neemle.OrmLite.Tests.Unit) that are skipped ON PURPOSE, one per line:
 # <class>.<test method> TAB <reason>. They run on doubles only, so a skip is a fault, not a choice, except a §803 HELD test.
+# SingleTable/FamilyCollectionTargetReviewTests.cs: a §803 reviewer test HELD per §803.8 (ORML-123 FULL r2, R2-4).
+# ORML-178 owes a collection of single-table family members. Remove this line with the test's Skip when it lands.
+Neemle.OrmLite.Tests.Unit.SingleTable.FamilyCollectionTargetReviewTests.A_collection_can_contain_family_members	HELD for ORML-178

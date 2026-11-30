@@ -73,6 +73,128 @@ checkout. Its instructions run the same cases with [JIT](../examples/calculated/
 - [RefusalCases.cs](../examples/calculated/RefusalCases.cs): calculated-property filter/order/projection
   refusals and direct/conditional source redaction, with no SQL execution.
 
+## Embedded value objects
+
+`[Embedded(prefix)]` on a property of a plain class flattens that class into the entity's own table: each public scalar
+property of the class becomes the column `prefix_leaf` (one level; the leaf's `[Column]` name is used as `leaf`). Two
+properties of the same class with different prefixes stay distinct.
+
+```csharp
+public sealed class Address { public string Street { get; set; } = ""; public string? City { get; set; } }
+
+[Table("orders")]
+public sealed class Order
+{
+    [Key] public Guid Id { get; set; }
+    [Embedded("ship")] public Address Shipping { get; set; } = new();   // ship_street, ship_city
+    [Embedded("bill")] public Address? Billing { get; set; }            // bill_street, bill_city (nullable)
+}
+
+var kyiv = await OrderOrm.Query(db).Where(o => o.Shipping.City == "Kyiv").ToListAsync();
+```
+
+For a nullable container (`Address?`), a null object writes every leaf NULL, and a row whose leaves are all NULL reads
+back as null: a present object whose leaves are all null is not told apart from an absent one. A non-nullable container
+(`Address`) is always present: a row with all-NULL leaves reads back as an object with null leaves, and writing an
+entity whose non-nullable container holds null throws an `ArgumentException` that names the property. Insert, update, get and query lambdas (`o.Shipping.City`)
+use the same flattened columns, built by generated code without reflection.
+
+To index a leaf, name it as `Container.Leaf` in an `[Index]` on the entity, for example
+`[Index("Shipping.City")]` on `Order`; the index covers `ship_city`. An `[Index]` on the embedded property itself, or on
+a property of the embedded class, is refused (`ORMLITE054`): the class has no table of its own and the property maps
+several columns. The embedded class must be a non-generic concrete class with a parameterless constructor that the
+entity's assembly can call (a `protected internal` constructor of a class in another assembly is refused, and so is a
+leaf accessor the entity's assembly cannot reach; such a constructor does not hide an accessible one that takes only
+optional parameters, which is then the one called; two or more constructors callable without arguments with no
+parameterless one are refused, as `new` would not know which to call), and each of its `required` members must be a public scalar property
+(or the constructor called carries `[SetsRequiredMembers]`). A leaf takes `[Column]` (the part after the prefix) and
+`[Numeric]`; `[NotAColumn]` leaves a property of the class out, and any other ORM attribute on a leaf is refused.
+A property is either embedded or a [JSON column](#json-columns-as-typed-properties): one marked both `[Embedded]` and
+`[JsonColumn]` is refused (`ORMLITE050`); keep one of the two attributes.
+Diagnostics: `ORMLITE050`, `ORMLITE051`, `ORMLITE054`.
+
+## Single-table inheritance
+
+`[SingleTable(table, discriminatorColumn)]` on an abstract root and `[Variant(value)]` on its sealed direct subclasses
+store the whole family in one table: the root's columns, every variant's own columns (nullable) and a non-null text
+discriminator column. One managed table and one key are created. A root and its variants may be classes or record
+classes.
+
+```csharp
+[SingleTable("alerts", "kind")] public abstract class Alert { [Key] public Guid Id { get; set; } public string Text { get; set; } = ""; }
+[Variant("mail")] public sealed class MailAlert : Alert { public string To { get; set; } = ""; }
+[Variant("push")] public sealed class PushAlert : Alert { public int Badge { get; set; } }
+```
+
+`AlertOrm` reads and writes the whole family: insert writes the instance's own discriminator, and reading returns the
+concrete variant through a generated switch (an unknown discriminator value throws). `MailAlertOrm` and `PushAlertOrm`
+work on one variant: their queries (and `CountAsync`) add `WHERE kind = value` before ordering and paging, and their
+get, update and delete by key also filter on it, so a variant never reads or changes another variant's row. A variant's
+`override` of a root column property is the root's member: it takes the root's column and the root's whole mapping (type,
+nullability, `[Numeric]` shape and key). A plain `override` (no ORM attribute) of a root `[NotAColumn]` or
+`[CalculatedLower]` property keeps the root's mapping too: no column, or the root's calculated field, which the variant
+reads as the root does. Diagnostic: `ORMLITE052` (also for two variants that declare one
+property name on different columns, for a root or variant that is also a `[Table]` or `[View]`, and for a name the
+family's table is read or written under twice: its columns, the read aliases of the root's calculated fields and the
+discriminator share one name space, compared case-insensitively; an embedded leaf that repeats a column of a family
+member is reported here once, not as `ORMLITE051`).
+
+A variant only adds members. Each instance property or field it declares has a name that neither the root nor a base
+of the root has where the variant can see it, mapped or not (a private root member, or an internal one of another
+assembly, is not hidden by a variant member of its name), or it is an `override` of a root virtual or abstract property that keeps the root's
+mapping. Any other member that takes a root name, declared with `new` or as a field, is refused with `ORMLITE055`:
+remove it from the variant or give it another name.
+
+A family keeps its navigations: a `[Reference]` on the root (loaded through the root and every variant) or on a
+variant, a collection or many-to-many on the root (a collection with no `[Reference]` is keyed `<Root>Id` for every
+variant; a variant's own collection keeps its own key), and another entity's reference to the root (the row's own variant comes back) or to a variant (null when
+the row is another variant). Refused with `ORMLITE055`: `[SoftDelete]` on the root or a variant, a `[ForeignKey]` or a
+one-to-one on a family member (reported where it is declared); a `[ManyToMany]`, an `[Index]` or a `[Key]` that a
+variant declares itself (declare it on the root, which owns the table and the key); a `[CalculatedLower]` field that a
+variant declares itself (the root reads every row and has no such field: declare it on the root); a variant member that
+takes a root name other than by a plain `override` (see above), and an `override` of a root navigation or embedded
+property (an `override` of a scalar root property, the key included, is the root's column and stays supported); and an
+`override` that maps a root member otherwise than the root: an override whose own attributes map a root column
+differently from the root (an override that repeats the root's mapping exactly is accepted), one marked `[NotAColumn]`
+over a root column, or one whose own attributes map as a column what the root leaves out (an override marked
+`[NotAColumn]` like its root member is fine, and so is a plain `override` of a root `[NotAColumn]` or
+`[CalculatedLower]` property, which keeps the root's mapping).
+
+A variant's query keeps to its rows on every path: its upsert and bulk insert write its discriminator, and an upsert
+updates only a conflicting row of its own kind. A bulk insert splits its rows into statements by the parameters each
+row binds, the discriminator included, so no statement exceeds the provider's bind-parameter limit; `WhereExists` over a variant and a graph reference to a variant read
+only rows of that variant. The root's `Row<T>` writes (upsert, bulk insert) are refused, as such a row names no
+variant: write through the variant's query. A family is not a source of a typed join (`JoinError.UnsupportedSource`).
+
+## External mapping
+
+A class you cannot or do not want to annotate is mapped from a static partial class of your own:
+
+```csharp
+public sealed class Partner { public Guid Code { get; set; } public string Name { get; set; } = ""; public string Comment { get; set; } = ""; }
+
+[ExternalMapping(typeof(Partner), "partners")]
+[ExternalColumn(nameof(Partner.Code), "partner_code", Key = true)]
+[ExternalColumn(nameof(Partner.Name), "partner_name")]
+public static partial class PartnerMap { }
+```
+
+The generator fills the marker `PartnerMap` with the repository: `Table`, `Descriptor`, `Map`, `Values`, `Column`,
+`Query`, `InsertAsync`, and with a key `GetAsync`, `UpdateAsync` and `DeleteAsync` (each also with a connection), so
+`await PartnerMap.InsertAsync(db, partner)`. Its members forward to `PartnerOrm`, which is emitted with the descriptor and
+the baseline exactly as for a `[Table]` class; both share one descriptor. The marker must be a top-level, non-generic
+`static partial class` that is not file-local (the generated file extends it from another file), and its members
+are internal when the model is internal. Only the listed
+properties are mapped; an ORM attribute on a property of the model (`[NotAColumn]`, `[Column]` and the like) is refused
+with `ORMLITE053`, since the mapping is declared on the marker alone; an unlisted public property is ignored, unless it is `required` (then the model cannot be built
+from a row and the build stops). The model and a constructor callable without arguments must be reachable from the
+mapping's assembly; as for an embedded class, an unreachable one does not hide a reachable overload, and two or more
+constructors callable without arguments with no parameterless one are refused. Two `[ExternalColumn]`s on one column
+(compared ignoring case) are refused naming both properties, and so is a marker named like a member it receives
+(`Table`, `Descriptor`, `Map`, `Values`, `Column`, `Query`, `InsertAsync`, `UpdateAsync`, `GetAsync`, `DeleteAsync`). Mapping one model twice, or
+mapping it externally while the model itself carries an ORM attribute (`[Table]`, `[Index]`, `[SoftDelete]`,
+`[RelationLoadLimits]` or any other), stops the build naming both places. Diagnostic: `ORMLITE053`.
+
 ## Generated API
 
 | Generated type | What it contains |
@@ -141,6 +263,11 @@ public sealed class Setting
   binding that names no usable codec is `ORMLITE045`. There is no reflection fallback: until the binding is fixed the
   entity's row mapper and values throw `NotSupportedException` rather than lose a column.
 - `Jsonb` properties are unchanged and need no binding.
+- A variant of a [single-table family](#single-table-inheritance) may have `[JsonColumn]` members of its own. They work
+  as on any entity: the variant's repository and the root's (which writes them off the variant instance) go through the
+  same codec, and a sibling variant's row leaves the column NULL. Without the binding each is reported once, under the
+  variant that declares it.
+- A property cannot be both `[Embedded]` and `[JsonColumn]` (`ORMLITE050`).
 
 [Neemle.JsonLite](https://github.com/neemle/json.lite) has a codec of this shape, `Neemle.JsonLite.JsonCodec`, and
 generates the reader and writer of each type at build time. Name the attribute as one of its roots and it generates
@@ -161,7 +288,9 @@ generation.
 - A column is a public instance property with an accessible getter and an accessible setter or init accessor.
   The generator supports `required` and init-only properties.
 - A private setter or unusable key produces [`ORMLITE023`](generator-diagnostics.md#entity-mapping).
-  Indexers are excluded. A type the generator cannot construct produces `ORMLITE024`.
+  Indexers are excluded. A type the generator cannot construct produces `ORMLITE024`. The generated `new T()` calls the
+  parameterless constructor, otherwise the only constructor callable without arguments; two or more of those with no
+  parameterless one (optional-parameter and `params` ones alike) are refused rather than ranked.
 - Navigation keys must map to compatible columns. Only one managed entity may map a given table.
 - Set [`OrmLiteProviders`](build-properties.md#provider-capability-checks) to validate declarations and calls
   against the providers you target.

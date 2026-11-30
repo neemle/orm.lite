@@ -53,16 +53,7 @@ internal static class EntityClassEmitter
     {
         var method = cls.Method(Cs.Type("object").Nullable().Array(), "Values").Public().Static().Parameter(entity, "e");
         if (JsonCodecBinding.Unbound(e)) return method.Body(MapEmitter.Throws(MapEmitter.UnboundText(e))).End();
-        return method.Expression(Syn.Static("OrmExec", "Row").Of(e.Props.Select(ValueOf).ToArray())).End();
-    }
-
-    private static CsExpression ValueOf(Prop p)
-    {
-        var value = Cs.Id("e").Dot(p.Name);
-        if (!JsonCodecBinding.IsJson(p)) return value;
-        var type = p.JsonType!.ToCs();
-        return Syn.Qualified(Syn.LiteNamespace + "JsonColumns").Dot("Document").OfTypes(type)
-            .Of(value, Syn.Qualified(p.Codec!).Dot("Write").OfTypes(type));
+        return method.Expression(Syn.Static("OrmExec", "Row").Of(MappingValues.Row(e))).End();
     }
 
     private static TypeBuilder<FileBuilder> ReadOnly(TypeBuilder<FileBuilder> cls, Entity e)

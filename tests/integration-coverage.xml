@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- dotnet-coverage settings of the Integration tier (TL ruling f6938f06, section 4). The tier's `dotnet test` runs under
+     `dotnet-coverage collect`, whose profiler is inherited by the child processes, so the packed generator running in
+     the compiler of a consumer build (ConsumerBuild/) is measured in the same run as the code of the test host. Only the
+     shipped assemblies are measured; their debug information is embedded (Directory.Build.props). -->
+<Configuration>
+  <CodeCoverage>
+    <ModulePaths>
+      <Include>
+        <ModulePath>.*[\\/]Neemle\.OrmLite\.(Core|Generator|Runtime|Sql|Sqlite|Postgres)\.dll$</ModulePath>
+      </Include>
+    </ModulePaths>
+  </CodeCoverage>
+</Configuration>

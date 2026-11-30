@@ -99,8 +99,9 @@ internal sealed record JsonCodecBinding(string Name, string? Type, string? Issue
             return;
         }
         if (binding.Type is not null) return;
+        // A single-table root carries its variants' own columns too; each is reported once, by the variant declaring it.
         foreach (var e in marked)
-            foreach (var p in e.Props.Where(IsJson))
+            foreach (var p in e.Props.Where(p => IsJson(p) && p.Variant is null))
                 spc.ReportDiagnostic(Diagnostic.Create(Missing, e.Location, e.Type, p.Name));
     }
 }

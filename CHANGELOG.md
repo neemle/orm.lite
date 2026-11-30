@@ -55,6 +55,42 @@ are listed here. The three packages always carry one version.
   is now `FOR UPDATE` (it was `FOR NO KEY UPDATE`, the key-preserving lock kept over a later plain one), and
   `ForNoKeyUpdate(LockWait.SkipLocked).ForUpdate(LockWait.NoWait)` is `FOR UPDATE NOWAIT` (ORML-233).
 
+### Entity mapping
+
+- `[Embedded(prefix)]` flattens a plain class into its entity's table as `prefix_leaf` columns. On a nullable property
+  (`Address?`) a row whose leaves are all NULL reads back as a null object; a non-nullable property is always present,
+  and writing it while it holds null throws an `ArgumentException`. An `[Index("Container.Leaf")]` on the entity
+  indexes a leaf; an `[Index]` on the embedded property or on a leaf of its class is refused (`ORMLITE054`). A leaf
+  takes `[Column]` and `[Numeric]`, and `[NotAColumn]` leaves a property of the class out.
+- `[SingleTable(table, column)]` on an abstract root with sealed `[Variant(value)]` subclasses, classes or record
+  classes, stores a family in one table with a discriminator; the root's repository reads the concrete variant and a
+  variant's repository only sees its own rows. References, collections and many-to-many work on a family. A variant only
+  adds members: any property or field it declares with a name the root (or a base of the root) already has, by `new` or
+  as a field, is refused (`ORMLITE055`); a root member the variant cannot see (private, or internal to another assembly)
+  is not hidden. A plain override of a root virtual or abstract column property takes the root member's whole mapping; a
+  plain override of a root `[NotAColumn]` or calculated property keeps that mapping too (no column, or the root's
+  calculated field). Soft delete, `[ForeignKey]`,
+  one-to-one, a variant's own many-to-many, index, key or calculated field, and an override whose own attributes map a
+  root column differently from the root (an override that repeats the root's mapping exactly is accepted) are refused
+  too (`ORMLITE055`). The family's columns, the read aliases of the root's calculated fields and the discriminator share
+  one name space; a name used twice is refused (`ORMLITE052`), once: a calculated alias of a family member is not also
+  reported as `ORMLITE023`, nor an embedded leaf column as `ORMLITE051`. A family gets no typed join registrations.
+- `[ExternalMapping(typeof(Model), table)]` with `[ExternalColumn]` on a static partial class maps a model that carries
+  no ORM attribute; the generator fills that class with the model's repository. An ORM attribute on the model, on a
+  property or on the class (`[Index]`, `[SoftDelete]` and the like), is refused (`ORMLITE053`), and so are two
+  `[ExternalColumn]`s on one column (compared ignoring case), a marker named like a member it receives (`Map`,
+  `Query`, `Table` and the others) and a file-local marker, which the generated file cannot extend.
+- The generated `new T()` of an entity, an embedded class or an externally mapped model calls the parameterless
+  constructor, otherwise the only constructor callable without arguments. Two or more of those with no parameterless
+  one are refused (`ORMLITE024`, `ORMLITE050`, `ORMLITE053`) instead of generating code that does not compile.
+- A variant's upsert and bulk insert write its discriminator and never update a sibling's row, and a bulk insert counts
+  the discriminator among the parameters that size each statement; `WhereExists` and graph references to a variant
+  read only its rows. A family is not a typed join source.
+- Generator errors `ORMLITE050` to `ORMLITE055` name what a mapping cannot do.
+- With typed JSON columns: a variant's own `[JsonColumn]` member works as on any entity, through the bound codec from the
+  variant's and the root's repositories, and a missing codec binding names it once; a property marked both
+  `[Embedded]` and `[JsonColumn]` is refused (`ORMLITE050`).
+
 ### Typed joins
 
 - A join predicate (an ON, a result WHERE or a captured source filter) nests at most 128 levels deep, whatever

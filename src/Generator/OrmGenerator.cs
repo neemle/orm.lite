@@ -29,6 +29,35 @@ public sealed class OrmGenerator : IIncrementalGenerator
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
+        var asmToken = context.CompilationProvider.Select(static (c, _) => AsmToken(c));
+        var inputs = ReadInputs(context, reportIssues: true);
+        context.RegisterSourceOutput(inputs.Combine(asmToken), static (spc, pair) => GeneratorGuard.Run(
+            spc, nameof(OrmGenerator),
+            () => EntityEmitter.EmitEntities(spc, pair.Left.Entities, pair.Right, pair.Left.Providers)));
+    }
+
+    internal static IncrementalValueProvider<(ImmutableArray<Entity> Entities, ProviderSet Providers)> ReadInputs(
+        IncrementalGeneratorInitializationContext context, bool reportIssues)
+    {
+        var defaultTenant = context.AnalyzerConfigOptionsProvider.Select(static (p, _) =>
+            p.GlobalOptions.TryGetValue(DefaultTenantProperty, out var value) ? (value ?? "").Trim() : "");
+        var providers = context.AnalyzerConfigOptionsProvider.Combine(context.AdditionalTextsProvider.Collect())
+            .Select(static (pair, ct) => CapabilityManifest.Read(pair.Left, pair.Right, ct));
+        if (reportIssues)
+        {
+            context.RegisterSourceOutput(defaultTenant, static (spc, value) =>
+                SoftDeleteDiagnostics.ReportDefaultTenant(spc, value));
+            context.RegisterSourceOutput(providers, static (spc, set) =>
+                CapabilityDiagnostics.ReportProviders(spc, set));
+        }
+
+        return ReadMappings(context, reportIssues).Combine(defaultTenant)
+            .Select(static (pair, _) => DefaultTenants.Resolve(pair.Left, pair.Right)).Combine(providers);
+    }
+
+    private static IncrementalValueProvider<ImmutableArray<Entity>> ReadMappings(
+        IncrementalGeneratorInitializationContext context, bool reportIssues)
+    {
         var tables = context.SyntaxProvider
             .ForAttributeWithMetadataName("Neemle.OrmLite.TableAttribute",
                 static (n, _) => IsEntityDeclaration(n),
@@ -41,20 +70,24 @@ public sealed class OrmGenerator : IIncrementalGenerator
                 static (ctx, _) => EntityReader.ReadEntity((INamedTypeSymbol)ctx.TargetSymbol, true))
             .WithTrackingName(ViewsStep)
             .Collect();
+        var families = SingleTableReader.Families(context);
+        var externals = ExternalMappingReader.Mappings(context);
         var codec = context.AnalyzerConfigOptionsProvider.Combine(context.CompilationProvider)
             .Select(static (pair, _) => JsonCodecBinding.Read(pair.Left, pair.Right));
-        var entities = tables.Combine(views)
-            .Select(static (pair, _) => EntityOrder.Of(pair.Left.AddRange(pair.Right)))
+        var entities = tables.Combine(views).Combine(families.Combine(externals))
+            .Select(static (pair, _) => EntityOrder.Of(SingleTableReader.WithoutRefusedRelationships(
+                pair.Left.Left.AddRange(pair.Left.Right).AddRange(pair.Right.Left.Entities)
+                    .AddRange(pair.Right.Right.Entities))))
             .Combine(codec)
             .Select(static (pair, _) => JsonCodecBinding.Bind(pair.Left, pair.Right));
-        context.RegisterSourceOutput(
-            entities.Combine(codec), static (spc, pair) => JsonCodecBinding.Report(spc, pair.Left, pair.Right));
-
-        var defaultTenant = context.AnalyzerConfigOptionsProvider.Select(static (p, _) =>
-            p.GlobalOptions.TryGetValue(DefaultTenantProperty, out var value) ? (value ?? "").Trim() : "");
-        var resolved = entities.Combine(defaultTenant)
-            .Select(static (pair, _) => DefaultTenants.Resolve(pair.Left, pair.Right));
-        RegisterOutputs(context, resolved, defaultTenant);
+        if (reportIssues)
+        {
+            context.RegisterSourceOutput(families, static (spc, f) => MappingDiagnostics.Report(spc, f.Issues));
+            context.RegisterSourceOutput(externals, static (spc, f) => MappingDiagnostics.Report(spc, f.Issues));
+            context.RegisterSourceOutput(entities.Combine(codec), static (spc, pair) =>
+                JsonCodecBinding.Report(spc, pair.Left, pair.Right));
+        }
+        return entities;
     }
 
     internal static string AsmToken(Compilation c)
@@ -76,26 +109,11 @@ public sealed class OrmGenerator : IIncrementalGenerator
     internal static bool KeyedApiWithheld(Entity e) =>
         Refused(e) || !e.LostKeys.IsDefaultOrEmpty || WriteModel.LoneOrder(e);
 
-    private static void RegisterOutputs(
-        IncrementalGeneratorInitializationContext context,
-        IncrementalValueProvider<ImmutableArray<Entity>> resolved,
-        IncrementalValueProvider<string> defaultTenant)
-    {
-        var asmToken = context.CompilationProvider.Select(static (c, _) => AsmToken(c));
-        context.RegisterSourceOutput(
-            defaultTenant, static (spc, value) => SoftDeleteDiagnostics.ReportDefaultTenant(spc, value));
-        var providers = context.AnalyzerConfigOptionsProvider
-            .Combine(context.AdditionalTextsProvider.Collect())
-            .Select(static (pair, ct) => CapabilityManifest.Read(pair.Left, pair.Right, ct));
-        context.RegisterSourceOutput(providers, static (spc, set) => CapabilityDiagnostics.ReportProviders(spc, set));
-        context.RegisterSourceOutput(
-            resolved.Combine(asmToken).Combine(providers),
-            static (spc, pair) => GeneratorGuard.Run(
-                spc, nameof(OrmGenerator),
-                () => EntityEmitter.EmitEntities(spc, pair.Left.Left, pair.Left.Right, pair.Right)));
-    }
-
-    private static bool IsEntityDeclaration(SyntaxNode node) =>
+    /// <summary>
+    /// A declaration an entity may have: a class or a record class (a record struct is no entity). Ordinary entities and
+    /// single-table families are discovered with this one predicate.
+    /// </summary>
+    internal static bool IsEntityDeclaration(SyntaxNode node) =>
         node is ClassDeclarationSyntax
         || (node is RecordDeclarationSyntax
             && node.RawKind == (int)Microsoft.CodeAnalysis.CSharp.SyntaxKind.RecordDeclaration);
@@ -136,12 +154,30 @@ public sealed class OrmGenerator : IIncrementalGenerator
 
         public string? NameIssue { get; init; }
 
+        public EquatableArray<MappingIssue> MappingIssues { get; init; } = default;
+
+        public Family? Family { get; init; }
+
+        public ExternalMarker? Marker { get; init; }
+
         /// <summary>Every property marked [Version], mapped or not (ORML-121).</summary>
         public EquatableArray<string> VersionMarks { get; init; } = default;
 
         /// <summary>Every property marked [DatabaseGenerated], mapped or not (ORML-120).</summary>
         public EquatableArray<string> GeneratedMarks { get; init; } = default;
     }
+    internal sealed record ExternalMarker(string Namespace, string Name);
+    internal sealed record Composed(EquatableArray<Entity> Entities, EquatableArray<MappingIssue> Issues);
+    internal sealed record ExternalShape(string Table, EquatableArray<ExternalColumn> Columns)
+    {
+        internal ExternalColumn? Of(string property) => Columns.FirstOrDefault(c => c.Property == property);
+    }
+    internal sealed record ExternalColumn(string Property, string Column, bool Key);
+    internal sealed record Family(string Column, string? Value, EquatableArray<FamilyMember> Members);
+    internal sealed record FamilyMember(string Value, string Type, string Full);
+    internal sealed record MappingIssue(string Id, string Message, Location Location);
+    internal sealed record EmbeddedLeaf(
+        string Container, string Leaf, string ContainerFull, bool ContainerNullable, bool LeafNullable);
     internal sealed record CalculatedProp(Prop Property, string SourceProperty);
     internal sealed record Unmapped(string Property, string TypeName, Location Location, string Note = "");
     internal sealed record SoftDeleteIssue(string Property, string Reason, Location Location);
@@ -174,6 +210,10 @@ public sealed class OrmGenerator : IIncrementalGenerator
         string Name, string Column, string Type, string Read, bool IsKey, bool Nullable, string Cs, int Precision = 0,
         int Scale = 0, bool KeyByName = false, bool InInit = false, bool NullableValue = false)
     {
+        public EmbeddedLeaf? Embedded { get; init; }
+
+        public string? Variant { get; init; }
+
         /// <summary>The [Key(Order = n)] position, 0 when not given (ORML-119).</summary>
         public int KeyOrder { get; init; }
 

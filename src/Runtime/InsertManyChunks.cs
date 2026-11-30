@@ -2,16 +2,18 @@
 using System;
 using System.Collections.Generic;
 using System.Data.Common;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Neemle.OrmLite;
 
     internal static class InsertManyChunks
     {
-        public static IReadOnlyList<IReadOnlyList<ResolvedRow>> Split(IReadOnlyList<ResolvedRow> rows, int capacity)
+        // `width` is the number of parameters each row binds (WriteStatements.BoundInsertColumns): a chunk holds as many
+        // rows as fit in `capacity`, the provider's MaxBindParameters. A width of 0 binds nothing, so nothing is split.
+        public static IReadOnlyList<IReadOnlyList<ResolvedRow>> Split(IReadOnlyList<ResolvedRow> rows, int capacity, int width)
         {
-            if (rows.Count == 0 || rows[0].Values.Count == 0) return new[] { rows };
-            var width = rows[0].Values.Count;
+            if (width == 0) return new[] { rows };
             var perChunk = capacity / width;
             if (perChunk <= 0)
                 throw new InvalidOperationException(

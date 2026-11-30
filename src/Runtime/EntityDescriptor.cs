@@ -90,6 +90,28 @@ public sealed class EntityDescriptor
 
     public SoftDeletion? Soft { get; private set; }
 
+    /// <summary>The discriminator column of a single-table family, or null for an ordinary entity.</summary>
+    public string? DiscriminatorColumn { get; private set; }
+
+    /// <summary>The discriminator value of a family variant; null for the family root and for an ordinary entity.</summary>
+    public string? DiscriminatorValue { get; private set; }
+
+    internal ColumnDescriptor? DiscriminatorDescriptor { get; private set; }
+
+    /// <summary>
+    /// Declares the discriminator column of a single-table family (a non-null text column, appended to the columns) and,
+    /// for a variant, its value: every read, update and delete by key of the variant then also filters on it. An update
+    /// never sets the discriminator; it filters on the instance's own value, so no write reclassifies a row.
+    /// </summary>
+    public EntityDescriptor Discriminator(string column, string? value)
+    {
+        DiscriminatorDescriptor = new ColumnDescriptor("<discriminator>", column, ColumnType.Text, false, false);
+        _columns.Add(DiscriminatorDescriptor);
+        DiscriminatorColumn = column;
+        DiscriminatorValue = value;
+        return this;
+    }
+
     public IReadOnlyList<ForeignKeyDescriptor> ForeignKeys => _foreignKeys;
 
     public IReadOnlyList<OneToOneDescriptor> OneToOnes => _oneToOnes;
@@ -310,7 +332,8 @@ public sealed class EntityDescriptor
     public string? SoftColumn => Soft is null ? null : Soft.Column;
 
     public IReadOnlyList<ColumnDescriptor> SetColumns =>
-        Key is null ? [] : _columns.Where(c => !c.Key && c.Property != Soft?.Property && !ReferenceEquals(c, Version)).ToList();
+        Key is null ? [] : _columns.Where(c => !c.Key && c.Property != Soft?.Property
+            && !ReferenceEquals(c, DiscriminatorDescriptor) && !ReferenceEquals(c, Version)).ToList();
 
     public IReadOnlyList<string> ColumnNames => _columns.Select(c => c.Column).ToArray();
 

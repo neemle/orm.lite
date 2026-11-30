@@ -39,8 +39,8 @@ to add, and there is no default provider.
 ## How to read the demo
 
 The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
-the entity-write chapters 17a to 17d, the typed JSON column chapter 17e and the hierarchy chapter 17f between 17 and
-18, and then `demo ok`.
+the entity-write chapters 17a to 17d, the typed JSON column chapter 17e, the hierarchy chapter 17f, the row-lock
+wait chapter 17g and the mapping-shapes chapter 17h between 17 and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
@@ -98,6 +98,9 @@ that matches the machine running the binary.
    SQLite file.
 10. **[EntityWrites.cs](EntityWrites.cs)** (chapters 17a to 17d): a composite key, a database-generated key, a row
     version that refuses a stale save, and lifecycle hooks around the generated writes.
+11. **[Mapping/MappingChapter.cs](Mapping/MappingChapter.cs)**: chapter 17h stores an embedded value object, a
+    single-table family and an externally mapped attribute-free class; [the models](Mapping/MappingModels.cs) show the
+    `[Embedded]`, `[SingleTable]`/`[Variant]` and `[ExternalMapping]`/`[ExternalColumn]` declarations.
 
 Each chapter of `Tracker/Chapters.cs` opens with a heading comment that says what it shows and what differs per
 provider; read it beside the chapter's code.
@@ -277,6 +280,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17e | `[JsonColumn]`: a record and a list stored as JSON through the codec the build names, replaced with `Set` and found with `Db.JsonKeyEquals` ([JsonColumns.cs](JsonColumns.cs)) |
 | 17f | a tree in one parent column: everything below a row and the path above it, one `WITH RECURSIVE` statement each, and a named read (`AsCte`, `db.Query(cte)`) filtered like a table ([Hierarchy.cs](Hierarchy.cs)) |
 | 17g | one transaction holds an account row while another tries `NOWAIT` or `SKIP LOCKED` on PostgreSQL. SQLite reads the row with the default policy and refuses both explicit alternatives ([RowLockWaitDemo.cs](RowLockWaitDemo.cs)) |
+| 17h | mapping shapes: an embedded `Address` filtered on a leaf and cleared to null, a single-table alert family read polymorphically and per variant, and an attribute-free class mapped from outside ([Mapping/MappingChapter.cs](Mapping/MappingChapter.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
