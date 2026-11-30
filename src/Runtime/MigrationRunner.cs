@@ -37,6 +37,7 @@ public static class MigrationRunner
         ArgumentNullException.ThrowIfNull(dataSource);
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(contributions);
+        PrimaryOnly(dataSource);
 
         var all = Ordered(contributions);
         var planner = provider.Planner ?? new StatementPlanner(provider);
@@ -53,6 +54,11 @@ public static class MigrationRunner
         {
             await ExecuteAllAsync(conn, plan.Release, CancellationToken.None);
         }
+    }
+
+    private static void PrimaryOnly(DbDataSource dataSource)
+    {
+        if (dataSource is GatedDataSource { ReadsOnly: true }) throw OrmContext.ReplicaRefusal(nameof(MigrationRunner));
     }
 
     private static List<MigrationContribution> Ordered(IEnumerable<MigrationContribution> contributions)
@@ -79,6 +85,7 @@ public static class MigrationRunner
         ArgumentNullException.ThrowIfNull(dataSource);
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(operations);
+        PrimaryOnly(dataSource);
         var planner = provider.Planner ?? new StatementPlanner(provider);
         planner.Validate(operations);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
@@ -92,6 +99,7 @@ public static class MigrationRunner
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         ArgumentNullException.ThrowIfNull(provider);
+        PrimaryOnly(dataSource);
         contribution.Require();
         if (contribution.Reversibility != Reversibility.Reversible)
             throw new InvalidOperationException(

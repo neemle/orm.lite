@@ -36,7 +36,8 @@ public sealed class CapabilityRosterTests
             Enum.GetValues<Capability>().Where(c => sqlite.Of(c) == Support.Native),
             c => Assert.Contains(c, new[] { Capability.PartialIndex, Capability.NullSafeEquality,
                 Capability.AggregateFilter, Capability.Upsert, Capability.Returning, Capability.IndexCollation,
-                Capability.IndexExpression, Capability.CommonTableExpression, Capability.Checkpoint }));
+                Capability.IndexExpression, Capability.CommonTableExpression, Capability.Checkpoint,
+                Capability.TransactionIsolation }));
     }
 }
 

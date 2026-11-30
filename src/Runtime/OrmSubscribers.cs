@@ -41,11 +41,14 @@ public static class OrmSubscribers
     /// <summary>
     /// Runs the BeforeDelete hooks of <typeparamref name="T"/> with a read-only copy of the key and returns the
     /// subscribers it ran; the generated DeleteAsync calls it before its statement, so a hook that throws leaves the row
-    /// in place, and hands the result to <see cref="AfterDeleteAsync{T}(EntityDeleteHooks{T}, object[], int)"/>.
+    /// in place, and hands the result to <see cref="AfterDeleteAsync{T}(EntityDeleteHooks{T}, object[], int)"/>. A
+    /// context from <c>ForReads()</c> refuses it first, as it refuses the delete itself, so no hook runs for a write
+    /// that cannot happen.
     /// </summary>
     public static async ValueTask<EntityDeleteHooks<T>> BeforeDeleteAsync<T>(OrmContext db, object?[] key) where T : class
     {
         ArgumentNullException.ThrowIfNull(db);
+        db.RequirePrimary("a write");
         var hooks = EntityDeleteHooks<T>.Of(Of<T>(db));
         await hooks.RunAsync(key, static (s, k) => s.BeforeDeleteAsync(k));
         return hooks;

@@ -17,6 +17,11 @@ public sealed partial class PostgresProvider : ISqlProvider, ISchemaDiffProvider
         .With(Capability.Checkpoint, Support.None)
         .WithMaxIdentifierBytes(MaxIdentifierBytes);
 
+    // PostgreSQL runs READ UNCOMMITTED as READ COMMITTED, and Npgsql begins Snapshot as REPEATABLE READ: both would be
+    // another level in place of the one asked for, so they are refused rather than emulated.
+    public IReadOnlyCollection<System.Data.IsolationLevel> IsolationLevels { get; } =
+        [System.Data.IsolationLevel.ReadCommitted, System.Data.IsolationLevel.RepeatableRead, System.Data.IsolationLevel.Serializable];
+
     public int MaxBindParameters => 65535;
 
     public ISerializer CreateSerializer() => new PostgresSerializer();

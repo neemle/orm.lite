@@ -1,3 +1,4 @@
+using System.Data;
 using System.Data.Common;
 using Neemle.OrmLite.Nodes;
 
@@ -34,6 +35,20 @@ public interface ISqlProvider
     async ValueTask<ProviderTransaction> BeginTransactionAsync(
         DbConnection connection, DbDataSource source, CancellationToken ct = default) =>
         new(await connection.BeginTransactionAsync(ct), null);
+
+    // The isolation levels the provider runs as themselves. UnitOfWork.BeginAsync(context, level) refuses any other
+    // level before a connection opens; a provider that does not override this leaves every level to its driver.
+    IReadOnlyCollection<IsolationLevel> IsolationLevels =>
+    [
+        IsolationLevel.ReadUncommitted, IsolationLevel.ReadCommitted, IsolationLevel.RepeatableRead,
+        IsolationLevel.Serializable, IsolationLevel.Snapshot,
+    ];
+
+    // Begins with an isolation level the caller chose. UnitOfWork has already refused a level the provider does not
+    // run as itself (Capability.TransactionIsolation and IsolationLevels), so this passes the level to the driver.
+    async ValueTask<ProviderTransaction> BeginTransactionAsync(
+        DbConnection connection, DbDataSource source, IsolationLevel level, CancellationToken ct = default) =>
+        new(await connection.BeginTransactionAsync(level, ct), null);
 
     ValueTask<IAsyncDisposable?> EnterWriteAsync(DbDataSource source, CancellationToken ct = default) =>
         ValueTask.FromResult<IAsyncDisposable?>(null);

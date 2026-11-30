@@ -13,8 +13,7 @@ public static partial class OrmExec
 
     public static async Task InsertAsync(OrmContext db, EntityDescriptor d, object?[] values)
     {
-        ArgumentNullException.ThrowIfNull(db);
-        await using var writer = await db.Provider.EnterWriteAsync(db.DataSource);
+        await using var writer = await PrimaryGateAsync(db);
         await using var conn = await db.DataSource.OpenConnectionAsync();
         await InsertCoreAsync(db, conn, d, values);
     }
@@ -34,8 +33,7 @@ public static partial class OrmExec
 
     public static async Task UpdateAsync(OrmContext db, EntityDescriptor d, object?[] values)
     {
-        ArgumentNullException.ThrowIfNull(db);
-        await using var writer = await db.Provider.EnterWriteAsync(db.DataSource);
+        await using var writer = await PrimaryGateAsync(db);
         await using var conn = await db.DataSource.OpenConnectionAsync();
         await UpdateCoreAsync(db, conn, d, values);
     }
@@ -89,8 +87,7 @@ public static partial class OrmExec
 
     public static async Task<int> DeleteAsync(OrmContext db, EntityDescriptor d, object? key)
     {
-        ArgumentNullException.ThrowIfNull(db);
-        await using var writer = await db.Provider.EnterWriteAsync(db.DataSource);
+        await using var writer = await PrimaryGateAsync(db);
         await using var conn = await db.DataSource.OpenConnectionAsync();
         return await DeleteCoreAsync(db, conn, d, key);
     }
@@ -187,10 +184,18 @@ public static partial class OrmExec
         await cmd.RunNonQueryAsync(StatementKind.Write);
     }
 
+    private static ValueTask<IAsyncDisposable?> PrimaryGateAsync(OrmContext db)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        db.RequirePrimary("a write");
+        return db.Provider.EnterWriteAsync(db.DataSource);
+    }
+
     private static async ValueTask<IAsyncDisposable?> GateAsync(OrmContext db, DbConnection conn)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(conn);
+        db.RequirePrimary("a write");
         return UnitOfWork.IsOpenOn(conn) ? null : await db.Provider.EnterWriteAsync(db.DataSource);
     }
 

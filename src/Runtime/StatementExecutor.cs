@@ -19,6 +19,14 @@ namespace Neemle.OrmLite;
             _state = state;
         }
 
+        // Set for a query of a ForReads() context: every write is refused before a connection opens.
+        internal bool ReadsOnly { get; init; }
+
+        private void Writable()
+        {
+            if (ReadsOnly) throw OrmContext.ReplicaRefusal("a write");
+        }
+
         internal DbConnection? GraphConnection => _conn;
         internal DbTransaction? GraphTransaction => _tx;
 
@@ -50,6 +58,7 @@ namespace Neemle.OrmLite;
 
         internal async Task<int> NonQueryAsync(Statement statement)
         {
+            Writable();
             await using var writer = await WriterAsync(statement);
             await using var cmd = Cmd(statement);
             Bind(cmd, statement);
@@ -58,6 +67,7 @@ namespace Neemle.OrmLite;
 
         internal async Task<List<object?[]>> ReturningAsync(Statement statement, int width)
         {
+            Writable();
             await using var writer = await WriterAsync(statement);
             await using var cmd = Cmd(statement);
             Bind(cmd, statement);
@@ -75,6 +85,7 @@ namespace Neemle.OrmLite;
 
         internal async Task<List<object?[]>> UpsertAsync(Statement statement, int width, bool refuses)
         {
+            Writable();
             await using var writer = await WriterAsync(statement);
             await using var cmd = Cmd(statement);
             Bind(cmd, statement);
@@ -89,8 +100,11 @@ namespace Neemle.OrmLite;
             return rows;
         }
 
-        internal Task<int> InsertManyAsync(IReadOnlyList<Statement> statements) =>
-            InsertManyChunks.RunAsync(_state.Provider, _ds, _conn, _tx, statements);
+        internal Task<int> InsertManyAsync(IReadOnlyList<Statement> statements)
+        {
+            Writable();
+            return InsertManyChunks.RunAsync(_state.Provider, _ds, _conn, _tx, statements);
+        }
 
         private async ValueTask<WriterLease> WriterAsync(Statement statement) =>
             new(statement.Kind == StatementKind.Write && _tx is null

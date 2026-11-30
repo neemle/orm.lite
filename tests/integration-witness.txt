@@ -52,6 +52,12 @@ Neemle.OrmLite.Tests.Integration.Maintenance.SqliteGateTests	the writer gate, ca
 Neemle.OrmLite.Tests.Integration.Maintenance.PostgresMaintenanceTests	server only, skipped by the PostgresFact attribute
 Neemle.OrmLite.Tests.Integration.Maintenance.SqliteContractTests	validation, results and diagnostics on a real SQLite file
 Neemle.OrmLite.Tests.Integration.Maintenance.CheckpointCallerBlockingTests	section 803 FULL round 1 P2 reviewer test, admitted: a busy checkpoint returns its task before waiting (ORML-137)
+Neemle.OrmLite.Tests.Integration.PostgresIsolationTests	server only: the server runs the chosen level (ORML-129)
+Neemle.OrmLite.Tests.Integration.SqliteIsolationTests	a Serializable unit on a SQLite file (ORML-129)
+Neemle.OrmLite.Tests.Integration.PostgresReplicaReadTests	server only: reads reach the replica database (ORML-131)
+Neemle.OrmLite.Tests.Integration.PostgresReplicaEntityWriteTests	server only: ForReads() refuses the generated-entity writes, the advisory session lock and maintenance with no connection opened (ORML-131)
+Neemle.OrmLite.Tests.Integration.SqliteReplicaReadTests	SQLite refuses a replica (ORML-131)
+Neemle.OrmLite.Tests.Integration.SqliteWalInitTests	the first TRUNCATE checkpoint of a new WAL file is not busy (ORML-154)
 Neemle.OrmLite.Tests.Integration.SqliteStarQualifierTests	a Star qualifier names its table on real SQLite (ORML-181)
 Neemle.OrmLite.Tests.Integration.PostgresStarQualifierTests	a mixed-case Star qualifier reads its table on real PostgreSQL (ORML-181)
 Neemle.OrmLite.Tests.Integration.SqliteWhereInQualificationTests	a joined view filtered by WhereIn is created and read on real SQLite (ORML-179)

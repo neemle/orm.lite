@@ -61,6 +61,7 @@ if (args.FirstOrDefault() == "query-sql") return await RowLockWaitDemo.RunChapte
 if (args.FirstOrDefault() == "pool") return await PoolDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "url") return await UrlDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "maintenance") return await MaintenanceDemo.RunAsync(args.Skip(1).ToArray());
+if (args.FirstOrDefault() == "connections") return await ConnectionDemo.RunAsync(args.Skip(1).ToArray());
 
 // The settings: provider and credentials come from appsettings.json (next to the program) and OrmLite__* environment
 // variables, never from code.
@@ -115,6 +116,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var hierarchy = await HierarchyChapter.RunAsync(db);
     var rowLockWait = await RowLockWaitDemo.RunAsync(db);
     var mapping = await MappingChapter.RunAsync(db);
+    var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var reported = report.Print(top: 3);
 
     // "demo ok" requires every value read back to be what was written, and every chapter to have passed.
@@ -130,6 +132,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && hierarchy
         && rowLockWait
         && mapping
+        && isolation
         && reported;
 }
 

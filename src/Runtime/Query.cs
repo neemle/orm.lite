@@ -52,7 +52,7 @@ namespace Neemle.OrmLite;
             _state = new RenderState(db.Provider, _table, _col, _params);
             // A query over a named read reads no table of that name; Over names it instead.
             if (cte is null) _state.Footprint.Read(_table);
-            _exec = new StatementExecutor(db.DataSource, _state);
+            _exec = new StatementExecutor(db.DataSource, _state) { ReadsOnly = db.ReadsOnly };
             _select = new SelectClauses(_table, _state.Footprint);
             _translator = new PredicateTranslator(_state);
             _setClauses = new SetClauses(_state.Quote, column => RowResolver.RefuseGeneratedKey<T>([column], "column"));
@@ -254,6 +254,7 @@ namespace Neemle.OrmLite;
         [RequiresCapability(Capability.RowLock)]
         public Query<T> ForUpdate()
         {
+            _db.RequirePrimary(nameof(ForUpdate));
             RefuseCteLock();
             _locks.ForUpdate(LockWait.Wait);
             return this;
@@ -264,6 +265,7 @@ namespace Neemle.OrmLite;
         [RequiresCapability(Capability.RowLockWait)]
         public Query<T> ForUpdate(LockWait wait)
         {
+            _db.RequirePrimary(nameof(ForUpdate));
             RefuseCteLock();
             _locks.ForUpdate(wait);
             return this;
@@ -273,6 +275,7 @@ namespace Neemle.OrmLite;
         [RequiresCapability(Capability.KeyPreservingRowLock)]
         public Query<T> ForNoKeyUpdate()
         {
+            _db.RequirePrimary(nameof(ForNoKeyUpdate));
             RefuseCteLock();
             _locks.ForNoKeyUpdate(LockWait.Wait);
             return this;
@@ -283,6 +286,7 @@ namespace Neemle.OrmLite;
         [RequiresCapability(Capability.RowLockWait)]
         public Query<T> ForNoKeyUpdate(LockWait wait)
         {
+            _db.RequirePrimary(nameof(ForNoKeyUpdate));
             RefuseCteLock();
             _locks.ForNoKeyUpdate(wait);
             return this;
