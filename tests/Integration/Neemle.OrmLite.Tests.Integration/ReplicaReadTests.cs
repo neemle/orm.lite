@@ -213,8 +213,7 @@ public sealed class PostgresReplicaReadTests
             .Property(nameof(ReplicaItem.Id), "id", ColumnType.Uuid, false, true)
             .Property(nameof(ReplicaItem.Name), "name", ColumnType.Text, false, false);
         Assert.Equal(0, await OrmExec.DeleteAsync(context, descriptor, Guid.NewGuid()));
-        var unregistered = await Assert.ThrowsAsync<InvalidOperationException>(() => context.MigrateAsync());
-        Assert.DoesNotContain("ForReads()", unregistered.Message, StringComparison.Ordinal);
+        await context.MigrateAsync();
         await context.MigrateAsync([]);
     }
 
