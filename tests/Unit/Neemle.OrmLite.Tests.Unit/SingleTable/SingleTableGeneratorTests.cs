@@ -362,4 +362,71 @@ public sealed class SingleTableGeneratorTests
         reader.Read();
         return reader;
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_refused_variant_pair_keeps_unrelated_foreign_keys(bool variantOwnsPair)
+    {
+        const string variantOwner = """
+            public Guid? DetailId { get; set; }
+
+            [OneToOne(nameof(DetailId), nameof(global::Fixture.Detail.Revision))]
+            [ForeignKey("fk_refused_pair", ReferentialAction.Restrict)]
+            [OneToOneUnique("uq_refused_pair")]
+            public Detail? Detail { get; set; }
+            """;
+        const string detailOwner = """
+            public Guid? RevisionId { get; set; }
+
+            [OneToOne(nameof(RevisionId), nameof(global::Fixture.Revision.Detail))]
+            [ForeignKey("fk_refused_pair", ReferentialAction.Restrict)]
+            [OneToOneUnique("uq_refused_pair")]
+            public Revision? Revision { get; set; }
+            """;
+        var variantRelationship = variantOwnsPair ? variantOwner
+            : "[InverseOneToOne(nameof(global::Fixture.Detail.Revision))] public Detail? Detail { get; set; }";
+        var detailRelationship = variantOwnsPair
+            ? "[InverseOneToOne(nameof(global::Fixture.Revision.Detail))] public Revision? Revision { get; set; }"
+            : detailOwner;
+        var run = MappingGenerator.Run($$"""
+            using Neemle.OrmLite.Nodes;
+
+            [SingleTable("editions", "edition_kind")]
+            public abstract class Edition { [Key] public Guid Id { get; set; } }
+
+            [Variant("revision")]
+            public sealed class Revision : Edition
+            {
+                {{variantRelationship}}
+            }
+
+            [Table("categories")]
+            public class Category { [Key] public Guid Id { get; set; } }
+
+            [Table("details")]
+            public class Detail
+            {
+                [Key] public Guid Id { get; set; }
+                public Guid? CategoryId { get; set; }
+
+                [Reference(nameof(CategoryId))]
+                [ForeignKey("fk_detail_category", ReferentialAction.SetNull)]
+                public Category? Category { get; set; }
+
+                {{detailRelationship}}
+            }
+            """);
+
+        var error = Assert.Single(run.Diagnostics);
+        Assert.Equal("ORMLITE055", error.Id);
+        Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, error.Severity);
+        Assert.Contains("'Revision' is part of a single-table family", error.GetMessage());
+        Assert.Equal("Revision", error.Location.SourceTree!.GetText().ToString(error.Location.SourceSpan));
+        Assert.Contains("fk_detail_category", run.Generated);
+        Assert.DoesNotContain("fk_refused_pair", run.Generated);
+        Assert.DoesNotContain("uq_refused_pair", run.Generated);
+        Assert.DoesNotContain(run.Output.GetDiagnostics(),
+            diagnostic => diagnostic.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
+    }
 }
