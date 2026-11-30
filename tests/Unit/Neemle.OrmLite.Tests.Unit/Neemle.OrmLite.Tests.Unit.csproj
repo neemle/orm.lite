@@ -3,7 +3,8 @@
   <!-- The Unit tier: tests that run on doubles only. No database, no server, no driver connection: a test that needs a
        real SQLite or PostgreSQL belongs to tests/Integration/Neemle.OrmLite.Tests.Integration. A test lives in exactly
        one tier, and each tier's coverage is measured on its own. The project reaches the library through its public
-       API only (no InternalsVisibleTo). The folder carries the full name, so the assembly name is set here. -->
+       API, and the one internal type its coverage needs (the SQLite schema type table) through the InternalsVisibleTo
+       grant in src/Sqlite/Sqlite.csproj. The folder carries the full name, so the assembly name is set here. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
