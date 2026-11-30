@@ -501,6 +501,68 @@ public sealed class SingleTableRefusalBuildTests
         Assert.StartsWith("'Statement'", errors[1].Message, StringComparison.Ordinal);
     }
 
+    [SkippableFact]
+    public void Inherited_root_constraints_and_a_redeclared_container_report_the_declaring_classes()
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+        var result = ConsumerBuild.Build("""
+            using Neemle.OrmLite.Nodes;
+
+            [Table("hubs")]
+            public class Hub { [Key] public Guid Id { get; set; } }
+
+            public class Address { public string City { get; set; } = ""; }
+
+            [SingleTable("deliveries", "kind")]
+            public abstract class /*@*/Delivery
+            {
+                [Key] public Guid Id { get; set; }
+                public Guid? HubId { get; set; }
+
+                [Reference(nameof(HubId))]
+                [ForeignKey("fk_deliveries_hub", ReferentialAction.Restrict)]
+                public Hub? Hub { get; set; }
+
+                [Embedded("origin")]
+                public virtual Address Origin { get; set; } = new();
+            }
+
+            [Variant("express")]
+            public sealed class /*@*/ExpressDelivery : Delivery
+            {
+                public override Address Origin { get; set; } = new();
+            }
+
+            [Table("ledger_entries")]
+            public class LedgerEntry
+            {
+                [Key] public Guid Id { get; set; }
+                public Guid? StatementId { get; set; }
+
+                [OneToOne(nameof(StatementId), nameof(global::Consumer.Statement.Entry))]
+                [ForeignKey("fk_ledger_entries_statement", ReferentialAction.Restrict)]
+                [OneToOneUnique("uq_ledger_entries_statement")]
+                public Statement? Statement { get; set; }
+            }
+
+            [SingleTable("statements", "kind")]
+            public abstract class /*@*/Statement
+            {
+                [Key] public Guid Id { get; set; }
+
+                [InverseOneToOne(nameof(LedgerEntry.Statement))]
+                public LedgerEntry? Entry { get; set; }
+            }
+
+            [Variant("annual")]
+            public sealed class AnnualStatement : Statement { }
+            """);
+        result.AssertRefused(Unsupported,
+            "'Delivery' is part of a single-table family and declares [SoftDelete], a [ForeignKey] or a one-to-one",
+            "'ExpressDelivery' is part of a single-table family and declares 'Origin' again",
+            "'Statement' is part of a single-table family and declares [SoftDelete], a [ForeignKey] or a one-to-one");
+    }
+
     public static TheoryData<string> Cases => [.. Rows.Keys];
 
     [SkippableTheory]

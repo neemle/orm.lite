@@ -429,4 +429,43 @@ public sealed class SingleTableGeneratorTests
         Assert.DoesNotContain(run.Output.GetDiagnostics(),
             diagnostic => diagnostic.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
     }
+
+    [Fact]
+    public void A_refused_embedded_override_keeps_the_unrelated_unsupported_member_error()
+    {
+        var run = MappingGenerator.Run("""
+            public sealed class Stop { public string City { get; set; } = ""; }
+            public sealed class CustomValue { public int Number { get; set; } }
+
+            [SingleTable("trips", "kind")]
+            public abstract class Trip
+            {
+                [Key] public Guid Id { get; set; }
+                [Embedded("origin")] public virtual Stop Origin { get; set; } = new();
+            }
+
+            [Variant("local")]
+            public sealed class LocalTrip : Trip
+            {
+                public override Stop Origin { get; set; } = new();
+                public CustomValue Extra { get; set; } = new();
+            }
+            """);
+
+        Assert.Collection(run.Diagnostics.OrderBy(d => d.Location.SourceSpan.Start),
+            error =>
+            {
+                Assert.Equal("ORMLITE055", error.Id);
+                Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, error.Severity);
+                Assert.Contains("declares 'Origin' again", error.GetMessage(), StringComparison.Ordinal);
+                Assert.Equal("LocalTrip", error.Location.SourceTree!.GetText().ToString(error.Location.SourceSpan));
+            },
+            error =>
+            {
+                Assert.Equal("ORMLITE001", error.Id);
+                Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, error.Severity);
+                Assert.Contains("'LocalTrip.Extra'", error.GetMessage(), StringComparison.Ordinal);
+                Assert.Equal("Extra", error.Location.SourceTree!.GetText().ToString(error.Location.SourceSpan));
+            });
+    }
 }
