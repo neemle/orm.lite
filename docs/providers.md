@@ -34,6 +34,8 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `NullSafeEquality` | equality that treats two nulls as equal | Native | Native |
 | `ArrayParameter` | a list bound as one parameter (`Contains`, `IN`) | Native | Emulated |
 | `RowLock`, `KeyPreservingRowLock` | row locks inside a unit of work | Native | Emulated |
+| `RowLockWait` | `ForUpdate(LockWait.NoWait)` and `ForUpdate(LockWait.SkipLocked)` (`NOWAIT`, `SKIP LOCKED`) | Native | None, refused by name |
+| `CommonTableExpression` | `AsCte`, `db.Query(cte)`, `WhereIn(column, cte)` and the hierarchy reads (`AncestorsAsync`, `DescendantsAsync`) | Native | Native |
 | `NamedLock` | named exclusive and shared locks | Native | Emulated |
 | `IntervalArithmetic` | adding an interval to a time | Native | Emulated |
 | `AlterConstraint` | add, drop or convert a foreign key | Native | Emulated |

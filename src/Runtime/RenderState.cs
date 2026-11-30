@@ -26,6 +26,9 @@ namespace Neemle.OrmLite;
 
         internal List<object?> Params { get; }
 
+        // The tables the statement reads and the common table expressions it names (TableFootprint).
+        internal TableFootprint Footprint { get; } = new();
+
         // Redact and RedactWhen: the column (by its SQL name) to what the query returns in its place.
         internal Dictionary<string, Node> Redactions { get; } = new();
 
@@ -35,16 +38,23 @@ namespace Neemle.OrmLite;
 
         internal Dictionary<ParameterExpression, (Node? Owner, Func<string, string> Col)> Scope { get; } = new();
 
-        internal string NextAlias() => "s" + _aliasCount++;
+        // An alias spelled like the table the query reads would capture the outer qualifier of a correlated filter
+        // ("s0"."id" read as the alias): a common table expression may be named s0. Such an alias is skipped.
+        internal string NextAlias()
+        {
+            var alias = "s" + _aliasCount++;
+            return string.Equals(alias, Table, StringComparison.OrdinalIgnoreCase) ? NextAlias() : alias;
+        }
 
         internal int AliasMark => _aliasCount;
 
         // Runs a translation that has pushed `parameters` into Scope. They leave the scope however it ends, and when
-        // it throws the parameters it bound and the aliases it took (back to `aliasMark`) are given back, so the same
-        // query renders and executes as if the failed call had not been made.
+        // it throws the parameters it bound, the aliases it took (back to `aliasMark`) and the tables it read are given
+        // back, so the same query renders, executes and is named as if the failed call had not been made.
         internal T Scoped<T>(IReadOnlyList<ParameterExpression> parameters, int aliasMark, Func<T> translate)
         {
             var bound = Params.Count;
+            var footprint = Footprint.Copy();
             try
             {
                 return translate();
@@ -53,6 +63,7 @@ namespace Neemle.OrmLite;
             {
                 _aliasCount = aliasMark;
                 Params.RemoveRange(bound, Params.Count - bound);
+                Footprint.Restore(footprint);
                 throw;
             }
             finally

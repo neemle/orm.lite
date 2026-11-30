@@ -362,6 +362,7 @@ namespace Neemle.OrmLite;
         {
             var live = _state.LiveTermOf(other, alias, OrmMeta.Get(other).Col);
             var kind = SingleTable.Filter(OrmMeta.ReadDescriptor(other), new AliasRef(alias));
+            _state.Footprint.Read(table);
             return new Select(
                 columns,
                 new TableRef(table, alias),

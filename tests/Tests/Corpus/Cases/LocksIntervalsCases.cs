@@ -16,7 +16,7 @@ internal static class LocksIntervalsCases
         run.Select<CorpusNote>(G, "lock-for-update-with-order-limit-offset", q => q.Where(n => n.Rank > 1).OrderBy(n => n.Title).Take(2).Skip(1).ForUpdate());
         run.Select<CorpusNote>(G, "lock-for-no-key-update-with-order-limit", q => q.OrderByDescending(n => n.Rank).Take(1).ForNoKeyUpdate());
         run.Select<CorpusNote>(G, "lock-no-key-after-update-is-no-key", q => q.ForUpdate().ForNoKeyUpdate());
-        run.Select<CorpusNote>(G, "lock-update-after-no-key-keeps-key-preserving", q => q.ForNoKeyUpdate().ForUpdate());
+        run.Select<CorpusNote>(G, "lock-update-after-no-key-is-update", q => q.ForNoKeyUpdate().ForUpdate());
         run.Select<CorpusTask>(G, "lock-for-update-soft", q => q.Where(t => t.Rank > 1).ForUpdate());
 
         run.Update<CorpusNote>(G, "interval-now-plus-minutes", q => q.SetNowPlusMinutes(n => n.ExpiresAt, 30).Where(n => n.Id == a));

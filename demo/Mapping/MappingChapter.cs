@@ -1,5 +1,5 @@
 // What this file shows
-//   Chapter 17f: three mapping shapes, each through the ordinary generated repository (MappingModels.cs holds the models).
+//   Chapter 17h: three mapping shapes, each through the ordinary generated repository (MappingModels.cs holds the models).
 //   - Embedded value objects: an Order's shipping and billing Address live in the order's own row; a lambda filters on a
 //     leaf (o => o.Shipping.City == ...), and a cleared Billing reads back as null.
 //   - Single-table inheritance: mail and push alerts share demo_alerts; the root query returns both concrete types, a
@@ -39,7 +39,7 @@ internal static class MappingChapter
         var ok = shipped.Count == 1 && shipped[0].Billing?.Street == "Bank 2"
             && read?.Shipping.Street == "Main 1" && read.Billing is null;
         await OrderOrm.DeleteAsync(db, order.Id);
-        Console.WriteLine($"17f. embedded: filtered on a leaf {shipped.Count == 1}, cleared billing reads null {read?.Billing is null}");
+        Console.WriteLine($"17h. embedded: filtered on a leaf {shipped.Count == 1}, cleared billing reads null {read?.Billing is null}");
         return ok;
     }
 

@@ -11,6 +11,7 @@ namespace Neemle.OrmLite;
         private readonly List<Node> _orders = new List<Node>();
         private bool _rowLock;
         private bool _rowLockKeyPreserving;
+        private LockWait _lockWait;
 
         internal SelectClauses(string table)
         {
@@ -39,12 +40,21 @@ namespace Neemle.OrmLite;
 
         internal void AddOrder(Node term) => _orders.Add(term);
 
-        internal void LockRows() => _rowLock = true;
+        internal CommonTableClauses Tables { get; } = new();
 
-        internal void LockRowsKeyPreserving()
+        // ORML-233: the last lock call decides; it replaces the strength and the wait policy of any earlier one.
+        internal void LockRows(LockWait wait = LockWait.Wait)
+        {
+            _rowLock = true;
+            _rowLockKeyPreserving = false;
+            _lockWait = wait;
+        }
+
+        internal void LockRowsKeyPreserving(LockWait wait = LockWait.Wait)
         {
             _rowLock = true;
             _rowLockKeyPreserving = true;
+            _lockWait = wait;
         }
 
         internal QueryClauses Present =>
@@ -74,6 +84,8 @@ namespace Neemle.OrmLite;
                 limit is int rows ? new Nodes.Limit(rows) : null,
                 Offset is int offset ? new Nodes.Offset(offset) : null,
                 lockRows && _rowLock
-                    ? new RowLock(_rowLockKeyPreserving ? RowLockStrength.KeyPreserving : RowLockStrength.Update)
-                    : null);
+                    ? new RowLock(_rowLockKeyPreserving ? RowLockStrength.KeyPreserving : RowLockStrength.Update,
+                        _lockWait)
+                    : null,
+                With: Tables.With);
     }

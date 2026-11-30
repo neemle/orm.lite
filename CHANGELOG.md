@@ -5,6 +5,28 @@ are listed here. The three packages always carry one version.
 
 ## Unreleased
 
+### Added
+
+- Common table expressions: `Query.AsCte(name)`, `db.Query(cte)` and `WhereIn(column, cte[, selected])` render one
+  `WITH name AS (...) SELECT` with distinct parameter slots for the definition and the reader (ORML-115). New nodes
+  `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (a visitor that implements the interface directly adds three
+  methods; `StandardSerializer` writes them), and `Select.With`. Capability `CommonTableExpression`. A name equal to a
+  table the statement reads anywhere (a view `Join` included), two named reads whose names differ only by case,
+  `orm_hierarchy` and a name longer than the provider keeps are refused while the query is composed; a write is refused
+  when any part of it reads a named read.
+- Tree reads: `Query.AncestorsAsync` and `DescendantsAsync` over a nullable parent column, one `WITH RECURSIVE`
+  statement each, ordered by depth then key, bounded by `maxDepth` (default 1000; deeper, or a cycle, is refused)
+  (ORML-124). A tree read over a query that reads a table named `orm_hierarchy` is refused.
+- Row-lock wait policies: `ForUpdate(LockWait.NoWait | LockWait.SkipLocked)` and the same on `ForNoKeyUpdate` render
+  `NOWAIT` and `SKIP LOCKED`; capability `RowLockWait`, Native on PostgreSQL and None on SQLite, where the call is
+  refused before anything runs (ORML-130).
+
+### Changed
+
+- Of several lock calls on one query the last one decides, strength and wait together: `ForNoKeyUpdate().ForUpdate()`
+  is now `FOR UPDATE` (it was `FOR NO KEY UPDATE`, the key-preserving lock kept over a later plain one), and
+  `ForNoKeyUpdate(LockWait.SkipLocked).ForUpdate(LockWait.NoWait)` is `FOR UPDATE NOWAIT` (ORML-233).
+
 ### Entity mapping
 
 - `[Embedded(prefix)]` flattens a plain class into its entity's table as `prefix_leaf` columns. On a nullable property
@@ -115,6 +137,9 @@ are listed here. The three packages always carry one version.
 
 ### Tests
 
+- Common table expressions, tree reads and row-lock wait policies are tested in the Unit tier (SQL goldens on
+  doubles) and in the Integration tier (real SQLite and the PostgreSQL of `tests/compose.yaml`), each class on its
+  tier's witness list.
 - The goldens of generated C# (the generator golden and the `*.g.cs` entries of the corpus) are now compared as code:
   both sides are parsed with Roslyn and read as one run of tokens and trivia, which must match unit for unit: every
   token by kind and text, every directive and every inactive `#if` branch as its own tokens, every comment by its

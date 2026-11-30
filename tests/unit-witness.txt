@@ -33,6 +33,11 @@ Neemle.OrmLite.Tests.Unit.Mapping.ConstructorBindingTests	the generated new T() 
 Neemle.OrmLite.Tests.Unit.SingleTable.IdenticalAttributedOverrideReviewTests	§803 reviewer test: an override that repeats its root's mapping exactly is allowed (ORML-123 new fresh FULL R2-1, ORML-268)
 Neemle.OrmLite.Tests.Unit.SingleTable.RecordFamilyReviewTests	§803 reviewer test: a family of record classes receives its repositories (ORML-123 new fresh FULL R2-2, ORML-269)
 Neemle.OrmLite.Tests.Unit.ExternalMapping.FileLocalMarkerReviewTests	§803 reviewer test: a file-local marker is ORMLITE053 (ORML-125 new fresh FULL R2-3, ORML-270)
+Neemle.OrmLite.Tests.Unit.CteRenderingTests	common table expressions render as one WITH statement with distinct parameter slots (ORML-115)
+Neemle.OrmLite.Tests.Unit.HierarchyRenderingTests	ancestors and descendants render as one WITH RECURSIVE statement and refuse past the depth bound (ORML-124)
+Neemle.OrmLite.Tests.Unit.LockWaitRenderingTests	NOWAIT and SKIP LOCKED render on PostgreSQL and are refused on SQLite (ORML-130)
+Neemle.OrmLite.Tests.Unit.LockStrengthRound2Tests	section 803 FULL pass 2 round 2 R2-L1 reviewer test, admitted: the last lock call replaces the earlier strength and wait (ORML-233)
+Neemle.OrmLite.Tests.Unit.LockPrecedenceTests	the last lock call decides strength and wait policy (ORML-233)
 Neemle.OrmLite.Tests.Unit.TierGuardTests	the Unit tier references no database driver
 Neemle.OrmLite.Tests.Unit.WriteModel.CompositeKeyGeneratorTests	ORML-119 generated composite-key members and refusals
 Neemle.OrmLite.Tests.Unit.Runtime.EntityWriteTests	ORML-119/120/121 entity writes against the ADO.NET double

@@ -18,4 +18,6 @@ ExactDecimal=Native
 IndexNullsOrdering=Native
 IndexCollation=Native
 IndexExpression=Native
+CommonTableExpression=Native
+RowLockWait=Native
 MaxIdentifierBytes=63
