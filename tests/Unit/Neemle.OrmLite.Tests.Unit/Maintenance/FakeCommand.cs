@@ -68,6 +68,25 @@ internal sealed class FakeCommand(FakeConnection connection, FakeSource source) 
         return Task.FromResult<DbDataReader>(Reader);
     }
 
+    public override Task<int> ExecuteNonQueryAsync(CancellationToken cancellationToken)
+    {
+        RecordOrdinaryExecution(cancellationToken);
+        return Task.FromResult(3);
+    }
+
+    public override Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken)
+    {
+        RecordOrdinaryExecution(cancellationToken);
+        return Task.FromResult<object?>(17L);
+    }
+
+    private void RecordOrdinaryExecution(CancellationToken cancellationToken)
+    {
+        source.Journal.Add("execute:" + CommandText);
+        ExecuteToken = cancellationToken;
+        if (source.ExecuteFailure is not null) throw source.ExecuteFailure;
+    }
+
     protected override void Dispose(bool disposing)
     {
         if (disposing) IsDisposed = true;

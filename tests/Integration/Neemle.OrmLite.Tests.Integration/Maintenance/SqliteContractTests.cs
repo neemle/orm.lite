@@ -80,6 +80,47 @@ public sealed class SqliteContractTests
         Assert.Empty(db.Sink.Maintenance);
     }
 
+    [Fact(DisplayName = "ordinary gated scalar and reader commands return SQLite data without a maintenance tag")]
+    public async Task Ordinary_reads_are_not_maintenance()
+    {
+        const string countSql = "SELECT COUNT(*) FROM checkpoint_ordinary_reads";
+        const string rowsSql = "SELECT id FROM checkpoint_ordinary_reads ORDER BY id";
+        await using var db = await SqliteDatabase.WalAsync();
+        await db.ExecAsync("CREATE TABLE checkpoint_ordinary_reads (id INTEGER PRIMARY KEY)");
+        await db.ExecAsync("INSERT INTO checkpoint_ordinary_reads VALUES (4), (7)");
+        var seen = new System.Collections.Concurrent.ConcurrentQueue<Activity>();
+        using var listener = Listen(seen);
+
+        await using var count = db.Context.DataSource.CreateCommand(countSql);
+        Assert.Equal(2L, await count.ExecuteScalarAsync());
+        await using var rows = db.Context.DataSource.CreateCommand(rowsSql);
+        await using var reader = await rows.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal(4L, reader.GetInt64(0));
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal(7L, reader.GetInt64(0));
+        Assert.False(await reader.ReadAsync());
+
+        foreach (var sql in new[] { countSql, rowsSql })
+        {
+            var activity = Assert.Single(seen, item => Equals(item.GetTagItem("db.statement"), sql));
+            Assert.Null(activity.GetTagItem("orm.operation"));
+        }
+    }
+
+    private static ActivityListener Listen(System.Collections.Concurrent.ConcurrentQueue<Activity> seen)
+    {
+        var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == "Neemle.OrmLite",
+            Sample = static (ref ActivityCreationOptions<ActivityContext> _) =>
+                ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity => seen.Enqueue(activity),
+        };
+        ActivitySource.AddActivityListener(listener);
+        return listener;
+    }
+
     private sealed class RawSource(string connectionString) : DbDataSource
     {
         public override string ConnectionString => connectionString;

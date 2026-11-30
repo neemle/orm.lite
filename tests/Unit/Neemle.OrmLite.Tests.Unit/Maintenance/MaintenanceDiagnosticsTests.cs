@@ -70,4 +70,40 @@ public sealed class MaintenanceDiagnosticsTests
         Assert.Equal(["gate", "open:plain", "execute:checkpoint", "read", "close", "dispose-connection",
             "gate-release"], journal.Entries);
     }
+
+    [Fact(DisplayName = "ordinary gated commands forward results, cancellation and untagged diagnostics")]
+    public async Task Ordinary_command_forwarding()
+    {
+        var rig = Rig.Of();
+        await using var context = rig.Context;
+        using var cancellation = new CancellationTokenSource();
+        var token = cancellation.Token;
+        using var lane = DbLane.Enter(DbLaneKind.Request);
+        await using var write = context.DataSource.CreateCommand("ordinary write");
+        await using var scalar = context.DataSource.CreateCommand("ordinary scalar");
+        await using var read = context.DataSource.CreateCommand("ordinary reader");
+
+        Assert.Equal(3, await write.ExecuteNonQueryAsync(token));
+        Assert.Equal(17L, await scalar.ExecuteScalarAsync(token));
+        await using (var reader = await read.ExecuteReaderAsync(token))
+        {
+            var inner = Assert.Single(rig.Request.Commands, command => command.CommandText == "ordinary reader");
+            Assert.Same(inner.Reader, reader);
+            Assert.False(await reader.ReadAsync(token));
+        }
+
+        Assert.All(rig.Request.Commands, command => Assert.Equal(token, command.ExecuteToken));
+        Assert.Collection(rig.Sink.Statements,
+            statement => AssertOrdinaryEvent(statement, "ordinary write", 3),
+            statement => AssertOrdinaryEvent(statement, "ordinary scalar", null),
+            statement => AssertOrdinaryEvent(statement, "ordinary reader", null));
+    }
+
+    private static void AssertOrdinaryEvent(StatementEvent statement, string text, int? affected)
+    {
+        Assert.Equal(text, statement.Text);
+        Assert.Equal(affected, statement.RowsAffected);
+        Assert.Null(statement.Operation);
+        Assert.Null(statement.Error);
+    }
 }
