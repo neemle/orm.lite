@@ -32,7 +32,8 @@ internal sealed class Scratch : IAsyncDisposable
         {
             SqliteProviderFactory.Register();
             scratch._directory = Directory.CreateTempSubdirectory("ormlite-it-").FullName;
-            scratch.Db = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = scratch.SqlitePath, Pooling = false });
+            scratch.Db = await OrmLite.OpenAsync(
+                new OrmLiteOptions { Provider = "sqlite", Path = scratch.SqlitePath, Pooling = false });
             return scratch;
         }
         scratch._server = Environment.GetEnvironmentVariable(Variable);
@@ -42,7 +43,8 @@ internal sealed class Scratch : IAsyncDisposable
         await scratch.AdminAsync("CREATE DATABASE \"" + scratch._database + "\"");
         scratch.PostgresConnection = new NpgsqlConnectionStringBuilder(scratch._server)
             { Database = scratch._database, Pooling = false }.ConnectionString;
-        scratch.Db = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "postgres", ConnectionString = scratch.PostgresConnection });
+        scratch.Db = await OrmLite.OpenAsync(
+            new OrmLiteOptions { Provider = "postgres", ConnectionString = scratch.PostgresConnection });
         return scratch;
     }
 

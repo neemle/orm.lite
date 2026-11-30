@@ -23,7 +23,8 @@ internal static class GeneratorRun
             "UnitGeneratorFixture",
             [CSharpSyntaxTree.ParseText("using System; using Neemle.OrmLite; namespace Fixture;\n" + source)],
             References.Value,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
+                nullableContextOptions: NullableContextOptions.Enable));
         var driver = CSharpGeneratorDriver.Create([new OrmGenerator().AsSourceGenerator()], null, null, new Options())
             .RunGenerators(compilation);
         return string.Join("\n", driver.GetRunResult().GeneratedTrees.Select(t => t.ToString()));

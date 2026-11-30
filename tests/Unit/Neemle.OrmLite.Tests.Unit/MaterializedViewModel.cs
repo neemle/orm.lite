@@ -2,27 +2,6 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite.Tests.Unit;
 
-public sealed class UnitSource
-{
-    public string Id { get; set; } = "";
-
-    public string Label { get; set; } = "";
-}
-
-public sealed class UnitSnapshot
-{
-    public string Id { get; set; } = "";
-
-    public string Label { get; set; } = "";
-}
-
-public sealed class UnitPlainSnapshot
-{
-    public string Id { get; set; } = "";
-
-    public string Label { get; set; } = "";
-}
-
 // Registers the three descriptors once: a table, a materialized view and an ordinary view, written by hand the way the
 // generator writes them.
 internal static class MaterializedViewModel

@@ -6,7 +6,8 @@
 //   that nothing was created.
 //
 // Library features exercised here
-//   [View(name, Materialized = true)] (MaterializedViewModel.cs), MigrationBuilder.From<T>().Where(...).AsView<TView>(...)
+//   [View(name, Materialized = true)] (TopScore.cs),
+//   MigrationBuilder.From<T>().Where(...).AsView<TView>(...)
 //   and CreateView (the migration emits CREATE MATERIALIZED VIEW), db.RefreshMaterializedViewAsync<TView>() (REFRESH
 //   MATERIALIZED VIEW), and the generated TopScoreOrm.Query for reads.
 
@@ -25,7 +26,8 @@ internal static class MaterializedViewDemo
         try
         {
             scratch = await GraphDemoDatabase.OpenAsync(provider);
-            Console.WriteLine("materialized-views provider=" + scratch.Context.Provider.Id + " runtime=" + Environment.Version);
+            Console.WriteLine(
+                "materialized-views provider=" + scratch.Context.Provider.Id + " runtime=" + Environment.Version);
             ok = await CaseAsync(scratch.Context);
         }
         catch (Exception error) { Console.Error.WriteLine("materialized-views failed: " + error); }
@@ -45,7 +47,10 @@ internal static class MaterializedViewDemo
         // The definition, written with the typed query layer: no SQL text.
         var builder = new MigrationBuilder(db.Provider);
         var top = builder.From<Score>().Where(s => s.Points >= 5)
-            .AsView<TopScore>(c => c.Column(v => v.Id, s => s.Id).Column(v => v.Player, s => s.Player).Column(v => v.Points, s => s.Points));
+            .AsView<TopScore>(c => c
+                .Column(v => v.Id, s => s.Id)
+                .Column(v => v.Player, s => s.Player)
+                .Column(v => v.Points, s => s.Points));
         try
         {
             await MigrationRunner.ApplyAsync(db.DataSource, db.Provider, builder.CreateView(top).Nodes);
@@ -82,5 +87,6 @@ internal static class MaterializedViewDemo
     }
 
     private static async Task<string> PlayersAsync(OrmContext db) =>
-        string.Join(",", (await TopScoreOrm.Query(db).ToListAsync()).Select(r => r.Player).Order(StringComparer.Ordinal));
+        string.Join(",", (await TopScoreOrm.Query(db).ToListAsync())
+            .Select(r => r.Player).Order(StringComparer.Ordinal));
 }

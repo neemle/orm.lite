@@ -35,7 +35,8 @@ public sealed class MaterializedViewTests
     [Fact(DisplayName = "re-registering a type as an ordinary view clears its materialized flag")]
     public void Registration_follows_the_last_descriptor()
     {
-        OrmMeta.Register<UnitReRegistered>(MaterializedViewModel.Describe<UnitReRegistered>("unit_re", false).MaterializedView());
+        OrmMeta.Register<UnitReRegistered>(
+            MaterializedViewModel.Describe<UnitReRegistered>("unit_re", false).MaterializedView());
         Assert.True(ReRegistered().Materialized);
 
         OrmMeta.Register<UnitReRegistered>(MaterializedViewModel.Describe<UnitReRegistered>("unit_re", false).View());
@@ -55,7 +56,8 @@ public sealed class MaterializedViewTests
         Assert.False(MaterializedViewModel.Plain(PostgresProvider.Instance).Materialized);
     }
 
-    [Fact(DisplayName = "PostgreSQL: a materialized definition is created with CREATE MATERIALIZED VIEW and marked with a comment on the materialized view")]
+    [Fact(DisplayName = "PostgreSQL: a materialized definition is created with CREATE MATERIALIZED" +
+        " VIEW and marked with a comment on the materialized view")]
     public void Postgres_creates_a_materialized_view()
     {
         var view = MaterializedViewModel.Snapshot(PostgresProvider.Instance);
@@ -80,7 +82,8 @@ public sealed class MaterializedViewTests
         Assert.StartsWith("COMMENT ON VIEW \"unit_plain_snapshot\" IS '", text[1], StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "PostgreSQL: ReplaceView passes the flag through, and the server, which has no CREATE OR REPLACE for a materialized view, decides")]
+    [Fact(DisplayName = "PostgreSQL: ReplaceView passes the flag through, and the server, which" +
+        " has no CREATE OR REPLACE for a materialized view, decides")]
     public void Postgres_replace_passes_the_flag_through()
     {
         var view = MaterializedViewModel.Snapshot(PostgresProvider.Instance);
@@ -90,14 +93,17 @@ public sealed class MaterializedViewTests
         Assert.Equal("CREATE OR REPLACE MATERIALIZED VIEW \"unit_snapshot\" AS " + Select, text[0]);
     }
 
-    [Fact(DisplayName = "PostgreSQL: DropViews drops a materialized view with DROP MATERIALIZED VIEW and an ordinary one with DROP VIEW")]
+    [Fact(DisplayName = "PostgreSQL: DropViews drops a materialized view with DROP" +
+        " MATERIALIZED VIEW and an ordinary one with DROP VIEW")]
     public void Postgres_drops_each_kind()
     {
         var text = new MigrationBuilder(PostgresProvider.Instance)
-            .DropViews(MaterializedViewModel.Snapshot(PostgresProvider.Instance), MaterializedViewModel.Plain(PostgresProvider.Instance))
+            .DropViews(MaterializedViewModel.Snapshot(PostgresProvider.Instance),
+                MaterializedViewModel.Plain(PostgresProvider.Instance))
             .Render(PostgresProvider.Instance);
 
-        Assert.Equal(["DROP VIEW IF EXISTS \"unit_plain_snapshot\"", "DROP MATERIALIZED VIEW IF EXISTS \"unit_snapshot\""], text);
+        Assert.Equal(["DROP VIEW IF EXISTS \"unit_plain_snapshot\"",
+            "DROP MATERIALIZED VIEW IF EXISTS \"unit_snapshot\""], text);
     }
 
     [Fact(DisplayName = "the derived Down of a materialized CreateView drops the materialized view")]
@@ -116,7 +122,8 @@ public sealed class MaterializedViewTests
     {
         var view = MaterializedViewModel.Snapshot(PostgresProvider.Instance);
 
-        Assert.Equal([Capability.ObjectMarker, Capability.MaterializedView], new CreateView(view.View, view.Query) { Materialized = true }.Requires());
+        Assert.Equal([Capability.ObjectMarker, Capability.MaterializedView],
+            new CreateView(view.View, view.Query) { Materialized = true }.Requires());
         Assert.Equal([Capability.ObjectMarker], new CreateView(view.View, view.Query).Requires());
         Assert.Equal([Capability.MaterializedView], new DropView("v") { Materialized = true }.Requires());
         Assert.Empty(new DropView("v").Requires());
@@ -171,13 +178,15 @@ public sealed class MaterializedViewTests
         Assert.Equal(["REFRESH MATERIALIZED VIEW \"unit_snapshot\""], source.Executed);
     }
 
-    [Fact(DisplayName = "RefreshMaterializedViewAsync on SQLite refuses with CapabilityNotSupportedException and opens no connection")]
+    [Fact(DisplayName = "RefreshMaterializedViewAsync on SQLite refuses with" +
+        " CapabilityNotSupportedException and opens no connection")]
     public async Task Refresh_is_refused_before_io_on_sqlite()
     {
         var source = new RecordingDataSource();
         await using var db = new OrmContext(source, SqliteProvider.Instance);
 
-        var error = await Assert.ThrowsAsync<CapabilityNotSupportedException>(() => db.RefreshMaterializedViewAsync<UnitSnapshot>());
+        var error = await Assert.ThrowsAsync<CapabilityNotSupportedException>(
+            () => db.RefreshMaterializedViewAsync<UnitSnapshot>());
 
         Assert.Equal(Capability.MaterializedView, error.Capability);
         Assert.Equal(0, source.Opened);
@@ -190,19 +199,13 @@ public sealed class MaterializedViewTests
         var source = new RecordingDataSource();
         await using var db = new OrmContext(source, PostgresProvider.Instance);
 
-        var view = await Assert.ThrowsAsync<InvalidOperationException>(() => db.RefreshMaterializedViewAsync<UnitPlainSnapshot>());
+        var view = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => db.RefreshMaterializedViewAsync<UnitPlainSnapshot>());
         await Assert.ThrowsAsync<InvalidOperationException>(() => db.RefreshMaterializedViewAsync<UnitSource>());
 
         Assert.Contains("'unit_plain_snapshot' is not a materialized view", view.Message, StringComparison.Ordinal);
         Assert.Equal(0, source.Opened);
-        await Assert.ThrowsAsync<ArgumentNullException>(() => MaterializedViews.RefreshMaterializedViewAsync<UnitSnapshot>(null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(
+            () => MaterializedViews.RefreshMaterializedViewAsync<UnitSnapshot>(null!));
     }
-
-}
-
-public sealed class UnitReRegistered
-{
-    public string Id { get; set; } = "";
-
-    public string Label { get; set; } = "";
 }

@@ -470,8 +470,8 @@ PostgreSQL/SQLite and .NET 10/11. Every run required the public assertions and s
 
 The `materialized-views` case runs the same code on both providers. [Program.cs](Program.cs) selects
 [MaterializedViewDemo](MaterializedViews/MaterializedViewDemo.cs); the model is
-[MaterializedViewModel.cs](MaterializedViews/MaterializedViewModel.cs): a `demo_scores` table and
-`[View("demo_top_scores", Materialized = true)] TopScore`. On PostgreSQL it creates the materialized view in a migration,
+the [Score table](MaterializedViews/MaterializedViewModel.cs) and the
+[TopScore materialized view](MaterializedViews/TopScore.cs). On PostgreSQL it creates the materialized view in a migration,
 reads `ada`, adds a score for `cy`, still reads `ada` (the stored rows are stale until refreshed), calls
 `RefreshMaterializedViewAsync<TopScore>()` and reads `ada,cy`. On SQLite, which has no materialized views, creating
 and refreshing are refused with `CapabilityNotSupportedException` (capability `MaterializedView`) and the case checks

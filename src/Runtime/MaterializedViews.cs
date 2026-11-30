@@ -2,8 +2,9 @@ namespace Neemle.OrmLite;
 
 public static class MaterializedViews
 {
-    // Runs REFRESH MATERIALIZED VIEW for the [View(Materialized = true)] entity T. A provider without materialized views
-    // refuses with CapabilityNotSupportedException before a connection is opened; a database error propagates as is.
+    // Runs REFRESH MATERIALIZED VIEW for the [View(Materialized = true)] entity T.
+    // A provider without materialized views refuses with CapabilityNotSupportedException
+    // before a connection is opened; a database error propagates as is.
     public static async Task RefreshMaterializedViewAsync<T>(this OrmContext db, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(db);
