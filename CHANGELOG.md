@@ -27,7 +27,8 @@ are listed here. The three packages always carry one version.
   driver, and returns `Completed`, the command's own `Busy` or `IssuesFound`; any error propagates unchanged, and an
   answer the provider does not recognise throws `MaintenanceUnexpectedResponseException`. New capabilities
   `Checkpoint` and `IntegrityCheck` (SQLite only), `Vacuum`, `Analyze` and `Reindex` (both providers). Diagnostics report
-  maintenance commands as `StatementKind.Maintenance` with `StatementEvent.Operation` naming the operation.
+  maintenance commands as `StatementKind.Maintenance` with `StatementEvent.Operation` naming the operation. The
+  [Checkpoint guide](docs/maintenance.md#checkpoint) links to the runnable demo.
 
 ### Changed
 

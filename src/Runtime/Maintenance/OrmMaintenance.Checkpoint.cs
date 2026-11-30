@@ -16,7 +16,8 @@ public sealed partial class OrmMaintenance
         return RunAsync(
             true,
             async connection => new CheckpointResult(await CommandAsync(
-                connection, text, MaintenanceOperation.Checkpoint, timeout, reader => port.ReadCheckpointAsync(reader, ct), ct)),
+                connection, text, MaintenanceOperation.Checkpoint, timeout,
+                reader => port.ReadCheckpointAsync(reader, ct), ct)),
             ct);
     }
 }

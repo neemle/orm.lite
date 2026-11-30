@@ -4,8 +4,8 @@ public sealed partial class OrmMaintenance
 {
     /// <summary>
     /// Runs VACUUM of the whole database. A provider that checkpoints before VACUUM (SQLite) runs its checkpoint first,
-    /// under the same gate entry and on the same connection: a busy checkpoint returns <see cref="MaintenanceStatus.Busy"/>
-    /// and VACUUM is not sent.
+    /// under the same gate entry and on the same connection: a busy checkpoint returns
+    /// <see cref="MaintenanceStatus.Busy"/> and VACUUM is not sent.
     /// </summary>
     public Task<VacuumResult> VacuumAsync(VacuumRequest? request = null, CancellationToken ct = default)
     {

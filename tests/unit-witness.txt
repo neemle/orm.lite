@@ -40,3 +40,11 @@ Neemle.OrmLite.Tests.Unit.Maintenance.DiscardedFindingAllocationTests	section 80
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnGeneratorTests	ORML-159 the generated code of a [JsonColumn] property calls the bound codec, and a missing or unusable binding is a generator error
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnRuntimeTests	ORML-159 [JsonColumn] documents, the descriptor writer and the Row and Set conversion against the ADO.NET double
 Neemle.OrmLite.Tests.Unit.Maintenance.SqliteIntegrityDiscardedRowTests	ORML-298 a foreign-key row past MaxFindings is checked by type and never read
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceCapabilityGateOperationsTests	capability refusal, the gate and the Ops lane for the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceContractOperationsTests	results, exceptions, port defaults and the neutral members of the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDiagnosticsOperationsTests	one Maintenance event per VACUUM, ANALYZE, REINDEX and integrity command
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDocsOperationsTests	the docs page sections of the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceManifestOperationsTests	the capabilities of the VACUUM, ANALYZE, REINDEX and integrity operations in code and in the manifests
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenancePassThroughOperationsTests	ct, CommandTimeout and every exception passed through for the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceValidationOperationsTests	validation before anything else for the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.ProviderRenderOperationsTests	SQLite and PostgreSQL render goldens of VACUUM, ANALYZE, REINDEX and the integrity check

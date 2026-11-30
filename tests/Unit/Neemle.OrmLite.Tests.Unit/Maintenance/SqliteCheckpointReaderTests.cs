@@ -34,13 +34,15 @@ public sealed class SqliteCheckpointReaderTests
         { "busy=-1", Rows(Three, [-1L, 0L, 0L]), "busy=-1, log=0, checkpointed=0." },
         { "frames left without busy", Rows(Three, [0L, 5L, 3L]), "busy=0, log=5, checkpointed=3." },
         { "two columns", Rows([typeof(long), typeof(long)], [0L, 0L]), "expected 3 columns, got 2." },
-        { "four columns", Rows([typeof(long), typeof(long), typeof(long), typeof(long)], [0L, 0L, 0L, 0L]), "expected 3 columns, got 4." },
+        { "four columns", Rows([typeof(long), typeof(long), typeof(long), typeof(long)], [0L, 0L, 0L, 0L]),
+            "expected 3 columns, got 4." },
         { "no row", Rows(Three), "expected one row, got none." },
         { "two rows", Rows(Three, [0L, 0L, 0L], [0L, 0L, 0L]), "expected one row, got more." },
         { "text", Rows([typeof(string), typeof(long), typeof(long)], ["0", 0L, 0L]), "column 0 is not an integer." },
         { "null", Rows(Three, [0L, null, 0L]), "column 1 is not an integer." },
         { "real", Rows([typeof(long), typeof(long), typeof(double)], [0L, 0L, 0.0]), "column 2 is not an integer." },
-        { "a second result set", Sets(Rows(Three, [0L, 0L, 0L]), Rows([typeof(long)], [1L])), "expected one result set, got more." },
+        { "a second result set", Sets(Rows(Three, [0L, 0L, 0L]), Rows([typeof(long)], [1L])),
+            "expected one result set, got more." },
     };
 
     // A reader over the result sets of the given single-set readers.
@@ -52,11 +54,13 @@ public sealed class SqliteCheckpointReaderTests
             return table;
         }).ToArray());
 
-    [Theory(DisplayName = "any other answer throws MaintenanceUnexpectedResponseException naming Checkpoint and the shape")]
+    [Theory(DisplayName = "any other answer throws MaintenanceUnexpectedResponseException naming Checkpoint and the" +
+        " shape")]
     [MemberData(nameof(Unexpected))]
     public async Task Unrecognised(string name, DataTableReader reader, string detail)
     {
-        var thrown = await Assert.ThrowsAsync<MaintenanceUnexpectedResponseException>(() => Sqlite.ReadCheckpointAsync(reader, default).AsTask());
+        var thrown = await Assert.ThrowsAsync<MaintenanceUnexpectedResponseException>(() =>
+            Sqlite.ReadCheckpointAsync(reader, default).AsTask());
 
         Assert.Equal(MaintenanceOperation.Checkpoint, thrown.Operation);
         Assert.EndsWith(detail, thrown.Message, StringComparison.Ordinal);

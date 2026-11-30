@@ -1,6 +1,7 @@
 namespace Neemle.OrmLite;
 
-/// <summary>Thrown by <see cref="MaintenanceResultExtensions.ThrowIfNotComplete"/> for a result that is not complete.</summary>
+/// <summary>Thrown by <see cref="MaintenanceResultExtensions.ThrowIfNotComplete"/> for a result that is not
+/// complete.</summary>
 public sealed class MaintenanceIncompleteException(IMaintenanceResult result)
     : Exception("maintenance operation " + result.Operation + " ended " + result.Status + ", not Completed.")
 {

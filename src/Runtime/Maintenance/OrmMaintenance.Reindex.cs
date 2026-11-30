@@ -15,6 +15,9 @@ public sealed partial class OrmMaintenance
         var port = Require(Capability.Reindex, nameof(ReindexAsync));
         var text = port.RenderReindex(request.Table, request.Index);
         var timeout = CommandTimeoutSeconds(request.Timeout);
-        return RunAsync(true, connection => CommandAsync(connection, text, MaintenanceOperation.Reindex, timeout, Done, ct), ct);
+        return RunAsync(
+            true,
+            connection => CommandAsync(connection, text, MaintenanceOperation.Reindex, timeout, Done, ct),
+            ct);
     }
 }

@@ -14,28 +14,34 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
         new SqlWriter().Atom("PRAGMA").Func("wal_checkpoint").Attach("TRUNCATE").Close().ToString();
 
     /// <summary>
-    /// The one result set of one row (busy, log, checkpointed) of <c>wal_checkpoint</c>: busy=1 is Busy; busy=0 with every log frame
-    /// checkpointed is Completed (-1/-1 on a database not in WAL mode included). Anything else is unexpected.
+    /// The one result set of one row (busy, log, checkpointed) of <c>wal_checkpoint</c>: busy=1 is Busy; busy=0 with
+    /// every log frame checkpointed is Completed (-1/-1 on a database not in WAL mode included). Anything else is
+    /// unexpected.
     /// </summary>
     public async ValueTask<MaintenanceStatus> ReadCheckpointAsync(DbDataReader reader, CancellationToken ct)
     {
         if (reader.FieldCount != 3)
-            throw new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint, "expected 3 columns, got " + reader.FieldCount + ".");
+            throw new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint,
+                "expected 3 columns, got " + reader.FieldCount + ".");
         if (!await reader.ReadAsync(ct))
-            throw new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint, "expected one row, got none.");
+            throw new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint,
+                "expected one row, got none.");
         var busy = Integer(reader, 0, MaintenanceOperation.Checkpoint);
         var log = Integer(reader, 1, MaintenanceOperation.Checkpoint);
         var checkpointed = Integer(reader, 2, MaintenanceOperation.Checkpoint);
         if (await reader.ReadAsync(ct))
-            throw new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint, "expected one row, got more.");
+            throw new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint,
+                "expected one row, got more.");
         if (await reader.NextResultAsync(ct))
-            throw new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint, "expected one result set, got more.");
+            throw new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint,
+                "expected one result set, got more.");
         return busy switch
         {
             1 => MaintenanceStatus.Busy,
             0 when log == checkpointed => MaintenanceStatus.Completed,
             _ => throw new MaintenanceUnexpectedResponseException(
-                MaintenanceOperation.Checkpoint, "busy=" + busy + ", log=" + log + ", checkpointed=" + checkpointed + "."),
+                MaintenanceOperation.Checkpoint,
+                "busy=" + busy + ", log=" + log + ", checkpointed=" + checkpointed + "."),
         };
     }
 
@@ -62,12 +68,13 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
 
     /// <summary>
     /// Two result sets: integrity_check's one <c>ok</c> row or its message rows, then foreign_key_check's rows (table,
-    /// rowid, parent, fkid), each rendered as one sentence. The first <paramref name="maxFindings"/> findings are kept; a
-    /// finding past them is checked and counted, never rendered, and a foreign-key row past them has its cells checked by
-    /// type only, never read. A missing set, no rows in the first, <c>ok</c> mixed with messages, or other columns or types
-    /// are unexpected.
+    /// rowid, parent, fkid), each rendered as one sentence. The first <paramref name="maxFindings"/> findings are kept;
+    /// a finding past them is checked and counted, never rendered, and a foreign-key row past them has its cells
+    /// checked by type only, never read. A missing set, no rows in the first, <c>ok</c> mixed with messages, or other
+    /// columns or types are unexpected.
     /// </summary>
-    public async ValueTask<IntegrityCheckResult> ReadIntegrityCheckAsync(DbDataReader reader, int maxFindings, CancellationToken ct)
+    public async ValueTask<IntegrityCheckResult> ReadIntegrityCheckAsync(
+        DbDataReader reader, int maxFindings, CancellationToken ct)
     {
         const MaintenanceOperation op = MaintenanceOperation.IntegrityCheck;
         var findings = new List<IntegrityFinding>();
@@ -75,7 +82,8 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
         bool Keep() => total++ < maxFindings;
 
         if (reader.FieldCount != 1)
-            throw new MaintenanceUnexpectedResponseException(op, "integrity_check: expected 1 column, got " + reader.FieldCount + ".");
+            throw new MaintenanceUnexpectedResponseException(op,
+                "integrity_check: expected 1 column, got " + reader.FieldCount + ".");
         var rows = 0;
         var sound = false;
         while (await reader.ReadAsync(ct))
@@ -85,12 +93,15 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
             if (text == SqliteMaintenanceDataLiterals.Sound) sound = true;
             else if (Keep()) findings.Add(new IntegrityFinding(text));
         }
-        if (rows == 0) throw new MaintenanceUnexpectedResponseException(op, "integrity_check: expected rows, got none.");
-        if (sound && rows > 1) throw new MaintenanceUnexpectedResponseException(op, "integrity_check: ok mixed with messages.");
+        if (rows == 0)
+            throw new MaintenanceUnexpectedResponseException(op, "integrity_check: expected rows, got none.");
+        if (sound && rows > 1)
+            throw new MaintenanceUnexpectedResponseException(op, "integrity_check: ok mixed with messages.");
         if (!await reader.NextResultAsync(ct))
             throw new MaintenanceUnexpectedResponseException(op, "foreign_key_check: the result set is missing.");
         if (reader.FieldCount != 4)
-            throw new MaintenanceUnexpectedResponseException(op, "foreign_key_check: expected 4 columns, got " + reader.FieldCount + ".");
+            throw new MaintenanceUnexpectedResponseException(op,
+                "foreign_key_check: expected 4 columns, got " + reader.FieldCount + ".");
         while (await reader.ReadAsync(ct))
         {
             // Every row's cells are checked by type, which decodes nothing; only a kept row's values are read.
@@ -100,7 +111,8 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
             IsInteger(reader, 3, op);
             if (!Keep()) continue;
             findings.Add(new IntegrityFinding(reader.GetString(0)
-                + (reader.IsDBNull(1) ? "" : SqliteMaintenanceDataLiterals.Row + reader.GetInt64(1).ToString(CultureInfo.InvariantCulture))
+                + (reader.IsDBNull(1) ? ""
+                    : SqliteMaintenanceDataLiterals.Row + reader.GetInt64(1).ToString(CultureInfo.InvariantCulture))
                 + SqliteMaintenanceDataLiterals.References + reader.GetString(2)
                 + SqliteMaintenanceDataLiterals.ForeignKey + reader.GetInt64(3).ToString(CultureInfo.InvariantCulture)
                 + SqliteMaintenanceDataLiterals.End));
@@ -134,7 +146,8 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
             ? value
             : throw new MaintenanceUnexpectedResponseException(op, "column " + ordinal + " is not text.");
 
-    // <writer> or <writer>.<table> or <writer>.<index>, each named exactly as every other statement of the provider names it.
+    // <writer> or <writer>.<table> or <writer>.<index>, each named exactly as every other statement of the provider
+    // names it.
     private string Qualified(SqlWriter sql, EntityDescriptor? table, IndexDescriptor? index) =>
         table is not null ? sql.Dot().Attach(CreateSerializer().Fragment(new TableRef(table.Table))).ToString()
         : index is not null ? sql.Dot().Ident(index.Name).ToString()

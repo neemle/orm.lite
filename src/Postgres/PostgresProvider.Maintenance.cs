@@ -20,7 +20,9 @@ public sealed partial class PostgresProvider : IMaintenanceProvider
         return (table is null ? sql : sql.Atom(Quoted(table))).ToString();
     }
 
-    /// <summary><c>REINDEX DATABASE</c>, <c>REINDEX TABLE &lt;table&gt;</c> or <c>REINDEX INDEX &lt;index&gt;</c>.</summary>
+    /// <summary>
+    /// <c>REINDEX DATABASE</c>, <c>REINDEX TABLE &lt;table&gt;</c> or <c>REINDEX INDEX &lt;index&gt;</c>.
+    /// </summary>
     public string RenderReindex(EntityDescriptor? table, IndexDescriptor? index)
     {
         var sql = new SqlWriter().Atom("REINDEX");
@@ -29,5 +31,6 @@ public sealed partial class PostgresProvider : IMaintenanceProvider
         return sql.Atom("DATABASE").ToString();
     }
 
-    private static string Quoted(EntityDescriptor table) => new PostgresSerializer().Fragment(new TableRef(table.Table));
+    private static string Quoted(EntityDescriptor table) =>
+        new PostgresSerializer().Fragment(new TableRef(table.Table));
 }

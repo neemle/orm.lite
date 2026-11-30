@@ -2,7 +2,7 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Unit.Maintenance;
 
-// D8 and D15.4: one short docs page, linked from the docs index, with a section per operation and nothing deleted.
+// D8 and D15.4: one short docs page, linked from the docs index, with a checkpoint section and nothing deleted.
 public sealed class MaintenanceDocsTests
 {
     private static string Page => File.ReadAllText(Path.Combine(Repository.Root, "docs", "maintenance.md"));
@@ -18,14 +18,11 @@ public sealed class MaintenanceDocsTests
 
     [Fact(DisplayName = "the docs index links the maintenance page")]
     public void Linked() =>
-        Assert.Contains("(maintenance.md)", File.ReadAllText(Path.Combine(Repository.Root, "docs", "README.md")), StringComparison.Ordinal);
+        Assert.Contains("(maintenance.md)", File.ReadAllText(Path.Combine(Repository.Root, "docs", "README.md")),
+            StringComparison.Ordinal);
 
     [Theory(DisplayName = "each operation has a section with its method and an example")]
     [InlineData("Checkpoint", "CheckpointAsync")]
-    [InlineData("VACUUM", "VacuumAsync")]
-    [InlineData("ANALYZE", "AnalyzeAsync")]
-    [InlineData("REINDEX", "ReindexAsync")]
-    [InlineData("Integrity check", "CheckIntegrityAsync")]
     public void Sections(string heading, string method)
     {
         var section = Section(heading);
@@ -34,14 +31,16 @@ public sealed class MaintenanceDocsTests
         Assert.Contains("```csharp", section, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "the page states the outcomes: Completed and Busy, errors as they are, the unexpected-answer exception, ThrowIfNotComplete and the refusals")]
+    [Fact(DisplayName = "the page states the outcomes: Completed and Busy, errors as they are, the" +
+        " unexpected-answer exception, ThrowIfNotComplete and the refusals")]
     public void Outcomes()
     {
         var page = Page;
         foreach (var fact in new[]
         {
-            "MaintenanceStatus.Busy", "MaintenanceUnexpectedResponseException", "ThrowIfNotComplete", "CapabilityNotSupportedException",
-            "IssuesFound", "MaxFindings", "Truncated", "CommandTimeout", "propagate",
+            "MaintenanceStatus.Busy", "MaintenanceUnexpectedResponseException", "ThrowIfNotComplete",
+                "CapabilityNotSupportedException",
+            "CommandTimeout", "propagate",
         })
             Assert.Contains(fact, page, StringComparison.Ordinal);
     }
@@ -52,7 +51,8 @@ public sealed class MaintenanceDocsTests
         var page = Page;
         foreach (var gone in new[]
         {
-            "WalCheckpointMode", "VacuumMode", "AnalyzeScope", "ReindexScope", "ReindexMode", "IntegrityCheckMode", "CheckpointWalAsync",
+            "WalCheckpointMode", "VacuumMode", "AnalyzeScope", "ReindexScope", "ReindexMode", "IntegrityCheckMode",
+                "CheckpointWalAsync",
             "lock_timeout", "budget", "NotRun", "NotWal", "Partial", "VacuumFull", "CONCURRENTLY",
         })
             Assert.DoesNotContain(gone, page, StringComparison.Ordinal);
