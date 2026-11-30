@@ -140,8 +140,8 @@ unsupported-level refusal on both providers. [Run the connections chapter](../de
 ## Reads from a replica
 
 With `ReplicaConnectionString` set (PostgreSQL), `context.ForReads()` is a context whose plain queries run on the
-replica. Writes, schema changes and migrations, `ForUpdate`/`ForNoKeyUpdate` and units of work through it are refused
-before a connection opens. The replica may lag: read what you have just written through `context` itself. An
+replica. Writes (the generated entity writes included), schema changes and migrations, `ForUpdate`/`ForNoKeyUpdate`,
+units of work, advisory session locks on its data source and `Maintenance` through it are refused before a connection opens. The replica may lag: read what you have just written through `context` itself. An
 unavailable replica fails the read with the driver's error; nothing falls back to the primary or retries.
 
 The [connection demo](../demo/ConnectionDemo.cs) reads different rows for the same key on two PostgreSQL databases

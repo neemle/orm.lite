@@ -38,4 +38,5 @@ Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceManifestTests	capabilities in c
 Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDocsTests	the docs page
 Neemle.OrmLite.Tests.Unit.IsolationTests	isolation levels reach the driver or are refused before any connection (ORML-129)
 Neemle.OrmLite.Tests.Unit.ReplicaReadTests	ForReads() reads the replica and refuses writes before any connection (ORML-131)
+Neemle.OrmLite.Tests.Unit.ReplicaEntityWriteTests	ForReads() refuses the generated-entity writes, the advisory session lock and maintenance before any connection (ORML-131)
 Neemle.OrmLite.Tests.Unit.SqliteWalInitTests	the WAL switch at initialization runs outside the pool (ORML-154)

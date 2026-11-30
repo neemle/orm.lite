@@ -37,10 +37,17 @@ namespace Neemle.OrmLite;
 
         /// <summary>
         /// Explicit, database-neutral maintenance of this context's database.
-        /// One instance per context, created on first use.
+        /// One instance per context, created on first use. The context ForReads() returns refuses it: maintenance
+        /// needs the primary database.
         /// </summary>
-        public OrmMaintenance Maintenance => LazyInitializer.EnsureInitialized(ref _maintenance, () =>
-            new OrmMaintenance(this));
+        public OrmMaintenance Maintenance
+        {
+            get
+            {
+                RequirePrimary(nameof(Maintenance));
+                return LazyInitializer.EnsureInitialized(ref _maintenance, () => new OrmMaintenance(this));
+            }
+        }
 
         // True for the context ForReads() returns: its data source is the read replica, and it refuses every write,
         // DDL, migration, row lock and unit of work before any connection opens.

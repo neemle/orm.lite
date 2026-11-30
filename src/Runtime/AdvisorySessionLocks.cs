@@ -49,6 +49,7 @@ namespace Neemle.OrmLite
         public static async Task<AdvisorySessionLease?> TryLeaseAsync(ISqlProvider provider, DbDataSource dataSource, long key, CancellationToken ct)
         {
             ArgumentNullException.ThrowIfNull(provider);
+            if (dataSource is GatedDataSource { ReadsOnly: true }) throw OrmContext.ReplicaRefusal(nameof(AdvisorySessionLocks));
             var tryLock = StatementCompiler.Compile(TryLock(key), provider, StatementKind.Read);
             var unlock = StatementCompiler.Compile(Unlock(key), provider, StatementKind.Read);
             DbConnection connection;
