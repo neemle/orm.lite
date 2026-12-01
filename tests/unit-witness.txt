@@ -154,3 +154,8 @@ Neemle.OrmLite.Tests.Unit.Migrations.RenameAndSequenceCapabilityTests	Capability
 Neemle.OrmLite.Tests.Unit.Migrations.RenameAndSequenceRefusalTests	a sequence in a list or a version is refused on SQLite by name before any connection, command or earlier version applies (ORML-287)
 Neemle.OrmLite.Tests.Unit.Migrations.RenameAndSequenceDiagnosticsTests	the migration scan classifies the three builder calls and ORMLITE016 reports a sequence for a provider without the capability (ORML-287)
 Neemle.OrmLite.Tests.Unit.Migrations.RenameTableHistoryGuardTests	the SQLite planner and the PostgreSQL guarded block refuse a rename of a table that carries row history (ORML-287)
+# HELD (section 803.8, ORML-287 FULL round 1): every case of the classes below is skipped and allow-listed in tests/unit-allowlist.txt, so none has a
+# Passed result to witness. Restore each entry, without the leading "# ", together with the removal of its Skip.
+# Neemle.OrmLite.Tests.Unit.Migrations.SecondOpinionVisitorCompatibilityTests	section 803 FULL round 1 reviewer test, admitted: INodeVisitor gained three abstract members, so a compiled visitor of the previous release no longer loads (introduced, accepted source break) (ORML-389)
+# HELD (section 803.8, ORML-287 FULL round 2, routed to ORML-386): the class below is skipped and allow-listed in tests/unit-allowlist.txt, so it has no Passed result to witness.
+# Neemle.OrmLite.Tests.Unit.Migrations.RoundTwoSqliteUnmarkedHistoryReadTests	section 803 FULL round 2 reviewer test, admitted: a SQLite refusal for unmarked history decides on one schema snapshot (ORML-386)
