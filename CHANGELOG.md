@@ -18,14 +18,15 @@ are listed here. The three packages always carry one version.
   The kind of a statement is the kind of its whole tree: a data-modifying common table under a `Select` makes it a write
   (refused on a context from `ForReads()`), and a row lock or a named lock anywhere needs the primary database. A null
   where a node or a name is required is refused by owner and member. A `Statement` that the library did not compile for the provider (built by
-  hand, edited with `with`, compiled from text, from a schema statement or from a tree that is refused, or compiled for
-  the other provider) is refused; a committed unit and a write on a context from `ForReads()` are refused; and a
+  hand, edited with `with`, compiled from text, from a schema statement or from a tree that is refused, compiled for
+  the other provider, or compiled by a provider that is not one of the library's own) is refused; a committed unit and a write on a context from `ForReads()` are refused; and a
   capability the provider lacks raises `CapabilityNotSupportedException`, all before a command. In a unit the statement
   joins the unit's connection and transaction; on a context it runs on its own connection under the current `DbLane`
   with the diagnostics, redaction and constraint translation of every statement. A raw tree adds no soft-delete, variant
-  or tenant filter and runs no subscriber. `Statement` gains an internal run-stamp, the provider Id, that the compiler
-  alone sets for a tree that passes these rules, so `with` on a `Statement` no longer carries it; the stamp vouches for
-  the tree and the Id, not for the provider implementation. `StatementExecutor` also refuses a write on a replica and
+  or tenant filter and runs no subscriber. `Statement` gains an internal run-stamp, the dialect of the library's own
+  provider that compiled it, that the compiler alone sets for a tree that passes these rules, so `with` on a `Statement`
+  no longer carries it, and a provider you implement yourself compiles no runnable `Statement` whatever `Id` it reports
+  (ORML-378); the `Parameters` of a compiled `Statement` are a read-only copy. `StatementExecutor` also refuses a write on a replica and
   takes the writer gate for a write through its read terminals. docs/queries.md, "Run a typed statement"; demo chapter
   17l.
 - Per-migration options: `MigrationBuilder.LockTimeout(TimeSpan)` and `StatementTimeout(TimeSpan)` (read back as
@@ -116,6 +117,9 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- The assemblies of the library are public-signed with one key, and every `InternalsVisibleTo` grant between them names it
+  (ORML-378): an assembly that is merely named like a friend (`Neemle.OrmLite.Tests`) sees no internal member. The key is
+  public and is no secret; consumers are unaffected, a strong-named assembly is referenced by an unsigned one as before.
 - `SchemaDiff.Compare` (and so `DevelopmentSchemaSync`) reports `ManualRequired` instead of `Changes` when the model adds a
   nullable column to a table that declares a foreign key, because the column may carry the key and the diff never creates a
   constraint; before, the key was dropped from the plan and the column was added without it (ORML-118). A new table that

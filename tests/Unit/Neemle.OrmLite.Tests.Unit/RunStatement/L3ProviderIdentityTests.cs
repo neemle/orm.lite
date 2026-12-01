@@ -1,5 +1,5 @@
-// Provenance (ORML-290, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. HELD (section 803.8) and allow-listed in tests/unit-allowlist.txt: a Statement compiled by a caller-supplied provider with the context's provider Id runs as vouched; passing needs an amendment of the run-stamp design (provider Id), owed by ORML-378.
+// Provenance (ORML-290, FULL, round 1): reviewer-authored, placed unchanged except this header. It was HELD (section 803.8) for ORML-378 and
+// is ADMITTED with that item: the run-stamp is the library's own provider's alone, so a Statement compiled by a provider of a caller does not run.
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
@@ -20,8 +20,6 @@ namespace Neemle.OrmLite.Tests.Unit.RunStatement;
 // request; it requires changing that documented trust policy.
 public sealed class L3ProviderIdentityTests
 {
-    private const string Held = "HELD (section 803.8): ORML-378 owes the redesign of the run-stamp so that a caller-supplied provider cannot mint it (ORML-290 FULL round 1, finding L3).";
-
     private const string SubstitutedSql = "DROP TABLE statement_items";
 
     public static IEnumerable<object[]> Cases()
@@ -36,7 +34,7 @@ public sealed class L3ProviderIdentityTests
                 { engine, where, replaceInLower, operation };
     }
 
-    [Theory(Skip = Held)]
+    [Theory]
     [MemberData(nameof(Cases))]
     public async Task A_matching_provider_id_does_not_authorize_substituted_text(
         string engine, string where, bool replaceInLower, string operation)

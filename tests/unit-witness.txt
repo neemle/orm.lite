@@ -158,11 +158,13 @@ Neemle.OrmLite.Tests.Unit.RunStatement.L5ReplicaLockTests	section 803 FULL round
 Neemle.OrmLite.Tests.Unit.RunStatement.L7RowCancellationTests	section 803 FULL round 1 reviewer test, admitted: a token cancelled while rows are mapped stops the next row (ORML-290)
 Neemle.OrmLite.Tests.Unit.RunStatement.L8NullMemberTests	section 803 FULL round 1 reviewer test, admitted: a null node or name is a named argument refusal (ORML-290)
 Neemle.OrmLite.Tests.Unit.RunStatement.RunStatementSlotTests	a reserved word as a bare name, a non-join in Select.Joins, a write below a Select root and a null member are refused or classified by name, with no command (ORML-290)
-# HELD (section 803.8, ORML-290 FULL round 1, routed to ORML-375 and ORML-378): every case of the two classes below is skipped and
-# allow-listed in tests/unit-allowlist.txt, so none has a Passed result to witness. Restore each entry, without the leading "# ",
+Neemle.OrmLite.Tests.Unit.RunStatement.StatementStampTests	the parameters of a compiled statement are a read-only copy, and a provider that is not one of the library's own compiles no runnable statement whatever Id it reports (ORML-378)
+Neemle.OrmLite.Tests.Unit.RunStatement.FriendGrantTests	every InternalsVisibleTo grant between the library's assemblies names the key, an unsigned assembly named like a friend sees no internal, and a friend cannot set the stamp (ORML-378)
+# HELD (section 803.8, ORML-290 FULL round 1, routed to ORML-375): every case of the class below is skipped and
+# allow-listed in tests/unit-allowlist.txt, so none has a Passed result to witness. Restore the entry, without the leading "# ",
 # together with the removal of its Skip.
 # Neemle.OrmLite.Tests.Unit.RunStatement.InvalidSqlTextCharacterTests	section 803 FULL round 1 reviewer test, admitted: NUL and unpaired surrogates in names, literals and escape characters are refused before a command (ORML-375)
-# Neemle.OrmLite.Tests.Unit.RunStatement.L3ProviderIdentityTests	section 803 FULL round 1 reviewer test, admitted: a Statement compiled by a caller-supplied provider with the same Id is not runnable (ORML-378)
+Neemle.OrmLite.Tests.Unit.RunStatement.L3ProviderIdentityTests	section 803 FULL round 1 reviewer test, admitted: a Statement compiled by a provider of a caller, whatever Id it reports, is not runnable (ORML-378)
 # HELD (section 803.8, ORML-290 FULL round 2, routed to ORML-383, ORML-382 and ORML-384): every case of the three classes below is skipped and
 # allow-listed in tests/unit-allowlist.txt, so none has a Passed result to witness. Restore each entry, without the leading "# ", together
 # with the removal of its Skip.

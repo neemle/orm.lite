@@ -38,13 +38,11 @@ Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexCompilationAttackTests.Existing
 # (ORML-279 FULL r2, N2). ORMLITE016 is not raised for a migration member converted to a delegate and invoked, for every member
 # BuilderCapabilities lists (pre-existing, not introduced by ORML-279); ORML-361 owes it. Remove this line with the test's Skip when it lands.
 Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexAnalyzerRound2AttackTests.Filtered_method_group_cannot_bypass_capability_check	HELD for ORML-361
-# RunStatement/InvalidSqlTextCharacterTests.cs and RunStatement/L3ProviderIdentityTests.cs: two section 803 reviewer tests HELD per
-# section 803.8 (ORML-290 FULL round 1). ORML-375 (NUL and unpaired surrogates in names, literals and escape characters reach the
-# text unrefused; pre-existing) and ORML-378 (the run-stamp trusts a caller-controlled provider Id; introduced, design) owe the fixes,
-# placed in Later under the owner decision of 2026-12-01 (ORML-378 awaits the owner's confirmation, it is introduced). Remove each
-# line together with its test's Skip when its item lands; the test must then pass.
+# RunStatement/InvalidSqlTextCharacterTests.cs: a section 803 reviewer test HELD per section 803.8 (ORML-290 FULL round 1). ORML-375
+# (NUL and unpaired surrogates in names, literals and escape characters reach the text unrefused; pre-existing) owes the fix, placed in
+# Later under the owner decision of 2026-12-01. Remove the line together with the test's Skip when the item lands; the test must then pass.
+# (RunStatement/L3ProviderIdentityTests.cs was HELD for ORML-378 and is admitted with that item: its Skip and its line are gone.)
 Neemle.OrmLite.Tests.Unit.RunStatement.InvalidSqlTextCharacterTests.Invalid_text_is_refused_before_it_reaches_a_command	HELD for ORML-375
-Neemle.OrmLite.Tests.Unit.RunStatement.L3ProviderIdentityTests.A_matching_provider_id_does_not_authorize_substituted_text	HELD for ORML-378
 # RunStatement/R2NumericQualifierTests.cs, R2RequiredNullSlotTests.cs and R2ReadCompletionCancellationTests.cs: three section 803 reviewer tests
 # HELD per section 803.8 (ORML-290 FULL round 2, ROUND-CAP, waiver W-ORML-803-EXT-20261201-290): ORML-383 (a bare column name merges into the
 # owner's numeric literal; Star.Qualifier written bare), ORML-382 (a null NodeList or required Node slot is not refused by owner and member) and

@@ -20,17 +20,16 @@ public sealed class RunStatementWriterGateTests
         return (provider, store, store.Context(provider));
     }
 
+    // The Node form only: this provider is not one of the library's own, so a Statement it compiles is not runnable on it
+    // (ORML-378) and the Statement form has no gate to enter here (see A_statement_of_a_provider_of_a_caller_never_reaches_the_gate).
     private static readonly Func<OrmContext, ISqlProvider, CancellationToken, Task>[] Writes =
     [
         (c, _, t) => c.ExecuteAsync(StatementTrees.Delete(), t),
-        (c, p, t) => c.ExecuteAsync(StatementCompiler.Compile(StatementTrees.Delete(), p, StatementKind.Write), t),
         (c, _, t) => c.ScalarAsync<Guid>(StatementTrees.DeleteReturning(), t),
-        (c, p, t) => c.ScalarAsync<Guid>(StatementCompiler.Compile(StatementTrees.DeleteReturning(), p, StatementKind.Write), t),
         (c, _, t) => c.RowsAsync(StatementTrees.DeleteReturning(), r => r.GetGuid(0), t),
-        (c, p, t) => c.RowsAsync(StatementCompiler.Compile(StatementTrees.DeleteReturning(), p, StatementKind.Write), r => r.GetGuid(0), t),
     ];
 
-    public static TheoryData<int> WriteCalls => [0, 1, 2, 3, 4, 5];
+    public static TheoryData<int> WriteCalls => [0, 1, 2];
 
     [Theory(DisplayName = "ORML-290 AC7 a write through Execute, Scalar and Rows on a context enters the writer gate once, releases it and passes the token")]
     [MemberData(nameof(WriteCalls))]
@@ -51,12 +50,10 @@ public sealed class RunStatementWriterGateTests
     private static readonly Func<OrmContext, ISqlProvider, Task>[] Reads =
     [
         (c, _) => c.ScalarAsync<long>(StatementTrees.Count()),
-        (c, p) => c.ScalarAsync<long>(StatementCompiler.Compile(StatementTrees.Count(), p, StatementKind.Read)),
         (c, _) => c.RowsAsync(StatementTrees.Select(), StatementItem.Map),
-        (c, p) => c.RowsAsync(StatementCompiler.Compile(StatementTrees.Select(), p, StatementKind.Read), StatementItem.Map),
     ];
 
-    public static TheoryData<int> ReadCalls => [0, 1, 2, 3];
+    public static TheoryData<int> ReadCalls => [0, 1];
 
     [Theory(DisplayName = "ORML-290 AC7 a read never enters the writer gate")]
     [MemberData(nameof(ReadCalls))]
@@ -83,15 +80,32 @@ public sealed class RunStatementWriterGateTests
         _ = call switch
         {
             0 => await unit.ExecuteAsync(StatementTrees.Delete()),
-            1 => await unit.ExecuteAsync(StatementCompiler.Compile(StatementTrees.Delete(), provider, StatementKind.Write)),
-            2 => (await unit.ScalarAsync<Guid>(StatementTrees.DeleteReturning())).GetHashCode(),
-            3 => (await unit.ScalarAsync<Guid>(StatementCompiler.Compile(StatementTrees.DeleteReturning(), provider, StatementKind.Write))).GetHashCode(),
-            4 => (await unit.RowsAsync(StatementTrees.DeleteReturning(), r => r.GetGuid(0))).Count,
-            _ => (await unit.RowsAsync(StatementCompiler.Compile(StatementTrees.DeleteReturning(), provider, StatementKind.Write), r => r.GetGuid(0))).Count,
+            1 => (await unit.ScalarAsync<Guid>(StatementTrees.DeleteReturning())).GetHashCode(),
+            _ => (await unit.RowsAsync(StatementTrees.DeleteReturning(), r => r.GetGuid(0))).Count,
         };
 
         Assert.Empty(provider.Entered);
         Assert.Single(store.Commands);
+    }
+
+    [Fact(DisplayName = "ORML-378 a Statement a provider of a caller compiled never reaches the writer gate, a context or a unit: it is refused before it")]
+    public async Task A_statement_of_a_provider_of_a_caller_never_reaches_the_gate()
+    {
+        var (provider, store, context) = await OpenAsync();
+        await using var owned = context;
+        await using var unit = await UnitOfWork.BeginAsync(context);
+        var write = StatementCompiler.Compile(StatementTrees.DeleteReturning(), provider, StatementKind.Write);
+        var read = StatementCompiler.Compile(StatementTrees.Count(), provider, StatementKind.Read);
+
+        Sync.Throws<ArgumentException>(() => context.ExecuteAsync(write));
+        Sync.Throws<ArgumentException>(() => context.ScalarAsync<Guid>(write));
+        Sync.Throws<ArgumentException>(() => context.RowsAsync(write, r => r.GetGuid(0)));
+        Sync.Throws<ArgumentException>(() => context.ScalarAsync<long>(read));
+        Sync.Throws<ArgumentException>(() => unit.ExecuteAsync(write));
+        Sync.Throws<ArgumentException>(() => unit.RowsAsync(read, StatementItem.Map));
+
+        Assert.Empty(provider.Entered);
+        Assert.Empty(store.Commands);
     }
 
     /// <summary>PostgreSQL as it renders, with a writer gate that counts how it is entered and released.</summary>
