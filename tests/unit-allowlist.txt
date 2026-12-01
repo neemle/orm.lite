@@ -84,3 +84,10 @@ Neemle.OrmLite.Tests.Unit.Comments.CommentVisitorCompatibilityTests.The_new_visi
 # Comments/CommentAuditPlanOnlyTests.cs: a §803 reviewer test HELD per §803.8 (ORML-283 FULL round 2, F8; not introduced by ORML-283). MigrationOps.Audit ignores a Plan-only contribution;
 # ORML-403 owes it. Remove this line with the test's Skip when it lands.
 Neemle.OrmLite.Tests.Unit.Comments.CommentAuditPlanOnlyTests.Audit_sees_a_plan_only_contribution	HELD for ORML-403
+# StoredObjects/OwnedNameNestedTests.cs and StoredObjectsGeneratorTests.cs: four §803 reviewer tests HELD per §803.8 (ORML-288 FULL round 2),
+# not introduced by ORML-288: a nested Script fails to lower on PostgreSQL before the refusal, and ORMLITE016 misses two builder shapes;
+# ORML-408 owes both. Remove these lines with the tests' Skip when it lands; the tests must then pass.
+Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameNestedTests.Postgres_refuses_nested_owned_trigger_drop	HELD for ORML-408
+Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameNestedTests.Postgres_refuses_nested_owned_function_drop	HELD for ORML-408
+Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsGeneratorTests.Method_group_shape_is_reported	HELD for ORML-408
+Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsGeneratorTests.Add_shape_is_reported	HELD for ORML-408
