@@ -306,12 +306,14 @@ inside text is escaped), never as statement text, and a value of any other kind 
 written. A unique partial index refuses a second row that repeats a key inside the filter and accepts a repeat on a row
 outside it. A filter is refused by name (`ArgumentException`, parameter `filter`) before any statement of the migration
 runs when it is empty (call the overload without a filter for a full index), when a condition has no column (a null or
-empty one, or `default(IndexCondition)`), or when a condition's `IndexFilterOp` is not one of the eight; the message names
+empty one, or `default(IndexCondition)`), when a condition's `IndexFilterOp` is not one of the eight, or when a text value
+holds a NUL character or half of a surrogate pair (neither is valid in a SQL text literal); the message names
 the index and the position of the condition. The existing overloads, with no filter, are unchanged, and a call that both
 they and the filtered overloads can bind (two untyped nulls after the table name) keeps binding to them: the filtered
-overloads carry `[OverloadResolutionPriority(-1)]`, which the compiler honours from C# 13, the default for net10.0. A
-project that pins `LangVersion` to 12 or lower and writes such a call gets the ambiguity error CS0121; cast the null
-(`(string[])null`).
+overloads carry `[OverloadResolutionPriority(-1)]`, which the compiler honours from C# 13 (C# 14 is the default for
+net10.0). A project that pins `LangVersion` to 12 or lower and writes such a call gets the ambiguity error CS0121; cast
+the first null to `string` (`(string)null`), which keeps the call on the overload without a filter. A cast to `string[]`
+does not: that call binds the filtered overload and throws `ArgumentNullException`.
 
 The derived inverse of a partial `CreateIndex` is `DropIndex` of the same name, so a migration made of reversible
 operations keeps its derived `Down`. A provider whose `PartialIndex` capability is `None` refuses the operation by name

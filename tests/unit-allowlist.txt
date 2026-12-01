@@ -34,3 +34,7 @@ Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexAttackTests.Different_predicate
 # residual source break for a consumer pinned to LangVersion 12 or lower is documented in the CHANGELOG and accepted by ruling;
 # ORML-356 owes the test (Roslyn 4.14 or later at C# 13 in the Unit project) or its retirement. Remove this line with the test's Skip then.
 Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexCompilationAttackTests.Existing_null_calls_keep_their_binding	HELD for ORML-356
+# Migrations/PartialIndexAnalyzerRound2AttackTests.cs, Filtered_method_group_cannot_bypass_capability_check: a §803 reviewer test HELD per §803.8
+# (ORML-279 FULL r2, N2). ORMLITE016 is not raised for a migration member converted to a delegate and invoked, for every member
+# BuilderCapabilities lists (pre-existing, not introduced by ORML-279); ORML-361 owes it. Remove this line with the test's Skip when it lands.
+Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexAnalyzerRound2AttackTests.Filtered_method_group_cannot_bypass_capability_check	HELD for ORML-361

@@ -31,13 +31,16 @@ are listed here. The three packages always carry one version.
   columns or `IndexTerm` values followed by one or more `IndexCondition` values, AND-combined and written as the
   index's `WHERE` on PostgreSQL and SQLite (ORML-279). A unique partial index refuses a duplicate inside the filter and
   accepts one outside it. An empty list of conditions, a condition with no column (including `default(IndexCondition)`)
-  and a condition with an undefined `IndexFilterOp` are refused at the call with an `ArgumentException` that names the
+  and a condition with an undefined `IndexFilterOp` or a text value that holds a NUL character or half of a surrogate
+  pair are refused at the call with an `ArgumentException` that names the
   index and the position of the condition, before any statement runs; the derived inverse stays `DropIndex`; a
   provider without `PartialIndex` refuses the operation by name, and the build does too (`ORMLITE016`) when
   `OrmLiteProviders` names such a provider. Four new overloads, no existing signature changes. The new overloads carry
   `[OverloadResolutionPriority(-1)]`, so a call that the earlier overloads can bind, such as two untyped nulls after the
-  table name, keeps its binding at C# 13 and later (the default for net10.0); a project that pins `LangVersion` to 12 or
-  lower and writes such a call gets the ambiguity error CS0121 and needs a cast (`(string[])null`).
+  table name, keeps its binding from C# 13 on (the compiler honours the attribute from there; C# 14 is the default for net10.0); a
+  project that pins `LangVersion` to 12 or lower and writes such a call gets the ambiguity error CS0121 and needs a cast
+  of the first null to `string` (`(string)null`). Casting it to `string[]` does not help: that call binds the filtered
+  overload and throws `ArgumentNullException`.
 - Common table expressions: `Query.AsCte(name)`, `db.Query(cte)` and `WhereIn(column, cte[, selected])` render one
   `WITH name AS (...) SELECT` with distinct parameter slots for the definition and the reader (ORML-115). New nodes
   `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (a visitor that implements the interface directly adds three

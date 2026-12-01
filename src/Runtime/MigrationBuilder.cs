@@ -105,7 +105,8 @@ namespace Neemle.OrmLite;
         /// <summary>
         /// A partial index: only the rows that match every one of <paramref name="filter"/> are indexed. The
         /// conditions are AND-combined and written as the index's WHERE; their values are typed literals. Every
-        /// condition must name a column and use a defined operator, and a filter holds at least one condition;
+        /// condition must name a column, use a defined operator and, when it compares with text, carry text that is
+        /// valid SQL text (no NUL, no lone surrogate), and a filter holds at least one condition;
         /// otherwise the call is refused with an <see cref="ArgumentException"/> that names the index and the
         /// position of the condition. A provider without the PartialIndex capability refuses the unit when it is
         /// rendered, and the build refuses the call (ORMLITE016) when OrmLiteProviders names such a provider.
@@ -157,6 +158,11 @@ namespace Neemle.OrmLite;
                 if (!Enum.IsDefined(filter[i].Op))
                     throw new ArgumentException(
                         $"Condition {i + 1} of the partial index '{name}' uses the undefined operator {(int)filter[i].Op}.",
+                        nameof(filter));
+                if (filter[i].Op is not (IndexFilterOp.IsNull or IndexFilterOp.NotNull)
+                    && filter[i].Value is string text && DdlLiterals.TextDefect(text) is { } defect)
+                    throw new ArgumentException(
+                        $"Condition {i + 1} of the partial index '{name}' compares with text that holds {defect}; remove it from the value.",
                         nameof(filter));
             }
             return new Where(NodeList.Of(filter.Select(c => c.ToNode())));
