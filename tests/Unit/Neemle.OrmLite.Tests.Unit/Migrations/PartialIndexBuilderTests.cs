@@ -291,8 +291,11 @@ public sealed class PartialIndexBuilderTests
         var filtered = methods.Where(m => m.GetParameters()[^1].ParameterType == typeof(IndexCondition[])).ToList();
 
         Assert.Equal(4, filtered.Count);
-        Assert.Equal(8, methods.Count);
-        Assert.All(filtered, m => Assert.Equal(-1, priority[m]));
-        Assert.All(methods.Except(filtered), m => Assert.Null(priority[m]));
+        // ORML-289 added the one overload that takes an IndexMethod, also at -1 (InvertedIndexTests pins it).
+        var withMethod = methods.Where(m => m.GetParameters().Any(p => p.ParameterType == typeof(IndexMethod))).ToList();
+        Assert.Single(withMethod);
+        Assert.Equal(9, methods.Count);
+        Assert.All(filtered.Concat(withMethod), m => Assert.Equal(-1, priority[m]));
+        Assert.All(methods.Except(filtered).Except(withMethod), m => Assert.Null(priority[m]));
     }
 }
