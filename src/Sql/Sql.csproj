@@ -14,8 +14,8 @@
 
   <ItemGroup>
     <!-- The orphan guard SQL builder (Orphans/OrphanGuardSql.cs) is internal; the two adapters consume it. -->
-    <InternalsVisibleTo Include="$(OrmLiteRoot).Postgres" />
-    <InternalsVisibleTo Include="$(OrmLiteRoot).Sqlite" />
+    <InternalsVisibleTo Include="$(OrmLiteRoot).Postgres" Key="$(OrmLitePublicKey)" />
+    <InternalsVisibleTo Include="$(OrmLiteRoot).Sqlite" Key="$(OrmLitePublicKey)" />
   </ItemGroup>
 
 </Project>

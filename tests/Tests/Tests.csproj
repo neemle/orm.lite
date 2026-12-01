@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- A friend of the library's assemblies carries the strong name their InternalsVisibleTo grants name (ORML-378). -->
+  <Import Project="../../build/Signing.props" />
+
   <!-- The library's own tests. They drive the generator over fixture sources through CSharpGeneratorDriver and
        the query layer over a real in-process Microsoft.Data.Sqlite connection, so the project needs no
        container or service. What SQLite cannot prove (the jsonb type, its operators and casts, the history

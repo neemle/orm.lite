@@ -2,6 +2,9 @@
 
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
+  <!-- Every assembly of the library carries the strong name that the InternalsVisibleTo grants between them name (ORML-378). -->
+  <Import Project="$(MSBuildThisFileDirectory)../build/Signing.props" />
+
   <!-- A library project is named by its folder: Neemle.OrmLite.<folder> is its assembly name, its root namespace and
        (where it is packed) its package id. A project whose name differs sets the property itself: the core package (PackageId) and
        the Runtime project (RootNamespace) in src/, the NativeAOT consumer in tests/. -->

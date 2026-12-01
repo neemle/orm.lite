@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- A friend of the library's assemblies carries the strong name their InternalsVisibleTo grants name (ORML-378). -->
+  <Import Project="../../../build/Signing.props" />
+
   <!-- The Unit tier: tests that run on doubles only. No database, no server, no driver connection: a test that needs a
        real SQLite or PostgreSQL belongs to tests/Integration/Neemle.OrmLite.Tests.Integration. A test lives in exactly
        one tier, and each tier's coverage is measured on its own. The project reaches the library through its public

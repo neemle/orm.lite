@@ -12,7 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="$(OrmLiteRoot).Tests" />
+    <InternalsVisibleTo Include="$(OrmLiteRoot).Tests" Key="$(OrmLitePublicKey)" />
   </ItemGroup>
 
   <ItemGroup>
