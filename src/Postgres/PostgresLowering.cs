@@ -23,6 +23,7 @@ internal static class PostgresLowering
         RowHistoryInstall n => Install(n),
         ReconcileIndexes n => Reconcile(n),
         CreateView n => MarkedView(n),
+        SetComment n => PostgresComments.Lower(n),
         _ => tree,
     };
 

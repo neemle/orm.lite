@@ -27,6 +27,7 @@ public static class DdlCompiler
 
     private static void Check(Node node, ISqlProvider provider)
     {
+        if (node is SetComment comment) CommentRules.Check(comment);
         DeclaredIdentifiers.Check(node, provider);
         if (node is RawSql { ProviderId: { } scope } && !string.Equals(scope, provider.Id, StringComparison.Ordinal))
             throw new InvalidOperationException(

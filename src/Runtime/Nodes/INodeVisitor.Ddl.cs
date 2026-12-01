@@ -31,6 +31,7 @@ public partial interface INodeVisitor
     void Visit(RowHistoryInstall node);
     void Visit(Script node);
     void Visit(SessionLock node);
+    void Visit(SetComment node);
     void Visit(ReconcileIndex node);
     void Visit(ReconcileIndexes node);
 }
