@@ -64,3 +64,8 @@ Neemle.OrmLite.Tests.Integration.Migrations.SecondOpinionRenameRelationKindTests
 Neemle.OrmLite.Tests.Integration.Migrations.SecondOpinionSequenceOwnershipTests.Derived_down_preserves_a_sequence_the_migration_did_not_create	HELD for ORML-388
 Neemle.OrmLite.Tests.Integration.Migrations.SecondOpinionSequenceOwnershipTests.A_non_sequence_relation_cannot_satisfy_CreateSequence	HELD for ORML-388
 Neemle.OrmLite.Tests.Integration.Migrations.SecondOpinionIdentifierAliasTests.An_overlong_source_cannot_address_an_existing_shorter_object	HELD for ORML-376
+# RunStatement/PostgresIdentifierTruncationTests.cs: a section 803 reviewer test HELD per section 803.8 (ORML-290 FULL round 1). A
+# PostgreSQL identifier over 63 bytes is truncated by the server and changes the table with the 63-byte prefix (pre-existing);
+# ORML-376 owes the byte-limit refusal, placed in Later under the owner decision of 2026-12-01. Remove this line together with the
+# test's Skip when ORML-376 lands; the test must then pass.
+Neemle.OrmLite.Tests.Integration.RunStatement.PostgresIdentifierTruncationTests.An_oversized_name_cannot_delete_from_its_truncated_prefix	HELD for ORML-376

@@ -167,3 +167,13 @@ Neemle.OrmLite.Tests.Unit.RunStatement.RunStatementPlaceTests	in a unit the conn
 Neemle.OrmLite.Tests.Unit.RunStatement.RunStatementWriterGateTests	a write outside a unit enters the writer gate once through Execute, Scalar and Rows, a read and a unit never do (ORML-290)
 Neemle.OrmLite.Tests.Unit.RunStatement.RunStatementGuardTests	a parameter name that is not plain, a node from outside the Runtime (hidden Children included), a provider node and a schema or session-lock node anywhere in the tree are refused by name, in a node and in the Statement the compiler wrote, with no connection and no command (ORML-290)
 Neemle.OrmLite.Tests.Unit.RunStatement.RunStatementAuditTests	every node of the Runtime is classified once, every string member of a data node is in the audited table and renders as one token, and every node that is not data is refused (ORML-290)
+Neemle.OrmLite.Tests.Unit.RunStatement.L1GrammarTests	section 803 FULL round 1 reviewer test, admitted: words side by side in Select.Joins are refused before a command, in a node and in the compiled statement (ORML-290)
+Neemle.OrmLite.Tests.Unit.RunStatement.L5ReplicaLockTests	section 803 FULL round 1 reviewer test, admitted: a row lock or a named lock below a read root needs the primary, in a node and in the compiled statement (ORML-290)
+Neemle.OrmLite.Tests.Unit.RunStatement.L7RowCancellationTests	section 803 FULL round 1 reviewer test, admitted: a token cancelled while rows are mapped stops the next row (ORML-290)
+Neemle.OrmLite.Tests.Unit.RunStatement.L8NullMemberTests	section 803 FULL round 1 reviewer test, admitted: a null node or name is a named argument refusal (ORML-290)
+Neemle.OrmLite.Tests.Unit.RunStatement.RunStatementSlotTests	a reserved word as a bare name, a non-join in Select.Joins, a write below a Select root and a null member are refused or classified by name, with no command (ORML-290)
+# HELD (section 803.8, ORML-290 FULL round 1, routed to ORML-375 and ORML-378): every case of the two classes below is skipped and
+# allow-listed in tests/unit-allowlist.txt, so none has a Passed result to witness. Restore each entry, without the leading "# ",
+# together with the removal of its Skip.
+# Neemle.OrmLite.Tests.Unit.RunStatement.InvalidSqlTextCharacterTests	section 803 FULL round 1 reviewer test, admitted: NUL and unpaired surrogates in names, literals and escape characters are refused before a command (ORML-375)
+# Neemle.OrmLite.Tests.Unit.RunStatement.L3ProviderIdentityTests	section 803 FULL round 1 reviewer test, admitted: a Statement compiled by a caller-supplied provider with the same Id is not runnable (ORML-378)

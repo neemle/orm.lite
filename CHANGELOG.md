@@ -26,7 +26,10 @@ are listed here. The three packages always carry one version.
   tree must be a data node of the Runtime: a node of another assembly (a node of your own, a provider's `Pg...` or
   `Sqlite...` node), a schema, script, session-lock, history or maintenance node, and verbatim text (`RawSql`, `BareLit`)
   are refused wherever they stand, and a name the serializer writes unquoted (a bare name, `Param.Alias`,
-  `NamedParam.Parameter`) must be a plain name. A `Statement` that the library did not compile for the provider (built by
+  `NamedParam.Parameter`) must be a plain name, and a bare name must not be a reserved word. `Select.Joins` takes joins only.
+  The kind of a statement is the kind of its whole tree: a data-modifying common table under a `Select` makes it a write
+  (refused on a context from `ForReads()`), and a row lock or a named lock anywhere needs the primary database. A null
+  where a node or a name is required is refused by owner and member. A `Statement` that the library did not compile for the provider (built by
   hand, edited with `with`, compiled from text, from a schema statement or from a tree that is refused, or compiled for
   the other provider) is refused; a committed unit and a write on a context from `ForReads()` are refused; and a
   capability the provider lacks raises `CapabilityNotSupportedException`, all before a command. In a unit the statement
