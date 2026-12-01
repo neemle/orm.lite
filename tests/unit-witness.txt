@@ -104,3 +104,6 @@ Neemle.OrmLite.Tests.Unit.MaterializedViewTests	materialized view rendering, cap
 Neemle.OrmLite.Tests.Unit.MaterializedViewGeneratorTests	the generator describes [View(Materialized = true)] as a materialized view (ORML-126)
 Neemle.OrmLite.Tests.Unit.DevelopmentSchemaSyncTests	development schema sync decisions on a scripted schema-diff provider (ORML-118)
 Neemle.OrmLite.Tests.Unit.SchemaDiff.SqliteBooleanColumnTypeTests	ORML-118 RC2 the SQLite boolean column is the known storage type boolean
+Neemle.OrmLite.Tests.Unit.MaterializedRefreshReplicaGuardTests	a materialized refresh on a ForReads() context is refused before a connection opens (ORML-126)
+Neemle.OrmLite.Tests.Unit.MaterializedRegistrationResetTests	re-registering a type by table name clears its materialized flag (ORML-126)
+Neemle.OrmLite.Tests.Unit.DevelopmentSyncMalformedHistoryTests	a malformed development sync history row is a classified HistoryMismatch (ORML-118)

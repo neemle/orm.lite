@@ -184,7 +184,9 @@ rows: they do not change when the base tables change. `await db.RefreshMateriali
 `REFRESH MATERIALIZED VIEW name`; an error from the server (for example the view does not exist) propagates as is.
 
 SQLite has no materialized views (capability `MaterializedView=None`): a migration that creates or drops one and a
-refresh are refused with `CapabilityNotSupportedException` before a statement runs. PostgreSQL has no
+refresh are refused with `CapabilityNotSupportedException`: the refresh and `MigrationRunner.ApplyAsync` before any
+I/O, a versioned `MigrateAsync` run before a migration statement, after it has created its `schema_migrations` history
+table. A refresh on a `ForReads()` context is refused too. PostgreSQL has no
 `CREATE OR REPLACE MATERIALIZED VIEW`; `ReplaceView` of a materialized view reaches the server, which refuses it, so
 drop and create it instead. The runnable case is the demo's
 [`materialized-views` case](../demo/README.md#materialized-views).

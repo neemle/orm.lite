@@ -61,8 +61,14 @@ public static class DevelopmentSchemaSync
     {
         var last = report.Comparison.Before.History.AppliedVersions.GetKnown()
             .Where(v => v.StartsWith(VersionPrefix, StringComparison.Ordinal))
-            .Select(v => int.Parse(v.AsSpan(VersionPrefix.Length, 6), CultureInfo.InvariantCulture))
+            .Select(Sequence)
             .DefaultIfEmpty(0).Max();
         return VersionPrefix + (last + 1).ToString("D6", CultureInfo.InvariantCulture);
     }
+
+    // The six-digit number after the prefix; any other row under the prefix is history this facade cannot extend.
+    private static int Sequence(string version) =>
+        version.Length >= VersionPrefix.Length + 6
+        && int.TryParse(version.AsSpan(VersionPrefix.Length, 6), NumberStyles.None, CultureInfo.InvariantCulture, out var n)
+            ? n : throw new SchemaDiffException(SchemaDiffError.HistoryMismatch);
 }

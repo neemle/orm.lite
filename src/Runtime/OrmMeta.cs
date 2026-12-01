@@ -150,6 +150,8 @@ namespace Neemle.OrmLite;
         public static void Register<T>(string table, Func<string, string> col, ReadOnlySpan<string> columns, SoftDeleteMeta? softDelete = null) where T : class
         {
             ReadDescriptors.TryRemove(typeof(T), out _);
+            Views.TryRemove(typeof(T), out _);
+            MaterializedViews.TryRemove(typeof(T), out _);
             var owned = ImmutableArray.Create(columns);
             if (softDelete is null)
             {

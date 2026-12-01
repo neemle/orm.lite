@@ -29,6 +29,9 @@ internal static class SchemaTargetCopies
         foreach (var link in SchemaDiffNames.Limited(source.ManyToMany, limits.MaxCatalogObjects))
             entity.Link(link.Navigation, link.JoinTable, link.ThisKey, link.OtherKey, link.OtherTable,
                 link.OtherKeyColumn, link.OtherSoftColumn, link.Pure);
+        foreach (var key in SchemaDiffNames.Limited(source.ForeignKeys, limits.MaxCatalogObjects)) entity.ForeignKey(key);
+        foreach (var link in SchemaDiffNames.Limited(source.LinkForeignKeys, limits.MaxCatalogObjects))
+            entity.LinkForeignKey(link.Navigation, link.End, link.Declaration);
         if (source.Soft is { } soft) Soft(entity, soft, limits);
         return entity;
     }

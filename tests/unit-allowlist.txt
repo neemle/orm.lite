@@ -15,3 +15,6 @@ Neemle.OrmLite.Tests.Unit.WriteModel.OverrideRound2AttackTests.R2_1_Inherited_ke
 # WriteModel/OverrideRound2AttackTests.cs, R2_3: a §803 reviewer test HELD per §803.8 (ORML-262 FULL r2, residual under the round cap
 # waiver). An embedded leaf inheriting [Key] is accepted; ORML-345 owes it. Remove this line with the test's Skip when it lands.
 Neemle.OrmLite.Tests.Unit.WriteModel.OverrideRound2AttackTests.R2_3_Embedded_leaf_must_validate_inherited_key	HELD for ORML-345
+# DevelopmentSyncPartialBaselineTests.cs: a §803 reviewer test HELD per §803.8 (ORML-118 FULL r1). A retry after an interrupted baseline
+# returns NoOp and leaves the index and reconcile receipts unrecorded; ORML-355 owes the resume. Remove this line with the test's Skip when it lands.
+Neemle.OrmLite.Tests.Unit.DevelopmentSyncPartialBaselineTests.A_successful_retry_finishes_interrupted_baseline_history	HELD for ORML-355

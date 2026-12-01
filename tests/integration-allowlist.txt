@@ -5,3 +5,7 @@
 # to CommandTimeout under file-lock contention, the driver's documented behaviour; ORML-305 owes the redesign. Remove
 # this line together with the test's Skip when ORML-305 lands; the test must then pass.
 Neemle.OrmLite.Tests.Integration.Maintenance.RawWriterCallerBlockingTests.File_lock_wait_returns_a_task_before_waiting	HELD for ORML-305 (302660ed)
+# DevelopmentSyncBaselineRaceTests.cs: a section 803 reviewer test HELD per section 803.8 (ORML-118 FULL r1, both providers). The
+# baseline-absent route adopts a table created between observation and apply; ORML-354 owes the guard. Remove this line together
+# with the test's Skip when ORML-354 lands; the test must then pass.
+Neemle.OrmLite.Tests.Integration.DevelopmentSyncBaselineRaceTests.A_table_created_after_observation_is_not_adopted	HELD for ORML-354

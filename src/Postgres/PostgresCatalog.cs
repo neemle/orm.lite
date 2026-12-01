@@ -48,7 +48,7 @@ public sealed class PostgresCatalog(ISqlProvider provider, DbConnection connecti
         var query = new Select(
             [new PgCall("obj_description", NodeList.Of([ToRegclass(view), new StringLit("pg_class")]))],
             new TableRef("pg_class", "c"),
-            new Where([Eq(Name("c.oid"), ToRegclass(view)), Eq(Name("c.relkind"), new StringLit("v"))]));
+            new Where([Eq(Name("c.oid"), ToRegclass(view)), new InList(Name("c.relkind"), [new StringLit("v"), new StringLit("m")])]));
         var rows = await RowsAsync(query, ct);
         return rows.Count == 0 ? null : new CatalogView(view, (string?)rows[0][0]);
     }
