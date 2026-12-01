@@ -52,9 +52,8 @@ public sealed class InheritedAttributesThroughOverridesTests
         ["NotAColumn"] = new("", Key, Inherited("string", "Secret", "[NotAColumn]")),
         ["Numeric"] = new("", Key, Inherited("decimal", "Amount", "[Numeric(18, 4)]")),
         ["JsonColumn"] = new(
-            "public sealed record Prefs(string Theme); public static class Codec { public static string Write<T>(T value) => \"{}\"; "
-            + "public static T Read<T>(string json) => default!; }",
-            Key, Inherited("Prefs", "Settings", "[JsonColumn]")) { Build = BuildProperties.Of("OrmLiteJsonCodec", "Fixture.Codec") },
+            "public sealed record Prefs(string Theme);",
+            Key, Inherited("Prefs", "Settings", "[JsonColumn]")),
         ["CalculatedLower"] = new("", Key + " public string Name { get; set; } = \"\";",
             Inherited("string", "NameLower", "[CalculatedLower(\"Name\")]")),
         ["Index"] = new("", Key, Inherited("string", "Name", "[Index(Name = \"ix_rows_name\")]")),

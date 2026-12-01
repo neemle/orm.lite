@@ -57,13 +57,7 @@ internal sealed class MappingGenerator
     // The fixture plus one more file in the global namespace (`using Neemle.OrmLite`, no namespace declaration).
     internal static MappingGenerator WithGlobal(string source, string global) => Run(source, [], global);
 
-    // The fixture with build properties the generator reads as a consumer's MSBuild would pass them
-    // (build_property.<Name>, for example OrmLiteJsonCodec).
-    internal static MappingGenerator WithBuildProperties(string source, IReadOnlyDictionary<string, string> properties) =>
-        Run(source, [], properties: properties);
-
-    private static MappingGenerator Run(string source, MetadataReference[] extra, string global = "", byte[]? library = null,
-        IReadOnlyDictionary<string, string>? properties = null)
+    private static MappingGenerator Run(string source, MetadataReference[] extra, string global = "", byte[]? library = null)
     {
         var compilation = CSharpCompilation.Create(
             "MappingFixture" + Interlocked.Increment(ref counter),
@@ -73,13 +67,21 @@ internal sealed class MappingGenerator
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: NullableContextOptions.Enable));
         var driver = CSharpGeneratorDriver.Create(
-                [new OrmGenerator().AsSourceGenerator(), new MigrationGenerator().AsSourceGenerator()],
-                optionsProvider: new BuildProperties(properties ?? new Dictionary<string, string>()))
+                [new OrmGenerator().AsSourceGenerator(), new MigrationGenerator().AsSourceGenerator(),
+                    new Neemle.JsonLite.Generator.JsonLiteGenerator().AsSourceGenerator()],
+                optionsProvider: new BuildProperties(JsonLiteRoots))
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
         var run = driver.GetRunResult();
         var generated = string.Join("\n", run.Results.SelectMany(r => r.GeneratedSources).Select(s => s.SourceText.ToString()));
         return new MappingGenerator(run.Diagnostics, generated, output, library);
     }
+
+    // The package's build assets register the JsonColumn attribute as a JsonLite root; the fixtures run the generators
+    // in this process, so the same property is passed here, beside the caller's.
+    private static readonly IReadOnlyDictionary<string, string> JsonLiteRoots = new Dictionary<string, string>
+    {
+        ["JsonLiteRootAttributes"] = "Neemle.OrmLite.JsonColumnAttribute",
+    };
 
     internal Diagnostic Single(string id) => Assert.Single(Diagnostics, d => d.Id == id);
 
@@ -128,6 +130,7 @@ internal sealed class MappingGenerator
     private static MetadataReference[] BuildReferences()
     {
         _ = typeof(OrmContext);
+        _ = typeof(Neemle.JsonLite.JsonCodec);
         var platform = (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string ?? "")
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
         return AppDomain.CurrentDomain.GetAssemblies()

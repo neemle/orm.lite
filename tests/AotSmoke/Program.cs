@@ -63,6 +63,19 @@ if (Environment.GetEnvironmentVariable("ORMLITE_AOT_POSTGRES") is { Length: > 0 
     Console.WriteLine("aot joins postgres ok");
 }
 
+// The built-in JSON codec of a [JsonColumn] property under NativeAOT (ORML-309), on SQLite.
+var jsonFile = Path.Combine(Path.GetTempPath(), "aot-json-" + Guid.NewGuid().ToString("N") + ".db");
+try
+{
+    if (!await JsonProbe.RunAsync(jsonFile))
+    {
+        Console.Error.WriteLine("json column smoke failed");
+        return 1;
+    }
+}
+finally { File.Delete(jsonFile); }
+Console.WriteLine("aot json ok");
+
 // The runtime this binary was compiled for; the CI leg compares it with the .NET version it was started for.
 if (!await SubscriberProbe.RunAsync())
 {

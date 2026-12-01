@@ -2,7 +2,7 @@ namespace Neemle.OrmLite.Tests.Integration.ConsumerBuild;
 
 // The entity-shape refusals M2 changed, as a package consumer meets them in a real `dotnet build` of the packed library
 // (TL ruling f6938f06, section 2b): a type the generated code cannot build (ORMLITE024), a calculated field's read alias
-// (ORMLITE023), an index term naming no property (ORMLITE020) and a [JsonColumn] with no codec bound (ORMLITE044). Each
+// (ORMLITE023), an index term naming no property (ORMLITE020). Each
 // build fails with the error at the fixture's own token and writes no assembly.
 public sealed class EntityShapeRefusalBuildTests
 {
@@ -98,32 +98,6 @@ public sealed class EntityShapeRefusalBuildTests
                 public Guid Id { get; set; }
 
                 [Embedded("home")] public Address Home { get; set; } = new();
-            }
-            """),
-        ["JSON columns without a codec"] = new("ORMLITE044", ["'Order.Layout' is marked [JsonColumn], but no JSON codec is bound", "'Kanban.Layout' is marked [JsonColumn], but no JSON codec is bound"], """
-            public class Layout
-            {
-                public int Columns { get; set; }
-            }
-
-            [Table("orders")]
-            public class /*@*/Order
-            {
-                public Guid Id { get; set; }
-
-                [JsonColumn] public Layout? Layout { get; set; }
-            }
-
-            [SingleTable("boards", "kind")]
-            public abstract class Board
-            {
-                public Guid Id { get; set; }
-            }
-
-            [Variant("kanban")]
-            public sealed class /*@*/Kanban : Board
-            {
-                [JsonColumn] public Layout? Layout { get; set; }
             }
             """),
     };

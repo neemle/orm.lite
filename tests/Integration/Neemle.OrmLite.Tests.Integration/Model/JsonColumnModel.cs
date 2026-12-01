@@ -1,10 +1,6 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
-
 namespace Neemle.OrmLite.Tests.Integration.Model;
 
-// ORML-159: typed JSON columns read and written through the codec the OrmLiteJsonCodec build property names.
+// ORML-159, ORML-309: typed JSON columns read and written through the built-in Neemle.JsonLite codec, with nothing bound.
 public sealed record Preferences(string Theme, int Size, IReadOnlyList<string> Tags);
 
 public readonly record struct Origin(int X, int Y);
@@ -36,18 +32,42 @@ public sealed class SoftSetting
     public DateTime? DeletedAt { get; set; }
 }
 
-/// <summary>The codec the integration tier binds: System.Text.Json through its source-generated metadata.</summary>
-public static class ModelJsonCodec
+public sealed class Profile
 {
-    public static string Write<T>(T value) => JsonSerializer.Serialize(value, Info<T>());
+    public string Name { get; set; } = "";
 
-    public static T Read<T>(string json) => JsonSerializer.Deserialize(json, Info<T>())!;
-
-    private static JsonTypeInfo<T> Info<T>() => (JsonTypeInfo<T>)ModelJson.Default.GetTypeInfo(typeof(T))!;
+    public int Level { get; set; }
 }
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(Preferences))]
-[JsonSerializable(typeof(List<string>))]
-[JsonSerializable(typeof(Origin))]
-internal sealed partial class ModelJson : JsonSerializerContext;
+/// <summary>One property of each shape the built-in codec is promised for, each also nullable (ORML-309 AC1).</summary>
+[Table("it_json_shapes")]
+public sealed class JsonShape
+{
+    [Key] public Guid Id { get; set; }
+
+    public string Name { get; set; } = "";
+
+    [JsonColumn] public Preferences Record { get; set; } = new("light", 1, []);
+
+    [JsonColumn] public Preferences? RecordOrNull { get; set; }
+
+    [JsonColumn] public Profile Owner { get; set; } = new();
+
+    [JsonColumn] public Profile? OwnerOrNull { get; set; }
+
+    [JsonColumn] public Origin Point { get; set; }
+
+    [JsonColumn] public Origin? PointOrNull { get; set; }
+
+    [JsonColumn] public List<string> Strings { get; set; } = [];
+
+    [JsonColumn] public List<string>? StringsOrNull { get; set; }
+
+    [JsonColumn] public Dictionary<string, int> Counts { get; set; } = [];
+
+    [JsonColumn] public Dictionary<string, int>? CountsOrNull { get; set; }
+
+    [JsonColumn] public Neemle.JsonLite.JsonLiteValue Value { get; set; } = Neemle.JsonLite.JsonLiteValue.Null;
+
+    [JsonColumn] public Neemle.JsonLite.JsonLiteValue? ValueOrNull { get; set; }
+}
