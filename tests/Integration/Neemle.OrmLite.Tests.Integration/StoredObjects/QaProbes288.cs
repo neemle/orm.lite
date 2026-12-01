@@ -133,16 +133,19 @@ public sealed class QaProbes288
         Assert.Equal(1L, await Trig("tr_two"));
         Assert.Equal(0L, await Count(open, "SELECT count(*) FROM sqlite_schema WHERE name='late6'"));
 
-        // S3 history on mixed-case table: owned variants refused, other-table statement reaches nothing
-        await Apply(RowHistoryDdl.Install([new RowHistoryTable("Orders", "id", "deleted_at", "", [])]));
-        var names = await Count(open, "SELECT count(*) FROM sqlite_schema WHERE type='trigger' AND name LIKE 'orm_history_%'");
-        Assert.Equal(2L, names);
-        await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => Apply(new DropTrigger("ORDERS", "ORM_HISTORY_ORDERS_U", false)));
-        await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => Apply(new DropTrigger("orders", "orm_history_Orders_d")));
-        await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => Apply(new Script([new DropTrigger("Orders", "orm_history_Orders_u")])));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Apply(new DropTrigger("Other", "orm_history_Orders_u", false)));
-        await Apply(new DropTrigger("Other", "orm_history_Orders_d"));
+        // S3 history on the table (history needs a plain lower-case name): owned variants refused, other-table statement reaches nothing
+        await Apply(RowHistoryDdl.Install([new RowHistoryTable("orders", "id", "deleted_at", "", [])]));
         Assert.Equal(2L, await Count(open, "SELECT count(*) FROM sqlite_schema WHERE type='trigger' AND name LIKE 'orm_history_%'"));
+        await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => Apply(new DropTrigger("ORDERS", "ORM_HISTORY_ORDERS_U", false)));
+        await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => Apply(new DropTrigger("Orders", "orm_history_Orders_d")));
+        await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => Apply(Table("late3"), new Script([new DropTrigger("orders", "orm_history_orders_u")])));
+        Assert.Equal(0L, await Count(open, "SELECT count(*) FROM sqlite_schema WHERE name='late3'"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Apply(new DropTrigger("Other", "orm_history_orders_u", false)));
+        await Apply(new DropTrigger("Other", "orm_history_orders_d"));
+        Assert.Equal(2L, await Count(open, "SELECT count(*) FROM sqlite_schema WHERE type='trigger' AND name LIKE 'orm_history_%'"));
+        await Exec(open, "INSERT INTO Orders (id, note) VALUES ('" + Guid.NewGuid() + "', 'a')");
+        await Exec(open, "UPDATE Orders SET note = 'b'");
+        Assert.Equal(1L, await Count(open, "SELECT count(*) FROM row_history"));
 
         // S4 two pending migrations, DropFunction in the second inside a Script: nothing of the first runs
         var first = MigrationContribution.Of("0001_first", Reversibility.Irreversible, [Table("pending_a")]);
