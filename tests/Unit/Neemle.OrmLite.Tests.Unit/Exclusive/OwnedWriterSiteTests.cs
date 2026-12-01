@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.Exclusive;
@@ -61,11 +60,7 @@ public sealed class OwnedWriterSiteTests
     {
         await using var db = await MemoryDatabase.OpenAsync();
         await db.ExecAsync("CREATE TABLE unit_rows (id TEXT PRIMARY KEY, name TEXT NOT NULL)");
-        var connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = db.Name, Mode = SqliteOpenMode.Memory, Cache = SqliteCacheMode.Shared,
-        }.ConnectionString;
-        await using var plain = SqliteFactory.Instance.CreateDataSource(connectionString);
+        await using var plain = MemoryDatabase.PlainSource(db.Name);
         var context = new OrmContext(plain, SqliteProvider.Instance);
 
         await Run(Site.RowInsert, context).Within();
