@@ -57,6 +57,7 @@ Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresJsonShapeTests	every [Jso
 Neemle.OrmLite.Tests.Integration.SingleTable.PlainOverrideInheritanceTests	a plain override keeps the root's [NotAColumn] and calculated mapping on SQLite and PostgreSQL (ORML-257)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.SingleTableRefusalBuildTests	a single-table family refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
 Neemle.OrmLite.Tests.Integration.Mapping.AcceptedShapeRoundTripTests	constructors, calculated aliases, embedded objects, a leaf-column index and a JSON column on the built-in codec run on SQLite and PostgreSQL (TL ruling f6938f06)
+Neemle.OrmLite.Tests.Integration.Mapping.QaJsonProbeTests	QA probe for ORML-309: nested, scalar and null JSON documents on SQLite and PostgreSQL
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.ExternalMappingRefusalBuildTests	an [ExternalMapping] refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.EmbeddedRefusalBuildTests	an [Embedded] refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.EntityShapeRefusalBuildTests	an entity-shape refusal M2 changed fails a real consumer build of the packed generator (TL ruling f6938f06)
