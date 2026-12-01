@@ -95,7 +95,9 @@ are listed here. The three packages always carry one version.
   rows, indexes, triggers and views, and plans nothing when no stored text changes. The unit fails by name when the live
   column is not the stated type, when `NOT NULL` is set over NULLs (nothing changes), and, on SQLite, for a primary key
   or a generated column. The operation is classified `Unknown` (no derived inverse; `ORMLITE017` counts it) and is
-  documented in [migrations](docs/migrations.md#change-a-column). New capability `AlterColumn` (PostgreSQL Native,
+  documented in [migrations](docs/migrations.md#change-a-column). On SQLite a type change of a column that carries a `CHECK`
+  rule of its own is refused by name, because the rule would stay and be read against the new type where PostgreSQL
+  refuses the change. New capability `AlterColumn` (PostgreSQL Native,
   SQLite Emulated), a new node `AlterColumn`, and a new member `INodeVisitor.Visit(AlterColumn)`, which a class that
   implements `INodeVisitor` directly must add. A provider outside this repository that runs the generic statement
   planner gets the static check only.
