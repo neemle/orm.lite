@@ -33,6 +33,10 @@ public enum DdlKw
     Collate,
     Materialized,
     Refresh,
+    Sequence,
+    Start,
+    With,
+    Increment,
 }
 
 public static class DdlKwWriter

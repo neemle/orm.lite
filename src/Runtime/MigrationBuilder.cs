@@ -86,6 +86,8 @@ namespace Neemle.OrmLite;
 
         public MigrationBuilder RenameColumn(string table, string from, string to) => Add(new RenameColumn(table, from, to));
 
+        public MigrationBuilder RenameTable(string from, string to) => Add(new RenameTable(from, to));
+
         public MigrationBuilder CreateIndex(string name, string table, params string[] columns) =>
             Add(new CreateIndex(name, table, DdlLiterals.Columns(columns)));
 
@@ -169,6 +171,14 @@ namespace Neemle.OrmLite;
         }
 
         public MigrationBuilder DropIndex(string name) => Add(new DropIndex(name));
+
+        public MigrationBuilder CreateSequence(string name, long start = 1, long increment = 1, bool ifNotExists = true)
+        {
+            ArgumentOutOfRangeException.ThrowIfZero(increment);
+            return Add(new CreateSequence(name, start, increment, ifNotExists));
+        }
+
+        public MigrationBuilder DropSequence(string name, bool ifExists = true) => Add(new DropSequence(name, ifExists));
 
         public MigrationBuilder AddForeignKey(string name, string table, string column, string refTable, string refColumn) =>
             Add(new AddForeignKey(name, table, DdlLiterals.Columns([column]), refTable, DdlLiterals.Columns([refColumn])));

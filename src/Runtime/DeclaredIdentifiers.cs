@@ -22,6 +22,8 @@ internal static class DeclaredIdentifiers
         CreateTable n => [("table", n.Table)],
         ColumnDef n => [("column", n.Column)],
         RenameColumn n => [("column", n.To)],
+        RenameTable n => [("table", n.To)],
+        CreateSequence n => [("sequence", n.Sequence)],
         ForeignKeyDef n => [("constraint", n.Constraint)],
         AddForeignKey n => [("constraint", n.Constraint)],
         CreateIndex n => [("index", n.Index)],

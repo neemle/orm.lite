@@ -13,9 +13,9 @@ public static class MigrationOps
 {
     public static OpClass ClassOf(Node op) => op switch
     {
-        CreateTable or AddColumn or CreateIndex or RenameColumn or AddForeignKey
+        CreateTable or AddColumn or CreateIndex or RenameColumn or RenameTable or CreateSequence or AddForeignKey
             or ConvertForeignKeyAction or ConvertToLiveOnlyIndex or SoftDeleteColumn or CreateView { Replace: false } => OpClass.Reversible,
-        DropTable or DropColumn or DropIndex or DropForeignKey or DeleteData or DropView => OpClass.Lossy,
+        DropTable or DropColumn or DropIndex or DropForeignKey or DeleteData or DropView or DropSequence => OpClass.Lossy,
         _ => OpClass.Unknown,
     };
 
@@ -26,6 +26,8 @@ public static class MigrationOps
         AddColumn n => new DropColumn(n.Table, n.Column.Column),
         CreateIndex n => new DropIndex(n.Index),
         RenameColumn n => n with { From = n.To, To = n.From },
+        RenameTable n => n with { From = n.To, To = n.From },
+        CreateSequence n => new DropSequence(n.Sequence),
         AddForeignKey n => new DropForeignKey(n.Constraint, n.Table),
         ConvertForeignKeyAction n => n with { Target = n.Restore, Restore = n.Target },
         ConvertToLiveOnlyIndex n => n with { Revert = !n.Revert },
