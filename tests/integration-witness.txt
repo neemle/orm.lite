@@ -60,6 +60,8 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.EmbeddedRefusalBuildTests	an [Emb
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.EntityShapeRefusalBuildTests	an entity-shape refusal M2 changed fails a real consumer build of the packed generator (TL ruling f6938f06)
 Neemle.OrmLite.Tests.Integration.Maintenance.DiscardedSqliteIdentifierAllocationTests	section 803 FULL round 2 P1 reviewer test, admitted: a foreign-key row past MaxFindings decodes no identifier (ORML-138, ORML-298)
 Neemle.OrmLite.Tests.Integration.Maintenance.SqliteIntegrityDiscardedRowTests	ORML-298 a foreign-key row past MaxFindings is checked by its own storage class and never read
+Neemle.OrmLite.Tests.Integration.RunStatement.L2ReplicaCteTests	section 803 FULL round 1 reviewer test, admitted: a data-modifying common table under a Select cannot delete on the replica of a ForReads context (ORML-290)
+Neemle.OrmLite.Tests.Integration.RunStatement.RunStatementSlotTests	on SQLite and PostgreSQL a keyword beside Select.Joins creates nothing, a modifying common table is a write (event, constraint translation, replica refusal), a lock stays on the primary and a token cancelled between rows stops the read (ORML-290)
 # HELD (section 803.8, TL routing record 302660ed): every case of the class below is skipped and allow-listed in
 # tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ",
 # together with the removal of the Skip when ORML-305 lands.
@@ -120,3 +122,7 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.PartialIndexBindingBuildTests	two
 # Neemle.OrmLite.Tests.Integration.Maintenance.ReindexMissingTableAttackTests	section 803 FULL round 2 reviewer test, admitted: a table-scope REINDEX of a missing table fails instead of rebuilding another table's same-named index (ORML-155, ORML-364)
 Neemle.OrmLite.Tests.Integration.RunStatement.RunStatementTests	a typed statement runs on SQLite and PostgreSQL on a context and in a unit: delete and update with rollback and commit, scalar and rows, constraint translation, lane lease, diagnostics, a cancelled token, refusals, a replica context and the capability check (ORML-290)
 Neemle.OrmLite.Tests.Integration.RunStatement.RunStatementGuardTests	a non-plain parameter name, a foreign or provider node and a schema or session-lock node in a tree are refused on SQLite and PostgreSQL: no table is created, no advisory lock is held, no command ran (ORML-290)
+# HELD (section 803.8, ORML-290 FULL round 1, routed to ORML-376): every case of the class below is skipped and allow-listed in
+# tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ", together
+# with the removal of the Skip.
+# Neemle.OrmLite.Tests.Integration.RunStatement.PostgresIdentifierTruncationTests	section 803 FULL round 1 reviewer test, admitted: an identifier over 63 bytes is refused, not truncated by the server (ORML-376)

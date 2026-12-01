@@ -43,15 +43,17 @@ internal static class TypedStatements
     private static async Task<T> ScalarOfAsync<T>(StatementExecutor executor, Statement statement, CancellationToken ct) =>
         ScalarValue.To<T>(await executor.ScalarAsync(statement, ct), string.Empty, string.Empty);
 
-    // The Node form: root shape, text, replica, then the compile whose capability walk is the first thing to ask the provider.
+    // The Node form: the tree once (root shape, what may run, the kind it has), then the replica, then the compile whose
+    // capability walk is the first thing to ask the provider.
     private static Statement Compiled(StatementSite site, Node tree, bool writes)
     {
         ArgumentNullException.ThrowIfNull(tree);
-        var kind = StatementShape.KindOf(tree) ?? throw StatementShape.NotData(tree);
+        var shape = StatementShape.Inspect(tree);
+        var kind = shape.Kind ?? throw StatementShape.NotData(tree);
         Admissible(kind, writes);
-        if (StatementShape.Refusal(tree) is { } text) throw new ArgumentException(text, "statement");
-        Replica(site, kind);
-        return StatementCompiler.Compile(tree, site.Provider, kind);
+        if (shape.Refusal is { } text) throw new ArgumentException(text, "statement");
+        Replica(site, kind, shape.NeedsPrimary);
+        return StatementCompiler.Compile(tree, site.Provider, kind, null, shape);
     }
 
     // The Statement form: the compiler's stamp for this provider, the kind, then the replica. No capability check: the
@@ -67,7 +69,7 @@ internal static class TypedStatements
             throw new ArgumentException(
                 "the statement was compiled for the " + compiledFor + " provider and this runs on " + site.Provider.Id, "statement");
         Admissible(statement.Kind, writes);
-        Replica(site, statement.Kind);
+        Replica(site, statement.Kind, statement.PrimaryOnly);
         return statement;
     }
 
@@ -77,8 +79,11 @@ internal static class TypedStatements
             throw new ArgumentException("ExecuteAsync takes a statement that writes; a read goes to ScalarAsync or RowsAsync", "statement");
     }
 
-    private static void Replica(StatementSite site, StatementKind kind)
+    // A context from ForReads() runs plain reads on the replica: a write and a lock (a row lock, a named lock) need the primary.
+    private static void Replica(StatementSite site, StatementKind kind, bool needsPrimary)
     {
-        if (kind == StatementKind.Write && site.ReadsOnly) throw OrmContext.ReplicaRefusal("a write");
+        if (!site.ReadsOnly) return;
+        if (kind == StatementKind.Write) throw OrmContext.ReplicaRefusal("a write");
+        if (needsPrimary) throw OrmContext.ReplicaRefusal("a lock");
     }
 }

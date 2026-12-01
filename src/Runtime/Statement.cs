@@ -27,6 +27,10 @@ public sealed record Statement(string Text, IReadOnlyList<StatementParameter> Pa
     // does not carry it (below).
     internal string? RunnableOn { get; init; }
 
+    // True when the tree holds a row lock or a named lock: a context from ForReads() refuses the statement, as it refuses
+    // Query<T>.ForUpdate(). It belongs to the stamp, so equality leaves it out and the copy of a `with` does not carry it.
+    internal bool PrimaryOnly { get; init; }
+
     // The copy a `with` makes: everything a statement is, but not the stamp. A plain init property would survive
     // `compiled with { Text = ... }` and let a caller put text of their own under the library's vouching.
     private Statement(Statement original)
