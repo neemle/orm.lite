@@ -52,6 +52,21 @@ public sealed class SqliteAnalyzeReindexTests
         Assert.Contains("no such table", thrown.Message, StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "ANALYZE of a dropped table fails with SQLite's own error when an index of that name exists on another table: no statistics are written and no event is reported")]
+    public async Task Analyze_missing_table_with_an_index_of_that_name()
+    {
+        await using var db = await SqliteDatabase.WalAsync();
+        await SeedAsync(db);
+        await db.ExecAsync("DROP TABLE a");
+        await db.ExecAsync("CREATE INDEX a ON b (w)");
+
+        var thrown = await Assert.ThrowsAsync<SqliteException>(() => db.Maintenance.AnalyzeAsync(new AnalyzeRequest { Table = Sql.Table("a") }));
+
+        Assert.Contains("no such table", thrown.Message, StringComparison.Ordinal);
+        Assert.Equal(0, await db.LongAsync("SELECT count(*) FROM sqlite_master WHERE name = 'sqlite_stat1'"));
+        Assert.Empty(db.Sink.Maintenance);
+    }
+
     [Fact(DisplayName = "REINDEX of the database, a table and an index keeps the data, the unique index still refuses a duplicate, and the file checks ok")]
     public async Task Reindex_preserves()
     {

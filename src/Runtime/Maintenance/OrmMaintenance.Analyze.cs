@@ -11,10 +11,15 @@ public sealed partial class OrmMaintenance
         ValidateTimeout(request.Timeout);
         var port = Require(Capability.Analyze, nameof(AnalyzeAsync));
         var text = port.RenderAnalyze(request.Table);
+        var probe = request.Table is { } table ? port.RenderTableProbe(table) : null;
         var timeout = CommandTimeoutSeconds(request.Timeout);
         return RunAsync(
             true,
-            connection => CommandAsync(connection, text, MaintenanceOperation.Analyze, timeout, Done, ct),
+            async connection =>
+            {
+                if (probe is not null) await ProbeAsync(connection, probe, timeout, ct);
+                return await CommandAsync(connection, text, MaintenanceOperation.Analyze, timeout, Done, ct);
+            },
             ct);
     }
 }

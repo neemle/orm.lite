@@ -72,6 +72,18 @@ public sealed partial class OrmMaintenance
         return result;
     }
 
+    // One command that is no event: the check that runs before an operation's own command. Its exception propagates
+    // unchanged. The block ends before the method does, as in CommandAsync.
+    private static async Task ProbeAsync(DbConnection connection, string text, int? timeout, CancellationToken ct)
+    {
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = text;
+            if (timeout is { } seconds) command.CommandTimeout = seconds;
+            await command.ExecuteNonQueryAsync(ct);
+        }
+    }
+
     // A command whose answer carries nothing to read: success is the absence of an exception.
     private static readonly Func<DbDataReader, ValueTask<bool>> Done = static _ => ValueTask.FromResult(true);
 }

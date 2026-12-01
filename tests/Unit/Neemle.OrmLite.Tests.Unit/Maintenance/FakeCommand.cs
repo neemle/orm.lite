@@ -63,6 +63,7 @@ internal sealed class FakeCommand(FakeConnection connection, FakeSource source) 
     {
         source.Journal.Add("execute:" + CommandText);
         ExecuteToken = cancellationToken;
+        if (source.FailureByText.TryGetValue(CommandText, out var keyed)) throw keyed;
         if (source.ExecuteFailure is not null) throw source.ExecuteFailure;
         Reader = new DataTableReader(new DataTable());
         return Task.FromResult<DbDataReader>(Reader);
@@ -84,6 +85,7 @@ internal sealed class FakeCommand(FakeConnection connection, FakeSource source) 
     {
         source.Journal.Add("execute:" + CommandText);
         ExecuteToken = cancellationToken;
+        if (source.FailureByText.TryGetValue(CommandText, out var keyed)) throw keyed;
         if (source.ExecuteFailure is not null) throw source.ExecuteFailure;
     }
 

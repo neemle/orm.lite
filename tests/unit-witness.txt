@@ -102,6 +102,7 @@ Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceManifestOperationsTests	the cap
 Neemle.OrmLite.Tests.Unit.Maintenance.MaintenancePassThroughOperationsTests	ct, CommandTimeout and every exception passed through for the VACUUM, ANALYZE, REINDEX and integrity operations
 Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceValidationOperationsTests	validation before anything else for the VACUUM, ANALYZE, REINDEX and integrity operations
 Neemle.OrmLite.Tests.Unit.Maintenance.ProviderRenderOperationsTests	SQLite and PostgreSQL render goldens of VACUUM, ANALYZE, REINDEX and the integrity check
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceTableProbeTests	a table-scope ANALYZE runs the provider's table probe first, un-evented, on the same gate entry and connection; the port default, PostgreSQL and SQLite renders (ORML-155)
 Neemle.OrmLite.Tests.Unit.IsolationTests	isolation levels reach the driver or are refused before any connection (ORML-129)
 Neemle.OrmLite.Tests.Unit.ReplicaReadTests	ForReads() reads the replica and refuses writes before any connection (ORML-131)
 Neemle.OrmLite.Tests.Unit.ReplicaEntityWriteTests	ForReads() refuses the generated-entity writes, the advisory session lock and maintenance before any connection (ORML-131)

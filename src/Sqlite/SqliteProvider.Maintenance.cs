@@ -55,6 +55,15 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
     public string RenderAnalyze(EntityDescriptor? table) =>
         Qualified(new SqlWriter().Atom("ANALYZE").Atom(MainSchema), table, null);
 
+    /// <summary>
+    /// <c>SELECT 1 FROM main.&lt;table&gt; LIMIT 0</c>: SQLite resolves <c>ANALYZE main.&lt;name&gt;</c> to an index of
+    /// that name when no such table exists, so only this statement, which resolves tables alone, fails for a missing
+    /// table.
+    /// </summary>
+    public string? RenderTableProbe(EntityDescriptor table) =>
+        TableName(new SqlWriter().Kw(Kw.Select).Int(1).Kw(Kw.From).Atom(MainSchema), table)
+            .Blank().Kw(Kw.Limit).Int(0).ToString();
+
     /// <summary><c>REINDEX</c>, <c>REINDEX main.&lt;table&gt;</c> or <c>REINDEX main.&lt;index&gt;</c>.</summary>
     public string RenderReindex(EntityDescriptor? table, IndexDescriptor? index) =>
         table is null && index is null
@@ -149,7 +158,11 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
     // <writer> or <writer>.<table> or <writer>.<index>, each named exactly as every other statement of the provider
     // names it.
     private string Qualified(SqlWriter sql, EntityDescriptor? table, IndexDescriptor? index) =>
-        table is not null ? sql.Dot().Attach(CreateSerializer().Fragment(new TableRef(table.Table))).ToString()
+        table is not null ? TableName(sql, table).ToString()
         : index is not null ? sql.Dot().Ident(index.Name).ToString()
         : sql.ToString();
+
+    // .<table>, the one place the ANALYZE, REINDEX and the table probe name a table, so they name the same object.
+    private SqlWriter TableName(SqlWriter sql, EntityDescriptor table) =>
+        sql.Dot().Attach(CreateSerializer().Fragment(new TableRef(table.Table)));
 }

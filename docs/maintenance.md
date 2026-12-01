@@ -77,7 +77,11 @@ the deleted note stays absent. See [the SQLite and PostgreSQL run commands](../d
 ## ANALYZE
 
 `AnalyzeAsync` refreshes the planner statistics of one table, or of the whole database when `Table` is null. Data is
-never changed. A table that does not exist fails with the database's own error.
+never changed. A table that does not exist fails with the database's own error. On SQLite an index shares the
+table's namespace, and `ANALYZE main.<name>` also accepts an index name, so the library first runs
+`SELECT 1 FROM main.<table> LIMIT 0` on the same connection under the same writer-gate entry: a missing table fails
+there with SQLite's own "no such table" and nothing is analyzed, even when an index of that name exists on another
+table. That check is not a diagnostics event, so a call that fails it reports none.
 
 ```csharp
 await db.Maintenance.AnalyzeAsync(new AnalyzeRequest { Table = NoteOrm.Descriptor });

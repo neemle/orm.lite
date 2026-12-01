@@ -40,6 +40,15 @@ internal sealed class ScriptedProvider(Journal journal) : ISqlProvider, IMainten
 
     public string RenderIntegrityCheck(int maxFindings) => "integrity " + maxFindings;
 
+    // True: the provider renders a table probe; false (the default) it renders none, as the port's default does.
+    internal bool Probes { get; init; }
+
+    public string? RenderTableProbe(EntityDescriptor table)
+    {
+        journal.Add("probe-render");
+        return Probes ? "probe " + table.Table : null;
+    }
+
     internal Queue<MaintenanceStatus> Checkpoints { get; } = new();
 
     internal IntegrityCheckResult Integrity { get; init; } = new(MaintenanceStatus.Completed, [], false);
