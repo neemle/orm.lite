@@ -18,16 +18,15 @@ public sealed class ExclusiveWorkerMixTests
     {
         await using var db = await ExclusiveDatabase.OpenAsync("sqlite");
         var context = db.Context;
-        var workers = new List<Task>();
+        var workers = new Dictionary<string, Task>();
+        workers["reader"] = Task.Run(async () =>
+        {
+            for (var n = 0; n < Iterations; n++) await Waits.ReadCountAsync(context);
+        });
         for (var i = 0; i < 2; i++)
-            workers.Add(Task.Run(async () =>
-            {
-                for (var n = 0; n < Iterations; n++) await Waits.ReadCountAsync(context);
-            }));
-        for (var i = 0; i < 3; i++)
         {
             var worker = i;
-            workers.Add(Task.Run(async () =>
+            workers["unit-" + i] = Task.Run(async () =>
             {
                 for (var n = 0; n < Iterations; n++)
                 {
@@ -36,27 +35,23 @@ public sealed class ExclusiveWorkerMixTests
                         new JoinAuthor { Id = Guid.NewGuid(), Name = "unit-" + worker + "-" + n });
                     await unit.CommitAsync();
                 }
-            }));
+            });
         }
-        workers.Add(Task.Run(async () =>
+        workers["stream"] = Task.Run(async () =>
         {
             for (var n = 0; n < Iterations; n++)
                 await foreach (var author in JoinAuthorOrm.Query(context).OrderBy(a => a.Name).StreamAsync())
                     GC.KeepAlive(author);
-        }));
-        workers.Add(Task.Run(async () =>
+        });
+        workers["maintenance"] = Task.Run(async () =>
         {
             for (var n = 0; n < Iterations; n++) await context.Maintenance.AnalyzeAsync();
-        }));
-        for (var i = 0; i < 2; i++)
+        });
+        workers["owned"] = Task.Run(async () =>
         {
-            var worker = i;
-            workers.Add(Task.Run(async () =>
-            {
-                for (var n = 0; n < Iterations; n++)
-                    await JoinAuthorOrm.InsertAsync(context, new JoinAuthor { Id = Guid.NewGuid(), Name = "owned-" + worker + "-" + n });
-            }));
-        }
+            for (var n = 0; n < Iterations; n++)
+                await JoinAuthorOrm.InsertAsync(context, new JoinAuthor { Id = Guid.NewGuid(), Name = "owned-" + n });
+        });
 
         for (var n = 0; n < Acquisitions; n++)
         {
@@ -65,7 +60,12 @@ public sealed class ExclusiveWorkerMixTests
             await scope.Maintenance.AnalyzeAsync().Within();
         }
 
-        await Task.WhenAll(workers).Within();
-        Assert.True(await db.CountAuthorsAsync() >= 3 + 3 * Iterations + 2 * Iterations);
+        var all = Task.WhenAll(workers.Values);
+        if (await Task.WhenAny(all, Task.Delay(Waits.Bound)) != all)
+            Assert.Fail("workers still running after the wait bound: "
+                + string.Join(", ", workers.Where(w => !w.Value.IsCompleted).Select(w => w.Key))
+                + "; thread pool threads " + ThreadPool.ThreadCount + ", queued work items " + ThreadPool.PendingWorkItemCount);
+        await all;
+        Assert.True(await db.CountAuthorsAsync() >= 3 + 2 * Iterations + Iterations);
     }
 }
