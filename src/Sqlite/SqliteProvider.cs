@@ -108,4 +108,8 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
 
     public ValueTask<IAsyncDisposable?> EnterWriteAsync(DbDataSource source, CancellationToken ct = default) =>
         SqliteWriterGate.EnterAsync(SqliteDatabaseKey.Of(source), busyTimeout, ct);
+
+    /// <summary>The canonical database file (or shared in-memory name): the key the writer gate uses, null for a
+    /// private database.</summary>
+    public string? DatabaseKeyOf(DbDataSource source) => SqliteDatabaseKey.Of(source);
 }
