@@ -92,7 +92,8 @@ internal sealed class EntityScan
             return;
         }
         var reference = FirstAttr(m, "Neemle.OrmLite.ReferenceAttribute");
-        if (ChildTableOf(m.Type) is { } child) { AddCollection(m, child, reference); return; }
+        if (CollectionShape.EntityElementOf(m.Type) is { } child) { AddCollection(m, child, reference); return; }
+        if (CollectionShape.Refusal(m.Type, reference is not null) is { } refusal) { Found.Exclude(m, refusal, KeyLoss.IsKey(m)); return; }
         if (m.Type is INamedTypeSymbol target && (reference is not null || HasAttr(target, TableAttribute)))
         {
             AddNavigation(m, target, reference);
@@ -101,14 +102,6 @@ internal sealed class EntityScan
         if (IsUnresolved(m.Type)) return;
         AddColumn(m);
     }
-
-    private static INamedTypeSymbol? ChildTableOf(ITypeSymbol type) =>
-        type is INamedTypeSymbol coll && coll.IsGenericType
-        && (coll.Name == "List" || coll.Name == "IReadOnlyList" || coll.Name == "IList")
-        && coll.TypeArguments.Length == 1 && coll.TypeArguments[0] is INamedTypeSymbol child
-        && HasAttr(child, TableAttribute)
-            ? child
-            : null;
 
     private static string ReferenceName(AttributeData? reference, string fallback) =>
         (reference is { ConstructorArguments.Length: > 0 } ? reference.ConstructorArguments[0].Value as string : null)

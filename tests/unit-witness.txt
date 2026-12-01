@@ -1,6 +1,14 @@
 # Classes of the Unit tier that must have a Passed result in the Unit step of the CI test job, one per line:
 # <class> TAB <reason>. The flag name of the gate says "postgres"; for this list it names the classes that must have
 # run. Written by hand from the test source, never captured from a run; compared byte for byte.
+Neemle.OrmLite.Tests.Unit.Navigation.CollectionLostKeyAttackTests	§803 reviewer test: a refused collection on a [Key] property counts as a lost key, so no keyed get, update or delete is generated (ORML-178 FULL round 1)
+Neemle.OrmLite.Tests.Unit.Navigation.NonGenericCollectionAttackTests	§803 reviewer test: a non-generic subclass of List under [Reference] is ORMLITE023, not a call to a missing repository (ORML-178 FULL round 1)
+Neemle.OrmLite.Tests.Unit.Navigation.NonGenericEnumerableRound2AttackTests	§803 reviewer test: a non-generic enumerable (ArrayList, IEnumerable, ICollection) under [Reference] is ORMLITE023, not a call to a missing repository (ORML-178 FULL round 2)
+Neemle.OrmLite.Tests.Unit.Navigation.EnumerableFamilyReferenceRound2AttackTests	§803 reviewer test: a to-one [Reference] to an enumerable [SingleTable] root or [Variant] stays a relation with its loader (ORML-178 FULL round 2 of the new pass)
+Neemle.OrmLite.Tests.Unit.Navigation.EnumerableEntityReferenceControlTests	a to-one [Reference] to an enumerable [Table] entity keeps its loader; the refusal for a family element does not advise [Table] (ORML-178)
+Neemle.OrmLite.Tests.Unit.Navigation.CollectionIdentityAttackTests	§803 reviewer test: a user type named List, IList or IReadOnlyList is no framework list (ORML-178 FULL round 1)
+Neemle.OrmLite.Tests.Unit.Navigation.CollectionElementTests	a [Reference]-keyed collection of a non-entity, a view or a non-list shape is ORMLITE023 and the output compiles; mapped and unchanged cases stay (ORML-178)
+Neemle.OrmLite.Tests.Unit.Navigation.CollectionRefusalAdviceTests	the ORMLITE023 collection refusal names its way out: [Table], [JsonColumn] and [NotAColumn] for a plain element, and not the family text, and [JsonColumn] and [NotAColumn] for a family member (ORML-178)
 Neemle.OrmLite.Tests.Unit.Gates.GeneratorRoslynParseCensusTests	every Roslyn parse of emitted text in the generator is a recorded exception (ORML-150)
 Neemle.OrmLite.Tests.Unit.UrlOptions.UrlBindingTests	Url binds from pairs, the environment, a file and Load (ORML-293)
 Neemle.OrmLite.Tests.Unit.UrlOptions.PostgresUrlTests	a postgres URL maps every part and query option, and every refusal names OrmLite:Url (ORML-293)

@@ -189,6 +189,15 @@ are listed here. The three packages always carry one version.
   the query it was defined from: `query.AsView(...)` no longer makes `query.AsCte("loose")` refuse the name of that
   table. The definition still refuses, before `CREATE VIEW`, a common table expression that hides such a table, whether
   the name was attached before the `Join` or after it inside the column lambda (ORML-302).
+- A `[Reference]` collection property that is not a `List<T>`, `IList<T>` or `IReadOnlyList<T>` of a `[Table]` entity,
+  and a list of a `[View]` type (with or without `[Reference]`), now fails the build with `ORMLITE023`, naming the entity,
+  the property and the way out, where the generator wrote a loader that called `ListOrm`, which does not exist (ORML-178).
+  A `[View]` entity that holds a keyed `List` of a type that is not an entity compiled before and is now refused too.
+  Ways out: put `[Table]` on the element type, store the list as a `[JsonColumn]` (it needs the `OrmLiteJsonCodec`
+  build property, otherwise `ORMLITE044`), or mark the property `[NotAColumn]`.
+  A keyed `List<R>` or `List<A>` of a `[SingleTable]` root or `[Variant]` type never compiled and is refused the same way
+  (no `[Table]` is possible on a family member; use `[JsonColumn]` or `[NotAColumn]`). A to-one `[Reference]` to a
+  `[Table]` entity, family root or variant that implements `IEnumerable<T>` is not a collection and keeps its loader.
 
 ### Tests
 

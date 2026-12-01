@@ -8,11 +8,23 @@ Find the code from your build output in the section for the affected feature.
 
 ## Entity mapping
 
+`ORMLITE023` also refuses a collection navigation the generated code cannot load. A property that names its inverse key
+with `[Reference]` and is a `List<T>`, `IList<T>` or `IReadOnlyList<T>` of a type that is not a `[Table]` entity (a plain
+class, a primitive), or is any other generic enumerable (`ICollection<T>`, `IEnumerable<T>`, `HashSet<T>`), is refused, and
+so is a list of a `[View]` type with or without `[Reference]`, and a list of a `[SingleTable]` root or `[Variant]` type
+(its generated code never compiled; the message then offers `[JsonColumn]` or `[NotAColumn]`, not `[Table]`). A to-one
+`[Reference]` to an entity that itself implements `IEnumerable<T>` (a `[Table]` entity, a family root or variant) is not a
+collection and is not refused. The message names the entity, the property, the element type
+and the way out (`[Table]` on the element, a `[JsonColumn]` with the `OrmLiteJsonCodec` build property set, otherwise
+`ORMLITE044` (see [build properties](build-properties.md#json-codec)), or `[NotAColumn]`); the property is left out of the model,
+so no loader is generated and the generated code compiles. A list of a plain class without `[Reference]` stays
+`ORMLITE001`.
+
 | Code | Severity | Meaning |
 | --- | --- | --- |
 | `ORMLITE001` | Error | OrmGenerator has no column mapping for a property's CLR type; the message names the supported types, Jsonb and `[NotAColumn]` as the ways out, and adds a sentence when the property is a key (no keyed api) or a required member (the entity cannot be built from a row). Before this refusal the type switch fell back to a text column, so an unmapped type compiled and ran as text. |
 | `ORMLITE022` | Error | An entity declares more than one key property and none has an Order; no keyed get, update or delete is built. Number the parts with `[Key(Order = n)]` to declare one composite key. |
-| `ORMLITE023` | Error | A property the generated code cannot read, assign or populate (accessor, init, required), or a `[Key]` property it would skip silently (get-only, set-only, not public); such a key counts as a lost key and the keyed get, update and delete are withheld; or two properties of a `[Table]` or `[View]` entity on one column (names compared ignoring case), which is reported at each of them with the column and the other properties named, because the generated descriptor would list the column twice, and the module initializer of such a table fails when the assembly loads (a property inherited from a base class of another compilation is reported at the entity). Give one its own column with `[Column]` or mark it `[NotAColumn]`. |
+| `ORMLITE023` | Error | A property the generated code cannot read, assign or populate (accessor, init, required), or a `[Key]` property it would skip silently (get-only, set-only, not public); such a key counts as a lost key and the keyed get, update and delete are withheld; or two properties of a `[Table]` or `[View]` entity on one column (names compared ignoring case), which is reported at each of them with the column and the other properties named, because the generated descriptor would list the column twice, and the module initializer of such a table fails when the assembly loads (a property inherited from a base class of another compilation is reported at the entity). Give one its own column with `[Column]` or mark it `[NotAColumn]`. It also refuses a collection navigation the generated code cannot load (ORML-178): a `[Reference]` property that is a list of a type that is not a `[Table]` entity, a `[Reference]` property of a collection shape other than `List<T>`, `IList<T>` or `IReadOnlyList<T>`, and a list of a `[View]` type with or without `[Reference]`; see the paragraph above this table. |
 | `ORMLITE024` | Error | An entity type the generated code cannot build: static, abstract, no usable ctor, or more than one usable constructor that can be called without arguments and no parameterless one (`new T()` binds the parameterless constructor, otherwise the only one callable without arguments; a set of several, an optional-parameter and a `params` constructor among them, is refused rather than ranked). |
 | `ORMLITE025` | Error | An entity the generated code cannot name (generic, file-local, unreachable). |
 | `ORMLITE026` | Error | A relation, collection or many-to-many navigation cannot be loaded: its foreign key or inverse key is not a mapped property, is of a type that does not fit the key it points at, or the entity on either side has no key, has a composite key or is a view; the diagnostic names the navigation and the reason, and no `Load<Navigation>Async` is generated. |
