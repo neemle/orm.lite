@@ -28,4 +28,5 @@ IntegrityCheck=None
 TransactionIsolation=Native
 MigrationTimeouts=Native
 MaterializedView=Native
+ObjectComment=Native
 MaxIdentifierBytes=63

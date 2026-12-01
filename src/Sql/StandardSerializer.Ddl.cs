@@ -276,6 +276,8 @@ public abstract partial class StandardSerializer
 
     public virtual void Visit(SoftDeleteColumn node) => throw MustBeLowered(node);
 
+    public virtual void Visit(SetComment node) => throw MustBeLowered(node);
+
     public virtual void Visit(HistoryTableNode node) => throw MustBeLowered(node);
 
     public virtual void Visit(RowHistoryFunction node) => throw MustBeLowered(node);

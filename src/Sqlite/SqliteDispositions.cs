@@ -17,7 +17,7 @@ public static class SqliteDispositions
             or RenameColumn or CreateIndex or DropIndex or DropView or DataRow or InsertData or DeleteData or Script => Disposition.Statement,
         AddColumn or DropColumn or AddForeignKey or DropForeignKey or ConvertForeignKeyAction or CreateView
             or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or RowHistoryFunction or RowHistoryInstall => Disposition.Planned,
-        HistoryTableNode or SessionLock => Disposition.Refused,
+        HistoryTableNode or SessionLock or SetComment => Disposition.Refused,
         SqliteNode => Disposition.Statement,
         _ => throw new NotSupportedException($"{node.Name} has no recorded disposition on provider 'sqlite'."),
     };

@@ -101,7 +101,7 @@ public sealed class CommentCapabilityTests
     public async Task Apply_is_refused_before_any_io()
     {
         var log = new UnitLog();
-        await using var source = new UnitSource(log);
+        await using var source = new Migrations.UnitSource(log);
 
         var refusal = await Assert.ThrowsAsync<CapabilityNotSupportedException>(
             () => MigrationRunner.ApplyAsync(source, SqliteProvider.Instance, CreateThenComment()));
@@ -110,11 +110,30 @@ public sealed class CommentCapabilityTests
         Assert.Empty(log.Lines);
     }
 
-    [Fact(DisplayName = "a pending run of two migrations whose second comments applies neither on SQLite: the refusal comes before the first unit, and no version is recorded")]
+    // PostgreSQL as it renders, with ObjectComment declared None and the runner's own planner: the order of the run (history
+    // table, history read, every pending unit validated, then the first unit) is the runner's, not the provider's, so a
+    // driver double can show it. The same run on real SQLite is the Integration tier's.
+    private sealed class WithoutComments : ISqlProvider
+    {
+        private readonly ISqlProvider _inner = PostgresProvider.Instance;
+
+        public string Id => "without-comments";
+
+        public CapabilitySet Capabilities => _inner.Capabilities.With(Capability.ObjectComment, Support.None);
+
+        public ISerializer CreateSerializer() => _inner.CreateSerializer();
+
+        public Node Lower(Node tree) => _inner.Lower(tree);
+
+        public Task StampActorAsync(System.Data.Common.DbConnection connection, DbActorValue actor, CancellationToken ct) =>
+            _inner.StampActorAsync(connection, actor, ct);
+    }
+
+    [Fact(DisplayName = "a pending run of two migrations whose second comments is refused after the history is read and before the first unit begins: nothing of either migration runs and no version is recorded")]
     public async Task A_run_is_refused_before_any_migration_statement()
     {
         var log = new UnitLog();
-        await using var source = new UnitSource(log);
+        await using var source = new Migrations.UnitSource(log);
         var first = MigrationContribution.Of(
             "0100_first", Reversibility.Irreversible,
             [new RawSql(null, "CREATE TABLE unit_first (id integer)")]);
@@ -122,11 +141,14 @@ public sealed class CommentCapabilityTests
             "0200_second", Reversibility.Irreversible, [Table]);
 
         var refusal = await Assert.ThrowsAsync<CapabilityNotSupportedException>(
-            () => MigrationRunner.RunAsync(source, SqliteProvider.Instance, [first, second]));
+            () => MigrationRunner.RunAsync(source, new WithoutComments(), [first, second]));
 
         Assert.Equal(Capability.ObjectComment, refusal.Capability);
+        Assert.Equal("without-comments", refusal.Provider);
+        Assert.Contains(log.Commands, c => c.Text.Contains("schema_migrations", StringComparison.Ordinal));
         Assert.DoesNotContain(log.Commands, c => c.Text.Contains("unit_first", StringComparison.Ordinal));
         Assert.DoesNotContain(log.Commands, c => c.Text.StartsWith("INSERT INTO \"schema_migrations\"", StringComparison.Ordinal));
+        Assert.Single(log.Lines, l => l == "BEGIN");
     }
 
     // A provider that claims every capability and lowers nothing: the node reaches the serializer unlowered.

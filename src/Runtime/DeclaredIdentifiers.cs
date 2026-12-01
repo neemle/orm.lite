@@ -5,6 +5,8 @@ namespace Neemle.OrmLite;
 
 // The names a migration operation creates, checked against the length the provider keeps. Dropping or
 // comparing a name that already exists is not checked: a server that cut it once cuts it the same way again.
+// A comment operation is the one exception: it only addresses a table and a column that exist, but a server that
+// cuts an over-long name would address another object that starts with the same bytes, so it is held to the limit.
 internal static class DeclaredIdentifiers
 {
     internal static void Check(Node node, ISqlProvider provider)
@@ -26,6 +28,8 @@ internal static class DeclaredIdentifiers
         AddForeignKey n => [("constraint", n.Constraint)],
         CreateIndex n => [("index", n.Index)],
         CreateView n => [("view", n.View)],
+        SetComment { Column: null } n => [("table", n.Table)],
+        SetComment { Column: { } column } n => [("table", n.Table), ("column", column)],
         _ => [],
     };
 }
