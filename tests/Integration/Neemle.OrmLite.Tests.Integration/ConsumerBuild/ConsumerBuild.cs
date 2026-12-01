@@ -58,7 +58,9 @@ internal static partial class ConsumerBuild
         var dir = Path.Combine(Work.Value, "c" + Interlocked.Increment(ref counter));
         var consumer = Path.Combine(dir, "Consumer");
         Directory.CreateDirectory(consumer);
-        var (text, marks) = Unmark(Prefix + source);
+        var (text, marks) = source.Contains(Mark, StringComparison.Ordinal)
+            ? Unmark(Prefix + source)
+            : (Prefix + source, (IReadOnlyList<(int Line, int Column)>)[]);
         File.WriteAllText(Path.Combine(consumer, FixtureFile), text);
         var references = "<PackageReference Include=\"Neemle.OrmLite\" Version=\"" + version + "\" />";
         foreach (var provider in providerPackages)
