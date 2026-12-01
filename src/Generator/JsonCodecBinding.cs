@@ -25,4 +25,20 @@ internal static class JsonCodecBinding
             : type.WithNullableAnnotation(NullableAnnotation.None);
 
     internal static bool IsJson(Prop p) => p.Read == ReadKind;
+
+    /// <summary>The id of the refusal of a [JsonColumn] on a scalar.</summary>
+    internal const string ScalarId = "ORMLITE056";
+
+    /// <summary>
+    /// True for a single value that JSON writes inline and that Neemle.JsonLite builds no codec of its own for (a number, a
+    /// boolean, a character, a string, a date or time, a Guid), so the first write of such a column would fail at run time.
+    /// The type is the property's type with a nullable wrapper removed. An enum is a type of the user's own, and JsonLite
+    /// writes it, so it is not one.
+    /// </summary>
+    internal static bool IsScalar(ITypeSymbol type) =>
+        type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_SByte
+            or SpecialType.System_Byte or SpecialType.System_Int16 or SpecialType.System_UInt16 or SpecialType.System_Int32
+            or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64 or SpecialType.System_Decimal
+            or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_String or SpecialType.System_DateTime
+        || type is { Name: "Guid" or "DateTimeOffset" or "DateOnly" or "TimeOnly" or "TimeSpan", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } };
 }

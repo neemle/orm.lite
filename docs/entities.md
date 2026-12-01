@@ -314,6 +314,10 @@ public sealed class Setting
   with `ExcludeAssets="analyzers"` on a direct `Neemle.JsonLite` reference) is an `InvalidOperationException`
   ("No json.lite codec is registered for T") at the first use; a `[JsonColumn]` type declared in another assembly has to
   be reachable by JsonLite's generator in the assembly of the entity.
+- A `[JsonColumn]` holds a JSON document, not a single value: a property of a number, `bool`, `char`, `string`, date, time or
+  `Guid` type (nullable or not) is [`ORMLITE056`](generator-diagnostics.md#entity-mapping) at build time, because JsonLite
+  has no codec for such a type of its own and the first write would otherwise fail at run time. Use a plain column for a
+  scalar, or wrap it in a record.
 - `Jsonb` properties are unchanged.
 - A variant of a [single-table family](#single-table-inheritance) may have `[JsonColumn]` members of its own. They work
   as on any entity: the variant's repository and the root's (which writes them off the variant instance) go through the

@@ -883,7 +883,7 @@ int PackageChecks(string location)
             // The consumer's own list, written over several lines with every separator at once, keeps each root and the ORM's once.
             var p4 = NewConsumer("p4", [Core("")], "Library", "Probe.cs", "JsonProbe.cs");
             File.WriteAllText(Path.Combine(p4, "Directory.Build.props"),
-                "<Project><PropertyGroup><JsonLiteRootAttributes>\n    PackConsumer.OwnRootAttribute;\r\n\tOther.UnusedAttribute,\n    Another.UnusedAttribute\t\n</JsonLiteRootAttributes></PropertyGroup></Project>\n");
+                "<Project><PropertyGroup><JsonLiteRootAttributes>\n    PackConsumer.OwnRootAttribute;;\r\n\tOther.UnusedAttribute,,\n    Another.UnusedAttribute\t;\n</JsonLiteRootAttributes></PropertyGroup></Project>\n");
             if (!Build(p4, "p4")) Fail("P4: a consumer whose root list spans several lines with mixed separators did not build");
             else ExpectRoots(p4, "P4", true);
 

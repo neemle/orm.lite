@@ -183,7 +183,8 @@ are listed here. The three packages always carry one version.
   `Db.JsonArrayContainsString` and `Db.JsonArrayContainsAny` take such a property (a column that is not JSON is
   refused). A type JsonLite cannot write (a tuple, `object`, a set, a multi-dimensional array, `byte[]`, an interface,
   a framework type outside its list) is JsonLite's `JSONLITE001` build error naming the type; stored text the type
-  cannot read is JsonLite's `JsonException`. `Jsonb` is unchanged.
+  cannot read is JsonLite's `JsonException`. A `[JsonColumn]` on a scalar (a number, `bool`, `char`, `string`, date, time or `Guid`, nullable or not) is the build error
+  `ORMLITE056`, not a failure of the first write at run time. `Jsonb` is unchanged.
 - Composite keys: two to four `[Key(Order = n)]` properties form one key; the generated `GetAsync`, `UpdateAsync`
   and `DeleteAsync` take every part (update and delete return the affected row count) and the baseline creates one
   ordered `PRIMARY KEY`. `EntityDescriptor.CompositeKey(...)` must name every key property exactly once: any other
