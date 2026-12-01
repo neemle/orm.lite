@@ -39,6 +39,7 @@ public enum Capability
     StoredFunction,
     TypedJsonKeyIndex,
     InvertedIndex,
+    AlterColumn,
 }
 
 public enum Support

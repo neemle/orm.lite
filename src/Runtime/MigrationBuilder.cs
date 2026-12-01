@@ -88,6 +88,25 @@ namespace Neemle.OrmLite;
 
         public MigrationBuilder RenameTable(string from, string to) => Add(new RenameTable(from, to));
 
+        /// <summary>
+        /// Changes the type, the default and the nullability of one column in one operation. The type change states the
+        /// current and the new type and is limited to conversions both providers perform to one stored value (see
+        /// docs/migrations.md); the unit fails when the live column is not the stated type. PostgreSQL runs one native
+        /// statement; SQLite rebuilds the table. The operation has no derived inverse: the migration declares its own
+        /// Down or is Irreversible.
+        /// </summary>
+        public MigrationBuilder AlterColumn(string table, string column, Action<ColumnAlteration> change)
+        {
+            ArgumentNullException.ThrowIfNull(table);
+            ArgumentNullException.ThrowIfNull(column);
+            ArgumentNullException.ThrowIfNull(change);
+            var alteration = new ColumnAlteration();
+            change(alteration);
+            if (!alteration.HasChange)
+                throw new ArgumentException($"the change of column '{column}' of table '{table}' records no change.", nameof(change));
+            return Add(alteration.ToNode(table, column));
+        }
+
         public MigrationBuilder CreateIndex(string name, string table, params string[] columns) =>
             Add(new CreateIndex(name, table, DdlLiterals.Columns(columns)));
 

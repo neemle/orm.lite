@@ -39,6 +39,7 @@ internal static class BuilderCapabilities
         [Lite + "MigrationBuilder.AddJsonbColumn"] = ["JsonDocument"],
         [Lite + "MigrationBuilder.CreateSequence"] = ["Sequence"],
         [Lite + "MigrationBuilder.DropSequence"] = ["Sequence"],
+        [Lite + "MigrationBuilder.AlterColumn"] = ["AlterColumn"],
         [Lite + "LiveOnlyConversionDdl.Up"] = ["PartialIndex", "AlterConstraint", "ObjectMarker"],
         [Lite + "LiveOnlyConversionDdl.Down"] = ["PartialIndex", "AlterConstraint", "ObjectMarker"],
         [Lite + "ForeignKeyActionDdl.Up"] = ["AlterConstraint"],

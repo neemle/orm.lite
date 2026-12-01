@@ -82,6 +82,8 @@ public static class CorpusSurface
         ["ConflictGuard.RequireDefined/1"] = "internal guard reached through Query.RenderUpsert; the message is pinned by refusals/upsert-with-an-undefined-conflict-action",
         ["ConflictGuard.RequireTarget/2"] = "internal guard reached through Query.RenderUpsert; the message is pinned by refusals/upsert-update-without-a-target",
         ["MigrationBuilder.Add/1"] = "appends an already built operation node; the nodes it receives are the ones the typed methods build, pinned by Nodes/DdlOperationTests",
+        ["MigrationBuilder.AlterColumn/3"] =
+            "change a column's type, default and nullability (ORML-282); the corpus predates it, its text on PostgreSQL and its SQLite plan are pinned by the Unit tier AlterColumnBuilderTests and AlterColumnSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier AlterColumnScenario",
         ["MigrationBuilder.AddDecimalColumn/6"] = "typed decimal column; the corpus predates typed columns, text pinned by Nodes/DdlOperationTests",
         ["MigrationBuilder.DropForeignKey/2"] = "typed inverse of AddForeignKey added with the reversibility classifier, pinned by Nodes/MigrationReversibilityTests",
         ["MigrationBuilder.RenameTable/2"] = "typed table rename (ORML-287); the corpus predates it, text and engine behaviour pinned by Unit/Migrations/RenameAndSequenceRenderingTests, RenameTableHistoryGuardTests and Integration/Migrations/RenameTableTests, RenameTableHistoryTests",

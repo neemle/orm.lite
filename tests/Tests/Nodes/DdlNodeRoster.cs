@@ -47,5 +47,6 @@ internal static class DdlNodeRoster
         new TablePrimaryKey([Column]),
         new ReconcileIndex(new CreateIndex("i", "t", [Column]), [Column], [Column]),
         new ReconcileIndexes([new ReconcileIndex(new CreateIndex("i", "t", [Column]), [Column])]),
+        new AlterColumn("t", "c", new TypeRef(ColumnType.Int32), new TypeRef(ColumnType.Int64), null, false, false),
     ];
 }

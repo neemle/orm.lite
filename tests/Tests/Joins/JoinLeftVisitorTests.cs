@@ -158,6 +158,7 @@ public sealed class JoinLeftVisitorTests
         public void Visit(RenameTable node) => Record("RenameTable", node);
         public void Visit(CreateSequence node) => Record("CreateSequence", node);
         public void Visit(DropSequence node) => Record("DropSequence", node);
+        public void Visit(AlterColumn node) => Record("AlterColumn", node);
         public void Visit(HistoryChangedKeys node) => Record("HistoryChangedKeys", node);
         public void Visit(HistoryStateQuery node) => Record("HistoryStateQuery", node);
         public void Visit(HistoryRevertUpdate node) => Record("HistoryRevertUpdate", node);

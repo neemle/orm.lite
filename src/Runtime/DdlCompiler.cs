@@ -40,6 +40,7 @@ public static class DdlCompiler
                     ? new CapabilityNotSupportedException(provider.Id, node.Name, capability, index.Table, "Index '" + index.Index + "'.")
                     : new CapabilityNotSupportedException(provider.Id, node.Name, capability);
         OwnedObjects.Check(node, provider);
+        if (node is AlterColumn alter) AlterColumnRules.Require(alter);
     }
 
     private static void Walk(Node node, Action<Node> visit)

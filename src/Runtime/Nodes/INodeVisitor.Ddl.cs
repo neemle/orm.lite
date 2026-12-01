@@ -39,4 +39,5 @@ public partial interface INodeVisitor
     void Visit(RenameTable node);
     void Visit(CreateSequence node);
     void Visit(DropSequence node);
+    void Visit(AlterColumn node);
 }

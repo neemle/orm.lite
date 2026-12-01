@@ -369,3 +369,24 @@ public sealed record TablePrimaryKey(NodeList Columns) : Node
 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
+
+/// <summary>
+/// ORML-282: change one column of an existing table. From and To come together (a type change states the current and
+/// the new type); Default sets the default, DropDefault drops it; Nullable true drops the not-null rule, false sets it,
+/// null leaves it. One node is one operation: the several changes of one call are one node.
+/// </summary>
+public sealed record AlterColumn(
+    string Table,
+    string Column,
+    TypeRef? From = null,
+    TypeRef? To = null,
+    Node? Default = null,
+    bool DropDefault = false,
+    bool? Nullable = null) : Node
+{
+    public override IReadOnlyList<Capability> Requires() => [Capability.AlterColumn];
+
+    public override IReadOnlyList<Node> Children() => Slots(From, To, Default);
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}

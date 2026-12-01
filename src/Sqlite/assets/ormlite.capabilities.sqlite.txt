@@ -33,3 +33,4 @@ ObjectComment=None
 StoredFunction=None
 TypedJsonKeyIndex=Emulated
 InvertedIndex=None
+AlterColumn=Emulated

@@ -33,4 +33,5 @@ ObjectComment=Native
 StoredFunction=Native
 TypedJsonKeyIndex=None
 InvertedIndex=Native
+AlterColumn=Native
 MaxIdentifierBytes=63
