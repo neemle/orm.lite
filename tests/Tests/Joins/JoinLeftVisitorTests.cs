@@ -150,6 +150,7 @@ public sealed class JoinLeftVisitorTests
         public void Visit(RowHistoryInstall node) => Record("RowHistoryInstall", node);
         public void Visit(Script node) => Record("Script", node);
         public void Visit(SessionLock node) => Record("SessionLock", node);
+        public void Visit(SetComment node) => Record("SetComment", node);
         public void Visit(ReconcileIndex node) => Record("ReconcileIndex", node);
         public void Visit(ReconcileIndexes node) => Record("ReconcileIndexes", node);
         public void Visit(HistoryChangedKeys node) => Record("HistoryChangedKeys", node);
