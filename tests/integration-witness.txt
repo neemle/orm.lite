@@ -121,3 +121,4 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.StoredObjectsBuildTests	a real co
 # tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ", together
 # with the removal of the Skip when ORML-364 lands.
 # Neemle.OrmLite.Tests.Integration.Maintenance.ReindexMissingTableAttackTests	section 803 FULL round 2 reviewer test, admitted: a table-scope REINDEX of a missing table fails instead of rebuilding another table's same-named index (ORML-155, ORML-364)
+Neemle.OrmLite.Tests.Integration.StoredObjects.SqliteStoredObjectsAttackTests	a drop names one trigger of the stated table: a TEMP trigger of the same name and a non-ASCII case sibling are not dropped in its place, a second drop is a no-op, on real SQLite (section 803 FULL round 1 reviewer tests, admitted; ORML-288, ORML-406)
