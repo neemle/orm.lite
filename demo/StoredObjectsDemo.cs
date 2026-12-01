@@ -20,7 +20,11 @@ internal static class StoredObjectsDemo
 
         var made = new MigrationBuilder(db.Provider).CreateTable(table, t => t.Column("id", ColumnType.Int64, false, true));
         var dropped = new MigrationBuilder(db.Provider).DropTrigger(table, trigger);
+        // The demo is built for both providers, so the capability analyzer reports DropFunction (SQLite has no stored
+        // functions); the call is reached only on a provider that has them.
+#pragma warning disable ORMLITE016
         if (!sqlite) dropped.DropFunction(function);
+#pragma warning restore ORMLITE016
         var again = new MigrationBuilder(db.Provider).DropTrigger(table, trigger);
 
         await db.MigrateAsync(
