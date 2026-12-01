@@ -1,0 +1,64 @@
+using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Postgres;
+using Neemle.OrmLite.Sqlite;
+using Neemle.OrmLite.Tests.Unit.Maintenance;
+
+namespace Neemle.OrmLite.Tests.Unit.Migrations;
+
+// ORML-287, the Sequence capability (CX3): the enum is append-only and Sequence is its tail; PostgreSQL serves it
+// natively and SQLite not at all; both manifests and the capability matrix say so; the two nodes ask for it and the
+// rename asks for nothing.
+public sealed class RenameAndSequenceCapabilityTests
+{
+    private static string[] Manifest(string folder, string provider) =>
+        File.ReadAllLines(Path.Combine(Repository.Root, "src", folder, "assets", "ormlite.capabilities." + provider + ".txt"));
+
+    [Fact(DisplayName = "Sequence is appended last: no earlier member moved, and nothing was inserted before it")]
+    public void Sequence_is_the_tail()
+    {
+        var all = Enum.GetValues<Capability>();
+
+        Assert.Equal(Capability.Sequence, all[^1]);
+        Assert.Equal((int)Capability.Sequence, all.Length - 1);
+        Assert.Equal(29, (int)Capability.MaterializedView);
+        Assert.Equal(Capability.MaterializedView, all[^2]);
+    }
+
+    [Fact(DisplayName = "PostgreSQL serves Sequence natively and SQLite does not serve it")]
+    public void The_providers_declare_their_level()
+    {
+        Assert.Equal(Support.Native, PostgresProvider.Instance.Capabilities.Of(Capability.Sequence));
+        Assert.Equal(Support.None, SqliteProvider.Instance.Capabilities.Of(Capability.Sequence));
+    }
+
+    [Fact(DisplayName = "both shipped manifests equal what the provider declares, line for line, Sequence included")]
+    public void The_manifests_equal_the_providers()
+    {
+        Assert.Equal(SqliteProvider.Instance.Capabilities.Manifest(), Manifest("Sqlite", "sqlite"));
+        Assert.Equal(PostgresProvider.Instance.Capabilities.Manifest(), Manifest("Postgres", "postgres"));
+        Assert.Equal("Sequence=None", Manifest("Sqlite", "sqlite")[^1]);
+        var postgres = Manifest("Postgres", "postgres");
+        Assert.Equal("Sequence=Native", postgres[^2]);
+        Assert.StartsWith(CapabilitySet.MaxIdentifierBytesKey + "=", postgres[^1], StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the capability matrix of the provider guide has the Sequence row and the identifier kinds name a sequence")]
+    public void The_guide_states_it()
+    {
+        var guide = File.ReadAllText(Path.Combine(Repository.Root, "docs", "providers.md"));
+
+        Assert.Contains(
+            "| `Sequence` | `MigrationBuilder.CreateSequence` and `DropSequence` (migrations) | Native | None, refused by name |",
+            guide, StringComparison.Ordinal);
+        Assert.Contains("sequence", guide[guide.IndexOf("### Identifier length", StringComparison.Ordinal)..guide.IndexOf("### Capability matrix", StringComparison.Ordinal)], StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "CreateSequence and DropSequence ask for Sequence, RenameTable for nothing")]
+    public void The_nodes_ask_for_the_capability()
+    {
+        Assert.Equal([Capability.Sequence], new CreateSequence("s").Requires());
+        Assert.Equal([Capability.Sequence], new DropSequence("s").Requires());
+        Assert.Empty(new RenameTable("a", "b").Requires());
+        Assert.Equal([Capability.Sequence], StatementCompiler.RequiredBy(new CreateSequence("s")));
+    }
+}

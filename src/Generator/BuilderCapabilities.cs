@@ -32,6 +32,8 @@ internal static class BuilderCapabilities
         [Lite + "MigrationBuilder.DropViews"] = ["ObjectMarker"],
         [Lite + "MigrationBuilder.AddDecimalColumn"] = ["ExactDecimal"],
         [Lite + "MigrationBuilder.AddJsonbColumn"] = ["JsonDocument"],
+        [Lite + "MigrationBuilder.CreateSequence"] = ["Sequence"],
+        [Lite + "MigrationBuilder.DropSequence"] = ["Sequence"],
         [Lite + "LiveOnlyConversionDdl.Up"] = ["PartialIndex", "AlterConstraint", "ObjectMarker"],
         [Lite + "LiveOnlyConversionDdl.Down"] = ["PartialIndex", "AlterConstraint", "ObjectMarker"],
         [Lite + "ForeignKeyActionDdl.Up"] = ["AlterConstraint"],

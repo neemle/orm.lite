@@ -14,10 +14,10 @@ public static class SqliteDispositions
     public static Disposition Of(Node node) => node switch
     {
         TypeRef or RawSql or BareLit or NamedParam or ColumnDef or TablePrimaryKey or ForeignKeyDef or CreateTable or DropTable
-            or RenameColumn or CreateIndex or DropIndex or DropView or DataRow or InsertData or DeleteData or Script => Disposition.Statement,
+            or RenameColumn or RenameTable or CreateIndex or DropIndex or DropView or DataRow or InsertData or DeleteData or Script => Disposition.Statement,
         AddColumn or DropColumn or AddForeignKey or DropForeignKey or ConvertForeignKeyAction or CreateView
             or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or RowHistoryFunction or RowHistoryInstall => Disposition.Planned,
-        HistoryTableNode or SessionLock => Disposition.Refused,
+        HistoryTableNode or SessionLock or CreateSequence or DropSequence => Disposition.Refused,
         SqliteNode => Disposition.Statement,
         _ => throw new NotSupportedException($"{node.Name} has no recorded disposition on provider 'sqlite'."),
     };
