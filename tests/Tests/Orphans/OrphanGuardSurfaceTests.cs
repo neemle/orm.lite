@@ -9,8 +9,9 @@ namespace Neemle.OrmLite.Tests.Orphans;
 
 // The orphan-guard extension surface (TL ruling on §803 F4, ORML-113). The provider-neutral guard SQL is internal to
 // the Sql assembly and reaches the two adapters through InternalsVisibleTo. The Runtime pieces the adapters need
-// stay public, because the Runtime grants InternalsVisibleTo only to the Sqlite adapter (for the migration statement
-// timeout scope) and the test assembly (OrmLiteRuntimeVisibilityRosterTests); each of them carries XML documentation.
+// stay public, because the Runtime grants InternalsVisibleTo only to the two adapters (the Sqlite adapter for the migration
+// statement timeout scope, both for the dialect of their provider, ORML-378) and the test assembly
+// (OrmLiteRuntimeVisibilityRosterTests); each of them carries XML documentation.
 public sealed class OrphanGuardSurfaceTests
 {
     private static readonly string[] Documented =

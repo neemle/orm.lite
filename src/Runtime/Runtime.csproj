@@ -15,8 +15,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="$(OrmLiteRoot).Tests" />
-    <InternalsVisibleTo Include="$(OrmLiteRoot).Sqlite" />
+    <!-- Each grant names the key of its friend: an assembly that is merely named like one is not a friend (ORML-378). -->
+    <InternalsVisibleTo Include="$(OrmLiteRoot).Tests" Key="$(OrmLitePublicKey)" />
+    <InternalsVisibleTo Include="$(OrmLiteRoot).Sqlite" Key="$(OrmLitePublicKey)" />
+    <InternalsVisibleTo Include="$(OrmLiteRoot).Postgres" Key="$(OrmLitePublicKey)" />
   </ItemGroup>
 
   <!-- The runtime is typed onto System.Data.Common (DbDataSource/DbConnection/DbCommand/DbDataReader) and
