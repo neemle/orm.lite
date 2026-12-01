@@ -24,14 +24,14 @@ internal static class MappingValues
         ? SingleTableEmitter.VariantValue(variant, Value(Cs.Id("v"), p))
         : Value(Cs.Id("e"), p);
 
-    // A [JsonColumn] value is written as its document through the codec the build binds (ORML-159).
+    // A [JsonColumn] value is written as its document through Neemle.JsonLite's codec (ORML-159, ORML-309).
     private static CsExpression Value(CsExpression owner, Prop p)
     {
         var value = Read(owner, p);
         if (!JsonCodecBinding.IsJson(p)) return value;
         var type = p.JsonType!.ToCs();
         return Syn.Qualified(Syn.LiteNamespace + "JsonColumns").Dot("Document").OfTypes(type)
-            .Of(value, Syn.Qualified(p.Codec!).Dot("Write").OfTypes(type));
+            .Of(value, Syn.Qualified(JsonCodecBinding.CodecType).Dot("Write").OfTypes(type));
     }
 
     private static CsExpression Read(CsExpression owner, Prop p) => p.Embedded switch

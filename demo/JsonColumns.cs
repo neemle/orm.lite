@@ -3,18 +3,14 @@
 //   same code and the same printed line on SQLite and on PostgreSQL.
 //
 // Library features exercised here
-//   [JsonColumn] on a property of any type (here a record and a list): the column is the provider's JSON type (jsonb on
-//       PostgreSQL, JSON text on SQLite), and the generated code reads and writes it through the static codec the
-//       OrmLiteJsonCodec build property names (OrmLiteDemo.csproj names DemoJson below). The library holds no
-//       serializer and uses no reflection: the codec is yours, here System.Text.Json with source-generated metadata. With
-//       Neemle.JsonLite the binding is Neemle.JsonLite.JsonCodec, and listing Neemle.OrmLite.JsonColumnAttribute in its
-//       JsonLiteRootAttributes generates the codec of every [JsonColumn] type (see docs/entities.md).
+//   [JsonColumn] on a property of a record, a class, a struct, a list, a dictionary or a JsonLiteValue (here a record and
+//       a list): the column is the provider's JSON type (jsonb on PostgreSQL, JSON text on SQLite), and the generated
+//       code reads and writes it through Neemle.JsonLite, the library's built-in codec. There is nothing to bind and
+//       nothing to register: the package makes the attribute a JsonLite root, JsonLite generates the codec of every
+//       [JsonColumn] type at build time, and neither uses reflection (see docs/entities.md).
 //   A typed value passed to Query().Set(...) is written through the same codec; Db.JsonKeyEquals filters on a key inside
 //       the typed column like on a Jsonb one; a null list is SQL NULL.
 
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 using Neemle.OrmLite;
 using Neemle.OrmLite.Generated;
 
@@ -33,21 +29,6 @@ public sealed class Board
 
     [JsonColumn] public List<string>? Watchers { get; set; }
 }
-
-// The codec the OrmLiteJsonCodec build property names: a static class with string Write<T>(T) and T Read<T>(string).
-public static class DemoJson
-{
-    public static string Write<T>(T value) => JsonSerializer.Serialize(value, Info<T>());
-
-    public static T Read<T>(string json) => JsonSerializer.Deserialize(json, Info<T>())!;
-
-    private static JsonTypeInfo<T> Info<T>() => (JsonTypeInfo<T>)DemoJsonContext.Default.GetTypeInfo(typeof(T))!;
-}
-
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(BoardLayout))]
-[JsonSerializable(typeof(List<string>))]
-internal sealed partial class DemoJsonContext : JsonSerializerContext;
 
 internal static class JsonColumnChapter
 {
