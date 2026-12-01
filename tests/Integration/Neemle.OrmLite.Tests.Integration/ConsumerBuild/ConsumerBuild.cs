@@ -44,6 +44,10 @@ internal static partial class ConsumerBuild
     public static Result Build(string source, string? library = null, params string[] providerPackages) =>
         BuildWith(new Setup(), source, library, providerPackages);
 
+    /// <summary>The same build with the project's LangVersion set (for example "13"; the default is the SDK's, C# 14).</summary>
+    public static Result BuildAt(string langVersion, string source, params string[] providerPackages) =>
+        BuildWith(new Setup("<LangVersion>" + langVersion + "</LangVersion>"), source, null, providerPackages);
+
     /// <summary>What a consumer sets besides its source: project properties, global properties of the build command.</summary>
     internal sealed record Setup(string ProjectProperties = "", params string[] GlobalProperties);
 

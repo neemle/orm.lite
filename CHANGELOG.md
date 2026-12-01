@@ -70,6 +70,18 @@ are listed here. The three packages always carry one version.
   as `DropForeignKey` and `ConvertForeignKeyAction` already did: a provider that does not state `AlterConstraint` (neither
   shipped provider does that; PostgreSQL has it natively and SQLite emulates it) now refuses `AddForeignKey` by name
   before any statement of the unit, where it used to render it.
+- Expression index terms and inverted indexes (ORML-289): `IndexTerm.JsonKeyOf(column, key, order)` indexes one member of
+  a JSON document column as the same read the query layer writes for a literal key (Text, Number or Boolean order),
+  and `IndexMethod` with `InvertedOperatorClass` (`JsonPathContainment`, `TrigramText`) gives `CreateIndex` an inverted
+  index: `MigrationBuilder.CreateIndex(name, table, IndexMethod, params IndexTerm[])`, `CreateIndex.Method` (an init
+  property), a GIN index on PostgreSQL (`jsonb_path_ops`, or `gin_trgm_ops` with the pg_trgm extension). Two new
+  capabilities: `InvertedIndex` (PostgreSQL Native, SQLite None, refused by name before any statement and by
+  `ORMLITE016`) and `TypedJsonKeyIndex` (PostgreSQL None, SQLite Emulated: a Number or Boolean JSON-key term is refused
+  by name on PostgreSQL, whose index expressions cannot hold the validity-guarded read). The key is always a quoted
+  literal; the identity of a JSON term carries the key's length. One new overload at
+  `[OverloadResolutionPriority(-1)]`, no existing signature changes: from C# 13 no call binds differently; a project
+  pinned to `LangVersion` 12 or lower must not pass the literal `default` as the third argument followed by an index term
+  (CS0121). On SQLite the index calls the library's connection functions, so another tool cannot write the table.
 - Per-migration options: `MigrationBuilder.LockTimeout(TimeSpan)` and `StatementTimeout(TimeSpan)` (read back as
   `MigrationBuilder.Options`, a `MigrationOptions`) let a migration say how long its unit may wait for a lock and how
   long any one statement may run (ORML-276). The runner applies them to that migration's unit only; a limit that is

@@ -21,17 +21,17 @@ public sealed class CapabilityRosterTests
         var postgres = Postgres.PostgresProvider.Instance.Capabilities;
 
         Assert.Equal(
-            [Capability.Checkpoint, Capability.IntegrityCheck],
+            [Capability.Checkpoint, Capability.IntegrityCheck, Capability.TypedJsonKeyIndex],
             Enum.GetValues<Capability>().Where(c => postgres.Of(c) == Support.None));
         Assert.All(
             Enum.GetValues<Capability>().Where(c => postgres.Of(c) != Support.None),
             c => Assert.Equal(Support.Native, postgres.Of(c)));
         Assert.Equal(
             [Capability.SessionLock, Capability.IndexNullsOrdering, Capability.RowLockWait,
-                Capability.MaterializedView, Capability.Sequence, Capability.ObjectComment, Capability.StoredFunction],
+                Capability.MaterializedView, Capability.Sequence, Capability.ObjectComment, Capability.StoredFunction, Capability.InvertedIndex],
             Enum.GetValues<Capability>().Where(c => sqlite.Of(c) == Support.None));
         Assert.Equal(
-            [Capability.AlterConstraint, Capability.ObjectMarker, Capability.RowHistoryTriggers, Capability.ArrayParameter, Capability.RowLock, Capability.KeyPreservingRowLock, Capability.JsonDocument, Capability.IntervalArithmetic, Capability.NamedLock, Capability.CatalogGuard, Capability.ExactDecimal, Capability.MigrationTimeouts],
+            [Capability.AlterConstraint, Capability.ObjectMarker, Capability.RowHistoryTriggers, Capability.ArrayParameter, Capability.RowLock, Capability.KeyPreservingRowLock, Capability.JsonDocument, Capability.IntervalArithmetic, Capability.NamedLock, Capability.CatalogGuard, Capability.ExactDecimal, Capability.MigrationTimeouts, Capability.TypedJsonKeyIndex],
             Enum.GetValues<Capability>().Where(c => sqlite.Of(c) == Support.Emulated));
         Assert.All(
             Enum.GetValues<Capability>().Where(c => sqlite.Of(c) == Support.Native),

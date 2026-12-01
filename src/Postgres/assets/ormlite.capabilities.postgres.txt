@@ -31,4 +31,6 @@ MaterializedView=Native
 Sequence=Native
 ObjectComment=Native
 StoredFunction=Native
+TypedJsonKeyIndex=None
+InvertedIndex=Native
 MaxIdentifierBytes=63

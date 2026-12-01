@@ -31,3 +31,5 @@ MaterializedView=None
 Sequence=None
 ObjectComment=None
 StoredFunction=None
+TypedJsonKeyIndex=Emulated
+InvertedIndex=None

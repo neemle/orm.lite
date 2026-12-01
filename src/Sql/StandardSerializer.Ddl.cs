@@ -215,9 +215,20 @@ public abstract partial class StandardSerializer
         W.Ddl(DdlKw.Index);
         WriteIfNotExists();
         W.Ident(node.Index).Ddl(DdlKw.On).Ident(node.Table);
-        WriteColumnList(node.Terms);
+        WriteIndexAccess(node.Method);
+        WriteIndexTerms(node);
         if (node.Where is not null) Write(node.Where);
     }
+
+    // The ordered index is the standard text and names no method. A provider that has an inverted index overrides both
+    // hooks; one that does not refuses before it renders, and this base never writes an ordered index for an inverted one.
+    protected virtual void WriteIndexAccess(IndexMethod method)
+    {
+        if (method.IsInverted)
+            throw new NotSupportedException($"{GetType().Name} has no spelling for an inverted index (CreateIndex.Method).");
+    }
+
+    protected virtual void WriteIndexTerms(CreateIndex node) => WriteColumnList(node.Terms);
 
     public virtual void Visit(DropIndex node)
     {

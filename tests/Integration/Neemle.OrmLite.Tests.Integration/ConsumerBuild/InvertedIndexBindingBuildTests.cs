@@ -1,0 +1,97 @@
+namespace Neemle.OrmLite.Tests.Integration.ConsumerBuild;
+
+// ORML-289: the new CreateIndex(name, table, IndexMethod, params IndexTerm[]) overload carries
+// [OverloadResolutionPriority(-1)], which the compiler honours from C# 13. A real `dotnet build` of the packed library is
+// the only place that proves, at C# 13 and 14, that no call that bound before binds differently and that the new shapes
+// bind to the new overload; the same build runs the capability analyzer, so it also proves ORMLITE016 for the new members
+// and, through the Generator being measured in this tier, covers every branch of the analyzer rows.
+public sealed class InvertedIndexBindingBuildTests
+{
+    // Every call shape of 279's table that compiles today, the shapes with a method, and the five JsonKeyOf order cases.
+    // The build is meant to succeed, so the one mark is never matched to an error.
+    private const string Fixture = """
+        public static class Migrations
+        {
+            public static void /*@*/Run(MigrationBuilder b, JsonValueOrder dynamicOrder)
+            {
+                string[] columns = ["a"];
+                IndexTerm[] terms = [IndexTerm.Asc("a")];
+                b.CreateIndex("i", "t", null, null);
+                b.CreateUniqueIndex("i", "t", null, null);
+                b.CreateIndex("i", "t", null, default);
+                b.CreateUniqueIndex("i", "t", null, default);
+                b.CreateIndex("i", "t", default, default);
+                b.CreateIndex("i", "t", "a", "b");
+                b.CreateIndex("i", "t", columns);
+                b.CreateIndex("i", "t", terms);
+                b.CreateIndex("i", "t", IndexTerm.Asc("a"), IndexTerm.Desc("b"));
+                b.CreateUniqueIndex("i", "t", columns, IndexCondition.Null("deleted_at"));
+                b.CreateIndex("i", "t", terms, IndexCondition.NotNull("closed_at"));
+                b.CreateIndex("i", "t", default(IndexMethod), IndexTerm.Asc("a"));
+                b.CreateIndex("i", "t", IndexMethod.BTree, "a", "b");
+                b.CreateIndex("i", "t", IndexMethod.Inverted(InvertedOperatorClass.TrigramText), IndexTerm.Asc("a"));
+                b.CreateIndex("i", "t", IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment), IndexTerm.JsonKeyOf("d", "k"), "x");
+                b.CreateIndex("i", "t", IndexTerm.JsonKeyOf("d", "k"));
+                b.CreateIndex("i", "t", IndexTerm.JsonKeyOf("d", "k", JsonValueOrder.Text));
+                b.CreateIndex("i", "t", IndexTerm.JsonKeyOf("d", "k", dynamicOrder));
+            }
+        }
+        """;
+
+    private const string Typed = """
+        public static class Migrations
+        {
+            public static void Run(MigrationBuilder b)
+            {
+                b.CreateIndex("i", "t", /*@*/IndexTerm.JsonKeyOf("d", "k", JsonValueOrder.Number));
+                b.CreateIndex("i", "t", /*@*/IndexTerm.JsonKeyOf("d", "k", JsonValueOrder.Boolean));
+            }
+        }
+        """;
+
+    private const string Inverted = """
+        public static class Migrations
+        {
+            public static void Run(MigrationBuilder b)
+            {
+                var method = /*@*/IndexMethod.Inverted(InvertedOperatorClass.TrigramText);
+                b.CreateIndex("i", "t", method, IndexTerm.Asc("a"));
+            }
+        }
+        """;
+
+    [SkippableTheory(DisplayName = "the existing call shapes still build and the method shapes bind, at the SDK's C# and at C# 13, in a real consumer build")]
+    [InlineData(null)]
+    [InlineData("13")]
+    public void Call_shapes_build_at_each_language_version(string? langVersion)
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+
+        // The SQLite package's manifest holds InvertedIndex=None, so the fixture that builds holds no Inverted call that
+        // the analyzer would refuse: the Inverted calls above are in a build that names no provider package.
+        var result = langVersion is null ? ConsumerBuild.Build(Fixture) : ConsumerBuild.BuildAt(langVersion, Fixture);
+
+        Assert.True(result.ExitCode == 0, "the consumer build failed:\n" + result.Output);
+        Assert.Empty(result.Errors);
+        Assert.True(result.AssemblyWritten, "the consumer build wrote no assembly:\n" + result.Output);
+    }
+
+    [SkippableFact(DisplayName = "IndexMethod.Inverted is refused by ORMLITE016 against the SQLite package, wherever its result is used")]
+    public void Inverted_is_refused_for_sqlite()
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+
+        ConsumerBuild.Build(Inverted, null, "Sqlite").AssertRefused("ORMLITE016", "InvertedIndex");
+    }
+
+    [SkippableFact(DisplayName = "a constant Number or Boolean JSON key term is refused by ORMLITE016 against the PostgreSQL package, and a Text one is not")]
+    public void Typed_key_is_refused_for_postgres()
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+
+        ConsumerBuild.Build(Typed, null, "Postgres").AssertRefused("ORMLITE016", "TypedJsonKeyIndex", "TypedJsonKeyIndex");
+        // PostgreSQL holds InvertedIndex Native and a Text, omitted or non-constant order needs nothing it lacks.
+        var text = ConsumerBuild.Build(Fixture, null, "Postgres");
+        Assert.True(text.ExitCode == 0, "the consumer build failed:\n" + text.Output);
+    }
+}

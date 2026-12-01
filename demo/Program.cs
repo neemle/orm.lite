@@ -64,10 +64,12 @@
 //   17o     StoredObjectsDemo.cs  a trigger (and on PostgreSQL its function) made through the driver is dropped by name with
 //                        DropTrigger and DropFunction; an absent one is a no-op, SQLite refuses DropFunction by capability
 //                        and a name row history owns is refused.
+//   17q     JsonKeyIndexDemo.cs  an index over one member of a JSON document, planned against by a read on that member; an
+//                        inverted (GIN) index for containment on PostgreSQL, and its refusal by name on SQLite.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i, the sequence outcome
-//   in 17l, the outcome words of 17n (stored on PostgreSQL, refused on SQLite) and the counts and times in 18, the printed
+//   in 17l, the outcome words of 17n and 17q (stored or created on PostgreSQL, refused on SQLite) and the counts and times in 18, the printed
 //   lines are the same on SQLite and on PostgreSQL. Chapters 8 to 16 live in
 //   Tracker/Chapters.cs; their schema is Tracker/Migrations.cs and Tracker/Entities.cs, and the views are
 //   Tracker/Views.cs. demo/README.md says which file shows which chapter.
@@ -145,6 +147,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var partialIndex = await PartialIndexDemo.RunAsync(db);
     var renameAndSequences = await RenameAndSequencesDemo.RunAsync(db);
     var foreignKeyActions = await ForeignKeyActionsDemo.RunAsync(db);
+    var jsonKeyIndex = await JsonKeyIndexDemo.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
     var typedStatements = await TypedStatementChapter.RunAsync(db);
@@ -169,6 +172,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && partialIndex
         && renameAndSequences
         && foreignKeyActions
+        && jsonKeyIndex
         && isolation
         && constraints
         && typedStatements

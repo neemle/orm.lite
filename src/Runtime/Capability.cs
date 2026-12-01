@@ -37,6 +37,8 @@ public enum Capability
     Sequence,
     ObjectComment,
     StoredFunction,
+    TypedJsonKeyIndex,
+    InvertedIndex,
 }
 
 public enum Support

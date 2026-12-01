@@ -21,6 +21,8 @@ internal static class BuilderCapabilities
 
     private const string TypeParameter = "type";
 
+    private const string OrderParameter = "order";
+
     private static readonly Dictionary<string, string[]> Members = new(StringComparer.Ordinal)
     {
         [Lite + "MigrationBuilder.AddForeignKey"] = ["AlterConstraint"],
@@ -61,6 +63,8 @@ internal static class BuilderCapabilities
         var key = method.ContainingType.ToDisplayString() + "." + method.Name;
         if (Members.TryGetValue(key, out var needs)) return needs;
         if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(invocation);
+        if (key == Lite + "IndexTerm.JsonKeyOf") return IsRuntime(method) ? JsonKeyNeeds(invocation) : [];
+        if (key == Lite + "IndexMethod.Inverted") return IsRuntime(method) ? ["InvertedIndex"] : [];
         return IsFilteredIndex(key, method) ? ["PartialIndex"] : [];
     }
 
@@ -78,6 +82,19 @@ internal static class BuilderCapabilities
         return condition is not null
             && method.Parameters[method.Parameters.Length - 1].Type is IArrayTypeSymbol { ElementType: var element }
             && SymbolEqualityComparer.Default.Equals(element, condition);
+    }
+
+    private static bool IsRuntime(IMethodSymbol method) => method.ContainingAssembly?.Name == RuntimeAssembly;
+
+    // A JSON key term is an expression over a document; a constant Number or Boolean order also needs the typed key
+    // index (as AddColumn reads a constant type, a non-constant order adds nothing).
+    private static IEnumerable<string> JsonKeyNeeds(IInvocationOperation invocation)
+    {
+        var order = invocation.Arguments.FirstOrDefault(a => a.Parameter?.Name == OrderParameter);
+        var typed = order is not null && order.Value.ConstantValue is { HasValue: true, Value: var written }
+            && order.Value.Type?.GetMembers().OfType<IFieldSymbol>()
+                .Any(f => f.HasConstantValue && Equals(f.ConstantValue, written) && f.Name is "Number" or "Boolean") == true;
+        return typed ? ["IndexExpression", "JsonDocument", "TypedJsonKeyIndex"] : ["IndexExpression", "JsonDocument"];
     }
 
     private static IEnumerable<string> ColumnTypeNeeds(IInvocationOperation invocation)

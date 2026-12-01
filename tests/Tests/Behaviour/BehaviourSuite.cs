@@ -991,6 +991,51 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
             }));
     }
 
+    [SkippableFact(DisplayName = "an index over a JSON key read as a number can be created and is listed in the catalog, or is refused before any statement runs")]
+    public async Task Capability_TypedJsonKeyIndex()
+    {
+        var index = new CreateIndex(
+            "behave_tk_ix", "behave_tk",
+            NodeList.Of([new Comparable(new JsonKeyText(new ColumnRef("doc"), new StringLit("size")), JsonValueOrder.Number)]));
+        await ForCapabilityAsync(
+            Capability.TypedJsonKeyIndex,
+            async () =>
+            {
+                await Fixture.ExecuteAsync("CREATE TABLE behave_tk (id TEXT PRIMARY KEY, doc TEXT)");
+
+                await ApplyAsync(index);
+
+                var catalog = Ctx.Provider.Id == "sqlite"
+                    ? "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'behave_tk_ix'"
+                    : "SELECT indexname FROM pg_indexes WHERE indexname = 'behave_tk_ix'";
+                Assert.Single(await Fixture.RowsAsync(catalog));
+            },
+            db => RefusedAsync(Capability.TypedJsonKeyIndex,
+                () => MigrationRunner.ApplyAsync(db.DataSource, db.Provider, [index])));
+    }
+
+    [SkippableFact(DisplayName = "an inverted index over a JSON document can be created and is listed in the catalog, or is refused before any statement runs")]
+    public async Task Capability_InvertedIndex()
+    {
+        var index = new CreateIndex("behave_inv_ix", "behave_inv", NodeList.Of([new ColumnRef("doc")]))
+        {
+            Method = IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment)
+        };
+        await ForCapabilityAsync(
+            Capability.InvertedIndex,
+            async () =>
+            {
+                await Fixture.ExecuteAsync("CREATE TABLE behave_inv (id TEXT PRIMARY KEY, doc JSONB)");
+
+                await ApplyAsync(index);
+
+                var definition = (await Fixture.RowsAsync("SELECT indexdef FROM pg_indexes WHERE indexname = 'behave_inv_ix'"))[0][0];
+                Assert.Contains("jsonb_path_ops", Convert.ToString(definition, System.Globalization.CultureInfo.InvariantCulture)!, StringComparison.Ordinal);
+            },
+            db => RefusedAsync(Capability.InvertedIndex,
+                () => MigrationRunner.ApplyAsync(db.DataSource, db.Provider, [index])));
+    }
+
     [SkippableFact(DisplayName = "a checkpoint of the shared database completes, or is refused before any" +
         " connection opens")]
     public async Task Capability_Checkpoint()
