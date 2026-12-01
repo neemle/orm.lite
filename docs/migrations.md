@@ -377,7 +377,7 @@ every other clause, column and constraint stays as stored), the rows are copied,
 put back, as for the other rebuilds in [Provider behavior during schema changes](#provider-behavior-during-schema-changes).
 A rebuild copies every row. A change that alters no stored text (`Int32` to `Int64`, `Uuid` to `Text`, a rule or a default
 already as asked) plans nothing and copies nothing. The text of the column must be one the library can split: a clause it
-does not know, or a `DEFAULT` it cannot delimit, is refused by name with the stored text quoted, never guessed. A primary
+does not know, or a `DEFAULT` it cannot delimit, is refused by name with the stored text quoted, never guessed. A column that carries a `CHECK` rule of its own is refused by name when its type changes on SQLite (the rule would stay and be read against the new type, for example a number compared as text, where PostgreSQL refuses the change): drop the rule, change the column, add the rule again; the decimal rules the library writes are not such a rule, and a change that is not a type change keeps the rule. A primary
 key column and a generated column are refused by name on SQLite (PostgreSQL allows a key's type change; both refuse
 `DROP NOT NULL` on a key): that is a known parity gap. Setting `NOT NULL` over NULLs fails in the copy and rolls the unit
 back with the table as it was.

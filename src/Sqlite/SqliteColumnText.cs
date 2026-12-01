@@ -265,6 +265,13 @@ internal static class SqliteColumnText
         var parts = Split(definition, where);
         if (parts.IsGenerated) throw new NotSupportedException($"{where} is a generated column; SQLite cannot change its type, default or nullability here.");
         Guard(parts, change.From, definition.Name!, provider, where);
+        // A rule of the column's own is written against the old type: SQLite would go on checking it against the new one
+        // (a number compared as text), where PostgreSQL refuses the change. The decimal rules the library writes are the
+        // only ones a type change may rewrite; the message does not repeat the stored text, which may hold a default value.
+        if (change.To is not null && parts.Clauses.Any(c => c.Kind == ColumnClauseKind.Check && !IsDecimalBound(c)))
+            throw new NotSupportedException(
+                $"{where} carries a CHECK rule of its own, and provider 'sqlite' would keep it and read it against the new type, "
+                + "where PostgreSQL refuses the change; drop the rule, change the column, and add the rule again.");
         var changed = false;
         if (change.To is { } to) changed |= ChangeType(parts, change.From, to, provider, definition.Name!, where);
         if (change.DropDefault) changed |= RemoveDefaults(parts);

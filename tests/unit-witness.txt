@@ -152,3 +152,5 @@ Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnSqlitePlanTests	the SQLite plan 
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnPostgresUnitTests	the PostgreSQL unit of a column change guards the live type against a scripted catalogue before its one statement (ORML-282)
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnDiagnosticsTests	ORMLITE016 refuses AlterColumn for a provider without the capability and ORMLITE017 counts it as an operation with no inverse (ORML-282)
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnManifestTests	AlterColumn is Native on PostgreSQL and Emulated on SQLite in code and manifests, last in the enum, documented, and the schema sync stays away (ORML-282)
+Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnTypeChangeCheckTests	section 803 LIGHT finding L3 (ORML-394): a SQLite type change refuses a column that carries a rule of its own (ORML-282)
+Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnTypeChangeCheckRefusalTests	the refusal names the column and does not echo stored text; named and mixed rules; other changes keep the rule (ORML-394)
