@@ -93,6 +93,12 @@ public static class CorpusSurface
             "partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario",
         ["MigrationBuilder.CreateUniqueIndex/4"] =
             "unique partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario",
+        // ORML-283, standing §701.1 approval: the text of the four comment members is pinned by the goldens of
+        // tests/Unit/Neemle.OrmLite.Tests.Unit/Comments and executed by tests/Integration/Neemle.OrmLite.Tests.Integration/Comments.
+        ["MigrationBuilder.SetTableComment/2"] = "sets, replaces or removes a table comment as one SetComment node; pinned by Unit/Comments and Integration/Comments",
+        ["MigrationBuilder.SetTableComment/3"] = "the same with the prior text supplied for the inverse; pinned by Unit/Comments and Integration/Comments",
+        ["MigrationBuilder.SetColumnComment/3"] = "sets, replaces or removes a column comment as one SetComment node; pinned by Unit/Comments and Integration/Comments",
+        ["MigrationBuilder.SetColumnComment/4"] = "the same with the prior text supplied for the inverse; pinned by Unit/Comments and Integration/Comments",
         ["TableBuilder.DecimalColumn/6"] = "typed decimal column; the corpus predates typed columns, text pinned by Nodes/DdlOperationTests",
         ["LikePattern.EscapeLiteral/1"] =
             "escape helper beneath every Contains, StartsWith and EndsWith predicate; its text is pinned by LikePatternTests",

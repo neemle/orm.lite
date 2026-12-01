@@ -24,7 +24,8 @@ public sealed class FakeProvider : ISqlProvider
         .With(Capability.NamedLock, Support.None)
         .With(Capability.JsonDocument, Support.None)
         .With(Capability.RowHistoryTriggers, Support.None)
-        .With(Capability.ObjectMarker, Support.None);
+        .With(Capability.ObjectMarker, Support.None)
+        .With(Capability.ObjectComment, Support.None);
 
     public ISerializer CreateSerializer() => new FakeSerializer();
 

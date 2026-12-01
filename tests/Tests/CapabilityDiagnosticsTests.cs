@@ -404,6 +404,26 @@ public static class Use
         Assert.Contains(found, m => m.Contains("'LiveOnlyConversionDdl.Up'", StringComparison.Ordinal));
     }
 
+    [Fact(DisplayName = "ORMLITE016 names the four comment members, both overloads of each, when the provider declares ObjectComment as None, and is silent for a provider that stores comments")]
+    public async Task Comment_members_need_object_comment()
+    {
+        const string source = @"
+public static class Use
+{
+    public static void Comments(MigrationBuilder b) =>
+        b.SetTableComment(""t"", ""x"").SetTableComment(""t"", null, PriorComment.Absent)
+            .SetColumnComment(""t"", ""c"", ""x"").SetColumnComment(""t"", ""c"", null, PriorComment.Was(""o""));
+}";
+
+        var found = Only(await Analyze(source, "sqlite", new ManifestText("sqlite", Manifest("ObjectComment"))), "ORMLITE016").ToList();
+
+        Assert.Equal(4, found.Count);
+        Assert.All(found, d => Assert.Contains("ObjectComment", d.GetMessage(), StringComparison.Ordinal));
+        Assert.Equal(2, found.Count(d => d.GetMessage().Contains("MigrationBuilder.SetTableComment", StringComparison.Ordinal)));
+        Assert.Equal(2, found.Count(d => d.GetMessage().Contains("MigrationBuilder.SetColumnComment", StringComparison.Ordinal)));
+        Assert.Empty(Only(await Analyze(source, "postgres", new ManifestText("postgres", Manifest())), "ORMLITE016"));
+    }
+
     [Fact(DisplayName = "ORMLITE016 with only IndexNullsOrdering as None names just the two nulls terms")]
     public async Task A_provider_without_nulls_ordering_refuses_only_nulls_terms()
     {

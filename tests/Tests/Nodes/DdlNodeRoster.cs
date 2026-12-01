@@ -41,6 +41,7 @@ internal static class DdlNodeRoster
         new RowHistoryInstall("a.b", []),
         new Script([new DropTable("t")]),
         new SessionLock(SessionLockOp.Wait, new IntLit(1)),
+        new SetComment("t", null, "x") { Prior = PriorComment.Absent },
         new TablePrimaryKey([Column]),
         new ReconcileIndex(new CreateIndex("i", "t", [Column]), [Column], [Column]),
         new ReconcileIndexes([new ReconcileIndex(new CreateIndex("i", "t", [Column]), [Column])]),
