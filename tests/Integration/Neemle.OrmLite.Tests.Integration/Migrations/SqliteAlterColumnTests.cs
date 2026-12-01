@@ -80,6 +80,13 @@ public sealed class SqliteAlterColumnTests
         await Scenario(files).ViewsAsync();
     }
 
+    [Fact(DisplayName = "SQLite: a type change under a partial index, a generated column or a view that reads the column is refused and changes nothing, a plain index is rebuilt")]
+    public async Task Readers()
+    {
+        using var files = new SqliteFiles();
+        await Scenario(files).ReadersAsync();
+    }
+
     [Fact(DisplayName = "SQLite: a declared Down reverts the change, and a migration without one is refused")]
     public async Task Down()
     {

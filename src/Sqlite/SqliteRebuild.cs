@@ -20,6 +20,12 @@ internal sealed record RebuildEntry(DefinitionKind Kind, string? Name, Node Node
     internal bool IsForeignKey => Node is ForeignKeyDef || Original is { } original && SqliteSqlText.IsForeignKey(original);
 }
 
+// ORML-421: everything a rebuild keeps as stored, handed to a planner before it plans a statement: the edit (the table's
+// own definitions), every object of the database, the objects the rebuild takes apart and puts back, and the names of the
+// history triggers the library writes again itself.
+internal sealed record RebuildScope(
+    RebuildEdit Edit, IReadOnlyList<SchemaObject> Objects, SqliteRebuildObjects Found, IReadOnlyCollection<string> Owned);
+
 internal sealed class RebuildEdit
 {
     private readonly string _table;
@@ -30,13 +36,14 @@ internal sealed class RebuildEdit
     {
         _table = table;
         _entries = parsed.Definitions.Select(d => new RebuildEntry(d.Kind, d.Name, new SqliteStored(d.Text), d)).ToList();
+        Originals = parsed.Definitions;
         Tail = parsed.Tail;
     }
 
     internal string Tail { get; }
 
     // The definitions of the stored table as they were written, before any edit.
-    internal IEnumerable<TableDefinition> Originals => _entries.Where(e => e.Original is not null).Select(e => e.Original!);
+    internal IReadOnlyList<TableDefinition> Originals { get; }
 
     // False while no edit changed the stored table text; a rebuild of an unchanged table has nothing to do.
     internal bool Changed { get; private set; }
@@ -76,6 +83,11 @@ internal sealed class RebuildEdit
         Changed = true;
     }
 
+    // ORML-282: the stored definition of one column as it was written.
+    internal TableDefinition StoredColumn(string column) =>
+        Originals.FirstOrDefault(d => d.Kind == DefinitionKind.Column && string.Equals(d.Name, column, StringComparison.OrdinalIgnoreCase))
+        ?? throw new InvalidOperationException($"table '{_table}' has no column named '{column}'.");
+
     // ORML-282: rewrites the stored text of one column; the text it returns equal to the stored one changes nothing.
     internal void EditColumn(string column, Func<TableDefinition, string> edit)
     {
@@ -94,7 +106,7 @@ internal sealed class RebuildEdit
 internal sealed partial class SqliteMigrationUnit
 {
     private async Task<IReadOnlyList<Statement>> RebuildAsync(
-        SqliteCatalog catalog, string table, Action<RebuildEdit> change, CancellationToken ct)
+        SqliteCatalog catalog, string table, Action<RebuildEdit> change, CancellationToken ct, Action<RebuildScope>? inspect = null)
     {
         RequireEnforcementOff(table);
         var objects = await catalog.ObjectsAsync(ct);
@@ -114,6 +126,7 @@ internal sealed partial class SqliteMigrationUnit
         var found = new SqliteRebuildObjects(objects, current.Name);
         var (history, marker) = await OwnedHistoryAsync(catalog, found.Own, current.Name, ct);
         var owned = history.Select(o => o.Name).ToList();
+        inspect?.Invoke(new RebuildScope(edit, objects, found, owned));
         var regenerated = owned.Count == 0 ? [] : provider.Triggers.Recreate(current.Name, remaining, owned, marker);
 
         var plan = new List<Node>(found.Drops());

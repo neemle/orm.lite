@@ -40,9 +40,28 @@ internal static class SqliteColumnDataLiterals
 
     internal const string ProbeSuffix = ")";
 
-    internal const string CheckReadsColumn = "{0} is read by a CHECK rule of the table, and provider 'sqlite' would keep the rule and read it against the new type, where PostgreSQL refuses the change; drop the rule, change the column, and add the rule again.";
+    // ORML-421: the refusal of a type change under stored SQL that reads the column. {0} names the column, {1} the reader.
+    internal const string ReadBy = "{0} is read by {1}, and provider 'sqlite' would keep it as stored and read it against the new type, where PostgreSQL refuses the change; drop it, change the column, and create it again.";
 
-    internal const string CheckUnreadable = "a CHECK rule of the table cannot be read by the library, so it cannot be told whether {0} is read by it; nothing was changed. Drop the rule, change the column, and add the rule again.";
+    internal const string Unreadable = "{0} cannot be checked against {1}, which the library cannot read, so it cannot be told what it reads; nothing was changed. Drop it, change the column, and create it again.";
+
+    internal const string OwnRule = "a CHECK rule of its own";
+
+    internal const string TableRule = "a CHECK rule of the table";
+
+    internal const string GeneratedReader = "the generated column '{0}'";
+
+    internal const string ForeignKeyOwn = "a foreign key of its own";
+
+    internal const string ForeignKeyOf = "a foreign key of table '{0}'";
+
+    internal const string IndexReader = "the index '{0}'";
+
+    internal const string ViewReader = "the view '{0}'";
+
+    internal const string TriggerReader = "the trigger '{0}'";
+
+    internal const string StoredText = "the stored definition of the {0} '{1}'";
 
     internal const string Where = "column '{0}' of table '{1}'";
 }

@@ -35,15 +35,25 @@ internal static class AlterColumnRules
                 + "Add a new column, copy the data with a checked conversion of your own, and drop the old one, or write the conversion for one provider with Raw.");
     }
 
+    // ORML-422: a script is planned member by member from the state before it, so a second change of one column would start
+    // from the old definition and undo the first (and PostgreSQL would read the live type before the first ran); a column
+    // change is its own operation of a migration, in the order it should run.
+    internal static void RefuseInScript() =>
+        throw new InvalidOperationException("a column change cannot be a member of a Script; add each change as its own operation of the migration, in the order it should run.");
+
+    // The one list of what a default may be (ORML-422): the typed literals, Defaults.Now and Defaults.EmptyDocument; a bare
+    // number is what a typed number writes, so only a node that is built (not the builder's Node overload) may carry one.
+    internal static bool IsTypedDefault(Node value, bool bare) => value switch
+    {
+        StringLit or IntLit or BoolLit or ClockNow => true,
+        Cast { Type: CastType.Json, Operand: StringLit } => true,
+        BareLit text => bare && double.TryParse(text.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out _) && text.Text.All(c => !char.IsWhiteSpace(c)),
+        _ => false,
+    };
+
     private static void RequireDefault(Node value, string where)
     {
-        var allowed = value switch
-        {
-            StringLit or IntLit or BoolLit or ClockNow => true,
-            Cast { Type: CastType.Json, Operand: StringLit } => true,
-            BareLit bare => double.TryParse(bare.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out _) && bare.Text.All(c => !char.IsWhiteSpace(c)),
-            _ => false,
-        };
+        var allowed = IsTypedDefault(value, true);
         if (!allowed)
             throw new InvalidOperationException(
                 $"the default of {where} is a {value.Name}; a default is a typed literal, Defaults.Now or Defaults.EmptyDocument, never text of your own.");

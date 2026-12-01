@@ -37,6 +37,7 @@ public static class DdlCompiler
                     ? new CapabilityNotSupportedException(provider.Id, node.Name, capability, index.Table, "Index '" + index.Index + "'.")
                     : new CapabilityNotSupportedException(provider.Id, node.Name, capability);
         if (node is AlterColumn alter) AlterColumnRules.Require(alter);
+        if (node is Script script && script.Statements.OfType<AlterColumn>().Any()) AlterColumnRules.RefuseInScript();
     }
 
     private static void Walk(Node node, Action<Node> visit)

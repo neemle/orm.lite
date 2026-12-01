@@ -83,7 +83,7 @@ public sealed class AlterColumnPostgresUnitTests
         Assert.Empty(catalog.Executed);
     }
 
-    [Fact(DisplayName = "every other operation is compiled as before, and a script holding a column change is guarded member by member")]
+    [Fact(DisplayName = "every other operation is compiled as before, and a script holding a column change is refused before the catalogue is read")]
     public async Task Other_operations_and_scripts()
     {
         var catalog = Catalog(("c", "integer"));
@@ -91,10 +91,9 @@ public sealed class AlterColumnPostgresUnitTests
 
         Assert.Equal(["DROP INDEX IF EXISTS \"ix\""], await Plan(catalog, new DropIndex("ix")));
         Assert.Empty(catalog.Executed);
-        var scripted = await Plan(catalog, new Script([change, change with { To = new TypeRef(ColumnType.Text) }]));
 
-        Assert.Equal(2, scripted.Count);
-        Assert.Equal(4, catalog.Executed.Count);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Plan(catalog, new Script([change, change with { To = new TypeRef(ColumnType.Text) }])));
+        Assert.Empty(catalog.Executed);
     }
 
     [Fact(DisplayName = "the column of an AddColumn earlier in the same unit is seen, because the catalogue is read when the change is planned")]

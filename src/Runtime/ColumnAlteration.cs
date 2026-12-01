@@ -47,8 +47,7 @@ public sealed class ColumnAlteration
     public ColumnAlteration SetDefault(Node value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        var allowed = value is StringLit or IntLit or BoolLit or ClockNow || value is Cast { Type: CastType.Json, Operand: StringLit };
-        if (!allowed)
+        if (!AlterColumnRules.IsTypedDefault(value, false))
             throw new ArgumentException($"a default is a typed literal, Defaults.Now or Defaults.EmptyDocument; a {value.Name} is refused.", nameof(value));
         return SetDefaultNode(value);
     }
