@@ -44,6 +44,9 @@
 //                        class (Mapping/MappingChapter.cs, models in Mapping/MappingModels.cs).
 //   17j     MigrationTimeoutDemo.cs  limits a migration declares on its builder: one that fits is applied, one that waits
 //                        past its lock timeout for a row another transaction holds fails, is rolled back and is not recorded.
+//   17m     ForeignKeyActionsDemo.cs  foreign keys with a referential action and over two columns, written with typed
+//                        arguments: deleting a parent sets its children's key to NULL, a row that matches half of a
+//                        two-column key is refused, and deleting a pair deletes its lines over both columns.
 //   17i     ConstraintViolations.cs  a unique, a foreign key, a check and a not-null constraint refuse a write and each is
 //                        caught as one ConstraintViolationException; it prints the constraint name the provider reports
 //                        for the duplicate key (none on SQLite, which reports the kind only).
@@ -124,6 +127,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var rowLockWait = await RowLockWaitDemo.RunAsync(db);
     var mapping = await MappingChapter.RunAsync(db);
     var migrationLimits = await MigrationTimeoutDemo.RunAsync(db);
+    var foreignKeyActions = await ForeignKeyActionsDemo.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
     var reported = report.Print(top: 3);
@@ -142,6 +146,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && rowLockWait
         && mapping
         && migrationLimits
+        && foreignKeyActions
         && isolation
         && constraints
         && reported;

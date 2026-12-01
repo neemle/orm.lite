@@ -60,17 +60,6 @@ internal static class Ids
     public static readonly Guid RefundNote = Guid.Parse("00000000-0000-0000-0000-000000020003");
 }
 
-// Two small helpers for node-level DDL. MigrationBuilder.AddForeignKey(...) has no argument for the referential action,
-// so a foreign key with ON DELETE CASCADE is built as the AddForeignKey node itself and handed to b.Add(node).
-internal static class Ddl
-{
-    public static NodeList Columns(params string[] names) => NodeList.Of(names.Select(n => (Node)new ColumnRef(n)));
-
-    // A foreign key named `name` from table.column to parent.id that deletes the child rows when the parent row goes.
-    public static AddForeignKey Cascade(string name, string table, string column, string parent) =>
-        new(name, table, Columns(column), parent, Columns("id"), ReferentialAction.Cascade);
-}
-
 // 0200: the first shape of the four tables. Column(name, type, nullable, primaryKey, default): the id column is
 // "not nullable, primary key". legacy_code is nullable (no flag) and will be renamed in 0230. work_items carries
 // column defaults (Defaults.Number, Defaults.Text, Defaults.Now), which the database applies to a row written without
@@ -143,15 +132,15 @@ public sealed class TrackerRenameCode : Migration
 // satisfy them: project "core" belongs to team "platform"). PostgreSQL adds the constraint to the existing table; on
 // SQLite the provider rebuilds each table (the capability AlterConstraint is Emulated there) and checks foreign keys
 // before it commits.
-// The keys are added through Add(node) (see Ddl.Cascade above), which the generator's scan of Up cannot classify,
-// so Down is written out: it drops the keys, children first.
+// AddForeignKey takes the action as an argument; without one the database's default (NO ACTION) applies. Down is written
+// out and drops the keys, children first, which is also what the library would derive.
 [Migration("0240_tracker_foreign_keys", Reversibility.Reversible)]
 public sealed class TrackerForeignKeys : Migration
 {
     public override void Up(MigrationBuilder b) => b
-        .Add(Ddl.Cascade("fk_projects_team", "projects", "team_id", "teams"))
-        .Add(Ddl.Cascade("fk_work_items_project", "work_items", "project_id", "projects"))
-        .Add(Ddl.Cascade("fk_comments_work_item", "comments", "work_item_id", "work_items"));
+        .AddForeignKey("fk_projects_team", "projects", "team_id", "teams", "id", ReferentialAction.Cascade)
+        .AddForeignKey("fk_work_items_project", "work_items", "project_id", "projects", "id", ReferentialAction.Cascade)
+        .AddForeignKey("fk_comments_work_item", "comments", "work_item_id", "work_items", "id", ReferentialAction.Cascade);
 
     public override void Down(MigrationBuilder b) => b
         .DropForeignKey("fk_comments_work_item", "comments")

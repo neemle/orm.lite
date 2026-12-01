@@ -201,14 +201,15 @@ Create `RelationsForeignKeys.cs` to add a foreign key for the book and one for e
 
 ```csharp
 using Neemle.OrmLite;
+using Neemle.OrmLite.Nodes;
 
 [Migration("0100_relations_foreign_keys", Reversibility.Reversible)]
 public sealed class RelationsForeignKeys : Migration
 {
     public override void Up(MigrationBuilder b) => b
         .AddForeignKey("fk_books_author", "books", "author_id", "authors", "id")
-        .AddForeignKey("fk_author_tags_author", "author_tags", "author_id", "authors", "id")
-        .AddForeignKey("fk_author_tags_tag", "author_tags", "tag_id", "tags", "id");
+        .AddForeignKey("fk_author_tags_author", "author_tags", "author_id", "authors", "id", ReferentialAction.Cascade)
+        .AddForeignKey("fk_author_tags_tag", "author_tags", "tag_id", "tags", "id", ReferentialAction.Cascade);
 
     public override void Down(MigrationBuilder b) => b
         .DropForeignKey("fk_author_tags_tag", "author_tags")
@@ -218,8 +219,10 @@ public sealed class RelationsForeignKeys : Migration
 ```
 
 The baseline creates the tables before this migration runs. For an existing database, ensure existing rows
-satisfy the constraints before applying the migration. For an explicit delete action such as `ON DELETE CASCADE`,
-see the [tracker migration](../demo/Tracker/Migrations.cs) and the [migration guide](migrations.md).
+satisfy the constraints before applying the migration. The two join-table keys above delete their rows with the author or
+the tag (`ReferentialAction.Cascade`); a key without an action keeps the database's default, `NO ACTION`. For the other
+actions and for a key over several columns, see the [tracker migration](../demo/Tracker/Migrations.cs) and the
+[migration guide](migrations.md#foreign-key-actions-and-several-columns).
 Adding an attribute after a baseline was recorded does not retrofit the database; follow the
 [existing-database upgrade guidance](migrations.md#foreign-keys-fresh-baseline-and-existing-databases).
 
