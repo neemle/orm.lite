@@ -87,6 +87,16 @@ internal sealed class EntityScan
         {
             if (IsUnresolved(m.Type)) return;
             var type = JsonCodecBinding.TypeArgument(m.Type);
+            if (JsonCodecBinding.IsScalar(type))
+            {
+                MappingIssues.Add(new OrmGenerator.MappingIssue(JsonCodecBinding.ScalarId,
+                    "[JsonColumn] property '" + Type.Name + "." + m.Name + "' holds a single value of type '" + type.ToDisplayString()
+                    + "'. A JSON column holds a record, a class, a struct, a list, a dictionary or a JsonLiteValue (the shapes "
+                    + "Neemle.JsonLite writes); a number, boolean, character, string, date, time or Guid has no codec of its own, "
+                    + "so the first write would fail at run time. Remove [JsonColumn] to store it in a plain column, or wrap it "
+                    + "in a record.", LocationOf(m)));
+                return;
+            }
             AddColumn(m, (JsonCodecBinding.ReadKind, "Json", type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)),
                 JsonTypeShape.Of(type));
             return;
