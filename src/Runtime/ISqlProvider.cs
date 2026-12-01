@@ -82,4 +82,10 @@ public interface ISqlProvider
     Statement RefreshMaterializedView(string view) =>
         throw new CapabilityNotSupportedException(Id, nameof(RefreshMaterializedView),
             Capability.MaterializedView, view);
+
+    // The identity of the database a lane's data source reaches, used only as the in-process key under which every
+    // GatedDataSource of that database shares one gate (exclusive maintenance waits for, and holds back, all of them).
+    // It is never printed. Null means the database cannot be identified, so the gate is private to the one
+    // GatedDataSource: it excludes nobody else.
+    string? DatabaseKeyOf(DbDataSource source) => null;
 }

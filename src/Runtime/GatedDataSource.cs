@@ -48,20 +48,47 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
         _ => throw new ArgumentOutOfRangeException(nameof(lane), lane, "GatedDataSource has no pool for this lane."),
     };
 
-    private async ValueTask<DbConnection> LeaseAsync(DbConnection inner, CancellationToken ct)
+    // The database's gate, shared by every GatedDataSource of that database. The key is computed once, at first use
+    // and from the Background lane's source (the one whose connection string this data source exposes), never in the
+    // constructor.
+    private DatabaseGate? _gate;
+
+    internal DatabaseGate Gate =>
+        LazyInitializer.EnsureInitialized(ref _gate, () => DatabaseGate.For(_provider.DatabaseKeyOf(_background)));
+
+    // The one place a connection becomes a lease. A caller that takes part in the gate enters it BEFORE the connection
+    // opens (so one that waits holds no pooled connection) and the lease frees its ticket in the exchange that releases
+    // it; a failed open frees it here. The still-current prior lease of the same connection gives up its ticket, since
+    // nothing will ever close it. The exclusive scope's own connection does not enter the gate (it is the one that
+    // raises it).
+    private async ValueTask OpenLeasedAsync(DbConnection inner, bool entersGate, CancellationToken ct)
     {
         if (s_leases.TryGetValue(inner, out var prior))
         {
             inner.StateChange -= prior.OnStateChange;
             s_leases.Remove(inner);
+            prior.ReleaseTicket();
         }
 
-        await inner.OpenAsync(ct);
-        var lease = new Lease(DbLane.CurrentScope, _diagnostics, this);
-        lease.Acquire();
-        s_leases.Add(inner, lease);
-        inner.StateChange += lease.OnStateChange;
+        var ticket = entersGate ? await Gate.EnterAsync(ct) : null;
+        try
+        {
+            await inner.OpenAsync(ct);
+            var lease = new Lease(DbLane.CurrentScope, _diagnostics, this, ticket);
+            lease.Acquire();
+            s_leases.Add(inner, lease);
+            inner.StateChange += lease.OnStateChange;
+        }
+        catch
+        {
+            ticket?.Release();
+            throw;
+        }
+    }
 
+    private async ValueTask<DbConnection> LeaseAsync(DbConnection inner, bool entersGate, CancellationToken ct)
+    {
+        await OpenLeasedAsync(inner, entersGate, ct);
         try
         {
             await (DbActor.Current is { } actor
@@ -70,19 +97,28 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
         }
         catch
         {
+            // Closing frees the ticket with the lease; the explicit release is for a close that raises no state change.
+            LeaseOf(inner)?.ReleaseTicket();
             await inner.CloseAsync();
             throw;
         }
         return inner;
     }
 
-    protected override async ValueTask<DbConnection> OpenDbConnectionAsync(CancellationToken cancellationToken = default
-            )
+    protected override ValueTask<DbConnection> OpenDbConnectionAsync(CancellationToken cancellationToken = default) =>
+        OpenLeasedConnectionAsync(true, cancellationToken);
+
+    // The exclusive scope's own connection: a lease like any other (so its commands are diagnosed), opened without
+    // entering the gate that its owner is about to raise.
+    internal ValueTask<DbConnection> OpenExclusiveConnectionAsync(CancellationToken ct) =>
+        OpenLeasedConnectionAsync(false, ct);
+
+    private async ValueTask<DbConnection> OpenLeasedConnectionAsync(bool entersGate, CancellationToken ct)
     {
         var connection = LaneSource(DbLane.Current).CreateConnection();
         try
         {
-            return await LeaseAsync(connection, cancellationToken);
+            return await LeaseAsync(connection, entersGate, ct);
         }
         catch
         {
@@ -96,9 +132,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
         var connection = LaneSource(DbLane.Current).CreateConnection();
         try
         {
-            DetachMetadataLease(connection);
-            await connection.OpenAsync(ct);
-            AttachMetadataLease(connection);
+            await OpenLeasedAsync(connection, true, ct);
             return connection;
         }
         catch (Exception primary)
@@ -110,23 +144,6 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
                 throw new SchemaDiffCanceledException(primary, ct, errors);
             throw new SchemaDiffException(SchemaDiffError.ProviderFailure, primary, errors);
         }
-    }
-
-    private static void DetachMetadataLease(DbConnection connection)
-    {
-        if (s_leases.TryGetValue(connection, out var prior))
-        {
-            connection.StateChange -= prior.OnStateChange;
-            s_leases.Remove(connection);
-        }
-    }
-
-    private void AttachMetadataLease(DbConnection connection)
-    {
-        var lease = new Lease(DbLane.CurrentScope, _diagnostics, this);
-        lease.Acquire();
-        s_leases.Add(connection, lease);
-        connection.StateChange += lease.OnStateChange;
     }
 
     internal async ValueTask<DbConnection> OpenStreamConnectionAsync(CancellationToken ct)
@@ -149,18 +166,19 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
 
     private async ValueTask<DbConnection> StreamLeaseAsync(DbConnection inner, CancellationToken ct)
     {
-        if (s_leases.TryGetValue(inner, out var prior))
+        await OpenLeasedAsync(inner, true, ct);
+        try
         {
-            inner.StateChange -= prior.OnStateChange;
-            s_leases.Remove(inner);
+            await (DbActor.Current is { } actor
+                ? _provider.StampActorAsync(inner, actor, ct) : _provider.ClearActorAsync(inner, ct));
         }
-        await inner.OpenAsync(ct);
-        var lease = new Lease(DbLane.CurrentScope, _diagnostics, this);
-        lease.Acquire();
-        s_leases.Add(inner, lease);
-        inner.StateChange += lease.OnStateChange;
-        await (DbActor.Current is { } actor
-            ? _provider.StampActorAsync(inner, actor, ct) : _provider.ClearActorAsync(inner, ct));
+        catch
+        {
+            // The caller's close and dispose frees the ticket with the lease; a dispose that fails must not leave the
+            // gate waiting for it, and releasing a ticket twice counts once.
+            LeaseOf(inner)?.ReleaseTicket();
+            throw;
+        }
         return inner;
     }
 
@@ -187,7 +205,8 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
     internal static bool OriginatesFrom(DbConnection connection, GatedDataSource source) =>
         LeaseOf(connection) is { IsCurrent: true } lease && lease.OriginatesFrom(source);
 
-    internal sealed class Lease(DbLaneScope? scope, OrmDiagnostics diagnostics, GatedDataSource source)
+    internal sealed class Lease(DbLaneScope? scope, OrmDiagnostics diagnostics, GatedDataSource source,
+        GateTicket? ticket)
     {
         private int _released;
         private readonly WeakReference<GatedDataSource> _source = new(source);
@@ -205,9 +224,13 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
 
         public void Acquire() => scope?.Acquire();
 
+        // The gate ticket this lease holds, if it entered the gate; freed in the same exchange as the lane count.
+        internal void ReleaseTicket() => ticket?.Release();
+
         internal void ReleaseStream()
         {
             if (Interlocked.Exchange(ref _released, 1) == 0) scope?.Release();
+            ticket?.Release();
         }
 
         public void OnStateChange(object sender, StateChangeEventArgs e)
@@ -215,6 +238,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
             if (e.CurrentState is ConnectionState.Closed or ConnectionState.Broken)
             {
                 if (Interlocked.Exchange(ref _released, 1) == 0) scope?.Release();
+                ticket?.Release();
                 return;
             }
 
@@ -323,7 +347,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
 
         public override async Task<int> ExecuteNonQueryAsync(CancellationToken cancellationToken)
         {
-            await _gate.LeaseAsync(_connection, cancellationToken);
+            await _gate.LeaseAsync(_connection, true, cancellationToken);
             try
             {
                 return await Bound().RunNonQueryAsync(Kind, cancellationToken);
@@ -336,7 +360,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
 
         public override async Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken)
         {
-            await _gate.LeaseAsync(_connection, cancellationToken);
+            await _gate.LeaseAsync(_connection, true, cancellationToken);
             try
             {
                 return await Bound().RunScalarAsync(Kind, cancellationToken);
@@ -350,7 +374,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
         protected override async Task<DbDataReader> ExecuteDbDataReaderAsync(
             CommandBehavior behavior, CancellationToken cancellationToken)
         {
-            await _gate.LeaseAsync(_connection, cancellationToken);
+            await _gate.LeaseAsync(_connection, true, cancellationToken);
             try
             {
                 return await Bound().RunReaderAsync(Kind, cancellationToken, behavior | CommandBehavior.CloseConnection);
