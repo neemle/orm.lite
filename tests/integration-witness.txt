@@ -107,3 +107,5 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.PartialIndexBindingBuildTests	two
 # tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ",
 # together with the removal of the Skip when ORML-353 lands.
 # Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests	section 803 FULL round 1 reviewer tests, admitted: SQLite reconcile replaces an index whose filter literal differs only in whitespace or IF NOT EXISTS, and a flag filter is not read as a column (ORML-279, ORML-353)
+Neemle.OrmLite.Tests.Integration.Migrations.SqliteAlterColumnTests	AlterColumn on real SQLite: every accepted pair keeps its values by value, the rebuild keeps indexes, a trigger, a view and the foreign keys, NOT NULL over NULLs changes nothing, stale type, add then alter, Down (ORML-282)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresAlterColumnTests	AlterColumn on a real PostgreSQL: one native statement per change, the catalogue read back, the engine facts the statement relies on pinned (ORML-282)

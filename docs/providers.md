@@ -53,6 +53,7 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `TransactionIsolation` | `UnitOfWork.BeginAsync(context, level)`; the levels each engine runs as themselves | Native (ReadCommitted, RepeatableRead, Serializable) | Native (Serializable) |
 | `MigrationTimeouts` | `MigrationBuilder.LockTimeout` and `StatementTimeout` ([migrations](migrations.md#limit-how-long-a-migration-waits-or-runs)): the limits of one migration's unit | Native (`lock_timeout` and `statement_timeout` for the unit's transaction, plus the command timeout) | Emulated (the connection's wait for the write lock, and the command timeout, which bounds waits and never interrupts a running statement) |
 | `MaterializedView` | `[View(name, Materialized = true)]`: `CREATE MATERIALIZED VIEW` in a migration and `RefreshMaterializedViewAsync` | Native | None, refused by name |
+| `AlterColumn` | `MigrationBuilder.AlterColumn` ([migrations](migrations.md#change-a-column)): the type, default and nullability of one column in one operation, limited to the conversions both providers store alike | Native (one `ALTER TABLE`) | Emulated (a rebuild of the table; the stored text of the one column is edited; a key or generated column is refused) |
 
 ### Migration timeouts
 
