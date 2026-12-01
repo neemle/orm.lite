@@ -40,8 +40,8 @@ to add, and there is no default provider.
 
 The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
 the entity-write chapters 17a to 17d, the typed JSON column chapter 17e, the hierarchy chapter 17f, the row-lock
-wait chapter 17g, the mapping-shapes chapter 17h, the constraint-violation chapter 17i and the partial-index
-chapter 17k between 17 and 18, and then `demo ok`.
+wait chapter 17g, the mapping-shapes chapter 17h, the constraint-violation chapter 17i, the partial-index
+chapter 17k and the object-comment chapter 17m between 17 and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
@@ -162,6 +162,9 @@ and the compose file makes a new database each time you bring it up.
 - **Chapter 17k** ([PartialIndexDemo.cs](PartialIndexDemo.cs)): a migration creates a unique index that covers only the
   rows matching typed `IndexCondition` values; a second live row with a slug is refused, an archived one with it is
   accepted, and the revert drops the index. See [Partial indexes](../docs/migrations.md#partial-indexes).
+- **Chapter 17m** ([ObjectComments.cs](ObjectComments.cs)): a table and a column carry a comment, set, replaced and removed
+  with typed calls on the migration builder and read back through the schema catalog on PostgreSQL; SQLite stores none,
+  so the same call is refused by name before any statement.
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
   duration, and no parameter values.
 
@@ -286,6 +289,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17g | one transaction holds an account row while another tries `NOWAIT` or `SKIP LOCKED` on PostgreSQL. SQLite reads the row with the default policy and refuses both explicit alternatives ([RowLockWaitDemo.cs](RowLockWaitDemo.cs)) |
 | 17h | mapping shapes: an embedded `Address` filtered on a leaf and cleared to null, a single-table alert family read polymorphically and per variant, and an attribute-free class mapped from outside ([Mapping/MappingChapter.cs](Mapping/MappingChapter.cs)) |
 | 17j | limits a migration declares on its builder (`LockTimeout`, `StatementTimeout`): one that fits is applied and recorded; one that must change a row another transaction holds gives up after its lock timeout, is rolled back and leaves no `schema_migrations` row ([MigrationTimeoutDemo.cs](MigrationTimeoutDemo.cs)) |
+| 17m | table and column comments: `SetTableComment` and `SetColumnComment` set, replace and remove a comment on PostgreSQL and the schema catalog reads each state; SQLite stores none, so the call is refused by name before any statement and the catalog reads null ([ObjectComments.cs](ObjectComments.cs)) |
 | 17i | `ConstraintViolationException`: a duplicate composite key, a null in a required column, a foreign key without its parent and a check constraint each refuse a write and are caught as one exception whose `Kind` names the constraint; SQLite reports the kind only ([ConstraintViolations.cs](ConstraintViolations.cs)) |
 | 17k | a unique index that covers only the rows matching typed conditions (`CreateUniqueIndex(..., ["slug"], IndexCondition.Null("archived_at"))`): a second live row with a slug is refused, an archived one with it is accepted, and the revert drops the index ([PartialIndexDemo.cs](PartialIndexDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
