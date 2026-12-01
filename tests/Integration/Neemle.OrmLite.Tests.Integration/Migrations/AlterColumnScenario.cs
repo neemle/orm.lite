@@ -121,36 +121,35 @@ internal sealed class AlterColumnScenario(
     // the new rule; the foreign keys of the database are consistent afterwards.
     public async Task PreservationAsync()
     {
-        await RunAsync(b =>
+        await RunAsync(b => b
+            .CreateTable("owners", t => t.Column("id", ColumnType.Int64, false, true))
+            .CreateTable("things", t => t
+                .Column("id", ColumnType.Int64, false, true)
+                .Column("owner_id", ColumnType.Int64, false)
+                .Column("qty", ColumnType.Int32)
+                .Column("note", ColumnType.Text))
+            .CreateTable("things_log", t => t.Column("thing_id", ColumnType.Int64, false))
+            .CreateTable("parts", t => t
+                .Column("id", ColumnType.Int64, false, true)
+                .Column("thing_id", ColumnType.Int64, false))
+            .AddForeignKey("fk_things_owner", "things", "owner_id", "owners", "id")
+            .AddForeignKey("fk_parts_thing", "parts", "thing_id", "things", "id")
+            .CreateIndex("ix_things_qty", "things", "qty")
+            .CreateUniqueIndex("uq_things_note", "things", "note")
+            .InsertData("owners", ["id"], [1L])
+            .InsertData("things", ["id", "owner_id", "qty", "note"], [1L, 1L, 5, "x"], [2L, 1L, 6, "y"])
+            .InsertData("parts", ["id", "thing_id"], [1L, 1L]));
+        // A trigger the host wrote by hand, and on SQLite a view: the rebuild puts both back.
+        if (Postgres)
         {
-            b.CreateTable("owners", t => t.Column("id", ColumnType.Int64, false, true))
-                .CreateTable("things", t => t
-                    .Column("id", ColumnType.Int64, false, true)
-                    .Column("owner_id", ColumnType.Int64, false)
-                    .Column("qty", ColumnType.Int32)
-                    .Column("note", ColumnType.Text))
-                .CreateTable("things_log", t => t.Column("thing_id", ColumnType.Int64, false))
-                .CreateTable("parts", t => t
-                    .Column("id", ColumnType.Int64, false, true)
-                    .Column("thing_id", ColumnType.Int64, false))
-                .AddForeignKey("fk_things_owner", "things", "owner_id", "owners", "id")
-                .AddForeignKey("fk_parts_thing", "parts", "thing_id", "things", "id")
-                .CreateIndex("ix_things_qty", "things", "qty")
-                .CreateUniqueIndex("uq_things_note", "things", "note")
-                .InsertData("owners", ["id"], [1L])
-                .InsertData("things", ["id", "owner_id", "qty", "note"], [1L, 1L, 5, "x"], [2L, 1L, 6, "y"])
-                .InsertData("parts", ["id", "thing_id"], [1L, 1L]);
-            if (Postgres)
-            {
-                b.Raw("postgres", "CREATE FUNCTION fn_things_log() RETURNS trigger AS $$ BEGIN INSERT INTO things_log (thing_id) VALUES (NEW.id); RETURN NEW; END $$ LANGUAGE plpgsql")
-                    .Raw("postgres", "CREATE TRIGGER trg_things_log AFTER INSERT ON things FOR EACH ROW EXECUTE FUNCTION fn_things_log()");
-            }
-            else
-            {
-                b.Raw("sqlite", "CREATE TRIGGER trg_things_log AFTER INSERT ON things BEGIN INSERT INTO things_log (thing_id) VALUES (NEW.id); END")
-                    .Raw("sqlite", "CREATE VIEW v_things AS SELECT id, qty FROM things");
-            }
-        });
+            await ExecAsync("CREATE FUNCTION fn_things_log() RETURNS trigger AS $$ BEGIN INSERT INTO things_log (thing_id) VALUES (NEW.id); RETURN NEW; END $$ LANGUAGE plpgsql");
+            await ExecAsync("CREATE TRIGGER trg_things_log AFTER INSERT ON things FOR EACH ROW EXECUTE FUNCTION fn_things_log()");
+        }
+        else
+        {
+            await ExecAsync("CREATE TRIGGER trg_things_log AFTER INSERT ON things BEGIN INSERT INTO things_log (thing_id) VALUES (NEW.id); END");
+            await ExecAsync("CREATE VIEW v_things AS SELECT id, qty FROM things");
+        }
 
         await AlterAsync("things", "qty", c => c.ChangeType(ColumnType.Int32, ColumnType.Int64).SetDefault(9).SetNotNull());
 
@@ -254,9 +253,9 @@ internal sealed class AlterColumnScenario(
             .CreateTable("v1", t => t.Column("id", ColumnType.Int64, false, true).Column("n", ColumnType.Int32))
             .CreateTable("v2", t => t.Column("id", ColumnType.Int64, false, true).Column("n", ColumnType.Int32))
             .InsertData("v1", ["id", "n"], [1L, 1])
-            .InsertData("v2", ["id", "n"], [1L, 1])
-            .Raw(provider.Id, "CREATE VIEW view_v1 AS SELECT id, n FROM v1")
-            .Raw(provider.Id, "CREATE VIEW view_v2 AS SELECT id, n FROM v2"));
+            .InsertData("v2", ["id", "n"], [1L, 1]));
+        await ExecAsync("CREATE VIEW view_v1 AS SELECT id, n FROM v1");
+        await ExecAsync("CREATE VIEW view_v2 AS SELECT id, n FROM v2");
 
         var direct = await Record.ExceptionAsync(() => AlterAsync("v1", "n", c => c.ChangeType(ColumnType.Int32, ColumnType.Int64)));
         if (Postgres)
@@ -272,10 +271,10 @@ internal sealed class AlterColumnScenario(
         }
         Assert.Equal(1L, await CountAsync("SELECT count(*) FROM view_v1"));
 
-        await RunAsync(b => b
-            .Raw(provider.Id, "DROP VIEW view_v2")
-            .AlterColumn("v2", "n", c => c.ChangeType(ColumnType.Int32, ColumnType.Int64))
-            .Raw(provider.Id, "CREATE VIEW view_v2 AS SELECT id, n FROM v2"));
+        // The way on PostgreSQL, and harmless on SQLite: drop the view, change the column, create the view again.
+        await ExecAsync("DROP VIEW view_v2");
+        await AlterAsync("v2", "n", c => c.ChangeType(ColumnType.Int32, ColumnType.Int64));
+        await ExecAsync("CREATE VIEW view_v2 AS SELECT id, n FROM v2");
         Assert.Equal(1L, await CountAsync("SELECT count(*) FROM view_v2"));
     }
 

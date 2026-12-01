@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Neemle.OrmLite.Nodes;
 
@@ -63,7 +64,7 @@ internal static class SqliteColumnText
         var tokens = definition.Tokens;
         string Slice(int from, int to) => text[(tokens[from].Start - origin)..(tokens[to - 1].End - origin)];
         NotSupportedException Refuse(string reason) =>
-            new($"the stored definition of {where} cannot be edited safely ({reason}): '{text}'. Change the column with a rebuild of your own, or declare it in a form the library writes.");
+            new(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.Refusal, where, reason, text));
 
         var i = 1;
         while (i < tokens.Count && !Starts(tokens[i]))
@@ -76,7 +77,7 @@ internal static class SqliteColumnText
             if (tokens[i].IsWord("CONSTRAINT"))
             {
                 if (i + 2 >= tokens.Count || tokens[i + 1].Kind is not (SqlTokenKind.Word or SqlTokenKind.Identifier) || !Starts(tokens[i + 2]) || tokens[i + 2].IsWord("CONSTRAINT"))
-                    throw Refuse("a CONSTRAINT name is not followed by a constraint");
+                    throw Refuse(SqliteColumnDataLiterals.ConstraintWithoutClause);
                 i += 2;
             }
             var (kind, detail) = Clause(tokens, ref i, Refuse);
@@ -93,7 +94,7 @@ internal static class SqliteColumnText
             if (tokens[i].IsSymbol('(')) depth++;
             else if (tokens[i].IsSymbol(')') && --depth == 0) return i;
         }
-        throw refuse("a parenthesis is not closed");
+        throw refuse(SqliteColumnDataLiterals.OpenParenthesis);
     }
 
     private static (ColumnClauseKind Kind, string Detail) Clause(
@@ -128,7 +129,7 @@ internal static class SqliteColumnText
         }
         if (first.IsWord("CHECK"))
         {
-            if (i + 1 >= tokens.Count || !tokens[i + 1].IsSymbol('(')) throw refuse("a CHECK has no parenthesised condition");
+            if (i + 1 >= tokens.Count || !tokens[i + 1].IsSymbol('(')) throw refuse(SqliteColumnDataLiterals.CheckWithoutCondition);
             var close = Closing(tokens, i + 1, refuse);
             var names = string.Join(' ', tokens.Skip(i + 2).Take(close - i - 2).Where(t => t.Kind == SqlTokenKind.Word).Select(t => t.Value));
             i = close + 1;
@@ -142,7 +143,7 @@ internal static class SqliteColumnText
         }
         if (first.IsWord("COLLATE"))
         {
-            if (i + 1 >= tokens.Count || tokens[i + 1].Kind is not (SqlTokenKind.Word or SqlTokenKind.Identifier)) throw refuse("a COLLATE has no name");
+            if (i + 1 >= tokens.Count || tokens[i + 1].Kind is not (SqlTokenKind.Word or SqlTokenKind.Identifier)) throw refuse(SqliteColumnDataLiterals.CollateWithoutName);
             var name = tokens[i + 1].Value;
             i += 2;
             return (ColumnClauseKind.Collate, name);
@@ -156,15 +157,15 @@ internal static class SqliteColumnText
         {
             if (first.IsWord("GENERATED"))
             {
-                if (i + 2 >= tokens.Count || !tokens[i + 1].IsWord("ALWAYS") || !tokens[i + 2].IsWord("AS")) throw refuse("a GENERATED clause is not GENERATED ALWAYS AS");
+                if (i + 2 >= tokens.Count || !tokens[i + 1].IsWord("ALWAYS") || !tokens[i + 2].IsWord("AS")) throw refuse(SqliteColumnDataLiterals.GeneratedShape);
                 i += 2;
             }
-            if (i + 1 >= tokens.Count || !tokens[i + 1].IsSymbol('(')) throw refuse("a generated column has no parenthesised expression");
+            if (i + 1 >= tokens.Count || !tokens[i + 1].IsSymbol('(')) throw refuse(SqliteColumnDataLiterals.GeneratedWithoutExpression);
             i = Closing(tokens, i + 1, refuse) + 1;
             if (i < tokens.Count && (tokens[i].IsWord("STORED") || tokens[i].IsWord("VIRTUAL"))) i++;
             return (ColumnClauseKind.Generated, "");
         }
-        throw refuse($"'{first.Value}' is not a clause the library edits");
+        throw refuse(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.NotAClause, first.Value));
     }
 
     private static void OnConflict(IReadOnlyList<SqlToken> tokens, ref int i)
@@ -175,7 +176,7 @@ internal static class SqliteColumnText
     private static void References(IReadOnlyList<SqlToken> tokens, ref int i, Func<string, NotSupportedException> refuse)
     {
         i++;
-        if (i >= tokens.Count || tokens[i].Kind is not (SqlTokenKind.Word or SqlTokenKind.Identifier)) throw refuse("a REFERENCES names no table");
+        if (i >= tokens.Count || tokens[i].Kind is not (SqlTokenKind.Word or SqlTokenKind.Identifier)) throw refuse(SqliteColumnDataLiterals.ReferencesWithoutTable);
         i++;
         if (i < tokens.Count && tokens[i].IsSymbol('(')) i = Closing(tokens, i, refuse) + 1;
         while (i < tokens.Count)
@@ -186,7 +187,7 @@ internal static class SqliteColumnText
                 if (tokens[i].IsWord("SET") && i + 1 < tokens.Count && (tokens[i + 1].IsWord("NULL") || tokens[i + 1].IsWord("DEFAULT"))) i += 2;
                 else if (tokens[i].IsWord("NO") && i + 1 < tokens.Count && tokens[i + 1].IsWord("ACTION")) i += 2;
                 else if (tokens[i].IsWord("CASCADE") || tokens[i].IsWord("RESTRICT")) i++;
-                else throw refuse("a referential action is not one SQLite has");
+                else throw refuse(SqliteColumnDataLiterals.UnknownAction);
             }
             else if (tokens[i].IsWord("MATCH") && i + 1 < tokens.Count && tokens[i + 1].Kind is SqlTokenKind.Word or SqlTokenKind.Identifier) i += 2;
             else if (tokens[i].IsWord("NOT") && i + 1 < tokens.Count && tokens[i + 1].IsWord("DEFERRABLE")) i += 2;
@@ -201,7 +202,7 @@ internal static class SqliteColumnText
     // adjacent tokens by the rules of NumberEnd; a value that is none of these is refused.
     private static void Value(IReadOnlyList<SqlToken> tokens, ref int i, Func<string, NotSupportedException> refuse)
     {
-        if (i >= tokens.Count) throw refuse("a DEFAULT has no value");
+        if (i >= tokens.Count) throw refuse(SqliteColumnDataLiterals.DefaultWithoutValue);
         if (tokens[i].IsSymbol('('))
         {
             i = Closing(tokens, i, refuse) + 1;
@@ -209,16 +210,16 @@ internal static class SqliteColumnText
         }
         var signed = tokens[i].IsSymbol('+') || tokens[i].IsSymbol('-');
         var at = signed ? i + 1 : i;
-        if (at >= tokens.Count) throw refuse("a DEFAULT sign has no number");
+        if (at >= tokens.Count) throw refuse(SqliteColumnDataLiterals.SignWithoutNumber);
         var end = NumberEnd(tokens, at);
         if (end > at)
         {
             i = end;
             return;
         }
-        if (signed) throw refuse("a DEFAULT sign is not followed by a number");
+        if (signed) throw refuse(SqliteColumnDataLiterals.SignNotNumber);
         var token = tokens[at];
-        if (token.Kind == SqlTokenKind.Symbol) throw refuse($"'{token.Value}' does not start a DEFAULT value");
+        if (token.Kind == SqlTokenKind.Symbol) throw refuse(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.NotAValue, token.Value));
         i = at + 1;
         // A blob literal is the word X and a text literal, written together.
         if (token.IsWord("X") && i < tokens.Count && tokens[i].Kind == SqlTokenKind.Literal && tokens[i].Start == token.End) i++;
@@ -319,7 +320,7 @@ internal static class SqliteColumnText
 
     private static bool SetDefault(ColumnParts parts, Node value, SqliteProvider provider)
     {
-        var written = Probe(new ColumnDef("c", new TypeRef(ColumnType.Text), true, false, value), provider, "the new default").Clauses.Single(c => c.Kind == ColumnClauseKind.Default);
+        var written = Probe(new ColumnDef("c", new TypeRef(ColumnType.Text), true, false, value), provider, SqliteColumnDataLiterals.NewDefault).Clauses.Single(c => c.Kind == ColumnClauseKind.Default);
         var existing = parts.Clauses.Where(c => c.Kind == ColumnClauseKind.Default).ToList();
         if (existing.Count == 1 && string.Equals(existing[0].Text, written.Text, StringComparison.Ordinal)) return false;
         parts.Clauses.RemoveAll(existing.Contains);
@@ -331,7 +332,7 @@ internal static class SqliteColumnText
     {
         if (parts.Clauses.Any(c => c.Kind == ColumnClauseKind.NotNull)) return false;
         parts.Clauses.RemoveAll(c => c.Kind == ColumnClauseKind.Null);
-        var clause = Probe(new ColumnDef("c", new TypeRef(ColumnType.Text), false), provider, "the new rule").Clauses.Single(c => c.Kind == ColumnClauseKind.NotNull);
+        var clause = Probe(new ColumnDef("c", new TypeRef(ColumnType.Text), false), provider, SqliteColumnDataLiterals.NewRule).Clauses.Single(c => c.Kind == ColumnClauseKind.NotNull);
         var before = parts.Clauses.FindIndex(c => c.Kind is ColumnClauseKind.PrimaryKey or ColumnClauseKind.Generated or ColumnClauseKind.Default);
         parts.Clauses.Insert(before < 0 ? parts.Clauses.Count : before, clause);
         return true;
@@ -344,7 +345,7 @@ internal static class SqliteColumnText
     private static ColumnParts Probe(ColumnDef column, SqliteProvider provider, string where)
     {
         var text = provider.CreateSerializer().Fragment(column);
-        var table = SqliteSqlText.ParseTable("CREATE TABLE t (" + text + ")");
+        var table = SqliteSqlText.ParseTable(SqliteColumnDataLiterals.ProbePrefix + text + SqliteColumnDataLiterals.ProbeSuffix);
         return Split(table.Definitions[0], where);
     }
 }
