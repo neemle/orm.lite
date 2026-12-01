@@ -159,6 +159,14 @@ int DependencyRulesSelfTest()
     Case("extra-dependency", false, Spec(Composer, JsonLite, "<dependency id=\"Other.Package\" version=\"1.0.0\" />"));
     Case("provider-declares-json-lite", false, Spec(Composer, JsonLite), Spec("<dependency id=\"Neemle.OrmLite\" version=\"[9.9.9]\" />", JsonLite));
     Case("provider-declares-composer", false, Spec(Composer, JsonLite), null, Spec("<dependency id=\"Neemle.OrmLite\" version=\"[9.9.9]\" />", Composer));
+    // Section 803 reviewer cases (ORML-309 FULL round 1, T5 and T6, Security).
+    Case("provider-declares-json-lite-other-case", false, Spec(Composer, JsonLite),
+        Spec("<dependency id=\"Neemle.OrmLite\" version=\"[9.9.9]\" />", "<dependency id=\"neemle.jsonlite\" version=\"4.5.6\" />"));
+    var twoGroups = XDocument.Parse("<package xmlns=\"http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd\"><metadata><dependencies>"
+        + "<group targetFramework=\"net10.0\">" + Composer + "</group>"
+        + "<group targetFramework=\"netstandard2.0\">" + JsonLite + "</group>"
+        + "</dependencies></metadata></package>");
+    Case("json-lite-only-in-another-group", false, twoGroups);
 
     Console.WriteLine(failed ? "FAIL: the dependency rules do not hold their own cases" : "PASS: the dependency rules refuse every violation they are meant to refuse.");
     return failed ? 1 : 0;
