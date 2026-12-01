@@ -69,6 +69,8 @@ Neemle.OrmLite.Tests.Unit.WriteModel.OverrideAttackTests	section 803 FULL round 
 Neemle.OrmLite.Tests.Unit.WriteModel.OverrideRound2AttackTests	section 803 FULL round 2 reviewer tests, admitted: an inherited exclusion on a model of [ExternalMapping] is refused (ORML-262, R2-2); R2-1 and R2-3 HELD
 Neemle.OrmLite.Tests.Unit.Runtime.CompositeKeyDeclarationTests	ORML-253 a composite key names every key property exactly once
 Neemle.OrmLite.Tests.Unit.Runtime.GeneratedKeyWriteRefusalTests	ORML-252 generated-key bulk, upsert and Set refusals run no SQL
+Neemle.OrmLite.Tests.Unit.SharedColumns.SharedColumnTests	two properties on one column of a table or view are ORMLITE023 at each property (ORML-263)
+Neemle.OrmLite.Tests.Unit.SharedColumns.SharedColumnReferenceTests	a clash with a property inherited from a base class of another compilation is placed at the entity and does not abort generation (ORML-263, FULL, round 1)
 Neemle.OrmLite.Tests.Unit.SchemaDiff.IdentityPolicyObservationTests	ORML-255 the PostgreSQL identity policy is observed and compared
 Neemle.OrmLite.Tests.Unit.Runtime.CompositeValidationP3R2Tests	section 803 FULL pass 3 round 2 P3R2-F1 reviewer test, admitted: an empty or invalid composite key declaration refuses every keyed path before SQL (ORML-264)
 Neemle.OrmLite.Tests.Unit.Runtime.GeneratedClockKeyP3R2Tests	section 803 FULL pass 3 round 2 P3R2-F2 reviewer test, admitted: a WithNow on the generated key is refused before SQL (ORML-265)

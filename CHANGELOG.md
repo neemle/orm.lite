@@ -157,6 +157,13 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- Two properties of a `[Table]` or `[View]` entity that map to the same column (compared ignoring case) are refused at
+  build time as `ORMLITE023`, one error at each of the properties, naming the column and the others. The generator used
+  to accept them silently, and the generated module initializer of a table then threw `TypeInitializationException`
+  when the assembly loaded, which broke every entity of the assembly, not only that one. Give one of the properties its
+  own column with `[Column]`, or mark it `[NotAColumn]`. This also refuses a pair that differs only in case (for
+  example `Name` and `NAME`) and any clash on a `[View]`, which loaded before; renaming one with `[Column]` or marking it
+  `[NotAColumn]` fixes it (ORML-263).
 - A `Query().InsertManyAsync` of one row that names no column inserts every column's default with
   `DEFAULT VALUES` on both providers (it rendered `() VALUES ()`, a syntax error). `DEFAULT VALUES` is exactly one
   row, so several such rows in one call, and an upsert of one, throw `InvalidOperationException` before any SQL.
