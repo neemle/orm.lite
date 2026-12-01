@@ -20,6 +20,10 @@ internal sealed partial class SqliteMigrationUnit
                 $"{where} is part of the primary key; provider 'sqlite' does not change a key column (an integer key carries its own range rule), so create the table anew or migrate the key by hand.");
         if (column.Hidden != 0)
             throw new NotSupportedException($"{where} is a generated column; provider 'sqlite' does not change it.");
-        return await RebuildAsync(catalog, node.Table, edit => edit.EditColumn(node.Column, d => SqliteColumnText.Edit(d, node, provider, where)), ct);
+        return await RebuildAsync(catalog, node.Table, edit =>
+        {
+            if (node.To is not null) SqliteColumnText.RefuseReadingChecks(edit.Originals, node.Column, where);
+            edit.EditColumn(node.Column, d => SqliteColumnText.Edit(d, node, provider, where));
+        }, ct);
     }
 }

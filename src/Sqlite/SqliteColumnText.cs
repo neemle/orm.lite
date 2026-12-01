@@ -257,6 +257,31 @@ internal static class SqliteColumnText
     }
 
     /// <summary>
+    /// ORML-416: a type change keeps every CHECK rule of the table as stored, and SQLite would read it against the new
+    /// type, where PostgreSQL refuses the change. So a type change is refused when any CHECK of any other definition (a
+    /// table constraint or another column's own rule) names the column, however the name is quoted; a CHECK the splitter
+    /// cannot delimit is refused too, since it cannot be told what it reads. The message holds no stored text.
+    /// </summary>
+    internal static void RefuseReadingChecks(IEnumerable<TableDefinition> definitions, string column, string where)
+    {
+        NotSupportedException Unreadable(string _) => new(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.CheckUnreadable, where));
+        foreach (var definition in definitions)
+        {
+            if (definition.Kind == DefinitionKind.Column && definition.Name is { } own && string.Equals(own, column, StringComparison.OrdinalIgnoreCase)) continue;
+            var tokens = definition.Tokens;
+            for (var i = 0; i < tokens.Count; i++)
+            {
+                if (!tokens[i].IsWord("CHECK")) continue;
+                if (i + 1 >= tokens.Count || !tokens[i + 1].IsSymbol('(')) throw Unreadable(SqliteColumnDataLiterals.CheckWithoutCondition);
+                var close = Closing(tokens, i + 1, Unreadable);
+                if (tokens.Skip(i + 2).Take(close - i - 2).Any(t => t.Names(column)))
+                    throw new NotSupportedException(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.CheckReadsColumn, where));
+                i = close;
+            }
+        }
+    }
+
+    /// <summary>
     /// The stored text of one column after the change of <paramref name="change"/>: the definition as stored when the
     /// change alters nothing in it, else the definition with only the clauses of the change replaced, removed or added.
     /// </summary>
