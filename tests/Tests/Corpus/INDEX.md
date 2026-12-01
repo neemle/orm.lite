@@ -1009,7 +1009,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `LikePattern` | 4 | 0 | 4 |
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
-| `MigrationBuilder` | 28 | 21 | 7 |
+| `MigrationBuilder` | 32 | 21 | 11 |
 | `OrmContext` | 6 | 3 | 3 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `OrmLiteSettings` | 2 | 2 | 0 |
@@ -1025,7 +1025,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 6 | 5 | 1 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 260 | 209 | 51 |
+| total | 264 | 209 | 55 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 
