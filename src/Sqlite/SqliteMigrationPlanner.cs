@@ -101,6 +101,7 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
             RowHistoryInstall n => await HistoryInstallAsync(catalog, n, ct),
             RowHistoryFunction => [],
             RenameColumn n => await RenameColumnAsync(catalog, n, ct),
+            RenameTable n => await RenameTableAsync(catalog, n, ct),
             Script n => await ScriptAsync(n, transaction, ct),
             _ => [Compile(operation)],
         };

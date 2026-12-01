@@ -19,6 +19,7 @@ internal static class PostgresLowering
         ConvertToLiveOnlyIndex n => LiveOnlyDown(n),
         SoftDeleteColumn { Remove: false } n => SoftColumnUp(n),
         SoftDeleteColumn n => SoftColumnDown(n),
+        RenameTable n => GuardedRename(n),
         RowHistoryFunction n => new PgDataLiteral(CaptureFunction(n.ActorSetting)),
         RowHistoryInstall n => Install(n),
         ReconcileIndexes n => Reconcile(n),
@@ -219,6 +220,20 @@ internal static class PostgresLowering
             L(count, refuse, new DropColumn(n.Table, SoftDeleteColumnDdl.Column, false)),
             NodeList.Empty);
         return new PgBlock("sd", L(new PgDeclare("soft_rows", "bigint")), L(LockTimeout(), drop));
+    }
+
+    // Row history is one shared table keyed by the name of the table, written by triggers that stay attached through a
+    // rename: the guard refuses a table that carries either of them, before the rename is issued.
+    private static Node GuardedRename(RenameTable n)
+    {
+        var history = new PgExists(false, new PgQuery(
+            L(new IntLit(1)),
+            new PgRelation("pg_trigger", "g"),
+            new Where(L(
+                Eq(Id("g.tgrelid"), Regclass(n.From)),
+                new InList(Id("g.tgname"), [S(PostgresDdlDataLiterals.RowHistoryUpdateTrigger), S(PostgresDdlDataLiterals.RowHistoryDeleteTrigger)])))));
+        var refuse = new PgIf(history, L(new PgRaise(S(PostgresDdlDataLiterals.RenameHistoryMessage), L(S(n.From)))), NodeList.Empty);
+        return new PgBlock("rn", NodeList.Empty, L(refuse, n));
     }
 
     internal static string CaptureFunction(string actorSetting)

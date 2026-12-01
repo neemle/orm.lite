@@ -69,6 +69,10 @@ internal static class PostgresDdlDataLiterals
     internal const string DropSoftColumnMessage =
         "cannot drop {0} from {1}: % soft-deleted row(s) would read as live";
 
+    internal const string RenameHistoryMessage =
+        "cannot rename table %: it carries row history, which is one shared table keyed by the name of the table, so a rename would split it; "
+        + "rename it with MigrationBuilder.Raw and move its history yourself";
+
     internal const string LoweredKeyTerm = "lower({0})";
 
     internal const string CollisionLoopTemplate =
