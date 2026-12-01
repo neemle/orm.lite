@@ -52,6 +52,8 @@ public sealed class SqliteColumnTextTests
         { "\"a\" integer REFERENCES \"p\" NOT DEFERRABLE INITIALLY DEFERRED NOT NULL", 1, "\"a\" integer REFERENCES \"p\" NOT DEFERRABLE INITIALLY DEFERRED" },
         { "\"a\" text CONSTRAINT d DEFAULT 'x'", 3, "\"a\" text" },
         { "\"check\" integer NOT NULL", 1, "\"check\" integer" },
+        { "\"a\" \"default\" NOT NULL", 1, "\"a\" \"default\"" },
+        { "\"a\" 'not null' NOT NULL", 1, "\"a\" 'not null'" },
         { "\"a\" integer UNIQUE DEFAULT 1", 0, "\"a\" integer UNIQUE NOT NULL DEFAULT 1" },
         { "a integer", 0, "a integer NOT NULL" },
         { "\"a\"", 0, "\"a\" NOT NULL" },
