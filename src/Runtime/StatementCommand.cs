@@ -11,12 +11,14 @@ namespace Neemle.OrmLite;
             if (conn is null)
             {
                 var gated = ds.CreateCommand(sql);
-                if (gated is GatedDataSource.GatedCommand command) command.Kind = statement.Kind;
+                if (gated is not GatedDataSource.GatedCommand command) return gated.BindClassifier(statement);
+                command.Kind = statement.Kind;
+                command.Classifier = statement.Classifier;
                 return gated;
             }
             var cmd = conn.CreateCommand();
             cmd.CommandText = sql;
             cmd.Transaction = tx;
-            return cmd;
+            return cmd.BindClassifier(statement);
         }
     }

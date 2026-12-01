@@ -11,7 +11,7 @@ public static class StatementCompiler
         RequireCapabilities(tree, provider, table);
         var lowered = provider.Lower(tree);
         var written = provider.CreateSerializer().Serialize(lowered);
-        return new Statement(written.Text, Ordered(written.Parameters), kind);
+        return new Statement(written.Text, Ordered(written.Parameters), kind) { Classifier = kind == StatementKind.Write ? provider : null };
     }
 
     public static IReadOnlyList<Capability> RequiredBy(Node tree)

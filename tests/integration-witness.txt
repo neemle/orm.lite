@@ -87,3 +87,11 @@ Neemle.OrmLite.Tests.Integration.Migrations.SqliteMigrationRunnerTests	ApplyAsyn
 Neemle.OrmLite.Tests.Integration.Migrations.SqlitePlannerTimeoutAttackTests	§803 reviewer test: the SQLite planner's catalog, verification and foreign_keys commands carry the unit's statement timeout (ORML-276 FULL R1)
 Neemle.OrmLite.Tests.Integration.Migrations.SqliteLockTimeoutPrecedenceAttackTests	§803 reviewer test: the SQLite BEGIN wait follows the lock timeout, not the statement timeout (ORML-276 FULL R2)
 Neemle.OrmLite.Tests.Integration.Migrations.SqliteLockStatementPrecedenceTests	both limits declared against a held SQLite lock: the lock timeout bounds the wait for it whatever the statement timeout is, and a statement timeout alone leaves the wait as it was (ORML-276)
+Neemle.OrmLite.Tests.Integration.WriteModel.SqliteConstraintViolationTests	ORML-292 the four constraint kinds through the write paths on a real SQLite: the kind, and no names
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresConstraintViolationTests	ORML-292 the four constraint kinds through the write paths on PostgreSQL: the kind, the constraint, the table and the column
+Neemle.OrmLite.Tests.Integration.WriteModel.SqliteConstraintViolationWritePathTests	ORML-292 a generated-key insert, a write with RETURNING, an upsert and a unit-of-work insert each throw the constraint exception on a real SQLite
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresConstraintViolationWritePathTests	ORML-292 a generated-key insert, a write with RETURNING, an upsert and a unit-of-work insert each throw the constraint exception on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.ConstraintConsumerAttackTests	ORML-292 FULL round 2: a duplicate value stays out of the outer message
+# HELD (§803.8, ORML-348): every case of the class below is skipped and allow-listed in tests/integration-allowlist.txt,
+# so it has no Passed result to witness. Restore the entry, without the leading "# ", together with the removal of the Skip.
+# Neemle.OrmLite.Tests.Integration.WriteModel.ConstraintClassifierReuseTests	ORML-292 FULL round 2: history revert reads the failure with the provider of the current use

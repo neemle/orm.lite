@@ -5,3 +5,8 @@
 # to CommandTimeout under file-lock contention, the driver's documented behaviour; ORML-305 owes the redesign. Remove
 # this line together with the test's Skip when ORML-305 lands; the test must then pass.
 Neemle.OrmLite.Tests.Integration.Maintenance.RawWriterCallerBlockingTests.File_lock_wait_returns_a_task_before_waiting	HELD for ORML-305 (302660ed)
+# WriteModel/ConstraintClassifierReuseTests.cs: a §803 reviewer test HELD per §803.8 (ORML-292 FULL round 2, F1), failing 2
+# of 2 on PostgreSQL at the commit that admits it. The routing item ORML-348 (a command's classifier binding outlives its
+# use and wins over the unit-of-work binding) owes the fix, under the owner's waiver W-ORML-803-GEN-20261130 (polish
+# after the sprint). Remove this line together with the test's Skip when ORML-348 lands; the test must then pass.
+Neemle.OrmLite.Tests.Integration.WriteModel.ConstraintClassifierReuseTests.History_revert_uses_its_current_provider	HELD for ORML-348

@@ -5,7 +5,7 @@ namespace Neemle.OrmLite.Tests;
 
 // A provider that answers every question as the provider it wraps does, except for how many bind parameters one
 // statement may carry; the chunking and refusal tests pick that limit instead of waiting for 65535 rows.
-public sealed class BindLimitProvider(ISqlProvider inner, int maxBindParameters) : ISqlProvider
+public sealed class BindLimitProvider(ISqlProvider inner, int maxBindParameters, ISqlProvider? classifier = null) : ISqlProvider
 {
     public string Id => inner.Id;
 
@@ -18,6 +18,11 @@ public sealed class BindLimitProvider(ISqlProvider inner, int maxBindParameters)
     public ISerializer CreateSerializer() => inner.CreateSerializer();
 
     public Node Lower(Node tree) => inner.Lower(tree);
+
+    // A wrapper passes the constraint-violation call on, or its context would throw the driver's exceptions (ORML-292).
+    // A wrapped fixture that knows no driver can name the provider of the driver the test runs on.
+    public ConstraintViolationException? ClassifyConstraintViolation(DbException error) =>
+        (classifier ?? inner).ClassifyConstraintViolation(error);
 
     public ISchemaCatalog CreateCatalog(DbConnection connection, DbTransaction? transaction = null) =>
         inner.CreateCatalog(connection, transaction);

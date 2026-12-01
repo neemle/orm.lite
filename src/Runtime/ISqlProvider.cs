@@ -23,6 +23,14 @@ public interface ISqlProvider
 
     int MaxBindParameters => 32766;
 
+    /// <summary>
+    /// The <see cref="ConstraintViolationException"/> for a driver exception that reports a broken unique, foreign key,
+    /// check or not-null constraint, built from the driver's documented error contract and never from message text, or
+    /// null when <paramref name="error"/> is not one (another driver's exception, or another kind of failure). A
+    /// provider that does not implement it classifies nothing, so its drivers' exceptions stay as they are.
+    /// </summary>
+    ConstraintViolationException? ClassifyConstraintViolation(DbException error) => null;
+
     void ValidateDataSource(string name, DbDataSource source)
     {
     }

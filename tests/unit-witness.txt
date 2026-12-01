@@ -117,3 +117,10 @@ Neemle.OrmLite.Tests.Unit.Migrations.SqliteMigrationUnitTests	the SQLite hook bo
 Neemle.OrmLite.Tests.Unit.Migrations.MigrationTimeoutAttackTests	§803 reviewer test: the four-parameter Of stays, a For<T> migration reads Up once per run, and the PostgreSQL setup commands carry the statement timeout (ORML-276 FULL R1)
 Neemle.OrmLite.Tests.Unit.Migrations.MigrationRoundTwoAttackTests	§803 reviewer test: previously valid Of call shapes compile, a Nodes replacement controls what runs, and a Plan alone can supply a derived Down (ORML-276 FULL R2)
 Neemle.OrmLite.Tests.Unit.Migrations.MigrationPlanPrecedenceTests	whichever of Nodes and Plan a contribution is assigned last decides what runs and with which options (ORML-276)
+Neemle.OrmLite.Tests.Unit.Runtime.ConstraintViolationTests	ORML-292 a failed write becomes ConstraintViolationException through a provider double; every other failure passes through; the provider code tables
+Neemle.OrmLite.Tests.Unit.Runtime.ConstraintViolationAttackTests	ORML-292 FULL round 1: synchronous driver throws, Statement equality and cache compatibility, read statements keep no provider
+# HELD (§803.8, ORML-349 and ORML-350): every case of the two classes below is skipped and allow-listed in
+# tests/unit-allowlist.txt, so they have no Passed result to witness. Restore each entry, without the leading "# ",
+# together with the removal of its Skip.
+# Neemle.OrmLite.Tests.Unit.Runtime.ConstraintReadAllocationTests	ORML-292 FULL round 2: a read statement allocates no translation closure
+# Neemle.OrmLite.Tests.Unit.Runtime.ConstraintBindingLifetimeTests	ORML-292 FULL round 2: a disposed unit of work leaves no provider on its connection

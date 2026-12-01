@@ -68,6 +68,13 @@ are listed here. The three packages always carry one version.
   user, the password or a name that is not a plain name; the absolute SQLite form resolves `.` and `..` before the file
   opens. A typed option (`ApplicationName`, the pool sizes, `CommandTimeoutSeconds`) beside the same setting in the URL
   is refused as it is beside a `ConnectionString`. See [Connection URLs](docs/configuration.md#connection-urls).
+- `ConstraintViolationException` (`Kind`: `Unique`, `ForeignKey`, `Check`, `NotNull`; `ConstraintName`, `Table`, `Column`;
+  the driver's exception as `InnerException`) is thrown by every statement the library writes with, on both providers,
+  instead of the driver's own exception for those four kinds (ORML-292). It derives from `DbException` and forwards
+  `SqlState`; a graph save keeps its `GraphSaveException` with it as the inner exception. PostgreSQL reports the constraint
+  and table (the column for not-null); SQLite reports the kind only, and the three names are null there. New default
+  interface member `ISqlProvider.ClassifyConstraintViolation(DbException)`, which a provider that does not implement it
+  leaves classifying nothing (a provider that wraps another passes the call on), and the public `PostgresProvider.ConstraintKindOf` and `SqliteProvider.ConstraintKindOf`.
 
 ### Changed
 
@@ -89,6 +96,11 @@ are listed here. The three packages always carry one version.
   an `[Embedded]` class that overrides a leaf carrying `[Index]` (`ORMLITE054`, as for a leaf that declares it).
   A link or navigation to an entity whose `[Key]` and `Id` are both left out with `[NotAColumn]` targets the default
   `id` column of type `Guid`, as for an entity without a key (ORML-262).
+- Behaviour change (ORML-292): a write the library runs that breaks a unique, foreign key, check or not-null constraint
+  now throws `ConstraintViolationException` instead of the driver's own exception. A handler that catches
+  `PostgresException` or `SqliteException` around an ORM write, or filters on a driver type, stops matching for those
+  four kinds; catch `ConstraintViolationException` (or `DbException`, which it derives from) and read the driver's
+  exception from `InnerException`. Every other driver error is unchanged.
 
 ### Entity mapping
 
