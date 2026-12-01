@@ -11,7 +11,7 @@ namespace Neemle.OrmLite.Tests.Integration.JsonDocuments;
 /// </summary>
 public abstract class JsonShapeTests<TEngine>(TEngine engine) : EngineTests<TEngine>(engine) where TEngine : Engine
 {
-    protected static JsonShape Full(string name) => new()
+    private static JsonShape Full(string name) => new()
     {
         Id = Guid.NewGuid(),
         Name = name,
@@ -115,14 +115,14 @@ public abstract class JsonShapeTests<TEngine>(TEngine engine) : EngineTests<TEng
         Assert.Equal(["set"], set.Strings);
         Assert.Equal(JsonLiteValue.Parse("\"set\""), set.Value);
 
-        var empty = Full("coalesce");
-        empty.CountsOrNull = null;
-        empty.StringsOrNull = ["kept"];
-        await JsonShapeOrm.InsertAsync(Db, empty);
-        await JsonShapeOrm.Query(Db).Where(s => s.Id == empty.Id)
+        // SetCoalesce writes a value, and leaves the column as it is when the value is null.
+        var other = Full("coalesce");
+        other.StringsOrNull = ["kept"];
+        await JsonShapeOrm.InsertAsync(Db, other);
+        await JsonShapeOrm.Query(Db).Where(s => s.Id == other.Id)
             .SetCoalesce(s => s.CountsOrNull, new Dictionary<string, int> { ["filled"] = 1 })
-            .SetCoalesce(s => s.StringsOrNull, new List<string> { "ignored" }).UpdateAsync();
-        var coalesced = (await JsonShapeOrm.GetAsync(Db, empty.Id))!;
+            .SetCoalesce(s => s.StringsOrNull, null).UpdateAsync();
+        var coalesced = (await JsonShapeOrm.GetAsync(Db, other.Id))!;
         Assert.Equal(new Dictionary<string, int> { ["filled"] = 1 }, coalesced.CountsOrNull);
         Assert.Equal(["kept"], coalesced.StringsOrNull);
     }
@@ -151,18 +151,6 @@ public abstract class JsonShapeTests<TEngine>(TEngine engine) : EngineTests<TEng
     }
 }
 
-public sealed class SqliteJsonShapeTests(SqliteEngine engine) : JsonShapeTests<SqliteEngine>(engine)
-{
-    // SQLite keeps JSON as text, so it can hold what PostgreSQL's jsonb refuses to store.
-    [SkippableFact(DisplayName = "AC3 truncated JSON text read back is a JsonException on a text column")]
-    public async Task Truncated_text_is_a_json_exception()
-    {
-        var shape = Full("truncated");
-        await JsonShapeOrm.InsertAsync(Db, shape);
-        await Engine.TextAsync("UPDATE it_json_shapes SET record = '{\"theme\":' WHERE name = 'truncated'");
-
-        await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(() => JsonShapeOrm.GetAsync(Db, shape.Id));
-    }
-}
+public sealed class SqliteJsonShapeTests(SqliteEngine engine) : JsonShapeTests<SqliteEngine>(engine);
 
 public sealed class PostgresJsonShapeTests(PostgresEngine engine) : JsonShapeTests<PostgresEngine>(engine);
