@@ -26,7 +26,7 @@ internal sealed record MigrationScan(
 
     private static readonly HashSet<string> UnknownNames = new(StringComparer.Ordinal)
     {
-        "Raw", "InsertData", "ReplaceView",
+        "Raw", "InsertData", "ReplaceView", "AlterColumn",
     };
 
     private static readonly HashSet<string> Helpers = new(StringComparer.Ordinal)

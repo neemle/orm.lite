@@ -188,6 +188,43 @@ public abstract partial class StandardSerializer
         W.Ddl(DdlKw.Rename).Ddl(DdlKw.Column).Ident(node.From).Ddl(DdlKw.To).Ident(node.To);
     }
 
+    // ORML-282: one statement, the clauses in the order type, default, nullability; the engine converts the existing
+    // default itself for every conversion the rules accept, so no conversion text is ever written.
+    public virtual void Visit(AlterColumn node)
+    {
+        WriteAlterTable(node.Table);
+        var first = true;
+        void Clause()
+        {
+            if (!first) W.Comma();
+            first = false;
+            W.Ddl(DdlKw.Alter).Ddl(DdlKw.Column).Ident(node.Column);
+        }
+
+        if (node.To is not null)
+        {
+            Clause();
+            W.Ddl(DdlKw.Set).Atom("DATA").Atom("TYPE");
+            Write(node.To);
+        }
+        if (node.Default is not null)
+        {
+            Clause();
+            W.Ddl(DdlKw.Set).Ddl(DdlKw.Default);
+            Write(node.Default);
+        }
+        else if (node.DropDefault)
+        {
+            Clause();
+            W.Ddl(DdlKw.Drop).Ddl(DdlKw.Default);
+        }
+        if (node.Nullable is { } nullable)
+        {
+            Clause();
+            W.Ddl(nullable ? DdlKw.Drop : DdlKw.Set).Kw(Kw.Not).Kw(Kw.Null);
+        }
+    }
+
     public virtual void Visit(CreateIndex node)
     {
         W.Ddl(DdlKw.Create);

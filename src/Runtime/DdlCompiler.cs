@@ -36,6 +36,7 @@ public static class DdlCompiler
                 throw (node is ReconcileIndex reconcile ? reconcile.Create : node as CreateIndex) is { } index
                     ? new CapabilityNotSupportedException(provider.Id, node.Name, capability, index.Table, "Index '" + index.Index + "'.")
                     : new CapabilityNotSupportedException(provider.Id, node.Name, capability);
+        if (node is AlterColumn alter) AlterColumnRules.Require(alter);
     }
 
     private static void Walk(Node node, Action<Node> visit)

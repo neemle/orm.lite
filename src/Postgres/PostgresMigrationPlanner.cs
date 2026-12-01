@@ -12,8 +12,6 @@ internal sealed class PostgresMigrationPlanner(ISqlProvider owner) : IMigrationP
 {
     internal const long LockKey = 727274;
 
-    private readonly StatementPlanner _units = new(owner);
-
     public void Validate(IReadOnlyList<Node> operations)
     {
         foreach (var operation in operations) DdlCompiler.Compile(operation, owner);
@@ -29,7 +27,7 @@ internal sealed class PostgresMigrationPlanner(ISqlProvider owner) : IMigrationP
 
     public ValueTask<IMigrationUnit> BeginUnitAsync(
         DbConnection connection, IReadOnlyList<Node> operations, CancellationToken ct) =>
-        _units.BeginUnitAsync(connection, operations, ct);
+        ValueTask.FromResult<IMigrationUnit>(new PostgresMigrationUnit(owner, connection));
 
     private static Statement SessionStatement(ISqlProvider provider, SessionLockOp op) =>
         StatementCompiler.Compile(new SessionLock(op, new IntLit(LockKey)), provider, StatementKind.Read);
