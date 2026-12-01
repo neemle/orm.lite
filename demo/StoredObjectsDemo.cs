@@ -4,7 +4,7 @@ using Neemle.OrmLite.Nodes;
 namespace OrmLiteDemo;
 
 // Chapter 17n: a migration drops a trigger, and on PostgreSQL the function the trigger runs, by name with typed
-// operations and no SQL text. The trigger and the function are made first by a Raw migration the demo owns (their
+// operations and no SQL text. The trigger and the function are made first through the driver by the demo itself (their
 // bodies are application logic, which the library does not write). A drop of an object that is not there is a no-op
 // by default; SQLite has no stored functions, so DropFunction is refused there before any statement; and the objects
 // row history installs cannot be dropped by name.
@@ -19,11 +19,6 @@ internal static class StoredObjectsDemo
         var sqlite = db.Provider.Id == "sqlite";
 
         var made = new MigrationBuilder(db.Provider).CreateTable(table, t => t.Column("id", ColumnType.Int64, false, true));
-        if (sqlite)
-            made.Raw("sqlite", $"CREATE TRIGGER {trigger} AFTER INSERT ON {table} BEGIN SELECT 1; END");
-        else
-            made.Raw("postgres", $"CREATE FUNCTION {function}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$")
-                .Raw("postgres", $"CREATE TRIGGER {trigger} AFTER INSERT ON {table} FOR EACH ROW EXECUTE FUNCTION {function}()");
         var dropped = new MigrationBuilder(db.Provider).DropTrigger(table, trigger);
         if (!sqlite) dropped.DropFunction(function);
         var again = new MigrationBuilder(db.Provider).DropTrigger(table, trigger);
@@ -32,6 +27,13 @@ internal static class StoredObjectsDemo
         [
             MigrationContribution.Of("9005_stored_made_" + token, Reversibility.Irreversible, made.Nodes),
         ]);
+        if (sqlite)
+            await ExecuteAsync(db, $"CREATE TRIGGER {trigger} AFTER INSERT ON {table} BEGIN SELECT 1; END");
+        else
+            await ExecuteAsync(
+                db,
+                $"CREATE FUNCTION {function}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$; "
+                + $"CREATE TRIGGER {trigger} AFTER INSERT ON {table} FOR EACH ROW EXECUTE FUNCTION {function}()");
         var before = await TriggersAsync(db, trigger);
         await db.MigrateAsync(
         [
@@ -51,12 +53,7 @@ internal static class StoredObjectsDemo
         var ownedName = sqlite ? "orm_history_" + table + "_u" : "row_history_u";
         var ownedRefused = await RefusedAsync<LibraryOwnedObjectException>(db, new DropTrigger(table, ownedName, false));
 
-        await using (var connection = await db.DataSource.OpenConnectionAsync())
-        await using (var command = connection.CreateCommand())
-        {
-            command.CommandText = $"DROP TABLE {table}";
-            await command.ExecuteNonQueryAsync();
-        }
+        await ExecuteAsync(db, $"DROP TABLE {table}");
 
         var ok = before == 1 && after == 0 && functionGone && functionRefused && ownedRefused;
         Console.WriteLine(
@@ -82,6 +79,14 @@ internal static class StoredObjectsDemo
         {
             return false;
         }
+    }
+
+    private static async Task ExecuteAsync(OrmContext db, string sql)
+    {
+        await using var connection = await db.DataSource.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
     }
 
     private static Task<long> TriggersAsync(OrmContext db, string trigger) => CountAsync(

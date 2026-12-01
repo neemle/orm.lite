@@ -49,7 +49,7 @@
 //                        for the duplicate key (none on SQLite, which reports the kind only).
 //   17k     PartialIndexDemo.cs  a unique index that covers only the rows matching typed conditions: a second live row
 //                        with a slug is refused, an archived one with it is accepted, and the revert drops the index.
-//   17n     StoredObjectsDemo.cs  a trigger (and on PostgreSQL its function) made by a Raw migration is dropped by name with
+//   17n     StoredObjectsDemo.cs  a trigger (and on PostgreSQL its function) made through the driver is dropped by name with
 //                        DropTrigger and DropFunction; an absent one is a no-op, SQLite refuses DropFunction by capability
 //                        and a name row history owns is refused.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
