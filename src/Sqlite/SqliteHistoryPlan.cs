@@ -82,6 +82,17 @@ internal sealed partial class SqliteMigrationUnit
         return statements;
     }
 
+    private async Task<IReadOnlyList<Statement>> RenameTableAsync(SqliteCatalog catalog, RenameTable node, CancellationToken ct)
+    {
+        var (owned, _) = await OwnedHistoryAsync(catalog, await catalog.ObjectsAsync(ct), node.From, ct);
+        if (owned.Count == 0) return [Compile(node)];
+        throw new NotSupportedException(string.Format(
+            CultureInfo.InvariantCulture,
+            SqliteHistoryDataLiterals.RefusedRename,
+            node.From,
+            string.Join(SqliteDataLiterals.ListSeparator, owned.Select(o => o.Name))));
+    }
+
     private async Task<IReadOnlyList<Statement>> RenameColumnAsync(SqliteCatalog catalog, RenameColumn node, CancellationToken ct) =>
         await WithHistoryAsync(
             catalog,

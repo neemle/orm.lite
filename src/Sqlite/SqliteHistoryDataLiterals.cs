@@ -50,6 +50,11 @@ internal static class SqliteHistoryDataLiterals
         + "but nothing records the history specification they were created from; the change is refused before any statement runs. "
         + "Reinstall the history with a migration or drop those triggers first.";
 
+    internal const string RefusedRename =
+        "table '{0}' carries row-history trigger(s) {1}; row history is one shared table keyed by the name of the table, "
+        + "so a rename would leave the history of '{0}' under its old name and keep writing it there; the rename is refused before any statement runs. "
+        + "Rename it with MigrationBuilder.Raw and move its history yourself.";
+
     internal const string RefusedBoundColumn =
         "column '{0}' of table '{1}' is named by its row-history specification as the {2}; the history cannot follow it, so the change is refused before any statement runs.";
 
