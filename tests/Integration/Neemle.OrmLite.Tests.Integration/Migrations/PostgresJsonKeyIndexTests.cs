@@ -32,7 +32,7 @@ public sealed class PostgresJsonKeyIndexTests
             .CreateIndex("ix_docs_key", "docs", Json, IndexTerm.JsonKeyOf("doc", "k"));
     }
 
-    [SkippableFact(DisplayName = "a JSON-key text term under the JSON path class is refused by the engine, unchanged, and the unit is rolled back")]
+    [SkippableFact(DisplayName = "a JSON-key text term under the JSON path class is refused by name, and nothing of the unit runs")]
     public async Task Jsonb_path_ops_on_postgres()
     {
         await using var server = PostgresServer.Require();
@@ -40,11 +40,11 @@ public sealed class PostgresJsonKeyIndexTests
         var unit = MigrationContribution.For<InvertedTable>("0001_inverted", Reversibility.Reversible, overridesDown: false);
 
         var scenario = new JsonKeyIndexScenario(source, PostgresProvider.Instance, sqlite: false);
-        // The text term under a JSON path class is refused by the engine, unchanged: the key read is text.
+        // The text term under a JSON path class is refused by name where the migration is written: no statement runs.
         var refusal = await Record.ExceptionAsync(() => MigrationRunner.RunAsync(source, PostgresProvider.Instance, [unit]));
-        var error = Assert.IsType<PostgresException>(Unwrap(refusal));
-        Assert.Contains("jsonb_path_ops", error.MessageText);
-        Assert.Contains("text", error.MessageText);
+        var error = Assert.IsType<ArgumentException>(refusal);
+        Assert.Contains("'ix_docs_key'", error.Message);
+        Assert.Contains("JSON path class", error.Message);
         Assert.NotNull(await Record.ExceptionAsync(() => scenario.ScalarAsync("SELECT count(*) FROM docs")));
     }
 

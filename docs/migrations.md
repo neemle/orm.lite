@@ -582,9 +582,13 @@ default, `IndexMethod.BTree`, is the ordered index and writes the same text as t
 `IndexMethod.Inverted(InvertedOperatorClass)` writes a GIN index on PostgreSQL: `JsonPathContainment` is `jsonb_path_ops`
 (containment, `@>`, over a `jsonb` column or a `jsonb`-valued expression) and `TrigramText` is `gin_trgm_ops` (text
 search; the `pg_trgm` extension must be installed, otherwise the unit fails with the server's own error and rolls back).
-The class applies to every term of the index. The engine refuses a class that does not fit the column's type, an
-explicit direction and a null placement on an inverted term; the library writes them as asked and does not hide them. An
-inverted index cannot be unique and has no filtered form. SQLite has no inverted index: a unit that holds one is refused
+The class applies to every term of the index. The JSON path class indexes a JSON value, so a term that reads text (a JSON
+member read from `IndexTerm.JsonKeyOf`, `IndexTerm.LowerOf`) is refused by name with an `ArgumentException` naming the
+index, where the call is written; use the trigram class for such a term, or index the JSON column itself. The same
+refusal covers a hand-built `CreateIndex` node, and so does a node that is both `Unique` and inverted: an inverted index
+cannot enforce uniqueness (the builder has no unique form), and neither node reaches the database. A class that does not
+fit a plain column's type, an explicit direction and a null placement on an inverted term are left to the engine, which
+refuses them in its own words; the library writes them as asked. An inverted index has no filtered form. SQLite has no inverted index: a unit that holds one is refused
 by name (`CapabilityNotSupportedException`, `InvertedIndex`) before any statement runs, and the build refuses the call
 (`ORMLITE016`) when `OrmLiteProviders` names SQLite. A constant Number or Boolean order is refused the same way for
 PostgreSQL.

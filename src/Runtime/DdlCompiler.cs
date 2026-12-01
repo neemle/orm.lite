@@ -32,6 +32,8 @@ public static class DdlCompiler
         if (node is RawSql { ProviderId: { } scope } && !string.Equals(scope, provider.Id, StringComparison.Ordinal))
             throw new InvalidOperationException(
                 $"raw SQL is scoped to provider '{scope}' and cannot run on provider '{provider.Id}'.");
+        if (node is CreateIndex create && create.Refusal() is { } reason)
+            throw new ArgumentException($"The index '{create.Index}' on table '{create.Table}' {reason}", nameof(node));
         foreach (var capability in node.Requires())
             if (provider.Capabilities.Of(capability) == Support.None)
                 throw (node is ReconcileIndex reconcile ? reconcile.Create : node as CreateIndex) is { } index

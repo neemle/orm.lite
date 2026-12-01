@@ -81,7 +81,10 @@ are listed here. The three packages always carry one version.
   literal; the identity of a JSON term carries the key's length. One new overload at
   `[OverloadResolutionPriority(-1)]`, no existing signature changes: from C# 13 no call binds differently; a project
   pinned to `LangVersion` 12 or lower must not pass the literal `default` as the third argument followed by an index term
-  (CS0121). On SQLite the index calls the library's connection functions, so another tool cannot write the table.
+  (CS0121). On SQLite the index calls the library's connection functions, so another tool cannot write the table. A unique
+  inverted `CreateIndex` node and the JSON path class over a term that reads text are refused by name before any
+  statement (ORML-411); `IndexTerm.Identity` escapes the separators in a column, collation or JSON key, so no two
+  different terms share an identity (ORML-410; an identity without such characters is unchanged).
 - Per-migration options: `MigrationBuilder.LockTimeout(TimeSpan)` and `StatementTimeout(TimeSpan)` (read back as
   `MigrationBuilder.Options`, a `MigrationOptions`) let a migration say how long its unit may wait for a lock and how
   long any one statement may run (ORML-276). The runner applies them to that migration's unit only; a limit that is

@@ -146,6 +146,22 @@ public sealed record CreateIndex(string Index, string Table, NodeList Terms, boo
         return needs;
     }
 
+    // What no provider can build from this node, said by name so that the unit is refused before any statement of it runs
+    // (DdlCompiler.Check, and the builder when it makes the node). Null when the node is buildable. An inverted index
+    // cannot enforce uniqueness, and the JSON path class indexes a JSON value: a term that reads text (a JSON member read,
+    // a number or flag read, a function of one) is not one.
+    internal string? Refusal()
+    {
+        if (!Method.IsInverted) return null;
+        if (Unique) return "is unique and inverted, and an inverted index cannot enforce uniqueness; make it a plain index or drop the method.";
+        return Method.OperatorClass == InvertedOperatorClass.JsonPathContainment && Terms.Any(ReadsText)
+            ? "uses the JSON path class over a term that reads text (a JSON member read or a function of a column), and that class indexes a JSON value; "
+              + "index the JSON column itself, or use the trigram class for text."
+            : null;
+    }
+
+    private static bool ReadsText(Node term) => (term is OrderTerm order ? order.Operand : term) is not ColumnRef;
+
     private static bool IsExpression(Node term) => (term is OrderTerm order ? order.Operand : term) is Call or JsonKeyText or Comparable;
 
     private static bool IsTypedJsonKey(Node term) =>
