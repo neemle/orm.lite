@@ -178,4 +178,44 @@ public sealed class QaProbe289Tests
         // observed counts, recorded in the failure message of the next assertion
         Assert.True(before.Count == 4, string.Join(",", before));
     }
+
+    private sealed class RefusedTyped : Migration
+    {
+        public override void Up(MigrationBuilder b) => b.CreateIndex("ix_qa_n", "docs", IndexTerm.JsonKeyOf("doc", "s", JsonValueOrder.Number));
+    }
+
+    private sealed class RefusedInverted : Migration
+    {
+        public override void Up(MigrationBuilder b) => b.CreateIndex("ix_qa_i", "docs", IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment), "doc");
+    }
+
+    [SkippableFact(DisplayName = "QA probe: with several pending versions a typed JSON-key index later in the list refuses before the earlier versions run on PostgreSQL")]
+    public async Task Several_pending_refused_on_postgres()
+    {
+        await using var server = PostgresServer.Require();
+        await using var source = NpgsqlDataSource.Create(await server.CreateDatabaseAsync());
+        var late = MigrationContribution.For<RefusedTyped>("0003_late", Reversibility.Reversible, overridesDown: false);
+        var error = await Record.ExceptionAsync(() => MigrationRunner.RunAsync(source, PostgresProvider.Instance, [Table, Idx, late]));
+        var refusal = Assert.IsType<CapabilityNotSupportedException>(error);
+        Assert.Equal(Capability.TypedJsonKeyIndex, refusal.Capability);
+        var s = new JsonKeyIndexScenario(source, PostgresProvider.Instance, false);
+        Assert.Equal(0L, await s.ScalarAsync("SELECT count(*) FROM pg_tables WHERE tablename = 'docs'"));
+        Assert.Equal(0L, await s.ScalarAsync("SELECT count(*) FROM schema_migrations"));
+    }
+
+    [Fact(DisplayName = "QA probe: with several pending versions an inverted index later in the list refuses before the earlier versions run on SQLite")]
+    public async Task Several_pending_refused_on_sqlite()
+    {
+        using var files = new SqliteFiles();
+        var options = new OrmLiteOptions { Provider = "sqlite", Path = files.Path("qasev.db") };
+        var source = SqliteProviderFactory.Instance.CreateDataSource(options, DbLaneKind.Request);
+        var provider = SqliteProviderFactory.Instance.CreateProvider(options);
+        var late = MigrationContribution.For<RefusedInverted>("0003_late", Reversibility.Reversible, overridesDown: false);
+        var error = await Record.ExceptionAsync(() => MigrationRunner.RunAsync(source, provider, [Table, Idx, late]));
+        var refusal = Assert.IsType<CapabilityNotSupportedException>(error);
+        Assert.Equal(Capability.InvertedIndex, refusal.Capability);
+        var s = new JsonKeyIndexScenario(source, provider, true);
+        Assert.Equal(0L, await s.ScalarAsync("SELECT count(*) FROM sqlite_master WHERE name = 'docs'"));
+        Assert.Equal(0L, await s.ScalarAsync("SELECT count(*) FROM schema_migrations"));
+    }
 }
