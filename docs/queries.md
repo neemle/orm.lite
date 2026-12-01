@@ -232,8 +232,9 @@ the statements of `StatementCompiler.Compile` and of every `Query<T>.Compile...`
 compiled from verbatim text, compiled as a different kind than its root, compiled for the other provider, or compiled
 from a tree that the rules below refuse is not.
 
-Text never enters through these members, and the rule is made of three parts that are read over the whole tree, not only
-its root:
+No text of the caller enters through the arguments of these members: the statement is a tree of library nodes, and the
+rule that keeps it so is made of four parts that are read over the whole tree, not only its root (the one text that a
+statement can still carry is what the provider you supply writes: see "What the stamp vouches for"):
 
 - **Only library nodes.** A node that is defined outside the Runtime assembly is refused where it stands
   (`... is defined outside the OrmLite runtime; a typed statement runs library nodes only`), whatever its `Children()`
@@ -249,8 +250,19 @@ its root:
   later is refused until it is classified.
 - **Plain names.** A name the serializer writes without quoting must be a plain name of letters, digits and underscores
   that does not start with a digit: an alias reference, a table alias, a bare table or column name, `Param.Alias` and
-  `NamedParam.Parameter`. A name written through a quote (a column, a table, an `Aliased` alias, a collation, a string
-  literal) is escaped by the serializer and may hold anything.
+  `NamedParam.Parameter`. The bare names that stand in the text beside another word (an alias reference, a table alias, a
+  bare table or column name) must also not be a reserved word of PostgreSQL or SQLite or a word that opens a statement
+  (`AliasRef.Alias is a reserved word`), and `Select.Joins` takes `InnerJoin` and `LeftJoin` only (`Select.Joins takes
+  joins only, not AliasRef`), because it is written as one join after the other with nothing between them. A name
+  written through a quote (a column, a table, an `Aliased` alias, a collation, a string literal) is escaped by the
+  serializer and may hold anything. A null where a node or a name is required is refused by owner and member
+  (`Group holds a null node (Group.Inner)`, `AliasRef.Alias is null`).
+- **What the tree does.** The kind of a statement is the kind of the whole tree, not of its root. A write anywhere in
+  it (a data-modifying common table, `WITH d AS (DELETE ... RETURNING id) SELECT ...`, which PostgreSQL runs) makes it a
+  write: `ExecuteAsync` takes it, a context from `ForReads()` refuses it, the writer gate is taken, its event is a
+  write and a violation of a constraint is a `ConstraintViolationException`. A row lock or a named lock anywhere in it
+  needs the primary database, as `Query<T>.ForUpdate()` does, and a context from `ForReads()` refuses it. A `Statement`
+  from `StatementCompiler.Compile` runs as the kind the whole tree has: compiled as another kind it is not runnable.
 
 **What the stamp vouches for.** `StatementCompiler.Compile` stamps a `Statement` as runnable when the tree it compiled
 passes the rules above for the kind it was asked for, and the stamp holds the Id of the provider. The stamp vouches for
@@ -261,7 +273,9 @@ implementation that reports the same Id runs on a context of that Id.
 **Order of the refusals.** All of them are thrown by the call, before a connection or a command exists, as an
 `ArgumentException` (`ParamName` is `statement`) that names the node or the cause, and `ArgumentNullException` for a null.
 In order: a null argument; a disposed unit (`ObjectDisposedException`) and a committed unit (`InvalidOperationException`);
-the root; the tree (a foreign node, a node that is not a data node, a name that is not plain, text); a write on a context from `ForReads()` (`InvalidOperationException`); and, for a `Node` only, the
+the root; that the statement is a write, for `ExecuteAsync` (it is refused for a tree that reads before the tree is
+read further); the tree (a foreign node, a node that is not a data node, a name that is not plain or is reserved, a
+node in `Select.Joins` that is not a join, text, a null), read once; a write or a lock on a context from `ForReads()` (`InvalidOperationException`); and, for a `Node` only, the
 capabilities the provider lacks (`CapabilityNotSupportedException`, for example `RowLock` with `LockWait.NoWait` on
 SQLite). A tree that holds verbatim text and a missing capability is refused for the text. The capability check runs at
 run time: the analyzer rule ORMLITE016 cannot see these calls, and a `Statement` is not checked again because compiling
@@ -273,12 +287,17 @@ statement of the library; on SQLite a write also takes the writer gate. A contex
 replica and refuses a write. In a unit it runs on the unit's connection and transaction, opens no other, and is undone
 when the unit is disposed without a commit.
 
-**What a typed statement does not do.** It runs as it is written. It adds no soft-delete filter, no variant filter, no
+**What a typed statement does not do.** It runs as it is written, and a value written as a string literal (`StringLit`)
+is part of the text, so it appears unredacted in the diagnostics event: pass a value as a `Param`, whose value is redacted
+when it is labelled secret. It adds no soft-delete filter, no variant filter, no
 tenant predicate, no entity subscriber and no hook: the caller writes the predicate (that is the point for a purge, an
 erasure or a retention job). A statement compiled by a `Query<T>` carries what that query added. A node with more values
 than the provider's bind-parameter limit fails in the driver; only `InsertManyAsync` splits its rows.
 
 **Cancellation.** The token reaches the command. A token that is already cancelled raises `OperationCanceledException`
 and runs nothing. How a driver stops a statement that is running differs: Npgsql cancels it on the server and aborts the
-transaction of a unit, Microsoft.Data.Sqlite honours the token only before the command starts. Roll back a unit that saw
-a cancelled statement.
+transaction of a unit, Microsoft.Data.Sqlite honours the token only before the command starts. A cancelled token is also looked at before each row that `RowsAsync` maps, so
+a call cancelled while rows are being mapped stops at the next row. Roll back a unit that saw a cancelled statement: on
+PostgreSQL the server has rolled the transaction back, and `CommitAsync` after it does not throw (every later statement
+fails with 25P02) and reports the unit as committed while nothing was kept. Microsoft.Data.Sqlite does not stop a
+statement that is running, and the call does not return before the statement does.

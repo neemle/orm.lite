@@ -33,3 +33,8 @@ Neemle.OrmLite.Tests.Integration.DevelopmentSyncForeignKeyEqualityAttackTests.Co
 # together with the tests' Skip when ORML-353 lands; the tests must then pass.
 Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests.Reconciliation_must_replace_a_different_literal	HELD for ORML-353
 Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests.Boolean_filter_value_is_not_a_column_reference	HELD for ORML-353
+# RunStatement/PostgresIdentifierTruncationTests.cs: a section 803 reviewer test HELD per section 803.8 (ORML-290 FULL round 1). A
+# PostgreSQL identifier over 63 bytes is truncated by the server and changes the table with the 63-byte prefix (pre-existing);
+# ORML-376 owes the byte-limit refusal, placed in Later under the owner decision of 2026-12-01. Remove this line together with the
+# test's Skip when ORML-376 lands; the test must then pass.
+Neemle.OrmLite.Tests.Integration.RunStatement.PostgresIdentifierTruncationTests.An_oversized_name_cannot_delete_from_its_truncated_prefix	HELD for ORML-376

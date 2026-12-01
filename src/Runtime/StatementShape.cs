@@ -3,13 +3,17 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
-// What a typed statement may be (ORML-290). It is decided in three layers, each of them fail closed:
-//  1. the root: ONE allow-list of the roots that run, each with the kind it has;
+// What a typed statement may be (ORML-290). It is decided over the whole tree in ONE walk (Inspect), each layer fail closed:
+//  1. the root: ONE allow-list of the roots that run (a Select or one of the writes);
 //  2. every node of the tree, the root and each node under it: a node defined outside the Runtime assembly is refused
 //     (a foreign Node or Leaf can say anything in Children() and Accept, so it is never trusted to be read), and a Runtime
 //     node runs only when it is classified as a data node (DataNodes). A node that is not (a schema change, a script, a
 //     session lock, a history or maintenance node) is refused by name wherever it stands, not only at the root;
-//  3. the names the serializer writes without quoting, which must be a plain name, and the nodes written as they are.
+//  3. the names the serializer writes without quoting, which must be a plain name (a bare name must also not be a reserved
+//     word), the nodes written as they are, and the one slot that is written as words side by side (Select.Joins), which
+//     holds joins only;
+//  4. what the tree DOES, wherever it stands: a write anywhere makes the statement a write (a data-modifying common table
+//     under a Select), and a lock anywhere makes it one only the primary may run.
 // A node added later is refused until a line here classifies it (the classification test fails the build until it is).
 internal static class StatementShape
 {
@@ -52,58 +56,154 @@ internal static class StatementShape
         typeof(ConstraintColumnsOf), typeof(HistorySoftDeleteLookup), typeof(SoftTrashBranch), typeof(SoftTrashUnion),
     };
 
-    // The kind of a root that runs, or null for any other root (a schema change, a script, a lock, a bare expression).
-    internal static StatementKind? KindOf(Node root) => root switch
+    // The words that are never a bare name: the reserved words of PostgreSQL and the keywords of SQLite that cannot stand as
+    // a name, and the words that open a statement. A bare name written beside another node (a table alias, an alias
+    // reference) is read as grammar when it is one of these, so it is refused like text. Held in lower case, compared
+    // without regard to case.
+    private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
     {
-        Select => StatementKind.Read,
-        Insert or Update or Delete or InsertData or DeleteData => StatementKind.Write,
-        _ => null,
+        "abort", "add", "all", "alter", "analyse", "analyze", "and", "any", "array", "as", "asc", "asymmetric", "attach",
+        "authorization", "autoincrement", "begin", "between", "binary", "both", "call", "case", "cast", "check", "checkpoint",
+        "cluster", "collate", "collation", "column", "comment", "commit", "concurrently", "constraint", "copy", "create",
+        "cross", "current_catalog", "current_date", "current_role", "current_schema", "current_time", "current_timestamp",
+        "current_user", "deallocate", "declare", "default", "deferrable", "delete", "desc", "detach", "discard", "distinct",
+        "do", "drop", "else", "end", "escape", "except", "execute", "exists", "explain", "false", "fetch", "filter", "for",
+        "foreign", "freeze", "from", "full", "glob", "grant", "group", "having", "if", "ilike", "in", "index", "indexed",
+        "initially", "inner", "insert", "intersect", "into", "is", "isnull", "join", "lateral", "leading", "left", "like",
+        "limit", "listen", "load", "localtime", "localtimestamp", "lock", "merge", "natural", "not", "notify", "notnull",
+        "null", "offset", "on", "only", "or", "order", "outer", "over", "overlaps", "pragma", "placing", "prepare", "primary",
+        "references", "refresh", "regexp", "reindex", "release", "replace", "reset", "returning", "revoke", "right",
+        "rollback", "savepoint", "select", "session_user", "set", "show", "similar", "some", "start", "symmetric",
+        "system_user", "table", "tablesample", "then", "to", "transaction", "trailing", "true", "truncate", "union",
+        "unique", "update", "user", "using", "vacuum", "values", "variadic", "verbose", "when", "where", "window", "with",
     };
+
+    // The shape of a tree, read in ONE walk: the kind it runs as, the first thing in it that may not run, and whether it
+    // holds a lock that only the primary may take.
+    internal readonly record struct Shape(StatementKind? Kind, string? Refusal, bool NeedsPrimary)
+    {
+        // True when a statement built from the tree may run as the kind asked for: a runnable root, the kind the whole
+        // tree has, and nothing in it that is refused. The one predicate of the run members and of the compiler's stamp.
+        internal bool Runs(StatementKind kind) => Kind == kind && Refusal is null;
+    }
+
+    private sealed class Effects
+    {
+        internal bool Writes;
+        internal bool Locks;
+    }
+
+    // Whether a root is one that runs: a Select, or one of the writes. The kind a tree runs as is not the root's alone
+    // (see Inspect).
+    private static bool RunnableRoot(Node root) =>
+        root is Select or Insert or Update or Delete or InsertData or DeleteData;
 
     // The refusal of a root that is not one of the roots that run: a node of another assembly says so, any other says what
     // it is not.
     internal static ArgumentException NotData(Node root) => new(
         Outside(root) ? Foreign(root) : root.Name + " is not a data statement; schema changes belong in a migration", "statement");
 
-    // The first thing in the tree that may not run, or null: a node from outside the Runtime, a node that is not a data
-    // node, a node written as it stands, a name the serializer writes unquoted that is not a plain name. Every node of
-    // the tree is looked at, the one under a node of the Runtime through that node's Children(), which a unit test
-    // holds complete for every node of the Runtime; a node of any other assembly is refused where it stands, before
-    // anything of it is read.
-    internal static string? Refusal(Node tree)
+    // The whole tree, once. Kind is null for a root that does not run, otherwise Write when a write stands anywhere in the
+    // tree (a data-modifying common table under a Select root writes, however the root reads) and Read when none does.
+    // Refusal is the first thing in the tree that may not run: a node from outside the Runtime, a node that is not a data
+    // node, a node written as it stands, a null where a node or a name is required, a name the serializer writes unquoted
+    // that is not plain or is a reserved word, a node in Select.Joins that is not a join. NeedsPrimary is true when a row
+    // lock or a named lock stands anywhere, which only the primary database may take. Every node of the tree is looked at,
+    // the one under a node of the Runtime through that node's Children(), which a unit test holds complete for every node
+    // of the Runtime; a node of any other assembly is refused where it stands, before anything of it is read.
+    internal static Shape Inspect(Node tree)
     {
-        var own = Own(tree);
+        if (!RunnableRoot(tree)) return new Shape(null, null, false);
+        var effects = new Effects();
+        var refusal = Refuse(tree, effects);
+        return new Shape(effects.Writes ? StatementKind.Write : StatementKind.Read, refusal, effects.Locks);
+    }
+
+    private static string? Refuse(Node tree, Effects effects)
+    {
+        var own = Own(tree, effects);
         if (own is not null) return own;
         foreach (var child in tree.Children())
         {
-            var inner = Refusal(child);
+            var inner = child is null ? NullChild(tree) : Refuse(child, effects);
             if (inner is not null) return inner;
         }
         return null;
     }
 
-    // True when a statement built from this tree may run: a runnable root of the kind asked for, and nothing in it
-    // that is refused. The one predicate of the run members and of the compiler's stamp.
-    internal static bool Runs(Node tree, StatementKind kind) => KindOf(tree) == kind && Refusal(tree) is null;
-
-    private static string? Own(Node node)
+    private static string? Own(Node node, Effects effects)
     {
         if (Outside(node)) return Foreign(node);
         if (!DataNodes.Contains(node.GetType()))
             return node is RawSql or BareLit
                 ? node.Name + " is written as it stands, and a typed statement carries no text"
                 : node.Name + " is not a data node";
-        return node switch
+        switch (node)
         {
-            AliasRef alias when !IsPlainName(alias.Alias) => "AliasRef.Alias is not a plain name",
-            TableRef table when table.Alias is { } alias && !IsPlainName(alias) => "TableRef.Alias is not a plain name",
-            TableRef { Bare: true } table when !IsPlainName(table.Table) => "TableRef.Table is not a plain name",
-            ColumnRef { Bare: true } column when !IsPlainName(column.Column) => "ColumnRef.Column is not a plain name",
-            Param { Alias: { } alias } when !IsPlainName(alias) => "Param.Alias is not a plain name",
-            NamedParam named when !IsPlainName(named.Parameter) => "NamedParam.Parameter is not a plain name",
-            _ => null,
-        };
+            case Insert or Update or Delete or InsertData or DeleteData:
+                effects.Writes = true;
+                return null;
+            case RowLock or NamedLock:
+                effects.Locks = true;
+                return null;
+            case Select { Joins: { } joins }:
+                return NotJoin(joins);
+            case AliasRef alias:
+                return BareName(alias.Alias, "AliasRef.Alias");
+            case TableRef table:
+                return Written(table.Table, "TableRef.Table", table.Bare)
+                    ?? (table.Alias is null ? null : BareName(table.Alias, "TableRef.Alias"));
+            case ColumnRef column:
+                return Written(column.Column, "ColumnRef.Column", column.Bare);
+            case Param { Alias: { } alias }:
+                return PlainName(alias, "Param.Alias");
+            case NamedParam named:
+                return PlainName(named.Parameter, "NamedParam.Parameter");
+            default:
+                return null;
+        }
     }
+
+    // Select.Joins is written as one join after the other with nothing between them, so a node that is not a join there
+    // would run into the next one as words: a name beside a name is read as grammar.
+    private static string? NotJoin(NodeList joins)
+    {
+        foreach (var join in joins)
+            if (join is not (InnerJoin or LeftJoin))
+                return join is null
+                    ? "Select.Joins holds a null node"
+                    : "Select.Joins takes joins only, not " + join.Name;
+        return null;
+    }
+
+    // The null a node holds where a node is required, named by its owner and the member: found by the properties of the
+    // owner, which a library record gives, so no node needs a line of its own here. Only a property of a library node is
+    // read (a node of any other assembly is refused before its children are).
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075",
+        Justification = "Reads the public properties of a library node to name a null member in a refusal; a property a trimmer removed only costs the member's name in the message.")]
+    private static string NullChild(Node owner)
+    {
+        var nullability = new System.Reflection.NullabilityInfoContext();
+        var members = owner.GetType().GetProperties()
+            .Where(p => IsNullSlot(p.GetValue(owner), nullability.Create(p)))
+            .Select(p => " (" + owner.Name + "." + p.Name + ")");
+        return owner.Name + " holds a null node" + string.Concat(members);
+    }
+
+    private static bool IsNullSlot(object? value, System.Reflection.NullabilityInfo declared) =>
+        value is null ? declared.ReadState == System.Reflection.NullabilityState.NotNull : value is NodeList list && list.Any(n => n is null);
+
+    // A name written without quotes, which must be plain and not a reserved word.
+    private static string? BareName(string? name, string member) =>
+        PlainName(name, member) ?? (Reserved.Contains(name!) ? member + " is a reserved word" : null);
+
+    // A name that is null (a required name was not given) or not plain.
+    private static string? PlainName(string? name, string member) =>
+        name is null ? member + " is null" : IsPlainName(name) ? null : member + " is not a plain name";
+
+    // A name that is written bare is a bare name; one that is quoted may hold anything but must be given.
+    private static string? Written(string? name, string member, bool bare) =>
+        bare ? BareName(name, member) : name is null ? member + " is null" : null;
 
     private static bool Outside(Node node) => node.GetType().Assembly != Runtime;
 

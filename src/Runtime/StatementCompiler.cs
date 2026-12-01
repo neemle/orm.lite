@@ -8,13 +8,21 @@ public static class StatementCompiler
     {
         if (tree is null) throw new ArgumentNullException(nameof(tree));
         if (provider is null) throw new ArgumentNullException(nameof(provider));
+        return Compile(tree, provider, kind, table, StatementShape.Inspect(tree));
+    }
+
+    // The compile of a tree that was inspected already: the run members inspect once and hand the shape on, so the tree is
+    // not read again for the stamp.
+    internal static Statement Compile(Node tree, ISqlProvider provider, StatementKind kind, string? table, StatementShape.Shape shape)
+    {
         RequireCapabilities(tree, provider, table);
         var lowered = provider.Lower(tree);
         var written = provider.CreateSerializer().Serialize(lowered);
         return new Statement(written.Text, Ordered(written.Parameters), kind)
         {
             Classifier = kind == StatementKind.Write ? provider : null,
-            RunnableOn = StatementShape.Runs(tree, kind) ? provider.Id : null,
+            RunnableOn = shape.Runs(kind) ? provider.Id : null,
+            PrimaryOnly = shape.NeedsPrimary,
         };
     }
 
