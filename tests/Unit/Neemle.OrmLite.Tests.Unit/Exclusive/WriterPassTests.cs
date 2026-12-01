@@ -61,6 +61,26 @@ public sealed class WriterPassTests
 
     }
 
+    [Fact(DisplayName = "a ticket released during the drain is the grant: a pass holder that enters after it waits until the scope is " +
+        "disposed (the grant is decided by the last release, not at the raise)")]
+    public async Task The_last_release_of_the_drain_is_the_grant()
+    {
+        await using var db = await MemoryDatabase.OpenAsync();
+        var writer = await db.Provider.EnterWriteAsync(db.DataSource).AsTask().Within();
+        var ticket = await Opened(db);
+        var acquiring = db.AcquireAsync();
+        await Wait.StaysPending(acquiring);
+
+        await ticket.DisposeAsync();
+        var scope = await acquiring.Within();
+        var opening = db.DataSource.OpenConnectionAsync().AsTask();
+
+        await Wait.StaysPending(opening);
+        await scope.DisposeAsync();
+        await (await opening.Within()).DisposeAsync();
+        await writer!.DisposeAsync();
+    }
+
     [Fact(DisplayName = "the pass ends with the writer lease: an open after the lease is disposed waits at the raised gate")]
     public async Task Pass_ends_with_the_lease()
     {

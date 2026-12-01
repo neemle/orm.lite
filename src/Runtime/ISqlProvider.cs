@@ -74,6 +74,11 @@ public interface ISqlProvider
         DbConnection connection, DbDataSource source, MigrationOptions options, CancellationToken ct = default) =>
         throw new CapabilityNotSupportedException(Id, nameof(MigrationOptions), Capability.MigrationTimeouts);
 
+    // Enters the provider's writer gate, if it has one, and returns what leaves it (null when there is none). Take a
+    // connection first where you can: a flow that takes the writer gate and then leases a connection is let through a raised
+    // database gate (an exclusive scope's acquisition) only until the scope is granted, and only the flow that called this
+    // member. Call it from the method that then opens the connection, and await it there: do not put an async helper between
+    // the two, because the pass a provider records for the caller lives in the context of the method that called it.
     ValueTask<IAsyncDisposable?> EnterWriteAsync(DbDataSource source, CancellationToken ct = default) =>
         ValueTask.FromResult<IAsyncDisposable?>(null);
 

@@ -227,4 +227,46 @@ public sealed class DatabaseGateTests
         await (await open).DisposeAsync();
         Assert.Equal(1, rig.Request.Opens);
     }
+
+    private sealed class KeyedProvider(string id, string key) : ISqlProvider, IMaintenanceProvider
+    {
+        public string Id => id;
+
+        public CapabilitySet Capabilities => CapabilitySet.Everything();
+
+        public ISerializer CreateSerializer() => Postgres.PostgresProvider.Instance.CreateSerializer();
+
+        public string? DatabaseKeyOf(DbDataSource source) => key;
+
+        public string? RenderExclusiveEnter() => null;
+
+        public string? RenderExclusiveExit() => null;
+    }
+
+    private static OrmContext KeyedContext(string id, string key)
+    {
+        var rig = GateRig.Of();
+        var provider = new KeyedProvider(id, key);
+        return new OrmContext(new GatedDataSource(provider, rig.Request, rig.Background, rig.Ops), provider);
+    }
+
+    [Fact(DisplayName = "two providers of different ids that name one database key get different gates (an open of the other waits for " +
+        "nothing), while one provider id with one key shares one gate (the registry key carries the provider id)")]
+    public async Task Gates_are_namespaced_by_the_provider_id()
+    {
+        var key = GateRig.NewKey();
+        var holder = KeyedContext("provider-a", key);
+        var other = KeyedContext("provider-b", key);
+        var same = KeyedContext("provider-a", key);
+
+        await using var scope = await holder.Maintenance.AcquireExclusiveAsync().Within();
+
+        var open = other.DataSource.OpenConnectionAsync();
+        Assert.True(open.IsCompletedSuccessfully, "a provider of another id met this gate");
+        await (await open).DisposeAsync();
+        var waiting = same.DataSource.OpenConnectionAsync();
+        Assert.False(waiting.IsCompleted);
+        await scope.DisposeAsync();
+        await (await waiting.AsTask().Within()).DisposeAsync();
+    }
 }
