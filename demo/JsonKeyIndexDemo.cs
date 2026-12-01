@@ -34,9 +34,7 @@ internal static class JsonKeyIndexDemo
         var planned = (await PlanAsync(db, sqlite, $"SELECT id FROM {table} WHERE {read}")).Contains(index, StringComparison.Ordinal);
 
         var invertedMigration = MigrationContribution.Of(
-            "9010_jsonkey_inverted_" + token, Reversibility.Reversible,
-            new MigrationBuilder(db.Provider)
-                .CreateIndex(inverted, table, IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment), "doc").Nodes);
+            "9010_jsonkey_inverted_" + token, Reversibility.Reversible, InvertedIndexNodes(db, table, inverted));
         bool invertedOk;
         try
         {
@@ -59,6 +57,14 @@ internal static class JsonKeyIndexDemo
             + $"the inverted index is {(sqlite ? "refused by name" : "created as jsonb_path_ops")} {invertedOk}: {(ok ? "ok" : "FAILED")}");
         return ok;
     }
+
+    // The demo runs on both providers and shows SQLite refusing the inverted index at run time, so the build's own refusal
+    // (ORMLITE016, raised when OrmLiteProviders names SQLite) is switched off for this one call.
+#pragma warning disable ORMLITE016
+    private static IReadOnlyList<Node> InvertedIndexNodes(OrmContext db, string table, string index) =>
+        new MigrationBuilder(db.Provider)
+            .CreateIndex(index, table, IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment), "doc").Nodes;
+#pragma warning restore ORMLITE016
 
     private static async Task ExecuteAsync(OrmContext db, string sql)
     {
