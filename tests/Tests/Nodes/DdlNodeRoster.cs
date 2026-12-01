@@ -28,6 +28,8 @@ internal static class DdlNodeRoster
         new DropSequence("s", false),
         new CreateView("v", new Select([new IntLit(1)], new TableRef("t")), true),
         new DropView("v"),
+        new DropTrigger("t", "g"),
+        new DropFunction("f"),
         new AddForeignKey("fk", "t", [Column], "o", [new ColumnRef("id")], ReferentialAction.Cascade, ReferentialAction.NoAction),
         new DropForeignKey("fk", "t"),
         new DataRow([new IntLit(1)]),

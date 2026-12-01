@@ -37,6 +37,8 @@ public enum DdlKw
     Start,
     With,
     Increment,
+    Trigger,
+    Function,
 }
 
 public static class DdlKwWriter

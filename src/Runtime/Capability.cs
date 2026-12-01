@@ -36,6 +36,7 @@ public enum Capability
     MaterializedView,
     Sequence,
     ObjectComment,
+    StoredFunction,
 }
 
 public enum Support

@@ -1009,7 +1009,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `LikePattern` | 4 | 0 | 4 |
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
-| `MigrationBuilder` | 35 | 21 | 14 |
+| `MigrationBuilder` | 37 | 21 | 16 |
 | `OrmContext` | 9 | 3 | 6 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `OrmLiteSettings` | 2 | 2 | 0 |
@@ -1025,7 +1025,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 9 | 5 | 4 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 273 | 209 | 64 |
+| total | 275 | 209 | 66 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 
@@ -1048,7 +1048,9 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `MigrationBuilder.CreateSequence/4` | typed sequence creation, PostgreSQL only (ORML-287); the corpus predates it, text pinned by Unit/Migrations/RenameAndSequenceRenderingTests, refusal by RenameAndSequenceRefusalTests, engine behaviour by Integration/Migrations/SequenceTests and SequenceRefusedOnSqliteTests |
 | `MigrationBuilder.CreateUniqueIndex/4` | unique partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario |
 | `MigrationBuilder.DropForeignKey/2` | typed inverse of AddForeignKey added with the reversibility classifier, pinned by Nodes/MigrationReversibilityTests |
+| `MigrationBuilder.DropFunction/2` | drops a no-argument function by name; its text on PostgreSQL, the StoredFunction refusal on SQLite and the refusal of the function row history owns are pinned by the Unit tier StoredObjects tests and its behaviour by the Integration tier StoredObjects scenario (ORML-288) |
 | `MigrationBuilder.DropSequence/2` | typed sequence removal, PostgreSQL only (ORML-287); the corpus predates it, text pinned by Unit/Migrations/RenameAndSequenceRenderingTests, refusal by RenameAndSequenceRefusalTests, engine behaviour by Integration/Migrations/SequenceTests and SequenceRefusedOnSqliteTests |
+| `MigrationBuilder.DropTrigger/3` | drops a trigger by table and name; its text on PostgreSQL, its planning on SQLite and the refusal of the triggers row history owns are pinned by the Unit tier StoredObjects tests and its behaviour on both engines by the Integration tier StoredObjects scenario (ORML-288) |
 | `MigrationBuilder.LockTimeout/1` | declares how long the migration's unit may wait for a lock; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations |
 | `MigrationBuilder.RenameTable/2` | typed table rename (ORML-287); the corpus predates it, text and engine behaviour pinned by Unit/Migrations/RenameAndSequenceRenderingTests, RenameTableHistoryGuardTests and Integration/Migrations/RenameTableTests, RenameTableHistoryTests |
 | `MigrationBuilder.SetColumnComment/3` | sets, replaces or removes a column comment as one SetComment node; pinned by Unit/Comments and Integration/Comments |

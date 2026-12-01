@@ -18,6 +18,8 @@ public partial interface INodeVisitor
     void Visit(DropIndex node);
     void Visit(CreateView node);
     void Visit(DropView node);
+    void Visit(DropTrigger node);
+    void Visit(DropFunction node);
     void Visit(AddForeignKey node);
     void Visit(DropForeignKey node);
     void Visit(DataRow node);

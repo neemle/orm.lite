@@ -30,4 +30,5 @@ MigrationTimeouts=Native
 MaterializedView=Native
 Sequence=Native
 ObjectComment=Native
+StoredFunction=Native
 MaxIdentifierBytes=63
