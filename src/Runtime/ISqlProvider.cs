@@ -10,6 +10,12 @@ public interface ISqlProvider
 {
     string Id { get; }
 
+    // The dialect of the library's own provider this is (PostgresProvider and SqliteProvider each return theirs), null for
+    // every provider written elsewhere. It is the only thing that lets StatementCompiler.Compile stamp a Statement as
+    // runnable (ORML-378). It is internal, so a provider in a consumer's assembly cannot return one, whatever Id it
+    // reports; the library's own providers are the two assemblies that the Runtime grants InternalsVisibleTo.
+    internal LibraryDialect? Dialect => null;
+
     CapabilitySet Capabilities { get; }
 
     ISerializer CreateSerializer();

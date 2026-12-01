@@ -238,7 +238,7 @@ public sealed class RunStatementRefusalTests
         Assert.Empty(store.Commands);
     }
 
-    [Fact(DisplayName = "ORML-290 AC4 a capability the provider lacks raises CapabilityNotSupportedException with no command, and the Statement form checks none")]
+    [Fact(DisplayName = "ORML-290 AC4 a capability the provider lacks raises CapabilityNotSupportedException with no command, and a Statement of a provider of a caller does not run on it (ORML-378)")]
     public async Task A_missing_capability_is_refused_by_the_node_form()
     {
         var store = new StatementDatabase();
@@ -254,8 +254,8 @@ public sealed class RunStatementRefusalTests
         Assert.Equal(0, store.Opened);
 
         var unlocked = StatementCompiler.Compile(StatementTrees.Select(), limited, StatementKind.Read);
-        await context.RowsAsync(unlocked, _ => 1);
-        Assert.Single(store.Commands);
+        Sync.Throws<ArgumentException>(() => context.RowsAsync(unlocked, _ => 1));
+        Assert.Empty(store.Commands);
     }
 
     [Fact(DisplayName = "ORML-290 AC4 the capability walk of a write runs too, and it runs on the node form of a unit")]

@@ -226,15 +226,16 @@ update or delete with a `Returning` clause); a write without one has no row to r
 **What may run.** The root of a `Node` is a `Select` (a read) or an `Insert`, `Update`, `Delete`, `InsertData` or
 `DeleteData` (a write). Any other root, a schema change included, is refused by name (`CreateTable is not a data
 statement; schema changes belong in a migration`): a schema change goes through a migration, which owns the lock, the
-timeouts and the history. A `Statement` runs only when the library compiled it for the provider of the context or unit:
-the statements of `StatementCompiler.Compile` and of every `Query<T>.Compile...` call (`CompileDelete`, `CompileUpdate`,
-`CompilePurge`, `CompileSelect` and the others) are runnable, and a `Statement` built from text, edited with `with`,
-compiled from verbatim text, compiled as a different kind than its root, compiled for the other provider, or compiled
-from a tree that the rules below refuse is not.
+timeouts and the history. A `Statement` runs only when one of the library's own providers (`PostgresProvider`, `SqliteProvider`) compiled it for
+the provider of the context or unit: the statements of `StatementCompiler.Compile` and of every `Query<T>.Compile...`
+call (`CompileDelete`, `CompileUpdate`, `CompilePurge`, `CompileSelect` and the others) are runnable, and a `Statement`
+built from text, edited with `with`, compiled from verbatim text, compiled as a different kind than its root, compiled
+for the other provider, compiled by a provider that is not one of the library's, or compiled from a tree that the rules
+below refuse is not.
 
 No text of the caller enters through the arguments of these members: the statement is a tree of library nodes, and the
 rule that keeps it so is made of four parts that are read over the whole tree, not only its root (the one text that a
-statement can still carry is what the provider you supply writes: see "What the stamp vouches for"):
+statement can still carry is what the provider of your context writes, see "What the stamp vouches for"):
 
 - **Only library nodes.** A node that is defined outside the Runtime assembly is refused where it stands
   (`... is defined outside the OrmLite runtime; a typed statement runs library nodes only`), whatever its `Children()`
@@ -265,10 +266,22 @@ statement can still carry is what the provider you supply writes: see "What the 
   from `StatementCompiler.Compile` runs as the kind the whole tree has: compiled as another kind it is not runnable.
 
 **What the stamp vouches for.** `StatementCompiler.Compile` stamps a `Statement` as runnable when the tree it compiled
-passes the rules above for the kind it was asked for, and the stamp holds the Id of the provider. The stamp vouches for
-the tree and the provider Id; it does not vouch for the provider implementation. Anyone who implements `ISqlProvider`
-and reports an Id runs code of their own, as every caller of a provider does, and a `Statement` compiled by a second
-implementation that reports the same Id runs on a context of that Id.
+passes the rules above for the kind it was asked for and the provider that compiled it is one of the library's own. The
+stamp is the dialect of that provider (PostgreSQL or SQLite), not the `Id` it reports: a dialect is something only the
+library's providers can return, so a provider you implement yourself (`ISqlProvider`), whatever `Id` it reports,
+compiles a `Statement` that is **not** runnable, and the `Statement` members of `OrmContext` and `UnitOfWork` refuse it
+before a command exists (`the statement was not compiled by the library ...`). The stamp is written only where the
+compiler writes the text, from the tree and the provider it is given, and it has no setter outside `Statement`; the
+`InternalsVisibleTo` grants between the library's assemblies and its test assemblies name the key of the library, so an
+assembly that is merely called like a friend (`Neemle.OrmLite.Tests`, `Neemle.OrmLite.Sqlite`) sees no internal member.
+The key is public (the assemblies are public-signed): it ends a grant that a name alone satisfies, and it is no boundary
+against code that sets that key on purpose, as no check in a process is against code that uses reflection. The
+`Parameters` of a compiled `Statement` are a read-only copy: a cast to a list does not let a caller replace a value
+after the stamp.
+
+A context or unit built over a provider you wrote runs the `Node` form (the context's own provider writes the text, as
+it does for every statement of that context) and refuses the `Statement` form: `a Statement runs only on a provider of
+the library`.
 
 **Order of the refusals.** All of them are thrown by the call, before a connection or a command exists, as an
 `ArgumentException` (`ParamName` is `statement`) that names the node or the cause, and `ArgumentNullException` for a null.

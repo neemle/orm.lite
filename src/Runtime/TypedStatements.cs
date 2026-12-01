@@ -11,7 +11,7 @@ namespace Neemle.OrmLite;
 // The one core behind the six members of OrmContext and UnitOfWork that run a typed statement (ORML-290). Every
 // refusal of the argument is made here, in order and before a connection or a command exists; what is awaited is the
 // round trip alone. A Node is checked and compiled for the site's provider; a Statement runs only when the compiler
-// vouched for it (Statement.RunnableOn) for this provider.
+// vouched for it (Statement.Dialect) for this provider.
 internal static class TypedStatements
 {
     internal static Task<int> ExecuteAsync(StatementSite site, Node statement, CancellationToken ct) =>
@@ -56,18 +56,23 @@ internal static class TypedStatements
         return StatementCompiler.Compile(tree, site.Provider, kind, null, shape);
     }
 
-    // The Statement form: the compiler's stamp for this provider, the kind, then the replica. No capability check: the
-    // compile that made the statement did it, and the provider Id is what keeps it from running on another dialect.
+    // The Statement form: the compiler's stamp for this provider's dialect, the kind, then the replica. No capability check:
+    // the compile that made the statement did it, and the dialect is what keeps it from running on another one. The stamp is
+    // the library's own provider's alone (ISqlProvider.Dialect), so a statement a provider of the caller compiled carries none
+    // and a context whose provider is not one of the library's own runs the Node form only.
     private static Statement Vouched(StatementSite site, Statement statement, bool writes)
     {
         ArgumentNullException.ThrowIfNull(statement);
-        if (statement.RunnableOn is not { } compiledFor)
+        if (statement.Dialect is not { } compiledFor)
             throw new ArgumentException(
-                "the statement was not compiled by the library for a data statement; build it from nodes or from a Query<T> compile call",
+                "the statement was not compiled by the library for a data statement; build it from nodes or from a Query<T> compile call, compiled by a provider of the library",
                 "statement");
-        if (!string.Equals(compiledFor, site.Provider.Id, StringComparison.Ordinal))
+        if (site.Provider.Dialect is not { } own)
             throw new ArgumentException(
-                "the statement was compiled for the " + compiledFor + " provider and this runs on " + site.Provider.Id, "statement");
+                "a Statement runs only on a provider of the library; the provider of this context is not one, so pass the Node", "statement");
+        if (!ReferenceEquals(compiledFor, own))
+            throw new ArgumentException(
+                "the statement was compiled for the " + compiledFor.Name + " provider and this runs on " + own.Name, "statement");
         Admissible(statement.Kind, writes);
         Replica(site, statement.Kind, statement.PrimaryOnly);
         return statement;

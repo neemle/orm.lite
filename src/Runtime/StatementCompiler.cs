@@ -13,18 +13,8 @@ public static class StatementCompiler
 
     // The compile of a tree that was inspected already: the run members inspect once and hand the shape on, so the tree is
     // not read again for the stamp.
-    internal static Statement Compile(Node tree, ISqlProvider provider, StatementKind kind, string? table, StatementShape.Shape shape)
-    {
-        RequireCapabilities(tree, provider, table);
-        var lowered = provider.Lower(tree);
-        var written = provider.CreateSerializer().Serialize(lowered);
-        return new Statement(written.Text, Ordered(written.Parameters), kind)
-        {
-            Classifier = kind == StatementKind.Write ? provider : null,
-            RunnableOn = shape.Runs(kind) ? provider.Id : null,
-            PrimaryOnly = shape.NeedsPrimary,
-        };
-    }
+    internal static Statement Compile(Node tree, ISqlProvider provider, StatementKind kind, string? table, StatementShape.Shape shape) =>
+        Statement.Compiled(tree, provider, kind, table, shape);
 
     public static IReadOnlyList<Capability> RequiredBy(Node tree)
     {
@@ -37,7 +27,7 @@ public static class StatementCompiler
         return found;
     }
 
-    private static void RequireCapabilities(Node tree, ISqlProvider provider, string? table)
+    internal static void RequireCapabilities(Node tree, ISqlProvider provider, string? table)
     {
         Walk(tree, node =>
         {
@@ -53,7 +43,9 @@ public static class StatementCompiler
         foreach (var child in node.Children()) Walk(child, visit);
     }
 
-    private static IReadOnlyList<StatementParameter> Ordered(IReadOnlyList<StatementParameter> written)
+    // The parameters of a compiled statement are a read-only copy of what the serializer wrote: nobody holds the list behind
+    // them, so a caller cannot cast it and change a value after the statement was stamped.
+    internal static IReadOnlyList<StatementParameter> Ordered(IReadOnlyList<StatementParameter> written)
     {
         var byName = new Dictionary<string, StatementParameter>(StringComparer.Ordinal);
         var kept = new List<StatementParameter>(written.Count);
@@ -69,6 +61,6 @@ public static class StatementCompiler
             byName.Add(parameter.Name, parameter);
             kept.Add(parameter);
         }
-        return kept.OrderBy(p => p.Ordinal).ToList();
+        return Array.AsReadOnly(kept.OrderBy(p => p.Ordinal).ToArray());
     }
 }

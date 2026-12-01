@@ -11,6 +11,10 @@ public sealed partial class PostgresProvider : ISqlProvider, ISchemaDiffProvider
 
     public string Id => "postgres";
 
+    // Only the library's own providers return a dialect, and that is what lets a statement they compile run through
+    // OrmContext and UnitOfWork (ORML-378).
+    LibraryDialect? ISqlProvider.Dialect => LibraryDialect.Postgres;
+
     // NAMEDATALEN is 64 and the server keeps the first 63 bytes of an identifier.
     public const int MaxIdentifierBytes = 63;
 
