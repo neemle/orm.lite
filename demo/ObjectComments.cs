@@ -1,4 +1,5 @@
 using Neemle.OrmLite;
+using Neemle.OrmLite.Nodes;
 
 // The demo references both providers, and SQLite stores no comment, so the build refuses each call of the two comment
 // members (ORMLITE016). Every call below sits behind the runtime check of the provider's ObjectComment capability, which is
