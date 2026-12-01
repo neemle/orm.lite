@@ -51,7 +51,8 @@ public sealed partial class PostgresProvider : IMaintenanceProvider
         StatementCompiler.Compile(new SessionLock(op, new IntLit(ExclusiveKey)), this, StatementKind.Read).Text;
 
     /// <summary>
-    /// <c>host:port/database</c> of the data source: the host lower-cased, the port 5432 when the connection string
+    /// <c>length:host:port/database</c> of the data source (the length of the host, so that no host can run into the port
+    /// or the database name): the host lower-cased, the port 5432 when the connection string
     /// names none, the database or else the user name. Null when any part is empty or the connection string does not
     /// parse, which gives the data source a gate of its own. Used only as an in-process dictionary key and never
     /// printed; two spellings of one server (an alias, a pooler) are two keys.
@@ -64,7 +65,9 @@ public sealed partial class PostgresProvider : IMaintenanceProvider
         var host = builder.Host?.Trim().ToLowerInvariant();
         var database = builder.Database ?? builder.Username;
         return string.IsNullOrEmpty(host) || string.IsNullOrEmpty(database)
-            ? null : host + ":" + builder.Port.ToString(CultureInfo.InvariantCulture) + "/" + database;
+            ? null
+            : host.Length.ToString(CultureInfo.InvariantCulture) + ":" + host + ":"
+                + builder.Port.ToString(CultureInfo.InvariantCulture) + "/" + database;
     }
 
     private static string Quoted(EntityDescriptor table) =>

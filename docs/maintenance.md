@@ -120,13 +120,19 @@ await scope.Maintenance.CheckpointAsync();
 await scope.Maintenance.VacuumAsync();
 ```
 
-The call waits until every connection the library has leased on that database has been given back, and from the moment
-it starts every caller that comes after it waits too: an ORM read, a write, a unit of work, a stream, a migration run or
-a maintenance call, from any flow and from any `OrmContext` on the same database in this process, whatever lane it
+The call waits until every connection the library has leased on that database has been given back. The barrier starts
+where the database's gate is raised, which on PostgreSQL is after the engine's cross-process lock has been granted (the
+call first waits for another process's scope, and until it has the lock your own callers are not held back). From then
+on every caller that comes after the barrier waits too: an ORM read, a write, a unit of work, a stream, a migration run
+or a maintenance call, from any flow and from any `OrmContext` on the same database in this process, whatever lane it
 uses. They wait, with no connection held, until the scope is disposed or their own token is cancelled; nothing is
 refused, nothing is bounded and nothing is returned as busy. A database that is not this one is not affected, and
 neither is a context that never acquires. When the scope is granted it holds its own connection, and on PostgreSQL the
 session lock described below.
+
+The drain waits for every connection in use, for as long as it lives: an open streamed reader, a connection you never
+disposed and a lease held for a long time (an `AdvisorySessionLocks` lease, for one) keep the acquisition waiting until
+it ends or your `Timeout` or token does.
 
 | | Excluded while the scope is held | Not excluded |
 | --- | --- | --- |
@@ -140,11 +146,15 @@ reader.
 ### What `Timeout` and the token cover
 
 `Timeout` and the token are one deadline over the whole acquisition: the wait for another acquirer, the scope's
-connection, PostgreSQL's lock and the drain of the connections in use. When `Timeout` passes first the call throws
+connection, PostgreSQL's lock and the drain of the connections in use. A `Timeout` must be positive and at most about 49
+days (`uint.MaxValue - 1` milliseconds, what a cancellation timer accepts); null waits until the token is cancelled. When `Timeout` passes first the call throws
 `TimeoutException` (its message names the timeout and nothing about the connection); when the token is cancelled it
 throws `OperationCanceledException`; when both have fired the token's exception wins; any other failure is thrown as it
 is. On every failure everything the call took is given back, so a failed or cancelled acquisition leaves nothing
-behind. `Timeout` never bounds how long you hold the scope, and disposal never uses the token.
+behind: the engine's release command is sent whenever the lock command was started (a wait that was cancelled can still
+be granted by the server), it runs under a limit of its own of the `Timeout` or five seconds, whichever is shorter, and
+a failure of that clean-up never replaces the exception you get. `Timeout` never bounds how long you hold the scope, and
+disposal never uses the token.
 
 Always pass a `Timeout` or a token. A flow that already holds a connection and opens a second one while an acquisition
 is pending waits at the raised gate for the acquirer, while the acquirer waits for the first connection, and nothing
@@ -165,19 +175,31 @@ own connection, and it enters neither the database gate nor the writer gate. Any
 one from the holder's own flow, waits like everyone else's until the scope is disposed. After disposal
 `scope.Maintenance` throws `ObjectDisposedException`.
 
-The scope takes no writer gate on purpose. The code takes the two locks in opposite orders: a unit of work leases a
-connection and then takes the writer gate, while a write or a maintenance call takes the writer gate and then leases a
-connection. A scope that held the writer gate while it waited for connections to finish would stall every unit of work
-that began after the acquisition started until the writer gate's busy timeout threw a `SqliteException` into it, which
-breaks "active operations can finish"; one that took it after the drain would wait for an ordinary write that holds the
-gate while it is blocked at the raised database gate. The database gate already excludes every in-process caller, and the
-writer gate only ever did that, so nothing is lost.
+The scope takes no writer gate on purpose. The library takes the SQLite writer gate and a connection in both orders: a
+unit of work leases a connection and then takes the writer gate, while a write or a maintenance call takes the writer
+gate and then leases a connection. A scope that held the writer gate while it waited for connections to finish would
+stall every unit of work that began after the acquisition started until the writer gate's busy timeout threw a
+`SqliteException` into it, which breaks "active operations can finish"; one that took it after the drain would wait for
+an ordinary write that holds the gate while it is blocked at the raised database gate. The database gate already
+excludes every in-process caller, and the writer gate only ever did that, so nothing is lost.
+
+### Code that takes the SQLite writer gate itself
+
+Both orders are safe because of one rule: a flow that holds a database's writer gate is let through that database's
+raised gate until the scope is granted, so the units of work that wait for the writer gate can finish and the drain can
+end. A write the library itself starts after the acquisition began waits for the scope first, holding nothing, and only
+then queues for the writer gate. After the grant a writer-gate holder waits at the gate like everyone else (it holds
+the writer gate while it waits, and nothing waits on that gate). If your own code calls `ISqlProvider.EnterWriteAsync`,
+take a connection first, or open the connection in the same method that awaited the writer gate: the pass belongs to
+the flow that took the writer gate, so a lease handed to another flow, or taken inside an `async` helper that returns
+before the connection opens, does not carry it and that flow waits at the raised gate while it holds the writer gate
+(until your `Timeout` or token ends the acquisition).
 
 ### Ending the scope
 
 `DisposeAsync` runs the engine's release command (on PostgreSQL, a failure on a session that is already gone is
-ignored), disposes the scope's connection, lets the waiting callers in, and frees the slot for the next acquirer, each
-step even if the one before it failed. It is safe to call twice. A scope that is never disposed holds the database in
+ignored), disposes the scope's connection (on PostgreSQL that ends the scope's own session), lets the waiting callers
+in, and frees the slot for the next acquirer, each step even if the one before it failed. It is safe to call twice. A scope that is never disposed holds the database in
 this process until the process ends; there is no finalizer to rescue it.
 
 ### The engines
@@ -187,7 +209,10 @@ this process until the process ends; there is no finalizer to rescue it.
   excludes no other data source. Another process is not held back.
 - **PostgreSQL.** The scope's session takes `pg_advisory_lock(5715715867062846284)` (the key is `0x4F524D4C4558434C`,
   the text `ORMLEXCL`) and releases it with `pg_advisory_unlock` on disposal; advisory locks are per database. The
-  command waits for as long as another session holds the lock, bounded only by your `Timeout` and token. That key is
+  scope's session is its own: it is opened outside the context's connection pools, so closing it ends the session and with
+  it the lock, even when the release command failed or was cut short. A session that is lost during a hold (the backend
+  is terminated, the network drops) silently ends the cross-process lock while in-process exclusion goes on; the scope
+  does not detect it. The lock command waits for as long as another session holds the lock, bounded only by your `Timeout` and token. That key is
   reserved: do not use it with `AdvisorySessionLocks`. The in-process gate is keyed by host, port and database name
   (the host compared case-insensitively), so two contexts that spell one server differently (an alias, a pooler) do not
   share a gate in this process; they still meet at the advisory lock.
@@ -196,7 +221,9 @@ this process until the process ends; there is no finalizer to rescue it.
 
 ### Refusals
 
-Before anything opens: a `Timeout` of zero or less throws `ArgumentOutOfRangeException`; a provider that does not
+Before anything opens: a call on the `Maintenance` of a scope that has been disposed throws `ObjectDisposedException`; a
+`Timeout` of zero or less, or above the maximum, throws `ArgumentOutOfRangeException` (its `ParamName` is `Timeout`); a
+provider that does not
 implement `IMaintenanceProvider` or declares `Capability.ExclusiveMaintenance` as `None` throws
 `CapabilityNotSupportedException`; a context whose data source is not the one `OrmLite.OpenAsync` composes throws
 `InvalidOperationException` (a plain data source cannot take part in the gate, so exclusion could not be promised); and

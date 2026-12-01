@@ -22,6 +22,15 @@ public sealed class PostgresProviderFactory : IProviderFactory
     public DbDataSource CreateDataSource(OrmLiteOptions options, DbLaneKind lane) =>
         NpgsqlDataSource.Create(ConnectionStringOf(options));
 
+    // The exclusive scope's own session: the lane's connection string with the pool switched off, so closing the scope's
+    // connection ends the physical session and with it every session advisory lock the scope took, however the enter
+    // and the exit commands ended. The Pooling option and the pool sizes do not apply to it.
+    public DbDataSource? CreateExclusiveDataSource(OrmLiteOptions options)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(ConnectionStringOf(options)) { Pooling = false };
+        return NpgsqlDataSource.Create(builder.ConnectionString);
+    }
+
     public async Task InitializeAsync(OrmLiteOptions options, DbDataSource source, CancellationToken ct)
     {
         await using var connection = await source.OpenConnectionAsync(ct);

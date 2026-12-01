@@ -73,18 +73,25 @@ is running.
 
 `ExclusiveMaintenance` is the capability behind `OrmMaintenance.AcquireExclusiveAsync`. A provider that states it `None`,
 or does not implement `IMaintenanceProvider`, is refused by name before any connection opens. A provider that states a level
-takes part through three default members, so a provider written before them keeps compiling and gets an in-process scope:
+takes part through default members, so a provider written before them keeps compiling and gets an in-process scope:
 
 - `ISqlProvider.DatabaseKeyOf(DbDataSource)` names the database a lane's data source reaches, or returns null (the
   default). Every `GatedDataSource` of one key shares one gate, so the scope holds back all of them; a null key makes the
   gate private to that data source. The key is only a dictionary key in this process and is never printed. SQLite names
-  the canonical file; PostgreSQL names `host:port/database`.
+  the canonical file; PostgreSQL names the host (with its length), port and database, so that no host can run into the
+  port or the database name.
 - `IMaintenanceProvider.RenderExclusiveEnter()` is the command that takes the engine's cross-process lock on the scope's
   own connection, waiting while another session holds it (PostgreSQL: `pg_advisory_lock` on a reserved key), or null
   (the default, and SQLite).
 - `IMaintenanceProvider.RenderExclusiveExit()` releases it. A provider that renders an enter command renders the exit.
+- `IProviderFactory.CreateExclusiveDataSource(OrmLiteOptions)` (on the factory, not the provider) returns a data source
+  whose connections end their session when they are closed, or null (the default, and SQLite: the scope then uses the Ops
+  lane). A provider whose scope holds session state that must not outlive the scope returns one: PostgreSQL returns its
+  connection string with the pool switched off, so that closing the scope's connection ends the session and its
+  advisory lock whatever the enter and exit commands did.
 
-A provider that wraps another must forward all three, or the wrapped provider's scope degrades to in-process only.
+A provider that wraps another must forward the three provider members, or the wrapped provider's scope degrades to
+in-process only.
 
 ### Grouped query behavior
 
