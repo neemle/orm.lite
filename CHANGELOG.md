@@ -92,6 +92,16 @@ are listed here. The three packages always carry one version.
   and table (the column for not-null); SQLite reports the kind only, and the three names are null there. New default
   interface member `ISqlProvider.ClassifyConstraintViolation(DbException)`, which a provider that does not implement it
   leaves classifying nothing (a provider that wraps another passes the call on), and the public `PostgresProvider.ConstraintKindOf` and `SqliteProvider.ConstraintKindOf`.
+- `MigrationBuilder.DropTrigger(table, name, ifExists = true)` and `DropFunction(name, ifExists = true)` (ORML-288): drop
+  a trigger of a table and a function that takes no argument by name, with `IF EXISTS` by default, no `CASCADE` and no
+  statement text. Classified `Lossy` with no inverse (`ORMLITE017` names them). New nodes `DropTrigger` and `DropFunction`
+  on `INodeVisitor` (a visitor that implements the interface directly adds two methods; `StandardSerializer` writes
+  them), new capability `StoredFunction` (PostgreSQL Native, SQLite None: a `DropFunction` is refused with
+  `CapabilityNotSupportedException` before any statement of any pending migration runs, and `ORMLITE016` reports it at
+  build time) and the new `LibraryOwnedObjectException`, raised before any statement when a drop names an object row
+  history installs (`row_history_capture`, `row_history_u`, `row_history_d` on PostgreSQL; the pair
+  `orm_history_<table>_u` and `_d` of the stated table on SQLite). SQLite plans a trigger drop against the catalogue and
+  drops only a trigger that sits on the stated table, so it has no static text. `MigrationBuilder` is now `partial`.
 
 ### Changed
 

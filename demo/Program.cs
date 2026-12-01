@@ -49,6 +49,9 @@
 //                        for the duplicate key (none on SQLite, which reports the kind only).
 //   17k     PartialIndexDemo.cs  a unique index that covers only the rows matching typed conditions: a second live row
 //                        with a slug is refused, an archived one with it is accepted, and the revert drops the index.
+//   17n     StoredObjectsDemo.cs  a trigger (and on PostgreSQL its function) made by a Raw migration is dropped by name with
+//                        DropTrigger and DropFunction; an absent one is a no-op, SQLite refuses DropFunction by capability
+//                        and a name row history owns is refused.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i and the counts and
@@ -127,6 +130,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var mapping = await MappingChapter.RunAsync(db);
     var migrationLimits = await MigrationTimeoutDemo.RunAsync(db);
     var partialIndex = await PartialIndexDemo.RunAsync(db);
+    var storedObjects = await StoredObjectsDemo.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
     var reported = report.Print(top: 3);
@@ -146,6 +150,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && mapping
         && migrationLimits
         && partialIndex
+        && storedObjects
         && isolation
         && constraints
         && reported;
