@@ -328,7 +328,10 @@ public sealed record TablePrimaryKey(NodeList Columns) : Node
 /// <summary>
 /// ORML-282: change one column of an existing table. From and To come together (a type change states the current and
 /// the new type); Default sets the default, DropDefault drops it; Nullable true drops the not-null rule, false sets it,
-/// null leaves it. One node is one operation: the several changes of one call are one node.
+/// null leaves it. One node is one operation: the several changes of one call are one node, and a node is never a member
+/// of a <see cref="Script"/> (validation refuses it there). Like the other schema nodes it is a plain record that any
+/// <see cref="Node"/> can fill; <see cref="DdlCompiler"/> accepts a default only when it is a typed literal,
+/// <c>Defaults.Now</c> or <c>Defaults.EmptyDocument</c>, on every provider and in Render, so no text of the caller enters.
 /// </summary>
 public sealed record AlterColumn(
     string Table,
