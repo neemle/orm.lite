@@ -49,26 +49,6 @@ public sealed class ExclusiveScope : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        try
-        {
-            try
-            {
-                if (_exit is not null)
-                    await OrmMaintenance.CommandAsync(_connection, _exit, MaintenanceOperation.Exclusive, null,
-                        OrmMaintenance.Done, CancellationToken.None);
-            }
-            catch (Exception failure) when (failure is DbException or InvalidOperationException)
-            {
-            }
-            finally
-            {
-                await _connection.DisposeAsync();
-            }
-        }
-        finally
-        {
-            try { _gate.Lower(); }
-            finally { _slot.Dispose(); }
-        }
+        await OrmMaintenance.EndAsync(_connection, _exit, _gate, _slot, null);
     }
 }

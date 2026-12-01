@@ -30,6 +30,20 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
     // connection opens.
     internal bool ReadsOnly { get; init; }
 
+    // The data source of the exclusive scope's own connection, when the provider's factory supplied one (a PostgreSQL
+    // session whose end is the scope's end); null means the scope uses the Ops lane. Validated like a lane.
+    private readonly DbDataSource? _exclusive;
+
+    internal DbDataSource? ExclusiveSource
+    {
+        get => _exclusive;
+        init
+        {
+            if (value is not null) _provider.ValidateDataSource(nameof(ExclusiveSource), value);
+            _exclusive = value;
+        }
+    }
+
     public override string ConnectionString => _background.ConnectionString;
 
     private static DbDataSource Checked(ISqlProvider? provider, DbDataSource? source, string name)
@@ -54,16 +68,23 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
     private DatabaseGate? _gate;
 
     internal DatabaseGate Gate =>
-        LazyInitializer.EnsureInitialized(ref _gate, () => DatabaseGate.For(_provider.DatabaseKeyOf(_background)));
+        LazyInitializer.EnsureInitialized(ref _gate, () => DatabaseGate.For(RegistryKey()));
+
+    // The registry key: the provider's id and its key, joined so that no two (id, key) pairs can give one string (the id
+    // is length-prefixed). A provider whose key is null stays private to this data source.
+    private string? RegistryKey() =>
+        _provider.DatabaseKeyOf(_background) is { } key ? _provider.Id.Length + ":" + _provider.Id + ":" + key : null;
 
     // The one place a connection becomes a lease. A caller that takes part in the gate enters it BEFORE the connection
     // opens (so one that waits holds no pooled connection) and the lease frees its ticket in the exchange that releases
-    // it; a failed open frees it here. The still-current prior lease of the same connection gives up its ticket, since
-    // nothing will ever close it. The exclusive scope's own connection does not enter the gate (it is the one that
+    // it; a failed open frees it here. The still-current prior lease of the same connection gives up its ticket only when
+    // that connection is closed, since nothing will ever close it then; one that is still open stays as it is, with its
+    // ticket and its state handler, for its reader (the driver refuses the re-open, and the original reader must stay
+    // counted until it closes). The exclusive scope's own connection does not enter the gate (it is the one that
     // raises it).
     private async ValueTask OpenLeasedAsync(DbConnection inner, bool entersGate, CancellationToken ct)
     {
-        if (s_leases.TryGetValue(inner, out var prior))
+        if (s_leases.TryGetValue(inner, out var prior) && inner.State == ConnectionState.Closed)
         {
             inner.StateChange -= prior.OnStateChange;
             s_leases.Remove(inner);
@@ -106,16 +127,18 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
     }
 
     protected override ValueTask<DbConnection> OpenDbConnectionAsync(CancellationToken cancellationToken = default) =>
-        OpenLeasedConnectionAsync(true, cancellationToken);
+        OpenLeasedConnectionAsync(true, LaneSource(DbLane.Current), cancellationToken);
 
     // The exclusive scope's own connection: a lease like any other (so its commands are diagnosed), opened without
-    // entering the gate that its owner is about to raise.
+    // entering the gate that its owner is about to raise, from the exclusive data source when there is one (closing it
+    // ends the session) and otherwise from the lane of the caller.
     internal ValueTask<DbConnection> OpenExclusiveConnectionAsync(CancellationToken ct) =>
-        OpenLeasedConnectionAsync(false, ct);
+        OpenLeasedConnectionAsync(false, _exclusive ?? LaneSource(DbLane.Current), ct);
 
-    private async ValueTask<DbConnection> OpenLeasedConnectionAsync(bool entersGate, CancellationToken ct)
+    private async ValueTask<DbConnection> OpenLeasedConnectionAsync(
+        bool entersGate, DbDataSource source, CancellationToken ct)
     {
-        var connection = LaneSource(DbLane.Current).CreateConnection();
+        var connection = source.CreateConnection();
         try
         {
             return await LeaseAsync(connection, entersGate, ct);

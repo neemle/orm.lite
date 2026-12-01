@@ -20,6 +20,14 @@ public interface IProviderFactory
             ? null
             : throw new InvalidOperationException(
                 $"provider '{Id}' does not route reads to a replica; remove OrmLite:ReplicaConnectionString and OrmLiteOptions.ReplicaDataSource.");
+
+    /// <summary>
+    /// A data source whose connections end their session when they are closed (no pool keeps the session alive), used
+    /// only for the connection of an exclusive maintenance scope; <c>OrmLite.OpenAsync</c> disposes it with the context.
+    /// A provider whose scope holds session state that must not outlive the scope (a PostgreSQL session advisory lock)
+    /// returns one. The default is null: the scope then uses the Ops lane's data source.
+    /// </summary>
+    DbDataSource? CreateExclusiveDataSource(OrmLiteOptions options) => null;
 }
 
 public static class ProviderRegistry
