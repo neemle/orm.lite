@@ -89,7 +89,7 @@
     <ItemGroup>
       <_OrmLiteGeneratorAnalyzer Include="@(Analyzer)" Condition="'%(Analyzer.NuGetPackageId)' == 'Neemle.OrmLite'" />
       <_OrmLiteComposerPresent Include="@(Analyzer)" Condition="'%(Filename)' == 'Neemle.CSharpComposer'" />
-      <Analyzer Include="@(ReferencePath)" Condition="'@(_OrmLiteGeneratorAnalyzer)' != '' And '@(_OrmLiteComposerPresent)' == '' And '%(ReferencePath.NuGetPackageId)' == 'Neemle.CSharpComposer' And '%(ReferencePath.Filename)' == 'Neemle.CSharpComposer'" />
+      <Analyzer Include="@(ReferencePath)" Condition="'@(_OrmLiteGeneratorAnalyzer)' != '' And '%(ReferencePath.NuGetPackageId)' == 'Neemle.CSharpComposer' And '%(ReferencePath.Filename)' == 'Neemle.CSharpComposer'" />
     </ItemGroup>
   </Target>
 
