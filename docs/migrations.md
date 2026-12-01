@@ -249,6 +249,80 @@ table. A refresh on a `ForReads()` context is refused too. PostgreSQL has no
 drop and create it instead. The runnable case is the demo's
 [`materialized-views` case](../demo/README.md#materialized-views).
 
+## Table and column comments
+
+`SetTableComment(table, text)` and `SetColumnComment(table, column, text)` set or replace the comment the database keeps
+for a table or one of its columns; a `null` text removes it. The text is a value: the provider writes it as a string
+literal (a quote is doubled, a backslash is escaped), so a comment may hold quotes, backslashes, newlines, non-ASCII text,
+`$` signs or something shaped like a second statement and stays one comment. The members take no statement text. An empty
+text and a text holding a zero character (U+0000) are refused by name, at the call and for a node added by hand with
+`Add(Node)`: the server reads an empty comment as a removal, so it would delete what you meant to set, and it cannot keep
+a zero character; pass `null` to remove. A table or column name longer than the provider keeps (63 bytes on PostgreSQL) is
+refused too, because the server would cut it and address another object. Whitespace-only text is a text.
+
+```csharp
+public sealed class DocsComments : Migration
+{
+    public override void Up(MigrationBuilder b) => b
+        .CreateTable("docs", t => t.Column("id", ColumnType.Int64, nullable: false, primaryKey: true).Column("title", ColumnType.Text))
+        .SetTableComment("docs", "one row per published document", PriorComment.Absent)
+        .SetColumnComment("docs", "title", "the title as published", PriorComment.Absent);
+}
+```
+
+Read a comment back with the schema catalog: `TableCommentAsync(table)` and `ColumnCommentAsync(table, column)` return the
+stored text, or `null` when the object has no comment or does not exist (`TableExistsAsync` and `ColumnsAsync` tell those
+apart). Obtain the catalog with `provider.CreateCatalog(connection)`. The table read answers for tables only (a view's
+own comment is the library's marker, which `ViewAsync` reads). Comments are not part of the schema diff.
+
+**Reversibility.** A comment op has no inverse unless you say what the comment was: without it the op is classified
+`Unknown`, a migration that holds it has no derived `Down`, and `MigrationOps.Audit` reports a migration declared
+`Reversible` without a `Down` of its own. The overloads that take a `PriorComment` make the op reversible: pass
+`PriorComment.Absent` when the object is known to have no comment (a table or column the same `Up` creates; the derived
+`Down` removes the comment first and then drops the table), or `PriorComment.Was("old text")` when you know the text being
+replaced or removed. The inverse swaps the new text and the prior one, so a derived `Down` puts the prior state back.
+
+**PostgreSQL** stores the comment natively (`ObjectComment=Native`). Two things to know. The text is part of the statement
+the runner sends (PostgreSQL has no bind parameter for it), so it appears unredacted wherever a statement is recorded and
+in a server error that quotes it: a comment is no place for a secret. And the library keeps its own markers as comments:
+on a table with `[SoftDelete]` the `deleted_at` column's comment is the migration version that added it. Setting or
+removing that comment replaces the marker, after which the soft-delete migration's `Down` leaves the column and its rows
+in place instead of dropping the column; nothing is lost, and the column stays until you drop it yourself. The library
+does not guard against this: the marker has no shape that tells it from your text. A table comment on a view is refused by
+the server (the unit rolls back); views are not addressed by these members.
+
+**SQLite** stores no comment (`ObjectComment=None`), so a comment op is refused with `CapabilityNotSupportedException`
+naming the provider, the node and the capability. The refusal comes before any statement of the run: `ApplyAsync` refuses
+before any I/O, and a versioned `MigrateAsync` or `RunAsync` validates every pending migration after it has created the
+`schema_migrations` history table and before the first migration statement, so a comment in the second pending migration
+stops the first from being applied too. A migration that must run on both providers builds its operations from the
+provider it will run on (`db.Provider`) and guards the call:
+
+```csharp
+static IReadOnlyList<Node> Docs(ISqlProvider provider)
+{
+    var b = new MigrationBuilder(provider)
+        .CreateTable("docs", t => t.Column("id", ColumnType.Int64, nullable: false, primaryKey: true));
+    if (provider.Capabilities.Of(Capability.ObjectComment) != Support.None)
+        b.SetTableComment("docs", "one row per published document", PriorComment.Absent);
+    return b.Nodes;
+}
+
+await MigrationRunner.RunAsync(db.DataSource, db.Provider,
+    [MigrationContribution.Of("0100_docs", Reversibility.Reversible, Docs(db.Provider))]);
+```
+
+`ORMLITE016` holds the same line at build time: a project that lists SQLite in `OrmLiteProviders` (or references the SQLite
+package) fails to build at every `SetTableComment` and `SetColumnComment` call, with the member, the capability and the
+provider in the message, whatever runtime guard surrounds the call. A project that lists both providers therefore cannot
+call them: put the commenting migrations in a project that names only providers that store comments, or write
+`#pragma warning disable ORMLITE016` around a call that is guarded at run time. The SQLite catalog answers `null` to both
+reads, which is true: there is no comment.
+
+A third-party `ISchemaCatalog` written before comments existed does not implement the two reads; its default refuses with
+a `NotSupportedException` naming the catalog and the capability instead of answering `null` for a database full of
+comments, so a decorating catalog forwards both members.
+
 ## Development schema sync
 
 **Development only.** `DevelopmentSchemaSync` is a thin command over the schema diff above for a database you can throw
@@ -285,6 +359,9 @@ for, it is refused on any other provider, and it has no derived inverse (a migra
 with `ColumnType` and `Defaults`, never as text, and none of the builders' convenience methods takes statement text
 other than `Raw`. The node-level door is `Add(Node)`: it accepts a `RawSql` node, and a `RawSql` with no provider is
 text that no provider owns, so write one only on purpose.
+
+A comment on a table or a column is one operation of its own, `SetTableComment` or `SetColumnComment`, with an inverse when
+you supply the prior text ([Table and column comments](#table-and-column-comments)).
 
 ### Partial indexes
 
