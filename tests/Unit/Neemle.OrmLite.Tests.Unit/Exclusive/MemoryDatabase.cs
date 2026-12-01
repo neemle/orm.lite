@@ -1,5 +1,4 @@
 using System.Data.Common;
-using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.Exclusive;
@@ -9,11 +8,13 @@ namespace Neemle.OrmLite.Tests.Unit.Exclusive;
 // outlives the leases. The writer pass is a property of the real SQLite provider, so these tests need no server.
 internal sealed class MemoryDatabase : IAsyncDisposable
 {
-    private readonly SqliteConnection _keeper;
+    private readonly DbDataSource _plain;
+    private readonly DbConnection _keeper;
 
-    private MemoryDatabase(OrmContext context, SqliteConnection keeper, string name)
+    private MemoryDatabase(OrmContext context, DbDataSource plain, DbConnection keeper, string name)
     {
         Context = context;
+        _plain = plain;
         _keeper = keeper;
         Name = name;
     }
@@ -33,11 +34,18 @@ internal sealed class MemoryDatabase : IAsyncDisposable
         SqliteProviderFactory.Register();
         name ??= "writer-pass-" + Guid.NewGuid().ToString("N");
         var connectionString = "Data Source=" + name + ";Mode=Memory;Cache=Shared";
-        var keeper = new SqliteConnection(connectionString);
+        var plain = PlainSource(name);
+        var keeper = plain.CreateConnection();
         await keeper.OpenAsync();
         var context = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", ConnectionString = connectionString });
-        return new MemoryDatabase(context, keeper, name);
+        return new MemoryDatabase(context, plain, keeper, name);
     }
+
+    // A data source over the same database that is not the library's gated one: no gate and no pass (the unit tier names no
+    // driver type, so it comes from the provider's factory).
+    internal static DbDataSource PlainSource(string name) => SqliteProviderFactory.Instance.CreateDataSource(
+        new OrmLiteOptions { Provider = "sqlite", ConnectionString = "Data Source=" + name + ";Mode=Memory;Cache=Shared" },
+        DbLaneKind.Ops);
 
     internal async Task ExecAsync(string sql)
     {
@@ -79,5 +87,6 @@ internal sealed class MemoryDatabase : IAsyncDisposable
     {
         await Context.DisposeAsync();
         await _keeper.DisposeAsync();
+        await _plain.DisposeAsync();
     }
 }

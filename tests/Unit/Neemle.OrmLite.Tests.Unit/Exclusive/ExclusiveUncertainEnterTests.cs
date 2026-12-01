@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Neemle.OrmLite.Postgres;
 
 namespace Neemle.OrmLite.Tests.Unit.Exclusive;
@@ -209,6 +210,10 @@ public sealed class ExclusiveUncertainEnterTests
         Assert.Null(sqlite.CreateExclusiveDataSource(new OrmLiteOptions()));
     }
 
+    private static string? Setting(string connectionString, string key) =>
+        new DbConnectionStringBuilder { ConnectionString = connectionString }.TryGetValue(key, out var value)
+            ? Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) : null;
+
     [Fact(DisplayName = "the PostgreSQL factory's exclusive data source is the lane's connection string with Pooling off and the " +
         "pool options left out (the lane stays pooled); nothing connects")]
     public async Task Postgres_exclusive_source_is_unpooled()
@@ -221,41 +226,37 @@ public sealed class ExclusiveUncertainEnterTests
         await using var source = PostgresProviderFactory.Instance.CreateExclusiveDataSource(options)!;
         await using var lane = PostgresProviderFactory.Instance.CreateDataSource(options, DbLaneKind.Ops);
 
-        var builder = new Npgsql.NpgsqlConnectionStringBuilder(source.ConnectionString);
-        Assert.False(builder.Pooling);
-        Assert.Equal("db.invalid", builder.Host);
-        Assert.Equal(5499, builder.Port);
-        Assert.True(new Npgsql.NpgsqlConnectionStringBuilder(lane.ConnectionString).Pooling);
+        Assert.Equal("False", Setting(source.ConnectionString, "Pooling"), ignoreCase: true);
+        Assert.Equal("db.invalid", Setting(source.ConnectionString, "Host"));
+        Assert.Equal("5499", Setting(source.ConnectionString, "Port"));
+        Assert.Equal("app", Setting(source.ConnectionString, "Database"));
+        Assert.False(string.Equals("False", Setting(lane.ConnectionString, "Pooling"), StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("7", Setting(lane.ConnectionString, "Maximum Pool Size"));
         Assert.NotSame(lane, source);
     }
 
-    [Fact(DisplayName = "the exclusive data source is validated like a lane: a connection string the provider refuses is refused")]
+    [Fact(DisplayName = "the exclusive data source is validated like a lane: one the provider refuses (No Reset On Close) refuses the context")]
     public async Task Exclusive_source_is_validated()
     {
-        var refused = new Npgsql.NpgsqlConnectionStringBuilder("Host=h;Database=d;Username=u") { NoResetOnClose = true };
-        var factory = new RefusedFactory(PostgresProvider.Instance, refused.ConnectionString);
+        var factory = new RefusedFactory();
         ProviderRegistry.Register(factory);
 
         var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            OrmLite.OpenAsync(new OrmLiteOptions { Provider = factory.Id, ConnectionString = "Host=h;Database=d;Username=u" }));
+            OrmLite.OpenAsync(new OrmLiteOptions { Provider = factory.Id }));
 
         Assert.Contains("ExclusiveSource", refusal.Message, StringComparison.Ordinal);
     }
 
-    // A PostgreSQL factory that supplies lanes the provider accepts and an exclusive source it refuses (No Reset On Close).
-    private sealed class RefusedFactory(ISqlProvider provider, string exclusiveConnectionString) : IProviderFactory
+    // A factory over PostgreSQL's provider whose lanes the provider accepts and whose exclusive source it refuses.
+    private sealed class RefusedFactory : IProviderFactory
     {
         public string Id { get; } = "unit-exclusive-refused-" + Guid.NewGuid().ToString("N");
 
-        public ISqlProvider CreateProvider(OrmLiteOptions options) => provider;
+        public ISqlProvider CreateProvider(OrmLiteOptions options) => PostgresProvider.Instance;
 
-        public System.Data.Common.DbDataSource CreateDataSource(OrmLiteOptions options, DbLaneKind lane) =>
-            Npgsql.NpgsqlDataSource.Create("Host=h;Database=d;Username=u");
+        public DbDataSource CreateDataSource(OrmLiteOptions options, DbLaneKind lane) => new DriverSource("Host=h;Database=d");
 
-        public Task InitializeAsync(OrmLiteOptions options, System.Data.Common.DbDataSource source, CancellationToken ct) =>
-            Task.CompletedTask;
-
-        public System.Data.Common.DbDataSource? CreateExclusiveDataSource(OrmLiteOptions options) =>
-            Npgsql.NpgsqlDataSource.Create(exclusiveConnectionString);
+        public DbDataSource? CreateExclusiveDataSource(OrmLiteOptions options) =>
+            new DriverSource("Host=h;Database=d;No Reset On Close=true");
     }
 }

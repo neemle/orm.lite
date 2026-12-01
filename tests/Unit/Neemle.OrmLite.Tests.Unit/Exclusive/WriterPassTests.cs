@@ -165,12 +165,7 @@ public sealed class WriterPassTests
         var opening = priv.DataSource.OpenConnectionAsync().AsTask();
         await Wait.StaysPending(opening);
 
-        var plain = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
-        {
-            DataSource = db.Name, Mode = Microsoft.Data.Sqlite.SqliteOpenMode.Memory,
-            Cache = Microsoft.Data.Sqlite.SqliteCacheMode.Shared,
-        }.ConnectionString;
-        await using (var source = Microsoft.Data.Sqlite.SqliteFactory.Instance.CreateDataSource(plain))
+        await using (var source = MemoryDatabase.PlainSource(db.Name))
         {
             var lease = await db.Provider.EnterWriteAsync(source).AsTask().Within();
             Assert.NotNull(lease);
