@@ -35,9 +35,14 @@ public sealed class DdlLoweringTests
         var lookup = Assert.IsType<PgQuery>(block.Statements[1]);
         Assert.Equal("current_action", lookup.Into);
         var guard = Assert.IsType<PgIf>(block.Statements[2]);
-        var replace = Assert.IsType<PgReplaceConstraint>(Assert.Single(guard.Then));
+        // The replacement keeps the update action the key has: one branch per action, the last one NO ACTION.
+        var branch = Assert.IsType<PgIf>(Assert.Single(guard.Then));
+        var replace = Assert.IsType<PgReplaceConstraint>(Assert.Single(branch.Then));
         Assert.Equal(ReferentialAction.Cascade, replace.Added.OnDelete);
-        Assert.Equal(ReferentialAction.NoAction, replace.Added.OnUpdate);
+        Assert.Equal(ReferentialAction.Cascade, replace.Added.OnUpdate);
+        for (var i = 0; i < 2; i++) branch = Assert.IsType<PgIf>(Assert.Single(branch.Otherwise));
+        var last = Assert.IsType<PgReplaceConstraint>(Assert.Single(branch.Otherwise));
+        Assert.Equal(ReferentialAction.NoAction, last.Added.OnUpdate);
         Assert.Empty(guard.Otherwise);
         var condition = Assert.IsType<PgAll>(guard.Condition);
         Assert.Equal(new IsNotNull(new PgName("current_action")), condition.Terms[0]);
@@ -51,7 +56,7 @@ public sealed class DdlLoweringTests
     {
         var text = Text(FkUp(action));
 
-        Assert.Contains(clause + "; END IF; END $fk$", text, StringComparison.Ordinal);
+        Assert.Contains(clause + "; END IF; END IF; END IF; END IF; END $fk$", text, StringComparison.Ordinal);
         Assert.Contains("current_action <> '" + code + "' THEN", text, StringComparison.Ordinal);
     }
 

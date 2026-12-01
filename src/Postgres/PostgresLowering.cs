@@ -52,18 +52,30 @@ internal static class PostgresLowering
 
     private static Node ConvertForeignKey(ConvertForeignKeyAction n)
     {
-        var lookup = new PgQuery(
-            L(new PgCast(Id("c.confdeltype"), "text")),
+        PgQuery Catalogue(string column, string? into) => new(
+            L(new PgCast(Id(column), "text")),
             new PgRelation("pg_constraint", "c"),
             new Where(L(Eq(Id("c.contype"), S("f")), Eq(Id("c.conname"), S(n.Constraint)), Eq(Id("c.conrelid"), Regclass(n.Table)))),
-            Into: "current_action");
-        var replace = new PgReplaceConstraint(
-            n.Table, n.Constraint,
-            new AddForeignKey(n.Constraint, n.Table, n.Columns, n.ReferencedTable, n.ReferencedColumns, n.Target, n.OnUpdate));
+            Into: into);
+        var lookup = Catalogue("c.confdeltype", "current_action");
         var differs = new PgAll(L(
             new IsNotNull(Id("current_action")),
             new Compare(CompareOp.NotEqual, Id("current_action"), S(ForeignKeyCode(n.Target)))));
-        return new PgBlock("fk", L(new PgDeclare("current_action", "text")), L(LockTimeout(), lookup, new PgIf(differs, L(replace), NodeList.Empty)));
+        return new PgBlock("fk", L(new PgDeclare("current_action", "text")), L(LockTimeout(), lookup, new PgIf(differs, L(KeepUpdateAction(n, Catalogue)), NodeList.Empty)));
+    }
+
+    // A conversion changes the delete action only: the replacement is written with the update action the key has now
+    // (the letter in pg_constraint.confupdtype), one branch per action.
+    private static Node KeepUpdateAction(ConvertForeignKeyAction n, Func<string, string?, PgQuery> catalogue)
+    {
+        PgReplaceConstraint Replace(ReferentialAction update) => new(
+            n.Table, n.Constraint,
+            new AddForeignKey(n.Constraint, n.Table, n.Columns, n.ReferencedTable, n.ReferencedColumns, n.Target, update));
+        Node chain = Replace(ReferentialAction.NoAction);
+        foreach (var update in new[] { ReferentialAction.Restrict, ReferentialAction.SetNull, ReferentialAction.Cascade })
+            chain = new PgIf(
+                Eq(new PgScalar(catalogue("c.confupdtype", null)), S(ForeignKeyCode(update))), L(Replace(update)), L(chain));
+        return chain;
     }
 
     private static Node MarkedView(CreateView n)
