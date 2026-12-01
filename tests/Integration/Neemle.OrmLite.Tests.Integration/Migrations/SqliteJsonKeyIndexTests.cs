@@ -45,7 +45,7 @@ public sealed class SqliteJsonKeyIndexTests
         Assert.Equal("sqlite", error.Provider);
         var scenario = new JsonKeyIndexScenario(source, provider, sqlite: true);
         Assert.NotNull(await Record.ExceptionAsync(() => scenario.ScalarAsync("SELECT count(*) FROM marker")));
-        Assert.Equal(0L, await scenario.ScalarAsync("SELECT count(*) FROM sqlite_master WHERE name = 'schema_migrations'"));
+        Assert.Equal(0L, await scenario.ScalarAsync("SELECT count(*) FROM schema_migrations WHERE version = '0001_inverted'"));
     }
 
     [Fact(DisplayName = "a reconcile of a JSON-key term whose key holds a quote and a dollar tag creates it, keeps it and replaces it when the key changes")]
