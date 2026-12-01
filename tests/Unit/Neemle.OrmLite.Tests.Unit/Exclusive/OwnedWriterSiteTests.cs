@@ -11,9 +11,22 @@ public sealed class OwnedWriterSiteTests
     public enum Site
     {
         RowInsert, RowUpdate, RowDelete, EntityInsert, QueryUpdate, QueryDelete, QueryUpsert, InsertMany, Maintenance,
+        TypedRows, TypedScalar, TypedNonQuery,
     }
 
     public static TheoryData<Site> Sites => new(Enum.GetValues<Site>());
+
+    // The three sites a typed statement reaches (RowsAsync, ScalarAsync and ExecuteAsync of a write-kind statement), which
+    // also take a token.
+    public static TheoryData<Site> TypedSites => [Site.TypedRows, Site.TypedScalar, Site.TypedNonQuery];
+
+    private static Task RunTyped(Site site, OrmContext db, CancellationToken ct) => site switch
+    {
+        Site.TypedRows => TypedWrites.Rows(db, ct),
+        Site.TypedScalar => TypedWrites.Scalar(db, ct),
+        Site.TypedNonQuery => TypedWrites.NonQuery(db, ct),
+        _ => throw new ArgumentOutOfRangeException(nameof(site), site, "not a typed site"),
+    };
 
     private static Task Run(Site site, OrmContext db)
     {
@@ -34,6 +47,7 @@ public sealed class OwnedWriterSiteTests
             Site.QueryUpsert => Q().UpsertAsync(written, [r => r.Id], OnConflict.DoNothing),
             Site.InsertMany => Q().InsertManyAsync([written]),
             Site.Maintenance => db.Maintenance.AnalyzeAsync(),
+            Site.TypedRows or Site.TypedScalar or Site.TypedNonQuery => RunTyped(site, db, CancellationToken.None),
             _ => throw new ArgumentOutOfRangeException(nameof(site), site, "unknown site"),
         };
     }
@@ -64,5 +78,38 @@ public sealed class OwnedWriterSiteTests
         var context = new OrmContext(plain, SqliteProvider.Instance);
 
         await Run(Site.RowInsert, context).Within();
+    }
+
+    [Theory(DisplayName = "a typed write on a data source that is not the library's gated one has no gate to wait for: it goes straight through")]
+    [MemberData(nameof(TypedSites))]
+    public async Task A_plain_data_source_skips_the_check_for_a_typed_write(Site site)
+    {
+        await using var db = await MemoryDatabase.OpenAsync();
+        await db.ExecAsync("CREATE TABLE unit_rows (id TEXT PRIMARY KEY, name TEXT NOT NULL)");
+        await using var plain = MemoryDatabase.PlainSource(db.Name);
+        var context = new OrmContext(plain, SqliteProvider.Instance);
+
+        await RunTyped(site, context, CancellationToken.None).Within();
+    }
+
+    [Theory(DisplayName = "a typed write whose token is cancelled while it waits at the raised gate throws OperationCanceledException, " +
+        "leaves no ticket and no writer gate, and the next acquisition is granted at once")]
+    [MemberData(nameof(TypedSites))]
+    public async Task A_cancelled_typed_write_leaves_nothing_behind(Site site)
+    {
+        await using var db = await MemoryDatabase.OpenAsync();
+        await db.ExecAsync("CREATE TABLE unit_rows (id TEXT PRIMARY KEY, name TEXT NOT NULL)");
+        var scope = await db.AcquireAsync().Within();
+        using var source = new CancellationTokenSource();
+
+        var write = MemoryDatabase.Flow(() => RunTyped(site, db.Context, source.Token));
+        await Wait.StaysPending(write);
+        await (await db.Provider.EnterWriteAsync(db.DataSource).AsTask().Within())!.DisposeAsync();
+        await source.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => write.Within());
+        await (await db.Provider.EnterWriteAsync(db.DataSource).AsTask().Within())!.DisposeAsync();
+        await scope.DisposeAsync();
+        await (await db.AcquireAsync(5).Within()).DisposeAsync();
     }
 }

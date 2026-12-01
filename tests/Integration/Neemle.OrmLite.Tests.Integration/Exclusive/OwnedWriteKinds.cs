@@ -4,11 +4,11 @@ using Neemle.OrmLite.Tests.Integration.Joins;
 namespace Neemle.OrmLite.Tests.Integration.Exclusive;
 
 // The ways the library writes on a connection of its own (it takes the SQLite writer gate first and leases afterwards),
-// one per owned writer site of the runtime, run against the three-author database of ExclusiveDatabase.
+// one per owned writer site of the runtime (the three typed-statement members included), run against the three-author database of ExclusiveDatabase.
 public enum OwnedWrite
 {
     RowInsert, RowUpdate, RowDelete, EntityInsert, EntityUpdate, EntityDelete, QueryUpdate, QueryDelete, QueryUpsert,
-    InsertMany, Maintenance,
+    InsertMany, Maintenance, TypedRows, TypedScalar, TypedNonQuery,
 }
 
 internal static class OwnedWrites
@@ -34,6 +34,9 @@ internal static class OwnedWrites
             OwnedWrite.QueryUpsert => JoinAuthorOrm.Query(db).UpsertAsync(written, [a => a.Id], OnConflict.DoNothing),
             OwnedWrite.InsertMany => JoinAuthorOrm.Query(db).InsertManyAsync([written]),
             OwnedWrite.Maintenance => db.Maintenance.AnalyzeAsync(),
+            OwnedWrite.TypedRows => TypedAuthorWrites.Rows(db),
+            OwnedWrite.TypedScalar => TypedAuthorWrites.Scalar(db),
+            OwnedWrite.TypedNonQuery => TypedAuthorWrites.NonQuery(db),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "unknown owned write"),
         };
     }
