@@ -59,6 +59,7 @@ internal static class EntityReader
             found.Excluded.ToImmutableArray(), s.IsStatic)
         {
             Full = FullNameOf(s), NameIssue = EntityNaming.NameIssueOf(s),
+            IsMaterialized = scan.View && NamedBoolOrDefault(s, "Neemle.OrmLite.ViewAttribute", "Materialized", false),
             ForeignKeyIntents = ForeignKeyReader.Read(s), Calculated = calculated,
             OneToOneIntents = OneToOneReader.Read(s), SaveSafety = GraphSave.SaveSafetyReader.Read(scan),
             OrphanSafety = Orphans.OrphanSafetyReader.Read(scan),

@@ -27,7 +27,8 @@ public sealed class CapabilityRosterTests
             Enum.GetValues<Capability>().Where(c => postgres.Of(c) != Support.None),
             c => Assert.Equal(Support.Native, postgres.Of(c)));
         Assert.Equal(
-            [Capability.SessionLock, Capability.IndexNullsOrdering, Capability.RowLockWait],
+            [Capability.SessionLock, Capability.IndexNullsOrdering, Capability.RowLockWait,
+                Capability.MaterializedView],
             Enum.GetValues<Capability>().Where(c => sqlite.Of(c) == Support.None));
         Assert.Equal(
             [Capability.AlterConstraint, Capability.ObjectMarker, Capability.RowHistoryTriggers, Capability.ArrayParameter, Capability.RowLock, Capability.KeyPreservingRowLock, Capability.JsonDocument, Capability.IntervalArithmetic, Capability.NamedLock, Capability.CatalogGuard, Capability.ExactDecimal, Capability.MigrationTimeouts],

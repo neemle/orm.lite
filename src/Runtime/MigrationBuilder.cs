@@ -137,9 +137,11 @@ namespace Neemle.OrmLite;
 
         public Query<T> From<T>() => ViewDefinitions.Source<T>(_provider);
 
-        public MigrationBuilder CreateView(ViewDefinition view) => Add(new CreateView(view.View, view.Query));
+        public MigrationBuilder CreateView(ViewDefinition view) =>
+            Add(new CreateView(view.View, view.Query) { Materialized = view.Materialized });
 
-        public MigrationBuilder ReplaceView(ViewDefinition view) => Add(new CreateView(view.View, view.Query, true));
+        public MigrationBuilder ReplaceView(ViewDefinition view) =>
+            Add(new CreateView(view.View, view.Query, true) { Materialized = view.Materialized });
 
         public MigrationBuilder DropView(string name) => Add(new DropView(name));
 
@@ -151,7 +153,8 @@ namespace Neemle.OrmLite;
 
         public MigrationBuilder DropViews(params ViewDefinition[] views)
         {
-            foreach (var view in ViewDefinitions.InDependencyOrder(views).Reverse()) DropView(view.View);
+            foreach (var view in ViewDefinitions.InDependencyOrder(views).Reverse())
+                Add(new DropView(view.View) { Materialized = view.Materialized });
             return this;
         }
     }

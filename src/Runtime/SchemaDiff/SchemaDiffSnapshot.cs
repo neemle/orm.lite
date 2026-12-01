@@ -45,7 +45,7 @@ internal sealed class SchemaDiffSnapshot
         var desired = Array.AsReadOnly(entities.Select(e => new SchemaDesiredTable(e.Table,
             Array.AsReadOnly(e.Columns.Select(c => c with { }).ToArray()), e.IsView,
             e.Indexes.Count > 0 || e.Soft is not null || e.ManyToMany.Count > 0, e.KeyGenerated,
-            target.Scope.Namespace)).ToArray());
+            target.Scope.Namespace, e.ForeignKeys.Count > 0 || e.LinkForeignKeys.Count > 0)).ToArray());
         return new SchemaDiffSnapshot(target, tables, baseline, desired);
     }
     private static void RefuseLibraryOwnership(IReadOnlyList<string> tables)

@@ -80,6 +80,8 @@ public sealed class EntityDescriptor
 
     public bool IsView { get; private set; }
 
+    public bool IsMaterializedView { get; private set; }
+
     public IReadOnlyList<ColumnDescriptor> Columns => _columns;
 
     public IReadOnlyList<IndexDescriptor> Indexes => _indexes;
@@ -149,6 +151,12 @@ public sealed class EntityDescriptor
     {
         IsView = true;
         return this;
+    }
+
+    public EntityDescriptor MaterializedView()
+    {
+        IsMaterializedView = true;
+        return View();
     }
 
     public EntityDescriptor Property(string property, string column, ColumnType type, bool nullable, bool key, int precision = 0, int scale = 0)

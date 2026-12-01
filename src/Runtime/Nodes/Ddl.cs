@@ -150,7 +150,11 @@ public sealed record DropIndex(string Index, bool IfExists = true) : Leaf
 
 public sealed record CreateView(string View, Select Query, bool Replace = false) : Node
 {
-    public override IReadOnlyList<Capability> Requires() => [Capability.ObjectMarker];
+    // A materialized view stores its rows; they change only when a RefreshMaterializedView runs.
+    public bool Materialized { get; init; }
+
+    public override IReadOnlyList<Capability> Requires() =>
+        Materialized ? [Capability.ObjectMarker, Capability.MaterializedView] : [Capability.ObjectMarker];
 
     public override IReadOnlyList<Node> Children() => [Query];
 
@@ -159,6 +163,11 @@ public sealed record CreateView(string View, Select Query, bool Replace = false)
 
 public sealed record DropView(string View, bool IfExists = true) : Leaf
 {
+    public bool Materialized { get; init; }
+
+    public override IReadOnlyList<Capability> Requires() =>
+        Materialized ? [Capability.MaterializedView] : [];
+
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 

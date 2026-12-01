@@ -319,7 +319,8 @@ the query result, the delete, the trash count, the restore and the history entri
 and when the temporary database folder is gone again.
 
 The tracker chapters (8 to 16) and the migration history behind them are in `Tracker/`: `Migrations.cs` holds the
-versions and `Chapters.cs` the chapters. The library does not do materialized views or a type change yet.
+versions and `Chapters.cs` the chapters. Materialized views have their own case,
+[`materialized-views`](#materialized-views); the library does not do a type change yet.
 `WelcomeNote` inserts its row as an object with `InsertData<T>(NoteOrm.Descriptor, NoteOrm.Values, note)`; the tracker
 seed does the same.
 
@@ -555,6 +556,39 @@ ORMLITE_GRAPH_POSTGRES='Host=localhost;Port=55432;Username=postgres;Database=pos
 For .NET 11 use its SDK, `-p:DemoTfm=net11.0` and a separate `artifacts/orphans-native-net11` output directory.
 The same chapter, models and assertions have passed all eight Linux-arm64 combinations of JIT/NativeAOT,
 PostgreSQL/SQLite and .NET 10/11. Every run required the public assertions and scratch cleanup to succeed.
+
+## Materialized views
+
+The `materialized-views` case runs the same code on both providers. [Program.cs](Program.cs) selects
+[MaterializedViewDemo](MaterializedViews/MaterializedViewDemo.cs); the model is
+the [Score table](MaterializedViews/MaterializedViewModel.cs) and the
+[TopScore materialized view](MaterializedViews/TopScore.cs). On PostgreSQL it creates the materialized view in a migration,
+reads `ada`, adds a score for `cy`, still reads `ada` (the stored rows are stale until refreshed), calls
+`RefreshMaterializedViewAsync<TopScore>()` and reads `ada,cy`. On SQLite, which has no materialized views, creating
+and refreshing are refused with `CapabilityNotSupportedException` (capability `MaterializedView`) and the case checks
+that no view was created. It uses the [scratch helper](Graph/GraphDemoDatabase.cs) and `ORMLITE_GRAPH_POSTGRES`, as
+the joins case below, and prints `materialized-views ok; scratch removed` on success.
+
+```sh
+dotnet run --project demo/OrmLiteDemo.csproj -c Release -- materialized-views sqlite
+dotnet run --project demo/OrmLiteDemo.csproj -c Release -- materialized-views postgres
+```
+
+## Development schema sync
+
+The `schema-sync preview|apply` case shows `DevelopmentSchemaSync`, a **development-only** command. [Program.cs](Program.cs)
+selects [SchemaSyncDemo](SchemaSync/SchemaSyncDemo.cs); [SchemaSyncModel.cs](SchemaSync/SchemaSyncModel.cs) holds the
+current model (the generated descriptors of `SyncItem`, which gained a nullable `Note`, and the new `SyncTag`) and the
+older model the scratch database is deployed from, with one row. `preview` prints the two additive changes and checks
+that nothing changed. `apply` applies them, reads the old row back (`title=kept note=null`), shows that a second apply
+is `NoOp`, and that a model dropping `title` is refused with `DevelopmentSchemaSyncException` listing the change while
+the row stays. See [Development schema sync](../docs/migrations.md#development-schema-sync) for what is applied and
+what is refused.
+
+```sh
+dotnet run --project demo/OrmLiteDemo.csproj -c Release -- schema-sync preview sqlite
+dotnet run --project demo/OrmLiteDemo.csproj -c Release -- schema-sync apply postgres
+```
 
 ## Typed joined reads
 

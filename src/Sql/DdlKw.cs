@@ -31,6 +31,8 @@ public enum DdlKw
     View,
     Replace,
     Collate,
+    Materialized,
+    Refresh,
 }
 
 public static class DdlKwWriter

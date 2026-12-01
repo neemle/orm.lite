@@ -22,3 +22,6 @@ Neemle.OrmLite.Tests.Unit.WriteModel.OverrideRound2AttackTests.R2_3_Embedded_lea
 # line together with its test's Skip when its item lands; the test must then pass.
 Neemle.OrmLite.Tests.Unit.Runtime.ConstraintReadAllocationTests.Read_scalar_does_not_allocate_translation_closures	HELD for ORML-349
 Neemle.OrmLite.Tests.Unit.Runtime.ConstraintBindingLifetimeTests.Disposed_unit_releases_provider_while_connection_is_retained	HELD for ORML-350
+# DevelopmentSyncPartialBaselineTests.cs: a §803 reviewer test HELD per §803.8 (ORML-118 FULL r1). A retry after an interrupted baseline
+# returns NoOp and leaves the index and reconcile receipts unrecorded; ORML-355 owes the resume. Remove this line with the test's Skip when it lands.
+Neemle.OrmLite.Tests.Unit.DevelopmentSyncPartialBaselineTests.A_successful_retry_finishes_interrupted_baseline_history	HELD for ORML-355

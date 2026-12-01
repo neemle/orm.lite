@@ -21,7 +21,7 @@ internal static class DescriptorEmitter
     internal static CsExpression Describe(Entity e, string full, HashSet<string> allTables)
     {
         var d = Syn.Static("EntityDescriptor", "Of").Of(Syn.Str(full), Cs.Id("Table"), Syn.Flag(e.Managed));
-        if (e.IsView) d = d.Dot("View").Of();
+        if (e.IsView) d = d.Dot(e.IsMaterialized ? "MaterializedView" : "View").Of();
         d = WriteModel.Describe(SingleTableEmitter.Discriminator(Columns(d, e), e), e);
         d = Indexes(d, e);
         d = Links(d, e, allTables);

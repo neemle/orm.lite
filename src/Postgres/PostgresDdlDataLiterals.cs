@@ -2,6 +2,8 @@ namespace Neemle.OrmLite.Postgres;
 
 internal static class PostgresDdlDataLiterals
 {
+    internal const string MaterializedViewKind = "MATERIALIZED VIEW";
+
     internal const string RowHistoryTableName = "row_history";
 
     internal const string RowHistoryFunctionName = "row_history_capture";

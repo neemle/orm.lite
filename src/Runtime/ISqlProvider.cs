@@ -68,4 +68,10 @@ public interface ISqlProvider
 
     ValueTask<IAsyncDisposable?> EnterWriteAsync(DbDataSource source, CancellationToken ct = default) =>
         ValueTask.FromResult<IAsyncDisposable?>(null);
+
+    // The statement that recomputes the stored rows of a materialized view. A provider without materialized views keeps
+    // this default and refuses by name, before any connection is opened.
+    Statement RefreshMaterializedView(string view) =>
+        throw new CapabilityNotSupportedException(Id, nameof(RefreshMaterializedView),
+            Capability.MaterializedView, view);
 }

@@ -67,6 +67,8 @@ if (args.FirstOrDefault() == "pool") return await PoolDemo.RunAsync(args.Skip(1)
 if (args.FirstOrDefault() == "url") return await UrlDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "maintenance") return await MaintenanceDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "connections") return await ConnectionDemo.RunAsync(args.Skip(1).ToArray());
+if (args.FirstOrDefault() == "materialized-views") return await MaterializedViewDemo.RunAsync(args.Skip(1).ToArray());
+if (args.FirstOrDefault() == "schema-sync") return await SchemaSyncDemo.RunAsync(args.Skip(1).ToArray());
 
 // The settings: provider and credentials come from appsettings.json (next to the program) and OrmLite__* environment
 // variables, never from code.

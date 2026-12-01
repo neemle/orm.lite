@@ -33,6 +33,7 @@ public enum Capability
     IntegrityCheck,
     TransactionIsolation,
     MigrationTimeouts,
+    MaterializedView,
 }
 
 public enum Support

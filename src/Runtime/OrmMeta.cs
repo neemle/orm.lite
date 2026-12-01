@@ -133,7 +133,12 @@ namespace Neemle.OrmLite;
 
     public static class OrmMeta
     {
-        private static readonly ConcurrentDictionary<Type, (string Table, Func<string, string> Col, ImmutableArray<string> Columns)> Map = new();
+        // One immutable registration per type, published by a single assignment, so a reader never sees the table of one
+        // registration with the view kind or the read descriptor of another.
+        private sealed record Registered(string Table, Func<string, string> Col, ImmutableArray<string> Columns,
+            EntityDescriptor? Descriptor, bool View, bool Materialized);
+
+        private static readonly ConcurrentDictionary<Type, Registered> Map = new();
 
         private static readonly ConcurrentDictionary<string, ImmutableArray<string>> ByTable = new();
 
@@ -141,44 +146,61 @@ namespace Neemle.OrmLite;
 
         private static readonly ConcurrentDictionary<Type, ISoftEntry> SoftTyped = new();
 
-        private static readonly ConcurrentDictionary<Type, bool> Views = new();
+        private static readonly object Publishing = new();
 
-        private static readonly ConcurrentDictionary<Type, EntityDescriptor> ReadDescriptors = new();
-
-        public static void Register<T>(string table, Func<string, string> col, ReadOnlySpan<string> columns, SoftDeleteMeta? softDelete = null) where T : class
-        {
-            ReadDescriptors.TryRemove(typeof(T), out _);
-            var owned = ImmutableArray.Create(columns);
-            if (softDelete is null)
-            {
-                SoftDeletes.TryRemove(typeof(T), out _);
-                SoftTyped.TryRemove(typeof(T), out _);
-            }
-            else
-            {
-                SoftDeletes[typeof(T)] = softDelete;
-                SoftTyped[typeof(T)] = new SoftEntry<T>(table, col, softDelete);
-            }
-            Map[typeof(T)] = (table, col, owned);
-            ByTable[table] = owned;
-        }
+        public static void Register<T>(string table, Func<string, string> col, ReadOnlySpan<string> columns, SoftDeleteMeta? softDelete = null) where T : class =>
+            Publish<T>(table, col, columns, softDelete, null);
 
         public static void Register<T>(EntityDescriptor descriptor) where T : class
         {
             ArgumentNullException.ThrowIfNull(descriptor);
-            Register<T>(descriptor.Table, descriptor.ColumnOf, descriptor.ColumnNames.ToArray(), descriptor.ToSoftMeta());
-            ReadDescriptors[typeof(T)] = descriptor;
-            if (descriptor.IsView) Views[typeof(T)] = true;
-            else Views.TryRemove(typeof(T), out _);
+            Publish<T>(descriptor.Table, descriptor.ColumnOf, descriptor.ColumnNames.ToArray(), descriptor.ToSoftMeta(),
+                descriptor);
+        }
+
+        // Everything that can throw is built before anything is published, so a failed registration leaves the previous
+        // one whole (its view write guard included).
+        private static void Publish<T>(string table, Func<string, string> col, ReadOnlySpan<string> columns,
+            SoftDeleteMeta? softDelete, EntityDescriptor? descriptor) where T : class
+        {
+            var owned = ImmutableArray.Create(columns);
+            var soft = softDelete is null ? null : new SoftEntry<T>(table, col, softDelete);
+            var registered = new Registered(table, col, owned, descriptor, descriptor?.IsView == true,
+                descriptor?.IsMaterializedView == true);
+            lock (Publishing)
+            {
+                if (soft is null)
+                {
+                    SoftDeletes.TryRemove(typeof(T), out _);
+                    SoftTyped.TryRemove(typeof(T), out _);
+                }
+                else
+                {
+                    SoftDeletes[typeof(T)] = softDelete!;
+                    SoftTyped[typeof(T)] = soft;
+                }
+                Map[typeof(T)] = registered;
+                ByTable[table] = owned;
+            }
         }
 
         public static (string Table, Func<string, string> Col, ImmutableArray<string> Columns) Get(Type t) =>
-            Map.TryGetValue(t, out var m) ? m : throw new InvalidOperationException("No ORM metadata registered for " + t.FullName);
+            Map.TryGetValue(t, out var m) ? (m.Table, m.Col, m.Columns)
+                : throw new InvalidOperationException("No ORM metadata registered for " + t.FullName);
 
         internal static EntityDescriptor? ReadDescriptor(Type type) =>
-            ReadDescriptors.TryGetValue(type, out var descriptor) ? descriptor : null;
+            Map.TryGetValue(type, out var registered) ? registered.Descriptor : null;
 
-        public static bool IsView(Type t) => Views.ContainsKey(t);
+        public static bool IsView(Type t) => Map.TryGetValue(t, out var registered) && registered.View;
+
+        internal static bool IsMaterializedView(Type t) =>
+            Map.TryGetValue(t, out var registered) && registered.Materialized;
+
+        // The table and the materialized kind of ONE registration, from one Map read: two lookups could pair the table of one
+        // registration with the kind of another when the type is registered again in between.
+        internal static (string Table, bool Materialized) ViewEntry(Type t) =>
+            Map.TryGetValue(t, out var registered) ? (registered.Table, registered.Materialized)
+                : throw new InvalidOperationException("No ORM metadata registered for " + t.FullName);
 
         public static bool TryGetSoftDelete(Type t, [MaybeNullWhen(false)] out SoftDeleteMeta softDelete) =>
             SoftDeletes.TryGetValue(t, out softDelete);

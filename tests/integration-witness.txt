@@ -95,3 +95,8 @@ Neemle.OrmLite.Tests.Integration.WriteModel.ConstraintConsumerAttackTests	ORML-2
 # HELD (§803.8, ORML-348): every case of the class below is skipped and allow-listed in tests/integration-allowlist.txt,
 # so it has no Passed result to witness. Restore the entry, without the leading "# ", together with the removal of the Skip.
 # Neemle.OrmLite.Tests.Integration.WriteModel.ConstraintClassifierReuseTests	ORML-292 FULL round 2: history revert reads the failure with the provider of the current use
+Neemle.OrmLite.Tests.Integration.MaterializedViewTests	PostgreSQL materialized view lifecycle and the SQLite refusal on real databases (ORML-126)
+Neemle.OrmLite.Tests.Integration.DevelopmentSchemaSyncTests	development schema sync on real SQLite and PostgreSQL (ORML-118)
+Neemle.OrmLite.Tests.Integration.MaterializedCatalogDiscoveryTests	the PostgreSQL catalog finds a created materialized view and its marker (ORML-126)
+Neemle.OrmLite.Tests.Integration.DevelopmentSyncForeignKeyRefusalTests	a nullable column with a foreign key on an existing table is refused on SQLite and PostgreSQL (ORML-118)
+Neemle.OrmLite.Tests.Integration.DevelopmentSyncForeignKeyEqualityAttackTests	a database that matches a model with a foreign key is NoOp on SQLite and PostgreSQL (ORML-118)

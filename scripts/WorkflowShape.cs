@@ -579,6 +579,9 @@ List<Case> StepCases() => Cases("""
     variable on the demo job~ins@demo~  demo-postgres:~    env:\n      ORMLITE_TEST_POSTGRES: Host=a~belongs on the env
     variable on the Unit tier step~ins~--require-postgres w~      - name: Unit\n        env:\n          ORMLITE_TEST_POSTGRES: Host=a\n        run: dotnet test tests/Unit/U.csproj~belongs on the env
     variable on a step that runs no test~ins~--require-postgres w~        env:\n          ORMLITE_TEST_POSTGRES: Host=a~belongs on the env
+    """ + "\n" +
+    "variable on the compose step that runs no test~ins~-f tests/compose.yaml up -d --wait~" +
+    @"        env:\n          ORMLITE_TEST_POSTGRES: Host=a~belongs on the env" + "\n" + """
     no logger~sub~ --logger "trx;LogFileName=tests.trx"~~lacks `trx;LogFileName=tests.trx`
     another log file name~sub~LogFileName=tests.trx~LogFileName=other.trx~lacks `trx;LogFileName=tests.trx`
     no blame-crash~sub~ --blame-crash~~lacks `--blame-crash`
