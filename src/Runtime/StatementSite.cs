@@ -7,7 +7,7 @@ namespace Neemle.OrmLite;
 // connection and transaction). One shape for both, so TypedStatements is written once.
 internal readonly record struct StatementSite(
     ISqlProvider Provider,
-    DbDataSource DataSource,
+    DbDataSource? DataSource,
     DbConnection? Connection,
     DbTransaction? Transaction,
     bool ReadsOnly)

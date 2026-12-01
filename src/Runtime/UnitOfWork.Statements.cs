@@ -17,7 +17,7 @@ public sealed partial class UnitOfWork
         if (_committed)
             throw new InvalidOperationException(
                 "this unit of work has already been committed; run the statement on a new unit or on the context.");
-        return new StatementSite(_provider, _dataSource, connection, _transaction, false);
+        return new StatementSite(_provider, null, connection, _transaction, false);
     }
 
     /// <summary>

@@ -16,16 +16,18 @@ public sealed partial class OrmContext
     /// Runs a typed statement that writes (an insert, an update, a delete, or a data insert or delete of the migration
     /// builder) and returns the number of rows it affected. The statement runs as written on this context's own
     /// connection under the current <see cref="DbLane"/>; the diagnostics, parameter redaction, constraint translation
-    /// and cancellation are those of every statement the library runs. A statement that is not a data statement, one that
-    /// carries text, and a write on a context from <see cref="ForReads"/> are refused with no connection opened, and a
-    /// capability the provider lacks raises <see cref="CapabilityNotSupportedException"/> before the command is made.
+    /// and cancellation are those of every statement the library runs. A statement that is not a data statement, a tree
+    /// with a node that is not a data node of the library (a node of another assembly, a schema or session-lock node,
+    /// text) or a name that is not plain, and a write on a context from <see cref="ForReads"/> are refused with no
+    /// connection opened, and a capability the provider lacks raises <see cref="CapabilityNotSupportedException"/> before
+    /// the command is made.
     /// </summary>
     public Task<int> ExecuteAsync(Node statement, CancellationToken ct = default) =>
         TypedStatements.ExecuteAsync(Site(), statement, ct);
 
     /// <summary>
     /// Runs a statement the library compiled for this provider and that writes. A <see cref="Statement"/> built by hand,
-    /// edited with <c>with</c>, compiled from a node that carries text or compiled for another provider is refused.
+    /// edited with <c>with</c>, compiled from a tree that is refused as above or compiled for another provider is refused.
     /// </summary>
     public Task<int> ExecuteAsync(Statement statement, CancellationToken ct = default) =>
         TypedStatements.ExecuteAsync(Site(), statement, ct);

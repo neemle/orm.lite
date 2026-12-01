@@ -229,14 +229,39 @@ statement; schema changes belong in a migration`): a schema change goes through 
 timeouts and the history. A `Statement` runs only when the library compiled it for the provider of the context or unit:
 the statements of `StatementCompiler.Compile` and of every `Query<T>.Compile...` call (`CompileDelete`, `CompileUpdate`,
 `CompilePurge`, `CompileSelect` and the others) are runnable, and a `Statement` built from text, edited with `with`,
-compiled from verbatim text, compiled as a different kind than its root, or compiled for the other provider is not.
-Text never enters through these members: a `RawSql` or `BareLit` node anywhere in the tree is refused, and so is a bare
-name (an alias, or a table or column written unquoted) that is not a plain name of letters, digits and underscores.
+compiled from verbatim text, compiled as a different kind than its root, compiled for the other provider, or compiled
+from a tree that the rules below refuse is not.
+
+Text never enters through these members, and the rule is made of three parts that are read over the whole tree, not only
+its root:
+
+- **Only library nodes.** A node that is defined outside the Runtime assembly is refused where it stands
+  (`... is defined outside the OrmLite runtime; a typed statement runs library nodes only`), whatever its `Children()`
+  says: a node of your own, and a node of a provider (`PgName`, `PgDataLiteral`, `PgCast`, `PgCall`, `PgRelation`,
+  `SqliteStored`, `SqlitePragma` and the others) write text as it is, so a typed statement does not run them. The
+  provider's own nodes are not runnable through these members; a reviewed marker for them would be a separate change.
+- **Only data nodes.** A node of the Runtime runs only when it is classified as a data node: the expression, query and
+  write nodes, the nodes of a provider-realised form and `InsertData`, `DeleteData`, `DataRow`, `NamedParam`. Every other
+  node, wherever it stands in the tree, is refused by name (`SessionLock is not a data node`): the schema nodes
+  (`CreateTable`, `DropTable` and the rest), `Script`, `SessionLock`, the reconcile, history and maintenance nodes, and
+  the nodes written as they stand (`RawSql` and `BareLit`, refused as `... is written as it stands, and a typed statement
+  carries no text`). `Group(SessionLock(...))` inside a `Where` is refused like a `SessionLock` at the root. A node added
+  later is refused until it is classified.
+- **Plain names.** A name the serializer writes without quoting must be a plain name of letters, digits and underscores
+  that does not start with a digit: an alias reference, a table alias, a bare table or column name, `Param.Alias` and
+  `NamedParam.Parameter`. A name written through a quote (a column, a table, an `Aliased` alias, a collation, a string
+  literal) is escaped by the serializer and may hold anything.
+
+**What the stamp vouches for.** `StatementCompiler.Compile` stamps a `Statement` as runnable when the tree it compiled
+passes the rules above for the kind it was asked for, and the stamp holds the Id of the provider. The stamp vouches for
+the tree and the provider Id; it does not vouch for the provider implementation. Anyone who implements `ISqlProvider`
+and reports an Id runs code of their own, as every caller of a provider does, and a `Statement` compiled by a second
+implementation that reports the same Id runs on a context of that Id.
 
 **Order of the refusals.** All of them are thrown by the call, before a connection or a command exists, as an
 `ArgumentException` (`ParamName` is `statement`) that names the node or the cause, and `ArgumentNullException` for a null.
 In order: a null argument; a disposed unit (`ObjectDisposedException`) and a committed unit (`InvalidOperationException`);
-the root; the text; a write on a context from `ForReads()` (`InvalidOperationException`); and, for a `Node` only, the
+the root; the tree (a foreign node, a node that is not a data node, a name that is not plain, text); a write on a context from `ForReads()` (`InvalidOperationException`); and, for a `Node` only, the
 capabilities the provider lacks (`CapabilityNotSupportedException`, for example `RowLock` with `LockWait.NoWait` on
 SQLite). A tree that holds verbatim text and a missing capability is refused for the text. The capability check runs at
 run time: the analyzer rule ORMLITE016 cannot see these calls, and a `Statement` is not checked again because compiling

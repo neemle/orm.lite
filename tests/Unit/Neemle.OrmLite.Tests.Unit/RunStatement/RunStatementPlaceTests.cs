@@ -138,8 +138,8 @@ public sealed class RunStatementPlaceTests
         Sync.Throws<InvalidOperationException>(() => unit.ExecuteAsync(StatementTrees.Delete()));
     }
 
-    [Fact(DisplayName = "ORML-290 AC3 the unit keeps the data source of the context that began it and runs with its provider")]
-    public async Task A_unit_runs_with_the_provider_of_its_context()
+    [Fact(DisplayName = "ORML-290 AC3 a context runs a statement compiled for its own provider and refuses one compiled for another")]
+    public async Task A_context_runs_the_statement_of_its_own_provider()
     {
         var store = new StatementDatabase();
         await using var context = store.Context(Sqlite.SqliteProvider.Instance);
