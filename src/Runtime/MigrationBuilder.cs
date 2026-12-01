@@ -7,7 +7,7 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
-    public sealed class MigrationBuilder
+    public sealed partial class MigrationBuilder
     {
         private readonly List<Node> _ops = new List<Node>();
         private readonly ISqlProvider _provider;

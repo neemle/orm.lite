@@ -4,7 +4,7 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite.Postgres;
 
-public sealed class PostgresCatalog(ISqlProvider provider, DbConnection connection, DbTransaction? transaction = null)
+public sealed partial class PostgresCatalog(ISqlProvider provider, DbConnection connection, DbTransaction? transaction = null)
     : ISchemaCatalog
 {
     public static string ForeignKeyCode(ReferentialAction action) => PostgresLowering.ForeignKeyCode(action);

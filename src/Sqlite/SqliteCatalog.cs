@@ -73,6 +73,12 @@ internal sealed class SqliteCatalog(SqliteProvider provider, DbConnection connec
         return found is null ? null : new CatalogView(found.Name, await MarkerAsync(MarkerKey(SqliteDataLiterals.ViewKind, found.Name), ct));
     }
 
+    // SQLite stores no comment, so "no comment" is the true answer for every table and column.
+    public Task<string?> TableCommentAsync(string table, CancellationToken ct = default) => Task.FromResult<string?>(null);
+
+    public Task<string?> ColumnCommentAsync(string table, string column, CancellationToken ct = default) =>
+        Task.FromResult<string?>(null);
+
     public async Task<bool> TableExistsAsync(string table, CancellationToken ct = default) =>
         TableOf(await ObjectsAsync(ct), table) is not null;
 

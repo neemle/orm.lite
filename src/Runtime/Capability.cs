@@ -35,6 +35,7 @@ public enum Capability
     MigrationTimeouts,
     MaterializedView,
     Sequence,
+    ObjectComment,
 }
 
 public enum Support

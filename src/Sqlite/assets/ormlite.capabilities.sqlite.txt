@@ -29,3 +29,4 @@ TransactionIsolation=Native
 MigrationTimeouts=Emulated
 MaterializedView=None
 Sequence=None
+ObjectComment=None

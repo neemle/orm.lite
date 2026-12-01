@@ -16,6 +16,7 @@ public static class MigrationOps
         CreateTable or AddColumn or CreateIndex or RenameColumn or RenameTable or CreateSequence or AddForeignKey
             or ConvertForeignKeyAction or ConvertToLiveOnlyIndex or SoftDeleteColumn or CreateView { Replace: false } => OpClass.Reversible,
         DropTable or DropColumn or DropIndex or DropForeignKey or DeleteData or DropView or DropSequence => OpClass.Lossy,
+        SetComment { Prior: not null } => OpClass.Reversible,
         _ => OpClass.Unknown,
     };
 
@@ -32,6 +33,7 @@ public static class MigrationOps
         ConvertForeignKeyAction n => n with { Target = n.Restore, Restore = n.Target },
         ConvertToLiveOnlyIndex n => n with { Revert = !n.Revert },
         SoftDeleteColumn n => n with { Remove = !n.Remove },
+        SetComment { Prior: { } prior } n => n with { Text = prior.Text, Prior = new PriorComment(n.Text) },
         _ => null,
     };
 
