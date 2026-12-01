@@ -151,3 +151,4 @@ Neemle.OrmLite.Tests.Unit.Exclusive.ExclusiveValidationTests	AcquireExclusiveAsy
 Neemle.OrmLite.Tests.Unit.Exclusive.ExclusiveUndoTests	a failure, a cancellation or the timeout at each acquisition step gives everything back and surfaces as the original exception or TimeoutException (ORML-141)
 Neemle.OrmLite.Tests.Unit.Exclusive.ExclusiveScopeLifetimeTests	the scope's maintenance runs on its own connection in neither gate, and the scope ends in order, once, whatever way it ends (ORML-141)
 Neemle.OrmLite.Tests.Unit.Exclusive.ExclusiveDiagnosticsTests	the enter and exit commands are one Maintenance event each tagged Exclusive with no connection text (ORML-141)
+Neemle.OrmLite.Tests.Unit.Exclusive.ExclusiveRenderTests	the PostgreSQL enter and exit commands on the reserved key, SQLite's none, and each provider's database key (ORML-141)

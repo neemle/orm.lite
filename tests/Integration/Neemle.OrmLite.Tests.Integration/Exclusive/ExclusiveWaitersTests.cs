@@ -94,3 +94,4 @@ public abstract class ExclusiveWaiterCases(string provider)
 
 public sealed class SqliteExclusiveWaiterTests() : ExclusiveWaiterCases("sqlite");
 
+public sealed class PostgresExclusiveWaiterTests() : ExclusiveWaiterCases("postgres");
