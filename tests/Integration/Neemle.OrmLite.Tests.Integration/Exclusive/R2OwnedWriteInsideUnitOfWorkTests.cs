@@ -11,6 +11,7 @@
 // acquisition's own Timeout passes.
 using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Generated;
+using Neemle.OrmLite.Tests.Integration.Joins;
 
 namespace Neemle.OrmLite.Tests.Integration.Exclusive;
 
