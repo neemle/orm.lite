@@ -52,16 +52,16 @@ public sealed class QaProbes288b
         Assert.Equal(1L, await p.Cnt("SELECT n FROM probe_a1"));
         // A2: TEMP trigger on the stated table, none in main: ifExists no-op, TEMP survives; ifExists false fails.
         await p.Apply(
-            P.Raw("CREATE TEMP TRIGGER \"tr_t\" AFTER INSERT ON \"a\" BEGIN SELECT 1; END"),
+            P.Raw("CREATE TEMP TRIGGER IF NOT EXISTS \"tr_t\" AFTER INSERT ON \"a\" BEGIN SELECT 1; END"),
             new DropTrigger("a", "tr_t"),
             P.Raw("CREATE TABLE probe_a2 AS SELECT count(*) AS n FROM sqlite_temp_schema WHERE type = 'trigger' AND name = 'tr_t'"));
         Assert.Equal(1L, await p.Cnt("SELECT n FROM probe_a2"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => p.Apply(
-            P.Raw("CREATE TEMP TRIGGER \"tr_t\" AFTER INSERT ON \"a\" BEGIN SELECT 1; END"),
+            P.Raw("CREATE TEMP TRIGGER IF NOT EXISTS \"tr_t\" AFTER INSERT ON \"a\" BEGIN SELECT 1; END"),
             new DropTrigger("a", "tr_t", false)));
         // A3: a TEMP table named like the main table does not confuse the main catalogue read.
         await p.NewTrigger("a", "tr_a3");
-        await p.Apply(P.Raw("CREATE TEMP TABLE \"a\" (x int)"), new DropTrigger("a", "tr_a3", false));
+        await p.Apply(P.Raw("CREATE TEMP TABLE IF NOT EXISTS \"a\" (x int)"), new DropTrigger("a", "tr_a3", false));
         Assert.Equal(0L, await p.Trg("tr_a3"));
     }
 
