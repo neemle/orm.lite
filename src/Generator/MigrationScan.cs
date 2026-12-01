@@ -21,7 +21,7 @@ internal sealed record MigrationScan(
 
     private static readonly HashSet<string> LossyNames = new(StringComparer.Ordinal)
     {
-        "DropTable", "DropColumn", "DropIndex", "DropForeignKey", "DeleteData", "DropView", "DropViews",
+        "DropTable", "DropColumn", "DropIndex", "DropForeignKey", "DeleteData", "DropView", "DropViews", "DropTrigger", "DropFunction",
     };
 
     private static readonly HashSet<string> UnknownNames = new(StringComparer.Ordinal)

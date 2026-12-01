@@ -33,6 +33,8 @@ public enum DdlKw
     Collate,
     Materialized,
     Refresh,
+    Trigger,
+    Function,
 }
 
 public static class DdlKwWriter

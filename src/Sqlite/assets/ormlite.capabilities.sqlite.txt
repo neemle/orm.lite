@@ -28,3 +28,4 @@ IntegrityCheck=Native
 TransactionIsolation=Native
 MigrationTimeouts=Emulated
 MaterializedView=None
+StoredFunction=None
