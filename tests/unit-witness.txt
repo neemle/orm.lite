@@ -151,3 +151,9 @@ Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsRenderTests	PostgreSQL text
 Neemle.OrmLite.Tests.Unit.StoredObjects.SqliteDropTriggerPlanTests	SQLite plans DropTrigger on the stated table against the catalogue, ignoring case (ORML-288)
 Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedObjectsTests	the objects row history installs are refused by name before any statement on both providers, with a drift guard against the install code (ORML-288)
 Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsGeneratorTests	ORMLITE016 for DropFunction and ORMLITE017 reading both drops as having no inverse (ORML-288)
+Neemle.OrmLite.Tests.Unit.StoredObjects.SqliteOwnedNameFoldingTests	names SQLite does not fold onto the owned history pair are not refused (section 803 FULL round 2 reviewer test, admitted; ORML-288)
+Neemle.OrmLite.Tests.Unit.StoredObjects.PostgresOwnedNameExactnessTests	names that are not the exact owned PostgreSQL identifier are not refused (section 803 FULL round 2 reviewer test, admitted; ORML-288)
+Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameNestedTests	an owned SQLite trigger drop nested in Scripts is refused (section 803 FULL round 2 reviewer test, admitted; its two PostgreSQL cases are HELD for ORML-408; ORML-288)
+# HELD (§803.8, ORML-288 FULL round 2, routed to ORML-407): the only case of the class below is skipped and allow-listed in tests/unit-allowlist.txt, so it has no Passed
+# result to witness. Restore the entry, without the leading "# ", together with the removal of the Skip when ORML-407 lands.
+# Neemle.OrmLite.Tests.Unit.StoredObjects.PlannerlessProviderRefusalTests	section 803 FULL round 2 reviewer test, admitted: a provider that does not forward Planner still refuses a row history drop (ORML-288, ORML-407)

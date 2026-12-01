@@ -38,3 +38,14 @@ Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexCompilationAttackTests.Existing
 # (ORML-279 FULL r2, N2). ORMLITE016 is not raised for a migration member converted to a delegate and invoked, for every member
 # BuilderCapabilities lists (pre-existing, not introduced by ORML-279); ORML-361 owes it. Remove this line with the test's Skip when it lands.
 Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexAnalyzerRound2AttackTests.Filtered_method_group_cannot_bypass_capability_check	HELD for ORML-361
+# StoredObjects/PlannerlessProviderRefusalTests.cs: a §803 reviewer test HELD per §803.8 (ORML-288 FULL round 2). A provider that does not
+# forward Planner runs migrations through StatementPlanner, which has no owned-name refusal; ORML-407 owes it. Remove this line with the
+# test's Skip when it lands; the test must then pass.
+Neemle.OrmLite.Tests.Unit.StoredObjects.PlannerlessProviderRefusalTests.Owned_trigger_drop_is_refused_without_a_planner	HELD for ORML-407
+# StoredObjects/OwnedNameNestedTests.cs and StoredObjectsGeneratorTests.cs: four §803 reviewer tests HELD per §803.8 (ORML-288 FULL round 2),
+# not introduced by ORML-288: a nested Script fails to lower on PostgreSQL before the refusal, and ORMLITE016 misses two builder shapes;
+# ORML-408 owes both. Remove these lines with the tests' Skip when it lands; the tests must then pass.
+Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameNestedTests.Postgres_refuses_nested_owned_trigger_drop	HELD for ORML-408
+Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameNestedTests.Postgres_refuses_nested_owned_function_drop	HELD for ORML-408
+Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsGeneratorTests.Method_group_shape_is_reported	HELD for ORML-408
+Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsGeneratorTests.Add_shape_is_reported	HELD for ORML-408

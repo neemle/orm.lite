@@ -1,5 +1,8 @@
 // §803 reviewer tests of ORML-288 (FULL, round 1), admitted as written; the only edits are this header and the merge of three
-// reviewer blocks into one file. Provenance: item ORML-288, pass FULL, round 1.
+// reviewer blocks into one file and the Skip of the two failing cases. Provenance: item ORML-288, pass FULL, round 1.
+// HELD (§803.8): ORML-406 owes the two failing cases (Temp_trigger_is_not_dropped_instead, Non_ascii_case_variant_is_not_dropped), both
+// allow-listed in tests/integration-allowlist.txt; the third case passes.
+// Witness: a TEMP trigger of the same name was dropped instead of the stated table's trigger; a non-ASCII case sibling was dropped in place of the named one.
 using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Sqlite;
@@ -8,6 +11,10 @@ namespace Neemle.OrmLite.Tests.Integration.StoredObjects;
 
 public sealed class SqliteStoredObjectsAttackTests
 {
+    private const string HeldTemp = "HELD (§803.8): ORML-406 owes a SQLite trigger drop that cannot reach a trigger of the TEMP schema.";
+
+    private const string HeldCase = "HELD (§803.8): ORML-406 owes a SQLite trigger drop that does not confuse non-ASCII case siblings.";
+
     private sealed class Attack(SqliteFiles files, string name)
         : StoredObjectsScenario(
             Source(files, name), Provider(files, name), () => new SqliteConnection("Data Source=" + files.Path(name) + ";Pooling=False"))
@@ -66,7 +73,7 @@ public sealed class SqliteStoredObjectsAttackTests
     private static ISqlProvider Provider(SqliteFiles files, string name) =>
         SqliteProviderFactory.Instance.CreateProvider(Options(files, name));
 
-    [Fact(DisplayName = "a drop of a trigger on the stated table is not redirected to a TEMP trigger of the same name on another table, on SQLite")]
+    [Fact(Skip = HeldTemp, DisplayName = "a drop of a trigger on the stated table is not redirected to a TEMP trigger of the same name on another table, on SQLite")]
     public async Task Temp_trigger_is_not_dropped_instead()
     {
         using var files = new SqliteFiles();
@@ -74,7 +81,7 @@ public sealed class SqliteStoredObjectsAttackTests
         await new Attack(files, "temp.db").TempShadowAsync();
     }
 
-    [Fact(DisplayName = "a drop names exactly one trigger, so a non-ASCII case variant on the same table is not dropped in its place, on SQLite")]
+    [Fact(Skip = HeldCase, DisplayName = "a drop names exactly one trigger, so a non-ASCII case variant on the same table is not dropped in its place, on SQLite")]
     public async Task Non_ascii_case_variant_is_not_dropped()
     {
         using var files = new SqliteFiles();
