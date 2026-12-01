@@ -52,6 +52,9 @@
 //   17l     RenameAndSequencesDemo.cs  a table renamed by a migration keeps its rows and is renamed back by the revert;
 //                        a sequence created on PostgreSQL steps from its start and is dropped by the revert, and SQLite,
 //                        which has none, refuses the migration by name.
+//   17m     TypedStatements.cs  a typed statement run on a context and inside a unit of work: an update, a delete by
+//                        predicate that a disposed unit takes back and a compiled purge that a commit keeps, and the
+//                        refusal of a RawSql node. No SQL is written; the printed counts are the same on both providers.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i, the sequence outcome
@@ -133,6 +136,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var renameAndSequences = await RenameAndSequencesDemo.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
+    var typedStatements = await TypedStatementChapter.RunAsync(db);
     var reported = report.Print(top: 3);
 
     // "demo ok" requires every value read back to be what was written, and every chapter to have passed.
@@ -153,6 +157,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && renameAndSequences
         && isolation
         && constraints
+        && typedStatements
         && reported;
 }
 

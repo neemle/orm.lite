@@ -123,6 +123,12 @@ public static class CorpusSurface
         ["Query.DescendantsAsync/4"] = "runs CompileDescendants; the WITH RECURSIVE text is pinned by Unit HierarchyRenderingTests",
         ["Query.CompileAncestors/4"] = "the WITH RECURSIVE statement of AncestorsAsync, pinned by Unit HierarchyRenderingTests",
         ["Query.CompileDescendants/4"] = "the WITH RECURSIVE statement of DescendantsAsync, pinned by Unit HierarchyRenderingTests",
+        ["OrmContext.ExecuteAsync/2"] = "runs a typed write (a node, or a statement the library compiled) as it is written; the text it sends is the text of the node and is pinned by Unit RunStatementTests, the refusals by RunStatementRefusalTests, and Integration RunStatementTests runs both on SQLite and PostgreSQL (ORML-290)",
+        ["OrmContext.ScalarAsync/2"] = "runs a typed read or a write that returns a row and converts its first value; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290)",
+        ["OrmContext.RowsAsync/3"] = "runs a typed read or a write that returns rows and maps each; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290)",
+        ["UnitOfWork.ExecuteAsync/2"] = "runs a typed write (a node, or a statement the library compiled) as it is written; the text it sends is the text of the node and is pinned by Unit RunStatementTests, the refusals by RunStatementRefusalTests, and Integration RunStatementTests runs both on SQLite and PostgreSQL (ORML-290)",
+        ["UnitOfWork.ScalarAsync/2"] = "runs a typed read or a write that returns a row and converts its first value; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290)",
+        ["UnitOfWork.RowsAsync/3"] = "runs a typed read or a write that returns rows and maps each; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290)",
     };
 
     public static IReadOnlyList<Type> SurveyedTypes => Types.Select(t => t.Type).ToList();

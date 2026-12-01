@@ -193,3 +193,67 @@ into a string or an enum, an integer other than 0 and 1 into a bool, text that i
 and a type such as `DateTimeOffset`. A query that matches no row and a stored NULL both give `default(TCol)`; read a
 nullable type to get `null`, and the two cannot be told apart. `ScalarAsync<object?>` returns the raw provider value,
 which is provider-dependent by design: an integer column is a `long` on SQLite and an `int` on PostgreSQL.
+
+## Run a typed statement
+
+`OrmContext` and `UnitOfWork` run a typed statement (a tree of `Nodes`, or a `Statement` the library compiled) with the
+same six members, and none of them takes text:
+
+```csharp
+Task<int> ExecuteAsync(Node statement, CancellationToken ct = default)      // a write; the affected rows
+Task<int> ExecuteAsync(Statement statement, CancellationToken ct = default)
+Task<T> ScalarAsync<T>(Node statement, CancellationToken ct = default)      // the first value of the first row
+Task<T> ScalarAsync<T>(Statement statement, CancellationToken ct = default)
+Task<List<TRow>> RowsAsync<TRow>(Node statement, Func<DbDataReader, TRow> map, CancellationToken ct = default)
+Task<List<TRow>> RowsAsync<TRow>(Statement statement, Func<DbDataReader, TRow> map, CancellationToken ct = default)
+```
+
+```csharp
+var purge = new Delete(new TableRef("notes"), new Where([new Compare(CompareOp.Less, new ColumnRef("stars"), new Param(0, 3))]));
+var removed = await db.ExecuteAsync(purge);
+
+var statement = NoteOrm.Query(db).Where(n => n.Stars < 3).CompilePurge();
+await using var unit = await UnitOfWork.BeginAsync(db);
+removed = await unit.ExecuteAsync(statement);
+await unit.CommitAsync();
+```
+
+`ExecuteAsync` takes a write and returns the number of rows it affected. `ScalarAsync<T>` converts the first column of the
+first row as `Query<T>.ScalarAsync` does (see above): a stored NULL and no row both give `default(T)`. `RowsAsync` maps
+every row with the function you give and returns a `List`. The last two also take a write that returns rows (an insert,
+update or delete with a `Returning` clause); a write without one has no row to return.
+
+**What may run.** The root of a `Node` is a `Select` (a read) or an `Insert`, `Update`, `Delete`, `InsertData` or
+`DeleteData` (a write). Any other root, a schema change included, is refused by name (`CreateTable is not a data
+statement; schema changes belong in a migration`): a schema change goes through a migration, which owns the lock, the
+timeouts and the history. A `Statement` runs only when the library compiled it for the provider of the context or unit:
+the statements of `StatementCompiler.Compile` and of every `Query<T>.Compile...` call (`CompileDelete`, `CompileUpdate`,
+`CompilePurge`, `CompileSelect` and the others) are runnable, and a `Statement` built from text, edited with `with`,
+compiled from verbatim text, compiled as a different kind than its root, or compiled for the other provider is not.
+Text never enters through these members: a `RawSql` or `BareLit` node anywhere in the tree is refused, and so is a bare
+name (an alias, or a table or column written unquoted) that is not a plain name of letters, digits and underscores.
+
+**Order of the refusals.** All of them are thrown by the call, before a connection or a command exists, as an
+`ArgumentException` (`ParamName` is `statement`) that names the node or the cause, and `ArgumentNullException` for a null.
+In order: a null argument; a disposed unit (`ObjectDisposedException`) and a committed unit (`InvalidOperationException`);
+the root; the text; a write on a context from `ForReads()` (`InvalidOperationException`); and, for a `Node` only, the
+capabilities the provider lacks (`CapabilityNotSupportedException`, for example `RowLock` with `LockWait.NoWait` on
+SQLite). A tree that holds verbatim text and a missing capability is refused for the text. The capability check runs at
+run time: the analyzer rule ORMLITE016 cannot see these calls, and a `Statement` is not checked again because compiling
+it already did.
+
+**Context and unit.** On a context the statement runs on a connection of its own, under the current `DbLane`, with the
+diagnostics events, the redaction of parameters and the `ConstraintViolationException` translation of every other
+statement of the library; on SQLite a write also takes the writer gate. A context from `ForReads()` runs a read on the
+replica and refuses a write. In a unit it runs on the unit's connection and transaction, opens no other, and is undone
+when the unit is disposed without a commit.
+
+**What a typed statement does not do.** It runs as it is written. It adds no soft-delete filter, no variant filter, no
+tenant predicate, no entity subscriber and no hook: the caller writes the predicate (that is the point for a purge, an
+erasure or a retention job). A statement compiled by a `Query<T>` carries what that query added. A node with more values
+than the provider's bind-parameter limit fails in the driver; only `InsertManyAsync` splits its rows.
+
+**Cancellation.** The token reaches the command. A token that is already cancelled raises `OperationCanceledException`
+and runs nothing. How a driver stops a statement that is running differs: Npgsql cancels it on the server and aborts the
+transaction of a unit, Microsoft.Data.Sqlite honours the token only before the command starts. Roll back a unit that saw
+a cancelled statement.

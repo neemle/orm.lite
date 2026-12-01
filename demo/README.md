@@ -41,7 +41,7 @@ to add, and there is no default provider.
 The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
 the entity-write chapters 17a to 17d, the typed JSON column chapter 17e, the hierarchy chapter 17f, the row-lock
 wait chapter 17g, the mapping-shapes chapter 17h, the constraint-violation chapter 17i, the partial-index
-chapter 17k and the rename-and-sequences chapter 17l between 17 and 18, and then `demo ok`.
+chapter 17k, the rename-and-sequences chapter 17l and the typed-statement chapter 17m between 17 and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
@@ -294,6 +294,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17i | `ConstraintViolationException`: a duplicate composite key, a null in a required column, a foreign key without its parent and a check constraint each refuse a write and are caught as one exception whose `Kind` names the constraint; SQLite reports the kind only ([ConstraintViolations.cs](ConstraintViolations.cs)) |
 | 17k | a unique index that covers only the rows matching typed conditions (`CreateUniqueIndex(..., ["slug"], IndexCondition.Null("archived_at"))`): a second live row with a slug is refused, an archived one with it is accepted, and the revert drops the index ([PartialIndexDemo.cs](PartialIndexDemo.cs)) |
 | 17l | `RenameTable` keeps the rows and its revert renames back; `CreateSequence` steps from its start on PostgreSQL and is dropped by the revert, and SQLite refuses it by name ([RenameAndSequencesDemo.cs](RenameAndSequencesDemo.cs)) |
+| 17m | `db.ExecuteAsync`, `ScalarAsync` and `RowsAsync` run a typed statement without SQL text: an update, a delete by predicate that a unit disposed without a commit takes back, a `Query<T>.CompilePurge()` statement that a commit keeps, and the refusal of a `RawSql` node ([TypedStatements.cs](TypedStatements.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what

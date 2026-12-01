@@ -8,13 +8,14 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
-public sealed class UnitOfWork : IAsyncDisposable
+public sealed partial class UnitOfWork : IAsyncDisposable
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DbConnection, object> s_open = new();
 
     private readonly DbConnection _connection;
     private readonly DbTransaction _transaction;
     private readonly ISqlProvider _provider;
+    private readonly DbDataSource _dataSource;
     private IAsyncDisposable? _release;
     private readonly TransactionTrace? _trace;
     internal PolicyLifetime PolicyLifetime { get; } = new();
@@ -22,14 +23,15 @@ public sealed class UnitOfWork : IAsyncDisposable
     private bool _committed;
     private bool _disposed;
 
-    private UnitOfWork(DbConnection connection, ProviderTransaction started, ISqlProvider provider, TransactionTrace?
-            trace)
+    private UnitOfWork(DbConnection connection, ProviderTransaction started, ISqlProvider provider, DbDataSource dataSource,
+        TransactionTrace? trace)
     {
         _trace = trace;
         _connection = connection;
         _transaction = started.Transaction;
         _release = started.Release;
         _provider = provider;
+        _dataSource = dataSource;
         ConstraintViolations.BindConnection(connection, provider);
     }
 
@@ -66,7 +68,7 @@ public sealed class UnitOfWork : IAsyncDisposable
             acquired.Started = started;
             s_open.AddOrUpdate(connection, started);
             acquired.Trace = TransactionTrace.Begin(connection);
-            var unit = new UnitOfWork(connection, started, context.Provider, acquired.Trace);
+            var unit = new UnitOfWork(connection, started, context.Provider, context.DataSource, acquired.Trace);
             acquired.Unit = unit;
             PolicyOrigins.Record(connection, context, unit);
             return unit;
@@ -99,7 +101,7 @@ public sealed class UnitOfWork : IAsyncDisposable
         var connection = acquired.Connection!;
         var started = acquired.Started!.Value;
         acquired.Trace = TransactionTrace.Begin(connection);
-        var unit = new UnitOfWork(connection, started, acquired.Operation.Provider, acquired.Trace);
+        var unit = new UnitOfWork(connection, started, acquired.Operation.Provider, acquired.Operation.Source, acquired.Trace);
         acquired.Unit = unit;
         s_open.Add(connection, started);
         PolicyOrigins.Record(connection, acquired.Operation.Context, unit);
