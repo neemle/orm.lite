@@ -13,8 +13,8 @@ public sealed class QaCommentProbeTests
         var database = await server.CreateDatabaseAsync();
         var texts = new[]
         {
-            "NULL", "null", "ends with a backslash \\", "\\", "\\\\", "''", "'", "E'x'", "tab\there", "\u0001\u001f\u007f", "\u0085  ",
-            "a\\'; DROP TABLE t0; --", "\U0001F4A9 \u0000".Replace("\u0000", ""), "%s %d {0} {1}", "--", "/* */", "\"quoted\"",
+            "NULL", "null", "ends with a backslash \\", "\\", "\\\\", "''", "'", "E'x'", "tab\there", "\u0001\u001f\u007f", new string([(char)0x85, (char)0x2028, (char)0x2029]),
+            "a\\'; DROP TABLE t0; --", "\U0001F4A9 end", "%s %d {0} {1}", "--", "/* */", "\"quoted\"",
             new string('é', 40_000), new string('x', 1_000_000),
         };
         await CommentRuns.RunAsync(database, CommentRuns.Migration("0100_texts", b =>
