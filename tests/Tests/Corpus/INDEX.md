@@ -1048,6 +1048,10 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `MigrationBuilder.CreateUniqueIndex/4` | unique partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario |
 | `MigrationBuilder.DropForeignKey/2` | typed inverse of AddForeignKey added with the reversibility classifier, pinned by Nodes/MigrationReversibilityTests |
 | `MigrationBuilder.LockTimeout/1` | declares how long the migration's unit may wait for a lock; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations |
+| `MigrationBuilder.SetColumnComment/3` | sets, replaces or removes a column comment as one SetComment node; pinned by Unit/Comments and Integration/Comments |
+| `MigrationBuilder.SetColumnComment/4` | the same with the prior text supplied for the inverse; pinned by Unit/Comments and Integration/Comments |
+| `MigrationBuilder.SetTableComment/2` | sets, replaces or removes a table comment as one SetComment node; pinned by Unit/Comments and Integration/Comments |
+| `MigrationBuilder.SetTableComment/3` | the same with the prior text supplied for the inverse; pinned by Unit/Comments and Integration/Comments |
 | `MigrationBuilder.StatementTimeout/1` | declares how long one statement of the migration's unit may run; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations |
 | `OrmContext.ForReads/0` | returns the context over the configured read replica; emits no text of its own, its queries render as the context's; routing and the refusals before IO are pinned by the Unit and Integration tier ReplicaReadTests (ORML-131) |
 | `OrmContext.MigrateAsync/1` | applies the contributions the generated assemblies registered through MigrationRunner.RunAsync, whose transcripts are the generator-*/migration-runner-* entries; MigrateAsyncTests apply them |
