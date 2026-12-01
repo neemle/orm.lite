@@ -58,6 +58,7 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `StoredFunction` | `DropFunction`: a function that takes no argument, by name | Native | None, refused by name |
 | `TypedJsonKeyIndex` | `IndexTerm.JsonKeyOf` with a Number or Boolean order: an index over a JSON key read as a number or a flag | None, refused by name | Emulated (the library's connection functions) |
 | `InvertedIndex` | `IndexMethod.Inverted(...)`: a GIN index for JSON containment or trigram text (trigram needs the pg_trgm extension) | Native | None, refused by name |
+| `AlterColumn` | `MigrationBuilder.AlterColumn` ([migrations](migrations.md#change-a-column)): the type, default and nullability of one column in one operation, limited to the conversions both providers store alike | Native (one `ALTER TABLE`) | Emulated (a rebuild of the table; the stored text of the one column is edited; a key or generated column is refused) |
 
 A migration that creates or drops a sequence is refused on SQLite by name (`CapabilityNotSupportedException`, capability `Sequence`) before any statement of any pending version runs, and `ORMLITE016` reports the call at build time for a provider whose manifest says `None`; the sequence stays a PostgreSQL object, and SQLite has no counterpart to emulate.
 

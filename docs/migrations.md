@@ -448,7 +448,8 @@ because the column may carry the key; a model that adds a new table that declare
 (it already was). A model whose tables already match is `NoOp` whether or not the database holds the key, and a key declared
 or removed on a column that already exists is not seen. A one-to-one column added to an existing table is applied as a plain
 nullable column, without its foreign key and its unique index (a known limitation, ORML-357, deferred), so a development
-database must add them by a reviewed migration. A deployed
+database must add them by a reviewed migration. A type, nullability or default difference on an existing column is `ManualRequired` and
+the diff never emits `AlterColumn`: write it as a reviewed migration with [`MigrationBuilder.AlterColumn`](#change-a-column). A deployed
 database changes through reviewed migrations, never through this command. The
 runnable case is the demo's [`schema-sync preview|apply` case](../demo/README.md#development-schema-sync).
 
@@ -602,6 +603,77 @@ On SQLite the index expression calls the library's connection functions, which a
 library opens. Another tool can open the file, read every table and drop the index, but an insert, an update or a delete
 on the indexed table, `REINDEX` and `PRAGMA integrity_check` fail there with `unknown function` (the same contract as the
 row-history triggers, see [row history](row-history.md)).
+### Change a column
+
+`MigrationBuilder.AlterColumn(table, column, change)` changes the type, the default and the nullability of one existing
+column in one operation. The `change` callback states what to change; each of the three facets can be stated once:
+
+```csharp
+b.AlterColumn("orders", "qty", c => c
+    .ChangeType(ColumnType.Int32, ColumnType.Int64)   // the type the column has now, and the type it gets
+    .SetDefault(0)                                    // a typed value, or Defaults.Now / Defaults.EmptyDocument / Defaults.Text(...)
+    .SetNotNull());                                   // or DropNotNull(); DropDefault() removes the default
+b.AlterColumn("orders", "total", c => c.ChangeType(
+    new TypeRef(ColumnType.Decimal, 10, 2), new TypeRef(ColumnType.Decimal, 12, 4)));
+```
+
+A call that states nothing (`ArgumentException`, parameter `change`), a facet stated twice (`InvalidOperationException`
+naming the facet) and a type change from a type to itself (`ArgumentException`, parameter `to`) are refused at the call.
+No member takes statement text: a default is a typed value or a `Defaults` node, and there is no way to write the
+conversion.
+
+**Which type changes are accepted.** Only those that both providers perform with their standard cast and that leave the
+same stored value behind. Everything else is refused by name when the migration is checked, before any statement of any
+migration of the run, on every provider:
+
+| From | To |
+| --- | --- |
+| `Int32` | `Int64`, `Double`, `Decimal`, `Text` |
+| `Int64` | `Decimal`, `Text` |
+| `Uuid` | `Text` |
+| `Decimal(p, s)` | `Decimal(p', s')` when the new type keeps every fractional digit: `s' >= s` with any `p'`, or an unbounded `Decimal`; an unbounded `Decimal` stays unbounded |
+
+The rest are refused on purpose, each for a reason one of the engines would answer differently: `Int64` to `Int32` (SQLite
+keeps no range, so a value that does not fit is never refused there), `Double` or `Decimal` to an integer (PostgreSQL
+rounds, SQLite truncates), `Int64` to `Double` (digits above 2^53 are lost silently on both), `Decimal` to `Double` or the
+reverse (SQLite stores a decimal as text), a decimal scale reduction (PostgreSQL rounds silently, SQLite's check fails),
+`Timestamp` and `Date` into each other (the PostgreSQL session time zone decides, SQLite keeps the time part), and `Bool`,
+`Double`, `Timestamp`, `Json` or `Decimal` into `Text` (each provider writes its own text form). A host that needs one of them
+adds a new column, copies the data with a conversion it checks itself, and drops the old column, or writes the conversion
+for one provider with `Raw`. A decimal wider than 28 digits is refused on SQLite only, as everywhere else.
+
+**PostgreSQL** runs one `ALTER TABLE` statement with a clause per facet, in the order type, default, nullability, and
+never a conversion clause: the engine converts the stored values and the existing default itself. A type change between
+`integer`, `bigint`, `numeric` and `text` rewrites the table under an `ACCESS EXCLUSIVE` lock, and the engine rebuilds the
+indexes of the column; declare `LockTimeout` and `StatementTimeout` on the migration (see
+[Limit how long a migration waits or runs](#limit-how-long-a-migration-waits-or-runs)). The engine refuses a type change
+of a column that a view, a materialized view or a rule reads: drop the view, change the column, create the view again, in
+one migration. Setting `NOT NULL` over rows that hold a NULL fails the unit with the engine's error, and the unit is rolled
+back.
+
+**SQLite** has no `ALTER COLUMN`, so the operation is planned against the live table as one rebuild: the stored text of
+that one column is edited clause by clause (its type, `NOT NULL`, `DEFAULT`, and for a decimal its `COLLATE` and `CHECK`;
+every other clause, column and constraint stays as stored), the rows are copied, and the indexes, triggers and views are
+put back, as for the other rebuilds in [Provider behavior during schema changes](#provider-behavior-during-schema-changes).
+A rebuild copies every row. A change that alters no stored text (`Int32` to `Int64`, `Uuid` to `Text`, a rule or a default
+already as asked) plans nothing and copies nothing. The text of the column must be one the library can split: a clause it
+does not know, or a `DEFAULT` it cannot delimit, is refused by name with the stored text quoted, never guessed. A primary
+key column and a generated column are refused by name on SQLite (PostgreSQL allows a key's type change; both refuse
+`DROP NOT NULL` on a key): that is a known parity gap. Setting `NOT NULL` over NULLs fails in the copy and rolls the unit
+back with the table as it was.
+
+**The stated type is checked.** `ChangeType(from, to)` names the type the column has now, and the unit reads the live
+column before its first statement and fails by naming the table, the column, the live type and the stated type when they
+differ (also for a column added earlier in the same unit). PostgreSQL compares the catalogue's type; SQLite compares the
+declared type and, for a decimal, its precision and scale, so it tells integer, real and text apart and a decimal from the
+other text kinds, but cannot tell `Int32` from `Int64` or `Uuid` from `Text`. A change that states no type reads nothing.
+A third-party provider that runs the generic statement planner gets the static check only.
+
+**Rollback.** The operation records nothing about the column's earlier default or nullability, so it is classified
+`Unknown` and has no derived inverse: a migration that holds it declares its own `Down` (`AlterColumn` again, or `Raw`),
+or is `Irreversible`. The build warns (`ORMLITE017`) when a `Reversible` migration holds it without a `Down`. The
+development schema sync is unchanged: a type, nullability or default difference stays `ManualRequired` and the diff never
+emits `AlterColumn`; write the reviewed migration instead.
 
 ## Provider behavior during schema changes
 
