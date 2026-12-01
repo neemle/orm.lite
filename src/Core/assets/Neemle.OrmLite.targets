@@ -79,9 +79,9 @@
        compiler reads the editorconfig file the property is written to, and so would be the project's own list. -->
   <Target Name="OrmLiteRegisterJsonLiteRoot" BeforeTargets="GenerateMSBuildEditorConfigFileCore" Condition="'$(Language)' == 'C#'">
     <PropertyGroup>
-      <_OrmLiteJsonLiteRoots>,$(JsonLiteRootAttributes.Replace(';', ',').Replace(' ', '')),</_OrmLiteJsonLiteRoots>
+      <_OrmLiteJsonLiteRoots>,$(JsonLiteRootAttributes.Replace(' ', '')),</_OrmLiteJsonLiteRoots>
       <JsonLiteRootAttributes Condition="!$(_OrmLiteJsonLiteRoots.Contains(',Neemle.OrmLite.JsonColumnAttribute,'))">$(JsonLiteRootAttributes),Neemle.OrmLite.JsonColumnAttribute</JsonLiteRootAttributes>
-      <JsonLiteRootAttributes>$(JsonLiteRootAttributes.Replace(';', ',').TrimStart(','))</JsonLiteRootAttributes>
+      <JsonLiteRootAttributes>$(JsonLiteRootAttributes.TrimStart(','))</JsonLiteRootAttributes>
     </PropertyGroup>
   </Target>
 
@@ -89,7 +89,7 @@
     <ItemGroup>
       <_OrmLiteGeneratorAnalyzer Include="@(Analyzer)" Condition="'%(Analyzer.NuGetPackageId)' == 'Neemle.OrmLite'" />
       <_OrmLiteComposerPresent Include="@(Analyzer)" Condition="'%(Filename)' == 'Neemle.CSharpComposer'" />
-      <Analyzer Include="@(ReferencePath)" Condition="'@(_OrmLiteGeneratorAnalyzer)' != '' And '@(_OrmLiteComposerPresent)' == '' And '%(ReferencePath.NuGetPackageId)' == 'Neemle.CSharpComposer' And '%(ReferencePath.Filename)' == 'Neemle.CSharpComposer'" />
+      <Analyzer Include="@(ReferencePath)" Condition="'@(_OrmLiteGeneratorAnalyzer)' != '' And '%(ReferencePath.NuGetPackageId)' == 'Neemle.CSharpComposer' And '%(ReferencePath.Filename)' == 'Neemle.CSharpComposer'" />
     </ItemGroup>
   </Target>
 
