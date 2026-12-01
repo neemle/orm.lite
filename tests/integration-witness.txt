@@ -150,3 +150,7 @@ Neemle.OrmLite.Tests.Integration.RunStatement.RunStatementProviderIdentityTests	
 # tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ", together with the
 # removal of the Skip.
 # Neemle.OrmLite.Tests.Integration.RunStatement.R2SecretParameterAliasTests	section 803 FULL round 2 reviewer test, admitted: a parameter named as a secret label has its value redacted in diagnostics (ORML-385)
+Neemle.OrmLite.Tests.Integration.Comments.PostgresCommentTests	a table or column comment is set, replaced, removed and read back on a real PostgreSQL, whatever the text; the inverse restores the prior state (ORML-283)
+Neemle.OrmLite.Tests.Integration.Comments.SqliteCommentTests	a comment op is refused by name for the whole pending run on a real SQLite file and the catalog reads null (ORML-283)
+Neemle.OrmLite.Tests.Integration.Comments.CommentBothProvidersTests	one guarded body runs on both engines, a bad node is refused identically and the serializer alone refuses an unlowered node (ORML-283)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.CommentRefusalBuildTests	a consumer that references the SQLite provider and comments fails the real build with ORMLITE016, one that references only PostgreSQL builds (ORML-283)

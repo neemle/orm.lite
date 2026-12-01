@@ -64,6 +64,7 @@ internal static partial class ConsumerBuild
         File.WriteAllText(Path.Combine(consumer, FixtureFile), text);
         var references = "<PackageReference Include=\"Neemle.OrmLite\" Version=\"" + version + "\" />";
         foreach (var provider in providerPackages)
+        foreach (var provider in providers ?? [])
             references += "\n    <PackageReference Include=\"Neemle.OrmLite." + provider + "\" Version=\"" + version + "\" />";
         if (library is not null)
         {
