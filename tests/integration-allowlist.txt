@@ -53,3 +53,14 @@ Neemle.OrmLite.Tests.Integration.Maintenance.AnalyzeIdentifierAttackTests.Unpair
 # ORML-155 scopes its probe to AnalyzeAsync. ORML-364 owes the REINDEX. Remove this line together with the test's Skip when ORML-364
 # lands; the test must then pass.
 Neemle.OrmLite.Tests.Integration.Maintenance.ReindexMissingTableAttackTests.Missing_table_must_not_reindex_another_tables_index	HELD for ORML-364
+# Migrations/SecondOpinion*Tests.cs: section 803 reviewer tests HELD per section 803.8 (ORML-287 FULL round 1, owner decisions of 2026-12-01 by
+# analogy). Each routing item owes the fix or the decision, placed in Later: ORML-386 and ORML-387 and ORML-388 (introduced), ORML-376 (pre-existing),
+# ORML-389 (accepted design). Remove each line together with its test's Skip when its item lands; the test must then pass.
+Neemle.OrmLite.Tests.Integration.Migrations.SecondOpinionSqliteRenameTests.Script_cannot_install_history_then_rename_past_the_guard	HELD for ORML-386
+Neemle.OrmLite.Tests.Integration.Migrations.SecondOpinionSqliteRenameTests.Soft_delete_ownership_follows_the_table_when_its_old_name_is_reused	HELD for ORML-386
+Neemle.OrmLite.Tests.Integration.Migrations.SecondOpinionPostgresRenameRaceTests.History_committed_while_rename_waits_is_seen_before_renaming	HELD for ORML-387
+Neemle.OrmLite.Tests.Integration.Migrations.SecondOpinionPostgresHistoryResolutionTests.A_shadow_catalog_cannot_hide_history	HELD for ORML-387
+Neemle.OrmLite.Tests.Integration.Migrations.SecondOpinionRenameRelationKindTests.RenameTable_refuses_a_relation_that_is_not_a_table	HELD for ORML-387
+Neemle.OrmLite.Tests.Integration.Migrations.SecondOpinionSequenceOwnershipTests.Derived_down_preserves_a_sequence_the_migration_did_not_create	HELD for ORML-388
+Neemle.OrmLite.Tests.Integration.Migrations.SecondOpinionSequenceOwnershipTests.A_non_sequence_relation_cannot_satisfy_CreateSequence	HELD for ORML-388
+Neemle.OrmLite.Tests.Integration.Migrations.SecondOpinionIdentifierAliasTests.An_overlong_source_cannot_address_an_existing_shorter_object	HELD for ORML-376
