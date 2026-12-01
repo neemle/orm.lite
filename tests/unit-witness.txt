@@ -200,3 +200,8 @@ Neemle.OrmLite.Tests.Unit.Comments.CommentAuditPlanOnlyTests	§803 FULL round 2 
 # Neemle.OrmLite.Tests.Unit.Comments.CommentDefaultCatalogRemedyTests	§803 FULL round 1 reviewer test of ORML-283, HELD for ORML-400
 # Neemle.OrmLite.Tests.Unit.Comments.CommentDiagnosticAdviceTests	§803 FULL round 1 reviewer test of ORML-283, HELD for ORML-401
 # Neemle.OrmLite.Tests.Unit.Comments.CommentVisitorCompatibilityTests	§803 FULL round 1 reviewer test of ORML-283, HELD for ORML-402
+Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsBuilderTests	the two builder members and nodes, their guards, Lossy classification with no inverse and the refusal exception (ORML-288)
+Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsRenderTests	PostgreSQL text of both drops, 64-byte names unchecked, the StoredFunction capability in both manifests and its refusal on SQLite before any statement (ORML-288)
+Neemle.OrmLite.Tests.Unit.StoredObjects.SqliteDropTriggerPlanTests	SQLite plans DropTrigger on the stated table against the catalogue, ignoring case (ORML-288)
+Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedObjectsTests	the objects row history installs are refused by name before any statement on both providers, with a drift guard against the install code (ORML-288)
+Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsGeneratorTests	ORMLITE016 for DropFunction and ORMLITE017 reading both drops as having no inverse (ORML-288)
