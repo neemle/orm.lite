@@ -104,6 +104,9 @@ Neemle.OrmLite.Tests.Integration.DevelopmentSyncForeignKeyEqualityAttackTests	a 
 Neemle.OrmLite.Tests.Integration.Migrations.SqlitePartialIndexTests	a unique partial index refuses a duplicate inside its filter and accepts one outside it, on real SQLite (ORML-279)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresPartialIndexTests	a unique partial index refuses a duplicate inside its filter and accepts one outside it, on real PostgreSQL (ORML-279)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.PartialIndexBindingBuildTests	two untyped nulls after the table name keep binding to the unfiltered CreateIndex overloads and a filtered call binds to the filtered ones, in a real consumer build of the packed library (ORML-279)
+Neemle.OrmLite.Tests.Integration.StoredObjects.SqliteStoredObjectsTests	trigger drops against the SQLite catalogue, the refused function drop and the owned history triggers on real SQLite (ORML-288)
+Neemle.OrmLite.Tests.Integration.StoredObjects.PostgresStoredObjectsTests	trigger and function drops against the PostgreSQL catalogue, the dependency failure, the overload and the owned history names on real PostgreSQL (ORML-288)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.StoredObjectsBuildTests	a real consumer build reports ORMLITE016 at DropFunction for the SQLite package, builds clean for PostgreSQL and reports ORMLITE017 for a Reversible migration holding a drop (ORML-288)
 # HELD (section 803.8, ORML-279 FULL round 1, routed to ORML-353): every case of the class below is skipped and allow-listed in
 # tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ",
 # together with the removal of the Skip when ORML-353 lands.
