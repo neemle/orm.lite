@@ -48,6 +48,6 @@ public sealed class RoundTwoSqliteUnmarkedHistoryReadTests
         var refusal = await Assert.ThrowsAsync<NotSupportedException>(() => PlanAsync(store, new RenameTable("t", "u")));
 
         Assert.Contains("history", refusal.Message, StringComparison.Ordinal);
-        Assert.Single(store.Executed.Where(c => c.Text.Contains("sqlite_schema", StringComparison.Ordinal)));
+        Assert.Single(store.Executed, c => c.Text.Contains("sqlite_schema", StringComparison.Ordinal));
     }
 }
