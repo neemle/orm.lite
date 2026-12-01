@@ -22,7 +22,6 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
             throw SqliteDecimal.Refusal(decimalType);
         if (node is OrderTerm { Collation: { } collation } && !SqliteDataLiterals.Collations.Split(SqliteDataLiterals.CollationSeparator).Contains(collation, StringComparer.OrdinalIgnoreCase))
             throw new NotSupportedException(string.Format(System.Globalization.CultureInfo.InvariantCulture, SqliteDataLiterals.CollationMessage, collation, SqliteDataLiterals.Collations));
-        SqliteOwnedObjects.Refuse(provider.Id, node);
         foreach (var child in node.Children()) Check(child);
     }
 

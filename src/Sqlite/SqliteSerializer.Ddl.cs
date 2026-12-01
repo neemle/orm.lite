@@ -124,6 +124,7 @@ public sealed partial class SqliteSerializer : ISqliteVisitor
     {
         W.Ddl(DdlKw.Drop).Atom(node.Kind);
         WriteIfExists();
+        if (node.Schema is not null) W.Ident(node.Schema).Dot();
         W.Ident(node.Object);
     }
 

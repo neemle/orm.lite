@@ -41,11 +41,11 @@ public sealed class SqliteDropTriggerPlanTests
 
     [Fact(DisplayName = "a trigger on the stated table is dropped with the catalogue's spelling of its name")]
     public async Task A_trigger_on_the_stated_table_is_dropped() =>
-        Assert.Equal(["DROP TRIGGER IF EXISTS \"Tr_Audit\""], await PlanAsync(new DropTrigger("orders", "tr_audit"), ("Tr_Audit", "orders")));
+        Assert.Equal(["DROP TRIGGER IF EXISTS \"main\".\"Tr_Audit\""], await PlanAsync(new DropTrigger("orders", "tr_audit"), ("Tr_Audit", "orders")));
 
     [Fact(DisplayName = "the table and the trigger match ignoring case, as SQLite folds ASCII case")]
     public async Task The_match_ignores_case() =>
-        Assert.Equal(["DROP TRIGGER IF EXISTS \"tr_audit\""], await PlanAsync(new DropTrigger("ORDERS", "TR_AUDIT", false), ("tr_audit", "Orders")));
+        Assert.Equal(["DROP TRIGGER IF EXISTS \"main\".\"tr_audit\""], await PlanAsync(new DropTrigger("ORDERS", "TR_AUDIT", false), ("tr_audit", "Orders")));
 
     [Fact(DisplayName = "a trigger of the same name on another table is left alone: a no-op with ifExists, a failure naming table and trigger without")]
     public async Task Another_tables_trigger_is_not_dropped()
@@ -71,6 +71,6 @@ public sealed class SqliteDropTriggerPlanTests
     {
         var script = new Script([new DropTrigger("orders", "tr_audit")]);
 
-        Assert.Equal(["DROP TRIGGER IF EXISTS \"tr_audit\""], await PlanAsync(script, ("tr_audit", "orders")));
+        Assert.Equal(["DROP TRIGGER IF EXISTS \"main\".\"tr_audit\""], await PlanAsync(script, ("tr_audit", "orders")));
     }
 }

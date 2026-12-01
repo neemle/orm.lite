@@ -16,11 +16,7 @@ internal sealed class PostgresMigrationPlanner(ISqlProvider owner) : IMigrationP
 
     public void Validate(IReadOnlyList<Node> operations)
     {
-        foreach (var operation in operations)
-        {
-            DdlCompiler.Compile(operation, owner);
-            PostgresOwnedObjects.Refuse(owner.Id, operation);
-        }
+        foreach (var operation in operations) DdlCompiler.Compile(operation, owner);
     }
 
     public MigrationRunPlan PlanRun(ISqlProvider provider) =>
