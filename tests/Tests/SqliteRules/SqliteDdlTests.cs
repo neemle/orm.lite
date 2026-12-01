@@ -143,7 +143,7 @@ public sealed class SqliteDdlTests
                 planner.Validate([node]);
         }
         Assert.Equal(
-            [typeof(HistoryTableNode), typeof(SessionLock)],
+            [typeof(CreateSequence), typeof(DropSequence), typeof(HistoryTableNode), typeof(SessionLock)],
             DdlNodeRoster.Samples.Where(n => SqliteDispositions.Of(n) == Disposition.Refused).Select(n => n.GetType()).OrderBy(t => t.Name, StringComparer.Ordinal));
     }
 

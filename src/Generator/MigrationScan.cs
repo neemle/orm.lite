@@ -16,12 +16,12 @@ internal sealed record MigrationScan(
     private static readonly HashSet<string> ReversibleNames = new(StringComparer.Ordinal)
     {
         "CreateTable", "AddColumn", "AddDecimalColumn", "AddJsonbColumn", "CreateIndex", "CreateUniqueIndex",
-        "RenameColumn", "AddForeignKey", "CreateView", "CreateViews",
+        "RenameColumn", "RenameTable", "CreateSequence", "AddForeignKey", "CreateView", "CreateViews",
     };
 
     private static readonly HashSet<string> LossyNames = new(StringComparer.Ordinal)
     {
-        "DropTable", "DropColumn", "DropIndex", "DropForeignKey", "DeleteData", "DropView", "DropViews",
+        "DropTable", "DropColumn", "DropIndex", "DropForeignKey", "DeleteData", "DropView", "DropViews", "DropSequence",
     };
 
     private static readonly HashSet<string> UnknownNames = new(StringComparer.Ordinal)
