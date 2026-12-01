@@ -928,6 +928,31 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
             });
     }
 
+    [SkippableFact(DisplayName = "a table comment and a column comment are set, replaced and removed and read back through the catalog, " +
+        "or are refused by name before any statement runs")]
+    public async Task Capability_ObjectComment()
+    {
+        var table = new SetComment("behave_cmt", null, "first");
+        await ForCapabilityAsync(
+            Capability.ObjectComment,
+            async () =>
+            {
+                await Fixture.ExecuteAsync("CREATE TABLE behave_cmt (k INTEGER)");
+                await ApplyAsync(table);
+                await ApplyAsync(new SetComment("behave_cmt", "k", "column first"));
+                await using var connection = await Ctx.DataSource.OpenConnectionAsync();
+                var catalog = Ctx.Provider.CreateCatalog(connection);
+
+                Assert.Equal("first", await catalog.TableCommentAsync("behave_cmt"));
+                Assert.Equal("column first", await catalog.ColumnCommentAsync("behave_cmt", "k"));
+                await ApplyAsync(table with { Text = "second" });
+                await ApplyAsync(new SetComment("behave_cmt", "k", null));
+                Assert.Equal("second", await catalog.TableCommentAsync("behave_cmt"));
+                Assert.Null(await catalog.ColumnCommentAsync("behave_cmt", "k"));
+            },
+            db => RefusedAsync(Capability.ObjectComment, () => MigrationRunner.ApplyAsync(db.DataSource, db.Provider, [table])));
+    }
+
     [SkippableFact(DisplayName = "a checkpoint of the shared database completes, or is refused before any" +
         " connection opens")]
     public async Task Capability_Checkpoint()
