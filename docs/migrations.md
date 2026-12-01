@@ -261,10 +261,15 @@ that lists every change, and nothing is applied, not even the safe part. What a 
 yet, none of the model's tables exists, and apply runs the model's own generated migrations, which create those tables
 and record the baseline (and the model's generated index and reconciliation versions); when the baseline is there, apply
 adds the missing tables and nullable columns and records one `9800_development_sync_NNNNNN` version. Either way the
-existing rows are kept, and running it again returns `NoOp` and writes nothing. Constraints are not compared with the
-database, so a declared foreign key is never created on an existing table: a model that adds a table or a column to a
-table that declares a foreign key is `ManualRequired` (apply throws), a model whose tables already match is `NoOp` whether
-or not the database holds the key, and a key declared or removed on a column that already exists is not seen. A deployed
+existing rows are kept, and running it again returns `NoOp` and writes nothing. `ApplyAsync` on a `ForReads()` context is
+refused before any I/O (`PreviewAsync` stays allowed there). Foreign keys, unique constraints and other CHECK constraints are
+not compared with the database (the key, NOT NULL and the identity CHECK are), so a declared foreign key is never created on
+an existing table. A model that adds a new column to a table that declares a foreign key is `ManualRequired` (apply throws),
+because the column may carry the key; a model that adds a new table that declares a foreign key is `ManualRequired` as well
+(it already was). A model whose tables already match is `NoOp` whether or not the database holds the key, and a key declared
+or removed on a column that already exists is not seen. A one-to-one column added to an existing table is applied as a plain
+nullable column, without its foreign key and its unique index (a known limitation, ORML-357, deferred), so a development
+database must add them by a reviewed migration. A deployed
 database changes through reviewed migrations, never through this command. The
 runnable case is the demo's [`schema-sync preview|apply` case](../demo/README.md#development-schema-sync).
 

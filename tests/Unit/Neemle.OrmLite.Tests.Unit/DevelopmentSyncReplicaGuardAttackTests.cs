@@ -1,7 +1,4 @@
-// §803 reviewer test of ORML-118 (FULL, round 2), admitted as written; the only edits are this header, the Skip
-//   constant and its use.
-// HELD (§803.8): ORML-360 owes the refusal before the replica is observed. The test is allow-listed in tests/unit-
-//   allowlist.txt and must pass when ORML-360 lands.
+// §803 reviewer test of ORML-118 (FULL, round 2), admitted as written; the only edit is this header.
 // Witness: R2-F7: ApplyAsync on ForReads() opened the replica (1 open) before the downstream refusal; docs promise
 //   refusal before a connection opens.
 using System;
@@ -14,9 +11,7 @@ namespace Neemle.OrmLite.Tests.Unit;
 
 public sealed class DevelopmentSyncReplicaGuardAttackTests
 {
-    private const string Held = "HELD (§803.8): ORML-360 owes a ForReads() refusal before the replica is observed.";
-
-    [Fact(Skip = Held)]
+    [Fact]
     public async Task Apply_refuses_a_reads_context_before_io()
     {
         ProviderRegistry.Register(ReplicaFactory.Instance);

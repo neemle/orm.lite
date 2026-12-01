@@ -31,6 +31,8 @@ public static class DevelopmentSchemaSync
         CancellationToken ct = default)
     {
         var target = Target(context, model);
+        // A ForReads() context is refused before the replica is observed; Preview stays allowed there.
+        context.RequirePrimary(nameof(ApplyAsync));
         var report = SchemaDiff.Compare(target, await SchemaDiff.ObserveAsync(context, target, ct));
         if (report.Status == SchemaDiffStatus.NoOp) return report;
         if (report.Status != SchemaDiffStatus.Changes) throw new DevelopmentSchemaSyncException(report);

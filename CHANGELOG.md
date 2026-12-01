@@ -78,10 +78,12 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
-- `SchemaDiff.Compare` (and so `DevelopmentSchemaSync`) reports `ManualRequired` instead of `Changes` for a table the model
-  declares a foreign key on when that table is missing or would get a new column, because the column may carry the key
-  and the diff never creates a constraint; before, the key was dropped from the plan and the table or column was added
-  without it (ORML-118). A model whose tables already match the database is still `NoOp`: constraints are not compared.
+- `SchemaDiff.Compare` (and so `DevelopmentSchemaSync`) reports `ManualRequired` instead of `Changes` when the model adds a
+  nullable column to a table that declares a foreign key, because the column may carry the key and the diff never creates a
+  constraint; before, the key was dropped from the plan and the column was added without it (ORML-118). A new table that
+  declares a foreign key was already `ManualRequired` and is unchanged. A model whose tables already match the database is
+  still `NoOp`: foreign keys, unique constraints and other CHECK constraints are not compared with the database (the key, NOT NULL
+  and the identity CHECK are).
 - Of several lock calls on one query the last one decides, strength and wait together: `ForNoKeyUpdate().ForUpdate()`
   is now `FOR UPDATE` (it was `FOR NO KEY UPDATE`, the key-preserving lock kept over a later plain one), and
   `ForNoKeyUpdate(LockWait.SkipLocked).ForUpdate(LockWait.NoWait)` is `FOR UPDATE NOWAIT` (ORML-233).
