@@ -1,4 +1,4 @@
-<Project>
+<Project TreatAsLocalProperty="JsonLiteRootAttributes">
 
   <!-- The runtime refuses an actor setting that is not a lowercase prefix and a lowercase name joined by one dot (each
        part 1 to 31 characters: a letter first, then letters, digits or underscores). The same rule is checked here, so a
@@ -72,10 +72,24 @@
     </ItemGroup>
   </Target>
 
+  <!-- A [JsonColumn] type is written by Neemle.JsonLite, which generates the codec of every type that a member carrying a
+       root attribute declares. This target adds the attribute to the project's roots, once, keeping the ones the project
+       lists. It is a target so that it sees the value however and wherever the project set it (a props file, the project
+       body, a global property); and it writes ',' between roots, because a ';' list is cut at its first entry when the
+       compiler reads the editorconfig file the property is written to, and so would be the project's own list. -->
+  <Target Name="OrmLiteRegisterJsonLiteRoot" BeforeTargets="GenerateMSBuildEditorConfigFileCore" Condition="'$(Language)' == 'C#'">
+    <PropertyGroup>
+      <_OrmLiteJsonLiteRoots>,$(JsonLiteRootAttributes.Replace(';', ',').Replace(' ', '')),</_OrmLiteJsonLiteRoots>
+      <JsonLiteRootAttributes Condition="!$(_OrmLiteJsonLiteRoots.Contains(',Neemle.OrmLite.JsonColumnAttribute,'))">$(JsonLiteRootAttributes),Neemle.OrmLite.JsonColumnAttribute</JsonLiteRootAttributes>
+      <JsonLiteRootAttributes>$(JsonLiteRootAttributes.Replace(';', ',').TrimStart(','))</JsonLiteRootAttributes>
+    </PropertyGroup>
+  </Target>
+
   <Target Name="OrmLiteComposerAnalyzer" BeforeTargets="CoreCompile" DependsOnTargets="ResolveReferences">
     <ItemGroup>
       <_OrmLiteGeneratorAnalyzer Include="@(Analyzer)" Condition="'%(Analyzer.NuGetPackageId)' == 'Neemle.OrmLite'" />
-      <Analyzer Include="@(ReferencePath)" Condition="'@(_OrmLiteGeneratorAnalyzer)' != '' And '%(ReferencePath.NuGetPackageId)' == 'Neemle.CSharpComposer' And '%(ReferencePath.Filename)' == 'Neemle.CSharpComposer'" />
+      <_OrmLiteComposerPresent Include="@(Analyzer)" Condition="'%(Filename)' == 'Neemle.CSharpComposer'" />
+      <Analyzer Include="@(ReferencePath)" Condition="'@(_OrmLiteGeneratorAnalyzer)' != '' And '@(_OrmLiteComposerPresent)' == '' And '%(ReferencePath.NuGetPackageId)' == 'Neemle.CSharpComposer' And '%(ReferencePath.Filename)' == 'Neemle.CSharpComposer'" />
     </ItemGroup>
   </Target>
 

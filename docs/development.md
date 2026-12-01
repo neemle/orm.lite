@@ -163,13 +163,13 @@ dotnet test tests/Ports.Tests -c Release
 ## Verify the packages
 
 CI (`.github/workflows/ci.yml`) then runs `dotnet run scripts/PackCheck.cs -- package artifacts`
-(the entries, versions and dependencies of the three packages and the throwaway-consumer matrix: default reference,
+(the entries, versions and dependencies of the three packages (the rules for the Composer and JsonLite dependencies are one function with a self-test that PackCheck runs first) and the throwaway-consumer matrix, which includes consumers of a `[JsonColumn]` with no JSON build property and with the roots a consumer lists: default reference,
 runtime-only, analyzer-only, default tenant, actor setting, downstream project, central package management,
 `PrivateAssets=all`, a lock file, and consumers of only the Sqlite
 package, only the Postgres package, both and neither, which also prove the registration, the default provider list,
 the opt-out and an application over a data library), `-- demo-guard` (the demo must reference the packages at the packed
 version, never a project or an assembly, and carry no `nuget.config` or `global.json` of its own) and
-`-- demo-guard-self-test` (the guard's own bypass cases). Every consumer restores Neemle.CSharpComposer, and the
+`-- demo-guard-self-test` (the guard's own bypass cases). Every consumer restores Neemle.CSharpComposer and Neemle.JsonLite, and the
 provider consumers Npgsql and Microsoft.Data.Sqlite, from the package cache (`ORMLITE_PACK_PACKAGES`,
 `NUGET_PACKAGES` or the user cache), so restore the solution first. CI also packs again in two demo jobs and runs the
 demo on SQLite (no service) and against a PostgreSQL started from `demo/compose.yaml` with `docker compose up --wait`,

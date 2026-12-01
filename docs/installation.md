@@ -41,8 +41,9 @@ lock file, `PrivateAssets=all`); a later .NET version is expected to work, and C
 consumer on both .NET 10 and .NET 11 (see [development](development.md#build-test-pack-demo)). The source
 generator is a net10.0 analyzer, so the compiler that loads it must run on .NET 10 or later (the `dotnet` CLI of the
 .NET 10 SDK, or an IDE whose compiler host is .NET 10); a compiler hosted on .NET Framework, as in older Visual Studio
-builds, cannot load it. The `Neemle.OrmLite` package depends on Neemle.CSharpComposer, which NuGet resolves; the
-package holds no copy of it.
+builds, cannot load it. The `Neemle.OrmLite` package depends on Neemle.CSharpComposer (a build-time dependency) and on
+Neemle.JsonLite (the built-in codec of `[JsonColumn]` properties, whose generator reaches your project too), which NuGet
+resolves; the package holds no copy of either.
 
 The PostgreSQL provider needs PostgreSQL 16 or newer: the JSON comparisons write `pg_input_is_valid`, which the server
 has from 16, and the index reconcile writes `CREATE OR REPLACE TRIGGER`, from 14. `OrmLite.OpenAsync` reads the server

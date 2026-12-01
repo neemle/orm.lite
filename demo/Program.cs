@@ -37,7 +37,7 @@
 //   17      Ledger.cs    money with exact decimals: transfers between two accounts in a unit of work.
 //   17a-17d EntityWrites.cs  a composite key, a key the database generates, a row version that refuses a stale save,
 //                        and lifecycle hooks around the generated insert, update and delete.
-//   17e     JsonColumns.cs  a JSON column read and written as a typed property through the codec the build names.
+//   17e     JsonColumns.cs  a JSON column read and written as a typed property through the built-in Neemle.JsonLite codec.
 //   17f     Hierarchy.cs a tree in one parent column: everything below a row and the path above it, one recursive
 //                        statement each, and a named read (WITH ... AS) filtered like a table.
 //   17h     Mapping/     embedded value objects, a single-table family and an external mapping of an attribute-free

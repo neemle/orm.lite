@@ -155,7 +155,7 @@ and the compose file makes a new database each time you bring it up.
   [Generated foreign keys](#generated-foreign-keys-chapter-16a) below.
 - **Chapter 17** (`Ledger.cs`): exact decimals, a row lock and a transfer that is all or nothing.
 - **Chapter 17e** ([JsonColumns.cs](JsonColumns.cs)): a JSON column read and written as a typed property through the
-  codec the build names. See [Typed JSON columns](#typed-json-columns) below.
+  built-in Neemle.JsonLite codec. See [Typed JSON columns](#typed-json-columns) below.
 - **Chapter 17f** (`Hierarchy.cs`): a tree stored as one parent column, read below a row and above it with one
   `WITH RECURSIVE` statement each, ordered by depth then key and bounded by `maxDepth`; and a query named with `AsCte`
   and read with `db.Query(cte)`.
@@ -286,7 +286,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17b | `[Key, DatabaseGenerated]`: the database numbers the rows and the insert sets the number on the entity ([EntityWrites.cs](EntityWrites.cs)) |
 | 17c | `[Version]`: of two editors of one version the second save throws `OptimisticConcurrencyException` and changes nothing ([EntityWrites.cs](EntityWrites.cs)) |
 | 17d | `db.Subscribe(...)`: lifecycle hooks in order; a Before hook stamps the row and refuses an empty text before any SQL ([EntityWrites.cs](EntityWrites.cs)) |
-| 17e | `[JsonColumn]`: a record and a list stored as JSON through the codec the build names, replaced with `Set` and found with `Db.JsonKeyEquals` ([JsonColumns.cs](JsonColumns.cs)) |
+| 17e | `[JsonColumn]`: a record and a list stored as JSON through the built-in Neemle.JsonLite codec, replaced with `Set` and found with `Db.JsonKeyEquals` ([JsonColumns.cs](JsonColumns.cs)) |
 | 17f | a tree in one parent column: everything below a row and the path above it, one `WITH RECURSIVE` statement each, and a named read (`AsCte`, `db.Query(cte)`) filtered like a table ([Hierarchy.cs](Hierarchy.cs)) |
 | 17g | one transaction holds an account row while another tries `NOWAIT` or `SKIP LOCKED` on PostgreSQL. SQLite reads the row with the default policy and refuses both explicit alternatives ([RowLockWaitDemo.cs](RowLockWaitDemo.cs)) |
 | 17h | mapping shapes: an embedded `Address` filtered on a leaf and cleared to null, a single-table alert family read polymorphically and per variant, and an attribute-free class mapped from outside ([Mapping/MappingChapter.cs](Mapping/MappingChapter.cs)) |
@@ -727,18 +727,11 @@ not injected native transport or cleanup failures.
 ## Typed JSON columns
 
 `Board.Layout` is a record and `Board.Watchers` a list, each marked `[JsonColumn]`: the column is `jsonb` on PostgreSQL and
-JSON text on SQLite, and the generated code reads and writes it through `DemoJson`, the codec
-`<OrmLiteJsonCodec>OrmLiteDemo.DemoJson</OrmLiteJsonCodec>` in `OrmLiteDemo.csproj` names. `DemoJson` is
-System.Text.Json with source-generated metadata, so nothing is reflected over; any static class with
-`string Write<T>(T value)` and `T Read<T>(string json)` will do. With Neemle.JsonLite the two lines are:
-
-```xml
-<OrmLiteJsonCodec>Neemle.JsonLite.JsonCodec</OrmLiteJsonCodec>
-<JsonLiteRootAttributes>Neemle.OrmLite.JsonColumnAttribute</JsonLiteRootAttributes>
-```
-
-The second line makes json.lite generate the codec of every `[JsonColumn]` property type; neither library references
-the other. The chapter inserts a board, reads it back typed, replaces the layout with `Query().Set(...)` and finds it
+JSON text on SQLite, and the generated code reads and writes it through Neemle.JsonLite, the library's built-in codec.
+There is nothing to bind: the demo project sets no JSON build property, because the Neemle.OrmLite package brings
+Neemle.JsonLite and makes `[JsonColumn]` one of its root attributes, so json.lite generates the codec of every
+`[JsonColumn]` property type at build time, without reflection.
+The chapter inserts a board, reads it back typed, replaces the layout with `Query().Set(...)` and finds it
 again with `Db.JsonKeyEquals` on a key inside the typed column. See
 [JSON columns as typed properties](../docs/entities.md#json-columns-as-typed-properties).
 

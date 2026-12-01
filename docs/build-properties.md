@@ -9,7 +9,7 @@ Set these MSBuild properties in a C# project’s `.csproj` file. For database co
 | --- | --- | --- |
 | [`OrmLiteActorSetting`](#postgresql-actor-setting) | `ormlite.actor` | PostgreSQL setting used to identify the acting user. |
 | [`OrmLiteDefaultTenant`](#default-tenant-property) | `TenantId` | Tenant property for soft-delete entities without an explicit tenant mapping. |
-| [`OrmLiteJsonCodec`](#json-codec) | (none) | Static codec class that reads and writes `[JsonColumn]` properties. |
+| [`JsonLiteRootAttributes`](#json-columns) | (none; the library adds its own) | Roots Neemle.JsonLite generates codecs for; keep your own, the library adds `[JsonColumn]`. |
 | [`OrmLiteProviders`](#provider-capability-checks) | Providers referenced by the project | Provider capabilities the analyzer checks at build time. |
 | [`OrmLiteRegisterProviders`](#provider-registration) | Automatic in C# projects | Whether the build emits provider registration. |
 
@@ -40,20 +40,24 @@ The initializer and automatic provider registration are generated for C# project
 Use a valid C# identifier for the mapped tenant property. The generator uses it when a soft-delete entity has no
 explicit tenant mapping. A bad identifier raises [`ORMLITE014`](generator-diagnostics.md#build-configuration).
 
-## JSON codec
+## JSON columns
 
-The full name (`Namespace.Type`, a nested type as `Namespace.Outer+Inner`) of a non-generic static class with
-`string Write<T>(T value)` and `T Read<T>(string json)`. The generated code of every
-[`[JsonColumn]` property](entities.md#json-columns-as-typed-properties) calls it; nothing else does, so a project with
-no such property needs no value. A `[JsonColumn]` property without it raises
-[`ORMLITE044`](generator-diagnostics.md#build-configuration), and a value that names no such class raises `ORMLITE045`.
+Nothing to set. A [`[JsonColumn]` property](entities.md#json-columns-as-typed-properties) is read and written through
+[Neemle.JsonLite](https://github.com/neemle/json.lite), which the `Neemle.OrmLite` package depends on. The package's
+build assets add `Neemle.OrmLite.JsonColumnAttribute` to JsonLite's `JsonLiteRootAttributes`, so JsonLite generates the
+codec of every `[JsonColumn]` property type at build time, and the generated code calls `Neemle.JsonLite.JsonCodec`. A
+`[JsonColumn]` type JsonLite cannot write is JsonLite's own build error (`JSONLITE001` to `JSONLITE008`), not an
+`ORMLITE` one.
 
-```xml
-<PropertyGroup>
-  <OrmLiteJsonCodec>Neemle.JsonLite.JsonCodec</OrmLiteJsonCodec>
-  <JsonLiteRootAttributes>Neemle.OrmLite.JsonColumnAttribute</JsonLiteRootAttributes>
-</PropertyGroup>
-```
+If you set `JsonLiteRootAttributes` yourself (for your own root attributes), keep doing so: your roots are kept and
+the library's is added once, wherever you set it (the project file, a props file or the command line). The list is
+rewritten with `,` between roots when it reaches the generator, because a `;` list is cut at its first entry when the
+compiler reads it (this holds for your own list too); either separator works in your project file. JsonLite's other
+build properties (naming policy, enum style, the name and ignore attributes) apply to `[JsonColumn]` types as to any
+other.
+
+The build property `OrmLiteJsonCodec`, which an unreleased build of this library read, is gone, with `ORMLITE044` and
+`ORMLITE045`; a project that still sets it is not affected, the value is ignored.
 
 ## Provider capability checks
 

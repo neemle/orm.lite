@@ -272,11 +272,12 @@ The [demo](../demo/README.md) shows the four kinds in chapter 17i.
 
 ## JSON columns as typed properties
 
-A property of any type (a record, a class, a struct, a list, a dictionary, each also nullable) is stored as a JSON
-column when it is marked `[JsonColumn]`. The column is the provider's JSON type, `jsonb` on PostgreSQL and JSON text
-on SQLite, exactly as for a `Jsonb` property; only the C# side is typed. Orm.Lite has no JSON serializer of its own:
-the generated code calls the static codec the [`OrmLiteJsonCodec`](build-properties.md#json-codec) build property
-names, a class with `string Write<T>(T value)` and `T Read<T>(string json)`.
+A property of a record, a class, a struct, a list, a dictionary or a `JsonLiteValue`, each also nullable, is stored as a
+JSON column when it is marked `[JsonColumn]`. The column is the provider's JSON type, `jsonb` on PostgreSQL and JSON text
+on SQLite, exactly as for a `Jsonb` property; only the C# side is typed. The codec is built in: the generated code calls
+`Neemle.JsonLite.JsonCodec`, and [Neemle.JsonLite](https://github.com/neemle/json.lite), which the `Neemle.OrmLite`
+package depends on, generates the reader and writer of each `[JsonColumn]` type at build time. There is nothing to
+bind, configure or register, and no reflection.
 
 ```csharp
 public sealed record Preferences(string Theme, int Size, IReadOnlyList<string> Tags);
@@ -292,15 +293,10 @@ public sealed class Setting
 }
 ```
 
-```xml
-<PropertyGroup>
-  <OrmLiteJsonCodec>MyApp.Json.DbJson</OrmLiteJsonCodec>
-</PropertyGroup>
-```
-
-- The row mapper reads the column with `DbJson.Read<T>(text)`; the generated insert and update write
-  `DbJson.Write<T>(value)` as a JSON document. A null value of a nullable property is SQL `NULL`, never the JSON
-  `null`.
+- The row mapper reads the column with `JsonCodec.Read<T>(text)`; the generated insert and update write
+  `JsonCodec.Write<T>(value)` as a JSON document. A null value of a nullable property is SQL `NULL`, never the JSON
+  `null`. Document keys follow JsonLite's naming, camelCase by default; JsonLite's build properties (naming policy,
+  enum style, the name and ignore attributes) apply to `[JsonColumn]` types.
 - A typed value given to `Row<T>.With` (for `InsertManyAsync` and `UpsertAsync`) or to `Query().Set` and
   `SetCoalesce` is written through the same codec. A `Jsonb` is written as it is; a value of any other type throws
   `ArgumentException` naming the property type.
@@ -309,29 +305,22 @@ public sealed class Setting
   no change, as for a `Jsonb`), and the query helpers `Db.JsonKeyEquals`, `Db.JsonHasKey`, `Db.JsonArrayContainsString`
   and `Db.JsonArrayContainsAny`, which take a `[JsonColumn]` property as their first argument and refuse a column that
   is not JSON with `NotSupportedException`.
-- Without the binding, a `[JsonColumn]` property is [`ORMLITE044`](generator-diagnostics.md#build-configuration); a
-  binding that names no usable codec is `ORMLITE045`. There is no reflection fallback: until the binding is fixed the
-  entity's row mapper and values throw `NotSupportedException` rather than lose a column.
-- `Jsonb` properties are unchanged and need no binding.
+- JsonLite writes the shapes in its [supported shapes](https://github.com/neemle/json.lite/blob/main/docs/supported-shapes.md)
+  and nothing else. A `[JsonColumn]` type outside them (a tuple, `object`, an interface or abstract type, a
+  multi-dimensional array, a set such as `HashSet<T>`, a `byte[]`, a dictionary with a non-string key, a framework type
+  not on that list) is a build error, `JSONLITE001` naming the type (a framework type is reported without a source
+  location); the library adds no fallback and no reflection. Stored text the type cannot read raises JsonLite's
+  `JsonException` from the read, not wrapped. A type whose codec was never generated (JsonLite's generator excluded
+  with `ExcludeAssets="analyzers"` on a direct `Neemle.JsonLite` reference) is an `InvalidOperationException`
+  ("No json.lite codec is registered for T") at the first use; a `[JsonColumn]` type declared in another assembly has to
+  be reachable by JsonLite's generator in the assembly of the entity.
+- `Jsonb` properties are unchanged.
 - A variant of a [single-table family](#single-table-inheritance) may have `[JsonColumn]` members of its own. They work
   as on any entity: the variant's repository and the root's (which writes them off the variant instance) go through the
-  same codec, and a sibling variant's row leaves the column NULL. Without the binding each is reported once, under the
-  variant that declares it.
+  same codec, and a sibling variant's row leaves the column NULL.
 - A property cannot be both `[Embedded]` and `[JsonColumn]` (`ORMLITE050`).
 
-[Neemle.JsonLite](https://github.com/neemle/json.lite) has a codec of this shape, `Neemle.JsonLite.JsonCodec`, and
-generates the reader and writer of each type at build time. Name the attribute as one of its roots and it generates
-the codec of every `[JsonColumn]` property type, without either library referencing the other:
-
-```xml
-<PropertyGroup>
-  <OrmLiteJsonCodec>Neemle.JsonLite.JsonCodec</OrmLiteJsonCodec>
-  <JsonLiteRootAttributes>Neemle.OrmLite.JsonColumnAttribute</JsonLiteRootAttributes>
-</PropertyGroup>
-```
-
-The [demo](../demo/README.md#typed-json-columns) binds a small codec of its own built on System.Text.Json source
-generation.
+The [demo](../demo/README.md#typed-json-columns) uses it as it is: its project sets no JSON build property.
 
 ## Column and entity rules
 
