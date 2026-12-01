@@ -3,7 +3,7 @@ using Neemle.OrmLite.Nodes;
 
 namespace OrmLiteDemo;
 
-// Chapter 17n: a migration drops a trigger, and on PostgreSQL the function the trigger runs, by name with typed
+// Chapter 17o: a migration drops a trigger, and on PostgreSQL the function the trigger runs, by name with typed
 // operations and no SQL text. The trigger and the function are made first by a Raw migration the demo owns (their
 // bodies are application logic, which the library does not write). A drop of an object that is not there is a no-op
 // by default; SQLite has no stored functions, so DropFunction is refused there before any statement; and the objects
@@ -60,7 +60,7 @@ internal static class StoredObjectsDemo
 
         var ok = before == 1 && after == 0 && functionGone && functionRefused && ownedRefused;
         Console.WriteLine(
-            $"17n. stored objects: trigger present {before == 1}, dropped by name {after == 0}, its function gone or "
+            $"17o. stored objects: trigger present {before == 1}, dropped by name {after == 0}, its function gone or "
             + $"unsupported {functionGone}, DropFunction answered by the provider's capability {functionRefused}, "
             + $"a row-history name refused {ownedRefused}: {(ok ? "ok" : "FAILED")}");
         return ok;
