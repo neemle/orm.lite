@@ -61,6 +61,12 @@ internal static class SqliteColumnDataLiterals
 
     internal const string TriggerReader = "the trigger '{0}'";
 
+    internal const string ViewNaturalReader = "the view '{0}', which holds the word NATURAL and so reads every column of the same name";
+
+    internal const string TriggerNaturalReader = "the trigger '{0}', which holds the word NATURAL and so reads every column of the same name";
+
+    internal const string NaturalWord = "NATURAL";
+
     internal const string StoredText = "the stored definition of the {0} '{1}'";
 
     internal const string Where = "column '{0}' of table '{1}'";
