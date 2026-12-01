@@ -1,4 +1,4 @@
-// Provenance (ORML-289, FULL, round 2): reviewer-authored, placed unchanged except this header.
+// Provenance (ORML-289, FULL, round 2): reviewer-authored, placed unchanged except this header and the Json_key_with_collation case, which moved from the JSON path class (now refused by name for a key read) to the trigram class.
 using Neemle.OrmLite.Postgres;
 
 namespace Neemle.OrmLite.Tests.Unit.Migrations;

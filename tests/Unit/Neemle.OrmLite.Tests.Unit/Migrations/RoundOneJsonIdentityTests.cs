@@ -37,4 +37,13 @@ public sealed class RoundOneJsonIdentityTests
         Assert.Equal("a\\:b:lowered:desc:First:NO\\,CASE", (IndexTerm.LowerOf("a:b") with { Descending = true }).NullsFirst().Collate("NO,CASE").Identity);
     }
 
+    [Fact(DisplayName = "a bar in a collation cannot forge the filter part of an index shape")]
+    public void A_bar_in_a_collation_cannot_forge_the_filter_of_the_shape()
+    {
+        var collated = new IndexDescriptor("ix", false, false, [IndexTerm.Asc("doc").Collate("x|c Equal 1")], []);
+        var filtered = new IndexDescriptor(
+            "ix", false, false, [IndexTerm.Asc("doc").Collate("x")], [IndexCondition.Of("c", IndexFilterOp.Equal, "1|")]);
+
+        Assert.NotEqual(filtered.Shape, collated.Shape);
+    }
 }
