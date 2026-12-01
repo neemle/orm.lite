@@ -28,3 +28,5 @@ IntegrityCheck=Native
 TransactionIsolation=Native
 MigrationTimeouts=Emulated
 MaterializedView=None
+TypedJsonKeyIndex=Emulated
+InvertedIndex=None

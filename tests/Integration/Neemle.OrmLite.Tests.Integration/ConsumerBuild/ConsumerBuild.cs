@@ -41,7 +41,14 @@ internal static partial class ConsumerBuild
     /// package named in <paramref name="providerPackages"/> ("Sqlite", "Postgres") is referenced too, which brings its
     /// capability manifest and with it the capability analyzer.
     /// </summary>
-    public static Result Build(string source, string? library = null, params string[] providerPackages)
+    public static Result Build(string source, string? library = null, params string[] providerPackages) =>
+        BuildCore(null, source, library, providerPackages);
+
+    /// <summary>The same build with the project's LangVersion set (for example "13"; the default is the SDK's, C# 14).</summary>
+    public static Result BuildAt(string langVersion, string source, params string[] providerPackages) =>
+        BuildCore(langVersion, source, null, providerPackages);
+
+    private static Result BuildCore(string? langVersion, string source, string? library, string[] providerPackages)
     {
         var feed = Path.GetFullPath(Feed ?? throw new InvalidOperationException(PackagesVariable + " is not set"));
         var version = CoreVersion(feed);
@@ -67,7 +74,10 @@ internal static partial class ConsumerBuild
         File.WriteAllText(Path.Combine(consumer, "Consumer.csproj"),
             File.ReadAllText(Path.Combine(Root.Value, "tests", "PackConsumer", "Consumer.csproj.template"))
                 .Replace("__OUTPUT__", "Library")
-                .Replace("__REFERENCES__", references));
+                .Replace("__REFERENCES__", references)
+                .Replace("<NuGetAudit>false</NuGetAudit>", langVersion is null
+                    ? "<NuGetAudit>false</NuGetAudit>"
+                    : "<NuGetAudit>false</NuGetAudit>\n    <LangVersion>" + langVersion + "</LangVersion>"));
         File.WriteAllText(Path.Combine(dir, "nuget.config"), NuGetConfig(feed));
         var (code, output) = Run(consumer);
         AssertSameGenerator(version);

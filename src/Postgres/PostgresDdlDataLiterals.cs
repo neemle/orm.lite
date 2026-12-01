@@ -4,6 +4,14 @@ internal static class PostgresDdlDataLiterals
 {
     internal const string MaterializedViewKind = "MATERIALIZED VIEW";
 
+    internal const string UsingKeyword = "USING";
+
+    internal const string InvertedAccessMethod = "gin";
+
+    internal const string JsonPathContainmentClass = "jsonb_path_ops";
+
+    internal const string TrigramTextClass = "gin_trgm_ops";
+
     internal const string RowHistoryTableName = "row_history";
 
     internal const string RowHistoryFunctionName = "row_history_capture";

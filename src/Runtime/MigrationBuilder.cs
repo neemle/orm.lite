@@ -142,6 +142,38 @@ namespace Neemle.OrmLite;
             return Add(new CreateIndex(name, table, NodeList.Of(terms.Select(t => t.ToNode())), true, FilterOf(name, filter)));
         }
 
+        /// <summary>
+        /// An index organised by <paramref name="method"/>: <see cref="IndexMethod.Inverted"/> for containment and text
+        /// search (a provider without the InvertedIndex capability refuses the unit by name, and the build refuses the
+        /// call, ORMLITE016, when OrmLiteProviders names such a provider), the b-tree for <see cref="IndexMethod.BTree"/>.
+        /// A consumer built at C# 12 or lower must not pass the literal <c>default</c> as the method with an index term
+        /// after it (CS0121); typed <c>default(IndexMethod)</c> and <see cref="IndexMethod.BTree"/> bind everywhere.
+        /// There is no unique form: an inverted index cannot be unique.
+        /// </summary>
+        [OverloadResolutionPriority(-1)]
+        public MigrationBuilder CreateIndex(string name, string table, IndexMethod method, params IndexTerm[] terms)
+        {
+            ArgumentNullException.ThrowIfNull(terms);
+            if (terms.Length == 0)
+                throw new ArgumentException($"The index '{name}' needs at least one term.", nameof(terms));
+            return Add(new CreateIndex(name, table, NodeList.Of(terms.Select((t, i) => TermNode(name, i, t)))) { Method = method });
+        }
+
+        private static Node TermNode(string name, int position, IndexTerm term)
+        {
+            if (term.Column is null)
+                throw new ArgumentException(
+                    $"Term {position + 1} of the index '{name}' is a default IndexTerm and names no column.", "terms");
+            try
+            {
+                return term.ToNode();
+            }
+            catch (ArgumentException refused)
+            {
+                throw new ArgumentException($"Term {position + 1} of the index '{name}': {refused.Message}", "terms", refused);
+            }
+        }
+
         private static Where FilterOf(string name, IndexCondition[] filter)
         {
             ArgumentNullException.ThrowIfNull(filter);

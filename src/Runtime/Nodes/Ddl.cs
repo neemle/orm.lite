@@ -126,6 +126,9 @@ public sealed record RenameColumn(string Table, string From, string To) : Leaf
 
 public sealed record CreateIndex(string Index, string Table, NodeList Terms, bool Unique = false, Where? Where = null) : Node
 {
+    // How the index is organised; an init property so that the positional list stays as it is. The default is the b-tree.
+    public IndexMethod Method { get; init; }
+
     public override IReadOnlyList<Capability> Requires()
     {
         var needs = new List<Capability>();
@@ -133,10 +136,15 @@ public sealed record CreateIndex(string Index, string Table, NodeList Terms, boo
         if (Terms.OfType<OrderTerm>().Any(t => t.Nulls != NullsPlacement.Unspecified)) needs.Add(Capability.IndexNullsOrdering);
         if (Terms.OfType<OrderTerm>().Any(t => t.Collation is not null)) needs.Add(Capability.IndexCollation);
         if (Terms.Any(IsExpression)) needs.Add(Capability.IndexExpression);
+        if (Terms.Any(IsTypedJsonKey)) needs.Add(Capability.TypedJsonKeyIndex);
+        if (Method.IsInverted) needs.Add(Capability.InvertedIndex);
         return needs;
     }
 
-    private static bool IsExpression(Node term) => (term is OrderTerm order ? order.Operand : term) is Call;
+    private static bool IsExpression(Node term) => (term is OrderTerm order ? order.Operand : term) is Call or JsonKeyText or Comparable;
+
+    private static bool IsTypedJsonKey(Node term) =>
+        (term is OrderTerm order ? order.Operand : term) is Comparable { Order: not JsonValueOrder.Text };
 
     public override IReadOnlyList<Node> Children() => [.. Terms, .. Slots(Where)];
 

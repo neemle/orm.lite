@@ -322,6 +322,56 @@ operations keeps its derived `Down`. A provider whose `PartialIndex` capability 
 PostgreSQL and SQLite both hold it `Native`. A typed column predicate for migration operations is planned; these overloads will accept it in addition to
 `IndexCondition`. Until then a filter is limited to the eight comparisons above, each on one column.
 
+### Index a JSON key, or search inside a document
+
+`IndexTerm.JsonKeyOf(column, key, order)` indexes one member of a JSON document column, so that a query that filters on
+that member can use the index. The term is written as the same read the query layer writes for a literal key (the
+`Db.MovedFieldEquals`, `MovedFieldIsNull` and `MovedFieldContains` reads), on both providers. The key is always written as a
+quoted literal: quotes, backslashes, `$1`, `--`, semicolons, newlines and text beyond the Basic Multilingual Plane are
+plain characters, and the empty key is a valid member name. A null key, a NUL character, half of a surrogate pair, a null
+or empty column or an undefined order is refused with an `ArgumentException`. The order is how the member is read:
+
+| Order | Read as | PostgreSQL | SQLite |
+| --- | --- | --- | --- |
+| `JsonValueOrder.Text` (default) | text | created | created |
+| `JsonValueOrder.Number` | a number | refused by name (`TypedJsonKeyIndex`) | created |
+| `JsonValueOrder.Boolean` | a flag | refused by name (`TypedJsonKeyIndex`) | created |
+
+PostgreSQL refuses the number and flag reads in an index expression (the validity test the query layer uses is not an
+immutable function), so a unit that holds one is refused before any statement runs. No shipped query form reads a number
+or a flag by a literal key before the custom-field work of ORML-311, so a Number or Boolean JSON-key index is used by
+reads built from nodes only. A Number or Boolean term has no text to lower or collate, and `Lower` and `Collate` on one are
+refused.
+
+```csharp
+b.CreateIndex("ix_docs_theme", "docs", IndexTerm.JsonKeyOf("doc", "theme"));
+b.CreateIndex("ix_docs_body", "docs", IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment), "doc");
+```
+
+Which reads use a JSON-key index: a literal-key read (the moved-field forms) uses it on both providers. `Db.JsonKeyEquals`
+binds its key as a parameter, which SQLite never matches to an expression index, and PostgreSQL matches only when it plans
+for the value (a custom plan). `CreateIndex(name, table, IndexMethod, params IndexTerm[])` takes the index method. The
+default, `IndexMethod.BTree`, is the ordered index and writes the same text as the overload without a method.
+`IndexMethod.Inverted(InvertedOperatorClass)` writes a GIN index on PostgreSQL: `JsonPathContainment` is `jsonb_path_ops`
+(containment, `@>`, over a `jsonb` column or a `jsonb`-valued expression) and `TrigramText` is `gin_trgm_ops` (text
+search; the `pg_trgm` extension must be installed, otherwise the unit fails with the server's own error and rolls back).
+The class applies to every term of the index. The engine refuses a class that does not fit the column's type, an
+explicit direction and a null placement on an inverted term; the library writes them as asked and does not hide them. An
+inverted index cannot be unique and has no filtered form. SQLite has no inverted index: a unit that holds one is refused
+by name (`CapabilityNotSupportedException`, `InvertedIndex`) before any statement runs, and the build refuses the call
+(`ORMLITE016`) when `OrmLiteProviders` names SQLite. A constant Number or Boolean order is refused the same way for
+PostgreSQL.
+
+The overload carries `[OverloadResolutionPriority(-1)]`, so no call that bound before binds differently from C# 13 on (C# 14
+is the default for net10.0). A project that pins `LangVersion` to 12 or lower must not pass the literal `default` as the
+third argument followed by an index term (CS0121, never a silent rebind); `default(IndexMethod)` and `IndexMethod.BTree` bind
+everywhere.
+
+On SQLite the index expression calls the library's connection functions, which are registered on every connection the
+library opens. Another tool can open the file, read every table and drop the index, but an insert, an update or a delete
+on the indexed table, `REINDEX` and `PRAGMA integrity_check` fail there with `unknown function` (the same contract as the
+row-history triggers, see [row history](row-history.md)).
+
 ## Provider behavior during schema changes
 
 On SQLite the runner has no advisory lock to take: each version runs in one IMMEDIATE transaction behind the

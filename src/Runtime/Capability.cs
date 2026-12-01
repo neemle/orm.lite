@@ -34,6 +34,8 @@ public enum Capability
     TransactionIsolation,
     MigrationTimeouts,
     MaterializedView,
+    TypedJsonKeyIndex,
+    InvertedIndex,
 }
 
 public enum Support
