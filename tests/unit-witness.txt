@@ -163,3 +163,9 @@ Neemle.OrmLite.Tests.Unit.RunStatement.RunStatementSlotTests	a reserved word as 
 # together with the removal of its Skip.
 # Neemle.OrmLite.Tests.Unit.RunStatement.InvalidSqlTextCharacterTests	section 803 FULL round 1 reviewer test, admitted: NUL and unpaired surrogates in names, literals and escape characters are refused before a command (ORML-375)
 # Neemle.OrmLite.Tests.Unit.RunStatement.L3ProviderIdentityTests	section 803 FULL round 1 reviewer test, admitted: a Statement compiled by a caller-supplied provider with the same Id is not runnable (ORML-378)
+# HELD (section 803.8, ORML-290 FULL round 2, routed to ORML-383, ORML-382 and ORML-384): every case of the three classes below is skipped and
+# allow-listed in tests/unit-allowlist.txt, so none has a Passed result to witness. Restore each entry, without the leading "# ", together
+# with the removal of its Skip.
+# Neemle.OrmLite.Tests.Unit.RunStatement.R2NumericQualifierTests	section 803 FULL round 2 reviewer test, admitted: a bare column name beside a ColumnRef owner does not merge into a numeric literal (ORML-383)
+# Neemle.OrmLite.Tests.Unit.RunStatement.R2RequiredNullSlotTests	section 803 FULL round 2 reviewer test, admitted: a null NodeList or required Node slot is refused by owner and member (ORML-382)
+# Neemle.OrmLite.Tests.Unit.RunStatement.R2ReadCompletionCancellationTests	section 803 FULL round 2 reviewer test, admitted: a token cancelled while a read completes stops RowsAsync before the row is mapped (ORML-384)

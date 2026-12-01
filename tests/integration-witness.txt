@@ -126,3 +126,7 @@ Neemle.OrmLite.Tests.Integration.RunStatement.RunStatementGuardTests	a non-plain
 # tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ", together
 # with the removal of the Skip.
 # Neemle.OrmLite.Tests.Integration.RunStatement.PostgresIdentifierTruncationTests	section 803 FULL round 1 reviewer test, admitted: an identifier over 63 bytes is refused, not truncated by the server (ORML-376)
+# HELD (section 803.8, ORML-290 FULL round 2, routed to ORML-385): every case of the class below is skipped and allow-listed in
+# tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ", together with the
+# removal of the Skip.
+# Neemle.OrmLite.Tests.Integration.RunStatement.R2SecretParameterAliasTests	section 803 FULL round 2 reviewer test, admitted: a parameter named as a secret label has its value redacted in diagnostics (ORML-385)
