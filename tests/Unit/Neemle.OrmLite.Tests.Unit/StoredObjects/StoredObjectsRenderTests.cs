@@ -62,7 +62,8 @@ public sealed class StoredObjectsRenderTests
         Assert.Equal(Support.None, SqliteProvider.Instance.Capabilities.Of(Capability.StoredFunction));
         Assert.Contains("StoredFunction=Native", PostgresProvider.Instance.Capabilities.Manifest());
         Assert.Contains("StoredFunction=None", SqliteProvider.Instance.Capabilities.Manifest());
-        Assert.Equal(Capability.StoredFunction, Enum.GetValues<Capability>()[^1]);
+        var values = Enum.GetValues<Capability>();
+        Assert.Equal(Capability.ObjectComment, values[Array.IndexOf(values, Capability.StoredFunction) - 1]);
     }
 
     [Fact(DisplayName = "SQLite refuses DropFunction by capability, at the top and inside a Script, and DropTrigger passes validation")]
