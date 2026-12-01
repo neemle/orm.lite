@@ -18,4 +18,19 @@ public sealed class ForeignKeyNullElementTests
         Assert.IsAssignableFrom<ArgumentException>(error); // fails on HEAD: error is null
         Assert.Empty(builder.Nodes);
     }
+
+    // Added at the landing replay (ORML-278, tech lead ruling on the QA point M2): the reviewer test above pins the column list only;
+    // this one pins the referenced list: the argument type, the parameter, the position of the element and that nothing was added.
+    [Fact]
+    public void A_null_name_in_the_referenced_list_is_refused_by_parameter_and_position_before_any_operation_is_added()
+    {
+        var builder = ForeignKeyNodes.Builder();
+
+        var error = Assert.Throws<ArgumentNullException>(() =>
+            builder.AddForeignKey("fk", "child", new[] { "a", "b" }, "parent", new string[] { "a", null! }));
+
+        Assert.Equal("refColumns", error.ParamName);
+        Assert.Contains("element 2", error.Message);
+        Assert.Empty(builder.Nodes);
+    }
 }
