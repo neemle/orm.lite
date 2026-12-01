@@ -152,3 +152,4 @@ Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeyCapabilityTests	a provider withou
 Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeyInverseTests	a foreign key of any form stays reversible and its derived inverse is the drop of the constraint (ORML-278)
 Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeyRenderingTests	every referential action renders as ON DELETE and as ON UPDATE, for one and for two columns, on PostgreSQL and in the SQLite constraint clause (ORML-278)
 Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeyAnalyzerTests	each AddForeignKey member raises ORMLITE016 for a provider without AlterConstraint and none for a provider that has it (ORML-278)
+Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeySnapshotAttackTests	section 803 FULL round 1 reviewer test, admitted: a list whose Count and enumeration disagree is refused or built from the snapshot that was validated (ORML-278)
