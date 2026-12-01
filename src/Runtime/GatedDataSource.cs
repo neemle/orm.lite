@@ -6,6 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Transactions;
 
 namespace Neemle.OrmLite;
 
@@ -132,8 +133,16 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
     // The exclusive scope's own connection: a lease like any other (so its commands are diagnosed), opened without
     // entering the gate that its owner is about to raise, from the exclusive data source when there is one (closing it
     // ends the session) and otherwise from the lane of the caller.
-    internal ValueTask<DbConnection> OpenExclusiveConnectionAsync(CancellationToken ct) =>
-        OpenLeasedConnectionAsync(false, _exclusive ?? LaneSource(DbLane.Current), ct);
+    // The open runs with the ambient System.Transactions transaction suppressed, as AdvisorySessionLocks.TryLeaseAsync's does:
+    // a connection that enlists in the caller's transaction keeps its session, and with it the advisory lock, until that
+    // transaction ends, whatever the scope's disposal does.
+    internal async ValueTask<DbConnection> OpenExclusiveConnectionAsync(CancellationToken ct)
+    {
+        DbConnection connection;
+        using (new TransactionScope(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled))
+            connection = await OpenLeasedConnectionAsync(false, _exclusive ?? LaneSource(DbLane.Current), ct);
+        return connection;
+    }
 
     private async ValueTask<DbConnection> OpenLeasedConnectionAsync(
         bool entersGate, DbDataSource source, CancellationToken ct)
