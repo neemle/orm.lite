@@ -130,7 +130,7 @@ public sealed class JsonColumnBuildTests
             }
             """);
 
-        result.AssertRefusedByJsonLite("JSONLITE001", "ValueTuple");
+        result.AssertRefusedByJsonLite("JSONLITE001", "(int A, string B)");
     }
 
     [SkippableFact(DisplayName = "AC3 a framework set is refused by JsonLite too, without a location")]
