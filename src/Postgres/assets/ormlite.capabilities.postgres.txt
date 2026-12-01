@@ -28,4 +28,6 @@ IntegrityCheck=None
 TransactionIsolation=Native
 MigrationTimeouts=Native
 MaterializedView=Native
+TypedJsonKeyIndex=None
+InvertedIndex=Native
 MaxIdentifierBytes=63

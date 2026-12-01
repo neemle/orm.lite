@@ -53,6 +53,8 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `TransactionIsolation` | `UnitOfWork.BeginAsync(context, level)`; the levels each engine runs as themselves | Native (ReadCommitted, RepeatableRead, Serializable) | Native (Serializable) |
 | `MigrationTimeouts` | `MigrationBuilder.LockTimeout` and `StatementTimeout` ([migrations](migrations.md#limit-how-long-a-migration-waits-or-runs)): the limits of one migration's unit | Native (`lock_timeout` and `statement_timeout` for the unit's transaction, plus the command timeout) | Emulated (the connection's wait for the write lock, and the command timeout, which bounds waits and never interrupts a running statement) |
 | `MaterializedView` | `[View(name, Materialized = true)]`: `CREATE MATERIALIZED VIEW` in a migration and `RefreshMaterializedViewAsync` | Native | None, refused by name |
+| `TypedJsonKeyIndex` | `IndexTerm.JsonKeyOf` with a Number or Boolean order: an index over a JSON key read as a number or a flag | None, refused by name | Emulated (the library's connection functions) |
+| `InvertedIndex` | `IndexMethod.Inverted(...)`: a GIN index for JSON containment or trigram text (trigram needs the pg_trgm extension) | Native | None, refused by name |
 
 ### Migration timeouts
 
