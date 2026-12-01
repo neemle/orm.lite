@@ -7,6 +7,18 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- Table rename and sequences in migrations: `MigrationBuilder.RenameTable(from, to)`, `CreateSequence(name, start = 1,
+  increment = 1, ifNotExists = true)` and `DropSequence(name, ifExists = true)` (ORML-287). New nodes `RenameTable`,
+  `CreateSequence` and `DropSequence` on `INodeVisitor` (a visitor that implements the interface directly adds three
+  methods; `StandardSerializer` writes them) and a new capability, `Sequence`, appended last to `Capability`
+  (PostgreSQL Native, SQLite None: a migration that holds a sequence is refused by name before any statement of any
+  pending version runs, and `ORMLITE016` reports the call for a provider whose manifest says `None`). `RenameTable` is
+  native on both providers, keeps rows, indexes, foreign keys and views, and is refused by name, on both providers, for a table that
+  carries row history (the history is one shared table keyed by the table's name, which a rename would split or
+  capture twice); `MigrationBuilder.Raw` stays the way to rename such a table. The derived Down of a rename is the
+  reverse rename and of a `CreateSequence` a `DropSequence`; a `DropSequence` is lossy. An increment of zero is refused
+  by the builder; start and increment are the only sequence options, and the engine's own sign rules are documented,
+  not copied. The new table name and the sequence name are checked against the identifier limit.
 - Per-migration options: `MigrationBuilder.LockTimeout(TimeSpan)` and `StatementTimeout(TimeSpan)` (read back as
   `MigrationBuilder.Options`, a `MigrationOptions`) let a migration say how long its unit may wait for a lock and how
   long any one statement may run (ORML-276). The runner applies them to that migration's unit only; a limit that is
