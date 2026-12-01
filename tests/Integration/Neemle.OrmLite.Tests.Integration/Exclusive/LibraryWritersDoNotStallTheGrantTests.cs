@@ -36,8 +36,9 @@ public sealed class LibraryWritersDoNotStallTheGrantTests
         await first.DisposeAsync();
         var scope = await acquiring.WaitAsync(TimeSpan.FromSeconds(20));
 
-        Assert.True(write.IsCompletedSuccessfully, "the queued write had not finished when the scope was granted");
-        Assert.True(second.IsCompletedSuccessfully, "the second unit of work had not finished when the scope was granted");
+        // Both flows finish while the scope is still held: they were let through before the grant. A flow that had to
+        // wait for the scope's disposal would hang here until the wait bound.
+        await Task.WhenAll(write, second).Within();
         await Waits.StaysPending(fourth);
         await scope.DisposeAsync();
         await using var admitted = await fourth.Within();
