@@ -57,6 +57,53 @@ public sealed class SqliteCommentTests
         Assert.Equal(0, await CountAsync(path, "SELECT count(*) FROM schema_migrations"));
     }
 
+    // A catalog written before comments existed: it forwards the five members that port had and nothing else.
+    private sealed class FiveMembers(ISchemaCatalog inner) : ISchemaCatalog
+    {
+        public Task<bool> TableExistsAsync(string table, CancellationToken ct = default) => inner.TableExistsAsync(table, ct);
+
+        public Task<CatalogView?> ViewAsync(string view, CancellationToken ct = default) => inner.ViewAsync(view, ct);
+
+        public Task<IReadOnlyList<CatalogColumn>> ColumnsAsync(string table, CancellationToken ct = default) => inner.ColumnsAsync(table, ct);
+
+        public Task<IReadOnlyList<CatalogIndex>> IndexesAsync(string table, CancellationToken ct = default) => inner.IndexesAsync(table, ct);
+
+        public Task<IReadOnlyList<CatalogForeignKey>> ForeignKeysAsync(string table, CancellationToken ct = default) =>
+            inner.ForeignKeysAsync(table, ct);
+    }
+
+    [Fact(DisplayName = "a decorating catalog that forwards only the five older members still answers them and refuses both comment reads by name instead of reading none")]
+    public async Task A_catalog_without_the_reads_refuses_by_name()
+    {
+        using var files = new SqliteFiles();
+        var path = files.Path("decorated.db");
+        await MigrationRunner.ApplyAsync(Source(path), Provider(path), [CreateDocs()]);
+        await using var connection = new SqliteConnection("Data Source=" + path + ";Pooling=False");
+        await connection.OpenAsync();
+        ISchemaCatalog decorated = new FiveMembers(Provider(path).CreateCatalog(connection));
+
+        Assert.True(await decorated.TableExistsAsync("docs"));
+        Assert.Equal(2, (await decorated.ColumnsAsync("docs")).Count);
+        Assert.Null(await decorated.ViewAsync("docs"));
+        Assert.Empty(await decorated.IndexesAsync("docs"));
+        Assert.Empty(await decorated.ForeignKeysAsync("docs"));
+        var table = await Assert.ThrowsAsync<NotSupportedException>(() => decorated.TableCommentAsync("docs"));
+        var column = await Assert.ThrowsAsync<NotSupportedException>(() => decorated.ColumnCommentAsync("docs", "title"));
+
+        foreach (var refusal in new[] { table, column })
+        {
+            Assert.Contains("FiveMembers", refusal.Message, StringComparison.Ordinal);
+            Assert.Contains("ObjectComment", refusal.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact(DisplayName = "the SQLite disposition of a comment node is Refused, for a table op, a column op and a removal")]
+    public void The_disposition_is_refused()
+    {
+        Assert.Equal(Disposition.Refused, SqliteDispositions.Of(new SetComment("docs", null, "x")));
+        Assert.Equal(Disposition.Refused, SqliteDispositions.Of(new SetComment("docs", "title", null)));
+    }
+
     [Fact(DisplayName = "the catalog reads null for the comment of an existing table and an existing column, and for a missing one")]
     public async Task The_catalog_reads_null()
     {
