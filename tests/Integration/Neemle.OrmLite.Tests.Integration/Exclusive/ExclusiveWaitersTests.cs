@@ -29,8 +29,16 @@ public abstract class ExclusiveWaiterCases(string provider)
         await scope.DisposeAsync();
         Assert.Equal(3, await read.Within());
         Assert.Equal(3, await secondRead.Within());
-        await using (var unit = await begin.Within()) await unit.CommitAsync();
-        await using (var unit = await secondBegin.Within()) await unit.CommitAsync();
+        // Whichever begin the writer gate serves first holds it until its unit is committed, so the units are committed as
+        // they begin, never in a fixed order (the second context's begin may well be the first served).
+        var begins = new List<Task<UnitOfWork>> { begin, secondBegin };
+        while (begins.Count > 0)
+        {
+            var begun = await Task.WhenAny(begins).Within();
+            begins.Remove(begun);
+            await using var unit = await begun;
+            await unit.CommitAsync();
+        }
         Assert.Equal(MaintenanceStatus.Completed, (await maintenance.Within()).Status);
         Assert.Equal(MaintenanceStatus.Completed, (await secondMaintenance.Within()).Status);
     }
