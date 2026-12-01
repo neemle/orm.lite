@@ -104,3 +104,6 @@ Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L5_bare_default_m
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L6_text_default_defects	HELD for ORML-391
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L7_refusal_does_not_echo_default	HELD for ORML-392
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L8_quoted_collation_matches	HELD for ORML-392
+# Migrations/SqliteColumnTextWhitespaceAttackTests.cs: a section 803 reviewer test HELD per 803.8 (ORML-282 FULL r2, R2F4). The tokenizer separates on Unicode white space where
+# SQLite separates on ASCII white space only (same root as the non-letter name of L1); ORML-390 owes it. Remove this line with the test Skip when it lands.
+Neemle.OrmLite.Tests.Unit.Migrations.SqliteColumnTextWhitespaceAttackTests.Non_ascii_space_hides_no_not_null_clause	HELD for ORML-390
