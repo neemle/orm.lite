@@ -46,8 +46,10 @@ internal static class RenameAndSequencesDemo
     // migration is refused by name and the sequence is never made. Returns what happened, or null when it was not as expected.
     private static async Task<string?> SequenceAsync(OrmContext db, string token, string sequence)
     {
+        // The node itself, not MigrationBuilder.CreateSequence: this project names both providers in OrmLiteProviders, and the
+        // build refuses a call of that member for SQLite (ORMLITE016). A project that targets PostgreSQL alone calls it.
         var made = MigrationContribution.Of(
-            "9006_sequence_" + token, Reversibility.Reversible, new MigrationBuilder(db.Provider).CreateSequence(sequence, 100, 10).Nodes);
+            "9006_sequence_" + token, Reversibility.Reversible, [new CreateSequence(sequence, 100, 10)]);
         if (db.Provider.Capabilities.Of(Capability.Sequence) == Support.None)
         {
             var refusal = await RefusalAsync(() => db.MigrateAsync([made]));
