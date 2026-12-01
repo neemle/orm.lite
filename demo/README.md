@@ -41,7 +41,7 @@ to add, and there is no default provider.
 The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
 the entity-write chapters 17a to 17d, the typed JSON column chapter 17e, the hierarchy chapter 17f, the row-lock
 wait chapter 17g, the mapping-shapes chapter 17h, the constraint-violation chapter 17i, the partial-index
-chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n and the stored-objects chapter 17o between 17 and 18, and then `demo ok`.
+chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n, the stored-objects chapter 17o and the foreign-key-actions chapter 17p between 17 and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
@@ -174,6 +174,9 @@ and the compose file makes a new database each time you bring it up.
   through the driver, is dropped by name with `DropTrigger` and `DropFunction`; dropping what is gone is a no-op by
   default, SQLite refuses `DropFunction` by capability before any statement, and a name row history owns is refused with
   `LibraryOwnedObjectException`. See [Drop a trigger or a function](../docs/migrations.md#drop-a-trigger-or-a-function).
+- **Chapter 17p** ([ForeignKeyActionsDemo.cs](ForeignKeyActionsDemo.cs)): `AddForeignKey` with `ReferentialAction.SetNull`
+  and `Cascade`, and a key over two columns given as lists: a deleted parent sets its children's key to NULL, a row that
+  matches only half of the key is refused, and deleting one pair deletes its lines over both columns.
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
   duration, and no parameter values.
 
@@ -304,6 +307,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17m | `db.ExecuteAsync`, `ScalarAsync` and `RowsAsync` run a typed statement without SQL text: an update, a delete by predicate that a unit disposed without a commit takes back, a `Query<T>.CompilePurge()` statement that a commit keeps, and the refusal of a `RawSql` node ([TypedStatements.cs](TypedStatements.cs)) |
 | 17n | table and column comments: `SetTableComment` and `SetColumnComment` set, replace and remove a comment on PostgreSQL and the schema catalog reads each state; SQLite stores none, so the call is refused by name before any statement and the catalog reads null ([ObjectComments.cs](ObjectComments.cs)) |
 | 17o | `DropTrigger` and `DropFunction`: a trigger (and its function on PostgreSQL) made through the driver is dropped by name; an absent one is a no-op, SQLite refuses `DropFunction` by capability, and a row-history name is refused ([StoredObjectsDemo.cs](StoredObjectsDemo.cs)) |
+| 17p | foreign keys with referential actions and over two columns, written with typed arguments on `AddForeignKey`: deleting a parent sets its children's key to NULL, a row that matches half of a two-column key is refused, and deleting one pair cascades over both columns of the key ([ForeignKeyActionsDemo.cs](ForeignKeyActionsDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what

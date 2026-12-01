@@ -132,7 +132,8 @@ a foreign-key reconciliation migration, change the baseline identity or repair e
 rewrite migration history to force a baseline replay.
 
 For an existing database, write a new, explicitly versioned migration using `AddForeignKey` (and an appropriate
-`Down`, where reversible). The [relations tutorial](relations.md#keep-the-explicit-migration-route) shows this
+`Down`, where reversible; the [actions and column lists](#foreign-key-actions-and-several-columns) it takes are described
+below). The [relations tutorial](relations.md#keep-the-explicit-migration-route) shows this
 manual route. Check existing rows against the target key and resolve orphan rows before applying the constraint;
 `SetNull` also requires a nullable local column. Review the generated operations and your recovery plan before
 applying an upgrade. SQLite may need a [table rebuild](#provider-behavior-during-schema-changes).
@@ -153,6 +154,47 @@ show the separate fresh-schema path and unchanged history/constraint counts on r
 [ConfigurationCases.cs](../examples/foreign-keys/ConfigurationCases.cs) explicitly opens SQLite with
 `Foreign Keys=False`, observes `PRAGMA=0` and demonstrates an **unenforced** orphan write; this is a
 SQLite-specific connection option, not PostgreSQL behavior.
+
+### Foreign key actions and several columns
+
+`MigrationBuilder.AddForeignKey` has three forms. Each adds one named constraint, and the derived `Down` of a migration
+that holds any of them is `DropForeignKey(name, table)`, so a migration made of them (and other reversible operations)
+needs no `Down` of its own.
+
+```csharp
+b.AddForeignKey("fk_books_author", "books", "author_id", "authors", "id");                      // as before
+b.AddForeignKey("fk_books_author", "books", "author_id", "authors", "id",
+    ReferentialAction.Cascade);                                                                // ON DELETE CASCADE
+b.AddForeignKey("fk_books_author", "books", "author_id", "authors", "id",
+    onDelete: ReferentialAction.SetNull, onUpdate: ReferentialAction.Cascade);                 // both actions
+b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
+    ReferentialAction.Cascade);                                                                // two columns
+```
+
+- The five-string form is the one of version 0.1.0 and stays as it was. The second form adds `onDelete` and `onUpdate`
+  after the five strings; the third takes `IReadOnlyList<string>` for the columns and the referenced columns (an array, a
+  list or a collection expression) and the same two actions. Every call that compiled before still binds to the same member,
+  including one that passes an untyped `null` for the column and the referenced column.
+- An action left out (`null`, the default) is not written, so the database's default, `NO ACTION`, applies. Either
+  action may be given alone. `ReferentialAction` has `NoAction`, `Restrict`, `Cascade` and `SetNull`; a value that is none
+  of them is refused by name, before any statement runs.
+- `SetNull` needs a nullable column in the child table, and existing rows must already have a parent (or a `NULL`) in the
+  referenced table: the database refuses the constraint otherwise, and the migration's unit is rolled back.
+- Two or more columns: the lists must have the same length, the column at each position references the referenced column
+  at the same position, and the referenced columns need a unique index or a primary key over exactly them. The builder has
+  no table-level composite key yet, so create the key first with `CreateUniqueIndex` on the referenced table. A row whose
+  columns match only part of a parent's key is refused by the database (PostgreSQL error 23503, SQLite constraint
+  `FOREIGN KEY`); a row with a `NULL` in any of the columns is not checked, on both engines.
+- A `null` list, an empty list and two lists of different lengths are refused by name (the key's name and both counts) when
+  the migration is read, so its unit never begins and nothing is recorded.
+- `ON UPDATE` is written as given and read back from the catalog; the library does not test what an engine does when a
+  referenced key changes, which is the engine's own behaviour.
+- On SQLite the constraint is added by [rebuilding the table](#provider-behavior-during-schema-changes) from its catalog
+  entry, which keeps both actions and every column of the key, and which refuses to commit while a row has no parent. A
+  rebuild for a later change to the same table keeps the key and its actions.
+- The operation needs the `AlterConstraint` capability, as `DropForeignKey` does. PostgreSQL has it natively and SQLite
+  by the rebuild. A provider that does not state it refuses the operation by name before any statement of the migration
+  runs, and the build reports it for a project that names such a provider (ORMLITE016).
 
 ## One-to-one integrity in fresh and existing databases
 

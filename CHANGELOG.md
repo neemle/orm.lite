@@ -57,6 +57,16 @@ are listed here. The three packages always carry one version.
   node unlowered, and PostgreSQL lowers it to its `COMMENT ON` statement. Commenting the `deleted_at` column of a
   `[SoftDelete]` table replaces the library's marker, so the soft-delete migration's `Down` then leaves the column in
   place; the docs say so.
+- Referential actions and column lists on `MigrationBuilder.AddForeignKey` (ORML-278). Two members join the
+  five-string one of 0.1.0, which is unchanged: `AddForeignKey(name, table, column, refTable, refColumn, onDelete, onUpdate)`
+  takes optional `ReferentialAction?` values, and `AddForeignKey(name, table, columns, refTable, refColumns, onDelete,
+  onUpdate)` takes `IReadOnlyList<string>` for a key over one or more columns. An action left out is not written, so the
+  database's default applies. A null list, an empty list, lists of different lengths and an action that is not a
+  `ReferentialAction` are refused by name before any operation is added. The derived inverse stays `DropForeignKey`, and
+  no call that compiled before binds differently. The `AddForeignKey` node now requires the `AlterConstraint` capability,
+  as `DropForeignKey` and `ConvertForeignKeyAction` already did: a provider that does not state `AlterConstraint` (neither
+  shipped provider does that; PostgreSQL has it natively and SQLite emulates it) now refuses `AddForeignKey` by name
+  before any statement of the unit, where it used to render it.
 - Per-migration options: `MigrationBuilder.LockTimeout(TimeSpan)` and `StatementTimeout(TimeSpan)` (read back as
   `MigrationBuilder.Options`, a `MigrationOptions`) let a migration say how long its unit may wait for a lock and how
   long any one statement may run (ORML-276). The runner applies them to that migration's unit only; a limit that is
