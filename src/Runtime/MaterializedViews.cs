@@ -9,8 +9,8 @@ public static class MaterializedViews
     {
         ArgumentNullException.ThrowIfNull(db);
         db.RequirePrimary(nameof(RefreshMaterializedViewAsync));
-        var table = OrmMeta.Get(typeof(T)).Table;
-        if (!OrmMeta.IsMaterializedView(typeof(T)))
+        var (table, materialized) = OrmMeta.ViewEntry(typeof(T));
+        if (!materialized)
             throw new InvalidOperationException(
                 "'" + table + "' is not a materialized view; declare it [View(..., Materialized = true)].");
         var statement = db.Provider.RefreshMaterializedView(table);

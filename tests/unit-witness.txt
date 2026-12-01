@@ -134,4 +134,5 @@ Neemle.OrmLite.Tests.Unit.DevelopmentSyncMalformedHistoryTests	a malformed devel
 Neemle.OrmLite.Tests.Unit.DevelopmentSyncDescriptorCaptureAttackTests	the copied target of a valid foreign key model keeps its composite key order and discriminator (ORML-118)
 Neemle.OrmLite.Tests.Unit.DevelopmentSyncSequenceBoundaryAttackTests	a history row with a seventh digit is a classified HistoryMismatch, not a truncated sequence (ORML-118)
 Neemle.OrmLite.Tests.Unit.MaterializedRegistrationInterleavingTests	a string registration that completes last leaves the table and the view kind of that registration (ORML-126)
+Neemle.OrmLite.Tests.Unit.MaterializedViewEntryTests	AsView and a materialized refresh read the table and the view kind of one registration, even while the type is registered again (ORML-126)
 Neemle.OrmLite.Tests.Unit.ViewRegistrationFailureAtomicityTests	a failed re-registration of a view type keeps its view write guard (ORML-126)

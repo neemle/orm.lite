@@ -196,6 +196,12 @@ namespace Neemle.OrmLite;
         internal static bool IsMaterializedView(Type t) =>
             Map.TryGetValue(t, out var registered) && registered.Materialized;
 
+        // The table and the materialized kind of ONE registration, from one Map read: two lookups could pair the table of one
+        // registration with the kind of another when the type is registered again in between.
+        internal static (string Table, bool Materialized) ViewEntry(Type t) =>
+            Map.TryGetValue(t, out var registered) ? (registered.Table, registered.Materialized)
+                : throw new InvalidOperationException("No ORM metadata registered for " + t.FullName);
+
         public static bool TryGetSoftDelete(Type t, [MaybeNullWhen(false)] out SoftDeleteMeta softDelete) =>
             SoftDeletes.TryGetValue(t, out softDelete);
 
