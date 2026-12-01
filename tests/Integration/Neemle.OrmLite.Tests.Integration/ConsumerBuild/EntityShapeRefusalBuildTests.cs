@@ -100,7 +100,7 @@ public sealed class EntityShapeRefusalBuildTests
                 [Embedded("home")] public Address Home { get; set; } = new();
             }
             """),
-        ["a nullable scalar JSON column"] = new("ORMLITE056", ["holds a single value of type 'double'", "holds a single value of type 'int'"], """
+        ["a scalar JSON column"] = new("ORMLITE056", ["holds a single value of type 'double'", "holds a single value of type 'int'"], """
             [Table("readings")]
             public class Reading
             {

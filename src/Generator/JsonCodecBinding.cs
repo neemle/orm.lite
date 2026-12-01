@@ -30,10 +30,10 @@ internal static class JsonCodecBinding
     internal const string ScalarId = "ORMLITE056";
 
     /// <summary>
-    /// True for a single value that JSON writes inline and that Neemle.JsonLite builds no codec of its own for (a number, a
-    /// boolean, a character, a string, a date or time, a Guid), so the first write of such a column would fail at run time.
-    /// The type is the property's type with a nullable wrapper removed. An enum is a type of the user's own, and JsonLite
-    /// writes it, so it is not one.
+    /// True for a single value that belongs in a plain column, not in a JSON document (a number, a boolean, a character, a
+    /// string, a date or time, a Guid). The type is the property's type with a nullable wrapper removed. An enum is a type
+    /// of the user's own and JsonLite writes it, so it is accepted like a record, a class, a struct, a list, a dictionary or
+    /// a JsonLiteValue, and is not one.
     /// </summary>
     internal static bool IsScalar(ITypeSymbol type) =>
         type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_SByte

@@ -272,7 +272,7 @@ The [demo](../demo/README.md) shows the four kinds in chapter 17i.
 
 ## JSON columns as typed properties
 
-A property of a record, a class, a struct, a list, a dictionary or a `JsonLiteValue`, each also nullable, is stored as a
+A property of a record, a class, a struct, a list, a dictionary, an enum or a `JsonLiteValue`, each also nullable, is stored as a
 JSON column when it is marked `[JsonColumn]`. The column is the provider's JSON type, `jsonb` on PostgreSQL and JSON text
 on SQLite, exactly as for a `Jsonb` property; only the C# side is typed. The codec is built in: the generated code calls
 `Neemle.JsonLite.JsonCodec`, and [Neemle.JsonLite](https://github.com/neemle/json.lite), which the `Neemle.OrmLite`
@@ -314,10 +314,10 @@ public sealed class Setting
   with `ExcludeAssets="analyzers"` on a direct `Neemle.JsonLite` reference) is an `InvalidOperationException`
   ("No json.lite codec is registered for T") at the first use; a `[JsonColumn]` type declared in another assembly has to
   be reachable by JsonLite's generator in the assembly of the entity.
-- A `[JsonColumn]` holds a JSON document, not a single value: a property of a number, `bool`, `char`, `string`, date, time or
-  `Guid` type (nullable or not) is [`ORMLITE056`](generator-diagnostics.md#entity-mapping) at build time, because JsonLite
-  has no codec for such a type of its own and the first write would otherwise fail at run time. Use a plain column for a
-  scalar, or wrap it in a record.
+- A `[JsonColumn]` holds a JSON document, not a single value. A record, a class, a struct, a list, a dictionary, an enum
+  and a `JsonLiteValue` are accepted (each also nullable); a property of a number, `bool`, `char`, `string`, date, time or
+  `Guid` type (nullable or not) is [`ORMLITE056`](generator-diagnostics.md#entity-mapping) at build time, nullable or
+  not. Use a plain column for such a value, or wrap it in a record.
 - `Jsonb` properties are unchanged.
 - A variant of a [single-table family](#single-table-inheritance) may have `[JsonColumn]` members of its own. They work
   as on any entity: the variant's repository and the root's (which writes them off the variant instance) go through the

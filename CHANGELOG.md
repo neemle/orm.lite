@@ -183,7 +183,7 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
-- Typed JSON columns: `[JsonColumn]` on a property of a record, class, struct, list, dictionary or `JsonLiteValue`
+- Typed JSON columns: `[JsonColumn]` on a property of a record, class, struct, list, dictionary, enum or `JsonLiteValue`
   (each also nullable) stores it as a JSON column (`jsonb` on PostgreSQL, JSON text on SQLite), read and written through
   Neemle.JsonLite, the built-in codec, with no reflection and no serializer of the library's own. The `Neemle.OrmLite`
   package depends on Neemle.JsonLite (0.1.0 or later) and registers `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite
@@ -196,7 +196,7 @@ are listed here. The three packages always carry one version.
   refused). A type JsonLite cannot write (a tuple, `object`, a set, a multi-dimensional array, `byte[]`, an interface,
   a framework type outside its list) is JsonLite's `JSONLITE001` build error naming the type; stored text the type
   cannot read is JsonLite's `JsonException`. A `[JsonColumn]` on a scalar (a number, `bool`, `char`, `string`, date, time or `Guid`, nullable or not) is the build error
-  `ORMLITE056`, not a failure of the first write at run time. `Jsonb` is unchanged.
+  `ORMLITE056`; an enum is accepted with the other document shapes. `Jsonb` is unchanged.
 - Composite keys: two to four `[Key(Order = n)]` properties form one key; the generated `GetAsync`, `UpdateAsync`
   and `DeleteAsync` take every part (update and delete return the affected row count) and the baseline creates one
   ordered `PRIMARY KEY`. `EntityDescriptor.CompositeKey(...)` must name every key property exactly once: any other

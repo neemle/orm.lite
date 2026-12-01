@@ -26,7 +26,7 @@ internal static class MappingDiagnostics
         [SingleTableReader.Id] =
             Error(SingleTableReader.Id, "A single-table family must be a closed, unambiguous hierarchy"),
         [JsonCodecBinding.ScalarId] =
-            Error(JsonCodecBinding.ScalarId, "A [JsonColumn] property must hold a JSON object, array or JsonLiteValue, not a scalar"),
+            Error(JsonCodecBinding.ScalarId, "A [JsonColumn] property must hold a JSON document (record, class, struct, list, dictionary, enum, JsonLiteValue), not a plain scalar"),
         [ExternalMappingReader.Id] =
             Error(ExternalMappingReader.Id, "An external mapping must name one reachable model and its members once"),
     };

@@ -98,9 +98,21 @@ public sealed class JsonColumnGeneratorTests
         Assert.Equal(Anonymous(without.Text), Anonymous(with.Text));
     }
 
-    [Theory(DisplayName = "U7 a [JsonColumn] on a scalar is ORMLITE056 at build time, not a run-time failure of the first write")]
+    [Theory(DisplayName = "U7 a [JsonColumn] on a scalar is ORMLITE056 at build time, nullable or not")]
     [InlineData("int?")]
     [InlineData("int")]
+    [InlineData("sbyte")]
+    [InlineData("byte?")]
+    [InlineData("short")]
+    [InlineData("ushort?")]
+    [InlineData("uint")]
+    [InlineData("long?")]
+    [InlineData("ulong")]
+    [InlineData("float?")]
+    [InlineData("char")]
+    [InlineData("char?")]
+    [InlineData("DateOnly")]
+    [InlineData("TimeOnly?")]
     [InlineData("double?")]
     [InlineData("decimal?")]
     [InlineData("bool?")]
@@ -115,7 +127,9 @@ public sealed class JsonColumnGeneratorTests
 
         var error = result.Single("ORMLITE056");
         Assert.Contains("'Scalar.Value' holds a single value of type '", error.GetMessage(), StringComparison.Ordinal);
-        Assert.Contains("the first write would fail at run time", error.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("belongs in a plain column", error.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("an enum", error.GetMessage(), StringComparison.Ordinal);
+        Assert.DoesNotContain("run time", error.GetMessage(), StringComparison.Ordinal);
         Assert.Equal(DiagnosticSeverity.Error, error.Severity);
     }
 
@@ -129,6 +143,18 @@ public sealed class JsonColumnGeneratorTests
     {
         var result = Generate.Run("public enum Level { Low, High } public sealed record Box(int N); "
             + "[Table(\"docs\")] public sealed class Doc { [Key] public Guid Id { get; set; } [JsonColumn] public " + type + " Value { get; set; } }");
+
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Theory(DisplayName = "U7 a [JsonColumn] on a user type that only shares the name of a scalar is not refused")]
+    [InlineData("Guid")]
+    [InlineData("DateTime")]
+    [InlineData("TimeSpan?")]
+    public void A_look_alike_of_a_scalar_name_is_not_refused(string name)
+    {
+        var result = Generate.Run("namespace MyApp { public sealed class Guid { public int N { get; set; } } public sealed class DateTime { public int N { get; set; } } public sealed class TimeSpan { public int N { get; set; } } } "
+            + "[Table(\"docs\")] public sealed class Doc { [Key] public Guid Id { get; set; } [JsonColumn] public MyApp." + name + " Value { get; set; } }");
 
         Assert.Empty(result.Diagnostics);
     }

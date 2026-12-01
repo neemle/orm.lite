@@ -53,7 +53,8 @@ If you set `JsonLiteRootAttributes` yourself (for your own root attributes), kee
 the library's is added once, wherever you set it (the project file, a props file or the command line). The list is
 rewritten with `,` between roots when it reaches the generator, because a `;` list is cut at its first entry when the
 compiler reads it (this holds for your own list too). Any separator works in your project file: `;`, `,`, a space, a tab,
-a line break, or any run of them, so a list spread over several lines is fine; a root you list twice is kept once. JsonLite's other
+a line break, or any run of them, so a list spread over several lines is fine; a root you list twice is kept once. Roots are compared without regard to case and the first spelling is kept, so two roots
+that differ only in case collapse to one, and a mis-cased spelling of the library's own root counts as the library's root. JsonLite's other
 build properties (naming policy, enum style, the name and ignore attributes) apply to `[JsonColumn]` types as to any
 other.
 
