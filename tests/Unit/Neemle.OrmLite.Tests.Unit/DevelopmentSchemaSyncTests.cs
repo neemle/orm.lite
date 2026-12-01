@@ -272,6 +272,70 @@ public sealed class DevelopmentSchemaSyncTests
         Assert.Empty(source.Executed);
     }
 
+    // A foreign key on the table "items" (its "original" column) to "fresh_items", and a child table that has one.
+    private static EntityDescriptor Keyed(EntityDescriptor items) => items.ForeignKey(new ForeignKeyDescriptor(
+        "fk_items_fresh", "original", new ForeignKeyTarget("fresh_items", "id"), ReferentialAction.Restrict));
+
+    private static EntityDescriptor Child() => EntityDescriptor.Of("Child", "children", true)
+        .Property("Id", "id", ColumnType.Text, false, true)
+        .Property("ItemId", "item_id", ColumnType.Text, true, false)
+        .ForeignKey(new ForeignKeyDescriptor(
+            "fk_child_item", "item_id", new ForeignKeyTarget("items", "id"), ReferentialAction.Restrict));
+
+    [Fact(DisplayName = "a database that matches a model with a foreign key is NoOp, and apply runs nothing")]
+    public async Task A_matching_database_with_a_foreign_key_is_noop()
+    {
+        var model = Model(Keyed(Items(added: true)), Fresh());
+        var (db, _, source) = Open(model, Items(added: true), Fresh());
+
+        var preview = await DevelopmentSchemaSync.PreviewAsync(db, model);
+        var applied = await DevelopmentSchemaSync.ApplyAsync(db, model);
+
+        Assert.Equal(SchemaDiffStatus.NoOp, preview.Status);
+        Assert.Equal(SchemaDiffStatus.NoOp, applied.Status);
+        Assert.Empty(source.Executed);
+    }
+
+    [Fact(DisplayName =
+        "a new column on a table that declares a foreign key, or a new table with one, is refused and nothing runs")]
+    public async Task A_foreign_key_table_is_not_created_or_given_a_column()
+    {
+        var added = Model(Keyed(Items(added: true)), Fresh());
+        var created = Model(Items(added: true), Child());
+
+        foreach (var (model, tables) in new[]
+            { (added, new[] { Items(added: false), Fresh() }), (created, new[] { Items(added: true) }) })
+        {
+            var (db, _, source) = Open(model, tables);
+
+            var preview = await DevelopmentSchemaSync.PreviewAsync(db, model);
+            var refusal = await Assert.ThrowsAsync<DevelopmentSchemaSyncException>(() =>
+                DevelopmentSchemaSync.ApplyAsync(db, model));
+
+            Assert.Equal(SchemaDiffStatus.ManualRequired, preview.Status);
+            Assert.Equal(SchemaDiffStatus.ManualRequired, refusal.Report.Status);
+            Assert.Empty(source.Executed);
+        }
+    }
+
+    [Theory(DisplayName = "a history row under the sync prefix without exactly six digits is a classified failure")]
+    [InlineData("000001\n")]
+    [InlineData("00001")]
+    [InlineData("0000010")]
+    [InlineData("+00001_abc")]
+    [InlineData("0000011_abc__schema_diff_coverage_def")]
+    public async Task A_history_row_needs_exactly_six_digits(string suffix)
+    {
+        var model = Model(Items(added: true));
+        var (db, database, source) = Open(model, Items(added: false));
+        database.Applied.Add(DevelopmentSchemaSync.VersionPrefix + suffix);
+
+        var failure = await Assert.ThrowsAsync<SchemaDiffException>(() => DevelopmentSchemaSync.ApplyAsync(db, model));
+
+        Assert.Equal(SchemaDiffError.HistoryMismatch, failure.Error);
+        Assert.Empty(source.Executed);
+    }
+
     [Fact(DisplayName =
         "a provider without schema diff, or without a default namespace, is refused before any connection")]
     public async Task Unsupported_providers_are_refused()
