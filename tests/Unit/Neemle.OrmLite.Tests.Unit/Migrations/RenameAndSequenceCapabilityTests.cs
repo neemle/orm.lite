@@ -5,7 +5,7 @@ using Neemle.OrmLite.Tests.Unit.Maintenance;
 
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
-// ORML-287, the Sequence capability (CX3): the enum is append-only and Sequence is its tail; PostgreSQL serves it
+// ORML-287, the Sequence capability (CX3): the enum is append-only and Sequence follows MaterializedView; PostgreSQL serves it
 // natively and SQLite not at all; both manifests and the capability matrix say so; the two nodes ask for it and the
 // rename asks for nothing.
 public sealed class RenameAndSequenceCapabilityTests
@@ -13,15 +13,15 @@ public sealed class RenameAndSequenceCapabilityTests
     private static string[] Manifest(string folder, string provider) =>
         File.ReadAllLines(Path.Combine(Repository.Root, "src", folder, "assets", "ormlite.capabilities." + provider + ".txt"));
 
-    [Fact(DisplayName = "Sequence is appended last: no earlier member moved, and nothing was inserted before it")]
-    public void Sequence_is_the_tail()
+    [Fact(DisplayName = "Sequence is appended right after MaterializedView: no earlier member moved, and nothing was inserted before it")]
+    public void Sequence_follows_MaterializedView()
     {
         var all = Enum.GetValues<Capability>();
 
-        Assert.Equal(Capability.Sequence, all[^1]);
-        Assert.Equal((int)Capability.Sequence, all.Length - 1);
         Assert.Equal(29, (int)Capability.MaterializedView);
-        Assert.Equal(Capability.MaterializedView, all[^2]);
+        Assert.Equal(30, (int)Capability.Sequence);
+        Assert.Equal(Capability.MaterializedView, all[29]);
+        Assert.Equal(Capability.Sequence, all[30]);
     }
 
     [Fact(DisplayName = "PostgreSQL serves Sequence natively and SQLite does not serve it")]
@@ -36,9 +36,10 @@ public sealed class RenameAndSequenceCapabilityTests
     {
         Assert.Equal(SqliteProvider.Instance.Capabilities.Manifest(), Manifest("Sqlite", "sqlite"));
         Assert.Equal(PostgresProvider.Instance.Capabilities.Manifest(), Manifest("Postgres", "postgres"));
-        Assert.Equal("Sequence=None", Manifest("Sqlite", "sqlite")[^1]);
+        var sqlite = Manifest("Sqlite", "sqlite");
+        Assert.Equal("Sequence=None", sqlite[Array.IndexOf(sqlite, "MaterializedView=None") + 1]);
         var postgres = Manifest("Postgres", "postgres");
-        Assert.Equal("Sequence=Native", postgres[^2]);
+        Assert.Equal("Sequence=Native", postgres[Array.IndexOf(postgres, "MaterializedView=Native") + 1]);
         Assert.StartsWith(CapabilitySet.MaxIdentifierBytesKey + "=", postgres[^1], StringComparison.Ordinal);
     }
 
