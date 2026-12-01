@@ -38,3 +38,10 @@ Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexCompilationAttackTests.Existing
 # (ORML-279 FULL r2, N2). ORMLITE016 is not raised for a migration member converted to a delegate and invoked, for every member
 # BuilderCapabilities lists (pre-existing, not introduced by ORML-279); ORML-361 owes it. Remove this line with the test's Skip when it lands.
 Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexAnalyzerRound2AttackTests.Filtered_method_group_cannot_bypass_capability_check	HELD for ORML-361
+# Migrations/AlterColumnAttack803Tests.cs: five section 803 reviewer tests HELD per 803.8 (ORML-282 LIGHT, round 0). ORML-390 (L1), ORML-391 (L5, L6) and
+# ORML-392 (L7, L8) owe the fixes. Remove each line with its test Skip when its item lands; the test must then pass.
+Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L1_nonletter_name_is_copied	HELD for ORML-390
+Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L5_bare_default_must_be_plain_finite	HELD for ORML-391
+Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L6_text_default_defects	HELD for ORML-391
+Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L7_refusal_does_not_echo_default	HELD for ORML-392
+Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L8_quoted_collation_matches	HELD for ORML-392
