@@ -49,7 +49,7 @@ internal static class TypedStatements
         ArgumentNullException.ThrowIfNull(tree);
         var kind = StatementShape.KindOf(tree) ?? throw StatementShape.NotData(tree);
         Admissible(kind, writes);
-        if (StatementShape.VerbatimText(tree) is { } text) throw new ArgumentException(text, "statement");
+        if (StatementShape.Refusal(tree) is { } text) throw new ArgumentException(text, "statement");
         Replica(site, kind);
         return StatementCompiler.Compile(tree, site.Provider, kind);
     }

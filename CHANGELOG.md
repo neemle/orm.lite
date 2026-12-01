@@ -22,16 +22,21 @@ are listed here. The three packages always carry one version.
 - `OrmContext` and `UnitOfWork` run a typed statement (ORML-290): `ExecuteAsync` (the affected rows), `ScalarAsync<T>` and
   `RowsAsync` each over a `Node` and over a `Statement` the library compiled (`StatementCompiler.Compile` and every
   `Query<T>.Compile...` call, `CompilePurge` included), with a `CancellationToken`. None takes text. The root must be a
-  `Select`, `Insert`, `Update`, `Delete`, `InsertData` or `DeleteData` and is otherwise refused by name; verbatim text
-  (`RawSql`, `BareLit`, a bare name that is not a plain name) anywhere in the tree is refused; a `Statement` that the
-  library did not compile for the provider (built by hand, edited with `with`, compiled from text or from a schema
-  statement, or compiled for the other provider) is refused; a committed unit and a write on a context from `ForReads()`
-  are refused; and a capability the provider lacks raises `CapabilityNotSupportedException`, all before a command. In a
-  unit the statement joins the unit's connection and transaction; on a context it runs on its own connection under the
-  current `DbLane` with the diagnostics, redaction and constraint translation of every statement. A raw tree adds no
-  soft-delete, variant or tenant filter and runs no subscriber. `Statement` gains an internal run-stamp that the compiler
-  alone sets, so `with` on a `Statement` no longer carries it; `StatementExecutor` also refuses a write on a replica and
-  takes the writer gate for a write through its read terminals. docs/queries.md, "Run a typed statement"; demo chapter 17m.
+  `Select`, `Insert`, `Update`, `Delete`, `InsertData` or `DeleteData` and is otherwise refused by name. Every node of the
+  tree must be a data node of the Runtime: a node of another assembly (a node of your own, a provider's `Pg...` or
+  `Sqlite...` node), a schema, script, session-lock, history or maintenance node, and verbatim text (`RawSql`, `BareLit`)
+  are refused wherever they stand, and a name the serializer writes unquoted (a bare name, `Param.Alias`,
+  `NamedParam.Parameter`) must be a plain name. A `Statement` that the library did not compile for the provider (built by
+  hand, edited with `with`, compiled from text, from a schema statement or from a tree that is refused, or compiled for
+  the other provider) is refused; a committed unit and a write on a context from `ForReads()` are refused; and a
+  capability the provider lacks raises `CapabilityNotSupportedException`, all before a command. In a unit the statement
+  joins the unit's connection and transaction; on a context it runs on its own connection under the current `DbLane`
+  with the diagnostics, redaction and constraint translation of every statement. A raw tree adds no soft-delete, variant
+  or tenant filter and runs no subscriber. `Statement` gains an internal run-stamp, the provider Id, that the compiler
+  alone sets for a tree that passes these rules, so `with` on a `Statement` no longer carries it; the stamp vouches for
+  the tree and the Id, not for the provider implementation. `StatementExecutor` also refuses a write on a replica and
+  takes the writer gate for a write through its read terminals. docs/queries.md, "Run a typed statement"; demo chapter
+  17m.
 - Per-migration options: `MigrationBuilder.LockTimeout(TimeSpan)` and `StatementTimeout(TimeSpan)` (read back as
   `MigrationBuilder.Options`, a `MigrationOptions`) let a migration say how long its unit may wait for a lock and how
   long any one statement may run (ORML-276). The runner applies them to that migration's unit only; a limit that is
