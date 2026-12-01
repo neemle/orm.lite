@@ -48,6 +48,8 @@ public sealed class RootListSeparatorBuildTests
     [InlineData("&#10;Consumer.OwnRootAttribute&#10;")]
     [InlineData("Consumer.OwnRootAttribute\tOther.UnusedAttribute")]
     [InlineData("Consumer.OwnRootAttribute&#10;Other.UnusedAttribute&#13;&#10;")]
+    [InlineData(";;Consumer.OwnRootAttribute,;,Other.UnusedAttribute;;")]
+    [InlineData(",&#10;;Consumer.OwnRootAttribute \t ,, ")]
     public void An_unlisted_orm_root_is_added(string list) => AssertRootOnce(list);
 
     private static void AssertRootOnce(string list)
@@ -68,5 +70,9 @@ public sealed class RootListSeparatorBuildTests
         var line = File.ReadAllLines(configs[0]).Single(l => l.StartsWith("build_property.JsonLiteRootAttributes", StringComparison.Ordinal));
         Assert.Equal(1, line.Split("Neemle.OrmLite.JsonColumnAttribute").Length - 1);
         Assert.DoesNotContain(";", line, StringComparison.Ordinal);
+        // No empty entry: a leading, trailing or doubled separator of the consumer's list leaves nothing behind.
+        var value = line.Split('=', 2)[1].Trim();
+        Assert.DoesNotContain(",,", value, StringComparison.Ordinal);
+        Assert.False(value.StartsWith(',') || value.EndsWith(','), "the root list has an empty entry: " + value);
     }
 }
