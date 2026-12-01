@@ -159,3 +159,4 @@ Neemle.OrmLite.Tests.Unit.Migrations.RenameTableHistoryGuardTests	the SQLite pla
 # Neemle.OrmLite.Tests.Unit.Migrations.SecondOpinionVisitorCompatibilityTests	section 803 FULL round 1 reviewer test, admitted: INodeVisitor gained three abstract members, so a compiled visitor of the previous release no longer loads (introduced, accepted source break) (ORML-389)
 # HELD (section 803.8, ORML-287 FULL round 2, routed to ORML-386): the class below is skipped and allow-listed in tests/unit-allowlist.txt, so it has no Passed result to witness.
 # Neemle.OrmLite.Tests.Unit.Migrations.RoundTwoSqliteUnmarkedHistoryReadTests	section 803 FULL round 2 reviewer test, admitted: a SQLite refusal for unmarked history decides on one schema snapshot (ORML-386)
+Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonLiteStoredInputTests	§803 reviewer test: malformed stored text is a System.Text.Json.JsonException from the codec, not a wrapper (ORML-309 FULL round 1)
