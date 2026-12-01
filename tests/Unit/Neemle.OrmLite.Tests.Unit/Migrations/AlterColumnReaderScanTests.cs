@@ -243,4 +243,84 @@ public sealed class AlterColumnReaderScanTests
 
         Assert.NotEmpty(await Plan(catalog, ToText()));
     }
+
+    [Theory(DisplayName = "a view or a trigger over the table that holds the word NATURAL is refused, because a NATURAL join reads every column of the same name without spelling it")]
+    [InlineData("view", "v", "t", "CREATE VIEW v AS SELECT t.id FROM t NATURAL JOIN u")]
+    [InlineData("view", "v", "t", "CREATE VIEW v AS SELECT a.id FROM t AS a natural left join u")]
+    [InlineData("view", "v", "t", "CREATE VIEW \"v\" AS SELECT 1 FROM main.\"t\" NATURAL INNER JOIN u")]
+    [InlineData("trigger", "tr", "other", "CREATE TRIGGER tr AFTER INSERT ON other BEGIN INSERT INTO log SELECT 1 FROM t NATURAL JOIN other; END")]
+    [InlineData("trigger", "tr", "t", "CREATE TRIGGER tr AFTER INSERT ON t BEGIN INSERT INTO log SELECT 1 FROM u NATURAL JOIN w; END")]
+    public async Task Natural_readers(string type, string name, string owner, string sql)
+    {
+        var refusal = await Refused(Catalog(Plain, (type, name, owner, sql)));
+
+        Assert.Contains("column 'c' of table 't'", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("the " + type + " '" + name + "'", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("NATURAL", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the refusal of a NATURAL join names the object and repeats no stored text")]
+    public async Task Natural_refusal_repeats_no_stored_text()
+    {
+        var refusal = await Refused(Catalog(Plain, ("view", "v", "t", "CREATE VIEW v AS SELECT 'secret-token' FROM t NATURAL JOIN u")));
+
+        Assert.Contains("the view 'v'", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret-token", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Theory(DisplayName = "a view or a trigger that does not name the table is let go before the word NATURAL is looked for, and a view that names the table without NATURAL follows the existing rule")]
+    [InlineData("view", "v", "t", "CREATE VIEW v AS SELECT u.id FROM u NATURAL JOIN w")]
+    [InlineData("view", "v", "t", "CREATE VIEW v AS SELECT t.id FROM t JOIN u USING (id)")]
+    [InlineData("view", "v", "t", "CREATE VIEW v AS SELECT id FROM t WHERE z = 'natural' /* natural */ -- natural")]
+    [InlineData("trigger", "tr", "other", "CREATE TRIGGER tr AFTER INSERT ON other BEGIN INSERT INTO log SELECT 1 FROM u NATURAL JOIN w; END")]
+    public async Task Natural_controls(string type, string name, string owner, string sql) =>
+        Assert.NotEmpty(await Plan(Catalog(Plain, (type, name, owner, sql)), ToText()));
+
+    [Fact(DisplayName = "a view that selects every column of a view over the table is refused through the inner view")]
+    public async Task View_over_a_view()
+    {
+        var refusal = await Refused(Catalog(Plain, ("view", "v1", "t", "CREATE VIEW v1 AS SELECT * FROM t"), ("view", "v2", "v2", "CREATE VIEW v2 AS SELECT * FROM v1")));
+
+        Assert.Contains("the view 'v1'", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "an Int32 made Int64 is planned, not refused, when a NATURAL view of the table exists, since no stored type is rewritten")]
+    public async Task Widening_with_a_natural_view_is_planned()
+    {
+        var catalog = Catalog(Plain, ("view", "v", "t", "CREATE VIEW v AS SELECT t.id FROM t NATURAL JOIN u"));
+
+        Assert.Empty(await Plan(catalog, new AlterColumn("t", "c", new TypeRef(ColumnType.Int32), new TypeRef(ColumnType.Int64))));
+        Assert.NotEmpty(await Plan(catalog, new AlterColumn("t", "c", new TypeRef(ColumnType.Int32), new TypeRef(ColumnType.Int64), Nullable: false)));
+    }
+
+    [Fact(DisplayName = "an Int32 made Int64 with a new NOT NULL and a new default is planned, not refused, with a view, a CHECK rule and an index that read the column")]
+    public async Task Widening_with_readers_present_is_planned()
+    {
+        var catalog = Catalog(
+            Table(", CHECK (c > 5), \"b\" integer AS (c + 1)"),
+            ("view", "v", "t", "CREATE VIEW v AS SELECT c FROM t"),
+            ("index", "ix", "t", "CREATE INDEX ix ON t (z) WHERE c > 5"));
+        var change = new AlterColumn("t", "c", new TypeRef(ColumnType.Int32), new TypeRef(ColumnType.Int64), Default: new IntLit(0), Nullable: false);
+
+        Assert.NotEmpty(await Plan(catalog, change));
+    }
+
+    [Fact(DisplayName = "a no-break space at the start of a name is a name character: a rule that reads the name with it is a reader of that column and not of the column without it")]
+    public async Task Leading_non_ascii_space_is_part_of_a_name()
+    {
+        var spaced = "CREATE TABLE \"t\" (\"id\" integer NOT NULL PRIMARY KEY, \"\u00A0c\" integer, \"c\" integer, \"z\" text, CHECK (\u00A0c > 5))";
+        var columns = new[] { ("id", "integer", true, 1, 0), ("\u00A0c", "integer", false, 0, 0), ("c", "integer", false, 0, 0), ("z", "text", false, 0, 0) };
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => Plan(Catalog(spaced, columns), new AlterColumn("t", "\u00A0c", new TypeRef(ColumnType.Int32), new TypeRef(ColumnType.Text))));
+        Assert.NotEmpty(await Plan(Catalog(spaced, columns), new AlterColumn("t", "c", new TypeRef(ColumnType.Int32), new TypeRef(ColumnType.Text))));
+    }
+
+    [Fact(DisplayName = "the tokenizer keeps a no-break space at the start of a word as part of the word, and ends a word at an ASCII space")]
+    public void Tokenizer_leading_non_ascii_space()
+    {
+        var tokens = SqliteSqlText.Tokenize("\u00A0c d");
+
+        Assert.Equal(["\u00A0c", "d"], tokens.Select(t => t.Value));
+        Assert.All(tokens, t => Assert.Equal(SqlTokenKind.Word, t.Kind));
+    }
 }

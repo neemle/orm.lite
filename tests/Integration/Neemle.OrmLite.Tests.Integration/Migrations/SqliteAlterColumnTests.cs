@@ -87,6 +87,13 @@ public sealed class SqliteAlterColumnTests
         await Scenario(files).ReadersAsync();
     }
 
+    [Fact(DisplayName = "SQLite: a type change under a view that joins the table with NATURAL is refused and changes nothing, the view still reads its row")]
+    public async Task Natural_readers()
+    {
+        using var files = new SqliteFiles();
+        await Scenario(files).NaturalReadersAsync();
+    }
+
     [Fact(DisplayName = "SQLite: a declared Down reverts the change, and a migration without one is refused")]
     public async Task Down()
     {
