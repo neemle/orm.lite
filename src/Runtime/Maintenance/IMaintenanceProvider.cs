@@ -51,6 +51,16 @@ public interface IMaintenanceProvider
         DbDataReader reader, int maxFindings, CancellationToken ct) =>
         throw Unsupported(nameof(ReadIntegrityCheckAsync));
 
+    /// <summary>
+    /// The command that makes an exclusive scope's session the only one of this database holding the engine's
+    /// cross-process lock (it waits while another session holds it), or null when the engine has none, which gives an
+    /// in-process-only scope. The scope runs it on its own connection and keeps that connection until it ends.
+    /// </summary>
+    string? RenderExclusiveEnter() => null;
+
+    /// <summary>The command that releases what <see cref="RenderExclusiveEnter"/> took, or null.</summary>
+    string? RenderExclusiveExit() => null;
+
     private static NotSupportedException Unsupported(string member) =>
         new("this maintenance provider does not implement " + member + ".");
 }

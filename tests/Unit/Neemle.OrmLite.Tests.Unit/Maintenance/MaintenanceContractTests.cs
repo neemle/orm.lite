@@ -14,12 +14,12 @@ public sealed class MaintenanceContractTests
         Assert.False(new CheckpointResult(MaintenanceStatus.Busy).IsComplete);
     }
 
-    [Fact(DisplayName = "the enums hold only the neutral members: three statuses, five operations, five capabilities")]
+    [Fact(DisplayName = "the enums hold only the neutral members: three statuses, six operations, five capabilities")]
     public void Neutral_members()
     {
         Assert.Equal(["Completed", "Busy", "IssuesFound"], Enum.GetNames<MaintenanceStatus>());
         Assert.Equal(1, (int)MaintenanceStatus.Completed);
-        Assert.Equal(["Checkpoint", "Vacuum", "Analyze", "Reindex", "IntegrityCheck"],
+        Assert.Equal(["Checkpoint", "Vacuum", "Analyze", "Reindex", "IntegrityCheck", "Exclusive"],
             Enum.GetNames<MaintenanceOperation>());
         var capabilities = Enum.GetNames<Capability>();
         foreach (var gone in new[] { "WalCheckpoint", "VacuumFull", "VacuumTable", "ReindexConcurrently" })

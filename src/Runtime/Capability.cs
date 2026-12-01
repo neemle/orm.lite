@@ -34,6 +34,7 @@ public enum Capability
     TransactionIsolation,
     MigrationTimeouts,
     MaterializedView,
+    ExclusiveMaintenance,
 }
 
 public enum Support

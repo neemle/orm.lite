@@ -1053,6 +1053,29 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
                 () => MigrationRunner.RunAsync(Ctx.DataSource, new WithoutMigrationTimeouts(ctx.Provider), [declared])));
     }
 
+    // Standing owner approval (section 701.1, 2026-11-28): a new Capability adds its Capability_<Name> here. Supported:
+    // an exclusive scope is granted, its maintenance runs on its own connection, and once it ends the next is granted.
+    // Unsupported: the acquisition is refused by capability before any connection opens.
+    [SkippableFact(DisplayName = "ExclusiveMaintenance: an exclusive scope is granted, vacuums the shared database on its own connection and ends, and a second is granted, or the acquisition is refused before any connection opens")]
+    public async Task Capability_ExclusiveMaintenance()
+    {
+        var request = new ExclusiveRequest { Timeout = TimeSpan.FromSeconds(30) };
+        await ForCapabilityAsync(
+            Capability.ExclusiveMaintenance,
+            async () =>
+            {
+                await using (var scope = await Ctx.Maintenance.AcquireExclusiveAsync(request))
+                {
+                    var result = await scope.Maintenance.VacuumAsync();
+
+                    Assert.Equal(MaintenanceStatus.Completed, result.Status);
+                }
+
+                await using var second = await Ctx.Maintenance.AcquireExclusiveAsync(request);
+            },
+            ctx => RefusedAsync(Capability.ExclusiveMaintenance, () => ctx.Maintenance.AcquireExclusiveAsync()));
+    }
+
     // The provider it wraps, answering that it supports no migration timeouts.
     private sealed class WithoutMigrationTimeouts(ISqlProvider inner) : ISqlProvider
     {

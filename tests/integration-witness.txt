@@ -107,3 +107,12 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.PartialIndexBindingBuildTests	two
 # tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ",
 # together with the removal of the Skip when ORML-353 lands.
 # Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests	section 803 FULL round 1 reviewer tests, admitted: SQLite reconcile replaces an index whose filter literal differs only in whitespace or IF NOT EXISTS, and a flag filter is not read as a column (ORML-279, ORML-353)
+Neemle.OrmLite.Tests.Integration.Exclusive.ExclusiveGrantTests	the exclusive scope runs a checkpoint and VACUUM on a real WAL file, enters no writer gate and names the database by its canonical file (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.SqliteExclusiveDrainTests	the grant waits for a unit of work and an open streamed reader on a real SQLite file and a later read waits at the gate (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.PostgresExclusiveDrainTests	the grant waits for a unit of work and an open streamed reader on a real PostgreSQL and a later read waits at the gate (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.SqliteExclusiveWaiterTests	other flows and a second context wait on a real SQLite file, a cancelled waiter leaves nothing and another database goes on (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.SqliteExclusiveContentionTests	a second context's acquisition times out holding nothing and a retry is granted on a real SQLite file (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.SqliteExclusiveDrainTimeoutTests	a timeout during the drain strands nothing on a real SQLite file (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.PostgresExclusiveDrainTimeoutTests	a timeout during the drain strands nothing on a real PostgreSQL (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.SqliteExclusiveHolderFailureTests	a holder that throws or is cancelled releases the scope on a real SQLite file (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.PostgresExclusiveHolderFailureTests	a holder that throws or is cancelled releases the scope on a real PostgreSQL (ORML-141)
