@@ -16,13 +16,13 @@ public sealed class RoundTwoAnnouncedSurfaceTests
         Assert.Equal(new[] { "JsonPathContainment", "TrigramText" }, Enum.GetNames(typeof(InvertedOperatorClass)));
     }
 
-    [Fact(DisplayName = "Capability gains exactly TypedJsonKeyIndex and InvertedIndex right after StoredFunction; AlterColumn (ORML-282) follows them")]
+    [Fact(DisplayName = "Capability gains exactly TypedJsonKeyIndex and InvertedIndex right after StoredFunction; AlterColumn (ORML-282) and ExclusiveMaintenance (ORML-141) follow them")]
     public void Capability_tail()
     {
         var names = Enum.GetNames(typeof(Capability));
 
-        Assert.Equal(new[] { "TypedJsonKeyIndex", "InvertedIndex", "AlterColumn" }, names.TakeLast(3).ToArray());
-        Assert.Equal("StoredFunction", names[names.Length - 4]);
+        Assert.Equal(new[] { "TypedJsonKeyIndex", "InvertedIndex", "AlterColumn", "ExclusiveMaintenance" }, names.TakeLast(4).ToArray());
+        Assert.Equal("StoredFunction", names[names.Length - 5]);
     }
 
     [Fact(DisplayName = "IndexMethod declares only BTree, Inverted, IsInverted and OperatorClass, with OperatorClass not publicly settable")]

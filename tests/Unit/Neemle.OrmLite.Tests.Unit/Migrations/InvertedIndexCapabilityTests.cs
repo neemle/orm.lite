@@ -39,18 +39,18 @@ public sealed class InvertedIndexCapabilityTests
             Node(IndexMethod.Inverted(InvertedOperatorClass.TrigramText), IndexTerm.JsonKeyOf("d", "k", JsonValueOrder.Number)).Requires());
     }
 
-    [Fact(DisplayName = "CX3 the two capabilities are the two members before AlterColumn (ORML-282, appended last), in order, and the providers and manifests state them")]
+    [Fact(DisplayName = "CX3 the two capabilities are the two members before AlterColumn (ORML-282) and ExclusiveMaintenance (ORML-141, appended last), in order, and the providers and manifests state them")]
     public void Matrix_and_manifests()
     {
         var all = Enum.GetValues<Capability>();
 
-        Assert.Equal([Capability.TypedJsonKeyIndex, Capability.InvertedIndex, Capability.AlterColumn], all.TakeLast(3));
+        Assert.Equal([Capability.TypedJsonKeyIndex, Capability.InvertedIndex, Capability.AlterColumn, Capability.ExclusiveMaintenance], all.TakeLast(4));
         Assert.Equal(Support.None, PostgresProvider.Instance.Capabilities.Of(Capability.TypedJsonKeyIndex));
         Assert.Equal(Support.Native, PostgresProvider.Instance.Capabilities.Of(Capability.InvertedIndex));
         Assert.Equal(Support.Emulated, SqliteProvider.Instance.Capabilities.Of(Capability.TypedJsonKeyIndex));
         Assert.Equal(Support.None, SqliteProvider.Instance.Capabilities.Of(Capability.InvertedIndex));
-        Assert.Equal(["TypedJsonKeyIndex=None", "InvertedIndex=Native", "AlterColumn=Native", "MaxIdentifierBytes=63"], PostgresProvider.Instance.Capabilities.Manifest().TakeLast(4));
-        Assert.Equal(["TypedJsonKeyIndex=Emulated", "InvertedIndex=None", "AlterColumn=Emulated"], SqliteProvider.Instance.Capabilities.Manifest().TakeLast(3));
+        Assert.Equal(["TypedJsonKeyIndex=None", "InvertedIndex=Native", "AlterColumn=Native", "ExclusiveMaintenance=Native", "MaxIdentifierBytes=63"], PostgresProvider.Instance.Capabilities.Manifest().TakeLast(5));
+        Assert.Equal(["TypedJsonKeyIndex=Emulated", "InvertedIndex=None", "AlterColumn=Emulated", "ExclusiveMaintenance=Native"], SqliteProvider.Instance.Capabilities.Manifest().TakeLast(4));
         Assert.Equal(PostgresProvider.Instance.Capabilities.Manifest(), Lines("src/Postgres/assets/ormlite.capabilities.postgres.txt"));
         Assert.Equal(SqliteProvider.Instance.Capabilities.Manifest(), Lines("src/Sqlite/assets/ormlite.capabilities.sqlite.txt"));
         var matrix = File.ReadAllText(RepoFile("docs/providers.md"));

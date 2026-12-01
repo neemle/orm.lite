@@ -10,6 +10,7 @@ public sealed class MaintenanceManifestTests
     public static TheoryData<Capability, Support, Support> Levels() => new()
     {
         { Capability.Checkpoint, Support.Native, Support.None },
+        { Capability.ExclusiveMaintenance, Support.Native, Support.Native },
     };
 
     [Theory(DisplayName = "SQLite and PostgreSQL declare each maintenance capability at its level, in code and in" +

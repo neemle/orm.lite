@@ -29,7 +29,9 @@ public sealed class AlterColumnManifestTests
     public void Named()
     {
         Assert.Contains(nameof(Capability.AlterColumn), Enum.GetNames<Capability>());
-        Assert.Equal(nameof(Capability.AlterColumn), Enum.GetNames<Capability>()[^1]);
+        var names = Enum.GetNames<Capability>();
+        // Pinned by its successor (ORML-141 appends ExclusiveMaintenance), so a later append moves nothing here.
+        Assert.Equal(nameof(Capability.AlterColumn), names[Array.IndexOf(names, nameof(Capability.ExclusiveMaintenance)) - 1]);
     }
 
     [Fact(DisplayName = "the matrix row and the migrations guide state the conversion table, the refusal reasons, the key parity gap and the rollback class")]
