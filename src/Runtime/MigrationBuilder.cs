@@ -189,14 +189,15 @@ namespace Neemle.OrmLite;
         public MigrationBuilder AddForeignKey(
             string name, string table, string column, string refTable, string refColumn,
             ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null) =>
-            AddForeignKey(name, table, new[] { column }, refTable, new[] { refColumn }, onDelete, onUpdate);
+            AddKey(name, table, new[] { column }, refTable, new[] { refColumn }, onDelete, onUpdate);
 
         /// <summary>
         /// Adds a foreign key over one or more columns: <paramref name="columns"/> of the table reference
         /// <paramref name="refColumns"/> of <paramref name="refTable"/>, position by position. The lists must be the
         /// same length and not empty, and the referenced columns need a unique or primary key (the database refuses
         /// otherwise when the migration runs). A null list is refused as <see cref="ArgumentNullException"/>, an empty
-        /// list or lists of different lengths as <see cref="ArgumentException"/> naming the key, and an action that is
+        /// list or lists of different lengths as <see cref="ArgumentException"/> naming the key, a null element of either list as
+        /// <see cref="ArgumentNullException"/> naming the key and the position, and an action that is
         /// not a <see cref="ReferentialAction"/> as <see cref="ArgumentOutOfRangeException"/>, all before any operation
         /// is added. The derived inverse is <see cref="DropForeignKey"/>.
         /// </summary>
@@ -215,10 +216,26 @@ namespace Neemle.OrmLite;
                     $"AddForeignKey '{name}' has {columns.Count} column(s) and {refColumns.Count} referenced column(s); "
                     + "the two lists must be the same length.",
                     nameof(refColumns));
+            RequireNames(name, columns, nameof(columns));
+            RequireNames(name, refColumns, nameof(refColumns));
+            return AddKey(name, table, columns, refTable, refColumns, onDelete, onUpdate);
+        }
+
+        private MigrationBuilder AddKey(
+            string name, string table, IReadOnlyList<string> columns, string refTable, IReadOnlyList<string> refColumns,
+            ReferentialAction? onDelete, ReferentialAction? onUpdate)
+        {
             CheckAction(name, onDelete, nameof(onDelete));
             CheckAction(name, onUpdate, nameof(onUpdate));
             return Add(new AddForeignKey(
                 name, table, DdlLiterals.Columns(columns), refTable, DdlLiterals.Columns(refColumns), onDelete, onUpdate));
+        }
+
+        private static void RequireNames(string name, IReadOnlyList<string> names, string parameter)
+        {
+            for (var i = 0; i < names.Count; i++)
+                if (names[i] is null)
+                    throw new ArgumentNullException(parameter, $"AddForeignKey '{name}': element {i + 1} of the list is null.");
         }
 
         private static void CheckAction(string name, ReferentialAction? action, string parameter)

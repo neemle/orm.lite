@@ -153,6 +153,7 @@ Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeyInverseTests	a foreign key of any
 Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeyRenderingTests	every referential action renders as ON DELETE and as ON UPDATE, for one and for two columns, on PostgreSQL and in the SQLite constraint clause (ORML-278)
 Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeyAnalyzerTests	each AddForeignKey member raises ORMLITE016 for a provider without AlterConstraint and none for a provider that has it (ORML-278)
 Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeySnapshotAttackTests	section 803 FULL round 1 reviewer test, admitted: a list whose Count and enumeration disagree is refused or built from the snapshot that was validated (ORML-278)
+Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeyNullElementTests	section 803 FULL round 2 reviewer test, admitted: a null element of a column list is refused where the builder is called (ORML-418)
 # HELD (section 803.8, ORML-278 FULL round 1, routed to ORML-379): every case of the class below is skipped and allow-listed in
 # tests/unit-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ", together
 # with the removal of the Skip.
