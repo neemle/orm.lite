@@ -50,6 +50,14 @@ public interface ISqlProvider
         DbConnection connection, DbDataSource source, IsolationLevel level, CancellationToken ct = default) =>
         new(await connection.BeginTransactionAsync(level, ct), null);
 
+    // Begins the transaction of one migration unit with the options its migration declared in force, and returns the
+    // means of putting back whatever the provider changed on the connection (ProviderTransaction.Release). The runner
+    // calls this only for a unit that declares options, and only after it has refused a provider that states
+    // Capability.MigrationTimeouts as None; a provider that states a level and does not implement this refuses by name.
+    ValueTask<ProviderTransaction> BeginMigrationUnitAsync(
+        DbConnection connection, DbDataSource source, MigrationOptions options, CancellationToken ct = default) =>
+        throw new CapabilityNotSupportedException(Id, nameof(MigrationOptions), Capability.MigrationTimeouts);
+
     ValueTask<IAsyncDisposable?> EnterWriteAsync(DbDataSource source, CancellationToken ct = default) =>
         ValueTask.FromResult<IAsyncDisposable?>(null);
 }

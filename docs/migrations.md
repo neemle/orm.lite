@@ -61,6 +61,64 @@ table, so replicas migrating an empty database together queue on the lock, and i
 migration before the first one begins, so a render or capability refusal in a later migration leaves the earlier ones
 unapplied, as on SQLite; a SQL error raised while a migration runs still leaves the earlier ones committed.
 
+## Limit how long a migration waits or runs
+
+A migration can say how long its unit may wait for a lock and how long any one statement may run, with two typed
+calls on the builder it already receives. Nothing here takes SQL text:
+
+```csharp
+[Migration("0200_add_index", Reversibility.Reversible)]
+public sealed class AddNotesIndex : Migration
+{
+    public override void Up(MigrationBuilder b) =>
+        b.LockTimeout(TimeSpan.FromSeconds(5))
+         .StatementTimeout(TimeSpan.FromMinutes(2))
+         .CreateIndex("ix_notes_stars", "notes", "stars");
+}
+```
+
+Both are optional and apply to that migration's unit only: the next migration, and everything else that uses the
+database, runs as it did. A migration that declares neither runs exactly as before. A second call replaces the first.
+A zero, a negative value or one above 2147483647 milliseconds is refused by name (`ArgumentOutOfRangeException` naming
+`LockTimeout` or `StatementTimeout` and the value, and the migration when the options come with a contribution) while
+the migration is read, before any unit of the run executes. An explicit `MigrationContribution.Of(version, reversibility, plan, options, down)` takes a `MigrationOptions`
+instead of the builder calls (the four-parameter `Of` is unchanged); `MigrationBuilder.Options` shows what a builder declared.
+
+A lock wait or a statement longer than its limit fails the unit with the engine's own error, the unit's transaction
+rolls back, and `schema_migrations` has no row for that version; migrations applied before it stay applied. Reverting
+is a unit as well: a `Down` you write declares its own limits on its builder, and a derived `Down` takes the limits of
+the `Up` it undoes.
+
+How each provider applies them ([capability](providers.md#capability-matrix) `MigrationTimeouts`):
+
+| | PostgreSQL (Native) | SQLite (Emulated) |
+| --- | --- | --- |
+| `LockTimeout` | `lock_timeout` set for the unit's transaction only (`set_config(..., true)`), in milliseconds; gone at commit or rollback | bounds the wait for the single-writer gate and the driver's wait for the write lock at the start of the unit and at commit (the connection's `Default Timeout`, whole seconds rounded up); put back when the unit ends |
+| `StatementTimeout` | `statement_timeout` for the unit's transaction only, in milliseconds, and the command timeout of the unit's commands | the command timeout of the unit's commands (whole seconds rounded up): it bounds a statement's wait for a busy database, and does **not** interrupt a statement that is running |
+
+The statement timeout reaches every command of the unit: the runner's own (the history check, each statement, the
+history row), the two commands that install the settings on PostgreSQL, and, on SQLite, the commands its planner runs
+(catalog reads for a table rebuild, `PRAGMA foreign_key_check`, and the `foreign_keys` pragmas that surround the unit).
+The `BEGIN` and `COMMIT` of a SQLite unit wait as long as the lock timeout, whatever statement timeout the unit also
+declares: the statement timeout never governs them (so a lock timeout of 5 seconds with a statement timeout of 2 minutes
+waits 5 seconds for the write lock, and 2 minutes for a statement), and a shorter statement timeout does not cut the wait
+for the lock short. A unit that declares a statement timeout and no lock timeout leaves them at the connection's ordinary
+wait (its `Default Timeout`), as a migration that declares nothing has it.
+
+The driver's command timeout is whole seconds on both, so a sub-second value rounds up for it; PostgreSQL's own
+settings keep the milliseconds.
+
+On PostgreSQL the driver's own command timeout (Npgsql's `Command Timeout`, 30 seconds unless the connection string says
+otherwise) still bounds every command of a unit that declares no `StatementTimeout`, so a `LockTimeout` longer than it is
+cut short by the driver, with a driver timeout instead of `lock_not_available`. To wait longer for a lock, declare a
+`StatementTimeout` at least as long as the wait you want (it is the unit's command timeout) or raise `Command Timeout`.
+
+A run reads a migration's `Up` once, for its operations and its options together, and a revert reads it once, through the
+derived `Down`; a contribution whose `Nodes` a consumer replaces (`contribution with { Nodes = ... }`) runs those operations and
+asks nothing of its unit, as it did before options existed; an `Up` that depends on anything but its builder can disagree with itself between runs, never within one. The limits cover the migration's unit, not the history-table bootstrap or the run-wide advisory
+lock, and a provider that states `MigrationTimeouts` as `None` refuses a migration that declares them, by
+name, before the unit runs. The [demo](../demo/README.md) shows a unit that waits too long for a lock and is rolled back.
+
 ## Foreign keys: fresh baseline and existing databases
 
 For a fresh generated baseline, opt in with `[ForeignKey(name, onDelete)]` or

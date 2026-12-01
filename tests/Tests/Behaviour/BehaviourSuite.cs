@@ -995,6 +995,55 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
                 () => UnitOfWork.BeginAsync(ctx, System.Data.IsolationLevel.Serializable)));
     }
 
+    // Standing owner approval (section 701.1, 2026-11-28): a new Capability adds its Capability_<Name> here. Supported:
+    // a migration that declares both timeouts is applied and recorded. Unsupported: the runner refuses it by name.
+    [SkippableFact(DisplayName = "MigrationTimeouts: a migration that declares a lock and a statement timeout is applied and recorded, or refused by name")]
+    public async Task Capability_MigrationTimeouts()
+    {
+        var version = "9000_behaviour_" + Guid.NewGuid().ToString("N");
+        var options = new MigrationOptions(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30));
+        var declared = MigrationContribution.Of(
+            version, Reversibility.Irreversible, [new RawSql(null, "SELECT 1")], options: options);
+        await ForCapabilityAsync(
+            Capability.MigrationTimeouts,
+            async () =>
+            {
+                await MigrationRunner.RunAsync(Ctx.DataSource, Ctx.Provider, [declared]);
+
+                await using var connection = await Ctx.DataSource.OpenConnectionAsync();
+                await using var command = connection.CreateCommand();
+                command.CommandText = $"SELECT count(*) FROM schema_migrations WHERE version = '{version}'";
+                Assert.Equal(1L, Convert.ToInt64(await command.ExecuteScalarAsync()));
+            },
+            ctx => RefusedAsync(
+                Capability.MigrationTimeouts,
+                () => MigrationRunner.RunAsync(Ctx.DataSource, new WithoutMigrationTimeouts(ctx.Provider), [declared])));
+    }
+
+    // The provider it wraps, answering that it supports no migration timeouts.
+    private sealed class WithoutMigrationTimeouts(ISqlProvider inner) : ISqlProvider
+    {
+        public string Id => inner.Id;
+
+        public CapabilitySet Capabilities => inner.Capabilities.With(Capability.MigrationTimeouts, Support.None);
+
+        public IMigrationPlanner? Planner => inner.Planner;
+
+        public ISerializer CreateSerializer() => inner.CreateSerializer();
+
+        public Node Lower(Node tree) => inner.Lower(tree);
+
+        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
+            inner.StampActorAsync(connection, actor, ct);
+
+        public ValueTask<ProviderTransaction> BeginTransactionAsync(
+            DbConnection connection, DbDataSource source, CancellationToken ct = default) =>
+            inner.BeginTransactionAsync(connection, source, ct);
+
+        public ValueTask<IAsyncDisposable?> EnterWriteAsync(DbDataSource source, CancellationToken ct = default) =>
+            inner.EnterWriteAsync(source, ct);
+    }
+
     private static object? Normal(object? value) => value switch
     {
         long number => number,

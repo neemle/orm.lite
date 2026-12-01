@@ -32,6 +32,7 @@ public enum Capability
     Reindex,
     IntegrityCheck,
     TransactionIsolation,
+    MigrationTimeouts,
 }
 
 public enum Support

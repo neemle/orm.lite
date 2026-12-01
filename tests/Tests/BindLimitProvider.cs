@@ -34,6 +34,10 @@ public sealed class BindLimitProvider(ISqlProvider inner, int maxBindParameters)
         DbConnection connection, DbDataSource source, CancellationToken ct = default) =>
         inner.BeginTransactionAsync(connection, source, ct);
 
+    public ValueTask<ProviderTransaction> BeginMigrationUnitAsync(
+        DbConnection connection, DbDataSource source, MigrationOptions options, CancellationToken ct = default) =>
+        inner.BeginMigrationUnitAsync(connection, source, options, ct);
+
     public ValueTask<IAsyncDisposable?> EnterWriteAsync(DbDataSource source, CancellationToken ct = default) =>
         inner.EnterWriteAsync(source, ct);
 }

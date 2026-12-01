@@ -51,6 +51,21 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `Reindex` | `Maintenance.ReindexAsync` of the database, a table or an index ([maintenance](maintenance.md#reindex)) | Native | Native |
 | `IntegrityCheck` | `Maintenance.CheckIntegrityAsync` ([maintenance](maintenance.md#integrity-check)) | None, refused by name (use `amcheck`) | Native |
 | `TransactionIsolation` | `UnitOfWork.BeginAsync(context, level)`; the levels each engine runs as themselves | Native (ReadCommitted, RepeatableRead, Serializable) | Native (Serializable) |
+| `MigrationTimeouts` | `MigrationBuilder.LockTimeout` and `StatementTimeout` ([migrations](migrations.md#limit-how-long-a-migration-waits-or-runs)): the limits of one migration's unit | Native (`lock_timeout` and `statement_timeout` for the unit's transaction, plus the command timeout) | Emulated (the connection's wait for the write lock, and the command timeout, which bounds waits and never interrupts a running statement) |
+
+### Migration timeouts
+
+`MigrationTimeouts` is the one capability behind `MigrationBuilder.LockTimeout` and `StatementTimeout`. A provider that
+states it `None` is refused a migration that declares either, by name, before the unit runs. A provider that states a
+level implements `ISqlProvider.BeginMigrationUnitAsync`, which begins the unit's transaction with the limits in force and
+returns what puts back anything it changed on the connection; the interface's default refuses by name, so a provider that
+wraps another and does not forward the member (`BindLimitProvider` in the tests does) refuses a declaring migration
+instead of running it unbounded. That refusal comes when the unit begins, so migrations before it in the same run have
+been applied; a provider that states `None` is refused before any unit. SQLite's
+level is `Emulated` for two reasons stated plainly: it has no per-transaction lock timeout, so the unit's wait is the
+connection's own for the unit's length (whole seconds, rounded up), and the driver's command timeout, which is also the
+statement timeout, bounds a statement's wait for a busy database or a locked table and does not interrupt a statement that
+is running.
 
 ### Grouped query behavior
 

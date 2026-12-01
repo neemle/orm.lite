@@ -1,5 +1,6 @@
 using System.Data;
 using System.Data.Common;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Sql;
 using SQLitePCL;
@@ -18,6 +19,22 @@ internal sealed class OrmSqliteParameter : SqliteParameter
 internal sealed class OrmSqliteCommand : SqliteCommand
 {
     public override SqliteParameter CreateParameter() => new OrmSqliteParameter();
+
+    // A migration unit's statement timeout is the wait of the commands made inside it, never of the commands that take or
+    // give up the write lock (BEGIN IMMEDIATE and COMMIT, which the driver makes itself): their wait is the connection's
+    // own, the unit's lock timeout when it declared one.
+    internal required int LockWait { get; init; }
+
+    [AllowNull]
+    public override string CommandText
+    {
+        get => base.CommandText;
+        set
+        {
+            base.CommandText = value;
+            if (TransactionControl.Is(value)) CommandTimeout = LockWait;
+        }
+    }
 
     public override int ExecuteNonQuery()
     {
@@ -40,6 +57,22 @@ internal sealed class OrmSqliteCommand : SqliteCommand
     private void BeginStatement()
     {
         if (Connection is OrmSqliteConnection connection) connection.BeginStatement();
+    }
+}
+
+internal static class TransactionControl
+{
+    private static readonly string[] s_words = ["BEGIN", "COMMIT", "END", "ROLLBACK"];
+
+    // Whether the first word of the text is one that starts or ends a transaction.
+    internal static bool Is(string? text)
+    {
+        var span = text.AsSpan().TrimStart();
+        var length = 0;
+        while (length < span.Length && char.IsAsciiLetter(span[length])) length++;
+        foreach (var word in s_words)
+            if (span[..length].Equals(word, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
     }
 }
 
@@ -110,7 +143,8 @@ internal sealed class OrmSqliteConnection(string connectionString, Version minim
         new OrmSqliteCommand
         {
             Connection = this,
-            CommandTimeout = DefaultTimeout,
+            LockWait = DefaultTimeout,
+            CommandTimeout = MigrationStatementTimeout.For(this) ?? DefaultTimeout,
             Transaction = InTransaction ? _transaction : null,
         };
 

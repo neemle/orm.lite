@@ -21,6 +21,31 @@ namespace Neemle.OrmLite;
 
         public IReadOnlyList<Node> Nodes => _ops;
 
+        /// <summary>What this migration asks of the unit that applies it; empty unless it declared a timeout.</summary>
+        public MigrationOptions Options { get; internal set; } = MigrationOptions.None;
+
+        /// <summary>
+        /// How long the unit of this migration may wait for a lock. The runner applies it to this migration's unit only;
+        /// a wait over the limit fails the unit and rolls it back. Zero, negative and unrepresentable values are refused.
+        /// A second call replaces the first.
+        /// </summary>
+        public MigrationBuilder LockTimeout(TimeSpan timeout)
+        {
+            Options = Options with { LockTimeout = MigrationOptions.Check(nameof(LockTimeout), timeout) };
+            return this;
+        }
+
+        /// <summary>
+        /// How long any one statement of the unit of this migration may run. The runner applies it to this migration's
+        /// unit only; a statement over the limit fails the unit and rolls it back. Zero, negative and unrepresentable
+        /// values are refused. A second call replaces the first.
+        /// </summary>
+        public MigrationBuilder StatementTimeout(TimeSpan timeout)
+        {
+            Options = Options with { StatementTimeout = MigrationOptions.Check(nameof(StatementTimeout), timeout) };
+            return this;
+        }
+
         public IReadOnlyList<string> Render(ISqlProvider provider) => DdlCompiler.Render(_ops, provider);
 
         public MigrationBuilder Add(Node op)

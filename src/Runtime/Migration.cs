@@ -16,5 +16,6 @@ namespace Neemle.OrmLite;
             var derived = MigrationOps.DeriveDown(recorded.Nodes)
                 ?? throw new NotSupportedException(GetType().FullName + " does not override Down.");
             foreach (var op in derived) builder.Add(op);
+            builder.Options = recorded.Options;
         }
     }

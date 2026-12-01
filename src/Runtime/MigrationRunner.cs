@@ -91,7 +91,7 @@ public static class MigrationRunner
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
         await provider.StampActorAsync(conn, DbActorValue.System, ct);
-        await ApplyUnitAsync(conn, dataSource, provider, planner, operations, null, null, UnitGuard.None, ct);
+        await ApplyUnitAsync(conn, dataSource, provider, planner, operations, null, null, UnitGuard.None, MigrationOptions.None, ct);
     }
 
     public static async Task RevertAsync(
@@ -105,7 +105,8 @@ public static class MigrationRunner
             throw new InvalidOperationException(
                 $"migration {contribution.Version} is declared Irreversible and cannot be reverted; "
                 + "nothing was executed.");
-        var operations = DownOf(provider, contribution);
+        var (operations, options) = DownOf(provider, contribution);
+        RequireSupport(provider, contribution.Version, options);
         var planner = provider.Planner ?? new StatementPlanner(provider);
         planner.Validate(operations);
         var plan = planner.PlanRun(provider);
@@ -116,7 +117,7 @@ public static class MigrationRunner
         await ExecuteAllAsync(conn, plan.Acquire, ct);
         try
         {
-            await ApplyUnitAsync(conn, dataSource, provider, planner, operations, forget, contribution.Version, UnitGuard.RequireApplied, ct);
+            await ApplyUnitAsync(conn, dataSource, provider, planner, operations, forget, contribution.Version, UnitGuard.RequireApplied, options, ct);
         }
         finally
         {
@@ -124,18 +125,61 @@ public static class MigrationRunner
         }
     }
 
-    private static IReadOnlyList<Node> DownOf(ISqlProvider provider, MigrationContribution contribution)
+    private static (IReadOnlyList<Node> Operations, MigrationOptions Options) DownOf(
+        ISqlProvider provider, MigrationContribution contribution)
     {
         if (contribution.Down is { } down)
         {
             var builder = new MigrationBuilder(provider);
-            down(builder);
-            return builder.Nodes;
+            Named(contribution.Version, () => down(builder));
+            return (builder.Nodes, builder.Options.Validated(contribution.Version));
         }
-        if (contribution.Nodes is { } nodes)
-            return MigrationOps.DeriveDown(nodes(provider)) ?? throw new InvalidOperationException(
-                $"migration {contribution.Version} has no Down and its operations are not all reversible, so none can be derived.");
+        if (contribution.Plan is not null || contribution.Nodes is not null)
+        {
+            var (nodes, options) = PlanOf(contribution, provider);
+            return (
+                MigrationOps.DeriveDown(nodes) ?? throw new InvalidOperationException(
+                    $"migration {contribution.Version} has no Down and its operations are not all reversible, so none can be derived."),
+                options);
+        }
         throw new InvalidOperationException($"migration {contribution.Version} has no Down.");
+    }
+
+    // What the migration does and what it asks of its unit, from one invocation of its declaration. A value the engines
+    // cannot hold, checked here, is refused by name before any unit runs.
+    private static (IReadOnlyList<Node> Nodes, MigrationOptions Options) PlanOf(
+        MigrationContribution contribution, ISqlProvider provider)
+    {
+        var (nodes, options) = contribution.Plan is { } plan
+            ? Named(contribution.Version, () => plan(provider))
+            : (NodesOf(contribution, provider), MigrationOptions.None);
+        return (nodes, options.Validated(contribution.Version));
+    }
+
+    // A refusal raised while a migration declares its timeouts on the builder names the option and the value; here the
+    // migration is known as well, so it is named too.
+    private static T Named<T>(string version, Func<T> declare)
+    {
+        try
+        {
+            return declare();
+        }
+        catch (ArgumentOutOfRangeException refusal) when (MigrationOptions.Declares(refusal))
+        {
+            throw MigrationOptions.Refusal(refusal.ParamName!, (TimeSpan)refusal.ActualValue!, version);
+        }
+    }
+
+    private static void Named(string version, Action declare) => Named(version, () => { declare(); return true; });
+
+    // A provider that states no support refuses a migration that declares options before its unit begins, as it refuses
+    // any capability it lacks.
+    private static void RequireSupport(ISqlProvider provider, string version, MigrationOptions options)
+    {
+        if (!options.IsEmpty && provider.Capabilities.Of(Capability.MigrationTimeouts) == Support.None)
+            throw new CapabilityNotSupportedException(
+                provider.Id, $"migration {version}'s LockTimeout or StatementTimeout", Capability.MigrationTimeouts,
+                hint: "Remove the options from the migration, or run it on a provider that supports them.");
     }
 
     private static IReadOnlyList<Node> NodesOf(MigrationContribution contribution, ISqlProvider provider) =>
@@ -152,14 +196,18 @@ public static class MigrationRunner
         var applied = await ReadHistoryAsync(host, plan, ct);
         var pending = all
             .Where(c => !applied.Contains(c.Version))
-            .Select(c => (Contribution: c, Operations: NodesOf(c, host.Provider)))
+            .Select(c => (Contribution: c, Plan: PlanOf(c, host.Provider)))
             .ToList();
-        foreach (var (_, operations) in pending) host.Planner.Validate(operations);
+        foreach (var (contribution, (operations, options)) in pending)
+        {
+            host.Planner.Validate(operations);
+            RequireSupport(host.Provider, contribution.Version, options);
+        }
         var guard = plan.Exclusive ? UnitGuard.None : UnitGuard.SkipWhenApplied;
-        foreach (var (contribution, operations) in pending)
+        foreach (var (contribution, (operations, options)) in pending)
             await ApplyUnitAsync(
                 host.Conn, host.Source, host.Provider, host.Planner,
-                operations, RecordApplied(contribution.Version), contribution.Version, guard, ct);
+                operations, RecordApplied(contribution.Version), contribution.Version, guard, options, ct);
     }
 
     private static async Task<HashSet<string>> ReadHistoryAsync(Host host, MigrationRunPlan plan, CancellationToken ct)
@@ -172,31 +220,37 @@ public static class MigrationRunner
     private static async Task<HashSet<string>> BootstrapAsync(
         DbConnection conn, DbTransaction? tx, MigrationRunPlan plan, CancellationToken ct)
     {
-        foreach (var statement in plan.Bootstrap) await ExecuteAsync(conn, tx, statement, ct);
-        return await AppliedAsync(conn, tx, plan.ReadApplied, ct);
+        foreach (var statement in plan.Bootstrap) await ExecuteAsync(conn, tx, statement, null, ct);
+        return await AppliedAsync(conn, tx, plan.ReadApplied, null, ct);
     }
 
     private static async Task ApplyUnitAsync(
         DbConnection conn, DbDataSource source, ISqlProvider provider, IMigrationPlanner planner,
-        IReadOnlyList<Node> operations, Node? record, string? version, UnitGuard guard, CancellationToken ct)
+        IReadOnlyList<Node> operations, Node? record, string? version, UnitGuard guard, MigrationOptions options,
+        CancellationToken ct)
     {
+        // Declared first, so it ends last: the planner's own commands, before the transaction and after it, carry the limit.
+        using var running = MigrationStatementTimeout.Enter(conn, options.StatementSeconds);
         await using var unit = await planner.BeginUnitAsync(conn, operations, ct);
-        var started = await provider.BeginTransactionAsync(conn, source, ct);
+        var started = options.IsEmpty
+            ? await provider.BeginTransactionAsync(conn, source, ct)
+            : await provider.BeginMigrationUnitAsync(conn, source, options, ct);
+        var timeout = options.StatementSeconds;
         try
         {
             await using var tx = started.Transaction;
             using var trace = TransactionTrace.Begin(conn);
             if (guard != UnitGuard.None)
             {
-                var present = (await AppliedAsync(conn, tx, StatementCompiler.Compile(ReadApplied(), provider, StatementKind.Read), ct)).Contains(version!);
+                var present = (await AppliedAsync(conn, tx, StatementCompiler.Compile(ReadApplied(), provider, StatementKind.Read), timeout, ct)).Contains(version!);
                 if (guard == UnitGuard.SkipWhenApplied && present) return;
                 if (guard == UnitGuard.RequireApplied && !present)
                     throw new InvalidOperationException($"migration {version} is not applied, so there is nothing to revert.");
             }
             foreach (var operation in operations)
                 foreach (var statement in await unit.PlanAsync(operation, tx, ct))
-                    await ExecuteAsync(conn, tx, statement, ct);
-            if (record is not null) await ExecuteAsync(conn, tx, Compile(record, provider), ct);
+                    await ExecuteAsync(conn, tx, statement, timeout, ct);
+            if (record is not null) await ExecuteAsync(conn, tx, Compile(record, provider), timeout, ct);
             await unit.VerifyAsync(tx, ct);
             await tx.CommitAsync(ct);
             trace?.Commit();
@@ -235,12 +289,14 @@ public static class MigrationRunner
 
     private static Statement Compile(Node op, ISqlProvider provider) => DdlCompiler.Compile(op, provider).Single();
 
-    private static async Task<HashSet<string>> AppliedAsync(DbConnection conn, DbTransaction? tx, Statement statement, CancellationToken ct)
+    private static async Task<HashSet<string>> AppliedAsync(
+        DbConnection conn, DbTransaction? tx, Statement statement, int? timeout, CancellationToken ct)
     {
         var applied = new HashSet<string>(StringComparer.Ordinal);
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = statement.Text;
+        if (timeout is { } seconds) cmd.CommandTimeout = seconds;
         await using var reader = await cmd.RunReaderAsync(statement.Kind, ct);
         while (await reader.ReadAsync(ct)) applied.Add(reader.GetString(0));
         return applied;
@@ -248,14 +304,17 @@ public static class MigrationRunner
 
     private static async Task ExecuteAllAsync(DbConnection conn, IReadOnlyList<Statement> statements, CancellationToken ct)
     {
-        foreach (var statement in statements) await ExecuteAsync(conn, null, statement, ct);
+        foreach (var statement in statements) await ExecuteAsync(conn, null, statement, null, ct);
     }
 
-    private static async Task ExecuteAsync(DbConnection conn, DbTransaction? tx, Statement statement, CancellationToken ct)
+    // The unit's statement timeout, when it declared one, is the command timeout of every command of the unit.
+    private static async Task ExecuteAsync(
+        DbConnection conn, DbTransaction? tx, Statement statement, int? timeout, CancellationToken ct)
     {
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = statement.Text;
         cmd.Transaction = tx;
+        if (timeout is { } seconds) cmd.CommandTimeout = seconds;
         foreach (var parameter in statement.Parameters) cmd.AddParam(parameter.Name, parameter.Value);
         await cmd.RunNonQueryAsync(statement.Kind, ct);
     }
