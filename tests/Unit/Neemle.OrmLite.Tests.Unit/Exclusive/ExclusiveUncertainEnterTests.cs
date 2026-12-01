@@ -235,6 +235,27 @@ public sealed class ExclusiveUncertainEnterTests
         Assert.NotSame(lane, source);
     }
 
+    [Fact(DisplayName = "a connection string that sets Multiplexing does not make the exclusive source fail with the driver's own refusal: " +
+        "the source is unpooled with Multiplexing off, and the lane's string keeps Multiplexing for the library's named refusal (ORML-438)")]
+    public async Task Postgres_exclusive_source_drops_multiplexing()
+    {
+        var options = new OrmLiteOptions
+        {
+            ConnectionString = "Host=db.invalid;Port=5499;Database=app;Username=u;Password=a-test-password;Multiplexing=true",
+        };
+
+        await using var source = PostgresProviderFactory.Instance.CreateExclusiveDataSource(options)!;
+        await using var lane = PostgresProviderFactory.Instance.CreateDataSource(options, DbLaneKind.Ops);
+
+        Assert.Equal("False", Setting(source.ConnectionString, "Pooling"), ignoreCase: true);
+        Assert.True(Setting(source.ConnectionString, "Multiplexing") is null
+            || string.Equals("False", Setting(source.ConnectionString, "Multiplexing"), StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("True", Setting(lane.ConnectionString, "Multiplexing"), ignoreCase: true);
+        var refusal = Assert.Throws<InvalidOperationException>(() => PostgresProvider.Instance.ValidateDataSource("Ops", lane));
+        Assert.Contains("Multiplexing", refusal.Message, StringComparison.Ordinal);
+        PostgresProvider.Instance.ValidateDataSource("ExclusiveSource", source);
+    }
+
     [Fact(DisplayName = "the exclusive data source is validated like a lane: one the provider refuses (No Reset On Close) refuses the context")]
     public async Task Exclusive_source_is_validated()
     {

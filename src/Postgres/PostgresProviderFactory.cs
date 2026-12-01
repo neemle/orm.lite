@@ -24,10 +24,12 @@ public sealed class PostgresProviderFactory : IProviderFactory
 
     // The exclusive scope's own session: the lane's connection string with the pool switched off, so closing the scope's
     // connection ends the physical session and with it every session advisory lock the scope took, however the enter
-    // and the exit commands ended. The Pooling option and the pool sizes do not apply to it.
+    // and the exit commands ended. The Pooling option and the pool sizes do not apply to it. Multiplexing needs a pool,
+    // so it is switched off here too: the lanes keep the string as it is and the provider refuses Multiplexing there by
+    // name, instead of the driver refusing this source first with its own message.
     public DbDataSource? CreateExclusiveDataSource(OrmLiteOptions options)
     {
-        var builder = new NpgsqlConnectionStringBuilder(ConnectionStringOf(options)) { Pooling = false };
+        var builder = new NpgsqlConnectionStringBuilder(ConnectionStringOf(options)) { Pooling = false, Multiplexing = false };
         return NpgsqlDataSource.Create(builder.ConnectionString);
     }
 
