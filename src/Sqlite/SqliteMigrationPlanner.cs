@@ -221,7 +221,8 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
             .Select(SqliteSqlText.ParseForeignKey)
             .FirstOrDefault();
         if (current is null || current.OnDelete == node.Target) return [];
-        var replacement = new ForeignKeyDef(node.Constraint, node.Columns, node.ReferencedTable, node.ReferencedColumns, node.Target, node.OnUpdate);
+        // A conversion changes the delete action only: the key keeps the update action it has.
+        var replacement = new ForeignKeyDef(node.Constraint, node.Columns, node.ReferencedTable, node.ReferencedColumns, node.Target, current.OnUpdate);
         return await RebuildAsync(catalog, node.Table, edit => edit.Replace(edit.RequireForeignKey(node.Constraint), replacement), ct);
     }
 }

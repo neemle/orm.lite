@@ -109,6 +109,7 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.PartialIndexBindingBuildTests	two
 # Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests	section 803 FULL round 1 reviewer tests, admitted: SQLite reconcile replaces an index whose filter literal differs only in whitespace or IF NOT EXISTS, and a flag filter is not read as a column (ORML-279, ORML-353)
 Neemle.OrmLite.Tests.Integration.Migrations.SqliteForeignKeyActionTests	foreign keys written with the builder carry their actions and columns on real SQLite, which enforces cascade, set null and a two-column key (ORML-278)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresForeignKeyActionTests	foreign keys written with the builder carry their actions and columns on real PostgreSQL, which enforces cascade, set null and a two-column key (ORML-278)
+Neemle.OrmLite.Tests.Integration.Migrations.SqliteForeignKeyConvertKeepsUpdateTests	section 803 FULL round 2 reviewer test, admitted: converting a key's delete action keeps its ON UPDATE action (ORML-420)
 # HELD (section 803.8, ORML-278 FULL round 1, routed to ORML-381): every case of the class below is skipped and allow-listed in
 # tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ", together
 # with the removal of the Skip.
