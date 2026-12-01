@@ -27,11 +27,11 @@ internal sealed class ForeignKeyActionScenario(
             .CreateTable("c_actions", t =>
             {
                 t.Column("id", ColumnType.Int64, false, true);
-                for (var i = 1; i <= 9; i++) t.Column("k" + i, ColumnType.Int64);
+                for (var i = 1; i <= 10; i++) t.Column("k" + i, ColumnType.Int64);
             });
     }
 
-    // One key per single-column member call: a delete action, an update action, and one key with both.
+    // One key per member: the single-column one with an action, the list one with two columns.
     private sealed class Keys : Migration
     {
         public override void Up(MigrationBuilder b) => b
@@ -40,7 +40,7 @@ internal sealed class ForeignKeyActionScenario(
             .AddForeignKey("fk_pair", "c_pair", ["x", "y"], "pair", ["a", "b"], ReferentialAction.Cascade);
     }
 
-    // Eight distinct child columns, one per action and position, so that SQLite, which names a key by its parent and
+    // Ten distinct child columns, one per key, so that SQLite, which names a key by its parent and
     // columns, reads each one back by its own name.
     private sealed class Actions : Migration
     {
@@ -53,7 +53,8 @@ internal sealed class ForeignKeyActionScenario(
             .AddForeignKey("fk_u_restrict", "c_actions", "k6", "parent", "id", onUpdate: ReferentialAction.Restrict)
             .AddForeignKey("fk_u_cascade", "c_actions", ["k7"], "parent", ["id"], null, ReferentialAction.Cascade)
             .AddForeignKey("fk_u_set_null", "c_actions", "k8", "parent", "id", null, ReferentialAction.SetNull)
-            .AddForeignKey("fk_both", "c_actions", "k9", "parent", "id", ReferentialAction.SetNull, ReferentialAction.Cascade);
+            .AddForeignKey("fk_both", "c_actions", "k9", "parent", "id", ReferentialAction.SetNull, ReferentialAction.Cascade)
+            .AddForeignKey("fk_plain", "c_actions", "k10", "parent", "id");
     }
 
     // A later migration that changes the tables the keys sit on: SQLite rebuilds both, PostgreSQL alters them.
@@ -126,7 +127,7 @@ internal sealed class ForeignKeyActionScenario(
         await AssertKeysDroppedAsync();
     }
 
-    // I1: ON DELETE CASCADE from the five-string member's neighbour: deleting the parent deletes its children.
+    // I1: ON DELETE CASCADE: deleting the parent deletes its children.
     private async Task AssertCascadeAsync()
     {
         var key = Assert.Single(await KeysAsync("c_cascade"));
@@ -154,12 +155,13 @@ internal sealed class ForeignKeyActionScenario(
         Assert.Equal(2L, await CountAsync("SELECT count(*) FROM c_setnull WHERE parent_id IS NULL"));
     }
 
-    // I3: every action in both positions is what the catalog reads back. ON UPDATE is proved by this read-back alone.
+    // I3: every action in both positions is what the catalog reads back, and the five-string member leaves the defaults.
+    // ON UPDATE is proved by this read-back alone.
     private async Task AssertEveryActionReadBackAsync()
     {
         var keys = (await KeysAsync("c_actions")).ToDictionary(k => k.Name!, StringComparer.Ordinal);
 
-        Assert.Equal(9, keys.Count);
+        Assert.Equal(10, keys.Count);
         var (no, restrict, cascade, setNull) = (ReferentialAction.NoAction, ReferentialAction.Restrict, ReferentialAction.Cascade, ReferentialAction.SetNull);
         AssertKey(keys["fk_d_no_action"], "fk_d_no_action", ["k1"], "parent", ["id"], no, no);
         AssertKey(keys["fk_d_restrict"], "fk_d_restrict", ["k2"], "parent", ["id"], restrict, no);
@@ -170,6 +172,7 @@ internal sealed class ForeignKeyActionScenario(
         AssertKey(keys["fk_u_cascade"], "fk_u_cascade", ["k7"], "parent", ["id"], no, cascade);
         AssertKey(keys["fk_u_set_null"], "fk_u_set_null", ["k8"], "parent", ["id"], no, setNull);
         AssertKey(keys["fk_both"], "fk_both", ["k9"], "parent", ["id"], setNull, cascade);
+        AssertKey(keys["fk_plain"], "fk_plain", ["k10"], "parent", ["id"], no, no);
     }
 
     // I4: a key over two columns reads back in its order, refuses a row that matches half of it, accepts a full match,
@@ -202,7 +205,7 @@ internal sealed class ForeignKeyActionScenario(
         AssertKey(cascade, "fk_cascade", ["parent_id"], "parent", ["id"], ReferentialAction.Cascade, ReferentialAction.NoAction);
         Assert.Equal(2L, await CountAsync("SELECT count(*) FROM c_pair"));
         Assert.Equal(2L, await CountAsync("SELECT count(*) FROM c_pair WHERE seen_at IS NOT NULL"));
-        Assert.Equal(9, (await KeysAsync("c_actions")).Count);
+        Assert.Equal(10, (await KeysAsync("c_actions")).Count);
 
         var refusal = await Record.ExceptionAsync(() => ExecAsync("INSERT INTO c_pair (id, x, y) VALUES (9, 2, 10)"));
         Assert.True(refusal is not null && isForeignKeyViolation(refusal), "the key no longer holds: " + refusal);
