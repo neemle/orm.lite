@@ -3,17 +3,10 @@ using Neemle.OrmLite.Tests.Unit.WriteModel;
 
 namespace Neemle.OrmLite.Tests.Unit.JsonDocuments;
 
-/// <summary>ORML-159 AC1/AC2: the generated code of a [JsonColumn] property calls the bound codec, and only it.</summary>
+/// <summary>ORML-309 U1-U6: the generated code of a [JsonColumn] property calls the built-in Neemle.JsonLite codec, and only it,
+/// with nothing to bind.</summary>
 public sealed class JsonColumnGeneratorTests
 {
-    private const string Codec = """
-        public static class Codec
-        {
-            public static string Write<T>(T value) => "{}";
-            public static T Read<T>(string json) => default!;
-        }
-        """;
-
     private const string Entity = """
         public sealed record Prefs(string Theme, int Size);
         public struct Point { public int X { get; set; } }
@@ -28,22 +21,22 @@ public sealed class JsonColumnGeneratorTests
         }
         """;
 
-    private static readonly BuildProperties Bound = BuildProperties.Of("OrmLiteJsonCodec", "Fixture.Codec");
+    private const string Codec = "global::Neemle.JsonLite.JsonCodec";
 
-    [Fact(DisplayName = "AC1 a bound codec is called by the Map, the Values and the descriptor of every [JsonColumn] shape")]
-    public void The_bound_codec_is_called()
+    [Fact(DisplayName = "U1 the built-in codec is called by the Map, the Values and the descriptor of every [JsonColumn] shape")]
+    public void The_built_in_codec_is_called()
     {
-        var result = Generate.Run(Codec + Entity, Bound);
+        var result = Generate.Run(Entity);
 
         Assert.Empty(result.Diagnostics);
         Assert.Empty(result.CompileErrors);
         var text = Tight(result.Text);
-        Assert.Contains(Tight("global::Fixture.Codec.Read<global::Fixture.Prefs>(r.GetString(o1))"), text);
-        Assert.Contains(Tight("r.IsDBNull(o2) ? null : global::Fixture.Codec.Read<global::System.Collections.Generic.List<string>>(r.GetString(o2))"), text);
-        Assert.Contains(Tight("r.IsDBNull(o3) ? null : global::Fixture.Codec.Read<global::Fixture.Point>(r.GetString(o3))"), text);
-        Assert.Contains(Tight("global::Neemle.OrmLite.JsonColumns.Document<global::Fixture.Prefs>(e.Prefs, global::Fixture.Codec.Write<global::Fixture.Prefs>)"), text);
-        Assert.Contains(Tight("global::Neemle.OrmLite.JsonColumns.Document<global::Fixture.Point>(e.Pin, global::Fixture.Codec.Write<global::Fixture.Point>)"), text);
-        Assert.Contains(Tight(".JsonColumn(\"Anchor\", global::Neemle.OrmLite.JsonColumns.Writer<global::Fixture.Point>(global::Fixture.Codec.Write<global::Fixture.Point>))"), text);
+        Assert.Contains(Tight(Codec + ".Read<global::Fixture.Prefs>(r.GetString(o1))"), text);
+        Assert.Contains(Tight("r.IsDBNull(o2) ? null : " + Codec + ".Read<global::System.Collections.Generic.List<string>>(r.GetString(o2))"), text);
+        Assert.Contains(Tight("r.IsDBNull(o3) ? null : " + Codec + ".Read<global::Fixture.Point>(r.GetString(o3))"), text);
+        Assert.Contains(Tight("global::Neemle.OrmLite.JsonColumns.Document<global::Fixture.Prefs>(e.Prefs, " + Codec + ".Write<global::Fixture.Prefs>)"), text);
+        Assert.Contains(Tight("global::Neemle.OrmLite.JsonColumns.Document<global::Fixture.Point>(e.Pin, " + Codec + ".Write<global::Fixture.Point>)"), text);
+        Assert.Contains(Tight(".JsonColumn(\"Anchor\", global::Neemle.OrmLite.JsonColumns.Writer<global::Fixture.Point>(" + Codec + ".Write<global::Fixture.Point>))"), text);
         Assert.Contains(Tight(".Property(\"Prefs\", \"prefs\", Nodes.ColumnType.Json, false, false)"), text);
         Assert.Contains(Tight(".Property(\"Labels\", \"labels\", Nodes.ColumnType.Json, true, false)"), text);
     }
@@ -67,62 +60,66 @@ public sealed class JsonColumnGeneratorTests
             }
             """;
 
-        var result = Generate.Run(Codec + shapes, Bound);
+        var result = Generate.Run(shapes);
 
         Assert.Empty(result.Diagnostics);
         Assert.Empty(result.CompileErrors);
         var text = Tight(result.Text);
-        Assert.Contains(Tight("Read<global::System.Collections.Generic.Dictionary<string, global::Fixture.Point?>>("), text);
-        Assert.Contains(Tight("Read<int[][]>("), text);
-        Assert.Contains(Tight("Read<string[,]>("), text);
-        Assert.Contains(Tight("Read<global::Fixture.Holder.Inner>("), text);
-        Assert.Contains(Tight("Read<global::System.ValueTuple<int, string>>("), text);
-        Assert.Contains(Tight("Read<object>("), text);
+        Assert.Contains(Tight(Codec + ".Read<global::System.Collections.Generic.Dictionary<string, global::Fixture.Point?>>("), text);
+        Assert.Contains(Tight(Codec + ".Read<int[][]>("), text);
+        Assert.Contains(Tight(Codec + ".Read<string[,]>("), text);
+        Assert.Contains(Tight(Codec + ".Read<global::Fixture.Holder.Inner>("), text);
+        Assert.Contains(Tight(Codec + ".Read<global::System.ValueTuple<int, string>>("), text);
+        Assert.Contains(Tight(Codec + ".Read<object>("), text);
     }
 
-    [Fact(DisplayName = "AC2 no binding: ORMLITE044 names each [JsonColumn] property, and the Map and Values throw instead of writing nulls")]
-    public void A_missing_binding_is_a_generator_error()
+    [Fact(DisplayName = "U3 no build property is needed: a project that sets none builds, reports nothing and calls the codec")]
+    public void No_binding_is_needed()
     {
         var result = Generate.Run(Entity);
 
-        var errors = result.Diagnostics.Where(d => d.Id == "ORMLITE044").Select(d => d.GetMessage()).ToList();
-        Assert.Equal(4, errors.Count);
-        Assert.Contains(errors, m => m.StartsWith("'Setting.Prefs' is marked [JsonColumn]", StringComparison.Ordinal));
-        Assert.All(result.Diagnostics, d => Assert.Equal(DiagnosticSeverity.Error, d.Severity));
+        Assert.Empty(result.Diagnostics);
         Assert.Empty(result.CompileErrors);
-        Assert.DoesNotContain("JsonColumns.", result.Text);
-        Assert.Equal(2, CountOf(result.Flat(), "\"Setting has a [JsonColumn] property and no usable JSON codec"));
+        Assert.Contains(Codec + ".Read<", Tight(result.Text));
+        Assert.DoesNotContain("no usable JSON codec", result.Text);
+        Assert.DoesNotContain("NotSupportedException", result.Text);
     }
 
-    [Theory(DisplayName = "AC2 a binding that names no usable codec is ORMLITE045 with the reason")]
-    [InlineData("Fixture.Nowhere", "", "is not one type this project can see (it is missing, or more than one assembly defines it)")]
-    [InlineData("Fixture.Generic`1", "public static class Generic<TX> { public static string Write<T>(T v) => \"\"; public static T Read<T>(string s) => default!; }", "is generic, and a codec is a non-generic static class")]
-    [InlineData("Fixture.Outer+Hidden", "public static class Outer { private static class Hidden { public static string Write<T>(T v) => \"\"; public static T Read<T>(string s) => default!; } }", "is not accessible from this assembly")]
-    [InlineData("Fixture.NoWrite", "public static class NoWrite { public static T Read<T>(string s) => default!; }", "has no accessible static string Write<T>(T value)")]
-    [InlineData("Fixture.WrongWrite", "public static class WrongWrite { public static object Write<T>(T v) => \"\"; public static string Write<T>(T v, int x) => \"\"; public static T Read<T>(string s) => default!; }", "has no accessible static string Write<T>(T value)")]
-    [InlineData("Fixture.Instance", "public class Instance { public string Write<T>(T v) => \"\"; public T Read<T>(string s) => default!; }", "has no accessible static string Write<T>(T value)")]
-    [InlineData("Fixture.NoRead", "public static class NoRead { public static string Write<T>(T v) => \"\"; }", "has no accessible static T Read<T>(string json)")]
-    [InlineData("Fixture.WrongRead", "public static class WrongRead { public static string Write<T>(T v) => \"\"; public static T Read<T>(byte[] s) => default!; public static string Read<T>(string s) => \"\"; }", "has no accessible static T Read<T>(string json)")]
-    [InlineData("Fixture.RefWrite", "public static class RefWrite { public static string Write<T>(ref T v) => \"\"; public static T Read<T>(string s) => default!; }", "has no accessible static string Write<T>(T value)")]
-    public void An_unusable_binding_is_a_generator_error(string name, string codec, string reason)
+    [Theory(DisplayName = "U3 a leftover OrmLiteJsonCodec property is ignored: the generated text is the same")]
+    [InlineData("Fixture.Nowhere")]
+    [InlineData("")]
+    [InlineData("Fixture.Codec")]
+    public void A_leftover_property_is_ignored(string value)
     {
-        var result = Generate.Run(codec + Entity, BuildProperties.Of("OrmLiteJsonCodec", name));
+        var without = Generate.Run(Entity);
+        var with = Generate.Run(Entity, BuildProperties.Of("OrmLiteJsonCodec", value));
 
-        var error = result.Single("ORMLITE045");
-        Assert.Equal("The build property OrmLiteJsonCodec names '" + name + "', which " + reason + ". Name a static class with "
-            + "string Write<T>(T value) and T Read<T>(string json); until then no entity with a [JsonColumn] property can be read "
-            + "or written.", error.GetMessage());
-        Assert.DoesNotContain(result.Diagnostics, d => d.Id == "ORMLITE044");
-        Assert.Empty(result.CompileErrors);
-        Assert.DoesNotContain("JsonColumns.", result.Text);
+        Assert.Empty(with.Diagnostics);
+        Assert.Equal(Anonymous(without.Text), Anonymous(with.Text));
     }
 
-    [Fact(DisplayName = "AC1 a [JsonColumn] property needs the JsonDocument capability of every provider the project targets")]
+    [Fact(DisplayName = "U4 the generator reports neither ORMLITE044 nor ORMLITE045 for any [JsonColumn] input")]
+    public void The_codec_binding_diagnostics_are_retired()
+    {
+        var ids = typeof(Neemle.OrmLite.Generator.OrmGenerator).Assembly.GetTypes()
+            .SelectMany(t => t.GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic
+                | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.DeclaredOnly))
+            .Where(f => f.FieldType == typeof(DiagnosticDescriptor))
+            .Select(f => ((DiagnosticDescriptor)f.GetValue(null)!).Id)
+            .ToList();
+
+        Assert.NotEmpty(ids);
+        Assert.DoesNotContain("ORMLITE044", ids);
+        Assert.DoesNotContain("ORMLITE045", ids);
+        Assert.DoesNotContain(Generate.Run(Entity).Diagnostics, d => d.Id is "ORMLITE044" or "ORMLITE045");
+    }
+
+    [Fact(DisplayName = "U5 a [JsonColumn] property needs the JsonDocument capability of every provider the project targets")]
     public void A_json_column_needs_json_documents()
     {
         var manifest = string.Join("\n", Enum.GetValues<Capability>().Select(c => c + "=" + (c == Capability.JsonDocument ? "None" : "Native")));
-        var result = Generate.Run(Codec + Entity,
-            BuildProperties.Of(("OrmLiteJsonCodec", "Fixture.Codec"), ("OrmLiteProviders", "bare")), [new Manifest("bare", manifest)]);
+        var result = Generate.Run(Entity,
+            BuildProperties.Of("OrmLiteProviders", "bare"), [new Manifest("bare", manifest)]);
 
         var needs = result.Diagnostics.Where(d => d.Id == "ORMLITE015").Select(d => d.GetMessage()).ToList();
         Assert.Equal(4, needs.Count);
@@ -138,28 +135,19 @@ public sealed class JsonColumnGeneratorTests
             Microsoft.CodeAnalysis.Text.SourceText.From(text, System.Text.Encoding.UTF8);
     }
 
-    [Fact(DisplayName = "AC4 a binding with no [JsonColumn] anywhere reports nothing and changes no generated member")]
-    public void A_binding_without_json_columns_changes_nothing()
+    [Fact(DisplayName = "U6 an entity with only a Jsonb property is unchanged: no codec is named")]
+    public void A_jsonb_only_entity_is_unchanged()
     {
         const string plain = "[Table(\"plain\")] public sealed class Plain { [Key] public Guid Id { get; set; } public Jsonb? Doc { get; set; } }";
 
-        var bound = Generate.Run(plain, BuildProperties.Of("OrmLiteJsonCodec", "Fixture.Nowhere"));
-        var unbound = Generate.Run(plain);
+        var result = Generate.Run(plain);
 
-        Assert.Empty(bound.Diagnostics);
-        Assert.Equal(Anonymous(unbound.Text), Anonymous(bound.Text));
-        Assert.Contains("public static object?[] Values(global::Fixture.Plain e) => OrmExec.Row(e.Id, e.Doc);", bound.Flat());
+        Assert.Empty(result.Diagnostics);
+        Assert.DoesNotContain("JsonCodec", result.Text);
+        Assert.Contains("public static object?[] Values(global::Fixture.Plain e) => OrmExec.Row(e.Id, e.Doc);", result.Flat());
     }
 
     private static string Tight(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\s+", "");
 
     private static string Anonymous(string text) => System.Text.RegularExpressions.Regex.Replace(text, "Fixture[0-9a-f]{32}", "Fixture");
-
-    private static int CountOf(string text, string part)
-    {
-        var count = 0;
-        for (var at = text.IndexOf(part, StringComparison.Ordinal); at >= 0; at = text.IndexOf(part, at + 1, StringComparison.Ordinal))
-            count++;
-        return count;
-    }
 }

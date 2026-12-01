@@ -86,9 +86,9 @@ Neemle.OrmLite.Tests.Unit.Runtime.KeyDeclarationEveryPathTests	ORML-264 every ke
 Neemle.OrmLite.Tests.Unit.Runtime.ClockKeyRefusalTests	ORML-265 WithNow on the generated key is refused before SQL
 Neemle.OrmLite.Tests.Unit.Runtime.DefaultValuesInsertTests	ORML-266 a row naming no column is DEFAULT VALUES; several such rows or an upsert are refused before SQL
 Neemle.OrmLite.Tests.Unit.Maintenance.DiscardedFindingAllocationTests	section 803 FULL round 1 P1 reviewer test, admitted: a finding past MaxFindings is never rendered (ORML-138, ORML-294)
-Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnGeneratorTests	ORML-159 the generated code of a [JsonColumn] property calls the bound codec, and a missing or unusable binding is a generator error
+Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnGeneratorTests	ORML-159, ORML-309 the generated code of a [JsonColumn] property calls the built-in Neemle.JsonLite codec with nothing bound, a leftover OrmLiteJsonCodec is ignored and ORMLITE044 and ORMLITE045 are retired
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnRuntimeTests	ORML-159 [JsonColumn] documents, the descriptor writer and the Row and Set conversion against the ADO.NET double
-Neemle.OrmLite.Tests.Unit.SingleTable.VariantJsonColumnTests	a variant's own [JsonColumn] goes through the bound codec in the variant's and the root's generated code and is reported once when unbound (ORML-123, ORML-159)
+Neemle.OrmLite.Tests.Unit.SingleTable.VariantJsonColumnTests	a variant's own [JsonColumn] goes through the built-in codec in the variant's and the root's generated code and needs no binding (ORML-123, ORML-159, ORML-309)
 Neemle.OrmLite.Tests.Unit.SingleTable.PlainNonColumnOverrideReviewTests	§803 reviewer test: a plain override keeps the root's [NotAColumn] or calculated mapping (ORML-123 new fresh FULL R1-2, ORML-257)
 Neemle.OrmLite.Tests.Unit.SingleTable.PlainOverrideInheritanceTests	a plain override of a root [NotAColumn] or calculated member keeps the root's mapping; an attributed one is ORMLITE055 (ORML-257)
 Neemle.OrmLite.Tests.Unit.SingleTable.DuplicateDiscriminatorTests	a discriminator value on two variants is ORMLITE052 alone, with generated code that compiles (ORML-123)

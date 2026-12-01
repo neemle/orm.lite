@@ -5,7 +5,7 @@ using Neemle.OrmLite.Tests.Integration.WriteModel;
 namespace Neemle.OrmLite.Tests.Integration.JsonDocuments;
 
 /// <summary>
-/// ORML-123 with ORML-159 on a real engine: a variant's own [JsonColumn] goes through the bound codec whether the row is
+/// ORML-123 with ORML-159 on a real engine: a variant's own [JsonColumn] goes through the built-in codec whether the row is
 /// written by the variant's repository or by the root's, and reads back through both.
 /// </summary>
 public abstract class VariantJsonColumnTests<TEngine>(TEngine engine) : EngineTests<TEngine>(engine) where TEngine : Engine
@@ -38,7 +38,7 @@ public abstract class VariantJsonColumnTests<TEngine>(TEngine engine) : EngineTe
         var viaRoot = Assert.IsType<KanbanWorkspace>(await WorkspaceOrm.GetAsync(db, board.Id));
         Same(board.Layout, viaRoot.Layout);
         var stored = await StoredAsync("layout", "variant");
-        Assert.True(Jsonb.SameDocument(Jsonb.Parse(ModelJsonCodec.Write(board.Layout)), Jsonb.Parse(stored!)));
+        Assert.True(Jsonb.SameDocument(Jsonb.Parse(Neemle.JsonLite.JsonCodec.Write(board.Layout)), Jsonb.Parse(stored!)));
     }
 
     [SkippableFact(DisplayName = "the root repository writes a variant's own [JsonColumn] through the codec, and a sibling row leaves it NULL")]
@@ -50,7 +50,7 @@ public abstract class VariantJsonColumnTests<TEngine>(TEngine engine) : EngineTe
         await WorkspaceOrm.InsertAsync(db, new ListWorkspace { Id = Guid.NewGuid(), Name = "sibling", Items = 2 });
 
         var stored = await StoredAsync("layout", "root");
-        Assert.True(Jsonb.SameDocument(Jsonb.Parse(ModelJsonCodec.Write(board.Layout)), Jsonb.Parse(stored!)));
+        Assert.True(Jsonb.SameDocument(Jsonb.Parse(Neemle.JsonLite.JsonCodec.Write(board.Layout)), Jsonb.Parse(stored!)));
         var read = (await KanbanWorkspaceOrm.GetAsync(db, board.Id))!;
         Same(board.Layout, read.Layout);
         Assert.Equal(1, await Engine.ScalarAsync(

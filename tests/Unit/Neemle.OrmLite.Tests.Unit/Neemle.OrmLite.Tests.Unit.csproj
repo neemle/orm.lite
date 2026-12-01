@@ -23,6 +23,9 @@
     <!-- Read-only parsing of src/Generator by the generator census (Gates), and the driver that runs the generator,
          referenced below as an ordinary assembly, over fixture sources in this process (Mapping, WriteModel). -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    <!-- The generated text calls Neemle.JsonLite.JsonCodec, so the in-process compile of that text needs its assembly.
+         JsonLite's own generator is not run in this tier (the Integration tier proves it), hence no analyzer or build assets. -->
+    <PackageReference Include="Neemle.JsonLite" Version="$(OrmLiteJsonLiteVersion)" ExcludeAssets="analyzers;build;buildTransitive" />
   </ItemGroup>
 
   <ItemGroup>

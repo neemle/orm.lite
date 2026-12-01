@@ -4,7 +4,7 @@ using Neemle.OrmLite.Tests.Integration.WriteModel;
 
 namespace Neemle.OrmLite.Tests.Integration.JsonDocuments;
 
-/// <summary>ORML-159 on a real engine: a [JsonColumn] property goes through the bound codec on every write and read path.</summary>
+/// <summary>ORML-159 on a real engine: a [JsonColumn] property goes through the built-in codec on every write and read path.</summary>
 public abstract class JsonColumnTests<TEngine>(TEngine engine) : EngineTests<TEngine>(engine) where TEngine : Engine
 {
     private static Setting New(string name, Preferences prefs) => new()
@@ -36,7 +36,7 @@ public abstract class JsonColumnTests<TEngine>(TEngine engine) : EngineTests<TEn
         Assert.Equal(new Origin(5, 6), read.Anchor);
         var stored = await StoredAsync("prefs", "insert");
         Assert.Contains("\"theme\"", stored);
-        Assert.True(Jsonb.SameDocument(Jsonb.Parse(ModelJsonCodec.Write(setting.Prefs)), Jsonb.Parse(stored!)));
+        Assert.True(Jsonb.SameDocument(Jsonb.Parse(Neemle.JsonLite.JsonCodec.Write(setting.Prefs)), Jsonb.Parse(stored!)));
     }
 
     [SkippableFact(DisplayName = "AC1 a null nullable [JsonColumn] is SQL NULL, not a JSON null, and reads back null")]

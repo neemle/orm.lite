@@ -14,6 +14,7 @@ internal static class Generate
     private static readonly Lazy<MetadataReference[]> References = new(() =>
     {
         _ = typeof(OrmContext);
+        _ = typeof(Neemle.JsonLite.JsonCodec);
         var platform = (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string ?? "")
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
         return AppDomain.CurrentDomain.GetAssemblies()

@@ -1,7 +1,7 @@
 namespace Neemle.OrmLite.Tests.Integration.Model;
 
 // ORML-123 with ORML-159: a single-table family whose variant has [JsonColumn] members of its own, written and read
-// through the codec the OrmLiteJsonCodec build property names, like a [JsonColumn] on any entity.
+// through the built-in Neemle.JsonLite codec, like a [JsonColumn] on any entity.
 [SingleTable("it_workspaces", "kind")]
 public abstract class Workspace
 {

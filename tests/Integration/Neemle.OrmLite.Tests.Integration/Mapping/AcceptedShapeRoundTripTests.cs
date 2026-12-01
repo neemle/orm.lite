@@ -6,7 +6,7 @@ namespace Neemle.OrmLite.Tests.Integration.Mapping;
 // the generator in this process and its generated code then runs on a real SQLite and PostgreSQL. The constructor the
 // generated code binds to, two calculated fields with their read aliases, embedded objects with a required member set by a
 // [SetsRequiredMembers] constructor, an index named by a leaf's column, and a [JsonColumn] written and read through the
-// codec the OrmLiteJsonCodec build property names.
+// built-in Neemle.JsonLite codec, on a table and on a single-table variant, with nothing bound.
 public sealed class AcceptedShapeRoundTripTests
 {
     [Theory]
@@ -161,21 +161,12 @@ public sealed class AcceptedShapeRoundTripTests
     [Theory]
     [InlineData("sqlite")]
     [InlineData("postgres")]
-    public async Task A_json_column_is_written_and_read_through_the_bound_codec(string provider)
+    public async Task A_json_column_is_written_and_read_through_the_built_in_codec(string provider)
     {
         const string source = """
             using System.Collections.Generic;
-            using System.Text.Json;
             using System.Threading.Tasks;
             using Neemle.OrmLite.Generated;
-
-            public static class Codec
-            {
-                public static string Write<T>(T value) => "{\"by\":\"codec\",\"value\":" + JsonSerializer.Serialize(value) + "}";
-
-                public static T Read<T>(string json) =>
-                    JsonSerializer.Deserialize<T>(JsonDocument.Parse(json).RootElement.GetProperty("value").GetRawText())!;
-            }
 
             public sealed class Layout
             {
@@ -190,6 +181,18 @@ public sealed class AcceptedShapeRoundTripTests
                 [JsonColumn] public Layout? Layout { get; set; }
             }
 
+            [SingleTable("m2s_panels", "kind")]
+            public abstract class Panel
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("wide")]
+            public sealed class WidePanel : Panel
+            {
+                [JsonColumn] public List<string>? Tags { get; set; }
+            }
+
             public static class Scenario
             {
                 public static async Task<IReadOnlyList<string>> RunAsync(OrmContext db)
@@ -197,19 +200,20 @@ public sealed class AcceptedShapeRoundTripTests
                     var id = new Guid(1, 0, 0, new byte[8]);
                     await BoardOrm.InsertAsync(db, new Board { Id = id, Layout = new Layout { Columns = 3 } });
                     var board = (await BoardOrm.GetAsync(db, id))!;
-                    return [board.Layout!.Columns.ToString()];
+                    var panelId = new Guid(2, 0, 0, new byte[8]);
+                    await WidePanelOrm.InsertAsync(db, new WidePanel { Id = panelId, Tags = ["a", "b"] });
+                    var panel = (await WidePanelOrm.GetAsync(db, panelId))!;
+                    return [board.Layout!.Columns.ToString(), string.Join(",", panel.Tags!)];
                 }
             }
             """;
 
         await using var engine = await MappingEngine.OpenAsync(provider);
-        var run = MappingGenerator.WithBuildProperties(source,
-            new Dictionary<string, string> { ["OrmLiteJsonCodec"] = "Fixture.Codec" });
-        var actual = await run.ScenarioAsync(engine.Db);
+        var actual = await MappingGenerator.Run(source).ScenarioAsync(engine.Db);
 
-        Assert.Equal(["3"], actual);
+        Assert.Equal(["3", "a,b"], actual);
         using var stored = System.Text.Json.JsonDocument.Parse(await StoredTextAsync(engine, "SELECT layout FROM m2s_boards"));
-        Assert.Equal("codec", stored.RootElement.GetProperty("by").GetString());
+        Assert.Equal(3, stored.RootElement.GetProperty("columns").GetInt32());
     }
 
     // The columns a table's indexes (the primary key's left out) are on, as the engine's catalog lists them.
