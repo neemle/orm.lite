@@ -191,9 +191,10 @@ namespace Neemle.OrmLite;
         /// <summary>
         /// Adds a foreign key over one column, with the action the database takes when the referenced row is deleted
         /// (<paramref name="onDelete"/>) or its key is updated (<paramref name="onUpdate"/>). An action left out is not
-        /// written, so the database's default (NO ACTION) applies. SET NULL needs a nullable column. Either action may be
-        /// given alone; a value that is not a <see cref="ReferentialAction"/> is refused by name before any operation is
-        /// added. The derived inverse is <see cref="DropForeignKey"/>.
+        /// written, so the database's default (NO ACTION) applies. SET NULL is meant for a nullable column; the database
+        /// does not check that when the key is added, and deleting a parent row fails later over a NOT NULL column. Either
+        /// action may be given alone; a value that is not a <see cref="ReferentialAction"/> is refused by name before any
+        /// operation is added. The derived inverse is <see cref="DropForeignKey"/>.
         /// </summary>
         public MigrationBuilder AddForeignKey(
             string name, string table, string column, string refTable, string refColumn,
@@ -215,6 +216,8 @@ namespace Neemle.OrmLite;
         {
             ArgumentNullException.ThrowIfNull(columns);
             ArgumentNullException.ThrowIfNull(refColumns);
+            columns = [.. columns];
+            refColumns = [.. refColumns];
             if (columns.Count == 0)
                 throw new ArgumentException($"AddForeignKey '{name}' needs at least one column.", nameof(columns));
             if (columns.Count != refColumns.Count)
