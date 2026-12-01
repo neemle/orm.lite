@@ -49,10 +49,13 @@
 //                        for the duplicate key (none on SQLite, which reports the kind only).
 //   17k     PartialIndexDemo.cs  a unique index that covers only the rows matching typed conditions: a second live row
 //                        with a slug is refused, an archived one with it is accepted, and the revert drops the index.
+//   17m     RenameAndSequencesDemo.cs  a table renamed by a migration keeps its rows and is renamed back by the revert;
+//                        a sequence created on PostgreSQL steps from its start and is dropped by the revert, and SQLite,
+//                        which has none, refuses the migration by name.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
-//   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i and the counts and
-//   times in 18, the printed lines are the same on SQLite and on PostgreSQL. Chapters 8 to 16 live in
+//   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i, the sequence outcome
+//   in 17m and the counts and times in 18, the printed lines are the same on SQLite and on PostgreSQL. Chapters 8 to 16 live in
 //   Tracker/Chapters.cs; their schema is Tracker/Migrations.cs and Tracker/Entities.cs, and the views are
 //   Tracker/Views.cs. demo/README.md says which file shows which chapter.
 
@@ -127,6 +130,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var mapping = await MappingChapter.RunAsync(db);
     var migrationLimits = await MigrationTimeoutDemo.RunAsync(db);
     var partialIndex = await PartialIndexDemo.RunAsync(db);
+    var renameAndSequences = await RenameAndSequencesDemo.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
     var reported = report.Print(top: 3);
@@ -146,6 +150,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && mapping
         && migrationLimits
         && partialIndex
+        && renameAndSequences
         && isolation
         && constraints
         && reported;
