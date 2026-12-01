@@ -21,7 +21,7 @@ public sealed class CommentRefusalBuildTests
     {
         Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
 
-        ConsumerBuild.Build(Source, providers: ["Sqlite"]).AssertRefused(
+        ConsumerBuild.Build(Source, providerPackages: "Sqlite").AssertRefused(
             "ORMLITE016",
             "'MigrationBuilder.SetTableComment' needs the ObjectComment capability; provider 'sqlite' does not support it",
             "'MigrationBuilder.SetColumnComment' needs the ObjectComment capability; provider 'sqlite' does not support it");
@@ -32,7 +32,7 @@ public sealed class CommentRefusalBuildTests
     {
         Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
 
-        var result = ConsumerBuild.Build(Source, providers: ["Postgres"]);
+        var result = ConsumerBuild.Build(Source, providerPackages: "Postgres");
 
         Assert.True(result.ExitCode == 0, result.Output);
         Assert.Empty(result.OrmLiteIds);
