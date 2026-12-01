@@ -156,7 +156,10 @@ namespace Neemle.OrmLite;
             ArgumentNullException.ThrowIfNull(terms);
             if (terms.Length == 0)
                 throw new ArgumentException($"The index '{name}' needs at least one term.", nameof(terms));
-            return Add(new CreateIndex(name, table, NodeList.Of(terms.Select((t, i) => TermNode(name, i, t)))) { Method = method });
+            var index = new CreateIndex(name, table, NodeList.Of(terms.Select((t, i) => TermNode(name, i, t)))) { Method = method };
+            if (index.Refusal() is { } reason)
+                throw new ArgumentException($"The index '{name}' {reason}", nameof(method));
+            return Add(index);
         }
 
         private static Node TermNode(string name, int position, IndexTerm term)

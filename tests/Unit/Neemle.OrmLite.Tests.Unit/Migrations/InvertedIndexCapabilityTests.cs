@@ -36,7 +36,7 @@ public sealed class InvertedIndexCapabilityTests
         Assert.Equal([Capability.InvertedIndex], Node(Json, "a").Requires());
         Assert.Equal(
             [Capability.IndexExpression, Capability.TypedJsonKeyIndex, Capability.InvertedIndex],
-            Node(Json, IndexTerm.JsonKeyOf("d", "k", JsonValueOrder.Number)).Requires());
+            Node(IndexMethod.Inverted(InvertedOperatorClass.TrigramText), IndexTerm.JsonKeyOf("d", "k", JsonValueOrder.Number)).Requires());
     }
 
     [Fact(DisplayName = "CX3 the two capabilities are the last two members of the enum, in order, and the providers and manifests state them")]

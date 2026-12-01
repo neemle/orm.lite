@@ -79,6 +79,8 @@ public sealed class InvertedIndexTests
             "CREATE INDEX IF NOT EXISTS \"ix\" ON \"t\" USING gin (\"doc\" " + name + ")", Pg(method, "doc"));
         Assert.Equal(
             "CREATE INDEX IF NOT EXISTS \"ix\" ON \"t\" USING gin (\"a\" " + name + ", \"b\" " + name + ")", Pg(method, "a", "b"));
+        // A term that reads text is not a JSON value: only the trigram class takes it (the JSON path class refuses it by name).
+        if (operatorClass != InvertedOperatorClass.TrigramText) return;
         Assert.Equal(
             "CREATE INDEX IF NOT EXISTS \"ix\" ON \"t\" USING gin ((\"doc\" ->> 'k') " + name + ")",
             Pg(method, IndexTerm.JsonKeyOf("doc", "k")));
