@@ -33,3 +33,9 @@ Neemle.OrmLite.Tests.Integration.DevelopmentSyncForeignKeyEqualityAttackTests.Co
 # together with the tests' Skip when ORML-353 lands; the tests must then pass.
 Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests.Reconciliation_must_replace_a_different_literal	HELD for ORML-353
 Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests.Boolean_filter_value_is_not_a_column_reference	HELD for ORML-353
+# Migrations/SqliteForeignKeyForwardedPlannerAttackTests.cs: a section 803 reviewer test HELD per section 803.8 (ORML-278 FULL round 1, L5). The
+# migration runner validates an operation through the provider's own planner, so a decorator that states a capability as None but
+# forwards its Planner still runs it (pre-existing root, reached by AddForeignKey through its new Requires); ORML-381 owes the
+# runner-side validation, placed in Later under the owner decision of 2026-12-01. Remove this line together with the test's Skip
+# when ORML-381 lands; the test must then pass.
+Neemle.OrmLite.Tests.Integration.Migrations.SqliteForeignKeyForwardedPlannerAttackTests.Forwarding_a_planner_cannot_bypass_the_outer_capabilities	HELD for ORML-381
