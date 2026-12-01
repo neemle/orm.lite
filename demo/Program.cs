@@ -42,6 +42,8 @@
 //                        statement each, and a named read (WITH ... AS) filtered like a table.
 //   17h     Mapping/     embedded value objects, a single-table family and an external mapping of an attribute-free
 //                        class (Mapping/MappingChapter.cs, models in Mapping/MappingModels.cs).
+//   17j     MigrationTimeoutDemo.cs  limits a migration declares on its builder: one that fits is applied, one that waits
+//                        past its lock timeout for a row another transaction holds fails, is rolled back and is not recorded.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7 and the counts and times in 18, the printed
@@ -118,6 +120,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var hierarchy = await HierarchyChapter.RunAsync(db);
     var rowLockWait = await RowLockWaitDemo.RunAsync(db);
     var mapping = await MappingChapter.RunAsync(db);
+    var migrationLimits = await MigrationTimeoutDemo.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var reported = report.Print(top: 3);
 
@@ -134,6 +137,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && hierarchy
         && rowLockWait
         && mapping
+        && migrationLimits
         && isolation
         && reported;
 }

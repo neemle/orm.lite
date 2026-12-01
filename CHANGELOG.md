@@ -7,6 +7,26 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- Per-migration options: `MigrationBuilder.LockTimeout(TimeSpan)` and `StatementTimeout(TimeSpan)` (read back as
+  `MigrationBuilder.Options`, a `MigrationOptions`) let a migration say how long its unit may wait for a lock and how
+  long any one statement may run (ORML-276). The runner applies them to that migration's unit only; a limit that is
+  exceeded fails and rolls back the unit and writes no `schema_migrations` row. PostgreSQL sets `lock_timeout` and
+  `statement_timeout` for the unit's transaction; SQLite sets the connection's lock wait for the unit and puts it back.
+  The statement timeout is also the command timeout of every command of the unit (the runner's, the PostgreSQL
+  settings that install the limits, and the SQLite planner's catalog, verification and `foreign_keys` commands), in
+  whole seconds rounded up. Zero, negative and unrepresentable values are refused by name, with the migration, before
+  any unit runs. New capability `MigrationTimeouts` (PostgreSQL Native, SQLite Emulated), a default member
+  `ISqlProvider.BeginMigrationUnitAsync` that refuses by name, a new overload
+  `MigrationContribution.Of(version, reversibility, plan, options, down)` next to the unchanged four-parameter `Of`,
+  and a `Plan` property on `MigrationContribution` that gives a run a migration's operations and options from one
+  invocation of its `Up`. A migration that declares nothing runs exactly as before. A decorating provider must forward
+  `BeginMigrationUnitAsync`, or a migration that declares limits is refused on it, unit by unit, after the migrations
+  before it have been applied.
+  On SQLite the lock timeout alone bounds the wait for the write lock at the start and the end of the unit (the statement
+  timeout never governs `BEGIN` and `COMMIT`; a statement timeout declared alone leaves that wait at the connection's
+  `Default Timeout`, as for a migration with no options). `MigrationContribution.Nodes` assigned after `Plan` (for example
+  `For<T>(...) with { Nodes = ... }`) replaces what runs and drops the `Plan`, so such a contribution runs as it did
+  before options existed; a contribution with only a `Plan` derives its revert too.
 - Common table expressions: `Query.AsCte(name)`, `db.Query(cte)` and `WhereIn(column, cte[, selected])` render one
   `WITH name AS (...) SELECT` with distinct parameter slots for the definition and the reader (ORML-115). New nodes
   `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (a visitor that implements the interface directly adds three

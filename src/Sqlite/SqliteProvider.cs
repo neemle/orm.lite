@@ -32,6 +32,7 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
         .With(Capability.ExactDecimal, Support.Emulated)
         .With(Capability.IndexNullsOrdering, Support.None)
         .With(Capability.RowLockWait, Support.None)
+        .With(Capability.MigrationTimeouts, Support.Emulated)
         .With(Capability.MaterializedView, Support.None);
 
     // Microsoft.Data.Sqlite runs ReadUncommitted as Serializable unless the cache is shared and the transaction deferred
@@ -84,10 +85,16 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
         DbConnection connection, DbDataSource source, CancellationToken ct = default) =>
         BeginTransactionAsync(connection, source, IsolationLevel.Unspecified, ct);
 
-    public async ValueTask<ProviderTransaction> BeginTransactionAsync(
-        DbConnection connection, DbDataSource source, IsolationLevel level, CancellationToken ct = default)
+    public ValueTask<ProviderTransaction> BeginTransactionAsync(
+        DbConnection connection, DbDataSource source, IsolationLevel level, CancellationToken ct = default) =>
+        BeginAsync(connection, level, EnterWriteAsync(source, ct));
+
+    // The transaction on a connection once the write gate is being entered: whatever releases it is what the transaction
+    // gives back, and a begin that fails gives it back at once.
+    private static async ValueTask<ProviderTransaction> BeginAsync(
+        DbConnection connection, IsolationLevel level, ValueTask<IAsyncDisposable?> entering)
     {
-        var gate = await EnterWriteAsync(source, ct);
+        var gate = await entering;
         try
         {
             return new ProviderTransaction(((OrmSqliteConnection)connection).BeginWriteTransaction(level), gate);

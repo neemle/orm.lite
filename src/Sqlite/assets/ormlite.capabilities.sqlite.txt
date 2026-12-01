@@ -26,4 +26,5 @@ Analyze=Native
 Reindex=Native
 IntegrityCheck=Native
 TransactionIsolation=Native
+MigrationTimeouts=Emulated
 MaterializedView=None

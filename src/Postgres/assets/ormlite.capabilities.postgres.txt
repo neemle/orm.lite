@@ -26,5 +26,6 @@ Analyze=Native
 Reindex=Native
 IntegrityCheck=None
 TransactionIsolation=Native
+MigrationTimeouts=Native
 MaterializedView=Native
 MaxIdentifierBytes=63
