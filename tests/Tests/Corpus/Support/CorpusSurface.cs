@@ -86,6 +86,8 @@ public static class CorpusSurface
         ["MigrationBuilder.DropForeignKey/2"] = "typed inverse of AddForeignKey added with the reversibility classifier, pinned by Nodes/MigrationReversibilityTests",
         ["MigrationBuilder.LockTimeout/1"] = "declares how long the migration's unit may wait for a lock; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations",
         ["MigrationBuilder.StatementTimeout/1"] = "declares how long one statement of the migration's unit may run; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations",
+        ["MigrationBuilder.DropTrigger/3"] = "drops a trigger by table and name; its text on PostgreSQL, its planning on SQLite and the refusal of the triggers row history owns are pinned by the Unit tier StoredObjects tests and its behaviour on both engines by the Integration tier StoredObjects scenario (ORML-288)",
+        ["MigrationBuilder.DropFunction/2"] = "drops a no-argument function by name; its text on PostgreSQL, the StoredFunction refusal on SQLite and the refusal of the function row history owns are pinned by the Unit tier StoredObjects tests and its behaviour by the Integration tier StoredObjects scenario (ORML-288)",
         ["MigrationBuilder.CreateIndex/4"] =
             "partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario",
         ["MigrationBuilder.CreateUniqueIndex/4"] =

@@ -22,6 +22,7 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
             throw SqliteDecimal.Refusal(decimalType);
         if (node is OrderTerm { Collation: { } collation } && !SqliteDataLiterals.Collations.Split(SqliteDataLiterals.CollationSeparator).Contains(collation, StringComparer.OrdinalIgnoreCase))
             throw new NotSupportedException(string.Format(System.Globalization.CultureInfo.InvariantCulture, SqliteDataLiterals.CollationMessage, collation, SqliteDataLiterals.Collations));
+        SqliteOwnedObjects.Refuse(provider.Id, node);
         foreach (var child in node.Children()) Check(child);
     }
 
@@ -91,6 +92,7 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
             CreateIndex n => await CreateIndexAsync(catalog, n, ct),
             CreateView n => PlanCreateView(n),
             DropView n => await DropViewAsync(catalog, n, ct),
+            DropTrigger n => await DropTriggerAsync(catalog, n, ct),
             AddForeignKey n => await AddForeignKeyAsync(catalog, n, ct),
             DropForeignKey n => await DropForeignKeyAsync(catalog, n, ct),
             ConvertForeignKeyAction n => await ConvertForeignKeyAsync(catalog, n, ct),

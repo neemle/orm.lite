@@ -15,7 +15,7 @@ public static class MigrationOps
     {
         CreateTable or AddColumn or CreateIndex or RenameColumn or AddForeignKey
             or ConvertForeignKeyAction or ConvertToLiveOnlyIndex or SoftDeleteColumn or CreateView { Replace: false } => OpClass.Reversible,
-        DropTable or DropColumn or DropIndex or DropForeignKey or DeleteData or DropView => OpClass.Lossy,
+        DropTable or DropColumn or DropIndex or DropForeignKey or DeleteData or DropView or DropTrigger or DropFunction => OpClass.Lossy,
         _ => OpClass.Unknown,
     };
 

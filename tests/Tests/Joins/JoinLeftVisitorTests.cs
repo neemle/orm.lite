@@ -137,6 +137,8 @@ public sealed class JoinLeftVisitorTests
         public void Visit(DropIndex node) => Record("DropIndex", node);
         public void Visit(CreateView node) => Record("CreateView", node);
         public void Visit(DropView node) => Record("DropView", node);
+        public void Visit(DropTrigger node) => Record("DropTrigger", node);
+        public void Visit(DropFunction node) => Record("DropFunction", node);
         public void Visit(AddForeignKey node) => Record("AddForeignKey", node);
         public void Visit(DropForeignKey node) => Record("DropForeignKey", node);
         public void Visit(DataRow node) => Record("DataRow", node);

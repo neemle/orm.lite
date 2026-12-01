@@ -928,6 +928,26 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
             });
     }
 
+    [SkippableFact(DisplayName = "a stored function is dropped by name, or the drop is refused before any statement runs")]
+    public async Task Capability_StoredFunction()
+    {
+        var drop = new DropFunction("behave_fn");
+        await ForCapabilityAsync(
+            Capability.StoredFunction,
+            async () =>
+            {
+                await Fixture.ExecuteAsync("CREATE FUNCTION behave_fn() RETURNS integer LANGUAGE sql AS 'SELECT 1'");
+                await ApplyAsync(drop);
+
+                Assert.Equal(0L, (await Fixture.RowsAsync("SELECT count(*) FROM pg_proc WHERE proname = 'behave_fn'"))[0][0]);
+            },
+            _ => RefusedAsync(Capability.StoredFunction, () =>
+            {
+                DdlCompiler.Compile(drop, Ctx.Provider);
+                return Task.CompletedTask;
+            }));
+    }
+
     [SkippableFact(DisplayName = "a checkpoint of the shared database completes, or is refused before any" +
         " connection opens")]
     public async Task Capability_Checkpoint()
