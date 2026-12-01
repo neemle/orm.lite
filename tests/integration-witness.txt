@@ -130,3 +130,5 @@ Neemle.OrmLite.Tests.Integration.StoredObjects.PostgresDropTriggerMissingTableTe
 # HELD (§803.8, ORML-288 FULL round 2, routed to ORML-406): the only case of the class below is skipped and allow-listed in tests/integration-allowlist.txt, so it has no Passed
 # result to witness. Restore the entry, without the leading "# ", together with the removal of the Skip when ORML-406 lands.
 # Neemle.OrmLite.Tests.Integration.StoredObjects.SqliteScriptDropSeesCreatedTriggerTests	section 803 FULL round 2 reviewer test, admitted: a DropTrigger sees the trigger an earlier statement of its Script created (ORML-288, ORML-406)
+Neemle.OrmLite.Tests.Integration.StoredObjects.QaProbes288b	qa scratch probe
+Neemle.OrmLite.Tests.Integration.StoredObjects.QaProbes288c	qa scratch probe
