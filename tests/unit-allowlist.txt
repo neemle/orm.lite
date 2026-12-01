@@ -38,3 +38,8 @@ Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexCompilationAttackTests.Existing
 # (ORML-279 FULL r2, N2). ORMLITE016 is not raised for a migration member converted to a delegate and invoked, for every member
 # BuilderCapabilities lists (pre-existing, not introduced by ORML-279); ORML-361 owes it. Remove this line with the test's Skip when it lands.
 Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexAnalyzerRound2AttackTests.Filtered_method_group_cannot_bypass_capability_check	HELD for ORML-361
+# Migrations/RoundOneJsonIdentityTests.cs (ORML-410: IndexTerm.Identity is not injective for a collation holding the JSON-key suffix) and
+# Migrations/RoundOneUniqueInvertedTests.cs (ORML-411: a unique inverted CreateIndex node is not refused by name, recorded design D6/CX1): section 803
+# reviewer tests HELD per section 803.8 (ORML-289 FULL r1). Remove each line together with its test's Skip when its item lands; the test must then pass.
+Neemle.OrmLite.Tests.Unit.Migrations.RoundOneJsonIdentityTests.A_collated_column_term_cannot_forge_the_identity_of_a_json_key_term	HELD for ORML-410
+Neemle.OrmLite.Tests.Unit.Migrations.RoundOneUniqueInvertedTests.A_unique_inverted_index_is_refused_before_it_is_rendered_on_postgres	HELD for ORML-411

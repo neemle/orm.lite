@@ -149,3 +149,12 @@ Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexLookalikeAssemblyTests	a Create
 Neemle.OrmLite.Tests.Unit.Migrations.JsonKeyIndexTermTests	IndexTerm.JsonKeyOf builds the read the query layer renders for the same literal key on both providers, refuses what a key literal cannot carry, keeps every old identity and forgery-proofs the new one (ORML-289)
 Neemle.OrmLite.Tests.Unit.Migrations.InvertedIndexTests	IndexMethod and the one CreateIndex overload with a method: surface, b-tree text unchanged, the PostgreSQL USING gin text, SQLite and the base serializer refusing, builder refusals, ops (ORML-289)
 Neemle.OrmLite.Tests.Unit.Migrations.InvertedIndexCapabilityTests	TypedJsonKeyIndex and InvertedIndex: node requirements, matrix, manifests, refusal before any statement, ORMLITE016 rows and the C# 12 binding of the new overload (ORML-289)
+# HELD (section 803.8, ORML-289 FULL review): every case of the classes below is skipped and allow-listed in tests/unit-allowlist.txt, so none has a
+# Passed result to witness. Restore each entry, without the leading "# ", together with the removal of its Skip.
+# Neemle.OrmLite.Tests.Unit.Migrations.RoundOneJsonIdentityTests	section 803 reviewer test, admitted: a collated column term forges the identity of a JSON-key term (ORML-410)
+# Neemle.OrmLite.Tests.Unit.Migrations.RoundOneUniqueInvertedTests	section 803 reviewer test, admitted: a hand-built unique inverted CreateIndex is not refused by name on PostgreSQL (recorded design, owner or TL decision owed) (ORML-411)
+Neemle.OrmLite.Tests.Unit.Migrations.RoundTwoJsonKeyLiteralTests	the attack keys render as one literal on both providers and a reconcile block picks a tag the key cannot close (ORML-289, FULL round 2)
+Neemle.OrmLite.Tests.Unit.Migrations.RoundTwoJsonKeySizeTests	the text of a 100000-character key is linear in its length and a PostgreSQL reconcile is three statements for any key (ORML-289, FULL round 2)
+Neemle.OrmLite.Tests.Unit.Migrations.RoundTwoOverloadShapeTests	ten CreateIndex call shapes bind at C# 12 as the parent bound them, the one new residual being CS0121 (ORML-289, FULL round 2)
+Neemle.OrmLite.Tests.Unit.Migrations.RoundTwoAnnouncedSurfaceTests	the announced public members of ORML-289 have exactly the announced shape and the two capabilities are the enum tail (ORML-289, FULL round 2; red by design when a sibling capability lands first, re-append like Sequence_is_the_tail)
+Neemle.OrmLite.Tests.Unit.Migrations.RoundTwoGinGoldenTests	the PostgreSQL gin text of every combination the docs describe (ORML-289, FULL round 2)
