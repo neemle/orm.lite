@@ -673,11 +673,12 @@ name in the stored text (bare, double-quoted, bracketed, back-quoted, in any cas
 function called with parentheses; comments and text literals never count; a column of another table with the same name in a
 view or a trigger is refused as well, because the library reads tokens and does not resolve names (it errs towards
 refusing). A view or trigger that holds the word `NATURAL` is refused too, because `NATURAL JOIN` reads every column of the
-same name without spelling it; that includes a view or trigger over the table that holds a column or alias spelled
-`natural`, and a trigger of the table itself that holds the word. What is guaranteed is that every reader named above is
-refused and that the scan errs towards refusing; a reader the stored text does not show (a virtual table that reads the
-column through its option text) is outside it. Stored SQL the library cannot read is refused the same way. The message names the column and the reader
-(the index, the view, the trigger, the generated column) and does not repeat stored text. The way on is the one PostgreSQL
+same name without spelling it; that includes a view or trigger over the table that holds a bare column or alias spelled
+`natural` (spelled quoted or bracketed, it is not a join word), and a trigger of the table itself that holds the word.
+What is guaranteed is that every reader named above is refused and that the scan errs towards refusing; a reader the
+stored text does not show (a virtual table that reads the column through its option text) is outside it. Stored SQL the
+library cannot read is refused the same way. The message names the column and the reader (the index, the view, the
+trigger, the generated column) and does not repeat stored text. The way on is the one PostgreSQL
 asks for: drop the reader, change the column, create it again. A change that is not a type change keeps everything as stored.
 A primary key column and a generated column are refused by name on SQLite (PostgreSQL allows a key's type change; both
 refuse `DROP NOT NULL` on a key): that is a known parity gap. Setting `NOT NULL` over NULLs fails in the copy and rolls the
