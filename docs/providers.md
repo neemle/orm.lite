@@ -16,7 +16,7 @@ declarations; at run time `db.Provider.Capabilities.Manifest()` prints the activ
 
 A manifest also states `MaxIdentifierBytes` when the provider keeps only so many bytes of a name. PostgreSQL keeps 63
 and cuts a longer name without a word, so two long names could become one and `CREATE INDEX IF NOT EXISTS` would skip
-the second. A migration that creates a table, column, constraint, index or view with a longer name (counted in UTF-8
+the second. A migration that creates a table, column, constraint, index, view or sequence with a longer name (counted in UTF-8
 bytes) is refused by name with `IdentifierTooLongException`, and the generator reports an entity's table, view, column,
 index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 
@@ -53,6 +53,9 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `TransactionIsolation` | `UnitOfWork.BeginAsync(context, level)`; the levels each engine runs as themselves | Native (ReadCommitted, RepeatableRead, Serializable) | Native (Serializable) |
 | `MigrationTimeouts` | `MigrationBuilder.LockTimeout` and `StatementTimeout` ([migrations](migrations.md#limit-how-long-a-migration-waits-or-runs)): the limits of one migration's unit | Native (`lock_timeout` and `statement_timeout` for the unit's transaction, plus the command timeout) | Emulated (the connection's wait for the write lock, and the command timeout, which bounds waits and never interrupts a running statement) |
 | `MaterializedView` | `[View(name, Materialized = true)]`: `CREATE MATERIALIZED VIEW` in a migration and `RefreshMaterializedViewAsync` | Native | None, refused by name |
+| `Sequence` | `MigrationBuilder.CreateSequence` and `DropSequence` (migrations) | Native | None, refused by name |
+
+A migration that creates or drops a sequence is refused on SQLite by name (`CapabilityNotSupportedException`, capability `Sequence`) before any statement of any pending version runs, and `ORMLITE016` reports the call at build time for a provider whose manifest says `None`; the sequence stays a PostgreSQL object, and SQLite has no counterpart to emulate.
 
 ### Migration timeouts
 

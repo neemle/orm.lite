@@ -155,11 +155,15 @@ public sealed record DropIndex(string Index, bool IfExists = true) : Leaf
 
 public sealed record CreateSequence(string Sequence, long Start = 1, long Increment = 1, bool IfNotExists = true) : Leaf
 {
+    public override IReadOnlyList<Capability> Requires() => [Capability.Sequence];
+
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 
 public sealed record DropSequence(string Sequence, bool IfExists = true) : Leaf
 {
+    public override IReadOnlyList<Capability> Requires() => [Capability.Sequence];
+
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 

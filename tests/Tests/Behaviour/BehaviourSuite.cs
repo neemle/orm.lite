@@ -928,6 +928,24 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
             });
     }
 
+    [SkippableFact(DisplayName = "a sequence hands out its values in steps from its start, or creating one is refused" +
+        " before any statement runs")]
+    public async Task Capability_Sequence()
+    {
+        var create = new CreateSequence("behave_seq", 10, 5);
+        await ForCapabilityAsync(
+            Capability.Sequence,
+            async () =>
+            {
+                await ApplyAsync(create);
+
+                Assert.Equal(10L, Assert.Single(await Fixture.RowsAsync("SELECT nextval('behave_seq')"))[0]);
+                Assert.Equal(15L, Assert.Single(await Fixture.RowsAsync("SELECT nextval('behave_seq')"))[0]);
+            },
+            async db => await RefusedAsync(Capability.Sequence,
+                () => MigrationRunner.ApplyAsync(db.DataSource, db.Provider, [create])));
+    }
+
     [SkippableFact(DisplayName = "a checkpoint of the shared database completes, or is refused before any" +
         " connection opens")]
     public async Task Capability_Checkpoint()
