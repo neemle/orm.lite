@@ -13,6 +13,7 @@ integrity check, and the provider decides how its engine does it. Nothing runs o
 | ANALYZE | `AnalyzeAsync` | `ANALYZE main` or `ANALYZE main.<table>` | `ANALYZE` or `ANALYZE <table>` |
 | REINDEX | `ReindexAsync` | `REINDEX`, `REINDEX main.<table>` or `REINDEX main.<index>` | `REINDEX DATABASE`, `REINDEX TABLE <table>` or `REINDEX INDEX <index>` |
 | Integrity check | `CheckIntegrityAsync` | `PRAGMA integrity_check(N+1); PRAGMA foreign_key_check;` | refused |
+| Exclusive access | `AcquireExclusiveAsync` | in this process | in this process, and `pg_advisory_lock` against another process's acquisition |
 
 ## How every call runs
 
@@ -117,3 +118,101 @@ there.
 var report = await db.Maintenance.CheckIntegrityAsync(new IntegrityCheckRequest { MaxFindings = 20 });
 foreach (var finding in report.Findings) Console.WriteLine(finding.Message);
 ```
+
+## Exclusive access
+
+`AcquireExclusiveAsync` gives your code the database to itself for administrative work (a checkpoint, a VACUUM, a
+REINDEX that must not run next to other users) and ends when you dispose the scope it returns.
+
+```csharp
+await using var scope = await db.Maintenance.AcquireExclusiveAsync(
+    new ExclusiveRequest { Timeout = TimeSpan.FromSeconds(30) }, ct);
+await scope.Maintenance.CheckpointAsync();
+await scope.Maintenance.VacuumAsync();
+```
+
+The call waits until every connection the library has leased on that database has been given back, and from the moment
+it starts every caller that comes after it waits too: an ORM read, a write, a unit of work, a stream, a migration run or
+a maintenance call, from any flow and from any `OrmContext` on the same database in this process, whatever lane it
+uses. They wait, with no connection held, until the scope is disposed or their own token is cancelled; nothing is
+refused, nothing is bounded and nothing is returned as busy. A database that is not this one is not affected, and
+neither is a context that never acquires. When the scope is granted it holds its own connection, and on PostgreSQL the
+session lock described below.
+
+| | Excluded while the scope is held | Not excluded |
+| --- | --- | --- |
+| Same process | every ORM caller of the same database, on any context and lane | a connection opened outside the library (a driver connection you made yourself) |
+| Other processes | PostgreSQL: another process's `AcquireExclusiveAsync` on the same database | ordinary queries of other processes, other SQLite processes, direct clients, and the migration runner's own lock |
+
+The library cannot promise more than that. A client that does not take part in the mechanism, in this process or in
+another, is not held back, and on SQLite another process can still make a checkpoint answer `Busy` because it holds a
+reader.
+
+### What `Timeout` and the token cover
+
+`Timeout` and the token are one deadline over the whole acquisition: the wait for another acquirer, the scope's
+connection, PostgreSQL's lock and the drain of the connections in use. When `Timeout` passes first the call throws
+`TimeoutException` (its message names the timeout and nothing about the connection); when the token is cancelled it
+throws `OperationCanceledException`; when both have fired the token's exception wins; any other failure is thrown as it
+is. On every failure everything the call took is given back, so a failed or cancelled acquisition leaves nothing
+behind. `Timeout` never bounds how long you hold the scope, and disposal never uses the token.
+
+Always pass a `Timeout` or a token. A flow that already holds a connection and opens a second one while an acquisition
+is pending waits at the raised gate for the acquirer, while the acquirer waits for the first connection, and nothing
+ends that wait but the acquirer's `Timeout` or token (or the nested caller's own token). The library has no per-flow
+mark that would let a nested flow through. It happens in code you may not think of as nested:
+
+- acquiring inside your own open `UnitOfWork` or stream, or acquiring twice in one flow;
+- a migration run, which holds one connection for its lock and opens more for its units;
+- a read on the same context inside an open `UnitOfWork` or stream;
+- a relation-loading or graph read that opens a second connection while the first is in use.
+
+Do not acquire while the same flow holds a connection, and treat a `Timeout` of null as "wait for ever".
+
+### Inside the scope
+
+Run maintenance through `scope.Maintenance`. It is the same five commands of this page, run one at a time on the scope's
+own connection, and it enters neither the database gate nor the writer gate. Any other call on that database, including
+one from the holder's own flow, waits like everyone else's until the scope is disposed. After disposal
+`scope.Maintenance` throws `ObjectDisposedException`.
+
+The scope takes no writer gate on purpose. The code takes the two locks in opposite orders: a unit of work leases a
+connection and then takes the writer gate, while a write or a maintenance call takes the writer gate and then leases a
+connection. A scope that held the writer gate while it waited for connections to finish would stall every unit of work
+that began after the acquisition started until the writer gate's busy timeout threw a `SqliteException` into it, which
+breaks "active operations can finish"; one that took it after the drain would wait for an ordinary write that holds the
+gate while it is blocked at the raised database gate. The database gate already excludes every in-process caller, and the
+writer gate only ever did that, so nothing is lost.
+
+### Ending the scope
+
+`DisposeAsync` runs the engine's release command (on PostgreSQL, a failure on a session that is already gone is
+ignored), disposes the scope's connection, lets the waiting callers in, and frees the slot for the next acquirer, each
+step even if the one before it failed. It is safe to call twice. A scope that is never disposed holds the database in
+this process until the process ends; there is no finalizer to rescue it.
+
+### The engines
+
+- **SQLite.** The scope is in-process only. Two spellings of one file share a gate (the key is the canonical file, as
+  the writer gate's is); a database that cannot be named, such as a private in-memory one, gets a gate of its own that
+  excludes no other data source. Another process is not held back.
+- **PostgreSQL.** The scope's session takes `pg_advisory_lock(5715715867062846284)` (the key is `0x4F524D4C4558434C`,
+  the text `ORMLEXCL`) and releases it with `pg_advisory_unlock` on disposal; advisory locks are per database. The
+  command waits for as long as another session holds the lock, bounded only by your `Timeout` and token. That key is
+  reserved: do not use it with `AdvisorySessionLocks`. The in-process gate is keyed by host, port and database name
+  (the host compared case-insensitively), so two contexts that spell one server differently (an alias, a pooler) do not
+  share a gate in this process; they still meet at the advisory lock.
+- **Both.** The enter and exit commands are reported to [diagnostics](diagnostics.md) like any maintenance command, as
+  `MaintenanceOperation.Exclusive`; SQLite sends none.
+
+### Refusals
+
+Before anything opens: a `Timeout` of zero or less throws `ArgumentOutOfRangeException`; a provider that does not
+implement `IMaintenanceProvider` or declares `Capability.ExclusiveMaintenance` as `None` throws
+`CapabilityNotSupportedException`; a context whose data source is not the one `OrmLite.OpenAsync` composes throws
+`InvalidOperationException` (a plain data source cannot take part in the gate, so exclusion could not be promised); and
+a token that is already cancelled throws `OperationCanceledException`. That is the order they are checked in.
+
+As with the other calls (see [How every call runs](#how-every-call-runs)), the steps of this one that do not wait (the
+validation, taking the acquirer slot when it is free, opening the scope's connection) run on the calling thread before the
+task is returned.

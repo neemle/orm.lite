@@ -59,6 +59,7 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `TypedJsonKeyIndex` | `IndexTerm.JsonKeyOf` with a Number or Boolean order: an index over a JSON key read as a number or a flag | None, refused by name | Emulated (the library's connection functions) |
 | `InvertedIndex` | `IndexMethod.Inverted(...)`: a GIN index for JSON containment or trigram text (trigram needs the pg_trgm extension) | Native | None, refused by name |
 | `AlterColumn` | `MigrationBuilder.AlterColumn` ([migrations](migrations.md#change-a-column)): the type, default and nullability of one column in one operation, limited to the conversions both providers store alike | Native (one `ALTER TABLE`) | Emulated (a rebuild of the table; the stored text of the one column is edited; a key or generated column is refused) |
+| `ExclusiveMaintenance` | `Maintenance.AcquireExclusiveAsync` ([maintenance](maintenance.md#exclusive-access)): exclusive access to the database for administrative work | Native (the in-process gate, and an advisory lock on a reserved key against another process's acquisition) | Native (the in-process gate only) |
 
 A migration that creates or drops a sequence is refused on SQLite by name (`CapabilityNotSupportedException`, capability `Sequence`) before any statement of any pending version runs, and `ORMLITE016` reports the call at build time for a provider whose manifest says `None`; the sequence stays a PostgreSQL object, and SQLite has no counterpart to emulate.
 
@@ -75,6 +76,23 @@ level is `Emulated` for two reasons stated plainly: it has no per-transaction lo
 connection's own for the unit's length (whole seconds, rounded up), and the driver's command timeout, which is also the
 statement timeout, bounds a statement's wait for a busy database or a locked table and does not interrupt a statement that
 is running.
+
+### Exclusive maintenance
+
+`ExclusiveMaintenance` is the capability behind `OrmMaintenance.AcquireExclusiveAsync`. A provider that states it `None`,
+or does not implement `IMaintenanceProvider`, is refused by name before any connection opens. A provider that states a level
+takes part through three default members, so a provider written before them keeps compiling and gets an in-process scope:
+
+- `ISqlProvider.DatabaseKeyOf(DbDataSource)` names the database a lane's data source reaches, or returns null (the
+  default). Every `GatedDataSource` of one key shares one gate, so the scope holds back all of them; a null key makes the
+  gate private to that data source. The key is only a dictionary key in this process and is never printed. SQLite names
+  the canonical file; PostgreSQL names `host:port/database`.
+- `IMaintenanceProvider.RenderExclusiveEnter()` is the command that takes the engine's cross-process lock on the scope's
+  own connection, waiting while another session holds it (PostgreSQL: `pg_advisory_lock` on a reserved key), or null
+  (the default, and SQLite).
+- `IMaintenanceProvider.RenderExclusiveExit()` releases it. A provider that renders an enter command renders the exit.
+
+A provider that wraps another must forward all three, or the wrapped provider's scope degrades to in-process only.
 
 ### Grouped query behavior
 
