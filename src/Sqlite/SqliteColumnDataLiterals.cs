@@ -40,5 +40,9 @@ internal static class SqliteColumnDataLiterals
 
     internal const string ProbeSuffix = ")";
 
+    internal const string CheckReadsColumn = "{0} is read by a CHECK rule of the table, and provider 'sqlite' would keep the rule and read it against the new type, where PostgreSQL refuses the change; drop the rule, change the column, and add the rule again.";
+
+    internal const string CheckUnreadable = "a CHECK rule of the table cannot be read by the library, so it cannot be told whether {0} is read by it; nothing was changed. Drop the rule, change the column, and add the rule again.";
+
     internal const string Where = "column '{0}' of table '{1}'";
 }

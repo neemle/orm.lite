@@ -35,6 +35,9 @@ internal sealed class RebuildEdit
 
     internal string Tail { get; }
 
+    // The definitions of the stored table as they were written, before any edit.
+    internal IEnumerable<TableDefinition> Originals => _entries.Where(e => e.Original is not null).Select(e => e.Original!);
+
     // False while no edit changed the stored table text; a rebuild of an unchanged table has nothing to do.
     internal bool Changed { get; private set; }
 

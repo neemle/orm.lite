@@ -653,11 +653,11 @@ back.
 
 **SQLite** has no `ALTER COLUMN`, so the operation is planned against the live table as one rebuild: the stored text of
 that one column is edited clause by clause (its type, `NOT NULL`, `DEFAULT`, and for a decimal its `COLLATE` and `CHECK`;
-every other clause, column and constraint stays as stored), the rows are copied, and the indexes, triggers and views are
+every other clause, column and constraint stays as stored, except under a type change, see below), the rows are copied, and the indexes, triggers and views are
 put back, as for the other rebuilds in [Provider behavior during schema changes](#provider-behavior-during-schema-changes).
 A rebuild copies every row. A change that alters no stored text (`Int32` to `Int64`, `Uuid` to `Text`, a rule or a default
 already as asked) plans nothing and copies nothing. The text of the column must be one the library can split: a clause it
-does not know, or a `DEFAULT` it cannot delimit, is refused by name with the stored text quoted, never guessed. A column that carries a `CHECK` rule of its own is refused by name when its type changes on SQLite (the rule would stay and be read against the new type, for example a number compared as text, where PostgreSQL refuses the change): drop the rule, change the column, add the rule again; the decimal rules the library writes are not such a rule, and a change that is not a type change keeps the rule. A primary
+does not know, or a `DEFAULT` it cannot delimit, is refused by name with the stored text quoted, never guessed. A type change is refused by name on SQLite, before any statement, when any `CHECK` rule of the table reads the column: a rule of the column's own, a rule of another column, or a table constraint, whichever way the column's name is written or quoted (the rule would stay and be read against the new type, for example a number compared as text, where PostgreSQL refuses the change). A `CHECK` the library cannot read is refused the same way, since it cannot be told what it reads. The message names the column and the way out and does not repeat stored text: drop the rule, change the column, add the rule again. The decimal rules the library writes for the column are not such a rule, and a change that is not a type change keeps every rule as stored. A primary
 key column and a generated column are refused by name on SQLite (PostgreSQL allows a key's type change; both refuse
 `DROP NOT NULL` on a key): that is a known parity gap. Setting `NOT NULL` over NULLs fails in the copy and rolls the unit
 back with the table as it was.
