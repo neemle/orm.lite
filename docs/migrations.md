@@ -368,7 +368,7 @@ never a conversion clause: the engine converts the stored values and the existin
 indexes of the column; declare `LockTimeout` and `StatementTimeout` on the migration (see
 [Limit how long a migration waits or runs](#limit-how-long-a-migration-waits-or-runs)). The engine refuses a type change
 of a column that a view, a materialized view or a rule reads: drop the view, change the column, create the view again, in
-one migration. Setting `NOT NULL` over rows that hold a NULL fails the unit with the engine's error, and the unit is rolled
+that order. Setting `NOT NULL` over rows that hold a NULL fails the unit with the engine's error, and the unit is rolled
 back.
 
 **SQLite** has no `ALTER COLUMN`, so the operation is planned against the live table as one rebuild: the stored text of
