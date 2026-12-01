@@ -159,14 +159,13 @@ public sealed class AlterColumnSqlitePlanTests
         Assert.Contains("\"n\" integer DEFAULT 0,", altered[0].Text, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "a column change inside a script is planned member by member")]
+    [Fact(DisplayName = "a column change inside a script is refused, and the other members of a script are planned one by one")]
     public async Task Script_member()
     {
         var catalog = Catalog(Table("\"c\" integer"), [Id, new("c", "integer"), Other]);
 
-        var plan = await Plan(catalog, new Script([NotNull()]));
-
-        Assert.Equal(4, plan.Count);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Plan(catalog, new Script([NotNull()])));
+        Assert.NotEmpty(await Plan(catalog, new Script([new DropIndex("ix")])));
     }
 
     [Fact(DisplayName = "a primary key column, a generated column, a missing column and a missing table are refused by name before a statement")]

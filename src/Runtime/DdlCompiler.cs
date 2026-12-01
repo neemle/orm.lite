@@ -41,6 +41,7 @@ public static class DdlCompiler
                     : new CapabilityNotSupportedException(provider.Id, node.Name, capability);
         OwnedObjects.Check(node, provider);
         if (node is AlterColumn alter) AlterColumnRules.Require(alter);
+        if (node is Script script && script.Statements.OfType<AlterColumn>().Any()) AlterColumnRules.RefuseInScript();
     }
 
     private static void Walk(Node node, Action<Node> visit)

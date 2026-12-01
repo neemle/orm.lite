@@ -95,17 +95,15 @@ public sealed class AlterColumnAttack803Tests
         Assert.NotEmpty(await Plan(catalog, change));
     }
 
-    [Fact(DisplayName = "L10: the members of a script that change the same column each start from what the one before left")]
-    public async Task L10_script_members_are_sequential()
+    [Fact(DisplayName = "L10: a column change cannot be a member of a script, so no member starts from a state an earlier member changed (ORML-422)")]
+    public async Task L10_script_refuses_column_changes()
     {
         var catalog = Catalog("CREATE TABLE \"t\" (\"id\" integer NOT NULL PRIMARY KEY, \"c\" integer)", [Id, new("c", "integer")]);
         var script = new Script([new AlterColumn("t", "c", Nullable: false), new AlterColumn("t", "c", Default: new IntLit(1))]);
 
-        var plan = await Plan(catalog, script);
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => Plan(catalog, script));
 
-        var creates = plan.Where(p => p.StartsWith("CREATE TABLE", StringComparison.Ordinal)).ToList();
-        Assert.Equal(2, creates.Count);
-        Assert.Contains("NOT NULL", creates[1], StringComparison.Ordinal);
+        Assert.Contains("Script", refusal.Message, StringComparison.Ordinal);
     }
 
     [Fact(Skip = HeldL1, DisplayName = "L1: a column whose unquoted name holds a character the tokenizer does not call a letter is still copied by a rebuild")]

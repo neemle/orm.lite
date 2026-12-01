@@ -13,7 +13,7 @@ public sealed class AlterColumnTableCheckRefusalTests
     private static void Refuse(AlterColumn change, string table)
     {
         var parsed = SqliteSqlText.ParseTable(table);
-        SqliteColumnText.RefuseReadingChecks(parsed.Definitions, change.Column, "column 'c' of table 't'");
+        SqliteColumnReaders.RefuseInDefinitions(parsed.Definitions, change.Column, "column 'c' of table 't'");
     }
 
     private static string Message(string table) =>
@@ -60,7 +60,7 @@ public sealed class AlterColumnTableCheckRefusalTests
     [InlineData("CREATE TABLE t (id integer, c integer, CHECK (\"c2\" > 10))")]
     [InlineData("CREATE TABLE t (id integer, c integer DEFAULT 'CHECK (c > 1)', z text)")]
     [InlineData("CREATE TABLE t (id integer, c integer CHECK (c > 10), z text)")]
-    [InlineData("CREATE TABLE t (id integer, c integer, z text, UNIQUE (c), FOREIGN KEY (c) REFERENCES p (id))")]
+    [InlineData("CREATE TABLE t (id integer, c integer, z text, UNIQUE (c), FOREIGN KEY (z) REFERENCES p (id))")]
     public void A_rule_that_does_not_read_the_column_is_kept(string table) => Refuse(ToText, table);
 
     [Theory(DisplayName = "a CHECK the splitter cannot delimit is refused, since it cannot be told what it reads, and the message holds no stored text")]
@@ -80,7 +80,7 @@ public sealed class AlterColumnTableCheckRefusalTests
         const string text = "CHECK (z > 'secret-token'";
         var definition = new TableDefinition(text, DefinitionKind.Constraint, null, SqliteSqlText.Tokenize(text));
 
-        var refusal = Assert.Throws<NotSupportedException>(() => SqliteColumnText.RefuseReadingChecks([definition], "c", "column 'c' of table 't'"));
+        var refusal = Assert.Throws<NotSupportedException>(() => SqliteColumnReaders.RefuseInDefinitions([definition], "c", "column 'c' of table 't'"));
 
         Assert.DoesNotContain("secret-token", refusal.Message, StringComparison.Ordinal);
     }

@@ -104,8 +104,3 @@ Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L5_bare_default_m
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L6_text_default_defects	HELD for ORML-391
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L7_refusal_does_not_echo_default	HELD for ORML-392
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L8_quoted_collation_matches	HELD for ORML-392
-# Migrations/AlterColumnOwnForeignKeyAttackTests.cs, AlterColumnInboundForeignKeyAttackTests.cs and AlterColumnViewAttackTests.cs: three section 803 reviewer tests HELD per 803.8
-# (ORML-282 FULL r1, F2, F3, F4). ORML-417 owes the refusal or the documented gap. Remove each line with its test Skip when it lands; the test must then pass.
-Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnOwnForeignKeyAttackTests.Own_reference_refuses_the_type_change	HELD for ORML-417
-Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnInboundForeignKeyAttackTests.Inbound_reference_refuses_the_parent_type_change	HELD for ORML-417
-Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnViewAttackTests.View_refuses_the_type_change	HELD for ORML-417

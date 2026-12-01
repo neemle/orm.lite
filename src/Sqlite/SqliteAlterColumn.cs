@@ -20,10 +20,22 @@ internal sealed partial class SqliteMigrationUnit
                 $"{where} is part of the primary key; provider 'sqlite' does not change a key column (an integer key carries its own range rule), so create the table anew or migrate the key by hand.");
         if (column.Hidden != 0)
             throw new NotSupportedException($"{where} is a generated column; provider 'sqlite' does not change it.");
-        return await RebuildAsync(catalog, node.Table, edit =>
-        {
-            if (node.To is not null) SqliteColumnText.RefuseReadingChecks(edit.Originals, node.Column, where);
-            edit.EditColumn(node.Column, d => SqliteColumnText.Edit(d, node, provider, where));
-        }, ct);
+        // A type change that rewrites the stored type is refused when any stored SQL the rebuild keeps reads the column
+        // (SqliteColumnReaders); one that plans nothing (an integer made wider, a uuid made text) reads the same values
+        // afterwards and is never refused. The scan runs once the rebuild has read the database, before its first statement.
+        var rewrites = false;
+        return await RebuildAsync(
+            catalog,
+            node.Table,
+            edit =>
+            {
+                rewrites = SqliteColumnText.RewritesType(edit.StoredColumn(node.Column), node, provider, where);
+                edit.EditColumn(node.Column, d => SqliteColumnText.Edit(d, node, provider, where));
+            },
+            ct,
+            scope =>
+            {
+                if (rewrites) SqliteColumnReaders.Refuse(node.Table, node.Column, where, scope);
+            });
     }
 }

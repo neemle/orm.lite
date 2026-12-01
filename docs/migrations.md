@@ -653,14 +653,35 @@ back.
 
 **SQLite** has no `ALTER COLUMN`, so the operation is planned against the live table as one rebuild: the stored text of
 that one column is edited clause by clause (its type, `NOT NULL`, `DEFAULT`, and for a decimal its `COLLATE` and `CHECK`;
-every other clause, column and constraint stays as stored, except under a type change, see below), the rows are copied, and the indexes, triggers and views are
-put back, as for the other rebuilds in [Provider behavior during schema changes](#provider-behavior-during-schema-changes).
-A rebuild copies every row. A change that alters no stored text (`Int32` to `Int64`, `Uuid` to `Text`, a rule or a default
-already as asked) plans nothing and copies nothing. The text of the column must be one the library can split: a clause it
-does not know, or a `DEFAULT` it cannot delimit, is refused by name with the stored text quoted, never guessed. A type change is refused by name on SQLite, before any statement, when any `CHECK` rule of the table reads the column: a rule of the column's own, a rule of another column, or a table constraint, whichever way the column's name is written or quoted (the rule would stay and be read against the new type, for example a number compared as text, where PostgreSQL refuses the change). A `CHECK` the library cannot read is refused the same way, since it cannot be told what it reads. The message names the column and the way out and does not repeat stored text: drop the rule, change the column, add the rule again. The decimal rules the library writes for the column are not such a rule, and a change that is not a type change keeps every rule as stored. A primary
-key column and a generated column are refused by name on SQLite (PostgreSQL allows a key's type change; both refuse
-`DROP NOT NULL` on a key): that is a known parity gap. Setting `NOT NULL` over NULLs fails in the copy and rolls the unit
-back with the table as it was.
+every other clause of that column stays as stored), the rows are copied, and the table's other definitions, indexes,
+triggers and views are put back exactly as they were written, as for the other rebuilds in
+[Provider behavior during schema changes](#provider-behavior-during-schema-changes). A rebuild copies every row. A change
+that alters no stored text (`Int32` to `Int64`, `Uuid` to `Text`, a rule or a default already as asked) plans nothing and
+copies nothing. The text of the column must be one the library can split: a clause it does not know, or a `DEFAULT` it
+cannot delimit, is refused by name with the stored text quoted, never guessed.
+
+**Stored SQL that reads the column (SQLite).** Everything the rebuild puts back is read again by SQLite under the column's
+new type, where PostgreSQL refuses a type change under it (a rule `c > 10` would compare text with a number, a partial
+unique index `WHERE c > 5` would let a row leave the index and accept a duplicate, a generated column would flip its value).
+So when a type change rewrites the stored type (`Int32` to `Text`, `Double` or `Decimal`, a decimal precision or scale; not
+`Int32` to `Int64` or `Uuid` to `Text`, which plan nothing and read the same values afterwards), the unit is refused by name
+before any change of the unit, when any of these reads the column: a `CHECK` rule of the column itself, of another column or of
+the table; a generated column of another column; an index whose `WHERE` predicate or key expression reads it (a plain key on
+the column itself is rebuilt with the table and reads nothing); a view or a trigger that names it, or that selects every
+column of the table; a foreign key of the column, or of any table, that joins it. A name counts as read when it stands as a
+name in the stored text (bare, double-quoted, bracketed, back-quoted, in any case, or qualified), and is not the name of a
+function called with parentheses; comments and text literals never count; a column of another table with the same name in a
+view or a trigger is refused as well, because the library reads tokens and does not resolve names (over-refusal, never
+under-refusal). Stored SQL the library cannot read is refused the same way. The message names the column and the reader
+(the index, the view, the trigger, the generated column) and does not repeat stored text. The way on is the one PostgreSQL
+asks for: drop the reader, change the column, create it again. A change that is not a type change keeps everything as stored.
+A primary key column and a generated column are refused by name on SQLite (PostgreSQL allows a key's type change; both
+refuse `DROP NOT NULL` on a key): that is a known parity gap. Setting `NOT NULL` over NULLs fails in the copy and rolls the
+unit back with the table as it was.
+
+**A column change is its own operation.** A hand-built `Script` that holds an `AlterColumn` is refused by name at validation
+on every provider (a script is planned member by member from the state before it, so a second change of one column would
+undo the first); add each change as an operation of the migration, in the order it should run.
 
 **The stated type is checked.** `ChangeType(from, to)` names the type the column has now, and the unit reads the live
 column before its first statement and fails by naming the table, the column, the live type and the stated type when they

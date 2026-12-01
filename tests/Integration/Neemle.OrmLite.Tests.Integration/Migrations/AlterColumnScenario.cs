@@ -278,6 +278,43 @@ internal sealed class AlterColumnScenario(
         Assert.Equal(1L, await CountAsync("SELECT count(*) FROM view_v2"));
     }
 
+    // ORML-421 on real SQLite: a type change that rewrites the stored type is refused while an index predicate, a generated
+    // column or a view reads the column (they would be read again under the new type: a row would leave a partial unique
+    // index and a duplicate would be accepted), nothing changes, and a change that plans nothing is not refused.
+    public async Task ReadersAsync()
+    {
+        await RunAsync(b => b
+            .CreateTable("rt", t => t.Column("id", ColumnType.Int64, false, true).Column("c", ColumnType.Int32).Column("z", ColumnType.Text))
+            .InsertData("rt", ["id", "c", "z"], [1L, 10, "a"]));
+        await ExecAsync("CREATE UNIQUE INDEX ux_rt ON rt (z) WHERE c > 5");
+
+        var index = await RefusedAsync(b => b.AlterColumn("rt", "c", c => c.ChangeType(ColumnType.Int32, ColumnType.Text)));
+        Assert.Contains("ux_rt", index.Message, StringComparison.Ordinal);
+        Assert.Equal("integer", await TypeAsync("rt", "c"));
+        Assert.NotNull(await Record.ExceptionAsync(() => ExecAsync("INSERT INTO rt (id, c, z) VALUES (2, 10, 'a')")));
+
+        await AlterAsync("rt", "c", c => c.ChangeType(ColumnType.Int32, ColumnType.Int64));
+        Assert.NotNull(await Record.ExceptionAsync(() => ExecAsync("INSERT INTO rt (id, c, z) VALUES (3, 10, 'a')")));
+        await ExecAsync("DROP INDEX ux_rt");
+
+        await ExecAsync("CREATE VIEW view_rt AS SELECT id, c FROM rt");
+        var view = await RefusedAsync(b => b.AlterColumn("rt", "c", c => c.ChangeType(ColumnType.Int32, ColumnType.Text)));
+        Assert.Contains("view_rt", view.Message, StringComparison.Ordinal);
+        await ExecAsync("DROP VIEW view_rt");
+
+        await ExecAsync("CREATE TABLE rg (id integer NOT NULL PRIMARY KEY, c integer, b integer GENERATED ALWAYS AS (c > 5) VIRTUAL)");
+        await ExecAsync("INSERT INTO rg (id, c) VALUES (1, 10)");
+        var generated = await RefusedAsync(b => b.AlterColumn("rg", "c", c => c.ChangeType(ColumnType.Int32, ColumnType.Text)));
+        Assert.Contains("generated column 'b'", generated.Message, StringComparison.Ordinal);
+        Assert.Equal(1L, Long(await ScalarAsync("SELECT b FROM rg WHERE id = 1")));
+
+        await RunAsync(b => b
+            .CreateTable("rp", t => t.Column("id", ColumnType.Int64, false, true).Column("c", ColumnType.Int32))
+            .CreateIndex("ix_rp_c", "rp", "c"));
+        await AlterAsync("rp", "c", c => c.ChangeType(ColumnType.Int32, ColumnType.Text));
+        Assert.Equal("text", await TypeAsync("rp", "c"));
+    }
+
     // AC5: no derived inverse; a declared Down reverts, a migration without one is refused by the existing derivation.
     public async Task DownAsync()
     {

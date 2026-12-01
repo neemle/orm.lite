@@ -5,13 +5,11 @@ using Neemle.OrmLite.Tests.Unit.Doubles;
 
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
-// HELD (section 803.8): routed to ORML-417; remove the Skip with its tests/unit-allowlist.txt line when it lands, and the test must then pass.
+// Landed with ORML-421: the reader scan of a SQLite type change refuses it (the held test of ORML-417 is a normal test now).
 // Provenance (section 803.8 / 3.3): originating review ORML-282, pass FULL, round 1, block F2.
 // Attack F2: a type change of a foreign key column to a type the parent key does not share (PostgreSQL refuses it).
 public sealed class AlterColumnOwnForeignKeyAttackTests
 {
-    private const string Held = "HELD (§803.8): ORML-417 owes the refusal (or the documented gap) of a SQLite type change under a foreign key or a view.";
-
     private sealed record Column(string Name, string Type, bool NotNull = false, int Key = 0);
 
     private static readonly Column Id = new("id", "integer", true, 1);
@@ -46,7 +44,7 @@ public sealed class AlterColumnOwnForeignKeyAttackTests
         return planned.Select(s => s.Text).ToList();
     }
 
-    [Fact(Skip = Held, DisplayName = "F2: a type change of a column that references a parent key of another type is refused by name before any statement")]
+    [Fact(DisplayName = "F2: a type change of a column that references a parent key of another type is refused by name before any statement")]
     public async Task Own_reference_refuses_the_type_change()
     {
         var catalog = Catalog(

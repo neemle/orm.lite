@@ -111,6 +111,7 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
 
     private async Task<IReadOnlyList<Statement>> ScriptAsync(Script script, DbTransaction transaction, CancellationToken ct)
     {
+        DdlCompiler.Validate(script, provider);
         var planned = new List<Statement>();
         foreach (var statement in script.Statements) planned.AddRange(await PlanAsync(statement, transaction, ct));
         return planned;

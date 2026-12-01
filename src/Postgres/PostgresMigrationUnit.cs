@@ -11,12 +11,6 @@ internal sealed class PostgresMigrationUnit(ISqlProvider provider, DbConnection 
 {
     public async Task<IReadOnlyList<Statement>> PlanAsync(Node operation, DbTransaction transaction, CancellationToken ct)
     {
-        if (operation is Script script && script.Statements.OfType<AlterColumn>().Any())
-        {
-            var planned = new List<Statement>();
-            foreach (var member in script.Statements) planned.AddRange(await PlanAsync(member, transaction, ct));
-            return planned;
-        }
         if (operation is AlterColumn { From: not null } alter) await GuardAsync(alter, transaction, ct);
         return DdlCompiler.Compile(operation, provider);
     }

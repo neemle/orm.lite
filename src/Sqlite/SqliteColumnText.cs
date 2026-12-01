@@ -257,29 +257,12 @@ internal static class SqliteColumnText
     }
 
     /// <summary>
-    /// ORML-416: a type change keeps every CHECK rule of the table as stored, and SQLite would read it against the new
-    /// type, where PostgreSQL refuses the change. So a type change is refused when any CHECK of any other definition (a
-    /// table constraint or another column's own rule) names the column, however the name is quoted; a CHECK the splitter
-    /// cannot delimit is refused too, since it cannot be told what it reads. The message holds no stored text.
+    /// ORML-421: whether the type change of <paramref name="change"/> rewrites the stored text of the column (its declared
+    /// type or its decimal rules). A change that does not (an integer made wider, a uuid made text) keeps the storage class
+    /// and the affinity, so the objects that read the column read the same values afterwards and nothing is refused.
     /// </summary>
-    internal static void RefuseReadingChecks(IEnumerable<TableDefinition> definitions, string column, string where)
-    {
-        NotSupportedException Unreadable(string _) => new(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.CheckUnreadable, where));
-        foreach (var definition in definitions)
-        {
-            if (definition.Kind == DefinitionKind.Column && definition.Name is { } own && string.Equals(own, column, StringComparison.OrdinalIgnoreCase)) continue;
-            var tokens = definition.Tokens;
-            for (var i = 0; i < tokens.Count; i++)
-            {
-                if (!tokens[i].IsWord("CHECK")) continue;
-                if (i + 1 >= tokens.Count || !tokens[i + 1].IsSymbol('(')) throw Unreadable(SqliteColumnDataLiterals.CheckWithoutCondition);
-                var close = Closing(tokens, i + 1, Unreadable);
-                if (tokens.Skip(i + 2).Take(close - i - 2).Any(t => t.Names(column)))
-                    throw new NotSupportedException(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.CheckReadsColumn, where));
-                i = close;
-            }
-        }
-    }
+    internal static bool RewritesType(TableDefinition definition, AlterColumn change, SqliteProvider provider, string where) =>
+        change.To is { } to && ChangeType(Split(definition, where), change.From, to, provider, definition.Name!, where);
 
     /// <summary>
     /// The stored text of one column after the change of <paramref name="change"/>: the definition as stored when the
@@ -290,15 +273,14 @@ internal static class SqliteColumnText
         var parts = Split(definition, where);
         if (parts.IsGenerated) throw new NotSupportedException($"{where} is a generated column; SQLite cannot change its type, default or nullability here.");
         Guard(parts, change.From, definition.Name!, provider, where);
-        // A rule of the column's own is written against the old type: SQLite would go on checking it against the new one
-        // (a number compared as text), where PostgreSQL refuses the change. The decimal rules the library writes are the
-        // only ones a type change may rewrite; the message does not repeat the stored text, which may hold a default value.
-        if (change.To is not null && parts.Clauses.Any(c => c.Kind == ColumnClauseKind.Check && !IsDecimalBound(c)))
-            throw new NotSupportedException(
-                $"{where} carries a CHECK rule of its own, and provider 'sqlite' would keep it and read it against the new type, "
-                + "where PostgreSQL refuses the change; drop the rule, change the column, and add the rule again.");
         var changed = false;
         if (change.To is { } to) changed |= ChangeType(parts, change.From, to, provider, definition.Name!, where);
+        // A rule of the column's own is written against the old type: when the type is rewritten SQLite would go on checking
+        // it against the new one (a number compared as text), where PostgreSQL refuses the change. The decimal rules the
+        // library writes are the only ones a type change may rewrite; the message does not repeat the stored text, which
+        // may hold a default value.
+        if (changed && parts.Clauses.Any(c => c.Kind == ColumnClauseKind.Check && !IsDecimalBound(c)))
+            throw new NotSupportedException(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.ReadBy, where, SqliteColumnDataLiterals.OwnRule));
         if (change.DropDefault) changed |= RemoveDefaults(parts);
         if (change.Default is { } value) changed |= SetDefault(parts, value, provider);
         if (change.Nullable is { } nullable) changed |= nullable ? DropNotNull(parts) : SetNotNull(parts, provider);
