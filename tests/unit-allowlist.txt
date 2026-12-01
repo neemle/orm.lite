@@ -18,3 +18,7 @@ Neemle.OrmLite.Tests.Unit.WriteModel.OverrideRound2AttackTests.R2_3_Embedded_lea
 # DevelopmentSyncPartialBaselineTests.cs: a §803 reviewer test HELD per §803.8 (ORML-118 FULL r1). A retry after an interrupted baseline
 # returns NoOp and leaves the index and reconcile receipts unrecorded; ORML-355 owes the resume. Remove this line with the test's Skip when it lands.
 Neemle.OrmLite.Tests.Unit.DevelopmentSyncPartialBaselineTests.A_successful_retry_finishes_interrupted_baseline_history	HELD for ORML-355
+# DevelopmentSyncReplicaGuardAttackTests.cs: a §803 reviewer test HELD per §803.8 (ORML-118 FULL r2, residual under the round cap
+# waiver). ApplyAsync on a ForReads() context observes the replica before the downstream refusal; ORML-360 owes the guard.
+# Remove this line with the test's Skip when it lands.
+Neemle.OrmLite.Tests.Unit.DevelopmentSyncReplicaGuardAttackTests.Apply_refuses_a_reads_context_before_io	HELD for ORML-360

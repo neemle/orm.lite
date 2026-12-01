@@ -11,7 +11,8 @@ internal static class SchemaCompareAdd
         var create = state.Target.Baseline.OfType<CreateTable>().Single(t => t.Table == desired.Name);
         var node = create.Columns.OfType<ColumnDef>().Single(c => c.Column == column.Column);
         if (!column.Nullable || column.Key || node.Default is not null
-            || SchemaPhysicalTypes.Target(column, state.Observation.ProviderProfile) is null || Effects(actual))
+            || SchemaPhysicalTypes.Target(column, state.Observation.ProviderProfile) is null || Effects(actual)
+            || desired.ForeignKeys)
         {
             state.Change(SchemaDiffChangeKind.KeyOrConstraintChange, item, SchemaDiffImpact.CompatibilityRisk,
                 "unsupported-add-effects");

@@ -117,3 +117,7 @@ Neemle.OrmLite.Tests.Unit.SchemaDiff.SqliteBooleanColumnTypeTests	ORML-118 RC2 t
 Neemle.OrmLite.Tests.Unit.MaterializedRefreshReplicaGuardTests	a materialized refresh on a ForReads() context is refused before a connection opens (ORML-126)
 Neemle.OrmLite.Tests.Unit.MaterializedRegistrationResetTests	re-registering a type by table name clears its materialized flag (ORML-126)
 Neemle.OrmLite.Tests.Unit.DevelopmentSyncMalformedHistoryTests	a malformed development sync history row is a classified HistoryMismatch (ORML-118)
+Neemle.OrmLite.Tests.Unit.DevelopmentSyncDescriptorCaptureAttackTests	the copied target of a valid foreign key model keeps its composite key order and discriminator (ORML-118)
+Neemle.OrmLite.Tests.Unit.DevelopmentSyncSequenceBoundaryAttackTests	a history row with a seventh digit is a classified HistoryMismatch, not a truncated sequence (ORML-118)
+Neemle.OrmLite.Tests.Unit.MaterializedRegistrationInterleavingTests	a string registration that completes last leaves the table and the view kind of that registration (ORML-126)
+Neemle.OrmLite.Tests.Unit.ViewRegistrationFailureAtomicityTests	a failed re-registration of a view type keeps its view write guard (ORML-126)

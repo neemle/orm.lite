@@ -203,7 +203,11 @@ that lists every change, and nothing is applied, not even the safe part. What a 
 yet, none of the model's tables exists, and apply runs the model's own generated migrations, which create those tables
 and record the baseline (and the model's generated index and reconciliation versions); when the baseline is there, apply
 adds the missing tables and nullable columns and records one `9800_development_sync_NNNNNN` version. Either way the
-existing rows are kept, and running it again returns `NoOp` and writes nothing. A deployed database changes through reviewed migrations, never through this command. The
+existing rows are kept, and running it again returns `NoOp` and writes nothing. Constraints are not compared with the
+database, so a declared foreign key is never created on an existing table: a model that adds a table or a column to a
+table that declares a foreign key is `ManualRequired` (apply throws), a model whose tables already match is `NoOp` whether
+or not the database holds the key, and a key declared or removed on a column that already exists is not seen. A deployed
+database changes through reviewed migrations, never through this command. The
 runnable case is the demo's [`schema-sync preview|apply` case](../demo/README.md#development-schema-sync).
 
 ## Migration operations and rollback

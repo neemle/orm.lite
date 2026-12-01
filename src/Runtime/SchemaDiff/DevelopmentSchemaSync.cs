@@ -15,6 +15,8 @@ public static class DevelopmentSchemaSync
 
     internal const string ScopeId = "development";
 
+    private const int SequenceDigits = 6;
+
     internal static readonly SchemaDiffLimits Limits = new(512, 8192, 8192, 1024, 4096);
 
     public static async Task<SchemaDiffReport> PreviewAsync(OrmContext context, OrmSchema model,
@@ -63,12 +65,18 @@ public static class DevelopmentSchemaSync
             .Where(v => v.StartsWith(VersionPrefix, StringComparison.Ordinal))
             .Select(Sequence)
             .DefaultIfEmpty(0).Max();
-        return VersionPrefix + (last + 1).ToString("D6", CultureInfo.InvariantCulture);
+        return VersionPrefix + (last + 1).ToString("D" + SequenceDigits, CultureInfo.InvariantCulture);
     }
 
-    // The six-digit number after the prefix; any other row under the prefix is history this facade cannot extend.
-    private static int Sequence(string version) =>
-        version.Length >= VersionPrefix.Length + 6
-        && int.TryParse(version.AsSpan(VersionPrefix.Length, 6), NumberStyles.None, CultureInfo.InvariantCulture, out var n)
+    // The six-digit number after the prefix: the row ends there or goes on with "_" (the identity of the sync and its
+    // coverage suffix). Any other row under the prefix (a seventh digit, a trailing newline) is history this facade
+    // cannot extend.
+    private static int Sequence(string version)
+    {
+        var digits = version.AsSpan(Math.Min(VersionPrefix.Length, version.Length));
+        return digits.Length >= SequenceDigits && int.TryParse(digits[..SequenceDigits], NumberStyles.None,
+                CultureInfo.InvariantCulture, out var n)
+            && (digits.Length == SequenceDigits || digits[SequenceDigits] == '_')
             ? n : throw new SchemaDiffException(SchemaDiffError.HistoryMismatch);
+    }
 }

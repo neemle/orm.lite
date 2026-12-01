@@ -18,8 +18,12 @@ internal static class SchemaTargetCopies
     {
         var entity = EntityDescriptor.Of(source.ClrType, source.Table, source.Managed);
         foreach (var column in SchemaDiffNames.Limited(source.Columns, limits.MaxColumns))
-            entity.Property(column.Property, column.Column, column.Type, column.Nullable, column.Key,
-                column.Precision, column.Scale);
+            if (ReferenceEquals(column, source.DiscriminatorDescriptor))
+                entity.Discriminator(column.Column, source.DiscriminatorValue);
+            else
+                entity.Property(column.Property, column.Column, column.Type, column.Nullable, column.Key,
+                    column.Precision, column.Scale);
+        if (source.IsCompositeKey) entity.CompositeKey(source.KeyColumns.Select(c => c.Property).ToArray());
         if (source.IsView) entity.View();
         entity.KeyGenerated = source.KeyGenerated;
         foreach (var index in SchemaDiffNames.Limited(source.Indexes, limits.MaxCatalogObjects))

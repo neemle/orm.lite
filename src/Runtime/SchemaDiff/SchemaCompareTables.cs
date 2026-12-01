@@ -23,6 +23,7 @@ internal static class SchemaCompareTables
         var item = new SchemaObjectRef(desired.Name, null);
         var operation = state.Target.Baseline.OfType<CreateTable>().SingleOrDefault(t => t.Table == desired.Name);
         if (operation is null || desired.Columns.Count == 0 || operation.Constraints is { Count: > 0 }
+            || desired.ForeignKeys
             || desired.Columns.Any(c => SchemaPhysicalTypes.Target(c, state.Observation.ProviderProfile) is null)
             || actual.Facts.DependentObjects.GetKnown().Count > 0
             || !SchemaCreatedInventory.Creatable(desired, state.Observation.ProviderProfile, state.Target.Desired))
