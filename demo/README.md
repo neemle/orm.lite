@@ -170,8 +170,8 @@ and the compose file makes a new database each time you bring it up.
 - **Chapter 17n** ([ObjectComments.cs](ObjectComments.cs)): a table and a column carry a comment, set, replaced and removed
   with typed calls on the migration builder and read back through the schema catalog on PostgreSQL; SQLite stores none,
   so the same call is refused by name before any statement.
-- **Chapter 17o** ([StoredObjectsDemo.cs](StoredObjectsDemo.cs)): a trigger (and on PostgreSQL the function it runs), made by
-  a `Raw` migration, is dropped by name with `DropTrigger` and `DropFunction`; dropping what is gone is a no-op by
+- **Chapter 17o** ([StoredObjectsDemo.cs](StoredObjectsDemo.cs)): a trigger (and on PostgreSQL the function it runs), made
+  through the driver, is dropped by name with `DropTrigger` and `DropFunction`; dropping what is gone is a no-op by
   default, SQLite refuses `DropFunction` by capability before any statement, and a name row history owns is refused with
   `LibraryOwnedObjectException`. See [Drop a trigger or a function](../docs/migrations.md#drop-a-trigger-or-a-function).
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
@@ -303,7 +303,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17l | `RenameTable` keeps the rows and its revert renames back; `CreateSequence` steps from its start on PostgreSQL and is dropped by the revert, and SQLite refuses it by name ([RenameAndSequencesDemo.cs](RenameAndSequencesDemo.cs)) |
 | 17m | `db.ExecuteAsync`, `ScalarAsync` and `RowsAsync` run a typed statement without SQL text: an update, a delete by predicate that a unit disposed without a commit takes back, a `Query<T>.CompilePurge()` statement that a commit keeps, and the refusal of a `RawSql` node ([TypedStatements.cs](TypedStatements.cs)) |
 | 17n | table and column comments: `SetTableComment` and `SetColumnComment` set, replace and remove a comment on PostgreSQL and the schema catalog reads each state; SQLite stores none, so the call is refused by name before any statement and the catalog reads null ([ObjectComments.cs](ObjectComments.cs)) |
-| 17o | `DropTrigger` and `DropFunction`: a trigger (and its function on PostgreSQL) made by a `Raw` migration is dropped by name; an absent one is a no-op, SQLite refuses `DropFunction` by capability, and a row-history name is refused ([StoredObjectsDemo.cs](StoredObjectsDemo.cs)) |
+| 17o | `DropTrigger` and `DropFunction`: a trigger (and its function on PostgreSQL) made through the driver is dropped by name; an absent one is a no-op, SQLite refuses `DropFunction` by capability, and a row-history name is refused ([StoredObjectsDemo.cs](StoredObjectsDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what

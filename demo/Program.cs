@@ -58,7 +58,7 @@
 //   17n     ObjectComments.cs  a table and a column carry a comment: PostgreSQL sets, replaces and removes it and the schema
 //                        catalog reads each state back; SQLite stores none, so the call is refused by name before any statement and
 //                        the catalog reads null.
-//   17o     StoredObjectsDemo.cs  a trigger (and on PostgreSQL its function) made by a Raw migration is dropped by name with
+//   17o     StoredObjectsDemo.cs  a trigger (and on PostgreSQL its function) made through the driver is dropped by name with
 //                        DropTrigger and DropFunction; an absent one is a no-op, SQLite refuses DropFunction by capability
 //                        and a name row history owns is refused.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
