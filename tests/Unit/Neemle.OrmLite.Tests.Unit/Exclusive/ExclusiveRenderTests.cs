@@ -50,12 +50,12 @@ public sealed class ExclusiveRenderTests
         Assert.Null(port.RenderExclusiveExit());
     }
 
-    [Theory(DisplayName = "PostgreSQL names a database host:port/database with the host lower-cased and the port 5432 when" +
-        " none is given")]
-    [InlineData("Host=DB.Example;Port=5433;Database=App;Username=u", "db.example:5433/App")]
-    [InlineData("Host=db.example;Database=App", "db.example:5432/App")]
-    [InlineData("Host=127.0.0.1;Port=55433;Username=Postgres", "127.0.0.1:55433/Postgres")]
-    [InlineData("Host=h;Database=d;Password=hunter2;Username=u", "h:5432/d")]
+    [Theory(DisplayName = "PostgreSQL names a database length:host:port/database (the host's length first, so no host can run " +
+        "into the port or the database) with the host lower-cased and the port 5432 when none is given")]
+    [InlineData("Host=DB.Example;Port=5433;Database=App;Username=u", "10:db.example:5433/App")]
+    [InlineData("Host=db.example;Database=App", "10:db.example:5432/App")]
+    [InlineData("Host=127.0.0.1;Port=55433;Username=Postgres", "9:127.0.0.1:55433/Postgres")]
+    [InlineData("Host=h;Database=d;Password=hunter2;Username=u", "1:h:5432/d")]
     public void Postgres_database_key(string connectionString, string expected)
     {
         var key = Key(connectionString);

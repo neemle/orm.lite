@@ -7,10 +7,11 @@ namespace Neemle.OrmLite.Tests.Unit.Exclusive;
 // Two rigs given the same key are two contexts on one database.
 internal sealed class GateRig
 {
-    private GateRig(GateLog log, GateProvider provider)
+    private GateRig(GateLog log, GateProvider provider, bool exclusive)
     {
         Log = log;
         Provider = provider;
+        if (exclusive) Exclusive = new GateSource("exclusive", log);
         Request = new GateSource("request", log);
         Background = new GateSource("background", log);
         Ops = new GateSource("ops", log);
@@ -32,6 +33,10 @@ internal sealed class GateRig
 
     internal GateSource Ops { get; }
 
+    // The data source of the scope's own session, when the provider's factory supplies one (a PostgreSQL scope); null for
+    // a factory that keeps the default and so leaves the scope on the Ops lane.
+    internal GateSource? Exclusive { get; }
+
     internal RecordingSink Sink { get; } = new();
 
     internal OrmContext Context { get; }
@@ -47,7 +52,7 @@ internal sealed class GateRig
     internal static string NewKey() => "gate-key-" + Guid.NewGuid().ToString("N");
 
     internal static GateRig Of(string? key = "", string? enter = null, string? exit = null,
-        CapabilitySet? capabilities = null, Action<GateProvider>? configure = null)
+        CapabilitySet? capabilities = null, Action<GateProvider>? configure = null, bool exclusive = false)
     {
         var log = new GateLog();
         var provider = new GateProvider(log)
@@ -58,7 +63,7 @@ internal sealed class GateRig
             Capabilities = capabilities ?? CapabilitySet.Everything(),
         };
         configure?.Invoke(provider);
-        return new GateRig(log, provider);
+        return new GateRig(log, provider, exclusive);
     }
 
     // The same database, through a second context of its own.
@@ -76,5 +81,7 @@ internal sealed class GateRig
             DbLaneKind.Background => rig.Background,
             _ => rig.Ops,
         };
+
+        public DbDataSource? CreateExclusiveDataSource(OrmLiteOptions options) => rig.Exclusive;
     }
 }

@@ -55,7 +55,8 @@ public sealed class ExclusiveDiagnosticsTests
             rig.Sink.Statements.Select(s => s.Operation!.Value));
     }
 
-    [Fact(DisplayName = "a failed enter command is one event carrying the native error")]
+    [Fact(DisplayName = "a failed enter command is one event carrying the native error, followed by the exit's own event" +
+        " (the lock is uncertain once the enter was issued)")]
     public async Task Failed_enter_is_one_event()
     {
         var rig = GateRig.Of(enter: "ENTER", exit: "EXIT");
@@ -64,8 +65,11 @@ public sealed class ExclusiveDiagnosticsTests
 
         await Assert.ThrowsAsync<GateDbException>(() => rig.Maintenance.AcquireExclusiveAsync());
 
-        var statement = Assert.Single(rig.Sink.Statements);
+        Assert.Equal(2, rig.Sink.Statements.Count);
+        var statement = rig.Sink.Statements[0];
         Assert.Same(failure, statement.Error);
         Assert.Equal(MaintenanceOperation.Exclusive, statement.Operation);
+        Assert.Null(rig.Sink.Statements[1].Error);
+        Assert.Equal(MaintenanceOperation.Exclusive, rig.Sink.Statements[1].Operation);
     }
 }

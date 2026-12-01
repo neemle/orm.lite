@@ -71,6 +71,22 @@ public sealed class ExclusiveDocsTests
             Assert.Contains(fact, section, StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "the section says where the barrier starts, the lock order for code that takes the writer gate itself, " +
+        "that the scope's PostgreSQL session is its own and a lost session silently ends the cross-process lock, that " +
+        "long-lived leases stall the drain, and the Timeout maximum and null")]
+    public void Barrier_lock_order_session_and_limits()
+    {
+        var section = Section();
+
+        foreach (var fact in new[] { "The barrier starts where the database's gate is raised", "after the engine's cross-process lock has been granted",
+            "Code that takes the SQLite writer gate itself", "EnterWriteAsync", "in the same method that awaited the writer gate",
+            "is let through that database's raised gate until the scope is granted", "scope's session is its own",
+            "silently ends the cross-process lock", "AdvisorySessionLocks", "keep the acquisition waiting", "about 49 days",
+            "null waits until the token is cancelled", "ObjectDisposedException", "limit of its own" })
+            Assert.Contains(fact, section, StringComparison.Ordinal);
+        Assert.Contains("CreateExclusiveDataSource", Read("CHANGELOG.md"), StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "the section avoids the words the maintenance page must not carry")]
     public void Forbidden_words()
     {
