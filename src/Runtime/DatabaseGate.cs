@@ -9,7 +9,9 @@ namespace Neemle.OrmLite;
 /// <summary>
 /// The in-process gate of one database: every leased connection holds a <see cref="GateTicket"/> from before it opens
 /// until it is released, and one exclusive acquirer at a time can raise the gate so that no new ticket is granted and
-/// wait for the tickets in force to drain. Gates are shared by the key <see cref="ISqlProvider.DatabaseKeyOf"/> gives, so
+/// wait for the tickets in force to drain. A flow that holds the SQLite writer gate (see <see cref="WriterPass"/>) is
+/// the one exception while the drain is on: it is let through a raised gate until the grant, because it holds what a
+/// ticket holder may be waiting for. Gates are shared by the key <see cref="ISqlProvider.DatabaseKeyOf"/> gives, so
 /// every <see cref="GatedDataSource"/> of one database meets in one gate; a null key is private to its data source. The
 /// registry is never pruned (one small object per distinct database, as the SQLite writer gate does).
 /// </summary>
@@ -21,6 +23,10 @@ internal sealed class DatabaseGate
     private readonly SemaphoreSlim _acquirers = new(1, 1);
     private int _active;
     private bool _raised;
+    // True exactly from the instant the last ticket of the drain is released (or at the raise when none was in force)
+    // until Lower; decided in the same critical section as the count, so no entry can slip between the zero count and
+    // the grant.
+    private bool _granted;
     private TaskCompletionSource? _lowered;
     private TaskCompletionSource? _drained;
 
@@ -29,14 +35,17 @@ internal sealed class DatabaseGate
 
     // A ticket, at once while the gate is down; while it is raised the caller waits here (holding no connection) until
     // the gate is lowered or its token is cancelled. A cancelled waiter owns no state, so there is nothing to undo.
+    // A flow with an active writer pass for this gate is admitted at a raised gate until the grant (it holds the writer
+    // gate, and nothing may wait at this gate while holding it); the pass is read once, on the entering flow.
     internal async ValueTask<GateTicket> EnterAsync(CancellationToken ct)
     {
+        var passes = WriterPass.Holds(this);
         while (true)
         {
             Task wait;
             lock (_lock)
             {
-                if (!_raised)
+                if (!_raised || (passes && !_granted))
                 {
                     _active++;
                     return new GateTicket(this);
@@ -52,9 +61,31 @@ internal sealed class DatabaseGate
         TaskCompletionSource? drained = null;
         lock (_lock)
         {
-            if (--_active == 0) drained = _drained;
+            if (--_active == 0)
+            {
+                drained = _drained;
+                if (_raised) _granted = true;
+            }
         }
         drained?.TrySetResult();
+    }
+
+    // For a writer that holds no connection yet and is about to queue for the writer gate: it waits here, taking no
+    // ticket, while the gate is raised, so a write that starts after an acquisition began waits for the scope exactly
+    // like a read does. One that checked before the raise and takes the writer gate after it is an operation begun
+    // before the acquisition and is let through by its pass.
+    internal async ValueTask WaitLoweredAsync(CancellationToken ct)
+    {
+        while (true)
+        {
+            Task wait;
+            lock (_lock)
+            {
+                if (!_raised) return;
+                wait = (_lowered ??= NewSignal()).Task;
+            }
+            await wait.WaitAsync(ct);
+        }
     }
 
     // Step one of an acquisition: one acquirer at a time per database. Disposing the slot frees it, exactly once.
@@ -74,9 +105,12 @@ internal sealed class DatabaseGate
         {
             _raised = true;
             if (_active > 0) drained = (_drained = NewSignal()).Task;
+            else _granted = true;
         }
         try
         {
+            // A token cancelled before an empty drain must not yield a scope.
+            ct.ThrowIfCancellationRequested();
             if (drained is not null) await drained.WaitAsync(ct);
         }
         catch
@@ -93,6 +127,7 @@ internal sealed class DatabaseGate
         lock (_lock)
         {
             _raised = false;
+            _granted = false;
             _drained = null;
             waiters = _lowered;
             _lowered = null;

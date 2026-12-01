@@ -34,6 +34,7 @@ namespace Neemle.OrmLite;
             if (transaction is not null) return await RunAllAsync(ds, connection, transaction, statements);
             if (statements.Count == 1)
             {
+                if (connection is null) await GateCheck.WaitAsync(ds);
                 await using var writer = await provider.EnterWriteAsync(ds);
                 return await RunAllAsync(ds, connection, transaction, statements);
             }

@@ -188,6 +188,7 @@ public static partial class OrmExec
     private static async Task<int> WriteAsync(OrmContext db, DbConnection? conn, Func<DbConnection, Task<int>> write)
     {
         if (conn is not null) return await BorrowedWriteAsync(db, conn, write);
+        await GateCheck.WaitAsync(db.DataSource);
         await using var writer = await db.Provider.EnterWriteAsync(db.DataSource);
         await using var owned = await db.DataSource.OpenConnectionAsync();
         return await write(owned);

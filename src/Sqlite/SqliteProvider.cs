@@ -118,8 +118,43 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
         }
     }
 
-    public ValueTask<IAsyncDisposable?> EnterWriteAsync(DbDataSource source, CancellationToken ct = default) =>
-        SqliteWriterGate.EnterAsync(SqliteDatabaseKey.Of(source), busyTimeout, ct);
+    // NOT async: the writer pass is recorded in the caller's own execution context, before the first await, so the flow
+    // that awaits this call keeps it until the lease is disposed (and the caller must open its connection in the same
+    // async method). A database without a key (private memory) has no writer gate and no pass.
+    public ValueTask<IAsyncDisposable?> EnterWriteAsync(DbDataSource source, CancellationToken ct = default)
+    {
+        var key = SqliteDatabaseKey.Of(source);
+        var pass = key is not null && source is GatedDataSource gated ? WriterPass.Begin(gated.Gate) : null;
+        return Passing(SqliteWriterGate.EnterAsync(key, busyTimeout, ct), pass);
+    }
+
+    private static async ValueTask<IAsyncDisposable?> Passing(ValueTask<IAsyncDisposable?> entering, WriterPass? pass)
+    {
+        if (pass is null) return await entering;
+        IAsyncDisposable? lease;
+        try { lease = await entering; }
+        catch
+        {
+            pass.End();
+            throw;
+        }
+        if (lease is null)
+        {
+            pass.End();
+            return null;
+        }
+        pass.Activate();
+        return new PassedLease(lease, pass);
+    }
+
+    private sealed class PassedLease(IAsyncDisposable inner, WriterPass pass) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync()
+        {
+            pass.End();
+            return inner.DisposeAsync();
+        }
+    }
 
     /// <summary>The canonical database file (or shared in-memory name): the key the writer gate uses, null for a
     /// private database.</summary>
