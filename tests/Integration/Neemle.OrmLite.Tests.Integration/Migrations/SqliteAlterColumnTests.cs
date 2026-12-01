@@ -94,6 +94,20 @@ public sealed class SqliteAlterColumnTests
         await Scenario(files).NaturalReadersAsync();
     }
 
+    [Fact(DisplayName = "SQLite: a type change under a view that reads the column with single quotes (t.'a') is refused and changes nothing, the view still reads its row")]
+    public async Task Quoted_name_readers()
+    {
+        using var files = new SqliteFiles();
+        await Scenario(files).QuotedNameReadersAsync();
+    }
+
+    [Fact(DisplayName = "SQLite: two columns that differ only by the case of a non-ASCII letter are two columns, the one that is named is the one changed or dropped")]
+    public async Task Non_ascii_case()
+    {
+        using var files = new SqliteFiles();
+        await Scenario(files).NonAsciiCaseAsync();
+    }
+
     [Fact(DisplayName = "SQLite: a declared Down reverts the change, and a migration without one is refused")]
     public async Task Down()
     {

@@ -79,7 +79,7 @@ public sealed class AlterColumnReaderScanTests
     [InlineData("CREATE INDEX ix ON t (c COLLATE NOCASE DESC, z)", false)]
     [InlineData("CREATE INDEX ix ON t (z) WHERE z IS NOT NULL", false)]
     [InlineData("CREATE INDEX ix ON t (lower(z)) WHERE length(z) > 2", false)]
-    [InlineData("CREATE INDEX ix ON t (z) WHERE z = 'c' /* c */ -- c", false)]
+    [InlineData("CREATE INDEX ix ON t (z) WHERE z = 'x' /* c */ -- c", false)]
     public async Task Index_readers(string index, bool refused)
     {
         var catalog = Catalog(Plain, ("index", "ix", "t", index));
@@ -113,7 +113,7 @@ public sealed class AlterColumnReaderScanTests
     [InlineData("view", "v", "t", "CREATE VIEW v AS SELECT id, z FROM t")]
     [InlineData("view", "v", "t", "CREATE VIEW v AS SELECT count(*) FROM t")]
     [InlineData("view", "v", "t", "CREATE VIEW v AS SELECT c FROM other")]
-    [InlineData("view", "v", "t", "CREATE VIEW v AS SELECT id FROM t WHERE z = 'c' /* c */ -- c")]
+    [InlineData("view", "v", "t", "CREATE VIEW v AS SELECT id FROM t WHERE z = 'x' /* c */ -- c")]
     [InlineData("trigger", "tr", "t", "CREATE TRIGGER tr AFTER INSERT ON t BEGIN SELECT 1; END")]
     [InlineData("trigger", "tr", "other", "CREATE TRIGGER tr AFTER INSERT ON other BEGIN UPDATE other SET c = 1; END")]
     public async Task Views_and_triggers_that_do_not_read(string type, string name, string owner, string sql) =>
@@ -185,7 +185,7 @@ public sealed class AlterColumnReaderScanTests
         var change = new AlterColumn("t", "length", new TypeRef(ColumnType.Int32), new TypeRef(ColumnType.Text));
 
         Assert.NotEmpty(await Plan(Catalog(table, columns), change));
-        Assert.NotEmpty(await Plan(Catalog(table.Replace("CHECK (length(z) > 3)", "CHECK (z <> 'length' /* length */)", StringComparison.Ordinal), columns), change));
+        Assert.NotEmpty(await Plan(Catalog(table.Replace("CHECK (length(z) > 3)", "CHECK (z <> 'width' /* length */)", StringComparison.Ordinal), columns), change));
         await Assert.ThrowsAsync<NotSupportedException>(() => Plan(Catalog(table.Replace("length(z) > 3", "length(z) > length", StringComparison.Ordinal), columns), change));
     }
 

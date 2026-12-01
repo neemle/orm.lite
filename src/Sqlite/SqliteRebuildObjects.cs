@@ -49,7 +49,7 @@ internal sealed class SqliteRebuildObjects
     {
         var owner = trigger.Table;
         var tokens = SqliteSqlText.Tokenize(trigger.Sql);
-        return names.Any(n => Same(owner, n) || tokens.Any(t => t.Names(n)));
+        return names.Any(n => Same(owner, n) || tokens.Any(t => t.MayName(n)));
     }
 
     private static bool Same(string left, string right) =>

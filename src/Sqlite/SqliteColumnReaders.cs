@@ -38,7 +38,7 @@ internal static class SqliteColumnReaders
         foreach (var definition in definitions)
         {
             var tokens = definition.Tokens;
-            if (definition.Kind == DefinitionKind.Column && string.Equals(definition.Name, column, StringComparison.OrdinalIgnoreCase))
+            if (definition.Kind == DefinitionKind.Column && definition.Name is not null && SqliteNames.Same(definition.Name, column))
             {
                 if (tokens.Any(t => t.IsWord("REFERENCES"))) throw Reader(where, SqliteColumnDataLiterals.ForeignKeyOwn);
                 continue;
@@ -117,7 +117,7 @@ internal static class SqliteColumnReaders
         var reader = string.Format(CultureInfo.InvariantCulture, kind, stored.Name);
         var tokens = SqliteSqlText.Tokenize(stored.Sql);
         if (tokens.Count == 0) throw Unreadable(where, reader);
-        if (namesTable && !tokens.Any(t => t.Names(table))) return;
+        if (namesTable && !tokens.Any(t => t.MayName(table))) return;
         if (ReadsColumn(tokens, 0, tokens.Count, column) || SelectsEveryColumn(tokens)) throw Reader(where, reader);
         if (tokens.Any(t => t.IsWord(SqliteColumnDataLiterals.NaturalWord)))
             throw Reader(where, string.Format(CultureInfo.InvariantCulture, natural, stored.Name));
@@ -143,7 +143,7 @@ internal static class SqliteColumnReaders
             if (!tokens[i].IsWord("REFERENCES")) continue;
             var at = i + 1;
             if (at + 2 < tokens.Count && tokens[at + 1].IsSymbol('.')) at += 2;
-            if (!tokens[at].Names(table) || at + 1 >= tokens.Count || !tokens[at + 1].IsSymbol('(')) continue;
+            if (!tokens[at].MayName(table) || at + 1 >= tokens.Count || !tokens[at + 1].IsSymbol('(')) continue;
             var close = Matching(tokens, at + 1);
             var reader = string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.ForeignKeyOf, other.Name);
             if (close < 0) throw Unreadable(where, reader);
@@ -155,7 +155,7 @@ internal static class SqliteColumnReaders
     private static bool ReadsColumn(IReadOnlyList<SqlToken> tokens, int from, int to, string column)
     {
         for (var i = from; i < to; i++)
-            if (tokens[i].Names(column) && !(i + 1 < tokens.Count && tokens[i + 1].IsSymbol('('))) return true;
+            if (tokens[i].MayName(column) && !(i + 1 < tokens.Count && tokens[i + 1].IsSymbol('('))) return true;
         return false;
     }
 

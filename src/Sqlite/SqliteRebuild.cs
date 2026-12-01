@@ -85,7 +85,7 @@ internal sealed class RebuildEdit
 
     // ORML-282: the stored definition of one column as it was written.
     internal TableDefinition StoredColumn(string column) =>
-        Originals.FirstOrDefault(d => d.Kind == DefinitionKind.Column && string.Equals(d.Name, column, StringComparison.OrdinalIgnoreCase))
+        Originals.FirstOrDefault(d => d.Kind == DefinitionKind.Column && d.Name is not null && SqliteNames.Same(d.Name, column))
         ?? throw new InvalidOperationException($"table '{_table}' has no column named '{column}'.");
 
     // ORML-282: rewrites the stored text of one column; the text it returns equal to the stored one changes nothing.
@@ -100,7 +100,7 @@ internal sealed class RebuildEdit
     }
 
     private static bool Named(RebuildEntry entry, string name) =>
-        entry.Name is not null && string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase);
+        entry.Name is not null && SqliteNames.Same(entry.Name, name);
 }
 
 internal sealed partial class SqliteMigrationUnit

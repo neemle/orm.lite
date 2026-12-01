@@ -117,7 +117,7 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
         return planned;
     }
 
-    private static bool Same(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+    private static bool Same(string left, string right) => SqliteNames.Same(left, right);
 
     private async Task<IReadOnlyList<Statement>> AddColumnAsync(SqliteCatalog catalog, AddColumn node, CancellationToken ct)
     {

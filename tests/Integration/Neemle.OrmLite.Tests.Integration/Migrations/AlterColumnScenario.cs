@@ -336,6 +336,53 @@ internal sealed class AlterColumnScenario(
         Assert.Equal(1L, Long(await ScalarAsync("SELECT count(*) FROM nv")));
     }
 
+    // ORML-436 on real SQLite: SQLite reads a single-quoted string as a name where a name is expected, so a view that says
+    // t.'a' reads the column; the type change is refused by name, and the table, its rows and the view stay as they were.
+    public async Task QuotedNameReadersAsync()
+    {
+        await RunAsync(b => b
+            .CreateTable("qt", t => t.Column("id", ColumnType.Int64, false, true).Column("a", ColumnType.Int32))
+            .InsertData("qt", ["id", "a"], [1L, 10], [2L, 2]));
+        await ExecAsync("CREATE VIEW qv AS SELECT id FROM qt WHERE qt.'a' > 3");
+        Assert.Equal([1L], (await ColumnAsync("SELECT id FROM qv")).Select(Long));
+
+        var refusal = await RefusedAsync(b => b.AlterColumn("qt", "a", c => c.ChangeType(ColumnType.Int32, ColumnType.Text)));
+
+        Assert.Contains("the view 'qv'", refusal.Message, StringComparison.Ordinal);
+        Assert.Equal("integer", await TypeAsync("qt", "a"));
+        Assert.Equal([10L, 2L], (await ColumnAsync("SELECT a FROM qt ORDER BY id")).Select(Long));
+        Assert.Equal([1L], (await ColumnAsync("SELECT id FROM qv")).Select(Long));
+
+        await AlterAsync("qt", "a", c => c.ChangeType(ColumnType.Int32, ColumnType.Int64));
+        Assert.Equal([1L], (await ColumnAsync("SELECT id FROM qv")).Select(Long));
+    }
+
+    // ORML-437 on real SQLite: a table may hold the columns "é" and "É" (SQLite folds the case of ASCII letters only); the
+    // column a call names is the column that is changed, and a drop of one leaves the other.
+    public async Task NonAsciiCaseAsync()
+    {
+        await ExecAsync("CREATE TABLE ns (id INTEGER PRIMARY KEY, \"é\" INTEGER, \"É\" INTEGER)");
+        await ExecAsync("INSERT INTO ns VALUES (1, 10, 20)");
+
+        await AlterAsync("ns", "É", c => c.SetNotNull().SetDefault(7));
+
+        var stored = (string)(await ScalarAsync("SELECT sql FROM sqlite_master WHERE name = 'ns'"))!;
+        Assert.Contains("\"é\" INTEGER,", stored, StringComparison.Ordinal);
+        Assert.Contains("\"É\" INTEGER NOT NULL DEFAULT 7", stored, StringComparison.Ordinal);
+
+        await AlterAsync("ns", "É", c => c.ChangeType(ColumnType.Int32, ColumnType.Text));
+
+        Assert.Equal("integer", await TypeAsync("ns", "é"));
+        Assert.Equal("text", await TypeAsync("ns", "É"));
+        Assert.Equal(10L, Long(await ScalarAsync("SELECT \"é\" FROM ns")));
+
+        await RunAsync(b => b.DropColumn("ns", "É"));
+
+        Assert.Equal(1L, await CountAsync("SELECT count(*) FROM pragma_table_info('ns') WHERE name = 'é'"));
+        Assert.Equal(0L, await CountAsync("SELECT count(*) FROM pragma_table_info('ns') WHERE name = 'É'"));
+        Assert.Equal(10L, Long(await ScalarAsync("SELECT \"é\" FROM ns")));
+    }
+
     // AC5: no derived inverse; a declared Down reverts, a migration without one is refused by the existing derivation.
     public async Task DownAsync()
     {

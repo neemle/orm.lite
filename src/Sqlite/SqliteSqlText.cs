@@ -13,12 +13,18 @@ internal enum SqlTokenKind
 
 internal readonly record struct SqlToken(SqlTokenKind Kind, int Start, int End, string Value)
 {
-    internal bool IsWord(string word) => Kind == SqlTokenKind.Word && string.Equals(Value, word, StringComparison.OrdinalIgnoreCase);
+    internal bool IsWord(string word) => Kind == SqlTokenKind.Word && SqliteNames.Same(Value, word);
 
     internal bool IsSymbol(char symbol) => Kind == SqlTokenKind.Symbol && Value.Length == 1 && Value[0] == symbol;
 
+    // ORML-437: names are compared as SQLite compares them, the ASCII letters folded and nothing else.
     internal bool Names(string name) =>
-        Kind is SqlTokenKind.Word or SqlTokenKind.Identifier && string.Equals(Value, name, StringComparison.OrdinalIgnoreCase);
+        Kind is SqlTokenKind.Word or SqlTokenKind.Identifier && SqliteNames.Same(Value, name);
+
+    // ORML-436: SQLite takes a single-quoted string wherever a plain name is expected (t.'a', USING ('a'), FROM 't',
+    // new.'a', UPDATE OF 'a', FOREIGN KEY ('a'), REFERENCES t('a')), so a text literal may be a name. The reader scan counts
+    // it as one, which can only refuse more; the other users of the text keep Names, which a literal never matches.
+    internal bool MayName(string name) => Kind != SqlTokenKind.Symbol && SqliteNames.Same(Value, name);
 }
 
 internal enum DefinitionKind
