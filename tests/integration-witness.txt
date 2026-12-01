@@ -166,3 +166,5 @@ Neemle.OrmLite.Tests.Integration.Comments.PostgresCommentTests	a table or column
 Neemle.OrmLite.Tests.Integration.Comments.SqliteCommentTests	a comment op is refused by name for the whole pending run on a real SQLite file and the catalog reads null (ORML-283)
 Neemle.OrmLite.Tests.Integration.Comments.CommentBothProvidersTests	one guarded body runs on both engines, a bad node is refused identically and the serializer alone refuses an unlowered node (ORML-283)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.CommentRefusalBuildTests	a consumer that references the SQLite provider and comments fails the real build with ORMLITE016, one that references only PostgreSQL builds (ORML-283)
+Neemle.OrmLite.Tests.Integration.Migrations.SqliteForeignKeyActionTests	foreign keys written with the builder carry their actions and columns on real SQLite, which enforces cascade, set null and a two-column key (ORML-278)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresForeignKeyActionTests	foreign keys written with the builder carry their actions and columns on real PostgreSQL, which enforces cascade, set null and a two-column key (ORML-278)

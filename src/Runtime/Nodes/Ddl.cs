@@ -199,6 +199,8 @@ public sealed record AddForeignKey(
     ReferentialAction? OnDelete = null,
     ReferentialAction? OnUpdate = null) : Node
 {
+    public override IReadOnlyList<Capability> Requires() => [Capability.AlterConstraint];
+
     public override IReadOnlyList<Node> Children() => [.. Columns, .. ReferencedColumns];
 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);

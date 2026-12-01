@@ -180,8 +180,60 @@ namespace Neemle.OrmLite;
 
         public MigrationBuilder DropSequence(string name, bool ifExists = true) => Add(new DropSequence(name, ifExists));
 
+        /// <summary>
+        /// Adds a foreign key over one column, with the database's default action (NO ACTION) on delete and on update.
+        /// The same as the member below with both actions left out; it stays so that a migration compiled against an
+        /// earlier version still binds to it.
+        /// </summary>
         public MigrationBuilder AddForeignKey(string name, string table, string column, string refTable, string refColumn) =>
-            Add(new AddForeignKey(name, table, DdlLiterals.Columns([column]), refTable, DdlLiterals.Columns([refColumn])));
+            AddForeignKey(name, table, column, refTable, refColumn, null, null);
+
+        /// <summary>
+        /// Adds a foreign key over one column, with the action the database takes when the referenced row is deleted
+        /// (<paramref name="onDelete"/>) or its key is updated (<paramref name="onUpdate"/>). An action left out is not
+        /// written, so the database's default (NO ACTION) applies. SET NULL needs a nullable column. Either action may be
+        /// given alone; a value that is not a <see cref="ReferentialAction"/> is refused by name before any operation is
+        /// added. The derived inverse is <see cref="DropForeignKey"/>.
+        /// </summary>
+        public MigrationBuilder AddForeignKey(
+            string name, string table, string column, string refTable, string refColumn,
+            ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null) =>
+            AddForeignKey(name, table, new[] { column }, refTable, new[] { refColumn }, onDelete, onUpdate);
+
+        /// <summary>
+        /// Adds a foreign key over one or more columns: <paramref name="columns"/> of the table reference
+        /// <paramref name="refColumns"/> of <paramref name="refTable"/>, position by position. The lists must be the
+        /// same length and not empty, and the referenced columns need a unique or primary key (the database refuses
+        /// otherwise when the migration runs). A null list is refused as <see cref="ArgumentNullException"/>, an empty
+        /// list or lists of different lengths as <see cref="ArgumentException"/> naming the key, and an action that is
+        /// not a <see cref="ReferentialAction"/> as <see cref="ArgumentOutOfRangeException"/>, all before any operation
+        /// is added. The derived inverse is <see cref="DropForeignKey"/>.
+        /// </summary>
+        public MigrationBuilder AddForeignKey(
+            string name, string table, IReadOnlyList<string> columns, string refTable, IReadOnlyList<string> refColumns,
+            ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null)
+        {
+            ArgumentNullException.ThrowIfNull(columns);
+            ArgumentNullException.ThrowIfNull(refColumns);
+            if (columns.Count == 0)
+                throw new ArgumentException($"AddForeignKey '{name}' needs at least one column.", nameof(columns));
+            if (columns.Count != refColumns.Count)
+                throw new ArgumentException(
+                    $"AddForeignKey '{name}' has {columns.Count} column(s) and {refColumns.Count} referenced column(s); "
+                    + "the two lists must be the same length.",
+                    nameof(refColumns));
+            CheckAction(name, onDelete, nameof(onDelete));
+            CheckAction(name, onUpdate, nameof(onUpdate));
+            return Add(new AddForeignKey(
+                name, table, DdlLiterals.Columns(columns), refTable, DdlLiterals.Columns(refColumns), onDelete, onUpdate));
+        }
+
+        private static void CheckAction(string name, ReferentialAction? action, string parameter)
+        {
+            if (action is { } value && !Enum.IsDefined(value))
+                throw new ArgumentOutOfRangeException(
+                    parameter, value, $"AddForeignKey '{name}': {(int)value} is not a defined ReferentialAction.");
+        }
 
         public MigrationBuilder DropForeignKey(string name, string table) => Add(new DropForeignKey(name, table));
 
