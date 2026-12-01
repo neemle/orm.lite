@@ -7,6 +7,28 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- Exclusive maintenance scope: `OrmContext.Maintenance.AcquireExclusiveAsync(ExclusiveRequest? request = null,
+  CancellationToken ct = default)` returns an `ExclusiveScope : IAsyncDisposable` that holds the database for
+  administrative work (ORML-141). The call waits for every leased connection of that database in this process to be
+  given back; once the database's gate is raised (on PostgreSQL after the cross-process lock is granted) every caller that
+  comes after it waits at the gate until the scope is disposed or its own token is cancelled, and the scope's
+  `Maintenance` runs the five maintenance commands on the scope's own connection without entering the gate or the writer
+  gate. `ExclusiveRequest.Timeout` bounds the acquisition only (positive, at most `uint.MaxValue - 1` milliseconds; null
+  waits for the token): when it passes the call throws `TimeoutException`, when the token is cancelled
+  `OperationCanceledException`, and a failed acquisition gives back everything it took, with a bounded clean-up that never
+  replaces the original exception. On PostgreSQL the scope runs on a session of its own that is never pooled and also
+  holds `pg_advisory_lock` on a reserved key (`5715715867062846284`, which `AdvisorySessionLocks` users must not pick), so
+  another process's acquisition waits and no lock can outlive the scope. On SQLite a flow that holds the writer gate is
+  let through a raised gate until the grant, so units of work that wait for that gate can finish. Not excluded: other
+  SQLite processes, ordinary queries of other PostgreSQL processes, direct clients and the migration runner's own lock.
+  Always pass a `Timeout` or a token: a flow that holds one connection and opens a second while an acquisition is pending
+  (a migration run, a read inside an open unit of work or stream) waits for the acquirer. New capability
+  `ExclusiveMaintenance` (PostgreSQL and SQLite Native, appended to `Capability`), new `MaintenanceOperation.Exclusive` that
+  tags the enter and exit events, and four default members so that existing providers and factories keep compiling:
+  `ISqlProvider.DatabaseKeyOf`, `IMaintenanceProvider.RenderExclusiveEnter` and `RenderExclusiveExit`, and
+  `IProviderFactory.CreateExclusiveDataSource` (a factory returns a data source whose connections end their session when
+  closed; PostgreSQL does, SQLite keeps the default). Every leased connection (an ordinary open, a streamed read and a
+  schema-metadata open) now passes a per-database gate before it opens; a context that never acquires behaves as before.
 - Table rename and sequences in migrations: `MigrationBuilder.RenameTable(from, to)`, `CreateSequence(name, start = 1,
   increment = 1, ifNotExists = true)` and `DropSequence(name, ifExists = true)` (ORML-287). New nodes `RenameTable`,
   `CreateSequence` and `DropSequence` on `INodeVisitor` (a visitor that implements the interface directly adds three
@@ -144,28 +166,6 @@ are listed here. The three packages always carry one version.
   project that pins `LangVersion` to 12 or lower and writes such a call gets the ambiguity error CS0121 and needs a cast
   of the first null to `string` (`(string)null`). Casting it to `string[]` does not help: that call binds the filtered
   overload and throws `ArgumentNullException`.
-- Exclusive maintenance scope: `OrmContext.Maintenance.AcquireExclusiveAsync(ExclusiveRequest? request = null,
-  CancellationToken ct = default)` returns an `ExclusiveScope : IAsyncDisposable` that holds the database for
-  administrative work (ORML-141). The call waits for every leased connection of that database in this process to be
-  given back; once the database's gate is raised (on PostgreSQL after the cross-process lock is granted) every caller that
-  comes after it waits at the gate until the scope is disposed or its own token is cancelled, and the scope's
-  `Maintenance` runs the five maintenance commands on the scope's own connection without entering the gate or the writer
-  gate. `ExclusiveRequest.Timeout` bounds the acquisition only (positive, at most `uint.MaxValue - 1` milliseconds; null
-  waits for the token): when it passes the call throws `TimeoutException`, when the token is cancelled
-  `OperationCanceledException`, and a failed acquisition gives back everything it took, with a bounded clean-up that never
-  replaces the original exception. On PostgreSQL the scope runs on a session of its own that is never pooled and also
-  holds `pg_advisory_lock` on a reserved key (`5715715867062846284`, which `AdvisorySessionLocks` users must not pick), so
-  another process's acquisition waits and no lock can outlive the scope. On SQLite a flow that holds the writer gate is
-  let through a raised gate until the grant, so units of work that wait for that gate can finish. Not excluded: other
-  SQLite processes, ordinary queries of other PostgreSQL processes, direct clients and the migration runner's own lock.
-  Always pass a `Timeout` or a token: a flow that holds one connection and opens a second while an acquisition is pending
-  (a migration run, a read inside an open unit of work or stream) waits for the acquirer. New capability
-  `ExclusiveMaintenance` (PostgreSQL and SQLite Native, appended to `Capability`), new `MaintenanceOperation.Exclusive` that
-  tags the enter and exit events, and four default members so that existing providers and factories keep compiling:
-  `ISqlProvider.DatabaseKeyOf`, `IMaintenanceProvider.RenderExclusiveEnter` and `RenderExclusiveExit`, and
-  `IProviderFactory.CreateExclusiveDataSource` (a factory returns a data source whose connections end their session when
-  closed; PostgreSQL does, SQLite keeps the default). Every leased connection (an ordinary open, a streamed read and a
-  schema-metadata open) now passes a per-database gate before it opens; a context that never acquires behaves as before.
 - Common table expressions: `Query.AsCte(name)`, `db.Query(cte)` and `WhereIn(column, cte[, selected])` render one
   `WITH name AS (...) SELECT` with distinct parameter slots for the definition and the reader (ORML-115). New nodes
   `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (a visitor that implements the interface directly adds three
