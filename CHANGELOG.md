@@ -175,8 +175,9 @@ are listed here. The three packages always carry one version.
   (each also nullable) stores it as a JSON column (`jsonb` on PostgreSQL, JSON text on SQLite), read and written through
   Neemle.JsonLite, the built-in codec, with no reflection and no serializer of the library's own. The `Neemle.OrmLite`
   package depends on Neemle.JsonLite (0.1.0 or later) and registers `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite
-  root itself, keeping any `JsonLiteRootAttributes` the project lists (a `;` list is rewritten with `,`, because a `;`
-  list is cut at its first entry when the compiler reads it), so nothing is configured: the generated row mapper,
+  root itself, keeping any `JsonLiteRootAttributes` the project lists (the list is read with any separator, `;`, `,`, spaces, tabs
+  and line breaks, repeats are dropped, and it is written with `,`, because a `;` list is cut at its first entry when the
+  compiler reads it), so nothing is configured: the generated row mapper,
   insert and update call `Neemle.JsonLite.JsonCodec`; a typed value in a `Row<T>` (InsertManyAsync, UpsertAsync) or a
   `Query().Set`/`SetCoalesce` is written through it too, a null is SQL NULL, and `Db.JsonKeyEquals`, `Db.JsonHasKey`,
   `Db.JsonArrayContainsString` and `Db.JsonArrayContainsAny` take such a property (a column that is not JSON is

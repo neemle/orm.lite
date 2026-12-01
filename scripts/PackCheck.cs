@@ -87,39 +87,49 @@ string JsonColumnAttributeName()
 static List<string> DependencyIssues(XDocument core, XDocument postgres, XDocument sqlite, string composerVersion, string jsonLiteVersion)
 {
     var issues = new List<string>();
-    static List<XElement> Dependencies(XDocument spec) => spec.Descendants().Where(e => e.Name.LocalName == "dependency").ToList();
+    static string Id(XElement d) => d.Attribute("id")?.Value ?? "";
+    static bool Named(XElement d, string name) => string.Equals(Id(d), name, StringComparison.OrdinalIgnoreCase);
+    static List<XElement> Dependencies(XElement scope) => scope.Descendants().Where(e => e.Name.LocalName == "dependency").ToList();
     static string[] Split(string? value) => (value ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-    var dependencies = Dependencies(core);
-    var composer = dependencies.Where(d => d.Attribute("id")?.Value == "Neemle.CSharpComposer").ToList();
-    if (composer.Count != 1)
-        issues.Add("the Neemle.OrmLite nuspec must declare exactly one dependency on Neemle.CSharpComposer, found " + composer.Count);
-    else
+    // Package ids are case-insensitive. A nuspec may hold one dependency group per target framework, and each group is what a
+    // consumer of that framework restores, so every group must satisfy the rules by itself.
+    var groups = core.Descendants().Where(e => e.Name.LocalName == "group").ToList();
+    if (groups.Count == 0) groups.Add(core.Root!);
+    foreach (var group in groups)
     {
-        if (composer[0].Attribute("version")?.Value != composerVersion)
-            issues.Add("the Neemle.OrmLite nuspec depends on Neemle.CSharpComposer " + composer[0].Attribute("version")?.Value + ", but the generator project builds against " + composerVersion);
-        var excluded = Split(composer[0].Attribute("exclude")?.Value);
-        foreach (var asset in new[] { "Build", "Analyzers" })
-            if (!excluded.Contains(asset, StringComparer.OrdinalIgnoreCase))
-                issues.Add("the Neemle.CSharpComposer dependency does not exclude the " + asset + " assets, so they would flow to every consumer");
+        var where = groups.Count > 1 ? " (group " + (group.Attribute("targetFramework")?.Value ?? "without a target framework") + ")" : "";
+        var dependencies = Dependencies(group);
+        var composer = dependencies.Where(d => Named(d, "Neemle.CSharpComposer")).ToList();
+        if (composer.Count != 1)
+            issues.Add("the Neemle.OrmLite nuspec must declare exactly one dependency on Neemle.CSharpComposer, found " + composer.Count + where);
+        else
+        {
+            if (composer[0].Attribute("version")?.Value != composerVersion)
+                issues.Add("the Neemle.OrmLite nuspec depends on Neemle.CSharpComposer " + composer[0].Attribute("version")?.Value + ", but the generator project builds against " + composerVersion + where);
+            var excluded = Split(composer[0].Attribute("exclude")?.Value);
+            foreach (var asset in new[] { "Build", "Analyzers" })
+                if (!excluded.Contains(asset, StringComparer.OrdinalIgnoreCase))
+                    issues.Add("the Neemle.CSharpComposer dependency does not exclude the " + asset + " assets, so they would flow to every consumer" + where);
+        }
+        var jsonLite = dependencies.Where(d => Named(d, "Neemle.JsonLite")).ToList();
+        if (jsonLite.Count != 1)
+            issues.Add("the Neemle.OrmLite nuspec must declare exactly one dependency on Neemle.JsonLite, found " + jsonLite.Count + where);
+        else
+        {
+            if (jsonLite[0].Attribute("version")?.Value != jsonLiteVersion)
+                issues.Add("the Neemle.OrmLite nuspec depends on Neemle.JsonLite " + jsonLite[0].Attribute("version")?.Value + ", but Directory.Build.props names " + jsonLiteVersion + where);
+            if (Split(jsonLite[0].Attribute("exclude")?.Value).Length != 0)
+                issues.Add("the Neemle.JsonLite dependency excludes assets (" + jsonLite[0].Attribute("exclude")!.Value + "), so its generator and build assets would not reach a consumer" + where);
+            var include = Split(jsonLite[0].Attribute("include")?.Value);
+            if (include.Length != 0 && !include.Contains("All", StringComparer.OrdinalIgnoreCase))
+                issues.Add("the Neemle.JsonLite dependency includes only " + jsonLite[0].Attribute("include")!.Value + ", so its generator and build assets would not reach a consumer" + where);
+        }
+        foreach (var other in dependencies.Where(d => !Named(d, "Neemle.CSharpComposer") && !Named(d, "Neemle.JsonLite")))
+            issues.Add("the Neemle.OrmLite nuspec declares an unexpected dependency on " + Id(other) + where);
     }
-    var jsonLite = dependencies.Where(d => d.Attribute("id")?.Value == "Neemle.JsonLite").ToList();
-    if (jsonLite.Count != 1)
-        issues.Add("the Neemle.OrmLite nuspec must declare exactly one dependency on Neemle.JsonLite, found " + jsonLite.Count);
-    else
-    {
-        if (jsonLite[0].Attribute("version")?.Value != jsonLiteVersion)
-            issues.Add("the Neemle.OrmLite nuspec depends on Neemle.JsonLite " + jsonLite[0].Attribute("version")?.Value + ", but Directory.Build.props names " + jsonLiteVersion);
-        if (Split(jsonLite[0].Attribute("exclude")?.Value).Length != 0)
-            issues.Add("the Neemle.JsonLite dependency excludes assets (" + jsonLite[0].Attribute("exclude")!.Value + "), so its generator and build assets would not reach a consumer");
-        var include = Split(jsonLite[0].Attribute("include")?.Value);
-        if (include.Length != 0 && !include.Contains("All", StringComparer.OrdinalIgnoreCase))
-            issues.Add("the Neemle.JsonLite dependency includes only " + jsonLite[0].Attribute("include")!.Value + ", so its generator and build assets would not reach a consumer");
-    }
-    foreach (var other in dependencies.Where(d => d.Attribute("id")?.Value is not ("Neemle.CSharpComposer" or "Neemle.JsonLite")))
-        issues.Add("the Neemle.OrmLite nuspec declares an unexpected dependency on " + other.Attribute("id")?.Value);
     foreach (var (id, spec) in new[] { ("Neemle.OrmLite.Postgres", postgres), ("Neemle.OrmLite.Sqlite", sqlite) })
         foreach (var name in new[] { "Neemle.CSharpComposer", "Neemle.JsonLite" })
-            if (Dependencies(spec).Any(d => d.Attribute("id")?.Value == name))
+            if (Dependencies(spec.Root!).Any(d => Named(d, name)))
                 issues.Add(id + " declares " + name + " itself; it reaches the provider package through the core package");
     return issues;
 }
@@ -442,7 +452,7 @@ int PackageChecks(string location)
     var packedTargets = ReadEntry(packages["Neemle.OrmLite"], "buildTransitive/Neemle.OrmLite.targets");
     var attributeName = JsonColumnAttributeName();
     if (attributeName.Length == 0) Fail("src/Generator/JsonCodecBinding.cs holds no AttributeName");
-    foreach (var wanted in new[] { "OrmLiteRegisterJsonLiteRoot", "TreatAsLocalProperty=\"JsonLiteRootAttributes\"", "GenerateMSBuildEditorConfigFileCore", ".Replace(';', ',')", "," + attributeName + ",", "," + attributeName + "<" })
+    foreach (var wanted in new[] { "OrmLiteRegisterJsonLiteRoot", "TreatAsLocalProperty=\"JsonLiteRootAttributes\"", "GenerateMSBuildEditorConfigFileCore", "[\\s;,]+", "Distinct()", attributeName })
         if (!packedTargets.Contains(wanted, StringComparison.Ordinal))
             Fail("the packed Neemle.OrmLite.targets does not contain " + wanted + " (the JsonColumn root registration)");
     if (packedTargets.Contains("OrmLiteJsonCodec", StringComparison.Ordinal) || ReadEntry(packages["Neemle.OrmLite"], "buildTransitive/Neemle.OrmLite.props").Contains("OrmLiteJsonCodec", StringComparison.Ordinal))
@@ -869,6 +879,13 @@ int PackageChecks(string location)
                 "<Project><PropertyGroup><JsonLiteRootAttributes>PackConsumer.OwnRootAttribute;Neemle.OrmLite.JsonColumnAttribute</JsonLiteRootAttributes></PropertyGroup></Project>\n");
             if (!Build(p2, "p2")) Fail("P2: a consumer that lists a root and the ORM's attribute with ';' did not build");
             else ExpectRoots(p2, "P2", true);
+
+            // The consumer's own list, written over several lines with every separator at once, keeps each root and the ORM's once.
+            var p4 = NewConsumer("p4", [Core("")], "Library", "Probe.cs", "JsonProbe.cs");
+            File.WriteAllText(Path.Combine(p4, "Directory.Build.props"),
+                "<Project><PropertyGroup><JsonLiteRootAttributes>\n    PackConsumer.OwnRootAttribute;\r\n\tOther.UnusedAttribute,\n    Another.UnusedAttribute\t\n</JsonLiteRootAttributes></PropertyGroup></Project>\n");
+            if (!Build(p4, "p4")) Fail("P4: a consumer whose root list spans several lines with mixed separators did not build");
+            else ExpectRoots(p4, "P4", true);
 
             var p3 = NewConsumer("p3", [Core("")], "Library", "Probe.cs", "JsonProbe.cs");
             if (!Build(p3, "p3", "-p:JsonLiteRootAttributes=PackConsumer.OwnRootAttribute%3BOther.UnusedAttribute"))
