@@ -143,7 +143,9 @@ providers the process has made, or in which order. A provider that implements `I
 member classifies nothing, and a provider that wraps another, such as a decorator that changes one limit, must forward
 the call to the provider it wraps (`ConstraintViolationException? ClassifyConstraintViolation(DbException error) =>
 inner.ClassifyConstraintViolation(error);`): a wrapper that leaves it out hides the wrapped provider's translation, and
-its context then throws the driver's exception.
+its context then throws the driver's exception. A wrapper is also a provider that is not one of the library's own for the
+typed executors of `OrmContext` and `UnitOfWork`: its context runs the `Node` form only, and a `Statement` it compiles is
+refused (see [Run a typed statement](queries.md#run-a-typed-statement)).
 
 ### Enums and null comparisons
 

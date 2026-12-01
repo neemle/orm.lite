@@ -8,13 +8,8 @@ public static class StatementCompiler
     {
         if (tree is null) throw new ArgumentNullException(nameof(tree));
         if (provider is null) throw new ArgumentNullException(nameof(provider));
-        return Compile(tree, provider, kind, table, StatementShape.Inspect(tree));
+        return Statement.Compiled(tree, provider, kind, table, StatementShape.Inspect(tree));
     }
-
-    // The compile of a tree that was inspected already: the run members inspect once and hand the shape on, so the tree is
-    // not read again for the stamp.
-    internal static Statement Compile(Node tree, ISqlProvider provider, StatementKind kind, string? table, StatementShape.Shape shape) =>
-        Statement.Compiled(tree, provider, kind, table, shape);
 
     public static IReadOnlyList<Capability> RequiredBy(Node tree)
     {
@@ -44,7 +39,8 @@ public static class StatementCompiler
     }
 
     // The parameters of a compiled statement are a read-only copy of what the serializer wrote: nobody holds the list behind
-    // them, so a caller cannot cast it and change a value after the statement was stamped.
+    // them, so a caller cannot cast it and add, remove or replace a parameter after the statement was stamped. The copy is
+    // shallow: a value that is itself mutable (an array or a list) stays mutable through the caller's own reference to it.
     internal static IReadOnlyList<StatementParameter> Ordered(IReadOnlyList<StatementParameter> written)
     {
         var byName = new Dictionary<string, StatementParameter>(StringComparer.Ordinal);

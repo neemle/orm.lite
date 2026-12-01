@@ -131,7 +131,13 @@ are listed here. The three packages always carry one version.
 
 - The assemblies of the library are public-signed with one key, and every `InternalsVisibleTo` grant between them names it
   (ORML-378): an assembly that is merely named like a friend (`Neemle.OrmLite.Tests`) sees no internal member. The key is
-  public and is no secret; consumers are unaffected, a strong-named assembly is referenced by an unsigned one as before.
+  public and is no secret, so this is no boundary against code that signs with it on purpose. **The identity of every
+  assembly changes**: `PublicKeyToken` goes from `null` (the unsigned 0.1.0) to `0f85fe9110cb8a27`, so the `FullName` and
+  the `AssemblyQualifiedName` of every type of the library change as well (a type name persisted with its assembly, a
+  `Type.GetType` string or a configuration entry that names the old identity no longer resolves). Five assemblies are signed:
+  `Neemle.OrmLite.Runtime`, `Neemle.OrmLite.Sql`, `Neemle.OrmLite.Sqlite`, `Neemle.OrmLite.Postgres` and the analyzer
+  `Neemle.OrmLite.Generator` (`src/Directory.Build.props` signs every project under `src`). A `net10.0` consumer compiled
+  against the unsigned assemblies binds to the signed ones unchanged, and its own `InternalsVisibleTo` is unaffected.
 - `SchemaDiff.Compare` (and so `DevelopmentSchemaSync`) reports `ManualRequired` instead of `Changes` when the model adds a
   nullable column to a table that declares a foreign key, because the column may carry the key and the diff never creates a
   constraint; before, the key was dropped from the plan and the column was added without it (ORML-118). A new table that

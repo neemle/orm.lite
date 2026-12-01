@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
+using Neemle.OrmLite.Sqlite;
 using Neemle.OrmLite.Tests.Unit.Doubles;
 using Xunit;
 
@@ -21,7 +22,9 @@ public sealed class RunStatementWriterGateTests
     }
 
     // The Node form only: this provider is not one of the library's own, so a Statement it compiles is not runnable on it
-    // (ORML-378) and the Statement form has no gate to enter here (see A_statement_of_a_provider_of_a_caller_never_reaches_the_gate).
+    // (ORML-378) and the Statement form has no gate to enter here (see A_statement_of_a_provider_of_a_caller_never_reaches_the_gate);
+    // the Statement form of the library's own SQLite provider is driven through the gate by
+    // A_library_statement_write_on_a_sqlite_context_waits_for_the_writer_gate.
     private static readonly Func<OrmContext, ISqlProvider, CancellationToken, Task>[] Writes =
     [
         (c, _, t) => c.ExecuteAsync(StatementTrees.Delete(), t),
@@ -106,6 +109,31 @@ public sealed class RunStatementWriterGateTests
 
         Assert.Empty(provider.Entered);
         Assert.Empty(store.Commands);
+    }
+
+    [Theory(DisplayName = "ORML-290 AC7 a Statement the library compiled for SQLite waits for the writer gate through Execute, Scalar and Rows, and sends no command until it is released")]
+    [MemberData(nameof(WriteCalls))]
+    public async Task A_library_statement_write_on_a_sqlite_context_waits_for_the_writer_gate(int call)
+    {
+        var store = new StatementDatabase();
+        await using var context = store.Context(SqliteProvider.Instance);
+        store.Answer(StatementTrees.Id).Answer(FakeDatabase.Rows([("id", StatementTrees.Id)]));
+        var statement = StatementCompiler.Compile(StatementTrees.DeleteReturning(), SqliteProvider.Instance, StatementKind.Write);
+        var held = await SqliteProvider.Instance.EnterWriteAsync(store.Source());
+
+        Task run = call switch
+        {
+            0 => context.ExecuteAsync(statement),
+            1 => context.ScalarAsync<Guid>(statement),
+            _ => context.RowsAsync(statement, r => r.GetGuid(0)),
+        };
+        await Task.Delay(300);
+
+        Assert.False(run.IsCompleted, "the statement ran while the writer gate was held");
+        Assert.Empty(store.Commands);
+        await held!.DisposeAsync();
+        await run.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Single(store.Commands);
     }
 
     /// <summary>PostgreSQL as it renders, with a writer gate that counts how it is entered and released.</summary>
