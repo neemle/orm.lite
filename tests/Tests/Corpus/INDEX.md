@@ -1009,7 +1009,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `LikePattern` | 4 | 0 | 4 |
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
-| `MigrationBuilder` | 31 | 21 | 10 |
+| `MigrationBuilder` | 35 | 21 | 14 |
 | `OrmContext` | 9 | 3 | 6 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `OrmLiteSettings` | 2 | 2 | 0 |
@@ -1025,7 +1025,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 9 | 5 | 4 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 269 | 209 | 60 |
+| total | 273 | 209 | 64 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 
@@ -1051,6 +1051,10 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `MigrationBuilder.DropSequence/2` | typed sequence removal, PostgreSQL only (ORML-287); the corpus predates it, text pinned by Unit/Migrations/RenameAndSequenceRenderingTests, refusal by RenameAndSequenceRefusalTests, engine behaviour by Integration/Migrations/SequenceTests and SequenceRefusedOnSqliteTests |
 | `MigrationBuilder.LockTimeout/1` | declares how long the migration's unit may wait for a lock; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations |
 | `MigrationBuilder.RenameTable/2` | typed table rename (ORML-287); the corpus predates it, text and engine behaviour pinned by Unit/Migrations/RenameAndSequenceRenderingTests, RenameTableHistoryGuardTests and Integration/Migrations/RenameTableTests, RenameTableHistoryTests |
+| `MigrationBuilder.SetColumnComment/3` | sets, replaces or removes a column comment as one SetComment node; pinned by Unit/Comments and Integration/Comments |
+| `MigrationBuilder.SetColumnComment/4` | the same with the prior text supplied for the inverse; pinned by Unit/Comments and Integration/Comments |
+| `MigrationBuilder.SetTableComment/2` | sets, replaces or removes a table comment as one SetComment node; pinned by Unit/Comments and Integration/Comments |
+| `MigrationBuilder.SetTableComment/3` | the same with the prior text supplied for the inverse; pinned by Unit/Comments and Integration/Comments |
 | `MigrationBuilder.StatementTimeout/1` | declares how long one statement of the migration's unit may run; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations |
 | `OrmContext.ExecuteAsync/2` | runs a typed write (a node, or a statement the library compiled) as it is written; the text it sends is the text of the node and is pinned by Unit RunStatementTests, the refusals by RunStatementRefusalTests, and Integration RunStatementTests runs both on SQLite and PostgreSQL (ORML-290) |
 | `OrmContext.ForReads/0` | returns the context over the configured read replica; emits no text of its own, its queries render as the context's; routing and the refusals before IO are pinned by the Unit and Integration tier ReplicaReadTests (ORML-131) |
