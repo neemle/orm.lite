@@ -188,6 +188,26 @@ public abstract partial class StandardSerializer
         W.Ddl(DdlKw.Rename).Ddl(DdlKw.Column).Ident(node.From).Ddl(DdlKw.To).Ident(node.To);
     }
 
+    public virtual void Visit(RenameTable node)
+    {
+        WriteAlterTable(node.From);
+        W.Ddl(DdlKw.Rename).Ddl(DdlKw.To).Ident(node.To);
+    }
+
+    public virtual void Visit(CreateSequence node)
+    {
+        W.Ddl(DdlKw.Create).Ddl(DdlKw.Sequence);
+        if (node.IfNotExists) WriteIfNotExists();
+        W.Ident(node.Sequence).Ddl(DdlKw.Start).Ddl(DdlKw.With).Int(node.Start).Ddl(DdlKw.Increment).Kw(Kw.By).Int(node.Increment);
+    }
+
+    public virtual void Visit(DropSequence node)
+    {
+        W.Ddl(DdlKw.Drop).Ddl(DdlKw.Sequence);
+        if (node.IfExists) WriteIfExists();
+        W.Ident(node.Sequence);
+    }
+
     public virtual void Visit(CreateIndex node)
     {
         W.Ddl(DdlKw.Create);

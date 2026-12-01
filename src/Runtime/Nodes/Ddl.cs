@@ -124,6 +124,11 @@ public sealed record RenameColumn(string Table, string From, string To) : Leaf
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 
+public sealed record RenameTable(string From, string To) : Leaf
+{
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
 public sealed record CreateIndex(string Index, string Table, NodeList Terms, bool Unique = false, Where? Where = null) : Node
 {
     public override IReadOnlyList<Capability> Requires()
@@ -144,6 +149,16 @@ public sealed record CreateIndex(string Index, string Table, NodeList Terms, boo
 }
 
 public sealed record DropIndex(string Index, bool IfExists = true) : Leaf
+{
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
+public sealed record CreateSequence(string Sequence, long Start = 1, long Increment = 1, bool IfNotExists = true) : Leaf
+{
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
+public sealed record DropSequence(string Sequence, bool IfExists = true) : Leaf
 {
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }

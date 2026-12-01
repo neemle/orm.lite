@@ -33,4 +33,7 @@ public partial interface INodeVisitor
     void Visit(SessionLock node);
     void Visit(ReconcileIndex node);
     void Visit(ReconcileIndexes node);
+    void Visit(RenameTable node);
+    void Visit(CreateSequence node);
+    void Visit(DropSequence node);
 }
