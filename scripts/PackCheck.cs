@@ -519,6 +519,7 @@ int PackageChecks(string location)
         {
             if (Generated(b) != 0) Fail("B: ExcludeAssets=analyzers still emitted generated files");
             ExpectComposerAnalyzer(b, "B", false);
+            ExpectNoJsonLiteGenerator(b, "B");
             if (Find(Path.Combine(b, "obj"), "OrmLiteActorSetting.g.cs").Count == 0)
                 Fail("B: the actor setting initializer did not reach the runtime-only consumer");
         }
@@ -854,6 +855,24 @@ int PackageChecks(string location)
             if (!Build(p3, "p3", "-p:JsonLiteRootAttributes=PackConsumer.OwnRootAttribute%3BOther.UnusedAttribute"))
                 Fail("P3: a consumer that passes its roots as a global property did not build");
             else ExpectRoots(p3, "P3", true);
+        }
+
+        // Section 803 reviewer check (ORML-309 FULL round 1, T7, Speed): a consumer that excluded the ORM's analyzers should not
+        // also load another package's generator.
+        void ExpectNoJsonLiteGenerator(string dir, string who)
+        {
+            var (code, output) = Run(dir, ["dotnet", "msbuild", "-t:Compile", "-p:Configuration=Release", "-p:UseSharedCompilation=false", "-nodeReuse:false", "-getItem:Analyzer"]);
+            var start = output.IndexOf('{', StringComparison.Ordinal);
+            if (code != 0 || start < 0)
+            {
+                Fail(who + ": the analyzer list could not be read (exit " + code + ")");
+                return;
+            }
+            using var document = JsonDocument.Parse(output[start..]);
+            var analyzers = (document.RootElement.GetProperty("Items").TryGetProperty("Analyzer", out var listed) ? listed.EnumerateArray() : Enumerable.Empty<JsonElement>())
+                .Select(item => item.GetProperty("Identity").GetString() ?? "").ToList();
+            if (analyzers.Any(a => IsFile(a, "neemle.jsonlite.generator.dll")))
+                Fail(who + ": Neemle.JsonLite's generator loads in a project that excluded the ORM's analyzers: " + string.Join(';', analyzers));
         }
 
         void ExpectComposerAnalyzer(string dir, string who, bool expected)
