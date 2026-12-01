@@ -34,3 +34,4 @@ StoredFunction=None
 TypedJsonKeyIndex=Emulated
 InvertedIndex=None
 AlterColumn=Emulated
+ExclusiveMaintenance=Native

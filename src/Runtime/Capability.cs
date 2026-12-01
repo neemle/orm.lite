@@ -40,6 +40,7 @@ public enum Capability
     TypedJsonKeyIndex,
     InvertedIndex,
     AlterColumn,
+    ExclusiveMaintenance,
 }
 
 public enum Support

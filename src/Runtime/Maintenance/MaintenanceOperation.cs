@@ -17,4 +17,10 @@ public enum MaintenanceOperation
 
     /// <summary>An integrity check (<see cref="OrmMaintenance.CheckIntegrityAsync"/>).</summary>
     IntegrityCheck,
+
+    /// <summary>
+    /// The provider's cross-process enter or exit command of an exclusive scope
+    /// (<see cref="OrmMaintenance.AcquireExclusiveAsync"/>).
+    /// </summary>
+    Exclusive,
 }

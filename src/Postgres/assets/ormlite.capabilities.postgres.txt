@@ -34,4 +34,5 @@ StoredFunction=Native
 TypedJsonKeyIndex=None
 InvertedIndex=Native
 AlterColumn=Native
+ExclusiveMaintenance=Native
 MaxIdentifierBytes=63

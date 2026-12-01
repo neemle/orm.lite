@@ -13,8 +13,16 @@ namespace Neemle.OrmLite;
 public sealed partial class OrmMaintenance
 {
     private readonly OrmContext _context;
+    private readonly ExclusiveScope? _scope;
 
     internal OrmMaintenance(OrmContext context) => _context = context;
+
+    // The maintenance of one exclusive scope: the same commands, run on the scope's own connection.
+    internal OrmMaintenance(OrmContext context, ExclusiveScope scope)
+    {
+        _context = context;
+        _scope = scope;
+    }
 
     private static void ValidateTimeout(TimeSpan? timeout)
     {
@@ -45,6 +53,14 @@ public sealed partial class OrmMaintenance
     private async Task<T> RunAsync<T>(bool writes, Func<DbConnection, Task<T>> run, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        // An exclusive scope's commands run on the scope's connection and enter neither the writer gate nor the
+        // database gate. The two cannot both be honoured: a unit of work leases a connection and then takes the
+        // writer gate, while a write or a maintenance call takes the writer gate and then leases one. A holder that
+        // took the writer gate while it waited for the leased connections to drain would stall every unit of work begun
+        // after the acquisition started until the writer gate's busy timeout threw into it, and one that took it after
+        // the drain would wait on an ordinary write that holds it while blocked at the raised gate. The database gate
+        // already excludes every in-process caller, and the writer gate is in-process only, so the scope needs neither.
+        if (_scope is not null) return await run(_scope.Connection);
         T result;
         await using (var writer = writes ? await _context.Provider.EnterWriteAsync(_context.DataSource, ct) : null)
         {
@@ -57,7 +73,7 @@ public sealed partial class OrmMaintenance
 
     // One command through the diagnosed path (one Maintenance event tagged with the operation); the reader is handed to
     // the provider's read and disposed after it, then the command. The blocks end before the return, as in RunAsync.
-    private static async Task<T> CommandAsync<T>(
+    internal static async Task<T> CommandAsync<T>(
         DbConnection connection, string text, MaintenanceOperation operation, int? timeout,
         Func<DbDataReader, ValueTask<T>> read, CancellationToken ct)
     {
@@ -85,5 +101,5 @@ public sealed partial class OrmMaintenance
     }
 
     // A command whose answer carries nothing to read: success is the absence of an exception.
-    private static readonly Func<DbDataReader, ValueTask<bool>> Done = static _ => ValueTask.FromResult(true);
+    internal static readonly Func<DbDataReader, ValueTask<bool>> Done = static _ => ValueTask.FromResult(true);
 }
