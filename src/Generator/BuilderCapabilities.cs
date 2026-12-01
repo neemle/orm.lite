@@ -53,8 +53,17 @@ internal static class BuilderCapabilities
         var method = invocation.TargetMethod.OriginalDefinition;
         var key = method.ContainingType.ToDisplayString() + "." + method.Name;
         if (Members.TryGetValue(key, out var needs)) return needs;
-        return key == Lite + "MigrationBuilder.AddColumn" ? ColumnTypeNeeds(invocation) : [];
+        if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(invocation);
+        return IsFilteredIndex(key, method) ? ["PartialIndex"] : [];
     }
+
+    // CreateIndex and CreateUniqueIndex need PartialIndex only in the overloads that take IndexCondition values
+    // (the filter becomes the index's WHERE); the overloads without a filter need nothing, so the name alone
+    // cannot decide it.
+    private static bool IsFilteredIndex(string key, IMethodSymbol method) =>
+        (key == Lite + "MigrationBuilder.CreateIndex" || key == Lite + "MigrationBuilder.CreateUniqueIndex")
+        && method.Parameters[method.Parameters.Length - 1].Type is IArrayTypeSymbol { ElementType: var element }
+        && element.ToDisplayString() == Lite + "IndexCondition";
 
     private static IEnumerable<string> ColumnTypeNeeds(IInvocationOperation invocation)
     {

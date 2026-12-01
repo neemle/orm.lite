@@ -1009,7 +1009,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `LikePattern` | 4 | 0 | 4 |
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
-| `MigrationBuilder` | 26 | 21 | 5 |
+| `MigrationBuilder` | 28 | 21 | 7 |
 | `OrmContext` | 6 | 3 | 3 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `OrmLiteSettings` | 2 | 2 | 0 |
@@ -1025,7 +1025,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 6 | 5 | 1 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 258 | 209 | 49 |
+| total | 260 | 209 | 51 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 
@@ -1044,6 +1044,8 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `LikePattern.StartsWith/1` | appends the percent sign to EscapeLiteral, pinned by LikePatternTests |
 | `MigrationBuilder.Add/1` | appends an already built operation node; the nodes it receives are the ones the typed methods build, pinned by Nodes/DdlOperationTests |
 | `MigrationBuilder.AddDecimalColumn/6` | typed decimal column; the corpus predates typed columns, text pinned by Nodes/DdlOperationTests |
+| `MigrationBuilder.CreateIndex/4` | partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario |
+| `MigrationBuilder.CreateUniqueIndex/4` | unique partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario |
 | `MigrationBuilder.DropForeignKey/2` | typed inverse of AddForeignKey added with the reversibility classifier, pinned by Nodes/MigrationReversibilityTests |
 | `MigrationBuilder.LockTimeout/1` | declares how long the migration's unit may wait for a lock; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations |
 | `MigrationBuilder.StatementTimeout/1` | declares how long one statement of the migration's unit may run; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations |

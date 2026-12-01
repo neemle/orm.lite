@@ -86,6 +86,10 @@ public static class CorpusSurface
         ["MigrationBuilder.DropForeignKey/2"] = "typed inverse of AddForeignKey added with the reversibility classifier, pinned by Nodes/MigrationReversibilityTests",
         ["MigrationBuilder.LockTimeout/1"] = "declares how long the migration's unit may wait for a lock; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations",
         ["MigrationBuilder.StatementTimeout/1"] = "declares how long one statement of the migration's unit may run; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations",
+        ["MigrationBuilder.CreateIndex/4"] =
+            "partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario",
+        ["MigrationBuilder.CreateUniqueIndex/4"] =
+            "unique partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario",
         ["TableBuilder.DecimalColumn/6"] = "typed decimal column; the corpus predates typed columns, text pinned by Nodes/DdlOperationTests",
         ["LikePattern.EscapeLiteral/1"] =
             "escape helper beneath every Contains, StartsWith and EndsWith predicate; its text is pinned by LikePatternTests",

@@ -100,3 +100,10 @@ Neemle.OrmLite.Tests.Integration.DevelopmentSchemaSyncTests	development schema s
 Neemle.OrmLite.Tests.Integration.MaterializedCatalogDiscoveryTests	the PostgreSQL catalog finds a created materialized view and its marker (ORML-126)
 Neemle.OrmLite.Tests.Integration.DevelopmentSyncForeignKeyRefusalTests	a nullable column with a foreign key on an existing table is refused on SQLite and PostgreSQL (ORML-118)
 Neemle.OrmLite.Tests.Integration.DevelopmentSyncForeignKeyEqualityAttackTests	a database that matches a model with a foreign key is NoOp on SQLite and PostgreSQL (ORML-118)
+Neemle.OrmLite.Tests.Integration.Migrations.SqlitePartialIndexTests	a unique partial index refuses a duplicate inside its filter and accepts one outside it, on real SQLite (ORML-279)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresPartialIndexTests	a unique partial index refuses a duplicate inside its filter and accepts one outside it, on real PostgreSQL (ORML-279)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.PartialIndexBindingBuildTests	two untyped nulls after the table name keep binding to the unfiltered CreateIndex overloads and a filtered call binds to the filtered ones, in a real consumer build of the packed library (ORML-279)
+# HELD (section 803.8, ORML-279 FULL round 1, routed to ORML-353): every case of the class below is skipped and allow-listed in
+# tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ",
+# together with the removal of the Skip when ORML-353 lands.
+# Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests	section 803 FULL round 1 reviewer tests, admitted: SQLite reconcile replaces an index whose filter literal differs only in whitespace or IF NOT EXISTS, and a flag filter is not read as a column (ORML-279, ORML-353)

@@ -37,9 +37,11 @@ internal static partial class ConsumerBuild
     /// <c>using Neemle.OrmLite</c> (the in-process driver of Mapping/ reads the same text in namespace Fixture). The
     /// source marks each token the compiler is expected to report with <c>/*@*/</c> right before it; the marks are removed
     /// and their lines and columns are returned. A <paramref name="library"/> is built as a project of its own (namespace
-    /// Library, no ORM reference) that the consumer references, for a model or class from another assembly.
+    /// Library, no ORM reference) that the consumer references, for a model or class from another assembly. A provider
+    /// package named in <paramref name="providerPackages"/> ("Sqlite", "Postgres") is referenced too, which brings its
+    /// capability manifest and with it the capability analyzer.
     /// </summary>
-    public static Result Build(string source, string? library = null)
+    public static Result Build(string source, string? library = null, params string[] providerPackages)
     {
         var feed = Path.GetFullPath(Feed ?? throw new InvalidOperationException(PackagesVariable + " is not set"));
         var version = CoreVersion(feed);
@@ -49,6 +51,8 @@ internal static partial class ConsumerBuild
         var (text, marks) = Unmark(Prefix + source);
         File.WriteAllText(Path.Combine(consumer, FixtureFile), text);
         var references = "<PackageReference Include=\"Neemle.OrmLite\" Version=\"" + version + "\" />";
+        foreach (var provider in providerPackages)
+            references += "\n    <PackageReference Include=\"Neemle.OrmLite." + provider + "\" Version=\"" + version + "\" />";
         if (library is not null)
         {
             var lib = Path.Combine(dir, "Library");

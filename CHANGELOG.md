@@ -27,6 +27,17 @@ are listed here. The three packages always carry one version.
   `Default Timeout`, as for a migration with no options). `MigrationContribution.Nodes` assigned after `Plan` (for example
   `For<T>(...) with { Nodes = ... }`) replaces what runs and drops the `Plan`, so such a contribution runs as it did
   before options existed; a contribution with only a `Plan` derives its revert too.
+- Partial indexes on the migration builder: `MigrationBuilder.CreateIndex` and `CreateUniqueIndex` take an array of
+  columns or `IndexTerm` values followed by one or more `IndexCondition` values, AND-combined and written as the
+  index's `WHERE` on PostgreSQL and SQLite (ORML-279). A unique partial index refuses a duplicate inside the filter and
+  accepts one outside it. An empty list of conditions, a condition with no column (including `default(IndexCondition)`)
+  and a condition with an undefined `IndexFilterOp` are refused at the call with an `ArgumentException` that names the
+  index and the position of the condition, before any statement runs; the derived inverse stays `DropIndex`; a
+  provider without `PartialIndex` refuses the operation by name, and the build does too (`ORMLITE016`) when
+  `OrmLiteProviders` names such a provider. Four new overloads, no existing signature changes. The new overloads carry
+  `[OverloadResolutionPriority(-1)]`, so a call that the earlier overloads can bind, such as two untyped nulls after the
+  table name, keeps its binding at C# 13 and later (the default for net10.0); a project that pins `LangVersion` to 12 or
+  lower and writes such a call gets the ambiguity error CS0121 and needs a cast (`(string[])null`).
 - Common table expressions: `Query.AsCte(name)`, `db.Query(cte)` and `WhereIn(column, cte[, selected])` render one
   `WITH name AS (...) SELECT` with distinct parameter slots for the definition and the reader (ORML-115). New nodes
   `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (a visitor that implements the interface directly adds three
