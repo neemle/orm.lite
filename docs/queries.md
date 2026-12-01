@@ -276,12 +276,15 @@ compiler writes the text, from the tree and the provider it is given, and it has
 assembly that is merely called like a friend (`Neemle.OrmLite.Tests`, `Neemle.OrmLite.Sqlite`) sees no internal member.
 The key is public (the assemblies are public-signed): it ends a grant that a name alone satisfies, and it is no boundary
 against code that sets that key on purpose, as no check in a process is against code that uses reflection. The
-`Parameters` of a compiled `Statement` are a read-only copy: a cast to a list does not let a caller replace a value
-after the stamp.
+`Parameters` of a compiled `Statement` are a read-only copy: a cast to a list does not let a caller add, remove or
+replace a parameter after the stamp. Only the list is read-only: a value that is a mutable object (an array or a list)
+stays mutable through the caller's own reference to it.
 
 A context or unit built over a provider you wrote runs the `Node` form (the context's own provider writes the text, as
 it does for every statement of that context) and refuses the `Statement` form: `a Statement runs only on a provider of
-the library`.
+the library`. A wrapper or decorator over a library provider is such a provider too (it cannot return the dialect of the
+one it wraps): it compiles no runnable `Statement`, not even through `Query<T>.Compile*`, and its context runs the `Node`
+form only.
 
 **Order of the refusals.** All of them are thrown by the call, before a connection or a command exists, as an
 `ArgumentException` (`ParamName` is `statement`) that names the node or the cause, and `ArgumentNullException` for a null.

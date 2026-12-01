@@ -22,8 +22,11 @@ public sealed partial record Statement(string Text, IReadOnlyList<StatementParam
     // The dialect of the library's own provider that compiled this statement, for a statement that runs (StatementShape): a
     // data root of the kind asked for, with no text in the tree. It is stamped by Statement.Compiled alone, from the tree
     // and the provider it is given and never from text, and only when the provider is one of the library's own
-    // (ISqlProvider.Dialect, which a provider written elsewhere cannot return). The setter is private, so nothing outside
-    // this type, a friend assembly included, can put the stamp on a statement. The public executors of OrmContext and
+    // (ISqlProvider.Dialect, which a provider written elsewhere cannot return). The setter is private, so no code outside
+    // this type assigns it; the one way to put the stamp on a statement is Statement.Compiled, which is internal, so an
+    // assembly that the Runtime grants InternalsVisibleTo can call it (the grant names the library's public key, so an
+    // assembly merely named like a friend cannot, but one signed with that public key on purpose can: the key is no secret
+    // and the grant is a speed bump, not a boundary). The public executors of OrmContext and
     // UnitOfWork run a Statement only when it carries the dialect of their own provider, so a Statement made from text, or
     // compiled by a provider of a caller whatever Id it reports, never runs there. Equality leaves it out, and the copy of
     // a `with` does not carry it (below).

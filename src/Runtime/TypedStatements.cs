@@ -53,7 +53,7 @@ internal static class TypedStatements
         Admissible(kind, writes);
         if (shape.Refusal is { } text) throw new ArgumentException(text, "statement");
         Replica(site, kind, shape.NeedsPrimary);
-        return StatementCompiler.Compile(tree, site.Provider, kind, null, shape);
+        return Statement.Compiled(tree, site.Provider, kind, null, shape);
     }
 
     // The Statement form: the compiler's stamp for this provider's dialect, the kind, then the replica. No capability check:
