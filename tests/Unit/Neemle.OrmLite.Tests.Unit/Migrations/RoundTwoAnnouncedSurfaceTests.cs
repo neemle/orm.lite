@@ -22,7 +22,7 @@ public sealed class RoundTwoAnnouncedSurfaceTests
         var names = Enum.GetNames(typeof(Capability));
 
         Assert.Equal(new[] { "TypedJsonKeyIndex", "InvertedIndex" }, names.TakeLast(2).ToArray());
-        Assert.Equal("MaterializedView", names[names.Length - 3]);
+        Assert.Equal("StoredFunction", names[names.Length - 3]);
     }
 
     [Fact(DisplayName = "IndexMethod declares only BTree, Inverted, IsInverted and OperatorClass, with OperatorClass not publicly settable")]
