@@ -98,6 +98,41 @@ public sealed class JsonColumnGeneratorTests
         Assert.Equal(Anonymous(without.Text), Anonymous(with.Text));
     }
 
+    [Theory(DisplayName = "U7 a [JsonColumn] on a scalar is ORMLITE056 at build time, not a run-time failure of the first write")]
+    [InlineData("int?")]
+    [InlineData("int")]
+    [InlineData("double?")]
+    [InlineData("decimal?")]
+    [InlineData("bool?")]
+    [InlineData("DateTime?")]
+    [InlineData("string")]
+    [InlineData("Guid?")]
+    [InlineData("DateTimeOffset")]
+    [InlineData("TimeSpan?")]
+    public void A_scalar_json_column_is_refused(string type)
+    {
+        var result = Generate.Run("[Table(\"scalars\")] public sealed class Scalar { [Key] public Guid Id { get; set; } [JsonColumn] public " + type + " Value { get; set; } }");
+
+        var error = result.Single("ORMLITE056");
+        Assert.Contains("'Scalar.Value' holds a single value of type '", error.GetMessage(), StringComparison.Ordinal);
+        Assert.Contains("the first write would fail at run time", error.GetMessage(), StringComparison.Ordinal);
+        Assert.Equal(DiagnosticSeverity.Error, error.Severity);
+    }
+
+    [Theory(DisplayName = "U7 a [JsonColumn] on an enum, a record, a list, a dictionary or a JsonLiteValue is not refused")]
+    [InlineData("Level?")]
+    [InlineData("Box")]
+    [InlineData("System.Collections.Generic.List<int>")]
+    [InlineData("System.Collections.Generic.Dictionary<string, int>?")]
+    [InlineData("Neemle.JsonLite.JsonLiteValue?")]
+    public void A_document_shape_is_not_refused(string type)
+    {
+        var result = Generate.Run("public enum Level { Low, High } public sealed record Box(int N); "
+            + "[Table(\"docs\")] public sealed class Doc { [Key] public Guid Id { get; set; } [JsonColumn] public " + type + " Value { get; set; } }");
+
+        Assert.Empty(result.Diagnostics);
+    }
+
     [Fact(DisplayName = "U4 the generator reports neither ORMLITE044 nor ORMLITE045 for any [JsonColumn] input")]
     public void The_codec_binding_diagnostics_are_retired()
     {

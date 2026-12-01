@@ -850,6 +850,9 @@ int PackageChecks(string location)
                 var line = RootLine(dir);
                 if (Regex.Matches(line, "Neemle\\.OrmLite\\.JsonColumnAttribute").Count != 1) Fail(who + ": the JsonColumn root is not registered exactly once: " + line);
                 if (line.Contains(';', StringComparison.Ordinal)) Fail(who + ": the root list reaches the compiler with a ';', which cuts it at the first entry: " + line);
+                var listValue = line.Contains('=', StringComparison.Ordinal) ? line[(line.IndexOf('=', StringComparison.Ordinal) + 1)..].Trim() : "";
+                if (listValue.Contains(",,", StringComparison.Ordinal) || listValue.StartsWith(',') || listValue.EndsWith(','))
+                    Fail(who + ": the root list reaches the compiler with an empty entry: " + line);
                 if (own && !line.Contains("PackConsumer.OwnRootAttribute", StringComparison.Ordinal)) Fail(who + ": the consumer's own root attribute is not in the list: " + line);
                 var entities = EntitySources(dir, "ProbeBoardOrm");
                 if (entities.Count == 0) Fail(who + ": the entity ProbeBoard has no generated repository");
