@@ -121,3 +121,4 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.PartialIndexBindingBuildTests	two
 # tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ", together
 # with the removal of the Skip when ORML-364 lands.
 # Neemle.OrmLite.Tests.Integration.Maintenance.ReindexMissingTableAttackTests	section 803 FULL round 2 reviewer test, admitted: a table-scope REINDEX of a missing table fails instead of rebuilding another table's same-named index (ORML-155, ORML-364)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.RootListSeparatorBuildTests	a consumer's JsonLiteRootAttributes separated by spaces, tabs, line breaks, ';' or ',' keeps the ORM's root exactly once and every root gets a codec in a real consumer build of the packed library (ORML-309, ORML-405)
