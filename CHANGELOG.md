@@ -11,7 +11,7 @@ are listed here. The three packages always carry one version.
   five-string one of 0.1.0, which is unchanged: `AddForeignKey(name, table, column, refTable, refColumn, onDelete, onUpdate)`
   takes optional `ReferentialAction?` values, and `AddForeignKey(name, table, columns, refTable, refColumns, onDelete,
   onUpdate)` takes `IReadOnlyList<string>` for a key over one or more columns. An action left out is not written, so the
-  database's default applies. A null list, an empty list, lists of different lengths and an action that is not a
+  database's default applies. A null list, a null element, an empty list, lists of different lengths and an action that is not a
   `ReferentialAction` are refused by name before any operation is added. The derived inverse stays `DropForeignKey`, and
   no call that compiled before binds differently. Source and reflection break, by the two added overloads: the method
   group `b.AddForeignKey` no longer has a natural delegate type, so `var add = b.AddForeignKey;` does not compile
@@ -105,6 +105,10 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- Converting a foreign key's delete action (`ForeignKeyActionDdl.Up` and `Down`, the `ConvertForeignKeyAction` operation) keeps the
+  update action the key has, on both providers. It used to write the update action the operation carried, `NO ACTION` unless the
+  caller said otherwise, so a key written with `ON UPDATE CASCADE` lost it (ORML-278). The operation's own update action is now
+  ignored when the key exists; the generated migrations are unchanged in effect, and the PostgreSQL text of a conversion is longer.
 - `SchemaDiff.Compare` (and so `DevelopmentSchemaSync`) reports `ManualRequired` instead of `Changes` when the model adds a
   nullable column to a table that declares a foreign key, because the column may carry the key and the diff never creates a
   constraint; before, the key was dropped from the plan and the column was added without it (ORML-118). A new table that

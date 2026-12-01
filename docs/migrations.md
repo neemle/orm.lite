@@ -135,7 +135,7 @@ For an existing database, write a new, explicitly versioned migration using `Add
 `Down`, where reversible; the [actions and column lists](#foreign-key-actions-and-several-columns) it takes are described
 below). The [relations tutorial](relations.md#keep-the-explicit-migration-route) shows this
 manual route. Check existing rows against the target key and resolve orphan rows before applying the constraint;
-`SetNull` also requires a nullable local column. Review the generated operations and your recovery plan before
+`SetNull` is meant for a nullable local column (the database does not check that when the key is added, and deleting a parent row fails later over a `NOT NULL` column). Review the generated operations and your recovery plan before
 applying an upgrade. SQLite may need a [table rebuild](#provider-behavior-during-schema-changes).
 
 Choose one owner for each constraint: an inline fresh-baseline declaration or a manual migration that adds it.
@@ -162,6 +162,9 @@ that holds any of them is `DropForeignKey(name, table)`, so a migration made of 
 needs no `Down` of its own.
 
 ```csharp
+using Neemle.OrmLite;
+using Neemle.OrmLite.Nodes;   // ReferentialAction
+
 b.AddForeignKey("fk_books_author", "books", "author_id", "authors", "id");                      // as before
 b.AddForeignKey("fk_books_author", "books", "author_id", "authors", "id",
     ReferentialAction.Cascade);                                                                // ON DELETE CASCADE
@@ -189,13 +192,16 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
   `FOREIGN KEY`); a row with a `NULL` in any of the columns is not checked, on both engines.
 - A `null` list is refused as `ArgumentNullException` for that parameter, an empty list as `ArgumentException` naming the
   key, and two lists of different lengths as `ArgumentException` naming the key and both counts (an empty referenced list
-  beside a non-empty one is this last case). Each is refused when the method is called, before an operation is added, so the
+  beside a non-empty one is this last case); a `null` element of either list is refused as `ArgumentNullException` naming the
+  key and the position. Each is refused when the method is called, before an operation is added, so the
   migration's unit never begins and nothing is recorded.
 - Two shapes that worked for a single overload no longer do, because the member now has three overloads: the method group
   `b.AddForeignKey` has no natural delegate type, so `var add = b.AddForeignKey;` fails to compile (CS8917; assign it to an
   explicitly typed delegate, which still binds to the five-string member), and `typeof(MigrationBuilder).GetMethod("AddForeignKey")`
   with the name alone throws `AmbiguousMatchException` (pass the parameter types). A call, a method group converted to a
-  delegate type and a lookup by name and parameter types are not affected.
+  delegate type and a lookup by name and parameter types are not affected. A call that gives an untyped `null` for both
+  the column and the referenced column and also an action does not compile (CS0121, ambiguous between the single-column
+  and the list member); type one of them, as in `(string?)null`.
 - `ON UPDATE` is written as given and read back from the catalog; the library does not test what an engine does when a
   referenced key changes, which is the engine's own behaviour.
 - On SQLite the constraint is added by [rebuilding the table](#provider-behavior-during-schema-changes) from its catalog
