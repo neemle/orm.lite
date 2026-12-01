@@ -7,6 +7,20 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- `MigrationBuilder.AlterColumn(table, column, change)` changes the type, the default and the nullability of one
+  existing column in one operation (ORML-282). A `ColumnAlteration` states `ChangeType(from, to)`, `SetDefault`
+  (a typed value or a `Defaults` node), `DropDefault`, `SetNotNull` and `DropNotNull`, each facet once. A type change is
+  limited to the conversions both providers perform to one stored value (`Int32` to `Int64`, `Double`, `Decimal` and
+  `Text`; `Int64` to `Decimal` and `Text`; `Uuid` to `Text`; a decimal that keeps every fractional digit) and every other
+  pair is refused by name before any statement of the run, on every provider; no member takes statement text.
+  PostgreSQL writes one `ALTER TABLE`; SQLite rebuilds the table with the stored text of that one column edited, keeps
+  rows, indexes, triggers and views, and plans nothing when no stored text changes. The unit fails by name when the live
+  column is not the stated type, when `NOT NULL` is set over NULLs (nothing changes), and, on SQLite, for a primary key
+  or a generated column. The operation is classified `Unknown` (no derived inverse; `ORMLITE017` counts it) and is
+  documented in [migrations](docs/migrations.md#change-a-column). New capability `AlterColumn` (PostgreSQL Native,
+  SQLite Emulated), a new node `AlterColumn`, and a new member `INodeVisitor.Visit(AlterColumn)`, which a class that
+  implements `INodeVisitor` directly must add. A provider outside this repository that runs the generic statement
+  planner gets the static check only.
 - Per-migration options: `MigrationBuilder.LockTimeout(TimeSpan)` and `StatementTimeout(TimeSpan)` (read back as
   `MigrationBuilder.Options`, a `MigrationOptions`) let a migration say how long its unit may wait for a lock and how
   long any one statement may run (ORML-276). The runner applies them to that migration's unit only; a limit that is
