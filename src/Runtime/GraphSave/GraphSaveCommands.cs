@@ -12,6 +12,7 @@ internal static class GraphSaveCommands
         {
             command = session.Connection.CreateCommand();
             command.CommandText = step.Statement.Text;
+            command.BindClassifier(step.Statement);
             command.Transaction = session.Transaction;
             foreach (var parameter in step.Statement.Parameters)
                 command.AddParam(parameter.Name, parameter.Value ?? DBNull.Value);

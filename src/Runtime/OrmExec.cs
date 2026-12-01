@@ -217,6 +217,6 @@ public static partial class OrmExec
         var cmd = conn.CreateCommand();
         cmd.CommandText = statement.Text;
         foreach (var parameter in statement.Parameters) cmd.AddParam(parameter.Name, parameter.Value);
-        return cmd;
+        return cmd.BindClassifier(statement);
     }
 }

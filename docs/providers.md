@@ -110,6 +110,38 @@ and values its columns allocate, so defining a view twice from one query gives t
   command timeout before its task is returned, then completes or throws `SqliteException` unchanged. That timeout is
   a maintenance request's `Timeout` when it has one, else the driver's default: the busy timeout above, unless the
   connection string sets `Default Timeout` itself.
+### Constraint violations
+
+`ConstraintViolationException` ([entities](entities.md#constraint-violations)) is built from each driver's documented
+error contract, never from message text, so what it can say differs by provider:
+
+| Kind | PostgreSQL (`SqlState`) | SQLite (extended result code) |
+| --- | --- | --- |
+| `Unique` | `23505` | `2067` (unique), `1555` (primary key), `2579` (rowid) |
+| `ForeignKey` | `23503` | `787` |
+| `Check` | `23514` | `275` |
+| `NotNull` | `23502` | `1299` |
+
+| Field | PostgreSQL | SQLite |
+| --- | --- | --- |
+| `ConstraintName` | the constraint's name (a primary key is `<table>_pkey` unless named); `null` for `NotNull`, whose error names the column and the table but no constraint | `null`: SQLite reports no name |
+| `Table` | the table the violated constraint belongs to, without its schema (for a foreign key violated by a delete, the referencing table) | `null` |
+| `Column` | the column, for `NotNull`; `null` for the other kinds, whose violation the server does not tie to one column | `null` |
+
+SQLite names the constraint, table and column only inside the message text of its error, and the library does not
+parse text, so it reports the kind and nothing else. Every other code stays the driver's exception: on PostgreSQL the
+other `23xxx` states (such as `23P01`, an exclusion constraint), on SQLite the plain `19` result and the trigger,
+data type, function and virtual table codes. `PostgresProvider.ConstraintKindOf(sqlState)` and
+`SqliteProvider.ConstraintKindOf(extendedResultCode)` are these two tables as code.
+
+A statement is read by the `ISqlProvider.ClassifyConstraintViolation` of the provider of the context that compiled it:
+nothing is shared between contexts, so what one context's provider reports never depends on which other contexts or
+providers the process has made, or in which order. A provider that implements `ISqlProvider` and does not override the
+member classifies nothing, and a provider that wraps another, such as a decorator that changes one limit, must forward
+the call to the provider it wraps (`ConstraintViolationException? ClassifyConstraintViolation(DbException error) =>
+inner.ClassifyConstraintViolation(error);`): a wrapper that leaves it out hides the wrapped provider's translation, and
+its context then throws the driver's exception.
+
 ### Enums and null comparisons
 
 - An enum column is stored as its member name, so a database ranks two of them alphabetically and not by value. A

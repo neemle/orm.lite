@@ -8,6 +8,7 @@ using Neemle.OrmLite;
 using Microsoft.Data.Sqlite;
 using Xunit;
 using Neemle.OrmLite.Postgres;
+using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests;
 
@@ -45,7 +46,7 @@ public sealed class InsertManyChunkingTests : IDisposable
     private CountingSqliteDataSource Source() => new(_path, _recorder);
 
     private static OrmContext Ctx(DbDataSource source, int capacity = Capacity) =>
-        TestContext.Of(source, new BindLimitProvider(FixtureProvider.Instance, capacity));
+        TestContext.Of(source, new BindLimitProvider(FixtureProvider.Instance, capacity, SqliteProvider.Instance));
 
     private static Query<FixtureWidget> Widgets(OrmContext ctx) => new(ctx, Map);
 
@@ -185,7 +186,7 @@ public sealed class InsertManyChunkingTests : IDisposable
         rows[0] = Widget(duplicated, 0);
         rows[PerChunk] = Widget(duplicated, PerChunk);
 
-        await Assert.ThrowsAnyAsync<SqliteException>(() => Widgets(Ctx(Source())).InsertManyAsync(rows));
+        await Assert.ThrowsAnyAsync<ConstraintViolationException>(() => Widgets(Ctx(Source())).InsertManyAsync(rows));
 
         var recorded = _recorder.Statements;
         Assert.Equal(2, recorded.Count);

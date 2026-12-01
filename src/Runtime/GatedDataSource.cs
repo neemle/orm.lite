@@ -231,6 +231,10 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
     {
         internal StatementKind Kind { get; set; } = StatementKind.Read;
 
+        // The provider that reads a constraint violation of this command's statement; bound to the inner command that
+        // runs it (ORML-292).
+        internal ISqlProvider? Classifier { get; set; }
+
         private readonly GatedDataSource _gate;
         private readonly DbConnection _connection;
         private readonly DbCommand _inner;
@@ -249,6 +253,12 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
                 connection.Dispose();
                 throw;
             }
+        }
+
+        private DbCommand Bound()
+        {
+            ConstraintViolations.BindClassifier(_inner, Classifier);
+            return _inner;
         }
 
         [AllowNull]
@@ -316,7 +326,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
             await _gate.LeaseAsync(_connection, cancellationToken);
             try
             {
-                return await _inner.RunNonQueryAsync(Kind, cancellationToken);
+                return await Bound().RunNonQueryAsync(Kind, cancellationToken);
             }
             finally
             {
@@ -329,7 +339,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
             await _gate.LeaseAsync(_connection, cancellationToken);
             try
             {
-                return await _inner.RunScalarAsync(Kind, cancellationToken);
+                return await Bound().RunScalarAsync(Kind, cancellationToken);
             }
             finally
             {
@@ -343,7 +353,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
             await _gate.LeaseAsync(_connection, cancellationToken);
             try
             {
-                return await _inner.RunReaderAsync(Kind, cancellationToken, behavior | CommandBehavior.CloseConnection);
+                return await Bound().RunReaderAsync(Kind, cancellationToken, behavior | CommandBehavior.CloseConnection);
             }
             catch
             {

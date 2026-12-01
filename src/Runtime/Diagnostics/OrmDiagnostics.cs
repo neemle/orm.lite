@@ -200,23 +200,23 @@ internal sealed class OrmDiagnostics
 internal static class DbCommandDiagnostics
 {
     internal static Task<int> RunNonQueryAsync(this DbCommand command, StatementKind kind, CancellationToken ct = default) =>
-        Lease(command) is { } lease
+        command.Translated(kind, () => Lease(command) is { } lease
             ? lease.Diagnostics.RunAsync(new(command, kind, lease), static (c, t) => c.ExecuteNonQueryAsync(t),
                 static n => n, ct)
-            : command.ExecuteNonQueryAsync(ct);
+            : command.ExecuteNonQueryAsync(ct));
 
     internal static Task<object?> RunScalarAsync(this DbCommand command, StatementKind kind, CancellationToken ct = default) =>
-        Lease(command) is { } lease
+        command.Translated(kind, () => Lease(command) is { } lease
             ? lease.Diagnostics.RunAsync(new(command, kind, lease), static (c, t) => c.ExecuteScalarAsync(t),
                 static _ => null, ct)
-            : command.ExecuteScalarAsync(ct);
+            : command.ExecuteScalarAsync(ct));
 
     internal static Task<DbDataReader> RunReaderAsync(
         this DbCommand command, StatementKind kind, CancellationToken ct = default, CommandBehavior behavior = CommandBehavior.Default) =>
-        Lease(command) is { } lease
+        command.Translated(kind, () => Lease(command) is { } lease
             ? lease.Diagnostics.RunAsync(new(command, kind, lease), (c, t) => c.ExecuteReaderAsync(behavior, t),
                 static _ => null, ct)
-            : command.ExecuteReaderAsync(behavior, ct);
+            : command.ExecuteReaderAsync(behavior, ct));
 
     // A maintenance command: one event of kind Maintenance that names its operation.
     internal static Task<DbDataReader> RunMaintenanceReaderAsync(this DbCommand command, MaintenanceOperation operation,
@@ -228,10 +228,10 @@ internal static class DbCommandDiagnostics
             : command.ExecuteReaderAsync(ct);
 
     internal static Task<int> RunGraphSaveNonQueryAsync(this DbCommand command, CancellationToken ct) =>
-        Lease(command) is { } lease
+        command.Translated(StatementKind.Write, () => Lease(command) is { } lease
             ? lease.Diagnostics.RunGraphSaveAsync(new GraphSaveDiagnosticRun(command, StatementKind.Write, lease),
                 () => command.ExecuteNonQueryAsync(ct), static n => n)
-            : command.ExecuteNonQueryAsync(ct);
+            : command.ExecuteNonQueryAsync(ct));
 
     internal static Task<object?> RunGraphSaveScalarAsync(this DbCommand command, CancellationToken ct) =>
         Lease(command) is { } lease
@@ -244,7 +244,7 @@ internal static class DbCommandDiagnostics
     private static GatedDataSource.Lease? Lease(DbCommand command) =>
         OrmDiagnostics.Possible ? GatedDataSource.LeaseOf(ConnectionOf(command)) : null;
 
-    private static DbConnection? ConnectionOf(DbCommand command)
+    internal static DbConnection? ConnectionOf(DbCommand command)
     {
         var type = command.GetType();
         if (s_connectionless.ContainsKey(type)) return null;

@@ -1,7 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Neemle.OrmLite;
 using Neemle.OrmLite.Generated;
-using Npgsql;
 
 namespace OrmLiteDemo;
 
@@ -37,11 +36,13 @@ internal static class GraphSaveRollbackCase
         throw new InvalidOperationException("Expected task conflict and acknowledged rollback");
     }
 
-    private static bool TaskConflict(GraphSaveException error) => error.InnerException switch
+    // The statement's failure reaches the caller as the provider-neutral ConstraintViolationException (the graph save's
+    // inner exception); PostgreSQL names the table, SQLite names it only in the driver's own message, kept as the inner
+    // exception of the violation.
+    private static bool TaskConflict(GraphSaveException error) => error.InnerException is ConstraintViolationException
     {
-        SqliteException sqlite => sqlite.SqliteErrorCode == 19 && sqlite.Message.Contains("gs_demo_tasks.id"),
-        PostgresException postgres => postgres.SqlState == PostgresErrorCodes.UniqueViolation
-            && postgres.TableName == "gs_demo_tasks",
-        _ => false,
-    };
+        Kind: ConstraintViolationKind.Unique,
+    } violation && (violation.Table == "gs_demo_tasks"
+        || violation.InnerException is SqliteException { SqliteErrorCode: 19 } sqlite
+            && sqlite.Message.Contains("gs_demo_tasks.id"));
 }

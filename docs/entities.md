@@ -230,6 +230,46 @@ same rule: an ORM attribute its override inherits is refused (`ORMLITE053`) like
 `[NotAColumn]` (on the override too) is never the key a link or navigation targets: when no property is a mapped `[Key]`
 or `Id`, the target is the default `id` column of type `Guid`.
 
+## Constraint violations
+
+A statement the library runs that breaks a unique, foreign key, check or not-null constraint throws one exception on
+every provider, `ConstraintViolationException`, instead of the driver's own (`PostgresException`,
+`SqliteException`). It covers every write: the generated and row-form insert, update and delete, `InsertManyAsync`,
+upserts, link writes, orphan deletes, `GraphSave.SaveAsync` and every statement inside a `UnitOfWork`.
+
+```csharp
+try
+{
+    await UserOrm.InsertAsync(db, new User { Id = Guid.NewGuid(), Email = "a@example.org" });
+}
+catch (ConstraintViolationException e) when (e.Kind == ConstraintViolationKind.Unique)
+{
+    // e.ConstraintName, e.Table and e.Column are filled in when the provider's driver reports them (null otherwise);
+    // e.InnerException is the driver's exception, untouched.
+}
+```
+
+- `Kind` is `Unique` (a unique index or constraint, a primary key), `ForeignKey` (a missing parent on a write, or a
+  delete or update of a parent that a row still references), `Check` or `NotNull`.
+- `ConstraintName`, `Table` and `Column` are the names the driver reports and are `null` where it does not; they are
+  never read out of the message text. [Provider limits](providers.md#constraint-violations) says what each provider
+  reports.
+- The exception derives from `DbException` and forwards `SqlState`, so code that catches `DbException` keeps working.
+  Its `Message` names the kind and the identifiers and no row value; the driver's message, which can quote values
+  (`Key (email)=(a@example.org) already exists`), stays in `InnerException`.
+- Any other failure of a statement, such as a missing table, a deadlock, a conflict clause the database refuses
+  (a PostgreSQL exclusion constraint) or a SQLite trigger or data type refusal, is the driver's exception, unchanged.
+- A `GraphSave.SaveAsync` failure keeps its `GraphSaveException` (its `Outcome` says whether anything was committed);
+  the `ConstraintViolationException` is its `InnerException`, where the driver's exception used to be.
+- Reads, DDL, migrations and maintenance are not classified. A constraint that the database checks only at `COMMIT`
+  (a deferred one, which the library never creates) surfaces from the commit as the driver's exception.
+- A statement is read by the provider of the context that compiled it, and by no other: a provider that does not
+  implement `ISqlProvider.ClassifyConstraintViolation` classifies nothing, so its drivers' exceptions stay as they are,
+  whatever other contexts or providers the process holds. A provider that wraps another has to pass the call on
+  ([provider limits](providers.md#constraint-violations)).
+
+The [demo](../demo/README.md) shows the four kinds in chapter 17i.
+
 ## JSON columns as typed properties
 
 A property of any type (a record, a class, a struct, a list, a dictionary, each also nullable) is stored as a JSON

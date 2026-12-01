@@ -44,12 +44,15 @@
 //                        class (Mapping/MappingChapter.cs, models in Mapping/MappingModels.cs).
 //   17j     MigrationTimeoutDemo.cs  limits a migration declares on its builder: one that fits is applied, one that waits
 //                        past its lock timeout for a row another transaction holds fails, is rolled back and is not recorded.
+//   17i     ConstraintViolations.cs  a unique, a foreign key, a check and a not-null constraint refuse a write and each is
+//                        caught as one ConstraintViolationException; it prints the constraint name the provider reports
+//                        for the duplicate key (none on SQLite, which reports the kind only).
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
-//   Then "demo ok". Apart from the provider id in 1, the user id in 7 and the counts and times in 18, the printed
-//   lines are the same on SQLite and on PostgreSQL. Chapters 8 to 16 live in Tracker/Chapters.cs; their schema is
-//   Tracker/Migrations.cs and Tracker/Entities.cs, and the views are Tracker/Views.cs. demo/README.md says which
-//   file shows which chapter.
+//   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i and the counts and
+//   times in 18, the printed lines are the same on SQLite and on PostgreSQL. Chapters 8 to 16 live in
+//   Tracker/Chapters.cs; their schema is Tracker/Migrations.cs and Tracker/Entities.cs, and the views are
+//   Tracker/Views.cs. demo/README.md says which file shows which chapter.
 
 using Neemle.OrmLite;
 using Neemle.OrmLite.Generated;
@@ -122,6 +125,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var mapping = await MappingChapter.RunAsync(db);
     var migrationLimits = await MigrationTimeoutDemo.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
+    var constraints = await ConstraintViolationChapter.RunAsync(db);
     var reported = report.Print(top: 3);
 
     // "demo ok" requires every value read back to be what was written, and every chapter to have passed.
@@ -139,6 +143,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && mapping
         && migrationLimits
         && isolation
+        && constraints
         && reported;
 }
 

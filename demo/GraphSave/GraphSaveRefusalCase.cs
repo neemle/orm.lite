@@ -58,11 +58,9 @@ internal static class GraphSaveRefusalCase
         throw new InvalidOperationException("Expected enabled database FK enforcement");
     }
 
-    private static bool ForeignKeyFailure(Exception? cause) => cause switch
+    private static bool ForeignKeyFailure(Exception? cause) => cause is ConstraintViolationException
     {
-        Microsoft.Data.Sqlite.SqliteException sqlite => sqlite.SqliteExtendedErrorCode == 787,
-        Npgsql.PostgresException postgres => postgres.SqlState == Npgsql.PostgresErrorCodes.ForeignKeyViolation,
-        _ => false,
+        Kind: ConstraintViolationKind.ForeignKey,
     };
 
     private static async Task CanceledAsync(OrmContext db, GraphSaveProject root)

@@ -30,6 +30,7 @@ public sealed class UnitOfWork : IAsyncDisposable
         _transaction = started.Transaction;
         _release = started.Release;
         _provider = provider;
+        ConstraintViolations.BindConnection(connection, provider);
     }
 
     public static Task<UnitOfWork> BeginAsync(OrmContext context, CancellationToken ct = default) =>
