@@ -12,7 +12,10 @@ namespace Neemle.OrmLite.Sqlite;
 /// index key on the column itself is not a reader (the rebuild writes it again over the new values), and the history
 /// triggers the library writes again are not either. What cannot be read is refused too (fail closed), and no message
 /// repeats stored text, which may hold a default value. The reading is token based: a name counts when it stands as a name
-/// and is not directly followed by an opening parenthesis (a function), so a comment or a text literal never counts, and a
+/// and is not directly followed by an opening parenthesis (a function), so a comment never counts. A single-quoted string counts
+/// as a name too, because SQLite takes one wherever a name is expected (t.'a', USING ('a'), FROM 't', UPDATE OF 'a'): a literal
+/// equal to the column or the table is refused even as a plain value (over-refusal), one that equals neither never is. Names are
+/// compared with the ASCII fold of SQLite, so a column and its twin of another non-ASCII case are two names. A
 /// column of another table of the same name in a view or a trigger is refused as well. A view or a trigger over the table that
 /// holds the word NATURAL is refused too, because a NATURAL join reads every column of the same name without spelling it.
 /// What is guaranteed is that every reader this scan knows is refused, and that the scan errs towards refusing; a reader it

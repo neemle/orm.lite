@@ -99,9 +99,13 @@ are listed here. The three packages always carry one version.
   refused by name, before any change of the unit, when stored SQL the rebuild keeps as written reads the column (a `CHECK`
   rule, a generated column, an index predicate or key expression, a view, a trigger or a foreign key; a view or trigger
   over the table that holds the word `NATURAL` too, because `NATURAL JOIN` reads every column of the same name without
-  spelling it; a bare column or alias spelled `natural` counts, a quoted or bracketed one is not a join word), because
+  spelling it; a bare column or alias spelled `natural` counts, a quoted or bracketed one is not a join word; a name
+  written with single quotes, which SQLite accepts in a name position (`t.'a'`, `USING ('a')`, `FROM 't'`, `new.'a'`,
+  `UPDATE OF 'a'`, `FOREIGN KEY ('a')`), counts as a name, so a literal equal to the column is refused too), because
   SQLite would read it again under the new type where PostgreSQL refuses the change; stored SQL the library cannot
-  read is refused too, and a type change that plans nothing (`Int32` to `Int64`) is never refused. A `Script` that
+  read is refused too, and a type change that plans nothing (`Int32` to `Int64`) is never refused. On SQLite the column
+  a call names is the column that is changed or dropped when two columns differ only by the case of a non-ASCII letter (`é`
+  and `É`): names are compared as SQLite compares them, the ASCII letters folded and no other letter. A `Script` that
   holds an `AlterColumn` is refused at validation on every provider. New capability `AlterColumn` (PostgreSQL Native,
   SQLite Emulated), a new node `AlterColumn`, and a new member `INodeVisitor.Visit(AlterColumn)`, which a class that
   implements `INodeVisitor` directly must add. A provider outside this repository that runs the generic statement

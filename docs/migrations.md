@@ -669,11 +669,16 @@ before any change of the unit, when any of these reads the column: a `CHECK` rul
 the table; a generated column of another column; an index whose `WHERE` predicate or key expression reads it (a plain key on
 the column itself is rebuilt with the table and reads nothing); a view or a trigger that names it, or that selects every
 column of the table; a foreign key of the column, or of any table, that joins it. A name counts as read when it stands as a
-name in the stored text (bare, double-quoted, bracketed, back-quoted, in any case, or qualified), and is not the name of a
-function called with parentheses; comments and text literals never count; a column of another table with the same name in a
-view or a trigger is refused as well, because the library reads tokens and does not resolve names (it errs towards
-refusing). A view or trigger that holds the word `NATURAL` is refused too, because `NATURAL JOIN` reads every column of the
-same name without spelling it; that includes a view or trigger over the table that holds a bare column or alias spelled
+name in the stored text (bare, double-quoted, bracketed, back-quoted, single-quoted, in any case, or qualified), and is not
+the name of a function called with parentheses; comments never count. SQLite takes a single-quoted string wherever a name is
+expected (`t.'a'`, `USING ('a')`, `FROM 't'`, `new.'a'`, `UPDATE OF 'a'`, an index `WHERE t.'a' > 1`, a table-level
+`FOREIGN KEY ('a')`, `REFERENCES t('a')`), so the scan counts a text literal as a possible name: a literal that equals the
+column or the table is refused even where it is only a value (`WHERE x = 'a'` over a column `a`), a documented
+over-refusal, and a literal that equals neither never refuses. Names are compared as SQLite compares them (ASCII letters
+folded, no other letter), so a column `é` and a column `É` are two columns, and a reader of one is not a reader of the other.
+A column of another table with the same name in a view or a trigger is refused as well, because the library reads tokens
+and does not resolve names (it errs towards refusing). A view or trigger that holds the word `NATURAL` is refused too,
+because `NATURAL JOIN` reads every column of the same name without spelling it; that includes a view or trigger over the table that holds a bare column or alias spelled
 `natural` (spelled quoted or bracketed, it is not a join word), and a trigger of the table itself that holds the word.
 What is guaranteed is that every reader named above is refused and that the scan errs towards refusing; a reader the
 stored text does not show (a virtual table that reads the column through its option text) is outside it. Stored SQL the
