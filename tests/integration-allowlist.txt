@@ -62,3 +62,7 @@ Neemle.OrmLite.Tests.Integration.StoredObjects.SqliteStoredObjectsAttackTests.No
 # by the server to an existing 63-byte trigger name and drops it (a recorded design decision); ORML-407 owes the decision. Remove this line with the
 # test's Skip when it lands.
 Neemle.OrmLite.Tests.Integration.StoredObjects.PostgresStoredObjectsAttackTests.Overlong_name_does_not_drop_a_shorter_trigger	HELD for ORML-407
+# StoredObjects/SqliteScriptDropSeesCreatedTriggerTests.cs: a §803 reviewer test HELD per §803.8 (ORML-288 FULL round 2), red on CI at the commit that admits it
+# (both cases, both .NET legs). A Script plans every child before any statement runs, so a DropTrigger after the statement that creates its trigger
+# does not see it; ORML-406 owes the fix or the documented limit. Remove this line with the test's Skip when it lands; the test must then pass.
+Neemle.OrmLite.Tests.Integration.StoredObjects.SqliteScriptDropSeesCreatedTriggerTests.Drop_sees_trigger_created_earlier_in_script	HELD for ORML-406

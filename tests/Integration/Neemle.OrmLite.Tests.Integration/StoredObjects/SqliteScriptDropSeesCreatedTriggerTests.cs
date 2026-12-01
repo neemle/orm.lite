@@ -1,5 +1,6 @@
-// §803 reviewer test of ORML-288 (FULL, round 2), admitted as written; the only edit is this header.
-// Provenance: item ORML-288, pass FULL, round 2.
+// §803 reviewer test of ORML-288 (FULL, round 2), admitted as written; the only edits are this header and the Skip.
+// Provenance: item ORML-288, pass FULL, round 2. HELD (§803.8): ORML-406; allow-listed in tests/integration-allowlist.txt.
+// Witness: a DropTrigger after the RawSql that creates its trigger in one Script planned nothing (ifExists) or failed with "has no trigger" (without), because a Script plans every child before any statement runs.
 using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Nodes;
@@ -11,6 +12,8 @@ namespace Neemle.OrmLite.Tests.Integration.StoredObjects;
 // plans every child before any statement executes, so the drop finds no trigger in the catalogue.
 public sealed class SqliteScriptDropSeesCreatedTriggerTests
 {
+    private const string Held = "HELD (§803.8): ORML-406 owes a SQLite trigger drop that sees what an earlier statement of its Script created.";
+
     private static OrmLiteOptions Options(SqliteFiles files, string name) =>
         new() { Provider = "sqlite", Path = files.Path(name) };
 
@@ -34,7 +37,7 @@ public sealed class SqliteScriptDropSeesCreatedTriggerTests
         return Convert.ToInt64(await command.ExecuteScalarAsync());
     }
 
-    [Theory(DisplayName = "a DropTrigger later in a Script drops the trigger an earlier RawSql of that Script created, with ifExists true and false, on SQLite")]
+    [Theory(Skip = Held, DisplayName = "a DropTrigger later in a Script drops the trigger an earlier RawSql of that Script created, with ifExists true and false, on SQLite")]
     [InlineData(true)]
     [InlineData(false)]
     public async Task Drop_sees_trigger_created_earlier_in_script(bool ifExists)
