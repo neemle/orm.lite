@@ -205,3 +205,4 @@ Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsRenderTests	PostgreSQL text
 Neemle.OrmLite.Tests.Unit.StoredObjects.SqliteDropTriggerPlanTests	SQLite plans DropTrigger on the stated table against the catalogue, ignoring case (ORML-288)
 Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedObjectsTests	the objects row history installs are refused by name before any statement on both providers, with a drift guard against the install code (ORML-288)
 Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsGeneratorTests	ORMLITE016 for DropFunction and ORMLITE017 reading both drops as having no inverse (ORML-288)
+Neemle.OrmLite.Tests.Unit.StoredObjects.PlannerlessProviderRefusalTests	a provider that does not forward Planner still refuses a row history drop (section 803 FULL round 2 reviewer test, admitted; ORML-288, R2-1)
