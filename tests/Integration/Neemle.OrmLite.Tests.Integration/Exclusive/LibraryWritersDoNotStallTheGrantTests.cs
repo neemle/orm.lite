@@ -16,6 +16,9 @@ public sealed class LibraryWritersDoNotStallTheGrantTests
     public async Task Queued_writers_finish_before_the_grant(OwnedWrite kind)
     {
         await using var db = await ExclusiveDatabase.OpenAsync("sqlite");
+        // Once beforehand, so that the first use of the write path (its compiled pieces) is not what decides whether the write
+        // is already queued for the writer gate, ahead of the second unit of work, when the open unit of work ends.
+        await OwnedWrites.RunAsync(kind, db.Context).Within();
         var first = await UnitOfWork.BeginAsync(db.Context).Within();
         var write = OwnedWrites.RunAsync(kind, db.Context);
         await Waits.StaysPending(write);

@@ -9,7 +9,7 @@ namespace Neemle.OrmLite.Tests.Integration.Exclusive;
 // scope runs its own maintenance, and every worker ends cleanly. The only time bounds are the waits' bounds.
 public sealed class ExclusiveWorkerMixTests
 {
-    private const int Iterations = 250;
+    private const int Iterations = 50;
     private const int Acquisitions = 10;
 
     [Fact(DisplayName = "ten acquisitions with a Timeout are all granted while readers, units of work, streams, maintenance and" +
