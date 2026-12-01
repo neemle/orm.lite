@@ -9,7 +9,7 @@ internal sealed partial class SqliteMigrationUnit
 {
     private async Task<IReadOnlyList<Statement>> AlterColumnAsync(SqliteCatalog catalog, AlterColumn node, CancellationToken ct)
     {
-        var where = $"column '{node.Column}' of table '{node.Table}'";
+        var where = string.Format(System.Globalization.CultureInfo.InvariantCulture, SqliteColumnDataLiterals.Where, node.Column, node.Table);
         var columns = await catalog.TableColumnsAsync(node.Table, ct);
         if (columns.Count == 0)
             throw new InvalidOperationException($"table '{node.Table}' does not exist, so {where} cannot be changed; nothing was changed.");

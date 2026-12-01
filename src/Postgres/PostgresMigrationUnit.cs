@@ -37,5 +37,5 @@ internal sealed class PostgresMigrationUnit(ISqlProvider provider, DbConnection 
     }
 
     // The catalogue spells a type without a space after the comma of a precision and a scale.
-    private string Spelling(TypeRef type) => provider.CreateSerializer().Fragment(type).Replace(", ", ",", StringComparison.Ordinal);
+    private string Spelling(TypeRef type) => provider.CreateSerializer().Fragment(type).Replace(PostgresAlterColumnDataLiterals.SpacedSeparator, PostgresAlterColumnDataLiterals.CatalogueSeparator, StringComparison.Ordinal);
 }
