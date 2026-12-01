@@ -315,6 +315,27 @@ internal sealed class AlterColumnScenario(
         Assert.Equal("text", await TypeAsync("rp", "c"));
     }
 
+    // ORML-421 / ORML-282 QA probe: a view that joins with NATURAL reads the changed column without spelling it.
+    public async Task NaturalReadersAsync()
+    {
+        await RunAsync(b => b
+            .CreateTable("nt", t => t.Column("id", ColumnType.Int64, false, true).Column("c", ColumnType.Int32))
+            .CreateTable("nu", t => t.Column("c", ColumnType.Int32).Column("w", ColumnType.Text))
+            .InsertData("nt", ["id", "c"], [1L, 10])
+            .InsertData("nu", ["c", "w"], [10, "x"]));
+        await ExecAsync("CREATE VIEW nv AS SELECT nt.id FROM nt NATURAL JOIN nu");
+        Assert.Equal(1L, Long(await ScalarAsync("SELECT count(*) FROM nv")));
+
+        var refusal = await RefusedAsync(b => b.AlterColumn("nt", "c", c => c.ChangeType(ColumnType.Int32, ColumnType.Text)));
+
+        Assert.Contains("the view 'nv'", refusal.Message, StringComparison.Ordinal);
+        Assert.Equal("integer", await TypeAsync("nt", "c"));
+        Assert.Equal(1L, Long(await ScalarAsync("SELECT count(*) FROM nv")));
+
+        await AlterAsync("nt", "c", c => c.ChangeType(ColumnType.Int32, ColumnType.Int64));
+        Assert.Equal(1L, Long(await ScalarAsync("SELECT count(*) FROM nv")));
+    }
+
     // AC5: no derived inverse; a declared Down reverts, a migration without one is refused by the existing derivation.
     public async Task DownAsync()
     {

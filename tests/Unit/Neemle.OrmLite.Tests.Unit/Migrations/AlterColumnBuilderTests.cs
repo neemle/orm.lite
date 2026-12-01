@@ -87,6 +87,20 @@ public sealed class AlterColumnBuilderTests
         Assert.Throws<InvalidOperationException>(() => DdlCompiler.Validate(hand, PostgresProvider.Instance));
     }
 
+    [Fact(DisplayName = "the builder refuses a bare numeric literal as a default, while validation accepts the same node built by hand, as what a typed number writes")]
+    public void Bare_number_is_refused_by_the_builder_only()
+    {
+        var node = new BareLit("1");
+        var builder = Builder();
+
+        Assert.Throws<ArgumentException>(() => builder.AlterColumn("t", "c", c => c.SetDefault(node)));
+
+        Assert.Empty(builder.Nodes);
+        var hand = new AlterColumn("t", "c", Default: node);
+        DdlCompiler.Validate(hand, PostgresProvider.Instance);
+        DdlCompiler.Validate(hand, SqliteProvider.Instance);
+    }
+
     [Fact(DisplayName = "no public member of the new surface takes statement text: the only string parameters are the table and the column")]
     public void No_member_takes_text()
     {
