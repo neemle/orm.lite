@@ -364,7 +364,7 @@ is checked against the identifier limit (kind `sequence`).
 SQLite has no sequence object (capability `Sequence=None`, no emulation: a counter table is not a sequence): a version
 that holds `CreateSequence` or `DropSequence` is refused with `CapabilityNotSupportedException` from the validate pass,
 before any statement of any pending version runs, and `ORMLITE016` reports the call at build time when
-`OrmLiteProviders` names SQLite. The runnable case is chapter 17m of the demo
+`OrmLiteProviders` names SQLite. The runnable case is chapter 17l of the demo
 ([RenameAndSequencesDemo.cs](../demo/RenameAndSequencesDemo.cs)).
 
 ## Provider behavior during schema changes

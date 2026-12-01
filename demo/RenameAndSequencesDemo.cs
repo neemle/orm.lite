@@ -3,7 +3,7 @@ using Neemle.OrmLite.Nodes;
 
 namespace OrmLiteDemo;
 
-// Chapter 17m: a migration renames a table, and another creates a sequence. The rename keeps the rows (read back under the
+// Chapter 17l: a migration renames a table, and another creates a sequence. The rename keeps the rows (read back under the
 // new name) and its revert, the derived Down, renames the table back. A sequence is a PostgreSQL object: there it is created
 // with a start and a step and read back with the server's own nextval, through this demo's connection (the library has no
 // reader for it), and the revert drops it. SQLite has no sequence and refuses the migration by name, before anything runs.
@@ -37,7 +37,7 @@ internal static class RenameAndSequencesDemo
         var sequenceOutcome = await SequenceAsync(db, token, sequence);
         var ok = renameOk && sequenceOutcome is not null;
         Console.WriteLine(
-            $"17m. rename and sequences: the rows read back under the new name {underNewName == 2}, renamed back {backUnderOldName == 2}; "
+            $"17l. rename and sequences: the rows read back under the new name {underNewName == 2}, renamed back {backUnderOldName == 2}; "
             + $"sequence {sequenceOutcome ?? "FAILED"}: {(ok ? "ok" : "FAILED")}");
         return ok;
     }
