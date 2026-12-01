@@ -44,7 +44,7 @@ internal static class SqliteSqlText
         while (i < sql.Length)
         {
             var c = sql[i];
-            if (char.IsWhiteSpace(c))
+            if (c is ' ' or '\t' or '\n' or '\f' or '\r')
             {
                 i++;
             }
@@ -69,10 +69,10 @@ internal static class SqliteSqlText
             {
                 tokens.Add(Quoted(sql, ref i, '\'', '\'', SqlTokenKind.Literal));
             }
-            else if (char.IsLetterOrDigit(c) || c is '_' or '$')
+            else if (IsNameCharacter(c))
             {
                 var start = i;
-                while (i < sql.Length && (char.IsLetterOrDigit(sql[i]) || sql[i] is '_' or '$')) i++;
+                while (i < sql.Length && IsNameCharacter(sql[i])) i++;
                 tokens.Add(new SqlToken(SqlTokenKind.Word, start, i, sql[start..i]));
             }
             else
@@ -83,6 +83,10 @@ internal static class SqliteSqlText
         }
         return tokens;
     }
+
+    // ORML-390: as SQLite's own tokenizer reads it, white space is the five ASCII white space characters and a name is made of
+    // ASCII letters and digits, the underscore, the dollar sign and every character above ASCII, whatever Unicode calls it.
+    private static bool IsNameCharacter(char c) => char.IsAsciiLetterOrDigit(c) || c is '_' or '$' || c >= '\u0080';
 
     private static SqlToken Quoted(string sql, ref int i, char open, char close, SqlTokenKind kind)
     {

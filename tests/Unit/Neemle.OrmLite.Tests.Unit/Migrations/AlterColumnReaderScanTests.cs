@@ -223,4 +223,24 @@ public sealed class AlterColumnReaderScanTests
         Assert.DoesNotContain("secret", refusal.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("7731", refusal.Message, StringComparison.Ordinal);
     }
+
+    [Theory(DisplayName = "a column whose name holds a character Unicode does not call a letter is found by every reader, as SQLite reads the name")]
+    [InlineData(", CHECK (c\u20ac > 5)")]
+    [InlineData(", \"b\" integer AS (c\u20ac + 1)")]
+    [InlineData(", CHECK (\"c\u20ac\" > 5)")]
+    public async Task Non_letter_names_are_found(string reader)
+    {
+        var table = "CREATE TABLE \"t\" (\"id\" integer NOT NULL PRIMARY KEY, \"c\u20ac\" integer, \"z\" text" + reader + ")";
+        var catalog = Catalog(table, [("id", "integer", true, 1, 0), ("c\u20ac", "integer", false, 0, 0), ("z", "text", false, 0, 0)]);
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => Plan(catalog, new AlterColumn("t", "c\u20ac", new TypeRef(ColumnType.Int32), new TypeRef(ColumnType.Text))));
+    }
+
+    [Fact(DisplayName = "a no-break space is part of a name for SQLite, so it does not end the name of the column that a rule reads")]
+    public async Task Non_ascii_space_is_part_of_a_name()
+    {
+        var catalog = Catalog(Table(", CHECK (c\u00A0> 5)"));
+
+        Assert.NotEmpty(await Plan(catalog, ToText()));
+    }
 }

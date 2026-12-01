@@ -250,3 +250,4 @@ Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnReaderScanTests	the one scan of 
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnOwnForeignKeyAttackTests	section 803 FULL round 1 finding F2 (ORML-417): a SQLite type change under the column's own foreign key is refused (ORML-282)
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnInboundForeignKeyAttackTests	section 803 FULL round 1 finding F3 (ORML-417): a SQLite type change under another table's foreign key to the column is refused (ORML-282)
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnViewAttackTests	section 803 FULL round 1 finding F4 (ORML-417): a SQLite type change under a view that reads the column is refused (ORML-282)
+Neemle.OrmLite.Tests.Unit.Migrations.SqliteColumnTextWhitespaceAttackTests	section 803 FULL round 2 finding R2F4 (ORML-390): the tokenizer reads white space and names as SQLite does (ORML-282)
