@@ -39,3 +39,4 @@ public abstract class ExclusiveContentionCases(string provider)
 
 public sealed class SqliteExclusiveContentionTests() : ExclusiveContentionCases("sqlite");
 
+public sealed class PostgresExclusiveContentionTests() : ExclusiveContentionCases("postgres");
