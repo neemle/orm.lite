@@ -107,3 +107,7 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.PartialIndexBindingBuildTests	two
 # tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ",
 # together with the removal of the Skip when ORML-353 lands.
 # Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests	section 803 FULL round 1 reviewer tests, admitted: SQLite reconcile replaces an index whose filter literal differs only in whitespace or IF NOT EXISTS, and a flag filter is not read as a column (ORML-279, ORML-353)
+Neemle.OrmLite.Tests.Integration.Migrations.RenameTableTests	a rename keeps rows, index, foreign key and view on SQLite and PostgreSQL, its Down renames back and an engine error rolls the unit back (ORML-287)
+Neemle.OrmLite.Tests.Integration.Migrations.RenameTableHistoryTests	a rename of a table with row history is refused on SQLite and PostgreSQL and the Raw rename shows why (ORML-287)
+Neemle.OrmLite.Tests.Integration.Migrations.SequenceTests	CreateSequence and DropSequence create, step, guard and drop a sequence on a real PostgreSQL (ORML-287)
+Neemle.OrmLite.Tests.Integration.Migrations.SequenceRefusedOnSqliteTests	a sequence is refused by name on a real SQLite file and nothing of the version applies (ORML-287)
