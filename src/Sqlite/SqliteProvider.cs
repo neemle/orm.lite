@@ -19,7 +19,9 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
 
     // Only the library's own providers return a dialect, and that is what lets a statement they compile run through
     // OrmContext and UnitOfWork (ORML-378).
-    LibraryDialect? ISqlProvider.Dialect => LibraryDialect.Sqlite;
+    private static readonly LibraryDialect Dialect = LibraryDialect.For("sqlite");
+
+    LibraryDialect? ISqlProvider.Dialect => Dialect;
 
     public CapabilitySet Capabilities { get; } = CapabilitySet.Everything()
         .With(Capability.ArrayParameter, Support.Emulated)
