@@ -140,6 +140,29 @@ public abstract class JsonShapeTests<TEngine>(TEngine engine) : EngineTests<TEng
         Assert.IsAssignableFrom<System.Text.Json.JsonException>(thrown);
     }
 
+    // Section 803 reviewer tests (ORML-309 FULL round 2, T10 Security and T12 Speed). Proposed by the cross-agent reviewer;
+    // placed with mechanical path fixes only.
+    [SkippableFact(DisplayName = "S5 a deep stored document is a JsonException from the read, not a crash (ORML-309 round 2)")]
+    public async Task A_deep_stored_document_is_a_json_exception()
+    {
+        var shape = Full("deep");
+        await JsonShapeOrm.InsertAsync(Db, shape);
+        var deep = new string('[', 200) + new string(']', 200);
+        await Engine.TextAsync("UPDATE it_json_shapes SET value = '" + deep + "' WHERE name = 'deep'");
+
+        await Assert.ThrowsAnyAsync<System.Text.Json.JsonException>(() => JsonShapeOrm.GetAsync(Db, shape.Id));
+    }
+
+    [SkippableFact(DisplayName = "P1 a 4 MB document round-trips through the codec and the engine (ORML-309 round 2)")]
+    public async Task A_large_document_round_trips()
+    {
+        var shape = Full("large");
+        shape.Value = JsonLiteValue.Parse("{\"blob\":\"" + new string('\u00e9', 2_000_000) + "\"}");
+        await JsonShapeOrm.InsertAsync(Db, shape);
+
+        Assert.Equal(shape.Value, (await JsonShapeOrm.GetAsync(Db, shape.Id))!.Value);
+    }
+
     private sealed class PreferencesComparer : IEqualityComparer<Preferences?>
     {
         internal static readonly PreferencesComparer Instance = new();
