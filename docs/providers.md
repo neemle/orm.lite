@@ -53,6 +53,7 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `TransactionIsolation` | `UnitOfWork.BeginAsync(context, level)`; the levels each engine runs as themselves | Native (ReadCommitted, RepeatableRead, Serializable) | Native (Serializable) |
 | `MigrationTimeouts` | `MigrationBuilder.LockTimeout` and `StatementTimeout` ([migrations](migrations.md#limit-how-long-a-migration-waits-or-runs)): the limits of one migration's unit | Native (`lock_timeout` and `statement_timeout` for the unit's transaction, plus the command timeout) | Emulated (the connection's wait for the write lock, and the command timeout, which bounds waits and never interrupts a running statement) |
 | `MaterializedView` | `[View(name, Materialized = true)]`: `CREATE MATERIALIZED VIEW` in a migration and `RefreshMaterializedViewAsync` | Native | None, refused by name |
+| `ExclusiveMaintenance` | `Maintenance.AcquireExclusiveAsync` ([maintenance](maintenance.md#exclusive-access)): exclusive access to the database for administrative work | Native (the in-process gate, and an advisory lock on a reserved key against another process's acquisition) | Native (the in-process gate only) |
 
 ### Migration timeouts
 
@@ -67,6 +68,23 @@ level is `Emulated` for two reasons stated plainly: it has no per-transaction lo
 connection's own for the unit's length (whole seconds, rounded up), and the driver's command timeout, which is also the
 statement timeout, bounds a statement's wait for a busy database or a locked table and does not interrupt a statement that
 is running.
+
+### Exclusive maintenance
+
+`ExclusiveMaintenance` is the capability behind `OrmMaintenance.AcquireExclusiveAsync`. A provider that states it `None`,
+or does not implement `IMaintenanceProvider`, is refused by name before any connection opens. A provider that states a level
+takes part through three default members, so a provider written before them keeps compiling and gets an in-process scope:
+
+- `ISqlProvider.DatabaseKeyOf(DbDataSource)` names the database a lane's data source reaches, or returns null (the
+  default). Every `GatedDataSource` of one key shares one gate, so the scope holds back all of them; a null key makes the
+  gate private to that data source. The key is only a dictionary key in this process and is never printed. SQLite names
+  the canonical file; PostgreSQL names `host:port/database`.
+- `IMaintenanceProvider.RenderExclusiveEnter()` is the command that takes the engine's cross-process lock on the scope's
+  own connection, waiting while another session holds it (PostgreSQL: `pg_advisory_lock` on a reserved key), or null
+  (the default, and SQLite).
+- `IMaintenanceProvider.RenderExclusiveExit()` releases it. A provider that renders an enter command renders the exit.
+
+A provider that wraps another must forward all three, or the wrapped provider's scope degrades to in-process only.
 
 ### Grouped query behavior
 

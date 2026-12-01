@@ -21,7 +21,9 @@ those over a threshold, or a sample.
 
 A statement run by [`OrmContext.Maintenance`](maintenance.md) arrives with `Kind = StatementKind.Maintenance` and
 `Operation` set to the `MaintenanceOperation` it ran for (for example `MaintenanceOperation.Checkpoint`); `Operation`
-is null on every other statement. The OpenTelemetry activity carries the operation's name in the `orm.operation` tag.
+is null on every other statement. The operations are `Checkpoint`, `Vacuum`, `Analyze`, `Reindex`, `IntegrityCheck`
+and `Exclusive`: the enter and exit commands of an [exclusive scope](maintenance.md#exclusive-access) on PostgreSQL, one
+event each (SQLite sends none). The OpenTelemetry activity carries the operation's name in the `orm.operation` tag.
 
 ## Parameter values and redaction
 

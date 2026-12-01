@@ -29,7 +29,7 @@ internal sealed class GateLog
 
 // The provider of the exclusive-scope tests: the maintenance port, with the database key and the cross-process enter
 // and exit commands chosen by the test, and the write-gate and actor-stamp calls counted.
-internal sealed class GateProvider(GateLog log) : ISqlProvider, IMaintenanceProvider
+internal sealed class GateProvider(GateLog log) : ISqlProvider, IMaintenanceProvider, ISchemaDiffProvider
 {
     private int _writeGates;
 
@@ -61,6 +61,21 @@ internal sealed class GateProvider(GateLog log) : ISqlProvider, IMaintenanceProv
 
     public ValueTask<MaintenanceStatus> ReadCheckpointAsync(DbDataReader reader, CancellationToken ct) =>
         ValueTask.FromResult(MaintenanceStatus.Completed);
+
+    // The schema diff port: an observation of a database without the target's one table, taken on the connection the metadata open leased.
+    public Task<SchemaDiffObservation> InspectAsync(DbConnection connection, SchemaDiffInspection request,
+        CancellationToken ct)
+    {
+        log.Add("inspect");
+        var none = SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Known([]);
+        SchemaObservedTable[] tables = [new("items", SchemaFact<bool>.Known(false), [], new(none, none, none, none))];
+        return Task.FromResult(SchemaDiffObservation.FromFacts(new("unit-database", Id + ":schema-diff-v1", true), tables,
+            new(SchemaFact<bool>.Known(true), SchemaFact<IReadOnlyList<string>>.Known([])),
+            new(request.Target, Id + ":schema-diff-v1")));
+    }
+
+    public Task<ISchemaDiffApplySession> BeginDiffApplyAsync(DbConnection connection, SchemaDiffInspection request,
+        CancellationToken ct) => throw new NotSupportedException("the gate double applies no diff.");
 
     public ValueTask<IAsyncDisposable?> EnterWriteAsync(DbDataSource source, CancellationToken ct = default)
     {
