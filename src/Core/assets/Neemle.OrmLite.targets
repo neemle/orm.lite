@@ -81,7 +81,7 @@
        property is written to and cuts a ';' list at its first entry, and a line break would cut it too. -->
   <Target Name="OrmLiteRegisterJsonLiteRoot" BeforeTargets="GenerateMSBuildEditorConfigFileCore" Condition="'$(Language)' == 'C#'">
     <PropertyGroup>
-      <_OrmLiteJsonLiteRootList>$([MSBuild]::Unescape($([System.Text.RegularExpressions.Regex]::Replace('$(JsonLiteRootAttributes)', '[\s;,]+', ';'))))</_OrmLiteJsonLiteRootList>
+      <_OrmLiteJsonLiteRootList>$([System.Text.RegularExpressions.Regex]::Replace('$(JsonLiteRootAttributes)', '[\s;,]+', ';'))</_OrmLiteJsonLiteRootList>
     </PropertyGroup>
     <ItemGroup>
       <_OrmLiteJsonLiteRoot Include="$(_OrmLiteJsonLiteRootList);Neemle.OrmLite.JsonColumnAttribute" />

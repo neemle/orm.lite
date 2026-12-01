@@ -124,3 +124,5 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.PartialIndexBindingBuildTests	two
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.RootListSeparatorBuildTests	a consumer's JsonLiteRootAttributes separated by spaces, tabs, line breaks, ';' or ',' keeps the ORM's root exactly once and every root gets a codec in a real consumer build of the packed library (ORML-309, ORML-405)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.DependencyFlowBuildTests	§803 reviewer test: a consumer's output holds no copy of Neemle.CSharpComposer (ORML-309 FULL round 1)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.NestedShapeBuildTests	§803 reviewer test: a nested generic [JsonColumn] of a user type builds and JsonLite writes its codec (ORML-309 FULL round 2)
+Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteQaEnumTests	QA probe (not for merge): an enum [JsonColumn] round-trips
+Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresQaEnumTests	QA probe (not for merge): an enum [JsonColumn] round-trips
