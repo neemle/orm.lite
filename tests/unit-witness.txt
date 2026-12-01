@@ -154,9 +154,4 @@ Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnDiagnosticsTests	ORMLITE016 refu
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnManifestTests	AlterColumn is Native on PostgreSQL and Emulated on SQLite in code and manifests, last in the enum, documented, and the schema sync stays away (ORML-282)
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnTypeChangeCheckTests	section 803 LIGHT finding L3 (ORML-394): a SQLite type change refuses a column that carries a rule of its own (ORML-282)
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnTypeChangeCheckRefusalTests	the refusal names the column and does not echo stored text; named and mixed rules; other changes keep the rule (ORML-394)
-Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L1_nonletter_name_is_copied	HELD for ORML-390
-Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L5_bare_default_must_be_plain_finite	HELD for ORML-391
-Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L6_text_default_defects	HELD for ORML-391
-Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L7_refusal_does_not_echo_default	HELD for ORML-392
-Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L8_quoted_collation_matches	HELD for ORML-392
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests	section 803 LIGHT round 0 reviewer tests (ORML-282): a script of column changes is planned member by member, admitted; L1, L5, L6, L7 and L8 HELD in tests/unit-allowlist.txt (ORML-390, ORML-391, ORML-392)
