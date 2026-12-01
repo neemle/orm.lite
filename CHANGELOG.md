@@ -41,6 +41,22 @@ are listed here. The three packages always carry one version.
   (ORML-378); the `Parameters` of a compiled `Statement` are a read-only copy. `StatementExecutor` also refuses a write on a replica and
   takes the writer gate for a write through its read terminals. docs/queries.md, "Run a typed statement"; demo chapter
   17m.
+- Table and column comments as a typed migration op: `MigrationBuilder.SetTableComment(table, text)` and
+  `SetColumnComment(table, column, text)`, each with an overload that takes a `PriorComment` (`PriorComment.Absent`, or
+  `PriorComment.Was(text)`), set or replace the comment the database keeps; a `null` text removes it (ORML-283). The text
+  is a value, never statement text. An empty text and a text holding a zero character are refused by name, at the call and
+  for a node added with `Add(Node)`, and a table or column name longer than the provider keeps is refused. New node
+  `SetComment` and capability `ObjectComment` (PostgreSQL Native, SQLite None: a comment op is refused with
+  `CapabilityNotSupportedException` before any statement of the run, so a migration that must run on both guards the call
+  with `Capabilities.Of(Capability.ObjectComment)`; a project that lists SQLite in `OrmLiteProviders` fails to build at the
+  call with ORMLITE016). Without a prior the op is classified `Unknown` and has no derived `Down`; with one it is
+  reversible and its inverse restores the prior state. `ISchemaCatalog` gains `TableCommentAsync` and `ColumnCommentAsync`
+  as default members that refuse with a `NotSupportedException` (a catalog written before comments must forward them
+  instead of answering `null`); the PostgreSQL catalog reads the stored text and the SQLite catalog answers `null`. A
+  visitor that implements `INodeVisitor` directly adds one method, `Visit(SetComment)`; `StandardSerializer` refuses the
+  node unlowered, and PostgreSQL lowers it to its `COMMENT ON` statement. Commenting the `deleted_at` column of a
+  `[SoftDelete]` table replaces the library's marker, so the soft-delete migration's `Down` then leaves the column in
+  place; the docs say so.
 - Per-migration options: `MigrationBuilder.LockTimeout(TimeSpan)` and `StatementTimeout(TimeSpan)` (read back as
   `MigrationBuilder.Options`, a `MigrationOptions`) let a migration say how long its unit may wait for a lock and how
   long any one statement may run (ORML-276). The runner applies them to that migration's unit only; a limit that is

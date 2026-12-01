@@ -55,10 +55,14 @@
 //   17m     TypedStatements.cs  a typed statement run on a context and inside a unit of work: an update, a delete by
 //                        predicate that a disposed unit takes back and a compiled purge that a commit keeps, and the
 //                        refusal of a RawSql node. No SQL is written; the printed counts are the same on both providers.
+//   17n     ObjectComments.cs  a table and a column carry a comment: PostgreSQL sets, replaces and removes it and the schema
+//                        catalog reads each state back; SQLite stores none, so the call is refused by name before any statement and
+//                        the catalog reads null.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i, the sequence outcome
-//   in 17l and the counts and times in 18, the printed lines are the same on SQLite and on PostgreSQL. Chapters 8 to 16 live in
+//   in 17l, the outcome words of 17n (stored on PostgreSQL, refused on SQLite) and the counts and times in 18, the printed
+//   lines are the same on SQLite and on PostgreSQL. Chapters 8 to 16 live in
 //   Tracker/Chapters.cs; their schema is Tracker/Migrations.cs and Tracker/Entities.cs, and the views are
 //   Tracker/Views.cs. demo/README.md says which file shows which chapter.
 
@@ -137,6 +141,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
     var typedStatements = await TypedStatementChapter.RunAsync(db);
+    var comments = await ObjectComments.RunAsync(db);
     var reported = report.Print(top: 3);
 
     // "demo ok" requires every value read back to be what was written, and every chapter to have passed.
@@ -158,6 +163,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && isolation
         && constraints
         && typedStatements
+        && comments
         && reported;
 }
 
