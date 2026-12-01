@@ -28,4 +28,5 @@ IntegrityCheck=None
 TransactionIsolation=Native
 MigrationTimeouts=Native
 MaterializedView=Native
+AlterColumn=Native
 MaxIdentifierBytes=63

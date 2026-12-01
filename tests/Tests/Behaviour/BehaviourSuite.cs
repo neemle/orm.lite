@@ -1028,6 +1028,29 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
                 () => UnitOfWork.BeginAsync(ctx, System.Data.IsolationLevel.Serializable)));
     }
 
+    // Standing owner approval (section 701.1, 2026-11-28): a new Capability adds its Capability_<Name> here (ORML-282).
+    // Supported: a column's type and rule change is applied to a populated table and read back. Unsupported: refused by name.
+    [SkippableFact(DisplayName = "AlterColumn: a column's type and not-null rule change on a populated table, rows kept, or the change is refused by name")]
+    public async Task Capability_AlterColumn()
+    {
+        var change = new AlterColumn("behave_alter", "v", new TypeRef(ColumnType.Int32), new TypeRef(ColumnType.Int64), null, false, false);
+        await ForCapabilityAsync(
+            Capability.AlterColumn,
+            async () =>
+            {
+                await Fixture.ExecuteAsync("CREATE TABLE behave_alter (k INTEGER, v INTEGER)");
+                await Fixture.ExecuteAsync("INSERT INTO behave_alter VALUES (1, 5)");
+                await ApplyAsync(change);
+
+                var rows = await Fixture.RowsAsync("SELECT k, v FROM behave_alter ORDER BY k");
+                Assert.Single(rows);
+                Assert.Equal(1L, Normal(rows[0][0]));
+                Assert.Equal(5L, Normal(rows[0][1]));
+                await Assert.ThrowsAnyAsync<Exception>(() => Fixture.ExecuteAsync("INSERT INTO behave_alter VALUES (2, NULL)"));
+            },
+            db => RefusedAsync(Capability.AlterColumn, () => MigrationRunner.ApplyAsync(db.DataSource, db.Provider, [change])));
+    }
+
     // Standing owner approval (section 701.1, 2026-11-28): a new Capability adds its Capability_<Name> here. Supported:
     // a migration that declares both timeouts is applied and recorded. Unsupported: the runner refuses it by name.
     [SkippableFact(DisplayName = "MigrationTimeouts: a migration that declares a lock and a statement timeout is applied and recorded, or refused by name")]

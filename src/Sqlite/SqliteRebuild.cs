@@ -35,6 +35,9 @@ internal sealed class RebuildEdit
 
     internal string Tail { get; }
 
+    // False while no edit changed the stored table text; a rebuild of an unchanged table has nothing to do.
+    internal bool Changed { get; private set; }
+
     internal NodeList Nodes => NodeList.Of(_entries.Select(e => e.Node));
 
     internal IEnumerable<string> ColumnNames => _entries.Where(e => e.Kind == DefinitionKind.Column).Select(e => e.Name!);
@@ -43,6 +46,7 @@ internal sealed class RebuildEdit
     {
         var last = _entries.FindLastIndex(e => e.Kind == DefinitionKind.Column);
         _entries.Insert(last + 1, new RebuildEntry(DefinitionKind.Column, column.Column, column, null));
+        Changed = true;
     }
 
     internal void AddConstraint(ForeignKeyDef definition)
@@ -50,16 +54,35 @@ internal sealed class RebuildEdit
         if (_entries.Any(e => e.Kind == DefinitionKind.Constraint && Named(e, definition.Constraint)))
             throw new InvalidOperationException($"table '{_table}' already has a constraint named '{definition.Constraint}'.");
         _entries.Add(new RebuildEntry(DefinitionKind.Constraint, definition.Constraint, definition, null));
+        Changed = true;
     }
 
     internal RebuildEntry RequireForeignKey(string constraint) =>
         _entries.FirstOrDefault(e => e.Kind == DefinitionKind.Constraint && e.IsForeignKey && Named(e, constraint))
         ?? throw new InvalidOperationException($"table '{_table}' has no foreign key constraint named '{constraint}'.");
 
-    internal void Remove(RebuildEntry entry) => _entries.Remove(entry);
+    internal void Remove(RebuildEntry entry)
+    {
+        _entries.Remove(entry);
+        Changed = true;
+    }
 
-    internal void Replace(RebuildEntry entry, Node replacement) =>
+    internal void Replace(RebuildEntry entry, Node replacement)
+    {
         _entries[_entries.IndexOf(entry)] = entry with { Node = replacement, Original = null };
+        Changed = true;
+    }
+
+    // ORML-282: rewrites the stored text of one column; the text it returns equal to the stored one changes nothing.
+    internal void EditColumn(string column, Func<TableDefinition, string> edit)
+    {
+        var entry = _entries.FirstOrDefault(e => e.Kind == DefinitionKind.Column && Named(e, column) && e.Original is not null)
+            ?? throw new InvalidOperationException($"table '{_table}' has no column named '{column}'.");
+        var text = edit(entry.Original!);
+        if (string.Equals(text, entry.Original!.Text, StringComparison.Ordinal)) return;
+        _entries[_entries.IndexOf(entry)] = entry with { Node = new SqliteStored(text), Original = null };
+        Changed = true;
+    }
 
     private static bool Named(RebuildEntry entry, string name) =>
         entry.Name is not null && string.Equals(entry.Name, name, StringComparison.OrdinalIgnoreCase);
@@ -81,6 +104,7 @@ internal sealed partial class SqliteMigrationUnit
 
         var edit = new RebuildEdit(table, SqliteSqlText.ParseTable(current.Sql));
         change(edit);
+        if (!edit.Changed) return [];
         var remaining = edit.ColumnNames.ToList();
         var copied = await CopiedColumnsAsync(catalog, current.Name, remaining, ct);
 

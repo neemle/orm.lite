@@ -85,6 +85,8 @@ public sealed partial class SqliteSerializer : ISqliteVisitor
 
     public override void Visit(DropForeignKey node) => throw Planned(node);
 
+    public override void Visit(AlterColumn node) => throw Planned(node);
+
     private static NotSupportedException Planned(Node node) =>
         new NotSupportedException($"{node.Name} is planned against the live catalog by provider 'sqlite' and has no statement of its own; run it through MigrationRunner.");
 

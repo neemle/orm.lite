@@ -86,6 +86,7 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
         {
             AddColumn n => await AddColumnAsync(catalog, n, ct),
             DropColumn n => await DropColumnAsync(catalog, n, ct),
+            AlterColumn n => await AlterColumnAsync(catalog, n, ct),
             DropTable n => await DropTableAsync(catalog, n, ct),
             DropIndex n => await DropIndexAsync(catalog, n, ct),
             CreateIndex n => await CreateIndexAsync(catalog, n, ct),
