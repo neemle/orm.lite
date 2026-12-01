@@ -74,8 +74,9 @@ public sealed class ExclusiveUndoTests
         await AssertReleasedAsync(rig);
     }
 
-    [Fact(DisplayName = "step three, cross-process lock: a failing enter command is the exception the call throws, the" +
-        " connection is disposed, the exit command is not sent and the next acquisition is granted")]
+    [Fact(DisplayName = "step three, cross-process lock: a failing enter command is the exception the call throws, the exit" +
+        " command is sent (the lock is uncertain once the enter was issued), the connection is disposed and the next" +
+        " acquisition is granted")]
     public async Task Enter_fails()
     {
         var rig = Rig();
@@ -86,7 +87,7 @@ public sealed class ExclusiveUndoTests
 
         Assert.Same(failure, thrown);
         Assert.Contains("dispose-connection:ops", rig.Log.Entries);
-        Assert.DoesNotContain("execute:" + Exit, rig.Log.Entries);
+        Assert.Equal(1, rig.Log.Count("execute:" + Exit));
         rig.Ops.OnExecute = null;
         await AssertReleasedAsync(rig);
     }
@@ -101,7 +102,7 @@ public sealed class ExclusiveUndoTests
         var cancelled = rig.Maintenance.AcquireExclusiveAsync(ct: cancellation.Token);
         await cancellation.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.Within());
-        Assert.DoesNotContain("execute:" + Exit, rig.Log.Entries);
+        Assert.Equal(1, rig.Log.Count("execute:" + Exit));
 
         var timeout = await Assert.ThrowsAsync<TimeoutException>(() => rig.Maintenance
             .AcquireExclusiveAsync(new ExclusiveRequest { Timeout = TimeSpan.FromMilliseconds(100) }).Within());

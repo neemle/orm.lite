@@ -1,0 +1,83 @@
+using System.Data.Common;
+using Microsoft.Data.Sqlite;
+using Neemle.OrmLite.Sqlite;
+
+namespace Neemle.OrmLite.Tests.Unit.Exclusive;
+
+// A context on a shared in-memory SQLite database of its own, composed through OrmLite.OpenAsync (so it sits behind the
+// library's gated data source and the SQLite provider's writer gate), with one raw connection held open so the database
+// outlives the leases. The writer pass is a property of the real SQLite provider, so these tests need no server.
+internal sealed class MemoryDatabase : IAsyncDisposable
+{
+    private readonly SqliteConnection _keeper;
+
+    private MemoryDatabase(OrmContext context, SqliteConnection keeper, string name)
+    {
+        Context = context;
+        _keeper = keeper;
+        Name = name;
+    }
+
+    internal string Name { get; }
+
+    internal OrmContext Context { get; }
+
+    internal DbDataSource DataSource => Context.DataSource;
+
+    internal ISqlProvider Provider => Context.Provider;
+
+    internal OrmMaintenance Maintenance => Context.Maintenance;
+
+    internal static async Task<MemoryDatabase> OpenAsync(string? name = null)
+    {
+        SqliteProviderFactory.Register();
+        name ??= "writer-pass-" + Guid.NewGuid().ToString("N");
+        var connectionString = "Data Source=" + name + ";Mode=Memory;Cache=Shared";
+        var keeper = new SqliteConnection(connectionString);
+        await keeper.OpenAsync();
+        var context = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", ConnectionString = connectionString });
+        return new MemoryDatabase(context, keeper, name);
+    }
+
+    internal async Task ExecAsync(string sql)
+    {
+        await using var command = _keeper.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+
+    // A context on a private in-memory database: no database key, so no writer gate and a gate of its own.
+    internal static async Task<OrmContext> OpenPrivateAsync()
+    {
+        SqliteProviderFactory.Register();
+        return await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", ConnectionString = "Data Source=:memory:" });
+    }
+
+    // A second context over the same database, composed on its own.
+    internal Task<OrmContext> SecondAsync() => OrmLite.OpenAsync(new OrmLiteOptions
+    {
+        Provider = "sqlite", ConnectionString = "Data Source=" + Name + ";Mode=Memory;Cache=Shared",
+    });
+
+    internal Task<ExclusiveScope> AcquireAsync(double seconds = 20) =>
+        Maintenance.AcquireExclusiveAsync(new ExclusiveRequest { Timeout = TimeSpan.FromSeconds(seconds) });
+
+    // A flow that does not inherit the caller's writer pass: the work of another request, unit of work or worker.
+    internal static Task Flow(Func<Task> body)
+    {
+        using var _ = ExecutionContext.SuppressFlow();
+        return Task.Run(body);
+    }
+
+    internal static Task<T> Flow<T>(Func<Task<T>> body)
+    {
+        using var _ = ExecutionContext.SuppressFlow();
+        return Task.Run(body);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await Context.DisposeAsync();
+        await _keeper.DisposeAsync();
+    }
+}
