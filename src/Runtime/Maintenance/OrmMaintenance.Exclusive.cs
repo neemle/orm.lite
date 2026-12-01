@@ -90,9 +90,9 @@ public sealed partial class OrmMaintenance
             {
                 // From the moment the command is sent the lock is uncertain, whatever the command later answers or
                 // throws (a cancelled wait can still be granted by the server), so the exit is owed from here.
-                enterIssued = true;
                 // CommandTimeout 0: only the token bounds the wait for another session's lock.
                 await CommandAsync(connection, enter, MaintenanceOperation.Exclusive, 0, Done, token);
+                enterIssued = true;
             }
             await gate.RaiseAndDrainAsync(token);
             return new ExclusiveScope(_context, gate, slot, connection, enterIssued ? exit : null);

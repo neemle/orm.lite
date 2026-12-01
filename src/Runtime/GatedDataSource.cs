@@ -133,7 +133,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
     // entering the gate that its owner is about to raise, from the exclusive data source when there is one (closing it
     // ends the session) and otherwise from the lane of the caller.
     internal ValueTask<DbConnection> OpenExclusiveConnectionAsync(CancellationToken ct) =>
-        OpenLeasedConnectionAsync(false, _exclusive ?? LaneSource(DbLane.Current), ct);
+        OpenLeasedConnectionAsync(false, LaneSource(DbLane.Current), ct);
 
     private async ValueTask<DbConnection> OpenLeasedConnectionAsync(
         bool entersGate, DbDataSource source, CancellationToken ct)

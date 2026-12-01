@@ -112,10 +112,10 @@ namespace Neemle.OrmLite;
         // The writer gate of a write outside a transaction. NOT async, and awaited by the caller in the method that then
         // opens the connection: the writer pass EnterWriteAsync records lives in the context of the method that calls it,
         // so an async helper here would drop it before the connection opens.
-        private ValueTask<IAsyncDisposable?> Writer(Statement statement) =>
+        private async ValueTask<IAsyncDisposable?> Writer(Statement statement) =>
             statement.Kind == StatementKind.Write && _tx is null
-                ? _state.Provider.EnterWriteAsync(_ds)
-                : ValueTask.FromResult<IAsyncDisposable?>(null);
+                ? await _state.Provider.EnterWriteAsync(_ds)
+                : null;
 
         // An owned write (no connection of its own yet, no transaction) first waits at a raised database gate, holding
         // nothing; one on a borrowed connection or inside a transaction already holds a ticket and does not.
