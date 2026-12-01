@@ -79,7 +79,7 @@ so no loader is generated and the generated code compiles. A list of a plain cla
 | Code | Severity | Meaning |
 | --- | --- | --- |
 | `ORMLITE015` | Error | An entity declaration (a LiveOnly index, a Jsonb or `[JsonColumn]` property, `[SoftDelete]` or a declared index) needs a capability that a provider named in OrmLiteProviders declares as None in its capability manifest; the diagnostic names the entity, the declaration, the capability and the provider. |
-| `ORMLITE016` | Error | A call of a member marked `[RequiresCapability]`, or of a MigrationBuilder, IndexTerm or DDL helper member that needs a capability (listed in BuilderCapabilities), needs a capability that a provider named in OrmLiteProviders declares as None in its capability manifest; the diagnostic names the member, the capability and the provider. |
+| `ORMLITE016` | Error | A call of a member marked `[RequiresCapability]`, or of a MigrationBuilder, IndexTerm or DDL helper member that needs a capability (listed in BuilderCapabilities; the `CreateIndex` and `CreateUniqueIndex` overloads that take `IndexCondition` values need `PartialIndex`), needs a capability that a provider named in OrmLiteProviders declares as None in its capability manifest; the diagnostic names the member, the capability and the provider. |
 | `ORMLITE019` | Warning | A provider named in OrmLiteProviders has no ormlite.capabilities.`<provider>`.txt additional file, so no declaration is checked against it. |
 
 ## Build configuration

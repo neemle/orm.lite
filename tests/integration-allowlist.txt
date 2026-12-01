@@ -27,3 +27,9 @@ Neemle.OrmLite.Tests.Integration.DevelopmentSyncUnmanagedHistoryAttackTests.Sync
 # database, so a removed declaration is NoOp; ORML-359 owes the comparison. Remove this line together with the Skip of those
 # cases when it lands.
 Neemle.OrmLite.Tests.Integration.DevelopmentSyncForeignKeyEqualityAttackTests.Constraint_equality_distinguishes_unchanged_from_removed	HELD for ORML-359
+# Migrations/PartialIndexSqliteAttackTests.cs: two §803 reviewer tests HELD per §803.8 (ORML-279 FULL r1, F1 and F5). SQLite reconcile
+# collapses whitespace and IF NOT EXISTS inside a quoted literal (D1), and SQLite writes a flag as the bare word true or false that
+# resolves to a column of that name (D2); both are pre-existing code ORML-279 does not touch. ORML-353 owes them. Remove these lines
+# together with the tests' Skip when ORML-353 lands; the tests must then pass.
+Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests.Reconciliation_must_replace_a_different_literal	HELD for ORML-353
+Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests.Boolean_filter_value_is_not_a_column_reference	HELD for ORML-353

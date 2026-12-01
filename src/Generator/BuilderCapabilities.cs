@@ -17,6 +17,8 @@ internal static class BuilderCapabilities
 {
     private const string Lite = "Neemle.OrmLite.";
 
+    private const string RuntimeAssembly = "Neemle.OrmLite.Runtime";
+
     private const string TypeParameter = "type";
 
     private static readonly Dictionary<string, string[]> Members = new(StringComparer.Ordinal)
@@ -53,7 +55,24 @@ internal static class BuilderCapabilities
         var method = invocation.TargetMethod.OriginalDefinition;
         var key = method.ContainingType.ToDisplayString() + "." + method.Name;
         if (Members.TryGetValue(key, out var needs)) return needs;
-        return key == Lite + "MigrationBuilder.AddColumn" ? ColumnTypeNeeds(invocation) : [];
+        if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(invocation);
+        return IsFilteredIndex(key, method) ? ["PartialIndex"] : [];
+    }
+
+    // CreateIndex and CreateUniqueIndex need PartialIndex only in the overloads that take IndexCondition values
+    // (the filter becomes the index's WHERE); the overloads without a filter need nothing, so the name alone
+    // cannot decide it. The member must belong to the runtime assembly and its last parameter must be an array of
+    // that assembly's IndexCondition: a type of the consumer that reuses the library's full name is not the
+    // library's, and a member without parameters has no last one.
+    private static bool IsFilteredIndex(string key, IMethodSymbol method)
+    {
+        if (key != Lite + "MigrationBuilder.CreateIndex" && key != Lite + "MigrationBuilder.CreateUniqueIndex") return false;
+        var runtime = method.ContainingAssembly;
+        if (runtime is null || runtime.Name != RuntimeAssembly || method.Parameters.Length == 0) return false;
+        var condition = runtime.GetTypeByMetadataName(Lite + "IndexCondition");
+        return condition is not null
+            && method.Parameters[method.Parameters.Length - 1].Type is IArrayTypeSymbol { ElementType: var element }
+            && SymbolEqualityComparer.Default.Equals(element, condition);
     }
 
     private static IEnumerable<string> ColumnTypeNeeds(IInvocationOperation invocation)

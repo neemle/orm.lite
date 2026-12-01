@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
@@ -96,6 +97,76 @@ namespace Neemle.OrmLite;
 
         public MigrationBuilder CreateUniqueIndex(string name, string table, params IndexTerm[] terms) =>
             Add(new CreateIndex(name, table, NodeList.Of(terms.Select(t => t.ToNode())), true));
+
+        // The four filtered overloads below sit behind OverloadResolutionPriority(-1) so that a call the earlier
+        // overloads can bind (two untyped nulls after the table name, for one) keeps binding to them; a call that
+        // passes conditions fits only these four and binds as before.
+
+        /// <summary>
+        /// A partial index: only the rows that match every one of <paramref name="filter"/> are indexed. The
+        /// conditions are AND-combined and written as the index's WHERE; their values are typed literals. Every
+        /// condition must name a column, use a defined operator and, when it compares with text, carry text that is
+        /// valid SQL text (no NUL, no lone surrogate), and a filter holds at least one condition;
+        /// otherwise the call is refused with an <see cref="ArgumentException"/> that names the index and the
+        /// position of the condition. A provider without the PartialIndex capability refuses the unit when it is
+        /// rendered, and the build refuses the call (ORMLITE016) when OrmLiteProviders names such a provider.
+        /// </summary>
+        [OverloadResolutionPriority(-1)]
+        public MigrationBuilder CreateIndex(string name, string table, string[] columns, params IndexCondition[] filter)
+        {
+            ArgumentNullException.ThrowIfNull(columns);
+            return Add(new CreateIndex(name, table, DdlLiterals.Columns(columns), false, FilterOf(name, filter)));
+        }
+
+        /// <summary>A unique partial index: a duplicate key is refused only among the rows that match <paramref name="filter"/>.</summary>
+        [OverloadResolutionPriority(-1)]
+        public MigrationBuilder CreateUniqueIndex(string name, string table, string[] columns, params IndexCondition[] filter)
+        {
+            ArgumentNullException.ThrowIfNull(columns);
+            return Add(new CreateIndex(name, table, DdlLiterals.Columns(columns), true, FilterOf(name, filter)));
+        }
+
+        /// <inheritdoc cref="CreateIndex(string, string, string[], IndexCondition[])"/>
+        [OverloadResolutionPriority(-1)]
+        public MigrationBuilder CreateIndex(string name, string table, IndexTerm[] terms, params IndexCondition[] filter)
+        {
+            ArgumentNullException.ThrowIfNull(terms);
+            return Add(new CreateIndex(name, table, NodeList.Of(terms.Select(t => t.ToNode())), false, FilterOf(name, filter)));
+        }
+
+        /// <inheritdoc cref="CreateUniqueIndex(string, string, string[], IndexCondition[])"/>
+        [OverloadResolutionPriority(-1)]
+        public MigrationBuilder CreateUniqueIndex(string name, string table, IndexTerm[] terms, params IndexCondition[] filter)
+        {
+            ArgumentNullException.ThrowIfNull(terms);
+            return Add(new CreateIndex(name, table, NodeList.Of(terms.Select(t => t.ToNode())), true, FilterOf(name, filter)));
+        }
+
+        private static Where FilterOf(string name, IndexCondition[] filter)
+        {
+            ArgumentNullException.ThrowIfNull(filter);
+            if (filter.Length == 0)
+                throw new ArgumentException(
+                    $"The partial index '{name}' needs at least one condition; use the overload without a filter for a full index.",
+                    nameof(filter));
+            for (var i = 0; i < filter.Length; i++)
+            {
+                if (string.IsNullOrEmpty(filter[i].Column))
+                    throw new ArgumentException(
+                        $"Condition {i + 1} of the partial index '{name}' names no column (a default IndexCondition, or a null or empty column).",
+                        nameof(filter));
+                if (!Enum.IsDefined(filter[i].Op))
+                    throw new ArgumentException(
+                        $"Condition {i + 1} of the partial index '{name}' uses the undefined operator {(int)filter[i].Op}.",
+                        nameof(filter));
+                if (filter[i].Op is not (IndexFilterOp.IsNull or IndexFilterOp.NotNull)
+                    && filter[i].Value is string text && DdlLiterals.TextDefect(text) is { } defect)
+                    throw new ArgumentException(
+                        $"Condition {i + 1} of the partial index '{name}' compares with text that holds {defect}; remove it from the value.",
+                        nameof(filter));
+            }
+            return new Where(NodeList.Of(filter.Select(c => c.ToNode())));
+        }
 
         public MigrationBuilder DropIndex(string name) => Add(new DropIndex(name));
 

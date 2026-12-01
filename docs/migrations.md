@@ -328,6 +328,42 @@ with `ColumnType` and `Defaults`, never as text, and none of the builders' conve
 other than `Raw`. The node-level door is `Add(Node)`: it accepts a `RawSql` node, and a `RawSql` with no provider is
 text that no provider owns, so write one only on purpose.
 
+### Partial indexes
+
+`CreateIndex` and `CreateUniqueIndex` take the key as an array, `string[]` columns or `IndexTerm[]` terms, followed by
+one or more `IndexCondition` values. Only the rows that match every condition are indexed; the conditions are
+AND-combined and written as the index's `WHERE` on both providers:
+
+```csharp
+b.CreateUniqueIndex("uq_members_email_live", "members", ["email"], IndexCondition.Null("deleted_at"))
+ .CreateIndex(
+     "ix_members_open", "members", [IndexTerm.LowerOf("name"), IndexTerm.Desc("rank")],
+     IndexCondition.Of("status", IndexFilterOp.Equal, "open"),
+     IndexCondition.Of("rank", IndexFilterOp.GreaterOrEqual, 10L));
+```
+
+A condition is a column, an `IndexFilterOp` (`IsNull`, `NotNull`, `Equal`, `NotEqual`, `Less`, `LessOrEqual`, `Greater`,
+`GreaterOrEqual`) and, for a comparison, a text, number or flag value. The value is rendered as a typed literal (a quote
+inside text is escaped), never as statement text, and a value of any other kind is refused where the migration is
+written. A unique partial index refuses a second row that repeats a key inside the filter and accepts a repeat on a row
+outside it. A filter is refused by name (`ArgumentException`, parameter `filter`) before any statement of the migration
+runs when it is empty (call the overload without a filter for a full index), when a condition has no column (a null or
+empty one, or `default(IndexCondition)`), when a condition's `IndexFilterOp` is not one of the eight, or when a text value
+holds a NUL character or half of a surrogate pair (neither is valid in a SQL text literal); the message names
+the index and the position of the condition. The existing overloads, with no filter, are unchanged, and a call that both
+they and the filtered overloads can bind (two untyped nulls after the table name) keeps binding to them: the filtered
+overloads carry `[OverloadResolutionPriority(-1)]`, which the compiler honours from C# 13 (C# 14 is the default for
+net10.0). A project that pins `LangVersion` to 12 or lower and writes such a call gets the ambiguity error CS0121; cast
+the first null to `string` (`(string)null`), which keeps the call on the overload without a filter. A cast to `string[]`
+does not: that call binds the filtered overload and throws `ArgumentNullException`.
+
+The derived inverse of a partial `CreateIndex` is `DropIndex` of the same name, so a migration made of reversible
+operations keeps its derived `Down`. A provider whose `PartialIndex` capability is `None` refuses the operation by name
+(`CapabilityNotSupportedException`) before any statement of the migration runs, and the build refuses the call
+(`ORMLITE016`) when `OrmLiteProviders` names such a provider; the overloads without a filter need no capability.
+PostgreSQL and SQLite both hold it `Native`. A typed column predicate for migration operations is planned; these overloads will accept it in addition to
+`IndexCondition`. Until then a filter is limited to the eight comparisons above, each on one column.
+
 ## Provider behavior during schema changes
 
 On SQLite the runner has no advisory lock to take: each version runs in one IMMEDIATE transaction behind the

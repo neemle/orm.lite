@@ -30,18 +30,27 @@ internal static class DdlLiterals
             nameof(value))
         : value;
 
-    private static string NoLoneSurrogate(string value)
+    private static string NoLoneSurrogate(string value) => HasLoneSurrogate(value)
+        ? throw new ArgumentException(
+            "a string or character value holds half of a surrogate pair (a lone surrogate), which is not "
+            + "valid text and has no SQL text literal; remove it from the value.",
+            nameof(value))
+        : value;
+
+    /// <summary>What keeps a text value from being a SQL text literal (a NUL, a lone surrogate), or null when it can be one.</summary>
+    internal static string? TextDefect(string value) =>
+        value.Contains('\0') ? "a NUL character (U+0000), which no SQL text literal can carry"
+        : HasLoneSurrogate(value) ? "half of a surrogate pair (a lone surrogate), which is not valid text and has no SQL text literal"
+        : null;
+
+    private static bool HasLoneSurrogate(string value)
     {
         for (var i = 0; i < value.Length; i++)
         {
             if (char.IsHighSurrogate(value[i]) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1])) i++;
-            else if (char.IsSurrogate(value[i]))
-                throw new ArgumentException(
-                    "a string or character value holds half of a surrogate pair (a lone surrogate), which is not "
-                    + "valid text and has no SQL text literal; remove it from the value.",
-                    nameof(value));
+            else if (char.IsSurrogate(value[i])) return true;
         }
-        return value;
+        return false;
     }
 
     private static BareLit Number(object value) => value switch

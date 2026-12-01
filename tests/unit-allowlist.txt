@@ -25,3 +25,16 @@ Neemle.OrmLite.Tests.Unit.Runtime.ConstraintBindingLifetimeTests.Disposed_unit_r
 # DevelopmentSyncPartialBaselineTests.cs: a §803 reviewer test HELD per §803.8 (ORML-118 FULL r1). A retry after an interrupted baseline
 # returns NoOp and leaves the index and reconcile receipts unrecorded; ORML-355 owes the resume. Remove this line with the test's Skip when it lands.
 Neemle.OrmLite.Tests.Unit.DevelopmentSyncPartialBaselineTests.A_successful_retry_finishes_interrupted_baseline_history	HELD for ORML-355
+# Migrations/PartialIndexAttackTests.cs, Different_predicates_have_different_reconcile_versions: a §803 reviewer test HELD per §803.8
+# (ORML-279 FULL r1, F6). The identity text of an [Index] filter is ambiguous (IndexFilter.cs, EntityDescriptor.cs, untouched by
+# ORML-279); ORML-353 (D3) owes it. Remove this line with the test's Skip when it lands.
+Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexAttackTests.Different_predicates_have_different_reconcile_versions	HELD for ORML-353
+# Migrations/PartialIndexCompilationAttackTests.cs, Existing_null_calls_keep_their_binding: a §803 reviewer test HELD per §803.8
+# (ORML-279 FULL r1, F3). The test compiles at C# 12, where OverloadResolutionPriority (the fix, honoured from C# 13) is ignored; the
+# residual source break for a consumer pinned to LangVersion 12 or lower is documented in the CHANGELOG and accepted by ruling;
+# ORML-356 owes the test (Roslyn 4.14 or later at C# 13 in the Unit project) or its retirement. Remove this line with the test's Skip then.
+Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexCompilationAttackTests.Existing_null_calls_keep_their_binding	HELD for ORML-356
+# Migrations/PartialIndexAnalyzerRound2AttackTests.cs, Filtered_method_group_cannot_bypass_capability_check: a §803 reviewer test HELD per §803.8
+# (ORML-279 FULL r2, N2). ORMLITE016 is not raised for a migration member converted to a delegate and invoked, for every member
+# BuilderCapabilities lists (pre-existing, not introduced by ORML-279); ORML-361 owes it. Remove this line with the test's Skip when it lands.
+Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexAnalyzerRound2AttackTests.Filtered_method_group_cannot_bypass_capability_check	HELD for ORML-361

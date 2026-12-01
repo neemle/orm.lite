@@ -26,7 +26,7 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | --- | --- | --- | --- |
 | `Upsert` | insert or update on a key conflict | Native | Native |
 | `Returning` | read back the written row | Native | Native |
-| `PartialIndex` | the unique-while-live index (`[Index(LiveOnly = true)]`) | Native | Native |
+| `PartialIndex` | the unique-while-live index (`[Index(LiveOnly = true)]`), an `[Index]` filter, and the `IndexCondition` filter of `MigrationBuilder.CreateIndex` and `CreateUniqueIndex` | Native | Native |
 | `IndexNullsOrdering` | `nulls first` or `nulls last` in an `[Index]` term | Native | None, refused by name |
 | `IndexCollation` | `collate` in an `[Index]` term | Native | Native (BINARY, NOCASE, RTRIM) |
 | `IndexExpression` | `lower(column)` in an `[Index]` term | Native | Native |

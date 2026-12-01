@@ -40,8 +40,8 @@ to add, and there is no default provider.
 
 The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
 the entity-write chapters 17a to 17d, the typed JSON column chapter 17e, the hierarchy chapter 17f, the row-lock
-wait chapter 17g, the mapping-shapes chapter 17h, the constraint-violation chapter 17i and the foreign-key-actions
-chapter 17m between 17 and 18, and then `demo ok`.
+wait chapter 17g, the mapping-shapes chapter 17h, the constraint-violation chapter 17i, the partial-index
+chapter 17k and the foreign-key-actions chapter 17m between 17 and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
@@ -159,6 +159,9 @@ and the compose file makes a new database each time you bring it up.
 - **Chapter 17f** (`Hierarchy.cs`): a tree stored as one parent column, read below a row and above it with one
   `WITH RECURSIVE` statement each, ordered by depth then key and bounded by `maxDepth`; and a query named with `AsCte`
   and read with `db.Query(cte)`.
+- **Chapter 17k** ([PartialIndexDemo.cs](PartialIndexDemo.cs)): a migration creates a unique index that covers only the
+  rows matching typed `IndexCondition` values; a second live row with a slug is refused, an archived one with it is
+  accepted, and the revert drops the index. See [Partial indexes](../docs/migrations.md#partial-indexes).
 - **Chapter 17m** ([ForeignKeyActionsDemo.cs](ForeignKeyActionsDemo.cs)): `AddForeignKey` with `ReferentialAction.SetNull`
   and `Cascade`, and a key over two columns given as lists: a deleted parent sets its children's key to NULL, a row that
   matches only half of the key is refused, and deleting one pair deletes its lines over both columns.
@@ -287,6 +290,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17h | mapping shapes: an embedded `Address` filtered on a leaf and cleared to null, a single-table alert family read polymorphically and per variant, and an attribute-free class mapped from outside ([Mapping/MappingChapter.cs](Mapping/MappingChapter.cs)) |
 | 17j | limits a migration declares on its builder (`LockTimeout`, `StatementTimeout`): one that fits is applied and recorded; one that must change a row another transaction holds gives up after its lock timeout, is rolled back and leaves no `schema_migrations` row ([MigrationTimeoutDemo.cs](MigrationTimeoutDemo.cs)) |
 | 17i | `ConstraintViolationException`: a duplicate composite key, a null in a required column, a foreign key without its parent and a check constraint each refuse a write and are caught as one exception whose `Kind` names the constraint; SQLite reports the kind only ([ConstraintViolations.cs](ConstraintViolations.cs)) |
+| 17k | a unique index that covers only the rows matching typed conditions (`CreateUniqueIndex(..., ["slug"], IndexCondition.Null("archived_at"))`): a second live row with a slug is refused, an archived one with it is accepted, and the revert drops the index ([PartialIndexDemo.cs](PartialIndexDemo.cs)) |
 | 17m | foreign keys with referential actions and over two columns, written with typed arguments on `AddForeignKey`: deleting a parent sets its children's key to NULL, a row that matches half of a two-column key is refused, and deleting one pair cascades over both columns of the key ([ForeignKeyActionsDemo.cs](ForeignKeyActionsDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
