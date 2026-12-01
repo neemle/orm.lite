@@ -86,7 +86,6 @@ namespace Neemle.OrmLite;
         internal async Task<List<object?[]>> ReturningAsync(Statement statement, int width)
         {
             Writable();
-            await WriterCheck(statement);
             await using var writer = new WriterLease(await Writer(statement));
             await using var cmd = Cmd(statement);
             Bind(cmd, statement);
