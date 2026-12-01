@@ -322,6 +322,51 @@ operations keeps its derived `Down`. A provider whose `PartialIndex` capability 
 PostgreSQL and SQLite both hold it `Native`. A typed column predicate for migration operations is planned; these overloads will accept it in addition to
 `IndexCondition`. Until then a filter is limited to the eight comparisons above, each on one column.
 
+### Rename a table
+
+`b.RenameTable("old_name", "new_name")` renames a table on both providers with `ALTER TABLE "old_name" RENAME TO
+"new_name"`. The engine keeps what belongs to the table: its rows, its indexes, the foreign keys that point at it and
+the ones it holds, and a view over it. It does not rename what the table owns by name: an index and a constraint keep their old names
+(the primary key too), and so does the sequence behind a PostgreSQL identity column, so a table later created under
+the old name gets a differently numbered one from the engine. A soft-delete table with no history renames; the
+soft-delete marker SQLite keeps stays under the old name, which only makes a later removal of that column for the new
+name a no-op. There is no `IF EXISTS` form: a source that does not exist, a target that does, or the same name twice is
+the engine's own error, and the unit is rolled back with its version. The name the rename leaves is not checked
+against the identifier limit; the new name is (kind `table`). On PostgreSQL the rename takes an `ACCESS EXCLUSIVE` lock
+on the table, and `MigrationBuilder.LockTimeout` bounds the wait for it. The derived `Down` is the reverse rename.
+
+**A table that carries row history is not renamed.** Row history is one shared table, `row_history`, whose
+`source_table` column holds the name of the table as text, and the triggers that write it stay attached when the table
+is renamed: PostgreSQL then writes new rows under the new name and leaves the earlier ones under the old name, and
+SQLite keeps writing under the old name (its trigger text holds it) while a reconcile for the new name attaches a second
+set of triggers, so every change is captured twice. Both would be silent, so `RenameTable` of a table with either history
+trigger is refused before the rename takes effect, on both providers: SQLite raises `NotSupportedException`, naming the
+table and its triggers, from the plan; PostgreSQL's statement is one block that checks `pg_trigger` for `row_history_u`
+and `row_history_d` on the table, raises, and only then renames, so the derived `Down` is guarded the same way. The unit
+is rolled back and nothing changes. A migration that must rename such a table writes the rename with
+`MigrationBuilder.Raw` and moves the history itself.
+
+### Sequences (PostgreSQL)
+
+`b.CreateSequence("name", start: 10, increment: 5)` renders `CREATE SEQUENCE IF NOT EXISTS "name" START WITH 10
+INCREMENT BY 5`, and `b.DropSequence("name")` renders `DROP SEQUENCE IF EXISTS "name"`. Both guards default to true
+(`ifNotExists`, `ifExists`); pass false to let a repeated create or a missing drop fail. Start and increment are the only
+options: there is no minimum, maximum, cycle, cache or owned-by, and no reader for the next value, which is read with
+`nextval` through your own connection. An increment of zero is refused by the builder (`ArgumentOutOfRangeException`,
+parameter `increment`); the engine decides the rest and the library does not copy its rules: with no minimum or maximum an
+ascending sequence needs a start of 1 or more and a descending one a start of -1 or less (`START 0` and a descending
+start of 1 are refused by the server, and the unit is rolled back). The extreme `long` values are accepted. `CreateSequence` with
+`ifNotExists` skips a sequence that exists whatever its start and increment, silently, so the derived `Down`, a
+`DropSequence`, also drops a sequence that existed before the migration; `DropSequence` has no inverse (its current value
+is lost), so a migration that holds one declares its own `Down` or is `Irreversible`. The name of a created sequence
+is checked against the identifier limit (kind `sequence`).
+
+SQLite has no sequence object (capability `Sequence=None`, no emulation: a counter table is not a sequence): a version
+that holds `CreateSequence` or `DropSequence` is refused with `CapabilityNotSupportedException` from the validate pass,
+before any statement of any pending version runs, and `ORMLITE016` reports the call at build time when
+`OrmLiteProviders` names SQLite. The runnable case is chapter 17m of the demo
+([RenameAndSequencesDemo.cs](../demo/RenameAndSequencesDemo.cs)).
+
 ## Provider behavior during schema changes
 
 On SQLite the runner has no advisory lock to take: each version runs in one IMMEDIATE transaction behind the
