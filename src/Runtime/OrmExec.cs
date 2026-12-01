@@ -13,6 +13,7 @@ public static partial class OrmExec
 
     public static async Task InsertAsync(OrmContext db, EntityDescriptor d, object?[] values)
     {
+        await PrimaryCheckAsync(db);
         await using var writer = await PrimaryGateAsync(db);
         await using var conn = await db.DataSource.OpenConnectionAsync();
         await InsertCoreAsync(db, conn, d, values);
@@ -33,6 +34,7 @@ public static partial class OrmExec
 
     public static async Task UpdateAsync(OrmContext db, EntityDescriptor d, object?[] values)
     {
+        await PrimaryCheckAsync(db);
         await using var writer = await PrimaryGateAsync(db);
         await using var conn = await db.DataSource.OpenConnectionAsync();
         await UpdateCoreAsync(db, conn, d, values);
@@ -87,6 +89,7 @@ public static partial class OrmExec
 
     public static async Task<int> DeleteAsync(OrmContext db, EntityDescriptor d, object? key)
     {
+        await PrimaryCheckAsync(db);
         await using var writer = await PrimaryGateAsync(db);
         await using var conn = await db.DataSource.OpenConnectionAsync();
         return await DeleteCoreAsync(db, conn, d, key);
@@ -184,12 +187,19 @@ public static partial class OrmExec
         await cmd.RunNonQueryAsync(StatementKind.Write);
     }
 
-    private static ValueTask<IAsyncDisposable?> PrimaryGateAsync(OrmContext db)
+    // The first half of an owned write: the replica refusal, then a wait, holding nothing, while the database's gate is
+    // raised (a write that starts after an acquisition began waits for its scope like a read does).
+    private static ValueTask PrimaryCheckAsync(OrmContext db)
     {
         ArgumentNullException.ThrowIfNull(db);
         db.RequirePrimary("a write");
-        return db.Provider.EnterWriteAsync(db.DataSource);
+        return GateCheck.WaitAsync(db.DataSource);
     }
+
+    // The second half: the writer gate. NOT async, and each caller opens its connection in the same async method that
+    // awaits it: the writer pass the SQLite provider records lives in the context of the method that calls it.
+    private static ValueTask<IAsyncDisposable?> PrimaryGateAsync(OrmContext db) =>
+        db.Provider.EnterWriteAsync(db.DataSource);
 
     private static async ValueTask<IAsyncDisposable?> GateAsync(OrmContext db, DbConnection conn)
     {

@@ -53,15 +53,16 @@ public sealed partial class OrmMaintenance
     private async Task<T> RunAsync<T>(bool writes, Func<DbConnection, Task<T>> run, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        // An exclusive scope's commands run on the scope's connection and enter neither the writer gate nor the
-        // database gate. The two cannot both be honoured: a unit of work leases a connection and then takes the
-        // writer gate, while a write or a maintenance call takes the writer gate and then leases one. A holder that
-        // took the writer gate while it waited for the leased connections to drain would stall every unit of work begun
-        // after the acquisition started until the writer gate's busy timeout threw into it, and one that took it after
-        // the drain would wait on an ordinary write that holds it while blocked at the raised gate. The database gate
-        // already excludes every in-process caller, and the writer gate is in-process only, so the scope needs neither.
+        // An exclusive scope's commands run on the scope's connection and enter neither the writer gate nor the database
+        // gate: the database gate already excludes every in-process caller that takes part, the writer gate is in-process
+        // only, and a holder that took it would wait on an ordinary write that holds it. The units of work that began
+        // before the acquisition and the writes that hold the writer gate are let through the raised gate by their
+        // writer pass until the grant, so the drain never waits for a flow that waits for the acquirer.
         if (_scope is not null) return await run(_scope.Connection);
         T result;
+        // A write that starts after an acquisition began waits for its scope holding nothing, then queues for the
+        // writer gate; EnterWriteAsync is awaited here, in the method that opens the connection (the writer pass).
+        if (writes) await GateCheck.WaitAsync(_context.DataSource, ct);
         await using (var writer = writes ? await _context.Provider.EnterWriteAsync(_context.DataSource, ct) : null)
         {
             using var lane = DbLane.Enter(DbLaneKind.Ops);

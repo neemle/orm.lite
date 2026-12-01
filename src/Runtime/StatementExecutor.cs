@@ -59,7 +59,8 @@ namespace Neemle.OrmLite;
         internal async Task<int> NonQueryAsync(Statement statement)
         {
             Writable();
-            await using var writer = await WriterAsync(statement);
+            await WriterCheck(statement);
+            await using var writer = new WriterLease(await Writer(statement));
             await using var cmd = Cmd(statement);
             Bind(cmd, statement);
             return await cmd.RunNonQueryAsync(statement.Kind);
@@ -68,7 +69,8 @@ namespace Neemle.OrmLite;
         internal async Task<List<object?[]>> ReturningAsync(Statement statement, int width)
         {
             Writable();
-            await using var writer = await WriterAsync(statement);
+            await WriterCheck(statement);
+            await using var writer = new WriterLease(await Writer(statement));
             await using var cmd = Cmd(statement);
             Bind(cmd, statement);
             return await ReadRowsAsync(cmd, statement.Kind, width);
@@ -86,7 +88,8 @@ namespace Neemle.OrmLite;
         internal async Task<List<object?[]>> UpsertAsync(Statement statement, int width, bool refuses)
         {
             Writable();
-            await using var writer = await WriterAsync(statement);
+            await WriterCheck(statement);
+            await using var writer = new WriterLease(await Writer(statement));
             await using var cmd = Cmd(statement);
             Bind(cmd, statement);
             if (width == 0)
@@ -106,10 +109,20 @@ namespace Neemle.OrmLite;
             return InsertManyChunks.RunAsync(_state.Provider, _ds, _conn, _tx, statements);
         }
 
-        private async ValueTask<WriterLease> WriterAsync(Statement statement) =>
-            new(statement.Kind == StatementKind.Write && _tx is null
-                ? await _state.Provider.EnterWriteAsync(_ds)
-                : null);
+        // The writer gate of a write outside a transaction. NOT async, and awaited by the caller in the method that then
+        // opens the connection: the writer pass EnterWriteAsync records lives in the context of the method that calls it,
+        // so an async helper here would drop it before the connection opens.
+        private ValueTask<IAsyncDisposable?> Writer(Statement statement) =>
+            statement.Kind == StatementKind.Write && _tx is null
+                ? _state.Provider.EnterWriteAsync(_ds)
+                : ValueTask.FromResult<IAsyncDisposable?>(null);
+
+        // An owned write (no connection of its own yet, no transaction) first waits at a raised database gate, holding
+        // nothing; one on a borrowed connection or inside a transaction already holds a ticket and does not.
+        private ValueTask WriterCheck(Statement statement) =>
+            _conn is null && _tx is null && statement.Kind == StatementKind.Write
+                ? GateCheck.WaitAsync(_ds)
+                : ValueTask.CompletedTask;
 
         private DbCommand Cmd(Statement statement) => StatementCommand.Create(_ds, _conn, _tx, statement);
 
