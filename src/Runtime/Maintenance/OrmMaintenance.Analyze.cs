@@ -17,7 +17,11 @@ public sealed partial class OrmMaintenance
             true,
             async connection =>
             {
-                if (probe is not null) await ProbeAsync(connection, probe, timeout, ct);
+                if (probe is not null)
+                {
+                    await ProbeAsync(connection, probe, timeout, ct);
+                    ct.ThrowIfCancellationRequested();
+                }
                 return await CommandAsync(connection, text, MaintenanceOperation.Analyze, timeout, Done, ct);
             },
             ct);

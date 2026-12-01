@@ -47,6 +47,7 @@ Neemle.OrmLite.Tests.Integration.WriteModel.PostgresClockKeyRefusalTests	ORML-26
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresDefaultValuesInsertTests	ORML-266 several rows naming no column, or an upsert of one, are refused and write nothing on PostgreSQL
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresIdentityOptionTests	ORML-255 a non-baseline identity sequence option is identity-policy on PostgreSQL
 Neemle.OrmLite.Tests.Integration.Maintenance.CheckpointCallerBlockingTests	section 803 FULL round 1 P2 reviewer test, admitted: a busy checkpoint returns its task before waiting (ORML-137)
+Neemle.OrmLite.Tests.Integration.Maintenance.AnalyzeProbeCancellationBoundaryTests	section 803 FULL round 2 reviewer test, admitted: cancellation at probe completion prevents the ANALYZE dispatch (ORML-155)
 Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteJsonColumnTests	ORML-159 [JsonColumn] round trips, query helpers and change detection on a real SQLite
 Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresJsonColumnTests	ORML-159 [JsonColumn] round trips, query helpers and change detection on PostgreSQL
 Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteVariantJsonColumnTests	a variant's own [JsonColumn] round-trips through the codec from the variant and root repositories on SQLite (ORML-123, ORML-159)
@@ -107,3 +108,13 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.PartialIndexBindingBuildTests	two
 # tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ",
 # together with the removal of the Skip when ORML-353 lands.
 # Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests	section 803 FULL round 1 reviewer tests, admitted: SQLite reconcile replaces an index whose filter literal differs only in whitespace or IF NOT EXISTS, and a flag filter is not read as a column (ORML-279, ORML-353)
+# HELD (§803.8, ORML-155 FULL round 1, routed to ORML-365, ORML-366 and ORML-367): every case of the three classes below is skipped
+# and allow-listed in tests/integration-allowlist.txt, so none has a Passed result to witness. Restore each entry, without the leading
+# "# ", together with the removal of its Skip.
+# Neemle.OrmLite.Tests.Integration.Maintenance.AnalyzeProbeResolutionAttackTests	section 803 FULL round 1 reviewer tests, admitted: the SQLite table probe does not resolve an eponymous virtual table (ORML-365) and does not require the target to be queryable (ORML-366)
+# Neemle.OrmLite.Tests.Integration.Maintenance.AnalyzeProbeRaceAttackTests	section 803 FULL round 1 reviewer test, admitted: a concurrent DROP TABLE and CREATE INDEX between probe and ANALYZE cannot retarget the ANALYZE (ORML-365)
+# Neemle.OrmLite.Tests.Integration.Maintenance.AnalyzeIdentifierAttackTests	section 803 FULL round 1 reviewer test, admitted: a table name with an unpaired surrogate is refused, not read as U+FFFD (ORML-367)
+# HELD (§803.8, ORML-155 FULL round 2, routed to ORML-364): every case of the class below is skipped and allow-listed in
+# tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ", together
+# with the removal of the Skip when ORML-364 lands.
+# Neemle.OrmLite.Tests.Integration.Maintenance.ReindexMissingTableAttackTests	section 803 FULL round 2 reviewer test, admitted: a table-scope REINDEX of a missing table fails instead of rebuilding another table's same-named index (ORML-155, ORML-364)

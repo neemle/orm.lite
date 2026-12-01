@@ -26,10 +26,11 @@ integrity check, and the provider decides how its engine does it. Nothing runs o
    PostgreSQL there is no gate. The integrity check only reads and takes no gate.
 4. The command runs on its own connection from the Ops lane, outside any transaction. The cancellation token goes to
    the gate, the open and the command. `Timeout` is the driver's `CommandTimeout`, in whole seconds rounded up; without
-   it the driver's default applies. On SQLite the driver runs commands synchronously, so while another connection holds
-   the database's write lock a writing call can block the calling thread for up to its timeout (the request's
-   `Timeout`, else the driver's default) before its task is returned, then completes or throws `SqliteException`
-   unchanged.
+   it the driver's default applies. A SQLite table-scope `AnalyzeAsync` runs two commands on that one connection, the
+   table check and then the `ANALYZE`, and `Timeout` applies to each, so such a call can wait up to twice `Timeout`.
+   On SQLite the driver runs commands synchronously, so while another connection holds the database's write lock a
+   writing call can block the calling thread for up to its timeout (the request's `Timeout`, else the driver's default)
+   before its task is returned, then completes or throws `SqliteException` unchanged.
 5. The provider reads the command's answer and the call returns the result.
 
 Each call ends in one of three ways:
@@ -40,8 +41,10 @@ Each call ends in one of three ways:
 - `MaintenanceUnexpectedResponseException` when the database answers in a way the provider does not recognise. The
   library never guesses what such an answer means.
 
-`result.ThrowIfNotComplete()` turns a result that is not `Completed` into `MaintenanceIncompleteException`. Every
-command is reported to [diagnostics](diagnostics.md) as one `StatementKind.Maintenance` event naming its operation.
+`result.ThrowIfNotComplete()` turns a result that is not `Completed` into `MaintenanceIncompleteException`. The
+operation's own command is reported to [diagnostics](diagnostics.md) as one `StatementKind.Maintenance` event naming
+its operation. The SQLite table-scope `ANALYZE` check (see [ANALYZE](#analyze)) is not reported, and a call that fails
+it reports no event.
 
 ## Checkpoint
 
@@ -81,7 +84,11 @@ never changed. A table that does not exist fails with the database's own error. 
 table's namespace, and `ANALYZE main.<name>` also accepts an index name, so the library first runs
 `SELECT 1 FROM main.<table> LIMIT 0` on the same connection under the same writer-gate entry: a missing table fails
 there with SQLite's own "no such table" and nothing is analyzed, even when an index of that name exists on another
-table. That check is not a diagnostics event, so a call that fails it reports none.
+table. That check is not a diagnostics event, so a call that fails it reports none. The check has known limits: the
+target must be one that can be queried (a table or a view), so a view over an absent table or a virtual table whose
+module is not available fails at the check; a change made by another connection between the check and the `ANALYZE`
+is not covered; an eponymous virtual table named like an index (such as `json_each`) is not covered; and a view of that
+name passes the check while `ANALYZE` does nothing for it.
 
 ```csharp
 await db.Maintenance.AnalyzeAsync(new AnalyzeRequest { Table = NoteOrm.Descriptor });

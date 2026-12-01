@@ -33,3 +33,23 @@ Neemle.OrmLite.Tests.Integration.DevelopmentSyncForeignKeyEqualityAttackTests.Co
 # together with the tests' Skip when ORML-353 lands; the tests must then pass.
 Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests.Reconciliation_must_replace_a_different_literal	HELD for ORML-353
 Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests.Boolean_filter_value_is_not_a_column_reference	HELD for ORML-353
+# Maintenance/AnalyzeProbeResolutionAttackTests.cs and Maintenance/AnalyzeProbeRaceAttackTests.cs: five §803 reviewer tests HELD per
+# §803.8 (ORML-155 FULL r1, L1, L2 and L3). The SQLite table probe resolves an eponymous virtual table such as json_each (L1, pre-existing)
+# and a concurrent DROP TABLE plus CREATE INDEX between probe and ANALYZE retargets it (L2, pre-existing): ORML-365 owes both. The probe
+# also requires the target to be queryable, which ANALYZE alone does not (a view over an absent table, a missing virtual-table module, a
+# denied read; L3, introduced by ORML-155): ORML-366 owes it. Passing any of them amends the probe text the ORML-155 Architecture Decision
+# pins. Remove these lines together with the tests' Skip when ORML-365 and ORML-366 land; the tests must then pass.
+Neemle.OrmLite.Tests.Integration.Maintenance.AnalyzeProbeResolutionAttackTests.Eponymous_virtual_table_must_not_validate_an_index_target	HELD for ORML-365
+Neemle.OrmLite.Tests.Integration.Maintenance.AnalyzeProbeRaceAttackTests.Replacement_between_probe_and_analyze_must_not_retarget	HELD for ORML-365
+Neemle.OrmLite.Tests.Integration.Maintenance.AnalyzeProbeResolutionAttackTests.Existing_broken_view_must_keep_native_analyze_behavior	HELD for ORML-366
+Neemle.OrmLite.Tests.Integration.Maintenance.AnalyzeProbeResolutionAttackTests.Existing_virtual_table_must_not_require_its_module	HELD for ORML-366
+Neemle.OrmLite.Tests.Integration.Maintenance.AnalyzeProbeResolutionAttackTests.Analyze_permission_must_not_require_select_permission	HELD for ORML-366
+# Maintenance/AnalyzeIdentifierAttackTests.cs: a §803 reviewer test HELD per §803.8 (ORML-155 FULL r1, S1). A table name with an unpaired
+# surrogate reaches SQLite as U+FFFD and names another table; SqlWriter.Quoted does not refuse it, the parent neither. ORML-367 owes the
+# refusal. Remove this line together with the test's Skip when ORML-367 lands; the test must then pass.
+Neemle.OrmLite.Tests.Integration.Maintenance.AnalyzeIdentifierAttackTests.Unpaired_surrogate_must_not_analyze_replacement_name	HELD for ORML-367
+# Maintenance/ReindexMissingTableAttackTests.cs: a §803 reviewer test HELD per §803.8 (ORML-155 FULL r2, N2). A table-scope REINDEX of
+# a dropped table whose name an index of another table carries rebuilds that index and reports Completed; the parent did too and
+# ORML-155 scopes its probe to AnalyzeAsync. ORML-364 owes the REINDEX. Remove this line together with the test's Skip when ORML-364
+# lands; the test must then pass.
+Neemle.OrmLite.Tests.Integration.Maintenance.ReindexMissingTableAttackTests.Missing_table_must_not_reindex_another_tables_index	HELD for ORML-364

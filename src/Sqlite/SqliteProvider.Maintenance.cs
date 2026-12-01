@@ -57,8 +57,9 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
 
     /// <summary>
     /// <c>SELECT 1 FROM main.&lt;table&gt; LIMIT 0</c>: SQLite resolves <c>ANALYZE main.&lt;name&gt;</c> to an index of
-    /// that name when no such table exists, so only this statement, which resolves tables alone, fails for a missing
-    /// table.
+    /// that name when no such table exists, so this statement, which resolves tables and views, fails for a missing
+    /// table. It also requires the target to be queryable, and it does not cover a concurrent change between the check
+    /// and the ANALYZE or an eponymous virtual table named like an index.
     /// </summary>
     public string? RenderTableProbe(EntityDescriptor table) =>
         TableName(new SqlWriter().Kw(Kw.Select).Int(1).Kw(Kw.From).Atom(MainSchema), table)
