@@ -178,15 +178,24 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
 - An action left out (`null`, the default) is not written, so the database's default, `NO ACTION`, applies. Either
   action may be given alone. `ReferentialAction` has `NoAction`, `Restrict`, `Cascade` and `SetNull`; a value that is none
   of them is refused by name, before any statement runs.
-- `SetNull` needs a nullable column in the child table, and existing rows must already have a parent (or a `NULL`) in the
-  referenced table: the database refuses the constraint otherwise, and the migration's unit is rolled back.
+- Existing rows must already have a parent (or a `NULL`) in the referenced table: the database refuses the constraint
+  otherwise, and the migration's unit is rolled back. `SetNull` is meant for a nullable column in the child table, but
+  neither engine checks that when the key is added: a `SetNull` key over a `NOT NULL` column is accepted, and the
+  `NOT NULL` failure comes later, when a parent row that has children is deleted.
 - Two or more columns: the lists must have the same length, the column at each position references the referenced column
   at the same position, and the referenced columns need a unique index or a primary key over exactly them. The builder has
   no table-level composite key yet, so create the key first with `CreateUniqueIndex` on the referenced table. A row whose
   columns match only part of a parent's key is refused by the database (PostgreSQL error 23503, SQLite constraint
   `FOREIGN KEY`); a row with a `NULL` in any of the columns is not checked, on both engines.
-- A `null` list, an empty list and two lists of different lengths are refused by name (the key's name and both counts) when
-  the migration is read, so its unit never begins and nothing is recorded.
+- A `null` list is refused as `ArgumentNullException` for that parameter, an empty list as `ArgumentException` naming the
+  key, and two lists of different lengths as `ArgumentException` naming the key and both counts (an empty referenced list
+  beside a non-empty one is this last case). Each is refused when the method is called, before an operation is added, so the
+  migration's unit never begins and nothing is recorded.
+- Two shapes that worked for a single overload no longer do, because the member now has three overloads: the method group
+  `b.AddForeignKey` has no natural delegate type, so `var add = b.AddForeignKey;` fails to compile (CS8917; assign it to an
+  explicitly typed delegate, which still binds to the five-string member), and `typeof(MigrationBuilder).GetMethod("AddForeignKey")`
+  with the name alone throws `AmbiguousMatchException` (pass the parameter types). A call, a method group converted to a
+  delegate type and a lookup by name and parameter types are not affected.
 - `ON UPDATE` is written as given and read back from the catalog; the library does not test what an engine does when a
   referenced key changes, which is the engine's own behaviour.
 - On SQLite the constraint is added by [rebuilding the table](#provider-behavior-during-schema-changes) from its catalog

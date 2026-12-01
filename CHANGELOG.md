@@ -63,7 +63,10 @@ are listed here. The three packages always carry one version.
   onUpdate)` takes `IReadOnlyList<string>` for a key over one or more columns. An action left out is not written, so the
   database's default applies. A null list, an empty list, lists of different lengths and an action that is not a
   `ReferentialAction` are refused by name before any operation is added. The derived inverse stays `DropForeignKey`, and
-  no call that compiled before binds differently. The `AddForeignKey` node now requires the `AlterConstraint` capability,
+  no call that compiled before binds differently. Source and reflection break, by the two added overloads: the method
+  group `b.AddForeignKey` no longer has a natural delegate type, so `var add = b.AddForeignKey;` does not compile
+  (CS8917; an explicitly typed delegate still binds to the five-string member), and `GetMethod("AddForeignKey")` with the
+  name alone throws `AmbiguousMatchException` (give the parameter types). The `AddForeignKey` node now requires the `AlterConstraint` capability,
   as `DropForeignKey` and `ConvertForeignKeyAction` already did: a provider that does not state `AlterConstraint` (neither
   shipped provider does that; PostgreSQL has it natively and SQLite emulates it) now refuses `AddForeignKey` by name
   before any statement of the unit, where it used to render it.
