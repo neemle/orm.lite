@@ -1,16 +1,15 @@
 namespace Neemle.OrmLite;
 
-// A dialect of the library's own providers (ORML-378). The set is closed: the constructor is private, so the two values
-// below are all there are, and a provider carries one only by returning it from ISqlProvider.Dialect, which is internal.
-// A Statement is stamped as runnable for a dialect, never for an Id a caller's provider can report, and runs only on a
-// context or unit whose provider returns the same dialect.
+// The dialect of one of the library's own providers (ORML-378). A provider mints its dialect once, in a static field, and
+// returns it from ISqlProvider.Dialect, which is internal: only an assembly the Runtime grants InternalsVisibleTo (by its
+// key) can mint or return one, so a provider written in a consumer's assembly has none. A Statement is stamped as runnable
+// for a dialect, never for an Id a caller's provider can report, and runs only on a context or unit whose provider
+// returns the same dialect (the same instance). The Runtime names no provider, so the name is the provider's own.
 internal sealed class LibraryDialect
 {
-    internal static readonly LibraryDialect Postgres = new("postgres");
-
-    internal static readonly LibraryDialect Sqlite = new("sqlite");
-
     private LibraryDialect(string name) => Name = name;
 
     internal string Name { get; }
+
+    internal static LibraryDialect For(string name) => new(name);
 }
