@@ -85,12 +85,12 @@ public sealed class CommentBuilderTests
         { "empty table, column op", b => b.SetColumnComment("", "c", "x"), typeof(ArgumentException), "table" },
         { "null column", b => b.SetColumnComment("t", null!, "x"), typeof(ArgumentNullException), "column" },
         { "empty column", b => b.SetColumnComment("t", "", "x"), typeof(ArgumentException), "column" },
-        { "empty text, table", b => b.SetTableComment("t", ""), typeof(ArgumentException), "text" },
-        { "empty text, column", b => b.SetColumnComment("t", "c", ""), typeof(ArgumentException), "text" },
-        { "NUL text, table", b => b.SetTableComment("t", "a\0b"), typeof(ArgumentException), "text" },
-        { "NUL text, column", b => b.SetColumnComment("t", "c", "a\0b"), typeof(ArgumentException), "text" },
-        { "NUL text, table with prior", b => b.SetTableComment("t", "a\0b", PriorComment.Absent), typeof(ArgumentException), "text" },
-        { "empty text, column with prior", b => b.SetColumnComment("t", "c", "", PriorComment.Absent), typeof(ArgumentException), "text" },
+        { "empty text, table", b => b.SetTableComment("t", ""), typeof(ArgumentException), "comment" },
+        { "empty text, column", b => b.SetColumnComment("t", "c", ""), typeof(ArgumentException), "comment" },
+        { "NUL text, table", b => b.SetTableComment("t", "a\0b"), typeof(ArgumentException), "comment" },
+        { "NUL text, column", b => b.SetColumnComment("t", "c", "a\0b"), typeof(ArgumentException), "comment" },
+        { "NUL text, table with prior", b => b.SetTableComment("t", "a\0b", PriorComment.Absent), typeof(ArgumentException), "comment" },
+        { "empty text, column with prior", b => b.SetColumnComment("t", "c", "", PriorComment.Absent), typeof(ArgumentException), "comment" },
         { "null prior, table", b => b.SetTableComment("t", "x", null!), typeof(ArgumentNullException), "previous" },
         { "null prior, column", b => b.SetColumnComment("t", "c", "x", null!), typeof(ArgumentNullException), "previous" },
         { "hand-built prior with empty text, table", b => b.SetTableComment("t", "x", new PriorComment("")), typeof(ArgumentException), "previous" },
@@ -148,10 +148,10 @@ public sealed class CommentBuilderTests
 
         Assert.Equal(
             [
-                "SetColumnComment(String table, String column, String text) : MigrationBuilder",
-                "SetColumnComment(String table, String column, String text, PriorComment previous) : MigrationBuilder",
-                "SetTableComment(String table, String text) : MigrationBuilder",
-                "SetTableComment(String table, String text, PriorComment previous) : MigrationBuilder",
+                "SetColumnComment(String table, String column, String comment) : MigrationBuilder",
+                "SetColumnComment(String table, String column, String comment, PriorComment previous) : MigrationBuilder",
+                "SetTableComment(String table, String comment) : MigrationBuilder",
+                "SetTableComment(String table, String comment, PriorComment previous) : MigrationBuilder",
             ],
             found);
     }
