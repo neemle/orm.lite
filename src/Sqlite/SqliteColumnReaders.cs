@@ -13,7 +13,10 @@ namespace Neemle.OrmLite.Sqlite;
 /// triggers the library writes again are not either. What cannot be read is refused too (fail closed), and no message
 /// repeats stored text, which may hold a default value. The reading is token based: a name counts when it stands as a name
 /// and is not directly followed by an opening parenthesis (a function), so a comment or a text literal never counts, and a
-/// column of another table of the same name in a view or a trigger is refused as well (over-refusal, never under-refusal).
+/// column of another table of the same name in a view or a trigger is refused as well. A view or a trigger over the table that
+/// holds the word NATURAL is refused too, because a NATURAL join reads every column of the same name without spelling it.
+/// What is guaranteed is that every reader this scan knows is refused, and that the scan errs towards refusing; a reader it
+/// cannot see through the text (a virtual table that reads through its option text) is outside it.
 /// </summary>
 internal static class SqliteColumnReaders
 {
@@ -21,10 +24,11 @@ internal static class SqliteColumnReaders
     {
         RefuseInDefinitions(scope.Edit.Originals, column, where);
         foreach (var index in scope.Found.Indexes) RefuseIndex(index, column, where);
-        foreach (var view in scope.Found.Views) RefuseText(view, SqliteColumnDataLiterals.ViewReader, table, true, column, where);
+        foreach (var view in scope.Found.Views) RefuseText(view, SqliteColumnDataLiterals.ViewReader, SqliteColumnDataLiterals.ViewNaturalReader, table, true, column, where);
         foreach (var trigger in scope.Found.Own.Where(t => !scope.Owned.Contains(t.Name)))
-            RefuseText(trigger, SqliteColumnDataLiterals.TriggerReader, table, false, column, where);
-        foreach (var trigger in scope.Found.Dependent) RefuseText(trigger, SqliteColumnDataLiterals.TriggerReader, table, true, column, where);
+            RefuseText(trigger, SqliteColumnDataLiterals.TriggerReader, SqliteColumnDataLiterals.TriggerNaturalReader, table, false, column, where);
+        foreach (var trigger in scope.Found.Dependent)
+            RefuseText(trigger, SqliteColumnDataLiterals.TriggerReader, SqliteColumnDataLiterals.TriggerNaturalReader, table, true, column, where);
         foreach (var other in scope.Objects.Where(o => o.Type == SqliteDataLiterals.TableType)) RefuseReferences(other, table, column, where);
     }
 
@@ -104,15 +108,19 @@ internal static class SqliteColumnReaders
         return i == to;
     }
 
-    // A view, or a trigger on the table or one that names the table or a view: it reads the column when it names it, or
-    // selects every column of whatever it reads.
-    private static void RefuseText(SchemaObject stored, string kind, string table, bool namesTable, string column, string where)
+    // A view, or a trigger on the table or one that names the table or a view: it reads the column when it names it, selects
+    // every column of whatever it reads, or holds the word NATURAL, whose join reads every column of the same name without
+    // spelling it. A text that does not name the table is let go before the word is looked for, so only a view or a trigger
+    // over the table is refused for it; the table's own triggers are refused for it unconditionally.
+    private static void RefuseText(SchemaObject stored, string kind, string natural, string table, bool namesTable, string column, string where)
     {
         var reader = string.Format(CultureInfo.InvariantCulture, kind, stored.Name);
         var tokens = SqliteSqlText.Tokenize(stored.Sql);
         if (tokens.Count == 0) throw Unreadable(where, reader);
         if (namesTable && !tokens.Any(t => t.Names(table))) return;
         if (ReadsColumn(tokens, 0, tokens.Count, column) || SelectsEveryColumn(tokens)) throw Reader(where, reader);
+        if (tokens.Any(t => t.IsWord(SqliteColumnDataLiterals.NaturalWord)))
+            throw Reader(where, string.Format(CultureInfo.InvariantCulture, natural, stored.Name));
     }
 
     private static bool SelectsEveryColumn(IReadOnlyList<SqlToken> tokens)

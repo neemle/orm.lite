@@ -391,8 +391,12 @@ the column itself is rebuilt with the table and reads nothing); a view or a trig
 column of the table; a foreign key of the column, or of any table, that joins it. A name counts as read when it stands as a
 name in the stored text (bare, double-quoted, bracketed, back-quoted, in any case, or qualified), and is not the name of a
 function called with parentheses; comments and text literals never count; a column of another table with the same name in a
-view or a trigger is refused as well, because the library reads tokens and does not resolve names (over-refusal, never
-under-refusal). Stored SQL the library cannot read is refused the same way. The message names the column and the reader
+view or a trigger is refused as well, because the library reads tokens and does not resolve names (it errs towards
+refusing). A view or trigger that holds the word `NATURAL` is refused too, because `NATURAL JOIN` reads every column of the
+same name without spelling it; that includes a view or trigger over the table that holds a column or alias spelled
+`natural`, and a trigger of the table itself that holds the word. What is guaranteed is that every reader named above is
+refused and that the scan errs towards refusing; a reader the stored text does not show (a virtual table that reads the
+column through its option text) is outside it. Stored SQL the library cannot read is refused the same way. The message names the column and the reader
 (the index, the view, the trigger, the generated column) and does not repeat stored text. The way on is the one PostgreSQL
 asks for: drop the reader, change the column, create it again. A change that is not a type change keeps everything as stored.
 A primary key column and a generated column are refused by name on SQLite (PostgreSQL allows a key's type change; both
