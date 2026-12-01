@@ -18,7 +18,16 @@
     <AssemblyName>AotSmoke</AssemblyName>
     <RootNamespace>AotSmoke</RootNamespace>
     <AotComposerPackage>neemle.csharpcomposer/$(OrmLiteComposerVersion)</AotComposerPackage>
+    <!-- The Neemle.OrmLite package registers its JsonColumn attribute as a JsonLite root itself; this project reaches the
+         generator by project reference and so does not get the package's build assets, and names the root itself.
+         IL2026 and IL3050 are errors here so that a JSON codec that needed reflection fails the publish. -->
+    <JsonLiteRootAttributes>Neemle.OrmLite.JsonColumnAttribute</JsonLiteRootAttributes>
+    <WarningsAsErrors>$(WarningsAsErrors);IL2026;IL3050</WarningsAsErrors>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Neemle.JsonLite" Version="$(OrmLiteJsonLiteVersion)" />
+  </ItemGroup>
 
   <ItemGroup>
     <Analyzer Include="$(NuGetPackageRoot)$(AotComposerPackage)/lib/net10.0/Neemle.CSharpComposer.dll" />

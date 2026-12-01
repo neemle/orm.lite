@@ -50,14 +50,17 @@ Neemle.OrmLite.Tests.Integration.Maintenance.CheckpointCallerBlockingTests	secti
 Neemle.OrmLite.Tests.Integration.Maintenance.AnalyzeProbeCancellationBoundaryTests	section 803 FULL round 2 reviewer test, admitted: cancellation at probe completion prevents the ANALYZE dispatch (ORML-155)
 Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteJsonColumnTests	ORML-159 [JsonColumn] round trips, query helpers and change detection on a real SQLite
 Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresJsonColumnTests	ORML-159 [JsonColumn] round trips, query helpers and change detection on PostgreSQL
-Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteVariantJsonColumnTests	a variant's own [JsonColumn] round-trips through the codec from the variant and root repositories on SQLite (ORML-123, ORML-159)
-Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresVariantJsonColumnTests	a variant's own [JsonColumn] round-trips through the codec from the variant and root repositories on PostgreSQL (ORML-123, ORML-159)
+Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteVariantJsonColumnTests	a variant's own [JsonColumn] round-trips through the built-in codec from the variant and root repositories on SQLite (ORML-123, ORML-159)
+Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresVariantJsonColumnTests	a variant's own [JsonColumn] round-trips through the built-in codec from the variant and root repositories on PostgreSQL (ORML-123, ORML-159)
+Neemle.OrmLite.Tests.Integration.JsonDocuments.SqliteJsonShapeTests	every [JsonColumn] shape, nullable or not, round-trips through insert, update, upsert, bulk insert, Set and SetCoalesce with no codec bound, and unreadable stored JSON is a JsonException on a real SQLite (ORML-309)
+Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresJsonShapeTests	every [JsonColumn] shape, nullable or not, round-trips through insert, update, upsert, bulk insert, Set and SetCoalesce with no codec bound, and a stored document of the wrong shape is a JsonException on PostgreSQL (ORML-309)
 Neemle.OrmLite.Tests.Integration.SingleTable.PlainOverrideInheritanceTests	a plain override keeps the root's [NotAColumn] and calculated mapping on SQLite and PostgreSQL (ORML-257)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.SingleTableRefusalBuildTests	a single-table family refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
-Neemle.OrmLite.Tests.Integration.Mapping.AcceptedShapeRoundTripTests	constructors, calculated aliases, embedded objects, a leaf-column index and a codec-bound JSON column run on SQLite and PostgreSQL (TL ruling f6938f06)
+Neemle.OrmLite.Tests.Integration.Mapping.AcceptedShapeRoundTripTests	constructors, calculated aliases, embedded objects, a leaf-column index and a JSON column on the built-in codec run on SQLite and PostgreSQL (TL ruling f6938f06)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.ExternalMappingRefusalBuildTests	an [ExternalMapping] refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.EmbeddedRefusalBuildTests	an [Embedded] refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.EntityShapeRefusalBuildTests	an entity-shape refusal M2 changed fails a real consumer build of the packed generator (TL ruling f6938f06)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.JsonColumnBuildTests	a [JsonColumn] builds in a real consumer build of the packed library with no JSON build property, the consumer's JsonLite roots are kept once, and a type JsonLite cannot write is JsonLite's build error (ORML-309)
 Neemle.OrmLite.Tests.Integration.Maintenance.DiscardedSqliteIdentifierAllocationTests	section 803 FULL round 2 P1 reviewer test, admitted: a foreign-key row past MaxFindings decodes no identifier (ORML-138, ORML-298)
 Neemle.OrmLite.Tests.Integration.Maintenance.SqliteIntegrityDiscardedRowTests	ORML-298 a foreign-key row past MaxFindings is checked by its own storage class and never read
 # HELD (section 803.8, TL routing record 302660ed): every case of the class below is skipped and allow-listed in

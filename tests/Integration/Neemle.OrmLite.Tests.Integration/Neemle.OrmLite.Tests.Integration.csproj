@@ -14,13 +14,11 @@
     <IsAotCompatible>false</IsAotCompatible>
     <AssemblyName>Neemle.OrmLite.Tests.Integration</AssemblyName>
     <RootNamespace>$(AssemblyName)</RootNamespace>
-    <OrmLiteJsonCodec>Neemle.OrmLite.Tests.Integration.Model.ModelJsonCodec</OrmLiteJsonCodec>
+    <!-- The Neemle.OrmLite package registers its JsonColumn attribute as a JsonLite root itself; this project reaches the
+         generator by project reference and so does not get the package's build assets, and names the root itself. -->
+    <JsonLiteRootAttributes>Neemle.OrmLite.JsonColumnAttribute</JsonLiteRootAttributes>
     <IntegrationComposerPackage>neemle.csharpcomposer/$(OrmLiteComposerVersion)</IntegrationComposerPackage>
   </PropertyGroup>
-
-  <ItemGroup>
-    <CompilerVisibleProperty Include="OrmLiteJsonCodec" />
-  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
@@ -31,6 +29,9 @@
     <!-- The drivers the maintenance tests (Maintenance) open directly, at the versions the providers use. -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.13" />
     <PackageReference Include="Npgsql" Version="10.0.3" />
+    <!-- The built-in JSON codec of a [JsonColumn] property: its generator runs over this project beside the ORM's, and
+         the Mapping fixtures drive it in this process (GeneratePathProperty names its analyzer folder). -->
+    <PackageReference Include="Neemle.JsonLite" Version="$(OrmLiteJsonLiteVersion)" GeneratePathProperty="true" />
     <!-- The driver that runs the generator over fixture sources in this process (Mapping), whose output then runs on
          a real engine. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
@@ -46,6 +47,16 @@
     <ProjectReference Include="../../../src/Sql/Sql.csproj" />
     <ProjectReference Include="../../../src/Postgres/Postgres.csproj" />
     <ProjectReference Include="../../../src/Sqlite/Sqlite.csproj" />
+  </ItemGroup>
+
+  <!-- JsonLite's generator as an ordinary assembly too (it is also an analyzer of this project, through the package). -->
+  <ItemGroup>
+    <Reference Include="Neemle.JsonLite.Generator">
+      <HintPath>$(PkgNeemle_JsonLite)/analyzers/dotnet/cs/Neemle.JsonLite.Generator.dll</HintPath>
+    </Reference>
+    <Reference Include="Neemle.JsonLite.Emit">
+      <HintPath>$(PkgNeemle_JsonLite)/analyzers/dotnet/cs/Neemle.JsonLite.Emit.dll</HintPath>
+    </Reference>
   </ItemGroup>
 
   <!-- The generator once more as an ORDINARY assembly, for the fixtures of Mapping that drive it in this process. -->

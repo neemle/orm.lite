@@ -41,7 +41,17 @@ internal static partial class ConsumerBuild
     /// package named in <paramref name="providerPackages"/> ("Sqlite", "Postgres") is referenced too, which brings its
     /// capability manifest and with it the capability analyzer.
     /// </summary>
-    public static Result Build(string source, string? library = null, params string[] providerPackages)
+    public static Result Build(string source, string? library = null, params string[] providerPackages) =>
+        BuildWith(new Setup(), source, library, providerPackages);
+
+    /// <summary>What a consumer sets besides its source: project properties, global properties of the build command.</summary>
+    internal sealed record Setup(string ProjectProperties = "", params string[] GlobalProperties);
+
+    /// <summary>
+    /// <see cref="Build"/> with project properties written into the consumer's own PropertyGroup (as a user's project file
+    /// sets them) and global properties passed as <c>-p:</c> on the build command.
+    /// </summary>
+    internal static Result BuildWith(Setup setup, string source, string? library = null, params string[] providerPackages)
     {
         var feed = Path.GetFullPath(Feed ?? throw new InvalidOperationException(PackagesVariable + " is not set"));
         var version = CoreVersion(feed);
@@ -67,9 +77,10 @@ internal static partial class ConsumerBuild
         File.WriteAllText(Path.Combine(consumer, "Consumer.csproj"),
             File.ReadAllText(Path.Combine(Root.Value, "tests", "PackConsumer", "Consumer.csproj.template"))
                 .Replace("__OUTPUT__", "Library")
+                .Replace("</PropertyGroup>", setup.ProjectProperties + "</PropertyGroup>")
                 .Replace("__REFERENCES__", references));
         File.WriteAllText(Path.Combine(dir, "nuget.config"), NuGetConfig(feed));
-        var (code, output) = Run(consumer);
+        var (code, output) = Run(consumer, setup.GlobalProperties);
         AssertSameGenerator(version);
         var errors = ErrorLine().Matches(output)
             .Select(m => new Error(Path.GetFileName(m.Groups["file"].Value), int.Parse(m.Groups["line"].Value),
@@ -161,7 +172,7 @@ internal static partial class ConsumerBuild
     // No build server and no shared compilation: csc is a child process that starts and exits with this build, and it
     // inherits this process's environment (a coverage profiler included). The MSBuild variables the test host may carry
     // from its own `dotnet test` are left out, so the consumer is built as a user builds it.
-    private static (int Code, string Output) Run(string dir)
+    private static (int Code, string Output) Run(string dir, string[] globalProperties)
     {
         var info = new ProcessStartInfo("dotnet")
         {
@@ -173,6 +184,7 @@ internal static partial class ConsumerBuild
         foreach (var arg in new[] { "build", "-c", "Release", "-v", "q", "--nologo", "-nr:false",
             "-p:UseSharedCompilation=false" })
             info.ArgumentList.Add(arg);
+        foreach (var property in globalProperties) info.ArgumentList.Add("-p:" + property);
         foreach (var key in info.Environment.Keys.Where(k => k.StartsWith("MSBuild", StringComparison.OrdinalIgnoreCase)).ToList())
             info.Environment.Remove(key);
         info.Environment["NUGET_PACKAGES"] = Packages;
@@ -217,6 +229,21 @@ internal static partial class ConsumerBuild
         /// at one of the marked tokens of the fixture file, and carries its fragment in its message; every mark has one.
         /// No assembly was written and no other ORMLITE id was reported anywhere in the build output.
         /// </summary>
+        /// <summary>
+        /// The build failed with Neemle.JsonLite's diagnostic <paramref name="id"/> naming <paramref name="type"/>, the ORM
+        /// reported no ORMLITE id of its own (it adds no fallback), and no assembly was written. A framework type is
+        /// reported without a location, so the diagnostic is matched by its id and the type name in its text.
+        /// </summary>
+        public void AssertRefusedByJsonLite(string id, string type)
+        {
+            Assert.True(ExitCode != 0, "the consumer build succeeded:\n" + Output);
+            var line = Output.Split('\n').FirstOrDefault(l => l.Contains("error " + id + ":", StringComparison.Ordinal)
+                && l.Contains(type, StringComparison.Ordinal));
+            Assert.True(line is not null, "no " + id + " naming " + type + " in:\n" + Output);
+            Assert.Empty(OrmLiteIds);
+            Assert.False(AssemblyWritten, "the refused consumer build wrote its assembly");
+        }
+
         public void AssertRefused(string id, params string[] fragments)
         {
             Assert.True(ExitCode != 0, "the consumer build succeeded:\n" + Output);
