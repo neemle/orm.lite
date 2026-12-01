@@ -174,8 +174,9 @@ its context then throws the driver's exception.
   true.
 ### Cancellation, masking, and writes
 
-- No `Query<T>`, `Grouping` or `OrmExec` method takes a `CancellationToken` yet; a running statement is cut short by the
-  command timeout or by closing the connection. Adding the parameter to every terminal is one change of the public
+- No `Query<T>`, `Grouping` or `OrmExec` method takes a `CancellationToken` yet, except the executor of a typed statement
+  (`ExecuteAsync`, `ScalarAsync` and `RowsAsync` of `OrmContext` and `UnitOfWork`); a running statement is cut short by
+  the command timeout or by closing the connection. Adding the parameter to every terminal is one change of the public
   surface and is not done piecemeal.
 - `Redact` and `RedactWhen` mask the column in every read that returns it row by row: the rows, `ProjectAsync`,
   `ProjectColumn` with `ProjectionAsync`, and `ScalarAsync`. An aggregate, a `GroupBy` key or a grouping's aggregate
