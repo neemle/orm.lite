@@ -70,8 +70,8 @@ public sealed class Tag
   `List<T>`, `IList<T>` or `IReadOnlyList<T>`. A property with `[Reference]` that is a list of anything else (a plain class,
   a `[View]` type, a `[SingleTable]` root or `[Variant]` type) or another collection type (`ICollection<T>`, `HashSet<T>`) is refused with `ORMLITE023` at build
   time, and no `Load...Async` is generated for it. Put `[Table]` on the element (not possible for a `[SingleTable]` or `[Variant]` type), store the list as a
-  [`[JsonColumn]`](entities.md) (it needs the `OrmLiteJsonCodec` build property, otherwise `ORMLITE044`; see
-  [build properties](build-properties.md#json-codec)), or mark the property `[NotAColumn]`.
+  [`[JsonColumn]`](entities.md) (it needs no build property; see
+  [build properties](build-properties.md#json-columns)), or mark the property `[NotAColumn]`.
 - **Author ↔ Tags:** The attribute names the join table, then its author and tag columns. For this simple
   managed link, the baseline creates `author_tags` with a primary key over both columns.
 

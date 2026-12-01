@@ -52,7 +52,6 @@ internal static class EntityClassEmitter
     private static TypeBuilder<FileBuilder> Values(TypeBuilder<FileBuilder> cls, Entity e, CsType entity)
     {
         var method = cls.Method(Cs.Type("object").Nullable().Array(), "Values").Public().Static().Parameter(entity, "e");
-        if (JsonCodecBinding.Unbound(e)) return method.Body(MapEmitter.Throws(MapEmitter.UnboundText(e))).End();
         return method.Expression(Syn.Static("OrmExec", "Row").Of(MappingValues.Row(e))).End();
     }
 

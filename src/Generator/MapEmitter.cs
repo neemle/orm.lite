@@ -30,7 +30,6 @@ internal static class MapEmitter
     {
         if (e.Family is { Value: null } family) return SingleTableEmitter.Dispatch(e, family);
         if (Buildability.IsUnbuildable(e)) return UnbuildableBody(e);
-        if (JsonCodecBinding.Unbound(e)) return Throws(UnboundText(e));
         var keyColumn = key?.Column ?? "";
         var properties = ReadProperties(e);
         var initialised = properties.Any(p => p.InInit);
@@ -53,10 +52,6 @@ internal static class MapEmitter
 
     internal static CsTree Throws(string text) =>
         Cs.Tree(Syn.SymThrow(Syn.SymNew(Syn.Sys("NotSupportedException"), Syn.SymValue(text))));
-
-    internal static string UnboundText(Entity e) =>
-        e.Type + " has a [JsonColumn] property and no usable JSON codec is bound (the OrmLiteJsonCodec build property), "
-        + "so it can be neither read nor written";
 
     private static CsSymbol ConstructedWith(CsType entity, IEnumerable<CsNode> assignments) =>
         Cs.Symbol(new()
@@ -101,7 +96,7 @@ internal static class MapEmitter
                 reader, ordinal, Syn.SymValue(table), Syn.SymValue(p.Column), Syn.SymValue(keyColumn)),
             "Jsonb" => Syn.SymCall(Syn.Sym("Jsonb"), "FromStorage", Syn.SymCall(reader, "GetString", ordinal)),
             JsonCodecBinding.ReadKind => Syn.SymGeneric(
-                Syn.SymQualified(p.Codec!), "Read", [p.JsonType!.ToCs()], Syn.SymCall(reader, "GetString", ordinal)),
+                Syn.SymQualified(JsonCodecBinding.CodecType), "Read", [p.JsonType!.ToCs()], Syn.SymCall(reader, "GetString", ordinal)),
             _ => Syn.SymCall(reader, "GetString", ordinal),
         };
     }

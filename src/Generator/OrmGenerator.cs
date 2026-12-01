@@ -72,20 +72,14 @@ public sealed class OrmGenerator : IIncrementalGenerator
             .Collect();
         var families = SingleTableReader.Families(context);
         var externals = ExternalMappingReader.Mappings(context);
-        var codec = context.AnalyzerConfigOptionsProvider.Combine(context.CompilationProvider)
-            .Select(static (pair, _) => JsonCodecBinding.Read(pair.Left, pair.Right));
         var entities = tables.Combine(views).Combine(families.Combine(externals))
             .Select(static (pair, _) => EntityOrder.Of(SingleTableReader.WithoutRefusedRelationships(
                 pair.Left.Left.AddRange(pair.Left.Right).AddRange(pair.Right.Left.Entities)
-                    .AddRange(pair.Right.Right.Entities))))
-            .Combine(codec)
-            .Select(static (pair, _) => JsonCodecBinding.Bind(pair.Left, pair.Right));
+                    .AddRange(pair.Right.Right.Entities))));
         if (reportIssues)
         {
             context.RegisterSourceOutput(families, static (spc, f) => MappingDiagnostics.Report(spc, f.Issues));
             context.RegisterSourceOutput(externals, static (spc, f) => MappingDiagnostics.Report(spc, f.Issues));
-            context.RegisterSourceOutput(entities.Combine(codec), static (spc, pair) =>
-                JsonCodecBinding.Report(spc, pair.Left, pair.Right));
         }
         return entities;
     }
@@ -227,9 +221,6 @@ public sealed class OrmGenerator : IIncrementalGenerator
 
         /// <summary>The setter is init-only, so the generated code cannot assign it after construction.</summary>
         public bool InitOnly { get; init; }
-
-        /// <summary>The codec a [JsonColumn] property is read and written through, null when none is bound.</summary>
-        public string? Codec { get; init; }
 
         /// <summary>The type a [JsonColumn] property is read and written as.</summary>
         public JsonTypeShape? JsonType { get; init; }

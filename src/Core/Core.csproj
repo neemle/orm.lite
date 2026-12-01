@@ -16,6 +16,10 @@
 
   <ItemGroup>
     <PackageReference Include="Neemle.CSharpComposer" Version="$(OrmLiteComposerVersion)" />
+    <!-- The built-in JSON codec of a [JsonColumn] property. PrivateAssets="none" is required: the default would pack
+         exclude="Build,Analyzers" into the dependency, and JsonLite's generator and build assets would never reach a
+         consumer. Nothing of it is copied into this package; NuGet resolves it for the consumer. -->
+    <PackageReference Include="Neemle.JsonLite" Version="$(OrmLiteJsonLiteVersion)" PrivateAssets="none" />
   </ItemGroup>
 
   <ItemGroup>

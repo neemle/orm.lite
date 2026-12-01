@@ -276,6 +276,7 @@ jobs:
           ./aot-out/AotSmoke | tee aot.log
           grep -qx 'aot joins sqlite ok' aot.log
           grep -qx 'aot joins postgres ok' aot.log
+          grep -qx 'aot json ok' aot.log
           grep -qx 'aot smoke ok' aot.log
           grep -q "^aot runtime: ${AOT_TFM#net}" aot.log
 

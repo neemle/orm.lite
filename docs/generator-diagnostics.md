@@ -15,8 +15,7 @@ so is a list of a `[View]` type with or without `[Reference]`, and a list of a `
 (its generated code never compiled; the message then offers `[JsonColumn]` or `[NotAColumn]`, not `[Table]`). A to-one
 `[Reference]` to an entity that itself implements `IEnumerable<T>` (a `[Table]` entity, a family root or variant) is not a
 collection and is not refused. The message names the entity, the property, the element type
-and the way out (`[Table]` on the element, a `[JsonColumn]` with the `OrmLiteJsonCodec` build property set, otherwise
-`ORMLITE044` (see [build properties](build-properties.md#json-codec)), or `[NotAColumn]`); the property is left out of the model,
+and the way out (`[Table]` on the element, a `[JsonColumn]` (see [build properties](build-properties.md#json-columns)), or `[NotAColumn]`); the property is left out of the model,
 so no loader is generated and the generated code compiles. A list of a plain class without `[Reference]` stays
 `ORMLITE001`.
 
@@ -89,8 +88,11 @@ so no loader is generated and the generated code compiles. A list of a plain cla
 | `ORMLITE014` | Error | The OrmLiteDefaultTenant build property is set to a value that is not a C# identifier; the value names the tenant property a `[SoftDelete]` entity carries when it declares no Tenant, and a bad value is refused rather than replaced by the library default. |
 | `ORMLITE032` | Error | Use a lowercase `prefix.name` for `OrmLiteActorSetting`. See [Build properties](build-properties.md#postgresql-actor-setting). |
 | `ORMLITE033` | Warning | The actor setting initializer is generated for C# projects. See [Build properties](build-properties.md#postgresql-actor-setting). |
-| `ORMLITE044` | Error | A `[JsonColumn]` property, and the build property `OrmLiteJsonCodec` is not set. The diagnostic names the entity and the property; until the codec is bound the entity's row mapper and values throw `NotSupportedException`. See [Build properties](build-properties.md#json-codec). |
-| `ORMLITE045` | Error | `OrmLiteJsonCodec` names no usable codec: no single accessible type of that name, a generic type, or no static `string Write<T>(T value)` or `T Read<T>(string json)`. Reported only when the project has a `[JsonColumn]` property; the diagnostic names the value and the reason. |
+
+`ORMLITE044` and `ORMLITE045` are retired: they reported a `[JsonColumn]` property with no codec bound, or with a bad
+`OrmLiteJsonCodec`, and the codec is now Neemle.JsonLite's, so there is nothing to bind. The ids are not reused. A
+`[JsonColumn]` type JsonLite cannot write is JsonLite's own `JSONLITE` build error (see
+[JSON columns](build-properties.md#json-columns)).
 
 ## Generator failures
 

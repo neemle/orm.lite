@@ -154,8 +154,8 @@ are listed here. The three packages always carry one version.
   the discriminator among the parameters that size each statement; `WhereExists` and graph references to a variant
   read only its rows. A family is not a typed join source.
 - Generator errors `ORMLITE050` to `ORMLITE055` name what a mapping cannot do.
-- With typed JSON columns: a variant's own `[JsonColumn]` member works as on any entity, through the bound codec from the
-  variant's and the root's repositories, and a missing codec binding names it once; a property marked both
+- With typed JSON columns: a variant's own `[JsonColumn]` member works as on any entity, through the built-in codec from the
+  variant's and the root's repositories; a property marked both
   `[Embedded]` and `[JsonColumn]` is refused (`ORMLITE050`).
 
 ### Typed joins
@@ -168,14 +168,18 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
-- Typed JSON columns: `[JsonColumn]` on a property of any type stores it as a JSON column (`jsonb` on PostgreSQL, JSON
-  text on SQLite) read and written through the static codec the new `OrmLiteJsonCodec` build property names
-  (`string Write<T>(T)` and `T Read<T>(string)`), with no reflection and no serializer in the library. The generated
-  row mapper, insert and update call it; a typed value in a `Row<T>` (InsertManyAsync,
-  UpsertAsync) or a `Query().Set`/`SetCoalesce` is written through it too, a null is SQL NULL, and
-  `Db.JsonKeyEquals`, `Db.JsonHasKey`, `Db.JsonArrayContainsString` and `Db.JsonArrayContainsAny` take such a
-  property (a column that is not JSON is refused). A missing binding is `ORMLITE044`, an unusable one `ORMLITE045`.
-  `Jsonb` is unchanged.
+- Typed JSON columns: `[JsonColumn]` on a property of a record, class, struct, list, dictionary or `JsonLiteValue`
+  (each also nullable) stores it as a JSON column (`jsonb` on PostgreSQL, JSON text on SQLite), read and written through
+  Neemle.JsonLite, the built-in codec, with no reflection and no serializer of the library's own. The `Neemle.OrmLite`
+  package depends on Neemle.JsonLite (0.1.0 or later) and registers `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite
+  root itself, keeping any `JsonLiteRootAttributes` the project lists (a `;` list is rewritten with `,`, because a `;`
+  list is cut at its first entry when the compiler reads it), so nothing is configured: the generated row mapper,
+  insert and update call `Neemle.JsonLite.JsonCodec`; a typed value in a `Row<T>` (InsertManyAsync, UpsertAsync) or a
+  `Query().Set`/`SetCoalesce` is written through it too, a null is SQL NULL, and `Db.JsonKeyEquals`, `Db.JsonHasKey`,
+  `Db.JsonArrayContainsString` and `Db.JsonArrayContainsAny` take such a property (a column that is not JSON is
+  refused). A type JsonLite cannot write (a tuple, `object`, a set, a multi-dimensional array, `byte[]`, an interface,
+  a framework type outside its list) is JsonLite's `JSONLITE001` build error naming the type; stored text the type
+  cannot read is JsonLite's `JsonException`. `Jsonb` is unchanged.
 - Composite keys: two to four `[Key(Order = n)]` properties form one key; the generated `GetAsync`, `UpdateAsync`
   and `DeleteAsync` take every part (update and delete return the affected row count) and the baseline creates one
   ordered `PRIMARY KEY`. `EntityDescriptor.CompositeKey(...)` must name every key property exactly once: any other
@@ -245,8 +249,7 @@ are listed here. The three packages always carry one version.
   and a list of a `[View]` type (with or without `[Reference]`), now fails the build with `ORMLITE023`, naming the entity,
   the property and the way out, where the generator wrote a loader that called `ListOrm`, which does not exist (ORML-178).
   A `[View]` entity that holds a keyed `List` of a type that is not an entity compiled before and is now refused too.
-  Ways out: put `[Table]` on the element type, store the list as a `[JsonColumn]` (it needs the `OrmLiteJsonCodec`
-  build property, otherwise `ORMLITE044`), or mark the property `[NotAColumn]`.
+  Ways out: put `[Table]` on the element type, store the list as a `[JsonColumn]`, or mark the property `[NotAColumn]`.
   A keyed `List<R>` or `List<A>` of a `[SingleTable]` root or `[Variant]` type never compiled and is refused the same way
   (no `[Table]` is possible on a family member; use `[JsonColumn]` or `[NotAColumn]`). A to-one `[Reference]` to a
   `[Table]` entity, family root or variant that implements `IEnumerable<T>` is not a collection and keeps its loader.
