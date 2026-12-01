@@ -58,6 +58,9 @@
 //   17n     ObjectComments.cs  a table and a column carry a comment: PostgreSQL sets, replaces and removes it and the schema
 //                        catalog reads each state back; SQLite stores none, so the call is refused by name before any statement and
 //                        the catalog reads null.
+//   17o     StoredObjectsDemo.cs  a trigger (and on PostgreSQL its function) made by a Raw migration is dropped by name with
+//                        DropTrigger and DropFunction; an absent one is a no-op, SQLite refuses DropFunction by capability
+//                        and a name row history owns is refused.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i, the sequence outcome
@@ -142,6 +145,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var constraints = await ConstraintViolationChapter.RunAsync(db);
     var typedStatements = await TypedStatementChapter.RunAsync(db);
     var comments = await ObjectComments.RunAsync(db);
+    var storedObjects = await StoredObjectsDemo.RunAsync(db);
     var reported = report.Print(top: 3);
 
     // "demo ok" requires every value read back to be what was written, and every chapter to have passed.
@@ -164,6 +168,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && constraints
         && typedStatements
         && comments
+        && storedObjects
         && reported;
 }
 

@@ -323,6 +323,49 @@ A third-party `ISchemaCatalog` written before comments existed does not implemen
 a `NotSupportedException` naming the catalog and the capability instead of answering `null` for a database full of
 comments, so a decorating catalog forwards both members.
 
+## Drop a trigger or a function
+
+```csharp
+b.DropTrigger("accounts", "tr_accounts_immutable");   // DROP TRIGGER IF EXISTS "tr_accounts_immutable" ON "accounts"
+b.DropFunction("tr_accounts_immutable");              // DROP FUNCTION IF EXISTS "tr_accounts_immutable"()
+```
+
+`DropTrigger(table, name, ifExists = true)` and `DropFunction(name, ifExists = true)` drop an object the application
+made itself (the legacy `tr_*_immutable` trigger and function pair of a database is the typical case). With `ifExists`
+(the default) an object that is not there is not an error; with `false` a missing one fails and rolls the unit back.
+Neither takes statement text: the bodies of triggers and functions are application logic and stay in a `Raw`
+migration of your own.
+
+- **A function is named by its name alone.** `DropFunction` drops the function that takes no argument (the empty
+  parentheses are part of the statement), so an overload `f(int)` stays. The name is one identifier resolved on the
+  search path; a dotted name is one identifier, not a schema and a name. There is no `CASCADE`: a function a trigger
+  still uses fails with the server's dependency error and the unit rolls back, so drop the trigger first, in the same
+  unit (`b.DropTrigger("accounts", "tr").DropFunction("tr_fn")`).
+- **PostgreSQL** takes `ACCESS EXCLUSIVE` on the table while a trigger is dropped: declare `LockTimeout` on the migration.
+- **SQLite** has no stored functions: capability `StoredFunction` is `None` there, and a `DropFunction` anywhere in any
+  pending migration, a `Script` included, is refused with `CapabilityNotSupportedException` before any statement of any
+  migration unit runs. A trigger is planned against the live catalogue: only a trigger of that name that sits on the
+  stated table (names compared ignoring case) is dropped, because SQLite trigger names are database-wide and a plain
+  `DROP TRIGGER name` would drop another table's. It has therefore no static text: rendering it for SQLite with
+  `DdlCompiler.Compile` or `MigrationBuilder.Render` throws `NotSupportedException`; run it through `MigrationRunner`.
+- **Row history's own objects are refused by name.** The library installs the function `row_history_capture` and, per
+  tracked table, the triggers `row_history_u` and `row_history_d` on PostgreSQL (the names are exact and the same on
+  every table), and the triggers `orm_history_<table>_u` and `orm_history_<table>_d` on SQLite (the pair of the stated
+  table, compared ignoring case). Dropping one raises `LibraryOwnedObjectException` (`Provider`, `Kind`, `Name`) before
+  any statement of the migration runs, a `Script` included. The refusal is by name alone, so a user object that happens
+  to carry one of those names is refused too. On SQLite the exact-pair rule is sound only together with the
+  on-the-stated-table rule above: a history trigger sits on its own table, so a drop that can reach it states that
+  table. A user trigger that merely starts with `orm_history_` is an ordinary trigger. The refusal is made by the
+  migration planners of the shipped providers, so rendering the text with `DdlCompiler.Compile` alone returns it
+  without refusing; a third-party provider with its own planner carries its own list.
+- **Lossy.** Both operations are classified `Lossy` with no inverse: a migration holding one has no derived `Down`,
+  and `ORMLITE017` names them on a `Reversible` declaration. `ORMLITE016` is reported for a `DropFunction` call when a
+  referenced provider package says `StoredFunction=None`; `DropTrigger` needs no capability.
+- Drop names are looked up, not declared, so a name longer than the provider keeps is not refused (the server cuts it
+  the same way it did when the object was made).
+
+The runnable case is chapter 17o of the [demo](../demo/README.md#how-to-read-the-demo).
+
 ## Development schema sync
 
 **Development only.** `DevelopmentSchemaSync` is a thin command over the schema diff above for a database you can throw
@@ -462,6 +505,8 @@ name. On PostgreSQL an index is looked up through its own table, and an index na
 schema already holds is refused by name, because index names are schema-global there; table, index and column names with
 quotes, percent signs, whitespace or dollar tags are quoted and escaped in every generated block, and a table lookup
 accepts only an ordinary or partitioned table.
+A trigger drop on SQLite is planned the same way, against the triggers of the stated table (see [Drop a trigger or a function](#drop-a-trigger-or-a-function)).
+
 ## Revert and audit migrations
 
 `MigrationRunner.RevertAsync` runs a migration's declared or derived `Down` and forgets

@@ -55,6 +55,7 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `MaterializedView` | `[View(name, Materialized = true)]`: `CREATE MATERIALIZED VIEW` in a migration and `RefreshMaterializedViewAsync` | Native | None, refused by name |
 | `Sequence` | `MigrationBuilder.CreateSequence` and `DropSequence` (migrations) | Native | None, refused by name |
 | `ObjectComment` | `MigrationBuilder.SetTableComment` and `SetColumnComment` and their read-back (`ISchemaCatalog.TableCommentAsync`, `ColumnCommentAsync`) ([migrations](migrations.md#table-and-column-comments)) | Native | None, refused by name |
+| `StoredFunction` | `DropFunction`: a function that takes no argument, by name | Native | None, refused by name |
 
 A migration that creates or drops a sequence is refused on SQLite by name (`CapabilityNotSupportedException`, capability `Sequence`) before any statement of any pending version runs, and `ORMLITE016` reports the call at build time for a provider whose manifest says `None`; the sequence stays a PostgreSQL object, and SQLite has no counterpart to emulate.
 
