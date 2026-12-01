@@ -56,6 +56,16 @@ public sealed class PartialIndexCapabilityDiagnosticTests
         Assert.All(found, m => Assert.Contains("provider 'review'", m, StringComparison.Ordinal));
     }
 
+    [Fact(DisplayName = "AddColumn still names the capability of its column type, and the filtered-index check leaves a plain column type alone")]
+    public async Task Add_column_keeps_its_column_type_capability()
+    {
+        var found = Assert.Single(await Findings("b.AddColumn(\"t\", \"c\", Neemle.OrmLite.Nodes.ColumnType.Decimal);", "ExactDecimal=None\n"));
+
+        Assert.Contains("'MigrationBuilder.AddColumn'", found, StringComparison.Ordinal);
+        Assert.Contains("ExactDecimal", found, StringComparison.Ordinal);
+        Assert.Empty(await Findings("b.AddColumn(\"t\", \"c\", Neemle.OrmLite.Nodes.ColumnType.Text);", "ExactDecimal=None\nPartialIndex=None\n"));
+    }
+
     private static async Task<List<string>> Findings(string body, string manifest)
     {
         var platform = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "")

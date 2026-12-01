@@ -62,6 +62,38 @@ internal sealed class PartialIndexScenario(
             .CreateUniqueIndex("ix_bad_operator", "marker", [IndexTerm.Asc("x")], new IndexCondition("x", (IndexFilterOp)99, 1L));
     }
 
+    // Text a SQL literal cannot carry (a NUL, half of a surrogate pair) in a condition's value is refused the same way:
+    // by the index's name and the condition's position, before any statement of the unit runs.
+    private sealed class NulText : Migration
+    {
+        public override void Up(MigrationBuilder b) => b
+            .CreateTable("marker", t => t.Column("x", ColumnType.Int32))
+            .CreateUniqueIndex("ix_nul", "marker", ["x"], IndexCondition.NotNull("x"), IndexCondition.Of("x", IndexFilterOp.Equal, "a\0b"));
+    }
+
+    private sealed class LoneHighSurrogateText : Migration
+    {
+        public override void Up(MigrationBuilder b) => b
+            .CreateTable("marker", t => t.Column("x", ColumnType.Int32))
+            .CreateIndex("ix_lone_high", "marker", [IndexTerm.Asc("x")], IndexCondition.Of("x", IndexFilterOp.Equal, "a\uD83Db"));
+    }
+
+    private sealed class LoneLowSurrogateText : Migration
+    {
+        public override void Up(MigrationBuilder b) => b
+            .CreateTable("marker", t => t.Column("x", ColumnType.Int32))
+            .CreateIndex("ix_lone_low", "marker", ["x"], IndexCondition.NotNull("x"), IndexCondition.Of("x", IndexFilterOp.NotEqual, "\uDE00"));
+    }
+
+    // The same text refused where seed data is written: InsertData shares the text-literal check of the filter, so a
+    // lone surrogate in a row is refused by name at the call, before any statement of the unit runs.
+    private sealed class LoneSurrogateRow : Migration
+    {
+        public override void Up(MigrationBuilder b) => b
+            .CreateTable("marker", t => t.Column("x", ColumnType.Text))
+            .InsertData("marker", ["x"], ["ok"], ["a\uDE00b"]);
+    }
+
     private static readonly MigrationContribution Table =
         MigrationContribution.For<MembersTable>("0001_members", Reversibility.Reversible, overridesDown: false);
 
@@ -77,6 +109,18 @@ internal sealed class PartialIndexScenario(
     private static readonly MigrationContribution BadOperator =
         MigrationContribution.For<UndefinedOperator>("0005_bad_operator", Reversibility.Reversible, overridesDown: false);
 
+    private static readonly MigrationContribution NulFilter =
+        MigrationContribution.For<NulText>("0006_nul_text", Reversibility.Reversible, overridesDown: false);
+
+    private static readonly MigrationContribution LoneHighFilter =
+        MigrationContribution.For<LoneHighSurrogateText>("0007_lone_high", Reversibility.Reversible, overridesDown: false);
+
+    private static readonly MigrationContribution LoneLowFilter =
+        MigrationContribution.For<LoneLowSurrogateText>("0008_lone_low", Reversibility.Reversible, overridesDown: false);
+
+    private static readonly MigrationContribution LoneRow =
+        MigrationContribution.For<LoneSurrogateRow>("0009_lone_row", Reversibility.Reversible, overridesDown: false);
+
     public async Task RunAsync()
     {
         await MigrationRunner.RunAsync(source, provider, [Table, Indexes]);
@@ -87,6 +131,10 @@ internal sealed class PartialIndexScenario(
         await AssertEmptyFilterRefusedAsync();
         await AssertBadConditionRefusedAsync(NoColumn, "ix_no_column", "Condition 2 ");
         await AssertBadConditionRefusedAsync(BadOperator, "ix_bad_operator", "undefined operator 99");
+        await AssertBadConditionRefusedAsync(NulFilter, "ix_nul", "Condition 2 ", "a NUL character (U+0000)");
+        await AssertBadConditionRefusedAsync(LoneHighFilter, "ix_lone_high", "Condition 1 ", "a lone surrogate");
+        await AssertBadConditionRefusedAsync(LoneLowFilter, "ix_lone_low", "Condition 2 ", "a lone surrogate");
+        await AssertLoneSurrogateRowRefusedAsync();
 
         await MigrationRunner.RevertAsync(source, provider, Indexes);
 
@@ -159,15 +207,26 @@ internal sealed class PartialIndexScenario(
         Assert.NotNull(await Record.ExceptionAsync(() => CountAsync("SELECT count(*) FROM marker")));
     }
 
-    private async Task AssertBadConditionRefusedAsync(MigrationContribution refused, string index, string detail)
+    private async Task AssertBadConditionRefusedAsync(MigrationContribution refused, string index, params string[] details)
     {
         var refusal = await Record.ExceptionAsync(() => MigrationRunner.RunAsync(source, provider, [Table, Indexes, refused]));
 
         var error = Assert.IsType<ArgumentException>(refusal);
         Assert.Equal("filter", error.ParamName);
         Assert.Contains("'" + index + "'", error.Message);
-        Assert.Contains(detail, error.Message);
+        foreach (var detail in details) Assert.Contains(detail, error.Message);
         Assert.Equal(0L, await CountAsync("SELECT count(*) FROM schema_migrations WHERE version = '" + refused.Version + "'"));
+        Assert.NotNull(await Record.ExceptionAsync(() => CountAsync("SELECT count(*) FROM marker")));
+    }
+
+    private async Task AssertLoneSurrogateRowRefusedAsync()
+    {
+        var refusal = await Record.ExceptionAsync(() => MigrationRunner.RunAsync(source, provider, [Table, Indexes, LoneRow]));
+
+        var error = Assert.IsType<ArgumentException>(refusal);
+        Assert.Equal("value", error.ParamName);
+        Assert.Contains("lone surrogate", error.Message);
+        Assert.Equal(0L, await CountAsync("SELECT count(*) FROM schema_migrations WHERE version = '0009_lone_row'"));
         Assert.NotNull(await Record.ExceptionAsync(() => CountAsync("SELECT count(*) FROM marker")));
     }
 
