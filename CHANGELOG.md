@@ -100,8 +100,8 @@ are listed here. The three packages always carry one version.
   `CapabilityNotSupportedException` before any statement of any pending migration runs, and `ORMLITE016` reports it at
   build time) and the new `LibraryOwnedObjectException`, raised before any statement when a drop names an object row
   history installs (`row_history_capture`, `row_history_u`, `row_history_d` on PostgreSQL; the pair
-  `orm_history_<table>_u` and `_d` of the stated table on SQLite). SQLite plans a trigger drop against the catalogue and
-  drops only a trigger that sits on the stated table, so it has no static text. `MigrationBuilder` is now `partial`.
+  `orm_history_<table>_u` and `_d` of the stated table on SQLite), by every provider that carries those ids, including one that wraps it without forwarding its planner. SQLite plans a trigger drop against the catalogue and
+  drops only a trigger of the main schema that sits on the stated table (names matched as SQLite matches them), so it has no static text. `MigrationBuilder` is now `partial`.
 
 ### Changed
 

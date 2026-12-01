@@ -3,20 +3,19 @@ using Neemle.OrmLite.Nodes;
 namespace Neemle.OrmLite.Postgres;
 
 // The names row history installs on PostgreSQL: the capture function and one pair of triggers per tracked table, the
-// same names on every table. A quoted PostgreSQL identifier is case-sensitive, so the comparison is exact.
+// same names on every table. A quoted PostgreSQL identifier is case-sensitive, so the comparison is exact. The rule is
+// registered with the runtime under the provider id and runs for every node DdlCompiler reaches.
 internal static class PostgresOwnedObjects
 {
     private const string TriggerKind = "trigger";
 
     private const string FunctionKind = "function";
 
-    internal static void Refuse(string provider, Node node)
+    internal static (string Kind, string Name)? Rule(Node node) => node switch
     {
-        if (node is DropTrigger drop
-            && (drop.Trigger == RowHistoryDdl.UpdateTrigger || drop.Trigger == RowHistoryDdl.DeleteTrigger))
-            throw new LibraryOwnedObjectException(provider, TriggerKind, drop.Trigger);
-        if (node is DropFunction function && function.Function == RowHistoryDdl.FunctionName)
-            throw new LibraryOwnedObjectException(provider, FunctionKind, function.Function);
-        foreach (var child in node.Children()) Refuse(provider, child);
-    }
+        DropTrigger drop when drop.Trigger == RowHistoryDdl.UpdateTrigger || drop.Trigger == RowHistoryDdl.DeleteTrigger =>
+            (TriggerKind, drop.Trigger),
+        DropFunction function when function.Function == RowHistoryDdl.FunctionName => (FunctionKind, function.Function),
+        _ => null,
+    };
 }

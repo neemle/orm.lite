@@ -63,6 +63,8 @@ internal static class SqliteDataLiterals
 
     internal const string SchemaTable = "sqlite_schema";
 
+    internal const string MainSchema = "main";
+
     internal const string TableType = "table";
 
     internal const string IndexType = "index";

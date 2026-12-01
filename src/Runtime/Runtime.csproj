@@ -17,6 +17,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="$(OrmLiteRoot).Tests" />
     <InternalsVisibleTo Include="$(OrmLiteRoot).Sqlite" />
+    <InternalsVisibleTo Include="$(OrmLiteRoot).Postgres" />
   </ItemGroup>
 
   <!-- The runtime is typed onto System.Data.Common (DbDataSource/DbConnection/DbCommand/DbDataReader) and

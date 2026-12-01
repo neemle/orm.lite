@@ -58,7 +58,7 @@ public sealed record SqliteRenameTable(string From, string To) : SqliteLeaf
     protected override void Dispatch(ISqliteVisitor visitor) => visitor.Visit(this);
 }
 
-public sealed record SqliteDropObject(string Kind, string Object) : SqliteLeaf
+public sealed record SqliteDropObject(string Kind, string Object, string? Schema = null) : SqliteLeaf
 {
     protected override void Dispatch(ISqliteVisitor visitor) => visitor.Visit(this);
 }
