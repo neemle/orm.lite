@@ -119,5 +119,4 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.PartialIndexBindingBuildTests	two
 # with the removal of the Skip when ORML-364 lands.
 # Neemle.OrmLite.Tests.Integration.Maintenance.ReindexMissingTableAttackTests	section 803 FULL round 2 reviewer test, admitted: a table-scope REINDEX of a missing table fails instead of rebuilding another table's same-named index (ORML-155, ORML-364)
 Neemle.OrmLite.Tests.Integration.RunStatement.RunStatementTests	a typed statement runs on SQLite and PostgreSQL on a context and in a unit: delete and update with rollback and commit, scalar and rows, constraint translation, lane lease, diagnostics, a cancelled token, refusals, a replica context and the capability check (ORML-290)
-Neemle.OrmLite.Tests.Integration.RunStatement.SqliteRunStatementOrphanTests	an orphan replacement begins on SQLite over a unit of work that keeps its context's data source (ORML-290)
-Neemle.OrmLite.Tests.Integration.RunStatement.PostgresRunStatementOrphanTests	an orphan replacement begins on PostgreSQL over a unit of work that keeps its context's data source (ORML-290)
+Neemle.OrmLite.Tests.Integration.RunStatement.RunStatementGuardTests	a non-plain parameter name, a foreign or provider node and a schema or session-lock node in a tree are refused on SQLite and PostgreSQL: no table is created, no advisory lock is held, no command ran (ORML-290)

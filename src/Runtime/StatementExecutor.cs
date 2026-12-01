@@ -9,12 +9,14 @@ namespace Neemle.OrmLite;
 
     internal sealed class StatementExecutor
     {
-        private readonly DbDataSource _ds;
+        // Null exactly for a unit of work, whose statements run on the unit's own connection and transaction: a statement
+        // that has neither is the context path, which always has a data source.
+        private readonly DbDataSource? _ds;
         private readonly RenderState _state;
         private DbConnection? _conn;
         private DbTransaction? _tx;
 
-        internal StatementExecutor(DbDataSource dataSource, RenderState state)
+        internal StatementExecutor(DbDataSource? dataSource, RenderState state)
         {
             _ds = dataSource;
             _state = state;
@@ -109,15 +111,15 @@ namespace Neemle.OrmLite;
         internal Task<int> InsertManyAsync(IReadOnlyList<Statement> statements)
         {
             Writable();
-            return InsertManyChunks.RunAsync(_state.Provider, _ds, _conn, _tx, statements);
+            return InsertManyChunks.RunAsync(_state.Provider, _ds!, _conn, _tx, statements);
         }
 
         private async ValueTask<WriterLease> WriterAsync(Statement statement, CancellationToken ct = default) =>
             new(statement.Kind == StatementKind.Write && _tx is null
-                ? await _state.Provider.EnterWriteAsync(_ds, ct)
+                ? await _state.Provider.EnterWriteAsync(_ds!, ct)
                 : null);
 
-        private DbCommand Cmd(Statement statement) => StatementCommand.Create(_ds, _conn, _tx, statement);
+        private DbCommand Cmd(Statement statement) => StatementCommand.Create(_ds!, _conn, _tx, statement);
 
         private static void Bind(DbCommand cmd, Statement statement)
         {

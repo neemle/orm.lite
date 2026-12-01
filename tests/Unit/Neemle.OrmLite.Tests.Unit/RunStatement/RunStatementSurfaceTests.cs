@@ -186,7 +186,7 @@ public sealed class RunStatementSurfaceTests
 
         foreach (var type in types)
         {
-            var node = (Node)Make(type, 0);
+            var node = (Node)NodeSamples.Make(type, 0);
             var children = node.Children();
             foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
                          .Where(p => p.GetIndexParameters().Length == 0 && p.DeclaringType != typeof(Node)))
@@ -206,40 +206,5 @@ public sealed class RunStatementSurfaceTests
 
         Assert.True(types.Count > 100, "the scan found " + types.Count + " node types");
         Assert.Empty(problems.Distinct());
-    }
-
-    // One instance of a node type with every constructor argument a fresh, distinct value: the walk's own test data.
-    private static object Make(Type type, int depth)
-    {
-        var constructor = type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-            .Where(c => !c.GetParameters().Any(p => p.ParameterType == type))
-            .OrderByDescending(c => c.GetParameters().Length).First();
-        return constructor.Invoke(constructor.GetParameters().Select(p => Argument(p.ParameterType, depth + 1)).ToArray());
-    }
-
-    private static int _fresh;
-
-    private static object? Argument(Type type, int depth)
-    {
-        type = Nullable.GetUnderlyingType(type) ?? type;
-        if (type == typeof(string)) return "s" + _fresh++;
-        if (type == typeof(bool)) return true;
-        if (type == typeof(int)) return 1;
-        if (type == typeof(long)) return 1L;
-        if (type == typeof(object)) return "o";
-        if (type.IsEnum) return Enum.GetValues(type).GetValue(0);
-        if (type == typeof(NodeList)) return NodeList.Of([new IntLit(_fresh++), new IntLit(_fresh++)]);
-        if (type.IsGenericType && type.GetGenericArguments() is [var item] && type.IsAssignableFrom(typeof(List<>).MakeGenericType(item)))
-        {
-            var list = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(item))!;
-            if (item == typeof(string)) list.Add("s" + _fresh++);
-            else if (item == typeof(Node)) list.Add(new IntLit(_fresh++));
-            return list;
-        }
-        if (type == typeof(Node) || type.IsAbstract) return new IntLit(_fresh++);
-        if (typeof(Node).IsAssignableFrom(type)) return depth > 8 ? new IntLit(_fresh++) : Make(type, depth);
-        if (type.IsGenericType) return Activator.CreateInstance(type);
-        if (type.IsValueType) return Activator.CreateInstance(type);
-        return null;
     }
 }

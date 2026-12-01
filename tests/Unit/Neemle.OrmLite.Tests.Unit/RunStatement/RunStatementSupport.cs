@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Reflection;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
@@ -162,4 +163,43 @@ public static class StatementTrees
         [new ColumnRef("id"), new ColumnRef("name")],
         [new ValuesRow([new Param(0, Id), new Param(1, "n")])],
         Returning: new Returning([new ColumnRef("id")]));
+}
+
+/// <summary>One instance of any node type, for the tests that walk every node type of an assembly.</summary>
+internal static class NodeSamples
+{
+    // One instance of a node type with every constructor argument a fresh, distinct value: the walk's own test data.
+    internal static object Make(Type type, int depth)
+    {
+        var constructor = type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+            .Where(c => !c.GetParameters().Any(p => p.ParameterType == type))
+            .OrderByDescending(c => c.GetParameters().Length).First();
+        return constructor.Invoke(constructor.GetParameters().Select(p => Argument(p.ParameterType, depth + 1)).ToArray());
+    }
+
+    private static int _fresh;
+
+    private static object? Argument(Type type, int depth)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        if (type == typeof(string)) return "s" + _fresh++;
+        if (type == typeof(bool)) return true;
+        if (type == typeof(int)) return 1;
+        if (type == typeof(long)) return 1L;
+        if (type == typeof(object)) return "o";
+        if (type.IsEnum) return Enum.GetValues(type).GetValue(0);
+        if (type == typeof(NodeList)) return NodeList.Of([new IntLit(_fresh++), new IntLit(_fresh++)]);
+        if (type.IsGenericType && type.GetGenericArguments() is [var item] && type.IsAssignableFrom(typeof(List<>).MakeGenericType(item)))
+        {
+            var list = (System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(item))!;
+            if (item == typeof(string)) list.Add("s" + _fresh++);
+            else if (item == typeof(Node)) list.Add(new IntLit(_fresh++));
+            return list;
+        }
+        if (type == typeof(Node) || type.IsAbstract) return new IntLit(_fresh++);
+        if (typeof(Node).IsAssignableFrom(type)) return depth > 8 ? new IntLit(_fresh++) : Make(type, depth);
+        if (type.IsGenericType) return Activator.CreateInstance(type);
+        if (type.IsValueType) return Activator.CreateInstance(type);
+        return null;
+    }
 }
