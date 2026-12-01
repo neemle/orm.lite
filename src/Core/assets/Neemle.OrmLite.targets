@@ -87,7 +87,8 @@
       <_OrmLiteJsonLiteRoot Include="$(_OrmLiteJsonLiteRootList);Neemle.OrmLite.JsonColumnAttribute" />
     </ItemGroup>
     <PropertyGroup>
-      <JsonLiteRootAttributes>@(_OrmLiteJsonLiteRoot->Distinct(), ',')</JsonLiteRootAttributes>
+      <_OrmLiteJsonLiteRootList>@(_OrmLiteJsonLiteRoot->Distinct())</_OrmLiteJsonLiteRootList>
+      <JsonLiteRootAttributes>$(_OrmLiteJsonLiteRootList.Replace(';', ','))</JsonLiteRootAttributes>
     </PropertyGroup>
   </Target>
 
