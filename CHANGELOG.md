@@ -157,6 +157,13 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- Two properties of a `[Table]` or `[View]` entity that map to the same column (compared ignoring case) are refused at
+  build time as `ORMLITE023`, one error at each of the properties, naming the column and the others. The generator used
+  to accept them silently, and the generated module initializer of a table then threw `TypeInitializationException`
+  when the assembly loaded, which broke every entity of the assembly, not only that one. Give one of the properties its
+  own column with `[Column]`, or mark it `[NotAColumn]`. This also refuses a pair that differs only in case (for
+  example `Name` and `NAME`) and any clash on a `[View]`, which loaded before; renaming one with `[Column]` or marking it
+  `[NotAColumn]` fixes it (ORML-263).
 - A `Query().InsertManyAsync` of one row that names no column inserts every column's default with
   `DEFAULT VALUES` on both providers (it rendered `() VALUES ()`, a syntax error). `DEFAULT VALUES` is exactly one
   row, so several such rows in one call, and an upsert of one, throw `InvalidOperationException` before any SQL.
@@ -182,6 +189,15 @@ are listed here. The three packages always carry one version.
   the query it was defined from: `query.AsView(...)` no longer makes `query.AsCte("loose")` refuse the name of that
   table. The definition still refuses, before `CREATE VIEW`, a common table expression that hides such a table, whether
   the name was attached before the `Join` or after it inside the column lambda (ORML-302).
+- A `[Reference]` collection property that is not a `List<T>`, `IList<T>` or `IReadOnlyList<T>` of a `[Table]` entity,
+  and a list of a `[View]` type (with or without `[Reference]`), now fails the build with `ORMLITE023`, naming the entity,
+  the property and the way out, where the generator wrote a loader that called `ListOrm`, which does not exist (ORML-178).
+  A `[View]` entity that holds a keyed `List` of a type that is not an entity compiled before and is now refused too.
+  Ways out: put `[Table]` on the element type, store the list as a `[JsonColumn]` (it needs the `OrmLiteJsonCodec`
+  build property, otherwise `ORMLITE044`), or mark the property `[NotAColumn]`.
+  A keyed `List<R>` or `List<A>` of a `[SingleTable]` root or `[Variant]` type never compiled and is refused the same way
+  (no `[Table]` is possible on a family member; use `[JsonColumn]` or `[NotAColumn]`). A to-one `[Reference]` to a
+  `[Table]` entity, family root or variant that implements `IEnumerable<T>` is not a collection and keeps its loader.
 
 ### Tests
 

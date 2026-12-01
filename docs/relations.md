@@ -66,6 +66,12 @@ public sealed class Tag
 - **Author → Books:** The inverse collection looks for a property named after the parent type, here `AuthorId`
   on `Book`. To name the property explicitly, add `[Reference(nameof(Book.AuthorId))]` to `Author.Books` or
   `Book.Author`. The generator uses the property named by the attribute.
+- **Collection elements:** `Author.Books` is a navigation only when its element is a `[Table]` entity and the property is a
+  `List<T>`, `IList<T>` or `IReadOnlyList<T>`. A property with `[Reference]` that is a list of anything else (a plain class,
+  a `[View]` type, a `[SingleTable]` root or `[Variant]` type) or another collection type (`ICollection<T>`, `HashSet<T>`) is refused with `ORMLITE023` at build
+  time, and no `Load...Async` is generated for it. Put `[Table]` on the element (not possible for a `[SingleTable]` or `[Variant]` type), store the list as a
+  [`[JsonColumn]`](entities.md) (it needs the `OrmLiteJsonCodec` build property, otherwise `ORMLITE044`; see
+  [build properties](build-properties.md#json-codec)), or mark the property `[NotAColumn]`.
 - **Author ↔ Tags:** The attribute names the join table, then its author and tag columns. For this simple
   managed link, the baseline creates `author_tags` with a primary key over both columns.
 

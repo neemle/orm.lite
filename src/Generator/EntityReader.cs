@@ -40,6 +40,7 @@ internal static class EntityReader
         var props = scan.Props;
         var calculated = CalculatedReader.Read(scan);
         var found = scan.Found;
+        if (!SingleTableReader.IsMember(s)) SharedColumnIssues.Add(s, props, found.Issues);
         var indexes = IndexReader.ReadIndexes(s, table, props, scan.OnProperties);
         var relations = ResolveRelations(scan.Navs, props, found);
         var requiredMissing = Buildability.AddRequiredIssues(
