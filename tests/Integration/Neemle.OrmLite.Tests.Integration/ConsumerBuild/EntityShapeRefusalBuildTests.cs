@@ -100,6 +100,17 @@ public sealed class EntityShapeRefusalBuildTests
                 [Embedded("home")] public Address Home { get; set; } = new();
             }
             """),
+        ["a nullable scalar JSON column"] = new("ORMLITE056", ["holds a single value of type 'double'", "holds a single value of type 'int'"], """
+            [Table("readings")]
+            public class Reading
+            {
+                [Key] public Guid Id { get; set; }
+
+                [JsonColumn] public double? /*@*/Weight { get; set; }
+
+                [JsonColumn] public int /*@*/Count { get; set; }
+            }
+            """),
     };
 
     [SkippableFact]
