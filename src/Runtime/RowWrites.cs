@@ -38,7 +38,12 @@ namespace Neemle.OrmLite;
         internal BuiltWrite InsertMany(IReadOnlyList<Row<T>> rows) =>
             _writes.InsertMany(RowResolver.ResolveInsertRows(_translator, rows));
 
-        internal IEnumerable<BuiltWrite> InsertChunks(IReadOnlyList<Row<T>> rows, int capacity) =>
-            InsertManyChunks.Split(RowResolver.ResolveInsertRows(_translator, rows), capacity)
-                .Select(chunk => _writes.InsertMany(chunk));
+        // Chunks sized by the columns each row binds, the discriminator of a variant included: the width is that of the
+        // first row's bound column list (no rows bind nothing; InsertMany then refuses them).
+        internal IEnumerable<BuiltWrite> InsertChunks(IReadOnlyList<Row<T>> rows, int capacity)
+        {
+            var resolved = RowResolver.ResolveInsertRows(_translator, rows);
+            var width = resolved.Take(1).Sum(first => _writes.BoundInsertColumns(first).Count);
+            return InsertManyChunks.Split(resolved, capacity, width).Select(chunk => _writes.InsertMany(chunk));
+        }
     }

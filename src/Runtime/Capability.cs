@@ -27,6 +27,11 @@ public enum Capability
     CommonTableExpression,
     RowLockWait,
     Checkpoint,
+    Vacuum,
+    Analyze,
+    Reindex,
+    IntegrityCheck,
+    TransactionIsolation,
     MaterializedView,
 }
 

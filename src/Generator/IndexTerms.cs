@@ -28,7 +28,12 @@ internal static class IndexTerms
     internal static Prop? Resolve(List<Prop> props, string name, List<string> problems)
     {
         var found = props.FirstOrDefault(p => p.Name == name) ?? props.FirstOrDefault(p => p.Column == name);
-        if (found is null) problems.Add("'" + name + "' is not a property or column of the entity");
+        if (found is null)
+            problems.Add("'" + name + "' is not a property or column of the entity"
+                + (props.FirstOrDefault(p => p.Embedded is not null
+                        && string.Equals(p.Column, name, System.StringComparison.OrdinalIgnoreCase)) is { } leaf
+                    ? "; the embedded leaf of column '" + leaf.Column + "' is named '" + leaf.Name + "'"
+                    : ""));
         return found;
     }
 

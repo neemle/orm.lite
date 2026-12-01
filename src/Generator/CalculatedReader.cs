@@ -51,13 +51,17 @@ internal static class CalculatedReader
             ? "a calculated field cannot declare a key, index or NotAColumn role" : null;
     }
 
+    /// <summary>
+    /// A read alias must be nonempty and must not repeat a column or another alias of the entity. A single-table family
+    /// member keeps its field here: the family judges the alias with its whole name space (ORMLITE052), once.
+    /// </summary>
     private static string? AliasIssue(EntityScan scan, IPropertySymbol property,
         ImmutableArray<CalculatedProp>.Builder accepted)
     {
         var alias = ColumnOf(property);
-        return string.IsNullOrWhiteSpace(alias) || scan.Props.Any(p => Same(p.Column, alias))
-            || accepted.Any(p => Same(p.Property.Column, alias))
-                ? "a calculated field needs a distinct nonempty read alias" : null;
+        var clash = !SingleTableReader.IsMember(scan.Type)
+            && (scan.Props.Any(p => Same(p.Column, alias)) || accepted.Any(p => Same(p.Property.Column, alias)));
+        return string.IsNullOrWhiteSpace(alias) || clash ? "a calculated field needs a distinct nonempty read alias" : null;
     }
 
     private static bool Same(string left, string right) =>

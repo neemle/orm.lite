@@ -39,16 +39,46 @@ to add, and there is no default provider.
 ## How to read the demo
 
 The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
-the entity-write chapters 17a to 17d, the typed JSON column chapter 17e and the hierarchy chapter 17f between 17 and
-18, and then `demo ok`.
+the entity-write chapters 17a to 17d, the typed JSON column chapter 17e, the hierarchy chapter 17f, the row-lock
+wait chapter 17g and the mapping-shapes chapter 17h between 17 and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
 The separately selected [graph-save chapter](#save-an-explicit-graph) uses the same project to demonstrate atomic
 related writes. Invoke it with `graph-save sqlite` or `graph-save postgres`; it is not part of the default numbered run.
 
-The opt-in [maintenance chapter](#checkpoint-a-scratch-database) checks a committed row around a checkpoint request
-on both providers.
+The opt-in maintenance chapter demonstrates [checkpoint](#checkpoint-a-scratch-database) and
+[VACUUM](#vacuum-a-scratch-database) on both providers.
+
+The [connections chapter](#try-transaction-isolation-and-replica-reads) uses the same project and ledger model
+to demonstrate explicit isolation and replica routing.
+
+## Try transaction isolation and replica reads
+
+The [connections case](ConnectionDemo.cs) uses the [ledger account model](Ledger.cs) and the same
+[entry point](Program.cs) as the numbered demo. It reads a row inside a real Serializable transaction and
+checks that both providers refuse Snapshot isolation. The numbered run also checks isolation.
+
+The PostgreSQL case opens two throwaway databases on the configured server, gives the same account key a
+different value in each, and checks that `ForReads()` sees the replica value and refuses a unit of work.
+The SQLite case checks the replica configuration refusal and then reads the account on its regular connection.
+Exit zero and `connections chapter ok; scratch removed` require all checks and scratch cleanup to succeed.
+
+From the repository root, [build the local packages](#run-it) and use these commands. Start the throwaway
+PostgreSQL server using the [PostgreSQL setup above](#the-same-demo-on-postgresql) before running its case.
+
+```sh
+dotnet run --project demo -c Release -p:DemoTfm=net10.0 -- connections sqlite
+export ORMLITE_GRAPH_POSTGRES='Host=localhost;Port=55432;Username=postgres;Database=postgres'
+dotnet run --project demo -c Release -p:DemoTfm=net10.0 -- connections postgres
+
+dotnet publish demo -c Release -p:DemoTfm=net10.0 -r linux-arm64 -p:PublishAot=true -o artifacts/connections
+./artifacts/connections/OrmLiteDemo connections sqlite
+./artifacts/connections/OrmLiteDemo connections postgres
+```
+
+For .NET 11, use its SDK and set `DemoTfm=net11.0` in both commands. Choose the NativeAOT runtime identifier
+that matches the machine running the binary.
 
 ### Order of reading
 
@@ -68,6 +98,9 @@ on both providers.
    SQLite file.
 10. **[EntityWrites.cs](EntityWrites.cs)** (chapters 17a to 17d): a composite key, a database-generated key, a row
     version that refuses a stale save, and lifecycle hooks around the generated writes.
+11. **[Mapping/MappingChapter.cs](Mapping/MappingChapter.cs)**: chapter 17h stores an embedded value object, a
+    single-table family and an externally mapped attribute-free class; [the models](Mapping/MappingModels.cs) show the
+    `[Embedded]`, `[SingleTable]`/`[Variant]` and `[ExternalMapping]`/`[ExternalColumn]` declarations.
 
 Each chapter of `Tracker/Chapters.cs` opens with a heading comment that says what it shows and what differs per
 provider; read it beside the chapter's code.
@@ -155,10 +188,37 @@ and the compose file makes a new database each time you bring it up.
 | `OrmLite:Diagnostics:SlowThresholdMilliseconds` | `5` | a statement that took at least this many milliseconds is flagged `Slow` (and reported at the slow level, `Warning` by default); `0` switches it off |
 
 There is no `Path`, so on SQLite `ScratchDatabase.cs` makes a temporary file. The other settings the block accepts are
-`ConnectionString`, `Host`, `Port`, `Database`, `Username`, `Password`, `Path`, `Pooling` and `BusyTimeoutSeconds`; the
-`Diagnostics` block takes further settings (see [SQL diagnostics](../docs/diagnostics.md)). The sink itself is code, not a setting, which is why `Program.cs` assigns `options.Diagnostics.Sink`
+`ConnectionString`, `Url`, `Host`, `Port`, `Database`, `Username`, `Password`, `Path`, `Pooling`, `MaxPoolSize`, `MinPoolSize`,
+`ApplicationName`, `CommandTimeoutSeconds` and `BusyTimeoutSeconds`; the pool and timeout settings are shown by the
+[pool chapter](#pool-and-timeout-settings-pool-chapter). The `Diagnostics` block takes further settings (see [SQL diagnostics](../docs/diagnostics.md)). The sink itself is code, not a setting, which is why `Program.cs` assigns `options.Diagnostics.Sink`
 before opening the database: asking for reports with no sink is a start-up error. `compose.yaml` carries its own
 comments.
+
+### Pool and timeout settings (pool chapter)
+
+[PoolDemo.cs](PoolDemo.cs) binds `MaxPoolSize`, `MinPoolSize`, `ApplicationName` and `CommandTimeoutSeconds` from
+settings and shows what each provider does with them. Run it from the repository root after the pack step above:
+
+    dotnet run --project demo -- pool sqlite       # no setup: the command timeout is the busy wait; MaxPoolSize is refused
+    ORMLITE_GRAPH_POSTGRES='Host=127.0.0.1;Port=55432;Username=postgres' dotnet run --project demo -- pool postgres
+
+On PostgreSQL it opens two option sets with `MaxPoolSize` 2 and 4 and shows that each pool fills at its own size, that
+the server reports the `ApplicationName` that was set, and that a keyword set both as an option and in the connection
+string is refused by name. The last line is `pool chapter ok` or `pool chapter FAILED` (exit code 1). See
+[Configure the connection](../docs/configuration.md#pool-and-timeout-options).
+
+### Connection URLs (url chapter)
+
+[UrlDemo.cs](UrlDemo.cs) opens the database from one `OrmLite:Url` setting instead of a connection string or the discrete
+keys. Run it from the repository root after the pack step above:
+
+    dotnet run --project demo -- url sqlite        # no setup: a sqlite: URL with mode and cache, and the refusals
+    ORMLITE_GRAPH_POSTGRES='Host=127.0.0.1;Port=55432;Username=postgres' dotnet run --project demo -- url postgres
+
+It shows the options of the URL taking effect (the database file, `application_name`, `schema`), a URL beside `Path` or
+`Host` refused by name, and a query option that is not mapped refused by name, with the password of the URL absent from
+the message. The last line is `url chapter ok` or `url chapter FAILED` (exit code 1). See
+[Connection URLs](../docs/configuration.md#connection-urls).
 
 ## The whole idea
 
@@ -220,6 +280,7 @@ comments.
 | 17e | `[JsonColumn]`: a record and a list stored as JSON through the codec the build names, replaced with `Set` and found with `Db.JsonKeyEquals` ([JsonColumns.cs](JsonColumns.cs)) |
 | 17f | a tree in one parent column: everything below a row and the path above it, one `WITH RECURSIVE` statement each, and a named read (`AsCte`, `db.Query(cte)`) filtered like a table ([Hierarchy.cs](Hierarchy.cs)) |
 | 17g | one transaction holds an account row while another tries `NOWAIT` or `SKIP LOCKED` on PostgreSQL. SQLite reads the row with the default policy and refuses both explicit alternatives ([RowLockWaitDemo.cs](RowLockWaitDemo.cs)) |
+| 17h | mapping shapes: an embedded `Address` filtered on a leaf and cleared to null, a single-table alert family read polymorphically and per variant, and an attribute-free class mapped from outside ([Mapping/MappingChapter.cs](Mapping/MappingChapter.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
@@ -369,6 +430,33 @@ docker compose -f demo/compose.yaml down -v
 ```
 
 PostgreSQL uses the connection in `ORMLITE_GRAPH_POSTGRES` to create and drop a uniquely named scratch database.
+
+## VACUUM a scratch database
+
+The [VACUUM case](MaintenanceDemo.cs) writes two [notes](Note.cs), deletes one through the generated repository,
+and calls [`VacuumAsync`](../docs/maintenance.md#vacuum). Both providers must report `Completed`. The case checks
+the retained row's values, confirms the deleted row stays absent and checks scratch cleanup.
+
+From the repository root, after [packing the packages](#run-it), run the same case on either provider:
+
+```sh
+dotnet run --project demo -c Release -- maintenance sqlite vacuum
+docker compose -f demo/compose.yaml up -d --wait
+export ORMLITE_GRAPH_POSTGRES='Host=localhost;Port=55432;Username=postgres;Database=postgres'
+dotnet run --project demo -c Release -- maintenance postgres vacuum
+```
+
+For NativeAOT on Linux ARM64, use the same project and arguments:
+
+```sh
+dotnet publish demo -c Release -p:DemoTfm=net10.0 -r linux-arm64 -p:PublishAot=true -o artifacts/vacuum-native-net10
+artifacts/vacuum-native-net10/OrmLiteDemo maintenance sqlite vacuum
+artifacts/vacuum-native-net10/OrmLiteDemo maintenance postgres vacuum
+```
+
+With the .NET 11 SDK, set `-p:DemoTfm=net11.0` and use a separate publish output directory. On PostgreSQL, use the
+disposable server above with an account that can create and drop scratch databases. After the PostgreSQL runs,
+stop it with `docker compose -f demo/compose.yaml down -v`.
 
 ## Save an explicit graph
 

@@ -43,7 +43,8 @@ internal static class ForeignKeyBaseline
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var result = new Dictionary<string, EntityDescriptor>(StringComparer.Ordinal);
-        foreach (var entity in entities)
+        // A single-table variant maps its family root's table; the root alone stands for it here.
+        foreach (var entity in entities.Where(e => e.DiscriminatorValue is null))
         {
             ForeignKeyValidation.SchemaEntity(entity);
             if (!names.Add(entity.Table))

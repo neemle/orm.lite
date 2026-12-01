@@ -17,12 +17,14 @@ internal sealed class EntityScan
 {
     private const string TableAttribute = "Neemle.OrmLite.TableAttribute";
 
-    public EntityScan(INamedTypeSymbol type, bool view, bool setsRequired)
+    /// <param name="home">The assembly the generated code is compiled into when it is not the type's own (an external
+    /// mapping of a referenced model); accessibility is judged from there.</param>
+    public EntityScan(INamedTypeSymbol type, bool view, bool setsRequired, IAssemblySymbol? home = null)
     {
         Type = type;
         View = view;
         SetsRequired = setsRequired;
-        Found = new Findings(type.ContainingAssembly);
+        Found = new Findings(home ?? type.ContainingAssembly);
     }
 
     public INamedTypeSymbol Type { get; }
@@ -47,6 +49,11 @@ internal sealed class EntityScan
 
     public List<ManyToMany> Links { get; } = new();
 
+    public List<OrmGenerator.MappingIssue> MappingIssues { get; } = new();
+
+    /// <summary>The [ExternalMapping] columns of a model read from outside it; null for an attributed entity.</summary>
+    public OrmGenerator.ExternalShape? External { get; init; }
+
     /// <summary>A navigation to a parent entity, waiting for its foreign key to be found among the columns.</summary>
     internal sealed record NavRef(string Nav, INamedTypeSymbol Target, string Fk, string? Issue, Location Location);
 
@@ -62,18 +69,20 @@ internal sealed class EntityScan
     /// </summary>
     public void Mark(IPropertySymbol m)
     {
-        if (HasWriteMark(m, VersionAttribute)) VersionMarks.Add(m.Name);
-        if (HasWriteMark(m, DatabaseGeneratedAttribute)) GeneratedMarks.Add(m.Name);
+        if (HasAttr(m, VersionAttribute)) VersionMarks.Add(m.Name);
+        if (HasAttr(m, DatabaseGeneratedAttribute)) GeneratedMarks.Add(m.Name);
     }
 
     /// <summary>Sorts one property into the list that it belongs to, or leaves it out.</summary>
     public void Visit(IPropertySymbol m)
     {
+        if (External is not null && External.Of(m.Name) is null) return;
         Mark(m);
         if (OneToOneReader.Explicit(m)) { OneToOneReader.Visit(this, m); return; }
         if (HasAttr(m, "Neemle.OrmLite.CalculatedLowerAttribute")) { Calculated.Add(m); return; }
         if (!AccessRules.IsMappable(m)) { Found.Exclude(m, KeyLoss.ReasonOf(m), true); return; }
         if (HasAttr(m, "Neemle.OrmLite.NotAColumnAttribute")) return;
+        if (HasAttr(m, EmbeddedReader.Attribute)) { EmbeddedReader.Visit(this, m); return; }
         if (HasAttr(m, JsonCodecBinding.AttributeName))
         {
             if (IsUnresolved(m.Type)) return;
@@ -152,18 +161,19 @@ internal sealed class EntityScan
     private Prop? ReadColumn(IPropertySymbol m, (string read, string type, string cs) shape)
     {
         var (read, type, cs) = shape;
-        var keyed = HasAttr(m, "Neemle.OrmLite.KeyAttribute");
-        var isKey = keyed || m.Name == "Id";
+        var external = External?.Of(m.Name);
+        var keyed = external?.Key ?? HasAttr(m, "Neemle.OrmLite.KeyAttribute");
+        var isKey = keyed || (External is null && m.Name == "Id");
         if (Found.Exclude(m, AccessRules.ColumnIssue(m, View, Found.Home), isKey)) return null;
         var (precision, scale) = NumericShape(m);
         var inInit = m.SetMethod!.IsInitOnly || (m.IsRequired && !SetsRequired);
         return new Prop(
-            m.Name, ColumnOf(m), type, read, isKey, IsNullable(m), cs, precision, scale, isKey && !keyed, inInit,
-            NavigationFacts.IsNullableValue(m))
+            m.Name, external?.Column ?? ColumnOf(m), type, read, isKey, IsNullable(m), cs, precision, scale,
+            isKey && !keyed, inInit, NavigationFacts.IsNullableValue(m))
         {
             KeyOrder = FirstAttr(m, "Neemle.OrmLite.KeyAttribute") is { } key ? NamedInt(key, "Order") : 0,
-            Generated = HasWriteMark(m, DatabaseGeneratedAttribute),
-            Version = HasWriteMark(m, VersionAttribute),
+            Generated = HasAttr(m, DatabaseGeneratedAttribute),
+            Version = HasAttr(m, VersionAttribute),
             InitOnly = m.SetMethod!.IsInitOnly,
         };
     }
@@ -181,8 +191,8 @@ internal sealed class EntityScan
     {
         var table = AttrArg(t, TableAttribute) ?? Snake(t.Name);
         var members = PropertiesOf(t);
-        var keyProp = members.FirstOrDefault(p => HasAttr(p, "Neemle.OrmLite.KeyAttribute"))
-                      ?? members.FirstOrDefault(p => p.Name == "Id");
+        var keyProp = members.FirstOrDefault(IsMappedKey)
+                      ?? members.FirstOrDefault(p => p.Name == "Id" && !HasAttr(p, "Neemle.OrmLite.NotAColumnAttribute"));
         var keyCol = keyProp is null ? "id" : ColumnOf(keyProp);
         var keyCs = keyProp is null
             ? "global::System.Guid"

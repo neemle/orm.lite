@@ -31,6 +31,9 @@
     <!-- The drivers the maintenance tests (Maintenance) open directly, at the versions the providers use. -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.13" />
     <PackageReference Include="Npgsql" Version="10.0.3" />
+    <!-- The driver that runs the generator over fixture sources in this process (Mapping), whose output then runs on
+         a real engine. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
   </ItemGroup>
 
   <!-- The generator's own dependency, which an analyzer project reference does not bring, as in tests/AotSmoke: the
@@ -43,6 +46,11 @@
     <ProjectReference Include="../../../src/Sql/Sql.csproj" />
     <ProjectReference Include="../../../src/Postgres/Postgres.csproj" />
     <ProjectReference Include="../../../src/Sqlite/Sqlite.csproj" />
+  </ItemGroup>
+
+  <!-- The generator once more as an ORDINARY assembly, for the fixtures of Mapping that drive it in this process. -->
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Generator/Generator.csproj" />
   </ItemGroup>
 
 </Project>

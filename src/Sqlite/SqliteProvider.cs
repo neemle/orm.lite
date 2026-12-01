@@ -1,3 +1,4 @@
+using System.Data;
 using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Nodes;
@@ -32,6 +33,11 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
         .With(Capability.IndexNullsOrdering, Support.None)
         .With(Capability.RowLockWait, Support.None)
         .With(Capability.MaterializedView, Support.None);
+
+    // Microsoft.Data.Sqlite runs ReadUncommitted as Serializable unless the cache is shared and the transaction deferred
+    // (a unit of work is neither), and ReadCommitted and RepeatableRead as Serializable; Snapshot it refuses.
+    // Serializable is the one level SQLite runs as itself.
+    public IReadOnlyCollection<IsolationLevel> IsolationLevels { get; } = [IsolationLevel.Serializable];
 
     public int MaxBindParameters => BindParameterLimit;
 
@@ -74,13 +80,17 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
         return Task.CompletedTask;
     }
 
+    public ValueTask<ProviderTransaction> BeginTransactionAsync(
+        DbConnection connection, DbDataSource source, CancellationToken ct = default) =>
+        BeginTransactionAsync(connection, source, IsolationLevel.Unspecified, ct);
+
     public async ValueTask<ProviderTransaction> BeginTransactionAsync(
-        DbConnection connection, DbDataSource source, CancellationToken ct = default)
+        DbConnection connection, DbDataSource source, IsolationLevel level, CancellationToken ct = default)
     {
         var gate = await EnterWriteAsync(source, ct);
         try
         {
-            return new ProviderTransaction(((OrmSqliteConnection)connection).BeginWriteTransaction(), gate);
+            return new ProviderTransaction(((OrmSqliteConnection)connection).BeginWriteTransaction(level), gate);
         }
         catch
         {

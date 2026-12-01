@@ -12,7 +12,11 @@ internal static class JoinCodecEmitter
 {
     private const string Runtime = "global::Neemle.OrmLite.";
 
-    internal static bool Supported(Entity entity) => GraphEmitter.Supported(entity)
+    /// <summary>
+    /// Whether the entity gets join column registrations. A single-table family (its root or a variant) gets none: it is
+    /// no join source (QueryJoinCapture refuses it), so registrations would only be emitted and never read.
+    /// </summary>
+    internal static bool Supported(Entity entity) => entity.Family is null && GraphEmitter.Supported(entity)
         && Scalar(OrmGenerator.FirstKey(entity)!);
 
     private static bool Scalar(Prop property) => property.Read is

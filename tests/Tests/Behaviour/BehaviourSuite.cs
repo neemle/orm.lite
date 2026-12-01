@@ -946,6 +946,88 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
             ctx => RefusedAsync(Capability.Checkpoint, () => ctx.Maintenance.CheckpointAsync()));
     }
 
+    [SkippableFact(DisplayName = "a VACUUM of the whole shared database completes, or is refused before any connection opens")]
+    public async Task Capability_Vacuum()
+    {
+        await ForCapabilityAsync(
+            Capability.Vacuum,
+            async () =>
+            {
+                var result = await Ctx.Maintenance.VacuumAsync();
+
+                Assert.Equal(MaintenanceStatus.Completed, result.Status);
+                Assert.Equal(MaintenanceOperation.Vacuum, result.Operation);
+            },
+            ctx => RefusedAsync(Capability.Vacuum, () => ctx.Maintenance.VacuumAsync()));
+    }
+
+    [SkippableFact(DisplayName = "ANALYZE of one table and of the whole shared database changes no row, or is refused before any connection opens")]
+    public async Task Capability_Analyze()
+    {
+        var counters = EntityDescriptor.Of("BehaveCounter", "behave_counters", true);
+        await ForCapabilityAsync(
+            Capability.Analyze,
+            async () =>
+            {
+                var before = await Fixture.RowsAsync("SELECT id, n FROM behave_counters ORDER BY id");
+
+                await Ctx.Maintenance.AnalyzeAsync(new AnalyzeRequest { Table = counters });
+                await Ctx.Maintenance.AnalyzeAsync();
+
+                Assert.Equal(before, await Fixture.RowsAsync("SELECT id, n FROM behave_counters ORDER BY id"));
+            },
+            ctx => RefusedAsync(Capability.Analyze, () => ctx.Maintenance.AnalyzeAsync()));
+    }
+
+    [SkippableFact(DisplayName = "a REINDEX of one table keeps its rows, or is refused before any connection opens")]
+    public async Task Capability_Reindex()
+    {
+        var notes = EntityDescriptor.Of("BehaveNote", "behave_notes", true);
+        await ForCapabilityAsync(
+            Capability.Reindex,
+            async () =>
+            {
+                var before = await Fixture.RowsAsync("SELECT id FROM behave_notes ORDER BY id");
+
+                await Ctx.Maintenance.ReindexAsync(new ReindexRequest { Table = notes });
+
+                Assert.Equal(before, await Fixture.RowsAsync("SELECT id FROM behave_notes ORDER BY id"));
+            },
+            ctx => RefusedAsync(Capability.Reindex, () => ctx.Maintenance.ReindexAsync()));
+    }
+
+    [SkippableFact(DisplayName = "an integrity check of the sound shared database completes with no findings, or is refused before any connection opens")]
+    public async Task Capability_IntegrityCheck()
+    {
+        await ForCapabilityAsync(
+            Capability.IntegrityCheck,
+            async () =>
+            {
+                var result = await Ctx.Maintenance.CheckIntegrityAsync();
+
+                Assert.Equal(MaintenanceStatus.Completed, result.Status);
+                Assert.Empty(result.Findings);
+                Assert.False(result.Truncated);
+            },
+            ctx => RefusedAsync(Capability.IntegrityCheck, () => ctx.Maintenance.CheckIntegrityAsync()));
+    }
+
+    [SkippableFact(DisplayName = "a unit of work begins at Serializable, a level both engines run as itself, and commits, or the level is refused before any connection is opened")]
+    public async Task Capability_TransactionIsolation()
+    {
+        await ForCapabilityAsync(
+            Capability.TransactionIsolation,
+            async () =>
+            {
+                await using var work = await UnitOfWork.BeginAsync(Ctx, System.Data.IsolationLevel.Serializable);
+                Assert.Equal(System.Data.IsolationLevel.Serializable, work.Transaction.IsolationLevel);
+                await work.CommitAsync();
+                Assert.True(work.Committed);
+            },
+            ctx => RefusedAsync(Capability.TransactionIsolation,
+                () => UnitOfWork.BeginAsync(ctx, System.Data.IsolationLevel.Serializable)));
+    }
+
     private static object? Normal(object? value) => value switch
     {
         long number => number,

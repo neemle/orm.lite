@@ -64,6 +64,6 @@ internal static class AccessRules
     private static string AccessorText(string kind, IMethodSymbol accessor) =>
         "its " + kind + " accessor is " + AccessWord(accessor.DeclaredAccessibility);
 
-    private static bool Reaches(ISymbol member, IAssemblySymbol? home) =>
+    internal static bool Reaches(ISymbol member, IAssemblySymbol? home) =>
         member.ContainingAssembly is not { } owner || home is null || owner.GivesAccessTo(home);
 }

@@ -2,14 +2,61 @@
 # <class> TAB <reason>. The flag name of the gate says "postgres"; for this list it names the classes that must have
 # run. Written by hand from the test source, never captured from a run; compared byte for byte.
 Neemle.OrmLite.Tests.Unit.Gates.GeneratorRoslynParseCensusTests	every Roslyn parse of emitted text in the generator is a recorded exception (ORML-150)
+Neemle.OrmLite.Tests.Unit.UrlOptions.UrlBindingTests	Url binds from pairs, the environment, a file and Load (ORML-293)
+Neemle.OrmLite.Tests.Unit.UrlOptions.PostgresUrlTests	a postgres URL maps every part and query option, and every refusal names OrmLite:Url (ORML-293)
+Neemle.OrmLite.Tests.Unit.UrlOptions.SqliteUrlTests	a sqlite URL maps the file, mode and cache, and every refusal names OrmLite:Url (ORML-293)
+Neemle.OrmLite.Tests.Unit.UrlOptions.UrlQueryGuardTests	a query holding an @ and a key that is not a plain name are refused without echoing any part of the URL, on both providers (ORML-293)
+Neemle.OrmLite.Tests.Unit.UrlOptions.UrlBoundaryGapTests	an empty query value, the edges of the valid ranges and a plain ConnectionString with pooling off left to the driver (ORML-293)
+Neemle.OrmLite.Tests.Unit.PoolOptions.PoolOptionsBindingTests	the four pool settings bind from pairs, the environment, a file and Load (ORML-275)
+Neemle.OrmLite.Tests.Unit.PoolOptions.PostgresPoolOptionsTests	the postgres factory applies the typed pool options and refuses the conflicts by name (ORML-275)
+Neemle.OrmLite.Tests.Unit.PoolOptions.SqlitePoolOptionsTests	the sqlite factory applies the command timeout and refuses the options it cannot honour (ORML-275)
 Neemle.OrmLite.Tests.Unit.Joins.JoinPlanValidationTests	a joined read validates its plan per execution, never per row (ORML-151)
 Neemle.OrmLite.Tests.Unit.Joins.JoinPredicateDepthTests	a join predicate nests at most 128 levels at any node limit (ORML-151)
 Neemle.OrmLite.Tests.Unit.Joins.QueryStreamCursorTests	a query stream reads through the cursor joined reads share, without a plan check (ORML-151)
+Neemle.OrmLite.Tests.Unit.Embedded.EmbeddedGeneratorTests	the generator flattens an embedded object, refuses its unbuildable shapes and leaf indexes (ORML-122)
+Neemle.OrmLite.Tests.Unit.Embedded.EmbeddedQueryTests	a query names an embedded leaf by its prefixed column (ORML-122)
+Neemle.OrmLite.Tests.Unit.ExternalMapping.ExternalMappingGeneratorTests	the marker class receives the repository of an external model, and unusable mappings are refused (ORML-125)
+Neemle.OrmLite.Tests.Unit.Mapping.DeclarationAttributeTests	the mapping attributes are declarations only (ORML-122, ORML-123, ORML-125)
+Neemle.OrmLite.Tests.Unit.SingleTable.SingleTableGeneratorTests	the generator maps a closed family to one table and refuses what it does not support (ORML-123)
+Neemle.OrmLite.Tests.Unit.SingleTable.SingleTableStatementTests	a variant statement carries its discriminator filter (ORML-123)
+Neemle.OrmLite.Tests.Unit.SingleTable.FamilyReadPathTests	graph requests to a family are planned and a family is no typed join source (ORML-123)
+Neemle.OrmLite.Tests.Unit.SingleTable.OverriddenKeyReviewTests	§803 reviewer test: an overridden root key stays the variant key (ORML-123 R2-3)
+Neemle.OrmLite.Tests.Unit.ExternalMapping.ConflictingPropertyAttributeReviewTests	§803 reviewer test: an ORM attribute on an externally mapped model property is ORMLITE053 (ORML-125 R2-5)
+Neemle.OrmLite.Tests.Unit.Embedded.RequiredEmbeddedFieldReviewTests	§803 reviewer test: a required member of an embedded class is ORMLITE050 (ORML-122 R2-7)
+Neemle.OrmLite.Tests.Unit.ExternalMapping.ClassAttributeConflictReviewTests	§803 reviewer test: a class-level [Index] on an externally mapped model is ORMLITE053 (ORML-125 R1-4)
+Neemle.OrmLite.Tests.Unit.SingleTable.ExcludedOverrideReviewTests	§803 reviewer test: a variant override marked [NotAColumn] over a root column is ORMLITE055 (ORML-123 R1-1)
+Neemle.OrmLite.Tests.Unit.Embedded.ReferencedConstructorReviewTests	§803 reviewer test: an embedded class constructor the consumer cannot reach is ORMLITE050 (ORML-122 R1-3)
+Neemle.OrmLite.Tests.Unit.SingleTable.VariantCalculatedReviewTests	§803 reviewer test: a calculated field of a variant's own is ORMLITE055 (ORML-123 R1-2)
+Neemle.OrmLite.Tests.Unit.Embedded.AccessibleConstructorOverloadReviewTests	§803 reviewer test: an inaccessible parameterless constructor does not hide an accessible optional-parameter one (ORML-122 R2-6)
+Neemle.OrmLite.Tests.Unit.ExternalMapping.MarkerNamespaceShadowReviewTests	§803 reviewer test: a marker class named Neemle still compiles its repository references (ORML-125 R2-5)
+Neemle.OrmLite.Tests.Unit.SingleTable.HiddenKeyFieldReviewTests	§803 reviewer test: a variant field that hides the root key is ORMLITE055 (ORML-123 fresh FULL R2-1, ORML-241)
+Neemle.OrmLite.Tests.Unit.SingleTable.CalculatedDiscriminatorCollisionReviewTests	§803 reviewer test: a calculated read alias equal to the discriminator is ORMLITE052 (ORML-123 fresh FULL R2-2, ORML-242)
+Neemle.OrmLite.Tests.Unit.SingleTable.HiddenCalculatedPropertyReviewTests	§803 reviewer test: a variant that hides a root calculated field is ORMLITE055 (ORML-123 fresh FULL R2-3, ORML-243)
+Neemle.OrmLite.Tests.Unit.SingleTable.VariantMemberRuleTests	a variant only adds members, a family has one column name space, and a bulk insert chunk counts the discriminator (ORML-123)
+Neemle.OrmLite.Tests.Unit.ExternalMapping.DuplicateExternalColumnReviewTests	§803 reviewer test: two external columns on one database column are ORMLITE053 (ORML-125 new fresh FULL R1-1, ORML-256)
+Neemle.OrmLite.Tests.Unit.Mapping.AmbiguousMappingConstructorReviewTests	§803 reviewer test: two constructors callable with no arguments are a generator error (ORML-122, ORML-125 new fresh FULL R1-3, ORML-261)
+Neemle.OrmLite.Tests.Unit.ExternalMapping.MarkerMemberNameCollisionReviewTests	§803 reviewer test: a marker named like a member it receives is ORMLITE053 (ORML-125 new fresh FULL R1-4, ORML-258)
+Neemle.OrmLite.Tests.Unit.SingleTable.UnusedFamilyJoinCodecReviewTests	§803 reviewer test: a family registers no join codecs (ORML-123 new fresh FULL R1-5, ORML-259)
+Neemle.OrmLite.Tests.Unit.Mapping.ConstructorBindingTests	the generated new T() binds the parameterless constructor or the only one callable without arguments, and refuses several (ORML-122, ORML-125, ORML-261)
+Neemle.OrmLite.Tests.Unit.SingleTable.IdenticalAttributedOverrideReviewTests	§803 reviewer test: an override that repeats its root's mapping exactly is allowed (ORML-123 new fresh FULL R2-1, ORML-268)
+Neemle.OrmLite.Tests.Unit.SingleTable.RecordFamilyReviewTests	§803 reviewer test: a family of record classes receives its repositories (ORML-123 new fresh FULL R2-2, ORML-269)
+Neemle.OrmLite.Tests.Unit.ExternalMapping.FileLocalMarkerReviewTests	§803 reviewer test: a file-local marker is ORMLITE053 (ORML-125 new fresh FULL R2-3, ORML-270)
 Neemle.OrmLite.Tests.Unit.CteRenderingTests	common table expressions render as one WITH statement with distinct parameter slots (ORML-115)
 Neemle.OrmLite.Tests.Unit.HierarchyRenderingTests	ancestors and descendants render as one WITH RECURSIVE statement and refuse past the depth bound (ORML-124)
 Neemle.OrmLite.Tests.Unit.LockWaitRenderingTests	NOWAIT and SKIP LOCKED render on PostgreSQL and are refused on SQLite (ORML-130)
 Neemle.OrmLite.Tests.Unit.LockStrengthRound2Tests	section 803 FULL pass 2 round 2 R2-L1 reviewer test, admitted: the last lock call replaces the earlier strength and wait (ORML-233)
 Neemle.OrmLite.Tests.Unit.LockPrecedenceTests	the last lock call decides strength and wait policy (ORML-233)
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceValidationTests	validation before anything else
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceCapabilityGateTests	capability refusal with zero opens, the gate, the Ops lane
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenancePassThroughTests	ct, CommandTimeout and every exception passed through, everything released
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceVacuumPairTests	the SQLite checkpoint-then-VACUUM pair
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDiagnosticsTests	one Maintenance event per command
+Neemle.OrmLite.Tests.Unit.Maintenance.ProviderRenderTests	SQLite and PostgreSQL render goldens
+Neemle.OrmLite.Tests.Unit.Maintenance.SqliteCheckpointReaderTests	the SQLite checkpoint answer table
+Neemle.OrmLite.Tests.Unit.Maintenance.SqliteIntegrityReaderTests	the SQLite integrity answer table
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceContractTests	results, exceptions and port defaults
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceManifestTests	capabilities in code and in the manifests
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDocsTests	the docs page
 Neemle.OrmLite.Tests.Unit.TierGuardTests	the Unit tier references no database driver
 Neemle.OrmLite.Tests.Unit.WriteModel.CompositeKeyGeneratorTests	ORML-119 generated composite-key members and refusals
 Neemle.OrmLite.Tests.Unit.Runtime.EntityWriteTests	ORML-119/120/121 entity writes against the ADO.NET double
@@ -17,6 +64,9 @@ Neemle.OrmLite.Tests.Unit.Runtime.SubscriberTests	ORML-127 hook order, mutation 
 Neemle.OrmLite.Tests.Unit.WriteModel.IndexerWriteMarksR2Tests	section 803 FULL pass 2 round 2 R2-F1 reviewer test, admitted: a write mark on an indexer is ORMLITE041/042 (ORML-248)
 Neemle.OrmLite.Tests.Unit.Runtime.IncompleteCompositeP3Tests	section 803 FULL pass 3 round 1 P3-F1 reviewer test, admitted: an incomplete or repeated composite key refuses update/delete before SQL (ORML-253)
 Neemle.OrmLite.Tests.Unit.WriteModel.InheritedWriteOverridesP3Tests	section 803 FULL pass 3 round 1 P3-F2 reviewer test, admitted: an override keeps an inherited [Version]/[DatabaseGenerated] mark (ORML-254)
+Neemle.OrmLite.Tests.Unit.WriteModel.InheritedAttributesThroughOverridesTests	a mapping attribute declared on a property is in effect on its overrides: every property attribute the generator reads, through a Base, Mid and Row chain, nearest declaration wins (ORML-262)
+Neemle.OrmLite.Tests.Unit.WriteModel.OverrideAttackTests	section 803 FULL round 1 reviewer tests, admitted: a key left out with [NotAColumn] is not a link target, and inherited [RelationLoad] still needs the limits on the mapped class (ORML-262)
+Neemle.OrmLite.Tests.Unit.WriteModel.OverrideRound2AttackTests	section 803 FULL round 2 reviewer tests, admitted: an inherited exclusion on a model of [ExternalMapping] is refused (ORML-262, R2-2); R2-1 and R2-3 HELD
 Neemle.OrmLite.Tests.Unit.Runtime.CompositeKeyDeclarationTests	ORML-253 a composite key names every key property exactly once
 Neemle.OrmLite.Tests.Unit.Runtime.GeneratedKeyWriteRefusalTests	ORML-252 generated-key bulk, upsert and Set refusals run no SQL
 Neemle.OrmLite.Tests.Unit.SchemaDiff.IdentityPolicyObservationTests	ORML-255 the PostgreSQL identity policy is observed and compared
@@ -25,17 +75,31 @@ Neemle.OrmLite.Tests.Unit.Runtime.GeneratedClockKeyP3R2Tests	section 803 FULL pa
 Neemle.OrmLite.Tests.Unit.Runtime.KeyDeclarationEveryPathTests	ORML-264 every keyed path refuses an empty, misnamed or repeated composite key declaration before SQL
 Neemle.OrmLite.Tests.Unit.Runtime.ClockKeyRefusalTests	ORML-265 WithNow on the generated key is refused before SQL
 Neemle.OrmLite.Tests.Unit.Runtime.DefaultValuesInsertTests	ORML-266 a row naming no column is DEFAULT VALUES; several such rows or an upsert are refused before SQL
+Neemle.OrmLite.Tests.Unit.Maintenance.DiscardedFindingAllocationTests	section 803 FULL round 1 P1 reviewer test, admitted: a finding past MaxFindings is never rendered (ORML-138, ORML-294)
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnGeneratorTests	ORML-159 the generated code of a [JsonColumn] property calls the bound codec, and a missing or unusable binding is a generator error
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonColumnRuntimeTests	ORML-159 [JsonColumn] documents, the descriptor writer and the Row and Set conversion against the ADO.NET double
-Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceValidationTests	validation before anything else
-Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceCapabilityGateTests	capability refusal with zero opens, the gate, the Ops lane
-Neemle.OrmLite.Tests.Unit.Maintenance.MaintenancePassThroughTests	ct, CommandTimeout and every exception passed through, everything released
-Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDiagnosticsTests	one Maintenance event per command
-Neemle.OrmLite.Tests.Unit.Maintenance.ProviderRenderTests	SQLite and PostgreSQL render goldens
-Neemle.OrmLite.Tests.Unit.Maintenance.SqliteCheckpointReaderTests	the SQLite checkpoint answer table
-Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceContractTests	results, exceptions and port defaults
-Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceManifestTests	capabilities in code and in the manifests
-Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDocsTests	the docs page
+Neemle.OrmLite.Tests.Unit.SingleTable.VariantJsonColumnTests	a variant's own [JsonColumn] goes through the bound codec in the variant's and the root's generated code and is reported once when unbound (ORML-123, ORML-159)
+Neemle.OrmLite.Tests.Unit.SingleTable.PlainNonColumnOverrideReviewTests	§803 reviewer test: a plain override keeps the root's [NotAColumn] or calculated mapping (ORML-123 new fresh FULL R1-2, ORML-257)
+Neemle.OrmLite.Tests.Unit.SingleTable.PlainOverrideInheritanceTests	a plain override of a root [NotAColumn] or calculated member keeps the root's mapping; an attributed one is ORMLITE055 (ORML-257)
+Neemle.OrmLite.Tests.Unit.SingleTable.DuplicateDiscriminatorTests	a discriminator value on two variants is ORMLITE052 alone, with generated code that compiles (ORML-123)
+Neemle.OrmLite.Tests.Unit.SingleTable.RefusedRelationshipScopeTests	a relationship ORMLITE055 did not refuse is still judged by the generic analyses: a one-to-one aimed at a variant without a pairing one back, and a link foreign key (ORML-123)
+Neemle.OrmLite.Tests.Unit.Maintenance.SqliteIntegrityDiscardedRowTests	ORML-298 a foreign-key row past MaxFindings is checked by type and never read
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceCapabilityGateOperationsTests	capability refusal, the gate and the Ops lane for the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceContractOperationsTests	results, exceptions, port defaults and the neutral members of the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDiagnosticsOperationsTests	one Maintenance event per VACUUM, ANALYZE, REINDEX and integrity command
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceDocsOperationsTests	the docs page sections of the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceManifestOperationsTests	the capabilities of the VACUUM, ANALYZE, REINDEX and integrity operations in code and in the manifests
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenancePassThroughOperationsTests	ct, CommandTimeout and every exception passed through for the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceValidationOperationsTests	validation before anything else for the VACUUM, ANALYZE, REINDEX and integrity operations
+Neemle.OrmLite.Tests.Unit.Maintenance.ProviderRenderOperationsTests	SQLite and PostgreSQL render goldens of VACUUM, ANALYZE, REINDEX and the integrity check
+Neemle.OrmLite.Tests.Unit.IsolationTests	isolation levels reach the driver or are refused before any connection (ORML-129)
+Neemle.OrmLite.Tests.Unit.ReplicaReadTests	ForReads() reads the replica and refuses writes before any connection (ORML-131)
+Neemle.OrmLite.Tests.Unit.ReplicaEntityWriteTests	ForReads() refuses the generated-entity writes, the advisory session lock and maintenance before any connection (ORML-131)
+Neemle.OrmLite.Tests.Unit.SqliteWalInitTests	the WAL switch at initialization runs outside the pool (ORML-154)
+Neemle.OrmLite.Tests.Unit.StarQualifierRenderingTests	a Star qualifier is quoted unless a bare spelling reads the same (ORML-181)
+Neemle.OrmLite.Tests.Unit.WhereInQualificationTests	a WhereIn column is written with its table in a stored view that joins a same-named column (ORML-179)
+Neemle.OrmLite.Tests.Unit.OrderReadsFootprintTests	a replaced ordering gives back the tables its terms read, a shared read stays (ORML-301)
+Neemle.OrmLite.Tests.Unit.ViewJoinReadsTests	a view join's correlated read stays with the view definition and is still checked at build (ORML-302)
 Neemle.OrmLite.Tests.Unit.MaterializedViewTests	materialized view rendering, capability and refresh on doubles (ORML-126)
 Neemle.OrmLite.Tests.Unit.MaterializedViewGeneratorTests	the generator describes [View(Materialized = true)] as a materialized view (ORML-126)
 Neemle.OrmLite.Tests.Unit.DevelopmentSchemaSyncTests	development schema sync decisions on a scripted schema-diff provider (ORML-118)

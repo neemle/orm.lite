@@ -14,15 +14,15 @@ internal sealed class OneToOneAnalysis
     private static readonly DiagnosticDescriptor Invalid = new("ORMLITE036", "Invalid one-to-one declaration",
         "One-to-one navigation '{0}.{1}': {2}. The generated schema baseline is withheld.",
         "OrmLite", DiagnosticSeverity.Error, true);
-    private readonly SourceProductionContext _context;
+    private readonly Action<Diagnostic> _report;
     private readonly ImmutableArray<Entity> _entities;
     private readonly ProviderSet _providers;
     private readonly List<OneToOneModel> _models = new();
     private readonly HashSet<string> _unique = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _inverse = new(StringComparer.Ordinal);
 
-    internal OneToOneAnalysis(SourceProductionContext context, ImmutableArray<Entity> entities, ProviderSet providers)
-    { _context = context; _entities = entities; _providers = providers; }
+    internal OneToOneAnalysis(Action<Diagnostic> report, ImmutableArray<Entity> entities, ProviderSet providers)
+    { _report = report; _entities = entities; _providers = providers; }
 
     internal bool Valid { get; private set; } = true;
 
@@ -130,6 +130,6 @@ internal sealed class OneToOneAnalysis
     private void Error(Entity owner, OneToOneIntent intent, string reason)
     {
         Valid = false;
-        _context.ReportDiagnostic(Diagnostic.Create(Invalid, intent.Location, owner.Type, intent.Navigation, reason));
+        _report(Diagnostic.Create(Invalid, intent.Location, owner.Type, intent.Navigation, reason));
     }
 }

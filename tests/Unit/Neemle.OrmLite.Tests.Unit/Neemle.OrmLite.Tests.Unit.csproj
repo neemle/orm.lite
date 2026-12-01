@@ -20,8 +20,8 @@
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <PackageReference Include="coverlet.collector" Version="6.0.2" />
-    <!-- Read-only parsing of src/Generator by the generator census (Gates), and the in-memory generator runs of
-         WriteModel/ over fixture sources. -->
+    <!-- Read-only parsing of src/Generator by the generator census (Gates), and the driver that runs the generator,
+         referenced below as an ordinary assembly, over fixture sources in this process (Mapping, WriteModel). -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
   </ItemGroup>
 
@@ -29,6 +29,7 @@
     <ProjectReference Include="../../../src/Runtime/Runtime.csproj" />
     <ProjectReference Include="../../../src/Sql/Sql.csproj" />
     <ProjectReference Include="../../../src/Postgres/Postgres.csproj" />
+    <!-- For the SQLite maintenance render and answer readers (Maintenance), fed in-memory readers; nothing is opened. -->
     <ProjectReference Include="../../../src/Sqlite/Sqlite.csproj" />
     <!-- An ordinary reference: the tests drive the generator over fixture sources and read its output; it never runs as an
          analyzer over this project. -->

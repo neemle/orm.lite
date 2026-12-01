@@ -50,7 +50,6 @@ internal sealed class SqliteDatabase : IAsyncDisposable
         var sink = new MaintenanceSink();
         var context = await OrmLite.OpenAsync(Options(sink, o => { o.Path = path; o.BusyTimeoutSeconds =
             busyTimeoutSeconds; }));
-        SqliteConnection.ClearAllPools();
         var keeper = new SqliteConnection(raw);
         await keeper.OpenAsync();
         await Sql.LongAsync(keeper, "SELECT count(*) FROM sqlite_master");
@@ -66,13 +65,23 @@ internal sealed class SqliteDatabase : IAsyncDisposable
         var sink = new MaintenanceSink();
         var context = await OrmLite.OpenAsync(Options(sink, o => { o.Path = path; o.BusyTimeoutSeconds =
             busyTimeoutSeconds; }));
-        SqliteConnection.ClearAllPools();
         await using (var back = new SqliteConnection(raw))
         {
             await back.OpenAsync();
             await Sql.ExecAsync(back, "PRAGMA journal_mode=DELETE");
         }
         return new SqliteDatabase(directory, path, raw, sink, context, null);
+    }
+
+    // A shared-cache in-memory database, kept alive by one open connection for the test's lifetime.
+    internal static async Task<SqliteDatabase> MemoryAsync()
+    {
+        var raw = "Data Source=maint-" + Guid.NewGuid().ToString("N") + ";Mode=Memory;Cache=Shared";
+        var keeper = new SqliteConnection(raw);
+        await keeper.OpenAsync();
+        var sink = new MaintenanceSink();
+        var context = await OrmLite.OpenAsync(Options(sink, o => o.ConnectionString = raw));
+        return new SqliteDatabase("", "", raw, sink, context, keeper);
     }
 
     private static OrmLiteOptions Options(MaintenanceSink sink, Action<OrmLiteOptions> configure)
@@ -110,6 +119,12 @@ internal sealed class SqliteDatabase : IAsyncDisposable
     {
         await using var connection = await RawAsync();
         return await Sql.LongAsync(connection, sql);
+    }
+
+    internal async Task<List<string>> DumpAsync(string sql)
+    {
+        await using var connection = await RawAsync();
+        return await Sql.DumpAsync(connection, sql);
     }
 
     internal string FileHash() => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path)));

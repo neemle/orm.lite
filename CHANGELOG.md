@@ -20,16 +20,91 @@ are listed here. The three packages always carry one version.
 - Row-lock wait policies: `ForUpdate(LockWait.NoWait | LockWait.SkipLocked)` and the same on `ForNoKeyUpdate` render
   `NOWAIT` and `SKIP LOCKED`; capability `RowLockWait`, Native on PostgreSQL and None on SQLite, where the call is
   refused before anything runs (ORML-130).
-- `OrmContext.Maintenance.CheckpointAsync` checkpoints SQLite and reports `Completed` or the engine's own `Busy`.
-  PostgreSQL refuses `Capability.Checkpoint` before opening a connection. Driver errors propagate unchanged.
-  Diagnostics record the operation as `StatementKind.Maintenance`.
-  The [Checkpoint guide](docs/maintenance.md#checkpoint) links to the runnable demo (ORML-137).
+- `OrmContext.Maintenance` runs simple, database-neutral maintenance commands through the optional
+  `IMaintenanceProvider` port ([maintenance](docs/maintenance.md)): `CheckpointAsync`, `VacuumAsync`, `AnalyzeAsync`,
+  `ReindexAsync` and `CheckIntegrityAsync`. Each takes the writer gate as an ordinary write does (the integrity check
+  reads only), runs one provider-rendered command on an Ops-lane connection with the token and `Timeout` passed to the
+  driver, and returns `Completed`, the command's own `Busy` or `IssuesFound`; any error propagates unchanged, and an
+  answer the provider does not recognise throws `MaintenanceUnexpectedResponseException`. New capabilities
+  `Checkpoint` and `IntegrityCheck` (SQLite only), `Vacuum`, `Analyze` and `Reindex` (both providers). Diagnostics report
+  maintenance commands as `StatementKind.Maintenance` with `StatementEvent.Operation` naming the operation. The
+  [Checkpoint guide](docs/maintenance.md#checkpoint) links to the runnable demo.
+- Typed pool and session options on `OrmLiteOptions`: `MaxPoolSize`, `MinPoolSize`, `ApplicationName` and
+  `CommandTimeoutSeconds`, bound from settings, the environment and JSON like the existing keys and applied by the
+  provider to the data source it creates (ORML-275). PostgreSQL maps them to `Maximum Pool Size`, `Minimum Pool Size`,
+  `Application Name` and `Command Timeout`; SQLite honours `CommandTimeoutSeconds` (its busy wait, and the Default
+  Timeout of the connection) and refuses the other three by name. A value the connection string also carries, a maximum
+  below 1, a minimum above the maximum or below 0, a negative timeout, a blank application name, pool sizes with
+  pooling off and, on SQLite, a timeout below 1 or one beside `BusyTimeoutSeconds` are refused by option name before any
+  connection opens. Each lane of a context still has its own pool, so two option sets give independent pools of their
+  own sizes. See [Configure the connection](docs/configuration.md#pool-and-timeout-options).
+- `OrmLite:Url`, a connection URL for both providers (ORML-293): `postgres://user:password@host:port/database?sslmode=...`
+  (also `postgresql://`; query options `sslmode`, `schema`, `application_name`, `max_pool_size`, `min_pool_size`,
+  `command_timeout`) and `sqlite:file.db?mode=rwc&cache=shared`. The user, password and database are percent-decoded.
+  A URL beside `ConnectionString` or a discrete option, an unmapped, empty, repeated or invalid query option, a query
+  that holds an `@` (write it `%40`, as a `?` or `#` in a user or password is `%3F` or `%23`), a database name that
+  holds a raw `@` (write it `%40`; an unescaped `/` in a password otherwise reads as the start of the database), a query option whose name
+  is not a plain name and a URL the provider cannot read are refused by name, and a message never carries the URL, the
+  user, the password or a name that is not a plain name; the absolute SQLite form resolves `.` and `..` before the file
+  opens. A typed option (`ApplicationName`, the pool sizes, `CommandTimeoutSeconds`) beside the same setting in the URL
+  is refused as it is beside a `ConnectionString`. See [Connection URLs](docs/configuration.md#connection-urls).
 
 ### Changed
 
 - Of several lock calls on one query the last one decides, strength and wait together: `ForNoKeyUpdate().ForUpdate()`
   is now `FOR UPDATE` (it was `FOR NO KEY UPDATE`, the key-preserving lock kept over a later plain one), and
   `ForNoKeyUpdate(LockWait.SkipLocked).ForUpdate(LockWait.NoWait)` is `FOR UPDATE NOWAIT` (ORML-233).
+- An override now keeps the mapping attributes of the property it overrides, as C# attributes are inherited: `[Key]`
+  (so an unannotated override no longer silently loses its key), `[Column]`, `[Index]`, `[ForeignKey]`, `[Reference]`,
+  `[Numeric]`, `[JsonColumn]`, `[CalculatedLower]`, `[ManyToMany]`, the link and one-to-one attributes and
+  `[RelationLoad]` take effect on it, also through generic, abstract and aliased bases. For each attribute the nearest
+  declaration wins and replaces a farther one whole. Models that compiled before can now be refused: a get-only or
+  set-only override of a `[Key]` property (`ORMLITE023`); a base `[Key]` overridden without an attribute beside the
+  entity's own `[Key]` (`ORMLITE022`; mark the override `[NotAColumn]` to leave it out); a restated `[Key]` mixed with an
+  unrestated numbered part (`ORMLITE040`); `[CalculatedLower]` on an override of an indexed property (`ORMLITE023`);
+  an inherited `[RelationLoad]` on a class that does not carry `[RelationLoadLimits]` itself, since the limits
+  attribute is not inherited (`ORMLITE037`; repeat the limits on the mapped class); a model mapped by
+  `[ExternalMapping]` whose override of a base property inherits an ORM attribute such as `[NotAColumn]` (`ORMLITE053`,
+  as when the attribute is written on the model's own property; the column used to be silently left out); and a leaf of
+  an `[Embedded]` class that overrides a leaf carrying `[Index]` (`ORMLITE054`, as for a leaf that declares it).
+  A link or navigation to an entity whose `[Key]` and `Id` are both left out with `[NotAColumn]` targets the default
+  `id` column of type `Guid`, as for an entity without a key (ORML-262).
+
+### Entity mapping
+
+- `[Embedded(prefix)]` flattens a plain class into its entity's table as `prefix_leaf` columns. On a nullable property
+  (`Address?`) a row whose leaves are all NULL reads back as a null object; a non-nullable property is always present,
+  and writing it while it holds null throws an `ArgumentException`. An `[Index("Container.Leaf")]` on the entity
+  indexes a leaf; an `[Index]` on the embedded property or on a leaf of its class is refused (`ORMLITE054`). A leaf
+  takes `[Column]` and `[Numeric]`, and `[NotAColumn]` leaves a property of the class out.
+- `[SingleTable(table, column)]` on an abstract root with sealed `[Variant(value)]` subclasses, classes or record
+  classes, stores a family in one table with a discriminator; the root's repository reads the concrete variant and a
+  variant's repository only sees its own rows. References, collections and many-to-many work on a family. A variant only
+  adds members: any property or field it declares with a name the root (or a base of the root) already has, by `new` or
+  as a field, is refused (`ORMLITE055`); a root member the variant cannot see (private, or internal to another assembly)
+  is not hidden. A plain override of a root virtual or abstract column property takes the root member's whole mapping; a
+  plain override of a root `[NotAColumn]` or calculated property keeps that mapping too (no column, or the root's
+  calculated field). Soft delete, `[ForeignKey]`,
+  one-to-one, a variant's own many-to-many, index, key or calculated field, and an override whose own attributes map a
+  root column differently from the root (an override that repeats the root's mapping exactly is accepted) are refused
+  too (`ORMLITE055`). The family's columns, the read aliases of the root's calculated fields and the discriminator share
+  one name space; a name used twice is refused (`ORMLITE052`), once: a calculated alias of a family member is not also
+  reported as `ORMLITE023`, nor an embedded leaf column as `ORMLITE051`. A family gets no typed join registrations.
+- `[ExternalMapping(typeof(Model), table)]` with `[ExternalColumn]` on a static partial class maps a model that carries
+  no ORM attribute; the generator fills that class with the model's repository. An ORM attribute on the model, on a
+  property or on the class (`[Index]`, `[SoftDelete]` and the like), is refused (`ORMLITE053`), and so are two
+  `[ExternalColumn]`s on one column (compared ignoring case), a marker named like a member it receives (`Map`,
+  `Query`, `Table` and the others) and a file-local marker, which the generated file cannot extend.
+- The generated `new T()` of an entity, an embedded class or an externally mapped model calls the parameterless
+  constructor, otherwise the only constructor callable without arguments. Two or more of those with no parameterless
+  one are refused (`ORMLITE024`, `ORMLITE050`, `ORMLITE053`) instead of generating code that does not compile.
+- A variant's upsert and bulk insert write its discriminator and never update a sibling's row, and a bulk insert counts
+  the discriminator among the parameters that size each statement; `WhereExists` and graph references to a variant
+  read only its rows. A family is not a typed join source.
+- Generator errors `ORMLITE050` to `ORMLITE055` name what a mapping cannot do.
+- With typed JSON columns: a variant's own `[JsonColumn]` member works as on any entity, through the bound codec from the
+  variant's and the root's repositories, and a missing codec binding names it once; a property marked both
+  `[Embedded]` and `[JsonColumn]` is refused (`ORMLITE050`).
 
 ### Typed joins
 
@@ -85,6 +160,28 @@ are listed here. The three packages always carry one version.
 - A `Query().InsertManyAsync` of one row that names no column inserts every column's default with
   `DEFAULT VALUES` on both providers (it rendered `() VALUES ()`, a syntax error). `DEFAULT VALUES` is exactly one
   row, so several such rows in one call, and an upsert of one, throw `InvalidOperationException` before any SQL.
+- A hand-built mixed-case bare alias used as a `Star` qualifier (`TableRef("t", "Mixed")` with `Star("Mixed")`) now
+  fails on PostgreSQL with 42P01 where it previously worked, because the qualifier is quoted from now on (write such an
+  alias in lowercase), and a reserved-word qualifier (a table named `order`) is still written bare; see the next entry
+  (ORML-181).
+- A `Star` qualifier is written as a quoted identifier when its bare spelling would not name the same table: a table or
+  common table expression named in mixed case (`new Star("Mixed")` rendered `Mixed.*` and PostgreSQL read it as
+  `mixed`), or a name with a quote, a space or a leading digit, whose embedded quote is now doubled. A plain lowercase
+  qualifier such as the alias `o` keeps its bare spelling (ORML-181).
+- `WhereIn` writes its column with its table when the query is a view definition (`MigrationBuilder.From<T>()`), as `Where`
+  already did, so a stored view that joins a table with a column of the same name (`"branches"."id" IN (...)` beside
+  `JOIN "leaves"`) is no longer refused as ambiguous: PostgreSQL 42702, SQLite "ambiguous column name". The subquery and
+  the common table expression overloads are both covered; a query that is not a view definition renders as before
+  (ORML-179).
+- A query whose ordering was replaced no longer keeps the tables the replaced order terms read, so `AsCte(name)` and the
+  other checks that refuse a name hiding a table the statement reads no longer refuse `OrderByPredicate(b =>
+  Db.Exists<Leaf>(...)).OrderBy(...).AsCte("leaves")` (the rendered statement does not read `leaves`). A read is counted
+  once per clause: a table another clause still reads, and the reads of terms added with `ThenBy`, stay refused
+  (ORML-301).
+- A table that the `Join` of a view definition reads through a correlated `Db.Exists` belongs to the stored view, not to
+  the query it was defined from: `query.AsView(...)` no longer makes `query.AsCte("loose")` refuse the name of that
+  table. The definition still refuses, before `CREATE VIEW`, a common table expression that hides such a table, whether
+  the name was attached before the `Join` or after it inside the column lambda (ORML-302).
 
 ### Tests
 
@@ -94,14 +191,15 @@ are listed here. The three packages always carry one version.
 
 ### Dependencies
 
-- `Neemle.OrmLite` now depends on Neemle.CSharpComposer 0.7.0 (was 0.5.0 in 0.1.0), which the generator renders
+- `Neemle.OrmLite` now depends on Neemle.CSharpComposer 0.7.1 (was 0.5.0 in 0.1.0), which the generator renders
   through. The release notes of [0.6.0](https://github.com/neemle/cs-composer/releases/tag/v0.6.0),
   [0.6.1](https://github.com/neemle/cs-composer/releases/tag/v0.6.1) and
   [0.7.0](https://github.com/neemle/cs-composer/releases/tag/v0.7.0) list a parse nesting limit, parser and edit
   fixes, and, in 0.7.0, one formatter behind every render. The generator builds its documents and renders them, so no
   API change of these releases touches it; the generated code now comes in the 0.7.0 layout, a single untyped lambda
   parameter is written without parentheses (`e => e.Id`) and `value` is no longer written as `@value`. Neither changes
-  what the code means.
+  what the code means. [0.7.1](https://github.com/neemle/cs-composer/releases/tag/v0.7.1) changes no library code
+  (package icon, README and release-notes link only), so the generated code is the same as with 0.7.0.
 
 ### Tests
 
@@ -115,6 +213,31 @@ are listed here. The three packages always carry one version.
   where it cannot change the meaning. Composer promises equivalent code, not a fixed layout, so a different identifier,
   operator, keyword, literal, directive or comment, or one that moved, still fails and a formatting change passes. Regenerating keeps a
   golden that is still the same code. Every other corpus entry (SQL, diagnostics, dumps) is still compared as text.
+
+### Added
+
+- `UnitOfWork.BeginAsync(context, IsolationLevel level)` begins the unit of work with the chosen isolation level, which
+  the driver receives as it is. Choosing a level is the capability `TransactionIsolation`, and
+  `ISqlProvider.IsolationLevels` lists the levels the engine runs as themselves; any other level is refused with
+  `CapabilityNotSupportedException` before any connection opens, and `Unspecified`, `Chaos` or an undefined value with
+  `ArgumentOutOfRangeException`. PostgreSQL runs ReadCommitted, RepeatableRead and Serializable;
+  SQLite runs Serializable. `BeginAsync(context)` is unchanged (ORML-129).
+- `OrmContext.ForReads()` returns a context over a read replica for plain queries, configured with
+  `OrmLite:ReplicaConnectionString` or `OrmLiteOptions.ReplicaDataSource` (PostgreSQL; the context owns a replica it
+  opened from the connection string, and the caller keeps owning a data source it gave). Writes, DDL and migrations,
+  `ForUpdate`/`ForNoKeyUpdate`, units of work, graph saves, orphan replacements, the generated entity writes,
+  `Maintenance` and an advisory session lock on its data source through that context are refused
+  before any connection opens, and a refused generated delete runs no `BeforeDelete` hook; the normal context is
+  unchanged and is the read-after-write path. An unavailable replica fails the read with the driver's error (no
+  fallback, no retry). On SQLite, or any provider that does not route reads, a configured replica is refused at
+  `OrmLite.OpenAsync` (ORML-131).
+
+### Fixed
+
+- SQLite: the connection that switches a new file database to WAL when `OrmLite.OpenAsync` initializes the provider
+  is opened outside the connection pool, so it no longer stays behind in the pool and makes the first
+  `PRAGMA wal_checkpoint(TRUNCATE)` report busy while another connection holds the log. Ordinary leases keep the pool
+  settings of the connection string (ORML-154).
 
 ## 0.1.0
 

@@ -13,7 +13,7 @@ internal static class ForeignKeyReader
     private static ImmutableArray<ForeignKeyIntent> ReadProperty(IPropertySymbol property)
     {
         var result = ImmutableArray.CreateBuilder<ForeignKeyIntent>();
-        foreach (var a in property.GetAttributes())
+        foreach (var a in EffectiveAttrs(property))
         {
             var name = a.AttributeClass?.ToDisplayString();
             if (name == "Neemle.OrmLite.ForeignKeyAttribute")

@@ -28,6 +28,7 @@ internal static class MapEmitter
 
     internal static CsTree MapBody(Entity e, CsType entity, Prop? key)
     {
+        if (e.Family is { Value: null } family) return SingleTableEmitter.Dispatch(e, family);
         if (Buildability.IsUnbuildable(e)) return UnbuildableBody(e);
         if (JsonCodecBinding.Unbound(e)) return Throws(UnboundText(e));
         var keyColumn = key?.Column ?? "";
@@ -73,6 +74,12 @@ internal static class MapEmitter
         {
             var p = properties[i];
             if (p.InInit != init) continue;
+            if (p.Embedded is not null)
+            {
+                if (EmbeddedMap.Assignment(properties, i, e.Table, keyColumn, init) is { } container)
+                    yield return container;
+                continue;
+            }
             var ordinal = Syn.Sym("o" + i);
             var read = ReadOf(p, ordinal, e.Table, keyColumn);
             CsNode value = p.Nullable

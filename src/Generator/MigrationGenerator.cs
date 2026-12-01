@@ -43,12 +43,17 @@ public sealed class MigrationGenerator : IIncrementalGenerator
         IncrementalValueProvider<ImmutableArray<Mig>> migrations)
     {
         var asmToken = context.CompilationProvider.Select(static (c, _) => OrmGenerator.AsmToken(c));
-        context.RegisterSourceOutput(migrations.Combine(asmToken), static (spc, pair) => GeneratorGuard.Run(
-            spc, nameof(MigrationGenerator), () => Emit(spc, pair.Left, pair.Right)));
+        // Relationship diagnostics belong to OrmGenerator; only the eligibility decision is needed here.
+        var schemaEligible = OrmGenerator.ReadInputs(context, reportIssues: false)
+            .Select(static (pair, _) => RelationshipSchema.Resolve(pair.Entities, pair.Providers, static _ => { })
+                .IsEligible);
+        context.RegisterSourceOutput(migrations.Combine(asmToken).Combine(schemaEligible),
+            static (spc, pair) => GeneratorGuard.Run(spc, nameof(MigrationGenerator),
+                () => Emit(spc, pair.Left.Left, pair.Left.Right, pair.Right)));
     }
 
     private static void Emit(
-        SourceProductionContext spc, ImmutableArray<Mig> migs, string asmToken)
+        SourceProductionContext spc, ImmutableArray<Mig> migs, string asmToken, bool schemaEligible)
     {
         foreach (var m in migs.Where(m => m.Reversibility is null))
             spc.ReportDiagnostic(Diagnostic.Create(UnnamedReversibility, m.Location, m.Type, m.Version, m.Unnamed));
@@ -67,6 +72,7 @@ public sealed class MigrationGenerator : IIncrementalGenerator
             .ThenBy(m => m.Type, StringComparer.Ordinal)
             .ToArray();
 
+        if (!schemaEligible) return;
         spc.AddSource(MigrationsHint, SourceLayout.Wrap(MigrationsSource(ordered, asmToken)));
         spc.AddSource(RegistrationHint, SourceLayout.Wrap(RegistrationSource(asmToken)));
     }

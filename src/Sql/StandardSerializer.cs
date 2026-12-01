@@ -108,7 +108,20 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
             W.Atom("*");
             return;
         }
-        W.Bare(node.Qualifier).Dot().Atom("*");
+        if (IsPlainName(node.Qualifier)) W.Bare(node.Qualifier);
+        else W.Ident(node.Qualifier);
+        W.Dot().Atom("*");
+    }
+
+    // A lowercase letter, digit or underscore name (not starting with a digit) reads the same bare or quoted on every
+    // provider, and a bare alias such as o is written that way in the FROM clause; any other name would change, or break
+    // the statement, if written bare, so it is quoted like a table name.
+    private static bool IsPlainName(string name)
+    {
+        if (name.Length == 0 || char.IsAsciiDigit(name[0])) return false;
+        foreach (var c in name)
+            if (!(char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_')) return false;
+        return true;
     }
 
     public virtual void Visit(NullLit node) => W.Kw(Kw.Null);

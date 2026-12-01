@@ -18,10 +18,16 @@ namespace Neemle.OrmLite;
             _state = state;
         }
 
-        internal Node Predicate(ParameterExpression root, Expression body)
+        internal Node Predicate(ParameterExpression root, Expression body) => Rooted(root, () => Translate(body));
+
+        // The column a WhereIn tests belongs to the source like the columns of Where: in a stored view that joins a table
+        // with a column of the same name it is written with its table, or the view is ambiguous.
+        internal Node InOperand(ParameterExpression root, Expression body) => Rooted(root, () => PlainColumnOf(body));
+
+        private Node Rooted(ParameterExpression root, Func<Node> translate)
         {
             _state.Scope[root] = (_state.Qualified ? new TableRef(_state.Table) : null, _state.Col);
-            return _state.Scoped([root], _state.AliasMark, () => Translate(body));
+            return _state.Scoped([root], _state.AliasMark, translate);
         }
 
         internal Node Translate(Expression e)
@@ -361,11 +367,12 @@ namespace Neemle.OrmLite;
         internal Select CorrelatedSelect(Type other, string table, string alias, NodeList columns, Node body)
         {
             var live = _state.LiveTermOf(other, alias, OrmMeta.Get(other).Col);
+            var kind = SingleTable.Filter(OrmMeta.ReadDescriptor(other), new AliasRef(alias));
             _state.Footprint.Read(table);
             return new Select(
                 columns,
                 new TableRef(table, alias),
-                new Where(live is null ? [body] : [body, live]));
+                new Where(NodeList.Of(new[] { body, live, kind }.OfType<Node>())));
         }
 
         private static bool IsNowMarker(Expression e) =>
@@ -416,17 +423,15 @@ namespace Neemle.OrmLite;
         }
         private static Expression StripQuote(Expression e) =>
             e is UnaryExpression u && u.NodeType == ExpressionType.Quote ? u.Operand : e;
-        internal static bool IsColumn(Expression e) =>
-            Unwrap(e) is MemberExpression m && m.Expression is ParameterExpression;
-        private static ParameterExpression? ParamOf(Expression e) =>
-            Unwrap(e) is MemberExpression m && m.Expression is ParameterExpression p ? p : null;
+        internal static bool IsColumn(Expression e) => ParamOf(e) is not null;
+        private static ParameterExpression? ParamOf(Expression e) => EmbeddedPath.Root(Unwrap(e));
 
         private ColumnRef Col(MemberExpression m)
         {
             var p = ParamOf(m);
             if (p != null && _state.Scope.TryGetValue(p, out var info))
-                return new ColumnRef(info.Col(m.Member.Name), info.Owner);
-            return new ColumnRef(_state.Col(m.Member.Name));
+                return new ColumnRef(info.Col(EmbeddedPath.Name(m)), info.Owner);
+            return new ColumnRef(_state.Col(EmbeddedPath.Name(m)));
         }
 
         internal static bool IsDecimal(Expression e) =>
@@ -465,7 +470,7 @@ namespace Neemle.OrmLite;
         internal string RawColumnOf(Expression e)
         {
             ComparisonOperands.RequireColumn(e);
-            return _state.Col(((MemberExpression)Unwrap(e)).Member.Name);
+            return _state.Col(EmbeddedPath.Name((MemberExpression)Unwrap(e)));
         }
 
         [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075",

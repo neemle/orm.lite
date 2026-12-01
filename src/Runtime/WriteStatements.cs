@@ -23,12 +23,23 @@ namespace Neemle.OrmLite;
     {
         private readonly RenderState _state;
         private readonly SoftDeleteMeta? _softDelete;
+        private readonly (string Column, string? Value)? _kind;
 
-        internal WriteStatements(RenderState state, SoftDeleteMeta? softDelete)
+        // `kind` is the discriminator of a single-table family member: a variant writes its value on every row of an
+        // upsert or bulk insert and updates only a conflicting row of its own kind; the root's rows name no variant, so
+        // the root refuses them.
+        internal WriteStatements(RenderState state, SoftDeleteMeta? softDelete, (string Column, string? Value)? kind = null)
         {
             _state = state;
             _softDelete = softDelete;
+            _kind = kind;
         }
+
+        private (string Column, string Value)? Own(string verb) => _kind is { } kind
+            ? (kind.Column, kind.Value ?? throw new InvalidOperationException(
+                _state.Table + " is the table of a single-table family, and a " + verb + " through its root names no "
+                + "variant, so the row would have no '" + kind.Column + "' value. Write it through the variant's query."))
+            : null;
 
         internal bool RefusesSoftDeletedConflict(OnConflict action, int setCount) =>
             _softDelete is not null && action == OnConflict.DoUpdate && setCount > 0;
@@ -61,8 +72,14 @@ namespace Neemle.OrmLite;
             ConflictGuard.RequireTarget(conflictColumns, action);
             UpsertSetGuard.RequireSets(action, sets.Count);
             var bound = new List<object?>();
+            var own = Own("upsert");
             var columns = row.Values.Keys.ToList();
             var cells = columns.Select(c => Bound(row.Values[c], bound)).ToList();
+            if (own is { } variant)
+            {
+                columns.Add(variant.Column);
+                cells.Add(Bound(variant.Value, bound));
+            }
             foreach (var clock in row.Clock)
             {
                 columns.Add(clock);
@@ -73,7 +90,7 @@ namespace Neemle.OrmLite;
                 new TableRef(_state.Table),
                 ColumnList(columns),
                 [new ValuesRow(NodeList.Of(cells))],
-                ConflictOf(conflictColumns, action, assignments),
+                ConflictOf(conflictColumns, action, assignments, own),
                 ReturningOf(returning));
             return new BuiltWrite(tree, bound);
         }
@@ -101,7 +118,8 @@ namespace Neemle.OrmLite;
         private Node Incremented(string column, long by) =>
             new Plus(new Coalesce(new ColumnRef(column, new TableRef(_state.Table)), new IntLit(0)), new IntLit(by));
 
-        private Conflict ConflictOf(IReadOnlyList<string> conflictColumns, OnConflict action, List<Node> assignments)
+        private Conflict ConflictOf(IReadOnlyList<string> conflictColumns, OnConflict action, List<Node> assignments,
+            (string Column, string Value)? kind)
         {
             var target = ColumnList(conflictColumns);
             var targetWhere = LiveOnlyTargetPredicate(conflictColumns);
@@ -109,6 +127,11 @@ namespace Neemle.OrmLite;
             Node? guard = RefusesSoftDeletedConflict(action, assignments.Count)
                 ? new IsNull(new ColumnRef(_state.Col(_softDelete!.Column), new TableRef(_state.Table)))
                 : null;
+            // A variant updates only a conflicting row of its own kind: a sibling's row is left as it is. (A family takes
+            // no soft delete, ORMLITE055, so there is no soft-delete guard to keep beside it.)
+            if (kind is { } own)
+                guard = new Compare(CompareOp.Equal, new ColumnRef(own.Column, new TableRef(_state.Table)),
+                    new StringLit(own.Value));
             return new Conflict(target, targetWhere, new ConflictUpdate(NodeList.Of(assignments), guard));
         }
 
@@ -124,18 +147,28 @@ namespace Neemle.OrmLite;
             return new Returning(ColumnList(returning));
         }
 
+        // The columns a bulk insert binds a parameter for on every row: the row's values, then a variant's discriminator.
+        // Database-clock columns take no parameter. Rendering and chunk sizing both read this one list, so a chunk is
+        // never sized by fewer parameters than its statement binds.
+        internal IReadOnlyList<string> BoundInsertColumns(ResolvedRow first)
+        {
+            var columns = first.Values.Keys.ToList();
+            if (Own("bulk insert") is { } kind) columns.Add(kind.Column);
+            return columns;
+        }
+
         internal BuiltWrite InsertMany(IReadOnlyList<ResolvedRow> resolvedRows)
         {
             if (resolvedRows.Count == 0)
                 throw new InvalidOperationException("InsertManyAsync needs at least one row.");
             var clock = resolvedRows[0].Clock;
-            var columns = resolvedRows[0].Values.Keys.ToList();
+            var columns = BoundInsertColumns(resolvedRows[0]);
             var bound = new List<object?>();
             var rows = new List<Node>(resolvedRows.Count);
             foreach (var resolved in resolvedRows)
             {
                 var cells = new List<Node>(columns.Count + clock.Count);
-                foreach (var column in columns) cells.Add(Bound(resolved.Values[column], bound));
+                foreach (var column in columns) cells.Add(Bound(BoundValue(resolved, column), bound));
                 foreach (var _ in clock) cells.Add(new ClockNow());
                 rows.Add(new ValuesRow(NodeList.Of(cells)));
             }
@@ -143,6 +176,11 @@ namespace Neemle.OrmLite;
                 new TableRef(_state.Table), ColumnList(columns.Concat(clock)), NodeList.Of(rows));
             return new BuiltWrite(tree, bound);
         }
+
+        // A bound column's value on one row: the discriminator is the variant's value, every other column the row's.
+        // (A family's discriminator never names a value column: ORMLITE052.)
+        private object? BoundValue(ResolvedRow row, string column) =>
+            _kind is { } kind && column == kind.Column ? kind.Value : row.Values[column];
 
         internal Node PurgeByKey(IReadOnlyCollection<Guid> ids, Guid? tenantId)
         {

@@ -98,10 +98,11 @@ public static class EntityStatements
         if (d.Version is { } version)
             assignments.Add(new Assignment(new ColumnRef(version.Column), new Plus(new ColumnRef(version.Column), new IntLit(1))));
         var key = keys.Select(k => ValueOf(d, values, k)).ToList();
-        var terms = KeyTerms(d, keys, key, set.Count, UpdateKeyAlias).ToList();
+        var kind = d.DiscriminatorDescriptor is { } discriminator ? ValueOf(d, values, discriminator) : null;
+        var terms = KeyTerms(d, keys, key, set.Count, UpdateKeyAlias, kind).ToList();
         if (d.Version is { } expected)
             terms.Add(new Compare(CompareOp.Equal, new ColumnRef(expected.Column),
-                new Param(set.Count + keys.Count, Advancing(d, ValueOf(d, values, expected)), VersionAlias)));
+                new Param(set.Count + keys.Count + KindCount(d, kind), Advancing(d, ValueOf(d, values, expected)), VersionAlias)));
         return new Update(new TableRef(d.Table), NodeList.Of(assignments), new Where(NodeList.Of(terms)));
     }
 
@@ -125,7 +126,7 @@ public static class EntityStatements
         var terms = KeyTerms(d, RequireKeys(d, key), key, 0, KeyAlias).ToList();
         if (d.Version is { } expected)
             terms.Add(new Compare(CompareOp.Equal, new ColumnRef(expected.Column),
-                new Param(key.Count, d.Soft is null ? version : Advancing(d, version), VersionAlias)));
+                new Param(key.Count + KindCount(d, null), d.Soft is null ? version : Advancing(d, version), VersionAlias)));
         var where = new Where(NodeList.Of(terms));
         if (d.Soft is null) return new Delete(new TableRef(d.Table), where);
         var assignments = new List<Node> { new Assignment(new ColumnRef(d.Soft.Column), new ClockNow()) };
@@ -249,21 +250,30 @@ public static class EntityStatements
 
     private static NodeList ColumnList(IEnumerable<string> columns) => NodeList.Of(columns.Select(c => (Node)new ColumnRef(c)));
 
-    private static IEnumerable<Node> KeyTerms(EntityDescriptor d, ColumnDescriptor key, Param value)
+    private static IEnumerable<Node> KeyTerms(EntityDescriptor d, ColumnDescriptor key, Param value, object? kind = null)
     {
         yield return new Compare(CompareOp.Equal, new ColumnRef(key.Column), value);
         if (d.Soft is { } soft) yield return new IsNull(new ColumnRef(soft.Column));
+        if ((kind ?? d.DiscriminatorValue) is { } family)
+            yield return new Compare(CompareOp.Equal, new ColumnRef(d.DiscriminatorColumn!), new Param(value.Ordinal + 1, family, "kind"));
     }
 
-    // One equality per key part, each part its own parameter; a single key keeps the plain alias it always had.
+    // One equality per key part, each part its own parameter; a single key keeps the plain alias it always had. A family
+    // member's keyed statement also matches its discriminator, bound right after the key parts (ORML-123).
     private static IEnumerable<Node> KeyTerms(
-        EntityDescriptor d, IReadOnlyList<ColumnDescriptor> keys, IReadOnlyList<object?> values, int first, string alias)
+        EntityDescriptor d, IReadOnlyList<ColumnDescriptor> keys, IReadOnlyList<object?> values, int first, string alias,
+        object? kind = null)
     {
         for (var i = 0; i < keys.Count; i++)
             yield return new Compare(CompareOp.Equal, new ColumnRef(keys[i].Column),
                 new Param(first + i, values[i], keys.Count == 1 ? alias : alias + i));
         if (d.Soft is { } soft) yield return new IsNull(new ColumnRef(soft.Column));
+        if ((kind ?? d.DiscriminatorValue) is { } family)
+            yield return new Compare(CompareOp.Equal, new ColumnRef(d.DiscriminatorColumn!), new Param(first + keys.Count, family, "kind"));
     }
+
+    // The number of parameters the discriminator term adds after the key parts: one for a family member, else none.
+    private static int KindCount(EntityDescriptor d, object? kind) => (kind ?? d.DiscriminatorValue) is null ? 0 : 1;
 
     // A declared composite key is taken whole; anything else is the sole key, refused as before when there is none.
     private static IReadOnlyList<ColumnDescriptor> RequireKeys(EntityDescriptor d)

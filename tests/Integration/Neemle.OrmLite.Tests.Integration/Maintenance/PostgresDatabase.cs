@@ -51,6 +51,34 @@ internal sealed class PostgresDatabase : IAsyncDisposable
         return new PostgresDatabase(database, connectionString, sink, await OrmLite.OpenAsync(options));
     }
 
+    internal async Task<NpgsqlConnection> RawAsync()
+    {
+        var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        return connection;
+    }
+
+    internal async Task ExecAsync(string sql)
+    {
+        await using var connection = await RawAsync();
+        await Sql.ExecAsync(connection, sql);
+    }
+
+    internal async Task<long> LongAsync(string sql)
+    {
+        await using var connection = await RawAsync();
+        return await Sql.LongAsync(connection, sql);
+    }
+
+    internal async Task<List<string>> DumpAsync(string sql)
+    {
+        await using var connection = await RawAsync();
+        return await Sql.DumpAsync(connection, sql);
+    }
+
+    internal Task<long> RelFileNodeAsync(string relation) =>
+        LongAsync("SELECT relfilenode FROM pg_class WHERE relname = '" + relation + "'");
+
     internal (OrmMaintenance Maintenance, OpenCountingDataSource Source) Counting()
     {
         var source = new OpenCountingDataSource(Context.DataSource);

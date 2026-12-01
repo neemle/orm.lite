@@ -16,7 +16,7 @@ internal static class KeyLoss
     private const string Consequence =
         "the property is not mapped, and with a key lost no keyed get, update or delete is generated for the entity. ";
 
-    internal static bool IsKey(ISymbol member) => Has(member, KeyAttribute);
+    internal static bool IsKey(ISymbol member) => SymbolFacts.HasAttr(member, KeyAttribute);
 
     /// <summary>
     /// Why the property is a key the generator cannot map, or null when it is not a key, is not an instance property,
@@ -24,7 +24,8 @@ internal static class KeyLoss
     /// </summary>
     internal static string? ReasonOf(IPropertySymbol property)
     {
-        if (property.IsStatic || property.IsIndexer || !IsKey(property) || Has(property, NotAColumnAttribute))
+        if (property.IsStatic || property.IsIndexer || !IsKey(property)
+            || SymbolFacts.HasAttr(property, NotAColumnAttribute))
             return null;
         if (property.DeclaredAccessibility != Accessibility.Public)
             return Text(
@@ -53,11 +54,4 @@ internal static class KeyLoss
         Accessibility.ProtectedAndInternal => "private protected",
         _ => "not public",
     };
-
-    private static bool Has(ISymbol member, string attribute)
-    {
-        foreach (var data in member.GetAttributes())
-            if (data.AttributeClass?.ToDisplayString() == attribute) return true;
-        return false;
-    }
 }

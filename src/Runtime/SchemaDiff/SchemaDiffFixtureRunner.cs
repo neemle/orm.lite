@@ -5,6 +5,7 @@ public static class SchemaDiffFixtureRunner
     public static async Task<SchemaDiffApplyResult> RunAsync(OrmContext context, SchemaDiffFixtureRequest request,
         CancellationToken ct = default)
     {
+        if (context is { ReadsOnly: true }) throw OrmContext.ReplicaRefusal(nameof(SchemaDiffFixtureRunner));
         var state = CreateState(context, request);
         Exception? primary = null; var cleanup = new List<Exception>(); var acquired = false;
         IDisposable? actor = null;
