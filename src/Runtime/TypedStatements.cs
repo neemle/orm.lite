@@ -1,0 +1,84 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data.Common;
+using System.Threading;
+using System.Threading.Tasks;
+using Neemle.OrmLite.Nodes;
+
+namespace Neemle.OrmLite;
+
+// The one core behind the six members of OrmContext and UnitOfWork that run a typed statement (ORML-290). Every
+// refusal of the argument is made here, in order and before a connection or a command exists; what is awaited is the
+// round trip alone. A Node is checked and compiled for the site's provider; a Statement runs only when the compiler
+// vouched for it (Statement.RunnableOn) for this provider.
+internal static class TypedStatements
+{
+    internal static Task<int> ExecuteAsync(StatementSite site, Node statement, CancellationToken ct) =>
+        site.Executor().NonQueryAsync(Compiled(site, statement, writes: true), ct);
+
+    internal static Task<int> ExecuteAsync(StatementSite site, Statement statement, CancellationToken ct) =>
+        site.Executor().NonQueryAsync(Vouched(site, statement, writes: true), ct);
+
+    internal static Task<T> ScalarAsync<T>(StatementSite site, Node statement, CancellationToken ct) =>
+        ScalarOfAsync<T>(site.Executor(), Compiled(site, statement, writes: false), ct);
+
+    internal static Task<T> ScalarAsync<T>(StatementSite site, Statement statement, CancellationToken ct) =>
+        ScalarOfAsync<T>(site.Executor(), Vouched(site, statement, writes: false), ct);
+
+    internal static Task<List<TRow>> RowsAsync<TRow>(
+        StatementSite site, Node statement, Func<DbDataReader, TRow> map, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        return site.Executor().RowsAsync(Compiled(site, statement, writes: false), map, ct);
+    }
+
+    internal static Task<List<TRow>> RowsAsync<TRow>(
+        StatementSite site, Statement statement, Func<DbDataReader, TRow> map, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        return site.Executor().RowsAsync(Vouched(site, statement, writes: false), map, ct);
+    }
+
+    private static async Task<T> ScalarOfAsync<T>(StatementExecutor executor, Statement statement, CancellationToken ct) =>
+        ScalarValue.To<T>(await executor.ScalarAsync(statement, ct), string.Empty, string.Empty);
+
+    // The Node form: root shape, text, replica, then the compile whose capability walk is the first thing to ask the provider.
+    private static Statement Compiled(StatementSite site, Node tree, bool writes)
+    {
+        ArgumentNullException.ThrowIfNull(tree);
+        var kind = StatementShape.KindOf(tree) ?? throw StatementShape.NotData(tree);
+        Admissible(kind, writes);
+        if (StatementShape.VerbatimText(tree) is { } text) throw new ArgumentException(text, "statement");
+        Replica(site, kind);
+        return StatementCompiler.Compile(tree, site.Provider, kind);
+    }
+
+    // The Statement form: the compiler's stamp for this provider, the kind, then the replica. No capability check: the
+    // compile that made the statement did it, and the provider Id is what keeps it from running on another dialect.
+    private static Statement Vouched(StatementSite site, Statement statement, bool writes)
+    {
+        ArgumentNullException.ThrowIfNull(statement);
+        if (statement.RunnableOn is not { } compiledFor)
+            throw new ArgumentException(
+                "the statement was not compiled by the library for a data statement; build it from nodes or from a Query<T> compile call",
+                "statement");
+        if (!string.Equals(compiledFor, site.Provider.Id, StringComparison.Ordinal))
+            throw new ArgumentException(
+                "the statement was compiled for the " + compiledFor + " provider and this runs on " + site.Provider.Id, "statement");
+        Admissible(statement.Kind, writes);
+        Replica(site, statement.Kind);
+        return statement;
+    }
+
+    private static void Admissible(StatementKind kind, bool writes)
+    {
+        if (writes && kind != StatementKind.Write)
+            throw new ArgumentException("ExecuteAsync takes a statement that writes; a read goes to ScalarAsync or RowsAsync", "statement");
+    }
+
+    private static void Replica(StatementSite site, StatementKind kind)
+    {
+        if (kind == StatementKind.Write && site.ReadsOnly) throw OrmContext.ReplicaRefusal("a write");
+    }
+}

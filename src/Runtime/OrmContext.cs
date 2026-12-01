@@ -8,7 +8,7 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
-    public sealed class OrmContext : IAsyncDisposable
+    public sealed partial class OrmContext : IAsyncDisposable
     {
         private readonly IReadOnlyList<IAsyncDisposable> _owned;
         private readonly OrmContext? _reads;

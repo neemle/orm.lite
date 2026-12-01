@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data.Common;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Neemle.OrmLite;
@@ -39,30 +40,35 @@ namespace Neemle.OrmLite;
         internal StreamBorrowed? StreamScope(UnitOfWork? unit) =>
             _conn is null ? null : new StreamBorrowed(_conn, _tx, unit);
 
-        internal async Task<List<TOut>> RowsAsync<TOut>(Statement statement, Func<DbDataReader, TOut> map)
+        internal async Task<List<TOut>> RowsAsync<TOut>(Statement statement, Func<DbDataReader, TOut> map,
+            CancellationToken ct = default)
         {
+            if (statement.Kind == StatementKind.Write) Writable();
+            await using var writer = await WriterAsync(statement, ct);
             await using var cmd = Cmd(statement);
             Bind(cmd, statement);
             var list = new List<TOut>();
-            await using var r = await cmd.RunReaderAsync(statement.Kind);
+            await using var r = await cmd.RunReaderAsync(statement.Kind, ct);
             while (await r.ReadAsync()) list.Add(map(r));
             return list;
         }
 
-        internal async Task<object?> ScalarAsync(Statement statement)
+        internal async Task<object?> ScalarAsync(Statement statement, CancellationToken ct = default)
         {
+            if (statement.Kind == StatementKind.Write) Writable();
+            await using var writer = await WriterAsync(statement, ct);
             await using var cmd = Cmd(statement);
             Bind(cmd, statement);
-            return await cmd.RunScalarAsync(statement.Kind);
+            return await cmd.RunScalarAsync(statement.Kind, ct);
         }
 
-        internal async Task<int> NonQueryAsync(Statement statement)
+        internal async Task<int> NonQueryAsync(Statement statement, CancellationToken ct = default)
         {
             Writable();
-            await using var writer = await WriterAsync(statement);
+            await using var writer = await WriterAsync(statement, ct);
             await using var cmd = Cmd(statement);
             Bind(cmd, statement);
-            return await cmd.RunNonQueryAsync(statement.Kind);
+            return await cmd.RunNonQueryAsync(statement.Kind, ct);
         }
 
         internal async Task<List<object?[]>> ReturningAsync(Statement statement, int width)
@@ -106,9 +112,9 @@ namespace Neemle.OrmLite;
             return InsertManyChunks.RunAsync(_state.Provider, _ds, _conn, _tx, statements);
         }
 
-        private async ValueTask<WriterLease> WriterAsync(Statement statement) =>
+        private async ValueTask<WriterLease> WriterAsync(Statement statement, CancellationToken ct = default) =>
             new(statement.Kind == StatementKind.Write && _tx is null
-                ? await _state.Provider.EnterWriteAsync(_ds)
+                ? await _state.Provider.EnterWriteAsync(_ds, ct)
                 : null);
 
         private DbCommand Cmd(Statement statement) => StatementCommand.Create(_ds, _conn, _tx, statement);
