@@ -36,9 +36,9 @@ public sealed class OrphanInFlightPredicateTests
         + "('nodb-idle',NULL::pg_catalog.oid,NULL::pg_catalog.xid)"
         + ") AS a(name,datid,backend_xid) WHERE " + fragment + " ORDER BY a.name";
 
-    private static async Task<string[]> Names(NpgsqlConnection connection, string sql)
+    private static async Task<string[]> Names(NpgsqlConnection connection, string sql, NpgsqlTransaction? transaction = null)
     {
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
         await using var reader = await command.ExecuteReaderAsync();
         var names = new List<string>();
         while (await reader.ReadAsync()) names.Add(reader.GetValue(0).ToString()!);
@@ -106,6 +106,31 @@ public sealed class OrphanInFlightPredicateTests
             var statement = PostgresOrphanDataLiterals.HistoryRefuseInFlightCatalogWrites2;
             Assert.Contains(PostgresOrphanDataLiterals.HistorySessionWritingHere, statement, StringComparison.Ordinal);
             Assert.Empty(await Names(connection, statement));
+        }
+        finally { await drop(); }
+    }
+
+    // `a.pid<>pg_backend_pid()`: the caller's own session is not "another session". The guard's session has written (or
+    // locked) by the time it asks, so without that clause it would refuse itself and no replacement could ever run.
+    [SkippableFact]
+    public async Task The_callers_own_session_is_not_in_flight_even_when_it_holds_a_transaction_id()
+    {
+        var (connection, drop) = await Fresh(Server());
+        try
+        {
+            await using var transaction = await connection.BeginTransactionAsync();
+            foreach (var sql in new[] { "CREATE TABLE own152(id integer PRIMARY KEY)", "INSERT INTO own152 VALUES(1)" })
+            {
+                await using var write = new NpgsqlCommand(sql, connection, transaction);
+                await write.ExecuteNonQueryAsync();
+            }
+            // The control: this very session shows a transaction id in pg_stat_activity, so a statement that counted it
+            // would return a row (it is in the current database and has an id).
+            Assert.Equal(["own"], await Names(connection,
+                "SELECT 'own' WHERE EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity a WHERE a.pid=pg_catalog.pg_backend_pid() "
+                + "AND a.backend_xid IS NOT NULL AND a.datid=" + PostgresOrphanDataLiterals.HistoryCurrentDatabaseOid + ")",
+                transaction));
+            Assert.Empty(await Names(connection, PostgresOrphanDataLiterals.HistoryRefuseInFlightCatalogWrites2, transaction));
         }
         finally { await drop(); }
     }

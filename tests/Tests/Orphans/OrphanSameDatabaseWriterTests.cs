@@ -1,3 +1,4 @@
+using Neemle.OrmLite.Postgres;
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Orphans;
@@ -17,6 +18,10 @@ public sealed class OrphanSameDatabaseWriterTests
         await using var writer = await harness.OpenWriterAsync(harness.AName);
         await harness.AssertHoldingAsync(writer, harness.AName);
 
+        // UnverifiedEffects/RolledBack is the code of many refusal sites, so show which one fired: the in-flight check's
+        // own statement finds the writer, and the prepared-transaction check finds nothing.
+        Assert.Equal(1, await harness.RowsAsync(harness.AName, PostgresOrphanDataLiterals.HistoryRefuseInFlightCatalogWrites2));
+        Assert.Equal(0, await harness.RowsAsync(harness.AName, PostgresOrphanDataLiterals.HistoryRefuseInFlightCatalogWrites3));
         var refused = Assert.IsType<OrphanException>(
             await Record.ExceptionAsync(() => OrphanSoftScenario.ReplaceAsync(harness.A)));
         Assert.Equal((OrphanError.UnverifiedEffects, OrphanOutcome.RolledBack), (refused.Error, refused.Outcome));
@@ -25,6 +30,7 @@ public sealed class OrphanSameDatabaseWriterTests
         await harness.AssertHoldingAsync(writer, harness.AName);
 
         await writer.DisposeAsync();
+        Assert.Equal(0, await harness.RowsAsync(harness.AName, PostgresOrphanDataLiterals.HistoryRefuseInFlightCatalogWrites2));
         await OrphanSoftScenario.AssertCommittedAsync(harness.A, await OrphanSoftScenario.ReplaceAsync(harness.A));
     }
 }

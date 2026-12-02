@@ -94,6 +94,20 @@ internal sealed class OrphanSessionHarness : IAsyncDisposable
     internal Task<long> PreparedCountAsync() => CountAsync(
         "SELECT count(*) FROM pg_catalog.pg_prepared_xacts WHERE database IN ('" + AName + "','" + BName + "')");
 
+    // The rows a statement returns when it runs in a session of its own in the named database: the check a guard
+    // statement makes, shown apart from the refusal code, which many refusal sites share.
+    internal async Task<int> RowsAsync(string database, string sql)
+    {
+        await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(_server)
+            { Database = database, Pooling = false }.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        var rows = 0;
+        while (await reader.ReadAsync()) rows++;
+        return rows;
+    }
+
     private async Task RequireGuardRoleAsync()
     {
         var permitted = Convert.ToBoolean(await A.ScalarAsync("""
