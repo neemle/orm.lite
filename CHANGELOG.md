@@ -42,7 +42,9 @@ are listed here. The three packages always carry one version.
   undefined `JsonValueOrder`). `IndexCondition` gains `ToPredicate()` and an implicit conversion to `ColumnPredicate`;
   `IndexCondition.ToNode()` is unchanged. One new node, `DecimalLit` (an exact decimal written as a number on PostgreSQL and
   as its exact text on SQLite, requiring `ExactDecimal`), one new `Fn` member, `Length` (appended last), and
-  `INodeVisitor.Visit(DecimalLit)`: a type that implements `INodeVisitor` directly adds that method. `ORMLITE016` reports
+  `INodeVisitor.Visit(DecimalLit)` (a source break for a type that implements `INodeVisitor` directly, listed again under
+  Changed). On SQLite a comparison that carries a decimal literal compares the text of both sides under the decimal
+  collation, so it decides as PostgreSQL does whatever the other side is. `ORMLITE016` reports
   `ColumnValue.Decimal` and `ColumnValue.JsonKeyValue` for a provider whose manifest says `None`; no capability was added.
 - Exclusive maintenance scope: `OrmContext.Maintenance.AcquireExclusiveAsync(ExclusiveRequest? request = null,
   CancellationToken ct = default)` returns an `ExclusiveScope : IAsyncDisposable` that holds the database for
@@ -301,6 +303,10 @@ are listed here. The three packages always carry one version.
   `CONSTRAINT <name>` clause carries is refused as a duplicate (ORML-277).
 - `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277): a type that implements the interface directly adds the method;
   `StandardSerializer` writes it, and a visitor that derives from it needs nothing.
+- **Breaking for a type that implements `INodeVisitor` directly:** the interface gains `Visit(DecimalLit)` (ORML-280), so
+  such a class stops compiling until it adds the method; `StandardSerializer` and so the PostgreSQL and SQLite serializers
+  already write it. A class that derives from `StandardSerializer` is not affected. `Fn` also gains `Length`, appended last,
+  so no existing member changes its number; a serializer of your own that spells the members of `Fn` adds `length`.
 - The assemblies of the library are public-signed with one key, and every `InternalsVisibleTo` grant between them names it
   (ORML-378): an assembly that is merely named like a friend (`Neemle.OrmLite.Tests`) sees no internal member. The key is
   public and is no secret, so this is no boundary against code that signs with it on purpose. **The identity of every

@@ -1,15 +1,75 @@
 using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Sql;
 
 namespace Neemle.OrmLite.Sqlite;
 
 public sealed partial class SqliteSerializer
 {
-    // The exact decimal text, quoted, as an exact-decimal BareLit is written: it compares as a number against a decimal column.
-    public override void Visit(DecimalLit node) => W.Str(node.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
-
     public override void Visit(BareLit node)
     {
         if (node.ExactDecimal) W.Str(node.Text);
         else base.Visit(node);
+    }
+
+    // A decimal literal is written as its exact text. SQLite compares a text with a number as unequal kinds (every number is
+    // less than any text) unless a column's affinity converts one of them, so a comparison that carries a decimal literal is
+    // written over the text of both sides under the decimal collation, which orders the texts as the numbers they spell:
+    // the answer is the one of PostgreSQL whatever the other side is (a decimal column, an integer, a function, a JSON read).
+    public override void Visit(DecimalLit node) => W.Str(node.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    public override void Visit(Compare node)
+    {
+        if (!CarriesDecimal(node.Left) && !CarriesDecimal(node.Right))
+        {
+            base.Visit(node);
+            return;
+        }
+        WriteAsText(node.Left);
+        W.Atom(SqliteDecimal.CollateKeyword).Atom(SqliteDecimal.Collation);
+        W.Atom(OperatorOf(node.Op));
+        WriteAsText(node.Right);
+    }
+
+    public override void Visit(InList node)
+    {
+        if (!CarriesDecimal(node.Operand) && !AnyCarriesDecimal(node.Items))
+        {
+            base.Visit(node);
+            return;
+        }
+        WriteAsText(node.Operand);
+        W.Atom(SqliteDecimal.CollateKeyword).Atom(SqliteDecimal.Collation);
+        W.Kw(Kw.In).Open();
+        for (var i = 0; i < node.Items.Count; i++)
+        {
+            if (i > 0) W.Comma();
+            WriteAsText(node.Items[i]);
+        }
+        W.Close();
+    }
+
+    // A decimal literal, or a function that has one among its arguments (coalesce over a column and a literal).
+    private static bool CarriesDecimal(Node node) =>
+        node is DecimalLit || (node is Call call && AnyCarriesDecimal(call.Arguments));
+
+    private static bool AnyCarriesDecimal(NodeList nodes)
+    {
+        foreach (var node in nodes)
+            if (CarriesDecimal(node)) return true;
+        return false;
+    }
+
+    // The text of a value: a decimal literal already is one, and the text of a number, a decimal column or a JSON read is the
+    // exact text the collation parses.
+    private void WriteAsText(Node node)
+    {
+        if (node is DecimalLit)
+        {
+            Write(node);
+            return;
+        }
+        W.KwCall(Kw.Cast);
+        Write(node);
+        W.Kw(Kw.As).Atom("text").Close();
     }
 }

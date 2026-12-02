@@ -128,10 +128,11 @@ public sealed class ColumnExpressionRefusalTests
         Assert.IsType<ArgumentNullException>(Refused(() => ColumnPredicate.IsNotNull(null!), "value"));
     }
 
-    [Fact(DisplayName = "ORML-280 AC3 In refuses a null term, a null or empty list, a null item and the null literal by its position")]
+    [Fact(DisplayName = "ORML-280 AC3 In refuses a null term or the null literal as a term, a null or empty list, a null item and the null literal by its position")]
     public void In_refusals()
     {
         Assert.IsType<ArgumentNullException>(Refused(() => ColumnPredicate.In(null!, A), "value"));
+        Assert.Contains("IsNull", Refused(() => ColumnPredicate.In(Nothing, A), "value").Message, StringComparison.Ordinal);
         Assert.IsType<ArgumentNullException>(Refused(() => ColumnPredicate.In(A, null!), "items"));
         Assert.IsType<ArgumentException>(Refused(() => ColumnPredicate.In(A), "items"));
         Assert.IsType<ArgumentNullException>(Refused(() => ColumnPredicate.In(A, A, null!), "items[1]"));
@@ -163,6 +164,5 @@ public sealed class ColumnExpressionRefusalTests
         ColumnValue.Coalesce(Nothing, A);
         ColumnValue.Lower(Nothing);
         ColumnValue.Length(Nothing);
-        ColumnPredicate.In(Nothing, A);
     }
 }

@@ -151,10 +151,16 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
         await Expect([2, 5], ColumnPredicate.Greater(ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number), I(5)), "a number member, 20 and 7 beat 5, text does not");
         await Expect([1, 4, 5], ColumnPredicate.Less(ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number), I(10)), "a number member against a whole number");
 
-        // Q4: a decimal literal compares as a number only against a decimal column. SQLite writes it as its exact text, and a
-        // number always sorts before text there, so a JSON number against a decimal literal is true for every number.
+        // A decimal literal compares as a number whatever the other side is, on both engines (SQLite writes the comparison over
+        // the text of both sides under the decimal collation): a JSON number, a function, a coalesce over a decimal column.
         var against = ColumnPredicate.Less(ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number), ColumnValue.Decimal(10.5m));
-        await Expect(engine == "sqlite" ? [1, 2, 4, 5] : [1, 4, 5], against, "a number member against a decimal literal");
+        await Expect([1, 4, 5], against, "a number member against a decimal literal");
+        await Expect([1, 2, 4], ColumnPredicate.Greater(ColumnValue.Length(C("name")), ColumnValue.Decimal(3.5m)), "a function against a decimal literal");
+        await Expect([1, 4, 5, 6], ColumnPredicate.Less(ColumnValue.Coalesce(C("rank"), I(10)), ColumnValue.Decimal(9.5m)), "a coalesce over an integer column against a decimal literal");
+        await Expect([1, 2, 4, 6], ColumnPredicate.Greater(ColumnValue.Coalesce(C("price"), ColumnValue.Decimal(0m)), I(5)), "a coalesce over a decimal column and a literal against an integer");
+        await Expect([1, 5], ColumnPredicate.In(ColumnValue.Length(C("name")), ColumnValue.Decimal(5m), ColumnValue.Decimal(2m)), "in over decimal literals");
+        await Expect([1, 2, 4], ColumnPredicate.In(C("price"), ColumnValue.Decimal(9.5m), ColumnValue.Decimal(10.25m), ColumnValue.Decimal(100m)), "in over decimal literals against a decimal column");
+        await Expect([1, 5, 6], ColumnPredicate.Less(C("price"), ColumnValue.Decimal(10.1m)), "a decimal column against a decimal literal with a scale of its own");
         await Expect([1, 4], ColumnPredicate.Equal(ColumnValue.JsonKeyValue("doc", new JsonKey("b"), JsonValueOrder.Boolean), ColumnValue.Bool(true)), "a flag member");
         await Expect([3, 5, 6], ColumnPredicate.IsNull(text("s")), "a member that is missing, and a document that is missing");
         await Expect([1, 2, 3, 4, 5, 6], ColumnPredicate.IsNull(text("nothing here")), "a member no document holds");
