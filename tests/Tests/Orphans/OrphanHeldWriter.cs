@@ -43,6 +43,14 @@ internal sealed class OrphanHeldWriter : IAsyncDisposable
         }
     }
 
+    // PREPARE TRANSACTION: the transaction survives this session as a prepared transaction of its database, with no
+    // backend and so no pg_stat_activity row. The caller ends it with OrphanSessionHarness.RollbackPreparedAsync.
+    internal async Task PrepareAsync(string gid)
+    {
+        await Execute(_connection, _transaction!, "PREPARE TRANSACTION '" + gid.Replace("'", "''") + "'");
+        _transaction = null;
+    }
+
     // The value of the row as this session sees it, inside its own still-open transaction.
     internal async Task<int> OwnValueAsync() =>
         Convert.ToInt32(await Scalar(_connection, _transaction!, "SELECT n FROM " + Table + " WHERE id=1"));
