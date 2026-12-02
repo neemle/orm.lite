@@ -140,7 +140,7 @@ public sealed class MaintenanceDiagnosticsTests
     public async Task Ungated_source_disposes_the_reader()
     {
         var journal = new Journal();
-        var provider = new ScriptedProvider(journal) { ReadSpin = TimeSpan.FromMilliseconds(1) };
+        var provider = new ScriptedProvider(journal);
         var source = new FakeSource("plain", journal);
         var maintenance = new OrmContext(source, provider).Maintenance;
 
