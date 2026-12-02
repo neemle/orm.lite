@@ -148,10 +148,23 @@ internal sealed class DatabaseGate
     }
 }
 
-/// <summary>One leased connection's place in a <see cref="DatabaseGate"/>; releasing it twice counts once.</summary>
+/// <summary>
+/// One leased connection's place in a <see cref="DatabaseGate"/>; releasing it twice counts once. The connection's
+/// admission slot, when it has one, rides the ticket: it is attached before the connection opens and is returned by the
+/// same release, so no path that frees the ticket can leave the slot behind.
+/// </summary>
 internal sealed class GateTicket(DatabaseGate gate)
 {
     private DatabaseGate? _gate = gate;
+    private AdmissionSlot? _slot;
 
-    internal void Release() => Interlocked.Exchange(ref _gate, null)?.Exit();
+    // Set once, by the flow that took the ticket, before the connection opens.
+    internal void Attach(AdmissionSlot slot) => Volatile.Write(ref _slot, slot);
+
+    internal void Release()
+    {
+        if (Interlocked.Exchange(ref _gate, null) is not { } released) return;
+        Volatile.Read(ref _slot)?.Release();
+        released.Exit();
+    }
 }

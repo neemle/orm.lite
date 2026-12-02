@@ -7,7 +7,7 @@ namespace Neemle.OrmLite.Tests.Unit.Exclusive;
 // Two rigs given the same key are two contexts on one database.
 internal sealed class GateRig
 {
-    private GateRig(GateLog log, GateProvider provider, bool exclusive)
+    private GateRig(GateLog log, GateProvider provider, bool exclusive, Action<OrmLiteOptions>? configureOptions)
     {
         Log = log;
         Provider = provider;
@@ -20,6 +20,7 @@ internal sealed class GateRig
         var options = new OrmLiteOptions { Provider = factory.Id };
         options.Diagnostics.Sink = Sink;
         options.Diagnostics.StatementLevel = OrmLogLevel.Information;
+        configureOptions?.Invoke(options);
         Context = OrmLite.OpenAsync(options).GetAwaiter().GetResult();
     }
 
@@ -52,7 +53,8 @@ internal sealed class GateRig
     internal static string NewKey() => "gate-key-" + Guid.NewGuid().ToString("N");
 
     internal static GateRig Of(string? key = "", string? enter = null, string? exit = null,
-        CapabilitySet? capabilities = null, Action<GateProvider>? configure = null, bool exclusive = false)
+        CapabilitySet? capabilities = null, Action<GateProvider>? configure = null, bool exclusive = false,
+        Action<OrmLiteOptions>? options = null)
     {
         var log = new GateLog();
         var provider = new GateProvider(log)
@@ -63,7 +65,7 @@ internal sealed class GateRig
             Capabilities = capabilities ?? CapabilitySet.Everything(),
         };
         configure?.Invoke(provider);
-        return new GateRig(log, provider, exclusive);
+        return new GateRig(log, provider, exclusive, options);
     }
 
     // The same database, through a second context of its own.
