@@ -288,7 +288,8 @@ are listed here. The three packages always carry one version.
   is not hidden. A plain override of a root virtual or abstract column property takes the root member's whole mapping; a
   plain override of a root `[NotAColumn]` or calculated property keeps that mapping too (no column, or the root's
   calculated field). Soft delete, `[ForeignKey]`,
-  one-to-one, a variant's own many-to-many, index, key or calculated field, and an override whose own attributes map a
+  one-to-one, a variant's own many-to-many, index, key (a generated key included) or calculated field, a variant's own
+  `[Version]`, and an override whose own attributes map a
   root column differently from the root (an override that repeats the root's mapping exactly is accepted) are refused
   too (`ORMLITE055`). The family's columns, the read aliases of the root's calculated fields and the discriminator share
   one name space; a name used twice is refused (`ORMLITE052`), once: a calculated alias of a family member is not also

@@ -150,7 +150,9 @@ variant, a collection or many-to-many on the root (a collection with no `[Refere
 variant; a variant's own collection keeps its own key), and another entity's reference to the root (the row's own variant comes back) or to a variant (null when
 the row is another variant). Refused with `ORMLITE055`: `[SoftDelete]` on the root or a variant, a `[ForeignKey]` or a
 one-to-one on a family member (reported where it is declared); a `[ManyToMany]`, an `[Index]` or a `[Key]` that a
-variant declares itself (declare it on the root, which owns the table and the key); a `[CalculatedLower]` field that a
+variant declares itself (declare it on the root, which owns the table and the key); a `[Version]` or a generated key
+(`[Key, DatabaseGenerated]`) that a variant declares itself (a row version and a key belong to every row of the one
+table: declare them on the root); a `[CalculatedLower]` field that a
 variant declares itself (the root reads every row and has no such field: declare it on the root); a variant member that
 takes a root name other than by a plain `override` (see above), and an `override` of a root navigation or embedded
 property (an `override` of a scalar root property, the key included, is the root's column and stays supported); and an
@@ -158,7 +160,8 @@ property (an `override` of a scalar root property, the key included, is the root
 differently from the root (an override that repeats the root's mapping exactly is accepted), one marked `[NotAColumn]`
 over a root column, or one whose own attributes map as a column what the root leaves out (an override marked
 `[NotAColumn]` like its root member is fine, and so is a plain `override` of a root `[NotAColumn]` or
-`[CalculatedLower]` property, which keeps the root's mapping).
+`[CalculatedLower]` property, which keeps the root's mapping). A `[DatabaseGenerated]` on a variant's own property that
+is not a key is the generic `ORMLITE041`, as it is on any entity.
 
 A variant's query keeps to its rows on every path: its upsert and bulk insert write its discriminator, and an upsert
 updates only a conflicting row of its own kind. A bulk insert splits its rows into statements by the parameters each
