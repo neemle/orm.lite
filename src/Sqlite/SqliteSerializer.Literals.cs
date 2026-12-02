@@ -14,7 +14,8 @@ public sealed partial class SqliteSerializer
     // A decimal literal is written as its exact text. SQLite compares a text with a number as unequal kinds (every number is
     // less than any text) unless a column's affinity converts one of them, so a comparison that carries a decimal literal is
     // written over the text of both sides under the decimal collation, which orders the texts as the numbers they spell:
-    // the answer is the one of PostgreSQL whatever the other side is (a decimal column, an integer, a function, a JSON read).
+    // the answer is the one of PostgreSQL whenever the other side is a number (a decimal column, an integer, a function over
+    // numbers, a JSON number read); a text operand is outside that scope, PostgreSQL refuses it and this falls back to text order.
     public override void Visit(DecimalLit node) => W.Str(node.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     public override void Visit(Compare node)
