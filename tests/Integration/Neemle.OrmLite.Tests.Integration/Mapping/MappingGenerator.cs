@@ -14,6 +14,8 @@ namespace Neemle.OrmLite.Tests.Integration.Mapping;
 // of this tier sees it.
 internal sealed class MappingGenerator
 {
+    private static int _qaLoads;
+
     private const string Header = "using System; using Neemle.OrmLite; namespace Fixture;\n";
 
     private static readonly Lazy<MetadataReference[]> References = new(BuildReferences);
@@ -125,6 +127,7 @@ internal sealed class MappingGenerator
 
     private Assembly Emit()
     {
+        if (Interlocked.Increment(ref _qaLoads) > 37) throw new InvalidOperationException("QA LOADCOUNT EXCEEDED 37");
         Assert.Empty(Diagnostics);
         using var stream = new MemoryStream();
         var emitted = Output.Emit(stream);
