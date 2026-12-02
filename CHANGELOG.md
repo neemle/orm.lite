@@ -52,6 +52,23 @@ are listed here. The three packages always carry one version.
   counted, the same limits for the `0x`, `0o` and `0b` spellings) and as a missing value where it does not, so both
   providers pick the same rows. `ORMLITE016` reports
   `ColumnValue.Decimal` and `ColumnValue.JsonKeyValue` for a provider whose manifest says `None`; no capability was added.
+- Set-based data operations in migrations (ORML-284): `MigrationBuilder.UpdateData(table, set, where)` changes, in one
+  statement of the migration's unit, the rows a `ColumnPredicate` is true for, setting each column of `set` (a list of the
+  new `ColumnAssignment.Set(column, ColumnValue)`) to a `ColumnValue` term that reads the row as it was before the
+  statement, and the new overload `DeleteData(table, where)` deletes the rows a `ColumnPredicate` is true for. The condition
+  is required (there is no overload without it, and a null one is an `ArgumentNullException`); touching every row is the
+  explicit `ColumnPredicate.Always()`, written `WHERE true`. The column-and-values `DeleteData` and `InsertData` are
+  unchanged. A row for which the condition is NULL is left alone, a statement that matches no row is a no-op, a column is
+  assigned once (a repeat is refused at the call, and SQLite refuses `a` and `A` as one column before the unit begins), and
+  every bad argument (a null, empty or blank name, a NUL character or lone surrogate, a null or empty set, a null element, a
+  null value) is refused at the call by name before any operation is recorded. Values are typed literals and no public member
+  takes statement text. Both are lossy with no derived inverse (`MigrationScan` lists `UpdateData`; `DeleteData` was listed),
+  and each is one `StatementEvent` of the unit with the rows matched in `RowsAffected`; a failure rolls the unit back and
+  records no version. New nodes `UpdateData` and `DeleteDataWhere` (a non-nullable filter slot), admitted by the typed
+  statement executor as write nodes; a table of the library (`schema_migrations`, `row_history`, SQLite's
+  `orm_object_markers`) is refused with `LibraryOwnedObjectException` before any statement for either op (one shared rule
+  that a later set-based write adds an arm to), and on PostgreSQL a table, SET column or read column over 63 bytes is
+  refused by name. No new capability. See [Change or remove rows by condition](docs/migrations.md#change-or-remove-rows-by-condition).
 - Exclusive maintenance scope: `OrmContext.Maintenance.AcquireExclusiveAsync(ExclusiveRequest? request = null,
   CancellationToken ct = default)` returns an `ExclusiveScope : IAsyncDisposable` that holds the database for
   administrative work (ORML-141). The call waits for every leased connection of that database in this process to be
@@ -307,6 +324,10 @@ are listed here. The three packages always carry one version.
   (ORML-277); only PostgreSQL reports them.
 - A SQLite drop by a name that two constraints carry is refused by name, and a plain `AddForeignKey` over a name an inline
   `CONSTRAINT <name>` clause carries is refused as a duplicate (ORML-277).
+- `INodeVisitor` gains `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284): a type that implements the interface
+  directly adds the two members (`StandardSerializer` writes them, and a provider inherits the standard text). A call
+  `DeleteData("t", null)` with a bare `null` literal used to throw `ArgumentException` at run time (no values) and is now a
+  compile-time ambiguity between the column overload and the new `ColumnPredicate` overload; every typed call binds as before.
 - `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277): a type that implements the interface directly adds the method;
   `StandardSerializer` writes it, and a visitor that derives from it needs nothing.
 - A partial index's filter is held to the provider's identifier limit (ORML-280): a column that the filter of a `CreateIndex`

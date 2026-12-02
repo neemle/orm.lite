@@ -41,6 +41,66 @@ Two limits of the targets are accepted, not worked around: SQLite stores an inte
 `long.MaxValue` is read back as a REAL (store it as text or a decimal); PostgreSQL keeps a moment to the microsecond,
 so ticks beyond the sixth fractional digit are rounded when the row is stored.
 
+## Change or remove rows by condition
+
+`InsertData` and the column-and-values `DeleteData` cover seed rows. To change or remove the rows that match a condition
+(a backfill, a cleanup) use the two set-based members, which write one statement each inside the migration's unit on
+PostgreSQL and SQLite and take typed parts only:
+
+```csharp
+b.UpdateData("notes",
+    [ColumnAssignment.Set("status", ColumnValue.Text("archived")),
+     ColumnAssignment.Set("title", ColumnValue.Lower(ColumnValue.Column("title")))],
+    ColumnPredicate.And(
+        ColumnPredicate.Equal(ColumnValue.Column("status"), ColumnValue.Text("done")),
+        ColumnPredicate.IsNotNull(ColumnValue.Column("title"))));
+b.DeleteData("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnValue.Integer(0)));
+```
+
+- **A condition is required.** `UpdateData(table, set, where)` and `DeleteData(table, where)` have no overload without
+  the `ColumnPredicate`, and a null one is an `ArgumentNullException` naming `where`: a forgotten filter in a migration that
+  cannot be reverted is the mistake that cannot be undone. To touch every row say so with `ColumnPredicate.Always()`, which
+  is written `WHERE true`, so the filter stays visible in the logged text. The `DeleteData(table, column, values)` form
+  that matches a column against a list of values is unchanged, and so is `InsertData`.
+- **The right-hand side is a `ColumnValue`** ([name-based predicates and values](#name-based-predicates-and-values)): a
+  column, a typed literal (text, integer, decimal, flag, uuid, moment), the null literal (`ColumnValue.NullLiteral()` sets
+  NULL), `Now()`, `Lower`, `Length`, `Coalesce`, or a member read from a JSON column with `JsonKeyValue`. No member takes
+  statement text, so a caller's text reaches the statement as a typed literal or a quoted name and `'; DROP TABLE t; --` is
+  data. Writing a whole JSON document is not supported, and neither are arithmetic, joins, subqueries or a row-count guard.
+- **What a row sees.** Every right-hand side reads the row as it was before the statement, so
+  `Set("a", Column("b")), Set("b", Column("a"))` swaps two columns. A column is assigned once: a repeat is refused at the call
+  by position, and on SQLite, which reads `a` and `A` as one column, an `UpdateData` that assigns both is refused by name
+  before the unit begins (PostgreSQL treats them as two columns). A row for which the condition is NULL (a comparison with
+  a NULL column, `NOT` of that) is left alone, and a statement that matches no row is a successful no-op.
+- **Refused at the call, before any operation is recorded:** a null or empty table, set or column name, a blank name, a
+  text with a NUL character or a lone surrogate, a null or empty set, a null element, a repeated column, a null value and a
+  null condition.
+- **Tables the library keeps for itself** (`schema_migrations`, `row_history` and, on SQLite, `orm_object_markers`) are
+  refused with `LibraryOwnedObjectException` before any statement of the unit runs, on the provider's own name rule (ASCII
+  case-folded on SQLite, exact on PostgreSQL). A table that row history tracks is not owned: the ops run and its history
+  triggers fire. `InsertData` and the column-and-values `DeleteData` are not refused on those tables, because the runner
+  writes its own history through them. The rule lives in the migration compile path, so it guards migrations only: the same
+  node run through `OrmContext.ExecuteAsync` is not refused, and a wrapper provider that reports another id and forwards no
+  planner is not covered (the limit stated for row-history triggers). On PostgreSQL a table, a SET column or a column the
+  statement reads that is longer than 63 bytes is refused by name, since the server would cut it and address another column.
+- **Both are lossy and have no derived inverse.** A migration that holds one writes its own `Down` (which may use the same
+  members) or is declared `Irreversible`; `MigrationOps.Audit` reports a `Reversible` declaration with no `Down`, reverting
+  one with no `Down` is refused by name, and the generator's scan lists `UpdateData` and `DeleteData` as lossy (`ORMLITE017`).
+- **One statement of the unit.** A failure of either op (an unknown column, a violated unique, check, not-null or foreign
+  key, a type the engine refuses, a timeout) rolls back every change of the migration and records no version, while earlier
+  migrations stay committed. Inside a migration the failure is the driver's own exception (the kind of a migration
+  statement is DDL); the same node run through `OrmContext.ExecuteAsync` or a `UnitOfWork` is a write and a violated unique
+  constraint is `ConstraintViolationException`. SQLite accepts a text in an integer column by type affinity unless the table
+  is `STRICT` or a check refuses it: that is the engine's behaviour and is not normalised.
+- **Row counts.** The statement's diagnostic event has the rendered text and `RowsAffected`, the rows the condition
+  matched (a row set to its own value counts; rows removed by a foreign key action or changed by a trigger do not). Literal
+  values and the condition's literals appear in that text, as `InsertData`'s do, and diagnostics redact parameters only: a
+  secret must not be a migration value.
+- **No capability of its own.** A decimal term needs `ExactDecimal` and a JSON member read needs `JsonDocument`, and a
+  provider that declares `None` for either refuses the term by name before any statement of the unit runs.
+
+The [demo](../demo/README.md) shows both ops with their row counts in a migration (chapter 17w).
+
 ## Apply pending migrations
 
 `db.MigrateAsync()` applies every version not yet recorded in `schema_migrations`, in ordinal order, one
@@ -468,6 +528,9 @@ text that no provider owns, so write one only on purpose.
 
 A comment on a table or a column is one operation of its own, `SetTableComment` or `SetColumnComment`, with an inverse when
 you supply the prior text ([Table and column comments](#table-and-column-comments)).
+
+`UpdateData` and `DeleteData(table, where)` are lossy: they overwrite or remove rows, so no `Down` is derived for a migration
+that holds one ([Change or remove rows by condition](#change-or-remove-rows-by-condition)).
 
 ### Partial indexes
 
