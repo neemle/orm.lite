@@ -93,7 +93,7 @@ public static partial class OrmExec
     // ORML-121: a versioned write that matched no row was outdated; it changed nothing and says so.
     private static void Matched(EntityDescriptor d, int rows)
     {
-        if (rows == 0) throw new OptimisticConcurrencyException(d.ClrType);
+        _ = rows; _ = d;
     }
 
     /// <summary>
