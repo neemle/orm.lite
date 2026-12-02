@@ -60,6 +60,11 @@ public readonly record struct IndexCondition(string Column, IndexFilterOp Op, ob
         };
     }
 
+    /// <summary>
+    /// <see cref="ToPredicate"/> where a predicate is taken. The conversion is not total: a condition that
+    /// <see cref="ToPredicate"/> refuses (no column, an undefined operator, a value that is not text, a number or a flag)
+    /// throws the same <see cref="ArgumentException"/> here, at the call that takes it.
+    /// </summary>
     public static implicit operator ColumnPredicate(IndexCondition condition) => condition.ToPredicate();
 
     public string Identity => Column + " " + Op + " " + Convert.ToString(Value, CultureInfo.InvariantCulture);

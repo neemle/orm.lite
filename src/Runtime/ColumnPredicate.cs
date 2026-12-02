@@ -38,10 +38,10 @@ public sealed class ColumnPredicate : IEquatable<ColumnPredicate>
     /// <summary>True when the term has a value.</summary>
     public static ColumnPredicate IsNotNull(ColumnValue value) => new(new Nodes.IsNotNull(ColumnValue.Operand(value, nameof(value))));
 
-    /// <summary>True when the term equals one of the items; at least one is given and none is the null literal.</summary>
+    /// <summary>True when the term equals one of the items; at least one is given, and neither the term nor an item is the null literal.</summary>
     public static ColumnPredicate In(ColumnValue value, params ColumnValue[] items)
     {
-        var operand = ColumnValue.Operand(value, nameof(value));
+        var operand = ColumnValue.Comparand(value, nameof(value));
         if (items is null) throw new ArgumentNullException(nameof(items));
         if (items.Length == 0) throw new ArgumentException("a list of values needs at least one item.", nameof(items));
         var nodes = new Node[items.Length];

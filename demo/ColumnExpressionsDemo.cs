@@ -4,7 +4,7 @@ using Neemle.OrmLite.Nodes;
 
 namespace OrmLiteDemo;
 
-// Chapter 17s: conditions and values written by column NAME, with typed builders and no SQL text. A migration cannot use
+// Chapter 17t: conditions and values written by column NAME, with typed builders and no SQL text. A migration cannot use
 // a Query<T> expression (it must not bind to today's entity classes), so ColumnValue and ColumnPredicate build one from
 // names: a column, a typed literal (text, number, decimal, flag), lower(), length(), coalesce(), and a JSON key, combined
 // with AND, OR, NOT and IN. The same predicate is the filter of a Select and a Delete run with db.ExecuteAsync/RowsAsync,
@@ -88,7 +88,7 @@ internal static class ColumnExpressionsDemo
             && !duplicateLive && duplicateIdle
             && removed == 1 && left.SequenceEqual([1L, 2L, 3L, 4L, 7L]);
         Console.WriteLine(
-            $"17s. name-based predicates: 9.5 < price finds {Show(dearer)}, (lower(title) = 'alpha' or rank in (3, 4)) and a price finds {Show(chosen)}, "
+            $"17t. name-based predicates: 9.5 < price finds {Show(dearer)}, (lower(title) = 'alpha' or rank in (3, 4)) and a price finds {Show(chosen)}, "
             + $"a coalesced title longer than 4 characters finds {Show(longTitle)}, a hostile title finds {hostile.Count} and drops nothing ({rowsAfter} rows), "
             + $"a condition converts {convertedMatches}; a unique index over live rows with a title refuses a second live 'Alpha' {!duplicateLive} "
             + $"and accepts an idle one {duplicateIdle}; a delete of idle cheap rows removes {removed}, leaving {Show(left)}: {(ok ? "ok" : "FAILED")}");
