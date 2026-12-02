@@ -44,7 +44,9 @@ are listed here. The three packages always carry one version.
   as its exact text on SQLite, requiring `ExactDecimal`), one new `Fn` member, `Length` (appended last), and
   `INodeVisitor.Visit(DecimalLit)` (a source break for a type that implements `INodeVisitor` directly, listed again under
   Changed). On SQLite a comparison that carries a decimal literal compares the text of both sides under the decimal
-  collation, so it decides as PostgreSQL does whatever the other side is. `ORMLITE016` reports
+  collation, so it decides as PostgreSQL does for number operands, and a JSON number read that meets a decimal literal is
+  compared as the exact text of the member, not as a double; the collation orders number texts of any length and with an
+  exponent exactly. `ORMLITE016` reports
   `ColumnValue.Decimal` and `ColumnValue.JsonKeyValue` for a provider whose manifest says `None`; no capability was added.
 - Exclusive maintenance scope: `OrmContext.Maintenance.AcquireExclusiveAsync(ExclusiveRequest? request = null,
   CancellationToken ct = default)` returns an `ExclusiveScope : IAsyncDisposable` that holds the database for
@@ -303,6 +305,11 @@ are listed here. The three packages always carry one version.
   `CONSTRAINT <name>` clause carries is refused as a duplicate (ORML-277).
 - `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277): a type that implements the interface directly adds the method;
   `StandardSerializer` writes it, and a visitor that derives from it needs nothing.
+- A partial index's filter is held to the provider's identifier limit (ORML-280): a column that the filter of a `CreateIndex`
+  names (written with `IndexCondition` or with a `ColumnPredicate`) with more UTF-8 bytes than the provider keeps of a name
+  is refused by name with `IdentifierTooLongException` when the migration is validated. PostgreSQL keeps 63 bytes and would
+  have addressed another column that starts with the same bytes; SQLite states no limit, so nothing changes there. A typed
+  statement is not checked yet.
 - **Breaking for a type that implements `INodeVisitor` directly:** the interface gains `Visit(DecimalLit)` (ORML-280), so
   such a class stops compiling until it adds the method; `StandardSerializer` and so the PostgreSQL and SQLite serializers
   already write it. A class that derives from `StandardSerializer` is not affected. `Fn` also gains `Length`, appended last,

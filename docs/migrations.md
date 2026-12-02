@@ -564,9 +564,19 @@ What the providers do with a term, as recorded by the Integration tier:
 - A decimal literal is an unquoted number on PostgreSQL and its exact quoted text on SQLite. SQLite orders any number before
   any text, so a comparison that carries a decimal literal (or a function with one among its arguments, such as
   `Coalesce(price, Decimal(0m))`) and every `In` over one is written there over the text of both sides under the decimal
-  collation, which orders texts as the numbers they spell: `Length(name) > 9.5`, a JSON number against a decimal, a decimal
-  column against an integer and a decimal column against a literal all decide as PostgreSQL does, and exactly (no double is
-  involved). A decimal keeps its scale in the text (`1.50`), while two literals that differ only in scale are equal as nodes.
+  collation, which orders texts as the numbers they spell, exactly: no double is involved, a number of any length
+  (beyond the 28 digits of a decimal) and one written with an exponent are ordered by value, and a text that is no number is
+  ordered as text. The scope is the one of numbers: where the other operand is a number (a decimal column, an integer, a
+  function over numbers, a JSON number read), both providers return the same rows, `Length(name) > 9.5` and a decimal
+  column against an integer included. A JSON member read in `Number` order that meets a decimal literal is the text of the
+  member itself (a member that is no number is a missing value, as on PostgreSQL), so `9007199254740993` equals the
+  decimal `9007199254740993` on both. Compared with anything else (an integer literal, a bound value) the same read on
+  SQLite is a double, which keeps 53 bits: whole numbers beyond 2^53 and numbers of more than 17 significant digits are
+  not told apart there. An operand that is not a number at all (a text column against a decimal literal) is outside the
+  scope: PostgreSQL refuses it (text against numeric has no operator), SQLite decides by the collation's ordinal fallback,
+  and the library does not check the type of a column. The cast that the SQLite form needs hides the column from an index:
+  a range or an equality over an indexed decimal column is a scan there, not a search. A decimal keeps its scale in the
+  text (`1.50`), while two literals that differ only in scale are equal as nodes.
 - `Lower` folds ASCII letters only on SQLite (the bundled engine has no ICU); PostgreSQL folds by the database's locale.
   `Length` counts characters on both.
 - A type mismatch (text against a number column) is the engine's: the library does not check a literal against a column,
