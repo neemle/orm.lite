@@ -81,33 +81,69 @@ public sealed class QaNumericParityProbe(ITestOutputHelper output)
         new string('9', 131072), "1" + Z(131071), "-" + new string('9', 131072), Z(7000) + "1" + Z(131070) + ".5", "0." + Z(16382) + "1",
     ];
 
-    private sealed class Tables : Migration
+    private static void Fill(MigrationBuilder b, string table, List<(long Id, string Doc)> rows)
+    {
+        b.CreateTable(table, t => t.Column("id", ColumnType.Int64, false, true).JsonbColumn("doc"));
+        var chunk = new List<object?[]>();
+        long size = 0;
+        foreach (var (id, doc) in rows)
+        {
+            chunk.Add([id, doc]);
+            size += doc.Length;
+            if (size < 300_000 && chunk.Count < 200) continue;
+            b.InsertData(table, ["id", "doc"], [.. chunk]);
+            chunk.Clear();
+            size = 0;
+        }
+        if (chunk.Count > 0) b.InsertData(table, ["id", "doc"], [.. chunk]);
+    }
+
+    private static string One(string key, string member) => JsonSerializer.Serialize(new Dictionary<string, string> { [key] = member });
+
+    private sealed class BoundTable : Migration
+    {
+        public override void Up(MigrationBuilder b) => Fill(b, "qa_bound", Holder.Boundary.Select((m, i) => ((long)(i + 1), One("n", m))).ToList());
+    }
+
+    private sealed class PairTable : Migration
     {
         public override void Up(MigrationBuilder b)
         {
-            var boundary = Holder.Boundary;
-            var extremes = Holder.Extremes;
-            b.CreateTable("qa_bound", t => t.Column("id", ColumnType.Int64, false, true).JsonbColumn("doc"));
-            for (var i = 0; i < boundary.Count; i++)
-                b.InsertData("qa_bound", ["id", "doc"], [(long)(i + 1), JsonSerializer.Serialize(new Dictionary<string, string> { ["n"] = boundary[i] })]);
-            b.CreateTable("qa_pairs", t => t.Column("id", ColumnType.Int64, false, true).JsonbColumn("doc"));
+            var rows = new List<(long, string)>();
             long id = 0;
-            foreach (var a in extremes)
-                foreach (var c in extremes)
-                    b.InsertData("qa_pairs", ["id", "doc"], [++id, JsonSerializer.Serialize(new Dictionary<string, string> { ["a"] = a, ["b"] = c })]);
-            b.CreateTable("qa_numpairs", t => t.Column("id", ColumnType.Int64, false, true).JsonbColumn("doc"));
-            id = 0;
+            foreach (var a in Holder.Extremes)
+                foreach (var c in Holder.Extremes)
+                    rows.Add((++id, JsonSerializer.Serialize(new Dictionary<string, string> { ["a"] = a, ["b"] = c })));
+            Fill(b, "qa_pairs", rows);
+        }
+    }
+
+    private sealed class NumPairTable : Migration
+    {
+        public override void Up(MigrationBuilder b)
+        {
+            var rows = new List<(long, string)>();
+            long id = 0;
             foreach (var a in NumberTokens)
-                foreach (var c in extremes)
-                    b.InsertData("qa_numpairs", ["id", "doc"], [++id, "{\"a\": " + a + ", \"b\": " + JsonSerializer.Serialize(c) + "}"]);
-            b.CreateTable("qa_long", t => t.Column("id", ColumnType.Int64, false, true).JsonbColumn("doc"));
-            id = 0;
+                foreach (var c in Holder.Extremes)
+                    rows.Add((++id, "{\"a\": " + a + ", \"b\": " + JsonSerializer.Serialize(c) + "}"));
+            Fill(b, "qa_numpairs", rows);
+        }
+    }
+
+    private sealed class LongTable : Migration
+    {
+        public override void Up(MigrationBuilder b)
+        {
+            var rows = new List<(long, string)>();
+            long id = 0;
             foreach (var a in Big)
                 foreach (var c in Big.Concat(["7", "0", "-0", "1e131071"]))
                 {
-                    b.InsertData("qa_long", ["id", "doc"], [++id, JsonSerializer.Serialize(new Dictionary<string, string> { ["a"] = a, ["b"] = c })]);
-                    b.InsertData("qa_long", ["id", "doc"], [++id, JsonSerializer.Serialize(new Dictionary<string, string> { ["a"] = c, ["b"] = a })]);
+                    rows.Add((++id, JsonSerializer.Serialize(new Dictionary<string, string> { ["a"] = a, ["b"] = c })));
+                    rows.Add((++id, JsonSerializer.Serialize(new Dictionary<string, string> { ["a"] = c, ["b"] = a })));
                 }
+            Fill(b, "qa_long", rows);
         }
     }
 
@@ -128,17 +164,12 @@ public sealed class QaNumericParityProbe(ITestOutputHelper output)
 
     private static string Show(string s) => s.Length > 30 ? s[..14] + "...(" + s.Length + ")" : s;
 
-    [SkippableFact(DisplayName = "QA ORML-280 R3 parity probe: limits of numeric, pairs of extremes, SQLite vs PostgreSQL")]
-    public async Task Parity()
+    private async Task RunAsync(string name, Migration[] none, Func<OrmContext, OrmContext, Func<string, string, ColumnPredicate, Func<long, string>, Task>, Task> body, MigrationContribution table)
     {
         SqliteProviderFactory.Register();
         PostgresProviderFactory.Register();
-        var boundary = Boundary();
-        var extremes = Extremes();
-        var migration = MigrationContribution.For<Tables>("0001_qa_numeric", Reversibility.Reversible, overridesDown: false);
-        // The migration needs its inputs: they are read from a static holder so the generic registration stays parameterless.
-        Holder.Boundary = boundary;
-        Holder.Extremes = extremes;
+        Holder.Boundary = Boundary();
+        Holder.Extremes = Extremes();
         using var files = new SqliteFiles();
         await using var lite = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = files.Path("qa.db") });
         var server = PostgresServer.Require();
@@ -147,76 +178,95 @@ public sealed class QaNumericParityProbe(ITestOutputHelper output)
             var database = await server.CreateDatabaseAsync();
             await using var pg = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "postgres", ConnectionString = database, Pooling = false });
             var watch = Stopwatch.StartNew();
-            await MigrationRunner.RunAsync(lite.DataSource, lite.Provider, [migration]);
-            output.WriteLine($"QAPROBE sqlite migration {watch.Elapsed.TotalSeconds:F1}s");
+            await MigrationRunner.RunAsync(lite.DataSource, lite.Provider, [table]);
+            output.WriteLine($"QAPROBE {name} sqlite migration {watch.Elapsed.TotalSeconds:F1}s");
             watch.Restart();
-            await MigrationRunner.RunAsync(pg.DataSource, pg.Provider, [migration]);
-            output.WriteLine($"QAPROBE postgres migration {watch.Elapsed.TotalSeconds:F1}s");
+            await MigrationRunner.RunAsync(pg.DataSource, pg.Provider, [table]);
+            output.WriteLine($"QAPROBE {name} postgres migration {watch.Elapsed.TotalSeconds:F1}s");
+            watch.Restart();
 
             var report = new StringBuilder();
             var disagreements = 0;
             var queries = 0;
-            async Task Same(string table, string name, ColumnPredicate predicate, Func<long, string> label)
+            async Task Same(string tbl, string pname, ColumnPredicate predicate, Func<long, string> label)
             {
                 queries++;
-                var a = await RowsAsync(lite, table, predicate);
-                var b = await RowsAsync(pg, table, predicate);
+                var a = await RowsAsync(lite, tbl, predicate);
+                var b = await RowsAsync(pg, tbl, predicate);
                 if (a == b) return;
                 disagreements++;
                 if (disagreements > 80) return;
                 if (a.StartsWith("ERR", StringComparison.Ordinal) || b.StartsWith("ERR", StringComparison.Ordinal))
                 {
-                    report.AppendLine($"DISAGREE {table} {name} sqlite={a[..Math.Min(120, a.Length)]} postgres={b[..Math.Min(120, b.Length)]}");
+                    report.AppendLine($"DISAGREE {tbl} {pname} sqlite={a[..Math.Min(120, a.Length)]} postgres={b[..Math.Min(120, b.Length)]}");
                     return;
                 }
                 var sa = a.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(long.Parse).ToHashSet();
                 var sb = b.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(long.Parse).ToHashSet();
-                var onlyLite = sa.Except(sb).Take(6).Select(label);
-                var onlyPg = sb.Except(sa).Take(6).Select(label);
-                report.AppendLine($"DISAGREE {table} {name}: onlySqlite({sa.Except(sb).Count()})=[{string.Join(" | ", onlyLite)}] onlyPostgres({sb.Except(sa).Count()})=[{string.Join(" | ", onlyPg)}]");
+                report.AppendLine($"DISAGREE {tbl} {pname}: onlySqlite({sa.Except(sb).Count()})=[{string.Join(" | ", sa.Except(sb).Take(6).Select(label))}] onlyPostgres({sb.Except(sa).Count()})=[{string.Join(" | ", sb.Except(sa).Take(6).Select(label))}]");
             }
 
-            var n = Key("n");
-            Func<long, string> boundLabel = id => Show(boundary[(int)id - 1]);
-            await Same("qa_bound", "IsNull(n)", ColumnPredicate.IsNull(n), boundLabel);
-            foreach (var d in new[] { 0m, 5m, -5m, 0.5m, 7m })
-            {
-                var lit = ColumnValue.Decimal(d);
-                await Same("qa_bound", $"n<{d}", ColumnPredicate.Less(n, lit), boundLabel);
-                await Same("qa_bound", $"n>{d}", ColumnPredicate.Greater(n, lit), boundLabel);
-                await Same("qa_bound", $"n={d}", ColumnPredicate.Equal(n, lit), boundLabel);
-                await Same("qa_bound", $"coalesce(n,7)={d}", ColumnPredicate.Equal(ColumnValue.Coalesce(n, ColumnValue.Decimal(7m)), lit), boundLabel);
-            }
-            await Same("qa_bound", "n in (0,5,-5)", ColumnPredicate.In(n, ColumnValue.Decimal(0m), ColumnValue.Decimal(5m), ColumnValue.Decimal(-5m)), boundLabel);
-
-            var a2 = Key("a");
-            var b2 = Key("b");
-            Func<long, string> pairLabel = id => $"a={Show(extremes[(int)((id - 1) / extremes.Count)])} b={Show(extremes[(int)((id - 1) % extremes.Count)])}";
-            var ca = ColumnValue.Coalesce(a2, ColumnValue.Decimal(7m));
-            await Same("qa_pairs", "coalesce(a,7) < b", ColumnPredicate.Less(ca, b2), pairLabel);
-            await Same("qa_pairs", "coalesce(a,7) > b", ColumnPredicate.Greater(ca, b2), pairLabel);
-            await Same("qa_pairs", "coalesce(a,7) = b", ColumnPredicate.Equal(ca, b2), pairLabel);
-            await Same("qa_pairs", "coalesce(a,7) <= coalesce(b,9)", ColumnPredicate.LessOrEqual(ca, ColumnValue.Coalesce(b2, ColumnValue.Decimal(9m))), pairLabel);
-            await Same("qa_pairs", "in(coalesce(a,7), b, 5)", ColumnPredicate.In(ca, b2, ColumnValue.Integer(5)), pairLabel);
-            await Same("qa_pairs", "a <> b (decimal side)", ColumnPredicate.NotEqual(ca, ColumnValue.Coalesce(b2, ColumnValue.Decimal(0m))), pairLabel);
-
-            Func<long, string> numLabel = id => $"a={NumberTokens[(int)((id - 1) / extremes.Count)]} b={Show(extremes[(int)((id - 1) % extremes.Count)])}";
-            await Same("qa_numpairs", "coalesce(a,7) < b", ColumnPredicate.Less(ca, b2), numLabel);
-            await Same("qa_numpairs", "coalesce(a,7) > b", ColumnPredicate.Greater(ca, b2), numLabel);
-            await Same("qa_numpairs", "coalesce(a,7) = b", ColumnPredicate.Equal(ca, b2), numLabel);
-
-            Func<long, string> longLabel = id => $"row {id}";
-            await Same("qa_long", "coalesce(a,7) < b", ColumnPredicate.Less(ca, b2), longLabel);
-            await Same("qa_long", "coalesce(a,7) > b", ColumnPredicate.Greater(ca, b2), longLabel);
-            await Same("qa_long", "coalesce(a,7) = b", ColumnPredicate.Equal(ca, b2), longLabel);
-
-            output.WriteLine($"QAPROBE parity: {queries} predicates, {boundary.Count} boundary members, {extremes.Count * extremes.Count} pairs, disagreements={disagreements}");
+            await body(lite, pg, (t, n, p, l) => Same(t, n, p, l));
+            output.WriteLine($"QAPROBE {name}: {queries} predicates, disagreements={disagreements}, {watch.Elapsed.TotalSeconds:F1}s");
             output.WriteLine(report.ToString());
-            Assert.True(disagreements == 0, $"{disagreements} disagreements:\n{report}");
+            Assert.True(disagreements == 0, $"{name}: {disagreements} disagreements:\n{report}");
         }
 
         NpgsqlConnection.ClearAllPools();
     }
+
+    private static readonly ColumnValue A2 = Key("a");
+    private static readonly ColumnValue B2 = Key("b");
+    private static readonly ColumnValue Ca = ColumnValue.Coalesce(A2, ColumnValue.Decimal(7m));
+
+    [SkippableFact(DisplayName = "QA ORML-280 R3 boundary members of numeric, SQLite vs PostgreSQL")]
+    public Task Boundary_members() => RunAsync("boundary", [], async (lite, pg, Same) =>
+    {
+        var boundary = Holder.Boundary;
+        var n = Key("n");
+        Func<long, string> label = id => Show(boundary[(int)id - 1]);
+        await Same("qa_bound", "IsNull(n)", ColumnPredicate.IsNull(n), label);
+        foreach (var d in new[] { 0m, 5m, -5m, 0.5m, 7m })
+        {
+            var lit = ColumnValue.Decimal(d);
+            await Same("qa_bound", $"n<{d}", ColumnPredicate.Less(n, lit), label);
+            await Same("qa_bound", $"n>{d}", ColumnPredicate.Greater(n, lit), label);
+            await Same("qa_bound", $"n={d}", ColumnPredicate.Equal(n, lit), label);
+            await Same("qa_bound", $"coalesce(n,7)={d}", ColumnPredicate.Equal(ColumnValue.Coalesce(n, ColumnValue.Decimal(7m)), lit), label);
+        }
+        await Same("qa_bound", "n in (0,5,-5)", ColumnPredicate.In(n, ColumnValue.Decimal(0m), ColumnValue.Decimal(5m), ColumnValue.Decimal(-5m)), label);
+    }, MigrationContribution.For<BoundTable>("0001_qa_bound", Reversibility.Reversible, overridesDown: false));
+
+    [SkippableFact(DisplayName = "QA ORML-280 R3 every ordered pair of extreme members, SQLite vs PostgreSQL")]
+    public Task Pairs_of_extremes() => RunAsync("pairs", [], async (lite, pg, Same) =>
+    {
+        var extremes = Holder.Extremes;
+        Func<long, string> label = id => $"a={Show(extremes[(int)((id - 1) / extremes.Count)])} b={Show(extremes[(int)((id - 1) % extremes.Count)])}";
+        await Same("qa_pairs", "coalesce(a,7) < b", ColumnPredicate.Less(Ca, B2), label);
+        await Same("qa_pairs", "coalesce(a,7) > b", ColumnPredicate.Greater(Ca, B2), label);
+        await Same("qa_pairs", "coalesce(a,7) = b", ColumnPredicate.Equal(Ca, B2), label);
+        await Same("qa_pairs", "coalesce(a,7) <= coalesce(b,9)", ColumnPredicate.LessOrEqual(Ca, ColumnValue.Coalesce(B2, ColumnValue.Decimal(9m))), label);
+        await Same("qa_pairs", "in(coalesce(a,7), b, 5)", ColumnPredicate.In(Ca, B2, ColumnValue.Integer(5)), label);
+        await Same("qa_pairs", "coalesce(a,7) <> coalesce(b,0)", ColumnPredicate.NotEqual(Ca, ColumnValue.Coalesce(B2, ColumnValue.Decimal(0m))), label);
+    }, MigrationContribution.For<PairTable>("0001_qa_pairs", Reversibility.Reversible, overridesDown: false));
+
+    [SkippableFact(DisplayName = "QA ORML-280 R3 JSON number tokens against extreme members, SQLite vs PostgreSQL")]
+    public Task Number_tokens_against_extremes() => RunAsync("numpairs", [], async (lite, pg, Same) =>
+    {
+        var extremes = Holder.Extremes;
+        Func<long, string> label = id => $"a={NumberTokens[(int)((id - 1) / extremes.Count)]} b={Show(extremes[(int)((id - 1) % extremes.Count)])}";
+        await Same("qa_numpairs", "coalesce(a,7) < b", ColumnPredicate.Less(Ca, B2), label);
+        await Same("qa_numpairs", "coalesce(a,7) > b", ColumnPredicate.Greater(Ca, B2), label);
+        await Same("qa_numpairs", "coalesce(a,7) = b", ColumnPredicate.Equal(Ca, B2), label);
+    }, MigrationContribution.For<NumPairTable>("0001_qa_numpairs", Reversibility.Reversible, overridesDown: false));
+
+    [SkippableFact(DisplayName = "QA ORML-280 R3 members of 131072 digits, SQLite vs PostgreSQL")]
+    public Task Long_members() => RunAsync("long", [], async (lite, pg, Same) =>
+    {
+        await Same("qa_long", "coalesce(a,7) < b", ColumnPredicate.Less(Ca, B2), id => $"row {id}");
+        await Same("qa_long", "coalesce(a,7) > b", ColumnPredicate.Greater(Ca, B2), id => $"row {id}");
+        await Same("qa_long", "coalesce(a,7) = b", ColumnPredicate.Equal(Ca, B2), id => $"row {id}");
+    }, MigrationContribution.For<LongTable>("0001_qa_long", Reversibility.Reversible, overridesDown: false));
 
     private static class Holder
     {
