@@ -44,6 +44,27 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
             .InsertData("ce_odd", ["id", "we\"ird"], [1L, "x"], [2L, null]);
     }
 
+    // JSON numbers a double cannot hold: beyond 2^53, beyond 17 and beyond 28 significant digits, one written with an exponent,
+    // one that is no number, and a missing document.
+    private sealed class Big : Migration
+    {
+        public override void Up(MigrationBuilder b) => b
+            .CreateTable("ce_big", t => t
+                .Column("id", ColumnType.Int64, false, true)
+                .JsonbColumn("doc"))
+            .InsertData("ce_big", ["id", "doc"],
+                [1L, "{\"n\": 9007199254740993}"],
+                [2L, "{\"n\": 9007199254740992}"],
+                [3L, "{\"n\": 12345678901234567890}"],
+                [4L, "{\"n\": 123456789012345678901234567890.5}"],
+                [5L, "{\"n\": \"x\"}"],
+                [6L, "{\"n\": 1e3}"],
+                [7L, null],
+                [8L, "{\"n\": -9007199254740993}"]);
+    }
+
+    private static readonly MigrationContribution BigTable = MigrationContribution.For<Big>("0003_ce_big", Reversibility.Reversible, overridesDown: false);
+
     private static readonly MigrationContribution RowsTable = MigrationContribution.For<Rows>("0001_ce_rows", Reversibility.Reversible, overridesDown: false);
 
     private static readonly MigrationContribution OddTable = MigrationContribution.For<Odd>("0002_ce_odd", Reversibility.Reversible, overridesDown: false);
@@ -56,13 +77,14 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
 
     public async Task RunAsync()
     {
-        await MigrationRunner.RunAsync(db.DataSource, db.Provider, [RowsTable, OddTable]);
+        await MigrationRunner.RunAsync(db.DataSource, db.Provider, [RowsTable, OddTable, BigTable]);
 
         await ComparisonsAsync();
         await NullLogicAsync();
         await ListAndCombinationsAsync();
         await FunctionsAsync();
         await JsonKeysAsync();
+        await BigJsonNumbersAsync();
         await TypedLiteralsAsync();
         await HostileTextAsync();
         await DeleteAsync();
@@ -164,6 +186,29 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
         await Expect([1, 4], ColumnPredicate.Equal(ColumnValue.JsonKeyValue("doc", new JsonKey("b"), JsonValueOrder.Boolean), ColumnValue.Bool(true)), "a flag member");
         await Expect([3, 5, 6], ColumnPredicate.IsNull(text("s")), "a member that is missing, and a document that is missing");
         await Expect([1, 2, 3, 4, 5, 6], ColumnPredicate.IsNull(text("nothing here")), "a member no document holds");
+    }
+
+    // A JSON number read for a comparison with a decimal literal is exact on both engines, beyond 2^53 and beyond the
+    // digits of a decimal, whatever the exponent it was written with, and a member that is no number is a missing value.
+    private async Task BigJsonNumbersAsync()
+    {
+        async Task Same(long[] expected, ColumnPredicate predicate, string because)
+        {
+            var actual = await IdsAsync(predicate, "ce_big");
+            Assert.True(expected.SequenceEqual(actual), $"{engine}: {because}: expected [{string.Join(",", expected)}] but the engine chose [{string.Join(",", actual)}] for {predicate}");
+        }
+
+        ColumnValue N() => ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number);
+        await Same([1], ColumnPredicate.Equal(N(), ColumnValue.Decimal(9007199254740993m)), "a whole number beyond 2^53 equals itself");
+        await Same([2], ColumnPredicate.Equal(N(), ColumnValue.Decimal(9007199254740992m)), "and not its neighbour");
+        await Same([1, 3, 4], ColumnPredicate.Greater(N(), ColumnValue.Decimal(9007199254740992m)), "greater than the neighbour below");
+        await Same([8], ColumnPredicate.Less(N(), ColumnValue.Decimal(-9007199254740992m)), "a negative number beyond 2^53");
+        await Same([3], ColumnPredicate.Equal(N(), ColumnValue.Decimal(12345678901234567890m)), "twenty digits");
+        await Same([4], ColumnPredicate.Greater(N(), ColumnValue.Decimal(decimal.MaxValue)), "a number longer than the digits of a decimal");
+        await Same([6], ColumnPredicate.Equal(N(), ColumnValue.Decimal(1000m)), "a number written with an exponent");
+        await Same([2, 6, 8], ColumnPredicate.Less(N(), ColumnValue.Decimal(9007199254740993m)), "below, the member that is no number and the missing document are not rows");
+        await Same([1, 2, 3, 4, 6, 8], ColumnPredicate.IsNotNull(N()), "a member that is no number reads as missing");
+        await Same([5, 7], ColumnPredicate.IsNull(N()), "a member that is no number, and a missing document, read as missing");
     }
 
     private async Task TypedLiteralsAsync()
