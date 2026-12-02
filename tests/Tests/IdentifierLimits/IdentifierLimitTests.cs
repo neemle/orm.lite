@@ -119,7 +119,7 @@ public sealed class IdentifierLimitTests
         }
     }
 
-    [Fact(DisplayName = "dropping, or renaming from, a name that is already long is not refused, because the "
+    [Fact(DisplayName = "dropping, or renaming from, a name that is already long is not refused (a constraint drop excepted), because the "
         + "server cut it the same way when it was made")]
     public void Names_that_are_only_looked_up_are_not_checked()
     {
@@ -127,8 +127,10 @@ public sealed class IdentifierLimitTests
 
         Assert.Single(Compiled(new DropIndex(long64)));
         Assert.Single(Compiled(new DropTable(long64)));
-        Assert.Single(Compiled(new DropForeignKey(long64, "docs")));
         Assert.Single(Compiled(new RenameColumn("docs", long64, "b")));
+        // ORML-277: a constraint drop is the exception, as a comment is: DROP CONSTRAINT drops whatever constraint carries the cut
+        // name, of any kind, so a name over the limit is refused (see ConstraintGuardRenderingTests).
+        Refused(new DropForeignKey(long64, "docs"));
     }
 
     [Fact(DisplayName = "a provider that states no identifier limit refuses no length: SQLite keeps a "
