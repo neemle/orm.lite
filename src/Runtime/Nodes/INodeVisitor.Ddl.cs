@@ -26,6 +26,8 @@ public partial interface INodeVisitor
     void Visit(DataRow node);
     void Visit(InsertData node);
     void Visit(DeleteData node);
+    void Visit(UpdateData node);
+    void Visit(DeleteDataWhere node);
     void Visit(ConvertForeignKeyAction node);
     void Visit(ConvertToLiveOnlyIndex node);
     void Visit(SoftDeleteColumn node);

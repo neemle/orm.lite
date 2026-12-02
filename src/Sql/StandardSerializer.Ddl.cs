@@ -344,6 +344,20 @@ public abstract partial class StandardSerializer
         W.Close();
     }
 
+    public virtual void Visit(UpdateData node)
+    {
+        W.Kw(Kw.Update).Ident(node.Table).Kw(Kw.Set);
+        WriteSeparated(node.Assignments);
+        W.Kw(Kw.Where);
+        Write(node.Where);
+    }
+
+    public virtual void Visit(DeleteDataWhere node)
+    {
+        W.Ddl(DdlKw.Delete).Kw(Kw.From).Ident(node.Table).Kw(Kw.Where);
+        Write(node.Where);
+    }
+
     public virtual void Visit(SessionLock node) =>
         throw new NotSupportedException($"{GetType().Name} has no spelling for a session lock.");
 

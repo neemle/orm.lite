@@ -36,6 +36,8 @@ internal static class DdlNodeRoster
         new DataRow([new IntLit(1)]),
         new InsertData("t", [Column], [new DataRow([new IntLit(1)])]),
         new DeleteData("t", "c", [new IntLit(1)]),
+        new UpdateData("t", [new Assignment(Column, new IntLit(1))], new BoolLit(true)),
+        new DeleteDataWhere("t", new BoolLit(true)),
         new ConvertForeignKeyAction("t", "fk", [Column], "o", [new ColumnRef("id")], ReferentialAction.Cascade, ReferentialAction.NoAction, ReferentialAction.NoAction),
         new ConvertToLiveOnlyIndex("t", [Column], "deleted_at", "uq", "ix", true, "v1", false),
         new SoftDeleteColumn("t", "v1", false),
