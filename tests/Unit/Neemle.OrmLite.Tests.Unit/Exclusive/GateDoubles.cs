@@ -127,6 +127,25 @@ internal sealed class GateSource(string lane, GateLog log) : DbDataSource
 
     internal void CountOpen() => Interlocked.Increment(ref _opens);
 
+    private int _open;
+    private int _peakOpen;
+
+    // The connections open at once on this source, and the most there ever were.
+    internal int OpenNow => Volatile.Read(ref _open);
+
+    internal int PeakOpen => Volatile.Read(ref _peakOpen);
+
+    internal void Entered()
+    {
+        var now = Interlocked.Increment(ref _open);
+        int peak;
+        while (now > (peak = Volatile.Read(ref _peakOpen)) && Interlocked.CompareExchange(ref _peakOpen, now, peak) != peak)
+        {
+        }
+    }
+
+    internal void Left() => Interlocked.Decrement(ref _open);
+
     protected override DbConnection CreateDbConnection()
     {
         var connection = new GateConnection(this);
@@ -185,6 +204,8 @@ internal sealed class GateConnection(GateSource source) : DbConnection
     {
         var previous = _state;
         _state = next;
+        if (next == ConnectionState.Open) source.Entered();
+        else if (next == ConnectionState.Closed && previous == ConnectionState.Open) source.Left();
         if (source.RaisesStateChanges) OnStateChange(new StateChangeEventArgs(previous, next));
     }
 

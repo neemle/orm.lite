@@ -85,7 +85,7 @@ public sealed class AdmissionLaneOrderTests
 
         Assert.Equal(0, rig.Request.Opens);
         Assert.Empty(flows.Order);
-        Assert.All(flows.Done, done => Assert.False(done.IsCompleted));
+        Assert.All(Enumerable.Range(0, 4), i => Assert.False(flows.Admitted(i).IsCompleted));
         await Wait.StaysPending(flows.Done[0]);
         await scope.DisposeAsync();
         await flows.Admitted(0).Within();

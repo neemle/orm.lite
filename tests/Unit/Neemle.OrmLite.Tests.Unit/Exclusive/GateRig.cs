@@ -7,9 +7,11 @@ namespace Neemle.OrmLite.Tests.Unit.Exclusive;
 // Two rigs given the same key are two contexts on one database.
 internal sealed class GateRig
 {
-    private GateRig(GateLog log, GateProvider provider, bool exclusive, Action<OrmLiteOptions>? configureOptions)
+    private GateRig(GateLog log, GateProvider provider, bool exclusive, Action<OrmLiteOptions>? configureOptions,
+        RigDefaults? defaults)
     {
         Log = log;
+        Defaults = defaults;
         Provider = provider;
         if (exclusive) Exclusive = new GateSource("exclusive", log);
         Request = new GateSource("request", log);
@@ -21,10 +23,14 @@ internal sealed class GateRig
         options.Diagnostics.Sink = Sink;
         options.Diagnostics.StatementLevel = OrmLogLevel.Information;
         configureOptions?.Invoke(options);
+        if (defaults?.Replica is { } replica) options.ReplicaDataSource = replica;
         Context = OrmLite.OpenAsync(options).GetAwaiter().GetResult();
     }
 
     internal GateLog Log { get; }
+
+    // What the rig's factory states about the pools (the provider-side limit of ORML-142); null states nothing.
+    internal RigDefaults? Defaults { get; }
 
     internal GateProvider Provider { get; }
 
@@ -54,7 +60,7 @@ internal sealed class GateRig
 
     internal static GateRig Of(string? key = "", string? enter = null, string? exit = null,
         CapabilitySet? capabilities = null, Action<GateProvider>? configure = null, bool exclusive = false,
-        Action<OrmLiteOptions>? options = null)
+        Action<OrmLiteOptions>? options = null, RigDefaults? defaults = null)
     {
         var log = new GateLog();
         var provider = new GateProvider(log)
@@ -65,7 +71,7 @@ internal sealed class GateRig
             Capabilities = capabilities ?? CapabilitySet.Everything(),
         };
         configure?.Invoke(provider);
-        return new GateRig(log, provider, exclusive, options);
+        return new GateRig(log, provider, exclusive, options, defaults);
     }
 
     // The same database, through a second context of its own.
@@ -85,5 +91,22 @@ internal sealed class GateRig
         };
 
         public DbDataSource? CreateExclusiveDataSource(OrmLiteOptions options) => rig.Exclusive;
+
+        public DbDataSource? CreateReplicaDataSource(OrmLiteOptions options) => options.ReplicaDataSource;
+
+        public int? DefaultMaxActive(DbDataSource source) => rig.Defaults?.DefaultMaxActive?.Invoke(source);
+
+        public bool AdmissionPerDatabase => rig.Defaults?.PerDatabase ?? false;
     }
+}
+
+// What a rig's factory states for ORML-142: the default limit of a pool (null: none), whether it is one limit for the
+// whole database, and a read replica the context is opened with (the same instance may be handed to several rigs).
+internal sealed class RigDefaults
+{
+    internal Func<DbDataSource, int?>? DefaultMaxActive { get; init; }
+
+    internal bool PerDatabase { get; init; }
+
+    internal GateSource? Replica { get; init; }
 }

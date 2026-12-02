@@ -1,6 +1,8 @@
 #nullable enable
 using System;
 using System.Collections.Concurrent;
+using System.Data.Common;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -29,6 +31,21 @@ internal sealed class DatabaseGate
     private bool _granted;
     private TaskCompletionSource? _lowered;
     private TaskCompletionSource? _drained;
+
+    // The admission state that belongs to the database or to a pool of it. It lives on the gate, so the gate registry is
+    // the only per-database registry there is (whatever evicts or re-keys a gate does so for admission too). A database
+    // that is one resource (a SQLite file) has ONE admission queue, shared by every lane and context; a data source that
+    // is a pool (a server connection pool) has one per source INSTANCE, so lanes and contexts handed the same source share
+    // its limit and an entry dies with the source. The first creator's limit is kept: the provider's default is a pure
+    // function of what it is asked about.
+    private Admission? _shared;
+    private readonly ConditionalWeakTable<DbDataSource, Admission> _perSource = new();
+
+    internal Admission SharedAdmission(int limit) =>
+        Volatile.Read(ref _shared) ?? Interlocked.CompareExchange(ref _shared, new Admission(limit), null) ?? _shared!;
+
+    internal Admission AdmissionOf(DbDataSource source, int limit) =>
+        _perSource.GetValue(source, _ => new Admission(limit));
 
     internal static DatabaseGate For(string? key) =>
         key is null ? new DatabaseGate() : s_gates.GetOrAdd(key, static _ => new DatabaseGate());

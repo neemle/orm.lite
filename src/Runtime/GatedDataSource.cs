@@ -47,8 +47,17 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
         _ => null,
     };
 
-    private Admission? Resolve(DbLaneKind lane) =>
-        AdmissionPlan?.Explicit(lane) is { } limit ? new Admission(limit) : null;
+    // (1) a limit the operator set for the lane: a queue of its own for that lane of this data source, replacing the
+    // default for that lane only; (2) otherwise no default means no queue; (3) a default that is one limit for the whole
+    // database: the database's queue, on the gate; (4) otherwise the queue of the lane's pool, on the gate, one per source
+    // instance (lanes and contexts handed the same source share it).
+    private Admission? Resolve(DbLaneKind lane)
+    {
+        if (AdmissionPlan is not { } plan) return null;
+        if (plan.Explicit(lane) is { } explicitLimit) return new Admission(explicitLimit);
+        if (plan.Default(lane) is not { } limit) return null;
+        return plan.PerDatabase ? Gate.SharedAdmission(limit) : Gate.AdmissionOf(LaneSource(lane), limit);
+    }
 
     private sealed class LaneAdmission
     {

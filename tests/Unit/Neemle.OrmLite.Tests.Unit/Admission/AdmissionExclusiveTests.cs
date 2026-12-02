@@ -34,7 +34,7 @@ public sealed class AdmissionExclusiveTests
 
         Assert.Equal([0, 1, 2, 3, 4, 5], flows.Order);
         Assert.Empty(late.Order);
-        Assert.False(late.Done[0].IsCompleted);
+        Assert.False(late.Admitted(0).IsCompleted);
         await granted.DisposeAsync();
         await late.Admitted(0).Within();
         late.ReleaseAll();

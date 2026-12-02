@@ -28,7 +28,7 @@ public sealed class AdmissionFifoTests
         Assert.Equal(2, scope.HeldLeases);
         Assert.Equal(2, scope.PeakLeases);
         Assert.Equal(2, rig.Request.Opens);
-        Assert.All(flows.Done.Skip(2), done => Assert.False(done.IsCompleted));
+        Assert.All(Enumerable.Range(2, 9_998), i => Assert.False(flows.Admitted(i).IsCompleted));
 
         for (var k = 0; k < Count - 2; k++)
         {
@@ -58,8 +58,8 @@ public sealed class AdmissionFifoTests
         using var __ = backgroundScope;
 
         Assert.Equal([0], background.Order);
-        Assert.False(background.Done[1].IsCompleted);
-        Assert.False(background.Done[2].IsCompleted);
+        Assert.False(background.Admitted(1).IsCompleted);
+        Assert.False(background.Admitted(2).IsCompleted);
         Assert.Equal(1, backgroundScope.HeldLeases);
         background.Release(0);
         await background.Admitted(1).Within();

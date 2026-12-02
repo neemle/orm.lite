@@ -171,8 +171,8 @@ public sealed class AdmissionStreamReleaseTests
         var probe = AdmissionFlows.Start(rig, DbLaneKind.Request, 3, out var probeScope);
         using var __ = probeScope;
         Assert.Equal([0], probe.Order);
-        Assert.False(probe.Done[1].IsCompleted);
-        Assert.False(probe.Done[2].IsCompleted);
+        Assert.False(probe.Admitted(1).IsCompleted);
+        Assert.False(probe.Admitted(2).IsCompleted);
         probe.ReleaseAll();
         await Task.WhenAll(probe.Done).Within();
         Assert.Equal([0, 1, 2], probe.Order);
