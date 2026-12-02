@@ -177,6 +177,10 @@ internal sealed class GateConnection(GateSource source) : DbConnection
     internal void RaiseClosed() =>
         OnStateChange(new StateChangeEventArgs(ConnectionState.Open, ConnectionState.Closed));
 
+    // The state change a driver raises when a connection breaks: the connection is gone but its close has not come yet.
+    internal void RaiseBroken() =>
+        OnStateChange(new StateChangeEventArgs(ConnectionState.Open, ConnectionState.Broken));
+
     private void Change(ConnectionState next)
     {
         var previous = _state;
