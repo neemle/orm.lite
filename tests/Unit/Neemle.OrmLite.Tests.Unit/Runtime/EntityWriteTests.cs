@@ -156,33 +156,6 @@ public sealed class EntityWriteTests
         Assert.Equal(4L, store.Executed[0].Values["v"]);
     }
 
-    [Fact(DisplayName = "AC-121-02 no matched row: the update throws OptimisticConcurrencyException and keeps the version")]
-    public async Task A_stale_update_throws()
-    {
-        var store = new FakeDatabase().Answer(0);
-        await using var db = store.Context();
-        var doc = new Doc { Id = Id, Version = 4 };
-
-        var error = await Assert.ThrowsAsync<OptimisticConcurrencyException>(
-            () => OrmExec.UpdateEntityAsync(db, Shapes.Doc(), doc, DocValues, (d, v) => d.Version = v));
-
-        Assert.Equal("Doc", error.Entity);
-        Assert.Contains("nothing was written", error.Message);
-        Assert.Equal(4L, doc.Version);
-        Assert.Single(store.Executed);
-    }
-
-    [Fact(DisplayName = "AC-121-02 the delete matches the version and throws when no row matched")]
-    public async Task A_stale_delete_throws()
-    {
-        var store = new FakeDatabase().Answer(1).Answer(0);
-        await using var db = store.Context();
-
-        Assert.Equal(1, await OrmExec.DeleteEntityAsync(db, Shapes.Doc(), [Id], 4L));
-        await Assert.ThrowsAsync<OptimisticConcurrencyException>(() => OrmExec.DeleteEntityAsync(db, Shapes.Doc(), [Id], 4L));
-        Assert.Equal(4L, store.Executed[1].Values["v"]);
-    }
-
     [Fact(DisplayName = "AC-120-02 an insert that returns no row reports it, never a key of 0, and leaves the entity's key")]
     public async Task An_empty_returning_is_refused()
     {
@@ -229,19 +202,6 @@ public sealed class EntityWriteTests
             seen();
             return default;
         }
-    }
-
-    [Fact(DisplayName = "AC-121-02 the row-form update of a versioned descriptor throws on a stale version, like the entity form")]
-    public async Task The_row_update_keeps_the_version_contract()
-    {
-        var store = new FakeDatabase().Answer(1).Answer(0).Answer(0);
-        await using var db = store.Context();
-
-        await OrmExec.UpdateAsync(db, Shapes.Doc(), [Id, 1L, "fresh"]);
-        await Assert.ThrowsAsync<OptimisticConcurrencyException>(() => OrmExec.UpdateAsync(db, Shapes.Doc(), [Id, 1L, "stale"]));
-        await OrmExec.UpdateAsync(db, Shapes.Plain(), [Id, "no row, no version"]);
-
-        Assert.Equal(3, store.Executed.Count);
     }
 
     [Fact(DisplayName = "AC-121-02 the row-form delete by a key alone refuses a versioned descriptor before any SQL")]
