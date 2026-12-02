@@ -66,12 +66,41 @@ public sealed class ColumnExpressionRenderingTests
         var whole = ColumnPredicate.Equal(A, ColumnValue.Decimal(10m));
 
         Assert.Equal("\"a\" < 9.50", Pg(nine));
-        Assert.Equal("\"a\" < '9.50'", Lite(nine));
+        Assert.Equal("CAST(\"a\" AS text) COLLATE orm_decimal < '9.50'", Lite(nine));
         Assert.Equal("\"a\" > -0.005", Pg(negative));
-        Assert.Equal("\"a\" > '-0.005'", Lite(negative));
+        Assert.Equal("CAST(\"a\" AS text) COLLATE orm_decimal > '-0.005'", Lite(negative));
         Assert.Equal("\"a\" = 10", Pg(whole));
-        Assert.Equal("\"a\" = '10'", Lite(whole));
+        Assert.Equal("CAST(\"a\" AS text) COLLATE orm_decimal = '10'", Lite(whole));
         Assert.Equal("79228162514264337593543950335", Pg(ColumnValue.Decimal(decimal.MaxValue)));
+    }
+
+    [Fact(DisplayName = "ORML-280 AC2 on SQLite a comparison that carries a decimal literal is written over the text of both sides under the decimal collation, whatever the other side is; PostgreSQL writes it plainly")]
+    public void Sqlite_decimal_comparisons_are_numeric_whatever_the_other_side_is()
+    {
+        var literalOnTheLeft = ColumnPredicate.Less(ColumnValue.Decimal(9.5m), A);
+        var function = ColumnPredicate.Greater(ColumnValue.Length(A), ColumnValue.Decimal(9.5m));
+        var coalesced = ColumnPredicate.Equal(ColumnValue.Coalesce(A, ColumnValue.Decimal(0m)), ColumnValue.Integer(5));
+        var inList = ColumnPredicate.In(ColumnValue.Length(A), ColumnValue.Decimal(5m), ColumnValue.Decimal(2.5m));
+        var mixed = ColumnPredicate.In(A, ColumnValue.Decimal(1m), ColumnValue.Column("b"));
+        var onTheListSide = ColumnPredicate.In(ColumnValue.Integer(3), A, ColumnValue.Decimal(1m));
+
+        Assert.Equal("'9.5' COLLATE orm_decimal < CAST(\"a\" AS text)", Lite(literalOnTheLeft));
+        Assert.Equal("CAST(length(\"a\") AS text) COLLATE orm_decimal > '9.5'", Lite(function));
+        Assert.Equal("CAST(coalesce(\"a\", '0') AS text) COLLATE orm_decimal = CAST(5 AS text)", Lite(coalesced));
+        Assert.Equal("CAST(length(\"a\") AS text) COLLATE orm_decimal IN ('5', '2.5')", Lite(inList));
+        Assert.Equal("CAST(\"a\" AS text) COLLATE orm_decimal IN ('1', CAST(\"b\" AS text))", Lite(mixed));
+        Assert.Equal("CAST(3 AS text) COLLATE orm_decimal IN (CAST(\"a\" AS text), '1')", Lite(onTheListSide));
+        Assert.Equal("9.5 < \"a\"", Pg(literalOnTheLeft));
+        Assert.Equal("length(\"a\") > 9.5", Pg(function));
+        Assert.Equal("coalesce(\"a\", 0) = 5", Pg(coalesced));
+        Assert.Equal("length(\"a\") IN (5, 2.5)", Pg(inList));
+    }
+
+    [Fact(DisplayName = "ORML-280 AC2 a comparison that carries no decimal literal is written as before on SQLite")]
+    public void Sqlite_comparisons_without_a_decimal_are_plain()
+    {
+        Assert.Equal("length(\"a\") > 3", Lite(ColumnPredicate.Greater(ColumnValue.Length(A), ColumnValue.Integer(3))));
+        Assert.Equal("\"a\" IN (1, 2)", Lite(ColumnPredicate.In(A, ColumnValue.Integer(1), ColumnValue.Integer(2))));
     }
 
     [Fact(DisplayName = "ORML-280 AC2 the decimal text is invariant of the thread's culture")]
@@ -86,6 +115,7 @@ public sealed class ColumnExpressionRenderingTests
             Assert.Equal("9,50", 9.50m.ToString(System.Globalization.CultureInfo.CurrentCulture));
             Assert.Equal("9.50", Pg(ColumnValue.Decimal(9.50m)));
             Assert.Equal("'9.50'", Lite(ColumnValue.Decimal(9.50m)));
+            Assert.Equal("CAST(\"a\" AS text) COLLATE orm_decimal < '9.50'", Lite(ColumnPredicate.Less(A, ColumnValue.Decimal(9.50m))));
         }
         finally
         {

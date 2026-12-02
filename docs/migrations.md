@@ -538,7 +538,7 @@ b.Add(new CreateIndex("ix_notes_live", "notes", NodeList.Of([new ColumnRef("rank
 | --- | --- |
 | `Equal`, `NotEqual`, `Less`, `LessOrEqual`, `Greater`, `GreaterOrEqual` (left, right) | a comparison of two terms: column against literal, column against column, or any two terms |
 | `IsNull(term)`, `IsNotNull(term)` | a test for a missing value |
-| `In(term, items)` | the term equals one of the items (any term but the null literal); at least one item |
+| `In(term, items)` | the term equals one of the items; neither the term nor an item is the null literal, and at least one item is given |
 | `And(operands)`, `Or(operands)`, `Not(operand)`, and the operators `&`, `\|` and `!` | the combination; several operands fold from the left, and every nested operand is written in parentheses, so the text means the tree you built |
 | `Always()` | a condition that is always true, for an operation meant to cover every row |
 
@@ -547,11 +547,11 @@ Every refusal is raised at the call, by the name of the argument and, inside a l
 holds a NUL character or half of a surrogate pair, a text with the same defect, a `JsonKey` that was never constructed
 (`default`) or an undefined `JsonValueOrder`, an `In` with no item, a `Coalesce` with fewer than two terms, an `And` or
 `Or` with no operand, and the null literal as a side of a comparison or an item of `In` (it is never equal to anything:
-the message says to use `IsNull` or `IsNotNull`). A value of a kind the builder has no member for (`float`, `double`,
+the message says to use `IsNull` or `IsNotNull`; the term that `In` tests may not be it either). A value of a kind the builder has no member for (`float`, `double`,
 `DateOnly`) is not accepted at all.
 
 An `IndexCondition` converts to the same predicate (`condition.ToPredicate()`, or implicitly where a `ColumnPredicate` is
-taken), and the predicate's node is the condition's node for all eight operators and the three value kinds, so an
+taken; the implicit conversion is not total, it throws what `ToPredicate()` throws for a condition it refuses), and the predicate's node is the condition's node for all eight operators and the three value kinds, so an
 operation that takes a predicate takes a condition. The conversion also refuses what `ToNode` writes silently: a column
 that is empty or defective, an operator that is not one of the eight, a value that is not text, a number or a flag.
 `ToNode()` of a condition is unchanged, so an index keeps its identity. The `CreateIndex` and `CreateUniqueIndex`
@@ -561,10 +561,12 @@ the same predicate is the filter of a `Delete` or a `Select` run with `ExecuteAs
 
 What the providers do with a term, as recorded by the Integration tier:
 
-- A decimal literal is an unquoted number on PostgreSQL and its exact quoted text on SQLite, where it compares as a number
-  only against a decimal column (`price < 9.5` and `9.5 < price` both do). Against anything else on SQLite (a JSON number,
-  another literal) it compares as text, and a number sorts before any text there. A decimal keeps its scale in the text
-  (`1.50`), while two literals that differ only in scale are equal as nodes.
+- A decimal literal is an unquoted number on PostgreSQL and its exact quoted text on SQLite. SQLite orders any number before
+  any text, so a comparison that carries a decimal literal (or a function with one among its arguments, such as
+  `Coalesce(price, Decimal(0m))`) and every `In` over one is written there over the text of both sides under the decimal
+  collation, which orders texts as the numbers they spell: `Length(name) > 9.5`, a JSON number against a decimal, a decimal
+  column against an integer and a decimal column against a literal all decide as PostgreSQL does, and exactly (no double is
+  involved). A decimal keeps its scale in the text (`1.50`), while two literals that differ only in scale are equal as nodes.
 - `Lower` folds ASCII letters only on SQLite (the bundled engine has no ICU); PostgreSQL folds by the database's locale.
   `Length` counts characters on both.
 - A type mismatch (text against a number column) is the engine's: the library does not check a literal against a column,
@@ -579,6 +581,12 @@ What the providers do with a term, as recorded by the Integration tier:
   statement refuses it by name, as it refuses any text written as it stands.
 - A very long `And` or `Or` chain is a deep tree that the writer recurses over; no limit is set, and `In` is flat for a long
   list of values.
+
+A column that the filter of an index names with more bytes (UTF-8) than the provider keeps of a name is refused by name with
+`IdentifierTooLongException` when the migration is validated, as the names a migration declares are: PostgreSQL keeps 63
+bytes, so a longer name would address another column that starts with the same bytes, and SQLite states no limit. The
+builders are database-neutral and check no length themselves; a typed statement that names such a column is not checked
+yet: the byte limit of the typed-statement path is a separate piece of work.
 
 A term a provider cannot render is refused by name with `CapabilityNotSupportedException` (a decimal literal needs
 `ExactDecimal`, a JSON member read needs `JsonDocument`), and the build refuses the call with `ORMLITE016` when

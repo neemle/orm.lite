@@ -19,6 +19,17 @@ internal static class DeclaredIdentifiers
         }
     }
 
+    // The columns a partial index's filter names. A filter only addresses columns that exist, but a server that cuts an
+    // over-long name would address another column that starts with the same bytes, so it is held to the limit like a comment.
+    private static IEnumerable<(string Kind, string Name)> PredicateColumns(Node? filter)
+    {
+        if (filter is null) yield break;
+        if (filter is ColumnRef column) yield return ("column", column.Column);
+        foreach (var child in filter.Children())
+            foreach (var inner in PredicateColumns(child))
+                yield return inner;
+    }
+
     private static IEnumerable<(string Kind, string Name)> Declared(Node node) => node switch
     {
         CreateTable n => [("table", n.Table)],
@@ -28,7 +39,7 @@ internal static class DeclaredIdentifiers
         CreateSequence n => [("sequence", n.Sequence)],
         ForeignKeyDef n => [("constraint", n.Constraint)],
         AddForeignKey n => [("constraint", n.Constraint)],
-        CreateIndex n => [("index", n.Index)],
+        CreateIndex n => [("index", n.Index), .. PredicateColumns(n.Where)],
         CreateView n => [("view", n.View)],
         SetComment { Column: null } n => [("table", n.Table)],
         SetComment { Column: { } column } n => [("table", n.Table), ("column", column)],
