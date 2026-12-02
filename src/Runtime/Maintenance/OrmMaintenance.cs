@@ -72,8 +72,9 @@ public sealed partial class OrmMaintenance
         return result;
     }
 
-    // One command through the diagnosed path (one Maintenance event tagged with the operation); the reader is handed to
-    // the provider's read and disposed after it, then the command. The blocks end before the return, as in RunAsync.
+    // One command through the diagnosed path: one Maintenance event tagged with the operation, covering the execution,
+    // the provider's read of the answer and the reader's disposal. The command is disposed after the statement. The
+    // blocks end before the return, as in RunAsync.
     internal static async Task<T> CommandAsync<T>(
         DbConnection connection, string text, MaintenanceOperation operation, int? timeout,
         Func<DbDataReader, ValueTask<T>> read, CancellationToken ct)
@@ -83,8 +84,7 @@ public sealed partial class OrmMaintenance
         {
             command.CommandText = text;
             if (timeout is { } seconds) command.CommandTimeout = seconds;
-            await using (var reader = await command.RunMaintenanceReaderAsync(operation, ct))
-                result = await read(reader);
+            result = await command.RunMaintenanceAsync(operation, read, ct);
         }
         return result;
     }

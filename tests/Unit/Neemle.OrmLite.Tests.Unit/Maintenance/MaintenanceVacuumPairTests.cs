@@ -44,6 +44,24 @@ public sealed class MaintenanceVacuumPairTests
         Assert.All(rig.Sink.Statements, s => Assert.Equal(StatementKind.Maintenance, s.Kind));
     }
 
+    [Fact(DisplayName = "a failing checkpoint read is the Error of the one event, and VACUUM is not sent")]
+    public async Task Failing_checkpoint_read_stops_the_pair()
+    {
+        var failure = new MaintenanceUnexpectedResponseException(MaintenanceOperation.Vacuum, "scripted");
+        var rig = Rig.Of(j => new ScriptedProvider(j) { CheckpointsBeforeVacuum = true, ReadFailure = failure });
+
+        var thrown = await Assert.ThrowsAsync<MaintenanceUnexpectedResponseException>(() =>
+            rig.Maintenance.VacuumAsync());
+
+        Assert.Same(failure, thrown);
+        Assert.Equal(["execute:checkpoint"], rig.Executed);
+        var statement = Assert.Single(rig.Sink.Statements);
+        Assert.Equal("checkpoint", statement.Text);
+        Assert.Equal(MaintenanceOperation.Vacuum, statement.Operation);
+        Assert.Same(failure, statement.Error);
+        Assert.Equal(OrmLogLevel.Error, statement.Level);
+    }
+
     [Fact(DisplayName = "a provider that does not checkpoint first sends VACUUM alone")]
     public async Task Vacuum_alone()
     {

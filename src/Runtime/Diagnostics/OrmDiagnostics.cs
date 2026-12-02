@@ -218,14 +218,27 @@ internal static class DbCommandDiagnostics
                 static _ => null, ct)
             : command.ExecuteReaderAsync(behavior, ct));
 
-    // A maintenance command: one event of kind Maintenance that names its operation.
-    internal static Task<DbDataReader> RunMaintenanceReaderAsync(this DbCommand command, MaintenanceOperation operation,
-        CancellationToken ct) =>
-        Lease(command) is { } lease
-            ? lease.Diagnostics.RunAsync(
-                new(command, StatementKind.Maintenance, lease, operation),
-                static (c, t) => c.ExecuteReaderAsync(t), static _ => null, ct)
-            : command.ExecuteReaderAsync(ct);
+    // A maintenance command: one event of kind Maintenance that names its operation. The statement is everything the
+    // library does for the command: executing it, the provider's read of the answer, and disposing the reader. Its
+    // Elapsed, its Error (the exception the caller gets, never wrapped) and its activity cover all three, and the event
+    // is reported once, after the reader is disposed. The leased and the unleased path share the one Answer, so they
+    // cannot drift. The block ends before the return, as in OrmMaintenance.CommandAsync.
+    internal static Task<T> RunMaintenanceAsync<T>(this DbCommand command, MaintenanceOperation operation,
+        Func<DbDataReader, ValueTask<T>> read, CancellationToken ct)
+    {
+        async Task<T> Answer(DbCommand c, CancellationToken t)
+        {
+            T answer;
+            await using (var reader = await c.ExecuteReaderAsync(t))
+                answer = await read(reader);
+            return answer;
+        }
+
+        return Lease(command) is { } lease
+            ? lease.Diagnostics.RunAsync<T>(
+                new(command, StatementKind.Maintenance, lease, operation), Answer, static _ => null, ct)
+            : Answer(command, ct);
+    }
 
     internal static Task<int> RunGraphSaveNonQueryAsync(this DbCommand command, CancellationToken ct) =>
         command.Translated(StatementKind.Write, () => Lease(command) is { } lease
