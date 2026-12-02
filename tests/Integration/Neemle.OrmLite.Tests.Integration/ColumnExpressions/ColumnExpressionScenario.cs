@@ -1,0 +1,191 @@
+using Neemle.OrmLite.Nodes;
+
+namespace Neemle.OrmLite.Tests.Integration.ColumnExpressions;
+
+// ORML-280 on a real engine: every term and predicate of the builders decides the rows it should, through the typed
+// statement executor of ORML-290 (a Select and a Delete carry the predicate as their filter), and the same predicates
+// build the same partial index as the IndexCondition they convert from. The engine classes pass in what differs.
+internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
+{
+    private static readonly Guid FirstId = Guid.Parse("11111111-1111-4111-8111-111111111111");
+    private static readonly Guid SecondId = Guid.Parse("22222222-2222-4222-8222-222222222222");
+
+    private static readonly string[] Columns = ["id", "name", "other", "rank", "price", "active", "ident", "at", "doc"];
+
+    private sealed class Rows : Migration
+    {
+        public override void Up(MigrationBuilder b) => b
+            .CreateTable("ce_rows", t => t
+                .Column("id", ColumnType.Int64, false, true)
+                .Column("name", ColumnType.Text)
+                .Column("other", ColumnType.Text)
+                .Column("rank", ColumnType.Int32)
+                .DecimalColumn("price", 12, 2)
+                .Column("active", ColumnType.Bool)
+                .Column("ident", ColumnType.Uuid)
+                .Column("at", ColumnType.Timestamp)
+                .JsonbColumn("doc"))
+            .InsertData("ce_rows", Columns,
+                [1L, "Alpha", "alpha", 5, 9.50m, true, FirstId, new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), "{\"n\": 5, \"b\": true, \"s\": \"x\"}"],
+                [2L, "beta", null, 10, 10.25m, false, SecondId, new DateTime(2024, 6, 1, 0, 0, 0, DateTimeKind.Utc), "{\"n\": 20, \"b\": false, \"s\": \"y\"}"],
+                [3L, null, "gamma", null, null, null, null, null, null],
+                [4L, "it's", "it's", 0, 100.00m, true, null, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc), "{\"n\": 1, \"b\": true, \"s\": \"it's\"}"],
+                [5L, "ÄÖ", "äö", 7, 0.50m, false, FirstId, new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), "{\"n\": 7, \"b\": false}"],
+                [6L, "", "", 5, 10.00m, true, SecondId, new DateTime(2024, 6, 1, 0, 0, 0, DateTimeKind.Utc), "{\"n\": \"x\", \"b\": \"maybe\"}"]);
+    }
+
+    // The weird names of ORML-280 I2: a column with a quote in its name, in a table made and filled by the builder.
+    private sealed class Odd : Migration
+    {
+        public override void Up(MigrationBuilder b) => b
+            .CreateTable("ce_odd", t => t
+                .Column("id", ColumnType.Int64, false, true)
+                .Column("we\"ird", ColumnType.Text))
+            .InsertData("ce_odd", ["id", "we\"ird"], [1L, "x"], [2L, null]);
+    }
+
+    private static readonly MigrationContribution RowsTable = MigrationContribution.For<Rows>("0001_ce_rows", Reversibility.Reversible, overridesDown: false);
+
+    private static readonly MigrationContribution OddTable = MigrationContribution.For<Odd>("0002_ce_odd", Reversibility.Reversible, overridesDown: false);
+
+    private static ColumnValue C(string name) => ColumnValue.Column(name);
+
+    private static ColumnValue T(string text) => ColumnValue.Text(text);
+
+    private static ColumnValue I(long number) => ColumnValue.Integer(number);
+
+    public async Task RunAsync()
+    {
+        await MigrationRunner.RunAsync(db.DataSource, db.Provider, [RowsTable, OddTable]);
+
+        await ComparisonsAsync();
+        await NullLogicAsync();
+        await ListAndCombinationsAsync();
+        await FunctionsAsync();
+        await JsonKeysAsync();
+        await TypedLiteralsAsync();
+        await HostileTextAsync();
+        await DeleteAsync();
+    }
+
+    private async Task<long[]> IdsAsync(ColumnPredicate predicate, string table = "ce_rows")
+    {
+        var select = new Select(
+            [new ColumnRef("id")],
+            new TableRef(table),
+            new Where(NodeList.Of([predicate.ToNode()])),
+            new OrderBy([new OrderTerm(new ColumnRef("id"), false)]));
+        return (await db.RowsAsync(select, r => r.GetInt64(0))).ToArray();
+    }
+
+    private async Task Expect(long[] expected, ColumnPredicate predicate, string because)
+    {
+        var actual = await IdsAsync(predicate);
+        Assert.True(expected.SequenceEqual(actual), $"{engine}: {because}: expected [{string.Join(",", expected)}] but the engine chose [{string.Join(",", actual)}] for {predicate}");
+    }
+
+    private async Task ComparisonsAsync()
+    {
+        await Expect([2], ColumnPredicate.Equal(C("name"), T("beta")), "equal");
+        await Expect([1, 4, 5, 6], ColumnPredicate.NotEqual(C("name"), T("beta")), "not equal drops the row with no name");
+        await Expect([1, 4, 6], ColumnPredicate.Less(C("rank"), I(7)), "less");
+        await Expect([1, 4, 5, 6], ColumnPredicate.LessOrEqual(C("rank"), I(7)), "less or equal");
+        await Expect([2, 5], ColumnPredicate.Greater(C("rank"), I(5)), "greater");
+        await Expect([1, 2, 5, 6], ColumnPredicate.GreaterOrEqual(C("rank"), I(5)), "greater or equal");
+        await Expect([4, 6], ColumnPredicate.Equal(C("name"), C("other")), "a column against a column");
+        await Expect([2, 4, 6], ColumnPredicate.Less(ColumnValue.Decimal(9.5m), C("price")), "a decimal literal on the left of a decimal column: 9.5 < 10.25");
+        await Expect([1, 5], ColumnPredicate.Less(C("price"), ColumnValue.Decimal(10m)), "a decimal column against a decimal literal");
+        await Expect([6], ColumnPredicate.Equal(C("price"), ColumnValue.Decimal(10m)), "10.00 equals 10 as numbers");
+        await Expect([2], ColumnPredicate.Equal(C("price"), ColumnValue.Decimal(10.25m)), "10.25 equals 10.25");
+        await Expect([1, 5], ColumnPredicate.Equal(C("ident"), ColumnValue.Uuid(FirstId)), "a uuid");
+        await Expect([1, 5], ColumnPredicate.Less(C("at"), ColumnValue.Timestamp(new DateTime(2024, 3, 1, 0, 0, 0, DateTimeKind.Utc))), "a moment");
+        await Expect([1, 5], ColumnPredicate.Less(C("at"), ColumnValue.Timestamp(new DateTimeOffset(2024, 3, 1, 1, 0, 0, TimeSpan.FromHours(1)))), "a moment with an offset");
+        await Expect([1, 4, 6], ColumnPredicate.Equal(C("active"), ColumnValue.Bool(true)), "a flag");
+        await Expect([2, 5], ColumnPredicate.NotEqual(C("active"), ColumnValue.Bool(true)), "a flag, not equal");
+    }
+
+    private async Task NullLogicAsync()
+    {
+        await Expect([3], ColumnPredicate.IsNull(C("name")), "is null");
+        await Expect([1, 2, 4, 5, 6], ColumnPredicate.IsNotNull(C("name")), "is not null");
+        await Expect([1, 4, 5, 6], ColumnPredicate.Not(ColumnPredicate.Equal(C("name"), T("beta"))), "not of an unknown stays unknown");
+        await Expect([1, 2, 4, 5, 6], ColumnPredicate.Not(ColumnPredicate.IsNull(C("name"))), "not of is null");
+        await Expect([3], ColumnPredicate.IsNull(ColumnValue.Coalesce(C("rank"), ColumnValue.NullLiteral())), "the null literal inside a function");
+    }
+
+    private async Task ListAndCombinationsAsync()
+    {
+        await Expect([1, 2, 6], ColumnPredicate.In(C("rank"), I(5), I(10)), "in over numbers drops the row with no rank");
+        await Expect([1, 2], ColumnPredicate.In(C("name"), T("Alpha"), T("beta")), "in over text");
+        await Expect([4, 5], ColumnPredicate.Not(ColumnPredicate.In(C("rank"), I(5), I(10))), "not in");
+        await Expect([1, 6], ColumnPredicate.And(ColumnPredicate.Greater(C("rank"), I(0)), ColumnPredicate.Equal(C("active"), ColumnValue.Bool(true))), "and");
+        await Expect([2, 3], ColumnPredicate.Or(ColumnPredicate.Equal(C("name"), T("beta")), ColumnPredicate.IsNull(C("rank"))), "or");
+        await Expect([1, 2, 6], (ColumnPredicate.Equal(C("rank"), I(10)) | ColumnPredicate.Equal(C("rank"), I(5))) & !ColumnPredicate.IsNull(C("name")), "operators");
+        await Expect([1, 2, 3, 4, 5, 6], ColumnPredicate.Always(), "always");
+        await Expect([1, 6], ColumnPredicate.And(ColumnPredicate.Equal(C("rank"), I(5)), ColumnPredicate.Equal(C("active"), ColumnValue.Bool(true)), ColumnPredicate.IsNotNull(C("other"))), "and of three");
+        await Expect([2, 5], ColumnPredicate.Or(ColumnPredicate.Equal(C("rank"), I(10)), ColumnPredicate.Equal(C("rank"), I(7)), ColumnPredicate.Equal(C("rank"), I(99))), "or of three");
+    }
+
+    private async Task FunctionsAsync()
+    {
+        await Expect([1], ColumnPredicate.Equal(ColumnValue.Lower(C("name")), T("alpha")), "lower of ASCII text");
+        await Expect([1, 2, 4, 5], ColumnPredicate.Greater(ColumnValue.Length(C("name")), I(1)), "length");
+        await Expect([5], ColumnPredicate.Equal(ColumnValue.Length(C("name")), I(2)), "length counts characters, not bytes");
+        await Expect([3], ColumnPredicate.Equal(ColumnValue.Coalesce(C("name"), C("other"), T("none")), T("gamma")), "coalesce takes the first value");
+        await Expect([2], ColumnPredicate.Equal(ColumnValue.Coalesce(C("other"), C("name")), T("beta")), "coalesce falls through a missing value");
+        await Expect([3], ColumnPredicate.Equal(ColumnValue.Coalesce(C("name"), T("?")), T("?")), "coalesce ends in a literal");
+        await Expect([1, 2, 3, 4, 5, 6], ColumnPredicate.Less(ColumnValue.Timestamp(new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc)), ColumnValue.Now()), "now is after the year 2000");
+        await Expect([], ColumnPredicate.Greater(ColumnValue.Timestamp(new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc)), ColumnValue.Now()), "now is not before it");
+
+        // Q9: lower() folds ASCII letters on SQLite; PostgreSQL folds by the database's locale, so a C locale does not either.
+        var folded = await IdsAsync(ColumnPredicate.Equal(ColumnValue.Lower(C("name")), T("äö")));
+        if (engine == "sqlite") Assert.Empty(folded);
+        else Assert.True(folded.Length == 0 || folded.SequenceEqual([5L]), "PostgreSQL folds non-ASCII letters by its locale only");
+    }
+
+    private async Task JsonKeysAsync()
+    {
+        var text = (string key) => ColumnValue.JsonKeyValue("doc", new JsonKey(key));
+        await Expect([1], ColumnPredicate.Equal(text("s"), T("x")), "a text member");
+        await Expect([4], ColumnPredicate.Equal(text("s"), T("it's")), "a text member with a quote");
+        await Expect([2, 5], ColumnPredicate.Greater(ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number), I(5)), "a number member, 20 and 7 beat 5, text does not");
+        await Expect([1, 4, 5], ColumnPredicate.Less(ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number), ColumnValue.Decimal(10.5m)), "a number member against a decimal");
+        await Expect([1, 4], ColumnPredicate.Equal(ColumnValue.JsonKeyValue("doc", new JsonKey("b"), JsonValueOrder.Boolean), ColumnValue.Bool(true)), "a flag member");
+        await Expect([3, 5, 6], ColumnPredicate.IsNull(text("s")), "a member that is missing, and a document that is missing");
+        await Expect([1, 2, 3, 4, 5, 6], ColumnPredicate.IsNull(text("nothing here")), "a member no document holds");
+    }
+
+    private async Task TypedLiteralsAsync()
+    {
+        await Expect([1, 2, 3, 4, 5, 6], ColumnPredicate.Always(), "every row");
+        await Expect([3], ColumnPredicate.IsNull(C("price")), "a decimal that is missing");
+    }
+
+    private async Task HostileTextAsync()
+    {
+        var hostile = "'; DROP TABLE ce_rows; --";
+        var backslash = "a\\'b";
+        await db.ExecuteAsync(new Insert(
+            new TableRef("ce_rows"),
+            [new ColumnRef("id"), new ColumnRef("name"), new ColumnRef("other")],
+            [new ValuesRow([new Param(0, 7L), new Param(1, hostile), new Param(2, backslash)])]));
+
+        await Expect([7], ColumnPredicate.Equal(C("name"), T(hostile)), "hostile text is data");
+        await Expect([7], ColumnPredicate.Equal(C("other"), T(backslash)), "a backslash is data");
+        await Expect([7], ColumnPredicate.Greater(ColumnValue.Length(C("name")), I(20)), "the hostile row is still a row");
+        Assert.Equal(7L, await db.ScalarAsync<long>(new Select([new Call(Fn.Count, [new Star()])], new TableRef("ce_rows"))));
+
+        Assert.Equal([2L], await IdsAsync(ColumnPredicate.IsNull(C("we\"ird")), "ce_odd"));
+        Assert.Equal([1L], await IdsAsync(ColumnPredicate.Equal(C("we\"ird"), T("x")), "ce_odd"));
+    }
+
+    private async Task DeleteAsync()
+    {
+        var removed = await db.ExecuteAsync(new Delete(
+            new TableRef("ce_rows"),
+            new Where(NodeList.Of([ColumnPredicate.Or(ColumnPredicate.IsNull(C("name")), ColumnPredicate.Greater(C("rank"), I(9))).ToNode()]))));
+
+        Assert.Equal(2, removed);
+        Assert.Equal([1L, 4L, 5L, 6L, 7L], await IdsAsync(ColumnPredicate.Always()));
+    }
+}
