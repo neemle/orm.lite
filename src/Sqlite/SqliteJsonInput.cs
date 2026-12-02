@@ -5,9 +5,17 @@ namespace Neemle.OrmLite.Sqlite;
 
 internal static class SqliteJsonInput
 {
+    // The limits of the PostgreSQL numeric type, which the reader holds every spelling to so that a text it reads as a number is a
+    // text PostgreSQL reads as the same number: at most 131072 digits before the point, at most 16383 after it (counting the zeros
+    // an exponent does not take away), and an exponent no larger than int.MaxValue / 2. A zero is held to the last two only.
     private const long MaxExponent = int.MaxValue / 2;
 
     private const int MaxWholeDigits = 131072;
+
+    private const int MaxScale = 16383;
+
+    // 10^131072 has 435412 bits: a whole number of fewer bits is below it, of more bits is above it.
+    private const long WholeDigitsBits = 435412;
 
     internal static int Int32(string text)
     {
@@ -104,6 +112,8 @@ internal static class SqliteJsonInput
         return magnitude is { } value ? (negative ? -value : value) : null;
     }
 
+    // The 0x, 0o and 0b spellings of a whole number as PostgreSQL reads them into numeric: null where the text is none of them or
+    // the number has more than 131072 digits.
     private static BigInteger? NonDecimal(string trimmed)
     {
         var negative = false;
@@ -113,8 +123,29 @@ internal static class SqliteJsonInput
             negative = rest[0] == '-';
             rest = rest[1..];
         }
+        if (TooManyDigits(rest)) return null;
         var magnitude = NonDecimalMagnitude(rest);
-        return magnitude is { } value ? (negative ? -value : value) : null;
+        if (magnitude is not { } value || !FitsWholeDigits(value)) return null;
+        return negative ? -value : value;
+    }
+
+    // Counted before the number is built, so that a text of more digits than the cap allows costs one pass and no multiplication.
+    private static bool TooManyDigits(string rest)
+    {
+        if (rest.Length < 2 || rest[0] != '0') return false;
+        var bitsPerDigit = rest[1] switch { 'x' or 'X' => 4, 'o' or 'O' => 3, 'b' or 'B' => 1, _ => 0 };
+        if (bitsPerDigit == 0) return false;
+        long significant = 0;
+        for (var i = 2; i < rest.Length; i++)
+            if (rest[i] != '_' && (significant > 0 || rest[i] != '0')) significant++;
+        return (significant - 1) * bitsPerDigit >= WholeDigitsBits;
+    }
+
+    private static bool FitsWholeDigits(BigInteger value)
+    {
+        var bits = value.GetBitLength();
+        if (bits < WholeDigitsBits) return true;
+        return bits == WholeDigitsBits && value < BigInteger.Pow(10, MaxWholeDigits);
     }
 
     private static BigInteger? HexOnly(string trimmed)
@@ -218,6 +249,7 @@ internal static class SqliteJsonInput
         if (trimmed[i] is '+' or '-') cleaned.Append(trimmed[i++]);
         var digitsBefore = 0;
         var digitsAfter = 0;
+        var leadingZeros = 0;
         var seenPoint = false;
         var nonZero = false;
         while (i < trimmed.Length)
@@ -227,6 +259,7 @@ internal static class SqliteJsonInput
             {
                 cleaned.Append(c);
                 if (c != '0') nonZero = true;
+                else if (!nonZero) leadingZeros++;
                 if (seenPoint) digitsAfter++;
                 else digitsBefore++;
                 i++;
@@ -263,8 +296,17 @@ internal static class SqliteJsonInput
             i = j;
         }
         if (i != trimmed.Length) return null;
-        if (numeric && (exponent >= MaxExponent || exponent <= -MaxExponent)) return null;
-        if (numeric && digitsBefore + exponent > MaxWholeDigits && nonZero) return null;
+        if (numeric && !FitsNumeric(digitsBefore + digitsAfter, leadingZeros, digitsAfter, exponent, nonZero)) return null;
         return (cleaned.ToString() + "e" + exponent.ToString(CultureInfo.InvariantCulture), nonZero);
+    }
+
+    // PostgreSQL numeric_in: the scale is the digits after the point less the exponent (not below 0) and is held to 16383 for a zero
+    // as for any number; the digits before the point, once the exponent has moved the point and the leading zeros are gone, are held
+    // to 131072 (a zero has none); the exponent is held to int.MaxValue / 2.
+    private static bool FitsNumeric(int digits, int leadingZeros, int digitsAfter, long exponent, bool nonZero)
+    {
+        if (exponent > MaxExponent || exponent < -MaxScale) return false;
+        if (Math.Max(0, digitsAfter - exponent) > MaxScale) return false;
+        return !nonZero || digits - leadingZeros + exponent - digitsAfter <= MaxWholeDigits;
     }
 }

@@ -4,7 +4,7 @@ namespace Neemle.OrmLite.Tests.Unit.ColumnExpressions;
 
 // ORML-280 F-A on the Unit tier: the decimal collation of SQLite orders two texts as the numbers they spell, exactly, whatever
 // their length or notation (a decimal holds 28 digits; a JSON number read as text may hold more, or be written with an
-// exponent). A text that is no number falls back to the ordinal order of the texts.
+// exponent, of any size: ORML-522). A text that is no number falls back to the ordinal order of the texts.
 public sealed class SqliteDecimalOrderTests
 {
     public static TheoryData<string, string, int> Orders() => new()
@@ -52,7 +52,7 @@ public sealed class SqliteDecimalOrderTests
         Assert.Equal(-expected, Math.Sign(SqliteDecimal.Compare(right, left)));
     }
 
-    [Theory(DisplayName = "ORML-280 F-A a text that is no number, or an exponent too large to expand, is ordered as text, and nothing throws")]
+    [Theory(DisplayName = "ORML-280 F-A a text that is no number is ordered as text, and nothing throws")]
     [InlineData("abc", "abd", -1)]
     [InlineData("abc", "abc", 0)]
     [InlineData("x", "9.5", 1)]
@@ -62,13 +62,9 @@ public sealed class SqliteDecimalOrderTests
     [InlineData("1.2.3", "1.2", 1)]
     [InlineData("1.2.9", "1.25", -1)]
     [InlineData("123456789012345678901234567890.5.9", "123456789012345678901234567890.55", -1)]
-    [InlineData("1e99999", "1", 1)]
-    [InlineData("1e99999999999999999999", "1", 1)]
     [InlineData("1 ", "1", 1)]
     [InlineData("1e 2", "2", -1)]
     [InlineData("1e+ 2", "2", -1)]
-    [InlineData("1e10001", "1e9999", -1)]
-    [InlineData("1e-10001", "1e-9999", -1)]
     [InlineData("123456789012345678901234567890.5.5", "123456789012345678901234567890.5", 1)]
     [InlineData("12345678901234567890.1234567890.12", "12345678901234567890.1234567890", 1)]
     [InlineData("\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663", "1", 1)]

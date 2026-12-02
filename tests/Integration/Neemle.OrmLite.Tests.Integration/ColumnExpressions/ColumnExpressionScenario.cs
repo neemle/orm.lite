@@ -67,6 +67,50 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
                 [12L, "{\"n\": 5.00000000000000000000000000000000001}"]);
     }
 
+    // ORML-522: string members at the edges of what PostgreSQL reads into numeric (131072 digits before the point, 16383 after it,
+    // an exponent, leading zeros that do not count), and JSON numbers of an exponent a double cannot hold. A member PostgreSQL
+    // cannot read is a missing value on both engines.
+    private static string Zeros(int count) => new('0', count);
+
+    private static string Member(string text) => "{\"n\": \"" + text + "\"}";
+
+    private sealed class Extremes : Migration
+    {
+        public override void Up(MigrationBuilder b) => b
+            .CreateTable("ce_ext", t => t
+                .Column("id", ColumnType.Int64, false, true)
+                .JsonbColumn("doc"))
+            .InsertData("ce_ext", ["id", "doc"],
+                [1L, Member("1e20000")],
+                [2L, Member("1e131071")],
+                [3L, Member("1e131072")],
+                [4L, Member("1e-16383")],
+                [5L, Member("1e-16384")],
+                [6L, Member("0e1073741823")],
+                [7L, Member("0.5e10001")],
+                [8L, Member(Zeros(200_000) + "5")],
+                [9L, Member("0." + Zeros(16_382) + "1")],
+                [10L, Member("0." + Zeros(16_383) + "1")],
+                [11L, Member("1." + Zeros(16_383))],
+                [12L, Member("1." + Zeros(16_384))],
+                [13L, Member("1" + Zeros(131_071))],
+                [14L, Member("1" + Zeros(131_072))],
+                [15L, "{\"n\": 1e-5000}"],
+                [16L, "{\"n\": 1e20000}"]);
+    }
+
+    // A whole number in 0o that PostgreSQL reads (about 10^90308) and one in 0x of more than 131072 decimal digits, which it does not.
+    private sealed class Radix : Migration
+    {
+        public override void Up(MigrationBuilder b) => b
+            .CreateTable("ce_radix", t => t
+                .Column("id", ColumnType.Int64, false, true)
+                .JsonbColumn("doc"))
+            .InsertData("ce_radix", ["id", "doc"],
+                [1L, Member("0o" + new string('7', 100_000))],
+                [2L, Member("0x" + new string('f', 110_000))]);
+    }
+
     // Doubles of every magnitude: SQLite writes the text of a very small or very large real with an exponent.
     private sealed class Reals : Migration
     {
@@ -86,6 +130,10 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
                 [9L, -0.00001]);
     }
 
+    private static readonly MigrationContribution ExtremeTable = MigrationContribution.For<Extremes>("0005_ce_ext", Reversibility.Reversible, overridesDown: false);
+
+    private static readonly MigrationContribution RadixTable = MigrationContribution.For<Radix>("0006_ce_radix", Reversibility.Reversible, overridesDown: false);
+
     private static readonly MigrationContribution RealTable = MigrationContribution.For<Reals>("0004_ce_real", Reversibility.Reversible, overridesDown: false);
 
     private static readonly MigrationContribution BigTable = MigrationContribution.For<Big>("0003_ce_big", Reversibility.Reversible, overridesDown: false);
@@ -102,7 +150,7 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
 
     public async Task RunAsync()
     {
-        await MigrationRunner.RunAsync(db.DataSource, db.Provider, [RowsTable, OddTable, BigTable, RealTable]);
+        await MigrationRunner.RunAsync(db.DataSource, db.Provider, [RowsTable, OddTable, BigTable, RealTable, ExtremeTable, RadixTable]);
 
         await ComparisonsAsync();
         await NullLogicAsync();
@@ -110,6 +158,7 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
         await FunctionsAsync();
         await JsonKeysAsync();
         await BigJsonNumbersAsync();
+        await ExtremeJsonNumbersAsync();
         await RealsAsync();
         await TypedLiteralsAsync();
         await HostileTextAsync();
@@ -255,6 +304,35 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
         await Same([1], ColumnPredicate.In(ColumnValue.Decimal(9007199254740993m), N(), ColumnValue.Integer(3)), "a decimal in a list of reads");
         await Same([1], ColumnPredicate.Equal(ColumnValue.Coalesce(ColumnValue.Coalesce(N(), ColumnValue.Integer(0)), ColumnValue.Integer(1)), ColumnValue.Decimal(9007199254740993m)), "a read two functions deep, the decimal on the other side");
         await Same([1], ColumnPredicate.Equal(ColumnValue.Coalesce(N(), ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number)), ColumnValue.Decimal(9007199254740993m)), "a coalesce of two reads");
+    }
+
+    // ORML-522: a string member read as a number at the limits of numeric selects the same rows on both engines, and the rows are
+    // written here once, so the two engines are held to one answer.
+    private async Task ExtremeJsonNumbersAsync()
+    {
+        async Task Same(long[] expected, ColumnPredicate predicate, string because, string table = "ce_ext")
+        {
+            var actual = await IdsAsync(predicate, table);
+            Assert.True(expected.SequenceEqual(actual), $"{engine}: {because}: expected [{string.Join(",", expected)}] but the engine chose [{string.Join(",", actual)}] for {predicate}");
+        }
+
+        ColumnValue N() => ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number);
+        await Same([3, 5, 10, 12, 14], ColumnPredicate.IsNull(N()), "a member beyond 131072 digits or 16383 of scale is a missing value");
+        await Same([1, 2, 7, 13, 16], ColumnPredicate.Greater(N(), ColumnValue.Decimal(5m)), "beyond the old exponent cap, above 5, and the leading zeros are free");
+        await Same([8], ColumnPredicate.Equal(N(), ColumnValue.Decimal(5m)), "two hundred thousand leading zeros and a 5");
+        await Same([4, 6, 9, 11, 15], ColumnPredicate.Less(N(), ColumnValue.Decimal(5m)), "below 5, a zero with a huge exponent and the smallest scale included");
+        await Same([6], ColumnPredicate.Equal(N(), ColumnValue.Decimal(0m)), "a zero written with the largest exponent");
+        await Same([11], ColumnPredicate.Equal(N(), ColumnValue.Decimal(1m)), "1 written with 16383 zeros of scale");
+        await Same([4, 6, 9, 15], ColumnPredicate.Less(N(), ColumnValue.Decimal(1m)), "below 1");
+        await Same([1, 2, 4, 7, 8, 9, 11, 13, 15, 16], ColumnPredicate.Greater(N(), ColumnValue.Decimal(0m)), "above 0");
+        await Same([4, 6, 9, 15], ColumnPredicate.Less(N(), ColumnValue.Decimal(0.0000000000000000000000000001m)), "below the smallest decimal");
+        await Same([1, 2, 7, 13, 16], ColumnPredicate.Greater(N(), ColumnValue.Decimal(decimal.MaxValue)), "above the largest decimal");
+        await Same([8, 11], ColumnPredicate.In(N(), ColumnValue.Decimal(1m), ColumnValue.Decimal(5m)), "in over decimals");
+        await Same([3, 5, 10, 12, 14], ColumnPredicate.Equal(ColumnValue.Coalesce(N(), ColumnValue.Decimal(7m)), ColumnValue.Decimal(7m)), "a coalesced member that PostgreSQL cannot read is the default");
+        await Same([1, 2, 7, 13, 16], ColumnPredicate.Greater(ColumnValue.Coalesce(N(), ColumnValue.Decimal(0m)), ColumnValue.Decimal(5m)), "a coalesced read above 5");
+
+        await Same([1], ColumnPredicate.Greater(N(), ColumnValue.Decimal(5m)), "an 0o spelling below 10^131072 is a number, a 0x of 110000 digits is none", "ce_radix");
+        await Same([2], ColumnPredicate.IsNull(N()), "a 0x spelling of more than 131072 digits is a missing value", "ce_radix");
     }
 
     // A double against a decimal literal, whatever its magnitude: on SQLite the text of a double of 1e-5 or 1e20 has an

@@ -46,8 +46,11 @@ are listed here. The three packages always carry one version.
   Changed). On SQLite a comparison that carries a decimal literal compares the text of both sides under the decimal
   collation, so it decides as PostgreSQL does for number operands, and a JSON number read that meets a decimal literal is
   compared as the exact text of the member, not as a double, at any depth below a node that carries the decimal (inside
-  `Coalesce` or any other function too); the collation orders number texts of any length and with an
-  exponent exactly. `ORMLITE016` reports
+  `Coalesce` or any other function too); the collation orders number texts of any length and with any
+  exponent by value (only a text that is no number is ordered as text), and a JSON string member is read as a number
+  where PostgreSQL reads it into `numeric` (at most 131072 digits before the point and 16383 after it, leading zeros not
+  counted, the same limits for the `0x`, `0o` and `0b` spellings) and as a missing value where it does not, so both
+  providers pick the same rows. `ORMLITE016` reports
   `ColumnValue.Decimal` and `ColumnValue.JsonKeyValue` for a provider whose manifest says `None`; no capability was added.
 - Exclusive maintenance scope: `OrmContext.Maintenance.AcquireExclusiveAsync(ExclusiveRequest? request = null,
   CancellationToken ct = default)` returns an `ExclusiveScope : IAsyncDisposable` that holds the database for
