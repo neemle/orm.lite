@@ -60,7 +60,11 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
                 [5L, "{\"n\": \"x\"}"],
                 [6L, "{\"n\": 1e3}"],
                 [7L, null],
-                [8L, "{\"n\": -9007199254740993}"]);
+                [8L, "{\"n\": -9007199254740993}"],
+                [9L, "{\"n\": \" 12 \"}"],
+                [10L, "{\"n\": \"0x10\"}"],
+                [11L, "{\"n\": \"1_000\"}"],
+                [12L, "{\"n\": 5.00000000000000000000000000000000001}"]);
     }
 
     // Doubles of every magnitude: SQLite writes the text of a very small or very large real with an exponent.
@@ -227,10 +231,28 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
         await Same([8], ColumnPredicate.Less(N(), ColumnValue.Decimal(-9007199254740992m)), "a negative number beyond 2^53");
         await Same([3], ColumnPredicate.Equal(N(), ColumnValue.Decimal(12345678901234567890m)), "twenty digits");
         await Same([4], ColumnPredicate.Greater(N(), ColumnValue.Decimal(decimal.MaxValue)), "a number longer than the digits of a decimal");
-        await Same([6], ColumnPredicate.Equal(N(), ColumnValue.Decimal(1000m)), "a number written with an exponent");
-        await Same([2, 6, 8], ColumnPredicate.Less(N(), ColumnValue.Decimal(9007199254740993m)), "below, the member that is no number and the missing document are not rows");
-        await Same([1, 2, 3, 4, 6, 8], ColumnPredicate.IsNotNull(N()), "a member that is no number reads as missing");
+        await Same([6, 11], ColumnPredicate.Equal(N(), ColumnValue.Decimal(1000m)), "a number written with an exponent, and a string that PostgreSQL reads as 1000");
+        await Same([9], ColumnPredicate.Equal(N(), ColumnValue.Decimal(12m)), "a string with spaces around a number");
+        await Same([10], ColumnPredicate.Equal(N(), ColumnValue.Decimal(16m)), "a string in hexadecimal");
+        await Same([2, 6, 8, 9, 10, 11, 12], ColumnPredicate.Less(N(), ColumnValue.Decimal(9007199254740993m)), "below, the member that is no number and the missing document are not rows");
+        await Same([1, 2, 3, 4, 6, 8, 9, 10, 11, 12], ColumnPredicate.IsNotNull(N()), "a member that is no number reads as missing");
         await Same([5, 7], ColumnPredicate.IsNull(N()), "a member that is no number, and a missing document, read as missing");
+        await Same([], ColumnPredicate.Equal(N(), ColumnValue.Decimal(5m)), "5.000...01 is not 5");
+        await Same([12], ColumnPredicate.And(ColumnPredicate.Greater(N(), ColumnValue.Decimal(5m)), ColumnPredicate.Less(N(), ColumnValue.Decimal(5.0001m))), "but it is above 5");
+
+        // F-16: the same reads inside a function that carries the decimal, at any depth, and inside a list.
+        ColumnValue Defaulted() => ColumnValue.Coalesce(N(), ColumnValue.Decimal(0m));
+        await Same([1], ColumnPredicate.Equal(Defaulted(), ColumnValue.Decimal(9007199254740993m)), "a coalesced read beyond 2^53");
+        await Same([2], ColumnPredicate.Equal(Defaulted(), ColumnValue.Decimal(9007199254740992m)), "a coalesced read, the neighbour");
+        await Same([8], ColumnPredicate.Equal(Defaulted(), ColumnValue.Decimal(-9007199254740993m)), "a coalesced negative beyond 2^53");
+        await Same([3], ColumnPredicate.Equal(Defaulted(), ColumnValue.Decimal(12345678901234567890m)), "a coalesced twenty digits");
+        await Same([4], ColumnPredicate.Greater(Defaulted(), ColumnValue.Decimal(decimal.MaxValue)), "a coalesced number beyond a decimal");
+        await Same([], ColumnPredicate.Equal(Defaulted(), ColumnValue.Decimal(5m)), "a coalesced 5.000...01 is not 5");
+        await Same([5, 7], ColumnPredicate.Equal(Defaulted(), ColumnValue.Decimal(0m)), "the default of a member that is no number and of a missing document");
+        await Same([1, 2], ColumnPredicate.In(Defaulted(), ColumnValue.Decimal(9007199254740993m), ColumnValue.Decimal(9007199254740992m)), "a coalesced read in decimals");
+        await Same([1], ColumnPredicate.In(ColumnValue.Decimal(9007199254740993m), Defaulted(), ColumnValue.Integer(3)), "a decimal in a list of a coalesced read");
+        await Same([1], ColumnPredicate.Equal(ColumnValue.Coalesce(ColumnValue.Coalesce(N(), ColumnValue.Integer(0)), ColumnValue.Integer(1)), ColumnValue.Decimal(9007199254740993m)), "a read two functions deep, the decimal on the other side");
+        await Same([1], ColumnPredicate.Equal(ColumnValue.Coalesce(N(), ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number)), ColumnValue.Decimal(9007199254740993m)), "a coalesce of two reads");
     }
 
     // A double against a decimal literal, whatever its magnitude: on SQLite the text of a double of 1e-5 or 1e20 has an

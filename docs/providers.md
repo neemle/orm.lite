@@ -244,7 +244,7 @@ library writes passes through `orm_json`, which rejects what `jsonb` rejects (a 
 text) and stores the canonical form: keys ordered by length then bytes, the last duplicate kept, numbers and escapes
 printed as PostgreSQL prints them, non-ASCII text unescaped. The operations are connection functions the provider
 registers on every connection it opens (`orm_json_text`, `orm_json_has`, `orm_json_array_has`, `orm_json_concat`,
-`orm_json_remove`, `orm_json_object`, `orm_json_int`, `orm_json_number`, `orm_json_double`, `orm_json_boolean`,
+`orm_json_remove`, `orm_json_object`, `orm_json_int`, `orm_json_number`, `orm_json_number_text`, `orm_json_double`, `orm_json_boolean`,
 `orm_epoch_millis`), not SQLite's own `->>`, `json_patch` and `json_extract`, because those differ from `jsonb` in ways
 a statement cannot paper over: `->>` returns the JSON type, so a number sorts before text (`9` before `10`, where text
 order puts `10` first) and a key starting with `$` is read as a path and raises an error; `json_patch` removes a key set

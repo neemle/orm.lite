@@ -117,7 +117,7 @@ public sealed class ColumnExpressionRenderingTests
         var flag = ColumnPredicate.Equal(ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Boolean), ColumnValue.Decimal(1m));
         var plain = ColumnPredicate.Greater(number, ColumnValue.Integer(5));
         const string Member = "orm_json_text(\"doc\", 'n')";
-        const string Read = "CAST((CASE WHEN orm_json_number(" + Member + ") IS NOT NULL THEN " + Member + " END) AS text)";
+        const string Read = "CAST(orm_json_number_text(" + Member + ") AS text)";
 
         Assert.Equal(Read + " COLLATE orm_decimal = '9007199254740993'", Lite(exact));
         Assert.Equal("'1.5' COLLATE orm_decimal < " + Read, Lite(onTheRight));
@@ -125,6 +125,9 @@ public sealed class ColumnExpressionRenderingTests
         Assert.Equal("CAST(" + Member + " AS text) COLLATE orm_decimal = '1'", Lite(text));
         Assert.Equal("CAST(orm_json_boolean(" + Member + ") AS text) COLLATE orm_decimal = '1'", Lite(flag));
         Assert.Equal("orm_json_number(" + Member + ") > 5", Lite(plain));
+        Assert.Equal(
+            "CAST(coalesce(orm_json_number_text(" + Member + "), '0') AS text) COLLATE orm_decimal = '9007199254740993'",
+            Lite(ColumnPredicate.Equal(ColumnValue.Coalesce(number, ColumnValue.Decimal(0m)), ColumnValue.Decimal(9007199254740993m))));
         Assert.Equal("(CASE WHEN pg_input_is_valid((\"doc\" ->> 'n'), 'numeric') THEN (\"doc\" ->> 'n') END)::numeric = 9007199254740993", Pg(exact));
     }
 

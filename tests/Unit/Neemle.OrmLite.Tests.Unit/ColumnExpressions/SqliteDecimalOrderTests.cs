@@ -37,6 +37,11 @@ public sealed class SqliteDecimalOrderTests
         { "-1.0e-05", "0", -1 },
         { "1.5e+0", "1.5", 0 },
         { "9.5", "1.0e+01", -1 },
+        { "+123456789012345678901234567890", "123456789012345678901234567890", 0 },
+        { "-123456789012345678901234567890", "+123456789012345678901234567890", -1 },
+        { "1e10000", "1e9999", 1 },
+        { "1e-10000", "1e-9999", -1 },
+        { "123456789012345678901234567890.5", "123456789012345678901234567890.50", 0 },
     };
 
     [Theory(DisplayName = "ORML-280 F-A the decimal collation orders two number texts exactly, beyond 28 digits and with an exponent")]
@@ -58,6 +63,14 @@ public sealed class SqliteDecimalOrderTests
     [InlineData("1e99999", "1", 1)]
     [InlineData("1e99999999999999999999", "1", 1)]
     [InlineData("1 ", "1", 1)]
+    [InlineData("1e 2", "2", -1)]
+    [InlineData("1e+ 2", "2", -1)]
+    [InlineData("1e10001", "1e9999", -1)]
+    [InlineData("1e-10001", "1e-9999", -1)]
+    [InlineData("123456789012345678901234567890.5.5", "123456789012345678901234567890.5", 1)]
+    [InlineData("12345678901234567890.1234567890.12", "12345678901234567890.1234567890", 1)]
+    [InlineData("\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663\u0663", "1", 1)]
+    [InlineData("1\u0663", "1", 1)]
     public void Anything_else_is_ordinal(string left, string right, int expected) =>
         Assert.Equal(expected, Math.Sign(SqliteDecimal.Compare(left, right)));
 }
