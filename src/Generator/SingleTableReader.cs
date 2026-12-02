@@ -326,7 +326,10 @@ internal static class SingleTableReader
             foreach (var version in v.Entity.Props.Where(p => p.Version && root.Entity.Props.All(r => r.Name != p.Name)))
                 yield return Unsupported(v.Entity, "declares the [Version] '" + version.Name + "' of its own. A row "
                     + "version belongs to every row of the family's one table, and a variant has no table of its own: "
-                    + "declare [Version] on the root '" + name + "'");
+                    + (root.Entity.Props.FirstOrDefault(r => r.Version) is { } rooted
+                        ? "the root '" + name + "' already has its [Version] '" + rooted.Name + "' (a second one is "
+                            + "ORMLITE042), so remove [Version] from the variant"
+                        : "declare [Version] on the root '" + name + "'"));
         foreach (var v in members.Where(v => v.OwnIndex))
             yield return Unsupported(v.Entity, "declares an [Index] of its own. A variant has no table of its own, so "
                 + "the index would never be created: declare it on the root");

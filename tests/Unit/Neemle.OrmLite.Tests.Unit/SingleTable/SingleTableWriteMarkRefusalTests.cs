@@ -83,4 +83,37 @@ public sealed class SingleTableWriteMarkRefusalTests
     {
         Assert.Empty(Ids("[SingleTable(\"f\", \"kind\")] public abstract class R { [Key, DatabaseGenerated] public long Id { get; set; } [Version] public long Rev { get; set; } } [Variant(\"a\")] public sealed class A : R { public string Text { get; set; } = \"\"; }"));
     }
+
+    [Fact(DisplayName = "a variant's own [Version] beside the root's says to remove it, not to declare a second on the root")]
+    public void An_own_version_beside_the_roots_says_to_remove_it()
+    {
+        var run = MappingGenerator.Run("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } [Version] public long Rev { get; set; } } "
+            + "[Variant(\"a\")] public sealed class A : R { [Version] public long Other { get; set; } }");
+
+        var error = Assert.Single(run.Diagnostics);
+        Assert.Equal("ORMLITE055", error.Id);
+        Assert.Contains("declares the [Version] 'Other' of its own", error.GetMessage());
+        Assert.Contains("the root 'R' already has its [Version] 'Rev'", error.GetMessage());
+        Assert.Contains("remove [Version] from the variant", error.GetMessage());
+        Assert.DoesNotContain("declare [Version] on the root", error.GetMessage());
+        Assert.DoesNotContain("on the root, which", error.GetMessage());
+    }
+
+    [Fact(DisplayName = "a variant's own [Version] on a root without one still says to declare it on the root")]
+    public void An_own_version_on_an_unversioned_root_says_to_declare_it_on_the_root()
+    {
+        var error = Assert.Single(MappingGenerator.Run(Root + "[Variant(\"a\")] public sealed class A : R { [Version] public long Rev { get; set; } }").Diagnostics);
+
+        Assert.Contains("declare [Version] on the root 'R'", error.GetMessage());
+        Assert.DoesNotContain("already has", error.GetMessage());
+    }
+
+    // docs/generator-diagnostics.md says which of these shapes add a finding besides the ORMLITE055 (ORML-297 review L2): the
+    // sets below are what the generator reports today, the own-key ones identical on origin/main.
+    [Theory(DisplayName = "the exact id sets of the shapes where a refused write mark is not the only finding")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { [Key, DatabaseGenerated] public long Id { get; set; } } [Variant(\"a\")] public sealed class A : R { [Key, DatabaseGenerated] public long Num { get; set; } }", "ORMLITE022,ORMLITE022,ORMLITE041,ORMLITE041,ORMLITE055")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } [NotAColumn] public virtual long Rev { get; set; } } [Variant(\"a\")] public sealed class A : R { [Version] public override long Rev { get; set; } }", "ORMLITE042,ORMLITE055")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } [NotAColumn] public virtual long Seq { get; set; } } [Variant(\"a\")] public sealed class A : R { [Key, DatabaseGenerated] public override long Seq { get; set; } }", "ORMLITE041,ORMLITE055")]
+    public void Some_refused_shapes_add_findings_of_their_own(string source, string expected) =>
+        Assert.Equal(expected, string.Join(",", Ids(source)));
 }
