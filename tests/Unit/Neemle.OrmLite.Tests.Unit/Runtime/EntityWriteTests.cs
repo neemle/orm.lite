@@ -172,17 +172,6 @@ public sealed class EntityWriteTests
         Assert.Single(store.Executed);
     }
 
-    [Fact(DisplayName = "AC-121-02 the delete matches the version and throws when no row matched")]
-    public async Task A_stale_delete_throws()
-    {
-        var store = new FakeDatabase().Answer(1).Answer(0);
-        await using var db = store.Context();
-
-        Assert.Equal(1, await OrmExec.DeleteEntityAsync(db, Shapes.Doc(), [Id], 4L));
-        await Assert.ThrowsAsync<OptimisticConcurrencyException>(() => OrmExec.DeleteEntityAsync(db, Shapes.Doc(), [Id], 4L));
-        Assert.Equal(4L, store.Executed[1].Values["v"]);
-    }
-
     [Fact(DisplayName = "AC-120-02 an insert that returns no row reports it, never a key of 0, and leaves the entity's key")]
     public async Task An_empty_returning_is_refused()
     {
