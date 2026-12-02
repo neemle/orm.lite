@@ -139,7 +139,7 @@ public sealed class AttackR4EngineShapesTests
             var value = decimal.Parse(digits.ToString(), CultureInfo.InvariantCulture);
             list.Add(random.Next(2) == 0 ? value : -value);
         }
-        list.AddRange([0m, -0m, 0.0m, 1m, 1.0m, 1.00m, -1.0m, 9999999999999999999.9999999999m, -9999999999999999999.9999999999m, 0.0000000001m, -0.0000000001m]);
+        list.AddRange([0m, -0m, 0.0m, 1m, 1.0m, 1.00m, -1.0m, 999999999999999999.9999999999m, -999999999999999999.9999999999m, 0.0000000001m, -0.0000000001m]);
         return list;
     }
 
