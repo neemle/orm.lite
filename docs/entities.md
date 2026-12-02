@@ -163,6 +163,11 @@ over a root column, or one whose own attributes map as a column what the root le
 `[CalculatedLower]` property, which keeps the root's mapping). A `[DatabaseGenerated]` on a variant's own property that
 is not a key is the generic `ORMLITE041`, as it is on any entity.
 
+A family's `[Version]` is declared on the root and applies to every variant: each variant's repository inserts at version 1,
+and its update and delete match the key, its discriminator and the version. One that matches no row throws
+`OptimisticConcurrencyException` and changes nothing, whether the version is stale, the key is absent, or the key
+belongs to another variant.
+
 A variant's query keeps to its rows on every path: its upsert and bulk insert write its discriminator, and an upsert
 updates only a conflicting row of its own kind. A bulk insert splits its rows into statements by the parameters each
 row binds, the discriminator included, so no statement exceeds the provider's bind-parameter limit; `WhereExists` over a variant and a graph reference to a variant read
