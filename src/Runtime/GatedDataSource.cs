@@ -6,7 +6,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Transactions;
 
 namespace Neemle.OrmLite;
 
@@ -138,9 +137,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
     // transaction ends, whatever the scope's disposal does.
     internal async ValueTask<DbConnection> OpenExclusiveConnectionAsync(CancellationToken ct)
     {
-        DbConnection connection;
-        using (new TransactionScope(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled))
-            connection = await OpenLeasedConnectionAsync(false, _exclusive ?? LaneSource(DbLane.Current), ct);
+        var connection = await OpenLeasedConnectionAsync(false, _exclusive ?? LaneSource(DbLane.Current), ct);
         return connection;
     }
 
