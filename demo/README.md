@@ -192,7 +192,9 @@ and the compose file makes a new database each time you bring it up.
 - **Chapter 17u** ([AdmissionQueueDemo.cs](AdmissionQueueDemo.cs)): four flows queue behind the one held lease (SQLite
   allows one connection per database by default; on PostgreSQL the chapter sets `OrmLite:Admission:Request:MaxActive=1`);
   one of them is cancelled and leaves the queue alone, the others run one at a time in the order they arrived, and a
-  checkpoint and an Ops-lane read run while the slot is held. See
+  checkpoint and an Ops-lane read run while the slot is held. The demo's own SQLite context states a larger limit
+  (`Program.cs`), because other chapters hold a connection and ask the same context for another one, which the default
+  would make wait; the chapter shows the default on a second context over the same file. See
   [Admission queue](../docs/configuration.md#admission-queue).
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
   duration, and no parameter values.

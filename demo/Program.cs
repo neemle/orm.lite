@@ -110,6 +110,15 @@ var options = OrmLiteOptions.Load();
 // (see README.md), and reporting without a sink is a start-up error, so this has to happen before OpenAsync.
 var report = new SlowQueryReport();
 options.Diagnostics.Sink = report;
+// SQLite lets one connection into a database at a time by default (the admission queue, chapter 17u). Several chapters
+// below hold a connection or a unit of work and ask the same context for another one (a catalog read beside repository
+// reads, a lock holder beside a migration), which would wait for the first for ever, so this context states a larger
+// limit. Chapter 17u shows the default on a second context over the same file.
+if (string.Equals(options.Provider, "sqlite", StringComparison.OrdinalIgnoreCase))
+{
+    options.Admission.Request.MaxActive ??= 8;
+    options.Admission.Background.MaxActive ??= 8;
+}
 
 // On SQLite with no file configured, make a temporary database file (removed at the end). Does nothing otherwise.
 using var scratch = ScratchDatabase.IfNoneConfigured(options);
@@ -164,7 +173,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var alterColumn = await AlterColumnDemo.RunAsync(db);
     var constraintGuards = await ConstraintGuardsDemo.RunAsync(db);
     var columnExpressions = await ColumnExpressionsDemo.RunAsync(db);
-    var admission = await AdmissionQueueDemo.RunAsync(db);
+    var admission = await AdmissionQueueDemo.RunAsync(db, options);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
     var typedStatements = await TypedStatementChapter.RunAsync(db);

@@ -12,17 +12,19 @@ namespace OrmLiteDemo;
 // with OrmLite:Admission:Request:MaxActive=1 and shows the same thing there.
 internal static class AdmissionQueueDemo
 {
-    internal static async Task<bool> RunAsync(OrmContext db)
+    internal static async Task<bool> RunAsync(OrmContext db, OrmLiteOptions used)
     {
-        if (db.Provider.Id == "sqlite") return await ShowAsync(db, checkpoint: true);
+        // A second context over the same database, built by this chapter from the same settings: SQLite's scratch file is
+        // the one the first context uses, and there are no diagnostics (their sink belongs to the first context). On
+        // PostgreSQL it states a limit of one; on SQLite it states none at all, so it shows the default.
         var options = OrmLiteOptions.Load();
-        // appsettings.json asks for statement reporting, which needs the sink Program.cs assigns in code; this second
-        // context is only about the queue, so it reports nothing.
+        options.Path ??= used.Path;
         options.Diagnostics.StatementLevel = OrmLogLevel.None;
         options.Diagnostics.SlowThresholdMilliseconds = 0;
-        options.Admission.Request.MaxActive = 1;
+        var sqlite = db.Provider.Id == "sqlite";
+        if (!sqlite) options.Admission.Request.MaxActive = 1;
         await using var limited = await OrmLite.OpenAsync(options);
-        return await ShowAsync(limited, checkpoint: false);
+        return await ShowAsync(limited, checkpoint: sqlite);
     }
 
     private static async Task<bool> ShowAsync(OrmContext db, bool checkpoint)
