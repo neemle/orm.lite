@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - run: dotnet build tests/Tests/Tests.csproj -c Release
+      - run: dotnet build tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj -c Release
       - name: Hunt
         run: bash .diag/hunt.sh 2>&1 | tee hunt.txt
       - name: Keep
