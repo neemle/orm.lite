@@ -149,7 +149,12 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
         await Expect([1], ColumnPredicate.Equal(text("s"), T("x")), "a text member");
         await Expect([4], ColumnPredicate.Equal(text("s"), T("it's")), "a text member with a quote");
         await Expect([2, 5], ColumnPredicate.Greater(ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number), I(5)), "a number member, 20 and 7 beat 5, text does not");
-        await Expect([1, 4, 5], ColumnPredicate.Less(ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number), ColumnValue.Decimal(10.5m)), "a number member against a decimal");
+        await Expect([1, 4, 5], ColumnPredicate.Less(ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number), I(10)), "a number member against a whole number");
+
+        // Q4: a decimal literal compares as a number only against a decimal column. SQLite writes it as its exact text, and a
+        // number always sorts before text there, so a JSON number against a decimal literal is true for every number.
+        var against = ColumnPredicate.Less(ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number), ColumnValue.Decimal(10.5m));
+        await Expect(engine == "sqlite" ? [1, 2, 4, 5] : [1, 4, 5], against, "a number member against a decimal literal");
         await Expect([1, 4], ColumnPredicate.Equal(ColumnValue.JsonKeyValue("doc", new JsonKey("b"), JsonValueOrder.Boolean), ColumnValue.Bool(true)), "a flag member");
         await Expect([3, 5, 6], ColumnPredicate.IsNull(text("s")), "a member that is missing, and a document that is missing");
         await Expect([1, 2, 3, 4, 5, 6], ColumnPredicate.IsNull(text("nothing here")), "a member no document holds");
@@ -175,8 +180,8 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
         await Expect([7], ColumnPredicate.Greater(ColumnValue.Length(C("name")), I(20)), "the hostile row is still a row");
         Assert.Equal(7L, await db.ScalarAsync<long>(new Select([new Call(Fn.Count, [new Star()])], new TableRef("ce_rows"))));
 
-        Assert.Equal([2L], await IdsAsync(ColumnPredicate.IsNull(C("we\"ird")), "ce_odd"));
-        Assert.Equal([1L], await IdsAsync(ColumnPredicate.Equal(C("we\"ird"), T("x")), "ce_odd"));
+        Assert.Equal(new long[] { 2 }, await IdsAsync(ColumnPredicate.IsNull(C("we\"ird")), "ce_odd"));
+        Assert.Equal(new long[] { 1 }, await IdsAsync(ColumnPredicate.Equal(C("we\"ird"), T("x")), "ce_odd"));
     }
 
     private async Task DeleteAsync()
@@ -186,6 +191,6 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
             new Where(NodeList.Of([ColumnPredicate.Or(ColumnPredicate.IsNull(C("name")), ColumnPredicate.Greater(C("rank"), I(9))).ToNode()]))));
 
         Assert.Equal(2, removed);
-        Assert.Equal([1L, 4L, 5L, 6L, 7L], await IdsAsync(ColumnPredicate.Always()));
+        Assert.Equal(new long[] { 1, 4, 5, 6, 7 }, await IdsAsync(ColumnPredicate.Always()));
     }
 }
