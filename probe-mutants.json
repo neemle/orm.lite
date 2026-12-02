@@ -1,0 +1,135 @@
+[
+ {
+  "name": "QA3-BASELINE",
+  "file": null,
+  "old": "",
+  "new": "",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-M1-no-database-restriction",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "\"a.backend_xid IS NOT NULL AND NOT COALESCE(a.datid<>\" + HistoryCurrentDatabaseOid + \",false)\"",
+  "new": "\"a.backend_xid IS NOT NULL\"",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-M2-invert-other-db-only",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "AND NOT COALESCE(a.datid<>",
+  "new": "AND COALESCE(a.datid<>",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-M3-NULL-datid-unrelated",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "HistoryCurrentDatabaseOid + \",false)\"",
+  "new": "HistoryCurrentDatabaseOid + \",true)\"",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-M4a-prepared-all-databases",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "+ \"WHERE database=pg_catalog.current_database() LIMIT 1\"",
+  "new": "+ \"LIMIT 1\"",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-M4b-prepared-dropped",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "+ \"WHERE database=pg_catalog.current_database() LIMIT 1\"",
+  "new": "+ \"WHERE false LIMIT 1\"",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-M5a-plain-datid-no-COALESCE",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "NOT COALESCE(a.datid<>\" + HistoryCurrentDatabaseOid + \",false)\"",
+  "new": "NOT (a.datid<>\" + HistoryCurrentDatabaseOid + \")\"",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-M5b-delete-NOT-EXISTS-arm",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "\"SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_database d WHERE d.datname=pg_catalog.current_database()) \"",
+  "new": "\"SELECT 1 WHERE FALSE \"",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-X1-drop-xid-requirement",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "\"a.backend_xid IS NOT NULL AND NOT COALESCE",
+  "new": "\"NOT COALESCE",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-X2-drop-own-pid-exclusion",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "WHERE a.pid<>pg_catalog.pg_backend_pid() AND \" + HistorySessionWritingHere",
+  "new": "WHERE \" + HistorySessionWritingHere",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-X3-NOT-EXISTS-to-EXISTS",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "\"SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_database",
+  "new": "\"SELECT 1 WHERE EXISTS (SELECT 1 FROM pg_catalog.pg_database",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-X4-oid-subquery-name-inverted",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "WHERE d.datname=pg_catalog.current_database())\";\n\n    // A pg_stat_activity",
+  "new": "WHERE d.datname<>pg_catalog.current_database())\";\n\n    // A pg_stat_activity",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-X5-IS-NOT-DISTINCT-form",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "NOT COALESCE(a.datid<>\" + HistoryCurrentDatabaseOid + \",false)\"",
+  "new": "NOT (a.datid IS DISTINCT FROM \" + HistoryCurrentDatabaseOid + \")\"",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-X6-oid-from-datname-to-NULL",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "internal const string HistoryCurrentDatabaseOid =\n        \"(SELECT d.oid FROM pg_catalog.pg_database d WHERE d.datname=pg_catalog.current_database())\";",
+  "new": "internal const string HistoryCurrentDatabaseOid =\n        \"(SELECT NULL::pg_catalog.oid)\";",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-M6-own-pid-clause-removed",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "a.pid<>pg_catalog.pg_backend_pid() AND ",
+  "new": "",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-M7-in-flight-admits-everything",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "\"SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_database d WHERE d.datname=pg_catalog.current_database()) \"\n        + \"OR EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity a \"\n        + \"WHERE a.pid<>pg_catalog.pg_backend_pid() AND \" + HistorySessionWritingHere + \")\";",
+  "new": "\"SELECT 1 WHERE FALSE\";",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-M8-in-flight-refuses-everything",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "\"SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_database d WHERE d.datname=pg_catalog.current_database()) \"\n        + \"OR EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity a \"\n        + \"WHERE a.pid<>pg_catalog.pg_backend_pid() AND \" + HistorySessionWritingHere + \")\";",
+  "new": "\"SELECT 1\";",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-M9-own-pid-only",
+  "file": "src/Postgres/Orphans/PostgresOrphanDataLiterals.cs",
+  "old": "a.pid<>pg_catalog.pg_backend_pid() AND ",
+  "new": "a.pid=pg_catalog.pg_backend_pid() AND ",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ },
+ {
+  "name": "QA3-T1-own-session-test-writes-nothing",
+  "file": "tests/Tests/Orphans/OrphanInFlightPredicateTests.cs",
+  "old": "foreach (var sql in new[] { \"CREATE TABLE own152(id integer PRIMARY KEY)\", \"INSERT INTO own152 VALUES(1)\" })",
+  "new": "foreach (var sql in System.Array.Empty<string>())",
+  "filter": "FullyQualifiedName~OrphanInFlightPredicateTests|FullyQualifiedName~OrphanSessionHarnessTests|FullyQualifiedName~OrphanOtherDatabaseWriterTests|FullyQualifiedName~OrphanSameDatabaseWriterTests|FullyQualifiedName~OrphanPreparedTransactionTests"
+ }
+]
