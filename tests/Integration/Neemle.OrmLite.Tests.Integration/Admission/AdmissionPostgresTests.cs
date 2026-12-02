@@ -61,7 +61,7 @@ public sealed class AdmissionPostgresTests
         using var request = DbLane.Enter(DbLaneKind.Request);
 
         var unit = await UnitOfWork.BeginAsync(db.Context).Within();
-        var read = AdmissionEngine.Read(db.Context);
+        var read = AdmissionEngine.Read(db.Context, lane: DbLaneKind.Request);
         await Waits.StaysPending(read);
         await unit.CommitAsync();
         await unit.DisposeAsync();
@@ -73,12 +73,12 @@ public sealed class AdmissionPostgresTests
         await using (var stream = JoinAuthorOrm.Query(db.Context).OrderBy(x => x.Name).StreamAsync().GetAsyncEnumerator())
         {
             Assert.True(await stream.MoveNextAsync().AsTask().Within());
-            var waiting = AdmissionEngine.Read(db.Context);
+            var waiting = AdmissionEngine.Read(db.Context, lane: DbLaneKind.Request);
             await Waits.StaysPending(waiting);
             await stream.DisposeAsync();
             Assert.Equal(3, await waiting.Within());
         }
-        Assert.Equal(3, await AdmissionEngine.Read(db.Context).Within());
+        Assert.Equal(3, await AdmissionEngine.Read(db.Context, lane: DbLaneKind.Request).Within());
     }
 
     [PostgresFact(DisplayName = "AC-142-10 a on PostgreSQL: two contexts built from one replica data source with a pool of 2 share one limit, 10 reads through each never hold more than 2 and none fails")]
