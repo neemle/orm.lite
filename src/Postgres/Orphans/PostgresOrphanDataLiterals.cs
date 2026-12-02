@@ -137,9 +137,11 @@ internal static class PostgresOrphanDataLiterals
     internal const string HistorySessionWritingHere =
         "a.backend_xid IS NOT NULL AND NOT COALESCE(a.datid<>" + HistoryCurrentDatabaseOid + ",false)";
 
+    // Any row refuses: the current database cannot be resolved, or another session may be writing to it.
     internal const string HistoryRefuseInFlightCatalogWrites2 =
-        "SELECT 1 FROM pg_catalog.pg_stat_activity "
-        + "WHERE pid<>pg_catalog.pg_backend_pid() AND backend_xid IS NOT NULL LIMIT 1";
+        "SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_database d WHERE d.datname=pg_catalog.current_database()) "
+        + "OR EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity a "
+        + "WHERE a.pid<>pg_catalog.pg_backend_pid() AND " + HistorySessionWritingHere + ")";
 
     internal const string HistoryRefuseInFlightCatalogWrites3 =
         "SELECT 1 FROM pg_catalog.pg_prepared_xacts "
