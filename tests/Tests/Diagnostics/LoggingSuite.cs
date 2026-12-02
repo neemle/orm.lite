@@ -35,7 +35,7 @@ public abstract class LoggingSuite<TFixture>(TFixture fixture) : IClassFixture<T
         var options = Fixture.NewOptions();
         options.Diagnostics.Sink = sink;
         configure(options.Diagnostics);
-        return (await OrmLite.OpenAsync(options), sink);
+        return (await LegacyAdmission.OpenAsync(options), sink);
     }
 
     private static Query<BehaveNote> Notes(OrmContext db, UnitOfWork? work = null)
@@ -224,7 +224,7 @@ public abstract class LoggingSuite<TFixture>(TFixture fixture) : IClassFixture<T
         options.Diagnostics.Sink = new ThrowingSink();
         options.Diagnostics.StatementLevel = OrmLogLevel.Trace;
         options.Diagnostics.TransactionLevel = OrmLogLevel.Trace;
-        await using var loud = await OrmLite.OpenAsync(options);
+        await using var loud = await LegacyAdmission.OpenAsync(options);
         await using var unit = await UnitOfWork.BeginAsync(loud);
         Assert.NotNull(await Notes(loud, unit).ToListAsync());
         await unit.CommitAsync();
@@ -402,7 +402,7 @@ public abstract class LoggingSuite<TFixture>(TFixture fixture) : IClassFixture<T
             ActivityStopped = seen.Enqueue,
         };
         ActivitySource.AddActivityListener(listener);
-        await using var db = await OrmLite.OpenAsync(Fixture.NewOptions());
+        await using var db = await LegacyAdmission.OpenAsync(Fixture.NewOptions());
         var sql = Fixture.FastSql + " -- " + Guid.NewGuid().ToString("N");
 
         await RunAsync(db, sql);

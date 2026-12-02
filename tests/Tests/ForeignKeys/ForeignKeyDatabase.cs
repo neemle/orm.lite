@@ -19,7 +19,7 @@ internal sealed class ForeignKeyDatabase(OrmContext context, NpgsqlDataSource? a
         {
             DataSource = Path.Combine(directory, "fk.db"), ForeignKeys = enabled, Pooling = false,
         };
-        var context = await OrmLite.OpenAsync(new OrmLiteOptions
+        var context = await LegacyAdmission.OpenAsync(new OrmLiteOptions
         {
             Provider = "sqlite", ConnectionString = connection.ConnectionString,
         });

@@ -29,7 +29,7 @@ internal sealed class TempSqlite : IAsyncDisposable
         SqliteProviderFactory.Register();
         var options = new OrmLiteOptions { Provider = "sqlite", Path = temp.Path_ };
         configure?.Invoke(options);
-        temp.Context = await OrmLite.OpenAsync(options);
+        temp.Context = await LegacyAdmission.OpenAsync(options);
         if (schema)
         {
             await temp.ExecuteAsync("CREATE TABLE behave_notes (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, title TEXT NOT NULL, stars INTEGER NOT NULL, price TEXT COLLATE orm_decimal CHECK (orm_decimal_fits(price, 12, 4)) NULL, stamped_at TEXT NULL, deleted_at TEXT NULL, doc TEXT NULL)");

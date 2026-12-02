@@ -78,7 +78,7 @@ namespace Inner
         try
         {
             SqliteProviderFactory.Register();
-            await using var db = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(folder, "g.db") });
+            await using var db = await LegacyAdmission.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(folder, "g.db") });
             await db.MigrateAsync(model.Contributions);
             var orm = model.Class("GardenOrm");
             var garden = Activator.CreateInstance(orm.Assembly.GetType("Garden", throwOnError: true)!)!;

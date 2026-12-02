@@ -20,7 +20,7 @@ public abstract class ParameterRedactionSuite<TFixture>(TFixture fixture) : ICla
         options.Diagnostics.Sink = sink;
         options.Diagnostics.StatementLevel = OrmLogLevel.Debug;
         options.Diagnostics.LogParameters = true;
-        await using var db = await OrmLite.OpenAsync(options);
+        await using var db = await LegacyAdmission.OpenAsync(options);
         var row = new Row<BehaveNote>()
             .With(n => n.Id, Guid.NewGuid())
             .With(n => n.TenantId, Tenant)
