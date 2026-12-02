@@ -1,3 +1,4 @@
+using Neemle.OrmLite.Postgres;
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Orphans;
@@ -23,6 +24,10 @@ public sealed class OrphanPreparedTransactionTests
             await using (var writer = await harness.OpenWriterAsync(harness.AName))
                 await writer.PrepareAsync(Gid());
             Assert.Equal(1L, await harness.PreparedCountAsync());
+            // The prepared-transaction check is what fires: its statement finds the transaction, the in-flight statement
+            // finds no session (a prepared transaction has no backend).
+            Assert.Equal(1, await harness.RowsAsync(harness.AName, PostgresOrphanDataLiterals.HistoryRefuseInFlightCatalogWrites3));
+            Assert.Equal(0, await harness.RowsAsync(harness.AName, PostgresOrphanDataLiterals.HistoryRefuseInFlightCatalogWrites2));
 
             var refused = Assert.IsType<OrphanException>(
                 await Record.ExceptionAsync(() => OrphanSoftScenario.ReplaceAsync(harness.A)));
@@ -30,6 +35,7 @@ public sealed class OrphanPreparedTransactionTests
             await OrphanSoftScenario.AssertUntouchedAsync(harness.A);
 
             await harness.RollbackPreparedAsync(harness.AName);
+            Assert.Equal(0, await harness.RowsAsync(harness.AName, PostgresOrphanDataLiterals.HistoryRefuseInFlightCatalogWrites3));
             await OrphanSoftScenario.AssertCommittedAsync(harness.A, await OrphanSoftScenario.ReplaceAsync(harness.A));
         }
         finally
@@ -50,6 +56,9 @@ public sealed class OrphanPreparedTransactionTests
             await using (var writer = await harness.OpenWriterAsync(harness.BName))
                 await writer.PrepareAsync(Gid());
             Assert.Equal(1L, await harness.PreparedCountAsync());
+            // The one in B is invisible to A's prepared-transaction check, and it is no session for the in-flight one.
+            Assert.Equal(0, await harness.RowsAsync(harness.AName, PostgresOrphanDataLiterals.HistoryRefuseInFlightCatalogWrites3));
+            Assert.Equal(0, await harness.RowsAsync(harness.AName, PostgresOrphanDataLiterals.HistoryRefuseInFlightCatalogWrites2));
 
             await OrphanSoftScenario.AssertCommittedAsync(harness.A, await OrphanSoftScenario.ReplaceAsync(harness.A));
         }

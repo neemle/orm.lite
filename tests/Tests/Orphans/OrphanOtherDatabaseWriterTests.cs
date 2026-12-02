@@ -1,3 +1,4 @@
+using Neemle.OrmLite.Postgres;
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Orphans;
@@ -16,6 +17,10 @@ public sealed class OrphanOtherDatabaseWriterTests
         // The control: B's writer has run an UPDATE, so it shows a transaction id and database B while A is replaced.
         await using var writer = await harness.OpenWriterAsync(harness.BName);
         await harness.AssertHoldingAsync(writer, harness.BName);
+
+        // The in-flight check itself admits: it finds no row for B's writer, and so does the prepared-transaction check.
+        Assert.Equal(0, await harness.RowsAsync(harness.AName, PostgresOrphanDataLiterals.HistoryRefuseInFlightCatalogWrites2));
+        Assert.Equal(0, await harness.RowsAsync(harness.AName, PostgresOrphanDataLiterals.HistoryRefuseInFlightCatalogWrites3));
 
         var result = await OrphanSoftScenario.ReplaceAsync(harness.A);
 

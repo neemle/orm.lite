@@ -64,6 +64,19 @@ internal static class ComposeCoherence
         return fails.Count == 0 ? 0 : 1;
     }
 
+    // The lines of one service of a compose file: from `  <name>:` to the next line that is neither blank, a comment nor
+    // indented deeper than a service key. Null when the file has no such service.
+    private static string? ServiceBlock(string text, string name)
+    {
+        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        var start = Array.FindIndex(lines, l => l.TrimEnd() == "  " + name + ":");
+        if (start < 0) return null;
+        var end = start + 1;
+        while (end < lines.Length && (lines[end].Trim().Length == 0 || lines[end].TrimStart().StartsWith('#')
+            || lines[end].StartsWith("    ", StringComparison.Ordinal))) end++;
+        return string.Join('\n', lines[start..end]);
+    }
+
     private static Match? Pick(IReadOnlyDictionary<string, string> t, string file, Regex pattern, string what,
         List<string> f)
     {
@@ -79,9 +92,12 @@ internal static class ComposeCoherence
         var testPort = Pick(t, "tests/compose.yaml", TestPort, "loopback port line with a port default", f);
         var demoImage = Pick(t, "demo/compose.yaml", DemoImage, "image line", f);
         var demoPort = Pick(t, "demo/compose.yaml", DemoPort, "loopback port line", f);
-        Pick(t, "tests/compose.yaml", PreparedSetting,
-            "postgres command argument max_prepared_transactions=<positive integer> (the server refuses PREPARE "
-            + "TRANSACTION at its default 0, and the prepared-transaction proof needs it)", f);
+        var postgres = ServiceBlock(t["tests/compose.yaml"], "postgres");
+        if (postgres is null) f.Add("tests/compose.yaml has no postgres service");
+        else if (!PreparedSetting.IsMatch(postgres))
+            f.Add("tests/compose.yaml has no postgres command argument max_prepared_transactions=<positive integer> "
+                + "on the postgres service (the server refuses PREPARE TRANSACTION at its default 0, and the "
+                + "prepared-transaction proof needs it; a command of another service does not count)");
         if (testImage is null || testPort is null || demoImage is null || demoPort is null) return f;
         var ports = new (string, Match)[] { ("tests/compose.yaml", testPort), ("demo/compose.yaml", demoPort) };
         foreach (var (label, port) in ports)
@@ -129,9 +145,12 @@ internal static class ComposeCoherence
             + "      OrmLite__Port: \"55432\"\n",
         ["tests/compose.yaml"] =
             "# The server starts with max_prepared_transactions=8 (a comment is no setting).\n"
+            + "services:\n  before:\n    command: [\"-c\", \"max_prepared_transactions=4\"]\n"
+            + "  postgres:\n"
             + "    image: ${ORMLITE_TEST_PG_IMAGE:-neemle/pg.lite:19}\n"
             + "    command: [\"-c\", \"max_prepared_transactions=8\"]\n    ports:\n"
-            + "      - \"127.0.0.1:${ORMLITE_TEST_PG_PORT:-55433}:5432\"\n",
+            + "      - \"127.0.0.1:${ORMLITE_TEST_PG_PORT:-55433}:5432\"\n"
+            + "  after:\n    command: [\"-c\", \"max_prepared_transactions=2\"]\n",
         ["demo/compose.yaml"] = "    image: neemle/pg.lite:19\n    ports:\n      - \"127.0.0.1:55432:5432\"\n",
         ["docs/development.md"] =
             "the `neemle/pg.lite:19` image, `ORMLITE_TEST_PG_PORT`, default 55433,\n"
@@ -157,6 +176,12 @@ internal static class ComposeCoherence
         ("no test port variable", "tests/compose.yaml", "ORMLITE_TEST_PG_PORT", "OTHER", "has no loopback port line"),
         ("no prepared transactions setting", "tests/compose.yaml", "    command: [\"-c\", \"max_prepared_transactions=8\"]\n", "",
             "has no postgres command argument max_prepared_transactions"),
+        ("the setting only on a service before postgres", "tests/compose.yaml",
+            "    command: [\"-c\", \"max_prepared_transactions=8\"]\n", "    command: [\"-c\", \"work_mem=4MB\"]\n",
+            "a command of another service does not count"),
+        ("the setting only on a service after postgres", "tests/compose.yaml",
+            "\"max_prepared_transactions=8\"]", "\"max_connections=50\"]", "on the postgres service"),
+        ("no postgres service", "tests/compose.yaml", "  postgres:\n", "  db:\n", "has no postgres service"),
         ("prepared transactions disabled", "tests/compose.yaml", "max_prepared_transactions=8\"]", "max_prepared_transactions=0\"]",
             "has no postgres command argument max_prepared_transactions"),
         ("no demo image", "demo/compose.yaml", "image: neemle", "image: other", "demo/compose.yaml has no image line"),
