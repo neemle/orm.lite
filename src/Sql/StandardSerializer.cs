@@ -39,6 +39,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
         Fn.Lower => "lower",
         Fn.Coalesce => "coalesce",
         Fn.Max => "max",
+        Fn.Length => "length",
         _ => throw new NotSupportedException($"no spelling for {function}."),
     };
 
@@ -131,6 +132,9 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
     public virtual void Visit(BoolLit node) => W.Atom(node.Value ? "true" : "false");
 
     public virtual void Visit(IntLit node) => W.Int(node.Value);
+
+    // The invariant text of a decimal holds digits, a sign and a point only (never an exponent or a group separator).
+    public virtual void Visit(DecimalLit node) => W.Atom(node.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     public virtual void Visit(StringLit node) => W.Str(node.Value);
 

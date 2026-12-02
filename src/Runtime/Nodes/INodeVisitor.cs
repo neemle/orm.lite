@@ -7,6 +7,7 @@ public partial interface INodeVisitor
     void Visit(ClockNow node);
     void Visit(BoolLit node);
     void Visit(IntLit node);
+    void Visit(DecimalLit node);
     void Visit(StringLit node);
     void Visit(AliasRef node);
     void Visit(TableRef node);

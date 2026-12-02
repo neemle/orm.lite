@@ -52,6 +52,8 @@ internal static class BuilderCapabilities
         [Lite + "IndexTerm.NullsLast"] = ["IndexNullsOrdering"],
         [Lite + "IndexTerm.Collate"] = ["IndexCollation"],
         [Lite + "IndexTerm.LowerOf"] = ["IndexExpression"],
+        [Lite + "ColumnValue.Decimal"] = ["ExactDecimal"],
+        [Lite + "ColumnValue.JsonKeyValue"] = ["JsonDocument"],
     };
 
     private static readonly Dictionary<string, string> ColumnTypes = new(StringComparer.Ordinal)

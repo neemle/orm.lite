@@ -18,6 +18,7 @@ public enum Fn
     Lower,
     Coalesce,
     Max,
+    Length,
 }
 
 public enum AggregateFn
