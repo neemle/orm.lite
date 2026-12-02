@@ -251,6 +251,8 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
         await Same([5, 7], ColumnPredicate.Equal(Defaulted(), ColumnValue.Decimal(0m)), "the default of a member that is no number and of a missing document");
         await Same([1, 2], ColumnPredicate.In(Defaulted(), ColumnValue.Decimal(9007199254740993m), ColumnValue.Decimal(9007199254740992m)), "a coalesced read in decimals");
         await Same([1], ColumnPredicate.In(ColumnValue.Decimal(9007199254740993m), Defaulted(), ColumnValue.Integer(3)), "a decimal in a list of a coalesced read");
+        await Same([1, 2], ColumnPredicate.In(N(), ColumnValue.Decimal(9007199254740993m), ColumnValue.Decimal(9007199254740992m)), "a read in decimals");
+        await Same([1], ColumnPredicate.In(ColumnValue.Decimal(9007199254740993m), N(), ColumnValue.Integer(3)), "a decimal in a list of reads");
         await Same([1], ColumnPredicate.Equal(ColumnValue.Coalesce(ColumnValue.Coalesce(N(), ColumnValue.Integer(0)), ColumnValue.Integer(1)), ColumnValue.Decimal(9007199254740993m)), "a read two functions deep, the decimal on the other side");
         await Same([1], ColumnPredicate.Equal(ColumnValue.Coalesce(N(), ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number)), ColumnValue.Decimal(9007199254740993m)), "a coalesce of two reads");
     }
