@@ -576,11 +576,14 @@ Diagnostics redact orphan writes the way they redact graph-save statements: the 
 and a failed write reports a generic error instead of the provider exception.
 
 Known limitation (PostgreSQL, `SoftDelete` of a child with row history): the guard proves the history trigger
-stable only while no other transaction can be changing the catalog, and it cannot tell a catalog write from any
-other write. So while any other session on the server holds an open transaction that has written, even to an
-unrelated table, or a prepared transaction exists in the database, the replacement refuses with
-`UnverifiedEffects` and `RolledBack`; nothing is written. Retry once the other transaction ends. Narrowing this
-check is follow-up ORML-152.
+stable only while no other transaction can be changing the catalog of the database, and it cannot tell a catalog
+write from any other write. So while any other session connected to the same database holds an open transaction
+that has written, even to an unrelated table, or a prepared transaction exists in the database, the replacement
+refuses with `UnverifiedEffects` and `RolledBack`; nothing is written. Writers connected to other databases of the
+server no longer matter. Retry once the other transaction ends. Admitting same-database writers is follow-up
+ORML-448. The runnable case is [Soft delete](Orphans/OrphanDemoSoft.cs) with its
+[parent](Orphans/OrphanDemoParent.cs) and [soft child](Orphans/OrphanDemoSoftChild.cs) model, run by the
+`orphans postgres` command above.
 
 For NativeAOT, publish the same source for the machine that will execute it:
 
