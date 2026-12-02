@@ -329,6 +329,10 @@ public sealed class InheritedAttributesThroughOverridesTests
     [InlineData("[Column(\"base_payload\")]", "")]
     [InlineData("[Index(Name = \"ix_models_payload\")]", "")]
     [InlineData("", "[NotAColumn]")]
+    [InlineData("[Version]", "")]
+    [InlineData("[DatabaseGenerated]", "")]
+    [InlineData("[Key]", "")]
+    [InlineData("[Key, DatabaseGenerated]", "")]
     public void An_inherited_orm_attribute_on_an_external_model_is_refused(string onBase, string onModel)
     {
         var result = Generate.Run(ExternalModel(onBase, onModel));

@@ -28,6 +28,7 @@ internal sealed class MappingGenerator
         Generated = generated;
         Output = output;
         _library = library;
+        _loaded = new Lazy<Assembly>(Emit, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     internal ImmutableArray<Diagnostic> Diagnostics { get; }
@@ -116,9 +117,11 @@ internal sealed class MappingGenerator
     // One fixture is loaded once, whatever number of providers or reads use it: every load runs the fixture's module
     // constructor, which registers its migrations for the rest of the process, and the migration history that the
     // shared engine database then carries (and that a schema diff recipe lists, with a size limit) grows with each load.
-    internal Assembly Load() => _loaded ??= Emit();
+    // The load is guarded by one lazy with execution and publication: test classes run in parallel unless a run caps its
+    // threads, and two loads of one fixture would run its module constructor twice (ORML-297, review round 2).
+    internal Assembly Load() => _loaded.Value;
 
-    private Assembly? _loaded;
+    private readonly Lazy<Assembly> _loaded;
 
     private Assembly Emit()
     {
