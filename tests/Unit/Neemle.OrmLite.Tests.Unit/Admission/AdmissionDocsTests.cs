@@ -153,7 +153,8 @@ public sealed class AdmissionDocsTests
             Assert.Contains(fact, providers, StringComparison.Ordinal);
         foreach (var fact in new[] { "### Exclusive access and the admission queue", "the drain counts it",
             "The latency of the acquisition therefore grows with the queue depth", "A scope that is never disposed keeps the gate raised",
-            "pass a `Timeout` to every `AcquireExclusiveAsync`" })
+            "pass a `Timeout` to every `AcquireExclusiveAsync`",
+            "A second hard-linked name of one file has its own gate and so its own admission slot (ORML-446)" })
             Assert.Contains(fact, maintenance, StringComparison.Ordinal);
     }
 
