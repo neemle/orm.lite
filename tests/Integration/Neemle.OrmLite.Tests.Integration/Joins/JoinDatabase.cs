@@ -31,7 +31,7 @@ internal sealed class JoinDatabase : IAsyncDisposable
             ? new SqliteConnectionStringBuilder { DataSource = Path.Combine(db._directory, "joins.db"), Pooling = false }
                 .ConnectionString
             : await db.CreatePostgresAsync();
-        db.Context = await OrmLite.OpenAsync(new OrmLiteOptions
+        db.Context = await IntegrationAdmission.OpenAsync(new OrmLiteOptions
             { Provider = provider, Pooling = false, ConnectionString = connectionString });
         await db.SeedAsync();
         return db;
