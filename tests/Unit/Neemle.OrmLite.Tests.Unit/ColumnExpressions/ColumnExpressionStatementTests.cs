@@ -56,7 +56,9 @@ public sealed class ColumnExpressionStatementTests
     public async Task Every_predicate_runs_in_a_delete_and_a_select(string where)
     {
         await using var open = await OpenTarget.OpenAsync(where);
-        var predicates = ColumnExpressionNodeTests.Predicates().Select(r => ((ColumnPredicate)r[1]).ToNode()).ToList();
+        var predicates = ColumnExpressionNodeTests.Predicates().Select(r => ((ColumnPredicate)r[1]).ToNode())
+            .Concat(ColumnExpressionNodeTests.Values().Select(r => ColumnPredicate.IsNotNull((ColumnValue)r[1]).ToNode()))
+            .ToList();
 
         foreach (var predicate in predicates)
         {
