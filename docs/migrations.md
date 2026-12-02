@@ -566,8 +566,13 @@ What the providers do with a term, as recorded by the Integration tier:
   `Coalesce(price, Decimal(0m))`) and every `In` over one is written there over the text of both sides under the decimal
   collation, which orders texts as the numbers they spell, exactly: a number of any length (beyond the 28 digits of a
   decimal) and one written with an exponent (SQLite writes the text of a very small or very large `REAL` that way, `1.0e-05`)
-  are ordered by value, and a text that is no number is ordered as text, and so is a text whose exponent is beyond 10000
-  (a text column; a JSON number is written out in full). The comparison is exact over the texts; a `REAL` operand is
+  are ordered by value, whatever the exponent (the comparison looks at the sign, at where the first significant digit stands
+  and at the digits, and expands no power of ten), and only a text that is no number at all is ordered as text (a text
+  column). A string member of a JSON document is read as PostgreSQL reads it into `numeric`, and that is what is ordered: leading
+  zeros are not counted, and a member PostgreSQL cannot read as a number reads as a missing value on SQLite too, namely one
+  of more than 131072 digits before the point, of more than 16383 digits after it (an exponent moves the point first, so
+  `1e-16384` is out and `1000e-3` is in), or with an exponent beyond 1073741823, and the `0x`, `0o` and `0b` spellings are held to the
+  same 131072 digits; so both providers pick the same rows, `NaN` and the infinities apart (below). The comparison is exact over the texts; a `REAL` operand is
   compared by the text SQLite gives it, which keeps 15 significant digits. The scope is the one of numbers: where the other
   operand is a number (a decimal column, an integer, a function over numbers, a JSON number read), both providers return
   the same rows, `Length(name) > 9.5` and a decimal column against an
