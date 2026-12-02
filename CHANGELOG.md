@@ -7,6 +7,25 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKey(..., ifNotExists: true)` adds a key only when
+  the table holds no constraint of that name (of any kind; the match is the name alone), `DropForeignKey(name, table,
+  ifExists)` and the new `DropConstraint(table, name, ifExists)` drop a named constraint of any kind, and an absent one is no
+  error with `ifExists` (ORML-277). The decision is the library's own catalogue read, never statement text: PostgreSQL reads
+  `pg_constraint` inside the migration's transaction when the operation is planned (the PostgreSQL migration unit now reads
+  for a guarded add as it already did for `AlterColumn`), SQLite reads the stored table text and rebuilds the table only
+  when it has something to change. `ifNotExists` is the last optional parameter of the two long `AddForeignKey` members (no
+  new overload; the five-string member is unchanged), and `DropForeignKey(name, table)` is unchanged and strict. New nodes:
+  `DropConstraint`, and the `AddForeignKey.IfNotExists` and `DropForeignKey.IfExists` init properties (default false, so
+  every existing node and call is as it was). New catalogue types `CatalogConstraint` and `CatalogConstraintKind`
+  (`PrimaryKey`, `ForeignKey`, `Unique`, `Check`) and the lookup `ISchemaCatalog.ConstraintAsync(table, name)`: null when the
+  table has no such constraint, the table is absent, or the constraint is of another kind; SQLite sees only named table-level
+  constraints, so an inline one, an unnamed one and the primary key `CreateTable` writes there read as absent. On SQLite a
+  named table-level primary key is dropped by the rebuild and a `WITHOUT ROWID` table's primary key is refused by name. The
+  guarded add has no static statement and `Render` refuses it by name. The guarded add is reversible (its derived `Down` is
+  `DropForeignKey(name, table, ifExists: true)`); the two drops are lossy. No new capability: the guarded add asks for
+  `AlterConstraint` and `CatalogGuard`, the drops for `AlterConstraint`; `ORMLITE016` reports a constant `ifNotExists: true`
+  for a provider whose manifest says `CatalogGuard=None`, and `DropConstraint` is listed as lossy for `ORMLITE017`. See
+  [Conditional constraints](docs/migrations.md#conditional-constraints-add-if-absent-drop-if-present).
 - Exclusive maintenance scope: `OrmContext.Maintenance.AcquireExclusiveAsync(ExclusiveRequest? request = null,
   CancellationToken ct = default)` returns an `ExclusiveScope : IAsyncDisposable` that holds the database for
   administrative work (ORML-141). The call waits for every leased connection of that database in this process to be
@@ -243,6 +262,15 @@ are listed here. The three packages always carry one version.
   The count of events is unchanged, one per command (two
   for the VACUUM pair). Ordinary reader statements still end when their reader opens. A provider's `ReadCheckpointAsync`
   and `ReadIntegrityCheckAsync` read only the reader they are given and run no statement of their own on the connection.
+- `AddForeignKey` now asks the provider for `AlterConstraint` in every form, as `DropForeignKey` always did, so a provider
+  that states it `None` refuses the operation by name before any statement of the run (ORML-277). Both shipped providers
+  hold it, so nothing changes for them.
+- `ISchemaCatalog` gains a default member, `ConstraintAsync(table, name, ct)` (ORML-277). A catalogue written before it
+  keeps compiling, and a guarded constraint operation against it fails with `NotSupportedException` naming its type rather
+  than answering "absent". A catalogue that wraps another one must forward the member, in the words used for
+  `ISqlProvider.BeginMigrationUnitAsync`: a wrapper that does not forward it refuses the first guarded add.
+- `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277): a type that implements the interface directly adds the method;
+  `StandardSerializer` writes it, and a visitor that derives from it needs nothing.
 - The assemblies of the library are public-signed with one key, and every `InternalsVisibleTo` grant between them names it
   (ORML-378): an assembly that is merely named like a friend (`Neemle.OrmLite.Tests`) sees no internal member. The key is
   public and is no secret, so this is no boundary against code that signs with it on purpose. **The identity of every

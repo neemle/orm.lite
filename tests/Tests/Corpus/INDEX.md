@@ -1009,7 +1009,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `LikePattern` | 4 | 0 | 4 |
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
-| `MigrationBuilder` | 39 | 21 | 18 |
+| `MigrationBuilder` | 41 | 21 | 20 |
 | `OrmContext` | 9 | 3 | 6 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `OrmLiteSettings` | 2 | 2 | 0 |
@@ -1025,7 +1025,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 9 | 5 | 4 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 277 | 209 | 68 |
+| total | 279 | 209 | 70 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 
@@ -1044,12 +1044,14 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `LikePattern.StartsWith/1` | appends the percent sign to EscapeLiteral, pinned by LikePatternTests |
 | `MigrationBuilder.Add/1` | appends an already built operation node; the nodes it receives are the ones the typed methods build, pinned by Nodes/DdlOperationTests |
 | `MigrationBuilder.AddDecimalColumn/6` | typed decimal column; the corpus predates typed columns, text pinned by Nodes/DdlOperationTests |
-| `MigrationBuilder.AddForeignKey/7` | foreign key with referential actions, over one column or a list of columns (both members share one key, the census keys by name and arity); the corpus predates it, its text is pinned by the Unit tier ForeignKeyBuilderTests and ForeignKeyRenderingTests and its behaviour on SQLite and PostgreSQL by the Integration tier ForeignKeyActionScenario |
+| `MigrationBuilder.AddForeignKey/8` | foreign key with referential actions and the ifNotExists guard, over one column or a list of columns (both members share one key, the census keys by name and arity); the corpus predates it, its text is pinned by the Unit tier ForeignKeyBuilderTests and ForeignKeyRenderingTests and its behaviour on SQLite and PostgreSQL by the Integration tier ForeignKeyActionScenario; the guard (ORML-277) by the Unit tier ConstraintGuardBuilderTests, ConstraintGuardPostgresTests and ConstraintGuardSqliteTests and the Integration tier ConstraintGuardScenario |
 | `MigrationBuilder.AlterColumn/3` | change a column's type, default and nullability (ORML-282); the corpus predates it, its text on PostgreSQL and its SQLite plan are pinned by the Unit tier AlterColumnBuilderTests and AlterColumnSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier AlterColumnScenario |
 | `MigrationBuilder.CreateIndex/4` | partial index (columns or terms, then IndexCondition values) and index with a method (IndexMethod, then terms); the corpus predates both, partial-index text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario, and the method overload's text by the Unit tier InvertedIndexTests and its behaviour by the Integration tier JsonKeyIndexScenario and PostgresJsonKeyIndexTests |
 | `MigrationBuilder.CreateSequence/4` | typed sequence creation, PostgreSQL only (ORML-287); the corpus predates it, text pinned by Unit/Migrations/RenameAndSequenceRenderingTests, refusal by RenameAndSequenceRefusalTests, engine behaviour by Integration/Migrations/SequenceTests and SequenceRefusedOnSqliteTests |
 | `MigrationBuilder.CreateUniqueIndex/4` | unique partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario |
+| `MigrationBuilder.DropConstraint/3` | drop of a named constraint of any kind with ifExists stated (ORML-277); the corpus predates it, its text pinned by the Unit tier ConstraintGuardRenderingTests and its SQLite plan by ConstraintGuardSqliteTests, its behaviour on SQLite and PostgreSQL by the Integration tier ConstraintGuardScenario |
 | `MigrationBuilder.DropForeignKey/2` | typed inverse of AddForeignKey added with the reversibility classifier, pinned by Nodes/MigrationReversibilityTests |
+| `MigrationBuilder.DropForeignKey/3` | drop of a foreign key with ifExists stated (ORML-277); the corpus predates it, its text pinned by the Unit tier ConstraintGuardRenderingTests and its behaviour on SQLite and PostgreSQL by the Integration tier ConstraintGuardScenario |
 | `MigrationBuilder.DropFunction/2` | drops a no-argument function by name; its text on PostgreSQL, the StoredFunction refusal on SQLite and the refusal of the function row history owns are pinned by the Unit tier StoredObjects tests and its behaviour by the Integration tier StoredObjects scenario (ORML-288) |
 | `MigrationBuilder.DropSequence/2` | typed sequence removal, PostgreSQL only (ORML-287); the corpus predates it, text pinned by Unit/Migrations/RenameAndSequenceRenderingTests, refusal by RenameAndSequenceRefusalTests, engine behaviour by Integration/Migrations/SequenceTests and SequenceRefusedOnSqliteTests |
 | `MigrationBuilder.DropTrigger/3` | drops a trigger by table and name; its text on PostgreSQL, its planning on SQLite and the refusal of the triggers row history owns are pinned by the Unit tier StoredObjects tests and its behaviour on both engines by the Integration tier StoredObjects scenario (ORML-288) |

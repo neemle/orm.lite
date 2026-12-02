@@ -706,6 +706,71 @@ or is `Irreversible`. The build warns (`ORMLITE017`) when a `Reversible` migrati
 development schema sync is unchanged: a type, nullability or default difference stays `ManualRequired` and the diff never
 emits `AlterColumn`; write the reviewed migration instead.
 
+### Conditional constraints: add if absent, drop if present
+
+A migration body that has to run twice (once where the constraint is missing and once where it is already there) is
+written with the typed members below, and never with a hand-written `DO` block or catalogue probe. The library reads its
+own catalogue to decide, so the body is the same on every provider and nothing in it is statement text.
+
+```csharp
+b.AddForeignKey("fk_item_team", "item", "team_id", "team", "id", ReferentialAction.Cascade, ifNotExists: true);
+b.DropForeignKey("fk_item_team", "item", ifExists: true);
+b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constraint of any kind
+```
+
+- **`AddForeignKey(..., ifNotExists: true)`** adds the key only when the table holds no constraint of that name, of any
+  kind. `ifNotExists` is the last, optional parameter of the single-column and the column-list members, so a call that
+  names it binds to those two and no other. The match is the name alone: a key with the same name and another definition
+  is left as it is, and an equal definition under another name adds a second key. A table that does not exist is the
+  provider's own error, with the guard on or off. The guarded add has no static statement: `MigrationBuilder.Render`,
+  the schema-diff fixture preview and `DdlCompiler.Compile` refuse it by name and say to run it through `MigrationRunner`,
+  where the decision is made.
+- **`DropForeignKey(name, table, ifExists)`** and **`DropConstraint(table, name, ifExists)`** (the table first, then the
+  name) drop a constraint. With `ifExists: true` a table that has no constraint of that name is left as it is; with
+  `false` the provider's error for the absent constraint surfaces unchanged and nothing changes. A table that does not
+  exist is an error with `ifExists` too. The two-argument `DropForeignKey(name, table)` is unchanged and strict.
+  `DropForeignKey` is written for a foreign key: PostgreSQL drops whatever constraint carries the name (the text is the
+  same as `DropConstraint`'s) and SQLite refuses a name that is not a foreign key; `DropConstraint` is the member for a
+  primary key, unique or check constraint.
+- **The lookup** is `ISchemaCatalog.ConstraintAsync(table, name)`, which answers a `CatalogConstraint(Name, Kind)` with
+  `CatalogConstraintKind.PrimaryKey`, `ForeignKey`, `Unique` or `Check`, or `null` when the table has no such constraint, the
+  table does not exist, or the constraint is of a kind the four do not cover (a PostgreSQL exclusion or constraint-trigger
+  constraint, and the NOT NULL constraint rows of PostgreSQL 18). It matches the name exactly on PostgreSQL, where the name was
+  quoted when it was written, and ASCII case-insensitively on SQLite, as the table rebuild does. A catalogue of your own
+  that implements `ISchemaCatalog` gets a default `ConstraintAsync` that refuses by naming its type, never an "absent" that
+  would make a guarded add run twice; a catalogue that wraps another one must forward the call.
+
+How each provider decides:
+
+| | PostgreSQL | SQLite |
+| --- | --- | --- |
+| Guarded add | the migration's unit reads `pg_constraint` for the table and name inside its own transaction, when the operation is planned, so an earlier operation of the same migration is seen; a key already there plans no statement | the stored `CREATE TABLE` text is read; a key already there plans no statement and rebuilds nothing, otherwise the add is the [table rebuild](#provider-behavior-during-schema-changes) of a plain `AddForeignKey` |
+| Drop with `ifExists` | `ALTER TABLE ... DROP CONSTRAINT IF EXISTS` | no statement when the table exists and holds no named constraint of that name, otherwise the rebuild |
+| Constraints it can see | primary key, foreign key, unique, check | only a **named table-level** one (`CONSTRAINT n PRIMARY KEY (...)`, `UNIQUE`, `CHECK`, `FOREIGN KEY`); an inline column constraint, an unnamed one and the primary key the library writes for `CreateTable` have no name there, so they read as absent: `DropConstraint(..., ifExists: true)` on them is a no-op and the strict form is an error |
+| Primary key | dropped like any constraint | a named table-level primary key is dropped by the rebuild (the rows are copied and get new rowids, as in every rebuild); a table declared `WITHOUT ROWID` is stored as its primary key, so dropping it is refused by name and nothing changes |
+
+Behaviour to plan for:
+
+- Re-running a migration body twice leaves the schema as the first run left it, on both providers; adding the same key
+  twice inside one PostgreSQL migration adds it once, because the second operation is planned after the first ran.
+- Dropping a unique or primary-key constraint takes its backing index with it on PostgreSQL, and fails while a foreign
+  key of another table depends on it (no `CASCADE` is offered); SQLite refuses the same drop when the unit checks the
+  foreign keys before it commits. In both cases the unit changes nothing.
+- A guarded add fails over a foreign session that adds or drops the same constraint between the read and the statement; the
+  run's lock and the unit's transaction narrow that window and do not close it. A rerun of a settled migration takes no lock
+  on the table.
+- The catalogue read of the PostgreSQL unit is bounded by the server's `statement_timeout`, which the unit's transaction
+  carries; it sets no client-side command timeout, as the library's other catalogue reads.
+- The guarded add is reversible: its derived `Down` is `DropForeignKey(name, table, ifExists: true)`, so a `Down` does not
+  fail where the add was skipped. Like `AddColumn(ifNotExists)`, it can drop a constraint that existed before `Up`; where a
+  constraint of another kind carried the name, PostgreSQL's `Down` drops it (the statement is kind-blind) and SQLite's
+  refuses it. The two drops have no derived inverse (the definition is not kept), so a migration that holds one writes its
+  own `Down` or is declared `Irreversible`.
+- The guarded add asks for `AlterConstraint` and `CatalogGuard`, the drops for `AlterConstraint`; a provider that holds
+  either as `None` refuses the operation by name before any statement of the run, and `ORMLITE016` reports a call whose
+  `ifNotExists` is the constant `true` for a project that names such a provider. No new capability was added.
+- `AddForeignKey` now asks for `AlterConstraint` in every form; both shipped providers hold it.
+
 ## Provider behavior during schema changes
 
 On SQLite the runner has no advisory lock to take: each version runs in one IMMEDIATE transaction behind the

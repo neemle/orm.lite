@@ -1,0 +1,54 @@
+using Microsoft.Data.Sqlite;
+using Neemle.OrmLite.Sqlite;
+
+namespace Neemle.OrmLite.Tests.Integration.Migrations;
+
+// ORML-277 on real SQLite: the guard and the drops are one rebuild of the table that holds the constraint, or none, decided
+// from the table's stored text; rows survive, and no row is left that breaks a key.
+public sealed class SqliteConstraintGuardTests
+{
+    private static async Task Run(Func<ConstraintGuardScenario, Task> body)
+    {
+        using var files = new SqliteFiles();
+        var path = files.Path("guard.db");
+        var options = new OrmLiteOptions { Provider = "sqlite", Path = path };
+        var source = SqliteProviderFactory.Instance.CreateDataSource(options, DbLaneKind.Request);
+        var provider = SqliteProviderFactory.Instance.CreateProvider(options);
+        await body(new ConstraintGuardScenario(
+            source,
+            provider,
+            () => new SqliteConnection("Data Source=" + path + ";Pooling=False"),
+            "PRAGMA foreign_keys = ON",
+            e => e is SqliteException { SqliteErrorCode: 19, SqliteExtendedErrorCode: 787 }));
+    }
+
+    [Fact(DisplayName = "SQLite: the lookup answers primary key, foreign key, unique and check by name, ASCII case-insensitively, and null for what is not a constraint of the table")]
+    public Task Lookup() => Run(s => s.LookupAsync());
+
+    [Fact(DisplayName = "SQLite: the primary key the library writes has no name, so the lookup does not find it and a drop of it by name with ifExists changes nothing")]
+    public Task Library_primary_key() => Run(s => s.LibraryPrimaryKeyAsync());
+
+    [Fact(DisplayName = "SQLite: a guarded add of a name that exists is a no-op whatever its kind, and an absent name adds a key the engine enforces")]
+    public Task Guarded_add() => Run(s => s.GuardedAddAsync());
+
+    [Fact(DisplayName = "SQLite: a guarded add and the two drops on a table that does not exist fail with the rebuild's error")]
+    public Task Absent_table() => Run(s => s.GuardedAddOnAbsentTableAsync());
+
+    [Fact(DisplayName = "SQLite: DropConstraint and DropForeignKey with ifExists drop what is there and leave what is not, and without it absence is an error that changes nothing")]
+    public Task Drops() => Run(s => s.DropsAsync());
+
+    [Fact(DisplayName = "SQLite: a key another table's foreign key depends on is not dropped and the unit changes nothing")]
+    public Task Referenced_key() => Run(s => s.DropOfAReferencedKeyAsync());
+
+    [Fact(DisplayName = "SQLite: the same body run in two versions, and twice in one version, leaves the schema the first run left")]
+    public Task Rerun() => Run(s => s.RerunAsync());
+
+    [Fact(DisplayName = "SQLite: the derived Down of a guarded add drops the key and does not fail when it is already gone")]
+    public Task Derived_down() => Run(s => s.DerivedDownAsync());
+
+    [Fact(DisplayName = "SQLite: a unit that fails after a guarded add leaves the key absent, and the second of two equal adds in one unit sees the first")]
+    public Task Unit_atomicity() => Run(s => s.UnitAtomicityAsync());
+
+    [Fact(DisplayName = "SQLite: the rebuild keeps rows and leaves the foreign key check clean, a named primary key drops, and a WITHOUT ROWID primary key is refused by name")]
+    public Task Rebuild() => Run(s => s.RebuildAsync());
+}
