@@ -57,7 +57,7 @@ public sealed class AdmissionPostgresTests
     [PostgresFact(DisplayName = "AC-142-04 on PostgreSQL: with one place on the Request lane a unit of work holds it until it ends and a real stream returns it however it ends")]
     public async Task A_unit_of_work_and_a_stream_return_the_slot()
     {
-        await using var db = await ExclusiveDatabase.OpenAsync("postgres", o => o.Admission.Request.MaxActive = 1);
+        await using var db = await ExclusiveDatabase.OpenAsync("postgres", o => o.Admission.Request.MaxActive = 1, defaultAdmission: true);
         using var request = DbLane.Enter(DbLaneKind.Request);
 
         var unit = await UnitOfWork.BeginAsync(db.Context).Within();
