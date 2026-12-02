@@ -52,6 +52,20 @@ are listed here. The three packages always carry one version.
   counted, the same limits for the `0x`, `0o` and `0b` spellings) and as a missing value where it does not, so both
   providers pick the same rows. `ORMLITE016` reports
   `ColumnValue.Decimal` and `ColumnValue.JsonKeyValue` for a provider whose manifest says `None`; no capability was added.
+- Connection admission queue, on by default (ORML-142): before the library opens a connection it waits in a first-in
+  first-out queue until the pool has one to spare. The queue never rejects a caller and has no length limit, timeout or
+  priority; the caller's cancellation is the only way out, a unit of work or a stream keeps its place until it ends, and
+  the Ops lane and an exclusive scope's connection are never queued. Settings `OrmLite:Admission:Request:MaxActive` and
+  `OrmLite:Admission:Background:MaxActive` (`OrmLite__Admission__Request__MaxActive` in the environment, a JSON file and
+  `OrmLiteOptions.Admission.Request.MaxActive` in code) set a limit per lane; a value below 1 is refused at
+  `OrmLite.OpenAsync` by its key. Defaults: SQLite one connection per database, shared by the Request and Background
+  lanes and every context of that database; PostgreSQL the pool's `Maximum Pool Size` (100 when the connection string names
+  none, no limit when `Pooling` is off); another provider no limit unless its factory states one through the new default
+  members `IProviderFactory.DefaultMaxActive(DbDataSource)` and `IProviderFactory.AdmissionPerDatabase`. The one visible
+  change: a caller that finds the PostgreSQL pool full now waits in order instead of getting the driver's pool-exhausted
+  error after the connection `Timeout`, so overload shows as latency and the host must pass request-scoped tokens; and on
+  SQLite a flow that holds a connection and asks for a second one on the same context waits until its token is cancelled.
+  The flow that holds the SQLite writer gate is admitted without waiting, so its lease parallelism can exceed the limit.
 - Exclusive maintenance scope: `OrmContext.Maintenance.AcquireExclusiveAsync(ExclusiveRequest? request = null,
   CancellationToken ct = default)` returns an `ExclusiveScope : IAsyncDisposable` that holds the database for
   administrative work (ORML-141). The call waits for every leased connection of that database in this process to be
