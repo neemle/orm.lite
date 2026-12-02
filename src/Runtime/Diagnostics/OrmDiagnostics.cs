@@ -222,15 +222,27 @@ internal static class DbCommandDiagnostics
     // library does for the command: executing it, the provider's read of the answer, and disposing the reader. Its
     // Elapsed, its Error (the exception the caller gets, never wrapped) and its activity cover all three, and the event
     // is reported once, after the reader is disposed. The leased and the unleased path share the one Answer, so they
-    // cannot drift. The block ends before the return, as in OrmMaintenance.CommandAsync.
+    // cannot drift. When the read throws, its exception is the one recorded and thrown even if the reader's disposal
+    // also fails; when the read succeeds and the disposal fails, the disposal's exception is.
     internal static Task<T> RunMaintenanceAsync<T>(this DbCommand command, MaintenanceOperation operation,
         Func<DbDataReader, ValueTask<T>> read, CancellationToken ct)
     {
         async Task<T> Answer(DbCommand c, CancellationToken t)
         {
+            var reader = await c.ExecuteReaderAsync(t);
             T answer;
-            await using (var reader = await c.ExecuteReaderAsync(t))
+            try
+            {
                 answer = await read(reader);
+            }
+            catch
+            {
+                // The read's own exception is the failure: a reader that also fails to dispose never replaces it.
+                try { await reader.DisposeAsync(); } catch { }
+                throw;
+            }
+            // A read that succeeded and a disposal that fails: that exception is the failure.
+            await reader.DisposeAsync();
             return answer;
         }
 

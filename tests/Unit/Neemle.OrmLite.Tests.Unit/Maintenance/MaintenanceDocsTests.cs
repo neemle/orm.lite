@@ -59,6 +59,8 @@ public sealed class MaintenanceDocsTests
             diagnostics, StringComparison.Ordinal);
         Assert.Contains("An ordinary reader statement ends when its reader opens", diagnostics, StringComparison.Ordinal);
         Assert.Contains("even when `StatementLevel` is `None`", diagnostics, StringComparison.Ordinal);
+        Assert.Contains("With every level `None` nothing is reported", diagnostics, StringComparison.Ordinal);
+        Assert.Contains("the read's exception is the one the caller receives", diagnostics, StringComparison.Ordinal);
         Assert.Contains("covering the read of the answer", Flat("docs", "maintenance.md"), StringComparison.Ordinal);
 
         var changelog = Flat("CHANGELOG.md");
@@ -68,6 +70,8 @@ public sealed class MaintenanceDocsTests
         Assert.Contains("`Elapsed` of a maintenance event now includes the provider's read of the answer", entry,
             StringComparison.Ordinal);
         Assert.Contains("A failing read is now the event's `Error`", entry, StringComparison.Ordinal);
+        Assert.Contains("with every level `None` nothing is reported", entry, StringComparison.Ordinal);
+        Assert.Contains("the caller now gets the read's exception", entry, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "nothing D15 deleted is documented: no modes, budget, lock_timeout or holder refusal")]

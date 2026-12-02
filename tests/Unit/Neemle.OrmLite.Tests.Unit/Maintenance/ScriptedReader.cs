@@ -4,20 +4,25 @@ using System.Data.Common;
 
 namespace Neemle.OrmLite.Tests.Unit.Maintenance;
 
-// An empty answer whose move to the next result set throws the given exception (ORML-299): the transition the SQLite
-// integrity read makes from the integrity_check set to the foreign_key_check set. Everything else is the in-memory
-// reader's, as in FakeJoinReader (DataTableReader is sealed).
-internal sealed class NextResultFailsReader(Exception failure, Journal journal) : DbDataReader
+// An empty answer that can fail on purpose: the move to the next result set (ORML-299: the transition the SQLite
+// integrity read makes from the integrity_check set to the foreign_key_check set) and its disposal, after it has been
+// closed. Everything else is the in-memory reader's, as in FakeJoinReader (DataTableReader is sealed).
+internal sealed class ScriptedReader(Journal journal) : DbDataReader
 {
     private readonly DataTableReader _inner = new(new DataTable());
+
+    internal Exception? NextResultFailure { get; init; }
+
+    internal Exception? DisposeFailure { get; init; }
 
     public override Task<bool> NextResultAsync(CancellationToken cancellationToken)
     {
         journal.Add("next-result");
-        throw failure;
+        if (NextResultFailure is not null) throw NextResultFailure;
+        return Task.FromResult(false);
     }
 
-    public override bool NextResult() => throw failure;
+    public override bool NextResult() => throw new NotSupportedException();
     public override bool Read() => _inner.Read();
     public override int Depth => _inner.Depth;
     public override int FieldCount => _inner.FieldCount;
@@ -53,5 +58,10 @@ internal sealed class NextResultFailsReader(Exception failure, Journal journal) 
     {
         if (disposing) _inner.Dispose();
         base.Dispose(disposing);
+        if (disposing && DisposeFailure is not null)
+        {
+            journal.Add("dispose-reader-fails");
+            throw DisposeFailure;
+        }
     }
 }

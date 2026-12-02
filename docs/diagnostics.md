@@ -29,8 +29,12 @@ A maintenance statement is one event for the whole command: its `Elapsed`, its `
 the command, the provider's reading of the answer and disposing the reader, and the event is reported once, after the
 reader is disposed. An exception the provider's read throws (for example `MaintenanceUnexpectedResponseException`) is
 therefore the event's `Error`, the same instance the caller receives, and a statement with an `Error` is reported at
-`Error` level even when `StatementLevel` is `None`, as a failure of the command itself already is. An ordinary reader
-statement ends when its reader opens: the caller reads the rows afterwards, so its `Elapsed` leaves them out.
+`Error` level even when `StatementLevel` is `None`, as a failure of the command itself already is. That holds while
+diagnostics report anything at all: a slow threshold with a `SlowLevel`, or a `TransactionLevel`, is set. With every level
+`None` nothing is reported, whatever the sink. If the read throws and the reader then also fails to dispose, the
+read's exception is the one the caller receives and the event records; if the read succeeds and the disposal throws,
+that exception is. An ordinary reader statement ends when its reader opens: the caller reads the rows afterwards, so its
+`Elapsed` leaves them out.
 
 ## Parameter values and redaction
 

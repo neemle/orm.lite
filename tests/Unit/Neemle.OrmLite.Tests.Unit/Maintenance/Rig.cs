@@ -7,7 +7,8 @@ namespace Neemle.OrmLite.Tests.Unit.Maintenance;
 // A context over the three lanes of fake sources, behind the library's gated data source with a recording sink.
 internal sealed class Rig
 {
-    private Rig(Journal journal, ISqlProvider provider, OrmLogLevel statementLevel = OrmLogLevel.Information)
+    private Rig(Journal journal, ISqlProvider provider, OrmLogLevel statementLevel = OrmLogLevel.Information,
+        bool transactionReports = true)
     {
         Journal = journal;
         Provider = provider;
@@ -20,8 +21,9 @@ internal sealed class Rig
         options.Diagnostics.Sink = Sink;
         options.Diagnostics.StatementLevel = statementLevel;
         // With every level None the library reports nothing at all, so a rig that asks for no statement reports keeps
-        // the transaction reports on to keep the sink attached.
-        if (statementLevel == OrmLogLevel.None) options.Diagnostics.TransactionLevel = OrmLogLevel.Information;
+        // the transaction reports on to keep the sink attached, unless it asks for the silent case.
+        if (statementLevel == OrmLogLevel.None && transactionReports)
+            options.Diagnostics.TransactionLevel = OrmLogLevel.Information;
         // The factory initializes nothing, so the public open completes synchronously.
         Context = OrmLite.OpenAsync(options).GetAwaiter().GetResult();
     }
@@ -48,10 +50,11 @@ internal sealed class Rig
         StringComparison.Ordinal));
 
     internal static Rig Of(Func<Journal, ScriptedProvider>? provider = null,
-        OrmLogLevel statementLevel = OrmLogLevel.Information)
+        OrmLogLevel statementLevel = OrmLogLevel.Information, bool transactionReports = true)
     {
         var journal = new Journal();
-        return new Rig(journal, provider?.Invoke(journal) ?? new ScriptedProvider(journal), statementLevel);
+        return new Rig(journal, provider?.Invoke(journal) ?? new ScriptedProvider(journal), statementLevel,
+            transactionReports);
     }
 
     internal static Rig Portless() => new(new Journal(), new PortlessProvider());

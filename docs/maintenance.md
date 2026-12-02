@@ -44,8 +44,8 @@ Each call ends in one of three ways:
 
 `result.ThrowIfNotComplete()` turns a result that is not `Completed` into `MaintenanceIncompleteException`. The
 operation's own command is reported to [diagnostics](diagnostics.md) as one `StatementKind.Maintenance` event naming
-its operation and covering the read of the answer. The SQLite table-scope `ANALYZE` check (see [ANALYZE](#analyze)) is not reported, and a call that fails
-it reports no event.
+its operation and covering the read of the answer. The SQLite table-scope `ANALYZE` check (see [ANALYZE](#analyze)) is
+not reported, and a call that fails it reports no event.
 
 ## Checkpoint
 

@@ -104,7 +104,7 @@ public sealed class MaintenancePassThroughOperationsTests
     [InlineData("CheckIntegrityAsync", MaintenanceOperation.IntegrityCheck)]
     public async Task Read_failure(string operation, MaintenanceOperation tag)
     {
-        var failure = new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint, "scripted");
+        var failure = new MaintenanceUnexpectedResponseException(tag, "scripted");
         var rig = Rig.Of(j => new ScriptedProvider(j) { ReadFailure = failure });
 
         var thrown = await Assert.ThrowsAsync<MaintenanceUnexpectedResponseException>(() => Fixtures.Call(operation)(rig.Maintenance, default));
@@ -129,7 +129,7 @@ public sealed class MaintenancePassThroughOperationsTests
     {
         var failure = new InvalidOperationException("next result");
         var rig = Rig.Of(j => new ScriptedProvider(j) { AdvancesResultSet = true });
-        rig.Ops.Answer = () => new NextResultFailsReader(failure, rig.Journal);
+        rig.Ops.Answer = () => new ScriptedReader(rig.Journal) { NextResultFailure = failure };
 
         var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => rig.Maintenance.CheckIntegrityAsync());
 
@@ -142,6 +142,44 @@ public sealed class MaintenancePassThroughOperationsTests
         Assert.Equal(StatementKind.Maintenance, statement.Kind);
         Assert.Equal(MaintenanceOperation.IntegrityCheck, statement.Operation);
         Assert.Equal(OrmLogLevel.Error, statement.Level);
+    }
+
+    [Fact(DisplayName = "a read that throws and a reader that then fails to dispose: the read's exception is the one the" +
+        " caller gets and the event records")]
+    public async Task Read_failure_wins_over_a_disposal_failure()
+    {
+        var failure = new MaintenanceUnexpectedResponseException(MaintenanceOperation.IntegrityCheck, "scripted");
+        var rig = Rig.Of(j => new ScriptedProvider(j) { ReadFailure = failure });
+        rig.Ops.Answer = () => new ScriptedReader(rig.Journal) { DisposeFailure = new InvalidOperationException("dispose") };
+
+        var thrown = await Assert.ThrowsAsync<MaintenanceUnexpectedResponseException>(() =>
+            rig.Maintenance.CheckIntegrityAsync());
+
+        Assert.Same(failure, thrown);
+        Assert.Equal(1, rig.Journal.Count("dispose-reader-fails"));
+        Assert.True(rig.Ops.Commands[0].IsDisposed);
+        Assert.True(rig.Ops.Connections[0].IsDisposed);
+        var statement = Assert.Single(rig.Sink.Statements);
+        Assert.Same(failure, statement.Error);
+        Assert.Equal(OrmLogLevel.Error, statement.Level);
+    }
+
+    [Fact(DisplayName = "a read that succeeds and a reader that fails to dispose: the disposal's exception is the one the" +
+        " caller gets and the event records")]
+    public async Task Disposal_failure_after_a_good_read_surfaces()
+    {
+        var failure = new InvalidOperationException("dispose");
+        var rig = Rig.Of();
+        rig.Ops.Answer = () => new ScriptedReader(rig.Journal) { DisposeFailure = failure };
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => rig.Maintenance.CheckIntegrityAsync());
+
+        Assert.Same(failure, thrown);
+        Assert.Equal(1, rig.Journal.Count("read"));
+        Assert.True(rig.Ops.Commands[0].IsDisposed);
+        var statement = Assert.Single(rig.Sink.Statements);
+        Assert.Same(failure, statement.Error);
+        Assert.Equal(MaintenanceOperation.IntegrityCheck, statement.Operation);
     }
 
     [Fact(DisplayName = "the provider's answer is the result: Busy from the checkpoint, the integrity result as read")]

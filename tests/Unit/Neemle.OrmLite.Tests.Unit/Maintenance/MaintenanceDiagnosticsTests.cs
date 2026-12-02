@@ -140,6 +140,20 @@ public sealed class MaintenanceDiagnosticsTests
         Assert.Same(failure, statement.Error);
     }
 
+    [Fact(DisplayName = "with every diagnostics level None nothing is reported, not even a failing read")]
+    public async Task Read_failure_is_not_reported_when_no_level_is_set()
+    {
+        var failure = new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint, "scripted");
+        var rig = Rig.Of(j => new ScriptedProvider(j) { ReadFailure = failure }, OrmLogLevel.None,
+            transactionReports: false);
+
+        var thrown = await Assert.ThrowsAsync<MaintenanceUnexpectedResponseException>(() =>
+            rig.Maintenance.CheckpointAsync());
+
+        Assert.Same(failure, thrown);
+        Assert.Empty(rig.Sink.Statements);
+    }
+
     [Fact(DisplayName = "a source outside the library's gated data source runs the command with no event")]
     public async Task Ungated_source()
     {
