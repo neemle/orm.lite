@@ -564,9 +564,10 @@ What the providers do with a term, as recorded by the Integration tier:
 - A decimal literal is an unquoted number on PostgreSQL and its exact quoted text on SQLite. SQLite orders any number before
   any text, so a comparison that carries a decimal literal (or a function with one among its arguments, such as
   `Coalesce(price, Decimal(0m))`) and every `In` over one is written there over the text of both sides under the decimal
-  collation, which orders texts as the numbers they spell, exactly: no double is involved, a number of any length
-  (beyond the 28 digits of a decimal) and one written with an exponent are ordered by value, and a text that is no number is
-  ordered as text. The scope is the one of numbers: where the other operand is a number (a decimal column, an integer, a
+  collation, which orders texts as the numbers they spell, exactly: a number of any length (beyond the 28 digits of a
+  decimal) and one written with an exponent (SQLite writes the text of a very small or very large `REAL` that way, `1.0e-05`)
+  are ordered by value, and a text that is no number is ordered as text. The comparison is exact over the texts; a `REAL`
+  operand is compared by the text SQLite gives it, which keeps 15 significant digits. The scope is the one of numbers: where the other operand is a number (a decimal column, an integer, a
   function over numbers, a JSON number read), both providers return the same rows, `Length(name) > 9.5` and a decimal
   column against an integer included. A JSON member read in `Number` order that meets a decimal literal is the text of the
   member itself (a member that is no number is a missing value, as on PostgreSQL), so `9007199254740993` equals the
