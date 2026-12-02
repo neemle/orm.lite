@@ -277,6 +277,14 @@ public sealed class QaCollationOracleProbe(ITestOutputHelper output)
         output.WriteLine($"QAPROBE cost 2000 compares big vs short (an IN list of 2000 against one 131072-digit member): {inList.Elapsed.TotalMilliseconds:F0} ms, hits {hits}");
     }
 
+    [Fact(DisplayName = "QA oracle: underscores in a radix spelling do not count against the digit cap")]
+    public void Underscores_do_not_count()
+    {
+        Assert.NotNull(SqliteJsonInput.NumericText("0b" + string.Concat(Enumerable.Repeat("1_", 217707)) + "1"));
+        Assert.NotNull(SqliteJsonInput.NumericText("0x" + string.Concat(Enumerable.Repeat("f_", 60000)) + "f"));
+        Assert.Null(SqliteJsonInput.NumericText("0b" + new string('1', 435412)));
+    }
+
     private static string Show(string s) => s.Length > 40 ? s[..16] + "...(" + s.Length + ")" : s;
 }
 

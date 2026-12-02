@@ -55,11 +55,14 @@ public sealed class QaNumericParityProbe(ITestOutputHelper output)
             list.Add("0." + Z(n) + "e" + n);
             list.Add("0." + Z(n) + "e" + (n + 1));
         }
-        // radix, boundary at 10^131072
+        return list;
+    }
+
+    private static List<string> Radix()
+    {
         var below = (BigInteger.Pow(10, 131072) - 1).ToString("x", CultureInfo.InvariantCulture).TrimStart('0');
         var at = BigInteger.Pow(10, 131072).ToString("x", CultureInfo.InvariantCulture).TrimStart('0');
-        list.AddRange(["0x" + below, "-0x" + below, "0x" + at, "0x" + Z(300000) + "1f", "0x" + new string('f', 110000), "0o" + new string('7', 100000), "0o" + new string('7', 150000), "0b" + new string('1', 435411), "0b" + new string('1', 435412), "0b" + new string('1', 435413), "0b1" + Z(435411), "0b1" + Z(435412)]);
-        return list;
+        return ["0x" + below, "-0x" + below, "0x" + at, "0x" + Z(300000) + "1f", "0x" + new string('f', 110000), "0o" + new string('7', 100000), "0o" + new string('7', 150000), "0b" + new string('1', 435411), "0b" + new string('1', 435412), "0b" + new string('1', 435413), "0b1" + Z(435411), "0b1" + Z(435412), "0b" + string.Concat(Enumerable.Repeat("1_", 217707)) + "1", "0b" + string.Concat(Enumerable.Repeat("1_", 217706)) + "1", "0x" + string.Concat(Enumerable.Repeat("f_", 60000)) + "f"];
     }
 
     private static List<string> Extremes() =>
@@ -103,6 +106,11 @@ public sealed class QaNumericParityProbe(ITestOutputHelper output)
     private sealed class BoundTable : Migration
     {
         public override void Up(MigrationBuilder b) => Fill(b, "qa_bound", Holder.Boundary.Select((m, i) => ((long)(i + 1), One("n", m))).ToList());
+    }
+
+    private sealed class RadixTable : Migration
+    {
+        public override void Up(MigrationBuilder b) => Fill(b, "qa_radix", Holder.Radix.Select((m, i) => ((long)(i + 1), One("n", m))).ToList());
     }
 
     private sealed class PairTable : Migration
@@ -170,6 +178,7 @@ public sealed class QaNumericParityProbe(ITestOutputHelper output)
         PostgresProviderFactory.Register();
         Holder.Boundary = Boundary();
         Holder.Extremes = Extremes();
+        Holder.Radix = Radix();
         using var files = new SqliteFiles();
         await using var lite = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = files.Path("qa.db") });
         var server = PostgresServer.Require();
@@ -237,6 +246,17 @@ public sealed class QaNumericParityProbe(ITestOutputHelper output)
         await Same("qa_bound", "n in (0,5,-5)", ColumnPredicate.In(n, ColumnValue.Decimal(0m), ColumnValue.Decimal(5m), ColumnValue.Decimal(-5m)), label);
     }, MigrationContribution.For<BoundTable>("0001_qa_bound", Reversibility.Reversible, overridesDown: false));
 
+    [SkippableFact(DisplayName = "QA ORML-280 R3 radix spellings at the digit limit, SQLite vs PostgreSQL")]
+    public Task Radix_members() => RunAsync("radix", [], async (lite, pg, Same) =>
+    {
+        var radix = Holder.Radix;
+        var n = Key("n");
+        Func<long, string> label = id => Show(radix[(int)id - 1]) + " #" + id;
+        await Same("qa_radix", "IsNull(n)", ColumnPredicate.IsNull(n), label);
+        await Same("qa_radix", "n>5", ColumnPredicate.Greater(n, ColumnValue.Decimal(5m)), label);
+        await Same("qa_radix", "n<5", ColumnPredicate.Less(n, ColumnValue.Decimal(5m)), label);
+    }, MigrationContribution.For<RadixTable>("0001_qa_radix", Reversibility.Reversible, overridesDown: false));
+
     [SkippableFact(DisplayName = "QA ORML-280 R3 every ordered pair of extreme members, SQLite vs PostgreSQL")]
     public Task Pairs_of_extremes() => RunAsync("pairs", [], async (lite, pg, Same) =>
     {
@@ -272,5 +292,6 @@ public sealed class QaNumericParityProbe(ITestOutputHelper output)
     {
         internal static List<string> Boundary = [];
         internal static List<string> Extremes = [];
+        internal static List<string> Radix = [];
     }
 }
