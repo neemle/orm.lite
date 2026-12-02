@@ -60,6 +60,8 @@ public sealed class SqliteDecimalOrderTests
     [InlineData("-", "0", -1)]
     [InlineData("1e", "1", 1)]
     [InlineData("1.2.3", "1.2", 1)]
+    [InlineData("1.2.9", "1.25", -1)]
+    [InlineData("123456789012345678901234567890.5.9", "123456789012345678901234567890.55", -1)]
     [InlineData("1e99999", "1", 1)]
     [InlineData("1e99999999999999999999", "1", 1)]
     [InlineData("1 ", "1", 1)]
