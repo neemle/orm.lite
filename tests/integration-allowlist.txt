@@ -95,3 +95,5 @@ Neemle.OrmLite.Tests.Integration.Migrations.SqliteForeignKeyForwardedPlannerAtta
 Neemle.OrmLite.Tests.Integration.Migrations.RoundOneSqliteWhitespaceDriftTests.Reconcile_replaces_a_unique_key_index_that_differs_only_in_spaces	HELD for ORML-409
 Neemle.OrmLite.Tests.Integration.Migrations.RoundOnePostgresReconcileChurnTests.Reconcile_keeps_an_unchanged_index_whose_key_holds_a_table_pattern	HELD for ORML-409
 Neemle.OrmLite.Tests.Integration.Migrations.RoundTwoSqliteDriftTests.Reconcile_replaces_a_key_that_differs_by_a_removed_keyword	HELD for ORML-409
+# ORML-280 FULL pass on head 3b99bf3b, round 2: HELD per section 803.8 until ORML-527 lands; remove the line with the test's Skip, the test must then pass.
+Neemle.OrmLite.Tests.Integration.ColumnExpressions.AttackR4EngineShapesTests.The_exact_sum_is_the_same_on_both_engines	HELD for ORML-527
