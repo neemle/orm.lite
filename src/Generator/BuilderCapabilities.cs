@@ -23,10 +23,12 @@ internal static class BuilderCapabilities
 
     private const string OrderParameter = "order";
 
+    private const string IfNotExistsParameter = "ifNotExists";
+
     private static readonly Dictionary<string, string[]> Members = new(StringComparer.Ordinal)
     {
-        [Lite + "MigrationBuilder.AddForeignKey"] = ["AlterConstraint"],
         [Lite + "MigrationBuilder.DropForeignKey"] = ["AlterConstraint"],
+        [Lite + "MigrationBuilder.DropConstraint"] = ["AlterConstraint"],
         [Lite + "MigrationBuilder.CreateView"] = ["ObjectMarker"],
         [Lite + "MigrationBuilder.ReplaceView"] = ["ObjectMarker"],
         [Lite + "MigrationBuilder.DropView"] = ["ObjectMarker"],
@@ -64,6 +66,7 @@ internal static class BuilderCapabilities
         var key = method.ContainingType.ToDisplayString() + "." + method.Name;
         if (Members.TryGetValue(key, out var needs)) return needs;
         if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(invocation);
+        if (key == Lite + "MigrationBuilder.AddForeignKey") return ForeignKeyNeeds(invocation);
         if (key == Lite + "IndexTerm.JsonKeyOf") return IsRuntime(method) ? JsonKeyNeeds(invocation) : [];
         if (key == Lite + "IndexMethod.Inverted") return IsRuntime(method) ? ["InvertedIndex"] : [];
         return IsFilteredIndex(key, method) ? ["PartialIndex"] : [];
@@ -96,6 +99,17 @@ internal static class BuilderCapabilities
             && order.Value.Type?.GetMembers().OfType<IFieldSymbol>()
                 .Any(f => f.HasConstantValue && Equals(f.ConstantValue, written) && f.Name is "Number" or "Boolean") == true;
         return typed ? ["IndexExpression", "JsonDocument", "TypedJsonKeyIndex"] : ["IndexExpression", "JsonDocument"];
+    }
+
+    // A foreign key needs AlterConstraint; one added with a constant true ifNotExists is decided from the catalogue and also
+    // needs CatalogGuard (as AddColumn reads a constant type, an argument that is not a constant adds nothing here, and the
+    // runtime refuses it).
+    private static IEnumerable<string> ForeignKeyNeeds(IInvocationOperation invocation)
+    {
+        var guard = invocation.Arguments.FirstOrDefault(a => a.Parameter?.Name == IfNotExistsParameter);
+        return guard is not null && guard.Value.ConstantValue is { HasValue: true, Value: true }
+            ? ["AlterConstraint", "CatalogGuard"]
+            : ["AlterConstraint"];
     }
 
     private static IEnumerable<string> ColumnTypeNeeds(IInvocationOperation invocation)

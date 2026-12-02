@@ -223,7 +223,12 @@ public sealed record AddForeignKey(
     ReferentialAction? OnDelete = null,
     ReferentialAction? OnUpdate = null) : Node
 {
-    public override IReadOnlyList<Capability> Requires() => [Capability.AlterConstraint];
+    // ORML-277: when set, the key is added only if the table holds no constraint of that name, which the migration
+    // planner reads from the catalogue; the node has no static statement.
+    public bool IfNotExists { get; init; }
+
+    public override IReadOnlyList<Capability> Requires() =>
+        IfNotExists ? [Capability.AlterConstraint, Capability.CatalogGuard] : [Capability.AlterConstraint];
 
     public override IReadOnlyList<Node> Children() => [.. Columns, .. ReferencedColumns];
 
@@ -231,6 +236,17 @@ public sealed record AddForeignKey(
 }
 
 public sealed record DropForeignKey(string Constraint, string Table) : Leaf
+{
+    // ORML-277: when set, a constraint that is absent is no error. The bare form stays strict.
+    public bool IfExists { get; init; }
+
+    public override IReadOnlyList<Capability> Requires() => [Capability.AlterConstraint];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
+// ORML-277: drops a named constraint of any kind (primary key, foreign key, unique, check) from a table.
+public sealed record DropConstraint(string Table, string Constraint, bool IfExists = false) : Leaf
 {
     public override IReadOnlyList<Capability> Requires() => [Capability.AlterConstraint];
 

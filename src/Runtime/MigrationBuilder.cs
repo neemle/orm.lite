@@ -248,12 +248,16 @@ namespace Neemle.OrmLite;
         /// written, so the database's default (NO ACTION) applies. SET NULL is meant for a nullable column; the database
         /// does not check that when the key is added, and deleting a parent row fails later over a NOT NULL column. Either
         /// action may be given alone; a value that is not a <see cref="ReferentialAction"/> is refused by name before any
-        /// operation is added. The derived inverse is <see cref="DropForeignKey"/>.
+        /// operation is added. With <paramref name="ifNotExists"/> the key is added only when the table holds no constraint of
+        /// that name, of any kind: the migration planner reads the catalogue and the match is the name alone, so an equal
+        /// definition under another name adds a second key and the same name with another definition adds nothing. The
+        /// guarded form has no static statement. The derived inverse is <see cref="DropForeignKey(string, string)"/>, written with its
+        /// <c>ifExists</c> when the add is guarded.
         /// </summary>
         public MigrationBuilder AddForeignKey(
             string name, string table, string column, string refTable, string refColumn,
-            ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null) =>
-            AddKey(name, table, new[] { column }, refTable, new[] { refColumn }, onDelete, onUpdate);
+            ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null, bool ifNotExists = false) =>
+            AddKey(name, table, new[] { column }, refTable, new[] { refColumn }, onDelete, onUpdate, ifNotExists);
 
         /// <summary>
         /// Adds a foreign key over one or more columns: <paramref name="columns"/> of the table reference
@@ -263,11 +267,12 @@ namespace Neemle.OrmLite;
         /// list or lists of different lengths as <see cref="ArgumentException"/> naming the key, a null element of either list as
         /// <see cref="ArgumentNullException"/> naming the key and the position, and an action that is
         /// not a <see cref="ReferentialAction"/> as <see cref="ArgumentOutOfRangeException"/>, all before any operation
-        /// is added. The derived inverse is <see cref="DropForeignKey"/>.
+        /// is added. <paramref name="ifNotExists"/> is the guard of the single-column member. The derived inverse is
+        /// <see cref="DropForeignKey(string, string)"/>.
         /// </summary>
         public MigrationBuilder AddForeignKey(
             string name, string table, IReadOnlyList<string> columns, string refTable, IReadOnlyList<string> refColumns,
-            ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null)
+            ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null, bool ifNotExists = false)
         {
             ArgumentNullException.ThrowIfNull(columns);
             ArgumentNullException.ThrowIfNull(refColumns);
@@ -282,17 +287,20 @@ namespace Neemle.OrmLite;
                     nameof(refColumns));
             RequireNames(name, columns, nameof(columns));
             RequireNames(name, refColumns, nameof(refColumns));
-            return AddKey(name, table, columns, refTable, refColumns, onDelete, onUpdate);
+            return AddKey(name, table, columns, refTable, refColumns, onDelete, onUpdate, ifNotExists);
         }
 
         private MigrationBuilder AddKey(
             string name, string table, IReadOnlyList<string> columns, string refTable, IReadOnlyList<string> refColumns,
-            ReferentialAction? onDelete, ReferentialAction? onUpdate)
+            ReferentialAction? onDelete, ReferentialAction? onUpdate, bool ifNotExists)
         {
             CheckAction(name, onDelete, nameof(onDelete));
             CheckAction(name, onUpdate, nameof(onUpdate));
             return Add(new AddForeignKey(
-                name, table, DdlLiterals.Columns(columns), refTable, DdlLiterals.Columns(refColumns), onDelete, onUpdate));
+                name, table, DdlLiterals.Columns(columns), refTable, DdlLiterals.Columns(refColumns), onDelete, onUpdate)
+            {
+                IfNotExists = ifNotExists,
+            });
         }
 
         private static void RequireNames(string name, IReadOnlyList<string> names, string parameter)
@@ -309,7 +317,28 @@ namespace Neemle.OrmLite;
                     parameter, value, $"AddForeignKey '{name}': {(int)value} is not a defined ReferentialAction.");
         }
 
+        /// <summary>
+        /// Drops a constraint of a table as a foreign key: the statement fails when the table has no constraint of that name
+        /// (PostgreSQL drops any kind that carries the name, SQLite refuses a name that is not a foreign key).
+        /// </summary>
         public MigrationBuilder DropForeignKey(string name, string table) => Add(new DropForeignKey(name, table));
+
+        /// <summary>
+        /// As <see cref="DropForeignKey(string, string)"/>, with the absent case stated: with <paramref name="ifExists"/>
+        /// a table that has no constraint of that name is left as it is, without it the provider's error surfaces unchanged.
+        /// A table that does not exist is an error either way. A drop has no derived inverse.
+        /// </summary>
+        public MigrationBuilder DropForeignKey(string name, string table, bool ifExists) =>
+            Add(new DropForeignKey(name, table) { IfExists = ifExists });
+
+        /// <summary>
+        /// Drops the constraint named <paramref name="name"/> of <paramref name="table"/>, whatever its kind (primary key,
+        /// foreign key, unique or check), as <see cref="DropForeignKey(string, string, bool)"/> does for a foreign key. The
+        /// table comes first. SQLite sees only named table-level constraints, so a primary key the library wrote itself,
+        /// an inline constraint and an unnamed one are not droppable by name there. A drop has no derived inverse.
+        /// </summary>
+        public MigrationBuilder DropConstraint(string table, string name, bool ifExists) =>
+            Add(new DropConstraint(table, name, ifExists));
 
         public MigrationBuilder InsertData(string table, string[] columns, params object?[][] rows)
         {

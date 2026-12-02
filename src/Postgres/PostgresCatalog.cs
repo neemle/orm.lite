@@ -156,6 +156,32 @@ public sealed partial class PostgresCatalog(ISqlProvider provider, DbConnection 
             .ToList();
     }
 
+    private static CatalogConstraintKind? KindOf(string code) => code switch
+    {
+        "p" => CatalogConstraintKind.PrimaryKey,
+        "f" => CatalogConstraintKind.ForeignKey,
+        "u" => CatalogConstraintKind.Unique,
+        "c" => CatalogConstraintKind.Check,
+        _ => null,
+    };
+
+    // ORML-277: one row of pg_constraint by table and name. The name is compared exactly (it was quoted when it was written),
+    // and only the four kinds are read, so an exclusion or constraint-trigger constraint, or a NOT NULL constraint row of a
+    // newer server, is no constraint here. A table that does not exist matches no row.
+    public async Task<CatalogConstraint?> ConstraintAsync(string table, string name, CancellationToken ct = default)
+    {
+        var query = new Select(
+            [new PgCast(Name("c.contype"), "text")],
+            new TableRef("pg_constraint", "c"),
+            new Where([
+                Eq(Name("c.conrelid"), ToRegclass(table)),
+                Eq(Name("c.conname"), new StringLit(name)),
+                new InList(Name("c.contype"), [new StringLit("p"), new StringLit("f"), new StringLit("u"), new StringLit("c")]),
+            ]));
+        var rows = await RowsAsync(query, ct);
+        return rows.Count == 0 || KindOf((string)rows[0][0]!) is not { } kind ? null : new CatalogConstraint(name, kind);
+    }
+
     public async Task<IReadOnlyList<CatalogForeignKey>> ForeignKeysAsync(string table, CancellationToken ct = default)
     {
         var query = new Select(

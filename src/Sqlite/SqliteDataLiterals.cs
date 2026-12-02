@@ -27,6 +27,10 @@ internal static class SqliteDataLiterals
 
     internal const string Autoincrement = "AUTOINCREMENT";
 
+    internal const string WithoutKeyword = "WITHOUT";
+
+    internal const string RowidKeyword = "ROWID";
+
     internal const string MarkerTable = "orm_object_markers";
 
     internal const string MarkerKeyColumn = "object_key";

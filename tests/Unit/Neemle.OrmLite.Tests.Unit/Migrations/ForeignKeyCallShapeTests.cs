@@ -29,30 +29,31 @@ public sealed class ForeignKeyCallShapeTests
         Assert.All(member.GetParameters(), p => Assert.False(p.IsOptional));
     }
 
-    [Fact(DisplayName = "the single-column member with actions has the five strings and two optional nullable actions, in that order")]
+    [Fact(DisplayName = "the single-column member with actions has the five strings, two optional nullable actions and the optional ifNotExists, in that order")]
     public void The_single_column_signature()
     {
         var member = Member(
             typeof(string), typeof(string), typeof(string), typeof(string), typeof(string),
-            typeof(ReferentialAction?), typeof(ReferentialAction?));
+            typeof(ReferentialAction?), typeof(ReferentialAction?), typeof(bool));
 
         Assert.Equal(typeof(MigrationBuilder), member.ReturnType);
         Assert.Equal(
-            ["name", "table", "column", "refTable", "refColumn", "onDelete", "onUpdate"], member.GetParameters().Select(p => p.Name));
-        Assert.All(member.GetParameters().Skip(5), p => Assert.Null(p.DefaultValue));
+            ["name", "table", "column", "refTable", "refColumn", "onDelete", "onUpdate", "ifNotExists"], member.GetParameters().Select(p => p.Name));
+        Assert.All(member.GetParameters().Skip(5).Take(2), p => Assert.Null(p.DefaultValue));
         Assert.All(member.GetParameters().Skip(5), p => Assert.True(p.IsOptional));
+        Assert.Equal(false, member.GetParameters()[7].DefaultValue);
     }
 
-    [Fact(DisplayName = "the column-list member has two read-only lists and the same two optional nullable actions, in that order")]
+    [Fact(DisplayName = "the column-list member has two read-only lists, the same two optional nullable actions and the optional ifNotExists, in that order")]
     public void The_list_signature()
     {
         var member = Member(
             typeof(string), typeof(string), typeof(IReadOnlyList<string>), typeof(string), typeof(IReadOnlyList<string>),
-            typeof(ReferentialAction?), typeof(ReferentialAction?));
+            typeof(ReferentialAction?), typeof(ReferentialAction?), typeof(bool));
 
         Assert.Equal(typeof(MigrationBuilder), member.ReturnType);
         Assert.Equal(
-            ["name", "table", "columns", "refTable", "refColumns", "onDelete", "onUpdate"], member.GetParameters().Select(p => p.Name));
+            ["name", "table", "columns", "refTable", "refColumns", "onDelete", "onUpdate", "ifNotExists"], member.GetParameters().Select(p => p.Name));
         Assert.All(member.GetParameters().Skip(5), p => Assert.True(p.IsOptional));
     }
 
