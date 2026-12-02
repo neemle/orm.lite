@@ -37,8 +37,15 @@ public abstract class Engine : IAsyncLifetime
         if (options.Provider is null) return;
         _options = options;
         _db = await OrmLite.OpenAsync(options);
+        await BeforeMigrateAsync();
         await _db.MigrateAsync();
     }
+
+    /// <summary>
+    /// Runs once the database is open and before it is migrated with every migration registered in the process (a fixture
+    /// loaded by any test registers its own): a seam for a test class that needs the process in a given state first.
+    /// </summary>
+    protected virtual Task BeforeMigrateAsync() => Task.CompletedTask;
 
     /// <summary>A second, independent context on the same database (its own subscribers).</summary>
     public Task<OrmContext> OpenAsync() => OrmLite.OpenAsync(_options!);
@@ -89,7 +96,7 @@ public sealed class SqliteEngine : Engine
     public override DbConnection Raw() => new SqliteConnection("Data Source=" + File + ";Pooling=False");
 }
 
-public sealed class PostgresEngine : Engine
+public class PostgresEngine : Engine
 {
     private readonly string _name = "ormlite_it_" + Guid.NewGuid().ToString("N");
 
