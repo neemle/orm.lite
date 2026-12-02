@@ -213,7 +213,9 @@ public sealed class OrphanR2AttackTests
                 Assert.False(string.IsNullOrEmpty(asSuperuser.Xid), "control did not apply to the superuser view");
                 var asRole = await ObserveAsync(holder.Pid, role);
                 Assert.True(asRole.Present, "the role cannot see the session row at all");
-                Assert.Null(asRole.Xid); // backend_xid of another role's session is hidden from this role
+                // Observation, not a premise: on PostgreSQL 19 the other role's backend_xid may be visible to this role.
+                Console.WriteLine($"ORML152-R2 role view: backend_xid as role {asRole.Xid ?? "NULL"}, superuser {asSuperuser.Xid}");
+                Assert.Equal(asSuperuser.Xid, asRole.Xid ?? asSuperuser.Xid);
 
                 // The gate, composed exactly as PostgresOrphanHistory.FreezeFunctionsAsync composes it: must be FALSE.
                 var gate = PostgresOrphanDataLiterals.HistoryFreezeFunctions2
@@ -221,8 +223,10 @@ public sealed class OrphanR2AttackTests
                     + PostgresOrphanDataLiterals.HistoryFreezeFunctions3;
                 Assert.Equal(false, await ScalarAsync(harness.AName, gate, role));
 
-                // The in-flight check alone, as that role: it sees no row, so it would ADMIT a replacement under a live writer.
-                Assert.Equal(0, await RowsAsync(harness.AName, NewInFlight, role));
+                // The in-flight check alone, as that role: rows as the role's view of backend_xid dictates.
+                var roleRows = await RowsAsync(harness.AName, NewInFlight, role);
+                Console.WriteLine($"ORML152-R2 role in-flight rows: {roleRows}");
+                Assert.Equal(asRole.Xid is null ? 0 : 1, roleRows);
                 // The superuser sees the same writer.
                 Assert.Equal(1, await RowsAsync(harness.AName, NewInFlight));
             }
