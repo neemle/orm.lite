@@ -273,3 +273,4 @@ Neemle.OrmLite.Tests.Unit.Exclusive.AttackReaderTicketTests	section 803 FULL rou
 Neemle.OrmLite.Tests.Unit.Exclusive.WriterPassTests	the SQLite writer pass: a flow that holds the writer gate passes a raised database gate until the grant, for its database only and only while it holds the gate (ORML-141)
 Neemle.OrmLite.Tests.Unit.Exclusive.OwnedWriterSiteTests	every owned write site waits for the raised database gate before it queues for the writer gate (ORML-141)
 Neemle.OrmLite.Tests.Unit.Exclusive.ExclusiveUncertainEnterTests	an enter command that was issued gets its exit on every failure path, the clean-up is bounded and the scope session comes from the exclusive data source (ORML-141)
+Neemle.OrmLite.Tests.Unit.Admission.AdmissionOptionsTests	the admission limits bind from settings, the environment, a file and code, an unknown Admission key is refused by name, and a limit below 1 is refused by its key before the provider or any pool exists (ORML-142)

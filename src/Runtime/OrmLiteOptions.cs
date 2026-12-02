@@ -48,4 +48,7 @@ public sealed partial class OrmLiteOptions
     public DbDataSource? ReplicaDataSource { get; set; }
 
     public OrmLiteDiagnosticsOptions Diagnostics { get; } = new();
+
+    // The admission queue's limits per lane (OrmLite:Admission:Request:MaxActive and OrmLite:Admission:Background:MaxActive).
+    public OrmLiteAdmissionOptions Admission { get; } = new();
 }
