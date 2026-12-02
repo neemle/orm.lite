@@ -95,6 +95,7 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
             DropTrigger n => await DropTriggerAsync(catalog, n, ct),
             AddForeignKey n => await AddForeignKeyAsync(catalog, n, ct),
             DropForeignKey n => await DropForeignKeyAsync(catalog, n, ct),
+            DropConstraint n => await DropConstraintAsync(catalog, n, ct),
             ConvertForeignKeyAction n => await ConvertForeignKeyAsync(catalog, n, ct),
             SoftDeleteColumn n => await SoftDeleteColumnAsync(catalog, n, ct),
             ConvertToLiveOnlyIndex n => await LiveOnlyIndexAsync(catalog, n, ct),
@@ -210,11 +211,38 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
     private static ForeignKeyDef DefinitionOf(AddForeignKey node) =>
         new(node.Constraint, node.Columns, node.ReferencedTable, node.ReferencedColumns, node.OnDelete, node.OnUpdate);
 
-    private Task<IReadOnlyList<Statement>> AddForeignKeyAsync(SqliteCatalog catalog, AddForeignKey node, CancellationToken ct) =>
-        RebuildAsync(catalog, node.Table, edit => edit.AddConstraint(DefinitionOf(node)), ct);
+    // ORML-277: a guarded add whose name the table already holds plans nothing, and nothing is rebuilt.
+    private async Task<IReadOnlyList<Statement>> AddForeignKeyAsync(SqliteCatalog catalog, AddForeignKey node, CancellationToken ct)
+    {
+        if (node.IfNotExists && await catalog.ConstraintAsync(node.Table, node.Constraint, ct) is not null) return [];
+        return await RebuildAsync(catalog, node.Table, edit => edit.AddConstraint(DefinitionOf(node)), ct);
+    }
 
-    private Task<IReadOnlyList<Statement>> DropForeignKeyAsync(SqliteCatalog catalog, DropForeignKey node, CancellationToken ct) =>
-        RebuildAsync(catalog, node.Table, edit => edit.Remove(edit.RequireForeignKey(node.Constraint)), ct);
+    // ORML-277: with IfExists a table that exists and holds no constraint of the name plans nothing; an absent table is the
+    // rebuild's own error, and a name that is not a foreign key is refused by the rebuild as it is without the flag.
+    private static async Task<bool> NothingToDropAsync(SqliteCatalog catalog, string table, string constraint, bool ifExists, CancellationToken ct) =>
+        ifExists && await catalog.TableExistsAsync(table, ct) && await catalog.ConstraintAsync(table, constraint, ct) is null;
+
+    private async Task<IReadOnlyList<Statement>> DropForeignKeyAsync(SqliteCatalog catalog, DropForeignKey node, CancellationToken ct)
+    {
+        if (await NothingToDropAsync(catalog, node.Table, node.Constraint, node.IfExists, ct)) return [];
+        return await RebuildAsync(catalog, node.Table, edit => edit.Remove(edit.RequireForeignKey(node.Constraint)), ct);
+    }
+
+    private async Task<IReadOnlyList<Statement>> DropConstraintAsync(SqliteCatalog catalog, DropConstraint node, CancellationToken ct)
+    {
+        if (await NothingToDropAsync(catalog, node.Table, node.Constraint, node.IfExists, ct)) return [];
+        return await RebuildAsync(
+            catalog,
+            node.Table,
+            edit =>
+            {
+                var entry = edit.RequireConstraint(node.Constraint);
+                edit.RefuseWithoutRowidKey(entry);
+                edit.Remove(entry);
+            },
+            ct);
+    }
 
     private async Task<IReadOnlyList<Statement>> ConvertForeignKeyAsync(SqliteCatalog catalog, ConvertForeignKeyAction node, CancellationToken ct)
     {

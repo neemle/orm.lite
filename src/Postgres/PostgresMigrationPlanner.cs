@@ -7,14 +7,20 @@ namespace Neemle.OrmLite.Postgres;
 // it touches the history table and gives it back after the last version, so two runners never apply at once: under the
 // lock the history table is created and read outside a transaction, and each version runs in a transaction of its own
 // without looking its version up again. Every pending operation is rendered before the first transaction begins, so a
-// migration that cannot be written for this provider leaves the earlier pending ones unapplied.
+// migration that cannot be written for this provider leaves the earlier pending ones unapplied. A foreign key added with
+// IfNotExists is checked (capabilities and identifiers) as written and rendered as the plain add, because whether it is
+// added is decided by the catalogue later, inside the unit; nothing is read from the catalogue here.
 internal sealed class PostgresMigrationPlanner(ISqlProvider owner) : IMigrationPlanner
 {
     internal const long LockKey = 727274;
 
     public void Validate(IReadOnlyList<Node> operations)
     {
-        foreach (var operation in operations) DdlCompiler.Compile(operation, owner);
+        foreach (var operation in operations)
+        {
+            DdlCompiler.Validate(operation, owner);
+            DdlCompiler.Compile(PostgresMigrationUnit.Unguarded(operation), owner);
+        }
     }
 
     public MigrationRunPlan PlanRun(ISqlProvider provider) =>

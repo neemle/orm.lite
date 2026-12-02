@@ -172,6 +172,28 @@ internal static class SqliteSqlText
             && tokens[start].IsWord("FOREIGN") && tokens[start + 1].IsWord("KEY");
     }
 
+    // ORML-277: the kind of a NAMED table-level constraint, from the first word after its name. A definition with no name, a
+    // column and a word the four kinds do not start with read as null.
+    internal static CatalogConstraintKind? KindOf(TableDefinition definition)
+    {
+        var tokens = definition.Tokens;
+        if (definition.Kind != DefinitionKind.Constraint || definition.Name is null || tokens.Count < 3) return null;
+        var word = tokens[2];
+        if (word.IsWord("PRIMARY")) return CatalogConstraintKind.PrimaryKey;
+        if (word.IsWord("UNIQUE")) return CatalogConstraintKind.Unique;
+        if (word.IsWord("CHECK")) return CatalogConstraintKind.Check;
+        return word.IsWord("FOREIGN") ? CatalogConstraintKind.ForeignKey : null;
+    }
+
+    // ORML-277: whether the text after the column list says WITHOUT ROWID, as SQLite reads it: two words, any white space.
+    internal static bool IsWithoutRowid(string tail)
+    {
+        var tokens = Tokenize(tail);
+        for (var i = 0; i + 1 < tokens.Count; i++)
+            if (tokens[i].IsWord(SqliteDataLiterals.WithoutKeyword) && tokens[i + 1].IsWord(SqliteDataLiterals.RowidKeyword)) return true;
+        return false;
+    }
+
     internal static ForeignKeyText ParseForeignKey(TableDefinition definition)
     {
         var tokens = definition.Tokens;

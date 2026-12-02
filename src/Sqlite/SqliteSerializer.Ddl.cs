@@ -85,6 +85,8 @@ public sealed partial class SqliteSerializer : ISqliteVisitor
 
     public override void Visit(DropForeignKey node) => throw Planned(node);
 
+    public override void Visit(DropConstraint node) => throw Planned(node);
+
     public override void Visit(AlterColumn node) => throw Planned(node);
 
     private static NotSupportedException Planned(Node node) =>

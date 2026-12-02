@@ -15,7 +15,7 @@ public static class SqliteDispositions
     {
         TypeRef or RawSql or BareLit or NamedParam or ColumnDef or TablePrimaryKey or ForeignKeyDef or CreateTable or DropTable
             or RenameColumn or RenameTable or CreateIndex or DropIndex or DropView or DataRow or InsertData or DeleteData or Script => Disposition.Statement,
-        AddColumn or DropColumn or AddForeignKey or DropForeignKey or ConvertForeignKeyAction or CreateView
+        AddColumn or DropColumn or AddForeignKey or DropForeignKey or DropConstraint or ConvertForeignKeyAction or CreateView
             or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or RowHistoryFunction or RowHistoryInstall or DropTrigger or AlterColumn => Disposition.Planned,
         HistoryTableNode or SessionLock or CreateSequence or DropSequence or SetComment or DropFunction => Disposition.Refused,
         SqliteNode => Disposition.Statement,
@@ -37,7 +37,7 @@ public static class SqliteDispositions
 
     internal static bool MayRebuild(Node operation) => operation switch
     {
-        AddForeignKey or DropForeignKey or ConvertForeignKeyAction or AlterColumn => true,
+        AddForeignKey or DropForeignKey or DropConstraint or ConvertForeignKeyAction or AlterColumn => true,
         AddColumn n => !NativeAddable(n.Column),
         Script n => n.Statements.Any(MayRebuild),
         _ => false,
@@ -50,7 +50,7 @@ internal static class SqliteLowering
     {
         AddColumn { IfNotExists: false } n when SqliteDispositions.NativeAddable(n.Column) => tree,
         DropColumn { IfExists: false } => tree,
-        AddColumn or DropColumn or AddForeignKey or DropForeignKey or ConvertForeignKeyAction or CreateView or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or RowHistoryFunction or RowHistoryInstall or DropTrigger or AlterColumn =>
+        AddColumn or DropColumn or AddForeignKey or DropForeignKey or DropConstraint or ConvertForeignKeyAction or CreateView or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or RowHistoryFunction or RowHistoryInstall or DropTrigger or AlterColumn =>
             throw new NotSupportedException(
                 $"{tree.Name} is planned against the live catalog by provider 'sqlite' and has no static statement; run it through MigrationRunner."),
         _ => tree,

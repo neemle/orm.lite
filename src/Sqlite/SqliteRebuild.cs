@@ -71,6 +71,22 @@ internal sealed class RebuildEdit
         _entries.FirstOrDefault(e => e.Kind == DefinitionKind.Constraint && e.IsForeignKey && Named(e, constraint))
         ?? throw new InvalidOperationException($"table '{_table}' has no foreign key constraint named '{constraint}'.");
 
+    // ORML-277: any named table-level constraint of the stored table, whatever its kind.
+    internal RebuildEntry RequireConstraint(string constraint) =>
+        _entries.FirstOrDefault(e => e.Kind == DefinitionKind.Constraint && Named(e, constraint) && e.Original is not null
+            && SqliteSqlText.KindOf(e.Original) is not null)
+        ?? throw new InvalidOperationException($"table '{_table}' has no constraint named '{constraint}'.");
+
+    // ORML-277: a WITHOUT ROWID table is its primary key, so the table written without one is not valid SQL.
+    internal void RefuseWithoutRowidKey(RebuildEntry entry)
+    {
+        if (entry.Original is { } original && SqliteSqlText.KindOf(original) == CatalogConstraintKind.PrimaryKey
+            && SqliteSqlText.IsWithoutRowid(Tail))
+            throw new NotSupportedException(
+                $"constraint '{entry.Name}' is the primary key of table '{_table}', which is WITHOUT ROWID; SQLite stores such a table "
+                + "as its primary key, so the key cannot be dropped and nothing was changed.");
+    }
+
     internal void Remove(RebuildEntry entry)
     {
         _entries.Remove(entry);

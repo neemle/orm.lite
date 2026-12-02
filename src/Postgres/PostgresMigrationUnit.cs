@@ -7,12 +7,21 @@ namespace Neemle.OrmLite.Postgres;
 // and before the first statement of a column change that states its current type it reads the live column, so a change
 // planned against a column that is not what the migration says fails the unit by name before anything is written.
 // MigrationRunner plans each operation after the previous one ran, so a column added earlier in the same unit is seen.
+// ORML-277: a foreign key added with IfNotExists is decided the same way: the constraint is read from the catalogue inside
+// the unit's transaction when the operation is planned, and a key of that name already on the table plans nothing.
 internal sealed class PostgresMigrationUnit(ISqlProvider provider, DbConnection connection) : IMigrationUnit
 {
+    // The statement of a guarded add is the plain add: the guard is the catalogue read, not a statement.
+    internal static Node Unguarded(Node operation) =>
+        operation is AddForeignKey { IfNotExists: true } add ? add with { IfNotExists = false } : operation;
+
     public async Task<IReadOnlyList<Statement>> PlanAsync(Node operation, DbTransaction transaction, CancellationToken ct)
     {
         if (operation is AlterColumn { From: not null } alter) await GuardAsync(alter, transaction, ct);
-        return DdlCompiler.Compile(operation, provider);
+        if (operation is AddForeignKey { IfNotExists: true } add
+            && await new PostgresCatalog(provider, connection, transaction).ConstraintAsync(add.Table, add.Constraint, ct) is not null)
+            return [];
+        return DdlCompiler.Compile(Unguarded(operation), provider);
     }
 
     public Task VerifyAsync(DbTransaction transaction, CancellationToken ct) => Task.CompletedTask;
