@@ -93,7 +93,7 @@ internal sealed class ColumnExpressionIndexScenario(
 
         await AssertAcceptedAsync<TextKey>("0004_text", "ix_json_text");
         await AssertAcceptedAsync<DecimalKey>("0005_decimal", "ix_decimal");
-        await RecordNowAndNumberAsync(table, pair, unique);
+        await RecordNowAndNumberAsync();
 
         await MigrationRunner.RevertAsync(db.DataSource, db.Provider, unique);
         Assert.Null(await DefinitionAsync("uq_live_email"));
@@ -130,15 +130,27 @@ internal sealed class ColumnExpressionIndexScenario(
 
     // Q3 and Q10, recorded: what each engine does with a term the library renders but the engine may not hold in an index
     // predicate. The library does not rewrite either; the engine's refusal is the answer and nothing of the unit is kept.
-    private async Task RecordNowAndNumberAsync(MigrationContribution table, MigrationContribution pair, MigrationContribution unique)
+    // The current moment is refused by both (SQLite: non-deterministic; PostgreSQL: not immutable). A JSON member read in
+    // number order is refused by PostgreSQL (its input check is stable, not immutable) and accepted by SQLite.
+    private async Task RecordNowAndNumberAsync()
     {
         var now = await Record.ExceptionAsync(() => MigrationRunner.RunAsync(db.DataSource, db.Provider, [Of<NowKey>("0006_now")]));
         Assert.NotNull(now);
+        Assert.Contains(engine == "sqlite" ? "non-deterministic" : "IMMUTABLE", now.Message, StringComparison.Ordinal);
         Assert.Null(await DefinitionAsync("ix_now"));
 
         var number = await Record.ExceptionAsync(() => MigrationRunner.RunAsync(db.DataSource, db.Provider, [Of<NumberKey>("0007_number")]));
-        if (engine == "postgres") Assert.NotNull(number);
-        Assert.Equal(number is null, await DefinitionAsync("ix_json_number") is not null);
+        if (engine == "sqlite")
+        {
+            Assert.Null(number);
+            Assert.NotNull(await DefinitionAsync("ix_json_number"));
+        }
+        else
+        {
+            Assert.NotNull(number);
+            Assert.Contains("IMMUTABLE", number.Message, StringComparison.Ordinal);
+            Assert.Null(await DefinitionAsync("ix_json_number"));
+        }
     }
 
     private async Task InsertAsync(long id, string email, bool active)
