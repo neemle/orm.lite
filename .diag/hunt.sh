@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Diagnostic loop: run the legacy suite, find the test that hung (blame sequence file), skip it, run again.
+mkdir -p TestResults
 filter="FullyQualifiedName!~DoesNotExistXyz"
 for i in $(seq 1 30); do
   dir=TestResults/it$i
