@@ -157,8 +157,15 @@ What takes a place, and for how long:
 
 - **A second lease in one flow waits.** A flow that holds a lease and asks for another at the limit (on SQLite, where the
   default is one connection, a stream or a `UnitOfWork` plus another query on the same context outside it) waits until
-  its token is cancelled. Nothing detects it. Do the work inside a unit of work or a stream on the connection you
-  already hold (`UnitOfWork.Connection`), not through the context.
+  its token is cancelled. Nothing detects it. The symptom: the second call neither returns nor throws, a flow that
+  passes no cancellation token never comes back, and one that passes a token ends with `OperationCanceledException` when
+  the token fires, while the first lease sits idle and the database is not busy. Before the queue the same code ended
+  with a SQLite busy error naming the single-writer gate (a second `UnitOfWork`, or a write outside the one that is open)
+  or ran on a second connection (a read beside a stream). Two remedies. Restructure: do the work inside the unit of
+  work or the stream on the connection you already hold (`UnitOfWork.Connection`, `Query.On(work)`), or end the first
+  lease before the second call. Or, when the second connection is meant (a read beside a stream of a database that can
+  serve one), give the lane an explicit limit above one (`OrmLite:Admission:Request:MaxActive`); a second writer still
+  waits for the writer gate behind the first.
 - **A connection that is never closed keeps its place.** There is no lease timeout. A leaked connection shrinks the
   pool by one for as long as the process lives, and on the SQLite default it stalls that database for every lane and
   context until the process ends. Dispose what you open, and pass a `Timeout` to every `AcquireExclusiveAsync`.
