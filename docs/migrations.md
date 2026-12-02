@@ -502,8 +502,87 @@ The derived inverse of a partial `CreateIndex` is `DropIndex` of the same name, 
 operations keeps its derived `Down`. A provider whose `PartialIndex` capability is `None` refuses the operation by name
 (`CapabilityNotSupportedException`) before any statement of the migration runs, and the build refuses the call
 (`ORMLITE016`) when `OrmLiteProviders` names such a provider; the overloads without a filter need no capability.
-PostgreSQL and SQLite both hold it `Native`. A typed column predicate for migration operations is planned; these overloads will accept it in addition to
-`IndexCondition`. Until then a filter is limited to the eight comparisons above, each on one column.
+PostgreSQL and SQLite both hold it `Native`. These overloads take `IndexCondition` values, each one column against one
+value; a filter that needs more (a function of a column, `OR`, `NOT`, a list of values) is written with
+[`ColumnPredicate`](#name-based-predicates-and-values).
+
+### Name-based predicates and values
+
+A migration addresses tables and columns by name, so a condition in one cannot be a `Query<T>` expression. Two small
+builders in the `Neemle.OrmLite` namespace write one by name: `ColumnValue` is a value term (a column, a typed literal or
+a function of terms) and `ColumnPredicate` is a condition over such terms. Both are immutable, equal when they stand for
+the same tree, and made only by their factories; no member takes statement text, a node or a function name, so the text of
+the statement is always built by the provider from typed parts.
+
+```csharp
+var live = ColumnPredicate.And(
+    ColumnPredicate.Equal(ColumnValue.Column("status"), ColumnValue.Text("open")),
+    ColumnPredicate.Greater(ColumnValue.Length(ColumnValue.Column("title")), ColumnValue.Integer(0)),
+    !ColumnPredicate.IsNull(ColumnValue.JsonKeyValue("doc", new JsonKey("owner"))));
+
+b.Add(new CreateIndex("ix_notes_live", "notes", NodeList.Of([new ColumnRef("rank")]), false,
+    new Where(NodeList.Of([live.ToNode()]))));
+```
+
+| Value term | Writes |
+| --- | --- |
+| `ColumnValue.Column(name)` | the column, as one quoted name |
+| `Text(value)`, `Integer(value)`, `Decimal(value)`, `Bool(value)` | a typed literal (text is quoted, a quote inside it doubled) |
+| `Uuid(value)`, `Timestamp(DateTime)`, `Timestamp(DateTimeOffset)` | the canonical text of the uuid, or the library's moment text in UTC (a `DateTime` of kind `Unspecified` is kept as written, `Local` goes through UTC) |
+| `NullLiteral()` | the null literal; use it inside a function, not in a comparison |
+| `Now()` | the provider's current moment |
+| `Lower(term)`, `Length(term)`, `Coalesce(terms)` | the function of the same name; `Coalesce` takes at least two terms |
+| `JsonKeyValue(column, key, order = JsonValueOrder.Text)` | one member of a document column, read in the order its value is compared in, as `IndexTerm.JsonKeyOf` does; the key is written as a literal |
+
+| Predicate | Meaning |
+| --- | --- |
+| `Equal`, `NotEqual`, `Less`, `LessOrEqual`, `Greater`, `GreaterOrEqual` (left, right) | a comparison of two terms: column against literal, column against column, or any two terms |
+| `IsNull(term)`, `IsNotNull(term)` | a test for a missing value |
+| `In(term, items)` | the term equals one of the items (any term but the null literal); at least one item |
+| `And(operands)`, `Or(operands)`, `Not(operand)`, and the operators `&`, `\|` and `!` | the combination; several operands fold from the left, and every nested operand is written in parentheses, so the text means the tree you built |
+| `Always()` | a condition that is always true, for an operation meant to cover every row |
+
+Every refusal is raised at the call, by the name of the argument and, inside a list, its position (`items[1]`,
+`operands[0]`), before any node exists: a null argument (`ArgumentNullException`), a column name that is empty, blank, or
+holds a NUL character or half of a surrogate pair, a text with the same defect, a `JsonKey` that was never constructed
+(`default`) or an undefined `JsonValueOrder`, an `In` with no item, a `Coalesce` with fewer than two terms, an `And` or
+`Or` with no operand, and the null literal as a side of a comparison or an item of `In` (it is never equal to anything:
+the message says to use `IsNull` or `IsNotNull`). A value of a kind the builder has no member for (`float`, `double`,
+`DateOnly`) is not accepted at all.
+
+An `IndexCondition` converts to the same predicate (`condition.ToPredicate()`, or implicitly where a `ColumnPredicate` is
+taken), and the predicate's node is the condition's node for all eight operators and the three value kinds, so an
+operation that takes a predicate takes a condition. The conversion also refuses what `ToNode` writes silently: a column
+that is empty or defective, an operator that is not one of the eight, a value that is not text, a number or a flag.
+`ToNode()` of a condition is unchanged, so an index keeps its identity. The `CreateIndex` and `CreateUniqueIndex`
+overloads still take `IndexCondition` values; a predicate reaches an index through the node-level `Add(Node)` (above), and
+the same predicate is the filter of a `Delete` or a `Select` run with `ExecuteAsync`, `ScalarAsync` and `RowsAsync`
+([typed statements](queries.md)).
+
+What the providers do with a term, as recorded by the Integration tier:
+
+- A decimal literal is an unquoted number on PostgreSQL and its exact quoted text on SQLite, where it compares as a number
+  only against a decimal column (`price < 9.5` and `9.5 < price` both do). Against anything else on SQLite (a JSON number,
+  another literal) it compares as text, and a number sorts before any text there. A decimal keeps its scale in the text
+  (`1.50`), while two literals that differ only in scale are equal as nodes.
+- `Lower` folds ASCII letters only on SQLite (the bundled engine has no ICU); PostgreSQL folds by the database's locale.
+  `Length` counts characters on both.
+- A type mismatch (text against a number column) is the engine's: the library does not check a literal against a column,
+  and the engine's error stands.
+- `Now()` is refused by both engines inside an index predicate: SQLite says the use of `strftime()` in an index is
+  non-deterministic, PostgreSQL says a function in an index predicate must be marked `IMMUTABLE`. It is accepted in a
+  `SELECT`, a `DELETE` and an `UPDATE`.
+- A JSON member read in `Number` or `Boolean` order is refused by PostgreSQL inside an index predicate (its input check is
+  stable, not immutable) and accepted by SQLite. The `Text` order, `Lower`, `Length`, comparisons with literals and
+  decimals are accepted by both.
+- A decimal that a migration writes as seed data (`InsertData`) is a different node and is not a `DecimalLit`; a typed
+  statement refuses it by name, as it refuses any text written as it stands.
+- A very long `And` or `Or` chain is a deep tree that the writer recurses over; no limit is set, and `In` is flat for a long
+  list of values.
+
+A term a provider cannot render is refused by name with `CapabilityNotSupportedException` (a decimal literal needs
+`ExactDecimal`, a JSON member read needs `JsonDocument`), and the build refuses the call with `ORMLITE016` when
+`OrmLiteProviders` names such a provider. Both shipped providers hold both capabilities.
 
 ### Rename a table
 

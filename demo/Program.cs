@@ -72,6 +72,10 @@
 //   17s     ConstraintGuardsDemo.cs  a foreign key added with ifNotExists and dropped with ifExists: the same migration
 //                        body applied again changes nothing, the library's own catalogue decides it, and a drop of an
 //                        absent key without ifExists is the database's error.
+//   17t     ColumnExpressionsDemo.cs  conditions and values written by column name with typed builders (ColumnValue and
+//                        ColumnPredicate): a decimal, lower(), a list of values, AND, OR and NOT decide the same rows on both
+//                        providers, a hostile title is data, an IndexCondition converts, and a unique index over live rows
+//                        takes the predicate as its filter.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i, the sequence outcome
@@ -156,6 +160,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var jsonKeyIndex = await JsonKeyIndexDemo.RunAsync(db);
     var alterColumn = await AlterColumnDemo.RunAsync(db);
     var constraintGuards = await ConstraintGuardsDemo.RunAsync(db);
+    var columnExpressions = await ColumnExpressionsDemo.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
     var typedStatements = await TypedStatementChapter.RunAsync(db);
@@ -183,6 +188,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && jsonKeyIndex
         && alterColumn
         && constraintGuards
+        && columnExpressions
         && isolation
         && constraints
         && typedStatements
