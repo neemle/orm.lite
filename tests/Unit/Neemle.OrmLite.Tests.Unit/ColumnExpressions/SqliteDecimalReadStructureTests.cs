@@ -117,16 +117,19 @@ public sealed class SqliteDecimalReadStructureTests
         }
     }
 
-    [Fact(DisplayName = "ORML-280 F-16 a serializer that wrote a decimal comparison writes the next statement's plain read as a double again")]
-    public void The_context_does_not_leak_between_statements()
+    [Fact(DisplayName = "ORML-280 F-16 the exact read does not leak out of the node that carries the decimal: the next comparison, and the next statement, read the double again")]
+    public void The_context_does_not_leak()
     {
-        var serializer = SqliteProvider.Instance.CreateSerializer();
         var decimalRead = ColumnPredicate.Equal(Read(), ColumnValue.Decimal(1m));
-        var plainRead = ColumnPredicate.Greater(Read(), ColumnValue.Integer(1));
+        var plainRead = ColumnPredicate.Greater(Read("m"), ColumnValue.Integer(1));
+        var coalesced = ColumnPredicate.IsNull(ColumnValue.Coalesce(Read("k"), ColumnValue.Decimal(1m)));
 
-        Assert.Contains(Exact, serializer.Fragment(decimalRead.ToNode()), StringComparison.Ordinal);
-        var next = SqliteProvider.Instance.CreateSerializer().Fragment(plainRead.ToNode());
-        Assert.Contains(Double, next, StringComparison.Ordinal);
-        Assert.DoesNotContain(Exact, next, StringComparison.Ordinal);
+        var oneTree = SqliteProvider.Instance.CreateSerializer().Fragment(ColumnPredicate.And(decimalRead, plainRead, coalesced, plainRead).ToNode());
+
+        Assert.Equal(2, Count(oneTree, Exact));
+        Assert.Equal(2, Count(oneTree, Double));
+        Assert.True(oneTree.IndexOf(Double, StringComparison.Ordinal) > oneTree.IndexOf(Exact, StringComparison.Ordinal));
+        Assert.Equal(1, Count(SqliteProvider.Instance.CreateSerializer().Fragment(plainRead.ToNode()), Double));
+        Assert.DoesNotContain(Exact, SqliteProvider.Instance.CreateSerializer().Fragment(plainRead.ToNode()), StringComparison.Ordinal);
     }
 }
