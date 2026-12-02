@@ -11,7 +11,7 @@ namespace Neemle.OrmLite.Tests.Integration.Admission;
 // reader (CommandBehavior.CloseConnection) and so returns it; and 1,000 mixed iterations leave nothing held.
 public sealed class AdmissionSqliteReleaseTests
 {
-    private static Task<ExclusiveDatabase> Open() => ExclusiveDatabase.OpenAsync("sqlite");
+    private static Task<ExclusiveDatabase> Open() => ExclusiveDatabase.OpenAsync("sqlite", defaultAdmission: true);
 
     // While the held thing lives the read of another flow waits, and once it has ended the read completes.
     private static async Task AssertHeldUntil(ExclusiveDatabase db, Func<Task> end)

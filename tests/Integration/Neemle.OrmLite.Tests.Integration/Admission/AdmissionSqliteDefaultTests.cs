@@ -10,7 +10,7 @@ namespace Neemle.OrmLite.Tests.Integration.Admission;
 public sealed class AdmissionSqliteDefaultTests
 {
     private static Task<ExclusiveDatabase> Open(Action<OrmLiteOptions>? configure = null) =>
-        ExclusiveDatabase.OpenAsync("sqlite", configure);
+        ExclusiveDatabase.OpenAsync("sqlite", configure, defaultAdmission: true);
 
     // A read on the given lane that records when it was admitted. The open is called here, on the caller's thread, so the
     // call has reached the queue (or been admitted) when it returns: the arrival order is the call order, with no sleep.
