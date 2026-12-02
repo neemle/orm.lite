@@ -16,6 +16,10 @@ internal static class AdmissionQueueDemo
     {
         if (db.Provider.Id == "sqlite") return await ShowAsync(db, checkpoint: true);
         var options = OrmLiteOptions.Load();
+        // appsettings.json asks for statement reporting, which needs the sink Program.cs assigns in code; this second
+        // context is only about the queue, so it reports nothing.
+        options.Diagnostics.StatementLevel = OrmLogLevel.None;
+        options.Diagnostics.SlowThresholdMilliseconds = 0;
         options.Admission.Request.MaxActive = 1;
         await using var limited = await OrmLite.OpenAsync(options);
         return await ShowAsync(limited, checkpoint: false);
