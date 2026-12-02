@@ -59,6 +59,18 @@ public sealed partial class SqliteSerializer
         return false;
     }
 
+    // A JSON number read for a decimal comparison is not taken through a double (the read for ordering is one, and a double
+    // keeps 53 bits): it is the text of the member itself when the member reads as a number and null when it does not, as
+    // PostgreSQL reads it, and the decimal collation compares that text exactly.
+    private void WriteExactJsonNumber(Node member)
+    {
+        W.KwCall(Kw.Cast).Open().Kw(Kw.Case).Kw(Kw.When);
+        Call(SqliteJsonFunctions.Number, member);
+        W.Kw(Kw.Is).Kw(Kw.Not).Kw(Kw.Null).Kw(Kw.Then);
+        Write(member);
+        W.Kw(Kw.End).Close().Kw(Kw.As).Atom("text").Close();
+    }
+
     // The text of a value: a decimal literal already is one, and the text of a number, a decimal column or a JSON read is the
     // exact text the collation parses.
     private void WriteAsText(Node node)
@@ -66,6 +78,11 @@ public sealed partial class SqliteSerializer
         if (node is DecimalLit)
         {
             Write(node);
+            return;
+        }
+        if (node is Comparable { Order: JsonValueOrder.Number } number)
+        {
+            WriteExactJsonNumber(number.Operand);
             return;
         }
         W.KwCall(Kw.Cast);

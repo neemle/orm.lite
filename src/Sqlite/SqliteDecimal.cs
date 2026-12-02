@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Nodes;
 using SQLitePCL;
@@ -54,10 +55,58 @@ internal static class SqliteDecimal
             ? null
             : Math.Round(state.Sum / state.Count, (int)state.Scale, MidpointRounding.AwayFromZero).ToString(CultureInfo.InvariantCulture);
 
-    internal static int Compare(string left, string right) =>
-        decimal.TryParse(left, Style, CultureInfo.InvariantCulture, out var a) && decimal.TryParse(right, Style, CultureInfo.InvariantCulture, out var b)
-            ? a.CompareTo(b)
-            : string.CompareOrdinal(left, right);
+    // The order of two texts as the numbers they spell. A decimal holds 28 digits, so a number that is longer than that, or that is
+    // written with an exponent (a JSON number read as text), is compared exactly as an integer and a power of ten; a text
+    // that is no number at all falls back to the ordinal order of the texts.
+    internal static int Compare(string left, string right)
+    {
+        if (left.Length <= MaxPrecision && right.Length <= MaxPrecision
+            && decimal.TryParse(left, Style, CultureInfo.InvariantCulture, out var a)
+            && decimal.TryParse(right, Style, CultureInfo.InvariantCulture, out var b))
+            return a.CompareTo(b);
+        return Exact(left) is { } x && Exact(right) is { } y ? Order(x, y) : string.CompareOrdinal(left, right);
+    }
+
+    private const int MaxExponent = 10000;
+
+    // sign, digits and a point, then an optional exponent; the value is Mantissa * 10^-Scale.
+    private static (BigInteger Mantissa, int Scale)? Exact(string text)
+    {
+        var i = 0;
+        var negative = text.Length > 0 && text[0] == '-';
+        if (text.Length > 0 && (text[0] == '-' || text[0] == '+')) i++;
+        var digits = new System.Text.StringBuilder();
+        var scale = 0;
+        var seenPoint = false;
+        for (; i < text.Length && (char.IsAsciiDigit(text[i]) || (text[i] == '.' && !seenPoint)); i++)
+        {
+            if (text[i] == '.') seenPoint = true;
+            else
+            {
+                digits.Append(text[i]);
+                if (seenPoint) scale++;
+            }
+        }
+        if (digits.Length == 0) return null;
+        long exponent = 0;
+        if (i < text.Length && (text[i] == 'e' || text[i] == 'E'))
+        {
+            if (!long.TryParse(text.AsSpan(i + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exponent)
+                || Math.Abs(exponent) > MaxExponent) return null;
+            i = text.Length;
+        }
+        if (i != text.Length) return null;
+        var mantissa = BigInteger.Parse(digits.ToString(), CultureInfo.InvariantCulture);
+        return (negative ? -mantissa : mantissa, (int)(scale - exponent));
+    }
+
+    private static int Order((BigInteger Mantissa, int Scale) a, (BigInteger Mantissa, int Scale) b)
+    {
+        var scale = Math.Max(a.Scale, b.Scale);
+        var left = a.Mantissa * BigInteger.Pow(10, scale - a.Scale);
+        var right = b.Mantissa * BigInteger.Pow(10, scale - b.Scale);
+        return left.CompareTo(right);
+    }
 
     internal static long? Fits(string? text, long precision, long scale)
     {
