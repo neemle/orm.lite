@@ -179,6 +179,18 @@ mark that would let a nested flow through. It happens in code you may not think 
 
 Do not acquire while the same flow holds a connection, and treat a `Timeout` of null as "wait for ever".
 
+### Exclusive access and the admission queue
+
+The ticket of a caller that waits in the [admission queue](configuration.md#admission-queue) is taken before it waits,
+so the drain counts it: the acquisition waits for every caller that was running or queued when the gate was raised, in
+arrival order, and the scope is granted after the last of them. Callers that arrive after the gate was raised wait at the
+gate and take no place in the queue. The latency of the acquisition therefore grows with the queue depth at that moment,
+bounded only by the `Timeout` or token you pass. A caller that cancels while it is queued gives its ticket back, so the
+drain does not wait for it, and cancelling the acquisition lowers the gate and leaves the queue as it was. The scope's
+own connection and the maintenance calls inside it are never queued, so a full queue cannot stall them. A scope that is
+never disposed keeps the gate raised, so every caller behind it waits for ever (its own connection takes no place in the
+queue, and no lease timeout ends it): pass a `Timeout` to every `AcquireExclusiveAsync` and always dispose the scope.
+
 ### Inside the scope
 
 Run maintenance through `scope.Maintenance`. It is the same five commands of this page, run one at a time on the scope's

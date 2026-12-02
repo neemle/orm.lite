@@ -104,6 +104,85 @@ any connection opens:
 - On SQLite, `CommandTimeoutSeconds` below 1 (0 waits forever on a busy database), beside `BusyTimeoutSeconds` (one
   driver setting, so only one of the two), and beside a `Default Timeout` or `Command Timeout` in the connection string.
 
+## Admission queue
+
+Before the library opens a connection it takes a place in a queue, and it opens one only when the pool has a connection
+to spare. The queue is on by default and has no switch. It never rejects a caller, has no length limit, no timeout and
+no priority, and serves callers in the order they arrived; the only way out of it is the caller's own cancellation
+(`OperationCanceledException`). A caller that finds the pool full waits, with no connection held, and goes on when an
+earlier lease ends.
+
+Two settings give a limit per lane, the number of connections of that lane's pool the library holds at once:
+
+```json
+{ "OrmLite": { "Admission": { "Request": { "MaxActive": 20 }, "Background": { "MaxActive": 4 } } } }
+```
+
+They bind like every other key: `OrmLite:Admission:Request:MaxActive` and `OrmLite:Admission:Background:MaxActive` (the
+environment spelling is `OrmLite__Admission__Request__MaxActive`), the JSON file, `FromSettings` and code
+(`options.Admission.Request.MaxActive = 20`). A value that is not a whole number is a start-up error that names the key,
+and so is a value below 1: `OrmLite.OpenAsync` throws `ArgumentOutOfRangeException` named by the full key before the
+provider or any pool is created. There is no setting for a queue length, a queue timeout or an Ops-lane limit, and an
+`Admission` key that names none of the two limits is refused by name.
+
+A limit that is not set keeps the default of the provider, which is stated for the pool, not for the lane:
+
+| Provider | Default limit | Shared by |
+| --- | --- | --- |
+| SQLite | 1 connection per database | the Request and Background lanes and every context of that database in the process |
+| PostgreSQL | the pool's `Maximum Pool Size` (the driver's 100 when the connection string names none); none when `Pooling` is off | each pool: the Request lane and the Background lane are two pools with a limit each |
+| Another provider | none, unless its factory states one | |
+
+A limit you set replaces the default for that lane only. On PostgreSQL the default is the size of the driver's pool, so
+the driver's own wait at a full pool never runs for a source of this library and the error it raised after the
+connection `Timeout` (pool exhausted) is gone: the caller waits in order instead. The driver's pool still does its own
+work (it reuses connections, prunes idle ones, and a connection that fails to open fails as before), and a limit you set
+above the pool's `Maximum Pool Size` brings the driver's wait and its pool-exhausted error back.
+
+What takes a place, and for how long:
+
+- Every connection the library leases takes one: a query, a command, a unit of work, a stream, a graph save, a schema
+  read. A unit of work or a stream keeps its place from the moment it opens its connection until it ends, so another
+  caller's read waits behind it. A place is returned when the connection is closed or disposed, once, whatever way the
+  lease ends (success, a provider error, a failed open, a cancellation, a broken connection).
+- The Ops lane, the maintenance calls and the connection of an exclusive maintenance scope are never queued, so
+  maintenance is not stuck behind a full queue.
+- The order is the gate of an exclusive scope first (see [Exclusive access](maintenance.md#exclusive-access)), then the
+  queue, then the open: a caller held at a raised gate takes no place in the queue until the gate is lowered.
+- The read replica of `OrmContext.ForReads()` is one pool for all three of its lanes, so it has one limit, the pool's
+  default; the lane settings above size the primary's lanes and are not applied to it. Two contexts built from one
+  `OrmLiteOptions.ReplicaDataSource` share that one limit.
+
+### What the queue does not do
+
+- **A second lease in one flow waits.** A flow that holds a lease and asks for another at the limit (on SQLite, where the
+  default is one connection, a stream or a `UnitOfWork` plus another query on the same context outside it) waits until
+  its token is cancelled. Nothing detects it. Do the work inside a unit of work or a stream on the connection you
+  already hold (`UnitOfWork.Connection`), not through the context.
+- **A connection that is never closed keeps its place.** There is no lease timeout. A leaked connection shrinks the
+  pool by one for as long as the process lives, and on the SQLite default it stalls that database for every lane and
+  context until the process ends. Dispose what you open, and pass a `Timeout` to every `AcquireExclusiveAsync`.
+- **There is no fail-fast and no observability.** Overload used to show as the driver's pool-exhausted error; it now
+  shows as growing latency and memory. The library exposes no queue depth or wait time and logs none. A waiter costs a
+  list node, a task completion source, a cancellation registration when its token can fire, a gate ticket, the
+  not-yet-opened connection object and the captured context of the waiting flow; no per-waiter size is measured or
+  promised. The host must bound its own concurrency upstream and pass every call a token tied to the request (a web
+  host passes `HttpContext.RequestAborted`), because a token that never fires is no way out.
+- **No fairness beyond arrival order.** A long lease delays everyone behind it. On SQLite the Request and Background
+  lanes share one place, so a background job that holds it delays requests; there is no per-lane or per-tenant share.
+- **A writer is let past the queue.** The flow that holds the SQLite writer gate is admitted without waiting for a place,
+  and so is every lease taken by the tasks that flow forks while it holds the gate. Without that, a writer that holds
+  the gate and waits for a place and a unit of work that holds the only place and waits for the gate would wait for each
+  other. The number of leases can therefore exceed the limit by the writer holder's own lease parallelism: one lease for
+  a flow that takes one, N for a flow that forks N. Every other caller stays within the limit and waits behind them.
+- **The limit counts this library's leases only.** Application code or another library that uses the same
+  `DbDataSource` (a replica you pass in, for one) escapes it, so leave `Maximum Pool Size` headroom for them. A provider
+  that reports no database key gives one limit per context, not per source. A limit you set per lane is private to that
+  lane of that context: two contexts with their own settings do not share it.
+- **A second name for one SQLite file has its own place.** Like the database gate, the place is keyed by the file the
+  engine opens; a hard link to a file is a different key until the gate itself is fixed (see
+  [SQLite concurrency](providers.md#sqlite-concurrency)).
+
 ## Connection URLs
 
 `Url` gives the whole connection in one setting, in place of `ConnectionString` or `Host`, `Port`, `Database`,
