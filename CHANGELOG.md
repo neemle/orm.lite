@@ -230,6 +230,15 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- A maintenance statement's diagnostic event now covers the provider's read of the answer and the reader's disposal, not
+  only the execution (ORML-295, ORML-299). Two behaviour changes follow. The `Elapsed` of a maintenance event now includes
+  the provider's read of the answer and what the driver does when the reader is disposed, so it is longer than before (the
+  statement's OpenTelemetry activity spans the same interval). A failing read is now the event's `Error`: an exception the
+  provider's read throws, such as `MaintenanceUnexpectedResponseException`, used to leave `Error` null on the one event, and
+  is now that event's `Error` at `Error` level, even when `StatementLevel` is `None`. What the caller receives is unchanged:
+  the exception is never wrapped, and it is still the same instance. The count of events is unchanged, one per command (two
+  for the VACUUM pair). Ordinary reader statements still end when their reader opens. A provider's `ReadCheckpointAsync`
+  and `ReadIntegrityCheckAsync` read only the reader they are given and run no statement of their own on the connection.
 - The assemblies of the library are public-signed with one key, and every `InternalsVisibleTo` grant between them names it
   (ORML-378): an assembly that is merely named like a friend (`Neemle.OrmLite.Tests`) sees no internal member. The key is
   public and is no secret, so this is no boundary against code that signs with it on purpose. **The identity of every

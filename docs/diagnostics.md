@@ -25,6 +25,13 @@ is null on every other statement. The operations are `Checkpoint`, `Vacuum`, `An
 and `Exclusive`: the enter and exit commands of an [exclusive scope](maintenance.md#exclusive-access) on PostgreSQL, one
 event each (SQLite sends none). The OpenTelemetry activity carries the operation's name in the `orm.operation` tag.
 
+A maintenance statement is one event for the whole command: its `Elapsed`, its `Error` and its activity cover executing
+the command, the provider's reading of the answer and disposing the reader, and the event is reported once, after the
+reader is disposed. An exception the provider's read throws (for example `MaintenanceUnexpectedResponseException`) is
+therefore the event's `Error`, the same instance the caller receives, and a statement with an `Error` is reported at
+`Error` level even when `StatementLevel` is `None`, as a failure of the command itself already is. An ordinary reader
+statement ends when its reader opens: the caller reads the rows afterwards, so its `Elapsed` leaves them out.
+
 ## Parameter values and redaction
 
 - **Default:** Parameter values are excluded. With no sink, diagnostics does not time statements or allocate events.

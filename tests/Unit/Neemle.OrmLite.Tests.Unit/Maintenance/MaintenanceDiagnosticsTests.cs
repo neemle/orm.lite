@@ -121,6 +121,25 @@ public sealed class MaintenanceDiagnosticsTests
         Assert.Contains("read", only.Journal);
     }
 
+    [Fact(DisplayName = "a failing read is an Error-level event even when no statement level is set, and a successful" +
+        " read is no event")]
+    public async Task Read_failure_is_reported_at_statement_level_none()
+    {
+        var quiet = Rig.Of(statementLevel: OrmLogLevel.None);
+        await quiet.Maintenance.CheckpointAsync();
+        Assert.Empty(quiet.Sink.Statements);
+        var failure = new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint, "scripted");
+        var rig = Rig.Of(j => new ScriptedProvider(j) { ReadFailure = failure }, OrmLogLevel.None);
+
+        var thrown = await Assert.ThrowsAsync<MaintenanceUnexpectedResponseException>(() =>
+            rig.Maintenance.CheckpointAsync());
+
+        Assert.Same(failure, thrown);
+        var statement = Assert.Single(rig.Sink.Statements);
+        Assert.Equal(OrmLogLevel.Error, statement.Level);
+        Assert.Same(failure, statement.Error);
+    }
+
     [Fact(DisplayName = "a source outside the library's gated data source runs the command with no event")]
     public async Task Ungated_source()
     {

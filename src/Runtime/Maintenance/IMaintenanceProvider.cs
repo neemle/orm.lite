@@ -15,7 +15,8 @@ public interface IMaintenanceProvider
 
     /// <summary>
     /// The status the checkpoint answered; throws <see cref="MaintenanceUnexpectedResponseException"/> for an answer
-    /// the provider does not recognise.
+    /// the provider does not recognise. It reads only <paramref name="reader"/> and runs no statement of its own on the
+    /// connection: the command's diagnostic event covers this read.
     /// </summary>
     ValueTask<MaintenanceStatus> ReadCheckpointAsync(DbDataReader reader, CancellationToken ct) =>
         throw Unsupported(nameof(ReadCheckpointAsync));
@@ -54,7 +55,9 @@ public interface IMaintenanceProvider
 
     /// <summary>
     /// The result the integrity check answered, keeping the first <paramref name="maxFindings"/> findings; throws
-    /// <see cref="MaintenanceUnexpectedResponseException"/> for an answer the provider does not recognise.
+    /// <see cref="MaintenanceUnexpectedResponseException"/> for an answer the provider does not recognise. It reads only
+    /// <paramref name="reader"/> and runs no statement of its own on the connection: the command's diagnostic event
+    /// covers this read.
     /// </summary>
     ValueTask<IntegrityCheckResult> ReadIntegrityCheckAsync(
         DbDataReader reader, int maxFindings, CancellationToken ct) =>

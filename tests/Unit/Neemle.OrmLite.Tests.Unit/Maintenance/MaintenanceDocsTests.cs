@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Unit.Maintenance;
@@ -43,6 +44,30 @@ public sealed class MaintenanceDocsTests
             "CommandTimeout", "propagate",
         })
             Assert.Contains(fact, page, StringComparison.Ordinal);
+    }
+
+    // The text of a repository file with every run of white space as one space, so a sentence wrapped over lines is found.
+    private static string Flat(params string[] path) =>
+        Regex.Replace(File.ReadAllText(Path.Combine([Repository.Root, .. path])), @"\s+", " ");
+
+    [Fact(DisplayName = "the pages state that a maintenance statement covers the provider's read of the answer, and the" +
+        " changelog names both behaviour changes")]
+    public void Statement_covers_the_read()
+    {
+        var diagnostics = Flat("docs", "diagnostics.md");
+        Assert.Contains("cover executing the command, the provider's reading of the answer and disposing the reader",
+            diagnostics, StringComparison.Ordinal);
+        Assert.Contains("An ordinary reader statement ends when its reader opens", diagnostics, StringComparison.Ordinal);
+        Assert.Contains("even when `StatementLevel` is `None`", diagnostics, StringComparison.Ordinal);
+        Assert.Contains("covering the read of the answer", Flat("docs", "maintenance.md"), StringComparison.Ordinal);
+
+        var changelog = Flat("CHANGELOG.md");
+        var at = changelog.IndexOf("ORML-295", StringComparison.Ordinal);
+        Assert.True(at >= 0, "CHANGELOG.md has no entry for ORML-295");
+        var entry = changelog[at..];
+        Assert.Contains("`Elapsed` of a maintenance event now includes the provider's read of the answer", entry,
+            StringComparison.Ordinal);
+        Assert.Contains("A failing read is now the event's `Error`", entry, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "nothing D15 deleted is documented: no modes, budget, lock_timeout or holder refusal")]

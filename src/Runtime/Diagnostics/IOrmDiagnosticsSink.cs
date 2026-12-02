@@ -36,7 +36,8 @@ public sealed record StatementEvent(
 {
     /// <summary>
     /// The maintenance operation a <see cref="StatementKind.Maintenance"/> statement ran for; null for every other
-    /// statement.
+    /// statement. A maintenance statement is one event for the whole command: its <see cref="Elapsed"/> and
+    /// <see cref="Error"/> cover executing the command, the provider's read of the answer and disposing the reader.
     /// </summary>
     public MaintenanceOperation? Operation { get; init; }
 }
