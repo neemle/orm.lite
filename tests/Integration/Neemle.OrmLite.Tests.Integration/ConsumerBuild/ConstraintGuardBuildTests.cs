@@ -7,6 +7,8 @@ namespace Neemle.OrmLite.Tests.Integration.ConsumerBuild;
 public sealed class ConstraintGuardBuildTests
 {
     private const string Fixture = """
+        using Neemle.OrmLite.Nodes;
+
         public static class Migrations
         {
             public static void /*@*/Run(MigrationBuilder b)
