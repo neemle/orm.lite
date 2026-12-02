@@ -16,6 +16,8 @@ internal static class PostgresOwnedObjects
         DropTrigger drop when drop.Trigger == RowHistoryDdl.UpdateTrigger || drop.Trigger == RowHistoryDdl.DeleteTrigger =>
             (TriggerKind, drop.Trigger),
         DropFunction function when function.Function == RowHistoryDdl.FunctionName => (FunctionKind, function.Function),
+        _ when OwnedObjects.TableOfConstraintDrop(node) is { } table && OwnedObjects.LibraryTables.Contains(table, StringComparer.Ordinal) =>
+            (LibraryOwnedObjectException.TableKind, table),
         _ => null,
     };
 }

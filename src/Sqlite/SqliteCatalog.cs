@@ -87,16 +87,17 @@ internal sealed class SqliteCatalog(SqliteProvider provider, DbConnection connec
             .Select(c => new CatalogColumn(c.Name, c.Type, !c.NotNull && c.KeyPosition == 0, c.KeyPosition))
             .ToList();
 
-    // ORML-277: only a NAMED TABLE-LEVEL constraint has a name in the stored text (CONSTRAINT n PRIMARY KEY, UNIQUE, CHECK or
-    // FOREIGN KEY), so the library's own unnamed primary key, an inline column constraint and an unnamed table constraint read as
-    // absent. The match is the ASCII case-insensitive one the rebuild uses, and the name returned is the stored spelling.
+    // ORML-277: only a constraint written with a name has a name in the stored text: CONSTRAINT n PRIMARY KEY, UNIQUE, CHECK
+    // or FOREIGN KEY at the table level, and CONSTRAINT n PRIMARY KEY, UNIQUE, CHECK or REFERENCES inline on a column. The
+    // library's own unnamed primary key, an unnamed inline clause and an unnamed table constraint read as absent. The match is
+    // the ASCII case-insensitive one the rebuild uses, and the name returned is the stored spelling.
     public async Task<CatalogConstraint?> ConstraintAsync(string table, string name, CancellationToken ct = default)
     {
         var stored = TableOf(await ObjectsAsync(ct), table);
         if (stored is null) return null;
         foreach (var definition in SqliteSqlText.ParseTable(stored.Sql).Definitions)
-            if (definition.Name is { } own && SqliteNames.Same(own, name) && SqliteSqlText.KindOf(definition) is { } kind)
-                return new CatalogConstraint(own, kind);
+            foreach (var (own, kind) in SqliteSqlText.NamedConstraints(definition))
+                if (SqliteNames.Same(own, name)) return new CatalogConstraint(own, kind);
         return null;
     }
 

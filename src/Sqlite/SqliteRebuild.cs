@@ -71,20 +71,43 @@ internal sealed class RebuildEdit
         _entries.FirstOrDefault(e => e.Kind == DefinitionKind.Constraint && e.IsForeignKey && Named(e, constraint))
         ?? throw new InvalidOperationException($"table '{_table}' has no foreign key constraint named '{constraint}'.");
 
-    // ORML-277: any named table-level constraint of the stored table, whatever its kind.
-    internal RebuildEntry RequireConstraint(string constraint) =>
-        _entries.FirstOrDefault(e => e.Kind == DefinitionKind.Constraint && Named(e, constraint) && e.Original is not null
-            && SqliteSqlText.KindOf(e.Original) is not null)
-        ?? throw new InvalidOperationException($"table '{_table}' has no constraint named '{constraint}'.");
-
-    // ORML-277: a WITHOUT ROWID table is its primary key, so the table written without one is not valid SQL.
-    internal void RefuseWithoutRowidKey(RebuildEntry entry)
+    // ORML-277: drops the constraint of that name from the stored table, wherever it is written: a table-level definition is
+    // removed, an inline CONSTRAINT <name> clause is cut out of its column's text (through the one reader of a stored column,
+    // which refuses a clause it cannot segment). With <paramref name="only"/> a constraint of another kind is not the one
+    // asked for, and is refused as absent by the kind's name. A WITHOUT ROWID table is its primary key, so the table written
+    // without one is not valid SQL and that drop is refused by name.
+    internal void DropNamed(string constraint, CatalogConstraintKind? only)
     {
-        if (entry.Original is { } original && SqliteSqlText.KindOf(original) == CatalogConstraintKind.PrimaryKey
-            && SqliteSqlText.IsWithoutRowid(Tail))
-            throw new NotSupportedException(
-                $"constraint '{entry.Name}' is the primary key of table '{_table}', which is WITHOUT ROWID; SQLite stores such a table "
-                + "as its primary key, so the key cannot be dropped and nothing was changed.");
+        foreach (var entry in _entries)
+        {
+            if (entry.Original is not { } original) continue;
+            foreach (var (name, kind) in SqliteSqlText.NamedConstraints(original))
+            {
+                if (!SqliteNames.Same(name, constraint) || only is { } wanted && kind != wanted) continue;
+                if (kind == CatalogConstraintKind.PrimaryKey && SqliteSqlText.IsWithoutRowid(Tail))
+                    throw new NotSupportedException(
+                        $"constraint '{name}' is the primary key of table '{_table}', which is WITHOUT ROWID; SQLite stores such a table "
+                        + "as its primary key, so the key cannot be dropped and nothing was changed.");
+                if (original.Kind == DefinitionKind.Constraint) Remove(entry);
+                else CutInline(entry, original, name);
+                return;
+            }
+        }
+        throw new InvalidOperationException(only == CatalogConstraintKind.ForeignKey
+            ? $"table '{_table}' has no foreign key constraint named '{constraint}'."
+            : $"table '{_table}' has no constraint named '{constraint}'.");
+    }
+
+    private void CutInline(RebuildEntry entry, TableDefinition column, string name)
+    {
+        var where = string.Format(System.Globalization.CultureInfo.InvariantCulture, SqliteColumnDataLiterals.Where, column.Name, _table);
+        EditColumn(column.Name!, d =>
+        {
+            var parts = SqliteColumnText.Split(d, where);
+            parts.Clauses.RemoveAll(c => SqliteSqlText.Tokenize(c.Text) is [{ } head, { } named, ..]
+                && head.IsWord("CONSTRAINT") && SqliteNames.Same(named.Value, name));
+            return parts.Render();
+        });
     }
 
     internal void Remove(RebuildEntry entry)

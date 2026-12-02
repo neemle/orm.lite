@@ -251,8 +251,8 @@ namespace Neemle.OrmLite;
         /// operation is added. With <paramref name="ifNotExists"/> the key is added only when the table holds no constraint of
         /// that name, of any kind: the migration planner reads the catalogue and the match is the name alone, so an equal
         /// definition under another name adds a second key and the same name with another definition adds nothing. The
-        /// guarded form has no static statement. The derived inverse is <see cref="DropForeignKey(string, string)"/>, written with its
-        /// <c>ifExists</c> when the add is guarded.
+        /// guarded form has no static statement and no derived inverse (whether it added the key is decided when it runs, and a
+        /// rollback must not drop a key the migration did not create), so a migration that holds it writes its own Down.
         /// </summary>
         public MigrationBuilder AddForeignKey(
             string name, string table, string column, string refTable, string refColumn,
@@ -267,8 +267,8 @@ namespace Neemle.OrmLite;
         /// list or lists of different lengths as <see cref="ArgumentException"/> naming the key, a null element of either list as
         /// <see cref="ArgumentNullException"/> naming the key and the position, and an action that is
         /// not a <see cref="ReferentialAction"/> as <see cref="ArgumentOutOfRangeException"/>, all before any operation
-        /// is added. <paramref name="ifNotExists"/> is the guard of the single-column member. The derived inverse is
-        /// <see cref="DropForeignKey(string, string)"/>.
+        /// is added. <paramref name="ifNotExists"/> is the guard of the single-column member. The derived inverse of the unguarded add is
+        /// <see cref="DropForeignKey(string, string)"/>; the guarded add has none.
         /// </summary>
         public MigrationBuilder AddForeignKey(
             string name, string table, IReadOnlyList<string> columns, string refTable, IReadOnlyList<string> refColumns,
@@ -318,15 +318,17 @@ namespace Neemle.OrmLite;
         }
 
         /// <summary>
-        /// Drops a constraint of a table as a foreign key: the statement fails when the table has no constraint of that name
-        /// (PostgreSQL drops any kind that carries the name, SQLite refuses a name that is not a foreign key).
+        /// Drops a foreign key of a table: the statement fails when the table has no foreign key of that name. A constraint of
+        /// another kind that carries the name is refused by name on both providers, with a pointer to
+        /// <see cref="DropConstraint"/>, which drops any kind.
         /// </summary>
         public MigrationBuilder DropForeignKey(string name, string table) => Add(new DropForeignKey(name, table));
 
         /// <summary>
         /// As <see cref="DropForeignKey(string, string)"/>, with the absent case stated: with <paramref name="ifExists"/>
-        /// a table that has no constraint of that name is left as it is, without it the provider's error surfaces unchanged.
-        /// A table that does not exist is an error either way. A drop has no derived inverse.
+        /// a table that has no constraint of that name is left as it is, without it the provider's error surfaces unchanged;
+        /// a constraint of another kind is refused either way. A table that does not exist is an error either way. A drop has
+        /// no derived inverse.
         /// </summary>
         public MigrationBuilder DropForeignKey(string name, string table, bool ifExists) =>
             Add(new DropForeignKey(name, table) { IfExists = ifExists });
@@ -334,8 +336,9 @@ namespace Neemle.OrmLite;
         /// <summary>
         /// Drops the constraint named <paramref name="name"/> of <paramref name="table"/>, whatever its kind (primary key,
         /// foreign key, unique or check), as <see cref="DropForeignKey(string, string, bool)"/> does for a foreign key. The
-        /// table comes first. SQLite sees only named table-level constraints, so a primary key the library wrote itself,
-        /// an inline constraint and an unnamed one are not droppable by name there. A drop has no derived inverse.
+        /// table comes first. SQLite sees only constraints written with a name (at the table level or inline on a column), so
+        /// a primary key the library wrote itself and an unnamed constraint are not droppable by name there. A constraint of a
+        /// table the library keeps for itself is refused by name. A drop has no derived inverse.
         /// </summary>
         public MigrationBuilder DropConstraint(string table, string name, bool ifExists) =>
             Add(new DropConstraint(table, name, ifExists));

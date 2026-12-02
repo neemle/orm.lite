@@ -12,10 +12,17 @@ internal static class SqliteOwnedObjects
 {
     private const string TriggerKind = "trigger";
 
+    // The tables the library keeps for itself on SQLite: its migration history, its row history and its object markers. A
+    // constraint of one of them is not dropped by a migration, whatever its kind.
+    private static bool IsLibraryTable(string table) =>
+        OwnedObjects.LibraryTables.Append(SqliteDataLiterals.MarkerTable).Any(owned => SqliteNames.Same(owned, table));
+
     internal static (string Kind, string Name)? Rule(Node node) =>
         node is DropTrigger drop && SqliteHistorySpec.TriggerNames(drop.Table).Any(name => SqliteNames.Same(name, drop.Trigger))
             ? (TriggerKind, drop.Trigger)
-            : null;
+            : OwnedObjects.TableOfConstraintDrop(node) is { } table && IsLibraryTable(table)
+                ? (LibraryOwnedObjectException.TableKind, table)
+                : null;
 }
 
 // SQLite folds the case of ASCII letters in an identifier and of nothing else, so a name is the same name only when

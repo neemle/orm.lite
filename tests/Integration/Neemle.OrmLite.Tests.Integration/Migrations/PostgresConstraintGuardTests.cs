@@ -44,8 +44,17 @@ public sealed class PostgresConstraintGuardTests
     [SkippableFact(DisplayName = "PostgreSQL: the same body run in two versions, and twice in one version, leaves the schema the first run left")]
     public Task Rerun() => Run(s => s.RerunAsync());
 
-    [SkippableFact(DisplayName = "PostgreSQL: the derived Down of a guarded add drops the key and does not fail when it is already gone")]
-    public Task Derived_down() => Run(s => s.DerivedDownAsync());
+    [SkippableFact(DisplayName = "PostgreSQL: a guarded add has no derived Down, so reverting one that skipped a pre-existing key is refused and keeps the key; a Down the author writes drops the key and does not fail when it is gone")]
+    public Task Down_of_a_guarded_add() => Run(s => s.DownOfAGuardedAddAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: a constraint written inline with CONSTRAINT <name> is found, guarded against and dropped by name")]
+    public Task Inline_constraints() => Run(s => s.InlineConstraintsAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: an exclusion constraint is found by name, a guarded add over it is a no-op, DropForeignKey refuses it and DropConstraint drops it")]
+    public Task Exclusion_constraint() => Run(s => s.ExclusionConstraintAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: a drop of a constraint of the library's own tables is refused before any statement")]
+    public Task Library_tables() => Run(s => s.LibraryTablesAsync());
 
     [SkippableFact(DisplayName = "PostgreSQL: a unit that fails after a guarded add leaves the key absent, and the second of two equal adds in one unit sees the first")]
     public Task Unit_atomicity() => Run(s => s.UnitAtomicityAsync());

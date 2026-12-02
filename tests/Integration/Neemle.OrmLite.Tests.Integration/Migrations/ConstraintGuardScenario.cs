@@ -176,6 +176,14 @@ internal sealed class ConstraintGuardScenario(
         await RefusedAsync(b => b.DropForeignKey("nope", "ck_child"));
         Assert.Equal(settled, await SnapshotAsync());
 
+        // DropForeignKey drops foreign keys only: a unique or check constraint of that name is refused by name on both engines.
+        foreach (var ifExists in new[] { false, true })
+        {
+            await RefusedAsync(b => b.DropForeignKey("uq_n", "ck_child", ifExists));
+            await RefusedAsync(b => b.DropForeignKey("pk_c", "ck_child", ifExists));
+        }
+        Assert.Equal(settled, await SnapshotAsync());
+
         await RunAsync(b => b.DropForeignKey("fk_child", "ck_child", true));
         Assert.Null(await ConstraintAsync("ck_child", "fk_child"));
         await ExecAsync("INSERT INTO ck_child (id, pid, n) VALUES (4, 77, 4)");
@@ -239,15 +247,32 @@ internal sealed class ConstraintGuardScenario(
         Assert.Equal(3L, await CountAsync("SELECT count(*) FROM schema_migrations WHERE version LIKE '9%_guard'"));
     }
 
-    // I4: the Down derived for a guarded add is the guarded drop: it drops the key, and does not fail when the key is
-    // already gone.
-    public async Task DerivedDownAsync()
+    // I4 (section 803 F-1): no Down is derived for a guarded add, because whether it added the key is decided at run time and a
+    // rollback must never drop a key the migration did not create. Where the key already existed the Up is a no-op and the
+    // revert of a migration with no Down of its own is refused and leaves the key; with a Down the author writes (which knows
+    // it owns the key) the revert drops it, and a Down that finds it gone does not fail.
+    public async Task DownOfAGuardedAddAsync()
     {
         await SetupAsync();
         var before = await SnapshotAsync();
-        var builder = new MigrationBuilder(provider);
-        builder.AddForeignKey("fk_down", "ck_child", "n", "ck_parent", "id", ifNotExists: true);
-        var up = MigrationContribution.Of("9900_down", Reversibility.Reversible, builder.Nodes);
+        var existing = new MigrationBuilder(provider);
+        existing.AddForeignKey("fk_child", "ck_child", "pid", "ck_parent", "id", ifNotExists: true);
+        var skipped = MigrationContribution.Of("9900_skipped", Reversibility.Reversible, existing.Nodes);
+
+        await MigrationRunner.RunAsync(source, provider, [skipped]);
+        Assert.Equal(before, await SnapshotAsync());
+        var refusal = await Record.ExceptionAsync(() => MigrationRunner.RevertAsync(source, provider, skipped));
+
+        Assert.NotNull(refusal);
+        Assert.Contains("no Down", refusal.Message, StringComparison.Ordinal);
+        Assert.Equal(before, await SnapshotAsync());
+        Assert.Equal(new CatalogConstraint("fk_child", CatalogConstraintKind.ForeignKey), await ConstraintAsync("ck_child", "fk_child"));
+        Assert.Equal(1L, await CountAsync("SELECT count(*) FROM schema_migrations WHERE version = '9900_skipped'"));
+
+        var owned = new MigrationBuilder(provider);
+        owned.AddForeignKey("fk_down", "ck_child", "n", "ck_parent", "id", ifNotExists: true);
+        var up = MigrationContribution.Of(
+            "9901_owned", Reversibility.Reversible, owned.Nodes, b => b.DropForeignKey("fk_down", "ck_child", true));
 
         await MigrationRunner.RunAsync(source, provider, [up]);
         Assert.NotNull(await ConstraintAsync("ck_child", "fk_down"));
@@ -258,6 +283,74 @@ internal sealed class ConstraintGuardScenario(
         await RunAsync(b => b.DropForeignKey("fk_down", "ck_child", true));
         Assert.Null(await ConstraintAsync("ck_child", "fk_down"));
         await MigrationRunner.RevertAsync(source, provider, up);
+        Assert.Equal(before, await SnapshotAsync());
+    }
+
+    // I1 (section 803 F-2): a constraint written inline on a column with CONSTRAINT <name> is found by the lookup, so a guarded
+    // add over its name is a no-op, and a drop by name cuts it out and keeps the rows and the other constraints.
+    public async Task InlineConstraintsAsync()
+    {
+        await SetupAsync();
+        await ExecAsync(
+            "CREATE TABLE ck_inl (id integer NOT NULL CONSTRAINT pk_inl PRIMARY KEY, pid integer CONSTRAINT fk_inl REFERENCES ck_parent (id), "
+            + "v integer CONSTRAINT uq_inl UNIQUE CONSTRAINT ck_inl_pos CHECK (v > 0))");
+        await ExecAsync("INSERT INTO ck_inl (id, pid, v) VALUES (1, 1, 10), (2, 2, 20)");
+
+        Assert.Equal(new CatalogConstraint("pk_inl", CatalogConstraintKind.PrimaryKey), await ConstraintAsync("ck_inl", "pk_inl"));
+        Assert.Equal(new CatalogConstraint("fk_inl", CatalogConstraintKind.ForeignKey), await ConstraintAsync("ck_inl", "fk_inl"));
+        Assert.Equal(new CatalogConstraint("uq_inl", CatalogConstraintKind.Unique), await ConstraintAsync("ck_inl", "uq_inl"));
+        Assert.Equal(new CatalogConstraint("ck_inl_pos", CatalogConstraintKind.Check), await ConstraintAsync("ck_inl", "ck_inl_pos"));
+
+        await RunAsync(b => b.AddForeignKey("fk_inl", "ck_inl", "pid", "ck_parent", "id", ifNotExists: true));
+        Assert.Single(await ForeignKeysAsync("ck_inl"));
+
+        await RunAsync(b => b.DropForeignKey("fk_inl", "ck_inl", true));
+        Assert.Null(await ConstraintAsync("ck_inl", "fk_inl"));
+        await ExecAsync("INSERT INTO ck_inl (id, pid, v) VALUES (3, 99, 30)");
+        await RunAsync(b => b.DropConstraint("ck_inl", "ck_inl_pos", true).DropConstraint("ck_inl", "uq_inl", false));
+        Assert.Null(await ConstraintAsync("ck_inl", "ck_inl_pos"));
+        Assert.Null(await ConstraintAsync("ck_inl", "uq_inl"));
+        Assert.NotNull(await ConstraintAsync("ck_inl", "pk_inl"));
+        await ExecAsync("INSERT INTO ck_inl (id, pid, v) VALUES (4, 99, 30)");
+        await ExecAsync("INSERT INTO ck_inl (id, pid, v) VALUES (5, 99, -1)");
+        await RunAsync(b => b.DropConstraint("ck_inl", "pk_inl", false));
+        Assert.Null(await ConstraintAsync("ck_inl", "pk_inl"));
+        await ExecAsync("INSERT INTO ck_inl (id, pid, v) VALUES (1, 99, 1)");
+        Assert.Equal(6L, await CountAsync("SELECT count(*) FROM ck_inl"));
+        await RunAsync(b => b.DropConstraint("ck_inl", "gone", true));
+    }
+
+    // I1 (section 803 F-4), PostgreSQL: an exclusion constraint is found by its name, so a guarded add over it is a no-op,
+    // DropForeignKey refuses it by name and DropConstraint drops it.
+    public async Task ExclusionConstraintAsync()
+    {
+        await SetupAsync();
+        await ExecAsync("CREATE TABLE ck_ex (id integer NOT NULL, r int4range, CONSTRAINT ex_r EXCLUDE USING gist (r WITH &&))");
+
+        Assert.Equal(new CatalogConstraint("ex_r", CatalogConstraintKind.Exclusion), await ConstraintAsync("ck_ex", "ex_r"));
+        await RunAsync(b => b.AddForeignKey("ex_r", "ck_ex", "id", "ck_parent", "id", ifNotExists: true));
+        Assert.Equal(new CatalogConstraint("ex_r", CatalogConstraintKind.Exclusion), await ConstraintAsync("ck_ex", "ex_r"));
+        Assert.Empty(await ForeignKeysAsync("ck_ex"));
+        var refusal = await RefusedAsync(b => b.DropForeignKey("ex_r", "ck_ex", true));
+        Assert.Contains("DropConstraint", refusal.Message, StringComparison.Ordinal);
+
+        await RunAsync(b => b.DropConstraint("ck_ex", "ex_r", true));
+        Assert.Null(await ConstraintAsync("ck_ex", "ex_r"));
+    }
+
+    // I3 (section 803 F-3): the library's own tables keep their constraints: the refusal is the owned-name one, before any
+    // statement, and nothing changes.
+    public async Task LibraryTablesAsync()
+    {
+        await SetupAsync();
+        var before = await SnapshotAsync();
+
+        foreach (var table in new[] { "schema_migrations", "row_history" })
+        {
+            Assert.IsType<LibraryOwnedObjectException>(await RefusedAsync(b => b.DropConstraint(table, "any_name", true)));
+            Assert.IsType<LibraryOwnedObjectException>(await RefusedAsync(b => b.DropForeignKey("any_name", table)));
+        }
+
         Assert.Equal(before, await SnapshotAsync());
     }
 
@@ -309,6 +402,13 @@ internal sealed class ConstraintGuardScenario(
         Assert.Equal(new CatalogConstraint("pk_wr", CatalogConstraintKind.PrimaryKey), await ConstraintAsync("ck_wr", "pk_wr"));
         Assert.Equal(1L, await CountAsync("SELECT count(*) FROM ck_wr"));
         await RefusedAsync(b => b.DropConstraint("ck_wr", "pk_wr", true));
+    }
+
+    private async Task<IReadOnlyList<CatalogForeignKey>> ForeignKeysAsync(string table)
+    {
+        await using var connection = open();
+        await connection.OpenAsync();
+        return await provider.CreateCatalog(connection).ForeignKeysAsync(table);
     }
 
     private async Task<CatalogConstraint?> ConstraintAsync(string table, string name)

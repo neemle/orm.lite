@@ -185,6 +185,37 @@ internal static class SqliteSqlText
         return word.IsWord("FOREIGN") ? CatalogConstraintKind.ForeignKey : null;
     }
 
+    // ORML-277: every NAMED constraint a stored definition carries and what kind it is: the one name of a table-level
+    // constraint, and each CONSTRAINT <name> clause written inline on a column (PRIMARY KEY, UNIQUE, CHECK or REFERENCES at
+    // the top level of the column's own text, so a clause inside a CHECK expression is not one). A NOT NULL, DEFAULT or COLLATE
+    // clause may carry a name too and is no kind of the four, so it is not listed.
+    internal static IEnumerable<(string Name, CatalogConstraintKind Kind)> NamedConstraints(TableDefinition definition)
+    {
+        if (definition.Kind == DefinitionKind.Constraint)
+        {
+            if (definition.Name is { } own && KindOf(definition) is { } kind) yield return (own, kind);
+            yield break;
+        }
+        var tokens = definition.Tokens;
+        var depth = 0;
+        for (var i = 1; i < tokens.Count; i++)
+        {
+            if (tokens[i].IsSymbol('(')) depth++;
+            else if (tokens[i].IsSymbol(')')) depth--;
+            else if (depth == 0 && tokens[i].IsWord("CONSTRAINT") && i + 2 < tokens.Count
+                && tokens[i + 1].Kind != SqlTokenKind.Symbol && InlineKind(tokens[i + 2]) is { } inline)
+                yield return (tokens[i + 1].Value, inline);
+        }
+    }
+
+    private static CatalogConstraintKind? InlineKind(SqlToken word)
+    {
+        if (word.IsWord("PRIMARY")) return CatalogConstraintKind.PrimaryKey;
+        if (word.IsWord("UNIQUE")) return CatalogConstraintKind.Unique;
+        if (word.IsWord("CHECK")) return CatalogConstraintKind.Check;
+        return word.IsWord("REFERENCES") ? CatalogConstraintKind.ForeignKey : null;
+    }
+
     // ORML-277: whether the text after the column list says WITHOUT ROWID, as SQLite reads it: two words, any white space.
     internal static bool IsWithoutRowid(string tail)
     {

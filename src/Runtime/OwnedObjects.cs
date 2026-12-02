@@ -16,6 +16,19 @@ internal static class OwnedObjects
     internal static void Check(Node node, ISqlProvider provider)
     {
         if (Rules.TryGetValue(provider.Id, out var rule) && rule(node) is { } owned)
-            throw new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name);
+            throw owned.Kind == LibraryOwnedObjectException.TableKind
+                ? new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name, node.Name)
+                : new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name);
     }
+
+    // The tables the library keeps for itself on every provider: the migration history and the row history. A provider adds
+    // its own (SQLite keeps an object-marker table). Only the operations that remove a constraint are refused for them.
+    internal static readonly IReadOnlyList<string> LibraryTables = [MigrationRunner.HistoryTable, RowHistoryDdl.TableName];
+
+    internal static string? TableOfConstraintDrop(Node node) => node switch
+    {
+        DropConstraint drop => drop.Table,
+        DropForeignKey drop => drop.Table,
+        _ => null,
+    };
 }
