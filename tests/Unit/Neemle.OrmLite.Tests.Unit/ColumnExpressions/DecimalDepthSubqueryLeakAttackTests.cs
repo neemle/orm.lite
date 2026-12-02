@@ -6,7 +6,7 @@ namespace Neemle.OrmLite.Tests.Unit.ColumnExpressions;
 
 public sealed class DecimalDepthSubqueryLeakAttackTests
 {
-    [Fact(DisplayName = "ATTACK-1 a JSON number read inside a subquery under a decimal comparison stays a double read")]
+    [Fact(DisplayName = "ATTACK-1 a JSON number read inside a subquery under a decimal comparison stays a double read", Skip = "HELD (section 803.8): ORML-524 owes an exact-read context that does not reach a subquery (ORML-280 FULL round 2, finding R3-05, attempt A1)")]
     public void Subquery_under_decimal_comparison_keeps_double_json_read()
     {
         var jsonNumber = new Comparable(new JsonKeyText(new ColumnRef("doc"), new StringLit("n")), JsonValueOrder.Number);

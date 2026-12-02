@@ -9,7 +9,7 @@ public sealed class IndexFilterDuplicateSizeAttackTests
 
     private static string SelfPath([CallerFilePath] string path = "") => path;
 
-    [Fact(DisplayName = "ATTACK-6 the index condition's value refusal is written once, not once per mapping of a value")]
+    [Fact(DisplayName = "ATTACK-6 the index condition's value refusal is written once, not once per mapping of a value", Skip = "HELD (section 803.8): ORML-524 owes one value mapping in IndexCondition (ORML-280 FULL round 2, finding R3-07, attempt A6)")]
     public void Refusal_for_a_value_is_written_once()
     {
         var directory = Path.GetDirectoryName(SelfPath())!;

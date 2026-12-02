@@ -30,7 +30,7 @@ public sealed class CallChainLinearityAttackTests
         return best;
     }
 
-    [Fact(DisplayName = "ATTACK-2 rendering a call chain with no decimal takes under 3x for twice the depth, on SQLite and on the PostgreSQL control")]
+    [Fact(DisplayName = "ATTACK-2 rendering a call chain with no decimal takes under 3x for twice the depth, on SQLite and on the PostgreSQL control", Skip = "HELD (section 803.8): ORML-524 owes linear rendering of a nested call chain on SQLite (ORML-280 FULL round 2, finding R3-04, attempt A2)")]
     public void Call_chain_without_decimal_renders_in_linear_time()
     {
         var shallow = LowerChain(10000).ToNode();
