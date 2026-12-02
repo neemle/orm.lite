@@ -8,7 +8,8 @@ using System.Text.RegularExpressions;
 // demo/compose.yaml. Everything else that repeats a value (ci.yml, the development and demo docs, the comments of the compose files)
 // must say the same, so a change to a source that misses a repetition fails here instead of in a hosted run.
 //   check          the container port of both servers is 5432, both servers use one image major, the two host ports
-//                  differ, and every repetition of the major and of each port equals its source
+//                  differ, every repetition of the major and of each port equals its source, and the test server's
+//                  command sets max_prepared_transactions to a positive number
 //   self-test      a passing fixture and one mutated negative per assertion
 // scripts/StageShape.cs requires the two steps of the ci.yml static job (stage 1) that run this script.
 internal static class ComposeCoherence
@@ -22,6 +23,10 @@ internal static class ComposeCoherence
         new(@"^\s*image:\s*\$\{ORMLITE_TEST_PG_IMAGE:-neemle/pg\.lite:(?<major>\d+)\}", Opt);
     private static readonly Regex TestPort =
         new(@"""127\.0\.0\.1:\$\{ORMLITE_TEST_PG_PORT:-(?<host>\d+)\}:(?<container>\d+)""", Opt);
+    // The server argument that turns PREPARE TRANSACTION on (the default 0 disables it): a `command:` line of the
+    // postgres service in exec form, not a comment (ORML-152, the prepared-transaction proof needs it).
+    private static readonly Regex PreparedSetting =
+        new(@"^\s*command:\s*\[[^\]\r\n]*""max_prepared_transactions=[1-9]\d*""", Opt);
     private static readonly Regex DemoImage = new(@"^\s*image:\s*neemle/pg\.lite:(?<major>\d+)\s*$", Opt);
     private static readonly Regex DemoPort = new(@"""127\.0\.0\.1:(?<host>\d+):(?<container>\d+)""", Opt);
 
@@ -74,6 +79,9 @@ internal static class ComposeCoherence
         var testPort = Pick(t, "tests/compose.yaml", TestPort, "loopback port line with a port default", f);
         var demoImage = Pick(t, "demo/compose.yaml", DemoImage, "image line", f);
         var demoPort = Pick(t, "demo/compose.yaml", DemoPort, "loopback port line", f);
+        Pick(t, "tests/compose.yaml", PreparedSetting,
+            "postgres command argument max_prepared_transactions=<positive integer> (the server refuses PREPARE "
+            + "TRANSACTION at its default 0, and the prepared-transaction proof needs it)", f);
         if (testImage is null || testPort is null || demoImage is null || demoPort is null) return f;
         var ports = new (string, Match)[] { ("tests/compose.yaml", testPort), ("demo/compose.yaml", demoPort) };
         foreach (var (label, port) in ports)
@@ -120,7 +128,9 @@ internal static class ComposeCoherence
             "      ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres\n"
             + "      OrmLite__Port: \"55432\"\n",
         ["tests/compose.yaml"] =
-            "    image: ${ORMLITE_TEST_PG_IMAGE:-neemle/pg.lite:19}\n    ports:\n"
+            "# The server starts with max_prepared_transactions=8 (a comment is no setting).\n"
+            + "    image: ${ORMLITE_TEST_PG_IMAGE:-neemle/pg.lite:19}\n"
+            + "    command: [\"-c\", \"max_prepared_transactions=8\"]\n    ports:\n"
             + "      - \"127.0.0.1:${ORMLITE_TEST_PG_PORT:-55433}:5432\"\n",
         ["demo/compose.yaml"] = "    image: neemle/pg.lite:19\n    ports:\n      - \"127.0.0.1:55432:5432\"\n",
         ["docs/development.md"] =
@@ -145,6 +155,10 @@ internal static class ComposeCoherence
         ("demo readme loopback port", "demo/README.md", "1:55432", "1:55499", "the demo server is 55499"),
         ("same host port", "demo/compose.yaml", "1:55432", "1:55433", "publish the same host port 55433"),
         ("no test port variable", "tests/compose.yaml", "ORMLITE_TEST_PG_PORT", "OTHER", "has no loopback port line"),
+        ("no prepared transactions setting", "tests/compose.yaml", "    command: [\"-c\", \"max_prepared_transactions=8\"]\n", "",
+            "has no postgres command argument max_prepared_transactions"),
+        ("prepared transactions disabled", "tests/compose.yaml", "max_prepared_transactions=8\"]", "max_prepared_transactions=0\"]",
+            "has no postgres command argument max_prepared_transactions"),
         ("no demo image", "demo/compose.yaml", "image: neemle", "image: other", "demo/compose.yaml has no image line"),
     ];
 
