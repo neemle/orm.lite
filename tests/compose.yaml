@@ -20,6 +20,8 @@
 # ORMLITE_TEST_PG_TMPFS (/var/lib/postgresql/data:uid=70,gid=70,mode=0700). The server runs as user 70, so the
 # in-memory data directory is owned by it; the options were accepted by the image on the first run. If a later image
 # refuses the directory, that value is what to change.
+# The server starts with max_prepared_transactions=8 (the arguments after the image name go to the server; the default
+# 0 disables PREPARE TRANSACTION, which the prepared-transaction case of the history-backed SoftDelete proof needs).
 # The image major and the host port written here are the source; the demo's compose file takes the same major and has
 # its own port. scripts/ComposeCoherence.cs fails the CI static stage when ci.yml, a README or the other compose file
 # says something else.
@@ -28,6 +30,8 @@ name: orm-lite-tests
 services:
   postgres:
     image: ${ORMLITE_TEST_PG_IMAGE:-neemle/pg.lite:19}
+    # Server arguments (exec form, the image has no shell): PREPARE TRANSACTION is disabled at the default of 0.
+    command: ["-c", "max_prepared_transactions=8"]
     environment:
       # No password: any connection is accepted. Acceptable only because the port below is bound to loopback and the
       # container is disposable. Never copy this setting to a database that holds anything real.

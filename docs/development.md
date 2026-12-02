@@ -112,7 +112,10 @@ and then runs `dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tes
 skip, on a malformed or inconsistent TRX, and on a class of `tests/skip-witness.txt` (hand-written, server-only
 classes) that is absent or has no passed result. `dotnet run scripts/WorkflowShape.cs -- check` fails when an edit
 removes the compose step, the variable, the logger or the gate step from the test job, or loosens `tests/compose.yaml`
-or `demo/compose.yaml` (the image tag, the exec-form health check, the loopback ports, the tmpfs); both tools have a
+or `demo/compose.yaml` (the image tag, the exec-form health check, the loopback ports, the tmpfs); the test server starts
+with `max_prepared_transactions=8` (a `command:` of `tests/compose.yaml`, because PREPARE TRANSACTION is disabled at the
+default 0 and the prepared-transaction proof of the history-backed SoftDelete guard needs it) and
+`scripts/ComposeCoherence.cs` fails the static stage when that setting is removed; both tools have a
 `self-test` that CI runs first (in stage 1, before any test runs). The same run locally, against the throwaway server of
 `tests/compose.yaml` (image `ORMLITE_TEST_PG_IMAGE`, default `neemle/pg.lite:19`; host port `ORMLITE_TEST_PG_PORT`,
 default 55433; the file's header lists the other variables for the image's own port, role and data path; the demo's
