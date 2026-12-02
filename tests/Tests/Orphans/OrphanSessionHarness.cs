@@ -83,6 +83,17 @@ internal sealed class OrphanSessionHarness : IAsyncDisposable
         return Convert.ToInt64(await command.ExecuteScalarAsync());
     }
 
+    // PREPARE TRANSACTION is off at max_prepared_transactions=0, the PostgreSQL default; tests/compose.yaml turns it on.
+    // A server without it fails the prepared-transaction test (it never skips), or that test would prove nothing.
+    internal async Task RequirePreparedTransactionsAsync() =>
+        Assert.True(await CountAsync("SELECT pg_catalog.current_setting('max_prepared_transactions')::pg_catalog.int8") > 0,
+            "max_prepared_transactions is 0 on this server, so PREPARE TRANSACTION cannot run. tests/compose.yaml must "
+            + "start the CI server with max_prepared_transactions=8 (ORML-152, the compose step of the test job).");
+
+    // Prepared transactions of the two harness databases that are still there.
+    internal Task<long> PreparedCountAsync() => CountAsync(
+        "SELECT count(*) FROM pg_catalog.pg_prepared_xacts WHERE database IN ('" + AName + "','" + BName + "')");
+
     private async Task RequireGuardRoleAsync()
     {
         var permitted = Convert.ToBoolean(await A.ScalarAsync("""
@@ -119,7 +130,7 @@ internal sealed class OrphanSessionHarness : IAsyncDisposable
     }
 
     // ROLLBACK PREPARED has to run in the database of the transaction.
-    private async Task RollbackPreparedAsync(string database)
+    internal async Task RollbackPreparedAsync(string database)
     {
         if (await CountAsync("SELECT count(*) FROM pg_catalog.pg_database WHERE datname='" + database + "'") == 0) return;
         var ids = new List<string>();
