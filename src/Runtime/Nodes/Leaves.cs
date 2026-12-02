@@ -30,6 +30,14 @@ public sealed record IntLit(long Value) : Leaf
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 
+/// <summary>An exact decimal number written as a numeric literal. It holds the number, not text, so no caller text reaches the statement through it.</summary>
+public sealed record DecimalLit(decimal Value) : Leaf
+{
+    public override IReadOnlyList<Capability> Requires() => [Capability.ExactDecimal];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
 public sealed record StringLit(string Value) : Leaf
 {
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
