@@ -83,7 +83,7 @@ public static partial class OrmExec
             cmd => cmd.RunNonQueryAsync(StatementKind.Write)));
         if (d.Version is { } version)
         {
-            Matched(d, rows);
+            _ = rows;
             assignVersion!(e, Convert.ToInt64(row[IndexOf(d, version)], CultureInfo.InvariantCulture) + 1);
         }
         await OrmSubscribers.RunAsync(subscribers, s => s.AfterUpdateAsync(e));
