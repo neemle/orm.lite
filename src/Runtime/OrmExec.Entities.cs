@@ -119,7 +119,6 @@ public static partial class OrmExec
         var rows = await WriteAsync(db, conn, c => RunAsync(
             Command(c, Compile(db, EntityStatements.DeleteByKey(d, key, version), StatementKind.Write, d.Table)),
             cmd => cmd.RunNonQueryAsync(StatementKind.Write)));
-        if (d.Version is not null) Matched(d, rows);
         return rows;
     }
 
