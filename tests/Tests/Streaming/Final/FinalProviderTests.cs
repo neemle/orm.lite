@@ -22,7 +22,7 @@ public abstract class FinalProviderTests<TFixture>(TFixture fixture) : IClassFix
         options.Diagnostics.StatementLevel = OrmLogLevel.Information;
         Assert.False(options.Diagnostics.LogParameters);
         if (enabled) options.Diagnostics.LogParameters = true;
-        await using var context = await OrmLite.OpenAsync(options);
+        await using var context = await LegacyAdmission.OpenAsync(options);
         var secret = "password=synthetic-streaming-private-value";
         var query = new Query<BehaveNote>(context, BehaveNote.Map)
             .Where(n => n.TenantId == tenant && n.Title != secret).OrderBy(n => n.Stars);
@@ -44,7 +44,7 @@ public abstract class FinalProviderTests<TFixture>(TFixture fixture) : IClassFix
         var sink = new SdetStatementSink();
         var options = fixture.NewOptions();
         options.Diagnostics.Sink = sink;
-        await using var context = await OrmLite.OpenAsync(options);
+        await using var context = await LegacyAdmission.OpenAsync(options);
         var query = new Query<BehaveNote>(context, BehaveNote.Map).Where(n => n.TenantId == tenant);
         Assert.Equal(5, (await StreamingProviderChecks.CollectAsync(query.StreamAsync())).Count);
         Assert.Empty(sink.Statements);

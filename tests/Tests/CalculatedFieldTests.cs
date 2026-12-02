@@ -94,7 +94,7 @@ public sealed class CalculatedFieldTests
         var directory = Path.Combine(Path.GetTempPath(), "orm-calculated-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         SqliteProviderFactory.Register();
-        await using var db = await OrmLite.OpenAsync(new OrmLiteOptions
+        await using var db = await LegacyAdmission.OpenAsync(new OrmLiteOptions
             { Provider = "sqlite", Path = Path.Combine(directory, "data.db") });
         try
         {

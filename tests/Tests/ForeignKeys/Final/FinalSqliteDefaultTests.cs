@@ -22,7 +22,7 @@ public sealed class FinalSqliteDefaultTests
         SqliteProviderFactory.Register();
         var builder = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false };
         Assert.Null(builder.ForeignKeys);
-        await using var context = await OrmLite.OpenAsync(new OrmLiteOptions
+        await using var context = await LegacyAdmission.OpenAsync(new OrmLiteOptions
             { Provider = "sqlite", ConnectionString = builder.ConnectionString });
         await context.MigrateAsync(ForeignKeyEnforcement.Model(ReferentialAction.Restrict).Contributions);
         await using var pragma = context.DataSource.CreateCommand("PRAGMA foreign_keys");

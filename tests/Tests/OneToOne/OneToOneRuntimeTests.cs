@@ -19,7 +19,7 @@ public sealed class OneToOneRuntimeTests
         try
         {
             SqliteProviderFactory.Register();
-            await using var db = await OrmLite.OpenAsync(new OrmLiteOptions
+            await using var db = await LegacyAdmission.OpenAsync(new OrmLiteOptions
                 { Provider = "sqlite", Path = Path.Combine(directory.FullName, "test.db"), Pooling = false });
             await db.MigrateAsync(model.Schema.Contributions());
             await SeedAsync(db);

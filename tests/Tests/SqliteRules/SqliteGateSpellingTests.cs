@@ -6,7 +6,7 @@ namespace Neemle.OrmLite.Tests.SqliteRules;
 public sealed class SqliteGateSpellingTests
 {
     private static Task<OrmContext> OpenAsync(string spelling) =>
-        OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = spelling, BusyTimeoutSeconds = 1 });
+        LegacyAdmission.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = spelling, BusyTimeoutSeconds = 1 });
 
     private static async Task AssertSharedGateAsync(TempSqlite first, string spelling)
     {
