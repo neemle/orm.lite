@@ -64,13 +64,13 @@ public sealed class AdmissionCancelTests
             token: i => i == 3 ? third.Token : default);
         using var _ = scope;
         Assert.Equal([0], flows.Order);
-        Assert.All(new[] { 1, 2, 3, 4, 5 }, i => Assert.False(flows.Done[i].IsCompleted));
+        Assert.All(new[] { 1, 2, 3, 4, 5 }, i => Assert.False(flows.Admitted(i).IsCompleted));
 
         await third.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => flows.Done[3].Within());
         Assert.True(flows.Done[3].IsCanceled);
-        Assert.All(new[] { 1, 2, 4, 5 }, i => Assert.False(flows.Done[i].IsCompleted));
+        Assert.All(new[] { 1, 2, 4, 5 }, i => Assert.False(flows.Admitted(i).IsCompleted));
         Assert.Equal(1, rig.Request.Opens);
         Assert.Equal(1, scope.HeldLeases);
         foreach (var (release, next) in new[] { (0, 1), (1, 2), (2, 4), (4, 5) })
