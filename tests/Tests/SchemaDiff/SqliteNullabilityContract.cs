@@ -19,7 +19,7 @@ internal static class SqliteNullabilityContract
         try
         {
             SqliteProviderFactory.Register();
-            await using var context = await OrmLite.OpenAsync(new OrmLiteOptions
+            await using var context = await LegacyAdmission.OpenAsync(new OrmLiteOptions
                 { Provider = "sqlite", Path = Path.Combine(directory.FullName, "key.sqlite"), Pooling = false });
             await SetupAsync(context, form);
             var target = Target(form);

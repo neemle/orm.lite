@@ -64,7 +64,7 @@ public class Book
         _directory = Path.Combine(Path.GetTempPath(), "ormlite-generated-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
         SqliteProviderFactory.Register();
-        _db = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(_directory, "generated.db") });
+        _db = await LegacyAdmission.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(_directory, "generated.db") });
         await MigrationRunner.RunAsync(_db.DataSource, _db.Provider, Model.Contributions);
     }
 

@@ -139,7 +139,7 @@ public sealed class InitOnlyEntitySqliteTests : IAsyncLifetime
         _directory = Path.Combine(Path.GetTempPath(), "ormlite-init-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
         SqliteProviderFactory.Register();
-        _db = await OrmLite.OpenAsync(
+        _db = await LegacyAdmission.OpenAsync(
             new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(_directory, "init.db") });
         await MigrationRunner.RunAsync(_db.DataSource, _db.Provider, Model.Contributions);
         Model.RunModuleInitializer();
