@@ -8,7 +8,14 @@ internal sealed class RecordingSink : IOrmDiagnosticsSink
 {
     internal List<StatementEvent> Statements { get; } = [];
 
-    public void OnStatement(StatementEvent statement) => Statements.Add(statement);
+    // A test's look at the doubles at the instant the library reports (ORML-295): run before the event is recorded.
+    internal Action<StatementEvent>? Observe { get; set; }
+
+    public void OnStatement(StatementEvent statement)
+    {
+        Observe?.Invoke(statement);
+        Statements.Add(statement);
+    }
 
     public void OnTransaction(TransactionEvent transaction)
     {

@@ -56,6 +56,71 @@ public sealed class MaintenanceDiagnosticsTests
         Assert.Contains("Checkpoint", tags);
     }
 
+    [Fact(DisplayName = "the event is reported after the provider's read, and the reader is already disposed")]
+    public async Task Event_follows_the_read_and_the_reader_disposal()
+    {
+        var rig = Rig.Of();
+        IReadOnlyList<string>? journalAtEvent = null;
+        bool? readerClosedAtEvent = null;
+        rig.Sink.Observe = _ =>
+        {
+            journalAtEvent = [.. rig.Journal.Entries];
+            readerClosedAtEvent = rig.Ops.Commands[0].Reader!.IsClosed;
+        };
+
+        await rig.Maintenance.CheckpointAsync();
+
+        Assert.NotNull(journalAtEvent);
+        Assert.Contains("read", journalAtEvent);
+        Assert.True(readerClosedAtEvent);
+        Assert.Single(rig.Sink.Statements);
+    }
+
+    [Fact(DisplayName = "the event's Elapsed contains the time the provider spends reading the answer")]
+    public async Task Elapsed_contains_the_read()
+    {
+        var rig = Rig.Of(j => new ScriptedProvider(j) { ReadSpin = TimeSpan.FromMilliseconds(25) });
+
+        await rig.Maintenance.CheckpointAsync();
+
+        // The read measured its own span on the Stopwatch, so the event interval contains it by construction: the
+        // assertion cannot fail on a statement that spans the read, and fails on one that ends when the reader opens.
+        var span = rig.Scripted.ReadSpan;
+        Assert.True(span >= TimeSpan.FromMilliseconds(25), "the read must have spun for its span: " + span);
+        var statement = Assert.Single(rig.Sink.Statements);
+        Assert.True(statement.Elapsed >= span, "Elapsed " + statement.Elapsed + " is shorter than the read " + span);
+    }
+
+    [Fact(DisplayName = "the statement activity ends after the provider's read, one activity per command")]
+    public async Task Activity_spans_the_read()
+    {
+        var rig = Rig.Of();
+        using var testSource = new ActivitySource("Neemle.OrmLite.Tests.Unit.Maintenance.Span");
+        var stopped = new List<(object? Operation, IReadOnlyList<string> Journal)>();
+        ActivityTraceId? trace = null;
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name is "Neemle.OrmLite" or "Neemle.OrmLite.Tests.Unit.Maintenance.Span",
+            Sample = static (ref ActivityCreationOptions<ActivityContext> _) =>
+                ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity =>
+            {
+                if (activity.OperationName == "orm.statement" && activity.TraceId == trace)
+                    stopped.Add((activity.GetTagItem("orm.operation"), [.. rig.Journal.Entries]));
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
+        using var root = testSource.StartActivity("root");
+        Assert.NotNull(root);
+        trace = root.TraceId;
+
+        await rig.Maintenance.CheckpointAsync();
+
+        var only = Assert.Single(stopped);
+        Assert.Equal("Checkpoint", only.Operation);
+        Assert.Contains("read", only.Journal);
+    }
+
     [Fact(DisplayName = "a source outside the library's gated data source runs the command with no event")]
     public async Task Ungated_source()
     {

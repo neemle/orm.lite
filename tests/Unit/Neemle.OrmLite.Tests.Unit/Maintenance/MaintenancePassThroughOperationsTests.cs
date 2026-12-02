@@ -101,8 +101,8 @@ public sealed class MaintenancePassThroughOperationsTests
     }
 
     [Theory(DisplayName = "an exception from the provider's read propagates as the same instance, and the reader, command, connection and gate are released")]
-    [InlineData("CheckIntegrityAsync")]
-    public async Task Read_failure(string operation)
+    [InlineData("CheckIntegrityAsync", MaintenanceOperation.IntegrityCheck)]
+    public async Task Read_failure(string operation, MaintenanceOperation tag)
     {
         var failure = new MaintenanceUnexpectedResponseException(MaintenanceOperation.Checkpoint, "scripted");
         var rig = Rig.Of(j => new ScriptedProvider(j) { ReadFailure = failure });
@@ -115,6 +115,12 @@ public sealed class MaintenancePassThroughOperationsTests
         Assert.True(rig.Ops.Commands[0].IsDisposed);
         Assert.True(rig.Ops.Connections[0].IsDisposed);
         Assert.Equal(rig.Journal.Count("gate"), rig.Journal.Count("gate-release"));
+        // ORML-295 and ORML-299: the read is part of the statement, so the one event carries the exception the caller got.
+        var statement = Assert.Single(rig.Sink.Statements);
+        Assert.Same(failure, statement.Error);
+        Assert.Equal(StatementKind.Maintenance, statement.Kind);
+        Assert.Equal(tag, statement.Operation);
+        Assert.Equal(OrmLogLevel.Error, statement.Level);
     }
 
     [Fact(DisplayName = "the provider's answer is the result: Busy from the checkpoint, the integrity result as read")]

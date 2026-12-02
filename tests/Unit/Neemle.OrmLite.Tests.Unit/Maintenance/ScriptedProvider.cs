@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Data;
 using System.Data.Common;
+using System.Diagnostics;
 
 namespace Neemle.OrmLite.Tests.Unit.Maintenance;
 
@@ -57,12 +58,28 @@ internal sealed class ScriptedProvider(Journal journal) : ISqlProvider, IMainten
 
     internal CancellationToken ReadToken { get; private set; }
 
+    // A read that keeps the CPU for this long, spinning on the Stopwatch (no sleep, no delay, no clock seam), and the
+    // span the read itself measured for it (ORML-295): a statement's Elapsed that covers the read is at least that.
+    internal TimeSpan ReadSpin { get; init; }
+
+    internal TimeSpan ReadSpan { get; private set; }
+
+    private void Spin()
+    {
+        var start = Stopwatch.GetTimestamp();
+        while (Stopwatch.GetElapsedTime(start) < ReadSpin)
+        {
+        }
+        ReadSpan = Stopwatch.GetElapsedTime(start);
+    }
+
     internal int? MaxFindingsRead { get; private set; }
 
     public ValueTask<MaintenanceStatus> ReadCheckpointAsync(DbDataReader reader, CancellationToken ct)
     {
         journal.Add("read");
         ReadToken = ct;
+        Spin();
         if (ReadFailure is not null) throw ReadFailure;
         return ValueTask.FromResult(Checkpoints.Count > 0 ? Checkpoints.Dequeue() : MaintenanceStatus.Completed);
     }

@@ -115,6 +115,12 @@ public sealed class MaintenancePassThroughTests
         Assert.True(rig.Ops.Commands[0].IsDisposed);
         Assert.True(rig.Ops.Connections[0].IsDisposed);
         Assert.Equal(rig.Journal.Count("gate"), rig.Journal.Count("gate-release"));
+        // ORML-295: the read is part of the statement, so the one event carries the exception the caller got.
+        var statement = Assert.Single(rig.Sink.Statements);
+        Assert.Same(failure, statement.Error);
+        Assert.Equal(StatementKind.Maintenance, statement.Kind);
+        Assert.Equal(MaintenanceOperation.Checkpoint, statement.Operation);
+        Assert.Equal(OrmLogLevel.Error, statement.Level);
     }
 
     [Fact(DisplayName = "on success the reader, command and connection are released")]
