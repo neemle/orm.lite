@@ -69,6 +69,10 @@
 //   17r     AlterColumnDemo.cs  a column of a table that holds rows is widened and given a default; the rows keep their
 //                        values, a not-null rule over a NULL is refused and changes nothing, and a conversion the two
 //                        providers would not store alike is refused by name before any statement.
+//   17s     ColumnExpressionsDemo.cs  conditions and values written by column name with typed builders (ColumnValue and
+//                        ColumnPredicate): a decimal, lower(), a list of values, AND, OR and NOT decide the same rows on both
+//                        providers, a hostile title is data, an IndexCondition converts, and a unique index over live rows
+//                        takes the predicate as its filter.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i, the sequence outcome
@@ -152,6 +156,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var foreignKeyActions = await ForeignKeyActionsDemo.RunAsync(db);
     var jsonKeyIndex = await JsonKeyIndexDemo.RunAsync(db);
     var alterColumn = await AlterColumnDemo.RunAsync(db);
+    var columnExpressions = await ColumnExpressionsDemo.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
     var typedStatements = await TypedStatementChapter.RunAsync(db);
@@ -178,6 +183,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && foreignKeyActions
         && jsonKeyIndex
         && alterColumn
+        && columnExpressions
         && isolation
         && constraints
         && typedStatements

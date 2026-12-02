@@ -42,9 +42,9 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `ObjectMarker` | markers the library keeps on tables, indexes, views (`CreateView`, `ReplaceView`, `DropView`, `[View]`) and history triggers | Native | Emulated |
 | `CatalogGuard` | `IF NOT EXISTS` style guards on schema changes | Native | Emulated |
 | `SessionLock` | a lease held for a whole session | Native | None |
-| `JsonDocument` | `Jsonb` properties and the `Db.Json*` markers | Native | Emulated |
+| `JsonDocument` | `Jsonb` properties and the `Db.Json*` markers; a JSON member read in a name-based predicate (`ColumnValue.JsonKeyValue`) | Native | Emulated |
 | `RowHistoryTriggers` | the change history of a `[SoftDelete]` table | Native | Emulated |
-| `ExactDecimal` | exact `decimal` columns (`[Numeric(p, s)]`): compare, order, index, sum | Native | Emulated |
+| `ExactDecimal` | exact `decimal` columns (`[Numeric(p, s)]`): compare, order, index, sum; a decimal literal in a name-based predicate (`ColumnValue.Decimal`) | Native | Emulated |
 | `Checkpoint` | `Maintenance.CheckpointAsync` ([maintenance](maintenance.md#checkpoint)) | None, refused by name | Native |
 | `Vacuum` | `Maintenance.VacuumAsync` ([maintenance](maintenance.md#vacuum)) | Native | Native (checkpoint, then VACUUM) |
 | `Analyze` | `Maintenance.AnalyzeAsync` of the database or one table ([maintenance](maintenance.md#analyze)) | Native | Native |

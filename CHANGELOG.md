@@ -7,6 +7,18 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- Name-based predicates and values for migration operations: `ColumnValue` (a column, a typed literal of text, integer,
+  decimal, flag, uuid or moment, the null literal, `Now()`, `Lower`, `Length`, `Coalesce`, and a JSON member read with
+  `JsonKeyValue`) and `ColumnPredicate` (the six comparisons of two terms, `IsNull`, `IsNotNull`, `In`, `And`, `Or`,
+  `Not`, the operators `&`, `|` and `!`, and `Always()`), both immutable and made by their factories only, so no member takes
+  statement text or a node and a caller's text reaches the statement as a typed literal or a quoted name (ORML-280). A bad
+  argument is refused at the call by name (a null or defective name or text, the null literal in a comparison or a list,
+  an empty `In`, a `Coalesce` of fewer than two terms, an empty `And` or `Or`, a `JsonKey` that was never constructed, an
+  undefined `JsonValueOrder`). `IndexCondition` gains `ToPredicate()` and an implicit conversion to `ColumnPredicate`;
+  `IndexCondition.ToNode()` is unchanged. One new node, `DecimalLit` (an exact decimal written as a number on PostgreSQL and
+  as its exact text on SQLite, requiring `ExactDecimal`), one new `Fn` member, `Length` (appended last), and
+  `INodeVisitor.Visit(DecimalLit)`: a type that implements `INodeVisitor` directly adds that method. `ORMLITE016` reports
+  `ColumnValue.Decimal` and `ColumnValue.JsonKeyValue` for a provider whose manifest says `None`; no capability was added.
 - Exclusive maintenance scope: `OrmContext.Maintenance.AcquireExclusiveAsync(ExclusiveRequest? request = null,
   CancellationToken ct = default)` returns an `ExclusiveScope : IAsyncDisposable` that holds the database for
   administrative work (ORML-141). The call waits for every leased connection of that database in this process to be
