@@ -23,6 +23,11 @@ public sealed partial class SqliteSerializer
 
     public override void Visit(Comparable node)
     {
+        if (_decimalDepth > 0 && node.Order == JsonValueOrder.Number)
+        {
+            Call(SqliteJsonFunctions.NumberText, node.Operand);
+            return;
+        }
         switch (node.Order)
         {
             case JsonValueOrder.Text:
