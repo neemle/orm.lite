@@ -90,6 +90,16 @@ public sealed class ColumnExpressionRenderingTests
         Assert.Equal("CAST(length(\"a\") AS text) COLLATE orm_decimal IN ('5', '2.5')", Lite(inList));
         Assert.Equal("CAST(\"a\" AS text) COLLATE orm_decimal IN ('1', CAST(\"b\" AS text))", Lite(mixed));
         Assert.Equal("CAST(3 AS text) COLLATE orm_decimal IN (CAST(\"a\" AS text), '1')", Lite(onTheListSide));
+
+        // F-12: the decimal is carried by the term alone, and two calls deep.
+        var onlyTheTerm = ColumnPredicate.In(ColumnValue.Decimal(1m), A, ColumnValue.Column("b"));
+        var twoDeep = ColumnPredicate.Greater(ColumnValue.Length(ColumnValue.Coalesce(A, ColumnValue.Decimal(1.5m))), ColumnValue.Integer(2));
+        var threeDeep = ColumnPredicate.Equal(ColumnValue.Lower(ColumnValue.Length(ColumnValue.Coalesce(ColumnValue.Column("b"), ColumnValue.Decimal(2m)))), ColumnValue.Integer(1));
+        Assert.Equal("'1' COLLATE orm_decimal IN (CAST(\"a\" AS text), CAST(\"b\" AS text))", Lite(onlyTheTerm));
+        Assert.Equal("CAST(length(coalesce(\"a\", '1.5')) AS text) COLLATE orm_decimal > CAST(2 AS text)", Lite(twoDeep));
+        Assert.Equal("CAST(lower(length(coalesce(\"b\", '2'))) AS text) COLLATE orm_decimal = CAST(1 AS text)", Lite(threeDeep));
+        Assert.Equal("1 IN (\"a\", \"b\")", Pg(onlyTheTerm));
+        Assert.Equal("length(coalesce(\"a\", 1.5)) > 2", Pg(twoDeep));
         Assert.Equal("9.5 < \"a\"", Pg(literalOnTheLeft));
         Assert.Equal("length(\"a\") > 9.5", Pg(function));
         Assert.Equal("coalesce(\"a\", 0) = 5", Pg(coalesced));

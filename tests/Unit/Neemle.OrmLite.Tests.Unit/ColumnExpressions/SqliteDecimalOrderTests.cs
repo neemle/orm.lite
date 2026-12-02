@@ -28,6 +28,15 @@ public sealed class SqliteDecimalOrderTests
         { "9.5", "10.25", -1 },
         { "9.50", "9.5", 0 },
         { "-0", "0", 0 },
+        { "1.0e-05", "0.5", -1 },
+        { "1.0e-05", "0.00001", 0 },
+        { "1.0e+20", "9.5", 1 },
+        { "1.0e+30", "9.5", 1 },
+        { "1.0e+30", "79228162514264337593543950335", 1 },
+        { "-1.0e+20", "-9.5", -1 },
+        { "-1.0e-05", "0", -1 },
+        { "1.5e+0", "1.5", 0 },
+        { "9.5", "1.0e+01", -1 },
     };
 
     [Theory(DisplayName = "ORML-280 F-A the decimal collation orders two number texts exactly, beyond 28 digits and with an exponent")]
