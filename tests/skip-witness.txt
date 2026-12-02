@@ -17,3 +17,4 @@ Neemle.OrmLite.Tests.Behaviour.PostgresConcurrentRunnerTests	server only, skippe
 Neemle.OrmLite.Tests.Behaviour.PostgresClosureUnaryTests	server only: closure unary executed suite, skipped by the fixture without a server
 Neemle.OrmLite.Tests.Orphans.OrphanInFlightPredicateTests	server only: the in-flight predicate truth table and statement, skipped by Skip.If without a server
 Neemle.OrmLite.Tests.Orphans.OrphanSessionHarnessTests	server only: the concurrent-session harness self-test, skipped through OrphanAttackDatabase without a server
+Neemle.OrmLite.Tests.Orphans.OrphanOtherDatabaseWriterTests	server only: AC-152-01 writer in another database, skipped through OrphanAttackDatabase without a server
