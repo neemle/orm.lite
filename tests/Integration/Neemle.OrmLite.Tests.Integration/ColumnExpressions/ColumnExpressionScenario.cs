@@ -63,6 +63,27 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
                 [8L, "{\"n\": -9007199254740993}"]);
     }
 
+    // Doubles of every magnitude: SQLite writes the text of a very small or very large real with an exponent.
+    private sealed class Reals : Migration
+    {
+        public override void Up(MigrationBuilder b) => b
+            .CreateTable("ce_real", t => t
+                .Column("id", ColumnType.Int64, false, true)
+                .Column("x", ColumnType.Double))
+            .InsertData("ce_real", ["id", "x"],
+                [1L, 0.00001],
+                [2L, 1e20],
+                [3L, 0.25],
+                [4L, 9.5],
+                [5L, 1e30],
+                [6L, 1e-30],
+                [7L, null],
+                [8L, -1e20],
+                [9L, -0.00001]);
+    }
+
+    private static readonly MigrationContribution RealTable = MigrationContribution.For<Reals>("0004_ce_real", Reversibility.Reversible, overridesDown: false);
+
     private static readonly MigrationContribution BigTable = MigrationContribution.For<Big>("0003_ce_big", Reversibility.Reversible, overridesDown: false);
 
     private static readonly MigrationContribution RowsTable = MigrationContribution.For<Rows>("0001_ce_rows", Reversibility.Reversible, overridesDown: false);
@@ -77,7 +98,7 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
 
     public async Task RunAsync()
     {
-        await MigrationRunner.RunAsync(db.DataSource, db.Provider, [RowsTable, OddTable, BigTable]);
+        await MigrationRunner.RunAsync(db.DataSource, db.Provider, [RowsTable, OddTable, BigTable, RealTable]);
 
         await ComparisonsAsync();
         await NullLogicAsync();
@@ -85,6 +106,7 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
         await FunctionsAsync();
         await JsonKeysAsync();
         await BigJsonNumbersAsync();
+        await RealsAsync();
         await TypedLiteralsAsync();
         await HostileTextAsync();
         await DeleteAsync();
@@ -209,6 +231,26 @@ internal sealed class ColumnExpressionScenario(OrmContext db, string engine)
         await Same([2, 6, 8], ColumnPredicate.Less(N(), ColumnValue.Decimal(9007199254740993m)), "below, the member that is no number and the missing document are not rows");
         await Same([1, 2, 3, 4, 6, 8], ColumnPredicate.IsNotNull(N()), "a member that is no number reads as missing");
         await Same([5, 7], ColumnPredicate.IsNull(N()), "a member that is no number, and a missing document, read as missing");
+    }
+
+    // A double against a decimal literal, whatever its magnitude: on SQLite the text of a double of 1e-5 or 1e20 has an
+    // exponent, which the decimal collation reads as the number it spells.
+    private async Task RealsAsync()
+    {
+        async Task Same(long[] expected, ColumnPredicate predicate, string because)
+        {
+            var actual = await IdsAsync(predicate, "ce_real");
+            Assert.True(expected.SequenceEqual(actual), $"{engine}: {because}: expected [{string.Join(",", expected)}] but the engine chose [{string.Join(",", actual)}] for {predicate}");
+        }
+
+        var x = ColumnValue.Column("x");
+        await Same([1, 3, 6, 8, 9], ColumnPredicate.Less(x, ColumnValue.Decimal(0.5m)), "small and negative doubles are below a half");
+        await Same([2, 4, 5], ColumnPredicate.Greater(x, ColumnValue.Decimal(0.5m)), "large doubles are above a half, and 1e20 is not text order");
+        await Same([2, 5], ColumnPredicate.Greater(x, ColumnValue.Decimal(9.5m)), "above 9.5");
+        await Same([4], ColumnPredicate.Equal(x, ColumnValue.Decimal(9.5m)), "9.5 equals 9.5");
+        await Same([1, 6, 9], ColumnPredicate.And(ColumnPredicate.Less(x, ColumnValue.Decimal(0.00002m)), ColumnPredicate.Greater(x, ColumnValue.Decimal(-0.00002m))), "a band around zero");
+        await Same([5], ColumnPredicate.Less(ColumnValue.Decimal(79228162514264337593543950335m), x), "above the largest decimal, 1e30 only");
+        await Same([], ColumnPredicate.Less(x, ColumnValue.Decimal(-79228162514264337593543950335m)), "no double is below the smallest decimal");
     }
 
     private async Task TypedLiteralsAsync()
