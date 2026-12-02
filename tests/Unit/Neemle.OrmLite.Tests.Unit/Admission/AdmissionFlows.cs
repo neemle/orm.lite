@@ -37,11 +37,12 @@ internal sealed class AdmissionFlows
 
     // Starts every flow on the lane, in order. The caller's lane scope is entered here, so the scope counts the leases.
     internal static AdmissionFlows Start(GateRig rig, DbLaneKind lane, int count, out DbLaneScope scope,
-        CancellationToken ct = default)
+        Func<int, CancellationToken>? token = null)
     {
         var flows = new AdmissionFlows(count);
         scope = DbLane.Enter(lane);
-        for (var i = 0; i < count; i++) flows.Done[i] = flows.Run(i, rig.DataSource.OpenConnectionAsync(ct));
+        for (var i = 0; i < count; i++)
+            flows.Done[i] = flows.Run(i, rig.DataSource.OpenConnectionAsync(token?.Invoke(i) ?? default));
         return flows;
     }
 
