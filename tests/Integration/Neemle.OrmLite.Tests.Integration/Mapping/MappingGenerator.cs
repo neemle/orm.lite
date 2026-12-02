@@ -113,7 +113,14 @@ internal sealed class MappingGenerator
         return all.Count(a => a.GetType().Namespace == "Neemle.OrmLite");
     }
 
-    internal Assembly Load()
+    // One fixture is loaded once, whatever number of providers or reads use it: every load runs the fixture's module
+    // constructor, which registers its migrations for the rest of the process, and the migration history that the
+    // shared engine database then carries (and that a schema diff recipe lists, with a size limit) grows with each load.
+    internal Assembly Load() => _loaded ??= Emit();
+
+    private Assembly? _loaded;
+
+    private Assembly Emit()
     {
         Assert.Empty(Diagnostics);
         using var stream = new MemoryStream();
