@@ -29,7 +29,7 @@ internal static class DeclaredIdentifiers
         ForeignKeyDef n => [("constraint", n.Constraint)],
         AddForeignKey n => [("constraint", n.Constraint)],
         DropConstraint n => [("constraint", n.Constraint)],
-        DropForeignKey { IfExists: true } n => [("constraint", n.Constraint)],
+        DropForeignKey n => [("constraint", n.Constraint)],
         CreateIndex n => [("index", n.Index)],
         CreateView n => [("view", n.View)],
         SetComment { Column: null } n => [("table", n.Table)],

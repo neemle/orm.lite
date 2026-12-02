@@ -19,13 +19,14 @@ are listed here. The three packages always carry one version.
   every existing node and call is as it was). New catalogue types `CatalogConstraint` and `CatalogConstraintKind`
   (`PrimaryKey`, `ForeignKey`, `Unique`, `Check`) and the lookup `ISchemaCatalog.ConstraintAsync(table, name)`: null when the
   table has no such constraint, the table is absent, or the constraint is of a kind the catalogue does not model (PostgreSQL
-  also reports `Exclusion` and `ConstraintTrigger`); SQLite sees constraints written with a name, at the table level or
+  also reports `Exclusion`, `ConstraintTrigger` and, from version 18, `NotNull`); SQLite sees constraints written with a name, at the table level or
   inline on a column (`CONSTRAINT n ...`), so an unnamed one and the primary key `CreateTable` writes there read as absent. On SQLite a
   named table-level primary key is dropped by the rebuild and a `WITHOUT ROWID` table's primary key is refused by name. The
   guarded add has no static statement and `Render` refuses it by name. The guarded add is classified unknown, not reversible:
   no `Down` is derived for it, because a rollback must not drop a key the migration did not create, so a migration holding
   one writes its own `Down` or is `Irreversible`; the two drops are lossy. A constraint name over the provider's identifier
-  limit is refused by name for `DropConstraint` and `DropForeignKey(..., ifExists)`, and a drop of a constraint of the
+  limit is refused by name for every drop form, the two-argument `DropForeignKey` included (the server would cut it to 63
+  bytes and drop the constraint of the cut name, of any kind), and a drop of a constraint of the
   library's own tables (`schema_migrations`, `row_history`, SQLite's `orm_object_markers`) is refused with
   `LibraryOwnedObjectException`, on the same provider-id key as the row-history trigger refusal. No new capability: the guarded add asks for
   `AlterConstraint` and `CatalogGuard`, the drops for `AlterConstraint`; `ORMLITE016` reports a constant `ifNotExists: true`
@@ -273,7 +274,8 @@ are listed here. The three packages always carry one version.
   pre-release and the parameter is appended last on purpose, as ORML-278 decided.
 - `DropForeignKey` now drops foreign keys only on PostgreSQL as well (ORML-277): a constraint of another kind that carries
   the name was dropped there before, because `DROP CONSTRAINT` is kind-blind, and is now refused by name after one
-  catalogue read; SQLite already refused it. Use `DropConstraint` to drop a constraint of any kind.
+  catalogue read (a NOT NULL row of PostgreSQL 18 points at `AlterColumn`); SQLite already refused it. The two-argument form
+  also refuses a name over 63 bytes on PostgreSQL, where it used to reach the server, which cut the name. Use `DropConstraint` to drop a constraint of any kind.
 - `AddForeignKey` now asks the provider for `AlterConstraint` in every form, as `DropForeignKey` always did, so a provider
   that states it `None` refuses the operation by name before any statement of the run (ORML-277). Both shipped providers
   hold it, so nothing changes for them.
@@ -281,8 +283,10 @@ are listed here. The three packages always carry one version.
   keeps compiling, and a guarded constraint operation against it fails with `NotSupportedException` naming its type rather
   than answering "absent". A catalogue that wraps another one must forward the member, in the words used for
   `ISqlProvider.BeginMigrationUnitAsync`: a wrapper that does not forward it refuses the first guarded add.
-- `CatalogConstraintKind` has six members, `Exclusion` and `ConstraintTrigger` appended after the four (ORML-277); only
-  PostgreSQL reports them.
+- `CatalogConstraintKind` has seven members, `Exclusion`, `ConstraintTrigger` and `NotNull` appended after the four
+  (ORML-277); only PostgreSQL reports them.
+- A SQLite drop by a name that two constraints carry is refused by name, and a plain `AddForeignKey` over a name an inline
+  `CONSTRAINT <name>` clause carries is refused as a duplicate (ORML-277).
 - `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277): a type that implements the interface directly adds the method;
   `StandardSerializer` writes it, and a visitor that derives from it needs nothing.
 - The assemblies of the library are public-signed with one key, and every `InternalsVisibleTo` grant between them names it

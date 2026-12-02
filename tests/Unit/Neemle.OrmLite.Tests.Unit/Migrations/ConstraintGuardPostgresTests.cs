@@ -93,6 +93,8 @@ public sealed class ConstraintGuardPostgresTests
     [InlineData("c")]
     [InlineData("p")]
     [InlineData("x")]
+    [InlineData("t")]
+    [InlineData("n")]
     public async Task Drop_foreign_key_refuses_other_kinds(string kind)
     {
         foreach (var ifExists in new[] { false, true })
@@ -101,7 +103,7 @@ public sealed class ConstraintGuardPostgresTests
                 () => Plan(Catalog(kind), new DropForeignKey("k", "child") { IfExists = ifExists }));
 
             Assert.Contains("no foreign key constraint named 'k'", refusal.Message, StringComparison.Ordinal);
-            Assert.Contains("DropConstraint", refusal.Message, StringComparison.Ordinal);
+            Assert.Contains(kind == "n" ? "AlterColumn" : "DropConstraint", refusal.Message, StringComparison.Ordinal);
         }
         Assert.Single(await Plan(Catalog(kind), new DropConstraint("child", "k", true)));
     }
@@ -171,7 +173,7 @@ public sealed class ConstraintGuardPostgresTests
         Assert.Equal(new CatalogConstraint("k", expected), found);
     }
 
-    [Fact(DisplayName = "the lookup answers null when no row matches, and reads only the six kinds of the catalogue's constraint list")]
+    [Fact(DisplayName = "the lookup answers null when no row matches, and reads only the seven kinds of the catalogue's constraint list")]
     public async Task Lookup_null()
     {
         var catalog = Catalog(null);
@@ -180,7 +182,7 @@ public sealed class ConstraintGuardPostgresTests
         Assert.Null(await new PostgresCatalog(PostgresProvider.Instance, connection).ConstraintAsync("child", "k"));
         var read = Assert.Single(catalog.Executed);
         Assert.Contains("contype", read, StringComparison.Ordinal);
-        Assert.Contains("IN ('p', 'f', 'u', 'c', 'x', 't')", read, StringComparison.Ordinal);
+        Assert.Contains("IN ('p', 'f', 'u', 'c', 'x', 't', 'n')", read, StringComparison.Ordinal);
     }
 
     [Theory(DisplayName = "an exclusion constraint and a constraint trigger are found by name, so a guarded add over them is a no-op")]
@@ -195,12 +197,16 @@ public sealed class ConstraintGuardPostgresTests
         Assert.Empty(await Plan(Catalog(letter), Guarded()));
     }
 
-    [Fact(DisplayName = "a row of a kind the catalogue does not model (a NOT NULL constraint row) reads as no constraint")]
-    public async Task Lookup_unmodelled_row()
+    [Fact(DisplayName = "a NOT NULL constraint row (PostgreSQL 18 and later) is found by name as a kind of its own, so a guarded add over it is a no-op, and a letter the catalogue does not model reads as no constraint")]
+    public async Task Lookup_not_null_and_unmodelled_row()
     {
         var catalog = Catalog("n");
         await using var connection = catalog.Connection();
+        var other = Catalog("z");
+        await using var otherConnection = other.Connection();
 
-        Assert.Null(await new PostgresCatalog(PostgresProvider.Instance, connection).ConstraintAsync("child", "k"));
+        Assert.Equal(new CatalogConstraint("k", CatalogConstraintKind.NotNull), await new PostgresCatalog(PostgresProvider.Instance, connection).ConstraintAsync("child", "k"));
+        Assert.Empty(await Plan(Catalog("n"), Guarded()));
+        Assert.Null(await new PostgresCatalog(PostgresProvider.Instance, otherConnection).ConstraintAsync("child", "k"));
     }
 }

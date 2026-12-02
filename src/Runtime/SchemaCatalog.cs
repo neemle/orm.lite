@@ -26,6 +26,9 @@ public enum CatalogConstraintKind
     // PostgreSQL only; appended so the earlier values keep their numbers.
     Exclusion,
     ConstraintTrigger,
+
+    // PostgreSQL 18 and later keep a NOT NULL as a constraint row of its own.
+    NotNull,
 }
 
 public sealed record CatalogConstraint(string Name, CatalogConstraintKind Kind);
@@ -60,8 +63,8 @@ public interface ISchemaCatalog
 
     /// <summary>
     /// The constraint named <paramref name="name"/> on <paramref name="table"/> (a primary key, foreign key, unique or check
-    /// constraint; PostgreSQL also reports an exclusion and a constraint trigger), or null when the table has no such
-    /// constraint, the table does not exist, or the constraint is of a kind the catalog does not model. Only the name decides
+    /// constraint; PostgreSQL also reports an exclusion, a constraint trigger and, from version 18, a NOT NULL), or null
+    /// when the table has no such constraint or the table does not exist. Only the name decides
     /// the match, never the definition. A catalog written before this lookup
     /// existed does not implement it, and the default refuses by name instead of answering null, which would make a guarded
     /// constraint operation add or drop what it should have found. A catalog that wraps another one must forward the call.

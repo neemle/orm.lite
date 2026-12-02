@@ -89,7 +89,7 @@ internal sealed class ConstraintGuardScenario(
         Assert.Null(await ConstraintAsync("ck_child", "nope"));
         Assert.Null(await ConstraintAsync("ck_child", "pk_p"));
         Assert.Null(await ConstraintAsync("no_such_table", "pk_p"));
-        Assert.Null(await ConstraintAsync("ck_parent", "ck_parent_id_not_null"));
+        Assert.Equal(await ServerHasNotNullRowsAsync() ? CatalogConstraintKind.NotNull : null, (await ConstraintAsync("ck_parent", "ck_parent_id_not_null"))?.Kind);
 
         if (Postgres)
         {
@@ -337,6 +337,85 @@ internal sealed class ConstraintGuardScenario(
         await RunAsync(b => b.DropConstraint("ck_ex", "ex_r", true));
         Assert.Null(await ConstraintAsync("ck_ex", "ex_r"));
     }
+
+    // Section 803 round 2, R2-F1: a plain add of a name that an inline constraint already carries is refused on both engines, and
+    // the pre-existing key is still there afterwards (a later derived Down of the plain add would otherwise cut it).
+    public async Task PlainAddOverAnInlineNameAsync()
+    {
+        await SetupAsync();
+        await ExecAsync("CREATE TABLE ck_p1 (a integer CONSTRAINT fk_x REFERENCES ck_parent (id), b integer)");
+
+        await RefusedAsync(b => b.AddForeignKey("fk_x", "ck_p1", "b", "ck_parent", "id"));
+
+        var key = Assert.Single(await ForeignKeysAsync("ck_p1"));
+        Assert.Equal(["a"], key.Columns);
+        Assert.Equal(new CatalogConstraint("fk_x", CatalogConstraintKind.ForeignKey), await ConstraintAsync("ck_p1", "fk_x"));
+        await RunAsync(b => b.AddForeignKey("fk_x", "ck_p1", "b", "ck_parent", "id", ifNotExists: true));
+        Assert.Equal(["a"], Assert.Single(await ForeignKeysAsync("ck_p1")).Columns);
+    }
+
+    // Section 803 round 2, R2-F3, SQLite: a column that carries the same name on a NOT NULL and on a UNIQUE keeps its NOT NULL
+    // when the constraint is dropped by that name; a name two constraints carry is refused.
+    public async Task DuplicateNameInOneColumnAsync()
+    {
+        await ExecAsync("CREATE TABLE ck_p3 (id integer NOT NULL, c TEXT CONSTRAINT k NOT NULL CONSTRAINT k UNIQUE)");
+        await ExecAsync("INSERT INTO ck_p3 (id, c) VALUES (1, 'a')");
+
+        await RunAsync(b => b.DropConstraint("ck_p3", "k", false));
+
+        Assert.Null(await ConstraintAsync("ck_p3", "k"));
+        await ExecAsync("INSERT INTO ck_p3 (id, c) VALUES (2, 'a')");
+        Assert.NotNull(await Record.ExceptionAsync(() => ExecAsync("INSERT INTO ck_p3 (id, c) VALUES (3, NULL)")));
+
+        await ExecAsync("CREATE TABLE ck_p3b (id integer, c integer CONSTRAINT k UNIQUE, d integer CONSTRAINT k CHECK (d > 0))");
+        var refusal = await RefusedAsync(b => b.DropConstraint("ck_p3b", "k", true));
+        Assert.Contains("2 constraints named 'k'", refusal.Message, StringComparison.Ordinal);
+        Assert.NotNull(await ConstraintAsync("ck_p3b", "k"));
+    }
+
+    // Section 803 round 2, R2-F2, PostgreSQL: the server cuts a name to 63 bytes, so a drop with a longer name must not reach it:
+    // the bare DropForeignKey is length-checked as every drop form is, and the unique constraint of the cut name survives.
+    public async Task LongDropNameAsync()
+    {
+        await SetupAsync();
+        var fits = new string('k', 63);
+        await ExecAsync("ALTER TABLE ck_child ADD CONSTRAINT " + fits + " UNIQUE (pid, n)");
+
+        foreach (var drop in new Action<MigrationBuilder>[]
+        {
+            b => b.DropForeignKey(fits + "x", "ck_child"),
+            b => b.DropForeignKey(fits + "x", "ck_child", true),
+            b => b.DropConstraint("ck_child", fits + "x", true),
+        })
+            Assert.IsType<IdentifierTooLongException>(await RefusedAsync(drop));
+
+        Assert.Equal(new CatalogConstraint(fits, CatalogConstraintKind.Unique), await ConstraintAsync("ck_child", fits));
+    }
+
+    // Section 803 round 2, R2-F4, PostgreSQL: from version 18 a NOT NULL is a constraint row of its own (kind NotNull): the lookup
+    // finds it, a guarded add over its name is a no-op and DropForeignKey refuses it by name, pointing at AlterColumn.
+    public async Task NotNullRowsAsync()
+    {
+        await SetupAsync();
+        if (!await ServerHasNotNullRowsAsync())
+        {
+            Assert.Null(await ConstraintAsync("ck_parent", "ck_parent_id_not_null"));
+            return;
+        }
+
+        Assert.Equal(new CatalogConstraint("ck_parent_id_not_null", CatalogConstraintKind.NotNull), await ConstraintAsync("ck_parent", "ck_parent_id_not_null"));
+        await RunAsync(b => b.AddForeignKey("ck_parent_id_not_null", "ck_parent", "id", "ck_parent", "id", ifNotExists: true));
+        Assert.Empty(await ForeignKeysAsync("ck_parent"));
+        foreach (var ifExists in new[] { false, true })
+        {
+            var refusal = await RefusedAsync(b => b.DropForeignKey("ck_parent_id_not_null", "ck_parent", ifExists));
+            Assert.Contains("AlterColumn", refusal.Message, StringComparison.Ordinal);
+        }
+        Assert.NotNull(await ConstraintAsync("ck_parent", "ck_parent_id_not_null"));
+    }
+
+    private async Task<bool> ServerHasNotNullRowsAsync() =>
+        Postgres && await CountAsync("SELECT current_setting('server_version_num')::int / 10000") >= 18;
 
     // I3 (section 803 F-3): the library's own tables keep their constraints: the refusal is the owned-name one, before any
     // statement, and nothing changes.

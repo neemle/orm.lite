@@ -61,7 +61,7 @@ internal sealed class RebuildEdit
 
     internal void AddConstraint(ForeignKeyDef definition)
     {
-        if (_entries.Any(e => e.Kind == DefinitionKind.Constraint && Named(e, definition.Constraint)))
+        if (_entries.Any(e => e.Kind == DefinitionKind.Constraint && Named(e, definition.Constraint)) || Carriers(definition.Constraint, null).Any())
             throw new InvalidOperationException($"table '{_table}' already has a constraint named '{definition.Constraint}'.");
         _entries.Add(new RebuildEntry(DefinitionKind.Constraint, definition.Constraint, definition, null));
         Changed = true;
@@ -71,44 +71,69 @@ internal sealed class RebuildEdit
         _entries.FirstOrDefault(e => e.Kind == DefinitionKind.Constraint && e.IsForeignKey && Named(e, constraint))
         ?? throw new InvalidOperationException($"table '{_table}' has no foreign key constraint named '{constraint}'.");
 
-    // ORML-277: drops the constraint of that name from the stored table, wherever it is written: a table-level definition is
-    // removed, an inline CONSTRAINT <name> clause is cut out of its column's text (through the one reader of a stored column,
-    // which refuses a clause it cannot segment). With <paramref name="only"/> a constraint of another kind is not the one
-    // asked for, and is refused as absent by the kind's name. A WITHOUT ROWID table is its primary key, so the table written
-    // without one is not valid SQL and that drop is refused by name.
-    internal void DropNamed(string constraint, CatalogConstraintKind? only)
+    // ORML-277: every named constraint of the stored table that carries the name, wherever it is written (a table-level
+    // definition, or a CONSTRAINT <name> clause inline on a column), restricted to one kind when <paramref name="only"/> is set.
+    private List<(RebuildEntry Entry, TableDefinition Original, string Name, CatalogConstraintKind Kind)> Carriers(
+        string constraint, CatalogConstraintKind? only)
     {
+        var found = new List<(RebuildEntry, TableDefinition, string, CatalogConstraintKind)>();
         foreach (var entry in _entries)
         {
             if (entry.Original is not { } original) continue;
             foreach (var (name, kind) in SqliteSqlText.NamedConstraints(original))
-            {
-                if (!SqliteNames.Same(name, constraint) || only is { } wanted && kind != wanted) continue;
-                if (kind == CatalogConstraintKind.PrimaryKey && SqliteSqlText.IsWithoutRowid(Tail))
-                    throw new NotSupportedException(
-                        $"constraint '{name}' is the primary key of table '{_table}', which is WITHOUT ROWID; SQLite stores such a table "
-                        + "as its primary key, so the key cannot be dropped and nothing was changed.");
-                if (original.Kind == DefinitionKind.Constraint) Remove(entry);
-                else CutInline(entry, original, name);
-                return;
-            }
+                if (SqliteNames.Same(name, constraint) && (only is not { } wanted || kind == wanted))
+                    found.Add((entry, original, name, kind));
         }
-        throw new InvalidOperationException(only == CatalogConstraintKind.ForeignKey
-            ? $"table '{_table}' has no foreign key constraint named '{constraint}'."
-            : $"table '{_table}' has no constraint named '{constraint}'.");
+        return found;
     }
 
-    private void CutInline(RebuildEntry entry, TableDefinition column, string name)
+    // ORML-277: drops the constraint of that name from the stored table, wherever it is written: a table-level definition is
+    // removed, an inline CONSTRAINT <name> clause of the asked kind is cut out of its column's text (through the one reader of a
+    // stored column, which refuses a clause it cannot segment) and the column's other clauses stay, whatever names they carry.
+    // With <paramref name="only"/> a constraint of another kind is not the one asked for, and is refused as absent by the
+    // kind's name. SQLite does not keep names apart, so a name that two constraints carry is refused by name rather than
+    // choosing one. A WITHOUT ROWID table is its primary key, so the table written without one is not valid SQL and that drop is
+    // refused by name.
+    internal void DropNamed(string constraint, CatalogConstraintKind? only)
+    {
+        var carriers = Carriers(constraint, only);
+        if (carriers.Count == 0)
+            throw new InvalidOperationException(only == CatalogConstraintKind.ForeignKey
+                ? $"table '{_table}' has no foreign key constraint named '{constraint}'."
+                : $"table '{_table}' has no constraint named '{constraint}'.");
+        if (carriers.Count > 1)
+            throw new InvalidOperationException(
+                $"table '{_table}' has {carriers.Count} constraints named '{constraint}' (SQLite accepts the same name twice), so none is dropped by "
+                + "that name; nothing was changed. Give them distinct names first.");
+        var (entry, original, name, kind) = carriers[0];
+        if (kind == CatalogConstraintKind.PrimaryKey && SqliteSqlText.IsWithoutRowid(Tail))
+            throw new NotSupportedException(
+                $"constraint '{name}' is the primary key of table '{_table}', which is WITHOUT ROWID; SQLite stores such a table "
+                + "as its primary key, so the key cannot be dropped and nothing was changed.");
+        if (original.Kind == DefinitionKind.Constraint) Remove(entry);
+        else CutInline(original, name, kind);
+    }
+
+    private void CutInline(TableDefinition column, string name, CatalogConstraintKind kind)
     {
         var where = string.Format(System.Globalization.CultureInfo.InvariantCulture, SqliteColumnDataLiterals.Where, column.Name, _table);
         EditColumn(column.Name!, d =>
         {
             var parts = SqliteColumnText.Split(d, where);
             parts.Clauses.RemoveAll(c => SqliteSqlText.Tokenize(c.Text) is [{ } head, { } named, ..]
-                && head.IsWord("CONSTRAINT") && SqliteNames.Same(named.Value, name));
+                && head.IsWord("CONSTRAINT") && SqliteNames.Same(named.Value, name) && KindOf(c.Kind) == kind);
             return parts.Render();
         });
     }
+
+    private static CatalogConstraintKind? KindOf(ColumnClauseKind clause) => clause switch
+    {
+        ColumnClauseKind.PrimaryKey => CatalogConstraintKind.PrimaryKey,
+        ColumnClauseKind.Unique => CatalogConstraintKind.Unique,
+        ColumnClauseKind.Check => CatalogConstraintKind.Check,
+        ColumnClauseKind.References => CatalogConstraintKind.ForeignKey,
+        _ => null,
+    };
 
     internal void Remove(RebuildEntry entry)
     {

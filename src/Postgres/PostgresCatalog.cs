@@ -164,13 +164,14 @@ public sealed partial class PostgresCatalog(ISqlProvider provider, DbConnection 
         "c" => CatalogConstraintKind.Check,
         "x" => CatalogConstraintKind.Exclusion,
         "t" => CatalogConstraintKind.ConstraintTrigger,
+        "n" => CatalogConstraintKind.NotNull,
         _ => null,
     };
 
     // ORML-277: one row of pg_constraint by table and name. The name is compared exactly (it was quoted when it was written).
-    // The six kinds the server's catalogue lists for a table are read (primary key, foreign key, unique, check, exclusion and
-    // constraint trigger), so a guarded add over a name that any of them holds is a no-op; the NOT NULL constraint rows of a
-    // newer server ('n') are not constraints here. A table that does not exist matches no row.
+    // The seven kinds the server's catalogue lists for a table are read (primary key, foreign key, unique, check, exclusion,
+    // constraint trigger and, from PostgreSQL 18, NOT NULL), so a guarded add over a name that any of them holds is a no-op.
+    // A table that does not exist matches no row.
     public async Task<CatalogConstraint?> ConstraintAsync(string table, string name, CancellationToken ct = default)
     {
         var query = new Select(
@@ -179,7 +180,7 @@ public sealed partial class PostgresCatalog(ISqlProvider provider, DbConnection 
             new Where([
                 Eq(Name("c.conrelid"), ToRegclass(table)),
                 Eq(Name("c.conname"), new StringLit(name)),
-                new InList(Name("c.contype"), [new StringLit("p"), new StringLit("f"), new StringLit("u"), new StringLit("c"), new StringLit("x"), new StringLit("t")]),
+                new InList(Name("c.contype"), [new StringLit("p"), new StringLit("f"), new StringLit("u"), new StringLit("c"), new StringLit("x"), new StringLit("t"), new StringLit("n")]),
             ]));
         var rows = await RowsAsync(query, ct);
         return rows.Count == 0 || KindOf((string)rows[0][0]!) is not { } kind ? null : new CatalogConstraint(name, kind);
