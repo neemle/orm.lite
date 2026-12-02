@@ -149,7 +149,10 @@ and values its columns allocate, so defining a view twice from one query gives t
 - SQLite is one writer at a time. Writes and units of work take a gate keyed by the database file; a second writer
   waits for it and fails
   with an error once the busy timeout passes (30 seconds unless `BusyTimeoutSeconds` says otherwise), instead of
-  waiting forever. The gate is keyed by the file the engine opens, so two spellings of one file share it: a relative
+  waiting forever. That holds for a write that has no connection yet (every standalone write takes the gate before it
+  leases one). A unit of work leases its connection first, and with the default of one connection per database it waits
+  for that connection in the [admission queue](configuration.md#admission-queue), never refused, until the unit that
+  holds the file ends. The gate is keyed by the file the engine opens, so two spellings of one file share it: a relative
   and an absolute path, a symlink and its target, `|DataDirectory|` and the directory it stands for, a `file:` URI and
   its path, and, on a case-insensitive volume, names that differ only in case. The path is fixed when the data source
   is created: a relative name, a `|DataDirectory|` name and a relative `file:` URI are made absolute then, so a later
