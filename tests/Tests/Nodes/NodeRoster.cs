@@ -26,6 +26,7 @@ internal static class NodeRoster
         new ClockNow(),
         new BoolLit(true),
         new IntLit(1),
+        new DecimalLit(1.50m),
         new StringLit("x"),
         new AliasRef("s0"),
         new TableRef("t", "s0"),
