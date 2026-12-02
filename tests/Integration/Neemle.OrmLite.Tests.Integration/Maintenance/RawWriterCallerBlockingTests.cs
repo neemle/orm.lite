@@ -9,7 +9,7 @@ namespace Neemle.OrmLite.Tests.Integration.Maintenance;
 
 public sealed class RawWriterCallerBlockingTests
 {
-    [Theory(Skip = "HELD (§803.8): 302660ed; ORML-305 owes the redesign. SQLite's driver runs async commands synchronously and busy-waits up to CommandTimeout (documented driver behaviour); D15.2 makes maintenance writes behave exactly as ordinary ORM writes.")]
+    [Theory(Skip = "HELD (§803.8), a standing record of the documented SQLite driver contract (TL ruling 302660ed, owner 6418add0): SQLite's driver runs async commands synchronously and busy-waits up to CommandTimeout, and D15.2 makes maintenance writes behave exactly as ordinary ORM writes, so a writing maintenance call can block its caller under file-lock contention. Never un-skipped; no redesign is owed.")]
     [InlineData("Vacuum")]
     [InlineData("Analyze")]
     [InlineData("Reindex")]
