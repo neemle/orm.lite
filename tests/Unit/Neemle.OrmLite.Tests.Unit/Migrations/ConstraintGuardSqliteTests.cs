@@ -90,6 +90,113 @@ public sealed class ConstraintGuardSqliteTests
         Assert.Null(await Lookup("CREATE TABLE \"t\" (\"id\" integer, CONSTRAINT lonely)", "t", "lonely"));
     }
 
+    // ---- constraints written inline on a column
+
+    private const string InlineStored =
+        "CREATE TABLE \"t\" (\"id\" integer NOT NULL CONSTRAINT pk_inl PRIMARY KEY, "
+        + "\"a\" integer CONSTRAINT \"Fk_Inl\" REFERENCES \"p\" (\"id\") ON DELETE CASCADE, "
+        + "\"b\" integer CONSTRAINT uq_inl UNIQUE CONSTRAINT ck_inl CHECK (\"b\" > 0 AND \"b\" IN (SELECT 1)), "
+        + "\"c\" text CONSTRAINT nn_inl NOT NULL CONSTRAINT df_inl DEFAULT 'x', "
+        + "CONSTRAINT tl_uq UNIQUE (\"c\"))";
+
+    private static readonly (string Name, string Type, bool NotNull, int Key)[] InlineColumns =
+        [("id", "integer", true, 1), ("a", "integer", false, 0), ("b", "integer", false, 0), ("c", "text", true, 0)];
+
+    private static RoutedCatalog InlineCatalog()
+    {
+        var catalog = new RoutedCatalog(_ => null);
+        catalog.Route = text => text.Contains("table_xinfo", StringComparison.Ordinal)
+            ? Doubles.FakeDatabase.Rows(InlineColumns.Select((c, i) => new (string, object?)[]
+            {
+                ("cid", (long)i), ("name", c.Name), ("type", c.Type), ("notnull", c.NotNull ? 1L : 0L), ("dflt_value", null),
+                ("pk", (long)c.Key), ("hidden", 0L),
+            }).ToArray())
+            : text.Contains("sqlite_schema", StringComparison.Ordinal)
+                ? Doubles.FakeDatabase.Rows([("type", "table"), ("name", "t"), ("tbl_name", "t"), ("sql", InlineStored)])
+                : null;
+        return catalog;
+    }
+
+    [Theory(DisplayName = "a constraint written inline on a column with CONSTRAINT <name> is found by name, by its kind, as SQLite compares names")]
+    [InlineData("pk_inl", CatalogConstraintKind.PrimaryKey)]
+    [InlineData("fk_inl", CatalogConstraintKind.ForeignKey)]
+    [InlineData("UQ_INL", CatalogConstraintKind.Unique)]
+    [InlineData("ck_inl", CatalogConstraintKind.Check)]
+    [InlineData("tl_uq", CatalogConstraintKind.Unique)]
+    public async Task Lookup_inline(string name, CatalogConstraintKind kind)
+    {
+        var catalog = InlineCatalog();
+        await using var connection = catalog.Connection();
+
+        var found = await SqliteProvider.Instance.CreateCatalog(connection).ConstraintAsync("t", name);
+
+        Assert.Equal(kind, found!.Kind);
+        Assert.Equal(name, found.Name, ignoreCase: true);
+    }
+
+    [Fact(DisplayName = "a named NOT NULL or DEFAULT clause is no kind of the four")]
+    public async Task Lookup_inline_other_clauses()
+    {
+        var catalog = InlineCatalog();
+        await using var connection = catalog.Connection();
+        var lookup = SqliteProvider.Instance.CreateCatalog(connection);
+
+        Assert.Null(await lookup.ConstraintAsync("t", "nn_inl"));
+        Assert.Null(await lookup.ConstraintAsync("t", "df_inl"));
+        Assert.Null(await SqliteProvider.Instance.CreateCatalog(connection).ConstraintAsync("t", "id"));
+    }
+
+    [Fact(DisplayName = "a guarded add whose name is an inline constraint plans nothing, so the key is not added twice")]
+    public async Task Guarded_add_inline()
+    {
+        Assert.Empty(await Plan(InlineCatalog(), Add("fk_inl")));
+        Assert.Empty(await Plan(InlineCatalog(), Add("PK_INL")));
+        Assert.NotEmpty(await Plan(InlineCatalog(), Add("fk_other")));
+    }
+
+    [Theory(DisplayName = "dropping an inline constraint cuts exactly its clause out of the column and keeps every other clause and definition")]
+    [InlineData("pk_inl", "\"id\" integer NOT NULL,", "CONSTRAINT pk_inl")]
+    [InlineData("fk_inl", "\"a\" integer,", "Fk_Inl")]
+    [InlineData("uq_inl", "\"b\" integer CONSTRAINT ck_inl CHECK (\"b\" > 0 AND \"b\" IN (SELECT 1)),", "uq_inl")]
+    [InlineData("ck_inl", "\"b\" integer CONSTRAINT uq_inl UNIQUE,", "ck_inl")]
+    public async Task Drop_inline(string name, string kept, string removed)
+    {
+        foreach (var node in new Node[] { new DropConstraint("t", name, false), new DropConstraint("t", name, true) })
+        {
+            var plan = await Plan(InlineCatalog(), node);
+
+            Assert.StartsWith("CREATE TABLE \"t__orm_rebuild\"", plan[0], StringComparison.Ordinal);
+            Assert.Contains(kept, plan[0], StringComparison.Ordinal);
+            Assert.DoesNotContain(removed, plan[0], StringComparison.Ordinal);
+            Assert.Contains("CONSTRAINT nn_inl NOT NULL CONSTRAINT df_inl DEFAULT 'x'", plan[0], StringComparison.Ordinal);
+            Assert.Contains("CONSTRAINT tl_uq UNIQUE (\"c\")", plan[0], StringComparison.Ordinal);
+        }
+    }
+
+    [Fact(DisplayName = "DropForeignKey drops an inline foreign key, and refuses by name an inline constraint of another kind, with or without ifExists")]
+    public async Task Drop_foreign_key_inline()
+    {
+        var plan = await Plan(InlineCatalog(), new DropForeignKey("fk_inl", "t") { IfExists = true });
+        Assert.DoesNotContain("REFERENCES", plan[0], StringComparison.Ordinal);
+
+        foreach (var ifExists in new[] { false, true })
+        {
+            var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => Plan(InlineCatalog(), new DropForeignKey("uq_inl", "t") { IfExists = ifExists }));
+            Assert.Contains("no foreign key constraint named 'uq_inl'", refusal.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact(DisplayName = "an inline primary key of a WITHOUT ROWID table is refused by name, and an inline clause the reader cannot segment is refused by the reader")]
+    public async Task Drop_inline_refusals()
+    {
+        var catalog = Catalog("CREATE TABLE \"t\" (\"id\" integer NOT NULL CONSTRAINT pk_inl PRIMARY KEY, \"b\" integer) WITHOUT ROWID");
+        var odd = Catalog("CREATE TABLE \"t\" (\"id\" integer NOT NULL, \"b\" integer CONSTRAINT uq_inl UNIQUE WEIRD)");
+
+        Assert.Contains("WITHOUT ROWID", (await Assert.ThrowsAsync<NotSupportedException>(() => Plan(catalog, new DropConstraint("t", "pk_inl", false)))).Message, StringComparison.Ordinal);
+        Assert.Contains("WEIRD", (await Assert.ThrowsAsync<NotSupportedException>(() => Plan(odd, new DropConstraint("t", "uq_inl", false)))).Message, StringComparison.Ordinal);
+    }
+
     // ---- the default of the interface member
 
     private sealed class FiveMembers : ISchemaCatalog

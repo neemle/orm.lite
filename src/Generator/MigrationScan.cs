@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Neemle.OrmLite.Generator;
@@ -74,9 +75,20 @@ internal sealed record MigrationScan(
             var name = (call.Expression as MemberAccessExpressionSyntax)?.Name.Identifier.ValueText;
             if (name is null || RootOf(call) != builder) return;
             if (name == "Add") AddHelper(call, name);
+            else if (name == "AddForeignKey" && IsGuarded(call)) Unknown.Add(name);
             else if (ReversibleNames.Contains(name)) Reversible++;
             else if (LossyNames.Contains(name)) Lossy.Add(name);
             else if (UnknownNames.Contains(name)) Unknown.Add(name);
+        }
+
+        // ORML-277: AddForeignKey is Unknown when its ifNotExists argument (named, or the eighth positional) is anything but
+        // the literal false: whether it adds the key is decided when it runs, so it has no derived inverse.
+        private static bool IsGuarded(InvocationExpressionSyntax call)
+        {
+            var arguments = call.ArgumentList.Arguments;
+            var named = arguments.FirstOrDefault(a => a.NameColon?.Name.Identifier.ValueText == "ifNotExists");
+            var written = named?.Expression ?? (arguments.Count >= 8 && arguments[7].NameColon is null ? arguments[7].Expression : null);
+            return written is not null && !written.IsKind(SyntaxKind.FalseLiteralExpression);
         }
 
         private void AddHelper(InvocationExpressionSyntax call, string name)

@@ -21,7 +21,20 @@ internal sealed class PostgresMigrationUnit(ISqlProvider provider, DbConnection 
         if (operation is AddForeignKey { IfNotExists: true } add
             && await new PostgresCatalog(provider, connection, transaction).ConstraintAsync(add.Table, add.Constraint, ct) is not null)
             return [];
+        if (operation is DropForeignKey drop) await RequireForeignKeyAsync(drop, transaction, ct);
         return DdlCompiler.Compile(Unguarded(operation), provider);
+    }
+
+    // ORML-277: PostgreSQL drops whatever constraint carries the name, so DropForeignKey reads the catalogue first and refuses a
+    // constraint of another kind by name (DropConstraint is the member that drops any kind), as SQLite does. An absent
+    // constraint is left to the statement: the server's error without IfExists, no statement effect with it.
+    private async Task RequireForeignKeyAsync(DropForeignKey node, DbTransaction transaction, CancellationToken ct)
+    {
+        var found = await new PostgresCatalog(provider, connection, transaction).ConstraintAsync(node.Table, node.Constraint, ct);
+        if (found is { Kind: not CatalogConstraintKind.ForeignKey })
+            throw new InvalidOperationException(
+                $"table '{node.Table}' has no foreign key constraint named '{node.Constraint}': the constraint of that name is a "
+                + $"{found.Kind} one, and DropForeignKey drops foreign keys only; use DropConstraint to drop a constraint of any kind. Nothing was changed.");
     }
 
     public Task VerifyAsync(DbTransaction transaction, CancellationToken ct) => Task.CompletedTask;

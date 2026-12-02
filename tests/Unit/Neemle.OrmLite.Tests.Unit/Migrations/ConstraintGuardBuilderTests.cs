@@ -111,16 +111,18 @@ public sealed class ConstraintGuardBuilderTests
         Assert.False(new DropConstraint("t", "c").IfExists);
     }
 
-    [Fact(DisplayName = "the guarded add is reversible and its inverse is the guarded drop; the plain add keeps the plain inverse")]
+    [Fact(DisplayName = "the guarded add has no inverse and is not reversible: whether it added the key is decided at run time, and a rollback must not drop a key it did not create; the plain add keeps the plain inverse")]
     public void Inverse_of_the_add()
     {
         var guarded = Only(b => b.AddForeignKey("fk", "child", "a", "parent", "id", ifNotExists: true));
         var plain = Only(b => b.AddForeignKey("fk", "child", "a", "parent", "id"));
 
-        Assert.True(MigrationOps.ClassOf(guarded) == OpClass.Reversible);
-        Assert.Equal(new DropForeignKey("fk", "child") { IfExists = true }, MigrationOps.Inverse(guarded));
+        Assert.True(MigrationOps.ClassOf(guarded) == OpClass.Unknown);
+        Assert.Null(MigrationOps.Inverse(guarded));
+        Assert.True(MigrationOps.ClassOf(plain) == OpClass.Reversible);
         Assert.Equal(new DropForeignKey("fk", "child"), MigrationOps.Inverse(plain));
-        Assert.NotEqual(MigrationOps.Inverse(guarded), MigrationOps.Inverse(plain));
+        Assert.Null(MigrationOps.DeriveDown([guarded]));
+        Assert.Null(MigrationOps.DeriveDown([plain, guarded]));
     }
 
     [Fact(DisplayName = "DropConstraint and both drop forms are lossy with no inverse, so a migration holding one has no derived Down")]
@@ -136,15 +138,19 @@ public sealed class ConstraintGuardBuilderTests
         }
     }
 
-    [Fact(DisplayName = "the Down derived for a guarded add is the guarded drop, and the audit reads a Reversible declaration without a Down over a drop as the existing finding")]
+    [Fact(DisplayName = "no Down is derived for a guarded add: a Reversible declaration without a Down of its own is the existing finding, as for a drop, and an explicit Down or Irreversible is accepted")]
     public void Down_and_audit()
     {
         var builder = Builder();
         builder.AddForeignKey("fk", "child", "a", "parent", "id", ifNotExists: true);
         var drop = Builder().DropConstraint("child", "uq", true).Nodes;
 
-        Assert.Equal<Node>([new DropForeignKey("fk", "child") { IfExists = true }], MigrationOps.DeriveDown(builder.Nodes)!);
-        Assert.Equal(ReversibilityFinding.None, MigrationOps.Audit(builder.Nodes, Reversibility.Reversible, hasDownOverride: false));
+        Assert.Null(MigrationOps.DeriveDown(builder.Nodes));
+        Assert.Equal(
+            ReversibilityFinding.DeclaredReversibleButNotInvertible,
+            MigrationOps.Audit(builder.Nodes, Reversibility.Reversible, hasDownOverride: false));
+        Assert.Equal(ReversibilityFinding.None, MigrationOps.Audit(builder.Nodes, Reversibility.Reversible, hasDownOverride: true));
+        Assert.Equal(ReversibilityFinding.None, MigrationOps.Audit(builder.Nodes, Reversibility.Irreversible, hasDownOverride: false));
         Assert.Equal(
             ReversibilityFinding.DeclaredReversibleButNotInvertible,
             MigrationOps.Audit(drop, Reversibility.Reversible, hasDownOverride: false));

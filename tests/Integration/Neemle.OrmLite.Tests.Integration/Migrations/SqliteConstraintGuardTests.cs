@@ -43,8 +43,14 @@ public sealed class SqliteConstraintGuardTests
     [Fact(DisplayName = "SQLite: the same body run in two versions, and twice in one version, leaves the schema the first run left")]
     public Task Rerun() => Run(s => s.RerunAsync());
 
-    [Fact(DisplayName = "SQLite: the derived Down of a guarded add drops the key and does not fail when it is already gone")]
-    public Task Derived_down() => Run(s => s.DerivedDownAsync());
+    [Fact(DisplayName = "SQLite: a guarded add has no derived Down, so reverting one that skipped a pre-existing key is refused and keeps the key; a Down the author writes drops the key and does not fail when it is gone")]
+    public Task Down_of_a_guarded_add() => Run(s => s.DownOfAGuardedAddAsync());
+
+    [Fact(DisplayName = "SQLite: a constraint written inline with CONSTRAINT <name> is found, guarded against and cut out of its column by name, rows kept")]
+    public Task Inline_constraints() => Run(s => s.InlineConstraintsAsync());
+
+    [Fact(DisplayName = "SQLite: a drop of a constraint of the library's own tables is refused before any statement")]
+    public Task Library_tables() => Run(s => s.LibraryTablesAsync());
 
     [Fact(DisplayName = "SQLite: a unit that fails after a guarded add leaves the key absent, and the second of two equal adds in one unit sees the first")]
     public Task Unit_atomicity() => Run(s => s.UnitAtomicityAsync());

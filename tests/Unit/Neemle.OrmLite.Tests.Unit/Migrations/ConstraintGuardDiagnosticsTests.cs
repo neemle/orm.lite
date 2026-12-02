@@ -124,6 +124,21 @@ public sealed class ConstraintGuardDiagnosticsTests
         Assert.Equal(3, (await Findings(body, "AlterConstraint")).Count);
     }
 
+    [Fact(DisplayName = "a guarded AddForeignKey is not reversible: a Reversible declaration is reported by name for a named, a positional or a non-constant ifNotExists, and a plain or false one agrees")]
+    public void The_scan_lists_the_guarded_add()
+    {
+        string Reported(string body) => Assert.Single(
+            Generate(Mig("Guard", "Reversible", "{ " + body + " }")).Where(d => d.Id == "ORMLITE017")).GetMessage();
+        bool Silent(string body) => !Generate(Mig("Plain", "Reversible", "{ " + body + " }")).Any(d => d.Id == "ORMLITE017");
+
+        Assert.Contains("AddForeignKey", Reported("b.AddForeignKey(\"fk\", \"t\", \"a\", \"p\", \"id\", ifNotExists: true);"), StringComparison.Ordinal);
+        Assert.Contains("AddForeignKey", Reported("b.AddForeignKey(\"fk\", \"t\", \"a\", \"p\", \"id\", null, null, true);"), StringComparison.Ordinal);
+        Assert.Contains("AddForeignKey", Reported("bool g = Environment.TickCount > 0; b.AddForeignKey(\"fk\", \"t\", \"a\", \"p\", \"id\", ifNotExists: g);"), StringComparison.Ordinal);
+        Assert.True(Silent("b.AddForeignKey(\"fk\", \"t\", \"a\", \"p\", \"id\");"));
+        Assert.True(Silent("b.AddForeignKey(\"fk\", \"t\", \"a\", \"p\", \"id\", ifNotExists: false);"));
+        Assert.True(Silent("b.AddForeignKey(\"fk\", \"t\", \"a\", \"p\", \"id\", null, null, false);"));
+    }
+
     [Fact(DisplayName = "a migration that drops a constraint is not reversible: a Reversible declaration is reported by the member's name")]
     public void The_scan_lists_drop_constraint()
     {
@@ -133,7 +148,5 @@ public sealed class ConstraintGuardDiagnosticsTests
 
         Assert.Contains("DropConstraint", found.GetMessage(), StringComparison.Ordinal);
         Assert.DoesNotContain("AddForeignKey", found.GetMessage(), StringComparison.Ordinal);
-        Assert.Empty(Generate(Mig("Adds", "Reversible", "=> b.AddForeignKey(\"fk\", \"t\", \"a\", \"p\", \"id\", ifNotExists: true);"))
-            .Where(d => d.Id == "ORMLITE017"));
     }
 }
