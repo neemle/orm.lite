@@ -4,7 +4,9 @@ namespace Neemle.OrmLite.Tests.Unit.Admission;
 
 // ORML-142 S07 (AC-142-07): the Ops lane and the exclusive scope's own connection are never admitted, so maintenance is
 // never stuck behind a full queue; and the ORML-141 gate comes before the queue: a caller that arrives while a scope is
-// held waits at the gate holding no ticket and no slot, and goes into the queue, in arrival order, when the scope ends.
+// held waits at the gate holding no ticket and no slot, and goes into the queue when the scope ends. The gate lets its waiters
+// go together, so the order they reach the queue in is theirs to race for (the gate is ORML-141's and keeps no arrival
+// order); from the queue on they run one at a time.
 public sealed class AdmissionLaneOrderTests
 {
     private static GateRig Rig(bool exclusive = false) => GateRig.Of(exclusive: exclusive, options: o =>
@@ -74,7 +76,7 @@ public sealed class AdmissionLaneOrderTests
         await (await acquiring.Within()).DisposeAsync();
     }
 
-    [Fact(DisplayName = "while a scope is held, callers wait at the gate and open nothing, and when it is disposed they enter the queue in arrival order and all complete with nothing held")]
+    [Fact(DisplayName = "while a scope is held, callers wait at the gate and open nothing, and when it is disposed they enter the queue and run one at a time and all complete with nothing held")]
     public async Task Callers_wait_at_the_gate_then_enter_the_queue_in_order()
     {
         var rig = Rig();
@@ -88,17 +90,21 @@ public sealed class AdmissionLaneOrderTests
         Assert.All(Enumerable.Range(0, 4), i => Assert.False(flows.Admitted(i).IsCompleted));
         await Wait.StaysPending(flows.Done[0]);
         await scope.DisposeAsync();
-        await flows.Admitted(0).Within();
+        // The callers are let go of the raised gate together and race for the queue, so which one is first is not theirs
+        // to choose; from there the queue admits them one at a time: each waits until the one before it gives its place back.
+        var seen = new HashSet<int>();
+        var order = new List<int> { await flows.NextAdmittedAsync(seen) };
         for (var i = 0; i < 3; i++)
         {
-            await Wait.StaysPending(flows.Done[i + 1]);
-            flows.Release(i);
-            await flows.Admitted(i + 1).Within();
+            Assert.Equal(order.Count, flows.Order.Count);
+            flows.Release(order[^1]);
+            order.Add(await flows.NextAdmittedAsync(seen));
         }
         flows.ReleaseAll();
         await Task.WhenAll(flows.Done).Within();
 
-        Assert.Equal([0, 1, 2, 3], flows.Order);
+        Assert.Equal([0, 1, 2, 3], flows.Order.Order());
+        Assert.Equal(order, flows.Order);
         Assert.Equal(1, lane.PeakLeases);
         await AdmissionAsserts.SlotIsFreeAsync(rig);
     }

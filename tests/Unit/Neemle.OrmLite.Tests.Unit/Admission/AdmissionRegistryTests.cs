@@ -73,10 +73,14 @@ public sealed class AdmissionRegistryTests
             && f.FieldType.GetGenericTypeDefinition() == typeof(ConditionalWeakTable<,>)).GetValue(gate)!;
         Assert.Equal(1, Entries(table));
 
-        for (var round = 0; round < 5 && replica.IsAlive; round++)
+        // Other tests run in this process at the same time: give the collector blocking, forced rounds until the source is
+        // gone or the bound (about 3 seconds) passes.
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while ((replica.IsAlive || Entries(table) != 0) && watch.Elapsed < TimeSpan.FromSeconds(3))
         {
-            GC.Collect();
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
             GC.WaitForPendingFinalizers();
+            Thread.Sleep(20);
         }
 
         Assert.False(replica.IsAlive, "the data source is still reachable: something keeps it");
