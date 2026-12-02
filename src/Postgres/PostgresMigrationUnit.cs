@@ -34,7 +34,10 @@ internal sealed class PostgresMigrationUnit(ISqlProvider provider, DbConnection 
         if (found is { Kind: not CatalogConstraintKind.ForeignKey })
             throw new InvalidOperationException(
                 $"table '{node.Table}' has no foreign key constraint named '{node.Constraint}': the constraint of that name is a "
-                + $"{found.Kind} one, and DropForeignKey drops foreign keys only; use DropConstraint to drop a constraint of any kind. Nothing was changed.");
+                + $"{found.Kind} one, and DropForeignKey drops foreign keys only; "
+                + (found.Kind == CatalogConstraintKind.NotNull
+                    ? "change a column's nullability with AlterColumn. Nothing was changed."
+                    : "use DropConstraint to drop a constraint of any kind. Nothing was changed."));
     }
 
     public Task VerifyAsync(DbTransaction transaction, CancellationToken ct) => Task.CompletedTask;

@@ -187,6 +187,61 @@ public sealed class ConstraintGuardSqliteTests
         }
     }
 
+    // ---- section 803 round 2
+
+    private static AddForeignKey Plain(string name) => Add(name, false);
+
+    [Fact(DisplayName = "a plain add of a name an inline constraint already carries is refused like one that a table-level definition carries, so no later Down can cut the pre-existing key")]
+    public async Task Plain_add_over_an_inline_name()
+    {
+        var stored = "CREATE TABLE \"t\" (\"a\" INTEGER CONSTRAINT fk_x REFERENCES \"p\" (\"id\"), \"b\" INTEGER)";
+        var node = new AddForeignKey("fk_x", "t", [new ColumnRef("b")], "p", [new ColumnRef("id")]);
+
+        foreach (var spelling in new[] { "fk_x", "FK_X" })
+        {
+            var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => Plan(Catalog(stored), node with { Constraint = spelling }));
+            Assert.Contains("already has a constraint named", refusal.Message, StringComparison.Ordinal);
+        }
+        Assert.Empty(await Plan(Catalog(stored), node with { IfNotExists = true }));
+        Assert.NotEmpty(await Plan(Catalog(stored), node with { Constraint = "fk_y" }));
+        Assert.Contains("already has a constraint named", (await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Plan(InlineCatalog(), Plain("uq_inl")))).Message, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "a name that is carried only by a NOT NULL, DEFAULT or COLLATE clause is no constraint of the four, so a plain add of it is accepted")]
+    public async Task Plain_add_over_a_non_kind_name() =>
+        Assert.NotEmpty(await Plan(InlineCatalog(), Plain("nn_inl")));
+
+    [Fact(DisplayName = "dropping a constraint cuts only the clause of its own kind: a NOT NULL, DEFAULT or COLLATE clause that carries the same name stays")]
+    public async Task Drop_inline_keeps_the_other_clauses_of_the_name()
+    {
+        foreach (var other in new[] { "NOT NULL", "DEFAULT 'x'", "COLLATE NOCASE" })
+        {
+            var stored = $"CREATE TABLE \"t\" (\"id\" integer, \"c\" TEXT CONSTRAINT k {other} CONSTRAINT k UNIQUE)";
+            var plan = await Plan(Catalog(stored), new DropConstraint("t", "k", true));
+
+            Assert.Contains($"\"c\" TEXT CONSTRAINT k {other})", plan[0], StringComparison.Ordinal);
+            Assert.DoesNotContain("UNIQUE", plan[0], StringComparison.Ordinal);
+        }
+    }
+
+    [Fact(DisplayName = "a name that two constraints carry is refused by name instead of choosing one, for the table level, the inline form and a mix, and nothing is rebuilt")]
+    public async Task Ambiguous_names_are_refused()
+    {
+        var inlineTwice = "CREATE TABLE \"t\" (\"a\" integer CONSTRAINT k UNIQUE CONSTRAINT k CHECK (\"a\" > 0), \"b\" integer)";
+        var mixed = "CREATE TABLE \"t\" (\"a\" integer CONSTRAINT k UNIQUE, \"b\" integer, CONSTRAINT K CHECK (\"b\" > 0))";
+        var oneKind = "CREATE TABLE \"t\" (\"a\" integer CONSTRAINT k UNIQUE, \"b\" integer, CONSTRAINT k FOREIGN KEY (\"b\") REFERENCES \"p\" (\"id\"))";
+
+        foreach (var stored in new[] { inlineTwice, mixed })
+        {
+            var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => Plan(Catalog(stored), new DropConstraint("t", "k", false)));
+            Assert.Contains("2 constraints named 'k'", refusal.Message, StringComparison.Ordinal);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Plan(Catalog(stored), new DropConstraint("t", "k", true)));
+        }
+        Assert.Contains("CONSTRAINT k UNIQUE", (await Plan(Catalog(oneKind), new DropForeignKey("k", "t")))[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("FOREIGN KEY", (await Plan(Catalog(oneKind), new DropForeignKey("k", "t")))[0], StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "an inline primary key of a WITHOUT ROWID table is refused by name, and an inline clause the reader cannot segment is refused by the reader")]
     public async Task Drop_inline_refusals()
     {

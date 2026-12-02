@@ -49,6 +49,12 @@ public sealed class SqliteConstraintGuardTests
     [Fact(DisplayName = "SQLite: a constraint written inline with CONSTRAINT <name> is found, guarded against and cut out of its column by name, rows kept")]
     public Task Inline_constraints() => Run(s => s.InlineConstraintsAsync());
 
+    [Fact(DisplayName = "SQLite: a plain add of a name an inline constraint carries is refused and the pre-existing key stays")]
+    public Task Plain_add_over_an_inline_name() => Run(s => s.PlainAddOverAnInlineNameAsync());
+
+    [Fact(DisplayName = "SQLite: dropping a name cuts only the constraint of that kind, keeps a NOT NULL that carries the same name, and refuses a name two constraints carry")]
+    public Task Duplicate_name_in_one_column() => Run(s => s.DuplicateNameInOneColumnAsync());
+
     [Fact(DisplayName = "SQLite: a drop of a constraint of the library's own tables is refused before any statement")]
     public Task Library_tables() => Run(s => s.LibraryTablesAsync());
 

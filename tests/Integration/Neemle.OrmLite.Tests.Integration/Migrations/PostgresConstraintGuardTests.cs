@@ -53,6 +53,15 @@ public sealed class PostgresConstraintGuardTests
     [SkippableFact(DisplayName = "PostgreSQL: an exclusion constraint is found by name, a guarded add over it is a no-op, DropForeignKey refuses it and DropConstraint drops it")]
     public Task Exclusion_constraint() => Run(s => s.ExclusionConstraintAsync());
 
+    [SkippableFact(DisplayName = "PostgreSQL: a plain add of a name an inline constraint carries is refused and the pre-existing key stays")]
+    public Task Plain_add_over_an_inline_name() => Run(s => s.PlainAddOverAnInlineNameAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: a drop name over 63 bytes is refused in every form, so the constraint of the cut name survives")]
+    public Task Long_drop_name() => Run(s => s.LongDropNameAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: a NOT NULL constraint row (version 18 and later) is found by name and DropForeignKey refuses it, pointing at AlterColumn")]
+    public Task Not_null_rows() => Run(s => s.NotNullRowsAsync());
+
     [SkippableFact(DisplayName = "PostgreSQL: a drop of a constraint of the library's own tables is refused before any statement")]
     public Task Library_tables() => Run(s => s.LibraryTablesAsync());
 

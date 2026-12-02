@@ -140,7 +140,7 @@ public sealed class ConstraintGuardRenderingTests
         Assert.Throws<IdentifierTooLongException>(() => PostgresProvider.Instance.Planner!.Validate([Guarded(long_)]));
     }
 
-    [Fact(DisplayName = "the new drop forms refuse a constraint name over 63 bytes by name before any command, and accept 63; the bare DropForeignKey is as it was")]
+    [Fact(DisplayName = "every drop form refuses a constraint name over 63 bytes by name before any command, the bare two-argument DropForeignKey included, and accepts 63")]
     public void Drop_names_are_length_checked()
     {
         var long_ = new string('k', 64);
@@ -152,6 +152,9 @@ public sealed class ConstraintGuardRenderingTests
         Assert.Throws<IdentifierTooLongException>(() => PostgresProvider.Instance.Planner!.Validate([new DropConstraint("t", long_, true)]));
         DdlCompiler.Validate(new DropConstraint("t", fits, true), PostgresProvider.Instance);
         DdlCompiler.Validate(new DropForeignKey(fits, "t") { IfExists = true }, PostgresProvider.Instance);
-        DdlCompiler.Validate(new DropForeignKey(long_, "t"), PostgresProvider.Instance);
+        Assert.Equal("constraint", Assert.Throws<IdentifierTooLongException>(() => DdlCompiler.Validate(new DropForeignKey(long_, "t"), PostgresProvider.Instance)).Kind);
+        Assert.Throws<IdentifierTooLongException>(() => PostgresProvider.Instance.Planner!.Validate([new DropForeignKey(long_, "t")]));
+        Assert.Throws<IdentifierTooLongException>(() => new MigrationBuilder(PostgresProvider.Instance).DropForeignKey(long_, "t").Render(PostgresProvider.Instance));
+        DdlCompiler.Validate(new DropForeignKey(fits, "t"), PostgresProvider.Instance);
     }
 }
