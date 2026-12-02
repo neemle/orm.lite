@@ -140,7 +140,8 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
             prior.ReleaseTicket();
         }
 
-        var ticket = entersGate ? await Gate.EnterAsync(ct) : null;
+        var gate = entersGate ? Gate : null;
+        var ticket = gate is null ? null : await gate.EnterAsync(ct);
         try
         {
             // The queue in front of the pool comes after the gate and before the open, and its slot rides the ticket,
@@ -149,7 +150,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
             // pass) is not queued: another flow may hold the only slot while it waits for that very gate, and the two
             // would wait for each other. It counts as active, so nobody else is admitted past the limit meanwhile.
             if (ticket is not null && AdmissionOf(lane) is { } admission)
-                ticket.Attach(await admission.EnterAsync(WriterPass.Holds(Gate), ct));
+                ticket.Attach(await admission.EnterAsync(WriterPass.Holds(gate!), ct));
             await inner.OpenAsync(ct);
             var lease = new Lease(DbLane.CurrentScope, _diagnostics, this, ticket);
             lease.Acquire();
