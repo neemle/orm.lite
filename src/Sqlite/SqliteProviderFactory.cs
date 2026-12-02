@@ -17,6 +17,12 @@ public sealed class SqliteProviderFactory : IProviderFactory
     public DbDataSource CreateDataSource(OrmLiteOptions options, DbLaneKind lane) =>
         new SqliteDataSource(ConnectionStringOf(options), SqliteProvider.MinimumVersion);
 
+    // One connection per database file, whatever the lane: SQLite pools without a size limit and a file has one writer, so
+    // the admission queue is what keeps the connections to one file in order (user decision: one connection with a queue).
+    public int? DefaultMaxActive(DbDataSource source) => 1;
+
+    public bool AdmissionPerDatabase => true;
+
     public async Task InitializeAsync(OrmLiteOptions options, DbDataSource source, CancellationToken ct)
     {
         if (SqliteDatabaseKey.Of(source) is null) return;
