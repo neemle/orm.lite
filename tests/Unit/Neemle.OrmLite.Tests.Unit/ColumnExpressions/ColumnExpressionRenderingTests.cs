@@ -1,0 +1,147 @@
+using Neemle.OrmLite.Postgres;
+using Neemle.OrmLite.Sqlite;
+
+namespace Neemle.OrmLite.Tests.Unit.ColumnExpressions;
+
+// ORML-280 U2 on the Unit tier: the text each provider writes for every shape. Literals are typed, a name is one quoted
+// identifier, and hostile text is one quoted literal. No engine runs here; the Integration tier runs the same shapes.
+public sealed class ColumnExpressionRenderingTests
+{
+    private static string Pg(ColumnPredicate predicate) => PostgresProvider.Instance.CreateSerializer().Fragment(predicate.ToNode());
+
+    private static string Lite(ColumnPredicate predicate) => SqliteProvider.Instance.CreateSerializer().Fragment(predicate.ToNode());
+
+    private static string Pg(ColumnValue value) => PostgresProvider.Instance.CreateSerializer().Fragment(value.ToNode());
+
+    private static string Lite(ColumnValue value) => SqliteProvider.Instance.CreateSerializer().Fragment(value.ToNode());
+
+    private static readonly ColumnValue A = ColumnValue.Column("a");
+
+    private static ColumnPredicate P(long n) => ColumnPredicate.Equal(A, ColumnValue.Integer(n));
+
+    public static TheoryData<string, ColumnPredicate, string> Shared() => new()
+    {
+        { "text", ColumnPredicate.Equal(A, ColumnValue.Text("x")), "\"a\" = 'x'" },
+        { "a quote in text is doubled", ColumnPredicate.Equal(A, ColumnValue.Text("it's")), "\"a\" = 'it''s'" },
+        { "integer", ColumnPredicate.Less(A, ColumnValue.Integer(-7)), "\"a\" < -7" },
+        { "bool", ColumnPredicate.Equal(A, ColumnValue.Bool(true)), "\"a\" = true" },
+        { "not equal", ColumnPredicate.NotEqual(A, ColumnValue.Integer(1)), "\"a\" <> 1" },
+        { "less or equal", ColumnPredicate.LessOrEqual(A, ColumnValue.Integer(1)), "\"a\" <= 1" },
+        { "greater", ColumnPredicate.Greater(A, ColumnValue.Integer(1)), "\"a\" > 1" },
+        { "greater or equal", ColumnPredicate.GreaterOrEqual(A, ColumnValue.Integer(1)), "\"a\" >= 1" },
+        { "column against column", ColumnPredicate.Less(A, ColumnValue.Column("b")), "\"a\" < \"b\"" },
+        { "is null", ColumnPredicate.IsNull(A), "\"a\" IS NULL" },
+        { "is not null", ColumnPredicate.IsNotNull(A), "\"a\" IS NOT NULL" },
+        { "in", ColumnPredicate.In(A, ColumnValue.Integer(1), ColumnValue.Integer(2)), "\"a\" IN (1, 2)" },
+        { "and of three is parenthesised from the left", ColumnPredicate.And(P(1), P(2), P(3)), "((\"a\" = 1 AND \"a\" = 2) AND \"a\" = 3)" },
+        { "or of three is parenthesised from the left", ColumnPredicate.Or(P(1), P(2), P(3)), "((\"a\" = 1 OR \"a\" = 2) OR \"a\" = 3)" },
+        { "not keeps its operand in parentheses", ColumnPredicate.Not(P(1)), "NOT (\"a\" = 1)" },
+        { "not over or", !(P(1) | P(2)), "NOT ((\"a\" = 1 OR \"a\" = 2))" },
+        { "or under and", (P(1) | P(2)) & P(3), "((\"a\" = 1 OR \"a\" = 2) AND \"a\" = 3)" },
+        { "always", ColumnPredicate.Always(), "true" },
+        { "lower", ColumnPredicate.Equal(ColumnValue.Lower(A), ColumnValue.Text("x")), "lower(\"a\") = 'x'" },
+        { "length", ColumnPredicate.Greater(ColumnValue.Length(A), ColumnValue.Integer(3)), "length(\"a\") > 3" },
+        { "coalesce", ColumnPredicate.Equal(ColumnValue.Coalesce(A, ColumnValue.Column("b"), ColumnValue.Text("")), ColumnValue.Text("x")), "coalesce(\"a\", \"b\", '') = 'x'" },
+        { "uuid", ColumnPredicate.Equal(A, ColumnValue.Uuid(Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e"))), "\"a\" = '0f8fad5b-d9cb-469f-a165-70867728950e'" },
+        { "timestamp", ColumnPredicate.Less(A, ColumnValue.Timestamp(new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc))), "\"a\" < '2024-05-06T07:08:09.0000000Z'" },
+        { "a name with a quote is one quoted name", ColumnPredicate.IsNull(ColumnValue.Column("we\"ird")), "\"we\"\"ird\" IS NULL" },
+        { "hostile text is one quoted literal", ColumnPredicate.Equal(A, ColumnValue.Text("'; DROP TABLE t; --")), "\"a\" = '''; DROP TABLE t; --'" },
+        { "a hostile name is one quoted name", ColumnPredicate.IsNull(ColumnValue.Column("a\"; DROP TABLE t; --")), "\"a\"\"; DROP TABLE t; --\" IS NULL" },
+    };
+
+    [Theory(DisplayName = "ORML-280 AC2 both providers write the same text for the shapes the dialects do not spell differently")]
+    [MemberData(nameof(Shared))]
+    public void Shared_shapes(string what, ColumnPredicate predicate, string expected)
+    {
+        Assert.Equal(expected, Pg(predicate));
+        Assert.Equal(expected, Lite(predicate));
+        Assert.True(what.Length > 0);
+    }
+
+    [Fact(DisplayName = "ORML-280 AC2 a decimal is an unquoted number on PostgreSQL and its exact quoted text on SQLite, with its scale kept")]
+    public void Decimal_rendering()
+    {
+        var nine = ColumnPredicate.Less(A, ColumnValue.Decimal(9.50m));
+        var negative = ColumnPredicate.Greater(A, ColumnValue.Decimal(-0.005m));
+        var whole = ColumnPredicate.Equal(A, ColumnValue.Decimal(10m));
+
+        Assert.Equal("\"a\" < 9.50", Pg(nine));
+        Assert.Equal("\"a\" < '9.50'", Lite(nine));
+        Assert.Equal("\"a\" > -0.005", Pg(negative));
+        Assert.Equal("\"a\" > '-0.005'", Lite(negative));
+        Assert.Equal("\"a\" = 10", Pg(whole));
+        Assert.Equal("\"a\" = '10'", Lite(whole));
+        Assert.Equal("79228162514264337593543950335", Pg(ColumnValue.Decimal(decimal.MaxValue)));
+    }
+
+    [Fact(DisplayName = "ORML-280 AC2 the decimal text is invariant of the thread's culture")]
+    public void Decimal_text_is_culture_free()
+    {
+        var before = Thread.CurrentThread.CurrentCulture;
+        try
+        {
+            var comma = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.InvariantCulture.Clone();
+            comma.NumberFormat.NumberDecimalSeparator = ",";
+            Thread.CurrentThread.CurrentCulture = comma;
+            Assert.Equal("9,50", 9.50m.ToString(System.Globalization.CultureInfo.CurrentCulture));
+            Assert.Equal("9.50", Pg(ColumnValue.Decimal(9.50m)));
+            Assert.Equal("'9.50'", Lite(ColumnValue.Decimal(9.50m)));
+        }
+        finally
+        {
+            Thread.CurrentThread.CurrentCulture = before;
+        }
+    }
+
+    [Fact(DisplayName = "ORML-280 AC2 the provider's current moment is its own function on each provider")]
+    public void Now_rendering()
+    {
+        Assert.Equal("now()", Pg(ColumnValue.Now()));
+        Assert.StartsWith("(strftime(", Lite(ColumnValue.Now()), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "ORML-280 AC2 a JSON key is read as a quoted literal key, in the order it is compared in, on each provider")]
+    public void Json_key_rendering()
+    {
+        var text = ColumnValue.JsonKeyValue("doc", new JsonKey("k"));
+        var number = ColumnValue.JsonKeyValue("doc", new JsonKey("k"), JsonValueOrder.Number);
+        var flag = ColumnValue.JsonKeyValue("doc", new JsonKey("k"), JsonValueOrder.Boolean);
+
+        Assert.Equal("(\"doc\" ->> 'k')", Pg(text));
+        Assert.Equal("(CASE WHEN pg_input_is_valid((\"doc\" ->> 'k'), 'numeric') THEN (\"doc\" ->> 'k') END)::numeric", Pg(number));
+        Assert.Equal("(CASE WHEN pg_input_is_valid((\"doc\" ->> 'k'), 'boolean') THEN (\"doc\" ->> 'k') END)::boolean", Pg(flag));
+        Assert.Equal(Lite(ColumnValue.JsonKeyValue("doc", new JsonKey("k"), JsonValueOrder.Text)), Lite(text));
+        Assert.NotEqual(Lite(text), Lite(number));
+        Assert.NotEqual(Lite(text), Lite(flag));
+        Assert.NotEqual(Lite(number), Lite(flag));
+    }
+
+    [Fact(DisplayName = "ORML-280 AC2 a hostile JSON key is one quoted literal, never syntax")]
+    public void Hostile_key_is_a_literal()
+    {
+        var hostile = ColumnValue.JsonKeyValue("doc", new JsonKey("k') OR ('1'='1"));
+
+        Assert.Equal("(\"doc\" ->> 'k'') OR (''1''=''1')", Pg(hostile));
+        Assert.Contains("'k'') OR (''1''=''1'", Lite(hostile), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "ORML-280 AC2 a backslash in text stays one literal on both providers")]
+    public void Backslash_text()
+    {
+        var predicate = ColumnPredicate.Equal(A, ColumnValue.Text("a\\'; DROP TABLE t; --"));
+
+        var pg = Pg(predicate);
+        var lite = Lite(predicate);
+
+        Assert.StartsWith("\"a\" = ", pg, StringComparison.Ordinal);
+        Assert.Contains("DROP TABLE t; --", pg, StringComparison.Ordinal);
+        Assert.Equal("\"a\" = 'a\\''; DROP TABLE t; --'", lite);
+    }
+
+    [Fact(DisplayName = "ORML-280 AC2 the length function is spelled length")]
+    public void Length_is_spelled()
+    {
+        Assert.Equal("length(\"a\")", Pg(ColumnValue.Length(A)));
+        Assert.Equal("length(\"a\")", Lite(ColumnValue.Length(A)));
+    }
+}

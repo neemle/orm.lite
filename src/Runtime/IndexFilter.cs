@@ -38,6 +38,30 @@ public readonly record struct IndexCondition(string Column, IndexFilterOp Op, ob
         };
     }
 
+    /// <summary>
+    /// The same condition as a predicate other operations take. It is built through the public factories, so a column that is
+    /// empty or holds a character no SQL name can carry, an operator that is not one of the eight, or a value that is not text,
+    /// a number or a flag is refused here; <see cref="ToNode"/> stays as it is, so an index keeps its identity.
+    /// </summary>
+    public ColumnPredicate ToPredicate()
+    {
+        var column = ColumnValue.Column(Column);
+        return Op switch
+        {
+            IndexFilterOp.IsNull => ColumnPredicate.IsNull(column),
+            IndexFilterOp.NotNull => ColumnPredicate.IsNotNull(column),
+            IndexFilterOp.Equal => ColumnPredicate.Equal(column, Term(Value)),
+            IndexFilterOp.NotEqual => ColumnPredicate.NotEqual(column, Term(Value)),
+            IndexFilterOp.Less => ColumnPredicate.Less(column, Term(Value)),
+            IndexFilterOp.LessOrEqual => ColumnPredicate.LessOrEqual(column, Term(Value)),
+            IndexFilterOp.Greater => ColumnPredicate.Greater(column, Term(Value)),
+            IndexFilterOp.GreaterOrEqual => ColumnPredicate.GreaterOrEqual(column, Term(Value)),
+            _ => throw new ArgumentException("an index condition has no such operator.", nameof(Op)),
+        };
+    }
+
+    public static implicit operator ColumnPredicate(IndexCondition condition) => condition.ToPredicate();
+
     public string Identity => Column + " " + Op + " " + Convert.ToString(Value, CultureInfo.InvariantCulture);
 
     private static CompareOp Operator(IndexFilterOp op) => op switch
@@ -48,6 +72,14 @@ public readonly record struct IndexCondition(string Column, IndexFilterOp Op, ob
         IndexFilterOp.LessOrEqual => CompareOp.LessOrEqual,
         IndexFilterOp.Greater => CompareOp.Greater,
         _ => CompareOp.GreaterOrEqual,
+    };
+
+    private static ColumnValue Term(object? value) => value switch
+    {
+        string text => ColumnValue.Text(text),
+        bool flag => ColumnValue.Bool(flag),
+        long number => ColumnValue.Integer(number),
+        _ => throw new ArgumentException("an index condition compares with text, a number or a flag.", nameof(Value)),
     };
 
     private static Node Literal(object? value) => value switch

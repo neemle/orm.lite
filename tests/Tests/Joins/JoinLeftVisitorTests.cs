@@ -60,6 +60,7 @@ public sealed class JoinLeftVisitorTests
         public void Visit(ClockNow node) => Record("ClockNow", node);
         public void Visit(BoolLit node) => Record("BoolLit", node);
         public void Visit(IntLit node) => Record("IntLit", node);
+        public void Visit(DecimalLit node) => Record("DecimalLit", node);
         public void Visit(StringLit node) => Record("StringLit", node);
         public void Visit(AliasRef node) => Record("AliasRef", node);
         public void Visit(TableRef node) => Record("TableRef", node);
