@@ -9,7 +9,7 @@ namespace Neemle.OrmLite.Tests.Integration.SingleTable;
 public sealed class Review297RaceTests
 {
     [Fact(DisplayName = "R2 concurrent Load() calls on one MappingGenerator yield one assembly")]
-    public void Concurrent_loads_yield_one_assembly()
+    public async Task Concurrent_loads_yield_one_assembly()
     {
         var generator = MappingGenerator.Run(
             "[SingleTable(\"r297_race\", \"kind\")] public abstract class RaceRoot { [Key] public Guid Id { get; set; } } "
@@ -21,9 +21,9 @@ public sealed class Review297RaceTests
             barrier.SignalAndWait();
             return generator.Load();
         }, TaskCreationOptions.LongRunning)).ToArray();
-        Task.WaitAll(tasks);
+        var loaded = await Task.WhenAll(tasks);
 
-        var distinct = tasks.Select(t => t.Result).Distinct().Count();
+        var distinct = loaded.Distinct().Count();
         Assert.True(distinct == 1, "3 concurrent Load() calls returned " + distinct + " distinct assemblies");
     }
 }
