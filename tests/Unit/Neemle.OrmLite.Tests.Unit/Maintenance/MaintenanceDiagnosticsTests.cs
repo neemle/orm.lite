@@ -136,6 +136,21 @@ public sealed class MaintenanceDiagnosticsTests
             "gate-release"], journal.Entries);
     }
 
+    [Fact(DisplayName = "a source outside the gated data source still reads the answer and disposes the reader")]
+    public async Task Ungated_source_disposes_the_reader()
+    {
+        var journal = new Journal();
+        var provider = new ScriptedProvider(journal) { ReadSpin = TimeSpan.FromMilliseconds(1) };
+        var source = new FakeSource("plain", journal);
+        var maintenance = new OrmContext(source, provider).Maintenance;
+
+        await maintenance.CheckpointAsync();
+
+        Assert.Equal(1, journal.Count("read"));
+        Assert.True(source.Commands[0].Reader!.IsClosed);
+        Assert.True(source.Commands[0].IsDisposed);
+    }
+
     [Fact(DisplayName = "ordinary gated commands forward results, cancellation and untagged diagnostics")]
     public async Task Ordinary_command_forwarding()
     {
