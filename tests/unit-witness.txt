@@ -40,6 +40,7 @@ Neemle.OrmLite.Tests.Unit.ExternalMapping.MarkerNamespaceShadowReviewTests	§803
 Neemle.OrmLite.Tests.Unit.SingleTable.HiddenKeyFieldReviewTests	§803 reviewer test: a variant field that hides the root key is ORMLITE055 (ORML-123 fresh FULL R2-1, ORML-241)
 Neemle.OrmLite.Tests.Unit.SingleTable.CalculatedDiscriminatorCollisionReviewTests	§803 reviewer test: a calculated read alias equal to the discriminator is ORMLITE052 (ORML-123 fresh FULL R2-2, ORML-242)
 Neemle.OrmLite.Tests.Unit.SingleTable.HiddenCalculatedPropertyReviewTests	§803 reviewer test: a variant that hides a root calculated field is ORMLITE055 (ORML-123 fresh FULL R2-3, ORML-243)
+Neemle.OrmLite.Tests.Unit.SingleTable.SingleTableWriteMarkRefusalTests	a variant's own [Version] and generated key are one ORMLITE055 each, its own non-key [DatabaseGenerated] stays one ORMLITE041, and a refused mark leaves no second finding (ORML-297)
 Neemle.OrmLite.Tests.Unit.SingleTable.VariantMemberRuleTests	a variant only adds members, a family has one column name space, and a bulk insert chunk counts the discriminator (ORML-123)
 Neemle.OrmLite.Tests.Unit.ExternalMapping.DuplicateExternalColumnReviewTests	§803 reviewer test: two external columns on one database column are ORMLITE053 (ORML-125 new fresh FULL R1-1, ORML-256)
 Neemle.OrmLite.Tests.Unit.Mapping.AmbiguousMappingConstructorReviewTests	§803 reviewer test: two constructors callable with no arguments are a generator error (ORML-122, ORML-125 new fresh FULL R1-3, ORML-261)

@@ -239,7 +239,10 @@ internal static class SingleTableReader
     }
 
     /// <summary>
-    /// Drop follow-on findings for redeclared navigations and mapped embedded containers already refused by ORMLITE055.
+    /// Drop follow-on findings for redeclared navigations and mapped embedded containers already refused by ORMLITE055,
+    /// and for the write marks ORMLITE055 refuses on a variant's own property: its [Version] and its generated key. The
+    /// root owns a family's write marks, so the refusal is the one finding of such a mark. A variant's own non-key
+    /// [DatabaseGenerated] is no root mark either (it is invalid on a root too) and stays for the generic ORMLITE041.
     /// </summary>
     private static Variant Stripped(Root root, Variant v)
     {
@@ -252,6 +255,8 @@ internal static class SingleTableReader
         {
             Entity = v.Entity with
             {
+                Props = v.Entity.Props.Select(p => root.Entity.Props.Any(r => r.Name == p.Name) ? p
+                    : p with { Version = false, Generated = p.Generated && !p.IsKey }).ToImmutableArray(),
                 Relations = v.Entity.Relations.Where(r => !redeclared.Contains(r.Nav)).ToImmutableArray(),
                 Collections = v.Entity.Collections.Where(c => !redeclared.Contains(c.Nav)).ToImmutableArray(),
                 ManyToMany = v.Entity.ManyToMany.Where(m => !redeclared.Contains(m.Nav)).ToImmutableArray(),
@@ -267,7 +272,7 @@ internal static class SingleTableReader
         var union = root.Entity.Props.ToList();
         foreach (var v in members)
             union.AddRange(v.Entity.Props.Where(p => root.Entity.Props.All(r => r.Name != p.Name))
-                .Select(p => p with { Nullable = true, Variant = v.Entity.Full }));
+                .Select(p => p with { Nullable = true, Variant = v.Entity.Full, Version = false, Generated = false }));
         return union;
     }
 
@@ -311,8 +316,17 @@ internal static class SingleTableReader
                 + "so the link table would never be created: declare the many-to-many on the root");
         foreach (var v in members)
             foreach (var key in v.Entity.Props.Where(p => p.IsKey && root.Entity.Props.All(r => r.Name != p.Name)))
-                yield return Unsupported(v.Entity, "has a key of its own, '" + key.Name + "'. The root's key is the key "
-                    + "of every row of the family: drop the [Key], or rename the property if the name Id makes it a key");
+                yield return Unsupported(v.Entity, key.Generated
+                    ? "has a key of its own, '" + key.Name + "', marked [DatabaseGenerated]. The root's key, and whether "
+                        + "the database generates it, is that of every row of the family: declare [Key, DatabaseGenerated] "
+                        + "on the root '" + name + "', or drop both"
+                    : "has a key of its own, '" + key.Name + "'. The root's key is the key of every row of the family: "
+                        + "drop the [Key], or rename the property if the name Id makes it a key");
+        foreach (var v in members)
+            foreach (var version in v.Entity.Props.Where(p => p.Version && root.Entity.Props.All(r => r.Name != p.Name)))
+                yield return Unsupported(v.Entity, "declares the [Version] '" + version.Name + "' of its own. A row "
+                    + "version belongs to every row of the family's one table, and a variant has no table of its own: "
+                    + "declare [Version] on the root '" + name + "'");
         foreach (var v in members.Where(v => v.OwnIndex))
             yield return Unsupported(v.Entity, "declares an [Index] of its own. A variant has no table of its own, so "
                 + "the index would never be created: declare it on the root");

@@ -273,6 +273,32 @@ public sealed class SingleTableRefusalBuildTests
                 [Key] public Guid Serial { get; set; }
             }
             """),
+        ["a variant's own generated key"] = new(Unsupported, ["'Circle' is part of a single-table family and has a key of its own, 'Serial', marked [DatabaseGenerated]"], """
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape
+            {
+                public string Name { get; set; } = "";
+            }
+
+            [Variant("circle")]
+            public sealed class /*@*/Circle : Shape
+            {
+                [Key, DatabaseGenerated] public long Serial { get; set; }
+            }
+            """),
+        ["a variant's own version"] = new(Unsupported, ["'Circle' is part of a single-table family and declares the [Version] 'Rev' of its own"], """
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("circle")]
+            public sealed class /*@*/Circle : Shape
+            {
+                [Version] public long Rev { get; set; }
+            }
+            """),
         ["a variant's own class index"] = new(Unsupported, ["'Circle' is part of a single-table family and declares an [Index] of its own"], """
             [SingleTable("shapes", "kind")]
             public abstract class Shape
