@@ -11,11 +11,12 @@ public sealed class ColumnExpressionSurfaceTests
     private static readonly Type[] Builders = [typeof(ColumnValue), typeof(ColumnPredicate)];
 
     // The strings that may be taken: each is a name written as a quoted name, or a text written as a typed literal.
+    // Keyed by the whole signature, so an overload that is added later is not audited by the name of another.
     private static readonly HashSet<string> AuditedStrings =
     [
-        "ColumnValue.Column(name)",
-        "ColumnValue.Text(value)",
-        "ColumnValue.JsonKeyValue(column)",
+        "Neemle.OrmLite.ColumnValue.Column(System.String) name",
+        "Neemle.OrmLite.ColumnValue.Text(System.String) value",
+        "Neemle.OrmLite.ColumnValue.JsonKeyValue(System.String,Neemle.OrmLite.JsonKey,Neemle.OrmLite.JsonValueOrder) column",
     ];
 
     private static readonly string[] Providers = ["Postgres", "Sqlite", "Npgsql", "SqlServer", "MsSql", "MySql", "Oracle"];
@@ -48,7 +49,8 @@ public sealed class ColumnExpressionSurfaceTests
         foreach (var member in Members())
             foreach (var parameter in member.GetParameters())
             {
-                var where = member.DeclaringType!.Name + "." + member.Name + "(" + parameter.Name + ")";
+                var where = member.DeclaringType!.FullName + "." + member.Name + "("
+                    + string.Join(",", member.GetParameters().Select(p => p.ParameterType.FullName)) + ") " + parameter.Name;
                 Assert.False(typeof(Node).IsAssignableFrom(parameter.ParameterType), where + " takes a node");
                 if (parameter.ParameterType == typeof(string))
                 {

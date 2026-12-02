@@ -86,7 +86,7 @@ public sealed class ColumnExpressionStatementTests
 
         var statement = StatementCompiler.Compile(DeleteOf(predicate.ToNode()), SqliteProvider.Instance, StatementKind.Write);
 
-        Assert.StartsWith("DELETE FROM \"t\" WHERE (\"a\" < '9.5' AND ", statement.Text, StringComparison.Ordinal);
+        Assert.StartsWith("DELETE FROM \"t\" WHERE (CAST(\"a\" AS text) COLLATE orm_decimal < '9.5' AND ", statement.Text, StringComparison.Ordinal);
         Assert.Empty(statement.Parameters);
     }
 

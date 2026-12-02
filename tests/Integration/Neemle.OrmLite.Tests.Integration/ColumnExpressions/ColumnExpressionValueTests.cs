@@ -3,7 +3,8 @@ using Neemle.OrmLite.Nodes;
 namespace Neemle.OrmLite.Tests.Integration.ColumnExpressions;
 
 // ORML-280 I4 on the Integration tier: the value semantics of the two builders and the conversion of an IndexCondition,
-// so that the tier covers the members of the types on its own (the same cases as the Unit tier, in fewer words).
+// the same cases as the Unit tier in fewer words, so that each tier exercises the members of the types on its own. Line
+// and branch coverage of either tier was not measured (deferred to ORML-352).
 public sealed class ColumnExpressionValueTests
 {
     private static readonly ColumnValue A = ColumnValue.Column("a");
@@ -62,6 +63,18 @@ public sealed class ColumnExpressionValueTests
         Assert.Same(p, ColumnPredicate.Or(p));
         Assert.Equal(new And(new And(p.ToNode(), q.ToNode()), p.ToNode()), ColumnPredicate.And(p, q, p).ToNode());
         Assert.Equal(new Or(new Or(p.ToNode(), q.ToNode()), p.ToNode()), ColumnPredicate.Or(p, q, p).ToNode());
+    }
+
+    [Fact(DisplayName = "ORML-280 F-03 a filter column of more than 63 bytes is refused by name on PostgreSQL and a name of 63 is accepted")]
+    public void An_over_long_filter_column_is_refused()
+    {
+        CreateIndex On(string column) => new("ix", "t", NodeList.Of([new ColumnRef("a")]), false,
+            new Where(NodeList.Of([ColumnPredicate.IsNull(ColumnValue.Column(column)).ToNode()])));
+
+        DdlCompiler.Validate(On(new string('c', 63)), Postgres.PostgresProvider.Instance);
+        var refusal = Assert.Throws<IdentifierTooLongException>(() => DdlCompiler.Validate(On(new string('c', 64)), Postgres.PostgresProvider.Instance));
+        Assert.Equal("column", refusal.Kind);
+        DdlCompiler.Validate(On(new string('c', 64)), Sqlite.SqliteProvider.Instance);
     }
 
     [Fact(DisplayName = "ORML-280 AC4 an IndexCondition converts to the predicate whose node is its own, for every operator and value kind")]

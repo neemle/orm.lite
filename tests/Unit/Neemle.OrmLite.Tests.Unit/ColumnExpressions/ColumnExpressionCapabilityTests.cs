@@ -79,8 +79,9 @@ public sealed class ColumnExpressionCapabilityTests
         var ddl = Assert.Throws<CapabilityNotSupportedException>(() => DdlCompiler.Validate(IndexWhere(WithKey), Bare));
 
         Assert.True(statement.Capability == Capability.JsonDocument);
-        Assert.Contains(statement.Node, new[] { "Comparable", "JsonKeyText" });
+        Assert.Equal("Comparable", statement.Node);
         Assert.True(ddl.Capability == Capability.JsonDocument);
+        Assert.Equal("Comparable", ddl.Node);
     }
 
     [Fact(DisplayName = "ORML-280 CX3 a predicate that needs neither runs on the provider without them")]
