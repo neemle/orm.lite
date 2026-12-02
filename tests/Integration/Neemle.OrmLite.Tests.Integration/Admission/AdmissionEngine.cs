@@ -22,8 +22,13 @@ internal static class AdmissionEngine
     }
 
     // The read of another flow on the context: pending while the slot is held, complete once it is free.
-    internal static Task<long> Read(OrmContext context, CancellationToken ct = default) =>
-        Flow(() => Waits.ReadCountAsync(context, ct));
+    // A flow with no lane scope runs on the Background lane; a test whose limit is on the Request lane says so.
+    internal static Task<long> Read(OrmContext context, CancellationToken ct = default, DbLaneKind lane = DbLaneKind.Background) =>
+        Flow(async () =>
+        {
+            using var _ = DbLane.Enter(lane);
+            return await Waits.ReadCountAsync(context, ct);
+        });
 }
 
 // How many flows hold a connection at once, and the most there ever were (the limit must never be exceeded).
