@@ -28,6 +28,17 @@ internal sealed class AdmissionFlows
 
     internal Task Admitted(int flow) => _admitted[flow].Task;
 
+    // The next flow to be admitted that is not in `seen`, whichever it is: callers let go of a raised gate together, so the
+    // order in which they reach the queue is theirs to race for, and only the queue's order is the library's to keep.
+    internal async Task<int> NextAdmittedAsync(HashSet<int> seen)
+    {
+        var pending = Enumerable.Range(0, _admitted.Length).Where(i => !seen.Contains(i)).ToArray();
+        var first = await Task.WhenAny(pending.Select(i => _admitted[i].Task.ContinueWith(_ => i))).WaitAsync(TimeSpan.FromSeconds(20));
+        var index = await first;
+        seen.Add(index);
+        return index;
+    }
+
     internal void Release(int flow) => _release[flow].TrySetResult();
 
     internal void ReleaseAll()
