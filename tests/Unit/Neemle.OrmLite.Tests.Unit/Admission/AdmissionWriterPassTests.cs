@@ -65,6 +65,82 @@ public sealed class AdmissionWriterPassTests
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), "a flow waited for the busy timeout");
     }
 
+    // No Admission settings at all: the SQLite default, one slot per database for the Request and Background lanes together.
+    private static Task<MemoryDatabase> DefaultDatabase() =>
+        MemoryDatabase.OpenAsync(configure: o => o.BusyTimeoutSeconds = 30);
+
+    [Fact(DisplayName = "under the SQLite default (one slot per database for both lanes) the cycle ends the same way with the lanes swapped: A on Background, B on Request")]
+    public async Task The_cycle_ends_with_the_lanes_swapped_under_the_default()
+    {
+        await using var db = await DefaultDatabase();
+        var watch = Stopwatch.StartNew();
+        var order = new List<string>();
+        using var scope = DbLane.Enter(DbLaneKind.Background);
+        var (b, bHoldsSlot, bAsks) = FlowB(db, DbLaneKind.Request, step => { lock (order) order.Add(step); return step; });
+        await bHoldsSlot.Within();
+        await using (var writer = await db.Provider.EnterWriteAsync(db.DataSource).AsTask().Within())
+        {
+            bAsks.SetResult();
+            await Wait.StaysPending(b);
+            await using var lease = await Opened(db);
+            lock (order) order.Add("A");
+        }
+
+        await b.Within();
+        Assert.Equal(["A", "B"], order);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), "a flow waited for the busy timeout");
+    }
+
+    [Fact(DisplayName = "1,000 cycles with the lanes alternating under the SQLite default end with nothing held and nothing queued")]
+    public async Task A_thousand_swapped_cycles_leave_nothing_held()
+    {
+        await using var db = await DefaultDatabase();
+        for (var i = 0; i < 1_000; i++)
+        {
+            var (holderLane, writerLane) = i % 2 == 0
+                ? (DbLaneKind.Request, DbLaneKind.Background)
+                : (DbLaneKind.Background, DbLaneKind.Request);
+            var (b, bHoldsSlot, bAsks) = FlowB(db, holderLane, step => step);
+            await bHoldsSlot.Within();
+            using var scope = DbLane.Enter(writerLane);
+            await using (var writer = await db.Provider.EnterWriteAsync(db.DataSource).AsTask().Within())
+            {
+                bAsks.SetResult();
+                await using var lease = await Opened(db);
+            }
+            await b.Within();
+        }
+
+        using var request = DbLane.Enter(DbLaneKind.Request);
+        await using var free = await db.DataSource.OpenConnectionAsync().AsTask().Within();
+        var queued = MemoryDatabase.Flow(async () =>
+        {
+            using var inner = DbLane.Enter(DbLaneKind.Background);
+            return await Opened(db);
+        });
+        await Wait.StaysPending(queued);
+        await free.DisposeAsync();
+        await (await queued.Within()).DisposeAsync();
+    }
+
+    [Fact(DisplayName = "under the SQLite default one lane's lease holds the slot of the other lane too")]
+    public async Task The_default_slot_is_shared_by_both_lanes()
+    {
+        await using var db = await DefaultDatabase();
+        using var request = DbLane.Enter(DbLaneKind.Request);
+        await using var holder = await Opened(db);
+
+        var background = MemoryDatabase.Flow(async () =>
+        {
+            using var inner = DbLane.Enter(DbLaneKind.Background);
+            return await Opened(db);
+        });
+
+        await Wait.StaysPending(background);
+        await holder.DisposeAsync();
+        await (await background.Within()).DisposeAsync();
+    }
+
     [Fact(DisplayName = "a flow without a pass still waits for a slot: the bypass is the writer holder's alone")]
     public async Task A_flow_without_a_pass_waits()
     {
