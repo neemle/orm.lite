@@ -12,7 +12,7 @@ public sealed class BusyHistoryPostgresEngine : PostgresEngine
     public const int Versions = 200;
 
     // About a hundred characters each: one recipe line apiece, so two hundred of them alone pass the 490-line limit.
-    private static string Version(int i) => "9000_busy_history_" + i.ToString("D3") + "_" + new string('h', 70);
+    private static string Version(int i) => "0050_busy_history_" + i.ToString("D3") + "_" + new string('h', 70);
 
     protected override Task AfterMigrateAsync() => Db.MigrateAsync(Enumerable.Range(0, Versions).Select(i =>
         new MigrationContribution(Version(i), Reversibility.Reversible, _ => ["SELECT 1"], null)));
