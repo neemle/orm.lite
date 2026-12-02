@@ -126,7 +126,7 @@ public static class EntityStatements
         var terms = KeyTerms(d, RequireKeys(d, key), key, 0, KeyAlias).ToList();
         if (d.Version is { } expected)
             terms.Add(new Compare(CompareOp.Equal, new ColumnRef(expected.Column),
-                new Param(key.Count + KindCount(d, null), d.Soft is null ? version : Advancing(d, version), VersionAlias)));
+                new Param(key.Count, d.Soft is null ? version : Advancing(d, version), VersionAlias)));
         var where = new Where(NodeList.Of(terms));
         if (d.Soft is null) return new Delete(new TableRef(d.Table), where);
         var assignments = new List<Node> { new Assignment(new ColumnRef(d.Soft.Column), new ClockNow()) };
