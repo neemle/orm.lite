@@ -37,15 +37,15 @@ public abstract class Engine : IAsyncLifetime
         if (options.Provider is null) return;
         _options = options;
         _db = await OrmLite.OpenAsync(options);
-        await BeforeMigrateAsync();
         await _db.MigrateAsync();
+        await AfterMigrateAsync();
     }
 
     /// <summary>
-    /// Runs once the database is open and before it is migrated with every migration registered in the process (a fixture
-    /// loaded by any test registers its own): a seam for a test class that needs the process in a given state first.
+    /// Runs once the database is open and migrated with every migration registered in the process (a fixture loaded by any
+    /// test registers its own): a seam for a test class that needs the database in a given state.
     /// </summary>
-    protected virtual Task BeforeMigrateAsync() => Task.CompletedTask;
+    protected virtual Task AfterMigrateAsync() => Task.CompletedTask;
 
     /// <summary>A second, independent context on the same database (its own subscribers).</summary>
     public Task<OrmContext> OpenAsync() => OrmLite.OpenAsync(_options!);

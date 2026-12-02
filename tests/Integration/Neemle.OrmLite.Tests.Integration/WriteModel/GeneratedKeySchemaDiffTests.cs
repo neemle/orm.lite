@@ -246,6 +246,7 @@ public sealed class SqliteGeneratedKeySchemaDiffTests(SqliteEngine engine) : Gen
 
 public sealed class PostgresGeneratedKeySchemaDiffTests(PostgresEngine engine) : GeneratedKeySchemaDiffTests<PostgresEngine>(engine);
 
-// The same tests on a PostgreSQL engine migrated after twenty more fixtures were loaded: the coupling to how many fixtures a
-// run loaded before them is pinned on every run (ORML-519).
-public sealed class PostgresLateRegistrySchemaDiffTests(LatePostgresEngine engine) : GeneratedKeySchemaDiffTests<LatePostgresEngine>(engine);
+// The same tests on a PostgreSQL engine whose database holds a long applied migration history: the coupling to what the engine
+// database holds, however many fixtures a run happened to load before the test, is pinned on every run (ORML-519).
+public sealed class PostgresBusyHistorySchemaDiffTests(BusyHistoryPostgresEngine engine)
+    : GeneratedKeySchemaDiffTests<BusyHistoryPostgresEngine>(engine);
