@@ -20,7 +20,8 @@ are listed here. The three packages always carry one version.
   `INodeVisitor.Visit(DecimalLit)` (a source break for a type that implements `INodeVisitor` directly, listed again under
   Changed). On SQLite a comparison that carries a decimal literal compares the text of both sides under the decimal
   collation, so it decides as PostgreSQL does for number operands, and a JSON number read that meets a decimal literal is
-  compared as the exact text of the member, not as a double; the collation orders number texts of any length and with an
+  compared as the exact text of the member, not as a double, at any depth below a node that carries the decimal (inside
+  `Coalesce` or any other function too); the collation orders number texts of any length and with an
   exponent exactly. `ORMLITE016` reports
   `ColumnValue.Decimal` and `ColumnValue.JsonKeyValue` for a provider whose manifest says `None`; no capability was added.
 - Exclusive maintenance scope: `OrmContext.Maintenance.AcquireExclusiveAsync(ExclusiveRequest? request = null,

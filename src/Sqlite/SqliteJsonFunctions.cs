@@ -24,6 +24,8 @@ internal static class SqliteJsonFunctions
 
     internal const string Number = "orm_json_number";
 
+    internal const string NumberText = "orm_json_number_text";
+
     internal const string Double = "orm_json_double";
 
     internal const string Boolean = "orm_json_boolean";
@@ -41,6 +43,7 @@ internal static class SqliteJsonFunctions
         Add(handle, ObjectOf, 2, a => BuildObject(TextOf(a[0]), ValueOf(a[1])));
         Add(handle, IntOrZero, 1, a => IntegerOrZero(ValueOf(a[0])));
         Add(handle, Number, 1, a => NumericValue(ValueOf(a[0])));
+        Add(handle, NumberText, 1, a => NumericText(ValueOf(a[0])));
         Add(handle, Double, 1, a => DoubleValue(ValueOf(a[0])));
         Add(handle, Boolean, 1, a => BooleanValue(ValueOf(a[0])));
         Add(handle, EpochMillis, 1, a => EpochMilliseconds(TextOf(a[0])));
@@ -141,6 +144,16 @@ internal static class SqliteJsonFunctions
         long whole => (double)whole,
         double real => double.IsNaN(real) ? null : real,
         _ => AsText(value) is { } text ? SqliteJsonInput.Numeric(text) : null,
+    };
+
+    // The number a member reads as, as exact text (null where it reads as none): for a comparison with a decimal, which a double
+    // would round.
+    internal static object? NumericText(object? value) => Plain(value) switch
+    {
+        null => null,
+        long whole => whole.ToString(CultureInfo.InvariantCulture),
+        double real => double.IsFinite(real) ? real.ToString("R", CultureInfo.InvariantCulture) : null,
+        _ => AsText(value) is { } text ? SqliteJsonInput.NumericText(text) : null,
     };
 
     internal static object? DoubleValue(object? value) => Plain(value) switch

@@ -566,13 +566,19 @@ What the providers do with a term, as recorded by the Integration tier:
   `Coalesce(price, Decimal(0m))`) and every `In` over one is written there over the text of both sides under the decimal
   collation, which orders texts as the numbers they spell, exactly: a number of any length (beyond the 28 digits of a
   decimal) and one written with an exponent (SQLite writes the text of a very small or very large `REAL` that way, `1.0e-05`)
-  are ordered by value, and a text that is no number is ordered as text. The comparison is exact over the texts; a `REAL`
-  operand is compared by the text SQLite gives it, which keeps 15 significant digits. The scope is the one of numbers: where the other operand is a number (a decimal column, an integer, a
-  function over numbers, a JSON number read), both providers return the same rows, `Length(name) > 9.5` and a decimal
-  column against an integer included. A JSON member read in `Number` order that meets a decimal literal is the text of the
-  member itself (a member that is no number is a missing value, as on PostgreSQL), so `9007199254740993` equals the
-  decimal `9007199254740993` on both. Compared with anything else (an integer literal, a bound value) the same read on
-  SQLite is a double, which keeps 53 bits: whole numbers beyond 2^53 and numbers of more than 17 significant digits are
+  are ordered by value, and a text that is no number is ordered as text, and so is a text whose exponent is beyond 10000
+  (a text column; a JSON number is written out in full). The comparison is exact over the texts; a `REAL` operand is
+  compared by the text SQLite gives it, which keeps 15 significant digits. The scope is the one of numbers: where the other
+  operand is a number (a decimal column, an integer, a function over numbers, a JSON number read), both providers return
+  the same rows, `Length(name) > 9.5` and a decimal column against an
+  integer included. A JSON member read in `Number` order that sits under a decimal literal is the
+  exact text of the number (a member that is no number is a missing value, as on PostgreSQL; a string member that
+  PostgreSQL reads as a number, such as `" 12 "`, `"0x10"` or `"1_000"`, is read as that number), so `9007199254740993`
+  equals the decimal `9007199254740993` on both. "Under" is structural: below a comparison, a list or a function that
+  carries a decimal literal, every such read at any depth is exact, `Coalesce(JsonKeyValue(...), Decimal(0m))` and a read
+  two functions deep included. `NaN` and the infinities have no exact text and read as missing there. A read that has no
+  decimal literal above it (compared with an integer literal or a bound value) is, on SQLite, the double read of the query
+  path, which keeps 53 bits: whole numbers beyond 2^53 and numbers of more than 17 significant digits are
   not told apart there. An operand that is not a number at all (a text column against a decimal literal) is outside the
   scope: PostgreSQL refuses it (text against numeric has no operator), SQLite decides by the collation's ordinal fallback,
   and the library does not check the type of a column. The cast that the SQLite form needs hides the column from an index:
