@@ -61,7 +61,7 @@ internal sealed class ExclusiveDatabase : IAsyncDisposable
             ? new OrmLiteOptions { Provider = Provider, Pooling = false, Path = _file }
             : new OrmLiteOptions { Provider = Provider, Pooling = false, ConnectionString = _connectionString };
         configure?.Invoke(options);
-        return OrmLite.OpenAsync(options);
+        return IntegrationAdmission.OpenAsync(options);
     }
 
     // A second context composed over the same file or database.
