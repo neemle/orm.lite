@@ -96,6 +96,28 @@ public sealed class ColumnExpressionRenderingTests
         Assert.Equal("length(\"a\") IN (5, 2.5)", Pg(inList));
     }
 
+    [Fact(DisplayName = "ORML-280 F-A on SQLite a JSON number compared with a decimal literal is the text of the member (null when it is no number), not a double; against another literal it is still the number read")]
+    public void Sqlite_json_number_against_a_decimal_is_the_member_text()
+    {
+        var number = ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number);
+        var exact = ColumnPredicate.Equal(number, ColumnValue.Decimal(9007199254740993m));
+        var onTheRight = ColumnPredicate.Less(ColumnValue.Decimal(1.5m), number);
+        var inList = ColumnPredicate.In(number, ColumnValue.Decimal(1m), ColumnValue.Decimal(2m));
+        var text = ColumnPredicate.Equal(ColumnValue.JsonKeyValue("doc", new JsonKey("n")), ColumnValue.Decimal(1m));
+        var flag = ColumnPredicate.Equal(ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Boolean), ColumnValue.Decimal(1m));
+        var plain = ColumnPredicate.Greater(number, ColumnValue.Integer(5));
+        const string Member = "orm_json_text(\"doc\", 'n')";
+        const string Read = "CAST((CASE WHEN orm_json_number(" + Member + ") IS NOT NULL THEN " + Member + " END) AS text)";
+
+        Assert.Equal(Read + " COLLATE orm_decimal = '9007199254740993'", Lite(exact));
+        Assert.Equal("'1.5' COLLATE orm_decimal < " + Read, Lite(onTheRight));
+        Assert.Equal(Read + " COLLATE orm_decimal IN ('1', '2')", Lite(inList));
+        Assert.Equal("CAST(" + Member + " AS text) COLLATE orm_decimal = '1'", Lite(text));
+        Assert.Equal("CAST(orm_json_boolean(" + Member + ") AS text) COLLATE orm_decimal = '1'", Lite(flag));
+        Assert.Equal("orm_json_number(" + Member + ") > 5", Lite(plain));
+        Assert.Equal("(CASE WHEN pg_input_is_valid((\"doc\" ->> 'n'), 'numeric') THEN (\"doc\" ->> 'n') END)::numeric = 9007199254740993", Pg(exact));
+    }
+
     [Fact(DisplayName = "ORML-280 AC2 a comparison that carries no decimal literal is written as before on SQLite")]
     public void Sqlite_comparisons_without_a_decimal_are_plain()
     {
