@@ -272,6 +272,13 @@ are listed here. The three packages always carry one version.
   `PostgresException` or `SqliteException` around an ORM write, or filters on a driver type, stops matching for those
   four kinds; catch `ConstraintViolationException` (or `DbException`, which it derives from) and read the driver's
   exception from `InnerException`. Every other driver error is unchanged.
+- The in-flight check of a history-backed `SoftDelete` orphan replacement on PostgreSQL now looks only at the current
+  database (ORML-152): a writer holding an open transaction in another database of the same server no longer makes the
+  replacement refuse with `UnverifiedEffects`. It still refuses while another session of the same database holds an open
+  transaction that has written, for a session that has a transaction id and no database (a background process), when the
+  current database cannot be found in `pg_database`, and while a prepared transaction exists in the database; the
+  prepared-transaction check, the privilege gate, ownership, visibility and the other modes and providers are unchanged.
+  Admitting a same-database writer needs an opt-in contract and is follow-up ORML-448.
 
 ### Entity mapping
 
