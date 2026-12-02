@@ -15,3 +15,4 @@ Neemle.OrmLite.Tests.Behaviour.PostgresRunValidationTests	server only, skipped b
 Neemle.OrmLite.Tests.Behaviour.PostgresMigrationLockTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresConcurrentRunnerTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresClosureUnaryTests	server only: closure unary executed suite, skipped by the fixture without a server
+Neemle.OrmLite.Tests.Orphans.OrphanInFlightPredicateTests	server only: the in-flight predicate truth table and statement, skipped by Skip.If without a server

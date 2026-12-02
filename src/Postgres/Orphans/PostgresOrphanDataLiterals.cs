@@ -123,6 +123,20 @@ internal static class PostgresOrphanDataLiterals
 
     internal const string HistoryRefuseInFlightCatalogWrites = "SELECT pg_catalog.pg_stat_clear_snapshot()";
 
+    // The database this session is connected to, resolved inside the statement that uses it so the oid and the check see
+    // one snapshot (no value is bound from the caller). NULL when the name is not in pg_database.
+    internal const string HistoryCurrentDatabaseOid =
+        "(SELECT d.oid FROM pg_catalog.pg_database d WHERE d.datname=pg_catalog.current_database())";
+
+    // A pg_stat_activity row (alias a) that may be writing to THIS database: it has a transaction id and it is NOT
+    // provably connected to another database. Everything the history trigger relies on lives in per-database catalogs,
+    // so only a session of this database (or a backend opened into it) can change it; a session of another database
+    // cannot. The exemption is written as the provable case, NOT COALESCE(datid<>current,false), so every unknown falls to
+    // refusal: the same database, a NULL datid (a background process) and a NULL current oid all leave it true. Never
+    // write it as `datid=current OR datid IS NULL`: that admits when the current oid is NULL.
+    internal const string HistorySessionWritingHere =
+        "a.backend_xid IS NOT NULL AND NOT COALESCE(a.datid<>" + HistoryCurrentDatabaseOid + ",false)";
+
     internal const string HistoryRefuseInFlightCatalogWrites2 =
         "SELECT 1 FROM pg_catalog.pg_stat_activity "
         + "WHERE pid<>pg_catalog.pg_backend_pid() AND backend_xid IS NOT NULL LIMIT 1";
