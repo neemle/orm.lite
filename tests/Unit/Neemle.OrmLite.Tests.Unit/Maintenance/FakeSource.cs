@@ -18,6 +18,9 @@ internal sealed class FakeSource(string lane, Journal journal) : DbDataSource
     // A failure of the one command whose text is the key, whatever the other commands do.
     internal Dictionary<string, Exception> FailureByText { get; } = [];
 
+    // The reader every command answers instead of the empty in-memory one, when set.
+    internal Func<DbDataReader>? Answer { get; set; }
+
     internal List<FakeConnection> Connections { get; } = [];
 
     internal List<FakeCommand> Commands { get; } = [];

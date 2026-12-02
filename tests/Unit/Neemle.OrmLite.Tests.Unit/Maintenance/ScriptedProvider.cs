@@ -75,6 +75,10 @@ internal sealed class ScriptedProvider(Journal journal) : ISqlProvider, IMainten
 
     internal int? MaxFindingsRead { get; private set; }
 
+    // True: the integrity read moves to the next result set of its reader before it answers, as the SQLite read does
+    // between the integrity_check set and the foreign_key_check set.
+    internal bool AdvancesResultSet { get; init; }
+
     public ValueTask<MaintenanceStatus> ReadCheckpointAsync(DbDataReader reader, CancellationToken ct)
     {
         journal.Add("read");
@@ -91,7 +95,13 @@ internal sealed class ScriptedProvider(Journal journal) : ISqlProvider, IMainten
         ReadToken = ct;
         MaxFindingsRead = maxFindings;
         if (ReadFailure is not null) throw ReadFailure;
-        return ValueTask.FromResult(Integrity);
+        return AdvancesResultSet ? Advance(reader, ct) : ValueTask.FromResult(Integrity);
+    }
+
+    private async ValueTask<IntegrityCheckResult> Advance(DbDataReader reader, CancellationToken ct)
+    {
+        await reader.NextResultAsync(ct);
+        return Integrity;
     }
 
     private sealed class Release(Journal journal) : IAsyncDisposable

@@ -12,7 +12,7 @@ internal sealed class FakeCommand(FakeConnection connection, FakeSource source) 
 
     internal CancellationToken ExecuteToken { get; private set; }
 
-    internal DataTableReader? Reader { get; private set; }
+    internal DbDataReader? Reader { get; private set; }
 
     internal bool IsDisposed { get; private set; }
 
@@ -65,8 +65,8 @@ internal sealed class FakeCommand(FakeConnection connection, FakeSource source) 
         ExecuteToken = cancellationToken;
         if (source.FailureByText.TryGetValue(CommandText, out var keyed)) throw keyed;
         if (source.ExecuteFailure is not null) throw source.ExecuteFailure;
-        Reader = new DataTableReader(new DataTable());
-        return Task.FromResult<DbDataReader>(Reader);
+        Reader = source.Answer?.Invoke() ?? new DataTableReader(new DataTable());
+        return Task.FromResult(Reader);
     }
 
     public override Task<int> ExecuteNonQueryAsync(CancellationToken cancellationToken)

@@ -123,6 +123,27 @@ public sealed class MaintenancePassThroughOperationsTests
         Assert.Equal(OrmLogLevel.Error, statement.Level);
     }
 
+    [Fact(DisplayName = "a failure moving to the next result set of the integrity answer is the Error of the one" +
+        " IntegrityCheck event, and the same instance reaches the caller")]
+    public async Task Next_result_failure()
+    {
+        var failure = new InvalidOperationException("next result");
+        var rig = Rig.Of(j => new ScriptedProvider(j) { AdvancesResultSet = true });
+        rig.Ops.Answer = () => new NextResultFailsReader(failure, rig.Journal);
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => rig.Maintenance.CheckIntegrityAsync());
+
+        Assert.Same(failure, thrown);
+        Assert.Equal(1, rig.Journal.Count("next-result"));
+        Assert.True(rig.Ops.Commands[0].Reader!.IsClosed);
+        Assert.True(rig.Ops.Commands[0].IsDisposed);
+        var statement = Assert.Single(rig.Sink.Statements);
+        Assert.Same(failure, statement.Error);
+        Assert.Equal(StatementKind.Maintenance, statement.Kind);
+        Assert.Equal(MaintenanceOperation.IntegrityCheck, statement.Operation);
+        Assert.Equal(OrmLogLevel.Error, statement.Level);
+    }
+
     [Fact(DisplayName = "the provider's answer is the result: Busy from the checkpoint, the integrity result as read")]
     public async Task Answer_is_the_result()
     {
