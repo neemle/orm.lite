@@ -10,6 +10,7 @@ public static class OrmLite
         if (!string.IsNullOrWhiteSpace(options.ReplicaConnectionString) && options.ReplicaDataSource is not null)
             throw new InvalidOperationException(
                 "set OrmLite:ReplicaConnectionString or OrmLiteOptions.ReplicaDataSource, not both.");
+        options.Admission.Validate();
         var provider = factory.CreateProvider(options);
         var diagnostics = OrmDiagnostics.Create(provider, options.Diagnostics);
         var created = new List<DbDataSource>();
