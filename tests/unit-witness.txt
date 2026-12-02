@@ -43,6 +43,7 @@ Neemle.OrmLite.Tests.Unit.SingleTable.HiddenCalculatedPropertyReviewTests	§803 
 Neemle.OrmLite.Tests.Unit.SingleTable.SingleTableWriteMarkRefusalTests	a variant's own [Version] and generated key are one ORMLITE055 each, its own non-key [DatabaseGenerated] stays one ORMLITE041, and a refused mark leaves no second finding (ORML-297)
 Neemle.OrmLite.Tests.Unit.SingleTable.RootVersionFamilyTests	a family root's [Version] is on every variant descriptor and its statements, and a graph save of it is ORMLITE043 (ORML-297)
 Neemle.OrmLite.Tests.Unit.SingleTable.RootGeneratedKeyFamilyTests	a family root's generated int or long key is on every variant descriptor, left out of a variant insert that returns it, and in its keyed statements (ORML-297)
+Neemle.OrmLite.Tests.Unit.SingleTable.RootCompositeKeyFamilyTests	a family root's two-part composite key is on every variant descriptor and in its get, update and delete statements, both parts then the discriminator (ORML-297)
 Neemle.OrmLite.Tests.Unit.SingleTable.VariantMemberRuleTests	a variant only adds members, a family has one column name space, and a bulk insert chunk counts the discriminator (ORML-123)
 Neemle.OrmLite.Tests.Unit.ExternalMapping.DuplicateExternalColumnReviewTests	§803 reviewer test: two external columns on one database column are ORMLITE053 (ORML-125 new fresh FULL R1-1, ORML-256)
 Neemle.OrmLite.Tests.Unit.Mapping.AmbiguousMappingConstructorReviewTests	§803 reviewer test: two constructors callable with no arguments are a generator error (ORML-122, ORML-125 new fresh FULL R1-3, ORML-261)
