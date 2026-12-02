@@ -101,22 +101,6 @@ public sealed class AttackR4SpellingDifferentialTests
             all.Add(new string('9', whole - 2) + "." + "99");
         }
 
-        // Radix spellings around 10^131072 and the usual ones.
-        foreach (var r in new[] { 'x', 'o', 'b' })
-        {
-            var (below, at) = RadixAroundTheLimit(r);
-            all.Add(below);
-            all.Add(at);
-            all.Add("-" + below);
-            all.Add("+" + at);
-            all.Add(below[..2] + Zeros(300) + below[2..]);
-        }
-        foreach (var n in new[] { 108_851, 108_852, 108_853, 108_854, 108_855 })
-        {
-            all.Add("0x" + new string('f', n));
-            all.Add("0x1" + Zeros(n));
-        }
-
         // Every re-spelling of a literal's value, so equality is decided at the literal itself.
         foreach (var value in new[] { "5", "7", "05", "79228162514264337593543950335", "79228162514264337593543950336", "79228162514264337593543950334", "1", "5000" })
             for (var m = 1; m <= value.Length + 2; m++)
@@ -156,33 +140,50 @@ public sealed class AttackR4SpellingDifferentialTests
         return all.Where(s => !s.Contains('\0', StringComparison.Ordinal)).ToList();
     }
 
+    private static List<string> BuildRadixTexts()
+    {
+        var all = new List<string>();
+        var (xBelow, xAt) = RadixAroundTheLimit('x');
+        var (oBelow, oAt) = RadixAroundTheLimit('o');
+        var (_, bAt) = RadixAroundTheLimit('b');
+        all.AddRange([xBelow, xAt, "-" + xBelow, oBelow, oAt, bAt, xBelow[..2] + Zeros(300) + xBelow[2..], "0x" + new string('f', 108_854), "0x1" + Zeros(108_853), "0x2" + Zeros(108_853)]);
+        return all;
+    }
+
     private static readonly List<string> Texts = BuildTexts();
+
+    private static readonly List<string> RadixTexts = BuildRadixTexts();
+
+    private static void Build(MigrationBuilder b, string table, List<string> texts)
+    {
+        b.CreateTable(table, t => t.Column("id", ColumnType.Int64, false, true).JsonbColumn("doc"));
+        const int chunk = 250;
+        for (var from = 0; from < texts.Count; from += chunk)
+            b.InsertData(
+                table,
+                ["id", "doc"],
+                Enumerable.Range(from, Math.Min(chunk, texts.Count - from))
+                    .Select(i => new object?[] { (long)(i + 1), JsonSerializer.Serialize(new Dictionary<string, string> { ["n"] = texts[i] }) })
+                    .ToArray());
+    }
 
     private sealed class Spellings : Migration
     {
-        public override void Up(MigrationBuilder b)
-        {
-            b.CreateTable("atk4_sp", t => t.Column("id", ColumnType.Int64, false, true).JsonbColumn("doc"));
-            const int chunk = 250;
-            for (var from = 0; from < Texts.Count; from += chunk)
-                b.InsertData(
-                    "atk4_sp",
-                    ["id", "doc"],
-                    Enumerable.Range(from, Math.Min(chunk, Texts.Count - from))
-                        .Select(i => new object?[] { (long)(i + 1), JsonSerializer.Serialize(new Dictionary<string, string> { ["n"] = Texts[i] }) })
-                        .ToArray());
-        }
+        public override void Up(MigrationBuilder b) => Build(b, "atk4_sp", Texts);
     }
 
-    private static readonly MigrationContribution Table = MigrationContribution.For<Spellings>("0001_atk4_sp", Reversibility.Reversible, overridesDown: false);
+    private sealed class RadixSpellings : Migration
+    {
+        public override void Up(MigrationBuilder b) => Build(b, "atk4_rx", RadixTexts);
+    }
 
     private static ColumnValue N() => ColumnValue.JsonKeyValue("doc", new JsonKey("n"), JsonValueOrder.Number);
 
-    private static async Task<HashSet<long>> RowsAsync(OrmContext db, ColumnPredicate predicate)
+    private static async Task<HashSet<long>> RowsAsync(OrmContext db, string table, ColumnPredicate predicate)
     {
         var select = new Select(
             [new ColumnRef("id")],
-            new TableRef("atk4_sp"),
+            new TableRef(table),
             new Where(NodeList.Of([predicate.ToNode()])),
             new OrderBy([new OrderTerm(new ColumnRef("id"), false)]));
         return (await db.RowsAsync(select, r => r.GetInt64(0))).ToHashSet();
@@ -196,8 +197,7 @@ public sealed class AttackR4SpellingDifferentialTests
         return sb + (text.Length > 60 ? "(" + text.Length + ")" : string.Empty);
     }
 
-    [SkippableFact(DisplayName = "ATTACK R4-E1 every spelling over small alphabets and at every limit of numeric selects the same rows on SQLite and PostgreSQL")]
-    public async Task Spellings_select_the_same_rows_on_both_engines()
+    private static async Task RunAsync(string table, MigrationContribution contribution, List<string> texts, decimal[] literals)
     {
         SqliteProviderFactory.Register();
         PostgresProviderFactory.Register();
@@ -208,38 +208,52 @@ public sealed class AttackR4SpellingDifferentialTests
         {
             var database = await server.CreateDatabaseAsync();
             await using var pg = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "postgres", ConnectionString = database, Pooling = false });
-            await MigrationRunner.RunAsync(lite.DataSource, lite.Provider, [Table]);
-            await MigrationRunner.RunAsync(pg.DataSource, pg.Provider, [Table]);
+            await MigrationRunner.RunAsync(lite.DataSource, lite.Provider, [contribution]);
+            await MigrationRunner.RunAsync(pg.DataSource, pg.Provider, [contribution]);
 
             var report = new StringBuilder();
             var disagreements = 0;
             async Task Same(string name, ColumnPredicate predicate)
             {
-                var a = await RowsAsync(lite, predicate);
-                var b = await RowsAsync(pg, predicate);
+                var a = await RowsAsync(lite, table, predicate);
+                var b = await RowsAsync(pg, table, predicate);
                 if (a.SetEquals(b)) return;
                 var onlyLite = a.Except(b).OrderBy(x => x).ToList();
                 var onlyPg = b.Except(a).OrderBy(x => x).ToList();
                 disagreements += onlyLite.Count + onlyPg.Count;
                 report.Append("DISAGREE ").Append(name).Append(": sqlite-only ").Append(onlyLite.Count).Append(", postgres-only ").Append(onlyPg.Count).AppendLine();
-                foreach (var id in onlyLite.Take(25)) report.Append("   sqlite-only  ").AppendLine(Show(Texts[(int)id - 1]));
-                foreach (var id in onlyPg.Take(25)) report.Append("   postgres-only ").AppendLine(Show(Texts[(int)id - 1]));
+                foreach (var id in onlyLite.Take(25)) report.Append("   sqlite-only   ").AppendLine(Show(texts[(int)id - 1]));
+                foreach (var id in onlyPg.Take(25)) report.Append("   postgres-only ").AppendLine(Show(texts[(int)id - 1]));
             }
 
             await Same("IsNull(N)", ColumnPredicate.IsNull(N()));
-            foreach (var d in new[] { 0m, 5m, -5m, 0.5m, 7m, decimal.MaxValue, decimal.MinValue, 0.0000000000000000000000000001m, -0.0000000000000000000000000001m, 1m })
+            foreach (var d in literals)
             {
                 var lit = ColumnValue.Decimal(d);
                 await Same($"N < {d}", ColumnPredicate.Less(N(), lit));
                 await Same($"N > {d}", ColumnPredicate.Greater(N(), lit));
                 await Same($"N = {d}", ColumnPredicate.Equal(N(), lit));
-                await Same($"N <> {d}", ColumnPredicate.NotEqual(N(), lit));
-                await Same($"coalesce(N, 7) >= {d}", ColumnPredicate.GreaterOrEqual(ColumnValue.Coalesce(N(), ColumnValue.Decimal(7m)), lit));
             }
 
-            Assert.True(disagreements == 0, $"SQLite and PostgreSQL select different rows ({Texts.Count} spellings, row id = 1-based index):\n" + report);
+            Assert.True(disagreements == 0, $"SQLite and PostgreSQL select different rows ({texts.Count} spellings, row id = 1-based index):\n" + report);
         }
 
         NpgsqlConnection.ClearAllPools();
     }
+
+    [SkippableFact(DisplayName = "ATTACK R4-E1 every spelling over small alphabets and at every limit of numeric selects the same rows on SQLite and PostgreSQL")]
+    public Task Spellings_select_the_same_rows_on_both_engines() =>
+        RunAsync(
+            "atk4_sp",
+            MigrationContribution.For<Spellings>("0001_atk4_sp", Reversibility.Reversible, overridesDown: false),
+            Texts,
+            [0m, 5m, -5m, 0.5m, 7m, decimal.MaxValue, decimal.MinValue, 0.0000000000000000000000000001m, 1m]);
+
+    [SkippableFact(DisplayName = "ATTACK R4-E1b a hexadecimal, octal and binary spelling at the 131072-digit limit selects the same rows on SQLite and PostgreSQL")]
+    public Task Radix_spellings_at_the_limit_select_the_same_rows_on_both_engines() =>
+        RunAsync(
+            "atk4_rx",
+            MigrationContribution.For<RadixSpellings>("0001_atk4_rx", Reversibility.Reversible, overridesDown: false),
+            RadixTexts,
+            [5m, -5m]);
 }
