@@ -22,7 +22,22 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
             throw SqliteDecimal.Refusal(decimalType);
         if (node is OrderTerm { Collation: { } collation } && !SqliteDataLiterals.Collations.Split(SqliteDataLiterals.CollationSeparator).Contains(collation, StringComparer.OrdinalIgnoreCase))
             throw new NotSupportedException(string.Format(System.Globalization.CultureInfo.InvariantCulture, SqliteDataLiterals.CollationMessage, collation, SqliteDataLiterals.Collations));
+        if (node is UpdateData update) RefuseFoldedDuplicates(update);
         foreach (var child in node.Children()) Check(child);
+    }
+
+    // ORML-284: SQLite reads two names that differ only in the case of ASCII letters as one column, so an UpdateData that
+    // assigns a and A would assign one column twice and SQLite would accept it. Exact repeats are refused at the builder;
+    // this is the case-folded one, and a node built by hand.
+    private static void RefuseFoldedDuplicates(UpdateData update)
+    {
+        var columns = update.Assignments.OfType<Assignment>().Select(a => a.Target.Column).ToList();
+        for (var i = 0; i < columns.Count; i++)
+            for (var j = i + 1; j < columns.Count; j++)
+                if (SqliteNames.Same(columns[i], columns[j]))
+                    throw new NotSupportedException(
+                        $"UpdateData on table '{update.Table}' assigns the columns '{columns[i]}' and '{columns[j]}', which SQLite reads as one column; "
+                        + "assign it once. Nothing was executed.");
     }
 
     public async ValueTask<IMigrationUnit> BeginUnitAsync(DbConnection connection, IReadOnlyList<Node> operations, CancellationToken ct)
