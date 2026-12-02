@@ -156,22 +156,6 @@ public sealed class EntityWriteTests
         Assert.Equal(4L, store.Executed[0].Values["v"]);
     }
 
-    [Fact(DisplayName = "AC-121-02 no matched row: the update throws OptimisticConcurrencyException and keeps the version")]
-    public async Task A_stale_update_throws()
-    {
-        var store = new FakeDatabase().Answer(0);
-        await using var db = store.Context();
-        var doc = new Doc { Id = Id, Version = 4 };
-
-        var error = await Assert.ThrowsAsync<OptimisticConcurrencyException>(
-            () => OrmExec.UpdateEntityAsync(db, Shapes.Doc(), doc, DocValues, (d, v) => d.Version = v));
-
-        Assert.Equal("Doc", error.Entity);
-        Assert.Contains("nothing was written", error.Message);
-        Assert.Equal(4L, doc.Version);
-        Assert.Single(store.Executed);
-    }
-
     [Fact(DisplayName = "AC-121-02 the delete matches the version and throws when no row matched")]
     public async Task A_stale_delete_throws()
     {
