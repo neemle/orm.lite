@@ -192,7 +192,26 @@ internal static class SqliteJsonInput
         return value;
     }
 
+    // What Numeric reads, as the exact text of the number instead of a double: the digits, the point and the exponent as written
+    // (spaces, underscores and the 0x, 0o and 0b forms read as PostgreSQL reads them), or null where Numeric reads no number
+    // or reads one that has no text (NaN, an infinity).
+    internal static string? NumericText(string text)
+    {
+        var trimmed = Trim(text);
+        if (trimmed.Length == 0 || Special(trimmed, signedNan: false) is not null) return null;
+        if (NonDecimal(trimmed) is { } integer) return integer.ToString(CultureInfo.InvariantCulture);
+        return CleanDecimal(trimmed, numeric: true)?.Text;
+    }
+
     private static double? DecimalValue(string trimmed, bool numeric)
+    {
+        if (CleanDecimal(trimmed, numeric) is not { } clean) return null;
+        if (!double.TryParse(clean.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) return null;
+        if (!numeric && clean.NonZero && (double.IsInfinity(value) || value == 0)) return null;
+        return value;
+    }
+
+    private static (string Text, bool NonZero)? CleanDecimal(string trimmed, bool numeric)
     {
         var i = 0;
         var cleaned = new System.Text.StringBuilder();
@@ -246,9 +265,6 @@ internal static class SqliteJsonInput
         if (i != trimmed.Length) return null;
         if (numeric && (exponent >= MaxExponent || exponent <= -MaxExponent)) return null;
         if (numeric && digitsBefore + exponent > MaxWholeDigits && nonZero) return null;
-        var text = cleaned.ToString() + "e" + exponent.ToString(CultureInfo.InvariantCulture);
-        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) return null;
-        if (!numeric && nonZero && (double.IsInfinity(value) || value == 0)) return null;
-        return value;
+        return (cleaned.ToString() + "e" + exponent.ToString(CultureInfo.InvariantCulture), nonZero);
     }
 }
