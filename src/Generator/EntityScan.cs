@@ -165,12 +165,21 @@ internal sealed class EntityScan
         if (KeyLoss.IsKey(m)) Found.LostKeys.Add(m.Name);
     }
 
+    /// <summary>
+    /// Whether a property is the key and whether it said so itself: it is marked [Key] (or keyed by the external
+    /// mapping), or, by convention, it is the property named Id of an entity without an external mapping.
+    /// </summary>
+    internal (bool Marked, bool IsKey) KeyOf(IPropertySymbol m)
+    {
+        var marked = External?.Of(m.Name)?.Key ?? HasAttr(m, "Neemle.OrmLite.KeyAttribute");
+        return (marked, marked || (External is null && m.Name == "Id"));
+    }
+
     private Prop? ReadColumn(IPropertySymbol m, (string read, string type, string cs) shape)
     {
         var (read, type, cs) = shape;
         var external = External?.Of(m.Name);
-        var keyed = external?.Key ?? HasAttr(m, "Neemle.OrmLite.KeyAttribute");
-        var isKey = keyed || (External is null && m.Name == "Id");
+        var (keyed, isKey) = KeyOf(m);
         if (Found.Exclude(m, AccessRules.ColumnIssue(m, View, Found.Home), isKey)) return null;
         var (precision, scale) = NumericShape(m);
         var inInit = m.SetMethod!.IsInitOnly || (m.IsRequired && !SetsRequired);

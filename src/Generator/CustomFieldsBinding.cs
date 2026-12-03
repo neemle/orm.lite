@@ -9,13 +9,14 @@ using static Neemle.OrmLite.Generator.SymbolFacts;
 namespace Neemle.OrmLite.Generator;
 
 /// <summary>
-/// What the generator knows about a property of the ORM type <c>CustomFields</c> (ORML-310): it is recognised by its type
-/// (like Jsonb), maps to one NOT NULL column of the Json column type that holds the bag's JSON object, is read through
-/// <c>CustomFields.FromStorage</c> and written as <c>CustomFields.Document</c>, and registers its writer in the
+/// What the generator knows about a property of the ORM type <c>CustomFields</c> (ORML-310): it is recognised by its
+/// type (like Jsonb), maps to one NOT NULL column of the Json column type that holds the bag's JSON object, is read
+/// through <c>CustomFields.FromStorage</c> and written as <c>CustomFields.Document</c>, and registers its writer in the
 /// descriptor so that Set and a Row take a bag. An entity has at most one (ORMLITE057); a view, a calculated or
-/// [NotAColumn] property, [JsonColumn] or [Embedded], a nullable type, a [Key] or a member the mapping cannot reach is
-/// refused (ORMLITE058); a single-table variant declaring one is ORMLITE055 (SingleTableReader). The unsupported value
-/// type of a call is ORMLITE059 (CustomFieldsAnalyzer).
+/// [NotAColumn] property, [JsonColumn] or [Embedded], a nullable type, the key (by [Key], by an external mapping's
+/// Key = true or by the name Id), a static property or a member the mapping cannot reach is refused (ORMLITE058); a
+/// single-table variant declaring one is ORMLITE055 (SingleTableReader). The unsupported value type of a call is
+/// ORMLITE059 (CustomFieldsAnalyzer).
 /// </summary>
 internal static class CustomFieldsBinding
 {
@@ -29,7 +30,10 @@ internal static class CustomFieldsBinding
 
     internal const string UnsupportedTypeId = "ORMLITE059";
 
-    /// <summary>The value types of a custom field, as the runtime lists them (CustomFieldValues); a test pins the two lists equal.</summary>
+    /// <summary>
+    /// The value types of a custom field, as the runtime lists them (CustomFieldValues); a test pins the two lists
+    /// equal.
+    /// </summary>
     internal static readonly string[] ValueTypes =
     [
         "string", "bool", "int", "long", "decimal", "double", "System.Guid", "System.DateOnly",
@@ -40,7 +44,8 @@ internal static class CustomFieldsBinding
     internal static (string read, string type, string cs) Shape => (ReadKind, "Json", "global::" + TypeName);
 
     internal static bool IsType(ITypeSymbol type) =>
-        type.WithNullableAnnotation(NullableAnnotation.None) is INamedTypeSymbol { Name: "CustomFields", TypeKind: TypeKind.Class } named
+        type.WithNullableAnnotation(NullableAnnotation.None)
+            is INamedTypeSymbol { Name: "CustomFields", TypeKind: TypeKind.Class } named
         && named.ToDisplayString() == TypeName;
 
     internal static bool IsCustom(Prop p) => p.Read == ReadKind;
@@ -51,10 +56,10 @@ internal static class CustomFieldsBinding
         if (Misplacement(scan, m) is { } why)
         {
             scan.MappingIssues.Add(new MappingIssue(MisplacedId,
-                "The CustomFields property '" + scan.Type.Name + "." + m.Name + "' cannot be mapped: " + why + ". A CustomFields "
-                + "property is the one hidden JSON column of a table entity that holds the entity's custom fields: declare "
-                + "it as a public, non-nullable property with a getter and a setter, with no other mapping attribute, on "
-                + "a [Table] class or a [SingleTable] root.",
+                "The CustomFields property '" + scan.Type.Name + "." + m.Name + "' cannot be mapped: " + why
+                + ". A CustomFields property is the one hidden JSON column of a table entity that holds the entity's "
+                + "custom fields: declare it as a public, non-nullable property with a getter and a setter, with no "
+                + "other mapping attribute, on a [Table] class or a [SingleTable] root.",
                 LocationOf(m)));
             return;
         }
@@ -64,19 +69,29 @@ internal static class CustomFieldsBinding
     private static string? Misplacement(EntityScan scan, IPropertySymbol m)
     {
         if (scan.View) return "a view has no table to hold it";
-        if (HasAttr(m, "Neemle.OrmLite.CalculatedLowerAttribute")) return "it is marked [CalculatedLower], and a calculated field is read, never written";
-        if (HasAttr(m, "Neemle.OrmLite.NotAColumnAttribute")) return "it is marked [NotAColumn], so its fields would never be saved";
-        if (HasAttr(m, JsonCodecBinding.AttributeName)) return "it is also [JsonColumn]; CustomFields is itself the hidden JSON column, so keep it without the attribute";
-        if (HasAttr(m, EmbeddedReader.Attribute)) return "it is also [Embedded]; CustomFields is one column, not an object of columns";
-        if (HasAttr(m, "Neemle.OrmLite.KeyAttribute")) return "it is a [Key], and a JSON object is no key";
-        if (IsNullable(m)) return "it is declared nullable, and the column is NOT NULL (an entity always has a bag, empty at first)";
-        if (!AccessRules.IsMappable(m) && !m.IsStatic && !m.IsIndexer) return "it is not a public property with a getter and a setter, so the bag would be neither read nor saved";
+        if (HasAttr(m, "Neemle.OrmLite.CalculatedLowerAttribute"))
+            return "it is marked [CalculatedLower], and a calculated field is read, never written";
+        if (HasAttr(m, "Neemle.OrmLite.NotAColumnAttribute"))
+            return "it is marked [NotAColumn], so its fields would never be saved";
+        if (HasAttr(m, JsonCodecBinding.AttributeName))
+            return "it is also [JsonColumn]; CustomFields is itself the hidden JSON column, so keep it without the "
+                + "attribute";
+        if (HasAttr(m, EmbeddedReader.Attribute))
+            return "it is also [Embedded]; CustomFields is one column, not an object of columns";
+        if (scan.KeyOf(m).IsKey)
+            return "it is the key of the entity (a [Key], an external mapping's Key = true or a property named Id), "
+                + "and a JSON object is no key";
+        if (IsNullable(m))
+            return "it is declared nullable, and the column is NOT NULL (an entity always has a bag, empty at first)";
+        if (m.IsStatic) return "it is static, so it belongs to the type and no row would hold its fields";
+        if (!AccessRules.IsMappable(m))
+            return "it is not a public property with a getter and a setter, so the bag would be neither read nor saved";
         return null;
     }
 
     /// <summary>
-    /// The refusal of a second CustomFields property of one entity, declared or inherited, naming every one. A variant of a
-    /// single-table family is judged by its root (ORMLITE055), so it adds none here.
+    /// The refusal of a second CustomFields property of one entity, declared or inherited, naming every one. A variant
+    /// of a single-table family is judged by its root (ORMLITE055), so it adds none here.
     /// </summary>
     internal static ImmutableArray<MappingIssue> WithDuplicates(EntityScan scan, ImmutableArray<MappingIssue> issues)
     {
@@ -84,8 +99,8 @@ internal static class CustomFieldsBinding
         if (all.Count < 2 || HasAttr(scan.Type, "Neemle.OrmLite.VariantAttribute")) return issues;
         return issues.Add(new MappingIssue(DuplicateId,
             "Entity '" + scan.Type.Name + "' declares more than one CustomFields property (" + string.Join(", ", all)
-            + "). An entity has one hidden JSON column for its custom fields: keep one and remove the others (give another "
-            + "kind of document a [JsonColumn] of its own type).",
+            + "). An entity has one hidden JSON column for its custom fields: keep one and remove the others (give "
+            + "another kind of document a [JsonColumn] of its own type).",
             LocationOf(scan.Type)));
     }
 }
