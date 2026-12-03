@@ -15,6 +15,10 @@ internal static class SqliteShardProfile
     internal static readonly IReadOnlySet<Architecture> AdmittedArchitectures = new HashSet<Architecture>
     {
         Architecture.Arm64,
+        // Admitted on the recorded W-x64 witness (docs/sharding.md, "The x64 receipt"): a genuine x86_64 Linux kernel
+        // ran the file-identity checks of ShardProfileTests (Integration tier) green against the stat utility and the
+        // raw mount table on an ext4 scratch.
+        Architecture.X64,
     };
 
     internal static bool Admits(SqliteShardHost host) =>

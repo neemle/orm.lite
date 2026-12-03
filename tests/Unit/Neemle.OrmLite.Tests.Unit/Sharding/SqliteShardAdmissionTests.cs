@@ -63,15 +63,20 @@ public sealed class SqliteShardAdmissionTests
         Assert.DoesNotContain("x64", refusal.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact(DisplayName
-        = "the admitted architecture set is the policy constant: x64 stays refused until its witness is recorded")]
-    public void The_policy_constant_decides_the_architectures()
+    [Theory(DisplayName = "arm64 and x64 on 64-bit little-endian glibc Linux are admitted; musl, 32-bit, big-endian "
+        + "and other systems are not")]
+    [InlineData(true, Architecture.Arm64, true, true, true, true)]
+    [InlineData(true, Architecture.X64, true, true, true, true)]
+    [InlineData(true, Architecture.X64, true, true, false, false)]
+    [InlineData(true, Architecture.X64, false, true, true, false)]
+    [InlineData(true, Architecture.X64, true, false, true, false)]
+    [InlineData(false, Architecture.X64, true, true, true, false)]
+    public void The_policy_constant_decides_the_architectures(
+        bool linux, Architecture architecture, bool littleEndian, bool is64, bool glibc, bool admitted)
     {
-        var x64 = new SqliteShardHost(true, Architecture.X64, true, true, true);
+        var host = new SqliteShardHost(linux, architecture, littleEndian, is64, glibc);
 
-        Assert.Equal(SqliteShardProfile.AdmittedArchitectures.Contains(Architecture.X64),
-            SqliteShardProfile.Admits(x64));
-        Assert.True(SqliteShardProfile.Admits(new SqliteShardHost(true, Architecture.Arm64, true, true, true)));
+        Assert.Equal(admitted, SqliteShardProfile.Admits(host));
     }
 
     [Fact(DisplayName = "a directory that is not on ext4 is UnsupportedProfile")]

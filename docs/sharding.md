@@ -95,12 +95,23 @@ and the message names no architecture. Ordinary single-file SQLite is not affect
 ### The admitted profile
 
 The admitted architecture and filesystem set is one constant in the SQLite provider
-(`SqliteShardProfile`). Linux arm64 (glibc, local ext4) is admitted. Linux x64 (glibc, local ext4) is admitted only on a
-recorded green witness: the `ShardProfileTests` of the Integration tier run the same file-identity checks against `stat`
-and the raw mount table on a genuine x64 kernel, and print a receipt line (`W-x64 receipt: ...`). Until that receipt is
-recorded for a commit, x64 stays refused, and the constant says which state is true; this text does not. macOS, Windows,
-musl, 32-bit and big-endian hosts, overlay, tmpfs and virtiofs directories are refused. Widening the set is a separate,
-witnessed change of that one constant. The NativeAOT build of a sharded application is receipted on arm64 only.
+(`SqliteShardProfile.AdmittedArchitectures`, with `ext4` as the filesystem). It admits Linux arm64 and Linux x64 (both
+64-bit, little-endian, glibc, local ext4). macOS, Windows, musl, 32-bit and big-endian hosts, any other architecture, and
+overlay, tmpfs and virtiofs directories are refused. The constant, not this page, is the authority; widening it to another
+architecture, libc or filesystem is a separate change that needs its own recorded witness.
+
+### The x64 receipt
+
+x64 is admitted on one recorded witness (W-x64): the file-identity checks of `ShardProfileTests` (Integration tier) passed on
+a genuine x86_64 Linux kernel, comparing the `statx` primitives with the `stat` utility (inode, link count, file type,
+device, a hard-link alias, a symbolic link, a sidecar, an absent path) and the mount id with the first field of the raw
+`/proc/self/mountinfo` line of the mount that holds the directory (GNU `stat` has no mount-id field). Receipt: CI run
+`47153600753`, commit `5b156a7e603f51e795b771632fd025c776dcca52`, job `2 test (.NET 10.0.x)`:
+`machine=x86_64 kernel=7.0.0-1018-aws process=X64 glibc=True fs=ext4 mountId=48 runner=ubuntu2620261129.15.1`. CI runs the
+same positive tests natively on x64 JIT, and fails (never quietly takes the refusal path) when a host the constant admits has
+a scratch that is not ext4. What is NOT claimed: a NativeAOT x64 run of the sharded case or of the `statx` binding against
+files (the NativeAOT proof is on arm64), and an x64 process under emulation (it is neither claimed nor detected; it rests on
+the same checks that refuse what the kernel does not report). The `ALL8` matrix of the demo case is receipted on arm64.
 
 ## Migrations, reopen and failure truth
 

@@ -60,6 +60,9 @@ public sealed class ShardProfileTests(ITestOutputHelper output)
         Assert.Equal("symbolic link", Stat("%F", link));
         Assert.Equal(SqliteStatx.Stat(alias)!.Inode, regular.Inode);
         Assert.Null(SqliteStatx.Stat(Path.Combine(h.Directory, "absent")));
+        File.WriteAllText(file + "-wal", "sidecar");
+        Assert.True(SqliteStatx.Stat(file + "-wal")!.IsRegular);
+        Assert.Equal("regular file", Stat("%F", file + "-wal"));
         var device = ulong.Parse(Stat("%d", file));
         Assert.Equal(((device >> 8) & 0xfff) | ((device >> 32) & ~0xfffUL), regular.DeviceMajor);
         Assert.Equal((device & 0xff) | ((device >> 12) & ~0xffUL), regular.DeviceMinor);

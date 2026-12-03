@@ -320,7 +320,7 @@ are listed here. The three packages always carry one version.
   `ShardingRefusedException` with a `ShardingRefusalKind` (`UnsupportedProvider`, `InvalidLayout`, `UnsupportedMapping`,
   `UnsupportedProfile`, `UnsafeLocation`, `IdentityMismatch`, `UnavailableShard`, `InvalidKey`, `InvalidMigrationPlan`,
   `Disposed`) whose message carries no path, key, parameter or native error. The SQLite provider admits files only on Linux
-  (64-bit, glibc, local ext4; arm64 now, x64 on a recorded witness): before any SQLite call it checks the directory, the file
+  (64-bit, glibc, local ext4; arm64, and x64 on a recorded witness): before any SQLite call it checks the directory, the file
   names, links, aliases, sidecars and the identity of each file with `statx` and the mount table, and it checks the path and the
   file's stamp again on every open. Any other host is refused with `UnsupportedProfile` and no file is created; PostgreSQL has no
   sharding and refuses with `UnsupportedProvider` before any connection. The new public types are additive: `IProviderFactory`
