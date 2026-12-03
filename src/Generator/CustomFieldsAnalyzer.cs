@@ -11,6 +11,11 @@ namespace Neemle.OrmLite.Generator;
 /// parameter gets no diagnostic (the runtime refuses an unsupported type with a CustomFieldException), and a nullable
 /// value type, a List or an array is outside the list: the value is typed as one of the eleven, a list as
 /// IReadOnlyList&lt;string&gt;.
+/// <para>
+/// ORMLITE060 (ORML-311): a call of Db.CustomField&lt;T&gt; whose T is a compile-time type outside the nine comparable types
+/// (one Nullable level unwrapped; a type parameter gets no diagnostic, the run-time refusal applies), or a call of
+/// Db.CustomField, Db.CustomFieldHas or Db.CustomFieldContains whose name is a constant outside the name grammar.
+/// </para>
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class CustomFieldsAnalyzer : DiagnosticAnalyzer
@@ -26,7 +31,16 @@ public sealed class CustomFieldsAnalyzer : DiagnosticAnalyzer
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(UnsupportedType);
+    private static readonly DiagnosticDescriptor QueryMarker = new DiagnosticDescriptor(
+        id: CustomFieldsBinding.QueryMarkerId,
+        title: "A custom field query marker is used with a type or a name it cannot take",
+        messageFormat: "'{0}' cannot be used as written: {1}",
+        category: "OrmLite",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
+        ImmutableArray.Create(UnsupportedType, QueryMarker);
 
     public override void Initialize(AnalysisContext context)
     {
@@ -37,7 +51,13 @@ public sealed class CustomFieldsAnalyzer : DiagnosticAnalyzer
 
     private static void Check(OperationAnalysisContext context)
     {
-        var method = ((IInvocationOperation)context.Operation).TargetMethod;
+        var invocation = (IInvocationOperation)context.Operation;
+        var method = invocation.TargetMethod;
+        if (method.ContainingType.OriginalDefinition.ToDisplayString() == "Neemle.OrmLite.Db")
+        {
+            CheckMarker(context, invocation);
+            return;
+        }
         if (method.TypeArguments.Length != 1 || method.TypeArguments[0] is ITypeParameterSymbol) return;
         var owner = method.ContainingType.OriginalDefinition.ToDisplayString();
         var named = (owner == CustomFieldsBinding.TypeName && method.Name is "Get" or "TryGet" or "Set")
@@ -48,5 +68,43 @@ public sealed class CustomFieldsAnalyzer : DiagnosticAnalyzer
         context.ReportDiagnostic(Diagnostic.Create(
             UnsupportedType, context.Operation.Syntax.GetLocation(),
             method.ContainingType.Name + "." + method.Name, type));
+    }
+
+    // Db.CustomField<T>, CustomFieldHas and CustomFieldContains: the type and the constant name are known at build time.
+    private static void CheckMarker(OperationAnalysisContext context, IInvocationOperation call)
+    {
+        var method = call.TargetMethod;
+        if (method.Name is not ("CustomField" or "CustomFieldHas" or "CustomFieldContains")) return;
+        var shown = "Db." + method.Name;
+        if (call.Arguments.Length > 1
+            && call.Arguments[1].Value.ConstantValue is { HasValue: true, Value: string name }
+            && !CustomFieldsBinding.IsFieldName(name))
+            context.ReportDiagnostic(Diagnostic.Create(
+                QueryMarker, context.Operation.Syntax.GetLocation(), shown,
+                "the custom field name '" + Cut(name) + "' is not valid: a name matches "
+                + "[A-Za-z_][A-Za-z0-9_]{0,62} (ASCII letters, digits and underscores, not starting with a digit, at most "
+                + "63 characters)."));
+        if (method.Name != "CustomField" || method.TypeArguments.Length != 1 || method.TypeArguments[0] is ITypeParameterSymbol)
+            return;
+        var type = method.TypeArguments[0].WithNullableAnnotation(NullableAnnotation.None);
+        if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+            type = nullable.TypeArguments[0];
+        var display = type.ToDisplayString();
+        if (System.Array.IndexOf(CustomFieldsBinding.ComparableTypes, display) >= 0) return;
+        context.ReportDiagnostic(Diagnostic.Create(
+            QueryMarker, context.Operation.Syntax.GetLocation(), shown + "<" + display + ">",
+            "'" + display + "' is not a type a custom field can be compared or ordered as. The comparable types are "
+            + "string, bool, int, long, decimal, double, Guid, DateOnly and DateTimeOffset (and the nullable form of each); "
+            + "test a list with Db.CustomFieldContains and presence with Db.CustomFieldHas."));
+    }
+
+    // A constant name is shown cut short and without control characters: it is source text that reaches a message.
+    private static string Cut(string name)
+    {
+        var cut = name.Length > 70 ? name.Substring(0, 70) + "..." : name;
+        var chars = cut.ToCharArray();
+        for (var i = 0; i < chars.Length; i++)
+            if (char.IsControl(chars[i])) chars[i] = '?';
+        return new string(chars);
     }
 }

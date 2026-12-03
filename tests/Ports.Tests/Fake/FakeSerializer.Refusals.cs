@@ -25,6 +25,10 @@ public sealed partial class FakeSerializer
 
     public override void Visit(MovedNumberOrEpochMillis node) => throw Refused(nameof(MovedNumberOrEpochMillis));
 
+    public override void Visit(CustomFieldRead node) => throw Refused(nameof(CustomFieldRead));
+
+    public override void Visit(CustomFieldOperand node) => throw Refused(nameof(CustomFieldOperand));
+
     public override void Visit(ClockPlusMinutes node) => throw Refused(nameof(ClockPlusMinutes));
 
     public override void Visit(NamedLock node) => throw Refused(nameof(NamedLock));
