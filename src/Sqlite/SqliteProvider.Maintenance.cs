@@ -9,6 +9,9 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
 {
     private const string MainSchema = "main";
 
+    bool IMaintenanceProvider.RequiresAsyncDispatch(MaintenanceOperation operation) =>
+        operation is MaintenanceOperation.Vacuum or MaintenanceOperation.Analyze or MaintenanceOperation.Reindex;
+
     /// <summary><c>PRAGMA wal_checkpoint(TRUNCATE)</c>.</summary>
     public string RenderCheckpoint() =>
         new SqlWriter().Atom("PRAGMA").Func("wal_checkpoint").Attach("TRUNCATE").Close().ToString();

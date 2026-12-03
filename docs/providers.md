@@ -168,11 +168,13 @@ and values its columns allocate, so defining a view twice from one query gives t
   [Admission queue](configuration.md#admission-queue)). A flow that holds a connection and asks for a second one waits
   for its own token, so inside a unit of work or a stream use the connection you hold.
 - Several processes may write one SQLite file only through that busy timeout.
-- SQLite's driver runs commands synchronously, so while another connection holds the database's write lock every
-  writing call (a write, a unit of work or a maintenance call that writes) can block the calling thread for up to its
-  command timeout before its task is returned, then completes or throws `SqliteException` unchanged. That timeout is
-  a maintenance request's `Timeout` when it has one, else the driver's default: the busy timeout above, unless the
-  connection string sets `Default Timeout` itself.
+- SQLite's driver runs commands synchronously. The built-in SQLite provider schedules VACUUM, ANALYZE and REINDEX
+  so returning the task does not wait for the driver's I/O. Ordinary writes, units of work and maintenance writes
+  without that scheduling can hold the calling thread for up to the command timeout. The timeout remains the
+  maintenance request's `Timeout` when set, or the driver's default: the busy timeout above, unless the connection
+  string sets `Default Timeout`. The driver's `SqliteException` propagates unchanged. See the
+  [runnable write maintenance case](../demo/MaintenanceDemo.cs) and
+  [the run commands](../demo/README.md#run-all-three-writing-maintenance-operations).
 ### Constraint violations
 
 `ConstraintViolationException` ([entities](entities.md#constraint-violations)) is built from each driver's documented

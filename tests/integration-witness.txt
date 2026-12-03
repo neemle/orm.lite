@@ -74,6 +74,7 @@ Neemle.OrmLite.Tests.Integration.RunStatement.RunStatementSlotTests	on SQLite an
 # tests/integration-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ",
 # together with the removal of the Skip when ORML-305 lands.
 # Neemle.OrmLite.Tests.Integration.Maintenance.RawWriterCallerBlockingTests	section 803 FULL fresh pass round 1 F1-P1 reviewer test, admitted: a writing maintenance call returns its task before a SQLite file-lock wait (ORML-138, ORML-305)
+Neemle.OrmLite.Tests.Integration.Maintenance.SqliteExclusiveMaintenanceDispatchTests	the SQLite exclusive scope returns pending VACUUM, ANALYZE and REINDEX tasks while another writer holds the file, then completes and releases scope ownership (ORML-305)
 Neemle.OrmLite.Tests.Integration.Maintenance.PostgresMaintenanceOperationsTests	server only, skipped by the PostgresFact attribute: VACUUM, ANALYZE and REINDEX
 Neemle.OrmLite.Tests.Integration.Maintenance.SqliteContractOperationsTests	validation, results and diagnostics on a real SQLite file for the VACUUM, ANALYZE, REINDEX and integrity operations
 Neemle.OrmLite.Tests.Integration.Maintenance.SqliteGateOperationsTests	the writer gate, cancellation and refusals on a real SQLite file for the VACUUM, ANALYZE, REINDEX and integrity operations

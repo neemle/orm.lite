@@ -10,6 +10,9 @@ namespace Neemle.OrmLite;
 /// </summary>
 public interface IMaintenanceProvider
 {
+    // The built-in provider can require a hop before synchronous maintenance I/O. Other providers keep their scheduling.
+    internal bool RequiresAsyncDispatch(MaintenanceOperation operation) => false;
+
     /// <summary>The checkpoint command.</summary>
     string RenderCheckpoint() => throw Unsupported(nameof(RenderCheckpoint));
 

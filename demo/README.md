@@ -48,8 +48,9 @@ This section gives a reading order for someone who has not seen the library.
 The separately selected [graph-save chapter](#save-an-explicit-graph) uses the same project to demonstrate atomic
 related writes. Invoke it with `graph-save sqlite` or `graph-save postgres`; it is not part of the default numbered run.
 
-The opt-in maintenance chapter demonstrates [checkpoint](#checkpoint-a-scratch-database) and
-[VACUUM](#vacuum-a-scratch-database) on both providers.
+The opt-in maintenance chapter demonstrates [checkpoint](#checkpoint-a-scratch-database),
+[VACUUM](#vacuum-a-scratch-database) and the [combined write case](#run-all-three-writing-maintenance-operations)
+on both providers.
 
 The [connections chapter](#try-transaction-isolation-and-replica-reads) uses the same project and ledger model
 to demonstrate explicit isolation and replica routing.
@@ -508,6 +509,32 @@ artifacts/vacuum-native-net10/OrmLiteDemo maintenance postgres vacuum
 With the .NET 11 SDK, set `-p:DemoTfm=net11.0` and use a separate publish output directory. On PostgreSQL, use the
 disposable server above with an account that can create and drop scratch databases. After the PostgreSQL runs,
 stop it with `docker compose -f demo/compose.yaml down -v`.
+
+## Run all three writing maintenance operations
+
+The [write maintenance case](MaintenanceDemo.cs) runs [VACUUM](../docs/maintenance.md#vacuum),
+[ANALYZE](../docs/maintenance.md#analyze) and [REINDEX](../docs/maintenance.md#reindex) on the same scratch database.
+ANALYZE and REINDEX target the notes table. Both providers report completion for all three operations, then check
+that the retained note is intact, the deleted note is absent and the scratch database is removed.
+
+From the repository root, [pack the packages](#run-it) and use the [PostgreSQL setup above](#vacuum-a-scratch-database)
+for the PostgreSQL commands:
+
+```sh
+dotnet run --project demo -c Release -- maintenance sqlite writes
+dotnet run --project demo -c Release -- maintenance postgres writes
+```
+
+For NativeAOT on Linux ARM64, publish the same demo project and run it with the same arguments:
+
+```sh
+dotnet publish demo -c Release -p:DemoTfm=net10.0 -r linux-arm64 -p:PublishAot=true -o artifacts/maintenance-native-net10
+artifacts/maintenance-native-net10/OrmLiteDemo maintenance sqlite writes
+artifacts/maintenance-native-net10/OrmLiteDemo maintenance postgres writes
+```
+
+With the .NET 11 SDK, pass `-p:DemoTfm=net11.0` to `dotnet run` or `dotnet publish`. Use a separate output directory
+when publishing the .NET 11 binary.
 
 ## Save an explicit graph
 
