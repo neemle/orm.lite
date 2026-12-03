@@ -1,0 +1,3 @@
+-- refusal
+type: System.ArgumentException
+message: the alias 's; DROP TABLE t' is not a plain name; an alias is a plain name (letters, digits and underscore, not starting with a digit) that is not a reserved word. (Parameter 'alias')

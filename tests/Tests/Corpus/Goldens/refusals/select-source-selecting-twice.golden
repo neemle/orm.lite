@@ -1,0 +1,3 @@
+-- refusal
+type: System.InvalidOperationException
+message: SelectSource.Select was already called; a source has one projection.

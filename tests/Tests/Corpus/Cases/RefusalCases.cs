@@ -171,6 +171,23 @@ internal static class RefusalCases
                 "t", [ColumnAssignment.Set("c", ColumnValue.Integer(1)), ColumnAssignment.Set("c", ColumnValue.Integer(2))], ColumnPredicate.Always()));
         run.Rec.Refusal(G, "migration-builder-delete-data-without-a-filter",
             () => new MigrationBuilder(PostgresProvider.Instance).DeleteData("t", (ColumnPredicate)null!));
+        run.Rec.Refusal(G, "migration-builder-insert-select-count-mismatch",
+            () => new MigrationBuilder(PostgresProvider.Instance).InsertSelect(
+                "t", ["a", "b"], SelectSource.From("src", "s").Select(ColumnValue.Column("s", "a"))));
+        run.Rec.Refusal(G, "migration-builder-insert-select-without-a-projection",
+            () => new MigrationBuilder(PostgresProvider.Instance).InsertSelect("t", ["a"], SelectSource.From("src", "s")));
+        run.Rec.Refusal(G, "migration-builder-insert-select-repeating-a-column",
+            () => new MigrationBuilder(PostgresProvider.Instance).InsertSelect(
+                "t", ["a", "a"], SelectSource.From("src", "s").Select(ColumnValue.Integer(1), ColumnValue.Integer(2))));
+        run.Rec.Refusal(G, "migration-builder-insert-select-with-an-empty-conflict-key",
+            () => new MigrationBuilder(PostgresProvider.Instance).InsertSelect(
+                "t", ["a"], SelectSource.From("src", "s").Select(ColumnValue.Integer(1)), []));
+        run.Rec.Refusal(G, "select-source-with-a-reserved-alias",
+            () => SelectSource.From("src", "select"));
+        run.Rec.Refusal(G, "select-source-with-an-alias-that-is-not-a-plain-name",
+            () => SelectSource.From("src", "s; DROP TABLE t"));
+        run.Rec.Refusal(G, "select-source-selecting-twice",
+            () => SelectSource.From("src", "s").Select(ColumnValue.Integer(1)).Select(ColumnValue.Integer(2)));
         run.Rec.Refusal(G, "ddl-literal-non-finite-number",
             () => new MigrationBuilder(PostgresProvider.Instance).InsertData("t", ["c"], [double.NaN]));
         run.Rec.Refusal(G, "ddl-literal-unsupported-type",

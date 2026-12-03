@@ -277,14 +277,14 @@ public sealed class DataOpBuilderTests
             Assert.Equal(typeof(MigrationBuilder), method.ReturnType);
     }
 
-    [Fact(DisplayName = "ORML-284 U9 ColumnValue gained no public member: the name check became internal only")]
+    [Fact(DisplayName = "ORML-284 U9 ColumnValue holds exactly the listed public methods (ORML-285 added NewUuid and the Column overload): the name check became internal only")]
     public void ColumnValue_gained_nothing_public()
     {
         var names = typeof(ColumnValue).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Select(m => m.Name).Distinct().Order(StringComparer.Ordinal).ToList();
 
         string[] expected =
-            ["Coalesce", "Column", "Decimal", "Equals", "GetHashCode", "Bool", "Integer", "JsonKeyValue", "Length", "Lower", "NullLiteral", "Now", "Text", "Timestamp", "ToNode", "ToString", "Uuid"];
+            ["Coalesce", "Column", "Decimal", "Equals", "GetHashCode", "Bool", "Integer", "JsonKeyValue", "Length", "Lower", "NewUuid", "NullLiteral", "Now", "Text", "Timestamp", "ToNode", "ToString", "Uuid"];
         Assert.Equal(expected.Order(StringComparer.Ordinal), names);
     }
 }

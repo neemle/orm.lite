@@ -956,7 +956,7 @@ A golden that was changed, removed or added because the library output was wrong
 | group | entries |
 | --- | --- |
 | `constants` | 1 |
-| `ddl-builder` | 43 |
+| `ddl-builder` | 50 |
 | `ddl-helpers` | 36 |
 | `executed` | 96 |
 | `generator-corpus-entities` | 22 |
@@ -974,11 +974,11 @@ A golden that was changed, removed or added because the library output was wrong
 | `query-read` | 127 |
 | `query-upsert` | 21 |
 | `query-write` | 30 |
-| `refusals` | 146 |
+| `refusals` | 153 |
 | `row-history` | 44 |
 | `soft-delete` | 12 |
 | `streaming` | 4 |
-| total | 754 |
+| total | 768 |
 
 ## What the groups hold
 
@@ -1009,7 +1009,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `LikePattern` | 4 | 0 | 4 |
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
-| `MigrationBuilder` | 46 | 23 | 23 |
+| `MigrationBuilder` | 47 | 24 | 23 |
 | `OrmContext` | 9 | 3 | 6 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `OrmLiteSettings` | 2 | 2 | 0 |
@@ -1025,7 +1025,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 9 | 5 | 4 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 284 | 211 | 73 |
+| total | 285 | 212 | 73 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 

@@ -154,6 +154,57 @@ internal static class DdlBuilderCases
                     ColumnPredicate.IsNull(ColumnValue.Column("name")),
                     ColumnPredicate.Less(ColumnValue.Length(ColumnValue.Column("name")), ColumnValue.Integer(3)))))));
         rec.Statements(G, "delete-data-where-always", () => Ops(b => b.DeleteData("samples", ColumnPredicate.Always())));
+        rec.Statements(G, "insert-select-one-table", () => Ops(b => b.InsertSelect(
+            "samples", ["id", "name"],
+            SelectSource.From("others", "o").Select(ColumnValue.Column("o", "id"), ColumnValue.Column("o", "label")))));
+        rec.Statements(G, "insert-select-join-where-distinct", () => Ops(b => b.InsertSelect(
+            "samples", ["id", "name", "kind"],
+            SelectSource.From("others", "o")
+                .InnerJoin("kinds", "k", ColumnPredicate.Equal(ColumnValue.Column("k", "id"), ColumnValue.Column("o", "kind_id")))
+                .LeftJoin("owners", "w", ColumnPredicate.And(
+                    ColumnPredicate.Equal(ColumnValue.Column("w", "other_id"), ColumnValue.Column("o", "id")),
+                    ColumnPredicate.Equal(ColumnValue.Column("w", "role"), ColumnValue.Text("primary"))))
+                .Select(ColumnValue.Column("o", "id"), ColumnValue.Coalesce(ColumnValue.Column("w", "name"), ColumnValue.Column("o", "label")), ColumnValue.Column("k", "name"))
+                .Where(ColumnPredicate.Or(
+                    ColumnPredicate.IsNull(ColumnValue.Column("o", "deleted_at")),
+                    ColumnPredicate.In(ColumnValue.Column("o", "rank"), ColumnValue.Integer(1), ColumnValue.Integer(2))))
+                .Distinct())));
+        rec.Statements(G, "insert-select-self-join", () => Ops(b => b.InsertSelect(
+            "pairs", ["a", "b"],
+            SelectSource.From("others", "x")
+                .InnerJoin("others", "y", ColumnPredicate.Less(ColumnValue.Column("x", "id"), ColumnValue.Column("y", "id")))
+                .Select(ColumnValue.Column("x", "id"), ColumnValue.Column("y", "id")))));
+        rec.Statements(G, "insert-select-conflict-do-nothing", () => Ops(b => b.InsertSelect(
+            "samples", ["id", "name"],
+            SelectSource.From("others", "o").Select(ColumnValue.Column("o", "id"), ColumnValue.Column("o", "label")),
+            ["id"])));
+        rec.Statements(G, "insert-select-conflict-composite-key-with-filter", () => Ops(b => b.InsertSelect(
+            "samples", ["tenant", "id"],
+            SelectSource.From("others", "o").Select(ColumnValue.Column("o", "tenant"), ColumnValue.Column("o", "id"))
+                .Where(ColumnPredicate.IsNotNull(ColumnValue.Column("o", "id"))),
+            ["tenant", "id"])));
+        rec.Statements(G, "insert-select-terms", () => Ops(b => b.InsertSelect(
+            "samples", ["a", "s", "n", "d", "b", "z", "g", "at", "now", "lower", "len", "pick", "key", "number", "flag", "new"],
+            SelectSource.From("others", "o").Select(
+                ColumnValue.Column("o", "a"),
+                ColumnValue.Text("\\ and '; DROP TABLE samples; --"),
+                ColumnValue.Integer(long.MinValue),
+                ColumnValue.Decimal(1.50m),
+                ColumnValue.Bool(true),
+                ColumnValue.NullLiteral(),
+                ColumnValue.Uuid(CorpusWorld.RowA),
+                ColumnValue.Timestamp(new DateTime(2024, 1, 2, 10, 0, 0, DateTimeKind.Utc)),
+                ColumnValue.Now(),
+                ColumnValue.Lower(ColumnValue.Column("o", "name")),
+                ColumnValue.Length(ColumnValue.Column("o", "name")),
+                ColumnValue.Coalesce(ColumnValue.Column("o", "pick"), ColumnValue.Text("none")),
+                ColumnValue.JsonKeyValue("doc", new JsonKey("k")),
+                ColumnValue.JsonKeyValue("doc", new JsonKey("k"), JsonValueOrder.Number),
+                ColumnValue.JsonKeyValue("doc", new JsonKey("k"), JsonValueOrder.Boolean),
+                ColumnValue.NewUuid()))));
+        rec.Statements(G, "insert-select-hostile-names", () => Ops(b => b.InsertSelect(
+            "t\"; DROP TABLE t; --", ["c\"d"],
+            SelectSource.From("s\"; DROP", "s").Select(ColumnValue.Column("s", "w\"x")))));
     }
 
     private static void RegisterIdentifiersAndOrder(CorpusRecorder rec)

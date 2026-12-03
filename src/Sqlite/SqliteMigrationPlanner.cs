@@ -45,19 +45,19 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
     // at the builder, this is the case-folded one, and a node built by hand.
     private static void RefuseFoldedDuplicates(InsertSelect insert)
     {
-        RefuseFolded(insert, "inserts into the columns", insert.Columns.OfType<ColumnRef>().Select(c => c.Column).ToList());
+        RefuseFolded(insert, false, insert.Columns.OfType<ColumnRef>().Select(c => c.Column).ToList());
         if (insert.Conflict is { } conflict)
-            RefuseFolded(insert, "names the conflict key columns", conflict.Target.OfType<ColumnRef>().Select(c => c.Column).ToList());
+            RefuseFolded(insert, true, conflict.Target.OfType<ColumnRef>().Select(c => c.Column).ToList());
     }
 
-    private static void RefuseFolded(InsertSelect insert, string what, List<string> columns)
+    private static void RefuseFolded(InsertSelect insert, bool key, List<string> columns)
     {
         for (var i = 0; i < columns.Count; i++)
             for (var j = i + 1; j < columns.Count; j++)
                 if (SqliteNames.Same(columns[i], columns[j]))
                     throw new NotSupportedException(
-                        $"InsertSelect on table '{insert.Table}' {what} '{columns[i]}' and '{columns[j]}', which SQLite reads as one column; "
-                        + "name it once. Nothing was executed.");
+                        $"InsertSelect on table '{insert.Table}' {(key ? "names the conflict key columns" : "inserts into the columns")} '{columns[i]}' and '{columns[j]}', "
+                        + "which SQLite reads as one column; name it once. Nothing was executed.");
     }
 
     public async ValueTask<IMigrationUnit> BeginUnitAsync(DbConnection connection, IReadOnlyList<Node> operations, CancellationToken ct)

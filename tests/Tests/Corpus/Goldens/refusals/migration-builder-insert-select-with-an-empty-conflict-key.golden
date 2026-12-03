@@ -1,0 +1,3 @@
+-- refusal
+type: System.ArgumentException
+message: InsertSelect: the conflict key names no column; pass null for a plain insert. (Parameter 'conflictKey')

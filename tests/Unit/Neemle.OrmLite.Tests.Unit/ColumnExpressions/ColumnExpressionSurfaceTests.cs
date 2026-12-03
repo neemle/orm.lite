@@ -15,6 +15,8 @@ public sealed class ColumnExpressionSurfaceTests
     private static readonly HashSet<string> AuditedStrings =
     [
         "Neemle.OrmLite.ColumnValue.Column(System.String) name",
+        "Neemle.OrmLite.ColumnValue.Column(System.String,System.String) source",
+        "Neemle.OrmLite.ColumnValue.Column(System.String,System.String) name",
         "Neemle.OrmLite.ColumnValue.Text(System.String) value",
         "Neemle.OrmLite.ColumnValue.JsonKeyValue(System.String,Neemle.OrmLite.JsonKey,Neemle.OrmLite.JsonValueOrder) column",
     ];

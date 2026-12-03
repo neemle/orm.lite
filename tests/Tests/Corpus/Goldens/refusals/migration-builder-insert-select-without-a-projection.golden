@@ -1,0 +1,3 @@
+-- refusal
+type: System.ArgumentException
+message: InsertSelect: the source has no projection; call Select on it with the terms to insert. (Parameter 'source')
