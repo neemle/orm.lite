@@ -29,10 +29,9 @@ public sealed class ShardProfileTests(ITestOutputHelper output)
         return text;
     }
 
-    [Fact(DisplayName
-        = "the statx primitives agree with stat and the raw mount table on a real directory, file, hard link, " +
-            "symbolic link and absent path")]
-    public void Statx_agrees_with_independent_observers()
+    [Fact(DisplayName = "the statx primitives agree with stat on a real directory, file, hard link, symbolic link and "
+        + "absent path")]
+    public void Statx_agrees_with_stat()
     {
         if (!OperatingSystem.IsLinux())
         {
@@ -47,11 +46,10 @@ public sealed class ShardProfileTests(ITestOutputHelper output)
         var link = Path.Combine(h.Directory, "link.db");
         File.CreateSymbolicLink(link, file);
 
-        var dir = SqliteStatx.Stat(h.Directory)!;
         var regular = SqliteStatx.Stat(file)!;
         var viaLink = SqliteStatx.Stat(link)!;
 
-        Assert.True(dir.IsDirectory);
+        Assert.True(SqliteStatx.Stat(h.Directory)!.IsDirectory);
         Assert.True(regular.IsRegular);
         Assert.False(viaLink.IsRegular);
         Assert.Equal(0xA000, viaLink.Mode & 0xF000);
@@ -61,10 +59,27 @@ public sealed class ShardProfileTests(ITestOutputHelper output)
         Assert.Equal("regular file", Stat("%F", file));
         Assert.Equal("symbolic link", Stat("%F", link));
         Assert.Equal(SqliteStatx.Stat(alias)!.Inode, regular.Inode);
+        Assert.Null(SqliteStatx.Stat(Path.Combine(h.Directory, "absent")));
         var device = ulong.Parse(Stat("%d", file));
         Assert.Equal(((device >> 8) & 0xfff) | ((device >> 32) & ~0xfffUL), regular.DeviceMajor);
         Assert.Equal((device & 0xff) | ((device >> 12) & ~0xffUL), regular.DeviceMinor);
-        Assert.Null(SqliteStatx.Stat(Path.Combine(h.Directory, "absent")));
+    }
+
+    [Fact(DisplayName = "the statx mount id is the first field of the raw mount table line of the mount that holds the "
+        + "file")]
+    public void Statx_mount_id_agrees_with_the_raw_mount_table()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            Assert.False(ShardHarness.Admitted);
+            return;
+        }
+        using var h = new ShardHarness();
+        File.WriteAllText(h.PathOf(0), "x");
+
+        var dir = SqliteStatx.Stat(h.Directory)!;
+        var regular = SqliteStatx.Stat(h.PathOf(0))!;
+
         var mount = RawMountInfo.Of(h.Directory)!.Value;
         Assert.Equal(mount.MountId, dir.MountId);
         Assert.Equal(mount.MountId, regular.MountId);
