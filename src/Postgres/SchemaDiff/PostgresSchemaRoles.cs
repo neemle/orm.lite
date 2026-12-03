@@ -19,7 +19,18 @@ internal static class PostgresSchemaRoles
             constraints[(string)role[1]!] = new object?[] { role[0], role[1],
                 Framed(kind == "p" ? "primary-key-v1" : "not-null-v1", column), true };
         }
-        return rows.Select(row => Normalize(row, roles, constraints, table)).ToArray();
+        return rows.GroupBy(row => ((string)row[0]!, (string)row[1]!))
+            .Select(group => Normalize(OneRow(group), roles, constraints, table)).ToArray();
+    }
+
+    // ORML-590: a constraint or index over several columns depends on each of them, so the inventory holds one dependent
+    // row per column under the same kind and name. The rows of one object become one row (a single row stays as it is);
+    // its definition is the per-dependency definitions in ordinal order, so it does not depend on the order they came in.
+    private static object?[] OneRow(IGrouping<(string Kind, string Name), object?[]> group)
+    {
+        var rows = group.ToArray();
+        return rows.Length == 1 ? rows[0] : new object?[] { group.Key.Kind, group.Key.Name,
+            string.Join("\n", rows.Select(row => (string)row[2]!).Order(StringComparer.Ordinal)) };
     }
 
     private static object?[] Normalize(object?[] row, IReadOnlyList<object?[]> roles,
@@ -28,10 +39,12 @@ internal static class PostgresSchemaRoles
         var kind = (string)row[0]!; var name = (string)row[1]!;
         if (kind.StartsWith("constraint:", StringComparison.Ordinal) && constraints.TryGetValue(name, out var stamp))
             return stamp;
-        var role = roles.SingleOrDefault(r => (string)r[0]! == kind && (string)r[1]! == name);
-        if (role is null) return row;
-        var value = (string)role[3]!;
-        return (string)role[2]! switch
+        // One (role, value) pair classifies the object; none leaves the row, and pairs that disagree leave it unclassified.
+        var pairs = roles.Where(r => (string)r[0]! == kind && (string)r[1]! == name)
+            .Select(r => ((string)r[2]!, (string)r[3]!)).Distinct().ToArray();
+        if (pairs.Length != 1) return row;
+        var (role, value) = pairs[0];
+        return role switch
         {
             "row-type" => Intrinsic("row-type", "row-type", Framed("row-type-v1")),
             "toast" => Intrinsic("toast", "toast-storage", Framed("toast-v1")),

@@ -17,6 +17,9 @@ internal static class SchemaRecipeIdentity
             // nodes need no token of their own: a recipe's nodes must be the ones its target compares to (the copy
             // refuses any other), so the flag of a node is fixed by this one.
             if (table.KeyGenerated) w.Add("generated-key");
+            // ORML-590: the key order, written only for a composite key (a sole key's order is its one column), so two
+            // models that differ only in the order of their key columns do not share an identity.
+            if (table.KeyColumns.Count > 1) { w.Add("composite-key"); foreach (var key in table.KeyColumns) w.Add(key); }
             w.Add(table.Columns.Count.ToString(CultureInfo.InvariantCulture));
             foreach (var column in table.Columns.OrderBy(c => c.Column, StringComparer.Ordinal))
             {

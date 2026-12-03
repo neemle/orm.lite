@@ -17,6 +17,8 @@ internal static class SchemaSnapshotCopies
         foreach (var column in table.Columns)
             entity.Property(column.Property, column.Column, column.Type, column.Nullable, column.Key,
                 column.Precision, column.Scale);
+        if (table.KeyColumns.Count > 1) entity.CompositeKey(table.KeyColumns.Select(k =>
+            table.Columns.Single(c => c.Column == k).Property).ToArray());
         entity.KeyGenerated = table.KeyGenerated;
         return entity;
     }

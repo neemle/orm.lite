@@ -4,8 +4,8 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 
 // ORML-286 against the entity and schema-diff work of ORML-297, on both engines: a table the builder makes with PrimaryKey(a, b)
 // shows no difference against an entity whose key parts are declared in that order, and what the schema diff, the index
-// reconciliation and the development sync do over a table that carries a unique constraint is pinned as observed (a defect
-// found there is routed to its own item, not fixed here).
+// reconciliation and the development sync do over a table that carries a unique constraint is pinned. ORML-590 fixed the two
+// defects the first pinning found (below), so both engines now pin the diff as no difference.
 public sealed class UniqueConstraintSchemaSyncTests
 {
     private const string Token = "it_unique";
@@ -26,11 +26,10 @@ public sealed class UniqueConstraintSchemaSyncTests
     }
 
     // What the development sync's preview does over a table, as one comparable text: the report (status and changes) or the exception
-    // the diff raised. The composite-key and unique-constraint behaviour of the diff is the diff's own, PINNED AS OBSERVED (ORML-297's area;
-    // a defect is routed as a finding, not fixed here): SchemaCompareColumns compares a column's key as 0 or 1 against the key position the
-    // catalogue reads, so the second part of a composite key reads as a key change on SQLite, and the PostgreSQL inspection of the table's
-    // intrinsic objects (PostgresSchemaRoles.Normalize) finds more than one role row for the index of a composite key or of a multi-column
-    // constraint and the diff ends as SchemaDiffError.ProviderFailure.
+    // the diff raised. ORML-286 pinned two defects of the diff as observed (SchemaCompareColumns compared a column's key as 0 or 1, so the
+    // second part of a composite key read as a key change on SQLite, and PostgresSchemaRoles.Normalize found more than one role row for
+    // the index of a composite key or of a multi-column constraint, so the diff ended as SchemaDiffError.ProviderFailure on PostgreSQL).
+    // ORML-590 fixed both: the key is compared by position and the role rows of one object are collapsed, so both pins now read NoOp.
     private static async Task<string> OutcomeAsync(Scratch scratch, OrmSchema model)
     {
         try
@@ -43,9 +42,9 @@ public sealed class UniqueConstraintSchemaSyncTests
         }
     }
 
-    [SkippableTheory(DisplayName = "a table made by PrimaryKey(tenant, id) is read by the schema diff exactly as the entity's own baseline table is (pinned as observed: SQLite reports a key change, PostgreSQL ends in ProviderFailure; routed)")]
-    [InlineData("sqlite", "ManualRequired [KeyOrConstraintChange uq_pairs.]")]
-    [InlineData("postgres", "SchemaDiffException ProviderFailure")]
+    [SkippableTheory(DisplayName = "a table made by PrimaryKey(tenant, id) is read by the schema diff exactly as the entity's own baseline table is, and neither differs from the model (ORML-590)")]
+    [InlineData("sqlite", "NoOp []")]
+    [InlineData("postgres", "NoOp []")]
     public async Task Builder_key_diffs_as_the_entity_baseline_does(string provider, string observed)
     {
         await using var viaEntity = await Scratch.OpenAsync(provider);
@@ -77,13 +76,14 @@ public sealed class UniqueConstraintSchemaSyncTests
     private static string Describe(SchemaDiffReport report) =>
         report.Status + " [" + string.Join(";", report.Changes.Select(c => c.Kind + " " + c.Object.Table + "." + c.Object.Column)) + "]";
 
-    // Characterisation (ORML-286 AC10 d): on SQLite a unique constraint is invisible to the schema diff (the entity declares none and the
-    // diff reports NoOp); on PostgreSQL the diff over a table that owns a multi-column constraint index ends in ProviderFailure (see above).
-    // On both, the migration the model contributes adds an index the entity declares over the same columns next to the constraint (two
-    // objects, both enforcing), the constraint and the rows stay, and the catalogue lists the index. PINNED AS OBSERVED.
-    [SkippableTheory(DisplayName = "a table with a multi-column unique constraint: the diff outcome is pinned as observed, the constraint and rows stay, and an index the model declares over the same columns is added beside it")]
+    // Characterisation (ORML-286 AC10 d, ORML-590): a unique constraint is invisible to the schema diff (the entity declares none and the
+    // diff reports NoOp), on SQLite and, since ORML-590, on PostgreSQL, where the diff over a table that owns a multi-column constraint
+    // index used to end in ProviderFailure (see above). On both, the migration the model contributes adds an index the entity declares
+    // over the same columns next to the constraint (two objects, both enforcing), the constraint and the rows stay, and the catalogue
+    // lists the index. PINNED.
+    [SkippableTheory(DisplayName = "a table with a multi-column unique constraint: the diff outcome is NoOp (ORML-590), the constraint and rows stay, and an index the model declares over the same columns is added beside it")]
     [InlineData("sqlite", "NoOp []")]
-    [InlineData("postgres", "SchemaDiffException ProviderFailure")]
+    [InlineData("postgres", "NoOp []")]
     public async Task Unique_constraint_and_the_diff(string provider, string observed)
     {
         await using var scratch = await Scratch.OpenAsync(provider);
