@@ -168,9 +168,7 @@ public sealed class InsertSelectNodeTests
         Assert.Equal("INSERT INTO \"t\" (\"id\") SELECT gen_random_uuid() FROM \"src\" s", Pg(node));
         const string Version4 = "lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (random() & 3), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))";
         var lite = Lite(node);
-        Assert.StartsWith("INSERT INTO \"t\" (\"id\") SELECT ", lite, StringComparison.Ordinal);
-        Assert.EndsWith(" FROM \"src\" s", lite, StringComparison.Ordinal);
-        Assert.Contains(Version4, lite, StringComparison.Ordinal);
+        Assert.Equal("INSERT INTO \"t\" (\"id\") SELECT " + Version4 + " FROM \"src\" s", lite);
         Assert.DoesNotContain("CAST", lite + Pg(node), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("::", lite + Pg(node), StringComparison.Ordinal);
     }

@@ -225,4 +225,20 @@ public sealed class InsertSelectRowTests
 
         Assert.Equal(Sorted("100|first", "2|dflt"), await RowsAsync(db, "sel_dflt", "id", "note"));
     }
+
+    [SkippableTheory(DisplayName = "ORML-285 AC16 an alias is written bare, so a qualifier in another case than the alias still names it on both engines, and the event text shows it unquoted")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task An_alias_is_written_bare(string engine)
+    {
+        await using var db = await SeedAsync(engine);
+
+        // The alias is Src and the qualifier is spelled src: bare names fold to one name (as the engines do for any bare name),
+        // which a quoted alias "Src" would not (PostgreSQL keeps the case of a quoted name).
+        await db.ApplyAsync(b => b.InsertSelect(
+            "sel_tgt", Cols("id"), SelectSource.From("sel_src", "Src").Select(Q("src", "id"))));
+
+        Assert.Equal(5, await db.CountAsync("sel_tgt"));
+        Assert.Contains(" FROM \"sel_src\" Src", Assert.Single(Inserts(db, "sel_tgt")).Text, StringComparison.Ordinal);
+    }
 }
