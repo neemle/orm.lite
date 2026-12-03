@@ -58,12 +58,12 @@ internal static class TypedStatements
     }
 
     // The three set-based data nodes of a migration (ORML-284, ORML-285) are held to the rules a migration holds them to when
-    // they run here too: the identifier limit of the provider and what its planner refuses (SQLite reads a and A as one column).
+    // they run here too: the identifier limit of the provider and what its planner refuses (SQLite reads a and A as one column), but not the
+    // owned-table rule, which guards migrations only.
     private static void RefuseAsMigrationDoes(Node tree, ISqlProvider provider)
     {
         if (tree is not (UpdateData or DeleteDataWhere or InsertSelect)) return;
-        DeclaredIdentifiers.Check(tree, provider);
-        provider.Planner?.Validate([tree]);
+        if (provider.Planner is { } planner) OwnedObjects.Suspended(() => planner.Validate([tree]));
     }
 
     // The Statement form: the compiler's stamp for this provider's dialect, the kind, then the replica. No capability check:

@@ -13,8 +13,23 @@ internal static class OwnedObjects
 
     internal static void Register(string providerId, Func<Node, (string Kind, string Name)?> rule) => Rules[providerId] = rule;
 
+    // True while the typed statement executor asks a planner to validate a data node: the owned-table rule guards migrations only, so
+    // what the executor borrows from the planner (identifier limit, SQLite's a/A rule) is borrowed without it. Per thread, and the
+    // validation is synchronous.
+    [ThreadStatic]
+    private static bool t_suspended;
+
+    internal static void Suspended(Action validate)
+    {
+        var before = t_suspended;
+        t_suspended = true;
+        try { validate(); }
+        finally { t_suspended = before; }
+    }
+
     internal static void Check(Node node, ISqlProvider provider)
     {
+        if (t_suspended) return;
         if (Rules.TryGetValue(provider.Id, out var rule) && rule(node) is { } owned)
             throw owned.Kind != LibraryOwnedObjectException.TableKind
                 ? new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name)

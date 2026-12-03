@@ -117,7 +117,7 @@ serializer writes without quotes (a `ColumnRef` with `Bare` set, an alias of a `
 digits and underscore, not starting with a digit, not a reserved word) or the migration is refused by name with an `ArgumentException` before any
 statement, and a slot of the `SET` list that is not an `Assignment` is refused too. `BareLit` and `RawSql` are written as they stand, by design (a
 numeric `InsertData` value and `Raw`). The typed statement executor (`ExecuteAsync` of an `UpdateData`, `DeleteDataWhere` or `InsertSelect` node) applies the
-same identifier limit and, on SQLite, the same refusal of `a` and `A` as one column that a migration does. **Known limits:** a null filter or null slot of
+same identifier limit and, on SQLite, the same refusal of `a` and `A` as one column that a migration does (the owned-table rule stays migration-only). **Known limits:** a null filter or null slot of
 a hand-built node is a `NullReferenceException` and an empty assignment list renders an empty `SET`, and a predicate folded from tens of thousands of
 operands is walked recursively and can overflow the stack. Build the operation with the builder members, whose argument checks cover these.
 
