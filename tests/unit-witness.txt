@@ -329,3 +329,4 @@ Neemle.OrmLite.Tests.Unit.Sharding.ShardBindingTests	a mapping the sharded point
 Neemle.OrmLite.Tests.Unit.Sharding.ShardMigrationTests	a sharded migration refuses what it can know before any change and reports per slot what is committed (ORML-133)
 Neemle.OrmLite.Tests.Unit.Sharding.SqliteShardAdmissionTests	the physical admission refuses aliases, links, sidecars, other filesystems and unadmitted hosts before any SQLite call, on a double of the kernel (ORML-133)
 Neemle.OrmLite.Tests.Unit.Sharding.SqliteStatxTests	the statx buffer decoder and the mount table reader (ORML-133)
+Neemle.OrmLite.Tests.Unit.Sharding.ShardCompatibilityTests	the sharding port is optional and additive: no provider contract or capability gained a member (ORML-133)

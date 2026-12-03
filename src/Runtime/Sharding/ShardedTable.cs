@@ -104,9 +104,23 @@ public sealed class ShardedTable<T> : IAsyncDisposable where T : class
             throw new ShardingRefusedException(ShardingRefusalKind.InvalidKey, "key", "the primary key is empty.");
         var slot = ShardRouting.SlotOf(shardKey, _snapshot.Count);
         await using var unit = await _slots.BeginAsync(slot, ct);
+        await RequireSchemaAsync(unit, slot, ct);
         var result = await work(unit);
         await unit.CommitAsync();
         return result;
+    }
+
+    // The file's table must have exactly the mapped columns, read on the unit's own connection and transaction before any
+    // statement of the call, so a file whose schema drifted is refused instead of failing in the middle of a statement.
+    private async Task RequireSchemaAsync(UnitOfWork unit, int slot, CancellationToken ct)
+    {
+        var catalog = _slots.SqlProvider.CreateCatalog(unit.Connection, unit.Transaction);
+        var found = (await catalog.ColumnsAsync(_binding.Descriptor.Table, ct)).Select(c => c.Name)
+            .Order(StringComparer.OrdinalIgnoreCase);
+        var expected = _binding.Descriptor.Columns.Select(c => c.Column).Order(StringComparer.OrdinalIgnoreCase);
+        if (!found.SequenceEqual(expected, StringComparer.OrdinalIgnoreCase))
+            throw new ShardingRefusedException(ShardingRefusalKind.IdentityMismatch, "open",
+                "the file's table does not have the mapped columns.", ShardSnapshot.IdOf(slot));
     }
 
     private void ThrowIfDisposed()

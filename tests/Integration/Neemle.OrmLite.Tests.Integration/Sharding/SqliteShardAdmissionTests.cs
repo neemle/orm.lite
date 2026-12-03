@@ -114,6 +114,34 @@ public sealed class SqliteShardAdmissionTests
         Assert.Equal(before.Item1, ShardOracle.Hash(h.PathOf(0)));
     }
 
+    [Fact(DisplayName = "a correctly stamped file whose table lost a column is IdentityMismatch before any statement, and nothing is read")]
+    public async Task Drifted_schema_is_refused()
+    {
+        using var h = new ShardHarness();
+        if (!h.Positive) { await h.AssertRefusedAsync(); return; }
+        var id = Guid.NewGuid();
+        await using (var first = await h.InitializedAsync()) await first.InsertAsync(ShardHarness.Order(1, "x", id));
+        using (var raw = new Microsoft.Data.Sqlite.SqliteConnection(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+        {
+            DataSource = h.PathOf(1), Mode = Microsoft.Data.Sqlite.SqliteOpenMode.ReadWrite, Pooling = false,
+        }.ConnectionString))
+        {
+            raw.Open();
+            using var drop = raw.CreateCommand();
+            drop.CommandText = "ALTER TABLE shard_orders DROP COLUMN qty";
+            drop.ExecuteNonQuery();
+        }
+        var before = ShardOracle.Hash(h.PathOf(1));
+
+        await using var table = await h.OpenAsync();
+        var read = await Assert.ThrowsAsync<ShardingRefusedException>(() => table.GetAsync(1, id));
+        var write = await Assert.ThrowsAsync<ShardingRefusedException>(() => table.InsertAsync(ShardHarness.Order(3)));
+
+        Assert.Equal((ShardingRefusalKind.IdentityMismatch, "slot-1"), (read.Kind, read.ShardId));
+        Assert.Equal(ShardingRefusalKind.IdentityMismatch, write.Kind);
+        Assert.Equal(before, ShardOracle.Hash(h.PathOf(1)));
+    }
+
     [Fact(DisplayName = "an unstamped file (an interrupted creation) is never adopted: the ordinary operation and the migration both refuse")]
     public async Task Unstamped_file_is_not_adopted()
     {
