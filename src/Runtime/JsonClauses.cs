@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
+using Neemle.JsonLite;
 using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
@@ -111,6 +112,32 @@ namespace Neemle.OrmLite;
             foreach (var key in clearedKeys)
                 remaining = new JsonRemoveKey(remaining, _state.Bind(key.Name));
             _sets.AddMirrored(target, new JsonConcat(remaining, new Cast(_state.Bind(patch), CastType.Json)));
+        }
+
+        /// <summary>
+        /// One custom field set in one UPDATE: the existing merge of a one-key patch, so the other keys of the stored object
+        /// are untouched and a key committed meanwhile survives. The name travels inside the bound patch, which JsonLite
+        /// writes (and escapes); it is never SQL text. The name is checked by the caller before this is reached.
+        /// </summary>
+        internal void SetCustomField(LambdaExpression bag, string name, JsonLiteValue value)
+        {
+            if (value is null) throw new ArgumentNullException(nameof(value));
+            Merge(bag, Jsonb.FromStorage(JsonLiteValue.Object((name, value)).ToJsonString()));
+        }
+
+        /// <summary>
+        /// One custom field removed in one UPDATE: the stored object (an empty one for a NULL column) without the key,
+        /// the name a bound parameter. This is its own clause because MovedFieldKey takes lowercase names only and a
+        /// custom field name may have upper case; the name is checked against its own grammar before this is reached.
+        /// </summary>
+        internal void RemoveCustomField(LambdaExpression bag, string name)
+        {
+            if (bag is null) throw new ArgumentNullException(nameof(bag));
+            if (name is null) throw new ArgumentNullException(nameof(name));
+            _state.RequireJsonDocument("remove a custom field from a JSON document");
+            var target = MergeTarget(bag);
+            _sets.AddMirrored(
+                target, new JsonRemoveKey(new JsonDocumentOrEmpty(new ColumnRef(target)), _state.Bind(name)));
         }
 
         private static void RequireRemoveThenMergeArguments(

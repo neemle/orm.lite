@@ -678,6 +678,34 @@ namespace Neemle.OrmLite;
             return this;
         }
 
+        /// <summary>
+        /// Sets one custom field of the entity's <see cref="CustomFields"/> column in one UPDATE, leaving every other key of
+        /// the stored object as it is (a key another writer committed meanwhile survives). A null value removes the field.
+        /// The name matches [A-Za-z_][A-Za-z0-9_]{0,62} (ArgumentException otherwise); the value is one of the custom field
+        /// value types (<see cref="CustomFieldException"/> otherwise). Like every update it needs a Where, and it is one key
+        /// per column per statement.
+        /// </summary>
+        [RequiresCapability(Capability.JsonDocument)]
+        public Query<T> SetCustomField<TValue>(Expression<Func<T, CustomFields>> bag, string name, TValue? value)
+        {
+            if (bag is null) throw new ArgumentNullException(nameof(bag));
+            CustomFieldNames.Require(name);
+            var json = CustomFieldValues.Write(name, value);
+            if (json is null) _json.RemoveCustomField(bag, name);
+            else _json.SetCustomField(bag, name, json);
+            return this;
+        }
+
+        /// <summary>Removes one custom field of the entity's <see cref="CustomFields"/> column in one UPDATE; the other keys are untouched.</summary>
+        [RequiresCapability(Capability.JsonDocument)]
+        public Query<T> RemoveCustomField(Expression<Func<T, CustomFields>> bag, string name)
+        {
+            if (bag is null) throw new ArgumentNullException(nameof(bag));
+            CustomFieldNames.Require(name);
+            _json.RemoveCustomField(bag, name);
+            return this;
+        }
+
         public Statement CompileUpdate()
         {
             if (_setClauses.Count == 0)
