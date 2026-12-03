@@ -7,7 +7,7 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
-- Whole-row read of a table named at run time, with no entity class: `OrmContext` and `UnitOfWork` gain `ReadTableAsync(table,
+- Whole-row read of a table named at run time, with no entity class (ORML-291): `OrmContext` and `UnitOfWork` gain `ReadTableAsync(table,
   options)` (a `TableReadResult` of every row) and `StreamTableAsync(table, options)` (a cold `QueryStream<TableRow>`). A row is a
   `TableRow` over a `TableSchema`: the table's columns in the catalogue's order (`TableColumnInfo`: name, native type, nullable,
   `TableValueKind`), each value of the provider's documented CLR type (an exact `decimal`, `Jsonb`, a UTC `DateTime`, `Guid`,
@@ -25,7 +25,7 @@ are listed here. The three packages always carry one version.
   `TableColumnInfo`, `TableValueKind`, `TableRow`, `TableReadError`, `TableReadException`. No new capability; the provider port
   behind it is internal. See [Read a table by name](docs/queries.md#read-a-table-by-name) and [Stream a table by
   name](docs/streaming.md#stream-a-table-by-name).
-- CHECK constraints in migrations: `TableBuilder.Check(name, predicate)` and `ColumnCheck(column, name, predicate)` (extensions in
+- CHECK constraints in migrations (ORML-281): `TableBuilder.Check(name, predicate)` and `ColumnCheck(column, name, predicate)` (extensions in
   `TableConstraints`; the published `Column` and `DecimalColumn` signatures are unchanged) declare a named `CONSTRAINT name CHECK
   (...)` inside `CreateTable`, at the table level and as a clause of an already declared column; `MigrationBuilder.AddCheckConstraint(table,
   name, predicate, ifNotExists = false)` adds one to an existing table (one native statement on PostgreSQL, which validates the
@@ -41,7 +41,7 @@ are listed here. The three packages always carry one version.
   `MigrationScan` know both members. New public node `CheckDef` (a `TableConstraintDef`) and the `ColumnDef.Check` init property;
   `DropCheckConstraint` has no node of its own (it is `DropConstraint` with `OnlyKind = Check`). No new capability. See
   [CHECK constraints](docs/migrations.md#check-constraints).
-- Unique constraints and composite keys in migrations: `TableBuilder.PrimaryKey(params string[] columns)` and
+- Unique constraints and composite keys in migrations (ORML-286): `TableBuilder.PrimaryKey(params string[] columns)` and
   `Unique(string name, params string[] columns)` (extensions in `TableConstraints`, as `ForeignKey` is) declare a table-level
   `PRIMARY KEY` and a named `CONSTRAINT name UNIQUE (...)` inside `CreateTable`, columns in call order; and
   `MigrationBuilder.AddUniqueConstraint(table, name, columns, ifNotExists = false)` (a column-list member and a single-column
@@ -381,11 +381,14 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
-- `INodeVisitor` gains `Visit(CheckDef)` (a source break for a type that implements the interface directly, as for the earlier DDL
-  nodes); `ColumnDef` gains the `Check` init property, which both serializers write after the column's other clauses, and a column
+- `INodeVisitor` gains seven members: `Visit(CheckDef)` (ORML-281), `Visit(UniqueDef)` and `Visit(AddConstraint)` (ORML-286),
+  `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284), `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285). This is a
+  source and binary break for a type that implements the interface directly, which adds the seven members; `StandardSerializer`
+  writes them, and `Visit(NewUuid)` throws `NotSupportedException` unless a provider overrides it, so a serializer built on
+  `StandardSerializer` needs nothing.
+- `ColumnDef` gains the `Check` init property, which both serializers write after the column's other clauses, and a column
   that carries one is never added with the native `ADD COLUMN` on SQLite (it goes through the rebuild); `DdlKw` gains `Check` (ORML-281).
-- `INodeVisitor` gains `Visit(UniqueDef)` and `Visit(AddConstraint)` (a source break for a type that implements the interface
-  directly, as for the earlier DDL nodes). Two constraints of one `CreateTable` that carry the same name are now refused by
+- Two constraints of one `CreateTable` that carry the same name are now refused by
   name, compared without regard to ASCII case, on the builder and for a hand-built `CreateTable` too (SQLite used to accept the
   same name twice without a word). Two columns declared `primaryKey: true` in one `CreateTable` are refused by name when
   `MigrationBuilder.CreateTable` returns; the database refused them when the migration ran before (ORML-286).
@@ -421,14 +424,10 @@ are listed here. The three packages always carry one version.
   (ORML-277); only PostgreSQL reports them.
 - A SQLite drop by a name that two constraints carry is refused by name, and a plain `AddForeignKey` over a name an inline
   `CONSTRAINT <name>` clause carries is refused as a duplicate (ORML-277).
-- `INodeVisitor` gains `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284): a type that implements the interface
-  directly adds the two members (`StandardSerializer` writes them, and a provider inherits the standard text). A call
-  `DeleteData("t", null)` with a bare `null` literal used to throw `ArgumentException` at run time (no values) and is now a
-  compile-time ambiguity between the column overload and the new `ColumnPredicate` overload; every typed call binds as before.
-- `INodeVisitor` gains `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285): a type that implements the interface directly adds the
-  two members (`StandardSerializer` writes `InsertSelect`, and `Visit(NewUuid)` throws `NotSupportedException` unless a provider
-  overrides it, so a serializer built on it needs nothing). `Capability` gains `GeneratedUuid` as its last member and both capability
-  manifests state it.
+- A call `DeleteData("t", null)` with a bare `null` literal used to throw `ArgumentException` at run time (no values) and is now a
+  compile-time ambiguity between the column overload and the new `ColumnPredicate` overload; every typed call binds as before
+  (ORML-284).
+- `Capability` gains `GeneratedUuid` as its last member and both capability manifests state it (ORML-285).
 - `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277): a type that implements the interface directly adds the method;
   `StandardSerializer` writes it, and a visitor that derives from it needs nothing.
 - A partial index's filter is held to the provider's identifier limit (ORML-280): a column that the filter of a `CreateIndex`
