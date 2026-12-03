@@ -112,6 +112,8 @@ no priority, and serves callers in the order they arrived; the only way out of i
 (`OperationCanceledException`). A caller that finds the pool full waits, with no connection held, and goes on when an
 earlier lease ends.
 
+[Demo chapter 17u](../demo/AdmissionQueueDemo.cs) shows the admission queue on SQLite and PostgreSQL.
+
 Two settings give a limit per lane, the number of connections of that lane's pool the library holds at once:
 
 ```json
