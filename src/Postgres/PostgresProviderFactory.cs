@@ -33,6 +33,25 @@ public sealed class PostgresProviderFactory : IProviderFactory
         return NpgsqlDataSource.Create(builder.ConnectionString);
     }
 
+    // The pool of the data source is the Npgsql pool of its connection string: with the pool on, the library holds at most
+    // as many connections as its Maximum Pool Size (the driver's own default, 100, when the string names none), so the
+    // driver's wait-then-fail at a full pool never happens for this source; with Pooling=false there is no pool to protect
+    // and no default limit. A function of the source's connection string alone, and never a failure: a string that cannot
+    // be read gives no limit.
+    public int? DefaultMaxActive(DbDataSource source)
+    {
+        try
+        {
+            var builder = new NpgsqlConnectionStringBuilder(source.ConnectionString);
+            return builder.Pooling && builder.MaxPoolSize >= 1 ? builder.MaxPoolSize : null;
+        }
+        catch (Exception unreadable) when (unreadable is ArgumentException or FormatException or NotSupportedException
+            or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     public async Task InitializeAsync(OrmLiteOptions options, DbDataSource source, CancellationToken ct)
     {
         await using var connection = await source.OpenConnectionAsync(ct);

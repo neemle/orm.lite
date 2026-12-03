@@ -40,7 +40,7 @@ internal sealed class ReplaceDatabase : IAsyncDisposable, IOrmDiagnosticsSink
         options.Diagnostics.StatementLevel = OrmLogLevel.Debug;
         options.Diagnostics.TransactionLevel = OrmLogLevel.Debug;
         _options = options;
-        Context = await OrmLite.OpenAsync(options);
+        Context = await LegacyAdmission.OpenAsync(options);
         var schema = OrmSchema.Of("orep113", ReplaceModel.Parent, ReplaceModel.Child, ReplaceModel.Pin,
             ReplaceModel.Soft, ReplaceModel.Strict);
         var nodes = schema.Baseline().Concat(schema.Indexes()).ToList();

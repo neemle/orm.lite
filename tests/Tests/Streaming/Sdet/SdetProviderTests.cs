@@ -17,7 +17,7 @@ public abstract class SdetProviderTests<TFixture>(TFixture fixture) : IClassFixt
         var options = fixture.NewOptions();
         options.Diagnostics.Sink = sink;
         options.Diagnostics.StatementLevel = OrmLogLevel.Information;
-        await using var context = await OrmLite.OpenAsync(options);
+        await using var context = await LegacyAdmission.OpenAsync(options);
         var maps = 0;
         var primary = new IOException("private-consumer-password");
         var q = new Query<BehaveNote>(context, r => ++maps == 2 ? throw primary : BehaveNote.Map(r))

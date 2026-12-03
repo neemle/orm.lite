@@ -18,7 +18,7 @@ internal sealed class GraphDatabase : IAsyncDisposable, IOrmDiagnosticsSink
         var options = new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(result._directory, "graph.db") };
         options.Diagnostics.Sink = result;
         options.Diagnostics.StatementLevel = OrmLogLevel.Debug;
-        result.Context = await OrmLite.OpenAsync(options);
+        result.Context = await LegacyAdmission.OpenAsync(options);
         await using var connection = await result.Context.DataSource.OpenConnectionAsync();
         await using var command = connection.CreateCommand();
         command.CommandText = GraphDomain.Schema;

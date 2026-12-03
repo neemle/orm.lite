@@ -20,7 +20,7 @@ internal sealed class OrphanReadDatabase : IAsyncDisposable, IOrmDiagnosticsSink
             ConnectionString = "Data Source=" + Path.Combine(result._directory, "read.db") };
         options.Diagnostics.Sink = result;
         options.Diagnostics.StatementLevel = OrmLogLevel.Debug;
-        result.Context = await OrmLite.OpenAsync(options);
+        result.Context = await LegacyAdmission.OpenAsync(options);
         await using var connection = await result.Context.DataSource.OpenConnectionAsync();
         await using var command = connection.CreateCommand();
         command.CommandText = "CREATE TABLE u1_rows(id TEXT PRIMARY KEY,parent_id TEXT,name TEXT NOT NULL);"

@@ -31,6 +31,54 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
     // connection opens.
     internal bool ReadsOnly { get; init; }
 
+    // How OrmLite.OpenAsync limits each lane (the admission queue in front of its pool); null for a data source built by
+    // hand, which limits nothing.
+    internal AdmissionPlan? AdmissionPlan { get; init; }
+
+    private readonly LaneAdmission _requestAdmission = new();
+    private readonly LaneAdmission _backgroundAdmission = new();
+
+    // The queue in front of the lane's pool, resolved once per lane and kept (never per lease). The Ops lane is never
+    // admitted.
+    private Admission? AdmissionOf(DbLaneKind lane) => lane switch
+    {
+        DbLaneKind.Request => _requestAdmission.Get(this, lane),
+        DbLaneKind.Background => _backgroundAdmission.Get(this, lane),
+        _ => null,
+    };
+
+    // (1) a limit the operator set for the lane: a queue of its own for that lane of this data source, replacing the
+    // default for that lane only; (2) otherwise no default means no queue; (3) a default that is one limit for the whole
+    // database: the database's queue, on the gate; (4) otherwise the queue of the lane's pool, on the gate, one per source
+    // instance (lanes and contexts handed the same source share it).
+    private Admission? Resolve(DbLaneKind lane)
+    {
+        if (AdmissionPlan is not { } plan) return null;
+        if (plan.Explicit(lane) is { } explicitLimit) return new Admission(explicitLimit);
+        if (plan.Default(lane) is not { } limit) return null;
+        return plan.PerDatabase ? Gate.SharedAdmission(limit) : Gate.AdmissionOf(LaneSource(lane), limit);
+    }
+
+    private sealed class LaneAdmission
+    {
+        private volatile bool _resolved;
+        private Admission? _admission;
+
+        internal Admission? Get(GatedDataSource owner, DbLaneKind lane)
+        {
+            if (_resolved) return _admission;
+            lock (this)
+            {
+                if (!_resolved)
+                {
+                    _admission = owner.Resolve(lane);
+                    _resolved = true;
+                }
+            }
+            return _admission;
+        }
+    }
+
     // The data source of the exclusive scope's own connection, when the provider's factory supplied one (a PostgreSQL
     // session whose end is the scope's end); null means the scope uses the Ops lane. Validated like a lane.
     private readonly DbDataSource? _exclusive;
@@ -83,7 +131,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
     // ticket and its state handler, for its reader (the driver refuses the re-open, and the original reader must stay
     // counted until it closes). The exclusive scope's own connection does not enter the gate (it is the one that
     // raises it).
-    private async ValueTask OpenLeasedAsync(DbConnection inner, bool entersGate, CancellationToken ct)
+    private async ValueTask OpenLeasedAsync(DbConnection inner, bool entersGate, DbLaneKind lane, CancellationToken ct)
     {
         if (s_leases.TryGetValue(inner, out var prior) && inner.State == ConnectionState.Closed)
         {
@@ -92,9 +140,17 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
             prior.ReleaseTicket();
         }
 
-        var ticket = entersGate ? await Gate.EnterAsync(ct) : null;
+        var gate = entersGate ? Gate : null;
+        var ticket = gate is null ? null : await gate.EnterAsync(ct);
         try
         {
+            // The queue in front of the pool comes after the gate and before the open, and its slot rides the ticket,
+            // so every path that frees the ticket returns the slot. A caller that cancels while it waits falls into the
+            // catch below and gives its ticket back. A flow that holds the database's writer gate (an active writer
+            // pass) is not queued: another flow may hold the only slot while it waits for that very gate, and the two
+            // would wait for each other. It counts as active, so nobody else is admitted past the limit meanwhile.
+            if (ticket is not null && AdmissionOf(lane) is { } admission)
+                ticket.Attach(await admission.EnterAsync(WriterPass.Holds(gate!), ct));
             await inner.OpenAsync(ct);
             var lease = new Lease(DbLane.CurrentScope, _diagnostics, this, ticket);
             lease.Acquire();
@@ -108,9 +164,10 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
         }
     }
 
-    private async ValueTask<DbConnection> LeaseAsync(DbConnection inner, bool entersGate, CancellationToken ct)
+    private async ValueTask<DbConnection> LeaseAsync(DbConnection inner, bool entersGate, DbLaneKind lane,
+        CancellationToken ct)
     {
-        await OpenLeasedAsync(inner, entersGate, ct);
+        await OpenLeasedAsync(inner, entersGate, lane, ct);
         try
         {
             await (DbActor.Current is { } actor
@@ -127,8 +184,11 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
         return inner;
     }
 
-    protected override ValueTask<DbConnection> OpenDbConnectionAsync(CancellationToken cancellationToken = default) =>
-        OpenLeasedConnectionAsync(true, LaneSource(DbLane.Current), cancellationToken);
+    protected override ValueTask<DbConnection> OpenDbConnectionAsync(CancellationToken cancellationToken = default)
+    {
+        var lane = DbLane.Current;
+        return OpenLeasedConnectionAsync(true, lane, LaneSource(lane), cancellationToken);
+    }
 
     // The exclusive scope's own connection: a lease like any other (so its commands are diagnosed), opened without
     // entering the gate that its owner is about to raise, from the exclusive data source when there is one (closing it
@@ -140,17 +200,17 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
     {
         DbConnection connection;
         using (new TransactionScope(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled))
-            connection = await OpenLeasedConnectionAsync(false, _exclusive ?? LaneSource(DbLane.Current), ct);
+            connection = await OpenLeasedConnectionAsync(false, DbLane.Current, _exclusive ?? LaneSource(DbLane.Current), ct);
         return connection;
     }
 
     private async ValueTask<DbConnection> OpenLeasedConnectionAsync(
-        bool entersGate, DbDataSource source, CancellationToken ct)
+        bool entersGate, DbLaneKind lane, DbDataSource source, CancellationToken ct)
     {
         var connection = source.CreateConnection();
         try
         {
-            return await LeaseAsync(connection, entersGate, ct);
+            return await LeaseAsync(connection, entersGate, lane, ct);
         }
         catch
         {
@@ -161,10 +221,11 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
 
     internal async Task<DbConnection> OpenMetadataConnectionAsync(CancellationToken ct)
     {
-        var connection = LaneSource(DbLane.Current).CreateConnection();
+        var lane = DbLane.Current;
+        var connection = LaneSource(lane).CreateConnection();
         try
         {
-            await OpenLeasedAsync(connection, true, ct);
+            await OpenLeasedAsync(connection, true, lane, ct);
             return connection;
         }
         catch (Exception primary)
@@ -180,8 +241,9 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
 
     internal async ValueTask<DbConnection> OpenStreamConnectionAsync(CancellationToken ct)
     {
-        var connection = LaneSource(DbLane.Current).CreateConnection();
-        try { return await StreamLeaseAsync(connection, ct); }
+        var lane = DbLane.Current;
+        var connection = LaneSource(lane).CreateConnection();
+        try { return await StreamLeaseAsync(connection, lane, ct); }
         catch (Exception primary)
         {
             var cleanup = new StreamCleanup();
@@ -192,13 +254,16 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
         }
     }
 
-    internal ValueTask<DbConnection> OpenGraphSaveConnectionAsync(CancellationToken ct) =>
-        GraphSaveOpen.LeaseAsync(LaneSource(DbLane.Current).CreateConnection(),
-            connection => StreamLeaseAsync(connection, ct));
-
-    private async ValueTask<DbConnection> StreamLeaseAsync(DbConnection inner, CancellationToken ct)
+    internal ValueTask<DbConnection> OpenGraphSaveConnectionAsync(CancellationToken ct)
     {
-        await OpenLeasedAsync(inner, true, ct);
+        var lane = DbLane.Current;
+        return GraphSaveOpen.LeaseAsync(LaneSource(lane).CreateConnection(),
+            connection => StreamLeaseAsync(connection, lane, ct));
+    }
+
+    private async ValueTask<DbConnection> StreamLeaseAsync(DbConnection inner, DbLaneKind lane, CancellationToken ct)
+    {
+        await OpenLeasedAsync(inner, true, lane, ct);
         try
         {
             await (DbActor.Current is { } actor
@@ -214,8 +279,13 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
         return inner;
     }
 
-    protected override DbCommand CreateDbCommand(string? commandText = null) =>
-        new GatedCommand(this, LaneSource(DbLane.Current).CreateConnection(), commandText);
+    // The lane is read here, where the connection's source is picked, and travels with the command: the lease is admitted
+    // on the pool the connection came from, whatever lane scope the command is executed under.
+    protected override DbCommand CreateDbCommand(string? commandText = null)
+    {
+        var lane = DbLane.Current;
+        return new GatedCommand(this, lane, LaneSource(lane).CreateConnection(), commandText);
+    }
 
     protected override DbConnection CreateDbConnection() =>
         throw Refused("CreateConnection", "OpenConnectionAsync");
@@ -292,12 +362,14 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
         internal ISqlProvider? Classifier { get; set; }
 
         private readonly GatedDataSource _gate;
+        private readonly DbLaneKind _lane;
         private readonly DbConnection _connection;
         private readonly DbCommand _inner;
 
-        public GatedCommand(GatedDataSource gate, DbConnection connection, string? commandText)
+        public GatedCommand(GatedDataSource gate, DbLaneKind lane, DbConnection connection, string? commandText)
         {
             _gate = gate;
+            _lane = lane;
             _connection = connection;
             try
             {
@@ -379,7 +451,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
 
         public override async Task<int> ExecuteNonQueryAsync(CancellationToken cancellationToken)
         {
-            await _gate.LeaseAsync(_connection, true, cancellationToken);
+            await _gate.LeaseAsync(_connection, true, _lane, cancellationToken);
             try
             {
                 return await Bound().RunNonQueryAsync(Kind, cancellationToken);
@@ -392,7 +464,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
 
         public override async Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken)
         {
-            await _gate.LeaseAsync(_connection, true, cancellationToken);
+            await _gate.LeaseAsync(_connection, true, _lane, cancellationToken);
             try
             {
                 return await Bound().RunScalarAsync(Kind, cancellationToken);
@@ -406,7 +478,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
         protected override async Task<DbDataReader> ExecuteDbDataReaderAsync(
             CommandBehavior behavior, CancellationToken cancellationToken)
         {
-            await _gate.LeaseAsync(_connection, true, cancellationToken);
+            await _gate.LeaseAsync(_connection, true, _lane, cancellationToken);
             try
             {
                 return await Bound().RunReaderAsync(Kind, cancellationToken, behavior | CommandBehavior.CloseConnection);

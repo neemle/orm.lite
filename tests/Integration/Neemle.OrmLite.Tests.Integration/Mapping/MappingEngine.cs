@@ -34,7 +34,7 @@ internal sealed class MappingEngine : IAsyncDisposable
     {
         SqliteProviderFactory.Register();
         var folder = Directory.CreateTempSubdirectory("ormlite-m2-").FullName;
-        var db = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(folder, "m2.db") });
+        var db = await IntegrationAdmission.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(folder, "m2.db") });
         return new MappingEngine(db, () =>
         {
             SqliteConnection.ClearAllPools();
@@ -52,7 +52,7 @@ internal sealed class MappingEngine : IAsyncDisposable
         var name = "ormlite_m2_" + Guid.NewGuid().ToString("N");
         await using (var admin = NpgsqlDataSource.Create(server))
             await admin.CreateCommand("CREATE DATABASE \"" + name + "\"").ExecuteNonQueryAsync();
-        var db = await OrmLite.OpenAsync(new OrmLiteOptions
+        var db = await IntegrationAdmission.OpenAsync(new OrmLiteOptions
         {
             Provider = "postgres",
             ConnectionString = new NpgsqlConnectionStringBuilder(server) { Database = name }.ConnectionString,

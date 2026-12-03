@@ -28,6 +28,23 @@ public interface IProviderFactory
     /// returns one. The default is null: the scope then uses the Ops lane's data source.
     /// </summary>
     DbDataSource? CreateExclusiveDataSource(OrmLiteOptions options) => null;
+
+    /// <summary>
+    /// How many connections of <paramref name="source"/>'s pool the library may hold at once before the next caller waits
+    /// in the admission queue, when <c>OrmLite:Admission</c> sets no limit for the lane the source serves; null means no
+    /// limit (the default, for a provider whose pool the library does not know). It is read once per lane when the
+    /// context opens, and it MUST be a pure function of the source (the same source always gives the same answer, no
+    /// state and no I/O): a pool is shared by every context handed the same source, and the first limit given for it is
+    /// the one kept. A value below 1 is refused when the context opens.
+    /// </summary>
+    int? DefaultMaxActive(DbDataSource source) => null;
+
+    /// <summary>
+    /// Whether the limit of <see cref="DefaultMaxActive"/> is one for the whole database (a file that every lane and
+    /// every context of this process shares, such as a SQLite file) rather than one per data source (a server's pool).
+    /// The default is false.
+    /// </summary>
+    bool AdmissionPerDatabase => false;
 }
 
 public static class ProviderRegistry

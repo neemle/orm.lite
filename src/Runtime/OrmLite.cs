@@ -10,6 +10,7 @@ public static class OrmLite
         if (!string.IsNullOrWhiteSpace(options.ReplicaConnectionString) && options.ReplicaDataSource is not null)
             throw new InvalidOperationException(
                 "set OrmLite:ReplicaConnectionString or OrmLiteOptions.ReplicaDataSource, not both.");
+        options.Admission.Validate();
         var provider = factory.CreateProvider(options);
         var diagnostics = OrmDiagnostics.Create(provider, options.Diagnostics);
         var created = new List<DbDataSource>();
@@ -23,8 +24,23 @@ public static class OrmLite
             var replica = factory.CreateReplicaDataSource(options);
             if (replica is not null && !ReferenceEquals(replica, options.ReplicaDataSource)) created.Add(replica);
             await factory.InitializeAsync(options, background, ct);
-            var gated = new GatedDataSource(provider, request, background, ops, diagnostics) { ExclusiveSource = exclusive };
-            var reads = replica is null ? null : new GatedDataSource(provider, replica, replica, replica, diagnostics) { ReadsOnly = true };
+            var gated = new GatedDataSource(provider, request, background, ops, diagnostics)
+            {
+                ExclusiveSource = exclusive,
+                AdmissionPlan = new AdmissionPlan(options.Admission.Request.MaxActive,
+                    options.Admission.Background.MaxActive, DefaultLimit(factory, request),
+                    DefaultLimit(factory, background), factory.AdmissionPerDatabase),
+            };
+            // The replica's three lanes are one pool, so one limit: the pool's own default, never the lane settings of the
+            // primary.
+            var reads = replica is null
+                ? null
+                : new GatedDataSource(provider, replica, replica, replica, diagnostics)
+                {
+                    ReadsOnly = true,
+                    AdmissionPlan = new AdmissionPlan(null, null, DefaultLimit(factory, replica),
+                        DefaultLimit(factory, replica), factory.AdmissionPerDatabase),
+                };
             return new OrmContext(gated, provider, created.Cast<IAsyncDisposable>().ToList(), reads);
         }
         catch
@@ -32,6 +48,16 @@ public static class OrmLite
             foreach (var source in created) await source.DisposeAsync();
             throw;
         }
+    }
+
+    // The provider's default limit for a pool, asked once per lane; a limit below 1 would stop every caller for good.
+    private static int? DefaultLimit(IProviderFactory factory, DbDataSource source)
+    {
+        var limit = factory.DefaultMaxActive(source);
+        if (limit is < 1)
+            throw new InvalidOperationException(
+                $"provider '{factory.Id}' states a default admission limit of {limit}; return null for no limit or at least 1.");
+        return limit;
     }
 
     private static DbDataSource Lane(IProviderFactory factory, OrmLiteOptions options, DbLaneKind lane, List<DbDataSource> created)

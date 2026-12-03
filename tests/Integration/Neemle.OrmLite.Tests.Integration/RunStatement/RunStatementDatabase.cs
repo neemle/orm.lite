@@ -96,7 +96,7 @@ internal sealed class RunDatabase : IAsyncDisposable
             var raw = "Data Source=" + path + ";Pooling=False";
             var options = new OrmLiteOptions { Provider = "sqlite", Path = path };
             Observe(options, sink, configure);
-            var db = await OrmLite.OpenAsync(options);
+            var db = await IntegrationAdmission.OpenAsync(options);
             await using (var connection = new SqliteConnection(raw))
             {
                 await connection.OpenAsync();
@@ -115,7 +115,7 @@ internal sealed class RunDatabase : IAsyncDisposable
         }
         var pg = new OrmLiteOptions { Provider = "postgres", ConnectionString = database, ReplicaConnectionString = replicaDatabase, Pooling = false };
         Observe(pg, sink, configure);
-        return new RunDatabase(engine, await OrmLite.OpenAsync(pg), sink, database, null, server, replicaDatabase);
+        return new RunDatabase(engine, await IntegrationAdmission.OpenAsync(pg), sink, database, null, server, replicaDatabase);
     }
 
     private static void Observe(OrmLiteOptions options, RunSink sink, Action<OrmLiteOptions>? configure)

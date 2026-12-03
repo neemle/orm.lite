@@ -137,8 +137,13 @@ public sealed partial class OrmLiteOptions
                     Diagnostics.Apply(name[DiagnosticsPrefix.Length..], value, source);
                     break;
                 }
+                if (name.StartsWith(OrmLiteAdmissionOptions.Prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    Admission.Apply(name[OrmLiteAdmissionOptions.Prefix.Length..], value, source);
+                    break;
+                }
                 throw new ArgumentException(
-                    $"'{source}' is not an Orm.Lite setting; the settings are {string.Join(", ", KnownSettings)}, and {DiagnosticsPrefix}{{{string.Join(", ", OrmLiteDiagnosticsOptions.SettingNames)}}}.");
+                    $"'{source}' is not an Orm.Lite setting; the settings are {string.Join(", ", KnownSettings)}, {DiagnosticsPrefix}{{{string.Join(", ", OrmLiteDiagnosticsOptions.SettingNames)}}}, and {OrmLiteAdmissionOptions.Prefix}{{{string.Join(", ", OrmLiteAdmissionOptions.SettingNames)}}}.");
         }
     }
 
@@ -161,6 +166,7 @@ public sealed partial class OrmLiteOptions
         BusyTimeoutSeconds = other.BusyTimeoutSeconds ?? BusyTimeoutSeconds;
         ReplicaConnectionString = other.ReplicaConnectionString ?? ReplicaConnectionString;
         Diagnostics.Overlay(other.Diagnostics);
+        Admission.Overlay(other.Admission);
     }
 
     internal static int Integer(string value, string source) =>

@@ -22,6 +22,8 @@ internal sealed class ExclusiveDatabase : IAsyncDisposable
     private string _connectionString = "";
     private string _file = "";
 
+    private bool _defaultAdmission;
+
     private ExclusiveDatabase(string provider) => Provider = provider;
 
     internal string Provider { get; }
@@ -32,11 +34,14 @@ internal sealed class ExclusiveDatabase : IAsyncDisposable
 
     internal string ConnectionString => _connectionString;
 
-    internal static async Task<ExclusiveDatabase> OpenAsync(string provider, Action<OrmLiteOptions>? configure = null)
+    // defaultAdmission keeps the provider's own admission default (the Admission tests); every other test opens with the
+    // larger SQLite limit of IntegrationAdmission.
+    internal static async Task<ExclusiveDatabase> OpenAsync(string provider, Action<OrmLiteOptions>? configure = null,
+        bool defaultAdmission = false)
     {
         Skip.If(provider == "postgres" && Environment.GetEnvironmentVariable(Variable) is null,
             "set " + Variable + " to a PostgreSQL server connection string to run the PostgreSQL exclusive tests");
-        var db = new ExclusiveDatabase(provider);
+        var db = new ExclusiveDatabase(provider) { _defaultAdmission = defaultAdmission };
         Directory.CreateDirectory(db._directory);
         SqliteProviderFactory.Register();
         PostgresProviderFactory.Register();
@@ -61,7 +66,7 @@ internal sealed class ExclusiveDatabase : IAsyncDisposable
             ? new OrmLiteOptions { Provider = Provider, Pooling = false, Path = _file }
             : new OrmLiteOptions { Provider = Provider, Pooling = false, ConnectionString = _connectionString };
         configure?.Invoke(options);
-        return OrmLite.OpenAsync(options);
+        return _defaultAdmission ? OrmLite.OpenAsync(options) : IntegrationAdmission.OpenAsync(options);
     }
 
     // A second context composed over the same file or database.
