@@ -214,17 +214,8 @@ internal static class SqliteJsonFunctions
         };
     }
 
-    private static object? NumberOf(string text)
-    {
-        try
-        {
-            return SqliteJsonInput.Numeric(text);
-        }
-        catch (Exception fault) when (fault is FormatException or OverflowException)
-        {
-            return null;
-        }
-    }
+    // A stored number is already in the canonical form SqliteJsonModel.Parse accepts, so it reads as a number and never raises.
+    private static object? NumberOf(string text) => SqliteJsonInput.Numeric(text);
 
     private static readonly string[] InstantFormats =
         [SqliteJsonDataLiterals.InstantWhole, SqliteJsonDataLiterals.InstantFraction];
