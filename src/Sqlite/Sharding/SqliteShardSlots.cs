@@ -32,7 +32,7 @@ internal sealed class SqliteShardSlots : IShardSlots
     {
         var file = _admission.Files[slot];
         _admission.Acquire(file);
-        var unit = await UnitOfWork.BeginAsync(_contexts[slot], ct);
+        var unit = await BeginUnitAsync(slot, ct);
         try
         {
             var rows = await unit.RowsAsync(SqliteShardStamp.Read(), SqliteShardStamp.Map, ct);
@@ -48,6 +48,18 @@ internal sealed class SqliteShardSlots : IShardSlots
         {
             await unit.DisposeAsync();
             throw;
+        }
+    }
+
+    private async Task<UnitOfWork> BeginUnitAsync(int slot, CancellationToken ct)
+    {
+        try
+        {
+            return await UnitOfWork.BeginAsync(_contexts[slot], ct);
+        }
+        catch (SqliteException failure) when (SqliteWriterGate.IsGateWait(failure))
+        {
+            throw GateWait(slot);
         }
     }
 
@@ -80,7 +92,14 @@ internal sealed class SqliteShardSlots : IShardSlots
         _admission.Adopt(file);
         await using var source = Source(file.Path, SqliteOpenMode.ReadWrite);
         await SqliteProviderFactory.Instance.InitializeAsync(new OrmLiteOptions(), source, ct);
-        await MigrationRunner.ApplyAsync(source, _provider, SqliteShardStamp.Create(_snapshot, slot), ct);
+        try
+        {
+            await MigrationRunner.ApplyAsync(source, _provider, SqliteShardStamp.Create(_snapshot, slot), ct);
+        }
+        catch (SqliteException failure) when (SqliteWriterGate.IsGateWait(failure))
+        {
+            throw GateWait(slot);
+        }
     }
 
     public async Task MigrateAsync(int slot, IReadOnlyList<MigrationContribution> plan, CancellationToken ct)
@@ -89,8 +108,22 @@ internal sealed class SqliteShardSlots : IShardSlots
         {
         }
         await using var source = Source(_admission.Files[slot].Path, SqliteOpenMode.ReadWrite);
-        await MigrationRunner.RunAsync(source, _provider, plan, ct);
+        try
+        {
+            // One version per call: the runner orders what it is given by version name, and the plan's own order is
+            // the one it promised.
+            foreach (var contribution in plan) await MigrationRunner.RunAsync(source, _provider, [contribution], ct);
+        }
+        catch (SqliteException failure) when (SqliteWriterGate.IsGateWait(failure))
+        {
+            throw GateWait(slot);
+        }
     }
+
+    // A wait on the file's writer gate that ran out: the gate's own message names the file's path, so it is replaced by
+    // a refusal that names the slot only.
+    private static ShardingRefusedException GateWait(int slot) =>
+        new(ShardingRefusalKind.UnavailableShard, "open", SqliteShardReasons.GateWait, ShardSnapshot.IdOf(slot));
 
     public async ValueTask DisposeAsync()
     {

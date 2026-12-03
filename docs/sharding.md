@@ -123,7 +123,14 @@ a table name and versioned contributions, each of which may only create the decl
 index on it (`binding.Baseline("v1")` is the `CREATE TABLE` of the descriptor; `.Then("v2", nodes)` adds a version). The
 generated registry is never read, so another table of the same assembly cannot ride along, and a drop, a rename, a
 foreign key, an opaque SQL text or an operation on another table is refused (`InvalidMigrationPlan`) before any file is
-opened.
+opened. The plan must also be the plan of the table the binding maps, and a `CREATE TABLE` of that table must declare the
+routing column not null and the primary key (`InvalidMigrationPlan` otherwise, before any file is opened).
+
+Versions are applied in the order they are written: `.Then(...)` adds a version that is applied after the ones already in
+the plan, whatever the version names sort like (a plan written `v1`, `v2`, `v10` applies `v10` last). This is the one
+difference from the library's ordinary migration runner, which orders by version name; the sharded run hands the runner
+one version at a time. A file's history is checked by membership: it must be exactly the first versions of the plan as
+written, so files that hold `v1` and `v2` accept the same plan extended with `v10`.
 
 1. The plan is validated; then every EXISTING file is read-only checked: it must carry this set's stamp for this slot,
    routing version and slot count, and its migration history must be empty or exactly the first versions of the plan. A
@@ -161,9 +168,9 @@ The message never carries a path, a directory, a key, a parameter, a connection 
 | `UnsupportedProfile` | the host or the directory's filesystem is outside the admitted profile |
 | `UnsafeLocation` | a path outside the directory, a link, a hard-link alias, a sidecar of another slot or without its file, a non-plain file |
 | `IdentityMismatch` | a file replaced since it was admitted, or stamped for another set, slot, routing version or slot count, or unstamped |
-| `UnavailableShard` | the slot's file does not exist: an ordinary operation never creates it |
+| `UnavailableShard` | the slot's file does not exist (an ordinary operation never creates it), or the file's writer gate was not free within the busy timeout |
 | `InvalidKey` | an empty `Guid`, or a row whose values disagree with its two key reads |
-| `InvalidMigrationPlan` | a plan outside the declared table or with an operation that is not a create or additive change |
+| `InvalidMigrationPlan` | a plan for another table than the bound one, without a `CREATE TABLE` that declares the routing column not null and the primary key, or with an operation that is not a create or additive change |
 | `Disposed` | a call after `DisposeAsync` |
 
 A key cannot be missing or null (it is a `long`); an out-of-domain key does not exist for a 64-bit key, and every `long` has
@@ -177,8 +184,18 @@ cancellation token is passed to the gate, the open and the command, and the clea
 failure is the exception you see, unchanged. A release that fails after the commit is a `ShardCleanupException` whose
 `Committed` is true; a release that fails after a failed call is named in the failure's `Data["orm.shard.cleanup"]`. A lock
 wait on another process inside `BEGIN IMMEDIATE` is bounded by the driver busy timeout (30 s), not by the cancellation
-token. A call that cannot reach exactly its file refuses instead of reading or writing another. The sharded table never takes a connection or transaction from you and never commits or disposes
+token. A wait on the file's single-writer gate that runs out is `UnavailableShard` naming `slot-N` only; the gate's own
+message names the database path and is not passed on. A call that cannot reach exactly its file refuses instead of reading
+or writing another. The sharded table never takes a connection or transaction from you and never commits or disposes
 anything that is yours.
+
+## Known limits
+
+- The directory check of a file runs when an operation acquires the slot; the read-only inspection and the creation during
+  `MigrateAsync` rely on the host not changing the directory while the table is open (host custody of the directory).
+- If the process cannot read `/proc/self/mountinfo` because of a permission error, the failure is that raw
+  `UnauthorizedAccessException`, not a typed `UnsupportedProfile`.
+- A layout directory of `/` is not refused: the slot files would live in the filesystem root. Give a dedicated directory.
 
 ## PostgreSQL
 

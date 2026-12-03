@@ -3,7 +3,8 @@ using Neemle.OrmLite.Nodes;
 namespace Neemle.OrmLite;
 
 /// <summary>Checks a <see cref="ShardMigrationPlan"/> before any file is opened: versions are named and distinct, and
-/// every operation of every version creates or additively changes the one declared table.</summary>
+/// every operation of every version creates or additively changes the one declared table. The versions keep the order
+/// they were written in; that order is the order they are applied.</summary>
 internal static class ShardMigrationPlans
 {
     internal static IReadOnlyList<MigrationContribution> Validated(ShardMigrationPlan plan, ISqlProvider provider)
@@ -18,7 +19,7 @@ internal static class ShardMigrationPlans
                 throw Refused("a version is empty or named twice.");
             CheckOperations(plan.Table, contribution, provider);
         }
-        return plan.Contributions.OrderBy(c => c.Version, StringComparer.Ordinal).ToList();
+        return plan.Contributions.ToList();
     }
 
     private static void CheckOperations(string table, MigrationContribution contribution, ISqlProvider provider)

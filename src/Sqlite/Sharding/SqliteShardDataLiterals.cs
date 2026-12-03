@@ -4,6 +4,9 @@ namespace Neemle.OrmLite.Sqlite;
 /// parameter or a native error.</summary>
 internal static class SqliteShardReasons
 {
+    internal const string GateWait =
+        "the file's writer gate was not free within the busy timeout.";
+
     internal const string DirectoryReplaced =
         "the approved directory was replaced.";
 

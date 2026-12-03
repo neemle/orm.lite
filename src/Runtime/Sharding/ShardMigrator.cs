@@ -66,14 +66,14 @@ internal static class ShardMigrator
         }
     }
 
-    // A file may hold nothing, or exactly the first versions of the plan: a prefix this run can continue. A version the
-    // plan does not name, or one that skips an earlier version, is a file that was changed by something else.
-    private static void RequireKnownPrefix(ShardSlotState state, List<string> ordered, int slot)
+    // A file may hold nothing, or exactly the first versions of the plan as written: a prefix this run can continue
+    // (the history is a set, so the comparison is by membership, not by name order). A version the plan does not
+    // name, or one that skips an earlier version, is a file that was changed by something else.
+    private static void RequireKnownPrefix(ShardSlotState state, List<string> written, int slot)
     {
-        var known = ordered.OrderBy(v => v, StringComparer.Ordinal).ToList();
-        var applied = state.AppliedVersions.OrderBy(v => v, StringComparer.Ordinal).ToList();
-        if (applied.Count <= known.Count && applied.SequenceEqual(known.Take(applied.Count),
-            StringComparer.Ordinal)) return;
+        var applied = state.AppliedVersions.ToHashSet(StringComparer.Ordinal);
+        if (applied.Count == state.AppliedVersions.Count && applied.Count <= written.Count
+            && applied.SetEquals(written.Take(applied.Count))) return;
         throw new ShardingRefusedException(ShardingRefusalKind.IdentityMismatch, "preflight",
             "the file's migration history is not a prefix of the plan.", ShardSnapshot.IdOf(slot));
     }

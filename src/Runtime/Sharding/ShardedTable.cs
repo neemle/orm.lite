@@ -75,6 +75,8 @@ public sealed class ShardedTable<T> : IAsyncDisposable where T : class
     public Task<ShardMigrationReport> MigrateAsync(ShardMigrationPlan plan, CancellationToken ct = default)
     {
         ThrowIfDisposed();
+        ShardMigrationBinding.Require(plan, _slots.SqlProvider, _binding.Descriptor,
+            (_binding.ShardColumn, _binding.IdColumn));
         return ShardMigrator.RunAsync(_slots, _snapshot, plan, ct);
     }
 
