@@ -174,8 +174,10 @@ a slot. A call without a resolvable key does not exist (see the table of operati
 Every call opens one file on its own unpooled connection, takes that file's writer gate and its own transaction, runs one
 statement and commits, then gives all of it back, in order, whether the call succeeded, failed or was cancelled; the
 cancellation token is passed to the gate, the open and the command, and the cleanup does not look at it. The primary
-failure is the exception you see, unchanged. A call that cannot reach exactly its file refuses instead of reading or
-writing another. The sharded table never takes a connection or transaction from you and never commits or disposes
+failure is the exception you see, unchanged. A release that fails after the commit is a `ShardCleanupException` whose
+`Committed` is true; a release that fails after a failed call is named in the failure's `Data["orm.shard.cleanup"]`. A lock
+wait on another process inside `BEGIN IMMEDIATE` is bounded by the driver busy timeout (30 s), not by the cancellation
+token. A call that cannot reach exactly its file refuses instead of reading or writing another. The sharded table never takes a connection or transaction from you and never commits or disposes
 anything that is yours.
 
 ## PostgreSQL
