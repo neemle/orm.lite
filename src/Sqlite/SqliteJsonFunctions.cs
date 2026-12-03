@@ -227,7 +227,7 @@ internal static class SqliteJsonFunctions
     }
 
     private static readonly string[] InstantFormats =
-        ["yyyy'-'MM'-'dd'T'HH':'mm':'ssK", "yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'FFFFFFFK"];
+        [SqliteJsonDataLiterals.InstantWhole, SqliteJsonDataLiterals.InstantFraction];
 
     // The writer grammar of ORML-310 for a DateTimeOffset, as the integer microseconds since the epoch (UTC, rounded to
     // the microsecond as PostgreSQL rounds); NULL for any other text. PostgreSQL holds the same grammar in a pattern.
