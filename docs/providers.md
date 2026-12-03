@@ -38,9 +38,9 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `CommonTableExpression` | `AsCte`, `db.Query(cte)`, `WhereIn(column, cte)` and the hierarchy reads (`AncestorsAsync`, `DescendantsAsync`) | Native | Native |
 | `NamedLock` | named exclusive and shared locks | Native | Emulated |
 | `IntervalArithmetic` | adding an interval to a time | Native | Emulated |
-| `AlterConstraint` | add or drop a named constraint (`AddForeignKey`, `DropForeignKey`, `DropConstraint`) or convert a foreign key's action ([conditional constraints](migrations.md#conditional-constraints-add-if-absent-drop-if-present)) | Native | Emulated (a table rebuild; only constraints written with a name are found by name) |
+| `AlterConstraint` | add or drop a named constraint (`AddForeignKey`, `AddUniqueConstraint`, `DropForeignKey`, `DropConstraint`) or convert a foreign key's action ([conditional constraints](migrations.md#conditional-constraints-add-if-absent-drop-if-present)) | Native | Emulated (a table rebuild; only constraints written with a name are found by name) |
 | `ObjectMarker` | markers the library keeps on tables, indexes, views (`CreateView`, `ReplaceView`, `DropView`, `[View]`) and history triggers | Native | Emulated |
-| `CatalogGuard` | `IF NOT EXISTS` style guards on schema changes, and the guarded `AddForeignKey(..., ifNotExists: true)`, decided by `ISchemaCatalog.ConstraintAsync` | Native | Emulated |
+| `CatalogGuard` | `IF NOT EXISTS` style guards on schema changes, and the guarded `AddForeignKey(..., ifNotExists: true)` and `AddUniqueConstraint(..., ifNotExists: true)`, decided by `ISchemaCatalog.ConstraintAsync` | Native | Emulated |
 | `SessionLock` | a lease held for a whole session | Native | None |
 | `JsonDocument` | `Jsonb` properties and the `Db.Json*` markers; a JSON member read in a name-based predicate (`ColumnValue.JsonKeyValue`) | Native | Emulated |
 | `RowHistoryTriggers` | the change history of a `[SoftDelete]` table | Native | Emulated |

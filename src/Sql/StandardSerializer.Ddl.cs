@@ -142,6 +142,12 @@ public abstract partial class StandardSerializer
     public virtual void Visit(ForeignKeyDef node) =>
         WriteForeignKeyClause(node.Constraint, node.Columns, node.ReferencedTable, node.ReferencedColumns, node.OnDelete, node.OnUpdate);
 
+    public virtual void Visit(UniqueDef node)
+    {
+        W.Ddl(DdlKw.Constraint).Ident(node.Constraint).Ddl(DdlKw.Unique);
+        WriteColumnList(node.Columns);
+    }
+
     public virtual void Visit(CreateTable node) => WriteCreateTable(node, strict: false);
 
     protected void WriteCreateTable(CreateTable node, bool strict)
@@ -307,6 +313,16 @@ public abstract partial class StandardSerializer
                 "AddForeignKey with IfNotExists is decided against the live catalogue and has no static statement; run it through MigrationRunner.");
         WriteAlterTable(node.Table);
         WriteAddConstraint(node);
+    }
+
+    public virtual void Visit(AddConstraint node)
+    {
+        if (node.IfNotExists)
+            throw new NotSupportedException(
+                "AddConstraint with IfNotExists is decided against the live catalogue and has no static statement; run it through MigrationRunner.");
+        WriteAlterTable(node.Table);
+        W.Ddl(DdlKw.Add);
+        Write(node.Definition);
     }
 
     public virtual void Visit(DropForeignKey node) => WriteDropConstraint(node.Table, node.Constraint, node.IfExists);

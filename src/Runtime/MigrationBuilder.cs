@@ -68,7 +68,10 @@ namespace Neemle.OrmLite;
         {
             var t = new TableBuilder(_provider);
             build(t);
-            return Add(new CreateTable(name, NodeList.Of(t.Columns), t.Constraints.Count == 0 ? null : NodeList.Of(t.Constraints)));
+            TableRules.RequireValidKeys(name, t, nameof(build));
+            var node = new CreateTable(name, NodeList.Of(t.Columns), t.Constraints.Count == 0 ? null : NodeList.Of(t.Constraints));
+            TableRules.RequireDistinctConstraintNames(node, nameof(build));
+            return Add(node);
         }
 
         public MigrationBuilder DropTable(string name) => Add(new DropTable(name));
@@ -342,6 +345,35 @@ namespace Neemle.OrmLite;
         /// </summary>
         public MigrationBuilder DropConstraint(string table, string name, bool ifExists) =>
             Add(new DropConstraint(table, name, ifExists));
+
+        /// <summary>
+        /// Adds the named constraint <c>UNIQUE (columns)</c> to an existing table; the table comes first, as it does for
+        /// <see cref="DropConstraint"/>. PostgreSQL adds it natively and builds the backing index under the table lock, so a long
+        /// table wants the migration timeouts; SQLite adds it by rebuilding the table (rows are copied and their rowids
+        /// reassigned, indexes, triggers, views and foreign keys are put back). Existing rows that repeat the tuple fail the
+        /// migration with the database's own error and nothing is changed; a name that any constraint of the table already
+        /// carries (of any kind), a column the table does not have and a table that does not exist fail the same way. On PostgreSQL
+        /// the name is also the name of a relation of the schema (the backing index), and a clash with another relation is the
+        /// server's error. With <paramref name="ifNotExists"/> nothing is added when the table already holds a constraint of that
+        /// name, of any kind: the match is the name alone, so an equal definition under another name adds a second constraint and
+        /// the same name with another definition adds nothing. The guarded form has no static statement and no derived inverse
+        /// (a rollback must not drop a constraint the migration did not create). The derived inverse of the plain add drops the
+        /// constraint only while the name still carries a unique constraint. A null list is refused as
+        /// <see cref="ArgumentNullException"/>, an empty list, a blank, repeated or null-holding column as
+        /// <see cref="ArgumentException"/> (<see cref="ArgumentNullException"/> for null), all before any operation is added. A
+        /// constraint of a table the library keeps for itself is refused by name.
+        /// </summary>
+        public MigrationBuilder AddUniqueConstraint(string table, string name, IReadOnlyList<string> columns, bool ifNotExists = false)
+        {
+            ConstraintNames.RequireTable(table, nameof(AddUniqueConstraint));
+            ConstraintNames.Require(name, nameof(name), nameof(AddUniqueConstraint));
+            var copy = ConstraintNames.RequireColumns(columns, nameof(columns), nameof(AddUniqueConstraint));
+            return Add(new AddConstraint(table, new UniqueDef(name, DdlLiterals.Columns(copy))) { IfNotExists = ifNotExists });
+        }
+
+        /// <summary>As the member over a list of columns, for one column.</summary>
+        public MigrationBuilder AddUniqueConstraint(string table, string name, string column, bool ifNotExists = false) =>
+            AddUniqueConstraint(table, name, [column], ifNotExists);
 
         public MigrationBuilder InsertData(string table, string[] columns, params object?[][] rows)
         {

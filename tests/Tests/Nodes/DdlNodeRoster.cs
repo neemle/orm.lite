@@ -33,6 +33,8 @@ internal static class DdlNodeRoster
         new AddForeignKey("fk", "t", [Column], "o", [new ColumnRef("id")], ReferentialAction.Cascade, ReferentialAction.NoAction),
         new DropForeignKey("fk", "t"),
         new DropConstraint("t", "uq", true),
+        new UniqueDef("uq", [Column]),
+        new AddConstraint("t", new UniqueDef("uq", [Column])) { IfNotExists = true },
         new DataRow([new IntLit(1)]),
         new InsertData("t", [Column], [new DataRow([new IntLit(1)])]),
         new DeleteData("t", "c", [new IntLit(1)]),

@@ -248,7 +248,45 @@ public sealed record DropForeignKey(string Constraint, string Table) : Leaf
 // ORML-277: drops a named constraint of any kind (primary key, foreign key, unique, check) from a table.
 public sealed record DropConstraint(string Table, string Constraint, bool IfExists = false) : Leaf
 {
+    // ORML-286: when set, only a constraint of that kind is dropped: a constraint of another kind that carries the name is
+    // refused by name, before any change. Null is the drop of any kind that the node always had.
+    public CatalogConstraintKind? OnlyKind { get; init; }
+
     public override IReadOnlyList<Capability> Requires() => [Capability.AlterConstraint];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
+// ORML-286: a named table-level constraint, written inside CreateTable.Constraints or added to an existing table with
+// AddConstraint. The abstract base the one shared add, planner and rule arms key on; ForeignKeyDef and TablePrimaryKey keep their own
+// shapes (the primary key has no name).
+public abstract record TableConstraintDef : Node
+{
+    public abstract string Constraint { get; init; }
+
+    public abstract CatalogConstraintKind Kind { get; }
+}
+
+// ORML-286: CONSTRAINT <name> UNIQUE (<columns>): rows that repeat the whole tuple are refused; a tuple with a NULL in any column repeats freely.
+public sealed record UniqueDef(string Constraint, NodeList Columns) : TableConstraintDef
+{
+    public override CatalogConstraintKind Kind => CatalogConstraintKind.Unique;
+
+    public override IReadOnlyList<Node> Children() => [.. Columns];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
+// ORML-286: adds a named table-level constraint to an existing table. With IfNotExists it is added only when the table holds no
+// constraint of that name, of any kind, which the migration planner reads from the catalogue; the node has no static statement.
+public sealed record AddConstraint(string Table, TableConstraintDef Definition) : Node
+{
+    public bool IfNotExists { get; init; }
+
+    public override IReadOnlyList<Capability> Requires() =>
+        IfNotExists ? [Capability.AlterConstraint, Capability.CatalogGuard] : [Capability.AlterConstraint];
+
+    public override IReadOnlyList<Node> Children() => [Definition];
 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
