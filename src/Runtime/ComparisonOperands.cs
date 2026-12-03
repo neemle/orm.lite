@@ -13,6 +13,8 @@ namespace Neemle.OrmLite;
     {
         internal static void RequireColumnSide(Expression left, Expression right)
         {
+            CustomFieldMarkers.RefuseAsColumn(left);
+            CustomFieldMarkers.RefuseAsColumn(right);
             if (PredicateTranslator.IsColumn(left) || PredicateTranslator.IsColumn(right)) return;
             throw new NotSupportedException(
                 $"Cannot compare {left} with {right}: neither side is a column of the entity being queried, "
@@ -36,6 +38,7 @@ namespace Neemle.OrmLite;
 
         internal static void RequireColumn(Expression selector)
         {
+            CustomFieldMarkers.RefuseAsColumn(selector);
             if (PredicateTranslator.IsColumn(selector)) return;
             throw new NotSupportedException(
                 $"Cannot use {selector} as a column: it is not a column of the entity being queried. A member of a "

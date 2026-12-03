@@ -93,6 +93,48 @@ public sealed partial class SqliteSerializer
         W.Close();
     }
 
+    // A custom field read by the kind it must be (ORML-311): one deterministic connection function, so it is legal in
+    // an index expression; the field is a quoted literal, so the text equals the custom-field index expression.
+    public override void Visit(CustomFieldRead node)
+    {
+        W.Func(SqliteJsonFunctions.Field);
+        Write(node.Document);
+        W.Comma().Str(node.Field).Comma().Str(KindText(node.Kind)).Close();
+    }
+
+    public override void Visit(CustomFieldOperand node)
+    {
+        switch (node.Kind)
+        {
+            case CustomFieldKind.Text:
+                Write(node.Text);
+                break;
+            case CustomFieldKind.Number:
+                Call(SqliteJsonFunctions.Number, node.Text);
+                break;
+            case CustomFieldKind.Boolean:
+                Call(SqliteJsonFunctions.Boolean, node.Text);
+                break;
+            case CustomFieldKind.Instant:
+                Call(SqliteJsonFunctions.Instant, node.Text);
+                break;
+            default:
+                throw new NotSupportedException(
+                    $"{nameof(SqliteSerializer)} has no operand for CustomFieldKind.{node.Kind}; only Text, Number, Boolean and Instant are compared with a value.");
+        }
+    }
+
+    private static string KindText(CustomFieldKind kind) => kind switch
+    {
+        CustomFieldKind.Text => SqliteJsonFunctions.KindText,
+        CustomFieldKind.Number => SqliteJsonFunctions.KindNumber,
+        CustomFieldKind.Boolean => SqliteJsonFunctions.KindBoolean,
+        CustomFieldKind.Instant => SqliteJsonFunctions.KindInstant,
+        CustomFieldKind.Present => SqliteJsonFunctions.KindPresent,
+        _ => throw new NotSupportedException(
+            $"{nameof(SqliteSerializer)} has no rule for CustomFieldKind.{kind}; an arrival here is a new member of the enum that this serializer was not given an arm for."),
+    };
+
     public override void Visit(JsonDocumentOrEmpty node)
     {
         W.KwCall(Kw.Coalesce);

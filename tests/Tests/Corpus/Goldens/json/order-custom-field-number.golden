@@ -1,0 +1,3 @@
+-- sql
+SELECT * FROM "corpus_customs" ORDER BY (CASE WHEN jsonb_typeof(("fields" -> 'seats')) = 'number' THEN ("fields" -> 'seats')::numeric END) ASC NULLS LAST
+-- parameters (0)

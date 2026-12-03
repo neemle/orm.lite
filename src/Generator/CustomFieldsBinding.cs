@@ -30,6 +30,8 @@ internal static class CustomFieldsBinding
 
     internal const string UnsupportedTypeId = "ORMLITE059";
 
+    internal const string QueryMarkerId = "ORMLITE060";
+
     /// <summary>
     /// The value types of a custom field, as the runtime lists them (CustomFieldValues); a test pins the two lists
     /// equal.
@@ -39,6 +41,28 @@ internal static class CustomFieldsBinding
         "string", "bool", "int", "long", "decimal", "double", "System.Guid", "System.DateOnly",
         "System.DateTimeOffset", "System.Collections.Generic.IReadOnlyList<string>", "Neemle.JsonLite.JsonLiteValue",
     ];
+
+    /// <summary>
+    /// The types a custom field can be compared and ordered as (ORML-311), as the compiler displays them, one Nullable level
+    /// unwrapped; the runtime lists the same nine (CustomFieldKinds) and a test pins the two lists equal.
+    /// </summary>
+    internal static readonly string[] ComparableTypes =
+    [
+        "string", "bool", "int", "long", "decimal", "double", "System.Guid", "System.DateOnly", "System.DateTimeOffset",
+    ];
+
+    /// <summary>The grammar of a custom field name, [A-Za-z_][A-Za-z0-9_]{0,62}, as the runtime holds it.</summary>
+    internal static bool IsFieldName(string name)
+    {
+        if (name.Length is 0 or > 63) return false;
+        for (var i = 0; i < name.Length; i++)
+        {
+            var c = name[i];
+            var letter = c is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or '_';
+            if (!letter && !(i > 0 && c is >= '0' and <= '9')) return false;
+        }
+        return true;
+    }
 
     /// <summary>The column shape: read kind, column type, C# type.</summary>
     internal static (string read, string type, string cs) Shape => (ReadKind, "Json", "global::" + TypeName);

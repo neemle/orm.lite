@@ -1,0 +1,4 @@
+-- sql
+SELECT * FROM "corpus_customs" WHERE NOT (COALESCE((jsonb_typeof(("fields" -> 'tags')) = 'array' AND jsonb_exists(("fields" -> 'tags'), @p0)), false))
+-- parameters (1)
+[0] String "red"

@@ -79,6 +79,24 @@ are listed here. The three packages always carry one version.
   provider code. See [Custom fields](docs/entities.md#custom-fields), [Change one custom field in one
   statement](docs/queries.md#change-one-custom-field-in-one-statement) and [Add custom fields to an existing
   table](docs/migrations.md#add-custom-fields-to-an-existing-table).
+- Custom fields in queries (ORML-311): `Db.CustomField<T>(fields, name)` filters and orders by a custom field in `Where` (either side of
+  `==`, `!=`, `<`, `<=`, `>`, `>=` against a value or a captured variable, `== null`, `!= null`) and in `OrderBy`, `OrderByDescending`,
+  `ThenBy` and `ThenByDescending`; `Db.CustomFieldHas(fields, name)` tests that the field is present and not JSON null, and
+  `Db.CustomFieldContains(fields, name, value)` that a string-list field holds the value. `T` is `string`, `bool`, `int`, `long`,
+  `decimal`, `double`, `Guid`, `DateOnly` or `DateTimeOffset` (or the nullable form), compared as its type is (text in byte order,
+  a moment by the instant); a range over a `string`, a `Guid` or a `bool` is written with `CompareOrdinal` or `CompareTo` against
+  zero. An absent key, a JSON `null` and a value of another JSON kind are SQL `NULL` on both providers: never a match, `== null`
+  matches them, an order puts them last, and no stored value makes a query fail. The field name is a quoted literal checked
+  against its grammar (the text of a custom-field index expression, so an index can serve the query), the value is always a bound
+  parameter in its canonical text, and a marker anywhere but the `Where` predicate and the order keys of a `Query<T>` is a
+  `NotSupportedException` naming it. New diagnostic `ORMLITE060` (a `T` outside the comparable nine, or a constant name outside the
+  grammar, at a call). **Provider authors:** `INodeVisitor` and `StandardSerializer` gain two arms, `Visit(CustomFieldRead)` and
+  `Visit(CustomFieldOperand)`, for two new public nodes (and the public enum `CustomFieldKind`); a serializer written outside this
+  repository must implement them. The SQLite provider registers two more connection functions, `orm_json_field` and
+  `orm_json_instant`. No new capability, no schema change. See [Filter and order on a custom
+  field](docs/queries.md#filter-and-order-on-a-custom-field). Known limit: a `decimal` custom field with more than about 15 to 17
+  significant digits is compared exactly on PostgreSQL and as an IEEE double on SQLite (a query only; the stored value and
+  `Get<decimal>` are exact on both).
 - Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKey(..., ifNotExists: true)` adds a key only when
   the table holds no constraint of that name (of any kind; the match is the name alone), `DropForeignKey(name, table,
   ifExists)` and the new `DropConstraint(table, name, ifExists)` drop a named constraint of any kind, and an absent one is no
