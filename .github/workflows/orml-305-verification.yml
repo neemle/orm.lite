@@ -57,15 +57,23 @@ jobs:
           methods = sys.argv[1:]
           expected = Counter(methods)
           expected[methods[-1]] = 4
-          results = ET.parse("verification-logs/contract.trx").findall(".//{*}UnitTestResult")
-          names = [result.attrib["testName"] for result in results]
-          actual = Counter(name.split("(", 1)[0] for name in names)
-          if actual != expected or len(set(names)) != 9:
-              raise SystemExit(f"Unexpected test results: {names}")
+          run = ET.parse("verification-logs/contract.trx").getroot()
+          definitions = {}
+          for unit in run.findall("./{*}TestDefinitions/{*}UnitTest"):
+              method = unit.find("{*}TestMethod")
+              if method is not None:
+                  name = method.attrib["name"].split("(", 1)[0]
+                  definitions[unit.attrib["id"]] = f"{method.attrib['className']}.{name}"
+
+          results = run.findall("./{*}Results/{*}UnitTestResult")
+          ids = [result.attrib["testId"] for result in results]
+          actual = Counter(definitions.get(test_id) for test_id in ids)
+          if actual != expected or len(set(ids)) != 9:
+              raise SystemExit(f"Unexpected test results: {actual}")
           for result in results:
               if result.get("outcome") != "Passed":
                   raise SystemExit(f"{result.get('testName')}: {result.get('outcome')}")
-              print(f"Passed: {result.get('testName')}")
+              print(f"Passed: {definitions[result.attrib['testId']]} ({result.attrib['testName']})")
           PY
       - uses: actions/upload-artifact@v7
         if: always()
