@@ -42,7 +42,7 @@ internal sealed class SqliteShardSlots : IShardSlots
         catch (DbException)
         {
             await unit.DisposeAsync();
-            throw SqliteShardStamp.Mismatch(slot, "the file holds no readable stamp.");
+            throw SqliteShardStamp.Mismatch(slot, SqliteShardReasons.NoStamp);
         }
         catch
         {
@@ -66,7 +66,7 @@ internal sealed class SqliteShardSlots : IShardSlots
         }
         catch (DbException)
         {
-            throw SqliteShardStamp.Mismatch(slot, "the file holds no readable stamp or history.");
+            throw SqliteShardStamp.Mismatch(slot, SqliteShardReasons.NoStampOrHistory);
         }
     }
 
@@ -75,7 +75,7 @@ internal sealed class SqliteShardSlots : IShardSlots
         ct.ThrowIfCancellationRequested();
         var file = _admission.Files[slot];
         if (_admission.Present(file) is not null)
-            throw SqliteShardStamp.Mismatch(slot, "the file exists; an existing file is never adopted.");
+            throw SqliteShardStamp.Mismatch(slot, SqliteShardReasons.NeverAdopt);
         SqliteShardFiles.CreateExclusively(file);
         _admission.Adopt(file);
         await using var source = Source(file.Path, SqliteOpenMode.ReadWrite);

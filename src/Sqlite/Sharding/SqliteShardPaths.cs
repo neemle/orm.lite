@@ -10,20 +10,20 @@ internal static class SqliteShardPaths
     {
         var plain = approved.Length > 1 ? approved.TrimEnd('/') : approved;
         var normalised = !plain.Contains('\0') && plain.StartsWith('/') && Path.GetFullPath(plain) == plain;
-        return normalised ? plain : throw Unsafe("the approved directory is not an absolute, normalised path.", null);
+        return normalised ? plain : throw Unsafe(SqliteShardReasons.DirectoryShape, null);
     }
 
     internal static SqliteShardFile File(ShardLocation location, string directory)
     {
         var id = ShardSnapshot.IdOf(location.Index);
         if (location.Url is not null || location.ConnectionString is not null)
-            throw Unsafe("only a plain file path is admitted as a slot location.", id);
+            throw Unsafe(SqliteShardReasons.LocationForm, id);
         var path = location.Path;
         if (string.IsNullOrEmpty(path) || path.Contains('\0') || Path.GetDirectoryName(path) != directory)
-            throw Unsafe("the file is not directly inside the approved directory.", id);
+            throw Unsafe(SqliteShardReasons.OutsideDirectory, id);
         var name = Path.GetFileName(path);
         if (name.Length == 0 || Sidecars.Any(name.EndsWith))
-            throw Unsafe("the file name is empty or is a sidecar name.", id);
+            throw Unsafe(SqliteShardReasons.NameShape, id);
         return new SqliteShardFile(location.Index, path);
     }
 
@@ -35,7 +35,7 @@ internal static class SqliteShardPaths
         {
             var name = Path.GetFileName(file.Path);
             var clash = names.Count(n => n == name) > 1 || names.Any(n => Sidecars.Any(s => n == name + s));
-            if (clash) throw Unsafe("two slots share a file name or a sidecar name.", file.ShardId);
+            if (clash) throw Unsafe(SqliteShardReasons.NameOverlap, file.ShardId);
         }
     }
 

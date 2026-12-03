@@ -46,7 +46,7 @@ internal static class SqliteShardStamp
         var expected = (snapshot.SetId, (long)slot, (long)snapshot.RoutingVersion, (long)snapshot.Count);
         var found = rows.Count == 1 && Guid.TryParse(rows[0].Set, out var set)
             && (set, rows[0].Slot, rows[0].Version, rows[0].Count) == expected;
-        if (!found) throw Mismatch(slot, "the file's stamp does not name this set, slot, routing version and slot count.");
+        if (!found) throw Mismatch(slot, SqliteShardReasons.StampMismatch);
     }
 
     internal static ShardingRefusedException Mismatch(int slot, string reason) =>

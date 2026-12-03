@@ -44,9 +44,9 @@ internal sealed class SqliteShardAdmission
     {
         var directory = ValidateDirectory();
         if (!directory.SameEntry(_frozen))
-            throw Refused(ShardingRefusalKind.IdentityMismatch, "the approved directory was replaced.", null);
+            throw Refused(ShardingRefusalKind.IdentityMismatch, SqliteShardReasons.DirectoryReplaced, null);
         return Present(file) ?? throw Refused(
-            ShardingRefusalKind.UnavailableShard, "the file does not exist; only the migration creates it.", file.ShardId);
+            ShardingRefusalKind.UnavailableShard, SqliteShardReasons.FileMissing, file.ShardId);
     }
 
     /// <summary>The metadata of the file now, or null when it is absent; for an absent file no sidecar may exist.</summary>
@@ -56,20 +56,20 @@ internal sealed class SqliteShardAdmission
         CheckSidecars(file, stat is not null);
         if (stat is null)
             return file.Identity is null ? null : throw Refused(
-                ShardingRefusalKind.IdentityMismatch, "the admitted file is gone.", file.ShardId);
+                ShardingRefusalKind.IdentityMismatch, SqliteShardReasons.FileGone, file.ShardId);
         RequirePlain(stat, file);
         if (file.Identity is null)
-            throw Refused(ShardingRefusalKind.IdentityMismatch, "a file appeared that this table did not create.", file.ShardId);
+            throw Refused(ShardingRefusalKind.IdentityMismatch, SqliteShardReasons.FileAppeared, file.ShardId);
         return file.Identity.SameEntry(stat)
             ? stat
-            : throw Refused(ShardingRefusalKind.IdentityMismatch, "the admitted file was replaced.", file.ShardId);
+            : throw Refused(ShardingRefusalKind.IdentityMismatch, SqliteShardReasons.FileReplaced, file.ShardId);
     }
 
     /// <summary>Records the identity of a file this table has just created exclusively.</summary>
     internal void Adopt(SqliteShardFile file)
     {
         var stat = StatOf(file.Path) ?? throw Refused(
-            ShardingRefusalKind.UnavailableShard, "the created file is missing.", file.ShardId);
+            ShardingRefusalKind.UnavailableShard, SqliteShardReasons.CreatedMissing, file.ShardId);
         RequirePlain(stat, file);
         file.Identity = stat;
         RefuseSharedIdentities();
@@ -91,7 +91,7 @@ internal sealed class SqliteShardAdmission
         {
             if (StatOf(file.Path + suffix) is not { } sidecar) continue;
             if (!fileExists)
-                throw Refused(ShardingRefusalKind.UnsafeLocation, "a sidecar exists without its database file.", file.ShardId);
+                throw Refused(ShardingRefusalKind.UnsafeLocation, SqliteShardReasons.OrphanSidecar, file.ShardId);
             RequirePlain(sidecar, file);
         }
     }
@@ -100,7 +100,7 @@ internal sealed class SqliteShardAdmission
     {
         if (!stat.IsRegular || stat.Links != 1 || stat.MountId != _frozen.MountId)
             throw Refused(ShardingRefusalKind.UnsafeLocation,
-                "a file or sidecar is not a plain single-link file on the approved mount.", file.ShardId);
+                SqliteShardReasons.NotPlain, file.ShardId);
     }
 
     private void RefuseSharedIdentities()
@@ -109,14 +109,14 @@ internal sealed class SqliteShardAdmission
         foreach (var file in Files.Where(f => f.Identity is not null))
         {
             if (seen.Any(s => s.Stat.SameEntry(file.Identity!)))
-                throw Refused(ShardingRefusalKind.UnsafeLocation, "two slots are one physical file.", file.ShardId);
+                throw Refused(ShardingRefusalKind.UnsafeLocation, SqliteShardReasons.SharedFile, file.ShardId);
             seen.Add((file.Identity!, file));
         }
     }
 
     private ShardFileStat ValidateDirectory()
     {
-        var stat = StatOf("/") ?? throw Refused(ShardingRefusalKind.UnsafeLocation, "the root cannot be inspected.", null);
+        var stat = StatOf("/") ?? throw Refused(ShardingRefusalKind.UnsafeLocation, SqliteShardReasons.RootUninspectable, null);
         var current = "";
         foreach (var segment in _directory.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -124,13 +124,13 @@ internal sealed class SqliteShardAdmission
             stat = StatOf(current);
             if (stat is null || !stat.IsDirectory)
                 throw Refused(ShardingRefusalKind.UnsafeLocation,
-                    "a component of the approved directory is missing, a link or not a directory.", null);
+                    SqliteShardReasons.DirectoryComponent, null);
         }
         var filesystem = Guard(() => SqliteMountTable.TypeOf(_probe.MountInfo(), stat.MountId));
         return filesystem == SqliteShardProfile.Filesystem
             ? stat
             : throw Refused(ShardingRefusalKind.UnsupportedProfile,
-                "the approved directory is not on an admitted local filesystem.", null);
+                SqliteShardReasons.WrongFilesystem, null);
     }
 
     private ShardFileStat? StatOf(string path) => Guard(() => _probe.Stat(path));
@@ -143,11 +143,11 @@ internal sealed class SqliteShardAdmission
         }
         catch (NotSupportedException)
         {
-            throw Refused(ShardingRefusalKind.UnsupportedProfile, "the host cannot supply the required file metadata.", null);
+            throw Refused(ShardingRefusalKind.UnsupportedProfile, SqliteShardReasons.NoMetadata, null);
         }
         catch (IOException)
         {
-            throw Refused(ShardingRefusalKind.UnsafeLocation, "a path could not be inspected.", null);
+            throw Refused(ShardingRefusalKind.UnsafeLocation, SqliteShardReasons.Uninspectable, null);
         }
     }
 
