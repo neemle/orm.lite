@@ -45,7 +45,7 @@ internal static class TypedStatements
 
     // The Node form: the tree once (root shape, what may run, the kind it has), then the replica, then the compile whose
     // capability walk is the first thing to ask the provider.
-    private static Statement Compiled(StatementSite site, Node tree, bool writes)
+    internal static Statement Compiled(StatementSite site, Node tree, bool writes)
     {
         ArgumentNullException.ThrowIfNull(tree);
         var shape = StatementShape.Inspect(tree);
@@ -53,7 +53,17 @@ internal static class TypedStatements
         Admissible(kind, writes);
         if (shape.Refusal is { } text) throw new ArgumentException(text, "statement");
         Replica(site, kind, shape.NeedsPrimary);
+        RefuseAsMigrationDoes(tree, site.Provider);
         return Statement.Compiled(tree, site.Provider, kind, null, shape);
+    }
+
+    // The three set-based data nodes of a migration (ORML-284, ORML-285) are held to the rules a migration holds them to when
+    // they run here too: the identifier limit of the provider and what its planner refuses (SQLite reads a and A as one column), but not the
+    // owned-table rule, which guards migrations only.
+    private static void RefuseAsMigrationDoes(Node tree, ISqlProvider provider)
+    {
+        if (tree is not (UpdateData or DeleteDataWhere or InsertSelect)) return;
+        if (provider.Planner is { } planner) OwnedObjects.Suspended(() => planner.Validate([tree]));
     }
 
     // The Statement form: the compiler's stamp for this provider's dialect, the kind, then the replica. No capability check:

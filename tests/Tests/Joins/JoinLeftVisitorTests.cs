@@ -58,6 +58,7 @@ public sealed class JoinLeftVisitorTests
         public void Visit(Star node) => Record("Star", node);
         public void Visit(NullLit node) => Record("NullLit", node);
         public void Visit(ClockNow node) => Record("ClockNow", node);
+        public void Visit(NewUuid node) => Record("NewUuid", node);
         public void Visit(BoolLit node) => Record("BoolLit", node);
         public void Visit(IntLit node) => Record("IntLit", node);
         public void Visit(DecimalLit node) => Record("DecimalLit", node);
@@ -143,9 +144,15 @@ public sealed class JoinLeftVisitorTests
         public void Visit(AddForeignKey node) => Record("AddForeignKey", node);
         public void Visit(DropForeignKey node) => Record("DropForeignKey", node);
         public void Visit(DropConstraint node) => Record("DropConstraint", node);
+        public void Visit(UniqueDef node) => Record("UniqueDef", node);
+        public void Visit(CheckDef node) => Record("CheckDef", node);
+        public void Visit(AddConstraint node) => Record("AddConstraint", node);
         public void Visit(DataRow node) => Record("DataRow", node);
         public void Visit(InsertData node) => Record("InsertData", node);
         public void Visit(DeleteData node) => Record("DeleteData", node);
+        public void Visit(UpdateData node) => Record("UpdateData", node);
+        public void Visit(DeleteDataWhere node) => Record("DeleteDataWhere", node);
+        public void Visit(InsertSelect node) => Record("InsertSelect", node);
         public void Visit(ConvertForeignKeyAction node) => Record("ConvertForeignKeyAction", node);
         public void Visit(ConvertToLiveOnlyIndex node) => Record("ConvertToLiveOnlyIndex", node);
         public void Visit(SoftDeleteColumn node) => Record("SoftDeleteColumn", node);

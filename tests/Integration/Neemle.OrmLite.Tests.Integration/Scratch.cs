@@ -25,15 +25,17 @@ internal sealed class Scratch : IAsyncDisposable
 
     public string PostgresConnection { get; private set; } = "";
 
-    public static async Task<Scratch> OpenAsync(string provider)
+    public static async Task<Scratch> OpenAsync(string provider, bool widenSqlite = false)
     {
         var scratch = new Scratch { Provider = provider };
         if (provider == "sqlite")
         {
             SqliteProviderFactory.Register();
             scratch._directory = Directory.CreateTempSubdirectory("ormlite-it-").FullName;
-            scratch.Db = await OrmLite.OpenAsync(
-                new OrmLiteOptions { Provider = "sqlite", Path = scratch.SqlitePath, Pooling = false });
+            var options = new OrmLiteOptions { Provider = "sqlite", Path = scratch.SqlitePath, Pooling = false };
+            // The admission queue (ORML-142) shares one limit per database and the first context to open it states it, so a
+            // harness whose second context holds a unit and asks again (DataOpDb) must open this one wide too.
+            scratch.Db = await (widenSqlite ? IntegrationAdmission.OpenAsync(options) : OrmLite.OpenAsync(options));
             return scratch;
         }
         scratch._server = Environment.GetEnvironmentVariable(Variable);

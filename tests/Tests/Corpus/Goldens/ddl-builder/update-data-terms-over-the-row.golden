@@ -1,0 +1,1 @@
+[0] UPDATE "samples" SET "a" = "b", "b" = "a", "name" = lower("name"), "len" = length("name"), "pick" = coalesce("pick", 'none'), "at" = now(), "key" = ("doc" ->> 'k') WHERE ("name" IS NOT NULL AND NOT ("status" = 'done'))

@@ -29,6 +29,7 @@ internal static class BuilderCapabilities
     {
         [Lite + "MigrationBuilder.DropForeignKey"] = ["AlterConstraint"],
         [Lite + "MigrationBuilder.DropConstraint"] = ["AlterConstraint"],
+        [Lite + "MigrationBuilder.DropCheckConstraint"] = ["AlterConstraint"],
         [Lite + "MigrationBuilder.CreateView"] = ["ObjectMarker"],
         [Lite + "MigrationBuilder.ReplaceView"] = ["ObjectMarker"],
         [Lite + "MigrationBuilder.DropView"] = ["ObjectMarker"],
@@ -54,6 +55,7 @@ internal static class BuilderCapabilities
         [Lite + "IndexTerm.LowerOf"] = ["IndexExpression"],
         [Lite + "ColumnValue.Decimal"] = ["ExactDecimal"],
         [Lite + "ColumnValue.JsonKeyValue"] = ["JsonDocument"],
+        [Lite + "ColumnValue.NewUuid"] = ["GeneratedUuid"],
     };
 
     private static readonly Dictionary<string, string> ColumnTypes = new(StringComparer.Ordinal)
@@ -68,7 +70,8 @@ internal static class BuilderCapabilities
         var key = method.ContainingType.ToDisplayString() + "." + method.Name;
         if (Members.TryGetValue(key, out var needs)) return needs;
         if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(invocation);
-        if (key == Lite + "MigrationBuilder.AddForeignKey") return ForeignKeyNeeds(invocation);
+        if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"
+            || key == Lite + "MigrationBuilder.AddCheckConstraint") return ConstraintAddNeeds(invocation);
         if (key == Lite + "IndexTerm.JsonKeyOf") return IsRuntime(method) ? JsonKeyNeeds(invocation) : [];
         if (key == Lite + "IndexMethod.Inverted") return IsRuntime(method) ? ["InvertedIndex"] : [];
         return IsFilteredIndex(key, method) ? ["PartialIndex"] : [];
@@ -103,10 +106,10 @@ internal static class BuilderCapabilities
         return typed ? ["IndexExpression", "JsonDocument", "TypedJsonKeyIndex"] : ["IndexExpression", "JsonDocument"];
     }
 
-    // A foreign key needs AlterConstraint; one added with a constant true ifNotExists is decided from the catalogue and also
-    // needs CatalogGuard (as AddColumn reads a constant type, an argument that is not a constant adds nothing here, and the
-    // runtime refuses it).
-    private static IEnumerable<string> ForeignKeyNeeds(IInvocationOperation invocation)
+    // A foreign key or a unique constraint needs AlterConstraint; one added with a constant true ifNotExists is decided from the
+    // catalogue and also needs CatalogGuard (as AddColumn reads a constant type, an argument that is not a constant adds nothing
+    // here, and the runtime refuses it).
+    private static IEnumerable<string> ConstraintAddNeeds(IInvocationOperation invocation)
     {
         var guard = invocation.Arguments.FirstOrDefault(a => a.Parameter?.Name == IfNotExistsParameter);
         return guard is not null && guard.Value.ConstantValue is { HasValue: true, Value: true }

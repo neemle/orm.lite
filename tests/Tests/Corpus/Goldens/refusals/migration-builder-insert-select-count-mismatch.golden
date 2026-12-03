@@ -1,0 +1,3 @@
+-- refusal
+type: System.ArgumentException
+message: InsertSelect: the source projects 1 term(s) but 2 target column(s) are named; they correspond by position. (Parameter 'source')

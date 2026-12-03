@@ -41,6 +41,171 @@ Two limits of the targets are accepted, not worked around: SQLite stores an inte
 `long.MaxValue` is read back as a REAL (store it as text or a decimal); PostgreSQL keeps a moment to the microsecond,
 so ticks beyond the sixth fractional digit are rounded when the row is stored.
 
+## Change or remove rows by condition
+
+`InsertData` and the column-and-values `DeleteData` cover seed rows. To change or remove the rows that match a condition
+(a backfill, a cleanup) use the two set-based members, which write one statement each inside the migration's unit on
+PostgreSQL and SQLite and take typed parts only:
+
+```csharp
+b.UpdateData("notes",
+    [ColumnAssignment.Set("status", ColumnValue.Text("archived")),
+     ColumnAssignment.Set("title", ColumnValue.Lower(ColumnValue.Column("title")))],
+    ColumnPredicate.And(
+        ColumnPredicate.Equal(ColumnValue.Column("status"), ColumnValue.Text("done")),
+        ColumnPredicate.IsNotNull(ColumnValue.Column("title"))));
+b.DeleteData("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnValue.Integer(0)));
+```
+
+- **A condition is required.** `UpdateData(table, set, where)` and `DeleteData(table, where)` have no overload without
+  the `ColumnPredicate`, and a null one is an `ArgumentNullException` naming `where`: a forgotten filter in a migration that
+  cannot be reverted is the mistake that cannot be undone. To touch every row say so with `ColumnPredicate.Always()`, which
+  is written `WHERE true`, so the filter stays visible in the logged text. The `DeleteData(table, column, values)` form
+  that matches a column against a list of values is unchanged, and so is `InsertData`.
+- **The right-hand side is a `ColumnValue`** ([name-based predicates and values](#name-based-predicates-and-values)): a
+  column, a typed literal (text, integer, decimal, flag, uuid, moment), the null literal (`ColumnValue.NullLiteral()` sets
+  NULL), `Now()`, `Lower`, `Length`, `Coalesce`, or a member read from a JSON column with `JsonKeyValue`. No member takes
+  statement text, so a caller's text reaches the statement as a typed literal or a quoted name and `'; DROP TABLE t; --` is
+  data. Writing a whole JSON document is not supported, and neither are arithmetic, joins, subqueries or a row-count guard.
+- **What a row sees.** Every right-hand side reads the row as it was before the statement, so
+  `Set("a", Column("b")), Set("b", Column("a"))` swaps two columns. A column is assigned once: a repeat is refused at the call
+  by position, and on SQLite, which reads `a` and `A` as one column, an `UpdateData` that assigns both is refused by name
+  before the unit begins (PostgreSQL treats them as two columns). A row for which the condition is NULL (a comparison with
+  a NULL column, `NOT` of that) is left alone, and a statement that matches no row is a successful no-op.
+- **Refused at the call, before any operation is recorded:** a null or empty table, set or column name, a blank name, a
+  text with a NUL character or a lone surrogate, a null or empty set, a null element, a repeated column, a null value and a
+  null condition.
+- **Tables the library keeps for itself** (`schema_migrations`, `row_history` and, on SQLite, `orm_object_markers`) are
+  refused with `LibraryOwnedObjectException` before any statement of the unit runs, on the provider's own name rule (ASCII
+  case-folded on SQLite, exact on PostgreSQL). A table that row history tracks is not owned: the ops run and its history
+  triggers fire. `InsertData` and the column-and-values `DeleteData` are not refused on those tables, because the runner
+  writes its own history through them. The rule lives in the migration compile path, so it guards migrations only: the same
+  node run through `OrmContext.ExecuteAsync` is not refused, and a wrapper provider that reports another id and forwards no
+  planner is not covered (the limit stated for row-history triggers). On PostgreSQL a table, a SET column or a column the
+  statement reads that is longer than 63 bytes is refused by name, since the server would cut it and address another column.
+- **Both are lossy and have no derived inverse.** A migration that holds one writes its own `Down` (which may use the same
+  members) or is declared `Irreversible`; `MigrationOps.Audit` reports a `Reversible` declaration with no `Down`, reverting
+  one with no `Down` is refused by name, and the generator's scan lists `UpdateData` and `DeleteData` as lossy (`ORMLITE017`).
+- **One statement of the unit.** A failure of either op (an unknown column, a violated unique, check, not-null or foreign
+  key, a type the engine refuses, a timeout) rolls back every change of the migration and records no version, while earlier
+  migrations stay committed. Inside a migration the failure is the driver's own exception (the kind of a migration
+  statement is DDL); the same node run through `OrmContext.ExecuteAsync` or a `UnitOfWork` is a write and a violated unique
+  constraint is `ConstraintViolationException`. SQLite accepts a text in an integer column by type affinity unless the table
+  is `STRICT` or a check refuses it: that is the engine's behaviour and is not normalised.
+- **Row counts.** The statement's diagnostic event has the rendered text and `RowsAffected`, the rows the condition
+  matched (a row set to its own value counts; rows removed by a foreign key action or changed by a trigger do not). Literal
+  values and the condition's literals appear in that text, as `InsertData`'s do, and diagnostics redact parameters only: a
+  secret must not be a migration value.
+- **A rebuild in the same SQLite unit stops the foreign key actions.** On SQLite a migration that holds a rebuild operation
+  (`AlterColumn`, `AddForeignKey`, `DropForeignKey`, `DropConstraint`, `AddCheckConstraint`, `AddUniqueConstraint`, a foreign key action change, or an `AddColumn` that
+  SQLite cannot add in place) turns `foreign_keys` off for the whole unit, so a `DeleteData` or an `UpdateData` with a
+  condition in it fires no `ON DELETE` or `ON UPDATE` action. The foreign key check at the end of the unit then rejects
+  the migration with an error that names the first violating row, and nothing is changed; PostgreSQL runs the same
+  migration and cascades. Put the data operation in a migration of its own, with no rebuild operation.
+- **A JSON number read as a SET value is a double on SQLite.** A member read in `JsonValueOrder.Number` that is used as a
+  `SET` value is a 64-bit double on SQLite (a limit of the typed JSON terms, ORML-280): a whole number above 2^53 loses its
+  low digits without a message (2^53+1 is stored as 2^53), and 7.5 assigned to an integer column stays 7.5 stored as a
+  REAL. PostgreSQL stores the exact number and rounds 7.5 to 8 in an integer column. To move an exact whole number, read the
+  member in the default text order into a text column.
+- **No capability of its own.** A decimal term needs `ExactDecimal` and a JSON member read needs `JsonDocument`, and a
+  provider that declares `None` for either refuses the term by name before any statement of the unit runs.
+
+The [demo](../demo/README.md) shows both ops with their row counts in a migration (chapter 17w).
+
+**A node built by hand.** A node assembled by hand and added with `Add` is held to the rules of the builder members that matter for text: a name the
+serializer writes without quotes (a `ColumnRef` with `Bare` set, an alias of a `TableRef` or an `AliasRef`) must be a plain name (ASCII letters,
+digits and underscore, not starting with a digit, not a reserved word) or the migration is refused by name with an `ArgumentException` before any
+statement, and a slot of the `SET` list that is not an `Assignment` is refused too. `BareLit` and `RawSql` are written as they stand, by design (a
+numeric `InsertData` value and `Raw`). The typed statement executor (`ExecuteAsync` of an `UpdateData`, `DeleteDataWhere` or `InsertSelect` node) applies the
+same identifier limit and, on SQLite, the same refusal of `a` and `A` as one column that a migration does (the owned-table rule stays migration-only). **Known limits:** a null filter or null slot of
+a hand-built node is a `NullReferenceException` and an empty assignment list renders an empty `SET`, and a predicate folded from tens of thousands of
+operands is walked recursively and can overflow the stack. Build the operation with the builder members, whose argument checks cover these.
+
+## Insert rows from a select
+
+`InsertData` writes literal rows and `From<T>()` binds to entity classes, which a historical migration must not depend on.
+To fill a table from other tables by name (a backfill) use `InsertSelect` with a `SelectSource`. It writes one
+`INSERT ... SELECT` inside the migration's unit on PostgreSQL and SQLite and takes typed parts only:
+
+```csharp
+b.InsertSelect(
+    "roster", ["person_id", "label", "uid"],
+    SelectSource.From("people", "p")
+        .LeftJoin("teams", "t", ColumnPredicate.Equal(ColumnValue.Column("t", "id"), ColumnValue.Column("p", "team_id")))
+        .Select(
+            ColumnValue.Column("p", "id"),
+            ColumnValue.Coalesce(ColumnValue.Column("t", "name"), ColumnValue.Text("(no team)")),
+            ColumnValue.NewUuid())
+        .Where(ColumnPredicate.IsNotNull(ColumnValue.Column("p", "city")))
+        .Distinct(),
+    conflictKey: ["person_id"]);
+```
+
+- **The source.** `SelectSource.From(table, alias)` starts it; `InnerJoin(table, alias, on)` and `LeftJoin(table, alias, on)` add
+  any number of joins; `Select(terms)` is the projection (exactly once), `Where(predicate)` the filter (at most once; no
+  filter inserts every row) and `Distinct()` inserts each distinct projected row once (at most once). The value is
+  immutable (every method returns a new one, so a source can be reused) and no member takes statement text or a node.
+- **Aliases.** Every table of a source needs an alias, and a column of it is named with `ColumnValue.Column(alias, name)`, written
+  `alias."name"`. The alias is the one name the statement writes unquoted, so it must be a plain name (letters, digits and
+  underscore, not starting with a digit) that is not a reserved word, and two aliases of one source may not be equal ignoring
+  ASCII case (a self-join uses two). The check is stricter than the engines on purpose; a qualifier that names no alias is the
+  engine's error and the unit is rolled back.
+- **Joins.** The condition is a `ColumnPredicate`, so one join can test several columns and a literal. Put a condition on the
+  joined side of a left join in `on`, not in `Where`, which would drop the rows with no match and make it an inner join;
+  `ColumnPredicate.Always()` as the condition is a cross join. A left join keeps a source row that has no match and projects
+  NULL for the joined side.
+- **The terms** are every `ColumnValue` ([name-based predicates and values](#name-based-predicates-and-values)): a column, a
+  typed literal, the null literal, `Now()`, `Lower`, `Length`, `Coalesce`, a member read from a JSON column and the new
+  `NewUuid()`. The projection fills the target columns by position, so the two counts must match: a count mismatch, a
+  projection that was never given, a null or empty column list, a repeated column, a blank name or one with a NUL character or lone
+  surrogate, and an empty conflict key are refused at the call by the name of the argument, before any operation is
+  recorded. A target column left out takes its default or identity value.
+- **No cast and no coercion.** The value a term yields in a `SELECT` on a provider is the value that is inserted, and the engine's
+  typing stands. The providers differ, and the differences are the engine's, recorded by the Integration tier: PostgreSQL
+  reads an untyped literal against the target column, so a text, uuid or moment literal reaches a column of its type, but
+  under `Distinct()` it reads the literal as text first, so a uuid, a moment or the null literal into a column that is not text
+  is refused (`datatype_mismatch`) and the unit is rolled back; put such a value in a column of the source, or leave
+  `Distinct()` out. A text that is no number into an integer column is refused by PostgreSQL and stored as it is by SQLite, by
+  type affinity, unless the table is `STRICT` or a check refuses it. A decimal literal and a decimal column copy with their
+  digits and scale, and a JSON document column copies to a JSON column unchanged. A JSON member read in `Number` or `Boolean`
+  order is the same text on each engine as in any other projection (a double on SQLite, see
+  [Change or remove rows by condition](#change-or-remove-rows-by-condition)).
+- **`NewUuid()`** is a new random version-4 uuid for each row, as canonical lower-case text: `gen_random_uuid()` on PostgreSQL;
+  SQLite has no uuid function, so its provider writes an expression over its core functions (`randomblob`, `hex`, `substr`,
+  `random`) that is evaluated per row. It needs the `GeneratedUuid` capability (Native on PostgreSQL, Emulated on SQLite,
+  [providers](providers.md)); a provider that states `None` refuses it by name before any statement, and `ORMLITE016` reports the
+  call at build time. It is also a term for `UpdateData`.
+- **Conflict.** With `conflictKey` a source row whose key already exists in the target is skipped (`ON CONFLICT (...) DO NOTHING`)
+  and the others are inserted; the key must be a unique index or the primary key of the target, otherwise the engine refuses
+  the statement and the unit is rolled back. It needs `Upsert`, which both providers hold, and SQLite gets the always-true filter
+  (`WHERE true`) its grammar needs after a select that has none, so a source with joins or no filter parses; PostgreSQL's
+  text carries none. There is no do-update form. Without a key the op is a plain insert and a duplicate is the engine's error.
+- **Identity.** A named identity column takes the projected value (an explicit value is accepted); the PostgreSQL sequence behind it is
+  not advanced, as for a raw explicit key, so a later insert that leaves the column out can collide with one of the explicit
+  values, while SQLite goes on from the largest key. A column the engine will not write (a generated column) is the engine's error.
+- **Tables the library keeps for itself** (`schema_migrations`, `row_history` and, on SQLite, `orm_object_markers`) are refused as the
+  target with `LibraryOwnedObjectException` before any statement of the unit runs, by the one rule that
+  [UpdateData and DeleteData](#change-or-remove-rows-by-condition) use (ASCII case-folded on SQLite, exact on PostgreSQL). Such a
+  table may be a source. On PostgreSQL every name the statement writes (the target, its columns, the source tables, the aliases and every column read) over 63
+  bytes is refused by kind before any statement, and SQLite refuses target columns or a conflict key that name `a` and `A`.
+- **Unknown, with no derived inverse.** The op only adds rows and the identity of the copied rows is not recorded, so a migration that
+  holds one writes its own `Down` (for example a `DeleteData` by condition) or is declared `Irreversible`; `MigrationOps.Audit`
+  reports a `Reversible` declaration with no `Down`, and the generator's scan lists `InsertSelect` (`ORMLITE017`).
+- **One statement of the unit.** The op runs in declared order, so `AddColumn`, `InsertSelect` and `AlterColumn` with `SetNotNull()`
+  in one `Up` leave the rows and the constraint (the SQLite rebuild keeps the rows), and a later migration version sees the rows
+  of an earlier one. A failing row (not null, unique, check, a type the engine refuses) rolls back every change of the
+  migration and records no version; inside a migration the failure is the driver's own exception (the kind of a migration
+  statement is DDL), while the same node run through `OrmContext.ExecuteAsync` or a `UnitOfWork` is a write and a violated unique
+  constraint is `ConstraintViolationException`.
+- **Row count.** The migration returns nothing; the statement's diagnostic event carries the rows inserted in `RowsAffected` (rows
+  skipped by the conflict clause are not counted), and `OrmContext.ExecuteAsync` of the node returns it.
+
+The [demo](../demo/README.md) shows a backfill with a left join, `Distinct()`, `NewUuid()`, a conflict and a refused library table
+(chapter 17x).
+
+**The alias.** The alias of a hand-built `TableRef` inside an `InsertSelect` is held to the plain-name rule above on the migration path; `SelectSource`
+accepts plain names only.
+
 ## Apply pending migrations
 
 `db.MigrateAsync()` applies every version not yet recorded in `schema_migrations`, in ordinal order, one
@@ -186,8 +351,10 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
   neither engine checks that when the key is added: a `SetNull` key over a `NOT NULL` column is accepted, and the
   `NOT NULL` failure comes later, when a parent row that has children is deleted.
 - Two or more columns: the lists must have the same length, the column at each position references the referenced column
-  at the same position, and the referenced columns need a unique index or a primary key over exactly them. The builder has
-  no table-level composite key yet, so create the key first with `CreateUniqueIndex` on the referenced table. A row whose
+  at the same position, and the referenced columns need a unique index or a primary key over exactly them. The builder declares
+  composite keys of its own: declare the referenced columns as a table's `PrimaryKey(...)` or `Unique(name, ...)` when
+  the table is created, or add a unique constraint to the existing table with `AddUniqueConstraint` (see
+  [Table constraints](#table-constraints-unique-and-composite-keys)). A row whose
   columns match only part of a parent's key is refused by the database (PostgreSQL error 23503, SQLite constraint
   `FOREIGN KEY`); a row with a `NULL` in any of the columns is not checked, on both engines.
 - A `null` list is refused as `ArgumentNullException` for that parameter, an empty list as `ArgumentException` naming the
@@ -488,6 +655,9 @@ text that no provider owns, so write one only on purpose.
 A comment on a table or a column is one operation of its own, `SetTableComment` or `SetColumnComment`, with an inverse when
 you supply the prior text ([Table and column comments](#table-and-column-comments)).
 
+`UpdateData` and `DeleteData(table, where)` are lossy: they overwrite or remove rows, so no `Down` is derived for a migration
+that holds one ([Change or remove rows by condition](#change-or-remove-rows-by-condition)).
+
 ### Partial indexes
 
 `CreateIndex` and `CreateUniqueIndex` take the key as an array, `string[]` columns or `IndexTerm[]` terms, followed by
@@ -546,11 +716,13 @@ b.Add(new CreateIndex("ix_notes_live", "notes", NodeList.Of([new ColumnRef("rank
 | Value term | Writes |
 | --- | --- |
 | `ColumnValue.Column(name)` | the column, as one quoted name |
+| `ColumnValue.Column(source, name)` | the column of a table of a select source, qualified by the alias that source gave it (`alias."name"`); see [insert rows from a select](#insert-rows-from-a-select) |
 | `Text(value)`, `Integer(value)`, `Decimal(value)`, `Bool(value)` | a typed literal (text is quoted, a quote inside it doubled) |
 | `Uuid(value)`, `Timestamp(DateTime)`, `Timestamp(DateTimeOffset)` | the canonical text of the uuid, or the library's moment text in UTC (a `DateTime` of kind `Unspecified` is kept as written, `Local` goes through UTC) |
 | `NullLiteral()` | the null literal; use it inside a function, not in a comparison |
 | `Now()` | the provider's current moment |
 | `Lower(term)`, `Length(term)`, `Coalesce(terms)` | the function of the same name; `Coalesce` takes at least two terms |
+| `NewUuid()` | a new random uuid for every row of the statement, as canonical lower-case text (needs `GeneratedUuid`) |
 | `JsonKeyValue(column, key, order = JsonValueOrder.Text)` | one member of a document column, read in the order its value is compared in, as `IndexTerm.JsonKeyOf` does; the key is written as a literal |
 
 | Predicate | Meaning |
@@ -918,6 +1090,172 @@ Behaviour to plan for:
   either as `None` refuses the operation by name before any statement of the run, and `ORMLITE016` reports a call whose
   `ifNotExists` is the constant `true` for a project that names such a provider. No new capability was added.
 - `AddForeignKey` now asks for `AlterConstraint` in every form; both shipped providers hold it.
+
+### Table constraints: UNIQUE and composite keys
+
+A table declares its keys and unique constraints inside `CreateTable`, and an existing table gets a unique constraint with
+`AddUniqueConstraint`. Everything is typed: no member takes statement text, and the same call runs on both providers.
+
+```csharp
+b.CreateTable("order_line", t => t
+    .Column("order_id", ColumnType.Int64, nullable: false)
+    .Column("line_no", ColumnType.Int32, nullable: false)
+    .Column("sku", ColumnType.Text)
+    .Column("tag", ColumnType.Text)
+    .PrimaryKey("order_id", "line_no")                  // PRIMARY KEY ("order_id", "line_no"), unnamed
+    .Unique("uq_order_line_sku", "order_id", "sku"));   // CONSTRAINT "uq_order_line_sku" UNIQUE ("order_id", "sku")
+
+b.AddUniqueConstraint("customer", "uq_customer_email", "email");                      // one column
+b.AddUniqueConstraint("customer", "uq_customer_name", ["last_name", "first_name"]);   // columns in this order
+b.AddUniqueConstraint("customer", "uq_customer_ssn", "ssn", ifNotExists: true);       // only when the name is free
+```
+
+- **`PrimaryKey(params string[] columns)`** is one table-level key over the columns, in call order: the key position the
+  catalogue reports for a column (`CatalogColumn.KeyPosition`) is its place in the list, on both providers. It writes the
+  text the library writes for an entity with a composite key, so a table made by the builder and one made from an entity
+  are the same table. The key is **unnamed**: PostgreSQL names it `<table>_pkey` (`ISchemaCatalog.ConstraintAsync(table,
+  "<table>_pkey")` finds it), SQLite keeps no name, so the lookup answers `null` there and the key cannot be dropped by name;
+  the columns carry it (`KeyPosition`) on both. Declare every key column with `nullable: false`: a nullable key column is
+  refused by name rather than rewritten, because PostgreSQL makes a key column NOT NULL itself and SQLite does not (a
+  non-integer key column accepts NULLs there).
+- **`Unique(string name, params string[] columns)`** writes `CONSTRAINT <name> UNIQUE (<columns>)`, columns in call order. A
+  row that repeats the whole tuple is refused (`ConstraintViolationException` of kind `Unique`; on PostgreSQL its
+  `ConstraintName` is the name); tuples that differ in one column, and tuples that hold a NULL in any column, repeat freely on
+  both providers (no `NULLS NOT DISTINCT` is offered). `ISchemaCatalog.ConstraintAsync` reports it as `Unique` on both.
+  The catalogue does not list a constraint's columns; the order is read from `pg_constraint.conkey` on PostgreSQL and from the
+  stored table text on SQLite.
+- **`AddUniqueConstraint(table, name, columns, ifNotExists = false)`** and the single-column member add the constraint to an
+  existing table; the table comes first, as it does for `DropConstraint`. PostgreSQL runs one native statement, which builds
+  the backing index under the table lock, so a long table wants the migration timeouts; SQLite
+  [rebuilds the table](#provider-behavior-during-schema-changes) (rows copied and given new rowids; indexes, triggers, views
+  and the foreign keys of other tables are put back, and the foreign-key check runs before the unit commits). Rows that already
+  repeat the tuple fail the migration with an error and nothing is changed (the engine's own for the rows and the column; on SQLite the library's own, naming the table, for a name that is already taken and for a table that does not exist), and so do a name that any
+  constraint of the table already carries (of any kind), a column the table does not have and a table that does not exist.
+- **`ifNotExists: true`** adds nothing when the table already holds a constraint of that name, of any kind; the match is
+  the name alone (the definition is never compared). The decision is the catalogue read, inside the PostgreSQL unit and from the
+  stored text on SQLite, where a skipped add rebuilds nothing. The guarded add has no static statement: `Render` and
+  `DdlCompiler.Compile` refuse it by name, and it cannot be a member of a `Script`.
+- **Names.** The constraint names of one table are one namespace, compared without regard to ASCII case in the neutral API
+  (so a table valid on SQLite is valid on PostgreSQL): two constraints of one `CREATE TABLE` that carry the same name, a
+  unique constraint and a foreign key included, are refused by name when the table is declared, and a hand-built
+  `CreateTable` is refused the same way. Column names a constraint lists are matched exactly. A name over the provider's
+  identifier limit (63 bytes on PostgreSQL) and a column of a unique constraint over it are refused by name before any
+  statement. On PostgreSQL a unique constraint's name is also the name of the index that backs it, in the relation
+  namespace of the schema: a name that another table's index or any other relation carries is the server's error, and
+  the library does not look for it first.
+- **Refusals when the table is declared** (all by table and column or constraint name, whatever the order of the calls):
+  a `PrimaryKey` or `Unique` column the table does not declare, a nullable `PrimaryKey` column, `PrimaryKey` together with a
+  column declared `primaryKey: true`, `PrimaryKey` called twice, and two columns declared `primaryKey: true` (that last was a
+  provider error when the migration ran, and is now refused when the call returns). A null, empty or repeated column list, or a
+  blank column, is refused at the call.
+- **Owned tables.** A constraint added to `schema_migrations`, `row_history` and, on SQLite, `orm_object_markers` is refused
+  with `LibraryOwnedObjectException`, as a drop is.
+- **Rollback.** The plain add is reversible: its derived `Down` drops the constraint, and only while the name still carries a
+  unique constraint (a name that now carries another kind is refused rather than dropped). The guarded add is classified
+  unknown and has no derived `Down`, as the guarded foreign key: the migration writes its own `Down` or is `Irreversible`.
+  `CreateTable` with the new clauses stays reversible (its inverse is `DropTable`). `DropConstraint` still drops a constraint
+  of any kind, and on PostgreSQL takes a unique constraint's backing index with it.
+- **Capabilities.** The add asks for `AlterConstraint` (native on PostgreSQL, emulated by the rebuild on SQLite), and for
+  `CatalogGuard` when `ifNotExists` is true; no capability was added. `ORMLITE016` reports a constant `ifNotExists: true`
+  for a provider whose manifest says `CatalogGuard=None`, and a guarded add is listed for `ORMLITE017`.
+- **Schema diff (as observed, not changed here).** The schema diff does not read unique constraints, so on SQLite a table
+  with one reads as unchanged. It reads the second part of a composite key as a key change (`KeyOrConstraintChange`) on SQLite,
+  and on PostgreSQL its inspection of a table that owns a composite key or a multi-column constraint ends in
+  `SchemaDiffError.ProviderFailure`; both happen over a table made from an entity with a composite key too, so a table made
+  with `PrimaryKey` is read exactly as that one is. Both are findings on the schema diff, routed to their own item.
+
+**Known limits.** Constraint names are compared exactly on PostgreSQL and without regard to ASCII case on SQLite, and the plain add reads nothing
+on PostgreSQL, so `PK_T` beside an existing `pk_t` is added there and refused on SQLite: use one spelling of a name on both providers. The table
+a constraint is added to or dropped from is not held to the 63-byte rule (a name that already exists is not checked), a kind-checked
+`DropConstraint` (the one `DropCheckConstraint` builds) has a text for `Render` and the static compile but is decided against the catalogue when
+it runs, and the foreign-key forms keep their earlier behaviour: a guarded `AddForeignKey` is not refused inside a `Script` (ORML-507) and
+`AddForeignKey` is not refused for a table the library keeps for itself (ORML-277). A `UNIQUE` or `PRIMARY KEY` that names `a` and `A` is refused
+by the SQLite planner as one column named twice.
+
+### CHECK constraints
+
+A table declares named CHECK constraints inside `CreateTable`, at the table level and on a column, and an existing table gets
+one with `AddCheckConstraint` and loses one with `DropCheckConstraint`. The condition is the typed
+[`ColumnPredicate`](#name-based-predicates-and-values) (an `IndexCondition` converts to one): no member takes statement text, and
+the same call runs on both providers.
+
+```csharp
+b.CreateTable("product", t => t
+    .Column("id", ColumnType.Int64, nullable: false, primaryKey: true)
+    .DecimalColumn("price", 12, 2)
+    .Column("stock", ColumnType.Int32)
+    .Column("code", ColumnType.Text)
+    .ColumnCheck("price", "ck_product_price", ColumnPredicate.GreaterOrEqual(ColumnValue.Column("price"), ColumnValue.Decimal(0m)))
+    .Check("ck_product_stock", ColumnPredicate.GreaterOrEqual(ColumnValue.Coalesce(ColumnValue.Column("stock"), ColumnValue.Integer(0)), ColumnValue.Integer(0)))
+    .Check("ck_product_code", ColumnPredicate.GreaterOrEqual(ColumnValue.Length(ColumnValue.Column("code")), ColumnValue.Integer(3))));
+
+b.AddCheckConstraint("product", "ck_product_code_set", ColumnPredicate.IsNotNull(ColumnValue.Column("code")));
+b.AddCheckConstraint("product", "ck_product_cap", ColumnPredicate.Less(ColumnValue.Column("stock"), ColumnValue.Integer(10000)), ifNotExists: true);
+b.DropCheckConstraint("product", "ck_old_rule", ifExists: true);
+```
+
+- **`Check(name, predicate)`** writes `CONSTRAINT <name> CHECK (<predicate>)` after the columns, in call order. **`ColumnCheck(column, name,
+  predicate)`** writes the same clause as part of the already declared column, after its other clauses (`NOT NULL`, `DEFAULT`); a column
+  has one column-level check (a second one is a table-level `Check`), and the predicate may name any column of the table. They are
+  extensions in `TableConstraints`, beside `ForeignKey`, and are not parameters of `Column` or `DecimalColumn`, whose signatures
+  are published and unchanged. A row for which the predicate is false is refused (`ConstraintViolationException` of kind `Check`; on
+  PostgreSQL its `ConstraintName` is the name); a row for which it is NULL is accepted, as SQL says. `ISchemaCatalog.ConstraintAsync`
+  reports the name as `Check` on both providers. SQLite keeps the library's own unnamed inline CHECKs (JSON validity, decimal fit,
+  the int range of an identity key) and writes the named clause after them.
+- **`AddCheckConstraint(table, name, predicate, ifNotExists = false)`** adds the check to an existing table; the table comes first, as it
+  does for `DropConstraint`. PostgreSQL runs one native `ADD CONSTRAINT` and validates every existing row under the table lock (no
+  `NOT VALID`; a long table wants the migration timeouts). SQLite cannot alter a CHECK in place, so it
+  [rebuilds the table](#provider-behavior-during-schema-changes): rows are copied and given new rowids, indexes, triggers, views, the
+  foreign keys of other tables and every earlier constraint are put back, and the copy is the validation. Rows that violate the
+  predicate fail the migration with an error and nothing is changed (the engine's own for the rows and the column; on SQLite the library's own, naming the table, for a name that is already taken and for a table that does not exist) (rows, stored schema or catalogue, migration
+  history), and so do a name that any constraint of the table already carries (of any kind), a column the table does not have and a
+  table that does not exist. A later rebuild of the same table (an `AddForeignKey`, say) keeps the check as it was written and enforced.
+- **`DropCheckConstraint(table, name, ifExists = false)`** drops a check by name and **only a check**: a unique, foreign key or primary
+  key constraint that carries the name is refused by name, before any change and with or without `ifExists`, and the message points
+  at `DropConstraint`, which drops a constraint of any kind. With `ifExists`, a table that holds no constraint of the name is left
+  alone; without it an absent name is the database's error and nothing is changed. On SQLite a table-level check is removed and an
+  inline `CONSTRAINT <name> CHECK` clause of a column is cut with the column's other clauses kept; only a named check is found by name
+  there. The drop builds the existing `DropConstraint` with its `OnlyKind` set to `Check`, so it has no node of its own.
+- **`ifNotExists: true`** adds nothing when the table already holds a constraint of that name, of any kind; the match is the name
+  alone (the predicate is never compared). The decision is the catalogue read, inside the PostgreSQL unit and from the stored text on
+  SQLite, where a skipped add rebuilds nothing. The guarded add has no static statement (`Render` and `DdlCompiler.Compile` refuse it
+  by name), and neither it nor a `DropCheckConstraint` can be a member of a `Script`: both are decided against the live catalogue.
+- **No clock and no generated value.** `ColumnValue.Now()` (and a clock plus minutes) and `ColumnValue.NewUuid()` are refused by name at
+  the call, and again by the compiler for a hand-built node, on both providers: a CHECK is decided for each row when it is written, SQLite
+  refuses a non-deterministic term and PostgreSQL would accept it and then break a dump and restore of the table. A column the predicate names that the table does not
+  declare is refused by name when `CreateTable` returns (names are matched exactly); on an existing table it is the engine's error and
+  nothing changes.
+- **Names.** Check names are one namespace with the other constraints of the table, compared without regard to ASCII case in the neutral
+  API: two constraints of one `CREATE TABLE` that carry the same name (a table-level and a column-level check, a unique constraint and
+  a foreign key included) are refused by name when the table is declared, and a hand-built `CreateTable` is refused the same way. A
+  constraint name, and a column the predicate names, over the provider's identifier limit (63 bytes on PostgreSQL) are refused by name
+  before any statement in every form, `DropCheckConstraint` included; SQLite has no limit. A null, empty, blank name, one that holds a
+  NUL or a lone surrogate, and a null predicate are refused at the call by parameter name.
+- **Same rows on both engines.** The predicate accepts and rejects the same rows on SQLite and PostgreSQL for comparisons of integers,
+  decimals and timestamps, text equality, `IN`, `Length` and `Lower` over ASCII, `IS NULL`, `AND`, `OR`, `NOT`, `Coalesce`, a boolean
+  and a JSON key read in text order. A `decimal(12,2)` column compares by value on both (`-0.01`, `0`, `0.00`, `0.01`, `1.5`,
+  `1.50`, `9.5` against `10.25`, and `9999999999.99` give the same accepted set for `>= 0`, `<> 0`, `IN (1.50, 2)` and `= 1.5`),
+  at insert time into a table made with the check and at add time over existing rows. What is engine-defined and not tested for
+  parity: the order of text beyond ASCII (collation) and `Lower` of a non-ASCII letter. A JSON key read in number order inside a
+  check is not refused; on both engines a number member compares as a number and a missing document or a member that is no number
+  makes the predicate NULL, which a check accepts (pinned by the integration tier).
+- **`DropColumn`.** A column that carries a column-level check can be dropped on both engines, and the check goes with it. A column a
+  **table-level** check names is the engine's own behaviour: PostgreSQL drops the column and the check with it, SQLite refuses (the
+  column is used in a table CHECK) and the migration changes nothing; drop the check first.
+- **Owned tables.** A check added to, or dropped from, `schema_migrations`, `row_history` and, on SQLite, `orm_object_markers` is
+  refused with `LibraryOwnedObjectException`, as any constraint change is.
+- **Rollback.** The plain add is reversible: its derived `Down` is `DropConstraint { OnlyKind = Check }`, which refuses a name that now
+  carries another kind instead of dropping it. The guarded add is classified unknown and has no derived `Down`. `DropCheckConstraint`
+  is lossy: the library does not keep the predicate it removes, so a migration that drops a check writes its own `Down` with
+  `AddCheckConstraint` or is `Irreversible`. `CreateTable` with checks stays reversible (its inverse is `DropTable`).
+- **Capabilities.** The add asks for `AlterConstraint` (native on PostgreSQL, emulated by the rebuild on SQLite) and for `CatalogGuard`
+  when `ifNotExists` is true, the drop for `AlterConstraint`; the terms keep their own (`ExactDecimal` for a decimal, `JsonDocument`
+  for a JSON key). No capability was added. `ORMLITE016` reports the members for a provider whose manifest says `None`, and a guarded
+  add or a `DropCheckConstraint` is listed for `ORMLITE017` when the migration is declared `Reversible`.
+- **Schema diff.** The schema diff does not read CHECK constraints; a table made with checks is read as if it had none.
+
+**Known limits (a node built by hand).** A column qualified by an alias inside a hand-built `CheckDef` passes the undeclared-column rule of the
+builder and is the engine's error when the migration runs, and a `BareLit` or `RawSql` inside one is written as given, as for `Raw`.
 
 ## Provider behavior during schema changes
 

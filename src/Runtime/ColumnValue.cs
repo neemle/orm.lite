@@ -18,6 +18,23 @@ public sealed class ColumnValue : IEquatable<ColumnValue>
     /// <param name="name">The column's name: not empty, with no NUL character and no lone surrogate.</param>
     public static ColumnValue Column(string name) => new(new ColumnRef(Name(name, nameof(name))));
 
+    /// <summary>
+    /// A column of one of the sources of a select (<see cref="SelectSource"/>), qualified by the alias that source was given, written
+    /// <c>alias."name"</c>. Where it stands outside a select source the engine refuses the qualifier, which is the engine's error.
+    /// </summary>
+    /// <param name="source">The alias the table was given in <see cref="SelectSource.From"/>, <see cref="SelectSource.InnerJoin"/> or
+    /// <see cref="SelectSource.LeftJoin"/>: a plain name (letters, digits and underscore, not starting with a digit) that is not a reserved word.</param>
+    /// <param name="name">The column's name: not empty, with no NUL character and no lone surrogate.</param>
+    public static ColumnValue Column(string source, string name) =>
+        new(new ColumnRef(Name(name, nameof(name)), new AliasRef(SelectSource.AliasOf(source, nameof(source)))));
+
+    /// <summary>
+    /// A new random uuid for each row the statement produces, as canonical lower-case text. PostgreSQL writes its native
+    /// <c>gen_random_uuid()</c>; SQLite, which has no uuid function, builds a version-4 text from its core functions. A provider
+    /// that cannot is refused by name (<see cref="Capability.GeneratedUuid"/>) before any statement runs.
+    /// </summary>
+    public static ColumnValue NewUuid() => new(new NewUuid());
+
     /// <summary>A text literal; any text a SQL literal can carry (no NUL character, no lone surrogate), quoted by the serializer.</summary>
     public static ColumnValue Text(string value) => new(new StringLit(Plain(value, nameof(value))));
 
@@ -33,7 +50,7 @@ public sealed class ColumnValue : IEquatable<ColumnValue>
     /// <summary>A uuid literal, written as its canonical text.</summary>
     public static ColumnValue Uuid(Guid value) => new(DdlLiterals.Of(value));
 
-    /// <summary>A moment literal, written as the library's moment text in UTC (an unspecified kind is kept as written).</summary>
+    /// <summary>A moment literal, written as the library's moment text in UTC (an unspecified kind is read as UTC: the same digits, written with the Z).</summary>
     public static ColumnValue Timestamp(DateTime value) => new(DdlLiterals.Of(value));
 
     /// <summary>A moment literal, written as the library's moment text in UTC.</summary>
@@ -102,7 +119,7 @@ public sealed class ColumnValue : IEquatable<ColumnValue>
     }
 
     // A column or table name written as a quoted name: given, not blank, and a text a SQL name can carry.
-    private static string Name(string? name, string argument)
+    internal static string Name(string? name, string argument)
     {
         if (name is null) throw new ArgumentNullException(argument);
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("the name is empty or blank.", argument);

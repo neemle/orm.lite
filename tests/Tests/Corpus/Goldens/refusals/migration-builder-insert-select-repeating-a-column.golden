@@ -1,0 +1,3 @@
+-- refusal
+type: System.ArgumentException
+message: InsertSelect names the column 'a' twice (columns[0] and columns[1]). (Parameter 'columns')

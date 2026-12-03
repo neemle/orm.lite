@@ -79,6 +79,31 @@
 //   17u     AdmissionQueueDemo.cs  four flows queue behind the one held lease (SQLite's default, or
 //                        OrmLite:Admission:Request:MaxActive=1 on PostgreSQL), one is cancelled and leaves the queue, the others run
 //                        one at a time in arrival order, and maintenance runs while the slot is held.
+//   17v     CheckConstraintsDemo.cs  CHECK constraints as typed calls: CreateTable declares a named check on a column and one at the
+//                        table level, AddCheckConstraint adds one to a table that holds rows (rebuilt on SQLite, native on
+//                        PostgreSQL), a row that breaks a check is the database's refusal and a NULL condition is accepted, rows that
+//                        already break the condition stop the add and change nothing, the guarded add applied again changes nothing,
+//                        and DropCheckConstraint drops a check by name and refuses the name of a unique constraint.
+//   17w     UpdateDataDemo.cs  rows changed or removed by a condition in a migration, with no SQL text: UpdateData sets
+//                        columns from typed terms and DeleteData(table, where) removes rows, each one statement of the
+//                        unit; the condition is required (Always() touches every row on purpose), a NULL condition leaves a
+//                        row alone, a swap reads the row as it was, a library table is refused by name and a hostile title
+//                        is only data.
+//   17x     InsertSelectDemo.cs  a table filled from other tables in a migration, with no SQL text and no entity class:
+//                        InsertSelect takes a SelectSource (one aliased table, inner and left joins, typed terms, a filter,
+//                        DISTINCT); a left join keeps a row with no match, DISTINCT inserts duplicates once, NewUuid gives every
+//                        row its own id, a key that exists is skipped when the body is applied again, and a library table is
+//                        refused by name.
+//   17y     UniqueConstraintsDemo.cs  a composite PrimaryKey and a named Unique constraint declared in CreateTable, and
+//                        AddUniqueConstraint on a table that holds rows (rebuilt on SQLite, native on PostgreSQL): a repeated pair or
+//                        tuple is refused, rows that already repeat the tuple stop the add and change nothing, and the guarded
+//                        add applied again changes nothing.
+//   17z     TableReadDemo.cs  every column of a table known only by its name at run time, with no entity class and no SQL text:
+//                        ReadTableAsync takes the name and typed options (a ColumnPredicate, an order by column names, a Limit) and
+//                        returns the rows as TableRow over a TableSchema, each value of the provider's documented CLR type (an exact
+//                        decimal, a Jsonb document, NULL as null); StreamTableAsync is the same read one row at a time, a unit of
+//                        work sees its own uncommitted row, and the library's own table, an absent table and an unknown column are
+//                        refused by name before the data statement runs.
 //   17aa    CustomFieldsDemo.cs  an entity with a CustomFields property keeps application-defined fields in one hidden JSON
 //                        column: typed values (a string, an int, a decimal that keeps its scale, a date, a list, a nested
 //                        JSON value) are set and read back, SetCustomField and RemoveCustomField change one key in one
@@ -178,6 +203,11 @@ await using (var db = await OrmLite.OpenAsync(options))
     var constraintGuards = await ConstraintGuardsDemo.RunAsync(db);
     var columnExpressions = await ColumnExpressionsDemo.RunAsync(db);
     var admission = await AdmissionQueueDemo.RunAsync(db, options);
+    var checkConstraints = await CheckConstraintsDemo.RunAsync(db);
+    var updateData = await UpdateDataDemo.RunAsync(db);
+    var insertSelect = await InsertSelectDemo.RunAsync(db);
+    var uniqueConstraints = await UniqueConstraintsDemo.RunAsync(db);
+    var tableRead = await TableReadDemo.RunAsync(db);
     var customFields = await CustomFieldsChapter.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
@@ -208,6 +238,11 @@ await using (var db = await OrmLite.OpenAsync(options))
         && constraintGuards
         && columnExpressions
         && admission
+        && checkConstraints
+        && updateData
+        && insertSelect
+        && uniqueConstraints
+        && tableRead
         && customFields
         && isolation
         && constraints

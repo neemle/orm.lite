@@ -39,6 +39,7 @@ public enum DdlKw
     Increment,
     Trigger,
     Function,
+    Check,
 }
 
 public static class DdlKwWriter

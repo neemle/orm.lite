@@ -14,6 +14,9 @@ internal sealed class StreamCursor<T>(StreamReadSnapshot<T> snapshot)
     internal StreamCursor(StreamReadSnapshot<T> snapshot, Action currentCheck) : this(snapshot) =>
         _currentCheck = currentCheck;
 
+    // The row map of this enumeration: the snapshot's own, or the one its prepare step made on this cursor's connection.
+    internal Func<DbDataReader, T> Map { get; private set; } = snapshot.Map!;
+
     internal DbDataReader Reader => _reader ?? throw new QueryStreamException(QueryStreamError.InvalidState);
 
     internal void Validate()
@@ -39,13 +42,22 @@ internal sealed class StreamCursor<T>(StreamReadSnapshot<T> snapshot)
         _currentCheck?.Invoke();
         Validate();
         _command = _connection.CreateCommand();
-        var statement = snapshot.FreshStatement();
+        var statement = await PrepareAsync(ct);
         _command.CommandText = statement.Text;
         _command.Transaction = snapshot.Borrowed?.Transaction;
         foreach (var parameter in statement.Parameters)
             _command.AddParam(parameter.Name, parameter.Value ?? DBNull.Value);
         _reader = await _command.RunReaderAsync(statement.Kind, ct);
         Validate();
+    }
+
+    // The connection is assigned before this runs, so a prepare that fails is cleaned up like a read that fails.
+    private async Task<Statement> PrepareAsync(CancellationToken ct)
+    {
+        if (snapshot.Prepare is not { } prepare) return snapshot.FreshStatement();
+        var prepared = await prepare(_connection!, snapshot.Borrowed?.Transaction, ct);
+        Map = prepared.Map;
+        return StreamParameterValues.Copy(prepared.Statement);
     }
 
     internal async Task CleanupAsync(StreamCleanup cleanup)

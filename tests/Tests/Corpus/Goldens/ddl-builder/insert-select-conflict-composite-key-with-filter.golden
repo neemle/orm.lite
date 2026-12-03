@@ -1,0 +1,1 @@
+[0] INSERT INTO "samples" ("tenant", "id") SELECT o."tenant", o."id" FROM "others" o WHERE o."id" IS NOT NULL ON CONFLICT ("tenant", "id") DO NOTHING

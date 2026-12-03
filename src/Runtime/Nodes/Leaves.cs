@@ -43,6 +43,15 @@ public sealed record StringLit(string Value) : Leaf
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 
+// ORML-285: a new random uuid for every row the statement produces, as canonical lower-case text. The provider spells it
+// (PostgreSQL gen_random_uuid(), SQLite a version-4 expression over core functions); a provider that cannot says None.
+public sealed record NewUuid : Leaf
+{
+    public override IReadOnlyList<Capability> Requires() => [Capability.GeneratedUuid];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
 public sealed record AliasRef(string Alias) : Leaf
 {
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);

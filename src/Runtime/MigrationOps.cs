@@ -11,15 +11,19 @@ public enum ReversibilityFinding
 
 public static class MigrationOps
 {
-    // ORML-277: an AddForeignKey with IfNotExists is Unknown, not Reversible. Whether it added the key is decided when it
+    // ORML-277, ORML-286: an AddForeignKey or AddConstraint with IfNotExists is Unknown, not Reversible. Whether it added the key is decided when it
     // runs, and a rollback must never drop a key the migration did not create, so no inverse is derived for it: the migration
     // that holds one writes its own Down (which knows whether it owns the key) or is declared Irreversible.
     public static OpClass ClassOf(Node op) => op switch
     {
-        CreateTable or AddColumn or CreateIndex or RenameColumn or RenameTable or CreateSequence or AddForeignKey { IfNotExists: false }
+        CreateTable or AddColumn or CreateIndex or RenameColumn or RenameTable or CreateSequence or AddForeignKey { IfNotExists: false } or AddConstraint { IfNotExists: false }
             or ConvertForeignKeyAction or ConvertToLiveOnlyIndex or SoftDeleteColumn or CreateView { Replace: false } => OpClass.Reversible,
-        DropTable or DropColumn or DropIndex or DropForeignKey or DropConstraint or DeleteData or DropView or DropSequence or DropTrigger or DropFunction => OpClass.Lossy,
+        DropTable or DropColumn or DropIndex or DropForeignKey or DropConstraint or DeleteData or DropView or DropSequence or DropTrigger or DropFunction
+            or UpdateData or DeleteDataWhere => OpClass.Lossy,
         SetComment { Prior: not null } => OpClass.Reversible,
+        // ORML-285: an InsertSelect only adds rows and the identity of the copied rows is not recorded, so it has no inverse:
+        // Unknown, as InsertData (a Down is hand-written or the migration is Irreversible).
+        InsertSelect => OpClass.Unknown,
         _ => OpClass.Unknown,
     };
 
@@ -33,6 +37,9 @@ public static class MigrationOps
         RenameTable n => n with { From = n.To, To = n.From },
         CreateSequence n => new DropSequence(n.Sequence),
         AddForeignKey { IfNotExists: false } n => new DropForeignKey(n.Constraint, n.Table),
+        // ORML-286: a strict add proves the name was ours, so the rollback drops a constraint of the kind it added and refuses a name that
+        // now carries another kind instead of dropping it.
+        AddConstraint { IfNotExists: false } n => new DropConstraint(n.Table, n.Definition.Constraint) { OnlyKind = n.Definition.Kind },
         ConvertForeignKeyAction n => n with { Target = n.Restore, Restore = n.Target },
         ConvertToLiveOnlyIndex n => n with { Revert = !n.Revert },
         SoftDeleteColumn n => n with { Remove = !n.Remove },

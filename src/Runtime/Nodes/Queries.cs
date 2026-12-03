@@ -44,6 +44,10 @@ public sealed record Select(
     Node? Having = null,
     With? With = null) : Node
 {
+    // ORML-285: SELECT DISTINCT. An init property, not a positional member, so no constructor, deconstruction or `with` of an
+    // existing Select changes and every existing text is written as before (false). Only the source of an InsertSelect sets it.
+    public bool Distinct { get; init; }
+
     public override IReadOnlyList<Node> Children() =>
         [
             .. Slots(With), .. Columns, .. Slots(From), .. (Joins ?? NodeList.Empty), .. Slots(Where),
