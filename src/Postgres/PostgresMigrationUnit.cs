@@ -7,34 +7,50 @@ namespace Neemle.OrmLite.Postgres;
 // and before the first statement of a column change that states its current type it reads the live column, so a change
 // planned against a column that is not what the migration says fails the unit by name before anything is written.
 // MigrationRunner plans each operation after the previous one ran, so a column added earlier in the same unit is seen.
-// ORML-277: a foreign key added with IfNotExists is decided the same way: the constraint is read from the catalogue inside
+// ORML-277: a foreign key added with IfNotExists is decided the same way (ORML-286: so is any constraint added with AddConstraint): the constraint is read from the catalogue inside
 // the unit's transaction when the operation is planned, and a key of that name already on the table plans nothing.
 internal sealed class PostgresMigrationUnit(ISqlProvider provider, DbConnection connection) : IMigrationUnit
 {
+    // The constraint a guarded add decides on, by table and name: a foreign key (ORML-277) or any other named constraint added with
+    // AddConstraint (ORML-286); null for every other operation.
+    internal static (string Table, string Name)? Guarded(Node operation) => operation switch
+    {
+        AddForeignKey { IfNotExists: true } add => (add.Table, add.Constraint),
+        AddConstraint { IfNotExists: true } add => (add.Table, add.Definition.Constraint),
+        _ => null,
+    };
+
     // The statement of a guarded add is the plain add: the guard is the catalogue read, not a statement.
-    internal static Node Unguarded(Node operation) =>
-        operation is AddForeignKey { IfNotExists: true } add ? add with { IfNotExists = false } : operation;
+    internal static Node Unguarded(Node operation) => operation switch
+    {
+        AddForeignKey { IfNotExists: true } add => add with { IfNotExists = false },
+        AddConstraint { IfNotExists: true } add => add with { IfNotExists = false },
+        _ => operation,
+    };
 
     public async Task<IReadOnlyList<Statement>> PlanAsync(Node operation, DbTransaction transaction, CancellationToken ct)
     {
         if (operation is AlterColumn { From: not null } alter) await GuardAsync(alter, transaction, ct);
-        if (operation is AddForeignKey { IfNotExists: true } add
-            && await new PostgresCatalog(provider, connection, transaction).ConstraintAsync(add.Table, add.Constraint, ct) is not null)
+        if (Guarded(operation) is { } guarded
+            && await new PostgresCatalog(provider, connection, transaction).ConstraintAsync(guarded.Table, guarded.Name, ct) is not null)
             return [];
-        if (operation is DropForeignKey drop) await RequireForeignKeyAsync(drop, transaction, ct);
+        if (operation is DropForeignKey drop)
+            await RequireKindAsync(drop.Table, drop.Constraint, CatalogConstraintKind.ForeignKey, "no foreign key constraint named", "DropForeignKey drops foreign keys only", transaction, ct);
+        if (operation is DropConstraint { OnlyKind: { } kind } only)
+            await RequireKindAsync(only.Table, only.Constraint, kind, $"no {ConstraintNames.Word(kind)} constraint named", $"this drop is for {ConstraintNames.Word(kind)} constraints only", transaction, ct);
         return DdlCompiler.Compile(Unguarded(operation), provider);
     }
 
-    // ORML-277: PostgreSQL drops whatever constraint carries the name, so DropForeignKey reads the catalogue first and refuses a
-    // constraint of another kind by name (DropConstraint is the member that drops any kind), as SQLite does. An absent
+    // ORML-277, ORML-286: PostgreSQL drops whatever constraint carries the name, so a drop that is for one kind reads the catalogue
+    // first and refuses a constraint of another kind by name (DropConstraint without a kind drops any), as SQLite does. An absent
     // constraint is left to the statement: the server's error without IfExists, no statement effect with it.
-    private async Task RequireForeignKeyAsync(DropForeignKey node, DbTransaction transaction, CancellationToken ct)
+    private async Task RequireKindAsync(
+        string table, string name, CatalogConstraintKind kind, string none, string only, DbTransaction transaction, CancellationToken ct)
     {
-        var found = await new PostgresCatalog(provider, connection, transaction).ConstraintAsync(node.Table, node.Constraint, ct);
-        if (found is { Kind: not CatalogConstraintKind.ForeignKey })
+        var found = await new PostgresCatalog(provider, connection, transaction).ConstraintAsync(table, name, ct);
+        if (found is not null && found.Kind != kind)
             throw new InvalidOperationException(
-                $"table '{node.Table}' has no foreign key constraint named '{node.Constraint}': the constraint of that name is a "
-                + $"{found.Kind} one, and DropForeignKey drops foreign keys only; "
+                $"table '{table}' has {none} '{name}': the constraint of that name is a {found.Kind} one, and {only}; "
                 + (found.Kind == CatalogConstraintKind.NotNull
                     ? "change a column's nullability with AlterColumn. Nothing was changed."
                     : "use DropConstraint to drop a constraint of any kind. Nothing was changed."));

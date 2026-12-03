@@ -196,6 +196,7 @@ internal static class NodeSamples
             else if (item == typeof(Node)) list.Add(new IntLit(_fresh++));
             return list;
         }
+        if (type == typeof(TableConstraintDef)) return Make(typeof(UniqueDef), depth);
         if (type == typeof(Node) || type.IsAbstract) return new IntLit(_fresh++);
         if (typeof(Node).IsAssignableFrom(type)) return depth > 8 ? new IntLit(_fresh++) : Make(type, depth);
         if (type.IsGenericType) return Activator.CreateInstance(type);

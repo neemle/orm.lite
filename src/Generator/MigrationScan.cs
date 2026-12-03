@@ -17,7 +17,7 @@ internal sealed record MigrationScan(
     private static readonly HashSet<string> ReversibleNames = new(StringComparer.Ordinal)
     {
         "CreateTable", "AddColumn", "AddDecimalColumn", "AddJsonbColumn", "CreateIndex", "CreateUniqueIndex",
-        "RenameColumn", "RenameTable", "CreateSequence", "AddForeignKey", "CreateView", "CreateViews",
+        "RenameColumn", "RenameTable", "CreateSequence", "AddForeignKey", "AddUniqueConstraint", "CreateView", "CreateViews",
     };
 
     private static readonly HashSet<string> LossyNames = new(StringComparer.Ordinal)
@@ -28,6 +28,13 @@ internal sealed record MigrationScan(
     private static readonly HashSet<string> UnknownNames = new(StringComparer.Ordinal)
     {
         "Raw", "InsertData", "ReplaceView", "AlterColumn",
+    };
+
+    // ORML-277, ORML-286: the members that can be guarded with ifNotExists, and the zero-based position of that argument.
+    private static readonly Dictionary<string, int> GuardPositions = new(StringComparer.Ordinal)
+    {
+        ["AddForeignKey"] = 7,
+        ["AddUniqueConstraint"] = 3,
     };
 
     private static readonly HashSet<string> Helpers = new(StringComparer.Ordinal)
@@ -75,19 +82,20 @@ internal sealed record MigrationScan(
             var name = (call.Expression as MemberAccessExpressionSyntax)?.Name.Identifier.ValueText;
             if (name is null || RootOf(call) != builder) return;
             if (name == "Add") AddHelper(call, name);
-            else if (name == "AddForeignKey" && IsGuarded(call)) Unknown.Add(name);
+            else if (GuardPositions.TryGetValue(name, out var position) && IsGuarded(call, position)) Unknown.Add(name);
             else if (ReversibleNames.Contains(name)) Reversible++;
             else if (LossyNames.Contains(name)) Lossy.Add(name);
             else if (UnknownNames.Contains(name)) Unknown.Add(name);
         }
 
-        // ORML-277: AddForeignKey is Unknown when its ifNotExists argument (named, or the eighth positional) is anything but
-        // the literal false: whether it adds the key is decided when it runs, so it has no derived inverse.
-        private static bool IsGuarded(InvocationExpressionSyntax call)
+        // ORML-277, ORML-286: a guarded member (AddForeignKey, AddUniqueConstraint) is Unknown when its ifNotExists argument (named,
+        // or at the member's position) is anything but the literal false: whether it adds the constraint is decided when it runs,
+        // so it has no derived inverse.
+        private static bool IsGuarded(InvocationExpressionSyntax call, int position)
         {
             var arguments = call.ArgumentList.Arguments;
             var named = arguments.FirstOrDefault(a => a.NameColon?.Name.Identifier.ValueText == "ifNotExists");
-            var written = named?.Expression ?? (arguments.Count >= 8 && arguments[7].NameColon is null ? arguments[7].Expression : null);
+            var written = named?.Expression ?? (arguments.Count > position && arguments[position].NameColon is null ? arguments[position].Expression : null);
             return written is not null && !written.IsKind(SyntaxKind.FalseLiteralExpression);
         }
 

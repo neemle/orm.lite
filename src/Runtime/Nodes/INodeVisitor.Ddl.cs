@@ -9,6 +9,7 @@ public partial interface INodeVisitor
     void Visit(ColumnDef node);
     void Visit(TablePrimaryKey node);
     void Visit(ForeignKeyDef node);
+    void Visit(UniqueDef node);
     void Visit(CreateTable node);
     void Visit(DropTable node);
     void Visit(AddColumn node);
@@ -22,6 +23,7 @@ public partial interface INodeVisitor
     void Visit(DropFunction node);
     void Visit(AddForeignKey node);
     void Visit(DropForeignKey node);
+    void Visit(AddConstraint node);
     void Visit(DropConstraint node);
     void Visit(DataRow node);
     void Visit(InsertData node);

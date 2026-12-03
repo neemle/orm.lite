@@ -94,6 +94,7 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
             DropView n => await DropViewAsync(catalog, n, ct),
             DropTrigger n => await DropTriggerAsync(catalog, n, ct),
             AddForeignKey n => await AddForeignKeyAsync(catalog, n, ct),
+            AddConstraint n => await AddConstraintAsync(catalog, n, ct),
             DropForeignKey n => await DropForeignKeyAsync(catalog, n, ct),
             DropConstraint n => await DropConstraintAsync(catalog, n, ct),
             ConvertForeignKeyAction n => await ConvertForeignKeyAsync(catalog, n, ct),
@@ -211,11 +212,19 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
     private static ForeignKeyDef DefinitionOf(AddForeignKey node) =>
         new(node.Constraint, node.Columns, node.ReferencedTable, node.ReferencedColumns, node.OnDelete, node.OnUpdate);
 
-    // ORML-277: a guarded add whose name the table already holds plans nothing, and nothing is rebuilt.
-    private async Task<IReadOnlyList<Statement>> AddForeignKeyAsync(SqliteCatalog catalog, AddForeignKey node, CancellationToken ct)
+    private Task<IReadOnlyList<Statement>> AddForeignKeyAsync(SqliteCatalog catalog, AddForeignKey node, CancellationToken ct) =>
+        GuardedAddAsync(catalog, node.Table, node.Constraint, node.IfNotExists, DefinitionOf(node), ct);
+
+    private Task<IReadOnlyList<Statement>> AddConstraintAsync(SqliteCatalog catalog, AddConstraint node, CancellationToken ct) =>
+        GuardedAddAsync(catalog, node.Table, node.Definition.Constraint, node.IfNotExists, node.Definition, ct);
+
+    // ORML-277, ORML-286: a guarded add whose name the table already holds plans nothing, and nothing is rebuilt; the plain add
+    // is the rebuild, which refuses a name any constraint of the table carries.
+    private async Task<IReadOnlyList<Statement>> GuardedAddAsync(
+        SqliteCatalog catalog, string table, string name, bool ifNotExists, Node definition, CancellationToken ct)
     {
-        if (node.IfNotExists && await catalog.ConstraintAsync(node.Table, node.Constraint, ct) is not null) return [];
-        return await RebuildAsync(catalog, node.Table, edit => edit.AddConstraint(DefinitionOf(node)), ct);
+        if (ifNotExists && await catalog.ConstraintAsync(table, name, ct) is not null) return [];
+        return await RebuildAsync(catalog, table, edit => edit.AddConstraint(definition, name), ct);
     }
 
     // ORML-277: with IfExists a table that exists and holds no constraint of the name plans nothing; an absent table is the
@@ -232,7 +241,7 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
     private async Task<IReadOnlyList<Statement>> DropConstraintAsync(SqliteCatalog catalog, DropConstraint node, CancellationToken ct)
     {
         if (await NothingToDropAsync(catalog, node.Table, node.Constraint, node.IfExists, ct)) return [];
-        return await RebuildAsync(catalog, node.Table, edit => edit.DropNamed(node.Constraint, null), ct);
+        return await RebuildAsync(catalog, node.Table, edit => edit.DropNamed(node.Constraint, node.OnlyKind), ct);
     }
 
     private async Task<IReadOnlyList<Statement>> ConvertForeignKeyAsync(SqliteCatalog catalog, ConvertForeignKeyAction node, CancellationToken ct)

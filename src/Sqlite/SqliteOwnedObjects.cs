@@ -25,17 +25,9 @@ internal static class SqliteOwnedObjects
                 : null;
 }
 
-// SQLite folds the case of ASCII letters in an identifier and of nothing else, so a name is the same name only when
-// it matches under that fold; the invariant or ordinal ignore-case comparisons of .NET also fold other letters.
+// SQLite folds the case of ASCII letters in an identifier and of nothing else; the one implementation of that fold is AsciiNames
+// of the Runtime (ORML-286), which the neutral duplicate-name rule shares.
 internal static class SqliteNames
 {
-    internal static bool Same(string left, string right)
-    {
-        if (left.Length != right.Length) return false;
-        for (var i = 0; i < left.Length; i++)
-            if (left[i] != right[i] && Fold(left[i]) != Fold(right[i])) return false;
-        return true;
-    }
-
-    private static char Fold(char c) => c is >= 'A' and <= 'Z' ? (char)(c + ('a' - 'A')) : c;
+    internal static bool Same(string left, string right) => AsciiNames.Same(left, right);
 }

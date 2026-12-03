@@ -59,11 +59,13 @@ internal sealed class RebuildEdit
         Changed = true;
     }
 
-    internal void AddConstraint(ForeignKeyDef definition)
+    // ORML-286: the one add of a named table-level constraint (a foreign key, a unique constraint): the definition is written after
+    // the stored ones, under a name that no constraint of the table carries, of any kind and wherever it is written.
+    internal void AddConstraint(Node definition, string name)
     {
-        if (_entries.Any(e => e.Kind == DefinitionKind.Constraint && Named(e, definition.Constraint)) || Carriers(definition.Constraint, null).Any())
-            throw new InvalidOperationException($"table '{_table}' already has a constraint named '{definition.Constraint}'.");
-        _entries.Add(new RebuildEntry(DefinitionKind.Constraint, definition.Constraint, definition, null));
+        if (_entries.Any(e => e.Kind == DefinitionKind.Constraint && Named(e, name)) || Carriers(name, null).Any())
+            throw new InvalidOperationException($"table '{_table}' already has a constraint named '{name}'.");
+        _entries.Add(new RebuildEntry(DefinitionKind.Constraint, name, definition, null));
         Changed = true;
     }
 
@@ -98,9 +100,7 @@ internal sealed class RebuildEdit
     {
         var carriers = Carriers(constraint, only);
         if (carriers.Count == 0)
-            throw new InvalidOperationException(only == CatalogConstraintKind.ForeignKey
-                ? $"table '{_table}' has no foreign key constraint named '{constraint}'."
-                : $"table '{_table}' has no constraint named '{constraint}'.");
+            throw new InvalidOperationException(Absent(constraint, only));
         if (carriers.Count > 1)
             throw new InvalidOperationException(
                 $"table '{_table}' has {carriers.Count} constraints named '{constraint}' (SQLite accepts the same name twice), so none is dropped by "
@@ -112,6 +112,19 @@ internal sealed class RebuildEdit
                 + "as its primary key, so the key cannot be dropped and nothing was changed.");
         if (original.Kind == DefinitionKind.Constraint) Remove(entry);
         else CutInline(original, name, kind);
+    }
+
+    // The refusal of a drop that found no carrier of the asked kind: a constraint of another kind that carries the name is said by
+    // its kind (ORML-286, so that a rollback never drops a constraint of a kind the migration did not add), and the wording
+    // "has no foreign key constraint named" of ORML-277 stays in front for the foreign key.
+    private string Absent(string constraint, CatalogConstraintKind? only)
+    {
+        if (only is { } wanted && Carriers(constraint, null) is [{ Kind: var held }, ..])
+            return $"table '{_table}' has no {ConstraintNames.Word(wanted)} constraint named '{constraint}': the constraint of that name is a {ConstraintNames.Word(held)} one, "
+                + $"and this drop is for {ConstraintNames.Word(wanted)} constraints only; use DropConstraint(table, name, ifExists) to drop a constraint of any kind. Nothing was changed.";
+        return only == CatalogConstraintKind.ForeignKey
+            ? $"table '{_table}' has no foreign key constraint named '{constraint}'."
+            : $"table '{_table}' has no constraint named '{constraint}'.";
     }
 
     private void CutInline(TableDefinition column, string name, CatalogConstraintKind kind)
