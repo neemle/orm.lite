@@ -30,7 +30,7 @@ internal static class PostgresSchemaRoles
     {
         var rows = group.ToArray();
         return rows.Length == 1 ? rows[0] : new object?[] { group.Key.Kind, group.Key.Name,
-            string.Join("\n", rows.Select(row => (string)row[2]!).Order(StringComparer.Ordinal)) };
+            string.Join('\n', rows.Select(row => (string)row[2]!).Order(StringComparer.Ordinal)) };
     }
 
     private static object?[] Normalize(object?[] row, IReadOnlyList<object?[]> roles,
