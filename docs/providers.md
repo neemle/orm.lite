@@ -116,6 +116,7 @@ of `IProviderFactory` carry that, so a factory written before them keeps compili
   below 1 is refused when the context opens. SQLite answers 1. PostgreSQL answers the `Maximum Pool Size` of the
   connection string the data source keeps (100, the driver's default, when it names none), null when `Pooling` is off, and
   null for a string that cannot be read; it never throws.
+  Only `OrmLite.OpenAsync` reads it: a `GatedDataSource` built by hand has no admission plan and is not limited.
 - `IProviderFactory.AdmissionPerDatabase` says that the limit is one for the whole database, not one per data source: a
   SQLite file is one resource whatever the lane or the context that reaches it, so every `GatedDataSource` of one
   database key shares one queue. The default is false: a pool is the data source, so lanes and contexts handed the same

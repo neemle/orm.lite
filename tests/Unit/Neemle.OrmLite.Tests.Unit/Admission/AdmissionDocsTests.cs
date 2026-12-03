@@ -141,6 +141,21 @@ public sealed class AdmissionDocsTests
             Assert.Contains(fact, section, StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "the section states that a caller who stops waiting without cancelling stays queued, that a lane limit is private to its context, and that a hand-built GatedDataSource is not limited")]
+    public void Abandoned_waiters_lane_limits_and_hand_built_sources()
+    {
+        var section = Admission();
+
+        foreach (var fact in new[] { "A caller that stops waiting without cancelling stays queued",
+            "Only the caller's token takes a waiter out of the queue", "opens a connection nobody receives",
+            "Cancel the token you gave the call when you stop waiting for it",
+            "it is private to that lane of that context",
+            "A `GatedDataSource` you build by hand is not limited", "has no plan and queues nobody" })
+            Assert.Contains(fact, section, StringComparison.Ordinal);
+        Assert.Contains("a `GatedDataSource` built by hand has no admission plan and is not limited",
+            Read("docs", "providers.md"), StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "the provider page states the two factory members and their pure-function rule, and the maintenance page the acquisition latency")]
     public void The_provider_and_maintenance_pages()
     {

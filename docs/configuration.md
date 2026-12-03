@@ -133,7 +133,8 @@ A limit that is not set keeps the default of the provider, which is stated for t
 | PostgreSQL | the pool's `Maximum Pool Size` (the driver's 100 when the connection string names none); none when `Pooling` is off | each pool: the Request lane and the Background lane are two pools with a limit each |
 | Another provider | none, unless its factory states one | |
 
-A limit you set replaces the default for that lane only. On PostgreSQL the default is the size of the driver's pool, so
+A limit you set replaces the default for that lane only, and it is private to that lane of that context (a context with
+its own setting does not share it with another). On PostgreSQL the default is the size of the driver's pool, so
 the driver's own wait at a full pool never runs for a source of this library and the error it raised after the
 connection `Timeout` (pool exhausted) is gone: the caller waits in order instead. The driver's pool still does its own
 work (it reuses connections, prunes idle ones, and a connection that fails to open fails as before), and a limit you set
@@ -169,6 +170,11 @@ What takes a place, and for how long:
 - **A connection that is never closed keeps its place.** There is no lease timeout. A leaked connection shrinks the
   pool by one for as long as the process lives, and on the SQLite default it stalls that database for every lane and
   context until the process ends. Dispose what you open, and pass a `Timeout` to every `AcquireExclusiveAsync`.
+- **A caller that stops waiting without cancelling stays queued.** Only the caller's token takes a waiter out of the
+  queue. A host that gives up on an open without cancelling it (a `Task.WhenAny` against a delay, a call nobody awaits)
+  leaves its waiter in place: when a place comes back it is handed to that waiter, which opens a connection nobody
+  receives, and that connection keeps the place until it is disposed, as in the leaked connection above. Cancel the token
+  you gave the call when you stop waiting for it.
 - **There is no fail-fast and no observability.** Overload used to show as the driver's pool-exhausted error; it now
   shows as growing latency and memory. The library exposes no queue depth or wait time and logs none. A waiter costs a
   list node, a task completion source, a cancellation registration when its token can fire, a gate ticket, the
@@ -182,6 +188,8 @@ What takes a place, and for how long:
   the gate and waits for a place and a unit of work that holds the only place and waits for the gate would wait for each
   other. The number of leases can therefore exceed the limit by the writer holder's own lease parallelism: one lease for
   a flow that takes one, N for a flow that forks N. Every other caller stays within the limit and waits behind them.
+- **A `GatedDataSource` you build by hand is not limited.** Only `OrmLite.OpenAsync` gives a data source the plan that
+  says each lane's limit; one built with the public constructor has no plan and queues nobody.
 - **The limit counts this library's leases only.** Application code or another library that uses the same
   `DbDataSource` (a replica you pass in, for one) escapes it, so leave `Maximum Pool Size` headroom for them. A provider
   that reports no database key gives one limit per context, not per source. A limit you set per lane is private to that
