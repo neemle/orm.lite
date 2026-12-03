@@ -199,8 +199,9 @@ and the compose file makes a new database each time you bring it up.
 - **Chapter 17aa** ([CustomFieldsDemo.cs](CustomFieldsDemo.cs)): an entity with a `CustomFields` property keeps fields the
   application defines in one hidden JSON column. The chapter sets a string, an int, a decimal (`1.50` keeps its scale), a date,
   a list and a nested `JsonLiteValue`, reads them back typed, changes one key at a time with `SetCustomField` and
-  `RemoveCustomField` (the other keys stay), and shows a read that does not fit and a bad field name refused by name. See
-  [Custom fields](#custom-fields-chapter-17aa) below.
+  `RemoveCustomField` (the other keys stay), and shows a read that does not fit and a bad field name refused by name. A second
+  line filters and orders customers by a field with `Db.CustomField<T>`, `Db.CustomFieldHas` and `Db.CustomFieldContains`, a
+  field that is absent or of another kind reading as `NULL`. See [Custom fields](#custom-fields-chapter-17aa) below.
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
   duration, and no parameter values.
 
@@ -337,7 +338,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17s | a foreign key added with `AddForeignKey(..., ifNotExists: true)` and dropped with `DropConstraint(table, name, ifExists: true)`: the same migration body applied again changes nothing, read back through `ISchemaCatalog.ConstraintAsync`; a drop without `ifExists` of an absent key is the database's error ([ConstraintGuardsDemo.cs](ConstraintGuardsDemo.cs)) |
 | 17t | conditions and values written by column name, with no SQL text: `ColumnValue` and `ColumnPredicate` (a decimal, `Lower`, `In`, `&`, `\|`, `!`) pick the same rows on both providers as the filter of a `Select` and a `Delete`, a title that spells a `DROP TABLE` is only data, an `IndexCondition` converts to a predicate, and a unique index over live rows takes a predicate as its filter ([ColumnExpressionsDemo.cs](ColumnExpressionsDemo.cs)) |
 | 17u | the admission queue: four flows queue behind the one held lease, a cancelled one leaves the queue alone, the others run one at a time in arrival order, and maintenance runs while the slot is held ([AdmissionQueueDemo.cs](AdmissionQueueDemo.cs)) |
-| 17aa | custom fields: a `CustomFields` property is one hidden JSON column; a string, an int, a decimal that keeps its scale, a date, a list and a nested `JsonLiteValue` are set and read back typed, `SetCustomField` and `RemoveCustomField` change one key in one `UPDATE` and leave the others, and a read that does not fit and a bad field name are refused by name ([CustomFieldsDemo.cs](CustomFieldsDemo.cs)) |
+| 17aa | custom fields: a `CustomFields` property is one hidden JSON column; a string, an int, a decimal that keeps its scale, a date, a list and a nested `JsonLiteValue` are set and read back typed, `SetCustomField` and `RemoveCustomField` change one key in one `UPDATE` and leave the others, and a read that does not fit and a bad field name are refused by name; a second line filters and orders by a field with `Db.CustomField<T>`, `CustomFieldHas` and `CustomFieldContains`, a field that is absent or of another kind reading as `NULL` ([CustomFieldsDemo.cs](CustomFieldsDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
@@ -792,8 +793,14 @@ chapter inserts a customer with six fields, reads them back typed (the `decimal`
 changes one key per statement with `Query().SetCustomField` and `RemoveCustomField` (the key another writer committed
 meanwhile stays, which a whole-entity update would have overwritten), and shows the two refusals: a read that does not fit
 is a `CustomFieldException` naming the type and the stored kind, and a field name outside `[A-Za-z_][A-Za-z0-9_]{0,62}`
-is an `ArgumentException`. See [Custom fields](../docs/entities.md#custom-fields) and
-[Change one custom field in one statement](../docs/queries.md#change-one-custom-field-in-one-statement).
+is an `ArgumentException`. The second line of the chapter adds three customers of one batch and queries them with
+`Db.CustomField<T>` (`seats >= 10` by seats descending, the tier `gold`, no tier, the order by a renewal date with the
+customer that has none last), `Db.CustomFieldHas` and `Db.CustomFieldContains` (a tag, and its negation); the customer whose
+`seats` is the string `"n/a"` reads as `NULL` for a number, so it matches no comparison. The query code names no JSON text, key
+path or provider SQL, and the same rows come back, in the same order, on SQLite and on PostgreSQL. See
+[Custom fields](../docs/entities.md#custom-fields), [Change one custom field in one
+statement](../docs/queries.md#change-one-custom-field-in-one-statement) and [Filter and order on a custom
+field](../docs/queries.md#filter-and-order-on-a-custom-field).
 
 ## Soft delete, restore and history
 
