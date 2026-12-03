@@ -1,7 +1,5 @@
-// §803 reviewer tests of ORML-262 (FULL round 1 and LIGHT), admitted as written. FULL01 and LIGHT02 run. LIGHT01 and FULL02
-// are HELD (§803.8): they fail on this commit by design of the finding, are polish deferred to release prep, and are routed
-// to ORML-346 and ORML-347. The only edits are this header, the Skip constants and their use; both are allow-listed in
-// tests/unit-allowlist.txt.
+// §803 reviewer tests of ORML-262 (FULL round 1 and LIGHT), admitted as written. LIGHT01 and FULL02 were HELD (§803.8) and run since
+// ORML-346 and ORML-347 landed; the only edits to them are the removal of this header's HELD text and of their Skip constants.
 using System;
 using System.Linq;
 using System.Reflection;
@@ -13,10 +11,6 @@ namespace Neemle.OrmLite.Tests.Unit.WriteModel;
 
 public sealed class OverrideAttackTests
 {
-    private const string HeldLight01 = "HELD (§803.8): ORML-346 owes the allocation-free lookup of EffectiveAttrs";
-
-    private const string HeldFull02 = "HELD (§803.8): ORML-347 owes AttributeUsage.Inherited in EffectiveAttrs";
-
     private static T Seam<T>(string name) where T : Delegate =>
         typeof(OrmGenerator).Assembly
             .GetType("Neemle.OrmLite.Generator.SymbolFacts")!
@@ -62,7 +56,7 @@ public sealed class OverrideAttackTests
             "\"tags\", \"id\",", result.Flat());
     }
 
-    [Fact(Skip = HeldLight01)]
+    [Fact]
     public void LIGHT01_Empty_override_levels_do_not_allocate_lists()
     {
         var source = "public class B0 { public virtual int P {get;set;} }";
@@ -126,7 +120,7 @@ public sealed class OverrideAttackTests
                 "all six positive named load limits are required"));
     }
 
-    [Fact(Skip = HeldFull02)]
+    [Fact]
     public void FULL02_Non_inheritable_attribute_stays_on_declaration()
     {
         var library = Generate.Library("""

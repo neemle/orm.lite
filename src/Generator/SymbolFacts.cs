@@ -31,10 +31,18 @@ internal static class SymbolFacts
 
     /// <summary>
     /// A [Key] property that is a column: one marked [NotAColumn] (also through an override of a keyed property) is left
-    /// out of the model and cannot be the key a link or a navigation targets (ORML-262).
+    /// out of the model and cannot be the key a link or a navigation targets (ORML-262); nor can a [Key] on a navigation
+    /// or a collection, which is no column (ORML-344, declared or inherited through an override).
     /// </summary>
     internal static bool IsMappedKey(IPropertySymbol p) =>
-        HasAttr(p, "Neemle.OrmLite.KeyAttribute") && !HasAttr(p, "Neemle.OrmLite.NotAColumnAttribute");
+        HasAttr(p, "Neemle.OrmLite.KeyAttribute") && !HasAttr(p, "Neemle.OrmLite.NotAColumnAttribute") && IsScalarColumn(p);
+
+    /// <summary>
+    /// ORML-344: whether the property is of a scalar column type, the generator's own test of a column (ColumnTypes.Classify,
+    /// the one AddColumn applies); a navigation or a collection is not. The one place the key choice asks, so
+    /// SeveralKeys and the key a link targets cannot disagree.
+    /// </summary>
+    internal static bool IsScalarColumn(IPropertySymbol p) => ColumnTypes.Classify(p.Type) is not null;
 
     internal const string VersionAttribute = "Neemle.OrmLite.VersionAttribute";
 
@@ -60,19 +68,50 @@ internal static class SymbolFacts
     /// decides it. The mapping attributes are inherited (AttributeUsage Inherited, the default), so an override that does
     /// not repeat one has it, while Roslyn's GetAttributes reads only the declaration itself. Per attribute class the
     /// nearest declaration along the chain of overridden properties supplies all its instances, and a nearer one replaces
-    /// a farther one whole (never merged, so an override that restates an [Index] does not add a second one). A symbol that
-    /// is not an overriding property has no chain and keeps its own declaration. Every attribute read of a property goes
-    /// through here; reading GetAttributes on a property directly brings the defect back.
+    /// a farther one whole (never merged, so an override that restates an [Index] does not add a second one). The symbol's
+    /// own declaration always counts; a farther level supplies an attribute only if its class is Inherited (ORML-347: an
+    /// Inherited = false attribute stays on the declaration that carries it, and it still hides the same class farther
+    /// up). A symbol that is not an overriding property has no chain and keeps its own declaration. The walk allocates
+    /// nothing per level (ORML-346: no list, no set, the nearer levels are read again instead). Every attribute read of a
+    /// property goes through here; reading GetAttributes on a property directly brings the defect back.
     /// </summary>
     internal static IEnumerable<AttributeData> EffectiveAttrs(ISymbol s)
     {
-        var seen = new HashSet<INamedTypeSymbol?>(SymbolEqualityComparer.Default);
+        var first = true;
         for (var d = s; d is not null; d = (d as IPropertySymbol)?.OverriddenProperty)
         {
-            var nearer = d.GetAttributes().Where(a => !seen.Contains(a.AttributeClass)).ToList();
-            foreach (var a in nearer) seen.Add(a.AttributeClass);
-            foreach (var a in nearer) yield return a;
+            foreach (var a in d.GetAttributes())
+                if (first || (IsInherited(a) && !DeclaredNearer(s, d, a.AttributeClass)))
+                    yield return a;
+            first = false;
         }
+    }
+
+    // Whether a level nearer than 'farther' on the chain from 's' declares an attribute of the class (whether or not that
+    // attribute is itself inherited): the nearest declaration of a class replaces all the farther ones.
+    private static bool DeclaredNearer(ISymbol s, ISymbol farther, INamedTypeSymbol? attributeClass)
+    {
+        for (var n = s; n is not null && !SymbolEqualityComparer.Default.Equals(n, farther);
+             n = (n as IPropertySymbol)?.OverriddenProperty)
+            foreach (var b in n.GetAttributes())
+                if (SymbolEqualityComparer.Default.Equals(b.AttributeClass, attributeClass)) return true;
+        return false;
+    }
+
+    // AttributeUsage.Inherited of an attribute's class: the first AttributeUsage up the class and its base classes answers
+    // (the CLR inherits the usage itself); none, or a class that does not resolve, is the default, true. Read on demand and
+    // not kept: only an attribute on a farther level asks, and a symbol-keyed cache would hold a compilation alive.
+    private static bool IsInherited(AttributeData a)
+    {
+        for (var c = a.AttributeClass; c is not null && c.TypeKind != TypeKind.Error; c = c.BaseType)
+            foreach (var u in c.GetAttributes())
+                if (u.AttributeClass is { Name: "AttributeUsageAttribute", ContainingNamespace: { Name: "System" } })
+                {
+                    foreach (var n in u.NamedArguments)
+                        if (n.Key == "Inherited" && n.Value.Value is bool b) return b;
+                    return true;
+                }
+        return true;
     }
 
     internal static bool NamedBool(AttributeData a, string name) =>

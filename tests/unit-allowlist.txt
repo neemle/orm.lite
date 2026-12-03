@@ -3,18 +3,6 @@
 # SingleTable/FamilyCollectionTargetReviewTests.cs: a §803 reviewer test HELD per §803.8 (ORML-123 FULL r2, R2-4).
 # ORML-178 owes a collection of single-table family members. Remove this line with the test's Skip when it lands.
 Neemle.OrmLite.Tests.Unit.SingleTable.FamilyCollectionTargetReviewTests.A_collection_can_contain_family_members	HELD for ORML-178
-# WriteModel/OverrideAttackTests.cs, LIGHT01: a §803 reviewer test HELD per §803.8 (ORML-262 LIGHT). EffectiveAttrs builds a list and
-# a set per lookup at every override level; ORML-346 owes the allocation-free path. Remove this line with the test's Skip when it lands.
-Neemle.OrmLite.Tests.Unit.WriteModel.OverrideAttackTests.LIGHT01_Empty_override_levels_do_not_allocate_lists	HELD for ORML-346
-# WriteModel/OverrideAttackTests.cs, FULL02: a §803 reviewer test HELD per §803.8 (ORML-262 FULL r1). EffectiveAttrs ignores
-# AttributeUsage.Inherited (latent, no such property attribute exists); ORML-347 owes it. Remove this line with the test's Skip when it lands.
-Neemle.OrmLite.Tests.Unit.WriteModel.OverrideAttackTests.FULL02_Non_inheritable_attribute_stays_on_declaration	HELD for ORML-347
-# WriteModel/OverrideRound2AttackTests.cs, R2_1: a §803 reviewer test HELD per §803.8 (ORML-262 FULL r2, residual under the round cap
-# waiver). A [Key] on a navigation is chosen as the link key; ORML-344 owes it. Remove this line with the test's Skip when it lands.
-Neemle.OrmLite.Tests.Unit.WriteModel.OverrideRound2AttackTests.R2_1_Inherited_key_on_navigation_cannot_target_link	HELD for ORML-344
-# WriteModel/OverrideRound2AttackTests.cs, R2_3: a §803 reviewer test HELD per §803.8 (ORML-262 FULL r2, residual under the round cap
-# waiver). An embedded leaf inheriting [Key] is accepted; ORML-345 owes it. Remove this line with the test's Skip when it lands.
-Neemle.OrmLite.Tests.Unit.WriteModel.OverrideRound2AttackTests.R2_3_Embedded_leaf_must_validate_inherited_key	HELD for ORML-345
 # Runtime/ConstraintReadAllocationTests.cs and Runtime/ConstraintBindingLifetimeTests.cs: two §803 reviewer tests HELD per
 # §803.8 (ORML-292 FULL round 2, F2 and F3), each failing at the commit that admits it. The routing items ORML-349 (every
 # read allocates a translation closure) and ORML-350 (a disposed unit of work leaves its provider on a retained
