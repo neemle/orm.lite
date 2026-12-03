@@ -235,4 +235,20 @@ public sealed class InsertSelectTypeTests
         Assert.All(ids.Concat(texts), id => Assert.Matches(version4, id));
         Assert.Equal(32, ids.Concat(texts).Distinct(StringComparer.Ordinal).Count());
     }
+
+    [SkippableTheory(DisplayName = "ORML-285 AC13 NewUuid is also a SET value of UpdateData: every updated row gets its own value")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task New_uuid_as_a_set_value(string engine)
+    {
+        await using var db = await Sel.SeedAsync(engine);
+        await db.ApplyAsync(b => b.CreateTable("set_uuid", t => t.Column("n", ColumnType.Int64).Column("id", ColumnType.Uuid))
+            .InsertData("set_uuid", ["n"], [1L], [2L], [3L]));
+
+        await db.ApplyAsync(b => b.UpdateData("set_uuid", [ColumnAssignment.Set("id", ColumnValue.NewUuid())], ColumnPredicate.Always()));
+
+        var ids = (await RowsAsync(db, "set_uuid", "id")).Distinct(StringComparer.Ordinal).ToList();
+        Assert.Equal(3, ids.Count);
+        Assert.All(ids, id => Assert.Matches("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", id));
+    }
 }

@@ -103,6 +103,29 @@ are listed here. The three packages always carry one version.
   `orm_object_markers`) is refused with `LibraryOwnedObjectException` before any statement for either op (one shared rule
   that a later set-based write adds an arm to), and on PostgreSQL a table, SET column or read column over 63 bytes is
   refused by name. No new capability. See [Change or remove rows by condition](docs/migrations.md#change-or-remove-rows-by-condition).
+- Insert from a select in migrations (ORML-285): `MigrationBuilder.InsertSelect(table, columns, source, conflictKey = null)` inserts,
+  in one statement of the migration's unit, the rows of a select written by table and column name, so a historical migration can
+  backfill one table from others without an entity class. The new immutable `SelectSource` builds the select: `From(table, alias)`,
+  `InnerJoin` and `LeftJoin(table, alias, on)` (the condition is a `ColumnPredicate`, so a left join can also test the joined
+  side), `Select(terms)` (given once; its terms fill the target columns by position), `Where(predicate)` and `Distinct()` (each at
+  most once). Aliases are mandatory, plain names that are not reserved words and are unique ignoring ASCII case (the one name the
+  statement writes unquoted). `ColumnValue.Column(source, name)` is a column qualified by an alias, and `ColumnValue.NewUuid()` is a
+  new random uuid for every row, as canonical lower-case text (PostgreSQL `gen_random_uuid()`; SQLite, which has no uuid function,
+  builds a version-4 text from its core functions); the new `Capability.GeneratedUuid`, appended to the enum, is Native on
+  PostgreSQL and Emulated on SQLite, a provider that states `None` refuses the term by name before any statement, and `ORMLITE016`
+  reports `ColumnValue.NewUuid` for it. With a conflict key a row whose key exists is skipped (`ON CONFLICT (...) DO NOTHING`, which
+  needs `Upsert`; SQLite gets the always-true filter its grammar needs after a select); without one a duplicate is the
+  engine's error. The library writes no cast: a value the engine refuses fails the unit with the engine's error (PostgreSQL
+  reads an untyped literal as text under DISTINCT, so a uuid, a moment or the null literal into a column of another type is refused
+  there; SQLite stores a mismatch by affinity), and a named identity column takes the projected value without advancing the
+  PostgreSQL sequence. Every bad argument is refused at the call by name before any operation is recorded, a library table
+  (`schema_migrations`, `row_history`, SQLite's `orm_object_markers`) is refused as a target with `LibraryOwnedObjectException` (one
+  more arm of ORML-284's shared rule; a library table may be a source), a name over 63 bytes is refused by kind on PostgreSQL and
+  SQLite refuses target columns or a key that name `a` and `A`. The op is unknown with no derived inverse (`MigrationScan` lists
+  `InsertSelect`), its statement event carries the rows inserted in `RowsAffected`, and a failure rolls the unit back and records no
+  version. New nodes `InsertSelect` (over the existing `Select`) and `NewUuid`, the `Select.Distinct` init property (default false: no existing
+  text changes), and the nodes are admitted by the typed statement executor as a write. See
+  [Insert rows from a select](docs/migrations.md#insert-rows-from-a-select).
 - Exclusive maintenance scope: `OrmContext.Maintenance.AcquireExclusiveAsync(ExclusiveRequest? request = null,
   CancellationToken ct = default)` returns an `ExclusiveScope : IAsyncDisposable` that holds the database for
   administrative work (ORML-141). The call waits for every leased connection of that database in this process to be
@@ -370,6 +393,10 @@ are listed here. The three packages always carry one version.
   directly adds the two members (`StandardSerializer` writes them, and a provider inherits the standard text). A call
   `DeleteData("t", null)` with a bare `null` literal used to throw `ArgumentException` at run time (no values) and is now a
   compile-time ambiguity between the column overload and the new `ColumnPredicate` overload; every typed call binds as before.
+- `INodeVisitor` gains `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285): a type that implements the interface directly adds the
+  two members (`StandardSerializer` writes `InsertSelect`, and `Visit(NewUuid)` throws `NotSupportedException` unless a provider
+  overrides it, so a serializer built on it needs nothing). `Capability` gains `GeneratedUuid` as its last member and both capability
+  manifests state it.
 - `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277): a type that implements the interface directly adds the method;
   `StandardSerializer` writes it, and a visitor that derives from it needs nothing.
 - A partial index's filter is held to the provider's identifier limit (ORML-280): a column that the filter of a `CreateIndex`

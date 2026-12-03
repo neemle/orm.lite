@@ -86,6 +86,11 @@
 //                        unit; the condition is required (Always() touches every row on purpose), a NULL condition leaves a
 //                        row alone, a swap reads the row as it was, a library table is refused by name and a hostile title
 //                        is only data.
+//   17x     InsertSelectDemo.cs  a table filled from other tables in a migration, with no SQL text and no entity class:
+//                        InsertSelect takes a SelectSource (one aliased table, inner and left joins, typed terms, a filter,
+//                        DISTINCT); a left join keeps a row with no match, DISTINCT inserts duplicates once, NewUuid gives every
+//                        row its own id, a key that exists is skipped when the body is applied again, and a library table is
+//                        refused by name.
 //   17y     UniqueConstraintsDemo.cs  a composite PrimaryKey and a named Unique constraint declared in CreateTable, and
 //                        AddUniqueConstraint on a table that holds rows (rebuilt on SQLite, native on PostgreSQL): a repeated pair or
 //                        tuple is refused, rows that already repeat the tuple stop the add and change nothing, and the guarded
@@ -177,6 +182,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var columnExpressions = await ColumnExpressionsDemo.RunAsync(db);
     var checkConstraints = await CheckConstraintsDemo.RunAsync(db);
     var updateData = await UpdateDataDemo.RunAsync(db);
+    var insertSelect = await InsertSelectDemo.RunAsync(db);
     var uniqueConstraints = await UniqueConstraintsDemo.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
@@ -208,6 +214,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && columnExpressions
         && checkConstraints
         && updateData
+        && insertSelect
         && uniqueConstraints
         && isolation
         && constraints

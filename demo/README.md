@@ -41,7 +41,7 @@ to add, and there is no default provider.
 The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
 the entity-write chapters 17a to 17d, the typed JSON column chapter 17e, the hierarchy chapter 17f, the row-lock
 wait chapter 17g, the mapping-shapes chapter 17h, the constraint-violation chapter 17i, the partial-index
-chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n, the stored-objects chapter 17o, the foreign-key-actions chapter 17p the JSON-key index chapter 17q, the alter-column chapter 17r, the constraint-guards chapter 17s and the set-based data chapter 17w between 17 and 18, and then `demo ok`.
+chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n, the stored-objects chapter 17o, the foreign-key-actions chapter 17p the JSON-key index chapter 17q, the alter-column chapter 17r, the constraint-guards chapter 17s, the set-based data chapter 17w and the insert-from-select chapter 17x between 17 and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
@@ -195,6 +195,12 @@ and the compose file makes a new database each time you bring it up.
   `DeleteData(table, where)` removes them, each as one statement of the unit; the condition is required, `Always()` touches
   every row on purpose, a table the library keeps for itself is refused by name, and a hostile title is only data. See
   [Change or remove rows by condition](../docs/migrations.md#change-or-remove-rows-by-condition).
+- **Chapter 17x** ([InsertSelectDemo.cs](InsertSelectDemo.cs)): a migration fills a table from other tables by name with no SQL
+  text and no entity class: `InsertSelect` takes a `SelectSource` (one aliased table, inner and left joins on a condition, typed
+  terms, a filter, `Distinct()`); a left join keeps the person with no team, `Distinct()` inserts people who share a city once,
+  `NewUuid()` gives every row its own id, a key that exists is skipped when the same body is applied again, the typed
+  statement reports the rows inserted, and a table the library keeps for itself is refused by name. See
+  [Insert rows from a select](../docs/migrations.md#insert-rows-from-a-select).
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
   duration, and no parameter values.
 
@@ -332,6 +338,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17t | conditions and values written by column name, with no SQL text: `ColumnValue` and `ColumnPredicate` (a decimal, `Lower`, `In`, `&`, `\|`, `!`) pick the same rows on both providers as the filter of a `Select` and a `Delete`, a title that spells a `DROP TABLE` is only data, an `IndexCondition` converts to a predicate, and a unique index over live rows takes a predicate as its filter ([ColumnExpressionsDemo.cs](ColumnExpressionsDemo.cs)) |
 | 17v | CHECK constraints as typed calls: `CreateTable` declares a named check on a column (`ColumnCheck`) and one at the table level (`Check`), `AddCheckConstraint` adds one to a table that holds rows (rebuilt on SQLite, native on PostgreSQL), a row that breaks a check is the database's refusal and a NULL condition is accepted, rows that already break the condition stop the add and change nothing, the guarded add applied again changes nothing, and `DropCheckConstraint` drops a check by name and refuses the name of a unique constraint ([CheckConstraintsDemo.cs](CheckConstraintsDemo.cs)) |
 | 17w | `UpdateData` and `DeleteData(table, where)` in migrations: rows changed or removed by a `ColumnPredicate` with typed terms, a NULL condition leaves a row alone, a swap reads the row as it was, `Always()` touches every row on purpose, a forgotten filter and a library table are refused by name, and a hostile title is only data ([UpdateDataDemo.cs](UpdateDataDemo.cs)) |
+| 17x | `InsertSelect` with a `SelectSource` in migrations: a table filled from other tables by name, a left join keeps a row with no match, `Distinct()` inserts duplicates once, `NewUuid()` gives every row its own id, a key that exists is skipped when the body is applied again, the typed statement reports the rows inserted, and a library table and a wrong count are refused by name ([InsertSelectDemo.cs](InsertSelectDemo.cs)) |
 | 17y | unique constraints and composite keys as typed calls: `CreateTable` declares a composite `PrimaryKey` and a named multi-column `Unique`, `AddUniqueConstraint` adds one to a table that holds rows (rebuilt on SQLite, native on PostgreSQL), a repeated pair or tuple is the database's refusal, rows that already repeat the tuple stop the add and change nothing, and the guarded add applied again changes nothing ([UniqueConstraintsDemo.cs](UniqueConstraintsDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 

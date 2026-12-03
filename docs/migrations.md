@@ -112,6 +112,88 @@ b.DeleteData("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnVal
 
 The [demo](../demo/README.md) shows both ops with their row counts in a migration (chapter 17w).
 
+## Insert rows from a select
+
+`InsertData` writes literal rows and `From<T>()` binds to entity classes, which a historical migration must not depend on.
+To fill a table from other tables by name (a backfill) use `InsertSelect` with a `SelectSource`. It writes one
+`INSERT ... SELECT` inside the migration's unit on PostgreSQL and SQLite and takes typed parts only:
+
+```csharp
+b.InsertSelect(
+    "roster", ["person_id", "label", "uid"],
+    SelectSource.From("people", "p")
+        .LeftJoin("teams", "t", ColumnPredicate.Equal(ColumnValue.Column("t", "id"), ColumnValue.Column("p", "team_id")))
+        .Select(
+            ColumnValue.Column("p", "id"),
+            ColumnValue.Coalesce(ColumnValue.Column("t", "name"), ColumnValue.Text("(no team)")),
+            ColumnValue.NewUuid())
+        .Where(ColumnPredicate.IsNotNull(ColumnValue.Column("p", "city")))
+        .Distinct(),
+    conflictKey: ["person_id"]);
+```
+
+- **The source.** `SelectSource.From(table, alias)` starts it; `InnerJoin(table, alias, on)` and `LeftJoin(table, alias, on)` add
+  any number of joins; `Select(terms)` is the projection (exactly once), `Where(predicate)` the filter (at most once; no
+  filter inserts every row) and `Distinct()` inserts each distinct projected row once (at most once). The value is
+  immutable (every method returns a new one, so a source can be reused) and no member takes statement text or a node.
+- **Aliases.** Every table of a source needs an alias, and a column of it is named with `ColumnValue.Column(alias, name)`, written
+  `alias."name"`. The alias is the one name the statement writes unquoted, so it must be a plain name (letters, digits and
+  underscore, not starting with a digit) that is not a reserved word, and two aliases of one source may not be equal ignoring
+  ASCII case (a self-join uses two). The check is stricter than the engines on purpose; a qualifier that names no alias is the
+  engine's error and the unit is rolled back.
+- **Joins.** The condition is a `ColumnPredicate`, so one join can test several columns and a literal. Put a condition on the
+  joined side of a left join in `on`, not in `Where`, which would drop the rows with no match and make it an inner join;
+  `ColumnPredicate.Always()` as the condition is a cross join. A left join keeps a source row that has no match and projects
+  NULL for the joined side.
+- **The terms** are every `ColumnValue` ([name-based predicates and values](#name-based-predicates-and-values)): a column, a
+  typed literal, the null literal, `Now()`, `Lower`, `Length`, `Coalesce`, a member read from a JSON column and the new
+  `NewUuid()`. The projection fills the target columns by position, so the two counts must match: a count mismatch, a
+  projection that was never given, a null or empty column list, a repeated column, a blank name or one with a NUL character or lone
+  surrogate, and an empty conflict key are refused at the call by the name of the argument, before any operation is
+  recorded. A target column left out takes its default or identity value.
+- **No cast and no coercion.** The value a term yields in a `SELECT` on a provider is the value that is inserted, and the engine's
+  typing stands. The providers differ, and the differences are the engine's, recorded by the Integration tier: PostgreSQL
+  reads an untyped literal against the target column, so a text, uuid or moment literal reaches a column of its type, but
+  under `Distinct()` it reads the literal as text first, so a uuid, a moment or the null literal into a column that is not text
+  is refused (`datatype_mismatch`) and the unit is rolled back; put such a value in a column of the source, or leave
+  `Distinct()` out. A text that is no number into an integer column is refused by PostgreSQL and stored as it is by SQLite, by
+  type affinity, unless the table is `STRICT` or a check refuses it. A decimal literal and a decimal column copy with their
+  digits and scale, and a JSON document column copies to a JSON column unchanged. A JSON member read in `Number` or `Boolean`
+  order is the same text on each engine as in any other projection (a double on SQLite, see
+  [Change or remove rows by condition](#change-or-remove-rows-by-condition)).
+- **`NewUuid()`** is a new random version-4 uuid for each row, as canonical lower-case text: `gen_random_uuid()` on PostgreSQL;
+  SQLite has no uuid function, so its provider writes an expression over its core functions (`randomblob`, `hex`, `substr`,
+  `random`) that is evaluated per row. It needs the `GeneratedUuid` capability (Native on PostgreSQL, Emulated on SQLite,
+  [providers](providers.md)); a provider that states `None` refuses it by name before any statement, and `ORMLITE016` reports the
+  call at build time. It is also a term for `UpdateData`.
+- **Conflict.** With `conflictKey` a source row whose key already exists in the target is skipped (`ON CONFLICT (...) DO NOTHING`)
+  and the others are inserted; the key must be a unique index or the primary key of the target, otherwise the engine refuses
+  the statement and the unit is rolled back. It needs `Upsert`, which both providers hold, and SQLite gets the always-true filter
+  (`WHERE true`) its grammar needs after a select that has none, so a source with joins or no filter parses; PostgreSQL's
+  text carries none. There is no do-update form. Without a key the op is a plain insert and a duplicate is the engine's error.
+- **Identity.** A named identity column takes the projected value (an explicit value is accepted); the PostgreSQL sequence behind it is
+  not advanced, as for a raw explicit key, so a later insert that leaves the column out can collide with one of the explicit
+  values, while SQLite goes on from the largest key. A column the engine will not write (a generated column) is the engine's error.
+- **Tables the library keeps for itself** (`schema_migrations`, `row_history` and, on SQLite, `orm_object_markers`) are refused as the
+  target with `LibraryOwnedObjectException` before any statement of the unit runs, by the one rule that
+  [UpdateData and DeleteData](#change-or-remove-rows-by-condition) use (ASCII case-folded on SQLite, exact on PostgreSQL). Such a
+  table may be a source. On PostgreSQL every name the statement writes (the target, its columns, the source tables, the aliases and every column read) over 63
+  bytes is refused by kind before any statement, and SQLite refuses target columns or a conflict key that name `a` and `A`.
+- **Unknown, with no derived inverse.** The op only adds rows and the identity of the copied rows is not recorded, so a migration that
+  holds one writes its own `Down` (for example a `DeleteData` by condition) or is declared `Irreversible`; `MigrationOps.Audit`
+  reports a `Reversible` declaration with no `Down`, and the generator's scan lists `InsertSelect` (`ORMLITE017`).
+- **One statement of the unit.** The op runs in declared order, so `AddColumn`, `InsertSelect` and `AlterColumn` with `SetNotNull()`
+  in one `Up` leave the rows and the constraint (the SQLite rebuild keeps the rows), and a later migration version sees the rows
+  of an earlier one. A failing row (not null, unique, check, a type the engine refuses) rolls back every change of the
+  migration and records no version; inside a migration the failure is the driver's own exception (the kind of a migration
+  statement is DDL), while the same node run through `OrmContext.ExecuteAsync` or a `UnitOfWork` is a write and a violated unique
+  constraint is `ConstraintViolationException`.
+- **Row count.** The migration returns nothing; the statement's diagnostic event carries the rows inserted in `RowsAffected` (rows
+  skipped by the conflict clause are not counted), and `OrmContext.ExecuteAsync` of the node returns it.
+
+The [demo](../demo/README.md) shows a backfill with a left join, `Distinct()`, `NewUuid()`, a conflict and a refused library table
+(chapter 17x).
+
 ## Apply pending migrations
 
 `db.MigrateAsync()` applies every version not yet recorded in `schema_migrations`, in ordinal order, one
@@ -603,11 +685,13 @@ b.Add(new CreateIndex("ix_notes_live", "notes", NodeList.Of([new ColumnRef("rank
 | Value term | Writes |
 | --- | --- |
 | `ColumnValue.Column(name)` | the column, as one quoted name |
+| `ColumnValue.Column(source, name)` | the column of a table of a select source, qualified by the alias that source gave it (`alias."name"`); see [insert rows from a select](#insert-rows-from-a-select) |
 | `Text(value)`, `Integer(value)`, `Decimal(value)`, `Bool(value)` | a typed literal (text is quoted, a quote inside it doubled) |
 | `Uuid(value)`, `Timestamp(DateTime)`, `Timestamp(DateTimeOffset)` | the canonical text of the uuid, or the library's moment text in UTC (a `DateTime` of kind `Unspecified` is kept as written, `Local` goes through UTC) |
 | `NullLiteral()` | the null literal; use it inside a function, not in a comparison |
 | `Now()` | the provider's current moment |
 | `Lower(term)`, `Length(term)`, `Coalesce(terms)` | the function of the same name; `Coalesce` takes at least two terms |
+| `NewUuid()` | a new random uuid for every row of the statement, as canonical lower-case text (needs `GeneratedUuid`) |
 | `JsonKeyValue(column, key, order = JsonValueOrder.Text)` | one member of a document column, read in the order its value is compared in, as `IndexTerm.JsonKeyOf` does; the key is written as a literal |
 
 | Predicate | Meaning |
