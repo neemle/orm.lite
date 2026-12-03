@@ -6,16 +6,19 @@ public static class TableConstraints
 {
     public static TableBuilder ForeignKey(
         this TableBuilder table, string name, string column, string refTable, string refColumn,
-        ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null) =>
-        table.AddConstraint(new ForeignKeyDef(
+        ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null)
+    {
+        ConstraintNames.Require(name, nameof(name), nameof(ForeignKey));
+        return table.AddConstraint(new ForeignKeyDef(
             name, DdlLiterals.Columns([column]), refTable, DdlLiterals.Columns([refColumn]), onDelete, onUpdate));
+    }
 
     /// <summary>
     /// Declares the named table-level constraint <c>CONSTRAINT name CHECK (predicate)</c>, written after the columns in the order the
     /// calls were made. A row for which the predicate is false is refused by the database (<see cref="ConstraintViolationException"/> of
     /// kind check); a row for which it is NULL passes, on both providers. The name is one namespace with the other constraints of the
     /// table (compared without regard to ASCII case). A null table, name or predicate, a blank name and a predicate that reads the
-    /// clock (<see cref="ColumnValue.Now"/>) are refused at the call; a column the predicate names that the table does not declare
+    /// clock (<see cref="ColumnValue.Now"/>) or generates a value (<see cref="ColumnValue.NewUuid"/>) are refused at the call; a column the predicate names that the table does not declare
     /// (names are compared exactly) and a name another constraint of the table carries are refused by name when
     /// <see cref="MigrationBuilder.CreateTable"/> returns.
     /// </summary>

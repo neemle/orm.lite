@@ -352,7 +352,7 @@ namespace Neemle.OrmLite;
         /// <see cref="DropConstraint"/>. PostgreSQL adds it natively and builds the backing index under the table lock, so a long
         /// table wants the migration timeouts; SQLite adds it by rebuilding the table (rows are copied and their rowids
         /// reassigned, indexes, triggers, views and foreign keys are put back). Existing rows that repeat the tuple fail the
-        /// migration with the database's own error and nothing is changed; a name that any constraint of the table already
+        /// migration with an error and nothing is changed (the engine's own for the rows and the column; on SQLite the library's own, naming the table, for a name that is already taken and for a table that does not exist); a name that any constraint of the table already
         /// carries (of any kind), a column the table does not have and a table that does not exist fail the same way. On PostgreSQL
         /// the name is also the name of a relation of the schema (the backing index), and a clash with another relation is the
         /// server's error. With <paramref name="ifNotExists"/> nothing is added when the table already holds a constraint of that
@@ -383,11 +383,11 @@ namespace Neemle.OrmLite;
         /// (rows are copied and their rowids reassigned, indexes, triggers, views and every earlier constraint are put back), and
         /// the copy is the validation. Existing rows that violate the predicate (a NULL result passes), a name that any constraint of
         /// the table already carries (of any kind), a column the table does not have and a table that does not exist fail the
-        /// migration with the database's own error and nothing is changed. With <paramref name="ifNotExists"/> nothing is added when
+        /// migration with an error and nothing is changed (the engine's own for the rows and the column; on SQLite the library's own, naming the table, for a name that is already taken and for a table that does not exist). With <paramref name="ifNotExists"/> nothing is added when
         /// the table already holds a constraint of that name, of any kind: the match is the name alone. The guarded form has no
         /// static statement and no derived inverse; the derived inverse of the plain add drops the constraint only while the name
         /// still carries a check. A null table, name or predicate, a blank name and a predicate that reads the clock
-        /// (<see cref="ColumnValue.Now"/>) are refused before any operation is added; a check on a table the library keeps for itself
+        /// (<see cref="ColumnValue.Now"/>) or generates a value (<see cref="ColumnValue.NewUuid"/>) are refused before any operation is added; a check on a table the library keeps for itself
         /// is refused by name.
         /// </summary>
         public MigrationBuilder AddCheckConstraint(string table, string name, ColumnPredicate predicate, bool ifNotExists = false)

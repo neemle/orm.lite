@@ -9,6 +9,7 @@ internal static class TableStreamCapture
         StatementSite site, UnitOfWork? unit, string table, TableReadOptions? options, CancellationToken ct)
     {
         var port = TableReadRequest.Validate(site.Provider, table, options);
+        options = Frozen(options);
         if (site.DataSource is GatedDataSource gate && !ReferenceEquals(gate.Provider, site.Provider))
             throw new QueryStreamException(QueryStreamError.ResourceMismatch);
         // A unit stream borrows the unit's connection and has no data source: the cursor reads the binding's data source
@@ -31,4 +32,11 @@ internal static class TableStreamCapture
             binding, borrowed);
         return new QueryStream<TableRow>(snapshot, ct);
     }
+
+    // The stream is cold and plans at its first advance, so what the caller handed in is copied here: a list the caller changes
+    // after the call must not change the statement of this stream.
+    private static TableReadOptions? Frozen(TableReadOptions? options) =>
+        options is null
+            ? null
+            : new TableReadOptions { Where = options.Where, OrderBy = options.OrderBy?.ToArray(), Limit = options.Limit, Offset = options.Offset };
 }

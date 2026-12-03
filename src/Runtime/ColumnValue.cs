@@ -50,7 +50,7 @@ public sealed class ColumnValue : IEquatable<ColumnValue>
     /// <summary>A uuid literal, written as its canonical text.</summary>
     public static ColumnValue Uuid(Guid value) => new(DdlLiterals.Of(value));
 
-    /// <summary>A moment literal, written as the library's moment text in UTC (an unspecified kind is kept as written).</summary>
+    /// <summary>A moment literal, written as the library's moment text in UTC (an unspecified kind is read as UTC: the same digits, written with the Z).</summary>
     public static ColumnValue Timestamp(DateTime value) => new(DdlLiterals.Of(value));
 
     /// <summary>A moment literal, written as the library's moment text in UTC.</summary>

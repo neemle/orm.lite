@@ -25,7 +25,8 @@ internal static class OwnedObjects
 
     // The tables the library keeps for itself on every provider: the migration history and the row history. A provider adds
     // its own (SQLite keeps an object-marker table). The operations that remove a constraint are refused for them, and so is the
-    // add of a named table-level constraint (ORML-286; AddForeignKey is not, shipped ORML-277), and so are the two set-based
+    // add of a named table-level constraint (ORML-286; AddForeignKey is not, shipped ORML-277) and of a column that carries a check
+    // (ORML-281), and so are the two set-based
     // data writes (ORML-284): the existing InsertData and IN-list DeleteData are not, because the runner writes its own
     // history through those nodes.
     internal static readonly IReadOnlyList<string> LibraryTables = [MigrationRunner.HistoryTable, RowHistoryDdl.TableName];
@@ -35,6 +36,7 @@ internal static class OwnedObjects
         DropConstraint drop => drop.Table,
         DropForeignKey drop => drop.Table,
         AddConstraint add => add.Table,
+        AddColumn { Column.Check: not null } add => add.Table,
         _ => null,
     };
 

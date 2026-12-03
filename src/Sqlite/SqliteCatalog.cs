@@ -46,7 +46,7 @@ internal sealed class SqliteCatalog(SqliteProvider provider, DbConnection connec
     }
 
     internal static SchemaObject? TableOf(IEnumerable<SchemaObject> objects, string table) =>
-        objects.FirstOrDefault(o => o.Type == SqliteDataLiterals.TableType && string.Equals(o.Name, table, StringComparison.OrdinalIgnoreCase));
+        objects.FirstOrDefault(o => o.Type == SqliteDataLiterals.TableType && SqliteNames.Same(o.Name, table));
 
     internal async Task<List<TableColumn>> TableColumnsAsync(string table, CancellationToken ct) =>
         (await RowsAsync(new SqlitePragma("table_xinfo", table), ct))
@@ -69,7 +69,7 @@ internal sealed class SqliteCatalog(SqliteProvider provider, DbConnection connec
     public async Task<CatalogView?> ViewAsync(string view, CancellationToken ct = default)
     {
         var found = (await ObjectsAsync(ct)).FirstOrDefault(o =>
-            o.Type == SqliteDataLiterals.ViewType && string.Equals(o.Name, view, StringComparison.OrdinalIgnoreCase));
+            o.Type == SqliteDataLiterals.ViewType && SqliteNames.Same(o.Name, view));
         return found is null ? null : new CatalogView(found.Name, await MarkerAsync(MarkerKey(SqliteDataLiterals.ViewKind, found.Name), ct));
     }
 
