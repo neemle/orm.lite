@@ -317,3 +317,69 @@ a call cancelled while rows are being mapped stops at the next row. Roll back a 
 PostgreSQL the server has rolled the transaction back, and `CommitAsync` after it does not throw (every later statement
 fails with 25P02) and reports the unit as committed while nothing was kept. Microsoft.Data.Sqlite does not stop a
 statement that is running, and the call does not return before the statement does.
+
+## Read a table by name
+
+A host that learns a table's name only at run time (a data-subject export, a support tool) reads every column of that
+table's rows with two members on `OrmContext` and on `UnitOfWork`, with no entity class, no SQL text and no driver command:
+
+```csharp
+Task<TableReadResult> ReadTableAsync(string table, TableReadOptions? options = null, CancellationToken ct = default)
+QueryStream<TableRow> StreamTableAsync(string table, TableReadOptions? options = null, CancellationToken ct = default)
+```
+
+```csharp
+var read = await db.ReadTableAsync("orders", new TableReadOptions
+{
+    Where = ColumnPredicate.Equal(ColumnValue.Column("customer"), ColumnValue.Text("c-17")),
+    OrderBy = [new TableOrder("placed_at", Descending: true), new TableOrder("id")],
+    Limit = 100,
+});
+foreach (var column in read.Schema.Columns) Console.WriteLine($"{column.Name} {column.NativeType} {column.Kind}");
+foreach (var row in read.Rows) Console.WriteLine(row["id"]);   // or row[0]; row.Pairs gives name and value in column order
+```
+
+**The row.** A `TableRow` holds one value for each column of its `TableSchema`, in the order of the database's catalogue,
+and answers by position and by name (the name is compared the way the provider compares it: ASCII case-insensitively on
+SQLite, exactly on PostgreSQL). A stored NULL is `null`; every other value has the CLR type of its column's `Kind`, from the
+[value map of the provider](providers.md#reading-a-table-by-name-the-value-map): an exact `decimal`, a `Jsonb` document, a
+`Guid`, a UTC `DateTime` and so on. `TableColumnInfo` carries the name as the catalogue spells it, the native type text,
+whether the column is nullable and its `Kind`. A `byte[]` value is the row's own buffer: copy it before changing it.
+`TableRow.ToString()` names the table and the number of fields and never prints a value, and no exception of this feature
+carries a stored value, only table and column names, so a row or an exception that reaches a log leaks nothing.
+
+**The options.** `Where` is a `ColumnPredicate` (see [Migrations](migrations.md)), `OrderBy` a list of `TableOrder` (a column
+and a direction, in the order given), `Limit` a number of rows (0 reads none) and `Offset` the rows to skip. A NULL sorts last
+on both providers. Without `OrderBy` the rows come in the engine's own order, which is not stable: a page or an export that
+must be repeatable gives an order (the key columns are the natural one; the library adds none). The values of the predicate
+are typed literals of the statement text, so they appear in the `StatementEvent.Text` of a [diagnostics](diagnostics.md) sink
+(parameters are redacted, text is not): a host that puts personal data, such as a data-subject id, in the predicate must know
+that its sink sees it.
+
+**What is refused, and when.** The table name is one unqualified name (a schema separator is refused; the connection's own
+schema search order decides which table of that name is read). Before any connection or command the call refuses, as an
+argument, a null name, an empty or blank one, one holding a NUL or half of a surrogate pair, one with a dot, one over the
+provider's identifier limit (63 bytes on PostgreSQL), a `sqlite_` name on SQLite (an object of the engine), a negative `Limit`
+or `Offset`, an `OrderBy` term with no column, and a predicate that names a column through a source alias; the library's own
+tables (the migration history, the row history and, on SQLite, the object-marker table) are a `LibraryOwnedObjectException`,
+as for a migration, and a provider written outside the library, which has no table-read port, a `NotSupportedException`
+naming it. Then, on the one connection that does the whole read, the catalogue decides, and the data statement runs only
+when it agrees: a name that is not a table (absent, a view, a materialized view) is a `TableReadException` with
+`UnknownTable`, a column the predicate or the order names that the table does not have is `UnknownColumn` naming it, and a
+column whose native type the value map does not hold is `UnsupportedColumnType` naming it (every column of the table is read,
+so one such column refuses the whole table, whatever the options name). A stored value the column's kind cannot hold (an
+exact decimal outside the CLR range or not a number, a SQLite boolean that is neither 0 nor 1, a SQLite value that is not
+stored as its column's declared kind, such as text in an `integer` column) is `UnreadableValue` for that column. Nothing is
+rounded, converted or skipped.
+
+**One lease.** One call, or one enumeration of a stream, uses one connection for the catalogue reads and the rows, so a
+database gate or admission is taken once. On a context the connection is leased for the call and returned on every ending;
+on a unit of work the read runs on the unit's own connection and transaction, sees its uncommitted rows and takes no lease.
+A context from `ForReads()` reads the replica. The buffered form checks the token before each row.
+
+**What it does not do.** The read is the table as stored. No soft-delete filter, variant filter, tenant predicate, visibility
+rule, mask or redaction of an entity registered for that table applies, so the host owns which tables it reads and which of
+their rows it may show. There is no cap on the buffered list and no limit on the size of one value: give a `Limit` or use
+`StreamTableAsync` for a table that may be large (a stream reads one row at a time; a single value is still held whole in
+memory). It reads tables only, one table, every column: no views, schema-qualified names, column subsets, joins or aggregates.
+The rows of the row-history table are read through the [history API](row-history.md), not through this member.

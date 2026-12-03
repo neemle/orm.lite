@@ -41,7 +41,7 @@ to add, and there is no default provider.
 The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
 the entity-write chapters 17a to 17d, the typed JSON column chapter 17e, the hierarchy chapter 17f, the row-lock
 wait chapter 17g, the mapping-shapes chapter 17h, the constraint-violation chapter 17i, the partial-index
-chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n, the stored-objects chapter 17o, the foreign-key-actions chapter 17p the JSON-key index chapter 17q, the alter-column chapter 17r, the constraint-guards chapter 17s, the set-based data chapter 17w and the insert-from-select chapter 17x between 17 and 18, and then `demo ok`.
+chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n, the stored-objects chapter 17o, the foreign-key-actions chapter 17p the JSON-key index chapter 17q, the alter-column chapter 17r, the constraint-guards chapter 17s, the set-based data chapter 17w, the insert-from-select chapter 17x and the table-read chapter 17z between 17 and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
@@ -201,6 +201,12 @@ and the compose file makes a new database each time you bring it up.
   `NewUuid()` gives every row its own id, a key that exists is skipped when the same body is applied again, the typed
   statement reports the rows inserted, and a table the library keeps for itself is refused by name. See
   [Insert rows from a select](../docs/migrations.md#insert-rows-from-a-select).
+- **Chapter 17z** ([TableReadDemo.cs](TableReadDemo.cs)): every column of a table known only by its name at run time is read with no
+  entity class and no SQL text: `ReadTableAsync` takes the name and typed options (a `ColumnPredicate`, an order by column names,
+  a `Limit`) and returns `TableRow`s over a `TableSchema`, each value of the provider's documented CLR type (an exact `decimal`,
+  a `Jsonb` document, NULL as `null`); `StreamTableAsync` is the same read one row at a time, a unit of work sees its own
+  uncommitted row, and the library's own table, an absent table and an unknown column are refused by name before the data
+  statement runs. See [Read a table by name](../docs/queries.md#read-a-table-by-name).
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
   duration, and no parameter values.
 
@@ -340,6 +346,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17w | `UpdateData` and `DeleteData(table, where)` in migrations: rows changed or removed by a `ColumnPredicate` with typed terms, a NULL condition leaves a row alone, a swap reads the row as it was, `Always()` touches every row on purpose, a forgotten filter and a library table are refused by name, and a hostile title is only data ([UpdateDataDemo.cs](UpdateDataDemo.cs)) |
 | 17x | `InsertSelect` with a `SelectSource` in migrations: a table filled from other tables by name, a left join keeps a row with no match, `Distinct()` inserts duplicates once, `NewUuid()` gives every row its own id, a key that exists is skipped when the body is applied again, the typed statement reports the rows inserted, and a library table and a wrong count are refused by name ([InsertSelectDemo.cs](InsertSelectDemo.cs)) |
 | 17y | unique constraints and composite keys as typed calls: `CreateTable` declares a composite `PrimaryKey` and a named multi-column `Unique`, `AddUniqueConstraint` adds one to a table that holds rows (rebuilt on SQLite, native on PostgreSQL), a repeated pair or tuple is the database's refusal, rows that already repeat the tuple stop the add and change nothing, and the guarded add applied again changes nothing ([UniqueConstraintsDemo.cs](UniqueConstraintsDemo.cs)) |
+| 17z | `ReadTableAsync` and `StreamTableAsync` read every column of a table known only by its name, with no entity class: typed options, rows as `TableRow` over a `TableSchema` with the provider's CLR types (exact decimal, `Jsonb`, NULL as `null`), a unit that sees its own uncommitted row, and a library table, an absent table and an unknown column refused by name ([TableReadDemo.cs](TableReadDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what

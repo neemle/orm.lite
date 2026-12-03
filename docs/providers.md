@@ -233,6 +233,63 @@ refused (see [Run a typed statement](queries.md#run-a-typed-statement)).
   column with a value, or work the value out first and pass the result. The same refusal applies to a column selector
   (`OrderBy`, `ThenBy`, `Redact`, an aggregate or a `Set` target) that is such a member and not a column of the row.
 
+## Reading a table by name: the value map
+
+A whole-row read of a table named at run time ([Read a table by name](queries.md#read-a-table-by-name)) gives each column the
+CLR type its native type has in this map; there is no capability for it and nothing in the capability matrix, because the read
+asks for nothing a provider can lack (a predicate that needs `ExactDecimal` or `JsonDocument` carries it through its nodes). A
+NULL is always `null`. A native type the map does not hold refuses the table by the name of that column
+(`TableReadError.UnsupportedColumnType`); nothing is converted.
+
+### PostgreSQL
+
+The type is the catalogue's `format_type` text; a parenthesised modifier is cut before the lookup (`numeric(12,2)` is looked
+up as `numeric`, `timestamp(3) with time zone` as `timestamp with time zone`).
+
+| Native type | `TableValueKind` | CLR value |
+| --- | --- | --- |
+| `smallint` | `Int16` | `short` |
+| `integer` | `Int32` | `int` |
+| `bigint` | `Int64` | `long` |
+| `real` | `Single` | `float` |
+| `double precision` | `Double` | `double` |
+| `numeric`, `numeric(p,s)` | `Decimal` | `decimal`, exact; a NaN or a value outside the CLR range is `UnreadableValue` for the column, never rounded |
+| `boolean` | `Boolean` | `bool` |
+| `text`, `character varying(n)`, `character(n)` | `Text` | `string` (`character(n)` keeps its blank padding) |
+| `uuid` | `Uuid` | `Guid` |
+| `date` | `Date` | `DateOnly` |
+| `timestamp with time zone` | `Timestamp` | `DateTime` of kind `Utc` |
+| `timestamp without time zone` | `Timestamp` | `DateTime` of kind `Unspecified` |
+| `jsonb`, `json` | `Json` | `Jsonb` (`jsonb` keeps its own key order, not the written one) |
+| `bytea` | `Bytes` | `byte[]` |
+
+An array, an enum, a domain, `interval`, `money`, a range and every other type are refused by column.
+
+### SQLite
+
+SQLite types a value, not a column: the declared type is an affinity. The kind of a column is the engine's own rule
+(datatype3, section 3.1) applied to the declared type text, case-insensitively and in this order, after the two kinds the
+library's own DDL writes into the stored definition of a text column.
+
+| Declared type | `TableValueKind` | CLR value |
+| --- | --- | --- |
+| text column with the `orm_decimal` collation (a library `decimal`) | `Decimal` | `decimal`, exact |
+| text column with the `json_valid` check (a library `json`) | `Json` | `Jsonb` |
+| `boolean` exactly | `Boolean` | `bool` (a stored 0 or 1; any other value is `UnreadableValue`) |
+| contains `INT` | `Int64` | `long` |
+| contains `CHAR`, `CLOB` or `TEXT` | `Text` | `string` |
+| contains `BLOB` | `Bytes` | `byte[]` |
+| contains `REAL`, `FLOA` or `DOUB` | `Double` | `double` |
+| anything else: no declared type and every `NUMERIC`-affinity spelling (`numeric`, `decimal(p,s)`, `datetime`, `date`) | refused by column | |
+
+A uuid, a timestamp and a date are declared `text` by the library's own DDL, so they read as `string`: the canonical text the
+library wrote (a uuid in its `D` form, a timestamp in the library's UTC text), where PostgreSQL gives `Guid`, `DateTime` and
+`DateOnly`. A host that knows its column is a uuid parses the text. The driver's typed getters convert silently (text that is
+no number reads as 0), so each reader first requires the storage class of its declared kind and a value stored as anything
+else (text in an `integer` column, a real in an `integer` column, anything but a blob in a `blob` column) is `UnreadableValue`
+for its column. A stored definition that the library's column reader cannot split (a clause outside its allow-list) does not
+fail the read: its decimal and JSON kinds are then unknown and that column reads as its declared type, which is `string`.
+
 ## JSON on SQLite
 
 ### Storage and functions

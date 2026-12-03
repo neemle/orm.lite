@@ -229,6 +229,25 @@ capability does not disqualify `ForUpdate`. A valid lock query captured without 
 stream lock native. Streaming adds no transaction, stronger isolation, snapshot, or lock-duration guarantee. Pausing a
 cursor can continue to hold connection-pool capacity, locks, and a database snapshot until you finish or dispose it.
 
+## Stream a table by name
+
+`StreamTableAsync(table, options)` on `OrmContext` and on `UnitOfWork` returns a `QueryStream<TableRow>` of the whole-row read
+of a table named at run time (see [Read a table by name](queries.md#read-a-table-by-name)). It is the stream of every other
+page of this document, with one difference in when it plans: the statement is written from the database's catalogue, which may
+be read only on the stream's own connection, so nothing is compiled when you call it. The call refuses an argument defect at
+once (the table name, the options), as `Query<T>.Take(-1)` does, and creates a cold stream that opens nothing. The first
+advance leases one connection, reads the catalogue on it, builds the one data statement and starts it; a table the catalogue
+refuses (an absent name or a view, a column the options name that the table lacks, a native type the read does not map) fails
+that first advance with a `QueryStreamException` whose `Error` is `InvalidRequest` and whose cause is the
+`TableReadException`, and the lease is returned. One row is read per advance and none ahead; the lease is returned exactly
+once on the end of the rows, an early disposal, cancellation, a value the column cannot hold (`MappingFailure`, with the
+`TableReadException` `UnreadableValue` as its cause) and a provider failure. Each `GetAsyncEnumerator` plans afresh on its own
+connection, so a table that changed between two enumerations is read as it is then. Inside a unit of work the stream borrows the
+unit's connection and transaction like every stream of a unit (one live stream per connection, `ConcurrentStream` otherwise).
+
+Under SQLite's default of one connection per database a loop that awaits another read of the same context while the stream
+is open waits for the stream's lease until its token ends: finish or dispose the stream first, or read through the unit.
+
 ## Buffering and diagnostics boundaries
 
 The ORM retains one `Current` row, transient one-row mapping workspace, finite lifetime/error state, and frozen query

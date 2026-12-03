@@ -7,6 +7,24 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- Whole-row read of a table named at run time, with no entity class: `OrmContext` and `UnitOfWork` gain `ReadTableAsync(table,
+  options)` (a `TableReadResult` of every row) and `StreamTableAsync(table, options)` (a cold `QueryStream<TableRow>`). A row is a
+  `TableRow` over a `TableSchema`: the table's columns in the catalogue's order (`TableColumnInfo`: name, native type, nullable,
+  `TableValueKind`), each value of the provider's documented CLR type (an exact `decimal`, `Jsonb`, a UTC `DateTime`, `Guid`,
+  `byte[]`, NULL as `null`; the value map is in [Provider capabilities](docs/providers.md#reading-a-table-by-name-the-value-map)),
+  addressable by position and by name. `TableReadOptions` takes an optional typed `ColumnPredicate`, an `OrderBy` of `TableOrder`
+  (NULLs last), `Limit` and `Offset`; no member takes SQL text or a node. The catalogue and the rows are read under ONE
+  connection (one lease per call or enumeration; a unit of work uses its own connection and transaction, `ForReads()` reads the
+  replica), and the call is refused by name before the data statement: an invalid name, a `sqlite_` object and a negative
+  option as an argument, the library's own tables as `LibraryOwnedObjectException`, and an absent table, a view, an unknown column
+  and a column of a type the read does not map as `TableReadException` (`UnknownTable`, `UnknownColumn`, `UnsupportedColumnType`;
+  a value its kind cannot hold is `UnreadableValue`; no message carries a stored value). The read is the table as stored: no
+  soft-delete, visibility, mask or redaction applies, the buffered list and a single value are uncapped, and the values of the
+  predicate are literals of the statement text, so they reach `StatementEvent.Text`. The stream plans from the catalogue at its
+  first advance, on its own lease. New public types: `TableReadOptions`, `TableOrder`, `TableReadResult`, `TableSchema`,
+  `TableColumnInfo`, `TableValueKind`, `TableRow`, `TableReadError`, `TableReadException`. No new capability; the provider port
+  behind it is internal. See [Read a table by name](docs/queries.md#read-a-table-by-name) and [Stream a table by
+  name](docs/streaming.md#stream-a-table-by-name).
 - CHECK constraints in migrations: `TableBuilder.Check(name, predicate)` and `ColumnCheck(column, name, predicate)` (extensions in
   `TableConstraints`; the published `Column` and `DecimalColumn` signatures are unchanged) declare a named `CONSTRAINT name CHECK
   (...)` inside `CreateTable`, at the table level and as a clause of an already declared column; `MigrationBuilder.AddCheckConstraint(table,

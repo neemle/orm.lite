@@ -95,6 +95,12 @@
 //                        AddUniqueConstraint on a table that holds rows (rebuilt on SQLite, native on PostgreSQL): a repeated pair or
 //                        tuple is refused, rows that already repeat the tuple stop the add and change nothing, and the guarded
 //                        add applied again changes nothing.
+//   17z     TableReadDemo.cs  every column of a table known only by its name at run time, with no entity class and no SQL text:
+//                        ReadTableAsync takes the name and typed options (a ColumnPredicate, an order by column names, a Limit) and
+//                        returns the rows as TableRow over a TableSchema, each value of the provider's documented CLR type (an exact
+//                        decimal, a Jsonb document, NULL as null); StreamTableAsync is the same read one row at a time, a unit of
+//                        work sees its own uncommitted row, and the library's own table, an absent table and an unknown column are
+//                        refused by name before the data statement runs.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i, the sequence outcome
@@ -184,6 +190,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var updateData = await UpdateDataDemo.RunAsync(db);
     var insertSelect = await InsertSelectDemo.RunAsync(db);
     var uniqueConstraints = await UniqueConstraintsDemo.RunAsync(db);
+    var tableRead = await TableReadDemo.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
     var typedStatements = await TypedStatementChapter.RunAsync(db);
@@ -216,6 +223,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && updateData
         && insertSelect
         && uniqueConstraints
+        && tableRead
         && isolation
         && constraints
         && typedStatements
