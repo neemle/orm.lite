@@ -212,16 +212,29 @@ internal static class ShardingChapter
         return connection;
     }
 
+    // Inside the whole demo the context exists already; on its own the chapter makes a scratch database (and drops it).
     private static async Task<bool> PostgresAsync(OrmContext? existing)
     {
-        Neemle.OrmLite.Postgres.PostgresProviderFactory.Register();
+        if (existing is not null) return await PostgresControlAsync(existing);
+        var scratch = await GraphDemoDatabase.OpenAsync("postgres");
+        bool ok;
+        try
+        {
+            ok = await PostgresControlAsync(scratch.Context);
+        }
+        finally
+        {
+            await scratch.DisposeAsync();
+        }
+        return ok && scratch.CleanupSucceeded;
+    }
+
+    private static async Task<bool> PostgresControlAsync(OrmContext db)
+    {
         var layout = new ShardLayout(SetId, 1, "/unused", Enumerable.Range(0, 2).Select(i => new ShardSlot(i,
             new OrmLiteOptions { Provider = "postgres", ConnectionString = "Host=127.0.0.1;Database=unused" })).ToList());
         var kind = await Kind(() => OrmLite.OpenShardedAsync(layout, Binding()));
         Console.WriteLine($"17ab.1 PostgreSQL has no file sharding: OpenShardedAsync is refused ({kind}) before a connection opens");
-        var options = OrmLiteOptions.Load();
-        await using var own = existing is null ? await OrmLite.OpenAsync(options) : null;
-        var db = existing ?? own!;
         await db.MigrateAsync();
         var note = new Note { Id = Guid.NewGuid(), Title = "shard control " + Guid.NewGuid().ToString("N"), Body = "b", Stars = 1 };
         await NoteOrm.InsertAsync(db, note);
