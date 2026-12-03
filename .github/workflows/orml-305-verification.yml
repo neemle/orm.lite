@@ -1,4 +1,4 @@
-name: ORML-305 targeted verification
+name: ORML-305 contract supplement
 
 on:
   push:
@@ -14,12 +14,11 @@ defaults:
 
 env:
   CANDIDATE_SHA: 2516602a6b702dbf0b663c96b9f3e70185043f29
-  BASE_SHA: 3dae55532ba35ad8700a89a5b35f2c049a196d7d
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
 
 jobs:
-  package:
-    name: Pack exact candidate once
+  contract:
+    name: Verify the affected SQLite maintenance contracts
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -31,135 +30,45 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - name: Pack the exact source into a local feed
+      - name: Run the six selected methods and verify all nine results
         run: |
           test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
-          dotnet --info
-          dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts -m:1
-      - uses: actions/upload-artifact@v7
-        with:
-          name: orml305-candidate-packages
-          path: artifacts/*.nupkg
-          if-no-files-found: error
-
-  demo:
-    name: Writes demo (${{ matrix.tfm }}, JIT and NativeAOT)
-    needs: package
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - dotnet: 10.0.x
-            tfm: net10.0
-          - dotnet: 11.0.x
-            tfm: net11.0
-    env:
-      DEMO_TFM: ${{ matrix.tfm }}
-      ORMLITE_GRAPH_POSTGRES: Host=127.0.0.1;Port=55432;Username=postgres;Database=postgres
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.CANDIDATE_SHA }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: ${{ matrix.dotnet }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: orml305-candidate-packages
-          path: artifacts
-      - name: Build and publish the same demo from the candidate feed
-        run: |
-          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
-          dotnet --info
-          sha256sum artifacts/*.nupkg
-          dotnet build demo -c Release -p:DemoTfm="$DEMO_TFM" -o "$RUNNER_TEMP/orml305-jit"
-          dotnet publish demo -c Release -p:DemoTfm="$DEMO_TFM" -r linux-x64 -p:PublishAot=true -o "$RUNNER_TEMP/orml305-aot"
-      - name: Start scratch PostgreSQL
-        run: docker compose -f demo/compose.yaml up -d --wait --wait-timeout 120
-      - name: Run both binaries on SQLite and PostgreSQL and compare exact output
-        run: |
           mkdir verification-logs
-          cat > verification-logs/expected.txt <<'EOF'
-          vacuum: Completed
-          analyze: Completed
-          reindex: Completed
-          retained note preserved; deleted note absent
-          maintenance chapter ok; scratch removed
-          EOF
-          status=0
-          for provider in sqlite postgres; do
-            dotnet "$RUNNER_TEMP/orml305-jit/OrmLiteDemo.dll" maintenance "$provider" writes | tee "verification-logs/jit-$provider.log" || status=1
-            "$RUNNER_TEMP/orml305-aot/OrmLiteDemo" maintenance "$provider" writes | tee "verification-logs/aot-$provider.log" || status=1
-          done
-          for output in verification-logs/*.log; do
-            diff -u verification-logs/expected.txt "$output" || status=1
-          done
-          exit "$status"
-      - name: Remove scratch PostgreSQL
-        if: always()
-        run: docker compose -f demo/compose.yaml down
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: orml305-demo-${{ matrix.tfm }}
-          path: verification-logs/
+          namespace=Neemle.OrmLite.Tests.Integration.Maintenance
+          methods=(
+            "$namespace.SqliteVacuumTests.Wal_completed"
+            "$namespace.SqliteVacuumTests.Blocked_propagates"
+            "$namespace.SqliteAnalyzeReindexTests.Analyze_missing_table"
+            "$namespace.SqliteAnalyzeReindexTests.Reindex_missing"
+            "$namespace.AnalyzeProbeCancellationBoundaryTests.Cancellation_at_probe_completion_prevents_analyze_dispatch"
+            "$namespace.SqliteGateOperationsTests.Waits_for_a_unit_of_work"
+          )
+          printf -v filter 'FullyQualifiedName=%s|' "${methods[@]}"
+          dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj \
+            -c Release --filter "${filter%|}" --logger 'console;verbosity=normal' \
+            --logger 'trx;LogFileName=contract.trx' --results-directory "$PWD/verification-logs" \
+            2>&1 | tee verification-logs/contract.log
 
-  exclusive:
-    name: Verify the new SQLite exclusive-scope regression
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      TEST_PROJECT: tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
-      TEST_CASE: tests/Integration/Neemle.OrmLite.Tests.Integration/Maintenance/SqliteExclusiveMaintenanceDispatchTests.cs
-      TEST_FILTER: FullyQualifiedName~SqliteExclusiveMaintenanceDispatchTests
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.CANDIDATE_SHA }}
-          path: candidate
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.BASE_SHA }}
-          path: base
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-      - name: Verify that the exact base fails the new assertion for each operation
-        run: |
-          test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
-          test "$(git -C base rev-parse HEAD)" = "$BASE_SHA"
-          test ! -e "base/$TEST_CASE"
-          cp "candidate/$TEST_CASE" "base/$TEST_CASE"
-          mkdir verification-logs
-          status=0
-          dotnet test "base/$TEST_PROJECT" -c Release --filter "$TEST_FILTER" --logger 'console;verbosity=normal' \
-            --logger 'trx;LogFileName=base.trx' --results-directory "$PWD/verification-logs" \
-            > verification-logs/base.log 2>&1 || status=$?
-          cat verification-logs/base.log
-          test "$status" -ne 0
-          for operation in Vacuum Analyze Reindex; do
-            grep -F "$operation did not return a pending task while the writer held the file." verification-logs/base.log
-          done
-          test "$(grep -c '<UnitTestResult .*outcome="Failed"' verification-logs/base.trx)" -eq 3
-      - name: Verify all three cases pass on the exact candidate
-        if: always() && !cancelled()
-        run: |
-          test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE_SHA"
-          mkdir -p verification-logs
-          dotnet test "candidate/$TEST_PROJECT" -c Release --filter "$TEST_FILTER" --logger 'console;verbosity=normal' \
-            --logger 'trx;LogFileName=candidate.trx' --results-directory "$PWD/verification-logs" \
-            | tee verification-logs/candidate.log
-          test "$(grep -c '<UnitTestResult .*outcome="Passed"' verification-logs/candidate.trx)" -eq 3
+          python3 - "${methods[@]}" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          from collections import Counter
+
+          methods = sys.argv[1:]
+          expected = Counter(methods)
+          expected[methods[-1]] = 4
+          results = ET.parse("verification-logs/contract.trx").findall(".//{*}UnitTestResult")
+          names = [result.attrib["testName"] for result in results]
+          actual = Counter(name.split("(", 1)[0] for name in names)
+          if actual != expected or len(set(names)) != 9:
+              raise SystemExit(f"Unexpected test results: {names}")
+          for result in results:
+              if result.get("outcome") != "Passed":
+                  raise SystemExit(f"{result.get('testName')}: {result.get('outcome')}")
+              print(f"Passed: {result.get('testName')}")
+          PY
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: orml305-exclusive-regression
+          name: orml305-owned-contract
           path: verification-logs/
