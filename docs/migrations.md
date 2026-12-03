@@ -397,6 +397,62 @@ public sealed class CustomerFields : Migration
 text with `CHECK (json_valid(...))` on SQLite), so every old row holds `{}` and reads an empty bag. The development schema
 diff does not add this column for you: it treats it as it treats every JSON column and reports it for a manual migration.
 
+### Index a custom field
+
+`IndexTerm.CustomFieldOf<T>(entity, name, descending = false)` indexes one [custom field](entities.md#custom-fields) of an entity, so
+that a query that filters or orders by it with [`Db.CustomField<T>`](queries.md#filter-and-order-on-a-custom-field) can use the
+index. The entity descriptor names the hidden custom-fields column, `T` is the type the query compares the field as, and the
+term is written as the read the query writes for that field and type: the same node, the same serializer, the field name a
+quoted literal on both providers (a bound name would never match an index expression). A migration therefore never names the
+column's JSON expression, and the index and the query cannot drift apart: a unit test holds the index expression equal to the
+text of the query on both providers, for every type.
+
+```csharp
+var customers = EntityDescriptor.Of("Customer", "customers", true)
+    .Property("Id", "id", ColumnType.Uuid, false, true)
+    .Property("Fields", "fields", ColumnType.Json, false, false)
+    .JsonColumn("Fields", CustomFields.Writer);
+
+b.CreateIndex("ix_customers_tier", "customers", IndexTerm.CustomFieldOf<string>(customers, "tier"));
+b.CreateUniqueIndex("ux_customers_code", "customers", IndexTerm.CustomFieldOf<string>(customers, "code"));
+```
+
+The migration holds the descriptor (not a typed lambda), so give it the one the entity registers, or describe the column as the
+sample does. `CreateIndex`, `CreateUniqueIndex` and the multi-term overloads take the term unchanged, so it composes with a plain
+column, another custom field, a method and a null placement; the derived inverse of the index is `DropIndex`, and a reconcile
+(`ReconcileIndex`) compares the field and the read kind as it compares any term. `T` is one of the nine comparable types and the
+nullable form of each; the type decides how the field is read:
+
+| `T` | Read as | PostgreSQL | SQLite |
+| --- | --- | --- | --- |
+| `string`, `Guid`, `DateOnly` | text, in byte order (`COLLATE "C"` on PostgreSQL) | created | created |
+| `int`, `long`, `decimal`, `double` | a number | created | created |
+| `bool` | a flag | created | created |
+| `DateTimeOffset` | an instant | refused by name (`TypedJsonKeyIndex`) | created |
+
+Notes and limits:
+
+- **Instant on PostgreSQL.** The instant read goes through a stable `timestamptz` cast, which an index expression cannot hold, so
+  a unit that indexes a `DateTimeOffset` field is refused by name before any statement of it runs (`CapabilityNotSupportedException`,
+  `TypedJsonKeyIndex`), and the build refuses the call (`ORMLITE016`) when `OrmLiteProviders` names PostgreSQL. A query on such a
+  field scans. SQLite indexes it (`orm_json_field` is deterministic). An index over the whole column for containment is the
+  existing `IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment)` on the column.
+- **Nulls placement.** PostgreSQL honours it: a descending index that serves `OrderByDescending`, which sorts NULLs last, is written
+  `DESC NULLS LAST`. SQLite refuses `NullsFirst` and `NullsLast` by name (`IndexNullsOrdering`), so there the index serves filters and
+  ranges and the engine orders by its own rule.
+- **Decimal on SQLite.** A SQLite custom-field number is read as an IEEE double (`orm_json_field` with kind `number`), and the index
+  inherits it: a `decimal` field holds a double there, so values that differ past about 15 to 17 significant digits are one key,
+  and a unique index over a `decimal` field is unique at that precision. See [Provider capabilities](providers.md#differences-from-postgresql).
+- **Lower and Collate** are refused with an `ArgumentException`: the read carries its own comparison, and an index with another
+  collation would not match the query.
+- **A bad name or type** is refused where the call is written: a name outside `[A-Za-z_][A-Za-z0-9_]{0,62}` is an `ArgumentException`
+  (and `ORMLITE060` at a constant name), a `T` outside the nine a `NotSupportedException` (and `ORMLITE060`), a null or an entity
+  without a custom-fields column an `ArgumentException`. No new public member takes SQL text.
+- **The table is yours.** The term is not tied to a table, so the builder cannot check that the table argument is the entity's; a
+  wrong table is the engine's error.
+- **Index creation locks the table** as any other index does; the library has no online build (see [Provider behavior during
+  schema changes](#provider-behavior-during-schema-changes)).
+
 ## One-to-one integrity in fresh and existing databases
 
 An explicit one-to-one owner declares OneToOne, ForeignKey with a required physical delete action, and

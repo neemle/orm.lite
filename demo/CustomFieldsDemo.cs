@@ -17,6 +17,10 @@
 //       order on a field by its type, a field that is absent or holds another kind (a string where a number is asked for)
 //       reading as NULL, a field that is a list tested for a value. The same rows come back, in the same order, on both
 //       providers, and the code names no JSON text, key path or provider SQL.
+//   IndexTerm.CustomFieldOf<T> in a migration (a third line of the chapter, ORML-312): the migration indexes the tier and
+//       the seats of the customers by naming the entity, the field and its type, never the hidden column's JSON expression.
+//       The read of the second line is then planned over those indexes on both providers (SQLite: EXPLAIN QUERY PLAN;
+//       PostgreSQL: a plan with sequential scans switched off in the demo's own session), and the revert drops them.
 
 using Neemle.JsonLite;
 using Neemle.OrmLite;
@@ -102,8 +106,76 @@ internal static class CustomFieldsChapter
 
         Console.WriteLine($"17aa. custom fields in queries: seats >= 10 by seats descending {big}; tier gold {gold}; no tier {untiered}; {dated} with a renewal date; "
             + $"tag vip {vip}, other {notVip}; by renewal date, none last {byRenewal}; seats under 1000 {notANumber} (Delta's \"n/a\" is not a number, so it is NULL and matches nothing)");
-        return big == "Cobalt,Beta" && gold == "Cobalt" && untiered == "Delta" && dated == 2 && vip == "Cobalt"
+        return await IndexAsync(db, mine) && big == "Cobalt,Beta" && gold == "Cobalt" && untiered == "Delta" && dated == 2 && vip == "Cobalt"
             && notVip == "Beta,Delta" && byRenewal == "Cobalt,Beta,Delta" && notANumber == "Beta,Cobalt";
+    }
+
+    // A migration indexes two custom fields of the customers: the tier as text and the seats as a number. The reads that filter on
+    // them (the ones of the line above) are planned over the indexes, answer the same rows as before, and the revert drops both.
+    private static async Task<bool> IndexAsync(OrmContext db, Func<Query<DemoCustomer>> mine)
+    {
+        var sqlite = db.Provider.Id == "sqlite";
+        var token = Guid.NewGuid().ToString("N")[..8];
+        var tier = "ix_demo_customers_tier_" + token;
+        var seats = "ix_demo_customers_seats_" + token;
+        var migration = MigrationContribution.Of(
+            "9020_customer_field_indexes_" + token, Reversibility.Reversible,
+            new MigrationBuilder(db.Provider)
+                .CreateIndex(tier, "demo_customers", IndexTerm.CustomFieldOf<string>(DemoCustomerOrm.Descriptor, "Tier"))
+                .CreateIndex(seats, "demo_customers", IndexTerm.CustomFieldOf<int>(DemoCustomerOrm.Descriptor, "seats")).Nodes);
+        await db.MigrateAsync([migration]);
+
+        var gold = DemoCustomerOrm.Query(db).Where(c => Db.CustomField<string?>(c.Fields, "Tier") == "gold");
+        var large = DemoCustomerOrm.Query(db).Where(c => Db.CustomField<int?>(c.Fields, "seats") >= 10);
+        var tierPlanned = (await PlanAsync(db, sqlite, gold.CompileSelect())).Contains(tier, StringComparison.Ordinal);
+        var seatsPlanned = (await PlanAsync(db, sqlite, large.CompileSelect())).Contains(seats, StringComparison.Ordinal);
+        var golds = await mine().Where(c => Db.CustomField<string?>(c.Fields, "Tier") == "gold").CountAsync();
+        var larges = await mine().Where(c => Db.CustomField<int?>(c.Fields, "seats") >= 10).CountAsync();
+
+        await MigrationRunner.RevertAsync(db.DataSource, db.Provider, migration);
+        var dropped = await DefinitionAsync(db, sqlite, tier) is null && await DefinitionAsync(db, sqlite, seats) is null;
+
+        var ok = tierPlanned && seatsPlanned && golds == 1 && larges == 2 && dropped;
+        Console.WriteLine(
+            $"17aa. custom field index: a migration indexes the tier and the seats with IndexTerm.CustomFieldOf, the read of tier gold is planned over the tier index {tierPlanned} and finds {golds}, "
+            + $"seats >= 10 is planned over the seats index {seatsPlanned} and finds {larges}, the revert drops both {dropped}: {(ok ? "ok" : "FAILED")}");
+        return ok;
+    }
+
+    private static async Task<string?> DefinitionAsync(OrmContext db, bool sqlite, string index)
+    {
+        await using var connection = await db.DataSource.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sqlite
+            ? $"SELECT sql FROM sqlite_master WHERE type = 'index' AND name = '{index}'"
+            : $"SELECT indexdef FROM pg_indexes WHERE indexname = '{index}'";
+        return await command.ExecuteScalarAsync() as string;
+    }
+
+    // SQLite's EXPLAIN QUERY PLAN, and on PostgreSQL the plan with sequential scans switched off in this session only (a small
+    // table would otherwise be scanned whatever indexes it has), of a compiled read with its parameters bound.
+    private static async Task<string> PlanAsync(OrmContext db, bool sqlite, Statement statement)
+    {
+        await using var connection = await db.DataSource.OpenConnectionAsync();
+        if (!sqlite)
+        {
+            await using var off = connection.CreateCommand();
+            off.CommandText = "SET enable_seqscan = off";
+            await off.ExecuteNonQueryAsync();
+        }
+        await using var command = connection.CreateCommand();
+        command.CommandText = (sqlite ? "EXPLAIN QUERY PLAN " : "EXPLAIN ") + statement.Text;
+        foreach (var parameter in statement.Parameters)
+        {
+            var bound = command.CreateParameter();
+            bound.ParameterName = "@" + parameter.Name;
+            bound.Value = parameter.Value ?? DBNull.Value;
+            command.Parameters.Add(bound);
+        }
+        var plan = new System.Text.StringBuilder();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync()) plan.Append(reader.GetValue(sqlite ? 3 : 0)).Append('\n');
+        return plan.ToString();
     }
 
     private static string Capture(Action action)

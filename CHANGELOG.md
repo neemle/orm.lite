@@ -97,6 +97,18 @@ are listed here. The three packages always carry one version.
   field](docs/queries.md#filter-and-order-on-a-custom-field). Known limit: a `decimal` custom field with more than about 15 to 17
   significant digits is compared exactly on PostgreSQL and as an IEEE double on SQLite (a query only; the stored value and
   `Get<decimal>` are exact on both).
+- Index a custom field in a migration (ORML-312): `IndexTerm.CustomFieldOf<T>(entity, name, descending = false)` is an index term over
+  one custom field of an entity, written as the read `Db.CustomField<T>` writes for that name and type (the same node, so the index
+  expression equals the query's text on both providers and the index can serve the query; the name is a checked quoted literal).
+  `CreateIndex`, `CreateUniqueIndex` and the multi-term overloads take it unchanged (no new `MigrationBuilder` member), the derived
+  inverse is `DropIndex`, and the term's identity (`:cf:kind:length:name`) is part of the index-set hash and of reconcile. `T` is
+  one of the nine comparable types or its nullable form: text, number and boolean fields are indexed on both providers; a
+  `DateTimeOffset` field is indexed on SQLite and refused by name on PostgreSQL before any statement (`TypedJsonKeyIndex`, and
+  `ORMLITE016` at the call). `NullsFirst` and `NullsLast` are written on PostgreSQL and refused on SQLite (`IndexNullsOrdering`);
+  `Lower` and `Collate` are refused. A bad name is an `ArgumentException` (`ORMLITE060` at a constant), a type outside the nine a
+  `NotSupportedException` (`ORMLITE060`), an entity without a custom-fields column an `ArgumentException`. No new capability, no new
+  public member takes SQL text; `IndexTerm` gains the read-only `CustomFieldName`. Known limit: on SQLite a `decimal` custom field
+  is indexed as an IEEE double, as the query compares it. See [Index a custom field](docs/migrations.md#index-a-custom-field).
 - Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKey(..., ifNotExists: true)` adds a key only when
   the table holds no constraint of that name (of any kind; the match is the name alone), `DropForeignKey(name, table,
   ifExists)` and the new `DropConstraint(table, name, ifExists)` drop a named constraint of any kind, and an absent one is no
