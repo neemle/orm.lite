@@ -165,6 +165,16 @@ PostgreSQL has no file sharding. `OrmLite.OpenShardedAsync` with a PostgreSQL la
 `UnsupportedProvider` before any connection opens, and your ordinary PostgreSQL use is unchanged. The demo chapter runs
 that refusal as an explicit control on its PostgreSQL leg.
 
+## Run the case
+
+The same case runs on both providers and both runtimes: `dotnet run --project demo -c Release -- shard sqlite` and
+`... -- shard postgres` (JIT, and a NativeAOT publish of the same project, on .NET 10 and .NET 11); each prints the
+runtime, JIT or NativeAOT, architecture and provider it ran on, and ends with `shard chapter ok`. The commands, the Docker
+form with an ext4 volume and the PostgreSQL setup are in [the demo README](../demo/README.md#sharding-chapter-17ab). The real-file
+tests are `Neemle.OrmLite.Tests.Integration` (`Sharding/`); set `ORMLITE_SHARD_SCRATCH` to a directory on a local ext4
+volume to run them positively in a container, otherwise they assert the typed refusal on a host outside the profile. Nothing in the
+case or the tests names a real path, a credential or a customer: the files are scratch files of synthetic rows.
+
 ## What is not claimed
 
 No tenancy or isolation model, no even-load claim, no performance, no compliance statement and no cross-file
