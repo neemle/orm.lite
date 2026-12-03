@@ -161,4 +161,12 @@ public sealed class CheckConstraintDiagnosticsTests
         var lossy = Assert.Single(Generate(Mig("Drop", "Reversible", "=> b.DropCheckConstraint(\"t\", \"ck\");")).Where(d => d.Id == "ORMLITE017"));
         Assert.Contains("DropCheckConstraint", lossy.GetMessage(), StringComparison.Ordinal);
     }
+
+    [Fact(DisplayName = "a migration declared Irreversible whose Up holds only a plain AddCheckConstraint is reported: every operation has an automatic inverse")]
+    public void The_scan_counts_the_plain_add_as_invertible()
+    {
+        var finding = Assert.Single(
+            Generate(Mig("Only", "Irreversible", "=> b.AddCheckConstraint(\"t\", \"ck\", ColumnPredicate.IsNotNull(ColumnValue.Column(\"a\")));")).Where(d => d.Id == "ORMLITE017"));
+        Assert.Contains("every operation of its Up has an automatic inverse", finding.GetMessage(), StringComparison.Ordinal);
+    }
 }
