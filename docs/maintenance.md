@@ -35,8 +35,11 @@ integrity check, and the provider decides how its engine does it. Nothing runs o
    throws `SqliteException` unchanged, after the same timeout (the request's `Timeout`, else the driver's default), and
    the writer gate, the cancellation checks and the diagnostic events keep their order. The same holds on an
    [exclusive scope](#exclusive-access). Checkpoint, the integrity check, PostgreSQL and a provider that is not the
-   built-in one keep their scheduling, so a SQLite checkpoint is not covered. The [runnable write maintenance
-   case](../demo/MaintenanceDemo.cs) runs all three operations on both providers
+   built-in one keep their scheduling, so a SQLite checkpoint called on its own is not covered; the checkpoint that
+   VACUUM runs first is part of VACUUM and runs after the hop. The writer gate stays held across the hop, so a call that
+   waits for a starved thread pool holds it for that long, and an ordinary write that waits for it meets the writer
+   gate's own busy-timeout failure, which carries the same SQLite code as a lock held by another connection. The
+   [runnable write maintenance case](../demo/MaintenanceDemo.cs) runs all three operations on both providers
    ([how to run it](../demo/README.md#run-all-three-writing-maintenance-operations)).
 5. The provider reads the command's answer and the call returns the result.
 
@@ -207,6 +210,12 @@ Run maintenance through `scope.Maintenance`. It is the same five commands of thi
 own connection, and it enters neither the database gate nor the writer gate. Any other call on that database, including
 one from the holder's own flow, waits like everyone else's until the scope is disposed. After disposal
 `scope.Maintenance` throws `ObjectDisposedException`.
+
+Await each scope call before you start the next one and before you dispose the scope. On SQLite, VACUUM, ANALYZE and
+REINDEX leave the calling context before they read the scope's connection, so a call that is started and not awaited
+before `DisposeAsync` is no longer finished by the time the call returns: it can find the scope already disposed and
+fault its task with `ObjectDisposedException`, or reach a connection that is closing. Neither the scope nor the call
+tracks the other, so this is outside the contract, as is overlapping two calls on one scope.
 
 The scope takes no writer gate on purpose. The library takes the SQLite writer gate and a connection in both orders: a
 unit of work leases a connection and then takes the writer gate, while a write or a maintenance call takes the writer

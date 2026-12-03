@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Tests.Integration.Exclusive;
 
 namespace Neemle.OrmLite.Tests.Integration.Maintenance;
@@ -9,6 +11,8 @@ namespace Neemle.OrmLite.Tests.Integration.Maintenance;
 public sealed class SqliteMaintenanceCallerContextTests
 {
     private static readonly TimeSpan Finished = TimeSpan.FromSeconds(8);
+
+    private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(1);
 
     [Theory]
     [InlineData(MaintenanceOperation.Vacuum)]
@@ -34,6 +38,43 @@ public sealed class SqliteMaintenanceCallerContextTests
             new ExclusiveRequest { Timeout = Waits.Bound }).Within();
 
         await AssertFinishesWithoutThePumpAsync(scope.Maintenance, operation);
+    }
+
+    // The two tests above finish without any contention, so a call with no hop at all would finish too. With another
+    // connection holding the write reservation, the call returns to the unpumped caller at once only because it left
+    // the caller first, and the driver's own busy failure (a diagnosed command that failed, not the writer gate's
+    // refusal, which runs no command) reaches the awaited task.
+    [Theory]
+    [InlineData(MaintenanceOperation.Vacuum)]
+    [InlineData(MaintenanceOperation.Analyze)]
+    [InlineData(MaintenanceOperation.Reindex)]
+    public async Task An_owned_call_returns_to_an_unpumped_caller_at_once_while_the_file_is_locked(
+        MaintenanceOperation operation)
+    {
+        await using var db = await SqliteDatabase.JournalAsync(busyTimeoutSeconds: 1).Within();
+        await SeedAsync(db);
+        await BeginMaintenance(db.Maintenance, operation).Within();
+        var warmed = db.Sink.Maintenance.Count;
+
+        await using var holder = await db.RawAsync().Within();
+        await using var transaction = holder.BeginTransaction(deferred: false);
+        await Sql.ExecAsync(holder, "UPDATE items SET value = value WHERE id = 1", transaction).Within();
+
+        var context = new NeverPumpedContext();
+        var watch = Stopwatch.StartNew();
+        var pending = InvokeUnder(context, () => BeginMaintenance(db.Maintenance, operation));
+        var invocation = watch.Elapsed;
+
+        var failure = await Assert.ThrowsAsync<SqliteException>(() => pending.WaitAsync(Finished));
+        await transaction.RollbackAsync().Within();
+
+        Assert.Equal(5, failure.SqliteErrorCode);
+        Assert.True(invocation < TimeSpan.FromMilliseconds(250),
+            $"{operation} took {invocation.TotalMilliseconds:N0} ms before returning its task.");
+        Assert.Equal(0, context.Posts);
+        Assert.Contains(db.Sink.Maintenance.Skip(warmed),
+            statement => statement.Error is SqliteException { SqliteErrorCode: 5 });
+        await BeginMaintenance(db.Maintenance, operation).Within();
     }
 
     private static async Task SeedAsync(SqliteDatabase db)
@@ -72,9 +113,11 @@ public sealed class SqliteMaintenanceCallerContextTests
 
     private static Task BeginMaintenance(OrmMaintenance maintenance, MaintenanceOperation operation) => operation switch
     {
-        MaintenanceOperation.Vacuum => maintenance.VacuumAsync(),
-        MaintenanceOperation.Analyze => maintenance.AnalyzeAsync(new AnalyzeRequest { Table = Sql.Table("items") }),
-        MaintenanceOperation.Reindex => maintenance.ReindexAsync(new ReindexRequest { Index = Sql.Index("ix_items_value") }),
+        MaintenanceOperation.Vacuum => maintenance.VacuumAsync(new VacuumRequest { Timeout = CommandTimeout }),
+        MaintenanceOperation.Analyze => maintenance.AnalyzeAsync(
+            new AnalyzeRequest { Table = Sql.Table("items"), Timeout = CommandTimeout }),
+        MaintenanceOperation.Reindex => maintenance.ReindexAsync(
+            new ReindexRequest { Index = Sql.Index("ix_items_value"), Timeout = CommandTimeout }),
         _ => throw new ArgumentOutOfRangeException(nameof(operation))
     };
 

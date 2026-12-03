@@ -173,8 +173,8 @@ and values its columns allocate, so defining a view twice from one query gives t
   call (a write, a unit of work or a maintenance call that writes) can block the calling thread for up to its command
   timeout before its task is returned, then completes or throws `SqliteException` unchanged. The one exception is the
   built-in provider's VACUUM, ANALYZE and REINDEX, which leave the calling context before any I/O and return their task
-  without waiting (the exclusive scope's calls too; see [Maintenance](maintenance.md)); SQLite checkpoint and the
-  integrity check keep the synchronous call. The timeout is a maintenance request's `Timeout` when it has one, else the
+  without waiting (the exclusive scope's calls too; see [Maintenance](maintenance.md)); a SQLite checkpoint called on
+  its own and the integrity check keep the synchronous call. The timeout is a maintenance request's `Timeout` when it has one, else the
   driver's default: the busy timeout above, unless the connection string sets `Default Timeout` itself. The
   [runnable write maintenance case](../demo/MaintenanceDemo.cs) runs the three operations
   ([how to run it](../demo/README.md#run-all-three-writing-maintenance-operations)).

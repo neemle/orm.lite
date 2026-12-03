@@ -664,7 +664,11 @@ are listed here. The three packages always carry one version.
   are unchanged, and there is no public API, capability or dependency change. The demo gains `maintenance sqlite|postgres
   writes`, which runs all three operations through the public API
   ([demo guide](demo/README.md#run-all-three-writing-maintenance-operations)); see
-  [Maintenance](docs/maintenance.md#how-every-call-runs) and [SQLite concurrency](docs/providers.md).
+  [Maintenance](docs/maintenance.md#how-every-call-runs) and [SQLite concurrency](docs/providers.md). Behavior to know:
+  the writer gate stays held across the hop, so thread-pool starvation delays it; the checkpoint that VACUUM runs first
+  is part of VACUUM and runs after the hop; and a scope call that is not awaited before the scope is disposed (outside the
+  serial-await contract) now finds the scope disposed and faults its task with `ObjectDisposedException`, where it used
+  to finish synchronously ([Inside the scope](docs/maintenance.md#inside-the-scope)).
 
 ### Tests
 
