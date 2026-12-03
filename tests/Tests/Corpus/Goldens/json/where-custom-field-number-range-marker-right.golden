@@ -1,0 +1,5 @@
+-- sql
+SELECT * FROM "corpus_customs" WHERE ((CASE WHEN jsonb_typeof(("fields" -> 'seats')) = 'number' THEN ("fields" -> 'seats')::numeric END) >= @p0::numeric AND (CASE WHEN jsonb_typeof(("fields" -> 'price')) = 'number' THEN ("fields" -> 'price')::numeric END) < @p1::numeric)
+-- parameters (2)
+[0] String "5"
+[1] String "9.5"

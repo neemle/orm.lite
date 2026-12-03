@@ -9,7 +9,7 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
-    internal sealed class PredicateTranslator
+    internal sealed partial class PredicateTranslator
     {
         private readonly RenderState _state;
 
@@ -108,7 +108,7 @@ namespace Neemle.OrmLite;
                 case "AnyOf": return TranslateAnyOf(mc);
                 case "NullSafeEquals": return TranslateNullSafeEquals(mc);
                 case "EqualsIgnoreCase": return TranslateEqualsIgnoreCase(mc);
-                default: return CallDbJson(mc) ?? CallDbMoved(mc);
+                default: return CallDbJson(mc) ?? CallDbMoved(mc) ?? CallDbCustomField(mc);
             }
         }
 
@@ -161,6 +161,7 @@ namespace Neemle.OrmLite;
 
         private Node TranslateAnyOf(MethodCallExpression mc)
         {
+            CustomFieldMarkers.RefuseAsColumn(mc.Arguments[0]);
             if (!_state.Allows(Capability.ArrayParameter))
                 throw _state.Refusal(Capability.ArrayParameter, "Db.AnyOf",
                     $"{_state.ProviderName} has no array parameter; express this as Contains, "
@@ -180,6 +181,7 @@ namespace Neemle.OrmLite;
 
         private Node TranslateNullSafeEquals(MethodCallExpression mc)
         {
+            CustomFieldMarkers.RefuseAsColumn(mc.Arguments[0]);
             if (!_state.Allows(Capability.NullSafeEquality))
                 throw _state.Refusal(Capability.NullSafeEquality, "Db.NullSafeEquals",
                     $"{_state.ProviderName} has no null-safe equality; rewriting it as = would silently stop "
@@ -193,6 +195,7 @@ namespace Neemle.OrmLite;
 
         private Node TranslateEqualsIgnoreCase(MethodCallExpression mc)
         {
+            CustomFieldMarkers.RefuseAsColumn(mc.Arguments[0]);
             if (!IsColumn(mc.Arguments[0]))
                 throw new NotSupportedException(
                     "Db.EqualsIgnoreCase's first argument must be a column of the entity being queried.");
@@ -352,12 +355,15 @@ namespace Neemle.OrmLite;
             foreach (var p in promoted) _state.Scope[p] = (new TableRef(_state.Table), _state.Scope[p].Col);
             _state.Scope[inner] = (new AliasRef(alias), meta.Col);
             Node body;
+            var markers = _markersAllowed;
+            _markersAllowed = false;
             try
             {
                 body = Translate(lambda.Body);
             }
             finally
             {
+                _markersAllowed = markers;
                 _state.Scope.Remove(inner);
                 foreach (var p in promoted) _state.Scope[p] = (null, _state.Scope[p].Col);
             }
@@ -380,6 +386,9 @@ namespace Neemle.OrmLite;
 
         private Node Comparison(Expression left, Expression right, CompareOp op)
         {
+            if (CustomFieldMarkers.IsCustomField(left) || CustomFieldMarkers.IsCustomField(right))
+                return CustomFieldComparison(left, right, op);
+            if (CustomFieldAgainstZero(left, right, op) is { } zeroed) return zeroed;
             ComparisonOperands.RequireColumnSide(left, right);
             var lc = IsColumn(left); var rc = IsColumn(right);
             if (lc && rc)
@@ -458,7 +467,7 @@ namespace Neemle.OrmLite;
         internal Node OrderColumnOf(Expression e)
         {
             EnumOrdering.RefuseOrder(e);
-            return PlainColumnOf(e);
+            return CustomFieldMarkers.IsCustomField(e) ? CustomFieldOrderTerm(e) : PlainColumnOf(e);
         }
 
         internal string ColumnNameOf(Expression e)

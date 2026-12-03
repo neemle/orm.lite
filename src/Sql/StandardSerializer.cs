@@ -419,6 +419,10 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
 
     public abstract void Visit(MovedNumberOrEpochMillis node);
 
+    public abstract void Visit(CustomFieldRead node);
+
+    public abstract void Visit(CustomFieldOperand node);
+
     public virtual void Visit(OrderTerm node)
     {
         Write(node.Operand);

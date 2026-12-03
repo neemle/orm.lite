@@ -107,7 +107,9 @@
 //   17aa    CustomFieldsDemo.cs  an entity with a CustomFields property keeps application-defined fields in one hidden JSON
 //                        column: typed values (a string, an int, a decimal that keeps its scale, a date, a list, a nested
 //                        JSON value) are set and read back, SetCustomField and RemoveCustomField change one key in one
-//                        UPDATE and leave the others, a read that does not fit and a bad field name are refused by name.
+//                        UPDATE and leave the others, a read that does not fit and a bad field name are refused by name; a second
+//                        line filters and orders customers by a field with Db.CustomField<T>, CustomFieldHas and CustomFieldContains,
+//                        a field that is absent or of another kind reading as NULL.
 //   17ab    ShardingDemo.cs  rows of one table spread over several SQLite files (ShardedTable): six customers land in the
 //                        files their key selects, the same Guid in two files is two rows, a wrong key in the same bucket finds
 //                        nothing, a second table reads the rows, a migration is applied to every file and repeated as a no-op,

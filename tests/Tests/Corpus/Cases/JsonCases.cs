@@ -63,6 +63,30 @@ internal static class JsonCases
         run.Update<CorpusCustom>(G, "set-custom-field-number-after-other-sets", q => q.Set(n => n.Title, "t").SetCustomField(n => n.Fields, "seats", 25).Where(n => n.Id == a));
         run.Update<CorpusCustom>(G, "set-custom-field-null-removes", q => q.SetCustomField<string>(n => n.Fields, "Colour", null).Where(n => n.Id == a));
         run.Update<CorpusCustom>(G, "remove-custom-field", q => q.RemoveCustomField(n => n.Fields, "Colour_9").Where(n => n.Id == a));
+        // ORML-311: a custom field read by the kind it must be, filtered and ordered; the name a literal, the value bound.
+        var moment = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.FromHours(2));
+        var day = new DateOnly(2026, 1, 31);
+        var seats = 25;
+        run.Select<CorpusCustom>(G, "where-custom-field-text-equals", q => q.Where(n => Db.CustomField<string>(n.Fields, "Colour") == "red"));
+        run.Select<CorpusCustom>(G, "where-custom-field-number-range-marker-right", q => q.Where(n => 5 <= Db.CustomField<int>(n.Fields, "seats") && Db.CustomField<decimal?>(n.Fields, "price") < 9.5m));
+        run.Select<CorpusCustom>(G, "where-custom-field-number-captured", q => q.Where(n => Db.CustomField<long>(n.Fields, "seats") != seats));
+        run.Select<CorpusCustom>(G, "where-custom-field-boolean", q => q.Where(n => Db.CustomField<bool?>(n.Fields, "vip") == true));
+        run.Select<CorpusCustom>(G, "where-custom-field-boolean-alone", q => q.Where(n => Db.CustomField<bool>(n.Fields, "vip")));
+        run.Select<CorpusCustom>(G, "where-custom-field-guid", q => q.Where(n => Db.CustomField<Guid?>(n.Fields, "owner") == a));
+        run.Select<CorpusCustom>(G, "where-custom-field-date", q => q.Where(n => Db.CustomField<DateOnly>(n.Fields, "day") >= day));
+        run.Select<CorpusCustom>(G, "where-custom-field-instant", q => q.Where(n => Db.CustomField<DateTimeOffset>(n.Fields, "at") < moment));
+        run.Select<CorpusCustom>(G, "where-custom-field-is-null", q => q.Where(n => Db.CustomField<int?>(n.Fields, "seats") == null));
+        run.Select<CorpusCustom>(G, "where-custom-field-is-not-null", q => q.Where(n => Db.CustomField<string>(n.Fields, "Colour") != null));
+        run.Select<CorpusCustom>(G, "where-custom-field-text-range-three-way", q => q.Where(n => string.CompareOrdinal(Db.CustomField<string>(n.Fields, "Colour"), "m") < 0));
+        run.Select<CorpusCustom>(G, "where-custom-field-guid-range-three-way", q => q.Where(n => 0 >= Db.CustomField<Guid>(n.Fields, "owner").CompareTo(a)));
+        run.Select<CorpusCustom>(G, "where-custom-field-has", q => q.Where(n => Db.CustomFieldHas(n.Fields, "seats")));
+        run.Select<CorpusCustom>(G, "where-custom-field-not-has", q => q.Where(n => !Db.CustomFieldHas(n.Fields, "seats")));
+        run.Select<CorpusCustom>(G, "where-custom-field-contains", q => q.Where(n => Db.CustomFieldContains(n.Fields, "tags", "red")));
+        run.Select<CorpusCustom>(G, "where-custom-field-not-contains", q => q.Where(n => !Db.CustomFieldContains(n.Fields, "tags", "red")));
+        run.Select<CorpusCustom>(G, "where-custom-field-terms-parameter-order", q => q.Where(n => n.Title == "w" && Db.CustomField<int>(n.Fields, "seats") > 1 && Db.CustomFieldContains(n.Fields, "tags", "x")));
+        run.Select<CorpusCustom>(G, "order-custom-field-number", q => q.OrderBy(n => Db.CustomField<int>(n.Fields, "seats")));
+        run.Select<CorpusCustom>(G, "order-custom-field-text-descending-then-instant", q => q.OrderByDescending(n => Db.CustomField<string>(n.Fields, "Colour")).ThenBy(n => Db.CustomField<DateTimeOffset>(n.Fields, "at")));
+        run.Select<CorpusCustom>(G, "order-custom-field-boolean-then-by-column", q => q.OrderBy(n => Db.CustomField<bool>(n.Fields, "vip")).ThenByDescending(n => n.Title));
         run.Rec.Statement(G, "update-returning-after-json-merge", () =>
         {
             var q = run.Q<CorpusNote>().SetJsonMerge(n => n.Meta, Jsonb.Parse("{\"a\":1}")).Where(n => n.Id == a);

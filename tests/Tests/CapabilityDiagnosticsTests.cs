@@ -224,6 +224,10 @@ public static class Use { public static void Locked(OrmContext db) => new Query<
             // ORML-310, standing §701.1 approval (memory process:roster-test-approval): new entries for the two custom field members.
             ["Query`1.SetCustomField"] = Capability.JsonDocument,
             ["Query`1.RemoveCustomField"] = Capability.JsonDocument,
+            // ORML-311, standing §701.1 approval (memory process:roster-test-approval): the three custom field query markers.
+            ["Db.CustomField"] = Capability.JsonDocument,
+            ["Db.CustomFieldHas"] = Capability.JsonDocument,
+            ["Db.CustomFieldContains"] = Capability.JsonDocument,
         };
 
         var marked = typeof(OrmContext).Assembly.GetTypes()

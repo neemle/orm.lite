@@ -80,3 +80,57 @@ public sealed record MovedNumberOrEpochMillis(Node Document, Node Key, Node Time
 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
+
+/// <summary>
+/// One custom field read out of a custom-fields document (ORML-311), by the JSON kind it must be: another stored kind, an
+/// absent key and JSON null read as SQL NULL. The field name is written as a quoted literal and never as a parameter, so
+/// the text equals the custom-field index expression of ORML-312 by construction; the grammar of the name
+/// ([A-Za-z_][A-Za-z0-9_]{0,62}) holds no character that could close the literal, and every way to build the node (the
+/// constructor and a with-expression alike) checks it, so no instance carries a name outside it.
+/// </summary>
+public sealed record CustomFieldRead : Node
+{
+    private readonly string _field = "";
+
+    private readonly Node _document = null!;
+
+    public CustomFieldRead(Node document, string field, CustomFieldKind kind)
+    {
+        Document = document;
+        Field = field;
+        Kind = kind;
+    }
+
+    public Node Document
+    {
+        get => _document;
+        init => _document = value ?? throw new ArgumentNullException(nameof(Document));
+    }
+
+    public string Field
+    {
+        get => _field;
+        init => _field = CustomFieldNames.Require(value, nameof(Field));
+    }
+
+    public CustomFieldKind Kind { get; init; }
+
+    public override IReadOnlyList<Capability> Requires() => [Capability.JsonDocument];
+
+    public override IReadOnlyList<Node> Children() => [Document];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
+/// <summary>
+/// The value side of a custom-field comparison (ORML-311): a bound canonical text (a Param) converted to the comparable
+/// domain of the read of the same kind (numeric, boolean, or an instant).
+/// </summary>
+public sealed record CustomFieldOperand(Node Text, CustomFieldKind Kind) : Node
+{
+    public override IReadOnlyList<Capability> Requires() => [Capability.JsonDocument];
+
+    public override IReadOnlyList<Node> Children() => [Text];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
