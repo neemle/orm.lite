@@ -112,12 +112,14 @@ b.DeleteData("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnVal
 
 The [demo](../demo/README.md) shows both ops with their row counts in a migration (chapter 17w).
 
-**Known limits (a node built by hand).** A node assembled by hand and added with `Add` is its author's: the migration path does not shape-check
-it the way the builder members do, so a null filter or null slot is a `NullReferenceException`, an empty assignment list renders an empty `SET`,
-and a column written as bare text (`ColumnRef.Bare`) is written as given. The typed statement executor (`ExecuteAsync` of an `UpdateData` or
-`DeleteDataWhere` node) refuses an unquoted name but holds neither the PostgreSQL 63-byte rule nor SQLite's refusal of `a` and `A` as one column
-(both belong to migrations), and a predicate folded from tens of thousands of operands is walked recursively and can overflow the stack. Build
-the operation with the builder members, whose argument checks cover all of these.
+**A node built by hand.** A node assembled by hand and added with `Add` is held to the rules of the builder members that matter for text: a name the
+serializer writes without quotes (a `ColumnRef` with `Bare` set, an alias of a `TableRef` or an `AliasRef`) must be a plain name (ASCII letters,
+digits and underscore, not starting with a digit, not a reserved word) or the migration is refused by name with an `ArgumentException` before any
+statement, and a slot of the `SET` list that is not an `Assignment` is refused too. `BareLit` and `RawSql` are written as they stand, by design (a
+numeric `InsertData` value and `Raw`). The typed statement executor (`ExecuteAsync` of an `UpdateData`, `DeleteDataWhere` or `InsertSelect` node) applies the
+same identifier limit and, on SQLite, the same refusal of `a` and `A` as one column that a migration does. **Known limits:** a null filter or null slot of
+a hand-built node is a `NullReferenceException` and an empty assignment list renders an empty `SET`, and a predicate folded from tens of thousands of
+operands is walked recursively and can overflow the stack. Build the operation with the builder members, whose argument checks cover these.
 
 ## Insert rows from a select
 
@@ -201,8 +203,8 @@ b.InsertSelect(
 The [demo](../demo/README.md) shows a backfill with a left join, `Distinct()`, `NewUuid()`, a conflict and a refused library table
 (chapter 17x).
 
-**Known limits (a node built by hand).** The alias of a hand-built `TableRef` inside an `InsertSelect` is written unquoted on the migration path
-and is not shape-checked there; `SelectSource` accepts plain names only, so build the select with it.
+**The alias.** The alias of a hand-built `TableRef` inside an `InsertSelect` is held to the plain-name rule above on the migration path; `SelectSource`
+accepts plain names only.
 
 ## Apply pending migrations
 

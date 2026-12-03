@@ -434,7 +434,10 @@ are listed here. The three packages always carry one version.
   null, blank or untypable name at the call by parameter name (ORML-286); the SQLite planner refuses a `UNIQUE` or table-level `PRIMARY KEY` that
   names `a` and `A` as one column named twice (ORML-286); the SQLite catalogue compares the names of tables and views as SQLite does, ASCII case
   only, so a view whose name differs from a table by a non-ASCII letter is not that table (ORML-291); `StreamTableAsync` copies its options, the
-  order list included, when it is called (ORML-291). The limits that stay are written in
+  order list included, when it is called (ORML-291); a name the serializer writes without quotes (a bare column, an alias) in a hand-built
+  node is refused by name on the migration path when it is not a plain name, a hand-built `SET` slot that is not an `Assignment` is refused, and the typed
+  statement executor applies the identifier limit and SQLite's `a`/`A` refusal to `UpdateData`, `DeleteDataWhere` and `InsertSelect` as a migration does
+  (ORML-284, ORML-285). The limits that stay are written in
   [migrations](docs/migrations.md) (hand-built nodes, the executor path, constraint names across providers) and
   [queries](docs/queries.md#read-a-table-by-name) (SQLite table reads).
 - `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277): a type that implements the interface directly adds the method;
