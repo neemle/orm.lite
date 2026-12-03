@@ -211,6 +211,25 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
   by the rebuild. A provider that does not state it refuses the operation by name before any statement of the migration
   runs, and the build reports it for a project that names such a provider (ORMLITE016).
 
+## Add custom fields to an existing table
+
+A `CustomFields` property of a new table is part of the generated baseline. To add [custom fields](entities.md#custom-fields) to
+a table that already holds rows, write the existing typed operation in a migration of your own, with the same column name the
+property maps to (`fields`, or the name `[Column]` gives it):
+
+```csharp
+[Migration("0200_customer_fields", Reversibility.Reversible)]
+public sealed class CustomerFields : Migration
+{
+    public override void Up(MigrationBuilder b) => b.AddJsonbColumn("customers", "fields", nullable: false);
+    public override void Down(MigrationBuilder b) => b.DropColumn("customers", "fields");
+}
+```
+
+`nullable: false` makes the column `NOT NULL` with the empty object as its default (the column is `jsonb` on PostgreSQL and JSON
+text with `CHECK (json_valid(...))` on SQLite), so every old row holds `{}` and reads an empty bag. The development schema
+diff does not add this column for you: it treats it as it treats every JSON column and reports it for a manual migration.
+
 ## One-to-one integrity in fresh and existing databases
 
 An explicit one-to-one owner declares OneToOne, ForeignKey with a required physical delete action, and

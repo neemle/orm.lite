@@ -334,8 +334,86 @@ public sealed class Setting
   as on any entity: the variant's repository and the root's (which writes them off the variant instance) go through the
   same codec, and a sibling variant's row leaves the column NULL.
 - A property cannot be both `[Embedded]` and `[JsonColumn]` (`ORMLITE050`).
+- The hidden JSON column of an entity's [custom fields](#custom-fields) is the `CustomFields` property, which takes no `[JsonColumn]`.
 
 The [demo](../demo/README.md#typed-json-columns) uses it as it is: its project sets no JSON build property.
+
+## Custom fields
+
+An entity takes fields the application defines (a tenant's extra columns, a form's answers) with one property of the type
+`CustomFields`. The ORM stores them in one hidden JSON object column, `jsonb` on PostgreSQL and JSON text guarded by
+`CHECK (json_valid(...))` on SQLite, and exposes them as named, typed values: you handle no JSON text, no `Jsonb` and no
+codec. It is the implicit `[JsonColumn]`: the same JSON column and the same [Neemle.JsonLite](https://github.com/neemle/json.lite)
+dependency, written by the library instead of declared by you.
+
+```csharp
+[Table("customers")]
+public sealed class Customer
+{
+    [Key] public Guid Id { get; set; }
+
+    public string Name { get; set; } = "";
+
+    public CustomFields Fields { get; set; } = new();
+}
+
+var customer = new Customer { Id = Guid.NewGuid(), Name = "Acme" };
+customer.Fields.Set("Tier", "gold").Set("seats", 25).Set("renews", new DateOnly(2027, 1, 31));
+await CustomerOrm.InsertAsync(db, customer);
+
+var read = (await CustomerOrm.GetAsync(db, customer.Id))!;
+var seats = read.Fields.Get<int>("seats");                    // 25
+if (read.Fields.TryGet<string>("Tier", out var tier)) { }      // "gold"
+```
+
+- **The column.** `Fields` maps to one column named by the usual convention (`fields`) or `[Column]`. It is `NOT NULL` with the
+  empty object `'{}'` as its default, so an entity that sets no field stores `{}` and reads an empty bag. The baseline
+  migration creates it with the table. To add it to a table that already holds rows, use the existing typed
+  `AddJsonbColumn(table, name, nullable: false)` in a migration of your own (see
+  [Add custom fields to an existing table](migrations.md#add-custom-fields-to-an-existing-table)); the old rows read an empty bag.
+  The development schema diff treats the column as it treats every JSON column: it reports it and never applies it.
+- **Members.** `Get<T>(name)`, `TryGet<T>(name, out value)`, `Set<T>(name, value)` (returns the bag, so calls chain),
+  `Remove(name)`, `Contains(name)`, `Names` and `Count`. `Names` lists the fields in the order the stored object keeps them
+  (shorter names first, then by ordinal), whatever order they were set in.
+- **Names.** A field name matches `[A-Za-z_][A-Za-z0-9_]{0,62}`: ASCII letters, digits and underscores, not starting with a
+  digit, at most 63 characters, case-sensitive (`Colour` and `colour` are two fields). Any other name is an
+  `ArgumentException` naming that rule, at every member that takes a name and before any statement runs. A name is only a JSON
+  key, never an SQL identifier, so no identifier rule applies to it.
+- **Value types.** `string`, `bool`, `int`, `long`, `decimal`, `double`, `Guid`, `DateOnly`, `DateTimeOffset`,
+  `IReadOnlyList<string>` and `JsonLiteValue`. Nothing else is supported: not a nullable value type (`int?`), not a `List<string>`
+  or an array (type it `Set<IReadOnlyList<string>>(name, list)`), not `object`. Another type is a `CustomFieldException` at run
+  time, and where the type is known at the call it is the build error [`ORMLITE059`](generator-diagnostics.md#entity-mapping).
+  A `decimal` keeps its scale (`1.50` stays `1.50`), a `DateTimeOffset` keeps its offset, a `DateOnly` and a `Guid` keep their
+  value, a list keeps its order, and a `double` is stored by value (the canonical form of the database may print it again).
+  Getting a number as another numeric type works where the value fits (`12` reads as `int`, `long`, `decimal` and `double`).
+  `NaN` and an infinity are refused by `Set` with an `ArgumentException`; so are a list with a null in it and text that holds a
+  lone surrogate.
+- **Null and absent.** `Set(name, null)` (a null string or list, or `JsonLiteValue.Null`) removes the field. A JSON `null`
+  stored by another tool reads as absent. An absent field and a removed one read alike: `Contains` is false, `TryGet` is false
+  and `Get` throws.
+- **A read that does not fit.** `Get<T>` of a field that is absent, of another JSON kind, or that does not fit `T` (for example
+  `3000000000` as `int`) throws one exception, `CustomFieldException`, whose message and properties `Field`, `Expected` (the type
+  asked for) and `Stored` (`absent`, `null`, `string`, `number`, `bool`, `array` or `object`) name the field, the type and what is
+  stored. `TryGet<T>` returns false in those cases. A stored column that is no JSON object is the same exception on the read of
+  the entity.
+- **Writing the whole entity.** Insert, update, upsert, `InsertMany` and a graph save write the whole bag and replace the stored
+  object, so a field another writer changed since you read the entity is overwritten (last writer wins; an entity with a
+  `[Version]` keeps its existing check). To change one field without that, use
+  [`SetCustomField` and `RemoveCustomField`](queries.md#change-one-custom-field-in-one-statement). A null bag is written as `{}`.
+  Keys another tool stored under a name outside the grammar are kept and written back, listed in `Names` and `Count`, and cannot
+  be named; a stored JSON `null` is dropped the first time the entity is written.
+- **Where it may be declared.** On a `[Table]` entity or a `[SingleTable]` root, declared or inherited, once. A second one is
+  `ORMLITE057`. A view, a `[CalculatedLower]` or `[NotAColumn]` property, `[JsonColumn]` or `[Embedded]` on it, a nullable
+  `CustomFields?`, a `[Key]`, and a property that is not public with a getter and a setter are `ORMLITE058`. A variant of a
+  single-table family may not declare one (`ORMLITE055`: declare it on the root, where every variant reads and writes it), and a
+  `CustomFields` property inside an embedded class is no scalar leaf (`ORMLITE050`). A provider whose manifest says
+  `JsonDocument=None` is refused by `ORMLITE015` and, at run time, by `CapabilityNotSupportedException`.
+- **History and Native AOT.** The row history of a `[SoftDelete]` table treats the column like any JSON column: writing the same
+  bag again, in any key order, records no change, and one changed field is one recorded change. The bag, the
+  `SetCustomField` calls and the generated mapping use no reflection and no dynamic code, so they run in a Native AOT
+  binary.
+- **Out of scope.** Filtering, ordering and indexing by a custom field are separate features. The application keeps the
+  definitions of its fields (names, types, required, allowed values); the ORM only stores and reads them.
 
 ## Column and entity rules
 

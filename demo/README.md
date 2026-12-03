@@ -41,7 +41,7 @@ to add, and there is no default provider.
 The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
 the entity-write chapters 17a to 17d, the typed JSON column chapter 17e, the hierarchy chapter 17f, the row-lock
 wait chapter 17g, the mapping-shapes chapter 17h, the constraint-violation chapter 17i, the partial-index
-chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n, the stored-objects chapter 17o, the foreign-key-actions chapter 17p the JSON-key index chapter 17q, the alter-column chapter 17r, the constraint-guards chapter 17s and the admission-queue chapter 17u between 17 and 18, and then `demo ok`.
+chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n, the stored-objects chapter 17o, the foreign-key-actions chapter 17p the JSON-key index chapter 17q, the alter-column chapter 17r, the constraint-guards chapter 17s, the admission-queue chapter 17u and the custom-fields chapter 17aa between 17 and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
@@ -196,6 +196,11 @@ and the compose file makes a new database each time you bring it up.
   (`Program.cs`), because other chapters hold a connection and ask the same context for another one, which the default
   would make wait; the chapter shows the default on a second context over the same file. See
   [Admission queue](../docs/configuration.md#admission-queue).
+- **Chapter 17aa** ([CustomFieldsDemo.cs](CustomFieldsDemo.cs)): an entity with a `CustomFields` property keeps fields the
+  application defines in one hidden JSON column. The chapter sets a string, an int, a decimal (`1.50` keeps its scale), a date,
+  a list and a nested `JsonLiteValue`, reads them back typed, changes one key at a time with `SetCustomField` and
+  `RemoveCustomField` (the other keys stay), and shows a read that does not fit and a bad field name refused by name. See
+  [Custom fields](#custom-fields-chapter-17aa) below.
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
   duration, and no parameter values.
 
@@ -332,6 +337,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17s | a foreign key added with `AddForeignKey(..., ifNotExists: true)` and dropped with `DropConstraint(table, name, ifExists: true)`: the same migration body applied again changes nothing, read back through `ISchemaCatalog.ConstraintAsync`; a drop without `ifExists` of an absent key is the database's error ([ConstraintGuardsDemo.cs](ConstraintGuardsDemo.cs)) |
 | 17t | conditions and values written by column name, with no SQL text: `ColumnValue` and `ColumnPredicate` (a decimal, `Lower`, `In`, `&`, `\|`, `!`) pick the same rows on both providers as the filter of a `Select` and a `Delete`, a title that spells a `DROP TABLE` is only data, an `IndexCondition` converts to a predicate, and a unique index over live rows takes a predicate as its filter ([ColumnExpressionsDemo.cs](ColumnExpressionsDemo.cs)) |
 | 17u | the admission queue: four flows queue behind the one held lease, a cancelled one leaves the queue alone, the others run one at a time in arrival order, and maintenance runs while the slot is held ([AdmissionQueueDemo.cs](AdmissionQueueDemo.cs)) |
+| 17aa | custom fields: a `CustomFields` property is one hidden JSON column; a string, an int, a decimal that keeps its scale, a date, a list and a nested `JsonLiteValue` are set and read back typed, `SetCustomField` and `RemoveCustomField` change one key in one `UPDATE` and leave the others, and a read that does not fit and a bad field name are refused by name ([CustomFieldsDemo.cs](CustomFieldsDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
@@ -775,6 +781,19 @@ Neemle.JsonLite and makes `[JsonColumn]` one of its root attributes, so json.lit
 The chapter inserts a board, reads it back typed, replaces the layout with `Query().Set(...)` and finds it
 again with `Db.JsonKeyEquals` on a key inside the typed column. See
 [JSON columns as typed properties](../docs/entities.md#json-columns-as-typed-properties).
+
+## Custom fields (chapter 17aa)
+
+`DemoCustomer.Fields` is a `CustomFields` property: the application defines the fields, the ORM keeps them in one hidden
+`NOT NULL` JSON object column (`jsonb` on PostgreSQL, JSON text on SQLite) that the generated baseline creates with the table,
+and the code only sets and gets named, typed values. It handles no JSON text and no codec; the demo project sets no JSON
+build property, and the nested `plan` field is a `JsonLiteValue`, the Neemle.JsonLite value the library is built on. The
+chapter inserts a customer with six fields, reads them back typed (the `decimal` keeps its scale, the list its order), then
+changes one key per statement with `Query().SetCustomField` and `RemoveCustomField` (the key another writer committed
+meanwhile stays, which a whole-entity update would have overwritten), and shows the two refusals: a read that does not fit
+is a `CustomFieldException` naming the type and the stored kind, and a field name outside `[A-Za-z_][A-Za-z0-9_]{0,62}`
+is an `ArgumentException`. See [Custom fields](../docs/entities.md#custom-fields) and
+[Change one custom field in one statement](../docs/queries.md#change-one-custom-field-in-one-statement).
 
 ## Soft delete, restore and history
 
