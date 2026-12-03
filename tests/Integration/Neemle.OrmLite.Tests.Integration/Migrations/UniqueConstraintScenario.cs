@@ -344,6 +344,10 @@ internal sealed class UniqueConstraintScenario(
             Assert.Contains("DropConstraint", refusal.ToString(), StringComparison.Ordinal);
             Assert.Equal(before, await SnapshotAsync());
         }
+        // The inverse the library derives for a strict add of a unique constraint named like the check: it refuses the name too.
+        var inverse = MigrationOps.Inverse(new AddConstraint("uc_t", new UniqueDef("ck_uc", [new ColumnRef("a")])))!;
+        await RefusedAsync(b => b.Add(inverse));
+        Assert.Equal(before, await SnapshotAsync());
         await RefusedAsync(b => b.Add(new DropConstraint("uc_t", "pk_ut") { OnlyKind = CatalogConstraintKind.Unique }));
         await RefusedAsync(b => b.Add(new DropConstraint("uc_t", "fk_ut") { OnlyKind = CatalogConstraintKind.Unique }));
         Assert.Equal(before, await SnapshotAsync());
