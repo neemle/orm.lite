@@ -78,6 +78,7 @@ internal sealed class EntityScan
     {
         if (External is not null && External.Of(m.Name) is null) return;
         Mark(m);
+        if (CustomFieldsBinding.IsType(m.Type)) { CustomFieldsBinding.Visit(this, m); return; }
         if (OneToOneReader.Explicit(m)) { OneToOneReader.Visit(this, m); return; }
         if (HasAttr(m, "Neemle.OrmLite.CalculatedLowerAttribute")) { Calculated.Add(m); return; }
         if (!AccessRules.IsMappable(m)) { Found.Exclude(m, KeyLoss.ReasonOf(m), true); return; }
@@ -132,6 +133,9 @@ internal sealed class EntityScan
         var fkName = ReferenceName(reference, m.Name + "Id");
         Navs.Add(new NavRef(m.Name, target, fkName, AccessRules.NavigationIssue(m, View, Found.Home), LocationOf(m)));
     }
+
+    /// <summary>A CustomFields property that passed CustomFieldsBinding's placement rules becomes its one JSON column.</summary>
+    internal void AddCustomFieldsColumn(IPropertySymbol m) => AddColumn(m, CustomFieldsBinding.Shape);
 
     private void AddColumn(IPropertySymbol m)
     {
