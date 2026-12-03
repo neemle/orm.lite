@@ -428,6 +428,15 @@ are listed here. The three packages always carry one version.
   compile-time ambiguity between the column overload and the new `ColumnPredicate` overload; every typed call binds as before
   (ORML-284).
 - `Capability` gains `GeneratedUuid` as its last member and both capability manifests state it (ORML-285).
+- Review follow-ups of the typed migration and table-read items (ORML-162, section 803), all before a first release of those members: a
+  `ColumnValue.NewUuid()` term is refused in a CHECK by name, at the call and for a hand-built node, as the clock is (ORML-281, ORML-285); an
+  `AddColumn` whose column carries a check is refused for a table the library keeps for itself (ORML-281); `TableConstraints.ForeignKey` refuses a
+  null, blank or untypable name at the call by parameter name (ORML-286); the SQLite planner refuses a `UNIQUE` or table-level `PRIMARY KEY` that
+  names `a` and `A` as one column named twice (ORML-286); the SQLite catalogue compares the names of tables and views as SQLite does, ASCII case
+  only, so a view whose name differs from a table by a non-ASCII letter is not that table (ORML-291); `StreamTableAsync` copies its options, the
+  order list included, when it is called (ORML-291). The limits that stay are written in
+  [migrations](docs/migrations.md) (hand-built nodes, the executor path, constraint names across providers) and
+  [queries](docs/queries.md#read-a-table-by-name) (SQLite table reads).
 - `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277): a type that implements the interface directly adds the method;
   `StandardSerializer` writes it, and a visitor that derives from it needs nothing.
 - A partial index's filter is held to the provider's identifier limit (ORML-280): a column that the filter of a `CreateIndex`

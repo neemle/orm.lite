@@ -383,3 +383,8 @@ their rows it may show. There is no cap on the buffered list and no limit on the
 `StreamTableAsync` for a table that may be large (a stream reads one row at a time; a single value is still held whole in
 memory). It reads tables only, one table, every column: no views, schema-qualified names, column subsets, joins or aggregates.
 The rows of the row-history table are read through the [history API](row-history.md), not through this member.
+
+**Known limits on SQLite.** The catalogue is read from `main`, so a temporary view that shadows a table of `main` is read as that name. A decimal
+text written by hand with more than 28 fractional digits is rounded by `decimal.Parse` instead of being `UnreadableValue` (the library never writes
+one). A column is read as JSON when its stored definition names `json_valid`, so a permissive `CHECK` that also admits other text reads such a
+text as a `Jsonb` that holds it. Existence and kind are planned from two reads of the schema, so a call reads it twice.

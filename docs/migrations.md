@@ -112,6 +112,13 @@ b.DeleteData("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnVal
 
 The [demo](../demo/README.md) shows both ops with their row counts in a migration (chapter 17w).
 
+**Known limits (a node built by hand).** A node assembled by hand and added with `Add` is its author's: the migration path does not shape-check
+it the way the builder members do, so a null filter or null slot is a `NullReferenceException`, an empty assignment list renders an empty `SET`,
+and a column written as bare text (`ColumnRef.Bare`) is written as given. The typed statement executor (`ExecuteAsync` of an `UpdateData` or
+`DeleteDataWhere` node) refuses an unquoted name but holds neither the PostgreSQL 63-byte rule nor SQLite's refusal of `a` and `A` as one column
+(both belong to migrations), and a predicate folded from tens of thousands of operands is walked recursively and can overflow the stack. Build
+the operation with the builder members, whose argument checks cover all of these.
+
 ## Insert rows from a select
 
 `InsertData` writes literal rows and `From<T>()` binds to entity classes, which a historical migration must not depend on.
@@ -193,6 +200,9 @@ b.InsertSelect(
 
 The [demo](../demo/README.md) shows a backfill with a left join, `Distinct()`, `NewUuid()`, a conflict and a refused library table
 (chapter 17x).
+
+**Known limits (a node built by hand).** The alias of a hand-built `TableRef` inside an `InsertSelect` is written unquoted on the migration path
+and is not shape-checked there; `SelectSource` accepts plain names only, so build the select with it.
 
 ## Apply pending migrations
 
@@ -1098,7 +1108,7 @@ b.AddUniqueConstraint("customer", "uq_customer_ssn", "ssn", ifNotExists: true); 
   the backing index under the table lock, so a long table wants the migration timeouts; SQLite
   [rebuilds the table](#provider-behavior-during-schema-changes) (rows copied and given new rowids; indexes, triggers, views
   and the foreign keys of other tables are put back, and the foreign-key check runs before the unit commits). Rows that already
-  repeat the tuple fail the migration with the database's own error and nothing is changed, and so do a name that any
+  repeat the tuple fail the migration with an error and nothing is changed (the engine's own for the rows and the column; on SQLite the library's own, naming the table, for a name that is already taken and for a table that does not exist), and so do a name that any
   constraint of the table already carries (of any kind), a column the table does not have and a table that does not exist.
 - **`ifNotExists: true`** adds nothing when the table already holds a constraint of that name, of any kind; the match is
   the name alone (the definition is never compared). The decision is the catalogue read, inside the PostgreSQL unit and from the
@@ -1132,6 +1142,14 @@ b.AddUniqueConstraint("customer", "uq_customer_ssn", "ssn", ifNotExists: true); 
   and on PostgreSQL its inspection of a table that owns a composite key or a multi-column constraint ends in
   `SchemaDiffError.ProviderFailure`; both happen over a table made from an entity with a composite key too, so a table made
   with `PrimaryKey` is read exactly as that one is. Both are findings on the schema diff, routed to their own item.
+
+**Known limits.** Constraint names are compared exactly on PostgreSQL and without regard to ASCII case on SQLite, and the plain add reads nothing
+on PostgreSQL, so `PK_T` beside an existing `pk_t` is added there and refused on SQLite: use one spelling of a name on both providers. The table
+a constraint is added to or dropped from is not held to the 63-byte rule (a name that already exists is not checked), a kind-checked
+`DropConstraint` (the one `DropCheckConstraint` builds) has a text for `Render` and the static compile but is decided against the catalogue when
+it runs, and the foreign-key forms keep their earlier behaviour: a guarded `AddForeignKey` is not refused inside a `Script` (ORML-507) and
+`AddForeignKey` is not refused for a table the library keeps for itself (ORML-277). A `UNIQUE` or `PRIMARY KEY` that names `a` and `A` is refused
+by the SQLite planner as one column named twice.
 
 ### CHECK constraints
 
@@ -1168,7 +1186,7 @@ b.DropCheckConstraint("product", "ck_old_rule", ifExists: true);
   `NOT VALID`; a long table wants the migration timeouts). SQLite cannot alter a CHECK in place, so it
   [rebuilds the table](#provider-behavior-during-schema-changes): rows are copied and given new rowids, indexes, triggers, views, the
   foreign keys of other tables and every earlier constraint are put back, and the copy is the validation. Rows that violate the
-  predicate fail the migration with the database's own error and nothing is changed (rows, stored schema or catalogue, migration
+  predicate fail the migration with an error and nothing is changed (the engine's own for the rows and the column; on SQLite the library's own, naming the table, for a name that is already taken and for a table that does not exist) (rows, stored schema or catalogue, migration
   history), and so do a name that any constraint of the table already carries (of any kind), a column the table does not have and a
   table that does not exist. A later rebuild of the same table (an `AddForeignKey`, say) keeps the check as it was written and enforced.
 - **`DropCheckConstraint(table, name, ifExists = false)`** drops a check by name and **only a check**: a unique, foreign key or primary
@@ -1181,9 +1199,9 @@ b.DropCheckConstraint("product", "ck_old_rule", ifExists: true);
   alone (the predicate is never compared). The decision is the catalogue read, inside the PostgreSQL unit and from the stored text on
   SQLite, where a skipped add rebuilds nothing. The guarded add has no static statement (`Render` and `DdlCompiler.Compile` refuse it
   by name), and neither it nor a `DropCheckConstraint` can be a member of a `Script`: both are decided against the live catalogue.
-- **No clock.** `ColumnValue.Now()` (and a clock plus minutes) is refused by name at the call, and again by the compiler for a
-  hand-built node, on both providers: a CHECK is decided for each row when it is written, SQLite refuses a non-deterministic term and
-  PostgreSQL would accept it and then break a dump and restore of the table. A column the predicate names that the table does not
+- **No clock and no generated value.** `ColumnValue.Now()` (and a clock plus minutes) and `ColumnValue.NewUuid()` are refused by name at
+  the call, and again by the compiler for a hand-built node, on both providers: a CHECK is decided for each row when it is written, SQLite
+  refuses a non-deterministic term and PostgreSQL would accept it and then break a dump and restore of the table. A column the predicate names that the table does not
   declare is refused by name when `CreateTable` returns (names are matched exactly); on an existing table it is the engine's error and
   nothing changes.
 - **Names.** Check names are one namespace with the other constraints of the table, compared without regard to ASCII case in the neutral
@@ -1214,6 +1232,9 @@ b.DropCheckConstraint("product", "ck_old_rule", ifExists: true);
   for a JSON key). No capability was added. `ORMLITE016` reports the members for a provider whose manifest says `None`, and a guarded
   add or a `DropCheckConstraint` is listed for `ORMLITE017` when the migration is declared `Reversible`.
 - **Schema diff.** The schema diff does not read CHECK constraints; a table made with checks is read as if it had none.
+
+**Known limits (a node built by hand).** A column qualified by an alias inside a hand-built `CheckDef` passes the undeclared-column rule of the
+builder and is the engine's error when the migration runs, and a `BareLit` or `RawSql` inside one is written as given, as for `Raw`.
 
 ## Provider behavior during schema changes
 
