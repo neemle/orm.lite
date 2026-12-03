@@ -969,9 +969,11 @@ b.AddUniqueConstraint("customer", "uq_customer_ssn", "ssn", ifNotExists: true); 
 - **Capabilities.** The add asks for `AlterConstraint` (native on PostgreSQL, emulated by the rebuild on SQLite), and for
   `CatalogGuard` when `ifNotExists` is true; no capability was added. `ORMLITE016` reports a constant `ifNotExists: true`
   for a provider whose manifest says `CatalogGuard=None`, and a guarded add is listed for `ORMLITE017`.
-- **Schema diff.** The schema diff does not read unique constraints: a table with one reads as unchanged. It reads a composite
-  key's second part as a key change (`KeyOrConstraintChange`), also over a table made from the entity itself; that is the diff's
-  own behaviour and is not changed here.
+- **Schema diff (as observed, not changed here).** The schema diff does not read unique constraints, so on SQLite a table
+  with one reads as unchanged. It reads the second part of a composite key as a key change (`KeyOrConstraintChange`) on SQLite,
+  and on PostgreSQL its inspection of a table that owns a composite key or a multi-column constraint ends in
+  `SchemaDiffError.ProviderFailure`; both happen over a table made from an entity with a composite key too, so a table made
+  with `PrimaryKey` is read exactly as that one is. Both are findings on the schema diff, routed to their own item.
 
 ## Provider behavior during schema changes
 
