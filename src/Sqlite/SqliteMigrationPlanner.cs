@@ -23,6 +23,7 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
         if (node is OrderTerm { Collation: { } collation } && !SqliteDataLiterals.Collations.Split(SqliteDataLiterals.CollationSeparator).Contains(collation, StringComparer.OrdinalIgnoreCase))
             throw new NotSupportedException(string.Format(System.Globalization.CultureInfo.InvariantCulture, SqliteDataLiterals.CollationMessage, collation, SqliteDataLiterals.Collations));
         if (node is UpdateData update) RefuseFoldedDuplicates(update);
+        if (node is InsertSelect insert) RefuseFoldedDuplicates(insert);
         foreach (var child in node.Children()) Check(child);
     }
 
@@ -38,6 +39,25 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
                     throw new NotSupportedException(
                         $"UpdateData on table '{update.Table}' assigns the columns '{columns[i]}' and '{columns[j]}', which SQLite reads as one column; "
                         + "assign it once. Nothing was executed.");
+    }
+
+    // ORML-285: the same reading for the target columns of an InsertSelect and for its conflict key; exact repeats are refused
+    // at the builder, this is the case-folded one, and a node built by hand.
+    private static void RefuseFoldedDuplicates(InsertSelect insert)
+    {
+        RefuseFolded(insert, "inserts into the columns", insert.Columns.OfType<ColumnRef>().Select(c => c.Column).ToList());
+        if (insert.Conflict is { } conflict)
+            RefuseFolded(insert, "names the conflict key columns", conflict.Target.OfType<ColumnRef>().Select(c => c.Column).ToList());
+    }
+
+    private static void RefuseFolded(InsertSelect insert, string what, List<string> columns)
+    {
+        for (var i = 0; i < columns.Count; i++)
+            for (var j = i + 1; j < columns.Count; j++)
+                if (SqliteNames.Same(columns[i], columns[j]))
+                    throw new NotSupportedException(
+                        $"InsertSelect on table '{insert.Table}' {what} '{columns[i]}' and '{columns[j]}', which SQLite reads as one column; "
+                        + "name it once. Nothing was executed.");
     }
 
     public async ValueTask<IMigrationUnit> BeginUnitAsync(DbConnection connection, IReadOnlyList<Node> operations, CancellationToken ct)

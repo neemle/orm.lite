@@ -22,13 +22,20 @@ internal static class DeclaredIdentifiers
         }
     }
 
-    // The columns a tree names: those of a partial index's filter, and (ORML-284) every column a set-based data write
-    // assigns or reads. A filter or a value only addresses columns that exist, but a server that cuts an over-long name
-    // would address another column that starts with the same bytes, so each is held to the limit like a comment.
+    // The names a tree refers to: the columns of a partial index's filter, every column a set-based data write assigns or reads
+    // (ORML-284), and (ORML-285) the tables and aliases a select source names. A filter or a value only addresses objects
+    // that exist, but a server that cuts an over-long name would address another object that starts with the same bytes, so
+    // each is held to the limit like a comment.
     private static IEnumerable<(string Kind, string Name)> ColumnsUnder(Node? tree)
     {
         if (tree is null) yield break;
         if (tree is ColumnRef column) yield return ("column", column.Column);
+        if (tree is TableRef table)
+        {
+            yield return ("table", table.Table);
+            if (table.Alias is not null) yield return ("alias", table.Alias);
+        }
+        if (tree is AliasRef alias) yield return ("alias", alias.Alias);
         foreach (var child in tree.Children())
             foreach (var inner in ColumnsUnder(child))
                 yield return inner;
@@ -53,6 +60,7 @@ internal static class DeclaredIdentifiers
         SetComment { Column: { } column } n => [("table", n.Table), ("column", column)],
         UpdateData n => [("table", n.Table), .. ColumnsUnder(n)],
         DeleteDataWhere n => [("table", n.Table), .. ColumnsUnder(n)],
+        InsertSelect n => [("table", n.Table), .. ColumnsUnder(n)],
         _ => [],
     };
 }

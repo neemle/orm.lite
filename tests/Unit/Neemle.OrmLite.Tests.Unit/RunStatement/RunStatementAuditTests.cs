@@ -75,6 +75,7 @@ public sealed class RunStatementAuditTests
         ["DeleteDataWhere.Table"] = Written.Quoted,
         ["ILike.Escape"] = Written.Escaped,
         ["InsertData.Table"] = Written.Quoted,
+        ["InsertSelect.Table"] = Written.Quoted,
         ["Like.Escape"] = Written.Escaped,
         ["NamedParam.Parameter"] = Written.Guarded,
         ["OrderTerm.Collation"] = Written.Quoted,
@@ -112,6 +113,7 @@ public sealed class RunStatementAuditTests
         ["DeleteDataWhere.Table"] = (p, _) => new DeleteDataWhere(p, new BoolLit(true)),
         ["ILike.Escape"] = (_, c) => new Select([new ILike(new ColumnRef("a"), new StringLit("b"), c)]),
         ["InsertData.Table"] = (p, _) => new InsertData(p, [new StringLit("c")], [new DataRow([new IntLit(1)])]),
+        ["InsertSelect.Table"] = (p, _) => new InsertSelect(p, [new ColumnRef("c")], new Select([new IntLit(1)], new TableRef("o", "s"))),
         ["Like.Escape"] = (_, c) => new Select([new Like(new ColumnRef("a"), new StringLit("b"), c)]),
         ["NamedParam.Parameter"] = (p, _) => new Select([new NamedParam(p, 1)]),
         ["OrderTerm.Collation"] = (p, _) => new Select(

@@ -362,6 +362,20 @@ public abstract partial class StandardSerializer
         WriteSeparated(node.Rows);
     }
 
+    // ORML-285: SQLite reads ON CONFLICT directly after a select that has no WHERE as part of a join, so its serializer says
+    // true here and the filter below is written; PostgreSQL has no such ambiguity and its text carries no noise.
+    protected virtual bool ConflictNeedsFilter => false;
+
+    public virtual void Visit(InsertSelect node)
+    {
+        W.Ddl(DdlKw.Insert).Ddl(DdlKw.Into).Ident(node.Table);
+        WriteColumnList(node.Columns);
+        Write(node.Conflict is not null && node.Source.Where is null && ConflictNeedsFilter
+            ? node.Source with { Where = new Where([new BoolLit(true)]) }
+            : node.Source);
+        if (node.Conflict is not null) Write(node.Conflict);
+    }
+
     public virtual void Visit(DeleteData node)
     {
         W.Ddl(DdlKw.Delete).Kw(Kw.From).Ident(node.Table).Kw(Kw.Where).Ident(node.Column).Kw(Kw.In).Open();

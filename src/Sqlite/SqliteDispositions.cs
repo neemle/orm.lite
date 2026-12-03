@@ -14,7 +14,7 @@ public static class SqliteDispositions
     public static Disposition Of(Node node) => node switch
     {
         TypeRef or RawSql or BareLit or NamedParam or ColumnDef or TablePrimaryKey or ForeignKeyDef or UniqueDef or CheckDef or CreateTable or DropTable
-            or RenameColumn or RenameTable or CreateIndex or DropIndex or DropView or DataRow or InsertData or DeleteData
+            or RenameColumn or RenameTable or CreateIndex or DropIndex or DropView or DataRow or InsertData or InsertSelect or DeleteData
             or UpdateData or DeleteDataWhere or Script => Disposition.Statement,
         AddColumn or DropColumn or AddForeignKey or AddConstraint or DropForeignKey or DropConstraint or ConvertForeignKeyAction or CreateView
             or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or RowHistoryFunction or RowHistoryInstall or DropTrigger or AlterColumn => Disposition.Planned,

@@ -58,6 +58,7 @@ public sealed class JoinLeftVisitorTests
         public void Visit(Star node) => Record("Star", node);
         public void Visit(NullLit node) => Record("NullLit", node);
         public void Visit(ClockNow node) => Record("ClockNow", node);
+        public void Visit(NewUuid node) => Record("NewUuid", node);
         public void Visit(BoolLit node) => Record("BoolLit", node);
         public void Visit(IntLit node) => Record("IntLit", node);
         public void Visit(DecimalLit node) => Record("DecimalLit", node);
@@ -151,6 +152,7 @@ public sealed class JoinLeftVisitorTests
         public void Visit(DeleteData node) => Record("DeleteData", node);
         public void Visit(UpdateData node) => Record("UpdateData", node);
         public void Visit(DeleteDataWhere node) => Record("DeleteDataWhere", node);
+        public void Visit(InsertSelect node) => Record("InsertSelect", node);
         public void Visit(ConvertForeignKeyAction node) => Record("ConvertForeignKeyAction", node);
         public void Visit(ConvertToLiveOnlyIndex node) => Record("ConvertToLiveOnlyIndex", node);
         public void Visit(SoftDeleteColumn node) => Record("SoftDeleteColumn", node);

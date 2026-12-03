@@ -55,6 +55,7 @@ internal static class BuilderCapabilities
         [Lite + "IndexTerm.LowerOf"] = ["IndexExpression"],
         [Lite + "ColumnValue.Decimal"] = ["ExactDecimal"],
         [Lite + "ColumnValue.JsonKeyValue"] = ["JsonDocument"],
+        [Lite + "ColumnValue.NewUuid"] = ["GeneratedUuid"],
     };
 
     private static readonly Dictionary<string, string> ColumnTypes = new(StringComparer.Ordinal)

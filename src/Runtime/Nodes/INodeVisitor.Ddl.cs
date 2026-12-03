@@ -28,6 +28,7 @@ public partial interface INodeVisitor
     void Visit(DropConstraint node);
     void Visit(DataRow node);
     void Visit(InsertData node);
+    void Visit(InsertSelect node);
     void Visit(DeleteData node);
     void Visit(UpdateData node);
     void Visit(DeleteDataWhere node);

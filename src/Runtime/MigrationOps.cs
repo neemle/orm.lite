@@ -21,6 +21,9 @@ public static class MigrationOps
         DropTable or DropColumn or DropIndex or DropForeignKey or DropConstraint or DeleteData or DropView or DropSequence or DropTrigger or DropFunction
             or UpdateData or DeleteDataWhere => OpClass.Lossy,
         SetComment { Prior: not null } => OpClass.Reversible,
+        // ORML-285: an InsertSelect only adds rows and the identity of the copied rows is not recorded, so it has no inverse:
+        // Unknown, as InsertData (a Down is hand-written or the migration is Irreversible).
+        InsertSelect => OpClass.Unknown,
         _ => OpClass.Unknown,
     };
 

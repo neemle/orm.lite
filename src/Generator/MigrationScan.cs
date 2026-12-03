@@ -28,7 +28,7 @@ internal sealed record MigrationScan(
 
     private static readonly HashSet<string> UnknownNames = new(StringComparer.Ordinal)
     {
-        "Raw", "InsertData", "ReplaceView", "AlterColumn",
+        "Raw", "InsertData", "InsertSelect", "ReplaceView", "AlterColumn",
     };
 
     // ORML-277, ORML-286: the members that can be guarded with ifNotExists, and the zero-based position of that argument.

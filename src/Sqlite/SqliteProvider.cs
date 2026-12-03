@@ -45,7 +45,8 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
         .With(Capability.StoredFunction, Support.None)
         .With(Capability.TypedJsonKeyIndex, Support.Emulated)
         .With(Capability.InvertedIndex, Support.None)
-        .With(Capability.AlterColumn, Support.Emulated);
+        .With(Capability.AlterColumn, Support.Emulated)
+        .With(Capability.GeneratedUuid, Support.Emulated);
 
     // Microsoft.Data.Sqlite runs ReadUncommitted as Serializable unless the cache is shared and the transaction deferred
     // (a unit of work is neither), and ReadCommitted and RepeatableRead as Serializable; Snapshot it refuses.

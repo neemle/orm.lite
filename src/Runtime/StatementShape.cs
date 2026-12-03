@@ -41,7 +41,7 @@ internal static class StatementShape
         typeof(ClockPlusMinutes), typeof(NamedLock), typeof(JsonDocumentOrEmpty), typeof(JsonConcat),
         typeof(JsonRemoveKey), typeof(JsonObjectOf), typeof(JsonIntOrZero),
         typeof(DataRow), typeof(InsertData), typeof(DeleteData),
-        typeof(UpdateData), typeof(DeleteDataWhere),
+        typeof(UpdateData), typeof(DeleteDataWhere), typeof(InsertSelect), typeof(NewUuid),
     };
 
     // The other nodes of the Runtime, refused by name wherever they stand: the nodes written as they are, the schema,
@@ -102,7 +102,7 @@ internal static class StatementShape
     // (see Inspect).
     private static bool RunnableRoot(Node root) =>
         root is Select or Insert or Update or Delete or InsertData or DeleteData
-            or UpdateData or DeleteDataWhere;
+            or UpdateData or DeleteDataWhere or InsertSelect;
 
     // The refusal of a root that is not one of the roots that run: a node of another assembly says so, any other says what
     // it is not.
@@ -147,7 +147,7 @@ internal static class StatementShape
         switch (node)
         {
             case Insert or Update or Delete or InsertData or DeleteData
-                or UpdateData or DeleteDataWhere:
+                or UpdateData or DeleteDataWhere or InsertSelect:
                 effects.Writes = true;
                 return null;
             case RowLock or NamedLock:
@@ -201,7 +201,7 @@ internal static class StatementShape
         value is null ? declared.ReadState == System.Reflection.NullabilityState.NotNull : value is NodeList list && list.Any(n => n is null);
 
     // A name written without quotes, which must be plain and not a reserved word.
-    private static string? BareName(string? name, string member) =>
+    internal static string? BareName(string? name, string member) =>
         PlainName(name, member) ?? (Reserved.Contains(name!) ? member + " is a reserved word" : null);
 
     // A name that is null (a required name was not given) or not plain.

@@ -322,6 +322,16 @@ public sealed record InsertData(string Table, NodeList Columns, NodeList Rows) :
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 
+// ORML-285: INSERT ... SELECT of a migration. The source is the existing Select node (FROM with an alias, inner and left joins,
+// the projection, the filter, DISTINCT), so one renderer writes every select; Columns holds the target's ColumnRef nodes and
+// Conflict, when present, is the do-nothing clause on a column-list key (it needs Upsert).
+public sealed record InsertSelect(string Table, NodeList Columns, Select Source, Conflict? Conflict = null) : Node
+{
+    public override IReadOnlyList<Node> Children() => [.. Columns, Source, .. Slots(Conflict)];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
 public sealed record DeleteData(string Table, string Column, NodeList Values) : Node
 {
     public override IReadOnlyList<Node> Children() => [.. Values];

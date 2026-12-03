@@ -60,6 +60,63 @@ public sealed partial class MigrationBuilder
         return Add(new DeleteDataWhere(name, FilterOf(where, nameof(DeleteData))));
     }
 
+    /// <summary>
+    /// Inserts, in one statement of this migration's unit, the rows of a select written by table and column name into
+    /// <paramref name="table"/>: the projection of <paramref name="source"/> fills <paramref name="columns"/> by position. No
+    /// entity class is involved, so a historical migration can backfill one table from others. A target column that is left out takes
+    /// its default or identity value; a named identity column takes the projected value, and a PostgreSQL sequence behind it is not
+    /// advanced (as for a raw explicit key). The library writes no cast: a value the engine refuses for the column fails the
+    /// unit with the engine's error and the unit is rolled back, and an engine that accepts it by affinity (SQLite, without a STRICT
+    /// table or a CHECK) stores it. With <paramref name="conflictKey"/> a source row whose key already exists in the target is skipped
+    /// (do nothing; the key must be a unique index or the primary key, otherwise the engine's error), which needs the
+    /// <see cref="Capability.Upsert"/> capability; without it a duplicate is the engine's error. The statement's row count is the
+    /// rows inserted and is carried by its statement event; the migration itself returns nothing. The op has no derived
+    /// inverse (the rows it copied are not recorded), so a migration that holds one writes its own Down or is declared Irreversible.
+    /// The rows of a table the library keeps for itself (its migration history, its row history and, on SQLite, its object markers)
+    /// are not inserted into by a migration: that is refused by name before any statement runs (such a table may be a source).
+    /// Inside the unit a violated constraint is the driver's exception.
+    /// </summary>
+    /// <param name="table">The target table's name: not empty, with no NUL character and no lone surrogate.</param>
+    /// <param name="columns">The target columns, at least one, none repeating.</param>
+    /// <param name="source">The select whose rows are inserted; its projection has exactly as many terms as there are columns.</param>
+    /// <param name="conflictKey">Null for a plain insert; otherwise the columns of the unique key on which a row that exists is skipped.</param>
+    public MigrationBuilder InsertSelect(string table, IReadOnlyList<string> columns, SelectSource source, IReadOnlyList<string>? conflictKey = null)
+    {
+        var name = TableOf(table, nameof(InsertSelect));
+        var targets = ColumnNames(columns, nameof(columns), nameof(InsertSelect));
+        if (source is null) throw new ArgumentNullException(nameof(source), "InsertSelect needs the select source.");
+        if (source.ProjectionCount == 0)
+            throw new ArgumentException("InsertSelect: the source has no projection; call Select on it with the terms to insert.", nameof(source));
+        if (source.ProjectionCount != targets.Count)
+            throw new ArgumentException(
+                $"InsertSelect: the source projects {source.ProjectionCount} term(s) but {targets.Count} target column(s) are named; they correspond by position.",
+                nameof(source));
+        Conflict? conflict = null;
+        if (conflictKey is not null)
+        {
+            if (conflictKey.Count == 0) throw new ArgumentException("InsertSelect: the conflict key names no column; pass null for a plain insert.", nameof(conflictKey));
+            conflict = new Conflict(DdlLiterals.Columns(ColumnNames(conflictKey, nameof(conflictKey), nameof(InsertSelect))));
+        }
+        return Add(new InsertSelect(name, DdlLiterals.Columns(targets), source.ToNode(), conflict));
+    }
+
+    // A list of column names: given, not empty, each name valid and none repeating (the refusal names the column and both positions).
+    private static List<string> ColumnNames(IReadOnlyList<string>? columns, string argument, string member)
+    {
+        if (columns is null) throw new ArgumentNullException(argument, member + " needs the column names.");
+        if (columns.Count == 0) throw new ArgumentException(member + " needs at least one column.", argument);
+        var names = new List<string>(columns.Count);
+        for (var i = 0; i < columns.Count; i++)
+        {
+            var column = ColumnValue.Name(columns[i], argument + "[" + i + "]");
+            for (var earlier = 0; earlier < i; earlier++)
+                if (string.Equals(names[earlier], column, StringComparison.Ordinal))
+                    throw new ArgumentException($"{member} names the column '{column}' twice ({argument}[{earlier}] and {argument}[{i}]).", argument);
+            names.Add(column);
+        }
+        return names;
+    }
+
     // The table of a set-based data op: given, not blank, and a text a quoted name can carry. The refusal names the member.
     private static string TableOf(string? table, string member)
     {

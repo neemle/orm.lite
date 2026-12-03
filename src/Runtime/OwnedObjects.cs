@@ -39,11 +39,13 @@ internal static class OwnedObjects
     };
 
     // ORML-284: the table whose rows a set-based data write of a migration changes. ONE helper for every such node (a later
-    // node adds its arm here and never a second rule): ORML-285 adds the target of an InsertSelect.
+    // node adds its arm here and never a second rule): ORML-285 added the target of an InsertSelect (a library table may be a
+    // source, never the target).
     internal static string? TableOfDataWrite(Node node) => node switch
     {
         UpdateData update => update.Table,
         DeleteDataWhere delete => delete.Table,
+        InsertSelect insert => insert.Table,
         _ => null,
     };
 
