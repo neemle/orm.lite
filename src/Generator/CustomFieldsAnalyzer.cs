@@ -58,6 +58,11 @@ public sealed class CustomFieldsAnalyzer : DiagnosticAnalyzer
             CheckMarker(context, invocation);
             return;
         }
+        if (method.ContainingType.OriginalDefinition.ToDisplayString() == "Neemle.OrmLite.IndexTerm" && method.Name == "CustomFieldOf")
+        {
+            CheckIndexTerm(context, invocation);
+            return;
+        }
         if (method.TypeArguments.Length != 1 || method.TypeArguments[0] is ITypeParameterSymbol) return;
         var owner = method.ContainingType.OriginalDefinition.ToDisplayString();
         var named = (owner == CustomFieldsBinding.TypeName && method.Name is "Get" or "TryGet" or "Set")
@@ -75,7 +80,19 @@ public sealed class CustomFieldsAnalyzer : DiagnosticAnalyzer
     {
         var method = call.TargetMethod;
         if (method.Name is not ("CustomField" or "CustomFieldHas" or "CustomFieldContains")) return;
-        var shown = "Db." + method.Name;
+        CheckName(context, call, "Db." + method.Name);
+        if (method.Name == "CustomField") CheckComparable(context, call, "Db." + method.Name);
+    }
+
+    // IndexTerm.CustomFieldOf<T> (ORML-312): the same type list and the same name grammar as the marker it indexes.
+    private static void CheckIndexTerm(OperationAnalysisContext context, IInvocationOperation call)
+    {
+        CheckName(context, call, "IndexTerm.CustomFieldOf");
+        CheckComparable(context, call, "IndexTerm.CustomFieldOf");
+    }
+
+    private static void CheckName(OperationAnalysisContext context, IInvocationOperation call, string shown)
+    {
         if (call.Arguments.Length > 1
             && call.Arguments[1].Value.ConstantValue is { HasValue: true, Value: string name }
             && !CustomFieldsBinding.IsFieldName(name))
@@ -84,8 +101,12 @@ public sealed class CustomFieldsAnalyzer : DiagnosticAnalyzer
                 "the custom field name '" + Cut(name) + "' is not valid: a name matches "
                 + "[A-Za-z_][A-Za-z0-9_]{0,62} (ASCII letters, digits and underscores, not starting with a digit, at most "
                 + "63 characters)."));
-        if (method.Name != "CustomField" || method.TypeArguments.Length != 1 || method.TypeArguments[0] is ITypeParameterSymbol)
-            return;
+    }
+
+    private static void CheckComparable(OperationAnalysisContext context, IInvocationOperation call, string shown)
+    {
+        var method = call.TargetMethod;
+        if (method.TypeArguments.Length != 1 || method.TypeArguments[0] is ITypeParameterSymbol) return;
         var type = method.TypeArguments[0].WithNullableAnnotation(NullableAnnotation.None);
         if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
             type = nullable.TypeArguments[0];

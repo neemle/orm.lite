@@ -73,6 +73,7 @@ internal static class BuilderCapabilities
         if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"
             || key == Lite + "MigrationBuilder.AddCheckConstraint") return ConstraintAddNeeds(invocation);
         if (key == Lite + "IndexTerm.JsonKeyOf") return IsRuntime(method) ? JsonKeyNeeds(invocation) : [];
+        if (key == Lite + "IndexTerm.CustomFieldOf") return IsRuntime(method) ? CustomFieldNeeds(invocation.TargetMethod) : [];
         if (key == Lite + "IndexMethod.Inverted") return IsRuntime(method) ? ["InvertedIndex"] : [];
         return IsFilteredIndex(key, method) ? ["PartialIndex"] : [];
     }
@@ -104,6 +105,19 @@ internal static class BuilderCapabilities
             && order.Value.Type?.GetMembers().OfType<IFieldSymbol>()
                 .Any(f => f.HasConstantValue && Equals(f.ConstantValue, written) && f.Name is "Number" or "Boolean") == true;
         return typed ? ["IndexExpression", "JsonDocument", "TypedJsonKeyIndex"] : ["IndexExpression", "JsonDocument"];
+    }
+
+    // A custom field term is an expression over the hidden document column (ORML-312); a DateTimeOffset field (one Nullable
+    // level unwrapped) is read as an instant, which PostgreSQL cannot index, so it also needs the typed key index. The type
+    // argument is known at the call, unlike an order argument.
+    private static IEnumerable<string> CustomFieldNeeds(IMethodSymbol method)
+    {
+        var type = method.TypeArguments[0];
+        if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+            type = nullable.TypeArguments[0];
+        return type.ToDisplayString() == "System.DateTimeOffset"
+            ? ["IndexExpression", "JsonDocument", "TypedJsonKeyIndex"]
+            : ["IndexExpression", "JsonDocument"];
     }
 
     // A foreign key or a unique constraint needs AlterConstraint; one added with a constant true ifNotExists is decided from the

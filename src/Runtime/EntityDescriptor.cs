@@ -190,6 +190,10 @@ public sealed class EntityDescriptor
         return ReferenceEquals(write, CustomFields.Writer) ? CustomFields.Document(null) : null;
     }
 
+    /// <summary>The column whose codec is the custom fields writer (ORML-310), or null when the entity has none.</summary>
+    internal string? CustomFieldsColumn() =>
+        _documents.FirstOrDefault(d => ReferenceEquals(d.Value, CustomFields.Writer)).Key;
+
     public EntityDescriptor CalculatedLower(string property, string alias, string sourceProperty)
     {
         var source = _columns.FirstOrDefault(c => c.Property == sourceProperty);

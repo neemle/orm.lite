@@ -168,10 +168,11 @@ public sealed record CreateIndex(string Index, string Table, NodeList Terms, boo
 
     private static bool ReadsText(Node term) => (term is OrderTerm order ? order.Operand : term) is not ColumnRef;
 
-    private static bool IsExpression(Node term) => (term is OrderTerm order ? order.Operand : term) is Call or JsonKeyText or Comparable;
+    private static bool IsExpression(Node term) => (term is OrderTerm order ? order.Operand : term) is Call or JsonKeyText or Comparable or CustomFieldRead;
 
     private static bool IsTypedJsonKey(Node term) =>
-        (term is OrderTerm order ? order.Operand : term) is Comparable { Order: not JsonValueOrder.Text };
+        (term is OrderTerm order ? order.Operand : term) is Comparable { Order: not JsonValueOrder.Text }
+            or CustomFieldRead { Kind: CustomFieldKind.Instant };
 
     public override IReadOnlyList<Node> Children() => [.. Terms, .. Slots(Where)];
 
