@@ -376,3 +376,4 @@ Neemle.OrmLite.Tests.Unit.Sharding.SqliteShardAdmissionTests	the physical admiss
 Neemle.OrmLite.Tests.Unit.Sharding.SqliteStatxTests	the statx buffer decoder and the mount table reader (ORML-133)
 Neemle.OrmLite.Tests.Unit.Sharding.ShardCompatibilityTests	the sharding port is optional and additive: no provider contract or capability gained a member (ORML-133)
 Neemle.OrmLite.Tests.Unit.Sharding.ShardCleanupTests	a release that fails after a commit is a ShardCleanupException that says it committed, and after a failed call it is named on the primary exception (ORML-133)
+Neemle.OrmLite.Tests.Unit.Sharding.ShardMigrationScopeTests	a migration plan for a table other than the bound one is refused before any slot is asked (ORML-133, section 803 FULL round 1)

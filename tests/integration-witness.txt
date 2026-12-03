@@ -264,3 +264,6 @@ Neemle.OrmLite.Tests.Integration.Sharding.SqliteShardMigrationTests	initialize, 
 Neemle.OrmLite.Tests.Integration.Sharding.SqliteShardAdmissionTests	aliases, symbolic links, foreign and unstamped files, replaced and removed files and stray sidecars are refused by the real kernel checks (ORML-133)
 Neemle.OrmLite.Tests.Integration.Sharding.SqliteShardCustodyTests	a failed or cancelled operation gives back its gate, connection and transaction and changes no other file (ORML-133)
 Neemle.OrmLite.Tests.Integration.Sharding.ShardProfileTests	the statx primitives agree with stat and the raw mount table on a real Linux host, and the W-x64 receipt line (ORML-133)
+Neemle.OrmLite.Tests.Integration.Sharding.SqliteShardPlanKeysTests	a baseline without the bound key columns is refused before any file is created (ORML-133, section 803 FULL round 1)
+Neemle.OrmLite.Tests.Integration.Sharding.SqliteShardGateMessageTests	a call that cannot get a shard file's writer gate fails without naming the file (ORML-133, section 803 FULL round 1)
+Neemle.OrmLite.Tests.Integration.Sharding.SqliteShardVersionOrderTests	versions apply in the written order and files holding the first versions accept the extended plan (ORML-133, section 803 FULL round 1)
