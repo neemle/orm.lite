@@ -59,7 +59,7 @@ namespace Shop
     private async Task<OrmContext> OpenAsync()
     {
         SqliteProviderFactory.Register();
-        return await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(_folder, "m.db") });
+        return await LegacyAdmission.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(_folder, "m.db") });
     }
 
     private static async Task<List<string>> ColumnAsync(OrmContext db, string statement)

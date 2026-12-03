@@ -98,7 +98,7 @@ public sealed class SqliteFixture : ProviderFixture
         _directory = Path.Combine(Path.GetTempPath(), "ormlite-behaviour-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
         SqliteProviderFactory.Register();
-        Context = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = DatabasePath });
+        Context = await LegacyAdmission.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = DatabasePath });
     }
 
     protected override IReadOnlyList<string> Schema() =>
@@ -154,7 +154,7 @@ public sealed class PostgresFixture : ProviderFixture
         PostgresProviderFactory.Register();
         var builder = new NpgsqlConnectionStringBuilder(Server) { Database = _database };
         _connectionString = builder.ConnectionString;
-        Context = await OrmLite.OpenAsync(NewOptions());
+        Context = await LegacyAdmission.OpenAsync(NewOptions());
     }
 
     protected override IReadOnlyList<string> Schema() =>

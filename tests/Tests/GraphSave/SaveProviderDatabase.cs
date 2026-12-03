@@ -32,7 +32,7 @@ internal sealed class SaveProviderDatabase : IAsyncDisposable, IOrmDiagnosticsSi
         options.Diagnostics.StatementLevel = OrmLogLevel.Debug;
         options.Diagnostics.TransactionLevel = OrmLogLevel.Debug;
         options.Diagnostics.LogParameters = true;
-        result.Context = await OrmLite.OpenAsync(options);
+        result.Context = await LegacyAdmission.OpenAsync(options);
         var keyType = provider == "sqlite" ? "TEXT" : "uuid";
         await result.ExecuteAsync("CREATE TABLE gs112_probe_node (id " + keyType + " PRIMARY KEY NOT NULL, parent_id "
             + keyType + " NULL REFERENCES gs112_probe_node(id), name TEXT NOT NULL CHECK(name <> 'reject'));"

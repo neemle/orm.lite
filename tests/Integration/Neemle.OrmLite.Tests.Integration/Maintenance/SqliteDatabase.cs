@@ -48,7 +48,7 @@ internal sealed class SqliteDatabase : IAsyncDisposable
         var path = System.IO.Path.Combine(directory, "maint.db");
         var raw = "Data Source=" + path + ";Pooling=False";
         var sink = new MaintenanceSink();
-        var context = await OrmLite.OpenAsync(Options(sink, o => { o.Path = path; o.BusyTimeoutSeconds =
+        var context = await IntegrationAdmission.OpenAsync(Options(sink, o => { o.Path = path; o.BusyTimeoutSeconds =
             busyTimeoutSeconds; }));
         var keeper = new SqliteConnection(raw);
         await keeper.OpenAsync();
@@ -63,7 +63,7 @@ internal sealed class SqliteDatabase : IAsyncDisposable
         var path = System.IO.Path.Combine(directory, "journal.db");
         var raw = "Data Source=" + path + ";Pooling=False";
         var sink = new MaintenanceSink();
-        var context = await OrmLite.OpenAsync(Options(sink, o => { o.Path = path; o.BusyTimeoutSeconds =
+        var context = await IntegrationAdmission.OpenAsync(Options(sink, o => { o.Path = path; o.BusyTimeoutSeconds =
             busyTimeoutSeconds; }));
         await using (var back = new SqliteConnection(raw))
         {
@@ -80,7 +80,7 @@ internal sealed class SqliteDatabase : IAsyncDisposable
         var keeper = new SqliteConnection(raw);
         await keeper.OpenAsync();
         var sink = new MaintenanceSink();
-        var context = await OrmLite.OpenAsync(Options(sink, o => o.ConnectionString = raw));
+        var context = await IntegrationAdmission.OpenAsync(Options(sink, o => o.ConnectionString = raw));
         return new SqliteDatabase("", "", raw, sink, context, keeper);
     }
 

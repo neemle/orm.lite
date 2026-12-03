@@ -179,6 +179,18 @@ mark that would let a nested flow through. It happens in code you may not think 
 
 Do not acquire while the same flow holds a connection, and treat a `Timeout` of null as "wait for ever".
 
+### Exclusive access and the admission queue
+
+The ticket of a caller that waits in the [admission queue](configuration.md#admission-queue) is taken before it waits,
+so the drain counts it: the acquisition waits for every caller that was running or queued when the gate was raised, in
+arrival order, and the scope is granted after the last of them. Callers that arrive after the gate was raised wait at the
+gate and take no place in the queue. The latency of the acquisition therefore grows with the queue depth at that moment,
+bounded only by the `Timeout` or token you pass. A caller that cancels while it is queued gives its ticket back, so the
+drain does not wait for it, and cancelling the acquisition lowers the gate and leaves the queue as it was. The scope's
+own connection and the maintenance calls inside it are never queued, so a full queue cannot stall them. A scope that is
+never disposed keeps the gate raised, so every caller behind it waits for ever (its own connection takes no place in the
+queue, and no lease timeout ends it): pass a `Timeout` to every `AcquireExclusiveAsync` and always dispose the scope.
+
 ### Inside the scope
 
 Run maintenance through `scope.Maintenance`. It is the same five commands of this page, run one at a time on the scope's
@@ -217,7 +229,8 @@ this process until the process ends; there is no finalizer to rescue it.
 
 - **SQLite.** The scope is in-process only. Two spellings of one file share a gate (the key is the canonical file, as
   the writer gate's is); a database that cannot be named, such as a private in-memory one, gets a gate of its own that
-  excludes no other data source. Another process is not held back.
+  excludes no other data source. A second hard-linked name of one file has its own gate and so its own admission slot
+  (ORML-446). Another process is not held back.
 - **PostgreSQL.** The scope's session takes `pg_advisory_lock(5715715867062846284)` (the key is `0x4F524D4C4558434C`,
   the text `ORMLEXCL`) and releases it with `pg_advisory_unlock` on disposal; advisory locks are per database. The
   scope's session is its own: it is opened outside the context's connection pools, so closing it ends the session and with

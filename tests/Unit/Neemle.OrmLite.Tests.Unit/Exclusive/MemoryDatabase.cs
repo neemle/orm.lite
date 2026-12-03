@@ -29,7 +29,7 @@ internal sealed class MemoryDatabase : IAsyncDisposable
 
     internal OrmMaintenance Maintenance => Context.Maintenance;
 
-    internal static async Task<MemoryDatabase> OpenAsync(string? name = null)
+    internal static async Task<MemoryDatabase> OpenAsync(string? name = null, Action<OrmLiteOptions>? configure = null)
     {
         SqliteProviderFactory.Register();
         name ??= "writer-pass-" + Guid.NewGuid().ToString("N");
@@ -37,7 +37,9 @@ internal sealed class MemoryDatabase : IAsyncDisposable
         var plain = PlainSource(name);
         var keeper = plain.CreateConnection();
         await keeper.OpenAsync();
-        var context = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", ConnectionString = connectionString });
+        var options = new OrmLiteOptions { Provider = "sqlite", ConnectionString = connectionString };
+        configure?.Invoke(options);
+        var context = await OrmLite.OpenAsync(options);
         return new MemoryDatabase(context, plain, keeper, name);
     }
 

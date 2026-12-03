@@ -60,7 +60,7 @@ public sealed class SqliteDatabase : Database
     {
         Directory.CreateDirectory(_directory);
         SqliteProviderFactory.Register();
-        return OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(_directory, "it.db") });
+        return IntegrationAdmission.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(_directory, "it.db") });
     }
 
     protected override Task DropAsync()
@@ -96,7 +96,7 @@ public sealed class PostgresDatabase : Database
         }
         PostgresProviderFactory.Register();
         ConnectionString = new NpgsqlConnectionStringBuilder(Server) { Database = _name }.ConnectionString;
-        return await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "postgres", ConnectionString = ConnectionString });
+        return await IntegrationAdmission.OpenAsync(new OrmLiteOptions { Provider = "postgres", ConnectionString = ConnectionString });
     }
 
     protected override async Task DropAsync()

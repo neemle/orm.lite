@@ -103,6 +103,27 @@ takes part through default members, so a provider written before them keeps comp
 A provider that wraps another must forward the three provider members, or the wrapped provider's scope degrades to
 in-process only.
 
+### Admission queue
+
+Every connection the library leases first takes a place in a queue in front of its pool (see
+[Admission queue](configuration.md#admission-queue)); the provider states how many places a pool has. Two default members
+of `IProviderFactory` carry that, so a factory written before them keeps compiling and its pools are not limited:
+
+- `IProviderFactory.DefaultMaxActive(DbDataSource source)` returns the number of connections of the pool behind `source`
+  that the library may hold at once, or null for no limit (the default). It is read once per lane when the context opens
+  and must be a pure function of the source: the same source always gives the same answer, with no state and no I/O,
+  because every context handed that source shares one queue and the first limit given for it is the one kept. A value
+  below 1 is refused when the context opens. SQLite answers 1. PostgreSQL answers the `Maximum Pool Size` of the
+  connection string the data source keeps (100, the driver's default, when it names none), null when `Pooling` is off, and
+  null for a string that cannot be read; it never throws.
+  Only `OrmLite.OpenAsync` reads it: a `GatedDataSource` built by hand has no admission plan and is not limited.
+- `IProviderFactory.AdmissionPerDatabase` says that the limit is one for the whole database, not one per data source: a
+  SQLite file is one resource whatever the lane or the context that reaches it, so every `GatedDataSource` of one
+  database key shares one queue. The default is false: a pool is the data source, so lanes and contexts handed the same
+  source instance share one queue, and two sources of one database are two pools with a queue each. The queue lives on
+  the database's gate, so it follows the gate: a provider that reports no database key has a queue of its own for each
+  context, and a second name for one SQLite file (a hard link) has its own queue, as it has its own gate.
+
 ### Grouped query behavior
 
 Grouping (`Query<T>.GroupBy`, `Having`, `AggregateMax`, `AggregateAvg`) needs no capability beyond `AggregateFilter` for
@@ -131,7 +152,10 @@ and values its columns allocate, so defining a view twice from one query gives t
 - SQLite is one writer at a time. Writes and units of work take a gate keyed by the database file; a second writer
   waits for it and fails
   with an error once the busy timeout passes (30 seconds unless `BusyTimeoutSeconds` says otherwise), instead of
-  waiting forever. The gate is keyed by the file the engine opens, so two spellings of one file share it: a relative
+  waiting forever. That holds for a write that has no connection yet (every standalone write takes the gate before it
+  leases one). A unit of work leases its connection first, and with the default of one connection per database it waits
+  for that connection in the [admission queue](configuration.md#admission-queue), never refused, until the unit that
+  holds the file ends. The gate is keyed by the file the engine opens, so two spellings of one file share it: a relative
   and an absolute path, a symlink and its target, `|DataDirectory|` and the directory it stands for, a `file:` URI and
   its path, and, on a case-insensitive volume, names that differ only in case. The path is fixed when the data source
   is created: a relative name, a `|DataDirectory|` name and a relative `file:` URI are made absolute then, so a later
@@ -139,6 +163,10 @@ and values its columns allocate, so defining a view twice from one query gives t
   data source, and kept. Hard links, bind mounts, network shares, Windows short and UNC names and Unicode
   normalisation variants that reach one file by two names are not recognised. The minimum engine
   version is checked when a connection opens.
+- Connections to one file are admitted one at a time: the default limit is one connection per database, for the Request
+  and Background lanes and every context together, and callers wait in arrival order for it (see
+  [Admission queue](configuration.md#admission-queue)). A flow that holds a connection and asks for a second one waits
+  for its own token, so inside a unit of work or a stream use the connection you hold.
 - Several processes may write one SQLite file only through that busy timeout.
 - SQLite's driver runs commands synchronously, so while another connection holds the database's write lock every
   writing call (a write, a unit of work or a maintenance call that writes) can block the calling thread for up to its

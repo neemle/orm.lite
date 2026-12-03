@@ -36,7 +36,7 @@ public abstract class Engine : IAsyncLifetime
         var options = await CreateAsync();
         if (options.Provider is null) return;
         _options = options;
-        _db = await OrmLite.OpenAsync(options);
+        _db = await IntegrationAdmission.OpenAsync(options);
         await _db.MigrateAsync();
         await AfterMigrateAsync();
     }
@@ -48,7 +48,7 @@ public abstract class Engine : IAsyncLifetime
     protected virtual Task AfterMigrateAsync() => Task.CompletedTask;
 
     /// <summary>A second, independent context on the same database (its own subscribers).</summary>
-    public Task<OrmContext> OpenAsync() => OrmLite.OpenAsync(_options!);
+    public Task<OrmContext> OpenAsync() => IntegrationAdmission.OpenAsync(_options!);
 
     public async Task<string?> TextAsync(string sql)
     {

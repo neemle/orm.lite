@@ -1,6 +1,9 @@
 #nullable enable
 using System;
 using System.Collections.Concurrent;
+using System.Data.Common;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -29,6 +32,22 @@ internal sealed class DatabaseGate
     private bool _granted;
     private TaskCompletionSource? _lowered;
     private TaskCompletionSource? _drained;
+
+    // The admission state that belongs to the database or to a pool of it. It lives on the gate, so the gate registry is
+    // the only per-database registry there is (whatever evicts or re-keys a gate does so for admission too). A database
+    // that is one resource (a SQLite file) has ONE admission queue, shared by every lane and context; a data source that
+    // is a pool (a server connection pool) has one per source INSTANCE, so lanes and contexts handed the same source share
+    // its limit and an entry dies with the source. The first creator's limit is kept: the provider's default is a pure
+    // function of what it is asked about. A gate that is ever pruned or re-keyed must first show that no admission state
+    // is live on it: a second gate for the same database would start a second queue and count, and the limit would double.
+    private Admission? _shared;
+    private readonly ConditionalWeakTable<DbDataSource, Admission> _perSource = new();
+
+    internal Admission SharedAdmission(int limit) =>
+        Volatile.Read(ref _shared) ?? Interlocked.CompareExchange(ref _shared, new Admission(limit), null) ?? _shared!;
+
+    internal Admission AdmissionOf(DbDataSource source, int limit) =>
+        _perSource.GetValue(source, _ => new Admission(limit));
 
     internal static DatabaseGate For(string? key) =>
         key is null ? new DatabaseGate() : s_gates.GetOrAdd(key, static _ => new DatabaseGate());
@@ -148,10 +167,27 @@ internal sealed class DatabaseGate
     }
 }
 
-/// <summary>One leased connection's place in a <see cref="DatabaseGate"/>; releasing it twice counts once.</summary>
+/// <summary>
+/// One leased connection's place in a <see cref="DatabaseGate"/>; releasing it twice counts once. The connection's
+/// admission slot, when it has one, rides the ticket: it is attached before the connection opens and is returned by the
+/// same release, so no path that frees the ticket can leave the slot behind.
+/// </summary>
 internal sealed class GateTicket(DatabaseGate gate)
 {
     private DatabaseGate? _gate = gate;
+    private AdmissionSlot? _slot;
 
-    internal void Release() => Interlocked.Exchange(ref _gate, null)?.Exit();
+    // Set once, by the flow that took the ticket, before the connection opens: a second slot would be one nobody returns.
+    internal void Attach(AdmissionSlot slot)
+    {
+        Debug.Assert(Volatile.Read(ref _slot) is null, "a gate ticket carries one admission slot");
+        Volatile.Write(ref _slot, slot);
+    }
+
+    internal void Release()
+    {
+        if (Interlocked.Exchange(ref _gate, null) is not { } released) return;
+        Volatile.Read(ref _slot)?.Release();
+        released.Exit();
+    }
 }

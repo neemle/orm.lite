@@ -41,7 +41,7 @@ public sealed class CompositeKeyExecutedSqliteTests : IAsyncLifetime
         _directory = Path.Combine(Path.GetTempPath(), "ormlite-composite-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
         SqliteProviderFactory.Register();
-        _db = await OrmLite.OpenAsync(
+        _db = await LegacyAdmission.OpenAsync(
             new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(_directory, "composite.db") });
         await using var create = _db.DataSource.CreateCommand(
             "create table lines (order_id text not null, product_id text not null, qty integer not null, "

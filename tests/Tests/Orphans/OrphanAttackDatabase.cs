@@ -45,7 +45,7 @@ internal sealed class OrphanAttackDatabase : IAsyncDisposable, IOrmDiagnosticsSi
             options.Diagnostics.StatementLevel = OrmLogLevel.Debug;
             options.Diagnostics.LogParameters = logParameters;
 
-            db.Context = await OrmLite.OpenAsync(options);
+            db.Context = await LegacyAdmission.OpenAsync(options);
             var schema = OrmSchema.Of("attack113",
                 ReplaceModel.Parent, ReplaceModel.Child, ReplaceModel.Pin,
                 ReplaceModel.Soft, ReplaceModel.Strict);
