@@ -655,6 +655,16 @@ are listed here. The three packages always carry one version.
   A keyed `List<R>` or `List<A>` of a `[SingleTable]` root or `[Variant]` type never compiled and is refused the same way
   (no `[Table]` is possible on a family member; use `[JsonColumn]` or `[NotAColumn]`). A to-one `[Reference]` to a
   `[Table]` entity, family root or variant that implements `IEnumerable<T>` is not a collection and keeps its loader.
+- The schema diff of a table with a composite primary key or a multi-column constraint index no longer fails on PostgreSQL
+  with `SchemaDiffError.ProviderFailure` (the inspection found one role row per column of the constraint and expected
+  one), and no longer reports the second part of a composite key as `ManualRequired` (`KeyOrConstraintChange`) on SQLite,
+  where the key was compared as 0 or 1. The rows of one object are now read as one, and a key is compared by position
+  and column set: identical composite keys are no difference, and a column more, a column fewer or another order in the
+  model's key is a `KeyOrConstraintChange` on each column whose key position differs, the same on both providers. Only a
+  table that exists is compared this way: a missing table with a composite key is still not created by schema diff
+  (reported as `unsupported-declared-effects`), and so is a table whose entity declares an `[Index]`. A table made by
+  `PrimaryKey(...)` and one made from an entity with a composite key both diff to `NoOp` against that entity. No public API
+  changes (ORML-590).
 
 ### Tests
 

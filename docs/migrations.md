@@ -427,6 +427,10 @@ Cascade. Confirm effective SQLite enforcement as well as catalog shape. Follow t
 ## Review schema differences in an isolated fixture
 
 Schema diff supports complete-known missing simple managed tables and new nullable nonkey columns without defaults.
+A table that exists is compared by its key as a list of columns, so a composite key is read part by part: identical
+composite keys are no difference, and a column more, a column fewer or another order in the model's key is a
+`KeyOrConstraintChange` on each column whose key position differs. A table that does not exist and has a composite key is
+not created by schema diff (`unsupported-declared-effects`); the baseline or a manual migration creates it.
 Unknown metadata or unsupported/destructive differences block executable artifact emission; other changes still need
 explicit manual migrations.
 
@@ -1158,11 +1162,10 @@ b.AddUniqueConstraint("customer", "uq_customer_ssn", "ssn", ifNotExists: true); 
 - **Capabilities.** The add asks for `AlterConstraint` (native on PostgreSQL, emulated by the rebuild on SQLite), and for
   `CatalogGuard` when `ifNotExists` is true; no capability was added. `ORMLITE016` reports a constant `ifNotExists: true`
   for a provider whose manifest says `CatalogGuard=None`, and a guarded add is listed for `ORMLITE017`.
-- **Schema diff (as observed, not changed here).** The schema diff does not read unique constraints, so on SQLite a table
-  with one reads as unchanged. It reads the second part of a composite key as a key change (`KeyOrConstraintChange`) on SQLite,
-  and on PostgreSQL its inspection of a table that owns a composite key or a multi-column constraint ends in
-  `SchemaDiffError.ProviderFailure`; both happen over a table made from an entity with a composite key too, so a table made
-  with `PrimaryKey` is read exactly as that one is. Both are findings on the schema diff, routed to their own item.
+- **Schema diff.** The schema diff does not read unique constraints, so a table with one reads as unchanged on both providers.
+  A table with a composite key or a multi-column constraint (made by `PrimaryKey`, by `Unique`, or from an entity with a
+  composite key) diffs to `NoOp` against its entity on SQLite and on PostgreSQL (ORML-590; before it, SQLite reported the
+  second key part as a `KeyOrConstraintChange` and PostgreSQL ended in `SchemaDiffError.ProviderFailure`).
 
 **Known limits.** Constraint names are compared exactly on PostgreSQL and without regard to ASCII case on SQLite, and the plain add reads nothing
 on PostgreSQL, so `PK_T` beside an existing `pk_t` is added there and refused on SQLite: use one spelling of a name on both providers. The table
