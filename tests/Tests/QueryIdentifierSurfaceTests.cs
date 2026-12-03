@@ -28,6 +28,7 @@ public sealed class QueryIdentifierSurfaceTests
                 "DbConnection",
                 "DbTransaction",
                 "Expression<Func<T, Boolean>>",
+                "Expression<Func<T, CustomFields>>",
                 "Expression<Func<T, Object>>",
                 "Expression<Func<T, TFirst>>",
                 "Expression<Func<T, TKey>>",
@@ -55,11 +56,13 @@ public sealed class QueryIdentifierSurfaceTests
                 "OrmContext",
                 "Row<T>",
                 "String",
+                "TValue",
                 "UnitOfWork",
             ],
             // ORML-115, standing §701.1 approval (memory process:roster-test-approval): the name of a common table
             // expression, written as a quoted identifier, never as SQL text.
-            ["AsCte name"]),
+            // ORML-310, the same approval: the name of a custom field, a JSON key checked against its grammar and bound, never SQL text.
+            ["AsCte name", "RemoveCustomField name", "SetCustomField name"]),
         new(typeof(Row<>), ["Expression<Func<T, Object>>", "Object"], []),
         new(typeof(UpsertSet<>), ["Expression<Func<T, Object>>", "Int64"], []),
         new(typeof(JsonKey), ["JsonKey", "Object", "String"], [".ctor key"]),

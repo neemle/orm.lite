@@ -28,6 +28,8 @@ internal static class MappingValues
     private static CsExpression Value(CsExpression owner, Prop p)
     {
         var value = Read(owner, p);
+        if (CustomFieldsBinding.IsCustom(p))
+            return Syn.Qualified(Syn.LiteNamespace + "CustomFields").Dot("Document").Of(value);
         if (!JsonCodecBinding.IsJson(p)) return value;
         var type = p.JsonType!.ToCs();
         return Syn.Qualified(Syn.LiteNamespace + "JsonColumns").Dot("Document").OfTypes(type)

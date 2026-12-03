@@ -17,4 +17,6 @@ internal sealed class AotJsonDoc
     [JsonColumn] public Dictionary<string, int> Counts { get; set; } = [];
     [JsonColumn] public AotPin? Pin { get; set; }
     [JsonColumn] public JsonLiteValue? Extra { get; set; }
+    // ORML-310: the hidden JSON column of custom fields, read and written through the bag with no codec of the entity's own.
+    public CustomFields Fields { get; set; } = new();
 }

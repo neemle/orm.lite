@@ -7,6 +7,26 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- Custom fields (ORML-310): an entity declares one property of the new type `CustomFields`, and the ORM stores it in one hidden
+  `NOT NULL` JSON object column (the empty object as its default; `jsonb` on PostgreSQL, JSON text with `CHECK (json_valid)`
+  on SQLite). The bag has `Get<T>`, `TryGet<T>`, `Set<T>`, `Remove`, `Contains`, `Names` and `Count` over the value types
+  `string`, `bool`, `int`, `long`, `decimal`, `double`, `Guid`, `DateOnly`, `DateTimeOffset`, `IReadOnlyList<string>` and
+  `JsonLiteValue`: a `decimal` keeps its scale, a `DateTimeOffset` its offset, a list its order; `Set<string>(name, null)` (or `Remove`)
+  removes the field and a stored JSON `null` reads as absent. A field name matches `[A-Za-z_][A-Za-z0-9_]{0,62}` (case-sensitive) and a bad one
+  is an `ArgumentException` before any statement. A read that is absent, of another JSON kind or out of range is one
+  `CustomFieldException` naming the field, the type asked for and the stored kind. `Query().SetCustomField` and
+  `RemoveCustomField` change one key in one `UPDATE` (the other keys are untouched, a key committed meanwhile survives, the name
+  and the value are bound, every grammar name works, upper case included; `JsonDocument` capability). A whole-entity insert,
+  update, upsert, `InsertMany` or graph save writes the whole bag and replaces the stored object (last writer wins; use
+  `SetCustomField` for one key). New diagnostics: `ORMLITE057` (a second `CustomFields` property), `ORMLITE058` (a view, a
+  calculated or `[NotAColumn]` property, `[JsonColumn]`, `[Embedded]`, a nullable type, the key, a static or an unreachable property),
+  `ORMLITE059` (a value type outside the eleven at a call, an analyzer), and `ORMLITE055` now also refuses a `CustomFields`
+  property on a single-table variant (declare it on the root). `ORMLITE015` names a `CustomFields` property against a provider
+  without `JsonDocument`. The `Neemle.OrmLite.Runtime` assembly now references `Neemle.JsonLite` (the one pinned version, the same
+  package a `[JsonColumn]` already uses), so the `Neemle.OrmLite` package needs nothing new. No new capability, node, package or
+  provider code. See [Custom fields](docs/entities.md#custom-fields), [Change one custom field in one
+  statement](docs/queries.md#change-one-custom-field-in-one-statement) and [Add custom fields to an existing
+  table](docs/migrations.md#add-custom-fields-to-an-existing-table).
 - Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKey(..., ifNotExists: true)` adds a key only when
   the table holds no constraint of that name (of any kind; the match is the name alone), `DropForeignKey(name, table,
   ifExists)` and the new `DropConstraint(table, name, ifExists)` drop a named constraint of any kind, and an absent one is no

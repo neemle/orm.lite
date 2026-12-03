@@ -330,6 +330,13 @@ internal static class SingleTableReader
                         ? "the root '" + name + "' already has its [Version] '" + rooted.Name + "' (a second one is "
                             + "ORMLITE042), so remove [Version] from the variant"
                         : "declare [Version] on the root '" + name + "'"));
+        foreach (var v in members)
+            foreach (var bag in v.Entity.Props.Where(p => CustomFieldsBinding.IsCustom(p)
+                         && root.Entity.Props.All(r => r.Name != p.Name)))
+                yield return Unsupported(v.Entity, "declares the CustomFields property '" + bag.Name + "' of its own. A "
+                    + "variant's own columns are nullable and its row would leave the bag NULL where every row of the family's "
+                    + "table must hold one (the column is NOT NULL): declare the CustomFields property on the root '" + name
+                    + "', where every variant reads and writes it");
         foreach (var v in members.Where(v => v.OwnIndex))
             yield return Unsupported(v.Entity, "declares an [Index] of its own. A variant has no table of its own, so "
                 + "the index would never be created: declare it on the root");

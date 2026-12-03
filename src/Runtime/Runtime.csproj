@@ -21,6 +21,13 @@
     <InternalsVisibleTo Include="$(OrmLiteRoot).Postgres" Key="$(OrmLitePublicKey)" />
   </ItemGroup>
 
+  <!-- The one JSON model of the library: CustomFields is a typed bag over its JsonLiteValue (ORML-310). The version is the
+       one OrmLiteJsonLiteVersion property, and its generator and build assets are not wanted here: the package that
+       carries this assembly gives a consumer the package with them (Core.csproj). -->
+  <ItemGroup>
+    <PackageReference Include="Neemle.JsonLite" Version="$(OrmLiteJsonLiteVersion)" ExcludeAssets="analyzers;build;buildTransitive" />
+  </ItemGroup>
+
   <!-- The runtime is typed onto System.Data.Common (DbDataSource/DbConnection/DbCommand/DbDataReader) and
        references no concrete ADO.NET provider package. The concrete driver (a pooled Postgres data source) is
        supplied by the host at composition; the ORM only ever sees the System.Data.Common base types. -->

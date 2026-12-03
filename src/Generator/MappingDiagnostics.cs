@@ -22,11 +22,15 @@ internal static class MappingDiagnostics
             Error(EmbeddedReader.LeafIndexId, "An [Index] on an embedded class's property is not read"),
         [SingleTableReader.UnsupportedId] =
             Error(SingleTableReader.UnsupportedId, "A single-table family takes no soft delete, foreign key or one-to-one, "
-                + "and its root alone maps keys, indexes, links, calculated fields and its own members"),
+                + "and its root alone maps keys, indexes, links, calculated fields, custom fields and its own members"),
         [SingleTableReader.Id] =
             Error(SingleTableReader.Id, "A single-table family must be a closed, unambiguous hierarchy"),
         [JsonCodecBinding.ScalarId] =
             Error(JsonCodecBinding.ScalarId, "A [JsonColumn] property must hold a JSON document (record, class, struct, list, dictionary, enum, JsonLiteValue), not a plain scalar"),
+        [CustomFieldsBinding.DuplicateId] =
+            Error(CustomFieldsBinding.DuplicateId, "An entity has at most one CustomFields property"),
+        [CustomFieldsBinding.MisplacedId] =
+            Error(CustomFieldsBinding.MisplacedId, "A CustomFields property must be one public, non-nullable column of a table entity"),
         [ExternalMappingReader.Id] =
             Error(ExternalMappingReader.Id, "An external mapping must name one reachable model and its members once"),
     };

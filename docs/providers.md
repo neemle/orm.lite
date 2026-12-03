@@ -42,7 +42,7 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `ObjectMarker` | markers the library keeps on tables, indexes, views (`CreateView`, `ReplaceView`, `DropView`, `[View]`) and history triggers | Native | Emulated |
 | `CatalogGuard` | `IF NOT EXISTS` style guards on schema changes, and the guarded `AddForeignKey(..., ifNotExists: true)`, decided by `ISchemaCatalog.ConstraintAsync` | Native | Emulated |
 | `SessionLock` | a lease held for a whole session | Native | None |
-| `JsonDocument` | `Jsonb` properties and the `Db.Json*` markers; a JSON member read in a name-based predicate (`ColumnValue.JsonKeyValue`) | Native | Emulated |
+| `JsonDocument` | `Jsonb` properties, the hidden column of a `CustomFields` property and `SetCustomField` / `RemoveCustomField` ([custom fields](entities.md#custom-fields)), and the `Db.Json*` markers; a JSON member read in a name-based predicate (`ColumnValue.JsonKeyValue`) | Native | Emulated |
 | `RowHistoryTriggers` | the change history of a `[SoftDelete]` table | Native | Emulated |
 | `ExactDecimal` | exact `decimal` columns (`[Numeric(p, s)]`): compare, order, index, sum; a decimal literal in a name-based predicate (`ColumnValue.Decimal`) | Native | Emulated |
 | `Checkpoint` | `Maintenance.CheckpointAsync` ([maintenance](maintenance.md#checkpoint)) | None, refused by name | Native |
@@ -286,6 +286,7 @@ against a server over thousands of seeded strings.
 The shared tests cover the differences below.
 
 - **Numbers:** Comparisons use IEEE double, so integers differing past 2^53 compare equal. Hexadecimal floats and NaN read as no number.
+- **Custom field numbers:** A [custom field](entities.md#custom-fields) number is read through its stored text, not through these comparisons: a `decimal` keeps its scale (`1.50` stays `1.50`) on both providers, and a `double` comes back with the same value although the canonical form may print it again.
 - **Text:** Text order is SQLite's byte order (PostgreSQL's under a `C` collation, not under others).
 - **External writes:** A document written outside
 the library is stored as written (the check still refuses malformed text) though every read treats it as canonical.
