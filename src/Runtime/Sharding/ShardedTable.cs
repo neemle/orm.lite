@@ -103,11 +103,48 @@ public sealed class ShardedTable<T> : IAsyncDisposable where T : class
         if (id == Guid.Empty)
             throw new ShardingRefusedException(ShardingRefusalKind.InvalidKey, "key", "the primary key is empty.");
         var slot = ShardRouting.SlotOf(shardKey, _snapshot.Count);
-        await using var unit = await _slots.BeginAsync(slot, ct);
-        await RequireSchemaAsync(unit, slot, ct);
-        var result = await work(unit);
-        await unit.CommitAsync();
+        var unit = await _slots.BeginAsync(slot, ct);
+        TResult result;
+        try
+        {
+            await RequireSchemaAsync(unit, slot, ct);
+            result = await work(unit);
+            await unit.CommitAsync();
+        }
+        catch (Exception primary)
+        {
+            await ReleaseAfterFailureAsync(unit, primary);
+            throw;
+        }
+        await ReleaseAfterCommitAsync(unit);
         return result;
+    }
+
+    // The primary failure stays the exception the caller sees, whatever the release does, and the release is not skipped
+    // because the call's token is cancelled (it never looks at the token).
+    private static async Task ReleaseAfterFailureAsync(UnitOfWork unit, Exception primary)
+    {
+        try
+        {
+            await unit.DisposeAsync();
+        }
+        catch (Exception cleanup)
+        {
+            primary.Data["orm.shard.cleanup"] = cleanup.GetType().Name;
+        }
+    }
+
+    // After a commit the change is made: a release that fails is reported as such, never as a failed operation.
+    private static async Task ReleaseAfterCommitAsync(UnitOfWork unit)
+    {
+        try
+        {
+            await unit.DisposeAsync();
+        }
+        catch (Exception cleanup)
+        {
+            throw new ShardCleanupException(cleanup);
+        }
     }
 
     // The file's table must have exactly the mapped columns, read on the unit's own connection and transaction before any
