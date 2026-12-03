@@ -196,8 +196,8 @@ await CustomerOrm.Query(db).Where(c => c.Id == id).RemoveCustomField(c => c.Fiel
   [field-name grammar](entities.md#custom-fields) and the value is one of the custom field value types; a bad name is an
   `ArgumentException` and an unsupported value a `CustomFieldException`, both before any statement, and
   [`ORMLITE059`](generator-diagnostics.md#entity-mapping) names an unsupported type at the call at build time.
-- `SetCustomField` merges a one-key JSON object into the column, so the other keys are untouched; `SetCustomField(name, null)` and
-  `RemoveCustomField` remove the key (a JSON `null` is never stored), and removing a key that is not there changes nothing.
+- `SetCustomField` merges a one-key JSON object into the column, so the other keys are untouched; `SetCustomField<string>(name, null)` and
+  `RemoveCustomField` remove the key (a bare `SetCustomField(name, null)` does not compile, `null` gives no type for the value; a JSON `null` is never stored), and removing a key that is not there changes nothing.
   Every name the grammar allows works, upper case and 63 characters included.
 - Like every update it needs a `Where`. It sets one key of one column per statement: a second `SetCustomField`,
   `RemoveCustomField` or `Set` of the same column in the same query is an `InvalidOperationException`, and a JSON assignment

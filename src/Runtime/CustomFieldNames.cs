@@ -6,7 +6,8 @@ namespace Neemle.OrmLite;
 /// <summary>
 /// The grammar of a custom field name, [A-Za-z_][A-Za-z0-9_]{0,62}: ASCII, case-sensitive, at most 63 characters. One
 /// function checks it and every entry that takes a name calls it before anything else happens (the bag's members,
-/// SetCustomField and RemoveCustomField). A name is only a JSON key, never an identifier, so no identifier rule applies.
+/// SetCustomField and RemoveCustomField). A name is only a JSON key, never an identifier, so no identifier rule
+/// applies.
 /// </summary>
 internal static class CustomFieldNames
 {
@@ -16,7 +17,8 @@ internal static class CustomFieldNames
 
     internal static string Require(string? name, string parameter = "name")
     {
-        if (name is null) throw new ArgumentNullException(parameter, "a custom field name is required: " + Grammar + ".");
+        if (name is null)
+            throw new ArgumentNullException(parameter, "a custom field name is required: " + Grammar + ".");
         if (!IsValid(name))
             throw new ArgumentException(
                 $"the custom field name '{Shown(name)}' is not valid: a name matches {Grammar} (an ASCII letter or an "
@@ -37,7 +39,8 @@ internal static class CustomFieldNames
         return true;
     }
 
-    // A bad name is echoed cut short and without control characters: it is caller text that reaches an exception message.
+    // A bad name is echoed cut short and without control characters: it is caller text that reaches an exception
+    // message.
     private static string Shown(string name)
     {
         var cut = name.Length > 70 ? name[..70] + "..." : name;

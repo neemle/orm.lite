@@ -388,7 +388,8 @@ if (read.Fields.TryGet<string>("Tier", out var tier)) { }      // "gold"
   Getting a number as another numeric type works where the value fits (`12` reads as `int`, `long`, `decimal` and `double`).
   `NaN` and an infinity are refused by `Set` with an `ArgumentException`; so are a list with a null in it and text that holds a
   lone surrogate.
-- **Null and absent.** `Set(name, null)` (a null string or list, or `JsonLiteValue.Null`) removes the field. A JSON `null`
+- **Null and absent.** `Set<string>(name, null)` (a null string or list, or `JsonLiteValue.Null`) removes the field, as `Remove(name)`
+  does; a bare `Set(name, null)` does not compile, because `null` gives the compiler no type for `T`. A JSON `null`
   stored by another tool reads as absent. An absent field and a removed one read alike: `Contains` is false, `TryGet` is false
   and `Get` throws.
 - **A read that does not fit.** `Get<T>` of a field that is absent, of another JSON kind, or that does not fit `T` (for example
@@ -404,7 +405,8 @@ if (read.Fields.TryGet<string>("Tier", out var tier)) { }      // "gold"
   be named; a stored JSON `null` is dropped the first time the entity is written.
 - **Where it may be declared.** On a `[Table]` entity or a `[SingleTable]` root, declared or inherited, once. A second one is
   `ORMLITE057`. A view, a `[CalculatedLower]` or `[NotAColumn]` property, `[JsonColumn]` or `[Embedded]` on it, a nullable
-  `CustomFields?`, a `[Key]`, and a property that is not public with a getter and a setter are `ORMLITE058`. A variant of a
+  `CustomFields?`, the key (a `[Key]`, an external mapping's `Key = true` or a property named `Id`), a static property, and a
+  property that is not public with a getter and a setter are `ORMLITE058`. A variant of a
   single-table family may not declare one (`ORMLITE055`: declare it on the root, where every variant reads and writes it), and a
   `CustomFields` property inside an embedded class is no scalar leaf (`ORMLITE050`). A provider whose manifest says
   `JsonDocument=None` is refused by `ORMLITE015` and, at run time, by `CapabilityNotSupportedException`.

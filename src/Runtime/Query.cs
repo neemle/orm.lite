@@ -679,11 +679,13 @@ namespace Neemle.OrmLite;
         }
 
         /// <summary>
-        /// Sets one custom field of the entity's <see cref="CustomFields"/> column in one UPDATE, leaving every other key of
-        /// the stored object as it is (a key another writer committed meanwhile survives). A null value removes the field.
-        /// The name matches [A-Za-z_][A-Za-z0-9_]{0,62} (ArgumentException otherwise); the value is one of the custom field
-        /// value types (<see cref="CustomFieldException"/> otherwise). Like every update it needs a Where, and it is one key
-        /// per column per statement.
+        /// Sets one custom field of the entity's <see cref="CustomFields"/> column in one UPDATE, leaving every other
+        /// key of the stored object as it is (a key another writer committed meanwhile survives). A null value removes
+        /// the field; it is written <c>SetCustomField&lt;string&gt;(bag, name, null)</c>, because a bare null gives the
+        /// compiler no type for the value (or use <see cref="RemoveCustomField"/>). The name matches
+        /// [A-Za-z_][A-Za-z0-9_]{0,62} (ArgumentException otherwise); the value is one of the custom field value types
+        /// (<see cref="CustomFieldException"/> otherwise). Like every update it needs a Where, and it is one key per
+        /// column per statement.
         /// </summary>
         [RequiresCapability(Capability.JsonDocument)]
         public Query<T> SetCustomField<TValue>(Expression<Func<T, CustomFields>> bag, string name, TValue? value)
@@ -696,7 +698,10 @@ namespace Neemle.OrmLite;
             return this;
         }
 
-        /// <summary>Removes one custom field of the entity's <see cref="CustomFields"/> column in one UPDATE; the other keys are untouched.</summary>
+        /// <summary>
+        /// Removes one custom field of the entity's <see cref="CustomFields"/> column in one UPDATE; the other keys are
+        /// untouched.
+        /// </summary>
         [RequiresCapability(Capability.JsonDocument)]
         public Query<T> RemoveCustomField(Expression<Func<T, CustomFields>> bag, string name)
         {

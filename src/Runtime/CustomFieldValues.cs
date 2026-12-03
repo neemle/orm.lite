@@ -20,7 +20,10 @@ internal static class CustomFieldValues
 
     /// <summary>The type names of the supported value types, in the order the documentation lists them.</summary>
     internal static readonly string[] SupportedNames =
-        ["string", "bool", "int", "long", "decimal", "double", "Guid", "DateOnly", "DateTimeOffset", "IReadOnlyList<string>", "JsonLiteValue"];
+    [
+        "string", "bool", "int", "long", "decimal", "double", "Guid", "DateOnly", "DateTimeOffset",
+        "IReadOnlyList<string>", "JsonLiteValue",
+    ];
 
     internal static bool IsSupported<T>() =>
         typeof(T) == typeof(string) || typeof(T) == typeof(bool) || typeof(T) == typeof(int)
@@ -58,7 +61,9 @@ internal static class CustomFieldValues
         field, TypeName<T>(), "n/a",
         "the type is not one of the custom field value types (" + string.Join(", ", SupportedNames) + ")");
 
-    /// <summary>Reads one stored value as T; false when it is another kind, does not fit T or is not in T's text form.</summary>
+    /// <summary>
+    /// Reads one stored value as T; false when it is another kind, does not fit T or is not in T's text form.
+    /// </summary>
     internal static bool TryRead<T>(JsonLiteValue stored, [MaybeNullWhen(false)] out T value)
     {
         var boxed = Read<T>(stored);
@@ -84,9 +89,12 @@ internal static class CustomFieldValues
         if (!stored.TryGetString(out var s)) return null;
         if (typeof(T) == typeof(Guid)) return Guid.TryParseExact(s, "D", out var guid) ? guid : null;
         if (typeof(T) == typeof(DateOnly))
-            return DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            return DateOnly.TryParseExact(
+                s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
                 ? date : null;
-        return HasOffset(s) && DateTimeOffset.TryParseExact(s, OffsetFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)
+        return HasOffset(s)
+            && DateTimeOffset.TryParseExact(
+                s, OffsetFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)
             ? at : null;
     }
 
@@ -104,7 +112,8 @@ internal static class CustomFieldValues
     }
 
     /// <summary>
-    /// The JSON value of a value to store, or null when the call removes the field: a null reference, a null JsonLiteValue.
+    /// The JSON value of a value to store, or null when the call removes the field: a null reference, a null
+    /// JsonLiteValue.
     /// A double that is not finite, a list holding a null and a string JSON cannot carry are an ArgumentException.
     /// </summary>
     internal static JsonLiteValue? Write<T>(string name, T? value)
@@ -129,7 +138,8 @@ internal static class CustomFieldValues
             double x => double.IsFinite(x)
                 ? JsonLiteValue.Number(x)
                 : throw new ArgumentException(
-                    $"the custom field '{name}' holds NaN or an infinity, which JSON has no number for.", nameof(value)),
+                    $"the custom field '{name}' holds NaN or an infinity, which JSON has no number for.",
+                    nameof(value)),
             Guid guid => JsonLiteValue.String(guid.ToString("D", CultureInfo.InvariantCulture)),
             DateOnly date => JsonLiteValue.String(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             DateTimeOffset at => JsonLiteValue.String(at.ToString("O", CultureInfo.InvariantCulture)),

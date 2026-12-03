@@ -13,19 +13,20 @@ namespace Neemle.OrmLite;
 /// (ORML-310). The developer handles no JSON text, no Jsonb and no codec: a field is read with <see cref="Get{T}"/> or
 /// <see cref="TryGet{T}"/> and written with <see cref="Set{T}"/> or <see cref="Remove"/>.
 /// <para>
-/// A name matches [A-Za-z_][A-Za-z0-9_]{0,62} and is case-sensitive (<c>Colour</c> and <c>colour</c> are two fields); any
-/// other name is an <see cref="ArgumentException"/> before anything happens. A value is a string, bool, int, long, decimal,
-/// double, Guid, DateOnly, DateTimeOffset, IReadOnlyList&lt;string&gt; or JsonLiteValue; any other type is a
-/// <see cref="CustomFieldException"/>, and a build error (ORMLITE059) where the type is known at the call. Nullable value
-/// types are not supported. A number keeps the text it was written with, so a decimal keeps its scale (1.50 stays 1.50); a
-/// double is stored by value and may be printed again by the database. Setting null removes the field, a stored JSON null
-/// reads as absent, and an absent field and a removed one read alike.
+/// A name matches [A-Za-z_][A-Za-z0-9_]{0,62} and is case-sensitive (<c>Colour</c> and <c>colour</c> are two fields);
+/// any other name is an <see cref="ArgumentException"/> before anything happens. A value is a string, bool, int, long,
+/// decimal, double, Guid, DateOnly, DateTimeOffset, IReadOnlyList&lt;string&gt; or JsonLiteValue; any other type is a
+/// <see cref="CustomFieldException"/>, and a build error (ORMLITE059) where the type is known at the call. Nullable
+/// value types are not supported. A number keeps the text it was written with, so a decimal keeps its scale (1.50 stays
+/// 1.50); a double is stored by value and may be printed again by the database. Setting null removes the field (write
+/// <c>Set&lt;string&gt;(name, null)</c>: a bare <c>Set(name, null)</c> gives the compiler no type for T and does not
+/// compile), a stored JSON null reads as absent, and an absent field and a removed one read alike.
 /// </para>
 /// <para>
 /// A whole-entity write (insert, update, upsert, InsertMany, graph save) replaces the stored object with this bag, so a
 /// field another writer changed since the entity was read is overwritten (last writer wins, unless the entity has a
-/// [Version]); change one field without that with <c>Query().SetCustomField</c> and <c>RemoveCustomField</c>. The bag is
-/// not thread-safe, as an entity is not.
+/// [Version]); change one field without that with <c>Query().SetCustomField</c> and <c>RemoveCustomField</c>. The bag
+/// is not thread-safe, as an entity is not.
 /// </para>
 /// </summary>
 public sealed class CustomFields
@@ -57,7 +58,10 @@ public sealed class CustomFields
     /// <summary>True when the field is set (a field removed, or stored as JSON null, is not).</summary>
     public bool Contains(string name) => _members.ContainsKey(CustomFieldNames.Require(name));
 
-    /// <summary>The value of a field as T; a <see cref="CustomFieldException"/> when it is absent, of another JSON kind or does not fit T.</summary>
+    /// <summary>
+    /// The value of a field as T; a <see cref="CustomFieldException"/> when it is absent, of another JSON kind or does
+    /// not fit T.
+    /// </summary>
     public T Get<T>(string name)
     {
         CustomFieldNames.Require(name);
@@ -72,7 +76,10 @@ public sealed class CustomFields
                 : "the stored value is not a " + CustomFieldValues.TypeName<T>());
     }
 
-    /// <summary>The value of a field as T; false when it is absent, of another JSON kind or does not fit T. An unsupported T still throws.</summary>
+    /// <summary>
+    /// The value of a field as T; false when it is absent, of another JSON kind or does not fit T. An unsupported T
+    /// still throws.
+    /// </summary>
     public bool TryGet<T>(string name, out T value)
     {
         CustomFieldNames.Require(name);
@@ -86,7 +93,10 @@ public sealed class CustomFields
         return false;
     }
 
-    /// <summary>Sets a field; null (or JsonLiteValue.Null) removes it. Returns this bag so calls chain.</summary>
+    /// <summary>
+    /// Sets a field; null (or JsonLiteValue.Null) removes it, written <c>Set&lt;string&gt;(name, null)</c> because a
+    /// bare null gives the compiler no T (or use <see cref="Remove"/>). Returns this bag so calls chain.
+    /// </summary>
     public CustomFields Set<T>(string name, T? value)
     {
         CustomFieldNames.Require(name);
@@ -99,7 +109,9 @@ public sealed class CustomFields
     /// <summary>Removes a field; false when it was not set.</summary>
     public bool Remove(string name) => _members.Remove(CustomFieldNames.Require(name));
 
-    /// <summary>The bag read from the stored column text. The call of the generated mapping code, not an application's.</summary>
+    /// <summary>
+    /// The bag read from the stored column text. The call of the generated mapping code, not an application's.
+    /// </summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static CustomFields FromStorage(string json)
     {
@@ -116,16 +128,22 @@ public sealed class CustomFields
         return bag;
     }
 
-    /// <summary>The value of a whole-entity write: the stored document of the bag, the empty object for a null bag. Called by the generated code.</summary>
+    /// <summary>
+    /// The value of a whole-entity write: the stored document of the bag, the empty object for a null bag. Called by
+    /// the generated code.
+    /// </summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static Jsonb Document(CustomFields? bag) => Jsonb.FromStorage(bag is null ? "{}" : bag.ToStorage());
 
-    /// <summary>The writer the descriptor registers, so a bag passed to Set or a Row is written as its document.</summary>
+    /// <summary>
+    /// The writer the descriptor registers, so a bag passed to Set or a Row is written as its document.
+    /// </summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static Func<object, string> Writer { get; } = static value => value is CustomFields bag
         ? bag.ToStorage()
         : throw new ArgumentException(
-            "a custom fields value must be a CustomFields or a Jsonb, not a " + value.GetType().Name + ".", nameof(value));
+            "a custom fields value must be a CustomFields or a Jsonb, not a " + value.GetType().Name + ".",
+            nameof(value));
 
     private string ToStorage()
     {
