@@ -78,6 +78,7 @@ internal sealed class EntityScan
     {
         if (External is not null && External.Of(m.Name) is null) return;
         Mark(m);
+        if (CustomFieldsBinding.IsType(m.Type)) { CustomFieldsBinding.Visit(this, m); return; }
         if (OneToOneReader.Explicit(m)) { OneToOneReader.Visit(this, m); return; }
         if (HasAttr(m, "Neemle.OrmLite.CalculatedLowerAttribute")) { Calculated.Add(m); return; }
         if (!AccessRules.IsMappable(m)) { Found.Exclude(m, KeyLoss.ReasonOf(m), true); return; }
@@ -133,6 +134,9 @@ internal sealed class EntityScan
         Navs.Add(new NavRef(m.Name, target, fkName, AccessRules.NavigationIssue(m, View, Found.Home), LocationOf(m)));
     }
 
+    /// <summary>A CustomFields property that passed CustomFieldsBinding's placement rules becomes its one JSON column.</summary>
+    internal void AddCustomFieldsColumn(IPropertySymbol m) => AddColumn(m, CustomFieldsBinding.Shape);
+
     private void AddColumn(IPropertySymbol m)
     {
         var classified = ColumnTypes.Classify(m.Type);
@@ -161,12 +165,21 @@ internal sealed class EntityScan
         if (KeyLoss.IsKey(m)) Found.LostKeys.Add(m.Name);
     }
 
+    /// <summary>
+    /// Whether a property is the key and whether it said so itself: it is marked [Key] (or keyed by the external
+    /// mapping), or, by convention, it is the property named Id of an entity without an external mapping.
+    /// </summary>
+    internal (bool Marked, bool IsKey) KeyOf(IPropertySymbol m)
+    {
+        var marked = External?.Of(m.Name)?.Key ?? HasAttr(m, "Neemle.OrmLite.KeyAttribute");
+        return (marked, marked || (External is null && m.Name == "Id"));
+    }
+
     private Prop? ReadColumn(IPropertySymbol m, (string read, string type, string cs) shape)
     {
         var (read, type, cs) = shape;
         var external = External?.Of(m.Name);
-        var keyed = external?.Key ?? HasAttr(m, "Neemle.OrmLite.KeyAttribute");
-        var isKey = keyed || (External is null && m.Name == "Id");
+        var (keyed, isKey) = KeyOf(m);
         if (Found.Exclude(m, AccessRules.ColumnIssue(m, View, Found.Home), isKey)) return null;
         var (precision, scale) = NumericShape(m);
         var inInit = m.SetMethod!.IsInitOnly || (m.IsRequired && !SetsRequired);

@@ -104,6 +104,10 @@
 //                        decimal, a Jsonb document, NULL as null); StreamTableAsync is the same read one row at a time, a unit of
 //                        work sees its own uncommitted row, and the library's own table, an absent table and an unknown column are
 //                        refused by name before the data statement runs.
+//   17aa    CustomFieldsDemo.cs  an entity with a CustomFields property keeps application-defined fields in one hidden JSON
+//                        column: typed values (a string, an int, a decimal that keeps its scale, a date, a list, a nested
+//                        JSON value) are set and read back, SetCustomField and RemoveCustomField change one key in one
+//                        UPDATE and leave the others, a read that does not fit and a bad field name are refused by name.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i, the sequence outcome
@@ -204,6 +208,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var insertSelect = await InsertSelectDemo.RunAsync(db);
     var uniqueConstraints = await UniqueConstraintsDemo.RunAsync(db);
     var tableRead = await TableReadDemo.RunAsync(db);
+    var customFields = await CustomFieldsChapter.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
     var typedStatements = await TypedStatementChapter.RunAsync(db);
@@ -238,6 +243,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && insertSelect
         && uniqueConstraints
         && tableRead
+        && customFields
         && isolation
         && constraints
         && typedStatements

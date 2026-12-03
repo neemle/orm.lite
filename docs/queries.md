@@ -181,6 +181,32 @@ await NoteOrm.Query(db)
 A negative `Take` or `Skip` is an `ArgumentOutOfRangeException` at the call, on the query and on a grouping alike:
 PostgreSQL rejects `LIMIT -1` and SQLite reads it as no limit, so the same query would mean two things. Zero is allowed.
 
+## Change one custom field in one statement
+
+`SetCustomField` and `RemoveCustomField` change one key of an entity's [custom fields](entities.md#custom-fields) column in one
+`UPDATE`, with no read first, so a field another writer committed in the meantime survives (a whole-entity update replaces the
+stored bag instead, last writer wins):
+
+```csharp
+await CustomerOrm.Query(db).Where(c => c.Id == id).SetCustomField(c => c.Fields, "seats", 30).UpdateAsync();
+await CustomerOrm.Query(db).Where(c => c.Id == id).RemoveCustomField(c => c.Fields, "Tier").UpdateAsync();
+```
+
+- The first argument selects the `CustomFields` property (a property of any other type does not compile). The name follows the
+  [field-name grammar](entities.md#custom-fields) and the value is one of the custom field value types; a bad name is an
+  `ArgumentException` and an unsupported value a `CustomFieldException`, both before any statement, and
+  [`ORMLITE059`](generator-diagnostics.md#entity-mapping) names an unsupported type at the call at build time.
+- `SetCustomField` merges a one-key JSON object into the column, so the other keys are untouched; `SetCustomField<string>(name, null)` and
+  `RemoveCustomField` remove the key (a bare `SetCustomField(name, null)` does not compile, `null` gives no type for the value; a JSON `null` is never stored), and removing a key that is not there changes nothing.
+  Every name the grammar allows works, upper case and 63 characters included.
+- Like every update it needs a `Where`. It sets one key of one column per statement: a second `SetCustomField`,
+  `RemoveCustomField` or `Set` of the same column in the same query is an `InvalidOperationException`, and a JSON assignment
+  is built last, after the other `Set` calls.
+- The name and the value are bound parameters (the value inside a bound JSON patch), never statement text, and the statement
+  is the library's own, so a context's `ExecuteAsync` runs it like any compiled query. No member takes SQL text.
+- It needs the `JsonDocument` capability (`[RequiresCapability]`): a provider without it raises `CapabilityNotSupportedException`
+  before any statement, and `ORMLITE016` names the call at build time.
+
 ## Read a single value
 
 `ScalarAsync<TCol>` converts the value it reads the way the row mapper does, so the same call gives the same answer on

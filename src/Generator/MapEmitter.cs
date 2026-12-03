@@ -95,6 +95,8 @@ internal static class MapEmitter
                 Syn.Sym("OrmEnum"), "Read", [Cs.Type(p.Cs)],
                 reader, ordinal, Syn.SymValue(table), Syn.SymValue(p.Column), Syn.SymValue(keyColumn)),
             "Jsonb" => Syn.SymCall(Syn.Sym("Jsonb"), "FromStorage", Syn.SymCall(reader, "GetString", ordinal)),
+            CustomFieldsBinding.ReadKind => Syn.SymCall(
+                Syn.SymQualified(Syn.LiteNamespace + "CustomFields"), "FromStorage", Syn.SymCall(reader, "GetString", ordinal)),
             JsonCodecBinding.ReadKind => Syn.SymGeneric(
                 Syn.SymQualified(JsonCodecBinding.CodecType), "Read", [p.JsonType!.ToCs()], Syn.SymCall(reader, "GetString", ordinal)),
             _ => Syn.SymCall(reader, "GetString", ordinal),

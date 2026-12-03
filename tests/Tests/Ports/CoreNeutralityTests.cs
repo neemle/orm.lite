@@ -113,12 +113,16 @@ public sealed class CoreNeutralityTests
         Assert.True(problems.Count == 0, string.Join("\n", problems));
     }
 
-    [Fact(DisplayName = "the neutral assemblies name no package, so no driver can reach them")]
+    // The one package a neutral assembly may name is Neemle.JsonLite in src/Runtime: the hidden custom
+    // fields column is read and written through it (ADR 5fe52302 D2, owner approval of this edit under
+    // section 701.1 in the ORML-310 chat). It is a plain JSON value library, not a driver. Every other
+    // package in Runtime, and any package at all in src/Sql, stays refused.
+    [Fact(DisplayName = "the neutral assemblies name no driver package: Runtime takes only Neemle.JsonLite and Sql takes none")]
     public void The_neutral_assemblies_reference_no_package()
     {
         var root = RuntimeSources.LibraryRoot();
 
-        Assert.Empty(ProjectArrows.PackagesOf(root, "src/Runtime"));
+        Assert.Equal(["Neemle.JsonLite"], ProjectArrows.PackagesOf(root, "src/Runtime"));
         Assert.Empty(ProjectArrows.PackagesOf(root, "src/Sql"));
     }
 
