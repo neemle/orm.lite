@@ -45,7 +45,7 @@ internal sealed class DataOpDb : IAsyncDisposable
 
     public static async Task<DataOpDb> OpenAsync(string engine)
     {
-        var scratch = await Scratch.OpenAsync(engine);
+        var scratch = await Scratch.OpenAsync(engine, widenSqlite: true);
         var sink = new DataOpSink();
         var options = engine == "sqlite"
             ? new OrmLiteOptions { Provider = "sqlite", Path = scratch.SqlitePath, Pooling = false }
@@ -53,7 +53,7 @@ internal sealed class DataOpDb : IAsyncDisposable
         options.Diagnostics.Sink = sink;
         options.Diagnostics.StatementLevel = OrmLogLevel.Information;
         options.Diagnostics.TransactionLevel = OrmLogLevel.Information;
-        return new DataOpDb(scratch, await OrmLite.OpenAsync(options), sink);
+        return new DataOpDb(scratch, await IntegrationAdmission.OpenAsync(options), sink);
     }
 
     public ValueTask DisposeAsync()
