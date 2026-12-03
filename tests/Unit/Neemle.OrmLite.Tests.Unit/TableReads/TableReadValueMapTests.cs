@@ -189,6 +189,24 @@ public sealed class TableReadValueMapTests
         Assert.Equal([1L, "1.50", "g"], read.Rows[0]);
     }
 
+    [Fact(DisplayName = "ORML-291 R6 a table that the schema no longer lists when the columns are planned (dropped by another connection after the existence check) reads its columns as declared")]
+    public async Task A_table_that_vanished_from_the_schema()
+    {
+        var columns = new[] { new ScriptColumn("id", "integer"), new ScriptColumn("d", "text", false, "COLLATE orm_decimal") };
+        var answer = TableScripts.Sqlite("t", columns, TableScripts.Data([("id", typeof(long)), ("d", typeof(string))], [1L, "1.50"]));
+        var schemaReads = 0;
+        Func<string, DataTable?> route = text =>
+            text.Contains("\"sqlite_schema\"", StringComparison.Ordinal) && ++schemaReads > 1
+                ? TableScripts.Data([("type", typeof(string)), ("name", typeof(string)), ("tbl_name", typeof(string)), ("sql", typeof(string))])
+                : answer(text);
+        await using var open = await OpenTable.OpenAsync("sqlite", "context", route);
+
+        var read = await open.Context.ReadTableAsync("t");
+
+        Assert.Equal([TableValueKind.Int64, TableValueKind.Text], read.Schema.Columns.Select(c => c.Kind));
+        Assert.Equal([1L, "1.50"], read.Rows[0]);
+    }
+
     [Fact(DisplayName = "ORML-291 AC8 a decimal out of the CLR range or not a number, a boolean that is neither 0 nor 1 and a text that is no decimal are UnreadableValue naming the column, naming the exception type of the driver and carrying neither the value nor the driver's exception")]
     public async Task Unreadable_values()
     {

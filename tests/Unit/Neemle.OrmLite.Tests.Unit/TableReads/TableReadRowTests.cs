@@ -36,6 +36,14 @@ public sealed class TableReadRowTests
         Assert.Equal([2L, null], read.Rows[1].ToArray());
         Assert.Null(read.Rows[1]["name"]);
         Assert.Throws<IndexOutOfRangeException>(() => row[2]);
+        Assert.Equal([false, true], read.Schema.Columns.Select(c => c.Nullable));
+        Assert.Equal(["Id", "name"], read.Schema.Columns.Select(c => c.Name));
+        var plain = ((System.Collections.IEnumerable)row).GetEnumerator();
+        Assert.True(plain.MoveNext());
+        Assert.Equal(1L, plain.Current);
+        Assert.True(plain.MoveNext());
+        Assert.Equal("SECRET-ann", plain.Current);
+        Assert.False(plain.MoveNext());
         Assert.Same(read.Schema, row.Schema);
         Assert.Same(read.Schema, read.Rows[1].Schema);
         Assert.Equal("items", read.Schema.Table);
@@ -77,5 +85,24 @@ public sealed class TableReadRowTests
 
         Assert.Equal("row of 'items' (2 fields)", row.ToString());
         Assert.DoesNotContain("SECRET", row.ToString(), StringComparison.Ordinal);
+    }
+}
+
+/// <summary>ORML-291: the name comparer of the SQLite port folds the case of ASCII letters and of nothing else.</summary>
+public sealed class TableReadNameComparerTests
+{
+    [Fact(DisplayName = "ORML-291 AC9 the SQLite name comparer folds ASCII letters only, hashes the folded name, and orders a missing name before any name")]
+    public void The_sqlite_comparer()
+    {
+        var names = new Neemle.OrmLite.Sqlite.SqliteTableReads(Neemle.OrmLite.Sqlite.SqliteProvider.Instance).Names;
+
+        Assert.True(names.Equals("Items", "iTEMS"));
+        Assert.False(names.Equals("é", "É"));
+        Assert.False(names.Equals("a", "ab"));
+        Assert.False(names.Equals(null, "a"));
+        Assert.False(names.Equals("a", null));
+        Assert.True(names.Equals(null, null));
+        Assert.Equal(names.GetHashCode("Items"), names.GetHashCode("iTEMS"));
+        Assert.NotEqual(names.GetHashCode("é"), names.GetHashCode("É"));
     }
 }

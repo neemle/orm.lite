@@ -151,6 +151,10 @@ public static class CorpusSurface
         ["UnitOfWork.ExecuteAsync/2"] = "runs a typed write (a node, or a statement the library compiled) as it is written; the text it sends is the text of the node and is pinned by Unit RunStatementTests, the refusals by RunStatementRefusalTests, and Integration RunStatementTests runs both on SQLite and PostgreSQL (ORML-290)",
         ["UnitOfWork.ScalarAsync/2"] = "runs a typed read or a write that returns a row and converts its first value; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290)",
         ["UnitOfWork.RowsAsync/3"] = "runs a typed read or a write that returns rows and maps each; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290)",
+        ["OrmContext.ReadTableAsync/3"] = "reads every column of the rows of one table named at run time through one lease: the statement is a plain read of the catalogue's columns whose text is pinned by Unit TableReadSqlTests per provider, the refusals by TableReadArgumentTests and TableReadCatalogueTests, and Integration TableReadTypeTests, TableReadQueryTests and TableReadRefusalTests run it on SQLite and PostgreSQL (ORML-291)",
+        ["OrmContext.StreamTableAsync/3"] = "the cold stream of the same read, planned from the catalogue at its first advance on the stream's own lease: pinned by Unit TableReadStreamTests and Integration TableReadStreamTests on SQLite and PostgreSQL (ORML-291)",
+        ["UnitOfWork.ReadTableAsync/3"] = "the buffered whole-row read inside a unit, on its connection and transaction with no lease taken: pinned by Unit TableReadBufferedTests and Integration TableReadStreamTests on SQLite and PostgreSQL (ORML-291)",
+        ["UnitOfWork.StreamTableAsync/3"] = "the whole-row stream inside a unit, borrowing its connection and transaction: pinned by Unit TableReadStreamTests and Integration TableReadStreamTests on SQLite and PostgreSQL (ORML-291)",
     };
 
     public static IReadOnlyList<Type> SurveyedTypes => Types.Select(t => t.Type).ToList();

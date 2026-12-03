@@ -1010,7 +1010,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
 | `MigrationBuilder` | 47 | 24 | 23 |
-| `OrmContext` | 9 | 3 | 6 |
+| `OrmContext` | 11 | 3 | 8 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `OrmLiteSettings` | 2 | 2 | 0 |
 | `Query` | 128 | 103 | 25 |
@@ -1023,9 +1023,9 @@ Method: the surface is every public method (and, for the types marked internal b
 | `SoftRestore` | 3 | 3 | 0 |
 | `SoftTrashRead` | 5 | 5 | 0 |
 | `TableBuilder` | 5 | 4 | 1 |
-| `UnitOfWork` | 9 | 5 | 4 |
+| `UnitOfWork` | 11 | 5 | 6 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 285 | 212 | 73 |
+| total | 289 | 212 | 77 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 
@@ -1069,8 +1069,10 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `OrmContext.ForReads/0` | returns the context over the configured read replica; emits no text of its own, its queries render as the context's; routing and the refusals before IO are pinned by the Unit and Integration tier ReplicaReadTests (ORML-131) |
 | `OrmContext.MigrateAsync/1` | applies the contributions the generated assemblies registered through MigrationRunner.RunAsync, whose transcripts are the generator-*/migration-runner-* entries; MigrateAsyncTests apply them |
 | `OrmContext.MigrateAsync/2` | forwards explicit contributions to MigrationRunner.RunAsync, whose transcripts are the generator-*/migration-runner-* entries; MigrateAsyncTests apply them |
+| `OrmContext.ReadTableAsync/3` | reads every column of the rows of one table named at run time through one lease: the statement is a plain read of the catalogue's columns whose text is pinned by Unit TableReadSqlTests per provider, the refusals by TableReadArgumentTests and TableReadCatalogueTests, and Integration TableReadTypeTests, TableReadQueryTests and TableReadRefusalTests run it on SQLite and PostgreSQL (ORML-291) |
 | `OrmContext.RowsAsync/3` | runs a typed read or a write that returns rows and maps each; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290) |
 | `OrmContext.ScalarAsync/2` | runs a typed read or a write that returns a row and converts its first value; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290) |
+| `OrmContext.StreamTableAsync/3` | the cold stream of the same read, planned from the catalogue at its first advance on the stream's own lease: pinned by Unit TableReadStreamTests and Integration TableReadStreamTests on SQLite and PostgreSQL (ORML-291) |
 | `Query.AncestorsAsync/4` | runs CompileAncestors; the WITH RECURSIVE text is pinned by Unit HierarchyRenderingTests |
 | `Query.AsCte/1` | names the query's select as a common table expression and emits no statement itself; the WITH text is pinned by Unit CteRenderingTests |
 | `Query.BuildAggregates/0` | internal tree builder beneath CompileAggregates; the corpus pins the text it compiles to and QueryTreeTests pin the tree |
@@ -1102,8 +1104,10 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `TableBuilder.DecimalColumn/6` | typed decimal column; the corpus predates typed columns, text pinned by Nodes/DdlOperationTests |
 | `UnitOfWork.BeginAsync/3` | begins the unit with the caller's isolation level through the provider's level-taking BeginTransactionAsync; emits no text of its own (the driver's BEGIN); the level reaching the server and the refusals are pinned by the Unit and Integration tier IsolationTests (ORML-129) |
 | `UnitOfWork.ExecuteAsync/2` | runs a typed write (a node, or a statement the library compiled) as it is written; the text it sends is the text of the node and is pinned by Unit RunStatementTests, the refusals by RunStatementRefusalTests, and Integration RunStatementTests runs both on SQLite and PostgreSQL (ORML-290) |
+| `UnitOfWork.ReadTableAsync/3` | the buffered whole-row read inside a unit, on its connection and transaction with no lease taken: pinned by Unit TableReadBufferedTests and Integration TableReadStreamTests on SQLite and PostgreSQL (ORML-291) |
 | `UnitOfWork.RowsAsync/3` | runs a typed read or a write that returns rows and maps each; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290) |
 | `UnitOfWork.ScalarAsync/2` | runs a typed read or a write that returns a row and converts its first value; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290) |
+| `UnitOfWork.StreamTableAsync/3` | the whole-row stream inside a unit, borrowing its connection and transaction: pinned by Unit TableReadStreamTests and Integration TableReadStreamTests on SQLite and PostgreSQL (ORML-291) |
 | `UpsertSet.ToJsonDocumentParam/2` | data constructor of an upsert term for a JSON document; the term renders no text, the upsert text is pinned by the query-upsert entries |
 | `UpsertSet.ToParam/2` | data constructor of an upsert term; the term renders no text, the upsert text is pinned by the query-upsert entries |
 

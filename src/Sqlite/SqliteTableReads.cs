@@ -43,7 +43,7 @@ internal sealed class SqliteTableReads(SqliteProvider provider) : ITableReads
         var plans = new List<TableColumnPlan>(columns.Count);
         foreach (var column in columns)
         {
-            var clauses = ClausesOf(definitions.FirstOrDefault(d => d.Name is { } name && SqliteNames.Same(name, column.Name)), table, column.Name);
+            var clauses = ClausesOf(definitions.FirstOrDefault(d => SqliteNames.Same(d.Name!, column.Name)), table, column.Name);
             var (kind, read) = Plan(column.NativeType, clauses)
                 ?? throw new TableReadException(TableReadError.UnsupportedColumnType, table, column.Name,
                     $"column '{column.Name}' of table '{table}' is declared '{column.NativeType}', which a whole-row read does not map; nothing was read.");
@@ -57,7 +57,7 @@ internal sealed class SqliteTableReads(SqliteProvider provider) : ITableReads
     private static IReadOnlyList<ColumnClause> ClausesOf(TableDefinition? definition, string table, string column)
     {
         if (definition is null) return [];
-        try { return SqliteColumnText.Split(definition, $"column '{column}' of table '{table}'").Clauses; }
+        try { return SqliteColumnText.Split(definition, string.Format(CultureInfo.InvariantCulture, SqliteTableReadDataLiterals.Where, column, table)).Clauses; }
         catch (NotSupportedException) { return []; }
     }
 
