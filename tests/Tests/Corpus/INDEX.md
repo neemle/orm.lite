@@ -968,7 +968,7 @@ A golden that was changed, removed or added because the library output was wrong
 | `generator-tenant-option-invalid` | 11 |
 | `generator-tenant-option-scope-id` | 11 |
 | `hash` | 4 |
-| `json` | 39 |
+| `json` | 43 |
 | `locks-intervals` | 20 |
 | `query-insert-many` | 7 |
 | `query-read` | 127 |
@@ -978,7 +978,7 @@ A golden that was changed, removed or added because the library output was wrong
 | `row-history` | 44 |
 | `soft-delete` | 12 |
 | `streaming` | 4 |
-| total | 743 |
+| total | 747 |
 
 ## What the groups hold
 
@@ -1013,7 +1013,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `OrmContext` | 9 | 3 | 6 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `OrmLiteSettings` | 2 | 2 | 0 |
-| `Query` | 128 | 103 | 25 |
+| `Query` | 130 | 105 | 25 |
 | `Row` | 3 | 3 | 0 |
 | `RowHistoryDdl` | 10 | 7 | 3 |
 | `RowHistoryRead` | 6 | 6 | 0 |
@@ -1025,7 +1025,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 9 | 5 | 4 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 279 | 209 | 70 |
+| total | 281 | 211 | 70 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 

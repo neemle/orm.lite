@@ -58,6 +58,11 @@ internal static class JsonCases
         run.Update<CorpusNote>(G, "set-json-member-increment-negative", q => q.SetJsonMemberIncrement(n => n.Meta, legacy, -2).Where(n => n.Id == a));
         run.Update<CorpusNote>(G, "set-json-merge-beside-a-set-of-another-column", q => q.Set(n => n.Payload, Jsonb.Parse("{}")).SetJsonMerge(n => n.Meta, Jsonb.Parse("{\"a\":1}")).Where(n => n.Id == a));
         run.Update<CorpusTask>(G, "set-json-merge-soft-entity", q => q.SetJsonMerge(t => t.Doc, Jsonb.Parse("{\"x\":1}")).Where(t => t.Id == a));
+        // ORML-310: one custom field set or removed in one UPDATE; the name and the value are bound, a null removes, upper case is kept.
+        run.Update<CorpusCustom>(G, "set-custom-field-text", q => q.SetCustomField(n => n.Fields, "Colour", "red").Where(n => n.Id == a));
+        run.Update<CorpusCustom>(G, "set-custom-field-number-after-other-sets", q => q.Set(n => n.Title, "t").SetCustomField(n => n.Fields, "seats", 25).Where(n => n.Id == a));
+        run.Update<CorpusCustom>(G, "set-custom-field-null-removes", q => q.SetCustomField<string>(n => n.Fields, "Colour", null).Where(n => n.Id == a));
+        run.Update<CorpusCustom>(G, "remove-custom-field", q => q.RemoveCustomField(n => n.Fields, "Colour_9").Where(n => n.Id == a));
         run.Rec.Statement(G, "update-returning-after-json-merge", () =>
         {
             var q = run.Q<CorpusNote>().SetJsonMerge(n => n.Meta, Jsonb.Parse("{\"a\":1}")).Where(n => n.Id == a);

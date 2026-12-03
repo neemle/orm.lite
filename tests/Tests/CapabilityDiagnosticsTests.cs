@@ -221,6 +221,9 @@ public static class Use { public static void Locked(OrmContext db) => new Query<
             ["Query`1.AncestorsAsync"] = Capability.CommonTableExpression,
             ["Query`1.DescendantsAsync"] = Capability.CommonTableExpression,
             ["CteQueries.Query"] = Capability.CommonTableExpression,
+            // ORML-310, standing §701.1 approval (memory process:roster-test-approval): new entries for the two custom field members.
+            ["Query`1.SetCustomField"] = Capability.JsonDocument,
+            ["Query`1.RemoveCustomField"] = Capability.JsonDocument,
         };
 
         var marked = typeof(OrmContext).Assembly.GetTypes()

@@ -25,6 +25,14 @@ public sealed class CorpusNote
     public Jsonb? Meta { get; set; }
 }
 
+// ORML-310: an entity with the hidden JSON column of custom fields, for the two one-key statements.
+public sealed class CorpusCustom
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = "";
+    public CustomFields Fields { get; set; } = new();
+}
+
 public sealed class CorpusTag
 {
     public Guid Id { get; set; }
@@ -174,6 +182,11 @@ public static class CorpusWorld
             OrmMeta.Register<CorpusNoKey>("corpus_no_keys", Snake, Columns<CorpusNoKey>(), new SoftDeleteMeta("DeletedAt", TenantColumn: "tenant_id", EntityToken: "corpus_no_key"));
             OrmMeta.Register<CorpusPartial>("corpus_partials", Snake, ["id"]);
             OrmMeta.Register<CorpusBare>("corpus_bares", Snake, Columns<CorpusBare>(), new SoftDeleteMeta("DeletedAt", Platform: true, KeyColumn: "id", EntityToken: "corpus_bare"));
+            OrmMeta.Register<CorpusCustom>(EntityDescriptor.Of(nameof(CorpusCustom), "corpus_customs", true)
+                .Property("Id", "id", ColumnType.Uuid, false, true)
+                .Property("Title", "title", ColumnType.Text, false, false)
+                .Property("Fields", "fields", ColumnType.Json, false, false)
+                .JsonColumn("Fields", CustomFields.Writer));
             OrmMeta.Register<CorpusView>(EntityDescriptor.Of(nameof(CorpusView), "corpus_view", false)
                 .Property("Id", "id", ColumnType.Uuid, false, false)
                 .Property("Title", "title", ColumnType.Text, false, false)
