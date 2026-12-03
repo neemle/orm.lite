@@ -4,7 +4,7 @@ using Neemle.OrmLite.Sql;
 
 namespace Neemle.OrmLite.Sqlite;
 
-public sealed class SqliteProviderFactory : IProviderFactory
+public sealed partial class SqliteProviderFactory : IProviderFactory
 {
     public static readonly SqliteProviderFactory Instance = new();
 
