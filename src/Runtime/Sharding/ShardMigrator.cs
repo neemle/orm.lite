@@ -2,8 +2,9 @@ namespace Neemle.OrmLite;
 
 /// <summary>
 /// Runs one plan over all slots in ascending order. Everything knowable is checked first (the plan, then every existing
-/// file read-only), so a known-invalid set refuses before any file changes. After that each file commits on its own: the
-/// first failure stops the run, earlier files stay as committed, and the report says what each slot is known to hold.
+/// file read-only), so a known-invalid set refuses before any file changes. After that each file commits on its own:
+/// the first failure stops the run, earlier files stay as committed, and the report says what each slot is known to
+/// hold.
 /// </summary>
 internal static class ShardMigrator
 {
@@ -19,7 +20,8 @@ internal static class ShardMigrator
             RequireKnownPrefix(state, versions, i);
             states.Add(state);
         }
-        var reports = states.Select((s, i) => Report(i, ShardSlotOutcome.NotStarted, false, s.AppliedVersions)).ToList();
+        var reports = states.Select((s, i) => Report(i, ShardSlotOutcome.NotStarted, false,
+            s.AppliedVersions)).ToList();
         for (var i = 0; i < snapshot.Count; i++) await StepAsync(slots, i, (states[i], contributions), reports, ct);
         return new ShardMigrationReport(reports);
     }
@@ -49,8 +51,8 @@ internal static class ShardMigrator
         }
     }
 
-    // What the stopped slot holds now, read again without the call's token (a cancelled call must still tell the truth);
-    // a file that cannot be read is Unknown, never assumed unchanged.
+    // What the stopped slot holds now, read again without the call's token (a cancelled call must still tell the
+    // truth); a file that cannot be read is Unknown, never assumed unchanged.
     private static async Task<ShardSlotReport> StoppedAsync(IShardSlots slots, int slot, bool created)
     {
         try
@@ -64,13 +66,14 @@ internal static class ShardMigrator
         }
     }
 
-    // A file may hold nothing, or exactly the first versions of the plan: a prefix this run can continue. A version the plan
-    // does not name, or one that skips an earlier version, is a file that was changed by something else.
+    // A file may hold nothing, or exactly the first versions of the plan: a prefix this run can continue. A version the
+    // plan does not name, or one that skips an earlier version, is a file that was changed by something else.
     private static void RequireKnownPrefix(ShardSlotState state, List<string> ordered, int slot)
     {
         var known = ordered.OrderBy(v => v, StringComparer.Ordinal).ToList();
         var applied = state.AppliedVersions.OrderBy(v => v, StringComparer.Ordinal).ToList();
-        if (applied.Count <= known.Count && applied.SequenceEqual(known.Take(applied.Count), StringComparer.Ordinal)) return;
+        if (applied.Count <= known.Count && applied.SequenceEqual(known.Take(applied.Count),
+            StringComparer.Ordinal)) return;
         throw new ShardingRefusedException(ShardingRefusalKind.IdentityMismatch, "preflight",
             "the file's migration history is not a prefix of the plan.", ShardSnapshot.IdOf(slot));
     }

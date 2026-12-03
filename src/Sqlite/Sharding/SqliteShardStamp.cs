@@ -5,10 +5,10 @@ using Neemle.OrmLite.Nodes;
 namespace Neemle.OrmLite.Sqlite;
 
 /// <summary>
-/// The one-row stamp each shard file owns: the set id, the slot, the routing version and the slot count. It is what makes
-/// a reopened file provably the file the layout names (a file of another set, slot or version, or an unstamped file, is
-/// refused before a row is read), and it is written in the same transaction that creates the file's tables. Statements
-/// are nodes; the table is the library's own, never the application's.
+/// The one-row stamp each shard file owns: the set id, the slot, the routing version and the slot count. It is what
+/// makes a reopened file provably the file the layout names (a file of another set, slot or version, or an unstamped
+/// file, is refused before a row is read), and it is written in the same transaction that creates the file's tables.
+/// Statements are nodes; the table is the library's own, never the application's.
 /// </summary>
 internal static class SqliteShardStamp
 {
@@ -39,7 +39,8 @@ internal static class SqliteShardStamp
     internal static (string Set, long Slot, long Version, long Count) Map(DbDataReader r) =>
         (r.GetString(0), r.GetInt64(1), r.GetInt64(2), r.GetInt64(3));
 
-    /// <summary>Throws the identity refusal unless <paramref name="rows"/> is exactly the stamp this layout and slot expect.</summary>
+    /// <summary>Throws the identity refusal unless <paramref name="rows"/> is exactly the stamp this layout and slot
+    /// expect.</summary>
     internal static void Require(
         IReadOnlyList<(string Set, long Slot, long Version, long Count)> rows, ShardSnapshot snapshot, int slot)
     {

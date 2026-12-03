@@ -16,10 +16,12 @@ public sealed class ShardingRefusedException : InvalidOperationException
 
     public ShardingRefusalKind Kind { get; }
 
-    /// <summary>The step that refused: layout, mapping, provider, admission, open, key, plan, migrate or dispose.</summary>
+    /// <summary>The step that refused: layout, mapping, provider, admission, open, key, plan, migrate or
+    /// dispose.</summary>
     public string Stage { get; }
 
-    /// <summary>The opaque identifier of the slot (<c>slot-0</c>, <c>slot-1</c>, ...) or null when no slot is meant.</summary>
+    /// <summary>The opaque identifier of the slot (<c>slot-0</c>, <c>slot-1</c>, ...) or null when no slot is
+    /// meant.</summary>
     public string? ShardId { get; }
 
     private static string Text(ShardingRefusalKind kind, string stage, string reason, string? shardId) =>

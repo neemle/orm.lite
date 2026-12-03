@@ -1,14 +1,16 @@
 namespace Neemle.OrmLite.Tests.Integration.Sharding;
 
-// ORML-133 AC-133-01 and AC-133-02 on real SQLite files: a keyed insert, read, update and delete reaches exactly the file
-// its key selects, and the oracle (a plain driver on a copy of each file) proves the rows, the affected counts and that no
-// other file was written. Where this host cannot admit a file (macOS, an architecture or filesystem outside the profile) the
-// SAME open is refused with the typed refusal and creates nothing.
+// ORML-133 AC-133-01 and AC-133-02 on real SQLite files: a keyed insert, read, update and delete reaches exactly the
+// file its key selects, and the oracle (a plain driver on a copy of each file) proves the rows, the affected counts and
+// that no other file was written. Where this host cannot admit a file (macOS, an architecture or filesystem outside the
+// profile) the SAME open is refused with the typed refusal and creates nothing.
 public sealed class SqliteShardCrudTests
 {
     private static int Expected(long key) => (int)(((key % 2) + 2) % 2);
 
-    [Fact(DisplayName = "initialization creates every file, stamps it and records the version; a host outside the profile refuses and creates nothing")]
+    [Fact(DisplayName
+        = "initialization creates every file, stamps it and records the version; a host outside the profile refuses " +
+            "and creates nothing")]
     public async Task Initialization_creates_stamped_files()
     {
         using var h = new ShardHarness();
@@ -25,7 +27,8 @@ public sealed class SqliteShardCrudTests
         }
     }
 
-    [Fact(DisplayName = "twenty rows with negative, zero, large and colliding keys each land in exactly the file their key selects")]
+    [Fact(DisplayName
+        = "twenty rows with negative, zero, large and colliding keys each land in exactly the file their key selects")]
     public async Task Rows_land_in_their_file()
     {
         using var h = new ShardHarness();
@@ -45,7 +48,8 @@ public sealed class SqliteShardCrudTests
         Assert.Equal(22, ShardOracle.Rows(h.PathOf(0)).Count + ShardOracle.Rows(h.PathOf(1)).Count);
     }
 
-    [Fact(DisplayName = "the same Guid in two files is two rows: each read, update and delete touches only its own file")]
+    [Fact(DisplayName
+        = "the same Guid in two files is two rows: each read, update and delete touches only its own file")]
     public async Task Colliding_ids_are_independent_rows()
     {
         using var h = new ShardHarness();
@@ -73,7 +77,8 @@ public sealed class SqliteShardCrudTests
         Assert.Null(await table.GetAsync(1, id));
     }
 
-    [Fact(DisplayName = "a wrong routing key in the SAME bucket finds, changes and removes nothing, and the file is byte-identical")]
+    [Fact(DisplayName
+        = "a wrong routing key in the SAME bucket finds, changes and removes nothing, and the file is byte-identical")]
     public async Task Wrong_key_in_the_same_bucket_touches_nothing()
     {
         using var h = new ShardHarness();

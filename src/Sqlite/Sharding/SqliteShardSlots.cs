@@ -6,8 +6,8 @@ namespace Neemle.OrmLite.Sqlite;
 
 /// <summary>
 /// The admitted slots of one sharded table over SQLite. Every file is reached by its own unpooled, existing-only
-/// connection (the file is never created by an ordinary operation), only after its path was checked against the identity
-/// admitted for it, and only after its stamp was verified on that same connection and transaction.
+/// connection (the file is never created by an ordinary operation), only after its path was checked against the
+/// identity admitted for it, and only after its stamp was verified on that same connection and transaction.
 /// </summary>
 internal sealed class SqliteShardSlots : IShardSlots
 {

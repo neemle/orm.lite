@@ -4,8 +4,8 @@ namespace Neemle.OrmLite.Sqlite;
 
 /// <summary>
 /// The ONE policy constant of the admitted file-identity profile: a 64-bit little-endian Linux process on glibc whose
-/// architecture is in <see cref="AdmittedArchitectures"/> and whose approved directory is on a local ext4 mount. Widening it
-/// to another architecture, libc or filesystem is a separately witnessed change of this file alone.
+/// architecture is in <see cref="AdmittedArchitectures"/> and whose approved directory is on a local ext4 mount.
+/// Widening it to another architecture, libc or filesystem is a separately witnessed change of this file alone.
 /// </summary>
 internal static class SqliteShardProfile
 {

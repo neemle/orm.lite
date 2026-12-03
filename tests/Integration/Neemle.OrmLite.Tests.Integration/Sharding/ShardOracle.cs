@@ -2,9 +2,9 @@ using Microsoft.Data.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Integration.Sharding;
 
-// The independent observer of the physical files (section 0.17): it reads a COPY of a file with the plain driver and its
-// own SQL, never through the library's reader, so a wrong route cannot hide behind the code that made it. A copy, because
-// reading the live file would add the oracle's own sidecars to it.
+// The independent observer of the physical files (section 0.17): it reads a COPY of a file with the plain driver and
+// its own SQL, never through the library's reader, so a wrong route cannot hide behind the code that made it. A copy,
+// because reading the live file would add the oracle's own sidecars to it.
 internal static class ShardOracle
 {
     internal static List<(Guid Id, long Customer, string Note)> Rows(string path) => Query(path,
@@ -18,7 +18,8 @@ internal static class ShardOracle
         Query(path, "SELECT name FROM pragma_table_info('shard_orders') ORDER BY cid", r => r.GetString(0));
 
     internal static List<string> Indexes(string path) => Query(path,
-        "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'shard_orders' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'shard_orders' AND name NOT LIKE " +
+            "'sqlite_%' ORDER BY name",
         r => r.GetString(0));
 
     internal static List<(string Set, long Slot, long Version, long Count)> Stamp(string path) => Query(path,

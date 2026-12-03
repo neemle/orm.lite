@@ -1,7 +1,7 @@
 namespace Neemle.OrmLite.Sqlite;
 
-/// <summary>The metadata of one filesystem entry as the kernel reports it without following a link: the file type bits of
-/// the mode, the link count, the inode, the device and the mount id.</summary>
+/// <summary>The metadata of one filesystem entry as the kernel reports it without following a link: the file type bits
+/// of the mode, the link count, the inode, the device and the mount id.</summary>
 internal sealed record ShardFileStat(
     ushort Mode, uint Links, ulong Inode, uint DeviceMajor, uint DeviceMinor, ulong MountId)
 {

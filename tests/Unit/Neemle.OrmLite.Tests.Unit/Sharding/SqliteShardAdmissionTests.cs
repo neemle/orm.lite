@@ -3,8 +3,9 @@ using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.Sharding;
 
-// ORML-133 AC-133-04, SEC-133-01: the physical admission refuses before any SQLite call. The kernel is a double, so each
-// refusal is a plain case here; what the real kernel answers is proven in the Integration tier on a Linux ext4 directory.
+// ORML-133 AC-133-04, SEC-133-01: the physical admission refuses before any SQLite call. The kernel is a double, so
+// each refusal is a plain case here; what the real kernel answers is proven in the Integration tier on a Linux ext4
+// directory.
 public sealed class SqliteShardAdmissionTests
 {
     private static ShardSnapshot Snapshot(string directory = "/scratch", params string[] paths)
@@ -62,12 +63,14 @@ public sealed class SqliteShardAdmissionTests
         Assert.DoesNotContain("x64", refusal.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact(DisplayName = "the admitted architecture set is the policy constant: x64 stays refused until its witness is recorded")]
+    [Fact(DisplayName
+        = "the admitted architecture set is the policy constant: x64 stays refused until its witness is recorded")]
     public void The_policy_constant_decides_the_architectures()
     {
         var x64 = new SqliteShardHost(true, Architecture.X64, true, true, true);
 
-        Assert.Equal(SqliteShardProfile.AdmittedArchitectures.Contains(Architecture.X64), SqliteShardProfile.Admits(x64));
+        Assert.Equal(SqliteShardProfile.AdmittedArchitectures.Contains(Architecture.X64),
+            SqliteShardProfile.Admits(x64));
         Assert.True(SqliteShardProfile.Admits(new SqliteShardHost(true, Architecture.Arm64, true, true, true)));
     }
 
@@ -117,7 +120,9 @@ public sealed class SqliteShardAdmissionTests
             Assert.Equal(ShardingRefusalKind.UnsafeLocation, Refused(probe, Snapshot()).Kind);
     }
 
-    [Fact(DisplayName = "a connection string, a URL, an empty path, a file outside the directory or a sidecar name is UnsafeLocation")]
+    [Fact(DisplayName
+        = "a connection string, a URL, an empty path, a file outside the directory or a sidecar name is " +
+            "UnsafeLocation")]
     public void Location_forms_are_checked()
     {
         var probe = FakeShardProbe.With();
@@ -173,7 +178,8 @@ public sealed class SqliteShardAdmissionTests
         Assert.Equal(ShardingRefusalKind.UnsafeLocation, Refused(mount, Snapshot()).Kind);
     }
 
-    [Fact(DisplayName = "an existing sidecar must be a plain single-link file, and one without its database is unexpected")]
+    [Fact(DisplayName
+        = "an existing sidecar must be a plain single-link file, and one without its database is unexpected")]
     public void Sidecars_are_checked()
     {
         var plain = FakeShardProbe.With("/scratch/a.db", "/scratch/b.db", "/scratch/a.db-wal");
@@ -186,15 +192,18 @@ public sealed class SqliteShardAdmissionTests
         Assert.Equal(ShardingRefusalKind.UnsafeLocation, Refused(orphan, Snapshot()).Kind);
     }
 
-    [Fact(DisplayName = "metadata the host cannot supply is UnsupportedProfile and an uninspectable path UnsafeLocation")]
+    [Fact(DisplayName
+        = "metadata the host cannot supply is UnsupportedProfile and an uninspectable path UnsafeLocation")]
     public void Probe_failures_map_to_refusals()
     {
         Assert.Equal(ShardingRefusalKind.UnsupportedProfile,
             Refused(new ThrowingProbe(new NotSupportedException()), Snapshot()).Kind);
-        Assert.Equal(ShardingRefusalKind.UnsafeLocation, Refused(new ThrowingProbe(new IOException()), Snapshot()).Kind);
+        Assert.Equal(ShardingRefusalKind.UnsafeLocation, Refused(new ThrowingProbe(new IOException()),
+            Snapshot()).Kind);
     }
 
-    [Fact(DisplayName = "acquiring an absent file is UnavailableShard, a replaced one IdentityMismatch, a vanished one too")]
+    [Fact(DisplayName
+        = "acquiring an absent file is UnavailableShard, a replaced one IdentityMismatch, a vanished one too")]
     public void Acquisition_rechecks_the_identity()
     {
         var probe = FakeShardProbe.With("/scratch/a.db");
@@ -215,7 +224,9 @@ public sealed class SqliteShardAdmissionTests
             Assert.Throws<ShardingRefusedException>(() => admission.Acquire(present)).Kind);
     }
 
-    [Fact(DisplayName = "a file that appears for a slot admitted as absent is IdentityMismatch, and the directory itself is rechecked")]
+    [Fact(DisplayName
+        = "a file that appears for a slot admitted as absent is IdentityMismatch, and the directory itself is " +
+            "rechecked")]
     public void Appearing_file_and_replaced_directory_refuse()
     {
         var probe = FakeShardProbe.With();

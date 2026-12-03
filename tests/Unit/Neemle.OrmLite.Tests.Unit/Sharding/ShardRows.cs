@@ -19,11 +19,13 @@ internal static class ShardFixtures
             .Property("Note", "note", ColumnType.Text, false, false);
 
     internal static ShardBinding<ShardRow> Binding(EntityDescriptor? descriptor = null) =>
-        ShardBinding<ShardRow>.Create(descriptor ?? Descriptor(), r => new ShardRow(r.GetGuid(0), r.GetInt64(1), r.GetString(2)),
+        ShardBinding<ShardRow>.Create(descriptor ?? Descriptor(), r => new ShardRow(r.GetGuid(0), r.GetInt64(1),
+            r.GetString(2)),
             row => OrmExec.Row(row.Id, row.Customer, row.Note),
             new ShardKeys<ShardRow>(nameof(ShardRow.Customer), r => r.Customer, nameof(ShardRow.Id), r => r.Id));
 
-    internal static ShardLayout Layout(int slots = 2, string provider = FakeProvider, Action<OrmLiteOptions>? tweak = null)
+    internal static ShardLayout Layout(int slots = 2, string provider = FakeProvider, Action<OrmLiteOptions>? tweak
+        = null)
     {
         var list = new List<ShardSlot>();
         for (var i = 0; i < slots; i++)

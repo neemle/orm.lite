@@ -6,14 +6,15 @@ using Xunit.Abstractions;
 namespace Neemle.OrmLite.Tests.Integration.Sharding;
 
 // The real kernel against independent observers (section 0.17): the statx primitives are cross-checked with the stat
-// utility (device, inode, link count, type) and with the raw mount table (the mount id is the first field of the line of the
-// mount that holds the scratch; GNU stat has no mount id field). They run on any Linux host, whatever the policy admits. The
-// receipt lines are the W-x64 witness record: architecture, kernel, libc, scratch filesystem and mount id.
+// utility (device, inode, link count, type) and with the raw mount table (the mount id is the first field of the line
+// of the mount that holds the scratch; GNU stat has no mount id field). They run on any Linux host, whatever the policy
+// admits. The receipt lines are the W-x64 witness record: architecture, kernel, libc, scratch filesystem and mount id.
 public sealed class ShardProfileTests(ITestOutputHelper output)
 {
     private static string Stat(string format, string path)
     {
-        using var stat = Process.Start(new ProcessStartInfo("stat", ["-c", format, path]) { RedirectStandardOutput = true })!;
+        using var stat = Process.Start(new ProcessStartInfo("stat", ["-c", format, path]) { RedirectStandardOutput
+            = true })!;
         var text = stat.StandardOutput.ReadToEnd().Trim();
         stat.WaitForExit();
         Assert.Equal(0, stat.ExitCode);
@@ -28,7 +29,9 @@ public sealed class ShardProfileTests(ITestOutputHelper output)
         return text;
     }
 
-    [Fact(DisplayName = "the statx primitives agree with stat and the raw mount table on a real directory, file, hard link, symbolic link and absent path")]
+    [Fact(DisplayName
+        = "the statx primitives agree with stat and the raw mount table on a real directory, file, hard link, " +
+            "symbolic link and absent path")]
     public void Statx_agrees_with_independent_observers()
     {
         if (!OperatingSystem.IsLinux())
@@ -68,7 +71,8 @@ public sealed class ShardProfileTests(ITestOutputHelper output)
         Assert.Equal(mount.Type, SqliteMountTable.TypeOf(File.ReadAllLines("/proc/self/mountinfo"), dir.MountId));
     }
 
-    [Fact(DisplayName = "the receipt of this host: architecture, kernel, libc, scratch filesystem, mount id and the policy decision")]
+    [Fact(DisplayName
+        = "the receipt of this host: architecture, kernel, libc, scratch filesystem, mount id and the policy decision")]
     public void Receipt()
     {
         using var h = new ShardHarness();
@@ -84,7 +88,8 @@ public sealed class ShardProfileTests(ITestOutputHelper output)
         Assert.Equal(OperatingSystem.IsLinux(), host.IsLinux);
     }
 
-    [Fact(DisplayName = "a CI host the policy admits must have an ext4 scratch: the positive path is never lost to a quiet refusal")]
+    [Fact(DisplayName
+        = "a CI host the policy admits must have an ext4 scratch: the positive path is never lost to a quiet refusal")]
     public void An_admitted_ci_host_does_not_silently_route_to_the_refusal()
     {
         using var h = new ShardHarness();
@@ -94,7 +99,9 @@ public sealed class ShardProfileTests(ITestOutputHelper output)
         Assert.True(h.Positive || !(onCi && ShardHarness.Admitted));
     }
 
-    [Fact(DisplayName = "on a host outside the profile the real probe is never reached: the same open is refused before any file call")]
+    [Fact(DisplayName
+        = "on a host outside the profile the real probe is never reached: the same open is refused before any file " +
+            "call")]
     public async Task Unadmitted_host_is_refused_up_front()
     {
         using var h = new ShardHarness();

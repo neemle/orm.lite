@@ -1,8 +1,8 @@
 namespace Neemle.OrmLite;
 
 /// <summary>
-/// The immutable copy of a <see cref="ShardLayout"/> that routing and the provider use: slots in index order, one provider
-/// id, the approved directory. Nothing the host changes afterwards reaches it.
+/// The immutable copy of a <see cref="ShardLayout"/> that routing and the provider use: slots in index order, one
+/// provider id, the approved directory. Nothing the host changes afterwards reaches it.
 /// </summary>
 public sealed record ShardSnapshot(
     Guid SetId, int RoutingVersion, string ApprovedDirectory, string Provider, IReadOnlyList<ShardLocation> Locations)

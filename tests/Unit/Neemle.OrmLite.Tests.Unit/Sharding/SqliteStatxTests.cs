@@ -4,7 +4,8 @@ using Neemle.OrmLite.Sqlite;
 namespace Neemle.OrmLite.Tests.Unit.Sharding;
 
 // The pure halves of the real probe: the decoder of the fixed statx layout and the reader of the mount table. Neither
-// touches the kernel, so they run on every host; the call itself is exercised against real files in the Integration tier.
+// touches the kernel, so they run on every host; the call itself is exercised against real files in the Integration
+// tier.
 public sealed class SqliteStatxTests
 {
     private static byte[] Buffer(uint mask = 0x17FF)
@@ -31,7 +32,8 @@ public sealed class SqliteStatxTests
         Assert.False(stat.IsDirectory);
     }
 
-    [Theory(DisplayName = "a kernel that did not return the type, link count, inode or mount id is refused, never guessed")]
+    [Theory(DisplayName
+        = "a kernel that did not return the type, link count, inode or mount id is refused, never guessed")]
     [InlineData(0x17FFu & ~0x1000u)]
     [InlineData(0x17FFu & ~0x1u)]
     [InlineData(0x17FFu & ~0x4u)]
@@ -44,7 +46,8 @@ public sealed class SqliteStatxTests
     public void Short_buffers_refuse() =>
         Assert.Throws<NotSupportedException>(() => SqliteStatx.Decode(new byte[255]));
 
-    [Fact(DisplayName = "the mount table gives the type of the mount id, even with optional fields, and nothing for an unknown one")]
+    [Fact(DisplayName
+        = "the mount table gives the type of the mount id, even with optional fields, and nothing for an unknown one")]
     public void Mount_table_is_read()
     {
         string[] lines =
@@ -63,7 +66,9 @@ public sealed class SqliteStatxTests
         Assert.Null(SqliteMountTable.TypeOf(lines, 301));
     }
 
-    [Fact(DisplayName = "the shipped offsets are the Linux UAPI ones: mask 0, link count 16, mode 28, inode 32, device 136, mount id 144")]
+    [Fact(DisplayName
+        = "the shipped offsets are the Linux UAPI ones: mask 0, link count 16, mode 28, inode 32, device 136, mount " +
+            "id 144")]
     public void Offsets_are_the_uapi_offsets()
     {
         var raw = Buffer();

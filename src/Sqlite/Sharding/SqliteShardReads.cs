@@ -2,8 +2,8 @@ using System.Data.Common;
 
 namespace Neemle.OrmLite.Sqlite;
 
-/// <summary>Runs one compiled read node on a connection the adapter itself opened (the read-only inspection), outside any
-/// unit of work.</summary>
+/// <summary>Runs one compiled read node on a connection the adapter itself opened (the read-only inspection), outside
+/// any unit of work.</summary>
 internal static class SqliteShardReads
 {
     internal static async Task<IReadOnlyList<T>> RowsAsync<T>(

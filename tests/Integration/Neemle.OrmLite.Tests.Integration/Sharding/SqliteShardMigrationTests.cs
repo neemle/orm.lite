@@ -22,7 +22,8 @@ public sealed class SqliteShardMigrationTests
     private static ShardMigrationPlan WithIndex(ShardMigrationPlan plan) => plan.Then("v2",
         new CreateIndex("ix_shard_orders_note", "shard_orders", NodeList.Create([new ColumnRef("note")])));
 
-    [Fact(DisplayName = "a first version then an additive version reach every file, keep the existing rows and repeat as no-ops")]
+    [Fact(DisplayName
+        = "a first version then an additive version reach every file, keep the existing rows and repeat as no-ops")]
     public async Task Init_then_update_then_repeat()
     {
         using var h = new ShardHarness();
@@ -47,7 +48,8 @@ public sealed class SqliteShardMigrationTests
         }
     }
 
-    [Fact(DisplayName = "an added column reaches every file and the history records it once, on first run and on repeat")]
+    [Fact(DisplayName
+        = "an added column reaches every file and the history records it once, on first run and on repeat")]
     public async Task Added_column_reaches_every_file()
     {
         using var h = new ShardHarness();
@@ -67,7 +69,9 @@ public sealed class SqliteShardMigrationTests
         }
     }
 
-    [Fact(DisplayName = "a unique index that one file cannot take stops the run there: earlier files keep it, the failing file keeps v1 only, later ones are untouched")]
+    [Fact(DisplayName
+        = "a unique index that one file cannot take stops the run there: earlier files keep it, the failing file " +
+            "keeps v1 only, later ones are untouched")]
     public async Task Failure_on_the_middle_file_is_reported_per_file()
     {
         using var h = new ShardHarness(3);
@@ -78,7 +82,8 @@ public sealed class SqliteShardMigrationTests
         await table.InsertAsync(ShardHarness.Order(1, "dup"));
         await table.InsertAsync(ShardHarness.Order(4, "dup"));
         await table.InsertAsync(ShardHarness.Order(2, "z"));
-        var unique = new CreateIndex("ux_shard_orders_note", "shard_orders", NodeList.Create([new ColumnRef("note")]), true);
+        var unique = new CreateIndex("ux_shard_orders_note", "shard_orders", NodeList.Create([new ColumnRef("note")]),
+            true);
         var plan = ShardHarness.Baseline().Then("v2", unique);
 
         var stopped = await Assert.ThrowsAsync<ShardMigrationException>(() => table.MigrateAsync(plan));
@@ -104,7 +109,9 @@ public sealed class SqliteShardMigrationTests
     private static Task<Guid> FindAsync(ShardHarness h, int slot, long customer) =>
         Task.FromResult(ShardOracle.Rows(h.PathOf(slot)).Single(r => r.Customer == customer).Id);
 
-    [Fact(DisplayName = "a half-initialized fleet (one file missing) is completed: only the absent file is created and nothing else changes")]
+    [Fact(DisplayName
+        = "a half-initialized fleet (one file missing) is completed: only the absent file is created and nothing " +
+            "else changes")]
     public async Task Missing_file_is_created_and_the_others_are_untouched()
     {
         using var h = new ShardHarness();
@@ -136,7 +143,8 @@ public sealed class SqliteShardMigrationTests
         Assert.Empty(Directory.GetFileSystemEntries(h.Directory));
     }
 
-    [Fact(DisplayName = "a file of the layout that holds a history the plan does not know refuses the whole run before any change")]
+    [Fact(DisplayName
+        = "a file of the layout that holds a history the plan does not know refuses the whole run before any change")]
     public async Task Foreign_history_refuses_without_change()
     {
         using var h = new ShardHarness();
@@ -147,7 +155,8 @@ public sealed class SqliteShardMigrationTests
 
         await using var table = await h.OpenAsync();
         var foreign = new ShardMigrationPlan("shard_orders",
-            [MigrationContribution.Of("v0", Reversibility.Irreversible, [ShardHarness.Baseline().Contributions[0].Nodes!.Invoke(
+            [MigrationContribution.Of("v0", Reversibility.Irreversible,
+                [ShardHarness.Baseline().Contributions[0].Nodes!.Invoke(
                 Sqlite.SqliteProvider.Instance)[0]])]);
 
         var refusal = await Assert.ThrowsAsync<ShardingRefusedException>(() => table.MigrateAsync(foreign));

@@ -1,9 +1,11 @@
 namespace Neemle.OrmLite;
 
-/// <summary>Why a sharding call was refused; each kind is distinct so a caller can branch on it without reading text.</summary>
+/// <summary>Why a sharding call was refused; each kind is distinct so a caller can branch on it without reading
+/// text.</summary>
 public enum ShardingRefusalKind
 {
-    /// <summary>The provider of the slots does not implement the optional sharding port (PostgreSQL and old providers).</summary>
+    /// <summary>The provider of the slots does not implement the optional sharding port (PostgreSQL and old
+    /// providers).</summary>
     UnsupportedProvider,
 
     /// <summary>The layout is invalid: too few slots, a gap or a duplicate index, an empty set id, mixed providers or a
@@ -30,7 +32,8 @@ public enum ShardingRefusalKind
     /// <summary>The key is missing or outside its declared domain.</summary>
     InvalidKey,
 
-    /// <summary>The migration plan names more than the declared table or an operation the sharded path refuses.</summary>
+    /// <summary>The migration plan names more than the declared table or an operation the sharded path
+    /// refuses.</summary>
     InvalidMigrationPlan,
 
     /// <summary>The sharded table was disposed.</summary>

@@ -14,7 +14,8 @@ internal static class SqliteMountTable
             var fields = line.Split(' ');
             var dash = Array.IndexOf(fields, "-");
             if (dash < 6 || dash + 1 >= fields.Length) continue;
-            if (!ulong.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id != mountId)
+            if (!ulong.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id
+                != mountId)
                 continue;
             return fields[dash + 1];
         }

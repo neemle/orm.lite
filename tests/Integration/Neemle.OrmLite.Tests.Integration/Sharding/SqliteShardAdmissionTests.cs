@@ -50,7 +50,8 @@ public sealed class SqliteShardAdmissionTests
         Assert.Equal(before, ShardOracle.Hash(real));
     }
 
-    [Fact(DisplayName = "a symbolic link as the approved directory is UnsafeLocation even when every file below it is real")]
+    [Fact(DisplayName
+        = "a symbolic link as the approved directory is UnsafeLocation even when every file below it is real")]
     public async Task Symbolic_link_directory_is_refused()
     {
         using var h = new ShardHarness();
@@ -64,7 +65,8 @@ public sealed class SqliteShardAdmissionTests
             {
                 ApprovedDirectory = viaLink,
                 Slots = Enumerable.Range(0, 2).Select(i => new ShardSlot(i,
-                    new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(viaLink, "orders-" + i + ".db") })).ToList(),
+                    new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(viaLink, "orders-" + i
+                        + ".db") })).ToList(),
             };
 
             var refusal = await Assert.ThrowsAsync<ShardingRefusedException>(() => h.OpenAsync(layout));
@@ -77,20 +79,24 @@ public sealed class SqliteShardAdmissionTests
         }
     }
 
-    [Fact(DisplayName = "an ordinary operation on a slot whose file does not exist is UnavailableShard and creates nothing")]
+    [Fact(DisplayName
+        = "an ordinary operation on a slot whose file does not exist is UnavailableShard and creates nothing")]
     public async Task Missing_file_is_unavailable_and_not_created()
     {
         using var h = new ShardHarness();
         if (!h.Positive) { await h.AssertRefusedAsync(); return; }
         await using var table = await h.OpenAsync();
 
-        var refusal = await Assert.ThrowsAsync<ShardingRefusedException>(() => table.InsertAsync(ShardHarness.Order(1)));
+        var refusal = await Assert.ThrowsAsync<ShardingRefusedException>(()
+            => table.InsertAsync(ShardHarness.Order(1)));
 
         Assert.Equal((ShardingRefusalKind.UnavailableShard, "slot-1"), (refusal.Kind, refusal.ShardId));
         Assert.Empty(Directory.GetFileSystemEntries(h.Directory));
     }
 
-    [Fact(DisplayName = "a file stamped for another set, another slot or another routing version is IdentityMismatch with no row read or written")]
+    [Fact(DisplayName
+        = "a file stamped for another set, another slot or another routing version is IdentityMismatch with no row " +
+            "read or written")]
     public async Task Foreign_stamps_are_refused()
     {
         using var h = new ShardHarness();
@@ -114,14 +120,17 @@ public sealed class SqliteShardAdmissionTests
         Assert.Equal(before.Item1, ShardOracle.Hash(h.PathOf(0)));
     }
 
-    [Fact(DisplayName = "a correctly stamped file whose table lost a column is IdentityMismatch before any statement, and nothing is read")]
+    [Fact(DisplayName
+        = "a correctly stamped file whose table lost a column is IdentityMismatch before any statement, and nothing " +
+            "is read")]
     public async Task Drifted_schema_is_refused()
     {
         using var h = new ShardHarness();
         if (!h.Positive) { await h.AssertRefusedAsync(); return; }
         var id = Guid.NewGuid();
         await using (var first = await h.InitializedAsync()) await first.InsertAsync(ShardHarness.Order(1, "x", id));
-        using (var raw = new Microsoft.Data.Sqlite.SqliteConnection(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+        using (var raw
+            = new Microsoft.Data.Sqlite.SqliteConnection(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
         {
             DataSource = h.PathOf(1), Mode = Microsoft.Data.Sqlite.SqliteOpenMode.ReadWrite, Pooling = false,
         }.ConnectionString))
@@ -142,7 +151,9 @@ public sealed class SqliteShardAdmissionTests
         Assert.Equal(before, ShardOracle.Hash(h.PathOf(1)));
     }
 
-    [Fact(DisplayName = "an unstamped file (an interrupted creation) is never adopted: the ordinary operation and the migration both refuse")]
+    [Fact(DisplayName
+        = "an unstamped file (an interrupted creation) is never adopted: the ordinary operation and the migration " +
+            "both refuse")]
     public async Task Unstamped_file_is_not_adopted()
     {
         using var h = new ShardHarness();
@@ -153,13 +164,15 @@ public sealed class SqliteShardAdmissionTests
         await using var table = await h.OpenAsync();
 
         var write = await Assert.ThrowsAsync<ShardingRefusedException>(() => table.InsertAsync(ShardHarness.Order(1)));
-        var migrate = await Assert.ThrowsAsync<ShardingRefusedException>(() => table.MigrateAsync(ShardHarness.Baseline()));
+        var migrate = await Assert.ThrowsAsync<ShardingRefusedException>(()
+            => table.MigrateAsync(ShardHarness.Baseline()));
         Assert.Equal(ShardingRefusalKind.IdentityMismatch, write.Kind);
         Assert.Equal(ShardingRefusalKind.IdentityMismatch, migrate.Kind);
         Assert.Equal(0, new FileInfo(h.PathOf(1)).Length);
     }
 
-    [Fact(DisplayName = "a file replaced or removed after the table opened is IdentityMismatch, never read through the new file")]
+    [Fact(DisplayName
+        = "a file replaced or removed after the table opened is IdentityMismatch, never read through the new file")]
     public async Task Replaced_and_removed_files_are_refused()
     {
         using var h = new ShardHarness();
@@ -181,7 +194,8 @@ public sealed class SqliteShardAdmissionTests
         Assert.False(File.Exists(h.PathOf(1)));
     }
 
-    [Fact(DisplayName = "a stray sidecar of a file that does not exist is UnsafeLocation and the sidecar is left as it was")]
+    [Fact(DisplayName
+        = "a stray sidecar of a file that does not exist is UnsafeLocation and the sidecar is left as it was")]
     public async Task Orphan_sidecar_is_refused()
     {
         using var h = new ShardHarness();

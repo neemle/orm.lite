@@ -8,7 +8,8 @@ namespace Neemle.OrmLite.Tests.Unit.Sharding;
 [Collection("ShardFake")]
 public sealed class ShardMigrationTests
 {
-    private static async Task<(ShardedTable<ShardRow> Table, ShardFixtures.FakeSlots Slots, ShardFixtures.Journal Journal)> OpenAsync(int n = 3)
+    private static async Task<(ShardedTable<ShardRow> Table, ShardFixtures.FakeSlots Slots,
+        ShardFixtures.Journal Journal)> OpenAsync(int n = 3)
     {
         var (_, journal, slots) = ShardFixtures.Reset();
         var table = await OrmLite.OpenShardedAsync(ShardFixtures.Layout(n), ShardFixtures.Binding());
@@ -16,9 +17,11 @@ public sealed class ShardMigrationTests
     }
 
     private static ShardMigrationPlan Plan() =>
-        ShardFixtures.Binding().Baseline("v1").Then("v2", new AddColumn("shard_rows", new ColumnDef("qty", new TypeRef(ColumnType.Int32))));
+        ShardFixtures.Binding().Baseline("v1").Then("v2", new AddColumn("shard_rows", new ColumnDef("qty",
+            new TypeRef(ColumnType.Int32))));
 
-    [Fact(DisplayName = "an empty fleet creates every file in slot order, applies the plan and reports Applied for each")]
+    [Fact(DisplayName
+        = "an empty fleet creates every file in slot order, applies the plan and reports Applied for each")]
     public async Task Initializes_every_slot_in_order()
     {
         var (table, _, journal) = await OpenAsync();
@@ -71,7 +74,8 @@ public sealed class ShardMigrationTests
         Assert.DoesNotContain(journal.Calls, c => c.StartsWith("migrate"));
     }
 
-    [Fact(DisplayName = "a failure on the second slot stops the run: slot 0 stays Applied, slot 1 is Failed, slot 2 NotStarted")]
+    [Fact(DisplayName
+        = "a failure on the second slot stops the run: slot 0 stays Applied, slot 1 is Failed, slot 2 NotStarted")]
     public async Task Failure_is_reported_per_slot()
     {
         var (table, slots, journal) = await OpenAsync();
@@ -102,7 +106,9 @@ public sealed class ShardMigrationTests
         Assert.Equal(ShardSlotOutcome.NotStarted, stopped.Report.Slots[1].Outcome);
     }
 
-    [Fact(DisplayName = "a cancellation after the first file stays committed, surfaces as the inner exception and finishes the report")]
+    [Fact(DisplayName
+        = "a cancellation after the first file stays committed, surfaces as the inner exception and finishes the " +
+            "report")]
     public async Task Cancellation_keeps_the_known_progress()
     {
         var (table, slots, _) = await OpenAsync(2);
@@ -129,14 +135,17 @@ public sealed class ShardMigrationTests
 
     public static IEnumerable<object[]> OutOfScope() =>
     [
-        [new Node[] { new CreateTable("other_table", NodeList.Create([new ColumnDef("id", new TypeRef(ColumnType.Uuid), false, true)])) }],
+        [new Node[] { new CreateTable("other_table", NodeList.Create([new ColumnDef("id", new TypeRef(ColumnType.Uuid),
+            false, true)])) }],
         [new Node[] { new DropTable("shard_rows") }],
         [new Node[] { new DropColumn("shard_rows", "note") }],
         [new Node[] { new AddColumn("other_table", new ColumnDef("x", new TypeRef(ColumnType.Int32))) }],
         [new Node[] { new RawSql(null, "DELETE FROM shard_rows") }],
     ];
 
-    [Theory(DisplayName = "an operation outside the declared table, or a drop, or raw text, is InvalidMigrationPlan before any slot is asked")]
+    [Theory(DisplayName
+        = "an operation outside the declared table, or a drop, or raw text, is InvalidMigrationPlan before any slot " +
+            "is asked")]
     [MemberData(nameof(OutOfScope))]
     public async Task Out_of_scope_plan_is_refused(Node[] operations)
     {
@@ -176,7 +185,8 @@ public sealed class ShardMigrationTests
                 () => table.GetAsync(1, Guid.NewGuid()))).Kind);
     }
 
-    [Fact(DisplayName = "an empty key and a row whose values disagree with its key reads are InvalidKey before any slot is opened")]
+    [Fact(DisplayName
+        = "an empty key and a row whose values disagree with its key reads are InvalidKey before any slot is opened")]
     public async Task Keys_are_checked_before_routing()
     {
         var (table, _, journal) = await OpenAsync(2);

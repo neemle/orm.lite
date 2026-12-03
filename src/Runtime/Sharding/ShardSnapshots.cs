@@ -29,7 +29,8 @@ internal static class ShardSnapshots
         var options = slot.Location;
         RefuseOtherOptions(options);
         Require(!string.IsNullOrWhiteSpace(options.Provider), "a slot names no provider.");
-        return new ShardLocation(slot.Index, options.Provider!.Trim(), options.Path, options.ConnectionString, options.Url);
+        return new ShardLocation(slot.Index, options.Provider!.Trim(), options.Path, options.ConnectionString,
+            options.Url);
     }
 
     private static void RefuseOtherOptions(OrmLiteOptions options)

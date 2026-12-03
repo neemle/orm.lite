@@ -8,14 +8,18 @@ namespace Neemle.OrmLite.Tests.Unit.Sharding;
 // that does not is refused by name instead of being asked to implement something new.
 public sealed class ShardCompatibilityTests
 {
-    [Fact(DisplayName = "ISqlProvider and IProviderFactory name no sharding member, and the capability roster has no sharding value")]
+    [Fact(DisplayName
+        = "ISqlProvider and IProviderFactory name no sharding member, and the capability roster has no sharding value")]
     public void Existing_contracts_gained_nothing()
     {
         string[] Names(Type type) => type.GetMembers().Select(m => m.Name).ToArray();
 
-        Assert.DoesNotContain(Names(typeof(ISqlProvider)), n => n.Contains("Shard", StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain(Names(typeof(IProviderFactory)), n => n.Contains("Shard", StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain(Enum.GetNames<Capability>(), n => n.Contains("Shard", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(Names(typeof(ISqlProvider)), n => n.Contains("Shard",
+            StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(Names(typeof(IProviderFactory)), n => n.Contains("Shard",
+            StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(Enum.GetNames<Capability>(), n => n.Contains("Shard",
+            StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(typeof(ISqlProvider).GetInterfaces(), i => i == typeof(IShardingProvider));
         Assert.DoesNotContain(typeof(IProviderFactory).GetInterfaces(), i => i == typeof(IShardingProvider));
     }
@@ -28,7 +32,8 @@ public sealed class ShardCompatibilityTests
         Assert.DoesNotContain(typeof(IShardingProvider), typeof(SqliteProvider).GetInterfaces());
     }
 
-    [Fact(DisplayName = "the port has one member, so a provider that adopts it implements one call and no old provider is asked to")]
+    [Fact(DisplayName
+        = "the port has one member, so a provider that adopts it implements one call and no old provider is asked to")]
     public void The_port_is_one_member()
     {
         Assert.Equal(["AdmitAsync"], typeof(IShardingProvider).GetMembers().Select(m => m.Name).Order());

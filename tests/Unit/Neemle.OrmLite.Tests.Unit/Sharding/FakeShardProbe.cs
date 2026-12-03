@@ -33,7 +33,8 @@ internal sealed class FakeShardProbe : ISqliteShardProbe
 
     internal static ShardFileStat Dir(ulong inode, ulong mount) => new(Directory, 2, inode, 254, 1, mount);
 
-    internal static ShardFileStat Reg(ulong inode, ulong mount, uint links = 1) => new(Regular, links, inode, 254, 1, mount);
+    internal static ShardFileStat Reg(ulong inode, ulong mount, uint links = 1) => new(Regular, links, inode, 254, 1,
+        mount);
 
     public ShardFileStat? Stat(string path)
     {

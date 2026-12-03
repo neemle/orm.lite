@@ -4,11 +4,11 @@ using System.Runtime.InteropServices;
 namespace Neemle.OrmLite.Sqlite;
 
 /// <summary>
-/// Metadata-only <c>statx</c> of glibc through source-generated interop (no marshalling stub is emitted at run time, so it
-/// is trim and NativeAOT safe). The buffer is the fixed 256-byte Linux UAPI layout, the same on every architecture: mask at
-/// 0, link count at 16, mode at 28, inode at 32, device major and minor at 136 and 140, mount id at 144. The path is never
-/// followed through a final link (<c>AT_SYMLINK_NOFOLLOW</c>), and no file is opened. These primitives do not look at the
-/// admission policy: they run on any Linux host.
+/// Metadata-only <c>statx</c> of glibc through source-generated interop (no marshalling stub is emitted at run time, so
+/// it is trim and NativeAOT safe). The buffer is the fixed 256-byte Linux UAPI layout, the same on every architecture:
+/// mask at 0, link count at 16, mode at 28, inode at 32, device major and minor at 136 and 140, mount id at 144. The
+/// path is never followed through a final link (<c>AT_SYMLINK_NOFOLLOW</c>), and no file is opened. These primitives do
+/// not look at the admission policy: they run on any Linux host.
 /// </summary>
 internal static unsafe partial class SqliteStatx
 {

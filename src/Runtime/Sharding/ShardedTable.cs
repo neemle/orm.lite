@@ -2,9 +2,9 @@ namespace Neemle.OrmLite;
 
 /// <summary>
 /// One logical table whose rows live in at least two database files. It offers exactly four keyed operations and a
-/// migration, and nothing else: no query, no keyless read or write, no caller-supplied transaction or connection, and no
-/// operation over several files at once. A row's slot is <see cref="ShardRouting.SlotOf"/> of its routing key, always one
-/// file per call; a call that cannot reach exactly that file refuses instead of reading or writing another.
+/// migration, and nothing else: no query, no keyless read or write, no caller-supplied transaction or connection, and
+/// no operation over several files at once. A row's slot is <see cref="ShardRouting.SlotOf"/> of its routing key,
+/// always one file per call; a call that cannot reach exactly that file refuses instead of reading or writing another.
 /// </summary>
 public sealed class ShardedTable<T> : IAsyncDisposable where T : class
 {
@@ -39,7 +39,8 @@ public sealed class ShardedTable<T> : IAsyncDisposable where T : class
         }, ct);
     }
 
-    /// <summary>Reads the row with this routing key and this primary key from the one file the key selects, or null.</summary>
+    /// <summary>Reads the row with this routing key and this primary key from the one file the key selects, or
+    /// null.</summary>
     public Task<T?> GetAsync(long shardKey, Guid id, CancellationToken ct = default) =>
         RunAsync(shardKey, id, async unit =>
         {
@@ -47,8 +48,8 @@ public sealed class ShardedTable<T> : IAsyncDisposable where T : class
             return rows.Count == 0 ? null : rows.Single();
         }, ct);
 
-    /// <summary>Replaces every non-key column of the row addressed by both keys and returns the rows changed (0 or 1). The
-    /// replacement must carry the same two keys; neither key is ever assigned.</summary>
+    /// <summary>Replaces every non-key column of the row addressed by both keys and returns the rows changed (0 or 1).
+    /// The replacement must carry the same two keys; neither key is ever assigned.</summary>
     public Task<int> UpdateAsync(long shardKey, Guid id, T replacement, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(replacement);
@@ -60,14 +61,16 @@ public sealed class ShardedTable<T> : IAsyncDisposable where T : class
             unit.ExecuteAsync(ShardStatements.Update(_binding, shardKey, id, values), ct), ct);
     }
 
-    /// <summary>Deletes the row addressed by both keys from the one file the key selects and returns the rows removed.</summary>
+    /// <summary>Deletes the row addressed by both keys from the one file the key selects and returns the rows
+    /// removed.</summary>
     public Task<int> DeleteAsync(long shardKey, Guid id, CancellationToken ct = default) =>
         RunAsync(shardKey, id, unit => unit.ExecuteAsync(ShardStatements.Delete(_binding, shardKey, id), ct), ct);
 
     /// <summary>
-    /// Creates the absent files and applies the plan to every file in slot order, each file in its own transactions. The
-    /// plan and every existing file are checked first, so a known-invalid set changes nothing. A stop after the first
-    /// change throws <see cref="ShardMigrationException"/> with what each slot is known to hold; nothing is rolled back.
+    /// Creates the absent files and applies the plan to every file in slot order, each file in its own transactions.
+    /// The plan and every existing file are checked first, so a known-invalid set changes nothing. A stop after the
+    /// first change throws <see cref="ShardMigrationException"/> with what each slot is known to hold; nothing is
+    /// rolled back.
     /// </summary>
     public Task<ShardMigrationReport> MigrateAsync(ShardMigrationPlan plan, CancellationToken ct = default)
     {
@@ -120,8 +123,8 @@ public sealed class ShardedTable<T> : IAsyncDisposable where T : class
         return result;
     }
 
-    // The primary failure stays the exception the caller sees, whatever the release does, and the release is not skipped
-    // because the call's token is cancelled (it never looks at the token).
+    // The primary failure stays the exception the caller sees, whatever the release does, and the release is not
+    // skipped because the call's token is cancelled (it never looks at the token).
     private static async Task ReleaseAfterFailureAsync(UnitOfWork unit, Exception primary)
     {
         try
@@ -147,8 +150,9 @@ public sealed class ShardedTable<T> : IAsyncDisposable where T : class
         }
     }
 
-    // The file's table must have exactly the mapped columns, read on the unit's own connection and transaction before any
-    // statement of the call, so a file whose schema drifted is refused instead of failing in the middle of a statement.
+    // The file's table must have exactly the mapped columns, read on the unit's own connection and transaction before
+    // any statement of the call, so a file whose schema drifted is refused instead of failing in the middle of a
+    // statement.
     private async Task RequireSchemaAsync(UnitOfWork unit, int slot, CancellationToken ct)
     {
         var catalog = _slots.SqlProvider.CreateCatalog(unit.Connection, unit.Transaction);
@@ -163,6 +167,7 @@ public sealed class ShardedTable<T> : IAsyncDisposable where T : class
     private void ThrowIfDisposed()
     {
         if (Volatile.Read(ref _disposed) != 0)
-            throw new ShardingRefusedException(ShardingRefusalKind.Disposed, "dispose", "the sharded table is disposed.");
+            throw new ShardingRefusedException(ShardingRefusalKind.Disposed, "dispose",
+                "the sharded table is disposed.");
     }
 }

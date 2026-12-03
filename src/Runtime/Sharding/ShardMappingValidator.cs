@@ -3,8 +3,8 @@ using Neemle.OrmLite.Nodes;
 namespace Neemle.OrmLite;
 
 /// <summary>Default-deny check of the descriptor a sharded table is bound to: only the plain table with a sole
-/// caller-assigned <c>Guid</c> key and a non-null <c>long</c> routing column is accepted; each feature the restricted point
-/// path cannot honour is refused by name, so nothing is silently bypassed.</summary>
+/// caller-assigned <c>Guid</c> key and a non-null <c>long</c> routing column is accepted; each feature the restricted
+/// point path cannot honour is refused by name, so nothing is silently bypassed.</summary>
 internal static class ShardMappingValidator
 {
     internal static (ColumnDescriptor Shard, ColumnDescriptor Id) Validate(
@@ -27,7 +27,8 @@ internal static class ShardMappingValidator
         var shard = d.Columns.FirstOrDefault(c => c.Property == shardProperty);
         Deny(shard is null || shard.Key || shard.Nullable || shard.Type != ColumnType.Int64,
             "the routing property must be a non-null long that is not the key.");
-        Deny(d.Columns.All(c => c.Key || c.Property == shardProperty), "the table needs a column besides its two keys.");
+        Deny(d.Columns.All(c => c.Key || c.Property == shardProperty),
+            "the table needs a column besides its two keys.");
         return (shard!, id!);
     }
 

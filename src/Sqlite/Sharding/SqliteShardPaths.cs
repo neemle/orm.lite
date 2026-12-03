@@ -1,7 +1,8 @@
 namespace Neemle.OrmLite.Sqlite;
 
 /// <summary>The shape rules for the locations of a layout, applied before any filesystem call: an absolute, normalised
-/// approved directory, and per slot a plain file path directly inside it that is not a sidecar name of any other file.</summary>
+/// approved directory, and per slot a plain file path directly inside it that is not a sidecar name of any other
+/// file.</summary>
 internal static class SqliteShardPaths
 {
     internal static readonly string[] Sidecars = ["-wal", "-shm", "-journal"];
@@ -27,7 +28,8 @@ internal static class SqliteShardPaths
         return new SqliteShardFile(location.Index, path);
     }
 
-    /// <summary>No two slots share a name or a sidecar: slot B's name may not be slot A's name plus a sidecar suffix.</summary>
+    /// <summary>No two slots share a name or a sidecar: slot B's name may not be slot A's name plus a sidecar
+    /// suffix.</summary>
     internal static void RefuseOverlaps(IReadOnlyList<SqliteShardFile> files)
     {
         var names = files.Select(f => Path.GetFileName(f.Path)).ToList();

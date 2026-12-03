@@ -2,8 +2,8 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
-/// <summary>Checks a <see cref="ShardMigrationPlan"/> before any file is opened: versions are named and distinct, and every
-/// operation of every version creates or additively changes the one declared table.</summary>
+/// <summary>Checks a <see cref="ShardMigrationPlan"/> before any file is opened: versions are named and distinct, and
+/// every operation of every version creates or additively changes the one declared table.</summary>
 internal static class ShardMigrationPlans
 {
     internal static IReadOnlyList<MigrationContribution> Validated(ShardMigrationPlan plan, ISqlProvider provider)
@@ -33,13 +33,15 @@ internal static class ShardMigrationPlans
 
     private static bool Scoped(string table, Node node) => node switch
     {
-        CreateTable create => Same(create.Table, table) && (create.Constraints is null || create.Constraints.Count == 0),
+        CreateTable create => Same(create.Table, table) && (create.Constraints is null || create.Constraints.Count
+            == 0),
         AddColumn add => Same(add.Table, table),
         CreateIndex index => Same(index.Table, table),
         _ => false,
     };
 
-    private static bool Same(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+    private static bool Same(string left, string right) => string.Equals(left, right,
+        StringComparison.OrdinalIgnoreCase);
 
     private static ShardingRefusedException Refused(string reason) =>
         new(ShardingRefusalKind.InvalidMigrationPlan, "plan", reason);

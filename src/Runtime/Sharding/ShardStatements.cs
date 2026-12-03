@@ -2,8 +2,9 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
-/// <summary>The four statements of a sharded table, built as nodes (never as text) with BOTH keys bound: a row is addressed by
-/// its routing key and its primary key together, so the same Guid in two slots, or two keys in one slot, never meet.</summary>
+/// <summary>The four statements of a sharded table, built as nodes (never as text) with BOTH keys bound: a row is
+/// addressed by its routing key and its primary key together, so the same Guid in two slots, or two keys in one slot,
+/// never meet.</summary>
 internal static class ShardStatements
 {
     private const string ShardAlias = "ks";
@@ -31,7 +32,8 @@ internal static class ShardStatements
             var parameter = new Param(assignments.Count, values[i], "s" + assignments.Count);
             assignments.Add(new Assignment(new ColumnRef(column.Column), parameter));
         }
-        return new Update(new TableRef(d.Table), NodeList.Of(assignments), KeyWhere(binding, assignments.Count, shard, id));
+        return new Update(new TableRef(d.Table), NodeList.Of(assignments), KeyWhere(binding, assignments.Count, shard,
+            id));
     }
 
     internal static Node Delete<T>(ShardBinding<T> binding, long shard, Guid id) where T : class =>
@@ -40,7 +42,8 @@ internal static class ShardStatements
     private static Where KeyWhere<T>(ShardBinding<T> binding, int first, long shard, Guid id) where T : class =>
         new(NodeList.Of(
         [
-            new Compare(CompareOp.Equal, new ColumnRef(binding.ShardColumn.Column), new Param(first, shard, ShardAlias)),
+            new Compare(CompareOp.Equal, new ColumnRef(binding.ShardColumn.Column), new Param(first, shard,
+                ShardAlias)),
             new Compare(CompareOp.Equal, new ColumnRef(binding.IdColumn.Column), new Param(first + 1, id, IdAlias)),
         ]));
 }

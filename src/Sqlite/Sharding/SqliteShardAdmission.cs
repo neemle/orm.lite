@@ -1,10 +1,10 @@
 namespace Neemle.OrmLite.Sqlite;
 
 /// <summary>
-/// The physical admission of a layout, done on metadata alone BEFORE any SQLite call: the profile, the approved directory
-/// (absolute, every component a real directory, on the admitted filesystem), each slot's file and its sidecars (regular,
-/// one link, same mount) and the identity of every existing file. The identities are frozen, and each later acquisition
-/// checks the current path against them again.
+/// The physical admission of a layout, done on metadata alone BEFORE any SQLite call: the profile, the approved
+/// directory (absolute, every component a real directory, on the admitted filesystem), each slot's file and its
+/// sidecars (regular, one link, same mount) and the identity of every existing file. The identities are frozen, and
+/// each later acquisition checks the current path against them again.
 /// </summary>
 internal sealed class SqliteShardAdmission
 {
@@ -38,8 +38,8 @@ internal sealed class SqliteShardAdmission
         return admission;
     }
 
-    /// <summary>The check run immediately before each acquisition: the directory and the file are still the admitted ones.
-    /// Returns the file's current metadata, or throws; an absent file is never opened.</summary>
+    /// <summary>The check run immediately before each acquisition: the directory and the file are still the admitted
+    /// ones. Returns the file's current metadata, or throws; an absent file is never opened.</summary>
     internal ShardFileStat Acquire(SqliteShardFile file)
     {
         var directory = ValidateDirectory();
@@ -49,7 +49,8 @@ internal sealed class SqliteShardAdmission
             ShardingRefusalKind.UnavailableShard, SqliteShardReasons.FileMissing, file.ShardId);
     }
 
-    /// <summary>The metadata of the file now, or null when it is absent; for an absent file no sidecar may exist.</summary>
+    /// <summary>The metadata of the file now, or null when it is absent; for an absent file no sidecar may
+    /// exist.</summary>
     internal ShardFileStat? Present(SqliteShardFile file)
     {
         var stat = StatOf(file.Path);
@@ -116,7 +117,8 @@ internal sealed class SqliteShardAdmission
 
     private ShardFileStat ValidateDirectory()
     {
-        var stat = StatOf("/") ?? throw Refused(ShardingRefusalKind.UnsafeLocation, SqliteShardReasons.RootUninspectable, null);
+        var stat = StatOf("/") ?? throw Refused(ShardingRefusalKind.UnsafeLocation,
+            SqliteShardReasons.RootUninspectable, null);
         var current = "";
         foreach (var segment in _directory.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {

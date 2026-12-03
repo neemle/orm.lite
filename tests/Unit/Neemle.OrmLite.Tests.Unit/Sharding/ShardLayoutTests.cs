@@ -53,12 +53,17 @@ public sealed class ShardLayoutTests
         [ShardFixtures.Layout(2) with { SetId = Guid.Empty }],
         [ShardFixtures.Layout(2) with { RoutingVersion = 0 }],
         [ShardFixtures.Layout(2) with { ApprovedDirectory = " " }],
-        [ShardFixtures.Layout(2) with { Slots = [new ShardSlot(0, new OrmLiteOptions { Provider = "shard-fake" }), new ShardSlot(2, new OrmLiteOptions { Provider = "shard-fake" })] }],
-        [ShardFixtures.Layout(2) with { Slots = [new ShardSlot(0, new OrmLiteOptions { Provider = "shard-fake" }), new ShardSlot(0, new OrmLiteOptions { Provider = "shard-fake" })] }],
-        [ShardFixtures.Layout(2) with { Slots = [new ShardSlot(1, new OrmLiteOptions { Provider = "shard-fake" }), new ShardSlot(2, new OrmLiteOptions { Provider = "shard-fake" })] }],
+        [ShardFixtures.Layout(2) with { Slots = [new ShardSlot(0, new OrmLiteOptions { Provider = "shard-fake" }),
+            new ShardSlot(2, new OrmLiteOptions { Provider = "shard-fake" })] }],
+        [ShardFixtures.Layout(2) with { Slots = [new ShardSlot(0, new OrmLiteOptions { Provider = "shard-fake" }),
+            new ShardSlot(0, new OrmLiteOptions { Provider = "shard-fake" })] }],
+        [ShardFixtures.Layout(2) with { Slots = [new ShardSlot(1, new OrmLiteOptions { Provider = "shard-fake" }),
+            new ShardSlot(2, new OrmLiteOptions { Provider = "shard-fake" })] }],
     ];
 
-    [Theory(DisplayName = "fewer than two slots, an empty set id or directory, version 0, a gap, a duplicate or a missing 0 is InvalidLayout")]
+    [Theory(DisplayName
+        = "fewer than two slots, an empty set id or directory, version 0, a gap, a duplicate or a missing 0 is " +
+            "InvalidLayout")]
     [MemberData(nameof(Invalid))]
     public async Task Invalid_layouts_refuse_before_the_provider(ShardLayout layout)
     {

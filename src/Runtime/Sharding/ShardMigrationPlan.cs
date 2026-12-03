@@ -17,10 +17,12 @@ public sealed record ShardMigrationPlan(string Table, IReadOnlyList<MigrationCon
             .Select(c => (Node)new ColumnDef(c.Column, new TypeRef(c.Type, c.Precision, c.Scale), c.Nullable, c.Key))
             .ToArray();
         var create = new CreateTable(table.Table, NodeList.Create(columns));
-        return new ShardMigrationPlan(table.Table, [MigrationContribution.Of(version, Reversibility.Irreversible, [create])]);
+        return new ShardMigrationPlan(table.Table, [MigrationContribution.Of(version, Reversibility.Irreversible,
+            [create])]);
     }
 
     /// <summary>The same plan with one more version, applied after the versions already in it.</summary>
     public ShardMigrationPlan Then(string version, params Node[] operations) =>
-        this with { Contributions = [.. Contributions, MigrationContribution.Of(version, Reversibility.Irreversible, operations)] };
+        this with { Contributions = [.. Contributions, MigrationContribution.Of(version, Reversibility.Irreversible,
+            operations)] };
 }

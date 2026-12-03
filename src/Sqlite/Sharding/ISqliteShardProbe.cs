@@ -2,8 +2,8 @@ namespace Neemle.OrmLite.Sqlite;
 
 /// <summary>
 /// The seam between the admission policy and the kernel. The real probe asks Linux (<c>statx</c> without following a
-/// link, and the process mount table); a test supplies fixed answers, so the policy is exercised on any host and the real
-/// answers are exercised only on a Linux ext4 directory.
+/// link, and the process mount table); a test supplies fixed answers, so the policy is exercised on any host and the
+/// real answers are exercised only on a Linux ext4 directory.
 /// </summary>
 internal interface ISqliteShardProbe
 {

@@ -3,9 +3,9 @@ using System.Data.Common;
 namespace Neemle.OrmLite;
 
 /// <summary>
-/// The static binding of one generated entity to sharding: its generated descriptor, reader and values projection and the
-/// two key reads. Validated once at <see cref="Create"/>; a descriptor the sharded point operations cannot honour is
-/// refused with <see cref="ShardingRefusalKind.UnsupportedMapping"/>.
+/// The static binding of one generated entity to sharding: its generated descriptor, reader and values projection and
+/// the two key reads. Validated once at <see cref="Create"/>; a descriptor the sharded point operations cannot honour
+/// is refused with <see cref="ShardingRefusalKind.UnsupportedMapping"/>.
 /// </summary>
 public sealed class ShardBinding<T> where T : class
 {
@@ -35,7 +35,8 @@ public sealed class ShardBinding<T> where T : class
 
     internal ColumnDescriptor IdColumn { get; }
 
-    /// <summary>Binds the generated <c>Descriptor</c>, <c>Map</c> and <c>Values</c> of an entity and its two key reads.</summary>
+    /// <summary>Binds the generated <c>Descriptor</c>, <c>Map</c> and <c>Values</c> of an entity and its two key
+    /// reads.</summary>
     public static ShardBinding<T> Create(
         EntityDescriptor descriptor, Func<DbDataReader, T> map, Func<T, object?[]> values, ShardKeys<T> keys)
     {
