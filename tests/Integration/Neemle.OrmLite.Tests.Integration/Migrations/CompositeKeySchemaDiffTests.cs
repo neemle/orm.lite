@@ -69,4 +69,51 @@ public sealed class CompositeKeySchemaDiffTests
         Assert.Equal("ManualRequired [KeyOrConstraintChange ck_sole_diff.b]",
             await OutcomeAsync(scratch, Entity("ck_sole_diff", "a", "b")));
     }
+
+    [SkippableTheory(DisplayName = "a model whose composite-key table does not exist yet, and a composite key declared as generated over a table that does, are refused by name, not created or compared")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task A_missing_or_generated_composite_table_is_refused(string provider)
+    {
+        await using var scratch = await Scratch.OpenAsync(provider);
+        await scratch.Db.MigrateAsync(Model(Entity("ck_present", "a", "b")).Contributions());
+
+        Assert.Equal("ManualRequired [KeyOrConstraintChange ck_present.]",
+            await OutcomeAsync(scratch, Entity("ck_present", "a", "b").GeneratedKey()));
+        Assert.Equal("ManualRequired [KeyOrConstraintChange ck_absent.]",
+            await OutcomeAsync(scratch, Entity("ck_absent", "a", "b")));
+    }
+
+    private static async Task<SchemaDiffReport> AddedColumnAsync(Scratch scratch)
+    {
+        await scratch.Db.MigrateAsync(Model(Entity("ck_recipe", "b", "a")).Contributions());
+        var wider = Entity("ck_recipe", "b", "a").Property("Extra", "extra", ColumnType.Int64, true, false);
+        return await DevelopmentSchemaSync.PreviewAsync(scratch.Db, Model(wider));
+    }
+
+    private static string Show(SchemaDiffReport report) => report.Status + " [" + string.Join(";",
+        report.Changes.Select(c => c.Kind + " " + c.Object.Table + "." + c.Object.Column + " " + c.Category)) + "]";
+
+    [SkippableFact(DisplayName = "PostgreSQL: a nullable column added to a composite-key table is a difference whose recipe keeps the key order in its emitted source")]
+    public async Task A_recipe_for_a_composite_table_names_the_key_order()
+    {
+        await using var scratch = await Scratch.OpenAsync("postgres");
+
+        var report = await AddedColumnAsync(scratch);
+        var artifact = SchemaDiff.Emit(report, new("0099_ck", "It.Recipes", "CkRecipe"));
+
+        Assert.Equal("Changes [AddNullableColumn ck_recipe.extra nullable-no-default]", Show(report));
+        Assert.Contains(".CompositeKey(", artifact.CSharpSource, StringComparison.Ordinal);
+    }
+
+    // Pinned as observed: SQLite stamps the index of a composite key as an effect of the table, so a column added to one is reviewed by
+    // hand (the same refusal a table with another index gets); no crash and no false key change.
+    [Fact(DisplayName = "SQLite: a nullable column added to a composite-key table is refused as unsupported-add-effects (pinned as observed)")]
+    public async Task A_column_added_to_a_sqlite_composite_table_is_reviewed_by_hand()
+    {
+        await using var scratch = await Scratch.OpenAsync("sqlite");
+
+        Assert.Equal("ManualRequired [KeyOrConstraintChange ck_recipe.extra unsupported-add-effects]",
+            Show(await AddedColumnAsync(scratch)));
+    }
 }
