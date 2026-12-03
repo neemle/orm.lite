@@ -2,6 +2,8 @@ namespace Neemle.OrmLite.Tests.Unit.Sharding;
 
 // ORML-133 AC-133-01 and AC-133-04: the layout is validated and copied before the provider is asked anything, and what
 // the host changes afterwards reaches nothing that is open. The port is the one the test registers.
+// The two classes share the one registered double of ShardFixtures, so they never run at the same time.
+[Collection("ShardFake")]
 public sealed class ShardLayoutTests
 {
     private static (ShardFixtures.FakeFactory Factory, ShardFixtures.Journal Journal, ShardFixtures.FakeSlots Slots)

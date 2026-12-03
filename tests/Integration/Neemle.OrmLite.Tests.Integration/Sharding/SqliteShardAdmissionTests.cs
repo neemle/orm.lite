@@ -34,8 +34,8 @@ public sealed class SqliteShardAdmissionTests
         Assert.Equal(before, ShardOracle.Hash(h.PathOf(0)));
     }
 
-    [Fact(DisplayName = "a symbolic link as a slot file, and a symbolic link as the approved directory, are UnsafeLocation")]
-    public async Task Symbolic_links_are_refused()
+    [Fact(DisplayName = "a symbolic link as a slot file is UnsafeLocation and the target is not written")]
+    public async Task Symbolic_link_slot_file_is_refused()
     {
         using var h = new ShardHarness();
         if (!h.Positive) { await h.AssertRefusedAsync(); return; }
@@ -43,14 +43,32 @@ public sealed class SqliteShardAdmissionTests
         var real = h.PathOf(1) + ".real";
         File.Move(h.PathOf(1), real);
         File.CreateSymbolicLink(h.PathOf(1), real);
+        var before = ShardOracle.Hash(real);
+
         Assert.Equal(ShardingRefusalKind.UnsafeLocation, (await OpenRefusedAsync(h)).Kind);
 
+        Assert.Equal(before, ShardOracle.Hash(real));
+    }
+
+    [Fact(DisplayName = "a symbolic link as the approved directory is UnsafeLocation even when every file below it is real")]
+    public async Task Symbolic_link_directory_is_refused()
+    {
+        using var h = new ShardHarness();
+        if (!h.Positive) { await h.AssertRefusedAsync(); return; }
+        await using (var first = await h.InitializedAsync()) { }
         var viaLink = h.Directory + "-link";
         Directory.CreateSymbolicLink(viaLink, h.Directory);
         try
         {
-            var layout = h.Layout() with { ApprovedDirectory = viaLink };
+            var layout = h.Layout() with
+            {
+                ApprovedDirectory = viaLink,
+                Slots = Enumerable.Range(0, 2).Select(i => new ShardSlot(i,
+                    new OrmLiteOptions { Provider = "sqlite", Path = Path.Combine(viaLink, "orders-" + i + ".db") })).ToList(),
+            };
+
             var refusal = await Assert.ThrowsAsync<ShardingRefusedException>(() => h.OpenAsync(layout));
+
             Assert.Equal(ShardingRefusalKind.UnsafeLocation, refusal.Kind);
         }
         finally

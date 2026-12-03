@@ -4,6 +4,8 @@ namespace Neemle.OrmLite.Tests.Unit.Sharding;
 
 // ORML-133 AC-133-03: one explicit plan over every slot in order, every knowable refusal BEFORE any file changes, and a
 // report that says per slot what is committed, never a global rollback or success. The slots are scripted doubles.
+// The two classes share the one registered double of ShardFixtures, so they never run at the same time.
+[Collection("ShardFake")]
 public sealed class ShardMigrationTests
 {
     private static async Task<(ShardedTable<ShardRow> Table, ShardFixtures.FakeSlots Slots, ShardFixtures.Journal Journal)> OpenAsync(int n = 3)
