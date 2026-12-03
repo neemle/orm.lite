@@ -72,7 +72,7 @@ internal sealed class UniqueConstraintScenario(
         foreach (var column in await catalog.ColumnsAsync(table)) lines.Add("col " + column.Name + " " + column.NativeType + " " + column.Nullable + " " + column.KeyPosition);
         foreach (var index in await catalog.IndexesAsync(table)) lines.Add("ix " + index.Name + " " + index.Unique + " " + string.Join(",", index.Terms));
         if (Postgres)
-            lines.Add(await TextAsync("SELECT coalesce(string_agg(conname || ':' || contype, ',' ORDER BY conname), '') FROM pg_constraint WHERE conrelid = '" + table + "'::regclass"));
+            lines.Add(await TextAsync("SELECT coalesce(string_agg(conname || ':' || contype::text, ',' ORDER BY conname), '') FROM pg_constraint WHERE conrelid = '" + table + "'::regclass"));
         else if (text)
             lines.Add(await TextAsync("SELECT coalesce(group_concat(sql, '|'), '') FROM sqlite_schema WHERE tbl_name = '" + table + "'"));
         lines.Add("rows " + await CountAsync("SELECT count(*) FROM " + table) + "/" + await CountAsync("SELECT count(*) FROM uc_child"));
