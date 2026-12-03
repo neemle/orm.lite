@@ -1,0 +1,3 @@
+-- sql
+SELECT * FROM "corpus_customs" WHERE NOT ((CASE WHEN jsonb_typeof(("fields" -> 'seats')) <> 'null' THEN true END) IS NOT NULL)
+-- parameters (0)

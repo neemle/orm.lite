@@ -1,0 +1,4 @@
+-- sql
+SELECT * FROM "corpus_customs" WHERE (CASE WHEN jsonb_typeof(("fields" -> 'Colour')) = 'string' THEN ("fields" ->> 'Colour') END COLLATE "C") < @p0
+-- parameters (1)
+[0] String "m"

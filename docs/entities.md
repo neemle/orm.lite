@@ -414,7 +414,10 @@ if (read.Fields.TryGet<string>("Tier", out var tier)) { }      // "gold"
   bag again, in any key order, records no change, and one changed field is one recorded change. The bag, the
   `SetCustomField` calls and the generated mapping use no reflection and no dynamic code, so they run in a Native AOT
   binary.
-- **Out of scope.** Filtering, ordering and indexing by a custom field are separate features. The application keeps the
+- **Querying them.** `Db.CustomField<T>`, `Db.CustomFieldHas` and `Db.CustomFieldContains` filter and order a query by a
+  custom field, the same on both providers, with no JSON text in the application: see
+  [Filter and order on a custom field](queries.md#filter-and-order-on-a-custom-field).
+- **Out of scope.** Indexing by a custom field is a separate feature. The application keeps the
   definitions of its fields (names, types, required, allowed values); the ORM only stores and reads them.
 
 ## Column and entity rules

@@ -142,6 +142,106 @@ public sealed partial class PostgresSerializer : StandardSerializer, ISchemaDiff
         W.Close().Atom("*").Int(1000).Close().Attach("::").Atom("double").Atom("precision").Close();
     }
 
+    // A custom field read by the kind it must be (ORML-311): another stored kind, an absent key and JSON null are NULL.
+    // The field is a quoted literal, so the text equals the custom-field index expression. Text, Number, Boolean and
+    // Present use immutable functions only (jsonb_typeof, ->, ->>, the jsonb casts), so they are valid in an index
+    // expression; Instant uses a stable cast and is query-only here.
+    public override void Visit(CustomFieldRead node)
+    {
+        W.Open();
+        switch (node.Kind)
+        {
+            case CustomFieldKind.Text:
+                WriteWhenKind(node, "string");
+                WriteFieldText(node);
+                W.Kw(Kw.End).Ddl(DdlKw.Collate).Ident("C");
+                break;
+            case CustomFieldKind.Number:
+                WriteWhenKind(node, "number");
+                WriteField(node);
+                W.Attach("::").Atom("numeric");
+                W.Kw(Kw.End);
+                break;
+            case CustomFieldKind.Boolean:
+                WriteWhenKind(node, "boolean");
+                WriteField(node);
+                W.Attach("::").Atom("boolean");
+                W.Kw(Kw.End);
+                break;
+            case CustomFieldKind.Present:
+                W.Kw(Kw.Case).Kw(Kw.When).Func("jsonb_typeof");
+                WriteField(node);
+                W.Close().Atom("<>").Str("null").Kw(Kw.Then).Atom("true").Kw(Kw.End);
+                break;
+            case CustomFieldKind.Instant:
+                WriteInstant(node);
+                break;
+            default:
+                throw new NotSupportedException(
+                    $"{nameof(PostgresSerializer)} has no rule for CustomFieldKind.{node.Kind}; an arrival here is a new member of the enum that this serializer was not given an arm for.");
+        }
+        W.Close();
+    }
+
+    public override void Visit(CustomFieldOperand node)
+    {
+        switch (node.Kind)
+        {
+            case CustomFieldKind.Text:
+                Write(node.Text);
+                return;
+            case CustomFieldKind.Number:
+                Write(node.Text);
+                W.Attach("::").Atom("numeric");
+                return;
+            case CustomFieldKind.Boolean:
+                Write(node.Text);
+                W.Attach("::").Atom("boolean");
+                return;
+            case CustomFieldKind.Instant:
+                Write(node.Text);
+                W.Attach("::").Atom("timestamptz");
+                return;
+            default:
+                throw new NotSupportedException(
+                    $"{nameof(PostgresSerializer)} has no operand for CustomFieldKind.{node.Kind}; only Text, Number, Boolean and Instant are compared with a value.");
+        }
+    }
+
+    // CASE WHEN jsonb_typeof(D -> 'f') = '<kind>' THEN
+    private void WriteWhenKind(CustomFieldRead node, string kind)
+    {
+        W.Kw(Kw.Case).Kw(Kw.When).Func("jsonb_typeof");
+        WriteField(node);
+        W.Close().Atom("=").Str(kind).Kw(Kw.Then);
+    }
+
+    // (D -> 'f')
+    private void WriteField(CustomFieldRead node) => WriteExtracted(node.Document, new StringLit(node.Field));
+
+    // (D ->> 'f')
+    private void WriteFieldText(CustomFieldRead node)
+    {
+        W.Open();
+        Write(node.Document);
+        W.Atom("->>").Str(node.Field);
+        W.Close();
+    }
+
+    // Nested CASEs, not AND, which has no evaluation order: the cast must not run on a text that is not an instant.
+    private void WriteInstant(CustomFieldRead node)
+    {
+        WriteWhenKind(node, "string");
+        W.Kw(Kw.Case).Kw(Kw.When);
+        WriteFieldText(node);
+        W.Atom("~").Str(CustomFieldKinds.InstantPattern).Kw(Kw.Then);
+        W.Kw(Kw.Case).Kw(Kw.When).Func("pg_input_is_valid");
+        WriteFieldText(node);
+        W.Comma().Str("timestamptz").Close().Kw(Kw.Then);
+        WriteFieldText(node);
+        W.Attach("::").Atom("timestamptz").Kw(Kw.End).Kw(Kw.End).Kw(Kw.End);
+    }
+
     public override void Visit(ClockPlusMinutes node)
     {
         Write(new ClockNow());

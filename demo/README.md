@@ -228,8 +228,9 @@ and the compose file makes a new database each time you bring it up.
 - **Chapter 17aa** ([CustomFieldsDemo.cs](CustomFieldsDemo.cs)): an entity with a `CustomFields` property keeps fields the
   application defines in one hidden JSON column. The chapter sets a string, an int, a decimal (`1.50` keeps its scale), a date,
   a list and a nested `JsonLiteValue`, reads them back typed, changes one key at a time with `SetCustomField` and
-  `RemoveCustomField` (the other keys stay), and shows a read that does not fit and a bad field name refused by name. See
-  [Custom fields](#custom-fields-chapter-17aa) below.
+  `RemoveCustomField` (the other keys stay), and shows a read that does not fit and a bad field name refused by name. A second
+  line filters and orders customers by a field with `Db.CustomField<T>`, `Db.CustomFieldHas` and `Db.CustomFieldContains`, a
+  field that is absent or of another kind reading as `NULL`. See [Custom fields](#custom-fields-chapter-17aa) below.
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
   duration, and no parameter values.
 
@@ -371,7 +372,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17x | `InsertSelect` with a `SelectSource` in migrations: a table filled from other tables by name, a left join keeps a row with no match, `Distinct()` inserts duplicates once, `NewUuid()` gives every row its own id, a key that exists is skipped when the body is applied again, the typed statement reports the rows inserted, and a library table and a wrong count are refused by name ([InsertSelectDemo.cs](InsertSelectDemo.cs)) |
 | 17y | unique constraints and composite keys as typed calls: `CreateTable` declares a composite `PrimaryKey` and a named multi-column `Unique`, `AddUniqueConstraint` adds one to a table that holds rows (rebuilt on SQLite, native on PostgreSQL), a repeated pair or tuple is the database's refusal, rows that already repeat the tuple stop the add and change nothing, and the guarded add applied again changes nothing ([UniqueConstraintsDemo.cs](UniqueConstraintsDemo.cs)) |
 | 17z | `ReadTableAsync` and `StreamTableAsync` read every column of a table known only by its name, with no entity class: typed options, rows as `TableRow` over a `TableSchema` with the provider's CLR types (exact decimal, `Jsonb`, NULL as `null`), a unit that sees its own uncommitted row, and a library table, an absent table and an unknown column refused by name ([TableReadDemo.cs](TableReadDemo.cs)) |
-| 17aa | custom fields: a `CustomFields` property is one hidden JSON column; a string, an int, a decimal that keeps its scale, a date, a list and a nested `JsonLiteValue` are set and read back typed, `SetCustomField` and `RemoveCustomField` change one key in one `UPDATE` and leave the others, and a read that does not fit and a bad field name are refused by name ([CustomFieldsDemo.cs](CustomFieldsDemo.cs)) |
+| 17aa | custom fields: a `CustomFields` property is one hidden JSON column; a string, an int, a decimal that keeps its scale, a date, a list and a nested `JsonLiteValue` are set and read back typed, `SetCustomField` and `RemoveCustomField` change one key in one `UPDATE` and leave the others, and a read that does not fit and a bad field name are refused by name; a second line filters and orders by a field with `Db.CustomField<T>`, `CustomFieldHas` and `CustomFieldContains`, a field that is absent or of another kind reading as `NULL` ([CustomFieldsDemo.cs](CustomFieldsDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
@@ -826,8 +827,14 @@ chapter inserts a customer with six fields, reads them back typed (the `decimal`
 changes one key per statement with `Query().SetCustomField` and `RemoveCustomField` (the key another writer committed
 meanwhile stays, which a whole-entity update would have overwritten), and shows the two refusals: a read that does not fit
 is a `CustomFieldException` naming the type and the stored kind, and a field name outside `[A-Za-z_][A-Za-z0-9_]{0,62}`
-is an `ArgumentException`. See [Custom fields](../docs/entities.md#custom-fields) and
-[Change one custom field in one statement](../docs/queries.md#change-one-custom-field-in-one-statement).
+is an `ArgumentException`. The second line of the chapter adds three customers of one batch and queries them with
+`Db.CustomField<T>` (`seats >= 10` by seats descending, the tier `gold`, no tier, the order by a renewal date with the
+customer that has none last), `Db.CustomFieldHas` and `Db.CustomFieldContains` (a tag, and its negation); the customer whose
+`seats` is the string `"n/a"` reads as `NULL` for a number, so it matches no comparison. The query code names no JSON text, key
+path or provider SQL, and the same rows come back, in the same order, on SQLite and on PostgreSQL. See
+[Custom fields](../docs/entities.md#custom-fields), [Change one custom field in one
+statement](../docs/queries.md#change-one-custom-field-in-one-statement) and [Filter and order on a custom
+field](../docs/queries.md#filter-and-order-on-a-custom-field).
 
 ## Soft delete, restore and history
 

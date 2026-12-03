@@ -1,0 +1,4 @@
+-- sql
+SELECT * FROM "corpus_customs" WHERE (CASE WHEN jsonb_typeof(("fields" -> 'vip')) = 'boolean' THEN ("fields" -> 'vip')::boolean END) = @p0::boolean
+-- parameters (1)
+[0] String "true"

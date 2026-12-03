@@ -9,7 +9,10 @@ namespace AotSmoke;
 // JSON codec in the AOT binary, on SQLite. The binary is published with IL2026 and IL3050 as errors, so a codec that
 // needed reflection would not build; a [JsonColumn] type whose root registration is missing fails here at run time.
 // ORML-310: the custom fields of the same entity ride the same probe: every value type of the bag, a one-key SetCustomField and
-// RemoveCustomField, all without reflection. Program prints `aot json ok` when every value comes back as it went in.
+// RemoveCustomField, all without reflection. ORML-311: the query markers ride it too, Db.CustomField<T> as a filter and an
+// order key of every comparison kind, Db.CustomFieldHas and Db.CustomFieldContains, over the SQLite functions orm_json_field and
+// orm_json_instant, still without reflection. Program prints `aot json ok` when every value comes back as it went in and
+// every query selects the rows it should.
 internal static class JsonProbe
 {
     internal static async Task<bool> RunAsync(string path)
@@ -42,11 +45,32 @@ internal static class JsonProbe
         await AotJsonDocOrm.Query(db).Where(d => d.Id == 1).SetCustomField(d => d.Fields, "Count", 8).UpdateAsync();
         await AotJsonDocOrm.Query(db).Where(d => d.Id == 1).RemoveCustomField(d => d.Fields, "flag").UpdateAsync();
         var changed = (await AotJsonDocOrm.GetAsync(db, 1))!.Fields;
-        return back is not null && FieldsComeBack(back.Fields) && empty!.Fields.Count == 0
+        return await QueriesAsync(db) && back is not null && FieldsComeBack(back.Fields) && empty!.Fields.Count == 0
             && changed.Get<int>("Count") == 8 && !changed.Contains("flag") && changed.Get<string>("text") == "t"
             && back is not null && back.Layout == new AotLayout("dark", 3) && back.Tags.SequenceEqual(["a", "b"])
             && back.Counts["y"] == 2 && back.Pin == new AotPin(4, 5) && back.Extra is not null
             && empty is { Pin: null, Extra: null } && empty.Tags.Count == 0;
+    }
+
+    private static async Task<bool> QueriesAsync(OrmContext db)
+    {
+        var cutoff = new DateTimeOffset(2026, 12, 3, 4, 0, 0, TimeSpan.Zero);
+        var day = new DateOnly(2026, 2, 28);
+        var count = 8;
+        var counted = await AotJsonDocOrm.Query(db).Where(d => Db.CustomField<int>(d.Fields, "Count") == count).ToListAsync();
+        var texts = await AotJsonDocOrm.Query(db).Where(d => Db.CustomField<string>(d.Fields, "text") != null && Db.CustomFieldHas(d.Fields, "text"))
+            .OrderByDescending(d => Db.CustomField<long?>(d.Fields, "big")).ThenBy(d => d.Id).ToListAsync();
+        var moments = await AotJsonDocOrm.Query(db).Where(d => Db.CustomField<DateTimeOffset>(d.Fields, "moment") > cutoff).ToListAsync();
+        var ident = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+        var typed = await AotJsonDocOrm.Query(db).Where(d => Db.CustomField<DateOnly?>(d.Fields, "day") >= day
+            && Db.CustomField<Guid>(d.Fields, "ident") == ident && Db.CustomField<double>(d.Fields, "ratio") >= 0.5d).ToListAsync();
+        var removed = await AotJsonDocOrm.Query(db).Where(d => Db.CustomField<bool>(d.Fields, "flag") == true).ToListAsync();
+        var listed = await AotJsonDocOrm.Query(db).Where(d => Db.CustomFieldContains(d.Fields, "tags", "a") && !Db.CustomFieldContains(d.Fields, "tags", "z"))
+            .ToListAsync();
+        var absent = await AotJsonDocOrm.Query(db).Where(d => Db.CustomField<int?>(d.Fields, "Count") == null).ToListAsync();
+        return counted.Select(d => d.Id).SequenceEqual([1]) && texts.Select(d => d.Id).SequenceEqual([1])
+            && moments.Select(d => d.Id).SequenceEqual([1]) && typed.Select(d => d.Id).SequenceEqual([1]) && removed.Count == 0 && listed.Select(d => d.Id).SequenceEqual([1])
+            && absent.Select(d => d.Id).SequenceEqual([2]);
     }
 
     private static CustomFields AllFields() => new CustomFields()

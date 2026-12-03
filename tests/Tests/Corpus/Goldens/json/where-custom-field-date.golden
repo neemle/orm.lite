@@ -1,0 +1,4 @@
+-- sql
+SELECT * FROM "corpus_customs" WHERE (CASE WHEN jsonb_typeof(("fields" -> 'day')) = 'string' THEN ("fields" ->> 'day') END COLLATE "C") >= @p0
+-- parameters (1)
+[0] String "2026-01-31"

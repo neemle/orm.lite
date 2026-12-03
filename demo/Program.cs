@@ -107,7 +107,9 @@
 //   17aa    CustomFieldsDemo.cs  an entity with a CustomFields property keeps application-defined fields in one hidden JSON
 //                        column: typed values (a string, an int, a decimal that keeps its scale, a date, a list, a nested
 //                        JSON value) are set and read back, SetCustomField and RemoveCustomField change one key in one
-//                        UPDATE and leave the others, a read that does not fit and a bad field name are refused by name.
+//                        UPDATE and leave the others, a read that does not fit and a bad field name are refused by name; a second
+//                        line filters and orders customers by a field with Db.CustomField<T>, CustomFieldHas and CustomFieldContains,
+//                        a field that is absent or of another kind reading as NULL.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i, the sequence outcome

@@ -62,6 +62,9 @@ public sealed class RunStatementAuditTests
         Escaped,
         // Written without quotes in at least one form, so StatementShape refuses what is not a plain name.
         Guarded,
+        // Written as a quoted literal after the node's own grammar check (ORML-311): no instance, built by the constructor or
+        // by a with-expression, can hold a character that closes the literal.
+        Validated,
     }
 
     private static readonly Dictionary<string, Written> Audited = new()
@@ -70,6 +73,7 @@ public sealed class RunStatementAuditTests
         ["AliasRef.Alias"] = Written.Guarded,
         ["ColumnRef.Column"] = Written.Guarded,
         ["CommonTable.Table"] = Written.Quoted,
+        ["CustomFieldRead.Field"] = Written.Validated,
         ["DeleteData.Column"] = Written.Quoted,
         ["DeleteData.Table"] = Written.Quoted,
         ["DeleteDataWhere.Table"] = Written.Quoted,
@@ -108,6 +112,8 @@ public sealed class RunStatementAuditTests
         ["AliasRef.Alias"] = (p, _) => new Select([new AliasRef(p)]),
         ["ColumnRef.Column"] = (p, _) => new Select([new ColumnRef(p, Bare: true)]),
         ["CommonTable.Table"] = (p, _) => new Select([new IntLit(1)], With: new With([new CommonTable(p, new Select([new IntLit(1)]))])),
+        ["CustomFieldRead.Field"] = (p, _) => new Select(
+            [new CustomFieldRead(new ColumnRef("a"), p, CustomFieldKind.Text)], new TableRef("t")),
         ["DeleteData.Column"] = (p, _) => new DeleteData("t", p, [new IntLit(1)]),
         ["DeleteData.Table"] = (p, _) => new DeleteData(p, "c", [new IntLit(1)]),
         ["DeleteDataWhere.Table"] = (p, _) => new DeleteDataWhere(p, new BoolLit(true)),
@@ -137,6 +143,7 @@ public sealed class RunStatementAuditTests
     [InlineData("AliasRef.Alias")]
     [InlineData("ColumnRef.Column")]
     [InlineData("CommonTable.Table")]
+    [InlineData("CustomFieldRead.Field")]
     [InlineData("DeleteData.Column")]
     [InlineData("DeleteData.Table")]
     [InlineData("ILike.Escape")]
@@ -155,6 +162,13 @@ public sealed class RunStatementAuditTests
         foreach (var provider in new ISqlProvider[] { PostgresProvider.Instance, SqliteProvider.Instance })
         {
             await using var open = await OpenTarget.OpenAsync("context", provider);
+            if (Audited[member] == Written.Validated)
+            {
+                var error = Assert.Throws<ArgumentException>(() => build(Payload, '\''));
+                Assert.Contains("is not valid", error.Message, StringComparison.Ordinal);
+                Assert.Empty(open.Store.Commands);
+                continue;
+            }
             if (Audited[member] == Written.Guarded)
             {
                 var error = Sync.Throws<ArgumentException>(() => RunAsync(open, build("x; DROP TABLE t", '\'')));
