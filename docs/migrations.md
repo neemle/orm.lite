@@ -186,8 +186,10 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
   neither engine checks that when the key is added: a `SetNull` key over a `NOT NULL` column is accepted, and the
   `NOT NULL` failure comes later, when a parent row that has children is deleted.
 - Two or more columns: the lists must have the same length, the column at each position references the referenced column
-  at the same position, and the referenced columns need a unique index or a primary key over exactly them. The builder has
-  no table-level composite key yet, so create the key first with `CreateUniqueIndex` on the referenced table. A row whose
+  at the same position, and the referenced columns need a unique index or a primary key over exactly them. The builder declares
+  composite keys of its own: declare the referenced columns as a table's `PrimaryKey(...)` or `Unique(name, ...)` when
+  the table is created, or add a unique constraint to the existing table with `AddUniqueConstraint` (see
+  [Table constraints](#table-constraints-unique-and-composite-keys)). A row whose
   columns match only part of a parent's key is refused by the database (PostgreSQL error 23503, SQLite constraint
   `FOREIGN KEY`); a row with a `NULL` in any of the columns is not checked, on both engines.
 - A `null` list is refused as `ArgumentNullException` for that parameter, an empty list as `ArgumentException` naming the
@@ -899,6 +901,77 @@ Behaviour to plan for:
   either as `None` refuses the operation by name before any statement of the run, and `ORMLITE016` reports a call whose
   `ifNotExists` is the constant `true` for a project that names such a provider. No new capability was added.
 - `AddForeignKey` now asks for `AlterConstraint` in every form; both shipped providers hold it.
+
+### Table constraints: UNIQUE and composite keys
+
+A table declares its keys and unique constraints inside `CreateTable`, and an existing table gets a unique constraint with
+`AddUniqueConstraint`. Everything is typed: no member takes statement text, and the same call runs on both providers.
+
+```csharp
+b.CreateTable("order_line", t => t
+    .Column("order_id", ColumnType.Int64, nullable: false)
+    .Column("line_no", ColumnType.Int32, nullable: false)
+    .Column("sku", ColumnType.Text)
+    .Column("tag", ColumnType.Text)
+    .PrimaryKey("order_id", "line_no")                  // PRIMARY KEY ("order_id", "line_no"), unnamed
+    .Unique("uq_order_line_sku", "order_id", "sku"));   // CONSTRAINT "uq_order_line_sku" UNIQUE ("order_id", "sku")
+
+b.AddUniqueConstraint("customer", "uq_customer_email", "email");                      // one column
+b.AddUniqueConstraint("customer", "uq_customer_name", ["last_name", "first_name"]);   // columns in this order
+b.AddUniqueConstraint("customer", "uq_customer_ssn", "ssn", ifNotExists: true);       // only when the name is free
+```
+
+- **`PrimaryKey(params string[] columns)`** is one table-level key over the columns, in call order: the key position the
+  catalogue reports for a column (`CatalogColumn.KeyPosition`) is its place in the list, on both providers. It writes the
+  text the library writes for an entity with a composite key, so a table made by the builder and one made from an entity
+  are the same table. The key is **unnamed**: PostgreSQL names it `<table>_pkey` (`ISchemaCatalog.ConstraintAsync(table,
+  "<table>_pkey")` finds it), SQLite keeps no name, so the lookup answers `null` there and the key cannot be dropped by name;
+  the columns carry it (`KeyPosition`) on both. Declare every key column with `nullable: false`: a nullable key column is
+  refused by name rather than rewritten, because PostgreSQL makes a key column NOT NULL itself and SQLite does not (a
+  non-integer key column accepts NULLs there).
+- **`Unique(string name, params string[] columns)`** writes `CONSTRAINT <name> UNIQUE (<columns>)`, columns in call order. A
+  row that repeats the whole tuple is refused (`ConstraintViolationException` of kind `Unique`; on PostgreSQL its
+  `ConstraintName` is the name); tuples that differ in one column, and tuples that hold a NULL in any column, repeat freely on
+  both providers (no `NULLS NOT DISTINCT` is offered). `ISchemaCatalog.ConstraintAsync` reports it as `Unique` on both.
+  The catalogue does not list a constraint's columns; the order is read from `pg_constraint.conkey` on PostgreSQL and from the
+  stored table text on SQLite.
+- **`AddUniqueConstraint(table, name, columns, ifNotExists = false)`** and the single-column member add the constraint to an
+  existing table; the table comes first, as it does for `DropConstraint`. PostgreSQL runs one native statement, which builds
+  the backing index under the table lock, so a long table wants the migration timeouts; SQLite
+  [rebuilds the table](#provider-behavior-during-schema-changes) (rows copied and given new rowids; indexes, triggers, views
+  and the foreign keys of other tables are put back, and the foreign-key check runs before the unit commits). Rows that already
+  repeat the tuple fail the migration with the database's own error and nothing is changed, and so do a name that any
+  constraint of the table already carries (of any kind), a column the table does not have and a table that does not exist.
+- **`ifNotExists: true`** adds nothing when the table already holds a constraint of that name, of any kind; the match is
+  the name alone (the definition is never compared). The decision is the catalogue read, inside the PostgreSQL unit and from the
+  stored text on SQLite, where a skipped add rebuilds nothing. The guarded add has no static statement: `Render` and
+  `DdlCompiler.Compile` refuse it by name, and it cannot be a member of a `Script`.
+- **Names.** The constraint names of one table are one namespace, compared without regard to ASCII case in the neutral API
+  (so a table valid on SQLite is valid on PostgreSQL): two constraints of one `CREATE TABLE` that carry the same name, a
+  unique constraint and a foreign key included, are refused by name when the table is declared, and a hand-built
+  `CreateTable` is refused the same way. Column names a constraint lists are matched exactly. A name over the provider's
+  identifier limit (63 bytes on PostgreSQL) and a column of a unique constraint over it are refused by name before any
+  statement. On PostgreSQL a unique constraint's name is also the name of the index that backs it, in the relation
+  namespace of the schema: a name that another table's index or any other relation carries is the server's error, and
+  the library does not look for it first.
+- **Refusals when the table is declared** (all by table and column or constraint name, whatever the order of the calls):
+  a `PrimaryKey` or `Unique` column the table does not declare, a nullable `PrimaryKey` column, `PrimaryKey` together with a
+  column declared `primaryKey: true`, `PrimaryKey` called twice, and two columns declared `primaryKey: true` (that last was a
+  provider error when the migration ran, and is now refused when the call returns). A null, empty or repeated column list, or a
+  blank column, is refused at the call.
+- **Owned tables.** A constraint added to `schema_migrations`, `row_history` and, on SQLite, `orm_object_markers` is refused
+  with `LibraryOwnedObjectException`, as a drop is.
+- **Rollback.** The plain add is reversible: its derived `Down` drops the constraint, and only while the name still carries a
+  unique constraint (a name that now carries another kind is refused rather than dropped). The guarded add is classified
+  unknown and has no derived `Down`, as the guarded foreign key: the migration writes its own `Down` or is `Irreversible`.
+  `CreateTable` with the new clauses stays reversible (its inverse is `DropTable`). `DropConstraint` still drops a constraint
+  of any kind, and on PostgreSQL takes a unique constraint's backing index with it.
+- **Capabilities.** The add asks for `AlterConstraint` (native on PostgreSQL, emulated by the rebuild on SQLite), and for
+  `CatalogGuard` when `ifNotExists` is true; no capability was added. `ORMLITE016` reports a constant `ifNotExists: true`
+  for a provider whose manifest says `CatalogGuard=None`, and a guarded add is listed for `ORMLITE017`.
+- **Schema diff.** The schema diff does not read unique constraints: a table with one reads as unchanged. It reads a composite
+  key's second part as a key change (`KeyOrConstraintChange`), also over a table made from the entity itself; that is the diff's
+  own behaviour and is not changed here.
 
 ## Provider behavior during schema changes
 

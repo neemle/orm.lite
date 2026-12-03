@@ -76,6 +76,10 @@
 //                        ColumnPredicate): a decimal, lower(), a list of values, AND, OR and NOT decide the same rows on both
 //                        providers, a hostile title is data, an IndexCondition converts, and a unique index over live rows
 //                        takes the predicate as its filter.
+//   17y     UniqueConstraintsDemo.cs  a composite PrimaryKey and a named Unique constraint declared in CreateTable, and
+//                        AddUniqueConstraint on a table that holds rows (rebuilt on SQLite, native on PostgreSQL): a repeated pair or
+//                        tuple is refused, rows that already repeat the tuple stop the add and change nothing, and the guarded
+//                        add applied again changes nothing.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i, the sequence outcome
@@ -161,6 +165,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var alterColumn = await AlterColumnDemo.RunAsync(db);
     var constraintGuards = await ConstraintGuardsDemo.RunAsync(db);
     var columnExpressions = await ColumnExpressionsDemo.RunAsync(db);
+    var uniqueConstraints = await UniqueConstraintsDemo.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
     var typedStatements = await TypedStatementChapter.RunAsync(db);
@@ -189,6 +194,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && alterColumn
         && constraintGuards
         && columnExpressions
+        && uniqueConstraints
         && isolation
         && constraints
         && typedStatements

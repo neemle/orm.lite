@@ -7,6 +7,24 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- Unique constraints and composite keys in migrations: `TableBuilder.PrimaryKey(params string[] columns)` and
+  `Unique(string name, params string[] columns)` (extensions in `TableConstraints`, as `ForeignKey` is) declare a table-level
+  `PRIMARY KEY` and a named `CONSTRAINT name UNIQUE (...)` inside `CreateTable`, columns in call order; and
+  `MigrationBuilder.AddUniqueConstraint(table, name, columns, ifNotExists = false)` (a column-list member and a single-column
+  member) adds a named unique constraint to an existing table: one native statement on PostgreSQL, a table rebuild on SQLite
+  (`AlterConstraint` is emulated there), a repeated tuple refused by the database and rows that already repeat it failing the
+  migration with nothing changed. `ifNotExists: true` adds nothing when the table already holds a constraint of that name, of
+  any kind (the match is the name alone), decided by `ISchemaCatalog.ConstraintAsync` and with no static statement. The key
+  `PrimaryKey` writes is unnamed and is the same text an entity composite key gets (PostgreSQL names it `<table>_pkey`, SQLite
+  keeps no name; `CatalogColumn.KeyPosition` carries it on both). The plain add is reversible, with the derived inverse
+  `DropConstraint { OnlyKind = Unique }`, which refuses a name that now carries another kind; the guarded add is classified
+  unknown and has no derived `Down`. A constraint added to a library-owned table is refused with `LibraryOwnedObjectException`;
+  `BuilderCapabilities` and `MigrationScan` know the member (`ORMLITE016` for a constant `ifNotExists: true` where `CatalogGuard`
+  is `None`, `ORMLITE017` for a guarded add declared `Reversible`). New public nodes: `TableConstraintDef` (the abstract base of
+  a named table-level constraint), `UniqueDef`, `AddConstraint` (with the `IfNotExists` init property) and the
+  `DropConstraint.OnlyKind` init property (null, the default, drops a constraint of any kind as before). No new capability and no
+  change to `ISchemaCatalog` or `CatalogConstraint`. See
+  [Table constraints](docs/migrations.md#table-constraints-unique-and-composite-keys).
 - Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKey(..., ifNotExists: true)` adds a key only when
   the table holds no constraint of that name (of any kind; the match is the name alone), `DropForeignKey(name, table,
   ifExists)` and the new `DropConstraint(table, name, ifExists)` drop a named constraint of any kind, and an absent one is no
@@ -275,6 +293,11 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- `INodeVisitor` gains `Visit(UniqueDef)` and `Visit(AddConstraint)` (a source break for a type that implements the interface
+  directly, as for the earlier DDL nodes). Two constraints of one `CreateTable` that carry the same name are now refused by
+  name, compared without regard to ASCII case, on the builder and for a hand-built `CreateTable` too (SQLite used to accept the
+  same name twice without a word). Two columns declared `primaryKey: true` in one `CreateTable` are refused by name when
+  `MigrationBuilder.CreateTable` returns; the database refused them when the migration ran before (ORML-286).
 - A maintenance statement's diagnostic event now covers the provider's read of the answer and the reader's disposal, not
   only the execution (ORML-295, ORML-299). Two behaviour changes follow. The `Elapsed` of a maintenance event now includes
   the provider's read of the answer and what the driver does when the reader is disposed, so it is longer than before (the
