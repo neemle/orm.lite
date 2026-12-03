@@ -154,4 +154,18 @@ public sealed class TableReadStreamTests
         Assert.Equal(new[] { "on replica" }, streamed);
         Assert.Equal(1, await run.CountAsync());
     }
+
+    [SkippableTheory(DisplayName = "ORML-291 AC11 a stream of a context whose data source is gated for another provider is ResourceMismatch at creation")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task A_gate_of_another_provider(string engine)
+    {
+        await using var db = await SeedAsync(engine, 3);
+        ISqlProvider other = engine == "sqlite" ? PostgresProvider.Instance : Sqlite.SqliteProvider.Instance;
+        await using var context = new OrmContext(db.Db.DataSource, other);
+
+        var mismatch = Assert.Throws<QueryStreamException>(() => context.StreamTableAsync("tr_big"));
+
+        Assert.Equal(QueryStreamError.ResourceMismatch, mismatch.Error);
+    }
 }

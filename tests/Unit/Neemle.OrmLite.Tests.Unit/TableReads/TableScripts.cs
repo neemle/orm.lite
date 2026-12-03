@@ -53,7 +53,10 @@ public static class TableScripts
     {
         if (text.Contains("\"sqlite_schema\"", StringComparison.Ordinal))
             return Data([("type", typeof(string)), ("name", typeof(string)), ("tbl_name", typeof(string)), ("sql", typeof(string))],
-                exists ? [["table", table, table, createText ?? Create(table, columns)]] : []);
+                // The schema also lists an index of the table and another table, which a read of this table must not mistake for it.
+                [.. exists ? [["table", table, table, createText ?? Create(table, columns)]] : Array.Empty<object?[]>(),
+                    ["index", "other_ix", table, "CREATE INDEX \"other_ix\" ON " + Quoted(table) + " (\"x\")"],
+                    ["table", "other", "other", "CREATE TABLE \"other\" (\"x\" integer)"]]);
         if (text.StartsWith("PRAGMA table_xinfo", StringComparison.Ordinal))
             return Data([("cid", typeof(long)), ("name", typeof(string)), ("type", typeof(string)), ("notnull", typeof(long)),
                     ("dflt_value", typeof(string)), ("pk", typeof(long)), ("hidden", typeof(long))],
