@@ -5,7 +5,6 @@ namespace Neemle.OrmLite;
 public sealed class QueryStreamEnumerator<T> : IAsyncEnumerator<T>
 {
     private readonly object _sync = new();
-    private readonly StreamReadSnapshot<T> _snapshot;
     private readonly StreamCursor<T> _cursor;
     private readonly StreamTokens _tokens;
     private readonly StreamCleanup _cleanup = new();
@@ -28,7 +27,6 @@ public sealed class QueryStreamEnumerator<T> : IAsyncEnumerator<T>
     internal QueryStreamEnumerator(StreamReadSnapshot<T> snapshot, CancellationToken terminal,
         CancellationToken enumeration)
     {
-        _snapshot = snapshot;
         _cursor = new StreamCursor<T>(snapshot);
         _tokens = new StreamTokens(terminal, enumeration);
     }
@@ -114,7 +112,7 @@ public sealed class QueryStreamEnumerator<T> : IAsyncEnumerator<T>
 
     private T Map()
     {
-        try { return _snapshot.Map(_cursor.Reader); }
+        try { return _cursor.Map(_cursor.Reader); }
         catch (Exception error) { throw new StreamMappingFailure(error); }
     }
 

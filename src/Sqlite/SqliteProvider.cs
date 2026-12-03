@@ -23,6 +23,10 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
 
     LibraryDialect? ISqlProvider.Dialect => Dialect;
 
+    private SqliteTableReads? _tableReads;
+
+    ITableReads? ISqlProvider.TableReads => _tableReads ??= new SqliteTableReads(this);
+
     public CapabilitySet Capabilities { get; } = CapabilitySet.Everything()
         .With(Capability.ArrayParameter, Support.Emulated)
         .With(Capability.RowLock, Support.Emulated)

@@ -1,0 +1,5 @@
+# The whole-row table read (ORML-291) belongs to Neemle.OrmLite alongside OrmContext and UnitOfWork, whose members it
+# extends. TableReads is an implementation grouping, not a new public namespace; this follows src/.editorconfig's
+# documented folder-local convention, as used by Runtime/Streaming.
+[*.cs]
+dotnet_diagnostic.IDE0130.severity = none

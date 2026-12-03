@@ -45,7 +45,7 @@ internal static class TypedStatements
 
     // The Node form: the tree once (root shape, what may run, the kind it has), then the replica, then the compile whose
     // capability walk is the first thing to ask the provider.
-    private static Statement Compiled(StatementSite site, Node tree, bool writes)
+    internal static Statement Compiled(StatementSite site, Node tree, bool writes)
     {
         ArgumentNullException.ThrowIfNull(tree);
         var shape = StatementShape.Inspect(tree);

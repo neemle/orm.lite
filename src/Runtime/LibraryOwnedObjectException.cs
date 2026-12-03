@@ -32,6 +32,21 @@ public sealed class LibraryOwnedObjectException : InvalidOperationException
         Name = name;
     }
 
+    // A whole-row read of a table the library keeps for itself (ORML-291): the same type a migration meets, so a host that already
+    // handles it handles this. The flag only tells this constructor from the public one.
+    private LibraryOwnedObjectException(string provider, string name, string message, bool read)
+        : base(message)
+    {
+        Provider = provider;
+        Kind = TableKind;
+        Name = name;
+    }
+
+    internal static LibraryOwnedObjectException ForRead(string provider, string name) =>
+        new(provider, name,
+            $"the {TableKind} '{name}' belongs to the library on provider '{provider}', so a whole-row read does not read it; nothing was executed.",
+            true);
+
     public string Provider { get; }
 
     public string Kind { get; }
