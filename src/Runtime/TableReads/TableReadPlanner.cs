@@ -53,7 +53,9 @@ internal static class TableReadPlanner
                 $"the table '{schema.Table}' has no column '{column}'; nothing was read.");
 
     // A NULL is null; a reader that throws (an exact decimal out of range, a stored value that does not fit the declared
-    // kind) is the column's UnreadableValue with the reader's exception as the cause and no value anywhere in the message.
+    // kind) is the column's UnreadableValue. The message names the table, the column, the kind and the TYPE of the reader's
+    // exception, and the exception itself is not kept as a cause: a driver's message may quote the stored value (a failed
+    // decimal parse does), and a data-subject export must not leak data into a log through an exception.
     private static Func<DbDataReader, TableRow> RowMap(TableSchema schema, IReadOnlyList<TableColumnPlan> plans) =>
         reader =>
         {
@@ -65,8 +67,7 @@ internal static class TableReadPlanner
                 catch (Exception error) when (error is not OperationCanceledException)
                 {
                     throw new TableReadException(TableReadError.UnreadableValue, schema.Table, plans[i].Info.Name,
-                        $"a stored value of column '{plans[i].Info.Name}' of table '{schema.Table}' does not fit the {plans[i].Info.Kind} kind of its column.",
-                        error);
+                        $"a stored value of column '{plans[i].Info.Name}' of table '{schema.Table}' does not fit the {plans[i].Info.Kind} kind of its column ({error.GetType().Name}).");
                 }
             }
             return new TableRow(schema, values);

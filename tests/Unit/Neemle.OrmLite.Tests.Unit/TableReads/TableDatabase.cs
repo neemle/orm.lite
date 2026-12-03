@@ -30,15 +30,25 @@ public sealed class TableDatabase
 
     public int Begun { get; private set; }
 
+    // The rows the data statements handed out; a catalogue read is not counted.
     public int RowsRead { get; internal set; }
 
     public int ReadersDisposed { get; internal set; }
+
+    // Called after a data row was handed out, with the number of data rows handed out so far.
+    public Action<int>? OnRow { get; set; }
 
     public int Open => Opened - Disposed;
 
     public TableDataSource Source() => new(this);
 
     public OrmContext Context(ISqlProvider provider) => new(Source(), provider);
+
+    // The commands of the providers' own catalogue reads; every other command is the data statement of a read.
+    public static bool IsData(string text) =>
+        !text.Contains("to_regclass", StringComparison.Ordinal) && !text.Contains("\"pg_attribute\"", StringComparison.Ordinal)
+        && !text.Contains("\"pg_index\"", StringComparison.Ordinal) && !text.Contains("sqlite_schema", StringComparison.Ordinal)
+        && !text.StartsWith("PRAGMA", StringComparison.Ordinal);
 
     internal int NextConnection() => ++_connections;
 
@@ -164,12 +174,12 @@ public sealed class TableCommand(TableConnection connection) : DbCommand
     {
         token.ThrowIfCancellationRequested();
         var rows = connection.Store.Answer(new TableSeen(CommandText, connection.Id, DbTransaction as TableTransaction, token));
-        return new CountingReader(connection.Store, (rows ?? new DataTable()).CreateDataReader());
+        return new CountingReader(connection.Store, (rows ?? new DataTable()).CreateDataReader(), TableDatabase.IsData(CommandText));
     }
 }
 
 /// <summary>A reader over a table of rows that counts every row it hands out and every disposal.</summary>
-public sealed class CountingReader(TableDatabase store, DbDataReader inner) : DbDataReader
+public sealed class CountingReader(TableDatabase store, DbDataReader inner, bool counts) : DbDataReader
 {
     public override int Depth => inner.Depth;
 
@@ -188,7 +198,11 @@ public sealed class CountingReader(TableDatabase store, DbDataReader inner) : Db
     public override bool Read()
     {
         var more = inner.Read();
-        if (more) store.RowsRead++;
+        if (more && counts)
+        {
+            store.RowsRead++;
+            store.OnRow?.Invoke(store.RowsRead);
+        }
         return more;
     }
 

@@ -62,8 +62,5 @@ public static class TableScripts
     };
 
     // A command that is neither a catalogue read nor the PRAGMA of one: the one data statement of a read.
-    public static bool IsData(string text) =>
-        !text.Contains("to_regclass", StringComparison.Ordinal) && !text.Contains("\"pg_attribute\"", StringComparison.Ordinal)
-        && !text.Contains("\"pg_index\"", StringComparison.Ordinal) && !text.Contains("sqlite_schema", StringComparison.Ordinal)
-        && !text.StartsWith("PRAGMA", StringComparison.Ordinal);
+    public static bool IsData(string text) => TableDatabase.IsData(text);
 }
