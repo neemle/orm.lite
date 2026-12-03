@@ -96,6 +96,17 @@ b.DeleteData("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnVal
   matched (a row set to its own value counts; rows removed by a foreign key action or changed by a trigger do not). Literal
   values and the condition's literals appear in that text, as `InsertData`'s do, and diagnostics redact parameters only: a
   secret must not be a migration value.
+- **A rebuild in the same SQLite unit stops the foreign key actions.** On SQLite a migration that holds a rebuild operation
+  (`AlterColumn`, `AddForeignKey`, `DropForeignKey`, `DropConstraint`, a foreign key action change, or an `AddColumn` that
+  SQLite cannot add in place) turns `foreign_keys` off for the whole unit, so a `DeleteData` or an `UpdateData` with a
+  condition in it fires no `ON DELETE` or `ON UPDATE` action. The foreign key check at the end of the unit then rejects
+  the migration with an error that names the first violating row, and nothing is changed; PostgreSQL runs the same
+  migration and cascades. Put the data operation in a migration of its own, with no rebuild operation.
+- **A JSON number read as a SET value is a double on SQLite.** A member read in `JsonValueOrder.Number` that is used as a
+  `SET` value is a 64-bit double on SQLite (a limit of the typed JSON terms, ORML-280): a whole number above 2^53 loses its
+  low digits without a message (2^53+1 is stored as 2^53), and 7.5 assigned to an integer column stays 7.5 stored as a
+  REAL. PostgreSQL stores the exact number and rounds 7.5 to 8 in an integer column. To move an exact whole number, read the
+  member in the default text order into a text column.
 - **No capability of its own.** A decimal term needs `ExactDecimal` and a JSON member read needs `JsonDocument`, and a
   provider that declares `None` for either refuses the term by name before any statement of the unit runs.
 
