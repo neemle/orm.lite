@@ -90,10 +90,14 @@ internal static class ShardFixtures
 
         private readonly Dictionary<int, int> _inspects = [];
 
-        public ISqlProvider SqlProvider => SqliteProvider.Instance;
+        internal ISqlProvider? Provider { get; set; }
+
+        internal Func<int, CancellationToken, Task<UnitOfWork>>? Begin { get; set; }
+
+        public ISqlProvider SqlProvider => Provider ?? SqliteProvider.Instance;
 
         public Task<UnitOfWork> BeginAsync(int slot, CancellationToken ct) =>
-            throw new NotSupportedException("the double has no unit of work");
+            Begin?.Invoke(slot, ct) ?? throw new NotSupportedException("the double has no unit of work");
 
         public ValueTask<ShardSlotState> InspectAsync(int slot, CancellationToken ct)
         {
