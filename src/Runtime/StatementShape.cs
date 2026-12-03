@@ -155,13 +155,8 @@ internal static class StatementShape
                 return null;
             case Select { Joins: { } joins }:
                 return NotJoin(joins);
-            case AliasRef alias:
-                return BareName(alias.Alias, "AliasRef.Alias");
-            case TableRef table:
-                return Written(table.Table, "TableRef.Table", table.Bare)
-                    ?? (table.Alias is null ? null : BareName(table.Alias, "TableRef.Alias"));
-            case ColumnRef column:
-                return Written(column.Column, "ColumnRef.Column", column.Bare);
+            case AliasRef or TableRef or ColumnRef:
+                return UnquotedNameRefusal(node);
             case Param { Alias: { } alias }:
                 return PlainName(alias, "Param.Alias");
             case NamedParam named:
@@ -199,6 +194,19 @@ internal static class StatementShape
 
     private static bool IsNullSlot(object? value, System.Reflection.NullabilityInfo declared) =>
         value is null ? declared.ReadState == System.Reflection.NullabilityState.NotNull : value is NodeList list && list.Any(n => n is null);
+
+    // The names a node of the Runtime has the serializer write without quotes (an alias, a bare table or column), which must be
+    // plain and not a reserved word; null when the node writes none or they are. The typed statement executor asks it through
+    // Inspect, and DdlCompiler asks it for every node of a migration (ORML-162 section 803): a hand-built node is held to the same
+    // rule on both paths. A node that is written as it stands (RawSql, BareLit) is not refused here: that is its meaning.
+    internal static string? UnquotedNameRefusal(Node node) => node switch
+    {
+        AliasRef alias => BareName(alias.Alias, "AliasRef.Alias"),
+        TableRef table => Written(table.Table, "TableRef.Table", table.Bare)
+            ?? (table.Alias is null ? null : BareName(table.Alias, "TableRef.Alias")),
+        ColumnRef column => Written(column.Column, "ColumnRef.Column", column.Bare),
+        _ => null,
+    };
 
     // A name written without quotes, which must be plain and not a reserved word.
     internal static string? BareName(string? name, string member) =>

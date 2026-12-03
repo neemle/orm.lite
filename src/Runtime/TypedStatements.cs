@@ -53,7 +53,17 @@ internal static class TypedStatements
         Admissible(kind, writes);
         if (shape.Refusal is { } text) throw new ArgumentException(text, "statement");
         Replica(site, kind, shape.NeedsPrimary);
+        RefuseAsMigrationDoes(tree, site.Provider);
         return Statement.Compiled(tree, site.Provider, kind, null, shape);
+    }
+
+    // The three set-based data nodes of a migration (ORML-284, ORML-285) are held to the rules a migration holds them to when
+    // they run here too: the identifier limit of the provider and what its planner refuses (SQLite reads a and A as one column).
+    private static void RefuseAsMigrationDoes(Node tree, ISqlProvider provider)
+    {
+        if (tree is not (UpdateData or DeleteDataWhere or InsertSelect)) return;
+        DeclaredIdentifiers.Check(tree, provider);
+        provider.Planner?.Validate([tree]);
     }
 
     // The Statement form: the compiler's stamp for this provider's dialect, the kind, then the replica. No capability check:

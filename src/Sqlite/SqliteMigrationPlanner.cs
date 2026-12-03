@@ -9,10 +9,10 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
     {
         foreach (var operation in operations)
         {
+            Check(operation);
             DdlCompiler.Validate(operation, provider);
             if (operation is HistoryTableNode)
                 throw new CapabilityNotSupportedException(provider.Id, operation.Name, Capability.RowHistoryTriggers);
-            Check(operation);
         }
     }
 
@@ -34,6 +34,9 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
     // this is the case-folded one, and a node built by hand.
     private static void RefuseFoldedDuplicates(UpdateData update)
     {
+        if (update.Assignments.Any(a => a is not Assignment))
+            throw new NotSupportedException(
+                $"UpdateData on table '{update.Table}' holds a slot of its SET list that is not an Assignment; build the list with ColumnAssignment.Set. Nothing was executed.");
         var columns = update.Assignments.OfType<Assignment>().Select(a => a.Target.Column).ToList();
         for (var i = 0; i < columns.Count; i++)
             for (var j = i + 1; j < columns.Count; j++)
