@@ -43,6 +43,7 @@ public static class DdlCompiler
         if (node is AlterColumn alter) AlterColumnRules.Require(alter);
         if (node is Script script && script.Statements.OfType<AlterColumn>().Any()) AlterColumnRules.RefuseInScript();
         if (node is Script nested && nested.Statements.FirstOrDefault(ConstraintGuards.NeedsCatalogue) is { } guarded) ConstraintGuards.RefuseInScript(guarded);
+        if (node is CheckDef check) CheckRules.RequireDeterministic(check.Predicate, nameof(node), "CheckDef");
         if (node is CreateTable table) TableRules.RequireDistinctConstraintNames(table, nameof(node));
     }
 

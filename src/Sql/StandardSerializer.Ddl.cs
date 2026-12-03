@@ -131,6 +131,7 @@ public abstract partial class StandardSerializer
             W.Ddl(DdlKw.Default);
             Write(node.Default);
         }
+        if (node.Check is not null) Write(node.Check);
     }
 
     public virtual void Visit(TablePrimaryKey node)
@@ -146,6 +147,14 @@ public abstract partial class StandardSerializer
     {
         W.Ddl(DdlKw.Constraint).Ident(node.Constraint).Ddl(DdlKw.Unique);
         WriteColumnList(node.Columns);
+    }
+
+    // ORML-281: CONSTRAINT <name> CHECK (<predicate>), at table level and after a column's other clauses.
+    public virtual void Visit(CheckDef node)
+    {
+        W.Ddl(DdlKw.Constraint).Ident(node.Constraint).Ddl(DdlKw.Check).Open();
+        Write(node.Predicate);
+        W.Close();
     }
 
     public virtual void Visit(CreateTable node) => WriteCreateTable(node, strict: false);

@@ -29,6 +29,7 @@ internal static class BuilderCapabilities
     {
         [Lite + "MigrationBuilder.DropForeignKey"] = ["AlterConstraint"],
         [Lite + "MigrationBuilder.DropConstraint"] = ["AlterConstraint"],
+        [Lite + "MigrationBuilder.DropCheckConstraint"] = ["AlterConstraint"],
         [Lite + "MigrationBuilder.CreateView"] = ["ObjectMarker"],
         [Lite + "MigrationBuilder.ReplaceView"] = ["ObjectMarker"],
         [Lite + "MigrationBuilder.DropView"] = ["ObjectMarker"],
@@ -68,7 +69,8 @@ internal static class BuilderCapabilities
         var key = method.ContainingType.ToDisplayString() + "." + method.Name;
         if (Members.TryGetValue(key, out var needs)) return needs;
         if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(invocation);
-        if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint") return ConstraintAddNeeds(invocation);
+        if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"
+            || key == Lite + "MigrationBuilder.AddCheckConstraint") return ConstraintAddNeeds(invocation);
         if (key == Lite + "IndexTerm.JsonKeyOf") return IsRuntime(method) ? JsonKeyNeeds(invocation) : [];
         if (key == Lite + "IndexMethod.Inverted") return IsRuntime(method) ? ["InvertedIndex"] : [];
         return IsFilteredIndex(key, method) ? ["PartialIndex"] : [];

@@ -10,6 +10,7 @@ public partial interface INodeVisitor
     void Visit(TablePrimaryKey node);
     void Visit(ForeignKeyDef node);
     void Visit(UniqueDef node);
+    void Visit(CheckDef node);
     void Visit(CreateTable node);
     void Visit(DropTable node);
     void Visit(AddColumn node);

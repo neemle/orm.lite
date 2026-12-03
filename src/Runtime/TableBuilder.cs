@@ -34,6 +34,20 @@ namespace Neemle.OrmLite;
             return this;
         }
 
+        // ORML-281: attaches the column-level check to the column of that name, which must be declared already and must not carry one.
+        internal TableBuilder AttachCheck(string column, CheckDef check)
+        {
+            var index = _cols.FindIndex(c => c is ColumnDef declared && string.Equals(declared.Column, column, StringComparison.Ordinal));
+            if (index < 0)
+                throw new ArgumentException($"ColumnCheck: the table has no column named '{column}' yet; declare the column before its check (names are compared exactly).", nameof(column));
+            var existing = (ColumnDef)_cols[index];
+            if (existing.Check is not null)
+                throw new ArgumentException(
+                    $"ColumnCheck: column '{column}' already carries the check '{existing.Check.Constraint}'; a column has one column-level check, so declare the second with Check.", nameof(column));
+            _cols[index] = existing with { Check = check };
+            return this;
+        }
+
         public TableBuilder JsonbColumn(string name, bool nullable = true) =>
             Column(name, ColumnType.Json, nullable, false, nullable ? null : Defaults.EmptyDocument);
 

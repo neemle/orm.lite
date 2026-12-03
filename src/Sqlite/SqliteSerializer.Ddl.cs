@@ -56,6 +56,7 @@ public sealed partial class SqliteSerializer : ISqliteVisitor
             W.Ddl(DdlKw.Default);
             Write(node.Default is Cast { Type: CastType.Json, Operand: StringLit document } ? document : node.Default);
         }
+        if (node.Check is not null) Write(node.Check);
     }
 
     // ORML-120: an integer PRIMARY KEY is SQLite's rowid, filled in when an insert leaves it out. AUTOINCREMENT never

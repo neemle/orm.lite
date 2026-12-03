@@ -13,7 +13,7 @@ public static class SqliteDispositions
 {
     public static Disposition Of(Node node) => node switch
     {
-        TypeRef or RawSql or BareLit or NamedParam or ColumnDef or TablePrimaryKey or ForeignKeyDef or UniqueDef or CreateTable or DropTable
+        TypeRef or RawSql or BareLit or NamedParam or ColumnDef or TablePrimaryKey or ForeignKeyDef or UniqueDef or CheckDef or CreateTable or DropTable
             or RenameColumn or RenameTable or CreateIndex or DropIndex or DropView or DataRow or InsertData or DeleteData
             or UpdateData or DeleteDataWhere or Script => Disposition.Statement,
         AddColumn or DropColumn or AddForeignKey or AddConstraint or DropForeignKey or DropConstraint or ConvertForeignKeyAction or CreateView
@@ -25,7 +25,7 @@ public static class SqliteDispositions
 
     internal static bool NativeAddable(ColumnDef column)
     {
-        if (column.PrimaryKey) return false;
+        if (column.PrimaryKey || column.Check is not null) return false;
         return column.Default switch
         {
             null => column.Nullable,

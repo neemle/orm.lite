@@ -34,6 +34,7 @@ internal static class DdlNodeRoster
         new DropForeignKey("fk", "t"),
         new DropConstraint("t", "uq", true),
         new UniqueDef("uq", [Column]),
+        new CheckDef("ck", new Compare(CompareOp.Greater, Column, new IntLit(0))),
         new AddConstraint("t", new UniqueDef("uq", [Column])) { IfNotExists = true },
         new DataRow([new IntLit(1)]),
         new InsertData("t", [Column], [new DataRow([new IntLit(1)])]),

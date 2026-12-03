@@ -77,7 +77,13 @@ public sealed record ColumnDef(string Column, Node Type, bool Nullable = true, b
     /// </summary>
     public bool Generated { get; init; }
 
-    public override IReadOnlyList<Node> Children() => Slots(Type, Default);
+    /// <summary>
+    /// ORML-281: the named CHECK clause written after this column's other clauses (<c>CONSTRAINT name CHECK (predicate)</c>), or null.
+    /// A column the schema diff reads from an entity never carries one.
+    /// </summary>
+    public CheckDef? Check { get; init; }
+
+    public override IReadOnlyList<Node> Children() => Slots(Type, Default, Check);
 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
@@ -273,6 +279,17 @@ public sealed record UniqueDef(string Constraint, NodeList Columns) : TableConst
     public override CatalogConstraintKind Kind => CatalogConstraintKind.Unique;
 
     public override IReadOnlyList<Node> Children() => [.. Columns];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
+// ORML-281: CONSTRAINT <name> CHECK (<predicate>): a row is refused when the predicate is false; a NULL result passes. Written inside
+// CreateTable.Constraints, after a column (ColumnDef.Check) or added to an existing table with AddConstraint.
+public sealed record CheckDef(string Constraint, Node Predicate) : TableConstraintDef
+{
+    public override CatalogConstraintKind Kind => CatalogConstraintKind.Check;
+
+    public override IReadOnlyList<Node> Children() => [Predicate];
 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }

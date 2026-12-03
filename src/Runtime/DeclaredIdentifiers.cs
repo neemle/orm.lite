@@ -43,6 +43,7 @@ internal static class DeclaredIdentifiers
         CreateSequence n => [("sequence", n.Sequence)],
         ForeignKeyDef n => [("constraint", n.Constraint)],
         UniqueDef n => [("constraint", n.Constraint), .. n.Columns.OfType<ColumnRef>().Select(c => ("column", c.Column))],
+        CheckDef n => [("constraint", n.Constraint), .. ColumnsUnder(n.Predicate)],
         AddForeignKey n => [("constraint", n.Constraint)],
         DropConstraint n => [("constraint", n.Constraint)],
         DropForeignKey n => [("constraint", n.Constraint)],

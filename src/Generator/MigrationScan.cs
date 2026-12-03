@@ -17,12 +17,12 @@ internal sealed record MigrationScan(
     private static readonly HashSet<string> ReversibleNames = new(StringComparer.Ordinal)
     {
         "CreateTable", "AddColumn", "AddDecimalColumn", "AddJsonbColumn", "CreateIndex", "CreateUniqueIndex",
-        "RenameColumn", "RenameTable", "CreateSequence", "AddForeignKey", "AddUniqueConstraint", "CreateView", "CreateViews",
+        "RenameColumn", "RenameTable", "CreateSequence", "AddForeignKey", "AddUniqueConstraint", "AddCheckConstraint", "CreateView", "CreateViews",
     };
 
     private static readonly HashSet<string> LossyNames = new(StringComparer.Ordinal)
     {
-        "DropTable", "DropColumn", "DropIndex", "DropForeignKey", "DropConstraint", "DeleteData", "DropView", "DropViews", "DropSequence", "DropTrigger", "DropFunction",
+        "DropTable", "DropColumn", "DropIndex", "DropForeignKey", "DropConstraint", "DropCheckConstraint", "DeleteData", "DropView", "DropViews", "DropSequence", "DropTrigger", "DropFunction",
         "UpdateData",
     };
 
@@ -36,6 +36,7 @@ internal sealed record MigrationScan(
     {
         ["AddForeignKey"] = 7,
         ["AddUniqueConstraint"] = 3,
+        ["AddCheckConstraint"] = 3,
     };
 
     private static readonly HashSet<string> Helpers = new(StringComparer.Ordinal)

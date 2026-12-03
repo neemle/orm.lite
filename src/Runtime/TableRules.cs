@@ -15,6 +15,7 @@ internal static class TableRules
     private static string? NameOf(Node definition) => definition switch
     {
         TableConstraintDef def => def.Constraint,
+        ColumnDef { Check: { } check } => check.Constraint,
         ForeignKeyDef key => key.Constraint,
         _ => null,
     };
@@ -65,6 +66,19 @@ internal static class TableRules
                     throw new ArgumentException(
                         $"table '{table}': PrimaryKey names column '{column}', which is declared nullable; declare it with nullable: false.", parameter);
             }
+    }
+
+    // ORML-281: every column a check of the table names must be declared by the builder, matched exactly (a case-different name is
+    // valid on SQLite only). Not applied at DdlCompiler: a hand-built CreateTable is the author's.
+    internal static void RequireCheckColumns(string table, TableBuilder builder, string parameter)
+    {
+        var declared = builder.Columns.OfType<ColumnDef>().Select(c => c.Column).ToList();
+        var checks = builder.Columns.OfType<ColumnDef>().Select(c => c.Check).Concat(builder.Constraints.OfType<CheckDef>()).OfType<CheckDef>();
+        foreach (var check in checks)
+            foreach (var column in CheckRules.ColumnsOf(check.Predicate))
+                if (!declared.Contains(column, StringComparer.Ordinal))
+                    throw new ArgumentException(
+                        $"table '{table}': the check '{check.Constraint}' names column '{column}', which the table does not declare (names are compared exactly).", parameter);
     }
 
     private static IEnumerable<string> KeyColumns(Node definition) => definition switch
