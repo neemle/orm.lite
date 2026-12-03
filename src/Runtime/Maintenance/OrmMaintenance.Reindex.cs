@@ -18,6 +18,7 @@ public sealed partial class OrmMaintenance
         return RunAsync(
             true,
             connection => CommandAsync(connection, text, MaintenanceOperation.Reindex, timeout, Done, ct),
-            ct);
+            ct,
+            dispatchBeforeIo: port.RequiresAsyncDispatch(MaintenanceOperation.Reindex));
     }
 }

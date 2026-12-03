@@ -1,10 +1,5 @@
 # Tests of the Integration tier (tests/Integration/Neemle.OrmLite.Tests.Integration) that are skipped ON PURPOSE, one
 # per line: <class>.<test method> TAB <reason>. The CI step gives them their PostgreSQL, so any other skip is a fault.
-# Maintenance/RawWriterCallerBlockingTests.cs: a section 803 reviewer test HELD per section 803.8 (ORML-138 FULL pass
-# (fresh, at 06effd2) round 1, TL routing record 302660ed). On SQLite a writing maintenance call blocks the caller up
-# to CommandTimeout under file-lock contention, the driver's documented behaviour; ORML-305 owes the redesign. Remove
-# this line together with the test's Skip when ORML-305 lands; the test must then pass.
-Neemle.OrmLite.Tests.Integration.Maintenance.RawWriterCallerBlockingTests.File_lock_wait_returns_a_task_before_waiting	HELD for ORML-305 (302660ed)
 # WriteModel/ConstraintClassifierReuseTests.cs: a §803 reviewer test HELD per §803.8 (ORML-292 FULL round 2, F1), failing 2
 # of 2 on PostgreSQL at the commit that admits it. The routing item ORML-348 (a command's classifier binding outlives its
 # use and wins over the unit-of-work binding) owes the fix, under the owner's waiver W-ORML-803-GEN-20261130 (polish

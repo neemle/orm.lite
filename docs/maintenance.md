@@ -29,9 +29,15 @@ integrity check, and the provider decides how its engine does it. Nothing runs o
    the gate, the open and the command. `Timeout` is the driver's `CommandTimeout`, in whole seconds rounded up; without
    it the driver's default applies. A SQLite table-scope `AnalyzeAsync` runs two commands on that one connection, the
    table check and then the `ANALYZE`, and `Timeout` applies to each, so such a call can wait up to twice `Timeout`.
-   On SQLite the driver runs commands synchronously, so while another connection holds the database's write lock a
-   writing call can block the calling thread for up to its timeout (the request's `Timeout`, else the driver's default)
-   before its task is returned, then completes or throws `SqliteException` unchanged.
+   The SQLite driver runs commands synchronously, so the built-in SQLite provider moves VACUUM, ANALYZE and REINDEX off
+   the calling context before any connection opens or command runs: while another connection holds the database's
+   write lock, such a call returns its task without waiting for the driver's busy wait. The task then completes or
+   throws `SqliteException` unchanged, after the same timeout (the request's `Timeout`, else the driver's default), and
+   the writer gate, the cancellation checks and the diagnostic events keep their order. The same holds on an
+   [exclusive scope](#exclusive-access). Checkpoint, the integrity check, PostgreSQL and a provider that is not the
+   built-in one keep their scheduling, so a SQLite checkpoint is not covered. The [runnable write maintenance
+   case](../demo/MaintenanceDemo.cs) runs all three operations on both providers
+   ([how to run it](../demo/README.md#run-all-three-writing-maintenance-operations)).
 5. The provider reads the command's answer and the call returns the result.
 
 Each call ends in one of three ways:
@@ -95,6 +101,8 @@ name passes the check while `ANALYZE` does nothing for it.
 await db.Maintenance.AnalyzeAsync(new AnalyzeRequest { Table = NoteOrm.Descriptor });
 ```
 
+The [runnable write maintenance case](../demo/MaintenanceDemo.cs) analyzes the notes table on both providers.
+
 ## REINDEX
 
 `ReindexAsync` rebuilds the indexes of one table (`Table`), one index (`Index`), or the whole database when both are
@@ -104,6 +112,8 @@ statement; a missing table or index fails with the database's own error.
 ```csharp
 await db.Maintenance.ReindexAsync(new ReindexRequest { Index = NoteOrm.Descriptor.Indexes[0] });
 ```
+
+The [runnable write maintenance case](../demo/MaintenanceDemo.cs) rebuilds the notes table's indexes on both providers.
 
 ## Integrity check
 

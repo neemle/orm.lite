@@ -655,6 +655,16 @@ are listed here. The three packages always carry one version.
   A keyed `List<R>` or `List<A>` of a `[SingleTable]` root or `[Variant]` type never compiled and is refused the same way
   (no `[Table]` is possible on a family member; use `[JsonColumn]` or `[NotAColumn]`). A to-one `[Reference]` to a
   `[Table]` entity, family root or variant that implements `IEnumerable<T>` is not a collection and keeps its loader.
+- On the built-in SQLite provider, `VacuumAsync`, `AnalyzeAsync` and `ReindexAsync` no longer hold the calling thread for
+  the driver's busy wait while another connection holds the database's write lock (ORML-305): the call takes the writer
+  gate as before, then leaves the calling context before any connection opens or command runs, and returns its task
+  at once. An exclusive scope's calls do the same. Awaiting the task still throws the driver's `SqliteException`
+  unchanged after the same timeout, and the cancellation checks, the diagnostic events and the release order are
+  unchanged; the token is checked again after the hop. Checkpoint, the integrity check, PostgreSQL and other providers
+  are unchanged, and there is no public API, capability or dependency change. The demo gains `maintenance sqlite|postgres
+  writes`, which runs all three operations through the public API
+  ([demo guide](demo/README.md#run-all-three-writing-maintenance-operations)); see
+  [Maintenance](docs/maintenance.md#how-every-call-runs) and [SQLite concurrency](docs/providers.md).
 
 ### Tests
 
