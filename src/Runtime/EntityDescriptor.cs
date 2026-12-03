@@ -178,8 +178,17 @@ public sealed class EntityDescriptor
         return this;
     }
 
-    internal object? Document(string column, object? value) =>
-        value is null or Jsonb || !_documents.TryGetValue(column, out var write) ? value : Jsonb.FromStorage(write(value));
+    /// <summary>
+    /// The value a JSON column is written as: a Jsonb as it is, a typed value as the document its codec writes. A null
+    /// is SQL NULL, except for the custom fields column (ORML-310, ADR D7), which is NOT NULL and writes a null bag as
+    /// the empty object.
+    /// </summary>
+    internal object? Document(string column, object? value)
+    {
+        if (value is Jsonb || !_documents.TryGetValue(column, out var write)) return value;
+        if (value is not null) return Jsonb.FromStorage(write(value));
+        return ReferenceEquals(write, CustomFields.Writer) ? CustomFields.Document(null) : null;
+    }
 
     public EntityDescriptor CalculatedLower(string property, string alias, string sourceProperty)
     {
