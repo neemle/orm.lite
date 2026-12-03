@@ -41,6 +41,10 @@ internal static class ShardingChapter
             Console.Error.WriteLine("Usage: shard sqlite|postgres");
             return 1;
         }
+        // The receipt of the run: the runtime, whether the code is ahead-of-time compiled, the architecture and the provider.
+        Console.WriteLine($"shard run: {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}, "
+            + $"{(System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported ? "JIT" : "NativeAOT")}, "
+            + $"{System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}, provider {args[0]}");
         var ok = args[0] == "sqlite" ? await SqliteAsync() : await PostgresAsync(null);
         Console.WriteLine(ok ? "shard chapter ok" : "shard chapter FAILED");
         return ok ? 0 : 1;
