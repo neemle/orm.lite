@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Data.Common;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -37,7 +38,8 @@ internal sealed class DatabaseGate
     // that is one resource (a SQLite file) has ONE admission queue, shared by every lane and context; a data source that
     // is a pool (a server connection pool) has one per source INSTANCE, so lanes and contexts handed the same source share
     // its limit and an entry dies with the source. The first creator's limit is kept: the provider's default is a pure
-    // function of what it is asked about.
+    // function of what it is asked about. A gate that is ever pruned or re-keyed must first show that no admission state
+    // is live on it: a second gate for the same database would start a second queue and count, and the limit would double.
     private Admission? _shared;
     private readonly ConditionalWeakTable<DbDataSource, Admission> _perSource = new();
 
@@ -175,8 +177,12 @@ internal sealed class GateTicket(DatabaseGate gate)
     private DatabaseGate? _gate = gate;
     private AdmissionSlot? _slot;
 
-    // Set once, by the flow that took the ticket, before the connection opens.
-    internal void Attach(AdmissionSlot slot) => Volatile.Write(ref _slot, slot);
+    // Set once, by the flow that took the ticket, before the connection opens: a second slot would be one nobody returns.
+    internal void Attach(AdmissionSlot slot)
+    {
+        Debug.Assert(Volatile.Read(ref _slot) is null, "a gate ticket carries one admission slot");
+        Volatile.Write(ref _slot, slot);
+    }
 
     internal void Release()
     {

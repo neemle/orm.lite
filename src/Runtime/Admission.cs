@@ -41,13 +41,29 @@ internal sealed class Admission(int limit)
         return WaitAsync(waiter, ct);
     }
 
-    private static async ValueTask<AdmissionSlot> WaitAsync(Waiter waiter, CancellationToken ct)
+    // How a queued waiter's token is watched. UnsafeRegister: the callback needs none of the caller's execution context.
+    // Replaced only by a test that makes the registration fail.
+    internal Func<CancellationToken, Action<object?>, object?, CancellationTokenRegistration> Watch { get; init; } =
+        static (token, callback, state) => token.UnsafeRegister(callback, state);
+
+    private async ValueTask<AdmissionSlot> WaitAsync(Waiter waiter, CancellationToken ct)
     {
         if (!ct.CanBeCanceled) return await waiter.Task;
-        // UnsafeRegister: the callback needs none of the caller's execution context. A token cancelled in the instant
-        // between the check and here runs the callback inline, which leaves the queue and cancels the wait.
-        using var registration = ct.UnsafeRegister(static state => ((Waiter)state!).Cancel(), waiter);
-        return await waiter.Task;
+        // A token cancelled in the instant between the check and here runs the callback inline, which leaves the queue
+        // and cancels the wait.
+        CancellationTokenRegistration registration;
+        try
+        {
+            registration = Watch(ct, static state => ((Waiter)state!).Cancel(), waiter);
+        }
+        catch
+        {
+            // The waiter is already queued and nothing is left to take it out: it leaves here, or it would be handed a
+            // place nobody claims. One that was granted a place in the meantime returns it.
+            if (!Leave(waiter)) (await waiter.Task).Release();
+            throw;
+        }
+        using (registration) return await waiter.Task;
     }
 
     // A slot is returned: while the limit has room the head of the queue is handed it (arrival order). The hand-off is
