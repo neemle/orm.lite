@@ -9,10 +9,10 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
     {
         foreach (var operation in operations)
         {
+            Check(operation);
             DdlCompiler.Validate(operation, provider);
             if (operation is HistoryTableNode)
                 throw new CapabilityNotSupportedException(provider.Id, operation.Name, Capability.RowHistoryTriggers);
-            Check(operation);
         }
     }
 
@@ -22,7 +22,60 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
             throw SqliteDecimal.Refusal(decimalType);
         if (node is OrderTerm { Collation: { } collation } && !SqliteDataLiterals.Collations.Split(SqliteDataLiterals.CollationSeparator).Contains(collation, StringComparer.OrdinalIgnoreCase))
             throw new NotSupportedException(string.Format(System.Globalization.CultureInfo.InvariantCulture, SqliteDataLiterals.CollationMessage, collation, SqliteDataLiterals.Collations));
+        if (node is UpdateData update) RefuseFoldedDuplicates(update);
+        if (node is InsertSelect insert) RefuseFoldedDuplicates(insert);
+        if (node is UniqueDef unique) RefuseFoldedKey(unique.Constraint, unique.Columns);
+        if (node is TablePrimaryKey key) RefuseFoldedKey(null, key.Columns);
         foreach (var child in node.Children()) Check(child);
+    }
+
+    // ORML-284: SQLite reads two names that differ only in the case of ASCII letters as one column, so an UpdateData that
+    // assigns a and A would assign one column twice and SQLite would accept it. Exact repeats are refused at the builder;
+    // this is the case-folded one, and a node built by hand.
+    private static void RefuseFoldedDuplicates(UpdateData update)
+    {
+        if (update.Assignments.Any(a => a is not Assignment))
+            throw new NotSupportedException(
+                $"UpdateData on table '{update.Table}' holds a slot of its SET list that is not an Assignment; build the list with ColumnAssignment.Set. Nothing was executed.");
+        var columns = update.Assignments.OfType<Assignment>().Select(a => a.Target.Column).ToList();
+        for (var i = 0; i < columns.Count; i++)
+            for (var j = i + 1; j < columns.Count; j++)
+                if (SqliteNames.Same(columns[i], columns[j]))
+                    throw new NotSupportedException(
+                        $"UpdateData on table '{update.Table}' assigns the columns '{columns[i]}' and '{columns[j]}', which SQLite reads as one column; "
+                        + "assign it once. Nothing was executed.");
+    }
+
+    // ORML-286: the same reading for the columns of a unique constraint or a table-level primary key (the builder refuses exact repeats;
+    // this is the case-folded one, and a node built by hand).
+    private static void RefuseFoldedKey(string? constraint, NodeList columns)
+    {
+        var names = columns.OfType<ColumnRef>().Select(c => c.Column).ToList();
+        for (var i = 0; i < names.Count; i++)
+            for (var j = i + 1; j < names.Count; j++)
+                if (SqliteNames.Same(names[i], names[j]))
+                    throw new NotSupportedException(
+                        $"{(constraint is null ? "the PRIMARY KEY" : "the UNIQUE constraint '" + constraint + "'")} names the columns '{names[i]}' and '{names[j]}', "
+                        + "which SQLite reads as one column; name it once. Nothing was executed.");
+    }
+
+    // ORML-285: the same reading for the target columns of an InsertSelect and for its conflict key; exact repeats are refused
+    // at the builder, this is the case-folded one, and a node built by hand.
+    private static void RefuseFoldedDuplicates(InsertSelect insert)
+    {
+        RefuseFolded(insert, false, insert.Columns.OfType<ColumnRef>().Select(c => c.Column).ToList());
+        if (insert.Conflict is { } conflict)
+            RefuseFolded(insert, true, conflict.Target.OfType<ColumnRef>().Select(c => c.Column).ToList());
+    }
+
+    private static void RefuseFolded(InsertSelect insert, bool key, List<string> columns)
+    {
+        for (var i = 0; i < columns.Count; i++)
+            for (var j = i + 1; j < columns.Count; j++)
+                if (SqliteNames.Same(columns[i], columns[j]))
+                    throw new NotSupportedException(
+                        $"InsertSelect on table '{insert.Table}' {(key ? "names the conflict key columns" : "inserts into the columns")} '{columns[i]}' and '{columns[j]}', "
+                        + "which SQLite reads as one column; name it once. Nothing was executed.");
     }
 
     public async ValueTask<IMigrationUnit> BeginUnitAsync(DbConnection connection, IReadOnlyList<Node> operations, CancellationToken ct)
@@ -94,6 +147,7 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
             DropView n => await DropViewAsync(catalog, n, ct),
             DropTrigger n => await DropTriggerAsync(catalog, n, ct),
             AddForeignKey n => await AddForeignKeyAsync(catalog, n, ct),
+            AddConstraint n => await AddConstraintAsync(catalog, n, ct),
             DropForeignKey n => await DropForeignKeyAsync(catalog, n, ct),
             DropConstraint n => await DropConstraintAsync(catalog, n, ct),
             ConvertForeignKeyAction n => await ConvertForeignKeyAsync(catalog, n, ct),
@@ -211,11 +265,19 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
     private static ForeignKeyDef DefinitionOf(AddForeignKey node) =>
         new(node.Constraint, node.Columns, node.ReferencedTable, node.ReferencedColumns, node.OnDelete, node.OnUpdate);
 
-    // ORML-277: a guarded add whose name the table already holds plans nothing, and nothing is rebuilt.
-    private async Task<IReadOnlyList<Statement>> AddForeignKeyAsync(SqliteCatalog catalog, AddForeignKey node, CancellationToken ct)
+    private Task<IReadOnlyList<Statement>> AddForeignKeyAsync(SqliteCatalog catalog, AddForeignKey node, CancellationToken ct) =>
+        GuardedAddAsync(catalog, node.Table, node.Constraint, node.IfNotExists, DefinitionOf(node), ct);
+
+    private Task<IReadOnlyList<Statement>> AddConstraintAsync(SqliteCatalog catalog, AddConstraint node, CancellationToken ct) =>
+        GuardedAddAsync(catalog, node.Table, node.Definition.Constraint, node.IfNotExists, node.Definition, ct);
+
+    // ORML-277, ORML-286: a guarded add whose name the table already holds plans nothing, and nothing is rebuilt; the plain add
+    // is the rebuild, which refuses a name any constraint of the table carries.
+    private async Task<IReadOnlyList<Statement>> GuardedAddAsync(
+        SqliteCatalog catalog, string table, string name, bool ifNotExists, Node definition, CancellationToken ct)
     {
-        if (node.IfNotExists && await catalog.ConstraintAsync(node.Table, node.Constraint, ct) is not null) return [];
-        return await RebuildAsync(catalog, node.Table, edit => edit.AddConstraint(DefinitionOf(node)), ct);
+        if (ifNotExists && await catalog.ConstraintAsync(table, name, ct) is not null) return [];
+        return await RebuildAsync(catalog, table, edit => edit.AddConstraint(definition, name), ct);
     }
 
     // ORML-277: with IfExists a table that exists and holds no constraint of the name plans nothing; an absent table is the
@@ -232,7 +294,7 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
     private async Task<IReadOnlyList<Statement>> DropConstraintAsync(SqliteCatalog catalog, DropConstraint node, CancellationToken ct)
     {
         if (await NothingToDropAsync(catalog, node.Table, node.Constraint, node.IfExists, ct)) return [];
-        return await RebuildAsync(catalog, node.Table, edit => edit.DropNamed(node.Constraint, null), ct);
+        return await RebuildAsync(catalog, node.Table, edit => edit.DropNamed(node.Constraint, node.OnlyKind), ct);
     }
 
     private async Task<IReadOnlyList<Statement>> ConvertForeignKeyAsync(SqliteCatalog catalog, ConvertForeignKeyAction node, CancellationToken ct)

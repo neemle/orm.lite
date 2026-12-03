@@ -18,6 +18,10 @@ public interface ISqlProvider
     // grant keeps out an assembly that is only named like a friend, not one signed with the key on purpose).
     internal LibraryDialect? Dialect => null;
 
+    // The facts a whole-row read of a table named at run time takes from the provider (ORML-291). Like Dialect it is internal and
+    // only the library's own providers return one; null means the provider does not read a table by name.
+    internal ITableReads? TableReads => null;
+
     CapabilitySet Capabilities { get; }
 
     ISerializer CreateSerializer();

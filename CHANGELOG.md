@@ -7,6 +7,58 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- Whole-row read of a table named at run time, with no entity class (ORML-291): `OrmContext` and `UnitOfWork` gain `ReadTableAsync(table,
+  options)` (a `TableReadResult` of every row) and `StreamTableAsync(table, options)` (a cold `QueryStream<TableRow>`). A row is a
+  `TableRow` over a `TableSchema`: the table's columns in the catalogue's order (`TableColumnInfo`: name, native type, nullable,
+  `TableValueKind`), each value of the provider's documented CLR type (an exact `decimal`, `Jsonb`, a UTC `DateTime`, `Guid`,
+  `byte[]`, NULL as `null`; the value map is in [Provider capabilities](docs/providers.md#reading-a-table-by-name-the-value-map)),
+  addressable by position and by name. `TableReadOptions` takes an optional typed `ColumnPredicate`, an `OrderBy` of `TableOrder`
+  (NULLs last), `Limit` and `Offset`; no member takes SQL text or a node. The catalogue and the rows are read under ONE
+  connection (one lease per call or enumeration; a unit of work uses its own connection and transaction, `ForReads()` reads the
+  replica), and the call is refused by name before the data statement: an invalid name, a `sqlite_` object and a negative
+  option as an argument, the library's own tables as `LibraryOwnedObjectException`, and an absent table, a view, an unknown column
+  and a column of a type the read does not map as `TableReadException` (`UnknownTable`, `UnknownColumn`, `UnsupportedColumnType`;
+  a value its kind cannot hold is `UnreadableValue`; no message carries a stored value). The read is the table as stored: no
+  soft-delete, visibility, mask or redaction applies, the buffered list and a single value are uncapped, and the values of the
+  predicate are literals of the statement text, so they reach `StatementEvent.Text`. The stream plans from the catalogue at its
+  first advance, on its own lease. New public types: `TableReadOptions`, `TableOrder`, `TableReadResult`, `TableSchema`,
+  `TableColumnInfo`, `TableValueKind`, `TableRow`, `TableReadError`, `TableReadException`. No new capability; the provider port
+  behind it is internal. See [Read a table by name](docs/queries.md#read-a-table-by-name) and [Stream a table by
+  name](docs/streaming.md#stream-a-table-by-name).
+- CHECK constraints in migrations (ORML-281): `TableBuilder.Check(name, predicate)` and `ColumnCheck(column, name, predicate)` (extensions in
+  `TableConstraints`; the published `Column` and `DecimalColumn` signatures are unchanged) declare a named `CONSTRAINT name CHECK
+  (...)` inside `CreateTable`, at the table level and as a clause of an already declared column; `MigrationBuilder.AddCheckConstraint(table,
+  name, predicate, ifNotExists = false)` adds one to an existing table (one native statement on PostgreSQL, which validates the
+  rows; a table rebuild on SQLite, where `AlterConstraint` is emulated, rows that violate it failing the migration with nothing
+  changed) and `DropCheckConstraint(table, name, ifExists = false)` drops a check by name and only a check: a unique, foreign key or primary
+  key constraint carrying the name is refused by name, pointing at `DropConstraint`. The condition is the typed `ColumnPredicate`; a clock
+  term (`ColumnValue.Now`) is refused by name on both providers, a column the predicate names that the table does not declare and a
+  duplicate constraint name in one `CREATE TABLE` (column-level checks included) are refused when the table is declared, and a name or
+  predicate column over 63 bytes is refused on PostgreSQL in every form. `ifNotExists: true` adds nothing when the table holds a
+  constraint of that name, of any kind, decided by `ISchemaCatalog.ConstraintAsync`, with no static statement. The plain add is
+  reversible (derived inverse `DropConstraint { OnlyKind = Check }`), the guarded add is unknown and `DropCheckConstraint` is lossy. A
+  check added to or dropped from a library-owned table is refused with `LibraryOwnedObjectException`; `BuilderCapabilities` and
+  `MigrationScan` know both members. New public node `CheckDef` (a `TableConstraintDef`) and the `ColumnDef.Check` init property;
+  `DropCheckConstraint` has no node of its own (it is `DropConstraint` with `OnlyKind = Check`). No new capability. See
+  [CHECK constraints](docs/migrations.md#check-constraints).
+- Unique constraints and composite keys in migrations (ORML-286): `TableBuilder.PrimaryKey(params string[] columns)` and
+  `Unique(string name, params string[] columns)` (extensions in `TableConstraints`, as `ForeignKey` is) declare a table-level
+  `PRIMARY KEY` and a named `CONSTRAINT name UNIQUE (...)` inside `CreateTable`, columns in call order; and
+  `MigrationBuilder.AddUniqueConstraint(table, name, columns, ifNotExists = false)` (a column-list member and a single-column
+  member) adds a named unique constraint to an existing table: one native statement on PostgreSQL, a table rebuild on SQLite
+  (`AlterConstraint` is emulated there), a repeated tuple refused by the database and rows that already repeat it failing the
+  migration with nothing changed. `ifNotExists: true` adds nothing when the table already holds a constraint of that name, of
+  any kind (the match is the name alone), decided by `ISchemaCatalog.ConstraintAsync` and with no static statement. The key
+  `PrimaryKey` writes is unnamed and is the same text an entity composite key gets (PostgreSQL names it `<table>_pkey`, SQLite
+  keeps no name; `CatalogColumn.KeyPosition` carries it on both). The plain add is reversible, with the derived inverse
+  `DropConstraint { OnlyKind = Unique }`, which refuses a name that now carries another kind; the guarded add is classified
+  unknown and has no derived `Down`. A constraint added to a library-owned table is refused with `LibraryOwnedObjectException`;
+  `BuilderCapabilities` and `MigrationScan` know the member (`ORMLITE016` for a constant `ifNotExists: true` where `CatalogGuard`
+  is `None`, `ORMLITE017` for a guarded add declared `Reversible`). New public nodes: `TableConstraintDef` (the abstract base of
+  a named table-level constraint), `UniqueDef`, `AddConstraint` (with the `IfNotExists` init property) and the
+  `DropConstraint.OnlyKind` init property (null, the default, drops a constraint of any kind as before). No new capability and no
+  change to `ISchemaCatalog` or `CatalogConstraint`. See
+  [Table constraints](docs/migrations.md#table-constraints-unique-and-composite-keys).
 - Custom fields (ORML-310): an entity declares one property of the new type `CustomFields`, and the ORM stores it in one hidden
   `NOT NULL` JSON object column (the empty object as its default; `jsonb` on PostgreSQL, JSON text with `CHECK (json_valid)`
   on SQLite). The bag has `Get<T>`, `TryGet<T>`, `Set<T>`, `Remove`, `Contains`, `Names` and `Count` over the value types
@@ -86,6 +138,46 @@ are listed here. The three packages always carry one version.
   error after the connection `Timeout`, so overload shows as latency and the host must pass request-scoped tokens; and on
   SQLite a flow that holds a connection and asks for a second one on the same context waits until its token is cancelled.
   The flow that holds the SQLite writer gate is admitted without waiting, so its lease parallelism can exceed the limit.
+- Set-based data operations in migrations (ORML-284): `MigrationBuilder.UpdateData(table, set, where)` changes, in one
+  statement of the migration's unit, the rows a `ColumnPredicate` is true for, setting each column of `set` (a list of the
+  new `ColumnAssignment.Set(column, ColumnValue)`) to a `ColumnValue` term that reads the row as it was before the
+  statement, and the new overload `DeleteData(table, where)` deletes the rows a `ColumnPredicate` is true for. The condition
+  is required (there is no overload without it, and a null one is an `ArgumentNullException`); touching every row is the
+  explicit `ColumnPredicate.Always()`, written `WHERE true`. The column-and-values `DeleteData` and `InsertData` are
+  unchanged. A row for which the condition is NULL is left alone, a statement that matches no row is a no-op, a column is
+  assigned once (a repeat is refused at the call, and SQLite refuses `a` and `A` as one column before the unit begins), and
+  every bad argument (a null, empty or blank name, a NUL character or lone surrogate, a null or empty set, a null element, a
+  null value) is refused at the call by name before any operation is recorded. Values are typed literals and no public member
+  takes statement text. Both are lossy with no derived inverse (`MigrationScan` lists `UpdateData`; `DeleteData` was listed),
+  and each is one `StatementEvent` of the unit with the rows matched in `RowsAffected`; a failure rolls the unit back and
+  records no version. New nodes `UpdateData` and `DeleteDataWhere` (a non-nullable filter slot), admitted by the typed
+  statement executor as write nodes; a table of the library (`schema_migrations`, `row_history`, SQLite's
+  `orm_object_markers`) is refused with `LibraryOwnedObjectException` before any statement for either op (one shared rule
+  that a later set-based write adds an arm to), and on PostgreSQL a table, SET column or read column over 63 bytes is
+  refused by name. No new capability. See [Change or remove rows by condition](docs/migrations.md#change-or-remove-rows-by-condition).
+- Insert from a select in migrations (ORML-285): `MigrationBuilder.InsertSelect(table, columns, source, conflictKey = null)` inserts,
+  in one statement of the migration's unit, the rows of a select written by table and column name, so a historical migration can
+  backfill one table from others without an entity class. The new immutable `SelectSource` builds the select: `From(table, alias)`,
+  `InnerJoin` and `LeftJoin(table, alias, on)` (the condition is a `ColumnPredicate`, so a left join can also test the joined
+  side), `Select(terms)` (given once; its terms fill the target columns by position), `Where(predicate)` and `Distinct()` (each at
+  most once). Aliases are mandatory, plain names that are not reserved words and are unique ignoring ASCII case (the one name the
+  statement writes unquoted). `ColumnValue.Column(source, name)` is a column qualified by an alias, and `ColumnValue.NewUuid()` is a
+  new random uuid for every row, as canonical lower-case text (PostgreSQL `gen_random_uuid()`; SQLite, which has no uuid function,
+  builds a version-4 text from its core functions); the new `Capability.GeneratedUuid`, appended to the enum, is Native on
+  PostgreSQL and Emulated on SQLite, a provider that states `None` refuses the term by name before any statement, and `ORMLITE016`
+  reports `ColumnValue.NewUuid` for it. With a conflict key a row whose key exists is skipped (`ON CONFLICT (...) DO NOTHING`, which
+  needs `Upsert`; SQLite gets the always-true filter its grammar needs after a select); without one a duplicate is the
+  engine's error. The library writes no cast: a value the engine refuses fails the unit with the engine's error (PostgreSQL
+  reads an untyped literal as text under DISTINCT, so a uuid, a moment or the null literal into a column of another type is refused
+  there; SQLite stores a mismatch by affinity), and a named identity column takes the projected value without advancing the
+  PostgreSQL sequence. Every bad argument is refused at the call by name before any operation is recorded, a library table
+  (`schema_migrations`, `row_history`, SQLite's `orm_object_markers`) is refused as a target with `LibraryOwnedObjectException` (one
+  more arm of ORML-284's shared rule; a library table may be a source), a name over 63 bytes is refused by kind on PostgreSQL and
+  SQLite refuses target columns or a key that name `a` and `A`. The op is unknown with no derived inverse (`MigrationScan` lists
+  `InsertSelect`), its statement event carries the rows inserted in `RowsAffected`, and a failure rolls the unit back and records no
+  version. New nodes `InsertSelect` (over the existing `Select`) and `NewUuid`, the `Select.Distinct` init property (default false: no existing
+  text changes), and the nodes are admitted by the typed statement executor as a write. See
+  [Insert rows from a select](docs/migrations.md#insert-rows-from-a-select).
 - Exclusive maintenance scope: `OrmContext.Maintenance.AcquireExclusiveAsync(ExclusiveRequest? request = null,
   CancellationToken ct = default)` returns an `ExclusiveScope : IAsyncDisposable` that holds the database for
   administrative work (ORML-141). The call waits for every leased connection of that database in this process to be
@@ -330,6 +422,17 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- `INodeVisitor` gains seven members: `Visit(CheckDef)` (ORML-281), `Visit(UniqueDef)` and `Visit(AddConstraint)` (ORML-286),
+  `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284), `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285). This is a
+  source and binary break for a type that implements the interface directly, which adds the seven members; `StandardSerializer`
+  writes them, and `Visit(NewUuid)` throws `NotSupportedException` unless a provider overrides it, so a serializer built on
+  `StandardSerializer` needs nothing.
+- `ColumnDef` gains the `Check` init property, which both serializers write after the column's other clauses, and a column
+  that carries one is never added with the native `ADD COLUMN` on SQLite (it goes through the rebuild); `DdlKw` gains `Check` (ORML-281).
+- Two constraints of one `CreateTable` that carry the same name are now refused by
+  name, compared without regard to ASCII case, on the builder and for a hand-built `CreateTable` too (SQLite used to accept the
+  same name twice without a word). Two columns declared `primaryKey: true` in one `CreateTable` are refused by name when
+  `MigrationBuilder.CreateTable` returns; the database refused them when the migration ran before (ORML-286).
 - A maintenance statement's diagnostic event now covers the provider's read of the answer and the reader's disposal, not
   only the execution (ORML-295, ORML-299). Two behaviour changes follow. The `Elapsed` of a maintenance event now includes
   the provider's read of the answer and what the driver does when the reader is disposed, so it is longer than before (the
@@ -362,6 +465,22 @@ are listed here. The three packages always carry one version.
   (ORML-277); only PostgreSQL reports them.
 - A SQLite drop by a name that two constraints carry is refused by name, and a plain `AddForeignKey` over a name an inline
   `CONSTRAINT <name>` clause carries is refused as a duplicate (ORML-277).
+- A call `DeleteData("t", null)` with a bare `null` literal used to throw `ArgumentException` at run time (no values) and is now a
+  compile-time ambiguity between the column overload and the new `ColumnPredicate` overload; every typed call binds as before
+  (ORML-284).
+- `Capability` gains `GeneratedUuid` as its last member and both capability manifests state it (ORML-285).
+- Review follow-ups of the typed migration and table-read items (ORML-162, section 803), all before a first release of those members: a
+  `ColumnValue.NewUuid()` term is refused in a CHECK by name, at the call and for a hand-built node, as the clock is (ORML-281, ORML-285); an
+  `AddColumn` whose column carries a check is refused for a table the library keeps for itself (ORML-281); `TableConstraints.ForeignKey` refuses a
+  null, blank or untypable name at the call by parameter name (ORML-286); the SQLite planner refuses a `UNIQUE` or table-level `PRIMARY KEY` that
+  names `a` and `A` as one column named twice (ORML-286); the SQLite catalogue compares the names of tables and views as SQLite does, ASCII case
+  only, so a view whose name differs from a table by a non-ASCII letter is not that table (ORML-291); `StreamTableAsync` copies its options, the
+  order list included, when it is called (ORML-291); a name the serializer writes without quotes (a bare column, an alias) in a hand-built
+  node is refused by name on the migration path when it is not a plain name, a hand-built `SET` slot that is not an `Assignment` is refused, and the typed
+  statement executor applies the identifier limit and SQLite's `a`/`A` refusal to `UpdateData`, `DeleteDataWhere` and `InsertSelect` as a migration does
+  (ORML-284, ORML-285). The limits that stay are written in
+  [migrations](docs/migrations.md) (hand-built nodes, the executor path, constraint names across providers) and
+  [queries](docs/queries.md#read-a-table-by-name) (SQLite table reads).
 - `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277): a type that implements the interface directly adds the method;
   `StandardSerializer` writes it, and a visitor that derives from it needs nothing.
 - A partial index's filter is held to the provider's identifier limit (ORML-280): a column that the filter of a `CreateIndex`

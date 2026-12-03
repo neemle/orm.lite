@@ -1,0 +1,62 @@
+using Neemle.OrmLite.Postgres;
+using Npgsql;
+
+namespace Neemle.OrmLite.Tests.Integration.Migrations;
+
+// ORML-281 on a real PostgreSQL: CHECK constraints in CreateTable, and the add and the drop on an existing table, which are one native
+// statement each; the guarded forms read pg_constraint inside the unit.
+public sealed class PostgresCheckConstraintTests
+{
+    private static async Task Run(Func<CheckConstraintScenario, Task> body)
+    {
+        await using var server = PostgresServer.Require();
+        var database = await server.CreateDatabaseAsync();
+        await using var source = NpgsqlDataSource.Create(database);
+        await body(new CheckConstraintScenario(source, PostgresProvider.Instance, () => new NpgsqlConnection(database), null));
+    }
+
+    [SkippableFact(DisplayName = "PostgreSQL: a table-level and a column-level check in CreateTable refuse a violating insert as a Check violation, accept a satisfying row and a NULL predicate, and are found by name as Check")]
+    public Task Create_table() => Run(s => s.CreateTableAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: the library's own inline CHECKs of a decimal and a JSON column stay beside the named column check")]
+    public Task Inline_checks_kept() => Run(s => s.InlineChecksKeptAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: AddCheckConstraint keeps rows, indexes, view, trigger, child foreign keys and every earlier constraint, enforces the check, and a later AddForeignKey keeps it")]
+    public Task Add_over_rows() => Run(s => s.AddOverRowsAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: rows that violate the check, a name any constraint carries, an undeclared column and an absent table each fail and change nothing")]
+    public Task Refusals() => Run(s => s.RefusalsChangeNothingAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: DropCheckConstraint drops a check by name, refuses a unique, foreign key or primary key by name, is a no-op for an absent name with ifExists and an error without it")]
+    public Task Drop() => Run(s => s.DropAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: DropCheckConstraint cuts an inline column check and keeps the column's NOT NULL and DEFAULT")]
+    public Task Drop_inline() => Run(s => s.DropInlineAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: a guarded add of a present name of any kind is a no-op and a guarded add with a guarded drop run twice changes nothing more")]
+    public Task Guarded() => Run(s => s.GuardedAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: the derived Down of a plain add drops the check, a guarded add has no Down, and the kind-checked inverse refuses another kind")]
+    public Task Derived_down() => Run(s => s.DerivedDownAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: DropColumn of a column with a column-level check works and the check goes with it")]
+    public Task Drop_column_column_check() => Run(s => s.DropColumnWithColumnCheckAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: DropColumn of a column a table-level check names is the engine's behaviour, pinned as observed")]
+    public Task Drop_column_table_check() => Run(s => s.DropColumnWithTableCheckAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: the add and every drop form on the library's own tables are refused by name")]
+    public Task Library_tables() => Run(s => s.LibraryTablesAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: a 64-byte constraint name is refused in every form on PostgreSQL and 63 bytes are accepted; SQLite has no limit")]
+    public Task Long_names() => Run(s => s.LongNamesAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: the predicate matrix accepts and rejects the same rows at create time and at add time")]
+    public Task Predicate_matrix() => Run(s => s.PredicateMatrixAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: decimal(12,2) rows are accepted and refused alike by the same predicates at create time and at add time")]
+    public Task Decimal_parity() => Run(s => s.DecimalParityAsync());
+
+    [SkippableFact(DisplayName = "PostgreSQL: a JSON key read in Number order inside a CHECK, as observed")]
+    public Task Json_number_order() => Run(s => s.JsonNumberOrderAsync());
+}

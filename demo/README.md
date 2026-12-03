@@ -41,7 +41,7 @@ to add, and there is no default provider.
 The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
 the entity-write chapters 17a to 17d, the typed JSON column chapter 17e, the hierarchy chapter 17f, the row-lock
 wait chapter 17g, the mapping-shapes chapter 17h, the constraint-violation chapter 17i, the partial-index
-chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n, the stored-objects chapter 17o, the foreign-key-actions chapter 17p the JSON-key index chapter 17q, the alter-column chapter 17r, the constraint-guards chapter 17s, the admission-queue chapter 17u, the custom-fields chapter 17aa and the sharding chapter 17ab between 17 and 18, and then `demo ok`.
+chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n, the stored-objects chapter 17o, the foreign-key-actions chapter 17p, the JSON-key index chapter 17q, the alter-column chapter 17r, the constraint-guards chapter 17s, the admission-queue chapter 17u, the check-constraints chapter 17v, the set-based data chapter 17w, the insert-from-select chapter 17x, the unique-constraints chapter 17y, the table-read chapter 17z the custom-fields chapter 17aa and the sharding chapter 17ab between 17 and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
@@ -196,6 +196,35 @@ and the compose file makes a new database each time you bring it up.
   (`Program.cs`), because other chapters hold a connection and ask the same context for another one, which the default
   would make wait; the chapter shows the default on a second context over the same file. See
   [Admission queue](../docs/configuration.md#admission-queue).
+- **Chapter 17v** ([CheckConstraintsDemo.cs](CheckConstraintsDemo.cs)): CHECK constraints are typed calls: `CreateTable` declares a
+  named check on a column (`ColumnCheck`) and one at the table level (`Check`), and `AddCheckConstraint` adds one to a table that holds
+  rows (rebuilt on SQLite, native on PostgreSQL); a row that breaks a check is the database's refusal and a NULL condition is
+  accepted, rows that already break the condition stop the add and change nothing, the guarded add applied again changes
+  nothing, and `DropCheckConstraint` drops a check by name and refuses the name of a unique constraint. See
+  [CHECK constraints](../docs/migrations.md#check-constraints).
+- **Chapter 17w** ([UpdateDataDemo.cs](UpdateDataDemo.cs)): a migration changes and removes rows by a condition with no SQL
+  text: `UpdateData` sets columns from typed terms for the rows a `ColumnPredicate` is true for (a row for which the
+  condition is NULL is left alone, and two columns swap because the right-hand sides read the row as it was) and
+  `DeleteData(table, where)` removes them, each as one statement of the unit; the condition is required, `Always()` touches
+  every row on purpose, a table the library keeps for itself is refused by name, and a hostile title is only data. See
+  [Change or remove rows by condition](../docs/migrations.md#change-or-remove-rows-by-condition).
+- **Chapter 17x** ([InsertSelectDemo.cs](InsertSelectDemo.cs)): a migration fills a table from other tables by name with no SQL
+  text and no entity class: `InsertSelect` takes a `SelectSource` (one aliased table, inner and left joins on a condition, typed
+  terms, a filter, `Distinct()`); a left join keeps the person with no team, `Distinct()` inserts people who share a city once,
+  `NewUuid()` gives every row its own id, a key that exists is skipped when the same body is applied again, the typed
+  statement reports the rows inserted, and a table the library keeps for itself is refused by name. See
+  [Insert rows from a select](../docs/migrations.md#insert-rows-from-a-select).
+- **Chapter 17y** ([UniqueConstraintsDemo.cs](UniqueConstraintsDemo.cs)): a composite `PrimaryKey` and a named multi-column `Unique`
+  are declared in `CreateTable`, and `AddUniqueConstraint` adds one to a table that holds rows (rebuilt on SQLite, native on
+  PostgreSQL): a repeated pair or tuple is refused, rows that already repeat the tuple stop the add and change nothing, and the
+  guarded add applied again changes nothing. See
+  [Table constraints: UNIQUE and composite keys](../docs/migrations.md#table-constraints-unique-and-composite-keys).
+- **Chapter 17z** ([TableReadDemo.cs](TableReadDemo.cs)): every column of a table known only by its name at run time is read with no
+  entity class and no SQL text: `ReadTableAsync` takes the name and typed options (a `ColumnPredicate`, an order by column names,
+  a `Limit`) and returns `TableRow`s over a `TableSchema`, each value of the provider's documented CLR type (an exact `decimal`,
+  a `Jsonb` document, NULL as `null`); `StreamTableAsync` is the same read one row at a time, a unit of work sees its own
+  uncommitted row, and the library's own table, an absent table and an unknown column are refused by name before the data
+  statement runs. See [Read a table by name](../docs/queries.md#read-a-table-by-name).
 - **Chapter 17aa** ([CustomFieldsDemo.cs](CustomFieldsDemo.cs)): an entity with a `CustomFields` property keeps fields the
   application defines in one hidden JSON column. The chapter sets a string, an int, a decimal (`1.50` keeps its scale), a date,
   a list and a nested `JsonLiteValue`, reads them back typed, changes one key at a time with `SetCustomField` and
@@ -339,6 +368,11 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17s | a foreign key added with `AddForeignKey(..., ifNotExists: true)` and dropped with `DropConstraint(table, name, ifExists: true)`: the same migration body applied again changes nothing, read back through `ISchemaCatalog.ConstraintAsync`; a drop without `ifExists` of an absent key is the database's error ([ConstraintGuardsDemo.cs](ConstraintGuardsDemo.cs)) |
 | 17t | conditions and values written by column name, with no SQL text: `ColumnValue` and `ColumnPredicate` (a decimal, `Lower`, `In`, `&`, `\|`, `!`) pick the same rows on both providers as the filter of a `Select` and a `Delete`, a title that spells a `DROP TABLE` is only data, an `IndexCondition` converts to a predicate, and a unique index over live rows takes a predicate as its filter ([ColumnExpressionsDemo.cs](ColumnExpressionsDemo.cs)) |
 | 17u | the admission queue: four flows queue behind the one held lease, a cancelled one leaves the queue alone, the others run one at a time in arrival order, and maintenance runs while the slot is held ([AdmissionQueueDemo.cs](AdmissionQueueDemo.cs)) |
+| 17v | CHECK constraints as typed calls: `CreateTable` declares a named check on a column (`ColumnCheck`) and one at the table level (`Check`), `AddCheckConstraint` adds one to a table that holds rows (rebuilt on SQLite, native on PostgreSQL), a row that breaks a check is the database's refusal and a NULL condition is accepted, rows that already break the condition stop the add and change nothing, the guarded add applied again changes nothing, and `DropCheckConstraint` drops a check by name and refuses the name of a unique constraint ([CheckConstraintsDemo.cs](CheckConstraintsDemo.cs)) |
+| 17w | `UpdateData` and `DeleteData(table, where)` in migrations: rows changed or removed by a `ColumnPredicate` with typed terms, a NULL condition leaves a row alone, a swap reads the row as it was, `Always()` touches every row on purpose, a forgotten filter and a library table are refused by name, and a hostile title is only data ([UpdateDataDemo.cs](UpdateDataDemo.cs)) |
+| 17x | `InsertSelect` with a `SelectSource` in migrations: a table filled from other tables by name, a left join keeps a row with no match, `Distinct()` inserts duplicates once, `NewUuid()` gives every row its own id, a key that exists is skipped when the body is applied again, the typed statement reports the rows inserted, and a library table and a wrong count are refused by name ([InsertSelectDemo.cs](InsertSelectDemo.cs)) |
+| 17y | unique constraints and composite keys as typed calls: `CreateTable` declares a composite `PrimaryKey` and a named multi-column `Unique`, `AddUniqueConstraint` adds one to a table that holds rows (rebuilt on SQLite, native on PostgreSQL), a repeated pair or tuple is the database's refusal, rows that already repeat the tuple stop the add and change nothing, and the guarded add applied again changes nothing ([UniqueConstraintsDemo.cs](UniqueConstraintsDemo.cs)) |
+| 17z | `ReadTableAsync` and `StreamTableAsync` read every column of a table known only by its name, with no entity class: typed options, rows as `TableRow` over a `TableSchema` with the provider's CLR types (exact decimal, `Jsonb`, NULL as `null`), a unit that sees its own uncommitted row, and a library table, an absent table and an unknown column refused by name ([TableReadDemo.cs](TableReadDemo.cs)) |
 | 17aa | custom fields: a `CustomFields` property is one hidden JSON column; a string, an int, a decimal that keeps its scale, a date, a list and a nested `JsonLiteValue` are set and read back typed, `SetCustomField` and `RemoveCustomField` change one key in one `UPDATE` and leave the others, and a read that does not fit and a bad field name are refused by name ([CustomFieldsDemo.cs](CustomFieldsDemo.cs)) |
 | 17ab | sharding: six customers land in the file their key selects (a plain SQLite driver counts the rows of each file), the same Guid in two files is two rows, a wrong routing key in the same bucket finds nothing, a second table reads the rows, a migration is applied to every file and repeated as a no-op, and a one-slot layout, an empty key and absent files are refused; PostgreSQL prints the refusal of the same open and the unchanged ordinary insert, read and delete; a host outside the admitted file-identity profile prints one refusal line ([ShardingDemo.cs](ShardingDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |

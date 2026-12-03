@@ -41,6 +41,7 @@ public enum Capability
     InvertedIndex,
     AlterColumn,
     ExclusiveMaintenance,
+    GeneratedUuid,
 }
 
 public enum Support

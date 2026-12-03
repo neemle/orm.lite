@@ -10,6 +10,38 @@ public sealed partial class SqliteSerializer
     // depth: a function of a function of a read is exact too.
     private int _decimalDepth;
 
+    // ORML-285: SQLite has no uuid function, so a new uuid is a version-4 text built from core functions only (no registered
+    // function, no connection hook): lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2)
+    // || '-' || substr('89ab', 1 + (random() & 3), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))). Each
+    // randomblob and random() is evaluated for every row; `random() & 3` and not abs(random()) % 4, because abs of the
+    // smallest integer raises.
+    public override void Visit(NewUuid node)
+    {
+        W.Func("lower");
+        RandomHex(4, false);
+        W.Atom("||").Str("-").Atom("||");
+        RandomHex(2, false);
+        W.Atom("||").Str("-4").Atom("||");
+        RandomHex(2, true);
+        W.Atom("||").Str("-").Atom("||");
+        W.Func("substr").Str("89ab").Comma().Int(1).Atom("+").Open().Func("random").Close().Atom("&").Int(3).Close().Comma().Int(1).Close();
+        W.Atom("||");
+        RandomHex(2, true);
+        W.Atom("||").Str("-").Atom("||");
+        RandomHex(6, false);
+        W.Close();
+    }
+
+    // hex(randomblob(bytes)), or its text without the first character.
+    private void RandomHex(int bytes, bool withoutFirst)
+    {
+        if (withoutFirst) W.Func("substr");
+        W.Func("hex").Func("randomblob").Int(bytes).Close().Close();
+        if (withoutFirst) W.Comma().Int(2).Close();
+    }
+
+    protected override bool ConflictNeedsFilter => true;
+
     public override void Visit(BareLit node)
     {
         if (node.ExactDecimal) W.Str(node.Text);

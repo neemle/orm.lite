@@ -1,0 +1,3 @@
+-- refusal
+type: System.ArgumentException
+message: UpdateData assigns the column 'c' twice (set[0] and set[1]); a column is assigned once. (Parameter 'set')

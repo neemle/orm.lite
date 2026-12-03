@@ -29,6 +29,10 @@ public static class DdlCompiler
     {
         if (node is SetComment comment) CommentRules.Check(comment);
         DeclaredIdentifiers.Check(node, provider);
+        if (StatementShape.UnquotedNameRefusal(node) is { } unquoted)
+            throw new ArgumentException($"{unquoted}: a name written without quotes must be a plain name (ASCII letters, digits and underscore, not starting with a digit, not a reserved word).", nameof(node));
+        if (node is UpdateData update && update.Assignments.Any(a => a is not Assignment))
+            throw new ArgumentException($"UpdateData on table '{update.Table}' holds a slot of its SET list that is not an Assignment; build the list with ColumnAssignment.Set.", nameof(node));
         if (node is RawSql { ProviderId: { } scope } && !string.Equals(scope, provider.Id, StringComparison.Ordinal))
             throw new InvalidOperationException(
                 $"raw SQL is scoped to provider '{scope}' and cannot run on provider '{provider.Id}'.");
@@ -42,6 +46,9 @@ public static class DdlCompiler
         OwnedObjects.Check(node, provider);
         if (node is AlterColumn alter) AlterColumnRules.Require(alter);
         if (node is Script script && script.Statements.OfType<AlterColumn>().Any()) AlterColumnRules.RefuseInScript();
+        if (node is Script nested && nested.Statements.FirstOrDefault(ConstraintGuards.NeedsCatalogue) is { } guarded) ConstraintGuards.RefuseInScript(guarded);
+        if (node is CheckDef check) CheckRules.RequireDeterministic(check.Predicate, nameof(node), "CheckDef");
+        if (node is CreateTable table) TableRules.RequireDistinctConstraintNames(table, nameof(node));
     }
 
     private static void Walk(Node node, Action<Node> visit)

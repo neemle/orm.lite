@@ -131,6 +131,7 @@ public abstract partial class StandardSerializer
             W.Ddl(DdlKw.Default);
             Write(node.Default);
         }
+        if (node.Check is not null) Write(node.Check);
     }
 
     public virtual void Visit(TablePrimaryKey node)
@@ -141,6 +142,20 @@ public abstract partial class StandardSerializer
 
     public virtual void Visit(ForeignKeyDef node) =>
         WriteForeignKeyClause(node.Constraint, node.Columns, node.ReferencedTable, node.ReferencedColumns, node.OnDelete, node.OnUpdate);
+
+    public virtual void Visit(UniqueDef node)
+    {
+        W.Ddl(DdlKw.Constraint).Ident(node.Constraint).Ddl(DdlKw.Unique);
+        WriteColumnList(node.Columns);
+    }
+
+    // ORML-281: CONSTRAINT <name> CHECK (<predicate>), at table level and after a column's other clauses.
+    public virtual void Visit(CheckDef node)
+    {
+        W.Ddl(DdlKw.Constraint).Ident(node.Constraint).Ddl(DdlKw.Check).Open();
+        Write(node.Predicate);
+        W.Close();
+    }
 
     public virtual void Visit(CreateTable node) => WriteCreateTable(node, strict: false);
 
@@ -309,6 +324,16 @@ public abstract partial class StandardSerializer
         WriteAddConstraint(node);
     }
 
+    public virtual void Visit(AddConstraint node)
+    {
+        if (node.IfNotExists)
+            throw new NotSupportedException(
+                "AddConstraint with IfNotExists is decided against the live catalogue and has no static statement; run it through MigrationRunner.");
+        WriteAlterTable(node.Table);
+        W.Ddl(DdlKw.Add);
+        Write(node.Definition);
+    }
+
     public virtual void Visit(DropForeignKey node) => WriteDropConstraint(node.Table, node.Constraint, node.IfExists);
 
     public virtual void Visit(DropConstraint node) => WriteDropConstraint(node.Table, node.Constraint, node.IfExists);
@@ -337,11 +362,39 @@ public abstract partial class StandardSerializer
         WriteSeparated(node.Rows);
     }
 
+    // ORML-285: SQLite reads ON CONFLICT directly after a select that has no WHERE as part of a join, so its serializer says
+    // true here and the filter below is written; PostgreSQL has no such ambiguity and its text carries no noise.
+    protected virtual bool ConflictNeedsFilter => false;
+
+    public virtual void Visit(InsertSelect node)
+    {
+        W.Ddl(DdlKw.Insert).Ddl(DdlKw.Into).Ident(node.Table);
+        WriteColumnList(node.Columns);
+        Write(node.Conflict is not null && node.Source.Where is null && ConflictNeedsFilter
+            ? node.Source with { Where = new Where([new BoolLit(true)]) }
+            : node.Source);
+        if (node.Conflict is not null) Write(node.Conflict);
+    }
+
     public virtual void Visit(DeleteData node)
     {
         W.Ddl(DdlKw.Delete).Kw(Kw.From).Ident(node.Table).Kw(Kw.Where).Ident(node.Column).Kw(Kw.In).Open();
         WriteSeparated(node.Values);
         W.Close();
+    }
+
+    public virtual void Visit(UpdateData node)
+    {
+        W.Kw(Kw.Update).Ident(node.Table).Kw(Kw.Set);
+        WriteSeparated(node.Assignments);
+        W.Kw(Kw.Where);
+        Write(node.Where);
+    }
+
+    public virtual void Visit(DeleteDataWhere node)
+    {
+        W.Ddl(DdlKw.Delete).Kw(Kw.From).Ident(node.Table).Kw(Kw.Where);
+        Write(node.Where);
     }
 
     public virtual void Visit(SessionLock node) =>

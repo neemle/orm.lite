@@ -956,7 +956,7 @@ A golden that was changed, removed or added because the library output was wrong
 | group | entries |
 | --- | --- |
 | `constants` | 1 |
-| `ddl-builder` | 36 |
+| `ddl-builder` | 50 |
 | `ddl-helpers` | 36 |
 | `executed` | 96 |
 | `generator-corpus-entities` | 22 |
@@ -974,11 +974,11 @@ A golden that was changed, removed or added because the library output was wrong
 | `query-read` | 127 |
 | `query-upsert` | 21 |
 | `query-write` | 30 |
-| `refusals` | 142 |
+| `refusals` | 153 |
 | `row-history` | 44 |
 | `soft-delete` | 12 |
 | `streaming` | 4 |
-| total | 747 |
+| total | 772 |
 
 ## What the groups hold
 
@@ -1009,8 +1009,8 @@ Method: the surface is every public method (and, for the types marked internal b
 | `LikePattern` | 4 | 0 | 4 |
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
-| `MigrationBuilder` | 41 | 21 | 20 |
-| `OrmContext` | 9 | 3 | 6 |
+| `MigrationBuilder` | 47 | 24 | 23 |
+| `OrmContext` | 11 | 3 | 8 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `OrmLiteSettings` | 2 | 2 | 0 |
 | `Query` | 130 | 105 | 25 |
@@ -1023,9 +1023,9 @@ Method: the surface is every public method (and, for the types marked internal b
 | `SoftRestore` | 3 | 3 | 0 |
 | `SoftTrashRead` | 5 | 5 | 0 |
 | `TableBuilder` | 5 | 4 | 1 |
-| `UnitOfWork` | 9 | 5 | 4 |
+| `UnitOfWork` | 11 | 5 | 6 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 281 | 211 | 70 |
+| total | 291 | 214 | 77 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 
@@ -1043,12 +1043,15 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `LikePattern.EscapeLiteral/1` | escape helper beneath every Contains, StartsWith and EndsWith predicate; its text is pinned by LikePatternTests |
 | `LikePattern.StartsWith/1` | appends the percent sign to EscapeLiteral, pinned by LikePatternTests |
 | `MigrationBuilder.Add/1` | appends an already built operation node; the nodes it receives are the ones the typed methods build, pinned by Nodes/DdlOperationTests |
+| `MigrationBuilder.AddCheckConstraint/4` | named CHECK constraint added to an existing table with the ifNotExists guard (ORML-281); the corpus predates it, its text pinned by the Unit tier CheckConstraintTextTests and CheckConstraintPostgresUnitTests, its SQLite plan by CheckConstraintSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier CheckConstraintScenario |
 | `MigrationBuilder.AddDecimalColumn/6` | typed decimal column; the corpus predates typed columns, text pinned by Nodes/DdlOperationTests |
 | `MigrationBuilder.AddForeignKey/8` | foreign key with referential actions and the ifNotExists guard, over one column or a list of columns (both members share one key, the census keys by name and arity); the corpus predates it, its text is pinned by the Unit tier ForeignKeyBuilderTests and ForeignKeyRenderingTests and its behaviour on SQLite and PostgreSQL by the Integration tier ForeignKeyActionScenario; the guard (ORML-277) by the Unit tier ConstraintGuardBuilderTests, ConstraintGuardPostgresTests and ConstraintGuardSqliteTests and the Integration tier ConstraintGuardScenario |
+| `MigrationBuilder.AddUniqueConstraint/4` | named UNIQUE constraint added to an existing table, over one column or a list of columns (both members share one key, the census keys by name and arity) with the ifNotExists guard (ORML-286); the corpus predates it, its text pinned by the Unit tier UniqueConstraintTextTests and UniqueConstraintPostgresUnitTests, its SQLite plan by UniqueConstraintSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier UniqueConstraintScenario |
 | `MigrationBuilder.AlterColumn/3` | change a column's type, default and nullability (ORML-282); the corpus predates it, its text on PostgreSQL and its SQLite plan are pinned by the Unit tier AlterColumnBuilderTests and AlterColumnSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier AlterColumnScenario |
 | `MigrationBuilder.CreateIndex/4` | partial index (columns or terms, then IndexCondition values) and index with a method (IndexMethod, then terms); the corpus predates both, partial-index text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario, and the method overload's text by the Unit tier InvertedIndexTests and its behaviour by the Integration tier JsonKeyIndexScenario and PostgresJsonKeyIndexTests |
 | `MigrationBuilder.CreateSequence/4` | typed sequence creation, PostgreSQL only (ORML-287); the corpus predates it, text pinned by Unit/Migrations/RenameAndSequenceRenderingTests, refusal by RenameAndSequenceRefusalTests, engine behaviour by Integration/Migrations/SequenceTests and SequenceRefusedOnSqliteTests |
 | `MigrationBuilder.CreateUniqueIndex/4` | unique partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario |
+| `MigrationBuilder.DropCheckConstraint/3` | drop of a named CHECK constraint, refused for a constraint of another kind (ORML-281); the corpus predates it, its text pinned by the Unit tier CheckConstraintTextTests and CheckConstraintPostgresUnitTests, its SQLite plan by CheckConstraintSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier CheckConstraintScenario |
 | `MigrationBuilder.DropConstraint/3` | drop of a named constraint of any kind with ifExists stated (ORML-277); the corpus predates it, its text pinned by the Unit tier ConstraintGuardRenderingTests and its SQLite plan by ConstraintGuardSqliteTests, its behaviour on SQLite and PostgreSQL by the Integration tier ConstraintGuardScenario |
 | `MigrationBuilder.DropForeignKey/2` | typed inverse of AddForeignKey added with the reversibility classifier, pinned by Nodes/MigrationReversibilityTests |
 | `MigrationBuilder.DropForeignKey/3` | drop of a foreign key with ifExists stated (ORML-277); the corpus predates it, its text pinned by the Unit tier ConstraintGuardRenderingTests and its behaviour on SQLite and PostgreSQL by the Integration tier ConstraintGuardScenario |
@@ -1066,8 +1069,10 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `OrmContext.ForReads/0` | returns the context over the configured read replica; emits no text of its own, its queries render as the context's; routing and the refusals before IO are pinned by the Unit and Integration tier ReplicaReadTests (ORML-131) |
 | `OrmContext.MigrateAsync/1` | applies the contributions the generated assemblies registered through MigrationRunner.RunAsync, whose transcripts are the generator-*/migration-runner-* entries; MigrateAsyncTests apply them |
 | `OrmContext.MigrateAsync/2` | forwards explicit contributions to MigrationRunner.RunAsync, whose transcripts are the generator-*/migration-runner-* entries; MigrateAsyncTests apply them |
+| `OrmContext.ReadTableAsync/3` | reads every column of the rows of one table named at run time through one lease: the statement is a plain read of the catalogue's columns whose text is pinned by Unit TableReadSqlTests per provider, the refusals by TableReadArgumentTests and TableReadCatalogueTests, and Integration TableReadTypeTests, TableReadQueryTests and TableReadRefusalTests run it on SQLite and PostgreSQL (ORML-291) |
 | `OrmContext.RowsAsync/3` | runs a typed read or a write that returns rows and maps each; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290) |
 | `OrmContext.ScalarAsync/2` | runs a typed read or a write that returns a row and converts its first value; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290) |
+| `OrmContext.StreamTableAsync/3` | the cold stream of the same read, planned from the catalogue at its first advance on the stream's own lease: pinned by Unit TableReadStreamTests and Integration TableReadStreamTests on SQLite and PostgreSQL (ORML-291) |
 | `Query.AncestorsAsync/4` | runs CompileAncestors; the WITH RECURSIVE text is pinned by Unit HierarchyRenderingTests |
 | `Query.AsCte/1` | names the query's select as a common table expression and emits no statement itself; the WITH text is pinned by Unit CteRenderingTests |
 | `Query.BuildAggregates/0` | internal tree builder beneath CompileAggregates; the corpus pins the text it compiles to and QueryTreeTests pin the tree |
@@ -1099,8 +1104,10 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `TableBuilder.DecimalColumn/6` | typed decimal column; the corpus predates typed columns, text pinned by Nodes/DdlOperationTests |
 | `UnitOfWork.BeginAsync/3` | begins the unit with the caller's isolation level through the provider's level-taking BeginTransactionAsync; emits no text of its own (the driver's BEGIN); the level reaching the server and the refusals are pinned by the Unit and Integration tier IsolationTests (ORML-129) |
 | `UnitOfWork.ExecuteAsync/2` | runs a typed write (a node, or a statement the library compiled) as it is written; the text it sends is the text of the node and is pinned by Unit RunStatementTests, the refusals by RunStatementRefusalTests, and Integration RunStatementTests runs both on SQLite and PostgreSQL (ORML-290) |
+| `UnitOfWork.ReadTableAsync/3` | the buffered whole-row read inside a unit, on its connection and transaction with no lease taken: pinned by Unit TableReadBufferedTests and Integration TableReadStreamTests on SQLite and PostgreSQL (ORML-291) |
 | `UnitOfWork.RowsAsync/3` | runs a typed read or a write that returns rows and maps each; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290) |
 | `UnitOfWork.ScalarAsync/2` | runs a typed read or a write that returns a row and converts its first value; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290) |
+| `UnitOfWork.StreamTableAsync/3` | the whole-row stream inside a unit, borrowing its connection and transaction: pinned by Unit TableReadStreamTests and Integration TableReadStreamTests on SQLite and PostgreSQL (ORML-291) |
 | `UpsertSet.ToJsonDocumentParam/2` | data constructor of an upsert term for a JSON document; the term renders no text, the upsert text is pinned by the query-upsert entries |
 | `UpsertSet.ToParam/2` | data constructor of an upsert term; the term renders no text, the upsert text is pinned by the query-upsert entries |
 

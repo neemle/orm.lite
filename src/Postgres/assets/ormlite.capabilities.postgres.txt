@@ -35,4 +35,5 @@ TypedJsonKeyIndex=None
 InvertedIndex=Native
 AlterColumn=Native
 ExclusiveMaintenance=Native
+GeneratedUuid=Native
 MaxIdentifierBytes=63

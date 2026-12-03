@@ -17,6 +17,8 @@ public sealed partial class PostgresProvider : ISqlProvider, ISchemaDiffProvider
 
     LibraryDialect? ISqlProvider.Dialect => Dialect;
 
+    ITableReads? ISqlProvider.TableReads => PostgresTableReads.Instance;
+
     // NAMEDATALEN is 64 and the server keeps the first 63 bytes of an identifier.
     public const int MaxIdentifierBytes = 63;
 

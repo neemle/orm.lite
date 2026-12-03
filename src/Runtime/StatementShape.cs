@@ -41,6 +41,7 @@ internal static class StatementShape
         typeof(ClockPlusMinutes), typeof(NamedLock), typeof(JsonDocumentOrEmpty), typeof(JsonConcat),
         typeof(JsonRemoveKey), typeof(JsonObjectOf), typeof(JsonIntOrZero),
         typeof(DataRow), typeof(InsertData), typeof(DeleteData),
+        typeof(UpdateData), typeof(DeleteDataWhere), typeof(InsertSelect), typeof(NewUuid),
     };
 
     // The other nodes of the Runtime, refused by name wherever they stand: the nodes written as they are, the schema,
@@ -57,6 +58,7 @@ internal static class StatementShape
         typeof(ConstraintColumnsOf), typeof(HistorySoftDeleteLookup), typeof(SoftTrashBranch), typeof(SoftTrashUnion),
         typeof(RenameTable), typeof(CreateSequence), typeof(DropSequence), typeof(SetComment),
         typeof(DropTrigger), typeof(DropFunction), typeof(AlterColumn), typeof(DropConstraint),
+        typeof(UniqueDef), typeof(CheckDef), typeof(AddConstraint),
     };
 
     // The words that are never a bare name: the reserved words of PostgreSQL and the keywords of SQLite that cannot stand as
@@ -99,7 +101,8 @@ internal static class StatementShape
     // Whether a root is one that runs: a Select, or one of the writes. The kind a tree runs as is not the root's alone
     // (see Inspect).
     private static bool RunnableRoot(Node root) =>
-        root is Select or Insert or Update or Delete or InsertData or DeleteData;
+        root is Select or Insert or Update or Delete or InsertData or DeleteData
+            or UpdateData or DeleteDataWhere or InsertSelect;
 
     // The refusal of a root that is not one of the roots that run: a node of another assembly says so, any other says what
     // it is not.
@@ -143,7 +146,8 @@ internal static class StatementShape
                 : node.Name + " is not a data node";
         switch (node)
         {
-            case Insert or Update or Delete or InsertData or DeleteData:
+            case Insert or Update or Delete or InsertData or DeleteData
+                or UpdateData or DeleteDataWhere or InsertSelect:
                 effects.Writes = true;
                 return null;
             case RowLock or NamedLock:
@@ -151,13 +155,8 @@ internal static class StatementShape
                 return null;
             case Select { Joins: { } joins }:
                 return NotJoin(joins);
-            case AliasRef alias:
-                return BareName(alias.Alias, "AliasRef.Alias");
-            case TableRef table:
-                return Written(table.Table, "TableRef.Table", table.Bare)
-                    ?? (table.Alias is null ? null : BareName(table.Alias, "TableRef.Alias"));
-            case ColumnRef column:
-                return Written(column.Column, "ColumnRef.Column", column.Bare);
+            case AliasRef or TableRef or ColumnRef:
+                return UnquotedNameRefusal(node);
             case Param { Alias: { } alias }:
                 return PlainName(alias, "Param.Alias");
             case NamedParam named:
@@ -196,8 +195,21 @@ internal static class StatementShape
     private static bool IsNullSlot(object? value, System.Reflection.NullabilityInfo declared) =>
         value is null ? declared.ReadState == System.Reflection.NullabilityState.NotNull : value is NodeList list && list.Any(n => n is null);
 
+    // The names a node of the Runtime has the serializer write without quotes (an alias, a bare table or column), which must be
+    // plain and not a reserved word; null when the node writes none or they are. The typed statement executor asks it through
+    // Inspect, and DdlCompiler asks it for every node of a migration (ORML-162 section 803): a hand-built node is held to the same
+    // rule on both paths. A node that is written as it stands (RawSql, BareLit) is not refused here: that is its meaning.
+    internal static string? UnquotedNameRefusal(Node node) => node switch
+    {
+        AliasRef alias => BareName(alias.Alias, "AliasRef.Alias"),
+        TableRef table => Written(table.Table, "TableRef.Table", table.Bare)
+            ?? (table.Alias is null ? null : BareName(table.Alias, "TableRef.Alias")),
+        ColumnRef column => Written(column.Column, "ColumnRef.Column", column.Bare),
+        _ => null,
+    };
+
     // A name written without quotes, which must be plain and not a reserved word.
-    private static string? BareName(string? name, string member) =>
+    internal static string? BareName(string? name, string member) =>
         PlainName(name, member) ?? (Reserved.Contains(name!) ? member + " is a reserved word" : null);
 
     // A name that is null (a required name was not given) or not plain.

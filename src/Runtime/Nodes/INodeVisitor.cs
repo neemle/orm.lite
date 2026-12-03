@@ -5,6 +5,7 @@ public partial interface INodeVisitor
     void Visit(Star node);
     void Visit(NullLit node);
     void Visit(ClockNow node);
+    void Visit(NewUuid node);
     void Visit(BoolLit node);
     void Visit(IntLit node);
     void Visit(DecimalLit node);

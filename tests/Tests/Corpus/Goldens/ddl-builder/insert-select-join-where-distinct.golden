@@ -1,0 +1,1 @@
+[0] INSERT INTO "samples" ("id", "name", "kind") SELECT DISTINCT o."id", coalesce(w."name", o."label"), k."name" FROM "others" o JOIN "kinds" k ON k."id" = o."kind_id" LEFT JOIN "owners" w ON (w."other_id" = o."id" AND w."role" = 'primary') WHERE (o."deleted_at" IS NULL OR o."rank" IN (1, 2))

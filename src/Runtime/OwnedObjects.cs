@@ -13,22 +13,59 @@ internal static class OwnedObjects
 
     internal static void Register(string providerId, Func<Node, (string Kind, string Name)?> rule) => Rules[providerId] = rule;
 
+    // True while the typed statement executor asks a planner to validate a data node: the owned-table rule guards migrations only, so
+    // what the executor borrows from the planner (identifier limit, SQLite's a/A rule) is borrowed without it. Per thread, and the
+    // validation is synchronous.
+    [ThreadStatic]
+    private static bool t_suspended;
+
+    internal static void Suspended(Action validate)
+    {
+        var before = t_suspended;
+        t_suspended = true;
+        try { validate(); }
+        finally { t_suspended = before; }
+    }
+
     internal static void Check(Node node, ISqlProvider provider)
     {
+        if (t_suspended) return;
         if (Rules.TryGetValue(provider.Id, out var rule) && rule(node) is { } owned)
-            throw owned.Kind == LibraryOwnedObjectException.TableKind
-                ? new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name, node.Name)
-                : new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name);
+            throw owned.Kind != LibraryOwnedObjectException.TableKind
+                ? new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name)
+                : TableOfDataWrite(node) is not null
+                    ? new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name, node.Name, "rows")
+                    : new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name, node.Name);
     }
 
     // The tables the library keeps for itself on every provider: the migration history and the row history. A provider adds
-    // its own (SQLite keeps an object-marker table). Only the operations that remove a constraint are refused for them.
+    // its own (SQLite keeps an object-marker table). The operations that remove a constraint are refused for them, and so is the
+    // add of a named table-level constraint (ORML-286; AddForeignKey is not, shipped ORML-277) and of a column that carries a check
+    // (ORML-281), and so are the two set-based
+    // data writes (ORML-284): the existing InsertData and IN-list DeleteData are not, because the runner writes its own
+    // history through those nodes.
     internal static readonly IReadOnlyList<string> LibraryTables = [MigrationRunner.HistoryTable, RowHistoryDdl.TableName];
 
     internal static string? TableOfConstraintDrop(Node node) => node switch
     {
         DropConstraint drop => drop.Table,
         DropForeignKey drop => drop.Table,
+        AddConstraint add => add.Table,
+        AddColumn { Column.Check: not null } add => add.Table,
         _ => null,
     };
+
+    // ORML-284: the table whose rows a set-based data write of a migration changes. ONE helper for every such node (a later
+    // node adds its arm here and never a second rule): ORML-285 added the target of an InsertSelect (a library table may be a
+    // source, never the target).
+    internal static string? TableOfDataWrite(Node node) => node switch
+    {
+        UpdateData update => update.Table,
+        DeleteDataWhere delete => delete.Table,
+        InsertSelect insert => insert.Table,
+        _ => null,
+    };
+
+    // The table of a node a migration may not apply to a library table: what both provider rules call.
+    internal static string? TableOfRefusedChange(Node node) => TableOfConstraintDrop(node) ?? TableOfDataWrite(node);
 }
