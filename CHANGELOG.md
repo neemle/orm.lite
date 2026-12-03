@@ -42,7 +42,9 @@ are listed here. The three packages always carry one version.
   `Visit(CustomFieldOperand)`, for two new public nodes (and the public enum `CustomFieldKind`); a serializer written outside this
   repository must implement them. The SQLite provider registers two more connection functions, `orm_json_field` and
   `orm_json_instant`. No new capability, no schema change. See [Filter and order on a custom
-  field](docs/queries.md#filter-and-order-on-a-custom-field).
+  field](docs/queries.md#filter-and-order-on-a-custom-field). Known limit: a `decimal` custom field with more than about 15 to 17
+  significant digits is compared exactly on PostgreSQL and as an IEEE double on SQLite (a query only; the stored value and
+  `Get<decimal>` are exact on both).
 - Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKey(..., ifNotExists: true)` adds a key only when
   the table holds no constraint of that name (of any kind; the match is the name alone), `DropForeignKey(name, table,
   ifExists)` and the new `DropConstraint(table, name, ifExists)` drop a named constraint of any kind, and an absent one is no

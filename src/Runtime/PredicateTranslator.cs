@@ -161,6 +161,7 @@ namespace Neemle.OrmLite;
 
         private Node TranslateAnyOf(MethodCallExpression mc)
         {
+            CustomFieldMarkers.RefuseAsColumn(mc.Arguments[0]);
             if (!_state.Allows(Capability.ArrayParameter))
                 throw _state.Refusal(Capability.ArrayParameter, "Db.AnyOf",
                     $"{_state.ProviderName} has no array parameter; express this as Contains, "
@@ -180,6 +181,7 @@ namespace Neemle.OrmLite;
 
         private Node TranslateNullSafeEquals(MethodCallExpression mc)
         {
+            CustomFieldMarkers.RefuseAsColumn(mc.Arguments[0]);
             if (!_state.Allows(Capability.NullSafeEquality))
                 throw _state.Refusal(Capability.NullSafeEquality, "Db.NullSafeEquals",
                     $"{_state.ProviderName} has no null-safe equality; rewriting it as = would silently stop "
@@ -193,6 +195,7 @@ namespace Neemle.OrmLite;
 
         private Node TranslateEqualsIgnoreCase(MethodCallExpression mc)
         {
+            CustomFieldMarkers.RefuseAsColumn(mc.Arguments[0]);
             if (!IsColumn(mc.Arguments[0]))
                 throw new NotSupportedException(
                     "Db.EqualsIgnoreCase's first argument must be a column of the entity being queried.");

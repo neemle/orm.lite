@@ -258,7 +258,10 @@ await CustomerOrm.Query(db).Where(c => Db.CustomField<string?>(c.Fields, "Tier")
   `CustomFields` property of the entity being queried.
 - The markers need the `JsonDocument` capability (`[RequiresCapability]`): a provider without it raises
   `CapabilityNotSupportedException` before any statement.
-- Residuals: a `Guid` or `DateOnly` another tool stored in another spelling (an upper-case `Guid`) compares as the text it is;
+- Residuals: a `decimal` custom field is compared exactly on PostgreSQL (`numeric`) but as an IEEE double on SQLite, so a value with more
+  than about 15 to 17 significant digits can compare equal to a neighbour there (stored `1` and `1.0000000000000000001`: `== 1.0000000000000000001m`
+  matches both rows on SQLite and one on PostgreSQL, `> 1m` matches one on PostgreSQL and none on SQLite); the stored text itself is exact on both;
+  a `Guid` or `DateOnly` another tool stored in another spelling (an upper-case `Guid`) compares as the text it is;
   a number past 2^53 compares as an IEEE double on SQLite ([JSON on SQLite](providers.md#differences-from-postgresql));
   `DateTimeOffset` compares at the microsecond (both providers round to it), and a text outside the format
   [custom fields](entities.md#custom-fields) writes (an offset beyond 14 hours, a leap second, a date without an offset) is no

@@ -92,14 +92,20 @@ public sealed record CustomFieldRead : Node
 {
     private readonly string _field = "";
 
+    private readonly Node _document = null!;
+
     public CustomFieldRead(Node document, string field, CustomFieldKind kind)
     {
-        Document = document ?? throw new ArgumentNullException(nameof(document));
+        Document = document;
         Field = field;
         Kind = kind;
     }
 
-    public Node Document { get; init; }
+    public Node Document
+    {
+        get => _document;
+        init => _document = value ?? throw new ArgumentNullException(nameof(Document));
+    }
 
     public string Field
     {
