@@ -207,6 +207,63 @@ await CustomerOrm.Query(db).Where(c => c.Id == id).RemoveCustomField(c => c.Fiel
 - It needs the `JsonDocument` capability (`[RequiresCapability]`): a provider without it raises `CapabilityNotSupportedException`
   before any statement, and `ORMLITE016` names the call at build time.
 
+## Filter and order on a custom field
+
+Three markers of `Db` query the [custom fields](entities.md#custom-fields) of an entity with no JSON text, no key path and no
+provider SQL in the application. They work in `Where` and, for the first, as the key of `OrderBy`, `OrderByDescending`,
+`ThenBy` and `ThenByDescending`; there is no new `Query` method:
+
+```csharp
+await CustomerOrm.Query(db)
+    .Where(c => Db.CustomField<int?>(c.Fields, "seats") >= 10 && Db.CustomFieldHas(c.Fields, "Tier"))
+    .OrderByDescending(c => Db.CustomField<DateTimeOffset?>(c.Fields, "renewed"))
+    .ThenBy(c => c.Name)
+    .ToListAsync();
+await CustomerOrm.Query(db).Where(c => Db.CustomFieldContains(c.Fields, "tags", "vip")).ToListAsync();
+await CustomerOrm.Query(db).Where(c => Db.CustomField<string?>(c.Fields, "Tier") == null).ToListAsync();
+```
+
+- **`Db.CustomField<T>(fields, name)`** is the field as `T`, on either side of `==`, `!=`, `<`, `<=`, `>`, `>=` against a
+  value or a captured variable (the operator is mirrored for `5 < Db.CustomField<int>(...)`), with `== null` and `!= null`,
+  and as an order key. `T` picks the comparison: `int`, `long`, `decimal`, `double` by numeric value; `string`, `Guid`,
+  `DateOnly` as text in byte order (the canonical text of a `Guid` and a `DateOnly` orders as the value does); `bool`
+  (`false` before `true`); `DateTimeOffset` by the instant, whatever offset it was stored with. Write `T?` (`int?`) where the query says
+  `== null`: `Db.CustomField<int>` is the same read, but the compiler types it as a plain `int`. Any other `T`
+  (`IReadOnlyList<string>`, `JsonLiteValue`, `DateTime`, `float`, ...) is a `NotSupportedException` naming the marker and the
+  comparable types before any statement, and [`ORMLITE060`](generator-diagnostics.md#entity-mapping) names it at build time.
+  `Db.CustomField<bool>(c.Fields, "vip")` alone is a predicate, as a `bool` column is.
+- C# has no `<` on a `string`, a `Guid` or a `bool`, so a range over them is the three-way compare against zero, on either
+  side: `string.CompareOrdinal(Db.CustomField<string>(c.Fields, "Tier"), "m") < 0`,
+  `Db.CustomField<Guid>(c.Fields, "owner").CompareTo(id) >= 0`. It means `field < "m"` and `field >= id`.
+- **A field that is not a value of `T` is SQL `NULL`**: an absent key, a JSON `null`, and a stored value of another JSON kind
+  (a string `"5"` where a number is queried, a boolean where a text is, a malformed date text where a moment is). It never
+  matches a comparison, `== null` matches it and `!= null` does not, an order puts it last (`NULLS LAST`, ascending and descending), and
+  no stored value, whatever it holds, makes the query fail. `!=` does not match a `NULL` row either, as for a nullable
+  column (write `x == null || x != 5` for both). The same rows come back, in the same order, on PostgreSQL and on SQLite.
+- **`Db.CustomFieldHas(fields, name)`** is true when the key is present and not JSON null, whatever it holds (`0`, `false`, `""`, `[]`
+  and `{}` are present), and false otherwise, also under `!`.
+- **`Db.CustomFieldContains(fields, name, value)`** is true when the field is a list of strings that holds `value`, and false
+  for an absent field, a JSON `null` and a value that is not a list, so `!Db.CustomFieldContains(...)` selects exactly the
+  other rows. A `null` value is an `ArgumentNullException`.
+- **The name** follows the [field-name grammar](entities.md#custom-fields); a bad name is an `ArgumentException` before any
+  statement, and `ORMLITE060` names a constant one at build time. It is written into the statement as a quoted literal, never as
+  a parameter: the grammar holds no character that could close the literal, and the same literal is what a custom-field index
+  expression carries, so an index can serve the query (SQLite never matches a bound parameter to an index, PostgreSQL only in a
+  custom plan). The consequence is one statement text per distinct field name, as for the moved-field reads. **The value is
+  always a bound parameter**, in the canonical text a custom field is stored in (`Guid` in lower case, `DateOnly` as
+  `yyyy-MM-dd`, a moment converted to UTC), never statement text.
+- A marker is valid in the `Where` predicate and in the order keys of a `Query<T>` and nowhere else: against another marker or
+  a column, in an `Exists` or a `WhereExists`, a projection, an aggregate, a grouping, a `SET` value or a redaction
+  condition it is a `NotSupportedException` naming the marker, before any statement. The first argument must be a
+  `CustomFields` property of the entity being queried.
+- The markers need the `JsonDocument` capability (`[RequiresCapability]`): a provider without it raises
+  `CapabilityNotSupportedException` before any statement.
+- Residuals: a `Guid` or `DateOnly` another tool stored in another spelling (an upper-case `Guid`) compares as the text it is;
+  a number past 2^53 compares as an IEEE double on SQLite ([JSON on SQLite](providers.md#differences-from-postgresql));
+  `DateTimeOffset` compares at the microsecond (both providers round to it), and a text outside the format
+  [custom fields](entities.md#custom-fields) writes (an offset beyond 14 hours, a leap second, a date without an offset) is no
+  moment, so it reads as `NULL`.
+
 ## Read a single value
 
 `ScalarAsync<TCol>` converts the value it reads the way the row mapper does, so the same call gives the same answer on
