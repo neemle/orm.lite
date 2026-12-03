@@ -24,8 +24,8 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
             throw new NotSupportedException(string.Format(System.Globalization.CultureInfo.InvariantCulture, SqliteDataLiterals.CollationMessage, collation, SqliteDataLiterals.Collations));
         if (node is UpdateData update) RefuseFoldedDuplicates(update);
         if (node is InsertSelect insert) RefuseFoldedDuplicates(insert);
-        if (node is UniqueDef unique) RefuseFoldedKey($"the UNIQUE constraint '{unique.Constraint}'", unique.Columns);
-        if (node is TablePrimaryKey key) RefuseFoldedKey("the PRIMARY KEY", key.Columns);
+        if (node is UniqueDef unique) RefuseFoldedKey(unique.Constraint, unique.Columns);
+        if (node is TablePrimaryKey key) RefuseFoldedKey(null, key.Columns);
         foreach (var child in node.Children()) Check(child);
     }
 
@@ -45,14 +45,15 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
 
     // ORML-286: the same reading for the columns of a unique constraint or a table-level primary key (the builder refuses exact repeats;
     // this is the case-folded one, and a node built by hand).
-    private static void RefuseFoldedKey(string what, NodeList columns)
+    private static void RefuseFoldedKey(string? constraint, NodeList columns)
     {
         var names = columns.OfType<ColumnRef>().Select(c => c.Column).ToList();
         for (var i = 0; i < names.Count; i++)
             for (var j = i + 1; j < names.Count; j++)
                 if (SqliteNames.Same(names[i], names[j]))
                     throw new NotSupportedException(
-                        $"{what} names the columns '{names[i]}' and '{names[j]}', which SQLite reads as one column; name it once. Nothing was executed.");
+                        $"{(constraint is null ? "the PRIMARY KEY" : "the UNIQUE constraint '" + constraint + "'")} names the columns '{names[i]}' and '{names[j]}', "
+                        + "which SQLite reads as one column; name it once. Nothing was executed.");
     }
 
     // ORML-285: the same reading for the target columns of an InsertSelect and for its conflict key; exact repeats are refused
