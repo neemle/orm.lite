@@ -1,0 +1,126 @@
+name: ORML-162 full demo parity
+
+on:
+  push:
+    branches:
+      - feature/orml-162-demo-verification
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CANDIDATE_SHA: d62957bc5696d2b72d45fc46269f1b26f2facc17
+  # Chapters 17v–17z and the final line, identical in both .NET 10 JIT jobs of run 47117565396.
+  EXPECTED_CHAPTERS_SHA256: 020fe5de575200c163cf61035008332cbd7a39f514093c05f800e5c529478354
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Pack the exact candidate into the local feed
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts -m:1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orml162-candidate-packages
+          path: artifacts/*.nupkg
+          if-no-files-found: error
+
+  demo:
+    name: Full demo (${{ matrix.tfm }})
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dotnet: 10.0.x
+            tfm: net10.0
+            jit: false
+          - dotnet: 11.0.x
+            tfm: net11.0
+            jit: true
+    env:
+      DEMO_TFM: ${{ matrix.tfm }}
+      RUN_JIT: ${{ matrix.jit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ matrix.dotnet }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: orml162-candidate-packages
+          path: artifacts
+      - name: Build the unchanged demo from the candidate feed
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          dotnet --info
+          sha256sum artifacts/*.nupkg
+          if [[ "$RUN_JIT" == true ]]; then
+            dotnet build demo -c Release -p:DemoTfm="$DEMO_TFM" -o "$RUNNER_TEMP/orml162-jit"
+            jq -e --arg tfm "$DEMO_TFM" '.runtimeOptions.tfm == $tfm' \
+              "$RUNNER_TEMP/orml162-jit/OrmLiteDemo.runtimeconfig.json"
+          fi
+          dotnet publish demo -c Release -p:DemoTfm="$DEMO_TFM" -r linux-x64 -p:PublishAot=true \
+            -o "$RUNNER_TEMP/orml162-aot"
+      - name: Run the missing full demo legs and compare the feature output
+        run: |
+          mkdir verification-logs
+          run_demo() {
+            local mode="$1" provider="$2"
+            shift 2
+            local stem="verification-logs/$mode-$provider"
+            if [[ "$provider" == postgres ]]; then
+              docker compose -f demo/compose.yaml up -d --wait --wait-timeout 120 || return 1
+              OrmLite__Provider=postgres OrmLite__Host=127.0.0.1 OrmLite__Port=55432 \
+                OrmLite__Username=postgres OrmLite__Database=postgres "$@" | tee "$stem.log"
+              local result=$?
+              docker compose -f demo/compose.yaml down || return 1
+              if [[ "$result" != 0 ]]; then
+                return "$result"
+              fi
+            else
+              "$@" | tee "$stem.log" || return 1
+            fi
+            grep -Fxq "1. connected to '$provider' and applied the migrations" "$stem.log" || return 1
+            grep -E '^17[v-z]\. .*: ok$|^demo ok$' "$stem.log" > "$stem-chapters.log" || return 1
+            cat "$stem-chapters.log"
+            printf '%s  %s\n' "$EXPECTED_CHAPTERS_SHA256" "$stem-chapters.log" | sha256sum --check
+          }
+
+          status=0
+          for provider in sqlite postgres; do
+            if [[ "$RUN_JIT" == true ]]; then
+              run_demo jit "$provider" dotnet "$RUNNER_TEMP/orml162-jit/OrmLiteDemo.dll" || status=1
+            fi
+            run_demo aot "$provider" "$RUNNER_TEMP/orml162-aot/OrmLiteDemo" || status=1
+          done
+          exit "$status"
+      - name: Remove scratch PostgreSQL
+        if: always()
+        run: docker compose -f demo/compose.yaml down
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: orml162-demo-${{ matrix.tfm }}
+          path: verification-logs/
