@@ -68,7 +68,11 @@ namespace Neemle.OrmLite;
         {
             var t = new TableBuilder(_provider);
             build(t);
-            return Add(new CreateTable(name, NodeList.Of(t.Columns), t.Constraints.Count == 0 ? null : NodeList.Of(t.Constraints)));
+            TableRules.RequireValidKeys(name, t, nameof(build));
+            TableRules.RequireCheckColumns(name, t, nameof(build));
+            var node = new CreateTable(name, NodeList.Of(t.Columns), t.Constraints.Count == 0 ? null : NodeList.Of(t.Constraints));
+            TableRules.RequireDistinctConstraintNames(node, nameof(build));
+            return Add(node);
         }
 
         public MigrationBuilder DropTable(string name) => Add(new DropTable(name));
@@ -342,6 +346,72 @@ namespace Neemle.OrmLite;
         /// </summary>
         public MigrationBuilder DropConstraint(string table, string name, bool ifExists) =>
             Add(new DropConstraint(table, name, ifExists));
+
+        /// <summary>
+        /// Adds the named constraint <c>UNIQUE (columns)</c> to an existing table; the table comes first, as it does for
+        /// <see cref="DropConstraint"/>. PostgreSQL adds it natively and builds the backing index under the table lock, so a long
+        /// table wants the migration timeouts; SQLite adds it by rebuilding the table (rows are copied and their rowids
+        /// reassigned, indexes, triggers, views and foreign keys are put back). Existing rows that repeat the tuple fail the
+        /// migration with an error and nothing is changed (the engine's own for the rows and the column; on SQLite the library's own, naming the table, for a name that is already taken and for a table that does not exist); a name that any constraint of the table already
+        /// carries (of any kind), a column the table does not have and a table that does not exist fail the same way. On PostgreSQL
+        /// the name is also the name of a relation of the schema (the backing index), and a clash with another relation is the
+        /// server's error. With <paramref name="ifNotExists"/> nothing is added when the table already holds a constraint of that
+        /// name, of any kind: the match is the name alone, so an equal definition under another name adds a second constraint and
+        /// the same name with another definition adds nothing. The guarded form has no static statement and no derived inverse
+        /// (a rollback must not drop a constraint the migration did not create). The derived inverse of the plain add drops the
+        /// constraint only while the name still carries a unique constraint. A null list is refused as
+        /// <see cref="ArgumentNullException"/>, an empty list, a blank, repeated or null-holding column as
+        /// <see cref="ArgumentException"/> (<see cref="ArgumentNullException"/> for null), all before any operation is added. A
+        /// constraint of a table the library keeps for itself is refused by name.
+        /// </summary>
+        public MigrationBuilder AddUniqueConstraint(string table, string name, IReadOnlyList<string> columns, bool ifNotExists = false)
+        {
+            ConstraintNames.RequireTable(table, nameof(AddUniqueConstraint));
+            ConstraintNames.Require(name, nameof(name), nameof(AddUniqueConstraint));
+            var copy = ConstraintNames.RequireColumns(columns, nameof(columns), nameof(AddUniqueConstraint));
+            return Add(new AddConstraint(table, new UniqueDef(name, DdlLiterals.Columns(copy))) { IfNotExists = ifNotExists });
+        }
+
+        /// <summary>As the member over a list of columns, for one column.</summary>
+        public MigrationBuilder AddUniqueConstraint(string table, string name, string column, bool ifNotExists = false) =>
+            AddUniqueConstraint(table, name, [column], ifNotExists);
+
+        /// <summary>
+        /// Adds the named constraint <c>CHECK (predicate)</c> to an existing table; the table comes first, as it does for
+        /// <see cref="DropConstraint"/>. PostgreSQL adds it natively and validates every existing row under the table lock (the
+        /// migration timeouts apply to a long table); SQLite cannot alter a CHECK in place, so it adds it by rebuilding the table
+        /// (rows are copied and their rowids reassigned, indexes, triggers, views and every earlier constraint are put back), and
+        /// the copy is the validation. Existing rows that violate the predicate (a NULL result passes), a name that any constraint of
+        /// the table already carries (of any kind), a column the table does not have and a table that does not exist fail the
+        /// migration with an error and nothing is changed (the engine's own for the rows and the column; on SQLite the library's own, naming the table, for a name that is already taken and for a table that does not exist). With <paramref name="ifNotExists"/> nothing is added when
+        /// the table already holds a constraint of that name, of any kind: the match is the name alone. The guarded form has no
+        /// static statement and no derived inverse; the derived inverse of the plain add drops the constraint only while the name
+        /// still carries a check. A null table, name or predicate, a blank name and a predicate that reads the clock
+        /// (<see cref="ColumnValue.Now"/>) or generates a value (<see cref="ColumnValue.NewUuid"/>) are refused before any operation is added; a check on a table the library keeps for itself
+        /// is refused by name.
+        /// </summary>
+        public MigrationBuilder AddCheckConstraint(string table, string name, ColumnPredicate predicate, bool ifNotExists = false)
+        {
+            ConstraintNames.RequireTable(table, nameof(AddCheckConstraint));
+            return Add(new AddConstraint(table, CheckRules.Definition(name, predicate, nameof(AddCheckConstraint))) { IfNotExists = ifNotExists });
+        }
+
+        /// <summary>
+        /// Drops the CHECK constraint named <paramref name="name"/> of <paramref name="table"/>, and only a check: a unique,
+        /// foreign key, primary key or other constraint that carries the name is refused by name, before any change, pointing at
+        /// <see cref="DropConstraint(string, string, bool)"/>, with or without <paramref name="ifExists"/>. With
+        /// <paramref name="ifExists"/> a table that holds no constraint of the name is left alone; without it an absent name is the
+        /// database's error and nothing is changed. SQLite removes a table-level check, or cuts an inline column check and keeps the
+        /// column's other clauses, by rebuilding the table; only a named check is found by name there. The drop has no derived
+        /// inverse (it is lossy: the library does not keep the predicate); a migration that drops one writes its own Down with
+        /// <see cref="AddCheckConstraint"/>. A check of a table the library keeps for itself is refused by name.
+        /// </summary>
+        public MigrationBuilder DropCheckConstraint(string table, string name, bool ifExists = false)
+        {
+            ConstraintNames.RequireTable(table, nameof(DropCheckConstraint));
+            ConstraintNames.Require(name, nameof(name), nameof(DropCheckConstraint));
+            return Add(new DropConstraint(table, name, ifExists) { OnlyKind = CatalogConstraintKind.Check });
+        }
 
         public MigrationBuilder InsertData(string table, string[] columns, params object?[][] rows)
         {

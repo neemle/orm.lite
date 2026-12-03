@@ -129,6 +129,12 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
 
     public virtual void Visit(ClockNow node) => W.Kw(Kw.CurrentTimestamp);
 
+    // ORML-285: a provider that has a spelling for a generated uuid overrides this; the capability check stops every other
+    // before a statement is built, so reaching it is a provider that declared the capability and wrote no spelling. Virtual,
+    // not abstract, so a serializer built on this one needs no change (the SessionLock precedent).
+    public virtual void Visit(NewUuid node) =>
+        throw new NotSupportedException($"{GetType().Name} has no spelling for a generated uuid.");
+
     public virtual void Visit(BoolLit node) => W.Atom(node.Value ? "true" : "false");
 
     public virtual void Visit(IntLit node) => W.Int(node.Value);
@@ -446,6 +452,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
     {
         if (node.With is not null) Write(node.With);
         W.Kw(Kw.Select);
+        if (node.Distinct) W.Kw(Kw.Distinct);
         WriteSeparated(node.Columns);
         if (node.From is not null)
         {

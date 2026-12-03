@@ -76,8 +76,10 @@ public sealed class RunStatementAuditTests
         ["CustomFieldRead.Field"] = Written.Validated,
         ["DeleteData.Column"] = Written.Quoted,
         ["DeleteData.Table"] = Written.Quoted,
+        ["DeleteDataWhere.Table"] = Written.Quoted,
         ["ILike.Escape"] = Written.Escaped,
         ["InsertData.Table"] = Written.Quoted,
+        ["InsertSelect.Table"] = Written.Quoted,
         ["Like.Escape"] = Written.Escaped,
         ["NamedParam.Parameter"] = Written.Guarded,
         ["OrderTerm.Collation"] = Written.Quoted,
@@ -86,6 +88,7 @@ public sealed class RunStatementAuditTests
         ["StringLit.Value"] = Written.Escaped,
         ["TableRef.Alias"] = Written.Guarded,
         ["TableRef.Table"] = Written.Guarded,
+        ["UpdateData.Table"] = Written.Quoted,
     };
 
     private static IEnumerable<string> StringMembers(Type type) => type
@@ -113,8 +116,10 @@ public sealed class RunStatementAuditTests
             [new CustomFieldRead(new ColumnRef("a"), p, CustomFieldKind.Text)], new TableRef("t")),
         ["DeleteData.Column"] = (p, _) => new DeleteData("t", p, [new IntLit(1)]),
         ["DeleteData.Table"] = (p, _) => new DeleteData(p, "c", [new IntLit(1)]),
+        ["DeleteDataWhere.Table"] = (p, _) => new DeleteDataWhere(p, new BoolLit(true)),
         ["ILike.Escape"] = (_, c) => new Select([new ILike(new ColumnRef("a"), new StringLit("b"), c)]),
         ["InsertData.Table"] = (p, _) => new InsertData(p, [new StringLit("c")], [new DataRow([new IntLit(1)])]),
+        ["InsertSelect.Table"] = (p, _) => new InsertSelect(p, [new ColumnRef("c")], new Select([new IntLit(1)], new TableRef("o", "s"))),
         ["Like.Escape"] = (_, c) => new Select([new Like(new ColumnRef("a"), new StringLit("b"), c)]),
         ["NamedParam.Parameter"] = (p, _) => new Select([new NamedParam(p, 1)]),
         ["OrderTerm.Collation"] = (p, _) => new Select(
@@ -124,6 +129,7 @@ public sealed class RunStatementAuditTests
         ["StringLit.Value"] = (p, _) => new Select([new StringLit(p)]),
         ["TableRef.Alias"] = (p, _) => new Select([new IntLit(1)], new TableRef("t", p)),
         ["TableRef.Table"] = (p, _) => new Select([new IntLit(1)], new TableRef(p, Bare: true)),
+        ["UpdateData.Table"] = (p, _) => new UpdateData(p, [new Assignment(new ColumnRef("c"), new IntLit(1))], new BoolLit(true)),
     };
 
     [Fact(DisplayName = "ORML-290 CX4 the audited table and the trees that exercise it list the same members")]

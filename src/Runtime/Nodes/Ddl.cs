@@ -77,7 +77,13 @@ public sealed record ColumnDef(string Column, Node Type, bool Nullable = true, b
     /// </summary>
     public bool Generated { get; init; }
 
-    public override IReadOnlyList<Node> Children() => Slots(Type, Default);
+    /// <summary>
+    /// ORML-281: the named CHECK clause written after this column's other clauses (<c>CONSTRAINT name CHECK (predicate)</c>), or null.
+    /// A column the schema diff reads from an entity never carries one.
+    /// </summary>
+    public CheckDef? Check { get; init; }
+
+    public override IReadOnlyList<Node> Children() => Slots(Type, Default, Check);
 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
@@ -248,7 +254,56 @@ public sealed record DropForeignKey(string Constraint, string Table) : Leaf
 // ORML-277: drops a named constraint of any kind (primary key, foreign key, unique, check) from a table.
 public sealed record DropConstraint(string Table, string Constraint, bool IfExists = false) : Leaf
 {
+    // ORML-286: when set, only a constraint of that kind is dropped: a constraint of another kind that carries the name is
+    // refused by name, before any change. Null is the drop of any kind that the node always had.
+    public CatalogConstraintKind? OnlyKind { get; init; }
+
     public override IReadOnlyList<Capability> Requires() => [Capability.AlterConstraint];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
+// ORML-286: a named table-level constraint, written inside CreateTable.Constraints or added to an existing table with
+// AddConstraint. The abstract base the one shared add, planner and rule arms key on; ForeignKeyDef and TablePrimaryKey keep their own
+// shapes (the primary key has no name).
+public abstract record TableConstraintDef : Node
+{
+    public abstract string Constraint { get; init; }
+
+    public abstract CatalogConstraintKind Kind { get; }
+}
+
+// ORML-286: CONSTRAINT <name> UNIQUE (<columns>): rows that repeat the whole tuple are refused; a tuple with a NULL in any column repeats freely.
+public sealed record UniqueDef(string Constraint, NodeList Columns) : TableConstraintDef
+{
+    public override CatalogConstraintKind Kind => CatalogConstraintKind.Unique;
+
+    public override IReadOnlyList<Node> Children() => [.. Columns];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
+// ORML-281: CONSTRAINT <name> CHECK (<predicate>): a row is refused when the predicate is false; a NULL result passes. Written inside
+// CreateTable.Constraints, after a column (ColumnDef.Check) or added to an existing table with AddConstraint.
+public sealed record CheckDef(string Constraint, Node Predicate) : TableConstraintDef
+{
+    public override CatalogConstraintKind Kind => CatalogConstraintKind.Check;
+
+    public override IReadOnlyList<Node> Children() => [Predicate];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
+// ORML-286: adds a named table-level constraint to an existing table. With IfNotExists it is added only when the table holds no
+// constraint of that name, of any kind, which the migration planner reads from the catalogue; the node has no static statement.
+public sealed record AddConstraint(string Table, TableConstraintDef Definition) : Node
+{
+    public bool IfNotExists { get; init; }
+
+    public override IReadOnlyList<Capability> Requires() =>
+        IfNotExists ? [Capability.AlterConstraint, Capability.CatalogGuard] : [Capability.AlterConstraint];
+
+    public override IReadOnlyList<Node> Children() => [Definition];
 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
@@ -267,9 +322,37 @@ public sealed record InsertData(string Table, NodeList Columns, NodeList Rows) :
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 
+// ORML-285: INSERT ... SELECT of a migration. The source is the existing Select node (FROM with an alias, inner and left joins,
+// the projection, the filter, DISTINCT), so one renderer writes every select; Columns holds the target's ColumnRef nodes and
+// Conflict, when present, is the do-nothing clause on a column-list key (it needs Upsert).
+public sealed record InsertSelect(string Table, NodeList Columns, Select Source, Conflict? Conflict = null) : Node
+{
+    public override IReadOnlyList<Node> Children() => [.. Columns, Source, .. Slots(Conflict)];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
 public sealed record DeleteData(string Table, string Column, NodeList Values) : Node
 {
     public override IReadOnlyList<Node> Children() => [.. Values];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
+// ORML-284: a set-based UPDATE of a migration. The filter is a required slot (a node with no filter cannot be built); the
+// all-rows form is the explicit always-true predicate. Each assignment reads the row as it was before the statement.
+public sealed record UpdateData(string Table, NodeList Assignments, Node Where) : Node
+{
+    public override IReadOnlyList<Node> Children() => [.. Assignments, Where];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
+// ORML-284: a DELETE of a migration whose filter is a predicate. It is its own node because DeleteData(Table, Column,
+// Values) is the IN-list form the runner and the SQLite marker code build, and that shape must not change.
+public sealed record DeleteDataWhere(string Table, Node Where) : Node
+{
+    public override IReadOnlyList<Node> Children() => [Where];
 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }

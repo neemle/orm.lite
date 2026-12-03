@@ -1207,6 +1207,33 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
             ctx => RefusedAsync(Capability.ExclusiveMaintenance, () => ctx.Maintenance.AcquireExclusiveAsync()));
     }
 
+    // Standing owner approval (section 701.1, 2026-11-28): a new Capability adds its Capability_<Name> here (ORML-285).
+    // Supported: an InsertSelect that projects a generated uuid inserts one distinct, canonical lower-case uuid per row.
+    // Unsupported: the migration is refused by name before any statement runs.
+    [SkippableFact(DisplayName = "GeneratedUuid: an insert from a select that projects a new uuid writes one distinct canonical lower-case uuid per row, or is refused by name")]
+    public async Task Capability_GeneratedUuid()
+    {
+        var copy = new InsertSelect(
+            "behave_uuid",
+            [new ColumnRef("id")],
+            new Select([new NewUuid()], new TableRef("behave_uuid_src", "s")));
+        await ForCapabilityAsync(
+            Capability.GeneratedUuid,
+            async () =>
+            {
+                await Fixture.ExecuteAsync("CREATE TABLE behave_uuid_src (k INTEGER)");
+                await Fixture.ExecuteAsync("INSERT INTO behave_uuid_src VALUES (1), (2), (3)");
+                await Fixture.ExecuteAsync("CREATE TABLE behave_uuid (id TEXT)");
+                await ApplyAsync(copy);
+
+                var ids = (await Fixture.RowsAsync("SELECT id FROM behave_uuid")).Select(r => Convert.ToString(r[0], System.Globalization.CultureInfo.InvariantCulture)!).ToList();
+                Assert.Equal(3, ids.Count);
+                Assert.Equal(3, ids.Distinct(StringComparer.Ordinal).Count());
+                Assert.All(ids, id => Assert.Matches("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", id));
+            },
+            db => RefusedAsync(Capability.GeneratedUuid, () => MigrationRunner.ApplyAsync(db.DataSource, db.Provider, [copy])));
+    }
+
     // The provider it wraps, answering that it supports no migration timeouts.
     private sealed class WithoutMigrationTimeouts(ISqlProvider inner) : ISqlProvider
     {

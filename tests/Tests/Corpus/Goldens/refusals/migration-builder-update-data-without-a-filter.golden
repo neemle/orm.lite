@@ -1,0 +1,3 @@
+-- refusal
+type: System.ArgumentNullException
+message: UpdateData needs a filter; to touch every row pass ColumnPredicate.Always(). (Parameter 'where')

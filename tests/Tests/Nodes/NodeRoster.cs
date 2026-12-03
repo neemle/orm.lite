@@ -24,6 +24,7 @@ internal static class NodeRoster
         new Star(),
         new NullLit(),
         new ClockNow(),
+        new NewUuid(),
         new BoolLit(true),
         new IntLit(1),
         new DecimalLit(1.50m),

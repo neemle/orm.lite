@@ -7,6 +7,8 @@ public sealed partial class PostgresSerializer : StandardSerializer, ISchemaDiff
 {
     public override void Visit(ClockNow node) => W.Func("now").Close();
 
+    public override void Visit(NewUuid node) => W.Func("gen_random_uuid").Close();
+
     public override void Visit(RowLock node)
     {
         if (node.Strength == RowLockStrength.KeyPreserving)

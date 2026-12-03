@@ -1,0 +1,1 @@
+[0] INSERT INTO "pairs" ("a", "b") SELECT x."id", y."id" FROM "others" x JOIN "others" y ON x."id" < y."id"
