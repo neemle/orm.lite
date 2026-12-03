@@ -242,6 +242,34 @@ public abstract class CustomFieldRoundTripTests<TEngine>(TEngine engine) : Engin
         Assert.Equal(["a"], (await FieldsAsync(db, doc.Id)).Names);
     }
 
+    [SkippableFact(DisplayName = "D8 with a [Version] a whole-entity update with a stale version is refused and writes nothing, and SetCustomField leaves the version as it is")]
+    public async Task A_version_guards_the_whole_entity_update_and_SetCustomField_leaves_it_alone()
+    {
+        var db = Db;
+        var doc = new CustomVersioned { Id = Guid.NewGuid(), Fields = new CustomFields().Set("a", 1) };
+        await CustomVersionedOrm.InsertAsync(db, doc);
+        Assert.Equal(1, doc.Version);
+        var stale = (await CustomVersionedOrm.GetAsync(db, doc.Id))!;
+        doc.Fields.Set("a", 2);
+        await CustomVersionedOrm.UpdateAsync(db, doc);
+        Assert.Equal(2, doc.Version);
+
+        stale.Fields.Set("a", 99);
+        await Assert.ThrowsAsync<OptimisticConcurrencyException>(() => CustomVersionedOrm.UpdateAsync(db, stale));
+
+        var kept = (await CustomVersionedOrm.GetAsync(db, doc.Id))!;
+        Assert.Equal(2, kept.Version);
+        Assert.Equal(2, kept.Fields.Get<int>("a"));
+        await CustomVersionedOrm.Query(db).Where(d => d.Id == doc.Id).SetCustomField(d => d.Fields, "b", 3).UpdateAsync();
+        var after = (await CustomVersionedOrm.GetAsync(db, doc.Id))!;
+        Assert.Equal(2, after.Version);
+        Assert.Equal(3, after.Fields.Get<int>("b"));
+        after.Fields.Set("a", 4);
+        await CustomVersionedOrm.UpdateAsync(db, after);
+        Assert.Equal(3, after.Version);
+        Assert.Equal(3, (await CustomVersionedOrm.GetAsync(db, doc.Id))!.Version);
+    }
+
     [SkippableFact(DisplayName = "AC4 every name the grammar allows works in SetCustomField and RemoveCustomField: upper case, underscore first and 63 characters; null removes; an absent key is a no-op")]
     public async Task Every_legal_name_works_in_the_one_key_writes()
     {

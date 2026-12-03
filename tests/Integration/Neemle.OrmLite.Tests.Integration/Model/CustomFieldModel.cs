@@ -23,6 +23,18 @@ public sealed class CustomSoft
     public DateTime? DeletedAt { get; set; }
 }
 
+// ORML-310 D8: a row version beside the bag; the whole-entity update keeps its stale-version check and SetCustomField
+// leaves the version as it is.
+[Table("it_custom_versioned")]
+public sealed class CustomVersioned
+{
+    [Key] public Guid Id { get; set; }
+
+    [Version] public long Version { get; set; }
+
+    public CustomFields Fields { get; set; } = new();
+}
+
 [SingleTable("it_custom_boards", "kind")]
 public abstract class CustomBoard
 {
