@@ -76,6 +76,11 @@
 //                        ColumnPredicate): a decimal, lower(), a list of values, AND, OR and NOT decide the same rows on both
 //                        providers, a hostile title is data, an IndexCondition converts, and a unique index over live rows
 //                        takes the predicate as its filter.
+//   17v     CheckConstraintsDemo.cs  CHECK constraints as typed calls: CreateTable declares a named check on a column and one at the
+//                        table level, AddCheckConstraint adds one to a table that holds rows (rebuilt on SQLite, native on
+//                        PostgreSQL), a row that breaks a check is the database's refusal and a NULL condition is accepted, rows that
+//                        already break the condition stop the add and change nothing, the guarded add applied again changes nothing,
+//                        and DropCheckConstraint drops a check by name and refuses the name of a unique constraint.
 //   17w     UpdateDataDemo.cs  rows changed or removed by a condition in a migration, with no SQL text: UpdateData sets
 //                        columns from typed terms and DeleteData(table, where) removes rows, each one statement of the
 //                        unit; the condition is required (Always() touches every row on purpose), a NULL condition leaves a
@@ -170,6 +175,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var alterColumn = await AlterColumnDemo.RunAsync(db);
     var constraintGuards = await ConstraintGuardsDemo.RunAsync(db);
     var columnExpressions = await ColumnExpressionsDemo.RunAsync(db);
+    var checkConstraints = await CheckConstraintsDemo.RunAsync(db);
     var updateData = await UpdateDataDemo.RunAsync(db);
     var uniqueConstraints = await UniqueConstraintsDemo.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
@@ -200,6 +206,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && alterColumn
         && constraintGuards
         && columnExpressions
+        && checkConstraints
         && updateData
         && uniqueConstraints
         && isolation

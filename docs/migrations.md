@@ -97,7 +97,7 @@ b.DeleteData("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnVal
   values and the condition's literals appear in that text, as `InsertData`'s do, and diagnostics redact parameters only: a
   secret must not be a migration value.
 - **A rebuild in the same SQLite unit stops the foreign key actions.** On SQLite a migration that holds a rebuild operation
-  (`AlterColumn`, `AddForeignKey`, `DropForeignKey`, `DropConstraint`, a foreign key action change, or an `AddColumn` that
+  (`AlterColumn`, `AddForeignKey`, `DropForeignKey`, `DropConstraint`, `AddCheckConstraint`, `AddUniqueConstraint`, a foreign key action change, or an `AddColumn` that
   SQLite cannot add in place) turns `foreign_keys` off for the whole unit, so a `DeleteData` or an `UpdateData` with a
   condition in it fires no `ON DELETE` or `ON UPDATE` action. The foreign key check at the end of the unit then rejects
   the migration with an error that names the first violating row, and nothing is changed; PostgreSQL runs the same
@@ -1048,6 +1048,88 @@ b.AddUniqueConstraint("customer", "uq_customer_ssn", "ssn", ifNotExists: true); 
   and on PostgreSQL its inspection of a table that owns a composite key or a multi-column constraint ends in
   `SchemaDiffError.ProviderFailure`; both happen over a table made from an entity with a composite key too, so a table made
   with `PrimaryKey` is read exactly as that one is. Both are findings on the schema diff, routed to their own item.
+
+### CHECK constraints
+
+A table declares named CHECK constraints inside `CreateTable`, at the table level and on a column, and an existing table gets
+one with `AddCheckConstraint` and loses one with `DropCheckConstraint`. The condition is the typed
+[`ColumnPredicate`](#name-based-predicates-and-values) (an `IndexCondition` converts to one): no member takes statement text, and
+the same call runs on both providers.
+
+```csharp
+b.CreateTable("product", t => t
+    .Column("id", ColumnType.Int64, nullable: false, primaryKey: true)
+    .DecimalColumn("price", 12, 2)
+    .Column("stock", ColumnType.Int32)
+    .Column("code", ColumnType.Text)
+    .ColumnCheck("price", "ck_product_price", ColumnPredicate.GreaterOrEqual(ColumnValue.Column("price"), ColumnValue.Decimal(0m)))
+    .Check("ck_product_stock", ColumnPredicate.GreaterOrEqual(ColumnValue.Coalesce(ColumnValue.Column("stock"), ColumnValue.Integer(0)), ColumnValue.Integer(0)))
+    .Check("ck_product_code", ColumnPredicate.GreaterOrEqual(ColumnValue.Length(ColumnValue.Column("code")), ColumnValue.Integer(3))));
+
+b.AddCheckConstraint("product", "ck_product_code_set", ColumnPredicate.IsNotNull(ColumnValue.Column("code")));
+b.AddCheckConstraint("product", "ck_product_cap", ColumnPredicate.Less(ColumnValue.Column("stock"), ColumnValue.Integer(10000)), ifNotExists: true);
+b.DropCheckConstraint("product", "ck_old_rule", ifExists: true);
+```
+
+- **`Check(name, predicate)`** writes `CONSTRAINT <name> CHECK (<predicate>)` after the columns, in call order. **`ColumnCheck(column, name,
+  predicate)`** writes the same clause as part of the already declared column, after its other clauses (`NOT NULL`, `DEFAULT`); a column
+  has one column-level check (a second one is a table-level `Check`), and the predicate may name any column of the table. They are
+  extensions in `TableConstraints`, beside `ForeignKey`, and are not parameters of `Column` or `DecimalColumn`, whose signatures
+  are published and unchanged. A row for which the predicate is false is refused (`ConstraintViolationException` of kind `Check`; on
+  PostgreSQL its `ConstraintName` is the name); a row for which it is NULL is accepted, as SQL says. `ISchemaCatalog.ConstraintAsync`
+  reports the name as `Check` on both providers. SQLite keeps the library's own unnamed inline CHECKs (JSON validity, decimal fit,
+  the int range of an identity key) and writes the named clause after them.
+- **`AddCheckConstraint(table, name, predicate, ifNotExists = false)`** adds the check to an existing table; the table comes first, as it
+  does for `DropConstraint`. PostgreSQL runs one native `ADD CONSTRAINT` and validates every existing row under the table lock (no
+  `NOT VALID`; a long table wants the migration timeouts). SQLite cannot alter a CHECK in place, so it
+  [rebuilds the table](#provider-behavior-during-schema-changes): rows are copied and given new rowids, indexes, triggers, views, the
+  foreign keys of other tables and every earlier constraint are put back, and the copy is the validation. Rows that violate the
+  predicate fail the migration with the database's own error and nothing is changed (rows, stored schema or catalogue, migration
+  history), and so do a name that any constraint of the table already carries (of any kind), a column the table does not have and a
+  table that does not exist. A later rebuild of the same table (an `AddForeignKey`, say) keeps the check as it was written and enforced.
+- **`DropCheckConstraint(table, name, ifExists = false)`** drops a check by name and **only a check**: a unique, foreign key or primary
+  key constraint that carries the name is refused by name, before any change and with or without `ifExists`, and the message points
+  at `DropConstraint`, which drops a constraint of any kind. With `ifExists`, a table that holds no constraint of the name is left
+  alone; without it an absent name is the database's error and nothing is changed. On SQLite a table-level check is removed and an
+  inline `CONSTRAINT <name> CHECK` clause of a column is cut with the column's other clauses kept; only a named check is found by name
+  there. The drop builds the existing `DropConstraint` with its `OnlyKind` set to `Check`, so it has no node of its own.
+- **`ifNotExists: true`** adds nothing when the table already holds a constraint of that name, of any kind; the match is the name
+  alone (the predicate is never compared). The decision is the catalogue read, inside the PostgreSQL unit and from the stored text on
+  SQLite, where a skipped add rebuilds nothing. The guarded add has no static statement (`Render` and `DdlCompiler.Compile` refuse it
+  by name), and neither it nor a `DropCheckConstraint` can be a member of a `Script`: both are decided against the live catalogue.
+- **No clock.** `ColumnValue.Now()` (and a clock plus minutes) is refused by name at the call, and again by the compiler for a
+  hand-built node, on both providers: a CHECK is decided for each row when it is written, SQLite refuses a non-deterministic term and
+  PostgreSQL would accept it and then break a dump and restore of the table. A column the predicate names that the table does not
+  declare is refused by name when `CreateTable` returns (names are matched exactly); on an existing table it is the engine's error and
+  nothing changes.
+- **Names.** Check names are one namespace with the other constraints of the table, compared without regard to ASCII case in the neutral
+  API: two constraints of one `CREATE TABLE` that carry the same name (a table-level and a column-level check, a unique constraint and
+  a foreign key included) are refused by name when the table is declared, and a hand-built `CreateTable` is refused the same way. A
+  constraint name, and a column the predicate names, over the provider's identifier limit (63 bytes on PostgreSQL) are refused by name
+  before any statement in every form, `DropCheckConstraint` included; SQLite has no limit. A null, empty, blank name, one that holds a
+  NUL or a lone surrogate, and a null predicate are refused at the call by parameter name.
+- **Same rows on both engines.** The predicate accepts and rejects the same rows on SQLite and PostgreSQL for comparisons of integers,
+  decimals and timestamps, text equality, `IN`, `Length` and `Lower` over ASCII, `IS NULL`, `AND`, `OR`, `NOT`, `Coalesce`, a boolean
+  and a JSON key read in text order. A `decimal(12,2)` column compares by value on both (`-0.01`, `0`, `0.00`, `0.01`, `1.5`,
+  `1.50`, `9.5` against `10.25`, and `9999999999.99` give the same accepted set for `>= 0`, `<> 0`, `IN (1.50, 2)` and `= 1.5`),
+  at insert time into a table made with the check and at add time over existing rows. What is engine-defined and not tested for
+  parity: the order of text beyond ASCII (collation) and `Lower` of a non-ASCII letter. A JSON key read in number order inside a
+  check is not refused; on both engines a number member compares as a number and a missing document or a member that is no number
+  makes the predicate NULL, which a check accepts (pinned by the integration tier).
+- **`DropColumn`.** A column that carries a column-level check can be dropped on both engines, and the check goes with it. A column a
+  **table-level** check names is the engine's own behaviour: PostgreSQL drops the column and the check with it, SQLite refuses (the
+  column is used in a table CHECK) and the migration changes nothing; drop the check first.
+- **Owned tables.** A check added to, or dropped from, `schema_migrations`, `row_history` and, on SQLite, `orm_object_markers` is
+  refused with `LibraryOwnedObjectException`, as any constraint change is.
+- **Rollback.** The plain add is reversible: its derived `Down` is `DropConstraint { OnlyKind = Check }`, which refuses a name that now
+  carries another kind instead of dropping it. The guarded add is classified unknown and has no derived `Down`. `DropCheckConstraint`
+  is lossy: the library does not keep the predicate it removes, so a migration that drops a check writes its own `Down` with
+  `AddCheckConstraint` or is `Irreversible`. `CreateTable` with checks stays reversible (its inverse is `DropTable`).
+- **Capabilities.** The add asks for `AlterConstraint` (native on PostgreSQL, emulated by the rebuild on SQLite) and for `CatalogGuard`
+  when `ifNotExists` is true, the drop for `AlterConstraint`; the terms keep their own (`ExactDecimal` for a decimal, `JsonDocument`
+  for a JSON key). No capability was added. `ORMLITE016` reports the members for a provider whose manifest says `None`, and a guarded
+  add or a `DropCheckConstraint` is listed for `ORMLITE017` when the migration is declared `Reversible`.
+- **Schema diff.** The schema diff does not read CHECK constraints; a table made with checks is read as if it had none.
 
 ## Provider behavior during schema changes
 

@@ -7,6 +7,22 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- CHECK constraints in migrations: `TableBuilder.Check(name, predicate)` and `ColumnCheck(column, name, predicate)` (extensions in
+  `TableConstraints`; the published `Column` and `DecimalColumn` signatures are unchanged) declare a named `CONSTRAINT name CHECK
+  (...)` inside `CreateTable`, at the table level and as a clause of an already declared column; `MigrationBuilder.AddCheckConstraint(table,
+  name, predicate, ifNotExists = false)` adds one to an existing table (one native statement on PostgreSQL, which validates the
+  rows; a table rebuild on SQLite, where `AlterConstraint` is emulated, rows that violate it failing the migration with nothing
+  changed) and `DropCheckConstraint(table, name, ifExists = false)` drops a check by name and only a check: a unique, foreign key or primary
+  key constraint carrying the name is refused by name, pointing at `DropConstraint`. The condition is the typed `ColumnPredicate`; a clock
+  term (`ColumnValue.Now`) is refused by name on both providers, a column the predicate names that the table does not declare and a
+  duplicate constraint name in one `CREATE TABLE` (column-level checks included) are refused when the table is declared, and a name or
+  predicate column over 63 bytes is refused on PostgreSQL in every form. `ifNotExists: true` adds nothing when the table holds a
+  constraint of that name, of any kind, decided by `ISchemaCatalog.ConstraintAsync`, with no static statement. The plain add is
+  reversible (derived inverse `DropConstraint { OnlyKind = Check }`), the guarded add is unknown and `DropCheckConstraint` is lossy. A
+  check added to or dropped from a library-owned table is refused with `LibraryOwnedObjectException`; `BuilderCapabilities` and
+  `MigrationScan` know both members. New public node `CheckDef` (a `TableConstraintDef`) and the `ColumnDef.Check` init property;
+  `DropCheckConstraint` has no node of its own (it is `DropConstraint` with `OnlyKind = Check`). No new capability. See
+  [CHECK constraints](docs/migrations.md#check-constraints).
 - Unique constraints and composite keys in migrations: `TableBuilder.PrimaryKey(params string[] columns)` and
   `Unique(string name, params string[] columns)` (extensions in `TableConstraints`, as `ForeignKey` is) declare a table-level
   `PRIMARY KEY` and a named `CONSTRAINT name UNIQUE (...)` inside `CreateTable`, columns in call order; and
@@ -310,6 +326,9 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- `INodeVisitor` gains `Visit(CheckDef)` (a source break for a type that implements the interface directly, as for the earlier DDL
+  nodes); `ColumnDef` gains the `Check` init property, which both serializers write after the column's other clauses, and a column
+  that carries one is never added with the native `ADD COLUMN` on SQLite (it goes through the rebuild); `DdlKw` gains `Check` (ORML-281).
 - `INodeVisitor` gains `Visit(UniqueDef)` and `Visit(AddConstraint)` (a source break for a type that implements the interface
   directly, as for the earlier DDL nodes). Two constraints of one `CreateTable` that carry the same name are now refused by
   name, compared without regard to ASCII case, on the builder and for a hand-built `CreateTable` too (SQLite used to accept the
