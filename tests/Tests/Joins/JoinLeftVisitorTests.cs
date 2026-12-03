@@ -146,6 +146,8 @@ public sealed class JoinLeftVisitorTests
         public void Visit(DataRow node) => Record("DataRow", node);
         public void Visit(InsertData node) => Record("InsertData", node);
         public void Visit(DeleteData node) => Record("DeleteData", node);
+        public void Visit(UpdateData node) => Record("UpdateData", node);
+        public void Visit(DeleteDataWhere node) => Record("DeleteDataWhere", node);
         public void Visit(ConvertForeignKeyAction node) => Record("ConvertForeignKeyAction", node);
         public void Visit(ConvertToLiveOnlyIndex node) => Record("ConvertToLiveOnlyIndex", node);
         public void Visit(SoftDeleteColumn node) => Record("SoftDeleteColumn", node);

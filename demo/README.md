@@ -41,7 +41,7 @@ to add, and there is no default provider.
 The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
 the entity-write chapters 17a to 17d, the typed JSON column chapter 17e, the hierarchy chapter 17f, the row-lock
 wait chapter 17g, the mapping-shapes chapter 17h, the constraint-violation chapter 17i, the partial-index
-chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n, the stored-objects chapter 17o, the foreign-key-actions chapter 17p the JSON-key index chapter 17q, the alter-column chapter 17r and the constraint-guards chapter 17s between 17 and 18, and then `demo ok`.
+chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n, the stored-objects chapter 17o, the foreign-key-actions chapter 17p the JSON-key index chapter 17q, the alter-column chapter 17r, the constraint-guards chapter 17s and the set-based data chapter 17w between 17 and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
@@ -189,6 +189,12 @@ and the compose file makes a new database each time you bring it up.
   dropped with `ifExists`; the same migration body applied again as a later version changes nothing, the library's own
   catalogue decides it, and a drop without `ifExists` of a key that is not there is the database's error. See
   [Conditional constraints](../docs/migrations.md#conditional-constraints-add-if-absent-drop-if-present).
+- **Chapter 17w** ([UpdateDataDemo.cs](UpdateDataDemo.cs)): a migration changes and removes rows by a condition with no SQL
+  text: `UpdateData` sets columns from typed terms for the rows a `ColumnPredicate` is true for (a row for which the
+  condition is NULL is left alone, and two columns swap because the right-hand sides read the row as it was) and
+  `DeleteData(table, where)` removes them, each as one statement of the unit; the condition is required, `Always()` touches
+  every row on purpose, a table the library keeps for itself is refused by name, and a hostile title is only data. See
+  [Change or remove rows by condition](../docs/migrations.md#change-or-remove-rows-by-condition).
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
   duration, and no parameter values.
 
@@ -324,6 +330,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17r | a column of a table that holds rows is changed with `AlterColumn`: widened (`Int32` to `Int64`) with a default, the rows keep their values; a not-null rule over a NULL is refused by the database and changes nothing; `Int64` to `Int32` is refused by name before any statement ([AlterColumnDemo.cs](AlterColumnDemo.cs)) |
 | 17s | a foreign key added with `AddForeignKey(..., ifNotExists: true)` and dropped with `DropConstraint(table, name, ifExists: true)`: the same migration body applied again changes nothing, read back through `ISchemaCatalog.ConstraintAsync`; a drop without `ifExists` of an absent key is the database's error ([ConstraintGuardsDemo.cs](ConstraintGuardsDemo.cs)) |
 | 17t | conditions and values written by column name, with no SQL text: `ColumnValue` and `ColumnPredicate` (a decimal, `Lower`, `In`, `&`, `\|`, `!`) pick the same rows on both providers as the filter of a `Select` and a `Delete`, a title that spells a `DROP TABLE` is only data, an `IndexCondition` converts to a predicate, and a unique index over live rows takes a predicate as its filter ([ColumnExpressionsDemo.cs](ColumnExpressionsDemo.cs)) |
+| 17w | `UpdateData` and `DeleteData(table, where)` in migrations: rows changed or removed by a `ColumnPredicate` with typed terms, a NULL condition leaves a row alone, a swap reads the row as it was, `Always()` touches every row on purpose, a forgotten filter and a library table are refused by name, and a hostile title is only data ([UpdateDataDemo.cs](UpdateDataDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what

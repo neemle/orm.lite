@@ -41,6 +41,7 @@ internal static class StatementShape
         typeof(ClockPlusMinutes), typeof(NamedLock), typeof(JsonDocumentOrEmpty), typeof(JsonConcat),
         typeof(JsonRemoveKey), typeof(JsonObjectOf), typeof(JsonIntOrZero),
         typeof(DataRow), typeof(InsertData), typeof(DeleteData),
+        typeof(UpdateData), typeof(DeleteDataWhere),
     };
 
     // The other nodes of the Runtime, refused by name wherever they stand: the nodes written as they are, the schema,
@@ -99,7 +100,8 @@ internal static class StatementShape
     // Whether a root is one that runs: a Select, or one of the writes. The kind a tree runs as is not the root's alone
     // (see Inspect).
     private static bool RunnableRoot(Node root) =>
-        root is Select or Insert or Update or Delete or InsertData or DeleteData;
+        root is Select or Insert or Update or Delete or InsertData or DeleteData
+            or UpdateData or DeleteDataWhere;
 
     // The refusal of a root that is not one of the roots that run: a node of another assembly says so, any other says what
     // it is not.
@@ -143,7 +145,8 @@ internal static class StatementShape
                 : node.Name + " is not a data node";
         switch (node)
         {
-            case Insert or Update or Delete or InsertData or DeleteData:
+            case Insert or Update or Delete or InsertData or DeleteData
+                or UpdateData or DeleteDataWhere:
                 effects.Writes = true;
                 return null;
             case RowLock or NamedLock:

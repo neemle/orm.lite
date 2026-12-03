@@ -72,6 +72,7 @@ public sealed class RunStatementAuditTests
         ["CommonTable.Table"] = Written.Quoted,
         ["DeleteData.Column"] = Written.Quoted,
         ["DeleteData.Table"] = Written.Quoted,
+        ["DeleteDataWhere.Table"] = Written.Quoted,
         ["ILike.Escape"] = Written.Escaped,
         ["InsertData.Table"] = Written.Quoted,
         ["Like.Escape"] = Written.Escaped,
@@ -82,6 +83,7 @@ public sealed class RunStatementAuditTests
         ["StringLit.Value"] = Written.Escaped,
         ["TableRef.Alias"] = Written.Guarded,
         ["TableRef.Table"] = Written.Guarded,
+        ["UpdateData.Table"] = Written.Quoted,
     };
 
     private static IEnumerable<string> StringMembers(Type type) => type
@@ -107,6 +109,7 @@ public sealed class RunStatementAuditTests
         ["CommonTable.Table"] = (p, _) => new Select([new IntLit(1)], With: new With([new CommonTable(p, new Select([new IntLit(1)]))])),
         ["DeleteData.Column"] = (p, _) => new DeleteData("t", p, [new IntLit(1)]),
         ["DeleteData.Table"] = (p, _) => new DeleteData(p, "c", [new IntLit(1)]),
+        ["DeleteDataWhere.Table"] = (p, _) => new DeleteDataWhere(p, new BoolLit(true)),
         ["ILike.Escape"] = (_, c) => new Select([new ILike(new ColumnRef("a"), new StringLit("b"), c)]),
         ["InsertData.Table"] = (p, _) => new InsertData(p, [new StringLit("c")], [new DataRow([new IntLit(1)])]),
         ["Like.Escape"] = (_, c) => new Select([new Like(new ColumnRef("a"), new StringLit("b"), c)]),
@@ -118,6 +121,7 @@ public sealed class RunStatementAuditTests
         ["StringLit.Value"] = (p, _) => new Select([new StringLit(p)]),
         ["TableRef.Alias"] = (p, _) => new Select([new IntLit(1)], new TableRef("t", p)),
         ["TableRef.Table"] = (p, _) => new Select([new IntLit(1)], new TableRef(p, Bare: true)),
+        ["UpdateData.Table"] = (p, _) => new UpdateData(p, [new Assignment(new ColumnRef("c"), new IntLit(1))], new BoolLit(true)),
     };
 
     [Fact(DisplayName = "ORML-290 CX4 the audited table and the trees that exercise it list the same members")]

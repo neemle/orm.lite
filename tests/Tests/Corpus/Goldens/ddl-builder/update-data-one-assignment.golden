@@ -1,0 +1,1 @@
+[0] UPDATE "samples" SET "name" = 'it''s' WHERE "id" = 'a'

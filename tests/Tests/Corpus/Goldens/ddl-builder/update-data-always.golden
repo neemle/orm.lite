@@ -1,0 +1,1 @@
+[0] UPDATE "samples" SET "rank" = 0 WHERE true

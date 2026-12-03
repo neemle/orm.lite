@@ -162,6 +162,15 @@ internal static class RefusalCases
             () => new MigrationBuilder(PostgresProvider.Instance).InsertData("t", Array.Empty<string>(), new object?[0]));
         run.Rec.Refusal(G, "migration-builder-delete-data-with-a-null-value",
             () => new MigrationBuilder(PostgresProvider.Instance).DeleteData("t", "c", "x", null));
+        run.Rec.Refusal(G, "migration-builder-update-data-without-a-filter",
+            () => new MigrationBuilder(PostgresProvider.Instance).UpdateData("t", [ColumnAssignment.Set("c", ColumnValue.Integer(1))], null!));
+        run.Rec.Refusal(G, "migration-builder-update-data-without-assignments",
+            () => new MigrationBuilder(PostgresProvider.Instance).UpdateData("t", [], ColumnPredicate.Always()));
+        run.Rec.Refusal(G, "migration-builder-update-data-assigning-a-column-twice",
+            () => new MigrationBuilder(PostgresProvider.Instance).UpdateData(
+                "t", [ColumnAssignment.Set("c", ColumnValue.Integer(1)), ColumnAssignment.Set("c", ColumnValue.Integer(2))], ColumnPredicate.Always()));
+        run.Rec.Refusal(G, "migration-builder-delete-data-without-a-filter",
+            () => new MigrationBuilder(PostgresProvider.Instance).DeleteData("t", (ColumnPredicate)null!));
         run.Rec.Refusal(G, "ddl-literal-non-finite-number",
             () => new MigrationBuilder(PostgresProvider.Instance).InsertData("t", ["c"], [double.NaN]));
         run.Rec.Refusal(G, "ddl-literal-unsupported-type",

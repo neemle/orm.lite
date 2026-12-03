@@ -18,7 +18,8 @@ public static class MigrationOps
     {
         CreateTable or AddColumn or CreateIndex or RenameColumn or RenameTable or CreateSequence or AddForeignKey { IfNotExists: false }
             or ConvertForeignKeyAction or ConvertToLiveOnlyIndex or SoftDeleteColumn or CreateView { Replace: false } => OpClass.Reversible,
-        DropTable or DropColumn or DropIndex or DropForeignKey or DropConstraint or DeleteData or DropView or DropSequence or DropTrigger or DropFunction => OpClass.Lossy,
+        DropTable or DropColumn or DropIndex or DropForeignKey or DropConstraint or DeleteData or DropView or DropSequence or DropTrigger or DropFunction
+            or UpdateData or DeleteDataWhere => OpClass.Lossy,
         SetComment { Prior: not null } => OpClass.Reversible,
         _ => OpClass.Unknown,
     };

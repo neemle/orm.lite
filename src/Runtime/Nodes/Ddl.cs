@@ -274,6 +274,24 @@ public sealed record DeleteData(string Table, string Column, NodeList Values) : 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 
+// ORML-284: a set-based UPDATE of a migration. The filter is a required slot (a node with no filter cannot be built); the
+// all-rows form is the explicit always-true predicate. Each assignment reads the row as it was before the statement.
+public sealed record UpdateData(string Table, NodeList Assignments, Node Where) : Node
+{
+    public override IReadOnlyList<Node> Children() => [.. Assignments, Where];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
+// ORML-284: a DELETE of a migration whose filter is a predicate. It is its own node because DeleteData(Table, Column,
+// Values) is the IN-list form the runner and the SQLite marker code build, and that shape must not change.
+public sealed record DeleteDataWhere(string Table, Node Where) : Node
+{
+    public override IReadOnlyList<Node> Children() => [Where];
+
+    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
+}
+
 public sealed record ConvertForeignKeyAction(
     string Table,
     string Constraint,

@@ -76,6 +76,11 @@
 //                        ColumnPredicate): a decimal, lower(), a list of values, AND, OR and NOT decide the same rows on both
 //                        providers, a hostile title is data, an IndexCondition converts, and a unique index over live rows
 //                        takes the predicate as its filter.
+//   17w     UpdateDataDemo.cs  rows changed or removed by a condition in a migration, with no SQL text: UpdateData sets
+//                        columns from typed terms and DeleteData(table, where) removes rows, each one statement of the
+//                        unit; the condition is required (Always() touches every row on purpose), a NULL condition leaves a
+//                        row alone, a swap reads the row as it was, a library table is refused by name and a hostile title
+//                        is only data.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i, the sequence outcome
@@ -161,6 +166,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var alterColumn = await AlterColumnDemo.RunAsync(db);
     var constraintGuards = await ConstraintGuardsDemo.RunAsync(db);
     var columnExpressions = await ColumnExpressionsDemo.RunAsync(db);
+    var updateData = await UpdateDataDemo.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
     var typedStatements = await TypedStatementChapter.RunAsync(db);
@@ -189,6 +195,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && alterColumn
         && constraintGuards
         && columnExpressions
+        && updateData
         && isolation
         && constraints
         && typedStatements

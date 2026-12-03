@@ -102,7 +102,7 @@ public sealed class ColumnValue : IEquatable<ColumnValue>
     }
 
     // A column or table name written as a quoted name: given, not blank, and a text a SQL name can carry.
-    private static string Name(string? name, string argument)
+    internal static string Name(string? name, string argument)
     {
         if (name is null) throw new ArgumentNullException(argument);
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("the name is empty or blank.", argument);
