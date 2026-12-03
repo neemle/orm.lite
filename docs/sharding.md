@@ -39,6 +39,9 @@ var row = await orders.GetAsync(order.Customer, order.Id);
 - **Slots are fixed.** Indexes run `0..N-1` without a gap, `N >= 2`, and one slot is one file for the life of the
   routing version. There is no rebalancing: changing `N`, the files or the version is a different layout, and a file
   stamped for another layout is refused (below).
+- **Map the entity with `Managed = false`.** A `[Table]` entity is Managed by default, and the generated baseline of
+  `db.MigrateAsync()` would also create it in your ordinary single database. `[Table("shard_orders", Managed = false)]` leaves
+  the table to the sharded migration alone (`ShardOrder` in the demo).
 - **A copy.** The layout is copied when the table opens. Changing your `ShardLayout`, its slot list or the
   `OrmLiteOptions` afterwards changes nothing that is open. Only `Provider` and `Path` of each slot's options are read
   (the location); any other option that is set (a pool size, a timeout, a diagnostics sink, a replica, a host, a
@@ -131,7 +134,9 @@ opened.
    even a link, is already there) with owner-only permissions, put in WAL mode, and stamped with a one-row
    `orm_shard_stamp` table; then the versions it lacks are applied by the library's normal migration runner, each in its
    own transaction of that one file, recorded in that file's own `schema_migrations` table.
-3. The result is a `ShardMigrationReport`: per slot, `Applied`, `AlreadyCurrent`, and whether this run created the file,
+3. The read-only check of a file can leave its `-wal` and `-shm` sidecars next to it (the last connection to a WAL file
+   was read-only and cannot delete them); they are plain files in the admitted directory and are admitted as such. The
+   result is a `ShardMigrationReport`: per slot, `Applied`, `AlreadyCurrent`, and whether this run created the file,
    with the versions the file holds. A rerun of the same plan reports `AlreadyCurrent` everywhere and changes nothing.
 4. A failure (or a cancellation) stops the run at that slot and throws `ShardMigrationException` with the same report:
    earlier slots stay committed and say so, the failing slot is `Failed` with the versions it was seen to hold afterwards
@@ -139,6 +144,9 @@ opened.
    and later slots are `NotStarted`. The original exception, a cancellation included, is the inner exception. Nothing is
    retried and nothing is rolled back across files. Fix the cause and run the same plan again: it resumes where each file
    stands.
+
+Run `MigrateAsync` before the table serves operations, not beside them: it records the identity of the files it creates in the
+open table, and an operation that reaches a slot whose file does not exist yet is refused (`UnavailableShard`).
 
 ## Refusals
 
