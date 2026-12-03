@@ -91,12 +91,31 @@ public sealed class TableReadStreamTests
         Assert.Equal(500, again);
     }
 
+    [SkippableTheory(DisplayName = "ORML-291 AC11 each enumeration of one stream plans afresh: a column added between two enumerations is read by the second and not by the first")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task A_second_enumeration_reads_the_table_as_it_is_then(string engine)
+    {
+        await using var db = await SeedAsync(engine, 2);
+        var stream = db.Db.StreamTableAsync("tr_big", ById);
+
+        var first = new List<int>();
+        await foreach (var row in stream) first.Add(row.Count);
+        await db.Scratch.ExecuteAsync("ALTER TABLE tr_big ADD COLUMN extra text");
+        var second = new List<int>();
+        await foreach (var row in stream) second.Add(row.Count);
+
+        Assert.Equal([2, 2], first);
+        Assert.Equal([3, 3], second);
+    }
+
     [SkippableTheory(DisplayName = "ORML-291 AC11 a table the catalogue refuses fails the stream at its first advance as InvalidRequest with the TableReadException as the cause, and the lease is returned")]
     [InlineData("sqlite")]
     [InlineData("postgres")]
     public async Task A_refusal_is_found_at_the_first_advance(string engine)
     {
         await using var db = await SeedAsync(engine, 3);
+        var before = await SessionsAsync(db);
         var stream = db.Db.StreamTableAsync("no_such_table");
 
         await using var enumerator = stream.GetAsyncEnumerator();
@@ -106,7 +125,14 @@ public sealed class TableReadStreamTests
         var cause = Assert.IsType<TableReadException>(failure.InnerException?.InnerException ?? failure.InnerException);
         Assert.Equal(TableReadError.UnknownTable, cause.Error);
         Assert.Equal(3, (await db.Db.ReadTableAsync("tr_big")).Rows.Count);
+        Assert.Equal(before, await SessionsAsync(db));
     }
+
+    // The server sessions on this database (PostgreSQL only, counted from outside; SQLite has no session to count): a connection
+    // a failed stream did not return stays open and shows here.
+    private static async Task<long> SessionsAsync(DataOpDb db) => db.Postgres
+        ? long.Parse((await db.Scratch.ScalarAsync("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()"))!, System.Globalization.CultureInfo.InvariantCulture)
+        : 0;
 
     [SkippableTheory(DisplayName = "ORML-291 AC11 in a unit of work a buffered read and a stream see the unit's uncommitted row on its connection, a second stream on the connection is refused, and a rollback restores the table")]
     [InlineData("sqlite")]
