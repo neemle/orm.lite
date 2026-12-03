@@ -34,26 +34,37 @@ internal sealed class PostgresMigrationUnit(ISqlProvider provider, DbConnection 
         if (Guarded(operation) is { } guarded
             && await new PostgresCatalog(provider, connection, transaction).ConstraintAsync(guarded.Table, guarded.Name, ct) is not null)
             return [];
-        if (operation is DropForeignKey drop)
-            await RequireKindAsync(drop.Table, drop.Constraint, CatalogConstraintKind.ForeignKey, "no foreign key constraint named", "DropForeignKey drops foreign keys only", transaction, ct);
-        if (operation is DropConstraint { OnlyKind: { } kind } only)
-            await RequireKindAsync(only.Table, only.Constraint, kind, $"no {ConstraintNames.Word(kind)} constraint named", $"this drop is for {ConstraintNames.Word(kind)} constraints only", transaction, ct);
+        if (operation is DropForeignKey drop) await RequireForeignKeyAsync(drop, transaction, ct);
+        if (operation is DropConstraint { OnlyKind: { } kind } only) await RequireKindAsync(only, kind, transaction, ct);
         return DdlCompiler.Compile(Unguarded(operation), provider);
     }
 
-    // ORML-277, ORML-286: PostgreSQL drops whatever constraint carries the name, so a drop that is for one kind reads the catalogue
-    // first and refuses a constraint of another kind by name (DropConstraint without a kind drops any), as SQLite does. An absent
+    // ORML-277: PostgreSQL drops whatever constraint carries the name, so DropForeignKey reads the catalogue first and refuses a
+    // constraint of another kind by name (DropConstraint is the member that drops any kind), as SQLite does. An absent
     // constraint is left to the statement: the server's error without IfExists, no statement effect with it.
-    private async Task RequireKindAsync(
-        string table, string name, CatalogConstraintKind kind, string none, string only, DbTransaction transaction, CancellationToken ct)
+    private async Task RequireForeignKeyAsync(DropForeignKey node, DbTransaction transaction, CancellationToken ct)
     {
-        var found = await new PostgresCatalog(provider, connection, transaction).ConstraintAsync(table, name, ct);
-        if (found is not null && found.Kind != kind)
+        var found = await new PostgresCatalog(provider, connection, transaction).ConstraintAsync(node.Table, node.Constraint, ct);
+        if (found is { Kind: not CatalogConstraintKind.ForeignKey })
             throw new InvalidOperationException(
-                $"table '{table}' has {none} '{name}': the constraint of that name is a {found.Kind} one, and {only}; "
+                $"table '{node.Table}' has no foreign key constraint named '{node.Constraint}': the constraint of that name is a "
+                + $"{found.Kind} one, and DropForeignKey drops foreign keys only; "
                 + (found.Kind == CatalogConstraintKind.NotNull
                     ? "change a column's nullability with AlterColumn. Nothing was changed."
                     : "use DropConstraint to drop a constraint of any kind. Nothing was changed."));
+    }
+
+    // ORML-286: the same kind check for a DropConstraint that is for one kind (the derived inverse of a unique constraint's add).
+    private async Task RequireKindAsync(DropConstraint node, CatalogConstraintKind kind, DbTransaction transaction, CancellationToken ct)
+    {
+        var found = await new PostgresCatalog(provider, connection, transaction).ConstraintAsync(node.Table, node.Constraint, ct);
+        if (found is not null && found.Kind != kind)
+            throw new InvalidOperationException(
+                $"table '{node.Table}' has no {ConstraintNames.Word(kind)} constraint named '{node.Constraint}': the constraint of that name is a "
+                + $"{ConstraintNames.Word(found.Kind)} one, and this drop is for {ConstraintNames.Word(kind)} constraints only; "
+                + (found.Kind == CatalogConstraintKind.NotNull
+                    ? "change a column's nullability with AlterColumn. Nothing was changed."
+                    : "use DropConstraint(table, name, ifExists) to drop a constraint of any kind. Nothing was changed."));
     }
 
     public Task VerifyAsync(DbTransaction transaction, CancellationToken ct) => Task.CompletedTask;

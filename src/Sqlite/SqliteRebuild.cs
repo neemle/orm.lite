@@ -100,7 +100,7 @@ internal sealed class RebuildEdit
     {
         var carriers = Carriers(constraint, only);
         if (carriers.Count == 0)
-            throw new InvalidOperationException(Absent(constraint, only));
+            throw Absent(constraint, only);
         if (carriers.Count > 1)
             throw new InvalidOperationException(
                 $"table '{_table}' has {carriers.Count} constraints named '{constraint}' (SQLite accepts the same name twice), so none is dropped by "
@@ -117,14 +117,15 @@ internal sealed class RebuildEdit
     // The refusal of a drop that found no carrier of the asked kind: a constraint of another kind that carries the name is said by
     // its kind (ORML-286, so that a rollback never drops a constraint of a kind the migration did not add), and the wording
     // "has no foreign key constraint named" of ORML-277 stays in front for the foreign key.
-    private string Absent(string constraint, CatalogConstraintKind? only)
+    private InvalidOperationException Absent(string constraint, CatalogConstraintKind? only)
     {
         if (only is { } wanted && Carriers(constraint, null) is [{ Kind: var held }, ..])
-            return $"table '{_table}' has no {ConstraintNames.Word(wanted)} constraint named '{constraint}': the constraint of that name is a {ConstraintNames.Word(held)} one, "
-                + $"and this drop is for {ConstraintNames.Word(wanted)} constraints only; use DropConstraint(table, name, ifExists) to drop a constraint of any kind. Nothing was changed.";
-        return only == CatalogConstraintKind.ForeignKey
+            return new InvalidOperationException(
+                $"table '{_table}' has no {ConstraintNames.Word(wanted)} constraint named '{constraint}': the constraint of that name is a {ConstraintNames.Word(held)} one, "
+                + $"and this drop is for {ConstraintNames.Word(wanted)} constraints only; use DropConstraint(table, name, ifExists) to drop a constraint of any kind. Nothing was changed.");
+        return new InvalidOperationException(only == CatalogConstraintKind.ForeignKey
             ? $"table '{_table}' has no foreign key constraint named '{constraint}'."
-            : $"table '{_table}' has no constraint named '{constraint}'.";
+            : $"table '{_table}' has no constraint named '{constraint}'.");
     }
 
     private void CutInline(TableDefinition column, string name, CatalogConstraintKind kind)

@@ -46,10 +46,13 @@ public sealed class UniqueConstraintBuilderTests
             .Column("a", ColumnType.Int32, nullable: false)
             .Unique("uq", "a", "b")
             .PrimaryKey("b", "a")
-            .Unique("uq2", "a")).Nodes));
+            .Unique("uq2", "a")
+            .Unique("uq_ba", "b", "a")).Nodes));
 
         Assert.Equal(2, node.Columns.Count);
-        Assert.Equal<Node>([new UniqueDef("uq", Cols("a", "b")), new TablePrimaryKey(Cols("b", "a")), new UniqueDef("uq2", Cols("a"))], node.Constraints!);
+        Assert.Equal<Node>(
+            [new UniqueDef("uq", Cols("a", "b")), new TablePrimaryKey(Cols("b", "a")), new UniqueDef("uq2", Cols("a")), new UniqueDef("uq_ba", Cols("b", "a"))],
+            node.Constraints!);
     }
 
     [Fact(DisplayName = "a key declared before its columns is valid: the rules read the whole table when CreateTable returns")]
