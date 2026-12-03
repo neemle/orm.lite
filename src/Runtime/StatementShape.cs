@@ -37,7 +37,7 @@ internal static class StatementShape
         typeof(With), typeof(CommonTable), typeof(UnionAll),
         typeof(AnyOf), typeof(NullSafeEquals), typeof(Comparable), typeof(JsonKeyText), typeof(JsonKeyExists),
         typeof(JsonArrayContainsString), typeof(JsonArrayContainsAny), typeof(OptionRank),
-        typeof(MovedNumberOrEpochMillis),
+        typeof(MovedNumberOrEpochMillis), typeof(CustomFieldRead), typeof(CustomFieldOperand),
         typeof(ClockPlusMinutes), typeof(NamedLock), typeof(JsonDocumentOrEmpty), typeof(JsonConcat),
         typeof(JsonRemoveKey), typeof(JsonObjectOf), typeof(JsonIntOrZero),
         typeof(DataRow), typeof(InsertData), typeof(DeleteData),

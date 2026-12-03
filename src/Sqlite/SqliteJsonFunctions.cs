@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using SQLitePCL;
 using static Neemle.OrmLite.Sqlite.SqliteEngineValues;
 
@@ -32,6 +33,20 @@ internal static class SqliteJsonFunctions
 
     internal const string EpochMillis = "orm_epoch_millis";
 
+    internal const string Field = "orm_json_field";
+
+    internal const string Instant = "orm_json_instant";
+
+    internal const string KindText = "text";
+
+    internal const string KindNumber = "number";
+
+    internal const string KindBoolean = "boolean";
+
+    internal const string KindInstant = "instant";
+
+    internal const string KindPresent = "present";
+
     internal static void Register(sqlite3 handle)
     {
         Add(handle, Normalize, 1, a => NormalizeText(TextOf(a[0])));
@@ -47,6 +62,8 @@ internal static class SqliteJsonFunctions
         Add(handle, Double, 1, a => DoubleValue(ValueOf(a[0])));
         Add(handle, Boolean, 1, a => BooleanValue(ValueOf(a[0])));
         Add(handle, EpochMillis, 1, a => EpochMilliseconds(TextOf(a[0])));
+        Add(handle, Field, 3, a => FieldValue(TextOf(a[0]), TextOf(a[1]), TextOf(a[2])));
+        Add(handle, Instant, 1, a => InstantMicroseconds(TextOf(a[0])));
     }
 
     private static void Add(sqlite3 handle, string name, int arity, Func<sqlite3_value[], object?> body) =>
@@ -178,6 +195,56 @@ internal static class SqliteJsonFunctions
         var microseconds = Math.Round(ticks / 10m, MidpointRounding.ToEven);
         return (double)Math.Floor(microseconds / 1000m);
     }
+
+    // A custom field by the kind it must be (ORML-311): the value as a string, a double, 1 or 0, or the microseconds since
+    // the epoch of an instant, and NULL for an absent key, JSON null, another kind and a string that is no instant. It
+    // never raises on a stored value.
+    internal static object? FieldValue(string? document, string? field, string? kind)
+    {
+        if (document is null || field is null || kind is null) return null;
+        if (SqliteJsonModel.Parse(document) is not JsonObjectNode root || root.Find(field) is not { } member) return null;
+        return (kind, member) switch
+        {
+            (KindText, JsonStringNode text) => text.Text,
+            (KindNumber, JsonNumberNode number) => NumberOf(number.Text),
+            (KindBoolean, JsonBoolNode flag) => flag.Value ? 1L : 0L,
+            (KindInstant, JsonStringNode moment) => InstantMicroseconds(moment.Text),
+            (KindPresent, not JsonNullNode) => 1L,
+            _ => null,
+        };
+    }
+
+    private static object? NumberOf(string text)
+    {
+        try
+        {
+            return SqliteJsonInput.Numeric(text);
+        }
+        catch (Exception fault) when (fault is FormatException or OverflowException)
+        {
+            return null;
+        }
+    }
+
+    private static readonly string[] InstantFormats =
+        ["yyyy'-'MM'-'dd'T'HH':'mm':'ssK", "yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'FFFFFFFK"];
+
+    // The writer grammar of ORML-310 for a DateTimeOffset, as the integer microseconds since the epoch (UTC, rounded to
+    // the microsecond as PostgreSQL rounds); NULL for any other text. PostgreSQL holds the same grammar in a pattern.
+    internal static object? InstantMicroseconds(string? text)
+    {
+        if (text is null || !IsInstantText(text)) return null;
+        if (!DateTimeOffset.TryParseExact(
+                text, InstantFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var moment))
+            return null;
+        var ticks = moment.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks;
+        return (long)Math.Round(ticks / 10m, MidpointRounding.ToEven);
+    }
+
+    private static readonly Regex InstantText = new(
+        CustomFieldKinds.InstantPattern, RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture);
+
+    private static bool IsInstantText(string text) => InstantText.IsMatch(text);
 
     private static object? Plain(object? value) => value is DBNull ? null : value;
 

@@ -9,7 +9,7 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
-    internal sealed class PredicateTranslator
+    internal sealed partial class PredicateTranslator
     {
         private readonly RenderState _state;
 
@@ -108,7 +108,7 @@ namespace Neemle.OrmLite;
                 case "AnyOf": return TranslateAnyOf(mc);
                 case "NullSafeEquals": return TranslateNullSafeEquals(mc);
                 case "EqualsIgnoreCase": return TranslateEqualsIgnoreCase(mc);
-                default: return CallDbJson(mc) ?? CallDbMoved(mc);
+                default: return CallDbJson(mc) ?? CallDbMoved(mc) ?? CallDbCustomField(mc);
             }
         }
 
@@ -352,12 +352,15 @@ namespace Neemle.OrmLite;
             foreach (var p in promoted) _state.Scope[p] = (new TableRef(_state.Table), _state.Scope[p].Col);
             _state.Scope[inner] = (new AliasRef(alias), meta.Col);
             Node body;
+            var markers = _markersAllowed;
+            _markersAllowed = false;
             try
             {
                 body = Translate(lambda.Body);
             }
             finally
             {
+                _markersAllowed = markers;
                 _state.Scope.Remove(inner);
                 foreach (var p in promoted) _state.Scope[p] = (null, _state.Scope[p].Col);
             }
@@ -380,6 +383,9 @@ namespace Neemle.OrmLite;
 
         private Node Comparison(Expression left, Expression right, CompareOp op)
         {
+            if (CustomFieldMarkers.IsCustomField(left) || CustomFieldMarkers.IsCustomField(right))
+                return CustomFieldComparison(left, right, op);
+            if (CustomFieldAgainstZero(left, right, op) is { } zeroed) return zeroed;
             ComparisonOperands.RequireColumnSide(left, right);
             var lc = IsColumn(left); var rc = IsColumn(right);
             if (lc && rc)
@@ -458,7 +464,7 @@ namespace Neemle.OrmLite;
         internal Node OrderColumnOf(Expression e)
         {
             EnumOrdering.RefuseOrder(e);
-            return PlainColumnOf(e);
+            return CustomFieldMarkers.IsCustomField(e) ? CustomFieldOrderTerm(e) : PlainColumnOf(e);
         }
 
         internal string ColumnNameOf(Expression e)

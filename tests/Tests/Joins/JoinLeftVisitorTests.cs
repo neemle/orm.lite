@@ -95,6 +95,8 @@ public sealed class JoinLeftVisitorTests
         public void Visit(JsonArrayContainsAny node) => Record("JsonArrayContainsAny", node);
         public void Visit(OptionRank node) => Record("OptionRank", node);
         public void Visit(MovedNumberOrEpochMillis node) => Record("MovedNumberOrEpochMillis", node);
+        public void Visit(CustomFieldRead node) => Record("CustomFieldRead", node);
+        public void Visit(CustomFieldOperand node) => Record("CustomFieldOperand", node);
         public void Visit(OrderTerm node) => Record("OrderTerm", node);
         public void Visit(OrderBy node) => Record("OrderBy", node);
         public void Visit(Where node) => Record("Where", node);

@@ -61,6 +61,8 @@ internal static class NodeRoster
         new JsonArrayContainsAny(Column, Bound, [Bound]),
         new OptionRank([Bound], Column),
         new MovedNumberOrEpochMillis(Column, Bound, Column),
+        new CustomFieldRead(Column, "f", CustomFieldKind.Text),
+        new CustomFieldOperand(Bound, CustomFieldKind.Number),
         new OrderTerm(Column, false),
         new OrderBy([new OrderTerm(Column, true, NullsPlacement.Last)]),
         new Where([Column]),

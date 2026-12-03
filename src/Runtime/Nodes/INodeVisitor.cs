@@ -42,6 +42,8 @@ public partial interface INodeVisitor
     void Visit(JsonArrayContainsAny node);
     void Visit(OptionRank node);
     void Visit(MovedNumberOrEpochMillis node);
+    void Visit(CustomFieldRead node);
+    void Visit(CustomFieldOperand node);
     void Visit(OrderTerm node);
     void Visit(OrderBy node);
     void Visit(Where node);
