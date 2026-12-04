@@ -683,7 +683,7 @@ are listed here. The three packages always carry one version.
   entity with a `[Key]` on a navigation beside a scalar `[Key]` no longer counts as composite (ORML-344, ORML-262). No new
   diagnostic.
 - The attributes in effect on an overriding property are resolved without a list or a set per level of the override chain
-  (a deep chain costs no more per lookup than a shallow one), and an attribute class declared `Inherited = false` is found
+  (a deep chain allocates no more per lookup than a shallow one), and an attribute class declared `Inherited = false` is found
   only on the property that declares it, not on its overrides; no mapping attribute of the library is `Inherited = false`,
   so no mapping changes (ORML-346, ORML-347).
 

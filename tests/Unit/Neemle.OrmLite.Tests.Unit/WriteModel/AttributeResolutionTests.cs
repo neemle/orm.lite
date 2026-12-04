@@ -234,4 +234,38 @@ public sealed class AttributeResolutionTests
 
         Assert.Equal("mid", Assert.Single(found).ConstructorArguments[0].Value);
     }
+
+    [Fact(DisplayName = "ORML-344 a [Key, JsonColumn] property inherited through an override is still the column a link targets")]
+    public void An_inherited_json_key_is_the_column_a_link_targets()
+    {
+        var result = Generate.Run("""
+            public sealed record Prefs(string Theme);
+
+            public abstract class Base
+            {
+                [Key, JsonColumn]
+                public virtual Prefs Prefs { get; set; } = new("light");
+            }
+
+            [Table("tags")]
+            public sealed class Tag : Base
+            {
+                [Column("id")] public Guid ExternalRef { get; set; }
+
+                public override Prefs Prefs { get; set; } = new("dark");
+            }
+
+            [Table("rows")]
+            public sealed class Row
+            {
+                public Guid Id { get; set; }
+
+                [ManyToMany("row_tags", "row_id", "tag_id")]
+                public System.Collections.Generic.List<Tag> Tags { get; set; } = new();
+            }
+            """);
+
+        Assert.Contains(
+            ".Link(\"Tags\", \"row_tags\", \"row_id\", \"tag_id\", \"tags\", \"prefs\",", result.Flat());
+    }
 }

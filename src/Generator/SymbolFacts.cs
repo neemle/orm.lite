@@ -31,18 +31,26 @@ internal static class SymbolFacts
 
     /// <summary>
     /// A [Key] property that is a column: one marked [NotAColumn] (also through an override of a keyed property) is left
-    /// out of the model and cannot be the key a link or a navigation targets (ORML-262); nor can a [Key] on a navigation
-    /// or a collection, which is no column (ORML-344, declared or inherited through an override).
+    /// out of the model and cannot be the key a link or a navigation targets (ORML-262); nor can a [Key] on a navigation,
+    /// a collection or an [Embedded] container, which is no column (ORML-344, declared or inherited through an override).
+    /// The cheap column test comes first, the attribute reads (each walks the override chain) after it.
     /// </summary>
     internal static bool IsMappedKey(IPropertySymbol p) =>
-        HasAttr(p, "Neemle.OrmLite.KeyAttribute") && !HasAttr(p, "Neemle.OrmLite.NotAColumnAttribute") && IsScalarColumn(p);
+        IsScalarColumn(p) && HasAttr(p, "Neemle.OrmLite.KeyAttribute") && !HasAttr(p, "Neemle.OrmLite.NotAColumnAttribute");
 
     /// <summary>
-    /// ORML-344: whether the property is of a scalar column type, the generator's own test of a column (ColumnTypes.Classify,
-    /// the one AddColumn applies); a navigation or a collection is not. The one place the key choice asks, so
-    /// SeveralKeys and the key a link targets cannot disagree.
+    /// ORML-344: whether the property is a column of the entity, the one question the key choice asks, so SeveralKeys and
+    /// the key a link targets cannot disagree. It follows the branches of EntityScan.Visit that call AddColumn: a type
+    /// ColumnTypes.Classify knows (a scalar), a [JsonColumn] property (Visit routes it to a column before the navigation
+    /// and collection tests, so it is a column whatever its CLR type; HasAttr, so an inherited [JsonColumn] counts) and the
+    /// CustomFields property (its one hidden JSON column). It is false for a navigation, a collection of entities, an
+    /// [Embedded] container and a type that does not resolve. If a new column shape is routed to AddColumn in Visit, it
+    /// must be added here in the same change, or a [Key] on it would fall back to the default key.
     /// </summary>
-    internal static bool IsScalarColumn(IPropertySymbol p) => ColumnTypes.Classify(p.Type) is not null;
+    internal static bool IsScalarColumn(IPropertySymbol p) =>
+        ColumnTypes.Classify(p.Type) is not null
+        || HasAttr(p, JsonCodecBinding.AttributeName)
+        || CustomFieldsBinding.IsType(p.Type);
 
     internal const string VersionAttribute = "Neemle.OrmLite.VersionAttribute";
 
