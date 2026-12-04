@@ -1,8 +1,6 @@
-using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
-using Npgsql;
 
 namespace Neemle.OrmLite.Tests.Unit.Comments;
 
@@ -15,7 +13,7 @@ public sealed class CommentBothProvidersTests
     public async Task A_long_name_is_refused_by_length_on_postgres_only()
     {
         var node = new SetComment(new string('t', 64), "c", "x");
-        await using var unused = new NpgsqlDataSourceBuilder("Host=unused").Build();
+        await using var unused = new DriverSource("Host=unused");
 
         var postgres = await Assert.ThrowsAsync<IdentifierTooLongException>(() => MigrationRunner.ApplyAsync(unused, PostgresProvider.Instance, [node]));
         var sqlite = await Assert.ThrowsAsync<CapabilityNotSupportedException>(() => MigrationRunner.ApplyAsync(unused, SqliteProvider.Instance, [node]));
