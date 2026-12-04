@@ -178,6 +178,7 @@ public sealed class CustomFieldIndexTermTests
 
         var error = Assert.Throws<ArgumentException>(term.ToNode);
 
+        Assert.Equal(lower ? "Lower" : "Collation", error.ParamName);
         Assert.Contains("'f'", error.Message, StringComparison.Ordinal);
         Assert.Contains("lower or collate", error.Message, StringComparison.Ordinal);
     }
@@ -278,6 +279,28 @@ public sealed class CustomFieldIndexTermTests
 
     private static CreateIndex Node(params IndexTerm[] terms) =>
         (CreateIndex)Assert.Single(new MigrationBuilder(PostgresProvider.Instance).CreateIndex("ix", "t", terms).Nodes);
+
+
+    // The rule "a DateTimeOffset custom field needs TypedJsonKeyIndex" is written in three places that cannot share code (the
+    // generator's analyzer by display name, CustomFieldKinds by type, the DDL check by kind); the analyzer's rows pin the same
+    // nine types, this one pins the runtime side for each of them.
+    [Fact(DisplayName = "ORML-312 only the DateTimeOffset term, of the nine comparable types and their nullable forms, requires TypedJsonKeyIndex")]
+    public void Only_the_instant_requires_the_typed_key_index()
+    {
+        var types = new[]
+        {
+            typeof(string), typeof(Guid), typeof(DateOnly), typeof(int), typeof(long), typeof(decimal), typeof(double), typeof(bool), typeof(DateTimeOffset),
+        };
+        foreach (var type in types)
+        foreach (var nullable in new[] { false, true })
+        {
+            var t = nullable && type.IsValueType ? typeof(Nullable<>).MakeGenericType(type) : type;
+            var term = (IndexTerm)typeof(IndexTerm).GetMethod(nameof(IndexTerm.CustomFieldOf))!.MakeGenericMethod(t)
+                .Invoke(null, [Entity, "f", false])!;
+
+            Assert.Equal(type == typeof(DateTimeOffset), Node(term).Requires().Contains(Capability.TypedJsonKeyIndex));
+        }
+    }
 
     [Fact(DisplayName = "ORML-312 AC3 the node asks for the expression and the document, and for the typed key index only for an instant")]
     public void Requires_lists()

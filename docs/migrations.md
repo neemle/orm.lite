@@ -446,8 +446,11 @@ Notes and limits:
 - **Lower and Collate** are refused with an `ArgumentException`: the read carries its own comparison, and an index with another
   collation would not match the query.
 - **A bad name or type** is refused where the call is written: a name outside `[A-Za-z_][A-Za-z0-9_]{0,62}` is an `ArgumentException`
-  (and `ORMLITE060` at a constant name), a `T` outside the nine a `NotSupportedException` (and `ORMLITE060`), a null or an entity
-  without a custom-fields column an `ArgumentException`. No new public member takes SQL text.
+  (and `ORMLITE060` at a constant name), a `T` outside the nine a `NotSupportedException` (and `ORMLITE060`), a null entity, an entity
+  without a custom-fields column and an entity that describes the `CustomFields.Writer` on two columns (a descriptor built by hand;
+  the generator refuses a second bag with `ORMLITE057`) an `ArgumentException`, the last one naming both columns. No new public
+  member takes SQL text. `ORMLITE060` and `ORMLITE016` look at the library's own `IndexTerm` and `Db` only: a type of yours that
+  reuses the full name `Neemle.OrmLite.IndexTerm` is not checked.
 - **The table is yours.** The term is not tied to a table, so the builder cannot check that the table argument is the entity's; a
   wrong table is the engine's error.
 - **Index creation locks the table** as any other index does; the library has no online build (see [Provider behavior during

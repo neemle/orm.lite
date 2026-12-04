@@ -53,12 +53,15 @@ public sealed class CustomFieldsAnalyzer : DiagnosticAnalyzer
     {
         var invocation = (IInvocationOperation)context.Operation;
         var method = invocation.TargetMethod;
-        if (method.ContainingType.OriginalDefinition.ToDisplayString() == "Neemle.OrmLite.Db")
+        // The type must be the library's: a consumer type that reuses the full name Neemle.OrmLite.Db or IndexTerm is not it
+        // (as BuilderCapabilities guards, ORMLITE016).
+        var ours = method.ContainingAssembly?.Name == BuilderCapabilities.RuntimeAssembly;
+        if (ours && method.ContainingType.OriginalDefinition.ToDisplayString() == "Neemle.OrmLite.Db")
         {
             CheckMarker(context, invocation);
             return;
         }
-        if (method.ContainingType.OriginalDefinition.ToDisplayString() == "Neemle.OrmLite.IndexTerm" && method.Name == "CustomFieldOf")
+        if (ours && method.ContainingType.OriginalDefinition.ToDisplayString() == "Neemle.OrmLite.IndexTerm" && method.Name == "CustomFieldOf")
         {
             CheckIndexTerm(context, invocation);
             return;
@@ -115,8 +118,10 @@ public sealed class CustomFieldsAnalyzer : DiagnosticAnalyzer
         context.ReportDiagnostic(Diagnostic.Create(
             QueryMarker, context.Operation.Syntax.GetLocation(), shown + "<" + display + ">",
             "'" + display + "' is not a type a custom field can be compared or ordered as. The comparable types are "
-            + "string, bool, int, long, decimal, double, Guid, DateOnly and DateTimeOffset (and the nullable form of each); "
-            + "test a list with Db.CustomFieldContains and presence with Db.CustomFieldHas."));
+            + "string, bool, int, long, decimal, double, Guid, DateOnly and DateTimeOffset (and the nullable form of each)"
+            + (shown.StartsWith("Db.", System.StringComparison.Ordinal)
+                ? "; test a list with Db.CustomFieldContains and presence with Db.CustomFieldHas."
+                : ".")));
     }
 
     // A constant name is shown cut short and without control characters: it is source text that reaches a message.

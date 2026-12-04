@@ -108,7 +108,15 @@ are listed here. The three packages always carry one version.
   `Lower` and `Collate` are refused. A bad name is an `ArgumentException` (`ORMLITE060` at a constant), a type outside the nine a
   `NotSupportedException` (`ORMLITE060`), an entity without a custom-fields column an `ArgumentException`. No new capability, no new
   public member takes SQL text; `IndexTerm` gains the read-only `CustomFieldName`. Known limit: on SQLite a `decimal` custom field
-  is indexed as an IEEE double, as the query compares it. See [Index a custom field](docs/migrations.md#index-a-custom-field).
+  is indexed as an IEEE double, as the query compares it. After review: an entity descriptor that names the `CustomFields.Writer` on
+  two columns is an `ArgumentException` naming both (it took the first one before), `ORMLITE060` at `IndexTerm.CustomFieldOf` and
+  `Db.CustomField*` no longer fires for a consumer type that reuses the library's full names, its message at `CustomFieldOf` no
+  longer points at `Db.CustomFieldContains`/`Db.CustomFieldHas`, and the refusal of `Lower`/`Collate` names the property. Known
+  limits, kept: the rule "an instant needs `TypedJsonKeyIndex`" is written three times (analyzer, `CustomFieldKinds`, DDL check)
+  because the generator cannot reference the runtime, and unit tests pin each side over the nine types; `IndexTerm.CustomFieldName`
+  has an `internal init` that does not validate (only code inside the assembly or an `InternalsVisibleTo` friend can set it, and
+  a term missing its kind fails with `InvalidOperationException` at `ToNode`, as the node constructor would refuse it).
+  See [Index a custom field](docs/migrations.md#index-a-custom-field).
 - Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKey(..., ifNotExists: true)` adds a key only when
   the table holds no constraint of that name (of any kind; the match is the name alone), `DropForeignKey(name, table,
   ifExists)` and the new `DropConstraint(table, name, ifExists)` drop a named constraint of any kind, and an absent one is no

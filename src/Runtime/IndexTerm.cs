@@ -51,10 +51,18 @@ public readonly record struct IndexTerm(
         var kind = CustomFieldKinds.Of(typeof(T)) ?? throw new NotSupportedException(
             $"a custom field index cannot read the type {typeof(T).Name}. The comparable types are "
             + $"{string.Join(", ", CustomFieldKinds.ComparableNames)}, and the nullable form of each.");
-        var column = entity.CustomFieldsColumn() ?? throw new ArgumentException(
-            $"the entity '{entity.ClrType}' has no custom fields column: describe it with a JsonColumn(property, CustomFields.Writer).",
-            nameof(entity));
-        return new IndexTerm(column, descending) { CustomFieldName = field, CustomFieldKind = kind };
+        var columns = entity.CustomFieldsColumns();
+        if (columns.Length == 0)
+            throw new ArgumentException(
+                $"the entity '{entity.ClrType}' has no custom fields column: describe it with a JsonColumn(property, CustomFields.Writer).",
+                nameof(entity));
+        if (columns.Length > 1)
+            throw new ArgumentException(
+                $"the entity '{entity.ClrType}' describes {columns.Length} custom fields columns ({string.Join(", ", columns)}): "
+                + "an entity has one custom fields bag, and the term cannot tell which of them a query reads. "
+                + "Describe the writer on one column only.",
+                nameof(entity));
+        return new IndexTerm(columns[0], descending) { CustomFieldName = field, CustomFieldKind = kind };
     }
 
     /// <summary>The custom field name this term reads, or null for a term that is not over a custom field.</summary>
@@ -126,7 +134,7 @@ public readonly record struct IndexTerm(
             throw new ArgumentException(
                 $"the custom field '{CustomFieldName}' is read as a typed value that carries its own comparison, so it has no text to lower or collate; "
                 + "an index with another collation would not match the query.",
-                nameof(Column));
+                Lower ? nameof(Lower) : nameof(Collation));
         return new CustomFieldRead(new ColumnRef(Column), CustomFieldName!, CustomFieldKind!.Value);
     }
 }

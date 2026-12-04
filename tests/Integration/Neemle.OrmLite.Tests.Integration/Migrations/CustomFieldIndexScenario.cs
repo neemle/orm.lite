@@ -125,12 +125,22 @@ internal sealed class CustomFieldIndexScenario(DbDataSource source, ISqlProvider
         var byAge = Docs().Where(d => Markers.CustomField<int>(d.Fields, "age") >= 30);
         var byFlag = Docs().Where(d => Markers.CustomField<bool>(d.Fields, "vip") == true);
 
-        Assert.Contains("ix_cf_name", await PlanAsync(byName.CompileSelect()));
-        Assert.Contains("ix_cf_age", await PlanAsync(byAge.CompileSelect()));
-        Assert.Contains("ix_cf_vip", await PlanAsync(byFlag.CompileSelect()));
+        await AssertPlanUsesAsync("ix_cf_name", byName.CompileSelect());
+        await AssertPlanUsesAsync("ix_cf_age", byAge.CompileSelect());
+        await AssertPlanUsesAsync("ix_cf_vip", byFlag.CompileSelect());
         Assert.Equal(1L, await byName.CountAsync());
         Assert.Equal(2L, await byAge.CountAsync());
         Assert.Equal(2L, await byFlag.CountAsync());
+    }
+
+    // The plan names the index; on PostgreSQL it also holds an Index Cond, the predicate matched to the index expression (a plan
+    // that merely scans the whole index for its order names the index too, without one). SQLite's plan line is SEARCH ... USING INDEX.
+    private async Task AssertPlanUsesAsync(string index, Statement statement)
+    {
+        var plan = await PlanAsync(statement);
+
+        Assert.Contains(index, plan, StringComparison.Ordinal);
+        if (!sqlite) Assert.Contains("Index Cond", plan, StringComparison.Ordinal);
     }
 
     private async Task AssertUniqueAsync()
@@ -152,7 +162,7 @@ internal sealed class CustomFieldIndexScenario(DbDataSource source, ISqlProvider
 
             Assert.Contains("'instant'", (await _catalog.DefinitionAsync("ix_cf_at"))!, StringComparison.Ordinal);
             var later = Docs().Where(d => Markers.CustomField<DateTimeOffset>(d.Fields, "at") > Cutoff);
-            Assert.Contains("ix_cf_at", await PlanAsync(later.CompileSelect()));
+            await AssertPlanUsesAsync("ix_cf_at", later.CompileSelect());
             Assert.Equal(1L, await later.CountAsync());
             await MigrationRunner.RevertAsync(source, provider, InstantUnit);
             Assert.Null(await _catalog.DefinitionAsync("ix_cf_at"));

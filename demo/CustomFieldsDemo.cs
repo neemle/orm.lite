@@ -127,8 +127,8 @@ internal static class CustomFieldsChapter
 
         var gold = DemoCustomerOrm.Query(db).Where(c => Db.CustomField<string?>(c.Fields, "Tier") == "gold");
         var large = DemoCustomerOrm.Query(db).Where(c => Db.CustomField<int?>(c.Fields, "seats") >= 10);
-        var tierPlanned = (await PlanAsync(db, sqlite, gold.CompileSelect())).Contains(tier, StringComparison.Ordinal);
-        var seatsPlanned = (await PlanAsync(db, sqlite, large.CompileSelect())).Contains(seats, StringComparison.Ordinal);
+        var tierPlanned = Planned(await PlanAsync(db, sqlite, gold.CompileSelect()), tier, sqlite);
+        var seatsPlanned = Planned(await PlanAsync(db, sqlite, large.CompileSelect()), seats, sqlite);
         var golds = await mine().Where(c => Db.CustomField<string?>(c.Fields, "Tier") == "gold").CountAsync();
         var larges = await mine().Where(c => Db.CustomField<int?>(c.Fields, "seats") >= 10).CountAsync();
 
@@ -154,6 +154,10 @@ internal static class CustomFieldsChapter
 
     // SQLite's EXPLAIN QUERY PLAN, and on PostgreSQL the plan with sequential scans switched off in this session only (a small
     // table would otherwise be scanned whatever indexes it has), of a compiled read with its parameters bound.
+    // The plan names the index and, on PostgreSQL, holds the Index Cond that matched the read to the index expression.
+    private static bool Planned(string plan, string index, bool sqlite) =>
+        plan.Contains(index, StringComparison.Ordinal) && (sqlite || plan.Contains("Index Cond", StringComparison.Ordinal));
+
     private static async Task<string> PlanAsync(OrmContext db, bool sqlite, Statement statement)
     {
         await using var connection = await db.DataSource.OpenConnectionAsync();

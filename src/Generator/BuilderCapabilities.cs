@@ -17,7 +17,7 @@ internal static class BuilderCapabilities
 {
     private const string Lite = "Neemle.OrmLite.";
 
-    private const string RuntimeAssembly = "Neemle.OrmLite.Runtime";
+    internal const string RuntimeAssembly = "Neemle.OrmLite.Runtime";
 
     private const string TypeParameter = "type";
 
