@@ -53,9 +53,17 @@ public sealed class CustomFieldsAnalyzer : DiagnosticAnalyzer
     {
         var invocation = (IInvocationOperation)context.Operation;
         var method = invocation.TargetMethod;
-        if (method.ContainingType.OriginalDefinition.ToDisplayString() == "Neemle.OrmLite.Db")
+        // The type must be the library's: a consumer type that reuses the full name Neemle.OrmLite.Db or IndexTerm is not it
+        // (as BuilderCapabilities guards, ORMLITE016).
+        var ours = method.ContainingAssembly?.Name == BuilderCapabilities.RuntimeAssembly;
+        if (ours && method.ContainingType.OriginalDefinition.ToDisplayString() == "Neemle.OrmLite.Db")
         {
             CheckMarker(context, invocation);
+            return;
+        }
+        if (ours && method.ContainingType.OriginalDefinition.ToDisplayString() == "Neemle.OrmLite.IndexTerm" && method.Name == "CustomFieldOf")
+        {
+            CheckIndexTerm(context, invocation);
             return;
         }
         if (method.TypeArguments.Length != 1 || method.TypeArguments[0] is ITypeParameterSymbol) return;
@@ -75,7 +83,19 @@ public sealed class CustomFieldsAnalyzer : DiagnosticAnalyzer
     {
         var method = call.TargetMethod;
         if (method.Name is not ("CustomField" or "CustomFieldHas" or "CustomFieldContains")) return;
-        var shown = "Db." + method.Name;
+        CheckName(context, call, "Db." + method.Name);
+        if (method.Name == "CustomField") CheckComparable(context, call, "Db." + method.Name);
+    }
+
+    // IndexTerm.CustomFieldOf<T> (ORML-312): the same type list and the same name grammar as the marker it indexes.
+    private static void CheckIndexTerm(OperationAnalysisContext context, IInvocationOperation call)
+    {
+        CheckName(context, call, "IndexTerm.CustomFieldOf");
+        CheckComparable(context, call, "IndexTerm.CustomFieldOf");
+    }
+
+    private static void CheckName(OperationAnalysisContext context, IInvocationOperation call, string shown)
+    {
         if (call.Arguments.Length > 1
             && call.Arguments[1].Value.ConstantValue is { HasValue: true, Value: string name }
             && !CustomFieldsBinding.IsFieldName(name))
@@ -84,8 +104,12 @@ public sealed class CustomFieldsAnalyzer : DiagnosticAnalyzer
                 "the custom field name '" + Cut(name) + "' is not valid: a name matches "
                 + "[A-Za-z_][A-Za-z0-9_]{0,62} (ASCII letters, digits and underscores, not starting with a digit, at most "
                 + "63 characters)."));
-        if (method.Name != "CustomField" || method.TypeArguments.Length != 1 || method.TypeArguments[0] is ITypeParameterSymbol)
-            return;
+    }
+
+    private static void CheckComparable(OperationAnalysisContext context, IInvocationOperation call, string shown)
+    {
+        var method = call.TargetMethod;
+        if (method.TypeArguments.Length != 1 || method.TypeArguments[0] is ITypeParameterSymbol) return;
         var type = method.TypeArguments[0].WithNullableAnnotation(NullableAnnotation.None);
         if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
             type = nullable.TypeArguments[0];
@@ -94,8 +118,10 @@ public sealed class CustomFieldsAnalyzer : DiagnosticAnalyzer
         context.ReportDiagnostic(Diagnostic.Create(
             QueryMarker, context.Operation.Syntax.GetLocation(), shown + "<" + display + ">",
             "'" + display + "' is not a type a custom field can be compared or ordered as. The comparable types are "
-            + "string, bool, int, long, decimal, double, Guid, DateOnly and DateTimeOffset (and the nullable form of each); "
-            + "test a list with Db.CustomFieldContains and presence with Db.CustomFieldHas."));
+            + "string, bool, int, long, decimal, double, Guid, DateOnly and DateTimeOffset (and the nullable form of each)"
+            + (shown.StartsWith("Db.", System.StringComparison.Ordinal)
+                ? "; test a list with Db.CustomFieldContains and presence with Db.CustomFieldHas."
+                : ".")));
     }
 
     // A constant name is shown cut short and without control characters: it is source text that reaches a message.

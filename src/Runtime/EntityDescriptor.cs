@@ -190,6 +190,14 @@ public sealed class EntityDescriptor
         return ReferenceEquals(write, CustomFields.Writer) ? CustomFields.Document(null) : null;
     }
 
+    /// <summary>
+    /// The columns whose codec is the custom fields writer (ORML-310): none for an entity without a bag, one for a described
+    /// bag. A descriptor built by hand can name the writer on two columns (the generator refuses a second bag, ORMLITE057),
+    /// so the caller decides what more than one means instead of this member picking the first.
+    /// </summary>
+    internal string[] CustomFieldsColumns() =>
+        [.. _documents.Where(d => ReferenceEquals(d.Value, CustomFields.Writer)).Select(d => d.Key)];
+
     public EntityDescriptor CalculatedLower(string property, string alias, string sourceProperty)
     {
         var source = _columns.FirstOrDefault(c => c.Property == sourceProperty);
