@@ -24,6 +24,7 @@ public sealed partial class OrmMaintenance
                 }
                 return await CommandAsync(connection, text, MaintenanceOperation.Analyze, timeout, Done, ct);
             },
-            ct);
+            ct,
+            dispatchBeforeIo: port.RequiresAsyncDispatch(MaintenanceOperation.Analyze));
     }
 }
