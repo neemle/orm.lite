@@ -8,7 +8,9 @@
 // action pins, runner class, no ORMLITE_TEST_PG_* override of the image policy). The Integration tier (a step running
 // `dotnet test tests/Integration/`) may run against the same server in a step after the main gate: that step sets the
 // variable, writes a TRX of its own and is followed by a gate on that TRX with --require-postgres, so its PostgreSQL
-// classes cannot be skipped either. The build and compose steps, every `dotnet test` step and every
+// classes cannot be skipped either. A tier project runs in ONE step with no `--filter`, or in several steps whose
+// `--filter` values are a complete partition (every test matches exactly one filter, ORML-592: the Integration tier is
+// three parts, each with its own TRX, coverage file and gate); a filter that leaves a hole or overlaps another is refused. The build and compose steps, every `dotnet test` step and every
 // `SkipGate.cs -- check` step of job test (the main, zone, ports and each tier's, whether or not it sets the variable)
 // and job test itself run unconditionally: no `if:` other than `success()` (ADR e8c50bcc D14.6). Other steps, such as
 // the artifact upload, may keep `if: always()`.
@@ -286,6 +288,7 @@ bool SetsVariable(List<Node> n, int step) => Kid(n, Kid(n, step, "env"), "ORMLIT
 List<int> Tiers(List<Node> n, List<int> steps, int gate, List<string> f)
 {
     var tiers = new List<int>();
+    var filtered = new Dictionary<string, List<(int Line, string? Filter)>>(StringComparer.Ordinal);
     for (var s = gate + 1; s < steps.Count; s++)
     {
         var run = Run(n, steps[s]);
@@ -296,7 +299,8 @@ List<int> Tiers(List<Node> n, List<int> steps, int gate, List<string> f)
         foreach (var token in new[] { "--no-build", "--results-directory TestResults", "--blame-crash", "--blame-hang-timeout" })
             if (!run.Contains(token, StringComparison.Ordinal))
                 f.Add($"line {line}: the tier test step lacks `{token}`");
-        if (run.Contains("--filter", StringComparison.Ordinal)) f.Add($"line {line}: the tier test step must not use --filter");
+        var project = ProjectOf(run);
+        if (!filtered.TryAdd(project, [(line, FilterOf(run))])) filtered[project].Add((line, FilterOf(run)));
         var at = run.IndexOf("trx;LogFileName=", StringComparison.Ordinal);
         var trx = at < 0 ? "" : new string(run[(at + "trx;LogFileName=".Length)..].TakeWhile(c => c != '"' && c != ' ').ToArray());
         var own = trx.Length == 0 || trx == "tests.trx" ? -1 : steps.FindIndex(s + 1, g =>
@@ -309,7 +313,70 @@ List<int> Tiers(List<Node> n, List<int> steps, int gate, List<string> f)
         }
         tiers.Add(steps[s]);
     }
+    foreach (var (project, runs) in filtered) Partition(project, runs, f);
     return tiers;
+}
+
+// ---- the filters of a tier project: one step with none, or several that are a complete partition of its tests ----
+
+string ProjectOf(string run)
+{
+    var at = run.IndexOf("dotnet test ", StringComparison.Ordinal);
+    return at < 0 ? "" : run[(at + "dotnet test ".Length)..].Split(' ', 2)[0];
+}
+
+// null when the step has no --filter, else its value (the quoted text, or the word), "" when it cannot be read
+string? FilterOf(string run)
+{
+    var at = run.IndexOf("--filter", StringComparison.Ordinal);
+    if (at < 0) return null;
+    var rest = run[(at + "--filter".Length)..].TrimStart();
+    if (rest.StartsWith('"')) return rest.IndexOf('"', 1) is var end and > 0 ? rest[1..end] : "";
+    return rest.Split(' ', 2)[0];
+}
+
+void Partition(string project, List<(int Line, string? Filter)> runs, List<string> f)
+{
+    var plain = runs.Where(r => r.Filter is null).ToList();
+    var cut = runs.Where(r => r.Filter is not null).ToList();
+    if (cut.Count == 0) return;
+    if (plain.Count > 0)
+    {
+        foreach (var r in cut)
+            f.Add($"line {r.Line}: the tier test step must not use --filter while another step runs {project} whole");
+        return;
+    }
+    var parsed = cut.Select(r => Conjunction(r.Filter!)).ToList();
+    if (parsed.Any(p => p is null) || !Complete(parsed!, []))
+        foreach (var r in cut)
+            f.Add($"line {r.Line}: the tier test step must not use --filter, unless the filters of the steps that run "
+                + $"{project} are a complete partition of its tests (every test matches exactly one of them): "
+                + string.Join(" | ", cut.Select(c => c.Filter)));
+}
+
+// `FullyQualifiedName~token` and `FullyQualifiedName!~token` joined by `&`; anything else cannot be reasoned about
+List<(string Token, bool Has)>? Conjunction(string filter)
+{
+    var literals = new List<(string Token, bool Has)>();
+    foreach (var part in filter.Split('&'))
+    {
+        var has = part.StartsWith("FullyQualifiedName~", StringComparison.Ordinal);
+        if (!has && !part.StartsWith("FullyQualifiedName!~", StringComparison.Ordinal)) return null;
+        var token = part[(has ? "FullyQualifiedName~".Length : "FullyQualifiedName!~".Length)..];
+        if (token.Length == 0 || token.IndexOfAny(['|', '(', ')', '=', '!', '~', '\\', '"', ' ']) >= 0) return null;
+        literals.Add((token, has));
+    }
+    return literals;
+}
+
+// true when every assignment of the tokens (each token present in a test's name or not) satisfies exactly one filter
+bool Complete(List<List<(string Token, bool Has)>> filters, Dictionary<string, bool> assigned)
+{
+    var live = filters.Where(x => x.All(l => !assigned.TryGetValue(l.Token, out var v) || v == l.Has)).ToList();
+    if (live.Count == 0) return false;
+    if (live.Any(x => x.All(l => assigned.ContainsKey(l.Token)))) return live.Count == 1;
+    var token = live.SelectMany(x => x).First(l => !assigned.ContainsKey(l.Token)).Token;
+    return new[] { true, false }.All(v => Complete(filters, new Dictionary<string, bool>(assigned) { [token] = v }));
 }
 
 // A required step or job runs unconditionally: no `if:` at all, or exactly `success()`, the default written out.
@@ -410,6 +477,36 @@ string FxTest() => """
         uses: actions/upload-artifact@v7
 """ + "\n";
 
+// the Integration tier of FxTest in three parts: the filters C, not C and P, not C and not P (a complete partition)
+string FxTestParts()
+{
+    const string one = """
+      - name: Integration
+        env:
+          ORMLITE_TEST_POSTGRES: Host=tier
+        run: >-
+          dotnet test tests/Integration/I.csproj --no-build
+          --logger "trx;LogFileName=tier.trx" --results-directory TestResults --blame-crash --blame-hang-timeout 5m
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier.trx a --require-postgres b
+
+""";
+    string Part(string name, string filter) => $"""
+      - name: Integration{name}
+        env:
+          ORMLITE_TEST_POSTGRES: Host=tier
+        run: >-
+          dotnet test tests/Integration/I.csproj --no-build --filter "{filter}"
+          --logger "trx;LogFileName=integration-{name}.trx" --results-directory TestResults --blame-crash
+          --blame-hang-timeout 5m
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-{name}.trx a --require-postgres b
+
+""";
+    var parts = Part("Consumer", "FullyQualifiedName~.ConsumerBuild.")
+        + Part("Postgres", "FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName~Postgres")
+        + Part("Rest", "FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName!~Postgres");
+    return FxTest().Replace(one, parts, StringComparison.Ordinal);
+}
+
 string FxAot() => """
   aot-smoke:
     name: 3 aot-smoke (.NET ${{ matrix.dotnet }})
@@ -503,9 +600,13 @@ string Mutate(string text, Case c)
     return text[..cut] + Apply(text[cut..], demo ? c.Kind[..^5] : c.Kind, c.A, c.B);
 }
 
+string GoodParts() => Good().Replace(FxTest(), FxTestParts(), StringComparison.Ordinal);
+
 (string Workflow, string Compose, string Demo) Fixtures(Case c)
 {
     var kind = c.Kind;
+    if (kind.EndsWith("@parts", StringComparison.Ordinal))
+        return (Apply(GoodParts(), kind[..^6], c.A, c.B), FxCompose(), FxDemoCompose());
     if (kind.EndsWith("@compose", StringComparison.Ordinal))
         return (Good(), Apply(FxCompose(), kind[..^8], c.A, c.B), FxDemoCompose());
     if (kind.EndsWith("@dcompose", StringComparison.Ordinal))
@@ -517,7 +618,8 @@ bool Holds(Case c)
 {
     var (workflow, compose, demo) = Fixtures(c);
     var fails = Judge(workflow, compose, demo);
-    var changed = (workflow, compose, demo) != (Good(), FxCompose(), FxDemoCompose());
+    var baseline = c.Kind.EndsWith("@parts", StringComparison.Ordinal) ? GoodParts() : Good();
+    var changed = (workflow, compose, demo) != (baseline, FxCompose(), FxDemoCompose());
     var ok = changed && (c.Expect.Length == 0 ? fails.Count == 0 : fails.Any(m => m.Contains(c.Expect)));
     if (!ok)
         Console.Error.WriteLine($"SELF-TEST FAIL: {c.Name}: expected `{c.Expect}`, applied: {changed}, got: "
@@ -529,8 +631,12 @@ int SelfTest()
 {
     var good = Judge(Good(), FxCompose(), FxDemoCompose());
     if (good.Count > 0) Console.Error.WriteLine("SELF-TEST FAIL: the fixture is refused: " + string.Join(" | ", good));
-    var cases = ServiceCases().Concat(StepCases()).Concat(TierCases()).Concat(PostureCases()).Concat(ReaderCases()).ToList();
-    var failed = cases.Count(c => !Holds(c)) + (good.Count > 0 ? 1 : 0);
+    var parts = Judge(GoodParts(), FxCompose(), FxDemoCompose());
+    if (parts.Count > 0)
+        Console.Error.WriteLine("SELF-TEST FAIL: the three-part fixture is refused: " + string.Join(" | ", parts));
+    var cases = ServiceCases().Concat(StepCases()).Concat(TierCases()).Concat(PartCases()).Concat(PostureCases())
+        .Concat(ReaderCases()).ToList();
+    var failed = cases.Count(c => !Holds(c)) + (good.Count > 0 ? 1 : 0) + (parts.Count > 0 ? 1 : 0);
     Console.WriteLine("self-test: 1 passing fixture and " + cases.Count + " mutated cases, " + failed + " failed");
     return failed == 0 ? 0 : 1;
 }
@@ -543,7 +649,7 @@ List<Case> Cases(string table) =>
     table.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split('~'))
         .Select(p => (p[0], p[1], Unescape(p[2]), Unescape(p[3]), p[4])).ToList();
 
-string Unescape(string text) => text.Replace("\\n", "\n").Replace("\\t", "\t");
+string Unescape(string text) => text.Replace("\\n", "\n").Replace("\\t", "\t").Replace("{T}", "~");
 
 List<Case> ServiceCases() => Cases("""
     no compose step~drop~-f tests/compose.yaml up~~has no step running `-f tests/compose.yaml up -d --wait`
@@ -620,6 +726,24 @@ List<Case> TierCases() => Cases("""
     if false on the unit tier gate step~ins~check TestResults/unit.trx~        if: false~a step has `if: false`
     always() on the unit tier gate step~ins~check TestResults/unit.trx~        if: always()~a step has `if: always()`
     success() on the unit tier gate step is the default written out~ins~check TestResults/unit.trx~        if: success()~
+    """);
+
+// the tier in three parts (@parts): a part that is removed, a filter that leaves a hole or overlaps, a filter that cannot
+// be read, a whole-project step beside the parts; the positive controls change one filter and keep the partition
+List<Case> PartCases() => Cases("""
+    the consumer part removed with its gate~cut@parts~- name: IntegrationConsumer~- name: IntegrationPostgres~complete partition
+    the Postgres part removed~cut@parts~- name: IntegrationPostgres~- name: IntegrationRest~complete partition
+    the rest part removed~cut@parts~- name: IntegrationRest~- name: Unit~complete partition
+    a hole in the third filter~sub@parts~FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName!{T}Postgres~FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName!{T}Postgresx&FullyQualifiedName{T}Sqlite~complete partition
+    the third filter overlaps the first~sub@parts~FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName!{T}Postgres~FullyQualifiedName!{T}Postgres~complete partition
+    the second filter lost its exclusion~sub@parts~FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName{T}Postgres~FullyQualifiedName{T}Postgres~complete partition
+    an or in a filter~sub@parts~&FullyQualifiedName{T}Postgres~|FullyQualifiedName{T}Postgres~complete partition
+    a filter on another property~sub@parts~FullyQualifiedName{T}.ConsumerBuild.~Name{T}.ConsumerBuild.~complete partition
+    a part without a filter beside the others~sub@parts~--no-build --filter "FullyQualifiedName{T}.ConsumerBuild."~--no-build~whole
+    a part without its own TRX gate~drop@parts~check TestResults/integration-Rest.trx~~has no gate step checking its own TRX
+    a part without the variable is no tier step and leaves a hole~sub@parts~ORMLITE_TEST_POSTGRES: Host=tier\n        run: >-\n          dotnet test tests/Integration/I.csproj --no-build --filter "FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName!{T}Postgres"~OTHER: x\n        run: >-\n          dotnet test tests/Integration/I.csproj --no-build --filter "FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName!{T}Postgres"~complete partition
+    an if on a part~ins@parts~- name: IntegrationPostgres~        if: always()~a step has `if: always()`
+    literals of one filter in another order are still the partition~sub@parts~FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName{T}Postgres~FullyQualifiedName{T}Postgres&FullyQualifiedName!{T}.ConsumerBuild.~
     """);
 
 List<Case> PostureCases() => Cases("""

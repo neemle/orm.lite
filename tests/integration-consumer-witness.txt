@@ -1,0 +1,29 @@
+# Integration tier, part "consumer": the consumer builds of the packed library (the classes of the namespace ConsumerBuild).
+# The tier is run in three steps over the filters ConsumerBuild / Postgres-and-not-ConsumerBuild / neither (ci.yml);
+# a test belongs to exactly one part. This list is the slice of the former single list that belongs to this part
+# (a witness class with tests in two parts is listed in both). The rules of the former list hold unchanged:
+# Classes of the Integration tier that must have a Passed result in the Integration step of the CI test job, one per
+# line: <class> TAB <reason>. The PostgreSQL classes skip without ORMLITE_TEST_POSTGRES, so this list is what proves
+# they ran. Written by hand from the test source, never captured from a run; compared byte for byte.
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.SingleTableRefusalBuildTests	a single-table family refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.ExternalMappingRefusalBuildTests	an [ExternalMapping] refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.EmbeddedRefusalBuildTests	an [Embedded] refusal fails a real consumer build of the packed generator (TL ruling f6938f06)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.EntityShapeRefusalBuildTests	an entity-shape refusal M2 changed fails a real consumer build of the packed generator (TL ruling f6938f06)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.JsonColumnBuildTests	a [JsonColumn] builds in a real consumer build of the packed library with no JSON build property, the consumer's JsonLite roots are kept once, and a type JsonLite cannot write is JsonLite's build error (ORML-309)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.PartialIndexBindingBuildTests	two untyped nulls after the table name keep binding to the unfiltered CreateIndex overloads and a filtered call binds to the filtered ones, in a real consumer build of the packed library (ORML-279)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.StoredObjectsBuildTests	a real consumer build reports ORMLITE016 at DropFunction for the SQLite package, builds clean for PostgreSQL and reports ORMLITE017 for a Reversible migration holding a drop (ORML-288)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.RootListSeparatorBuildTests	a consumer's JsonLiteRootAttributes separated by spaces, tabs, line breaks, ';' or ',' keeps the ORM's root exactly once and every root gets a codec in a real consumer build of the packed library (ORML-309, ORML-405)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.DependencyFlowBuildTests	§803 reviewer test: a consumer's output holds no copy of Neemle.CSharpComposer (ORML-309 FULL round 1)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.NestedShapeBuildTests	§803 reviewer test: a nested generic [JsonColumn] of a user type builds and JsonLite writes its codec (ORML-309 FULL round 2)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.CommentRefusalBuildTests	a consumer that references the SQLite provider and comments fails the real build with ORMLITE016, one that references only PostgreSQL builds (ORML-283)
+# HELD (section 803.8, ORML-278 FULL round 1, routed to ORML-381): every case of the class below is skipped and allow-listed in
+# the Integration allow-list of its part (tests/integration-<part>-allowlist.txt), so it has no Passed result to witness. Restore the entry, without the leading "# ", together
+# with the removal of the Skip.
+# Neemle.OrmLite.Tests.Integration.Migrations.SqliteForeignKeyForwardedPlannerAttackTests	section 803 FULL round 1 reviewer test, admitted: a provider that states AlterConstraint as None is refused by the runner even when it forwards its planner (ORML-381)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.InvertedIndexBindingBuildTests	every existing CreateIndex call shape still builds and the method shapes bind at the SDK's C# and at C# 13, and ORMLITE016 is raised for IndexMethod.Inverted and a constant Number or Boolean JSON-key term, in a real consumer build of the packed library (ORML-289)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.ConstraintGuardBuildTests	a consumer that writes the guarded add and both drops builds against both providers in a real build of the packed library (ORML-277)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.DataOpBuildTests	a consumer of the packed library builds UpdateData and both DeleteData forms against both providers, the packed generator reports them as lossy (ORMLITE017), and a call with no filter does not compile (ORML-284)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.UniqueConstraintBuildTests	a consumer that writes PrimaryKey, Unique and both AddUniqueConstraint members builds against both providers in a real build (ORML-286)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.CheckConstraintBuildTests	a consumer that writes Check, ColumnCheck, AddCheckConstraint and DropCheckConstraint builds against both providers in a real build (ORML-281)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.InsertSelectBuildTests	a consumer of the packed library builds InsertSelect, SelectSource, the qualified column and NewUuid against both providers, the packed generator reports InsertSelect as no-inverse (ORMLITE017), and a source with no alias does not compile (ORML-285)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.CustomFieldRefusalBuildTests	ORML-310 a CustomFields refusal (ORMLITE055, 057, 058, 059) fails a real consumer build of the packed library, and a valid entity builds

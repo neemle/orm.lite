@@ -1,0 +1,85 @@
+# Integration tier, part "postgres": the tests and classes whose full name contains Postgres, which run against that PostgreSQL.
+# The tier is run in three steps over the filters ConsumerBuild / Postgres-and-not-ConsumerBuild / neither (ci.yml);
+# a test belongs to exactly one part. This list is the slice of the former single list that belongs to this part
+# (a witness class with tests in two parts is listed in both). The rules of the former list hold unchanged:
+# Classes of the Integration tier that must have a Passed result in the Integration step of the CI test job, one per
+# line: <class> TAB <reason>. The PostgreSQL classes skip without ORMLITE_TEST_POSTGRES, so this list is what proves
+# they ran. Written by hand from the test source, never captured from a run; compared byte for byte.
+Neemle.OrmLite.Tests.Integration.Navigation.PostgresKeyedCollectionTests	a [Reference]-keyed collection of a table entity loads its own parent's members on real PostgreSQL (ORML-178)
+Neemle.OrmLite.Tests.Integration.Joins.PostgresTypedJoinTests	typed INNER and LEFT joins and the predicate depth bound on a real PostgreSQL (ORML-149, ORML-151)
+Neemle.OrmLite.Tests.Integration.UrlOptions.PostgresUrlTests	OrmLite.OpenAsync connects through a postgres URL on a real PostgreSQL (ORML-293)
+Neemle.OrmLite.Tests.Integration.PoolOptions.PostgresPoolOptionsTests	two option sets get independent pools of their own size on a real PostgreSQL (ORML-275)
+Neemle.OrmLite.Tests.Integration.PostgresCteTests	common table expressions read the intended rows on PostgreSQL (ORML-115)
+Neemle.OrmLite.Tests.Integration.PostgresHierarchyTests	ancestors and descendants on PostgreSQL (ORML-124)
+Neemle.OrmLite.Tests.Integration.PostgresLockWaitTests	NOWAIT and SKIP LOCKED under two-connection row contention on PostgreSQL (ORML-130)
+Neemle.OrmLite.Tests.Integration.PostgresLockPrecedenceTests	the last lock call decides the row lock PostgreSQL holds (ORML-233)
+Neemle.OrmLite.Tests.Integration.Maintenance.PostgresMaintenanceTests	server only, skipped by the PostgresFact attribute
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresCompositeKeyTests	ORML-119 composite keys on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresGeneratedKeyTests	ORML-120 identity keys on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresVersionTests	ORML-121 row versions on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresLifecycleHookTests	ORML-127 lifecycle hooks on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresWriteBoundaryTests	ORML-119/120/121/127 limits, refusals and combined shapes on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresGeneratedKeySchemaDiffTests	ORML-120 schema diff of generated-key tables on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresBusyHistorySchemaDiffTests	the PostgreSQL schema diff tests pass on an engine whose database holds a long migration history: they run on a database of their own (ORML-519)
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresIdentityPolicyP3Tests	section 803 FULL pass 3 round 1 P3-F3 reviewer test, admitted: PostgreSQL identity policy drift is ManualRequired (ORML-255)
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresCompositeKeyDeclarationTests	ORML-253 an incomplete composite key declaration refuses update and delete on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresGeneratedKeyBulkWriteTests	ORML-252 generated-key bulk, upsert and Set refusals and the identity regression on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresDefaultIdentityRowP3R2Tests	section 803 FULL pass 3 round 2 P3R2-F3 reviewer test, admitted: an all-default row inserts and receives an identity on PostgreSQL (ORML-266)
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresKeyDeclarationEveryPathTests	ORML-264 an invalid composite key declaration touches nothing on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresClockKeyRefusalTests	ORML-265 WithNow on the generated key writes nothing on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresDefaultValuesInsertTests	ORML-266 several rows naming no column, or an upsert of one, are refused and write nothing on PostgreSQL
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresIdentityOptionTests	ORML-255 a non-baseline identity sequence option is identity-policy on PostgreSQL
+Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresJsonColumnTests	ORML-159 [JsonColumn] round trips, query helpers and change detection on PostgreSQL
+Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresVariantJsonColumnTests	a variant's own [JsonColumn] round-trips through the built-in codec from the variant and root repositories on PostgreSQL (ORML-123, ORML-159)
+Neemle.OrmLite.Tests.Integration.JsonDocuments.PostgresJsonShapeTests	every [JsonColumn] shape, nullable or not, round-trips through insert, update, upsert, bulk insert, Set and SetCoalesce with no codec bound, and a stored document of the wrong shape is a JsonException on PostgreSQL (ORML-309)
+Neemle.OrmLite.Tests.Integration.Maintenance.PostgresMaintenanceOperationsTests	server only, skipped by the PostgresFact attribute: VACUUM, ANALYZE and REINDEX
+Neemle.OrmLite.Tests.Integration.PostgresIsolationTests	server only: the server runs the chosen level (ORML-129)
+Neemle.OrmLite.Tests.Integration.PostgresReplicaReadTests	server only: reads reach the replica database (ORML-131)
+Neemle.OrmLite.Tests.Integration.PostgresReplicaEntityWriteTests	server only: ForReads() refuses the generated-entity writes, the advisory session lock and maintenance with no connection opened (ORML-131)
+Neemle.OrmLite.Tests.Integration.PostgresStarQualifierTests	a mixed-case Star qualifier reads its table on real PostgreSQL (ORML-181)
+Neemle.OrmLite.Tests.Integration.PostgresWhereInQualificationTests	a joined view filtered by WhereIn is created and read on real PostgreSQL (ORML-179)
+Neemle.OrmLite.Tests.Integration.PostgresOrderReadsFootprintTests	a query whose order read was replaced is named and read on real PostgreSQL (ORML-301)
+Neemle.OrmLite.Tests.Integration.PostgresOrderJsonReadsFootprintTests	a replaced cross-table JSON order frees its table name on real PostgreSQL (ORML-301)
+Neemle.OrmLite.Tests.Integration.PostgresViewJoinReadsTests	a query is named after the table its view join read, on real PostgreSQL (ORML-302)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresMigrationTimeoutTests	a lock wait or statement over a migration's declared limit fails and rolls back its unit on a real PostgreSQL, and the settings stay inside the unit (ORML-276)
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresConstraintViolationTests	ORML-292 the four constraint kinds through the write paths on PostgreSQL: the kind, the constraint, the table and the column
+Neemle.OrmLite.Tests.Integration.WriteModel.PostgresConstraintViolationWritePathTests	ORML-292 a generated-key insert, a write with RETURNING, an upsert and a unit-of-work insert each throw the constraint exception on PostgreSQL
+# HELD (§803.8, ORML-348): every case of the class below is skipped and allow-listed in the Integration allow-list of its part (tests/integration-<part>-allowlist.txt),
+# so it has no Passed result to witness. Restore the entry, without the leading "# ", together with the removal of the Skip.
+# Neemle.OrmLite.Tests.Integration.WriteModel.ConstraintClassifierReuseTests	ORML-292 FULL round 2: history revert reads the failure with the provider of the current use
+Neemle.OrmLite.Tests.Integration.MaterializedViewTests	PostgreSQL materialized view lifecycle and the SQLite refusal on real databases (ORML-126)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresPartialIndexTests	a unique partial index refuses a duplicate inside its filter and accepts one outside it, on real PostgreSQL (ORML-279)
+Neemle.OrmLite.Tests.Integration.StoredObjects.PostgresStoredObjectsTests	trigger and function drops against the PostgreSQL catalogue, the dependency failure, the overload and the owned history names on real PostgreSQL (ORML-288)
+Neemle.OrmLite.Tests.Integration.StoredObjects.PostgresDropTriggerMissingTableTests	DROP TRIGGER on a missing table is a no-op with ifExists and fails with undefined_table without it on real PostgreSQL (section 803 FULL round 2 reviewer test, admitted; ORML-288)
+# HELD (section 803.8, ORML-290 FULL round 1, routed to ORML-376): every case of the class below is skipped and allow-listed in
+# the Integration allow-list of its part (tests/integration-<part>-allowlist.txt), so it has no Passed result to witness. Restore the entry, without the leading "# ", together
+# with the removal of the Skip.
+# Neemle.OrmLite.Tests.Integration.RunStatement.PostgresIdentifierTruncationTests	section 803 FULL round 1 reviewer test, admitted: an identifier over 63 bytes is refused, not truncated by the server (ORML-376)
+# HELD (section 803.8, ORML-290 FULL round 2, routed to ORML-385): every case of the class below is skipped and allow-listed in
+# the Integration allow-list of its part (tests/integration-<part>-allowlist.txt), so it has no Passed result to witness. Restore the entry, without the leading "# ", together with the
+# removal of the Skip.
+# Neemle.OrmLite.Tests.Integration.RunStatement.R2SecretParameterAliasTests	section 803 FULL round 2 reviewer test, admitted: a parameter named as a secret label has its value redacted in diagnostics (ORML-385)
+Neemle.OrmLite.Tests.Integration.Comments.PostgresCommentTests	a table or column comment is set, replaced, removed and read back on a real PostgreSQL, whatever the text; the inverse restores the prior state (ORML-283)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresForeignKeyActionTests	foreign keys written with the builder carry their actions and columns on real PostgreSQL, which enforces cascade, set null and a two-column key (ORML-278)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresForeignKeyConvertKeepsUpdateTests	converting a key's delete action keeps its ON UPDATE action on real PostgreSQL, for each of the four actions (ORML-278)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresJsonKeyIndexTests	JSON-key text indexes and the jsonb_path_ops index on real PostgreSQL, the typed ones refused by name, the trigram class failing with the server's own error, and reconcile of a key and of a method (ORML-289)
+Neemle.OrmLite.Tests.Integration.Migrations.RoundTwoPostgresKeyLiteralTests	24 attack keys on real PostgreSQL are one literal each on the plain and the reconcile DO-block path, and the query serializer read plans through the index (ORML-289, FULL round 2)
+Neemle.OrmLite.Tests.Integration.Migrations.RoundTwoRefusalOrderTests	a later unit with an inverted index (SQLite) or a Number-ordered JSON-key index (PostgreSQL) is refused before any earlier or later pending version creates a table (ORML-289, FULL round 2)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresAlterColumnTests	AlterColumn on a real PostgreSQL: one native statement per change, the catalogue read back, the engine facts the statement relies on pinned (ORML-282)
+Neemle.OrmLite.Tests.Integration.Exclusive.PostgresExclusiveDrainTests	the grant waits for a unit of work and an open streamed reader on a real PostgreSQL and a later read waits at the gate (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.PostgresExclusiveWaiterTests	other flows and a second context wait on a real PostgreSQL, a cancelled waiter leaves nothing and another database goes on (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.PostgresExclusiveContentionTests	a second context's acquisition times out holding nothing and a retry is granted on a real PostgreSQL (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.PostgresExclusiveDrainTimeoutTests	a timeout during the drain strands nothing on a real PostgreSQL (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.PostgresExclusiveHolderFailureTests	a holder that throws or is cancelled releases the scope on a real PostgreSQL (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.ExclusivePostgresTests	server only, skipped by the PostgresFact attribute: another session holding the advisory lock, one lock on the scope's backend, a terminated backend and the enter and exit events (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.ExclusivePostgresRaceTests	a Timeout racing the other session's unlock leaves no advisory lock on a session other than the raw one, pooled and unpooled, on a real PostgreSQL (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.ExclusivePostgresSessionTests	the scope's PostgreSQL session is its own, never a pooled one, and ends with the scope (ORML-141)
+Neemle.OrmLite.Tests.Integration.Exclusive.ExclusivePostgresMultiplexingTests	OrmLite.OpenAsync on PostgreSQL with Multiplexing in the connection string throws the library's refusal that names Multiplexing, not the driver's pooling refusal from the exclusive source (ORML-438)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresConstraintGuardTests	the guarded add and the two drops on a real PostgreSQL: lookup of the four kinds, the guard read inside the unit, ifExists drops, the backing index of a unique constraint, rerun equality, derived Down, unit rollback (ORML-277)
+Neemle.OrmLite.Tests.Integration.Admission.AdmissionPostgresTests	on a real PostgreSQL the default limit is the pool size so a pool of 2 with a 1 second timeout serves 20 slow reads with no pool-exhausted error, units of work and streams return the slot, and two contexts on one replica pool share one limit (ORML-142)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresUniqueConstraintTests	a composite key and named UNIQUE constraints in CreateTable, and AddUniqueConstraint on a real PostgreSQL (native add, backing index, name held by another relation, conkey order, guarded read in the unit, derived Down) (ORML-286)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresCheckConstraintTests	CHECK constraints in CreateTable, AddCheckConstraint (native, validates rows), DropCheckConstraint (kind-checked read of pg_constraint), guards, derived Down, predicate matrix and decimal parity, owned and 63-byte names on a real PostgreSQL (ORML-281)
+Neemle.OrmLite.Tests.Integration.TableReads.TableReadTypeTests	a table with no entity class reads every column in catalogue order with the value map's CLR types on real SQLite and PostgreSQL (the Npgsql getters confirmed) (ORML-291)
+Neemle.OrmLite.Tests.Integration.CustomFieldTests.PostgresCustomFieldRoundTripTests	ORML-310 every custom field value type round-trips through every write path, one-key writes keep a concurrently committed key, and the row history follows the bag on PostgreSQL
+Neemle.OrmLite.Tests.Integration.CustomFieldTests.PostgresCustomFieldQueryTests	ORML-311 Db.CustomField, CustomFieldHas and CustomFieldContains select and order the rows of the oracle over every stored kind on PostgreSQL
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresCustomFieldIndexTests	custom field indexes are created, used by the marker read with seqscan off and dropped by the derived Down on real PostgreSQL, an instant is refused by name before any statement, a reconcile of a term creates, keeps and replaces it (ORML-312)
