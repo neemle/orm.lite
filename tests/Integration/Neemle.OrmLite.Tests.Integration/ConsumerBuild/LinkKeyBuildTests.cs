@@ -3,7 +3,8 @@ namespace Neemle.OrmLite.Tests.Integration.ConsumerBuild;
 // ORML-352 (AC-2): the key a many-to-many link targets when the other entity marks no [Key] (EntityScan.EntityMeta), in a
 // real consumer build. The property named Id is the key by convention when it is a scalar column that is not left out of
 // the model, and the link falls back to the column id otherwise (an Id that is [NotAColumn], and an Id that is a
-// navigation). The build is clean, and each link names the column the rule picks.
+// navigation). The build is clean, each link names the column the rule picks, and the generated Add and Remove members
+// take the other key as the type the rule picks (the Id's own type, Guid when there is none).
 public sealed class LinkKeyBuildTests
 {
     private const string Source = """
@@ -39,6 +40,14 @@ public sealed class LinkKeyBuildTests
             [Reference("OwnerRef"), Column("owner_ref")] public Owner? Id { get; set; }
         }
 
+        [Table("by_number")]
+        public class ByNumber
+        {
+            public string Name { get; set; } = "";
+
+            public long Id { get; set; }
+        }
+
         [Table("rows")]
         public class Row
         {
@@ -52,6 +61,9 @@ public sealed class LinkKeyBuildTests
 
             [ManyToMany("row_nav", "row_id", "tag_id")]
             public List<NavigationId> Navigated { get; set; } = new();
+
+            [ManyToMany("row_num", "row_id", "tag_id")]
+            public List<ByNumber> Numbered { get; set; } = new();
         }
         """;
 
@@ -67,5 +79,16 @@ public sealed class LinkKeyBuildTests
         Assert.Contains(".Link(\"Conventional\",\"row_conv\",\"row_id\",\"tag_id\",\"by_name\",\"tag_pk\",", generated);
         Assert.Contains(".Link(\"Left\",\"row_left\",\"row_id\",\"tag_id\",\"left_out\",\"id\",", generated);
         Assert.Contains(".Link(\"Navigated\",\"row_nav\",\"row_id\",\"tag_id\",\"nav_id\",\"id\",", generated);
+        Assert.Contains(".Link(\"Numbered\",\"row_num\",\"row_id\",\"tag_id\",\"by_number\",\"id\",", generated);
+
+        // The key's CLR type reaches the public API as the type of the parameter otherId: the scalar Id's own type when
+        // the rule finds a key (Guid, long), the Guid fallback when it finds none.
+        var sources = result.ReadGeneratedSources();
+        foreach (var (navigation, type) in new[]
+            { ("Conventional", "global::System.Guid"), ("Left", "global::System.Guid"),
+                ("Navigated", "global::System.Guid"), ("Numbered", "long") })
+            foreach (var verb in new[] { "Add", "Remove" })
+                Assert.Matches(
+                    @"Task " + verb + navigation + @"Async\([^)]*" + System.Text.RegularExpressions.Regex.Escape(type) + @"\s+otherId\)", sources);
     }
 }
