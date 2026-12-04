@@ -1,0 +1,120 @@
+// The ONE list of engine APIs (ORML-318, ORML-161 AD2), in the BannedSymbols format of Microsoft.CodeAnalysis.BannedApiAnalyzers.
+// A symbol on this list reaches a real engine or a real OS resource. The Unit tier must reach NONE of them (the analyzer
+// fails its build, tests/Unit/Neemle.OrmLite.Tests.Unit.csproj), the Integration tier must reach AT LEAST ONE per test method
+// (the reachability test of tests/Integration/Neemle.OrmLite.Tests.Integration/Purity reads this same file). So a test is in
+// exactly one tier by a rule. Builders and connection-string parsing are NOT listed: Unit may drive driver-facing parsing code.
+// Categories (a test pins one entry of each, tests/Unit/Neemle.OrmLite.Tests.Unit/Purity/EngineApisListTests.cs):
+//   driver, product-entry, process, socket, file, harness.
+// An M: entry names ONE overload by its parameter types (the analyzer matches a parameterless id to the parameterless
+// method only), so every overload is written out. SqliteConnection declares no OpenAsync of its own: a call resolves to
+// DbConnection.OpenAsync, which cannot be banned without banning every fake connection; the SqliteConnection
+// constructors and the SQLite load probe (Unit/Purity/SqliteLoadProbe) cover that path.
+
+// driver: constructors, Open and OpenAsync of driver connections, data sources and commands
+M:Microsoft.Data.Sqlite.SqliteConnection.Open;a driver connection, data source or command reaches a real engine: Integration tier
+M:Microsoft.Data.Sqlite.SqliteConnection.#ctor;a driver connection, data source or command reaches a real engine: Integration tier
+M:Microsoft.Data.Sqlite.SqliteConnection.#ctor(System.String);a driver connection, data source or command reaches a real engine: Integration tier
+M:Microsoft.Data.Sqlite.SqliteCommand.#ctor;a driver connection, data source or command reaches a real engine: Integration tier
+M:Microsoft.Data.Sqlite.SqliteCommand.#ctor(System.String);a driver connection, data source or command reaches a real engine: Integration tier
+M:Microsoft.Data.Sqlite.SqliteCommand.#ctor(System.String,Microsoft.Data.Sqlite.SqliteConnection);a driver connection, data source or command reaches a real engine: Integration tier
+M:Microsoft.Data.Sqlite.SqliteCommand.#ctor(System.String,Microsoft.Data.Sqlite.SqliteConnection,Microsoft.Data.Sqlite.SqliteTransaction);a driver connection, data source or command reaches a real engine: Integration tier
+M:Npgsql.NpgsqlConnection.Open;a driver connection, data source or command reaches a real engine: Integration tier
+M:Npgsql.NpgsqlConnection.OpenAsync(System.Threading.CancellationToken);a driver connection, data source or command reaches a real engine: Integration tier
+M:Npgsql.NpgsqlConnection.#ctor;a driver connection, data source or command reaches a real engine: Integration tier
+M:Npgsql.NpgsqlConnection.#ctor(System.String);a driver connection, data source or command reaches a real engine: Integration tier
+M:Npgsql.NpgsqlCommand.#ctor;a driver connection, data source or command reaches a real engine: Integration tier
+M:Npgsql.NpgsqlCommand.#ctor(System.String);a driver connection, data source or command reaches a real engine: Integration tier
+M:Npgsql.NpgsqlCommand.#ctor(System.String,Npgsql.NpgsqlConnection);a driver connection, data source or command reaches a real engine: Integration tier
+M:Npgsql.NpgsqlCommand.#ctor(System.String,Npgsql.NpgsqlConnection,Npgsql.NpgsqlTransaction);a driver connection, data source or command reaches a real engine: Integration tier
+M:Npgsql.NpgsqlDataSource.CreateConnection;a driver connection, data source or command reaches a real engine: Integration tier
+M:Npgsql.NpgsqlDataSource.OpenConnection;a driver connection, data source or command reaches a real engine: Integration tier
+M:Npgsql.NpgsqlDataSource.OpenConnectionAsync(System.Threading.CancellationToken);a driver connection, data source or command reaches a real engine: Integration tier
+M:Npgsql.NpgsqlDataSource.Create(System.String);a driver connection, data source or command reaches a real engine: Integration tier
+M:Npgsql.NpgsqlDataSource.Create(Npgsql.NpgsqlConnectionStringBuilder);a driver connection, data source or command reaches a real engine: Integration tier
+
+// product-entry: the product entry points that open a real engine from options. These are the provider-bound ones (the
+// SQLite and PostgreSQL factories). OrmLite.OpenAsync and OrmLite.OpenShardedAsync take any registered provider factory,
+// a double included, so a test that opens a fake factory through them is a Unit test by the definition of the tier; a test
+// that opens the real SQLite through them is caught by the load probe (Unit/Purity/SqliteLoadProbe), and by the
+// provider-bound entries below or the driver entries above wherever it reaches them.
+M:Neemle.OrmLite.Sqlite.SqliteProviderFactory.CreateDataSource(Neemle.OrmLite.OrmLiteOptions,Neemle.OrmLite.DbLaneKind);a product entry that opens a real engine from OrmLiteOptions: Integration tier
+M:Neemle.OrmLite.Sqlite.SqliteProviderFactory.InitializeAsync(Neemle.OrmLite.OrmLiteOptions,System.Data.Common.DbDataSource,System.Threading.CancellationToken);a product entry that opens a real engine from OrmLiteOptions: Integration tier
+M:Neemle.OrmLite.Postgres.PostgresProviderFactory.CreateDataSource(Neemle.OrmLite.OrmLiteOptions,Neemle.OrmLite.DbLaneKind);a product entry that opens a real engine from OrmLiteOptions: Integration tier
+M:Neemle.OrmLite.Postgres.PostgresProviderFactory.CreateExclusiveDataSource(Neemle.OrmLite.OrmLiteOptions);a product entry that opens a real engine from OrmLiteOptions: Integration tier
+M:Neemle.OrmLite.Postgres.PostgresProviderFactory.InitializeAsync(Neemle.OrmLite.OrmLiteOptions,System.Data.Common.DbDataSource,System.Threading.CancellationToken);a product entry that opens a real engine from OrmLiteOptions: Integration tier
+M:Neemle.OrmLite.Postgres.PostgresProviderFactory.CreateReplicaDataSource(Neemle.OrmLite.OrmLiteOptions);a product entry that opens a real engine from OrmLiteOptions: Integration tier
+
+// The Register entries select a real provider for OrmLite.OpenAsync, so a test that registers one means to run on it.
+M:Neemle.OrmLite.Sqlite.SqliteProviderFactory.Register;registers the real SQLite provider for opening an engine: Integration tier
+M:Neemle.OrmLite.Postgres.PostgresProviderFactory.Register;registers the real PostgreSQL provider for opening an engine: Integration tier
+
+// process: a child process
+M:System.Diagnostics.Process.Start;a child process: Integration tier
+M:System.Diagnostics.Process.Start(System.String);a child process: Integration tier
+M:System.Diagnostics.Process.Start(System.String,System.String);a child process: Integration tier
+M:System.Diagnostics.Process.Start(System.String,System.Collections.Generic.IEnumerable{System.String});a child process: Integration tier
+M:System.Diagnostics.Process.Start(System.Diagnostics.ProcessStartInfo);a child process: Integration tier
+M:System.Diagnostics.Process.Start(System.String,System.String,System.Security.SecureString,System.String);a child process: Integration tier
+M:System.Diagnostics.Process.Start(System.String,System.String,System.String,System.Security.SecureString,System.String);a child process: Integration tier
+M:System.Diagnostics.Process.#ctor;a child process: Integration tier
+
+// socket: sockets and HTTP
+T:System.Net.Sockets.Socket;a socket is a real OS resource: Integration tier
+T:System.Net.Sockets.TcpClient;a TCP client is a real OS resource: Integration tier
+T:System.Net.Http.HttpClient;an HTTP client is a real OS resource: Integration tier
+
+// file: file and directory WRITE APIs (reading a file is allowed)
+M:System.IO.File.CreateText(System.String);a file or directory write: Integration tier
+M:System.IO.File.AppendText(System.String);a file or directory write: Integration tier
+M:System.IO.File.Copy(System.String,System.String);a file or directory write: Integration tier
+M:System.IO.File.Copy(System.String,System.String,System.Boolean);a file or directory write: Integration tier
+M:System.IO.File.Create(System.String);a file or directory write: Integration tier
+M:System.IO.File.Create(System.String,System.Int32);a file or directory write: Integration tier
+M:System.IO.File.Create(System.String,System.Int32,System.IO.FileOptions);a file or directory write: Integration tier
+M:System.IO.File.Delete(System.String);a file or directory write: Integration tier
+M:System.IO.File.OpenWrite(System.String);a file or directory write: Integration tier
+M:System.IO.File.WriteAllText(System.String,System.String);a file or directory write: Integration tier
+M:System.IO.File.WriteAllText(System.String,System.ReadOnlySpan{System.Char});a file or directory write: Integration tier
+M:System.IO.File.WriteAllText(System.String,System.String,System.Text.Encoding);a file or directory write: Integration tier
+M:System.IO.File.WriteAllText(System.String,System.ReadOnlySpan{System.Char},System.Text.Encoding);a file or directory write: Integration tier
+M:System.IO.File.WriteAllBytes(System.String,System.Byte[]);a file or directory write: Integration tier
+M:System.IO.File.WriteAllBytes(System.String,System.ReadOnlySpan{System.Byte});a file or directory write: Integration tier
+M:System.IO.File.WriteAllLines(System.String,System.String[]);a file or directory write: Integration tier
+M:System.IO.File.WriteAllLines(System.String,System.Collections.Generic.IEnumerable{System.String});a file or directory write: Integration tier
+M:System.IO.File.WriteAllLines(System.String,System.String[],System.Text.Encoding);a file or directory write: Integration tier
+M:System.IO.File.WriteAllLines(System.String,System.Collections.Generic.IEnumerable{System.String},System.Text.Encoding);a file or directory write: Integration tier
+M:System.IO.File.AppendAllText(System.String,System.String);a file or directory write: Integration tier
+M:System.IO.File.AppendAllText(System.String,System.ReadOnlySpan{System.Char});a file or directory write: Integration tier
+M:System.IO.File.AppendAllText(System.String,System.String,System.Text.Encoding);a file or directory write: Integration tier
+M:System.IO.File.AppendAllText(System.String,System.ReadOnlySpan{System.Char},System.Text.Encoding);a file or directory write: Integration tier
+M:System.IO.File.AppendAllLines(System.String,System.Collections.Generic.IEnumerable{System.String});a file or directory write: Integration tier
+M:System.IO.File.AppendAllLines(System.String,System.Collections.Generic.IEnumerable{System.String},System.Text.Encoding);a file or directory write: Integration tier
+M:System.IO.File.Replace(System.String,System.String,System.String);a file or directory write: Integration tier
+M:System.IO.File.Replace(System.String,System.String,System.String,System.Boolean);a file or directory write: Integration tier
+M:System.IO.File.Move(System.String,System.String);a file or directory write: Integration tier
+M:System.IO.File.Move(System.String,System.String,System.Boolean);a file or directory write: Integration tier
+M:System.IO.File.WriteAllTextAsync(System.String,System.String,System.Threading.CancellationToken);a file or directory write: Integration tier
+M:System.IO.File.WriteAllTextAsync(System.String,System.ReadOnlyMemory{System.Char},System.Threading.CancellationToken);a file or directory write: Integration tier
+M:System.IO.File.WriteAllTextAsync(System.String,System.String,System.Text.Encoding,System.Threading.CancellationToken);a file or directory write: Integration tier
+M:System.IO.File.WriteAllTextAsync(System.String,System.ReadOnlyMemory{System.Char},System.Text.Encoding,System.Threading.CancellationToken);a file or directory write: Integration tier
+M:System.IO.File.WriteAllBytesAsync(System.String,System.Byte[],System.Threading.CancellationToken);a file or directory write: Integration tier
+M:System.IO.File.WriteAllBytesAsync(System.String,System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken);a file or directory write: Integration tier
+M:System.IO.File.WriteAllLinesAsync(System.String,System.Collections.Generic.IEnumerable{System.String},System.Threading.CancellationToken);a file or directory write: Integration tier
+M:System.IO.File.WriteAllLinesAsync(System.String,System.Collections.Generic.IEnumerable{System.String},System.Text.Encoding,System.Threading.CancellationToken);a file or directory write: Integration tier
+M:System.IO.File.AppendAllTextAsync(System.String,System.String,System.Threading.CancellationToken);a file or directory write: Integration tier
+M:System.IO.File.AppendAllTextAsync(System.String,System.ReadOnlyMemory{System.Char},System.Threading.CancellationToken);a file or directory write: Integration tier
+M:System.IO.File.AppendAllTextAsync(System.String,System.String,System.Text.Encoding,System.Threading.CancellationToken);a file or directory write: Integration tier
+M:System.IO.File.AppendAllTextAsync(System.String,System.ReadOnlyMemory{System.Char},System.Text.Encoding,System.Threading.CancellationToken);a file or directory write: Integration tier
+M:System.IO.File.AppendAllLinesAsync(System.String,System.Collections.Generic.IEnumerable{System.String},System.Threading.CancellationToken);a file or directory write: Integration tier
+M:System.IO.File.AppendAllLinesAsync(System.String,System.Collections.Generic.IEnumerable{System.String},System.Text.Encoding,System.Threading.CancellationToken);a file or directory write: Integration tier
+M:System.IO.Directory.CreateDirectory(System.String);a file or directory write: Integration tier
+M:System.IO.Directory.CreateDirectory(System.String,System.IO.UnixFileMode);a file or directory write: Integration tier
+M:System.IO.Directory.Move(System.String,System.String);a file or directory write: Integration tier
+M:System.IO.Directory.Delete(System.String);a file or directory write: Integration tier
+M:System.IO.Directory.Delete(System.String,System.Boolean);a file or directory write: Integration tier
+M:System.IO.Path.GetTempFileName;a file or directory write: Integration tier
+
+// harness: the consumer-build harness of the Integration tier (a child process and file writes). The Unit assembly cannot
+// resolve this type (it lives in the Integration assembly), so the ban never fires there and the analyzer ignores the
+// unresolved entry; the Integration reachability test accepts a test that reaches only it.
+T:Neemle.OrmLite.Tests.Integration.ConsumerBuild.ConsumerBuild;the consumer-build harness: Integration tier

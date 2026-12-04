@@ -3,11 +3,15 @@
   <!-- A friend of the library's assemblies carries the strong name their InternalsVisibleTo grants name (ORML-378). -->
   <Import Project="../../../build/Signing.props" />
 
-  <!-- The Unit tier: tests that run on doubles only. No database, no server, no driver connection: a test that needs a
-       real SQLite or PostgreSQL belongs to tests/Integration/Neemle.OrmLite.Tests.Integration. A test lives in exactly
-       one tier, and each tier's coverage is measured on its own. The project reaches the library through its public
-       API, and the two internal types its coverage needs (the SQLite schema type table, and the PostgreSQL role normalisation
-       of the schema diff, ORML-590) through the InternalsVisibleTo grants in src/Sqlite/Sqlite.csproj and src/Postgres/Postgres.csproj. The folder carries the full name, so the assembly name is set here. -->
+  <!-- The Unit tier: tests that run on doubles only, no real engine and no real OS resource. A test that needs a real
+       SQLite or PostgreSQL, a child process, a socket or a file write belongs to
+       tests/Integration/Neemle.OrmLite.Tests.Integration; a test lives in exactly one tier, and each tier's coverage is
+       measured on its own. The rule is enforced three ways: this project has no driver reference of its own
+       (TierGuardTests), the banned-API analyzer below fails the build of any test that reaches a symbol of
+       tests/engine-apis.txt, and a runtime probe (Purity/SqliteLoadProbe) fails the test during which the SQLite native
+       provider loads. The project reaches the library through its public API plus the closed InternalsVisibleTo grants
+       of the four product projects (src/Runtime, Sql, Sqlite and Postgres; the closed set is gated by
+       Gates/InternalsGrantTests). The folder carries the full name, so the assembly name is set here. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -23,6 +27,10 @@
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <PackageReference Include="coverlet.collector" Version="6.0.2" />
+    <!-- The engine list as a compile-time ban (see the target below). GeneratePathProperty: the Purity tests load this
+         analyzer to prove that planted violations are refused, and read its path from the assembly metadata. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="3.3.4" PrivateAssets="all"
+                      GeneratePathProperty="true" />
     <!-- Read-only parsing of src/Generator by the generator census (Gates), and the driver that runs the generator,
          referenced below as an ordinary assembly, over fixture sources in this process (Mapping, WriteModel). -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
@@ -40,6 +48,31 @@
     <!-- An ordinary reference: the tests drive the generator over fixture sources and read its output; it never runs as an
          analyzer over this project. -->
     <ProjectReference Include="../../../src/Generator/Generator.csproj" />
+  </ItemGroup>
+
+  <!-- tests/Common is the source-only folder of the helpers the tiers share (no project file of its own). It is compiled into
+       this assembly, so the analyzer covers it as well: a helper there is engine-free by construction. -->
+  <ItemGroup>
+    <Compile Include="../../Common/**/*.cs" LinkBase="Common" />
+  </ItemGroup>
+
+  <!-- The ONE engine list, tests/engine-apis.txt, is the ban of this assembly. The analyzer reads additional files named
+       BannedSymbols*.txt only, so the build copies the list under that name into obj/ (a derived file, never a second
+       list). A change to the list changes the file, which recompiles the project. -->
+  <Target Name="EngineApisAsBannedSymbols" BeforeTargets="CoreCompile">
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)../../engine-apis.txt"
+          DestinationFiles="$(IntermediateOutputPath)BannedSymbols.engine-apis.txt" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <AdditionalFiles Include="$(IntermediateOutputPath)BannedSymbols.engine-apis.txt" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The analyzer assembly, for the planted-violation proofs (Purity). -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>BannedApiAnalyzerDll</_Parameter1>
+      <_Parameter2>$(PkgMicrosoft_CodeAnalysis_BannedApiAnalyzers)/analyzers/dotnet/cs/Microsoft.CodeAnalysis.CSharp.BannedApiAnalyzers.dll</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 
 </Project>

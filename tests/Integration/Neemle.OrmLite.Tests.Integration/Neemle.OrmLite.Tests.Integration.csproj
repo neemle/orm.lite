@@ -68,4 +68,11 @@
     <ProjectReference Include="../../../src/Generator/Generator.csproj" />
   </ItemGroup>
 
+  <!-- tests/Common: the source-only folder of the helpers the tiers share (no project file of its own), linked into this tier
+       and into the Unit tier; what it holds is engine-free by construction (it compiles under the Unit banned-API rules of
+       tests/engine-apis.txt). -->
+  <ItemGroup>
+    <Compile Include="../../Common/**/*.cs" LinkBase="Common" />
+  </ItemGroup>
+
 </Project>
