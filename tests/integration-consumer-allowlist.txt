@@ -1,0 +1,6 @@
+# Integration tier, part "consumer": the consumer builds of the packed library (the classes of the namespace ConsumerBuild).
+# The tier is run in three steps over the filters ConsumerBuild / Postgres-and-not-ConsumerBuild / neither (ci.yml);
+# a test belongs to exactly one part. This list is the slice of the former single list that belongs to this part
+# (a witness class with tests in two parts is listed in both). The rules of the former list hold unchanged:
+# Tests of the Integration tier (tests/Integration/Neemle.OrmLite.Tests.Integration) that are skipped ON PURPOSE, one
+# per line: <class>.<test method> TAB <reason>. The CI step gives them their PostgreSQL, so any other skip is a fault.

@@ -42,13 +42,26 @@ int Check(string path)
 Stage[] Stages() =>
 [
     ("static", "1 static", "", StaticTokens()),
-    ("test", "2 test (.NET ${{ matrix.dotnet }})", "static",
-        new[] { "dotnet build", "dotnet test", "dotnet run scripts/SkipGate.cs -- check" }),
+    ("test", "2 test (.NET ${{ matrix.dotnet }})", "static", TestTokens()),
     ("package", "3 package", "test", PackageTokens()),
     ("aot-smoke", "3 aot-smoke (.NET ${{ matrix.dotnet }})", "test", new[] { "dotnet publish tests/AotSmoke" }),
     ("demo-sqlite", "4 demo-sqlite", "package", new[] { "grep -qx 'demo ok'" }),
     ("demo-postgres", "4 demo-postgres", "package",
         new[] { "docker compose -f demo/compose.yaml up -d --wait", "grep -qx 'demo ok'" }),
+];
+
+// the cascade of job test: the build, the main test step and its gate, then the Integration tier in three parts (each
+// a coverage-wrapped test step and its gate) and the merge of their coverage; the order is the order in ci.yml
+string[] TestTokens() =>
+[
+    "dotnet build", "dotnet test", "dotnet run scripts/SkipGate.cs -- check",
+    .. new[] { "consumer", "postgres", "rest" }.SelectMany(p => new[]
+    {
+        ".tools/dotnet-coverage collect --settings tests/integration-coverage.xml"
+            + $" --output TestResults/integration-{p}.coverage",
+        $"dotnet run scripts/SkipGate.cs -- check TestResults/integration-{p}.trx",
+    }),
+    ".tools/dotnet-coverage merge --output TestResults/integration.cobertura.xml",
 ];
 
 string[] StaticTokens() =>
@@ -215,6 +228,13 @@ jobs:
           dotnet test X --no-build
           -- xUnit.MaxParallelThreads=1
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx
+      - run: .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-consumer.coverage --output-format coverage 'dotnet test I'
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-consumer.trx a
+      - run: .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-postgres.coverage --output-format coverage 'dotnet test I'
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-postgres.trx a
+      - run: .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-rest.coverage --output-format coverage 'dotnet test I'
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-rest.trx a
+      - run: .tools/dotnet-coverage merge --output TestResults/integration.cobertura.xml --output-format cobertura a b c
       - name: Keep
         if: always()
         uses: actions/upload-artifact@v7

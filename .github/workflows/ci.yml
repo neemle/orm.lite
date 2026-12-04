@@ -79,11 +79,17 @@ jobs:
   # newest installed runtime (DOTNET_ROLL_FORWARD=LatestMajor); the .NET 10 leg names the default policy (Minor), so a
   # runtime 11 that the runner image may carry is not used there. ORMLITE_EXPECT_DOTNET makes a test fail when the
   # test host runs on another major than the leg names (TestHostRuntimeTests). scripts/MatrixShape.cs guards this.
+  # The job is a cascade of steps, one per kind of check, each with its own timeout and its own TRX, and a name that says
+  # where it fails: build, pack, the legacy mixed suite (tests/Tests) and its gate, the non-UTC re-run and its gate, the
+  # ports project, the Unit tier, then the Integration tier in three parts (the consumer builds, the Postgres-named
+  # tests, every other test) with a gate each and one merged coverage file, then the upload. A failing step stops the
+  # ones after it (nothing after it can pass on a broken base) and the upload still keeps the TRX files and the dumps.
+  # scripts/WorkflowShape.cs, StepShape.cs and StageShape.cs pin the steps, the timeouts and the filters of the parts.
   test:
     name: 2 test (.NET ${{ matrix.dotnet }})
     needs: static
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -104,11 +110,14 @@ jobs:
           dotnet-version: ${{ matrix.dotnet }}
       - name: Print the SDK and the runtimes this leg runs on
         run: dotnet --info
-      - run: dotnet build Neemle.OrmLite.slnx -c Release
+      - name: Build the solution in Release (every project the tests use)
+        timeout-minutes: 15
+        run: dotnet build Neemle.OrmLite.slnx -c Release
       # The consumer builds of the Integration tier (ConsumerBuild/) restore the packed library from this feed. The pack
       # finds the build above up to date (the build is deterministic), and the harness asserts that the packed generator
       # has the MVID of src/Generator/bin/Release, so the coverage maps to that build.
       - name: Pack the three packages of this build into the local feed of the Integration tier (nothing is published)
+        timeout-minutes: 10
         run: dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts -m:1
       - name: Install dotnet-coverage, which measures the Integration tier with its child processes
         run: dotnet tool install dotnet-coverage --version 18.12.0 --tool-path .tools
@@ -138,6 +147,7 @@ jobs:
           dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt
           --require-postgres tests/skip-witness.txt
       - name: Run the data-literal tests again under a non-UTC time zone (guards the Local to UTC conversion)
+        timeout-minutes: 10
         env:
           TZ: Pacific/Auckland
         run: >-
@@ -180,29 +190,86 @@ jobs:
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt
           --require-postgres tests/unit-witness.txt
-      # The Integration tier runs under dotnet-coverage (TL ruling f6938f06): its profiler is inherited by the child
-      # processes, so the generator running in the compiler of a consumer build is measured with the test host's code in
-      # one cobertura file of this tier alone (TestResults/integration.cobertura.xml, kept with the TRX files).
-      - name: Run the Integration tier against real SQLite, that PostgreSQL and consumer builds of the packages
-        timeout-minutes: 15
+      # The Integration tier is one project run in three steps, each with its own TRX, coverage file, gate, allow-list and
+      # witness list: part 1 the consumer builds (the namespace ConsumerBuild, which compile consumer projects against the
+      # packed library), part 2 what is not a consumer build and has Postgres in its full name (the server half), part 3
+      # everything else (SQLite and engine-neutral tests, some of which also use that PostgreSQL). The three filters are
+      # a complete partition of the project: C, not C and P, not C and not P; every test runs in exactly one part, and
+      # scripts/WorkflowShape.cs checks that the filters keep that property. The tier runs under dotnet-coverage (TL ruling
+      # f6938f06): its profiler is inherited by the child processes, so the generator running in the compiler of a consumer
+      # build is measured with the test host's code. Each part writes a coverage file of its own (kept with the TRX files)
+      # and the merge step after the three gates writes the one cobertura file of the whole tier
+      # (TestResults/integration.cobertura.xml), the file the coverage gate of the tier (scripts/CoverageGate.cs of
+      # ORML-161, not on main yet) will read.
+      - name: Run the Integration tier, part 1 of 3, the consumer builds of the packed library (namespace ConsumerBuild)
+        timeout-minutes: 25
         env:
           ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
           ORMLITE_TEST_PACKAGES: ${{ github.workspace }}/artifacts
           DOTNET_COVERAGE_NOLOGO: "1"
         run: >-
           .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
-          --output TestResults/integration.cobertura.xml --output-format cobertura
+          --output TestResults/integration-consumer.coverage --output-format coverage
           'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
           -c Release --no-build
-          --logger "trx;LogFileName=integration.trx" --logger "console;verbosity=detailed"
+          --filter "FullyQualifiedName~.ConsumerBuild."
+          --logger "trx;LogFileName=integration-consumer.trx" --logger "console;verbosity=detailed"
           --results-directory TestResults
           --blame-crash --blame-crash-dump-type mini
           --blame-hang-timeout 5m --blame-hang-dump-type mini
           -- xUnit.MaxParallelThreads=1'
-      - name: Fail when an Integration test skipped or an Integration class, PostgreSQL included, did not run and pass
+      - name: Fail when an Integration test of part 1 skipped or a consumer-build class did not run and pass
         run: >-
-          dotnet run scripts/SkipGate.cs -- check TestResults/integration.trx tests/integration-allowlist.txt
-          --require-postgres tests/integration-witness.txt
+          dotnet run scripts/SkipGate.cs -- check TestResults/integration-consumer.trx tests/integration-consumer-allowlist.txt
+          --require-postgres tests/integration-consumer-witness.txt
+      - name: Run the Integration tier, part 2 of 3, the tests named Postgres, against that PostgreSQL
+        timeout-minutes: 25
+        env:
+          ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
+          ORMLITE_TEST_PACKAGES: ${{ github.workspace }}/artifacts
+          DOTNET_COVERAGE_NOLOGO: "1"
+        run: >-
+          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
+          --output TestResults/integration-postgres.coverage --output-format coverage
+          'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
+          -c Release --no-build
+          --filter "FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName~Postgres"
+          --logger "trx;LogFileName=integration-postgres.trx" --logger "console;verbosity=detailed"
+          --results-directory TestResults
+          --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini
+          -- xUnit.MaxParallelThreads=1'
+      - name: Fail when an Integration test of part 2 skipped or a Postgres class did not run and pass
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/integration-postgres.trx tests/integration-postgres-allowlist.txt
+          --require-postgres tests/integration-postgres-witness.txt
+      - name: Run the Integration tier, part 3 of 3, every other test (SQLite and engine-neutral ones)
+        timeout-minutes: 25
+        env:
+          ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
+          ORMLITE_TEST_PACKAGES: ${{ github.workspace }}/artifacts
+          DOTNET_COVERAGE_NOLOGO: "1"
+        run: >-
+          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
+          --output TestResults/integration-rest.coverage --output-format coverage
+          'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
+          -c Release --no-build
+          --filter "FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName!~Postgres"
+          --logger "trx;LogFileName=integration-rest.trx" --logger "console;verbosity=detailed"
+          --results-directory TestResults
+          --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini
+          -- xUnit.MaxParallelThreads=1'
+      - name: Fail when an Integration test of part 3 skipped or one of its classes did not run and pass
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/integration-rest.trx tests/integration-rest-allowlist.txt
+          --require-postgres tests/integration-rest-witness.txt
+      - name: Merge the coverage of the three Integration parts into the one cobertura file of the tier
+        timeout-minutes: 5
+        run: >-
+          .tools/dotnet-coverage merge --output TestResults/integration.cobertura.xml --output-format cobertura
+          TestResults/integration-consumer.coverage TestResults/integration-postgres.coverage
+          TestResults/integration-rest.coverage
       - name: Keep the TRX files and the crash and hang dumps of this leg
         if: always()
         uses: actions/upload-artifact@v7

@@ -1,9 +1,13 @@
 #:property EnableAotAnalyzer=false
 #:property EnableTrimAnalyzer=false
 #:property PublishAot=false
-// Step guard for job `test` of .github/workflows/ci.yml (ORML-52, ORML-56, ORML-78, ORML-79). Facts a green build
-// must not lose: the main test step is bounded by a step timeout below the job's, with a console log that names the
-// last test; every `dotnet test` step caps xUnit at one thread (the parallel run was killed for memory); the
+// Step guard for job `test` of .github/workflows/ci.yml (ORML-52, ORML-56, ORML-78, ORML-79, ORML-592). Facts a green
+// build must not lose: every `dotnet test` step is bounded by a step timeout of 1 to 25 minutes below the job's, with a
+// console log that names the last test; the job's own timeout is at least 45 minutes (the cascade of steps needs it); the
+// Integration tier is three steps (the consumer builds, the Postgres-named tests, every other test), each with a step
+// timeout of 20 to 25 minutes, its own TRX `integration-<part>.trx` and its own coverage file, and a merge step after
+// them that writes the one cobertura file of the tier (the filters themselves are scripts/WorkflowShape.cs); every
+// `dotnet test` step caps xUnit at one thread (the parallel run was killed for memory); the
 // data-literal tests run once more under a non-UTC TZ with a TRX and a gate of their own (the default UTC runner
 // cannot tell the Local to UTC conversion of a moment from none). scripts/StageShape.cs requires the two steps that
 // run this script in job static (stage 1); scripts/WorkflowShape.cs guards the rest of the shape of job test. The
@@ -45,6 +49,9 @@ List<string> Judge(string text)
     foreach (var i in Enumerable.Range(0, runs.Count).Where(i => Has(runs[i], "dotnet test")))
         if (!Has(runs[i], "-- xUnit.MaxParallelThreads=1"))
             f.Add($"step {i + 1} runs dotnet test and lacks `-- xUnit.MaxParallelThreads=1`");
+    // a crash or a hang must leave a mini dump in TestResults (a bare --blame-crash writes a full core dump, ORML-592 review F3)
+    foreach (var i in Enumerable.Range(0, runs.Count).Where(i => Has(runs[i], "dotnet test")))
+        Need(runs[i], $"step {i + 1} (a dotnet test step)", ["--blame-crash-dump-type mini", "--blame-hang-dump-type mini"], f);
     var zones = Enumerable.Range(0, steps.Count).Where(i => steps[i].Env.ContainsKey("TZ")).ToList();
     if (lines.Count(l => l.TrimStart().StartsWith("TZ:", StringComparison.Ordinal)) != zones.Count)
         f.Add("TZ is set outside the env of a step of job test");
@@ -52,6 +59,7 @@ List<string> Judge(string text)
     else Zone(steps, runs, zones[0], f);
     foreach (var i in Enumerable.Range(0, runs.Count).Where(i => Has(runs[i], "dotnet test") && !zones.Contains(i)))
         MainStep(lines, steps[i], (i + 1, runs[i]), f);
+    Cascade(lines, steps, runs, f);
     return f;
 }
 
@@ -146,12 +154,48 @@ void MainStep(List<string> lines, Step step, (int Number, string Run) at, List<s
         .FirstOrDefault(l => l.StartsWith("    timeout-minutes:", StringComparison.Ordinal));
     var job = Minutes(jobLine?.Split(':')[1].Trim());
     var own = Minutes(step.Keys.GetValueOrDefault("timeout-minutes"));
-    if (own is < 1 or > 15)
-        f.Add($"step {at.Number} (the main test step) needs a numeric `timeout-minutes` of 1 to 15, it has `{own}`");
+    if (own is < 1 or > 25)
+        f.Add($"step {at.Number} (a test step) needs a numeric `timeout-minutes` of 1 to 25, it has `{own}`");
     else if (job <= own)
         f.Add($"step {at.Number}: its timeout-minutes {own} must be below the timeout-minutes of job test ({job})");
     if (!Has(at.Run, "--logger \"console;verbosity=detailed\""))
-        f.Add($"step {at.Number} (the main test step) lacks `--logger \"console;verbosity=detailed\"`");
+        f.Add($"step {at.Number} (a test step) lacks `--logger \"console;verbosity=detailed\"`");
+}
+
+// ---- assertions on the cascade: the three Integration parts and the merge of their coverage (ORML-592) ----
+
+void Cascade(List<string> lines, List<Step> steps, List<string> runs, List<string> f)
+{
+    var jobLine = Region(lines, "  test:", 2)
+        .FirstOrDefault(l => l.StartsWith("    timeout-minutes:", StringComparison.Ordinal));
+    var job = Minutes(jobLine?.Split(':')[1].Trim());
+    if (job < 45) f.Add($"the timeout-minutes of job test must be at least 45 (the cascade of steps needs it), it is {job}");
+    var parts = new[] { "consumer", "postgres", "rest" };
+    var at = parts.Select(p => runs.FindIndex(r => Has(r, $"LogFileName=integration-{p}.trx"))).ToArray();
+    for (var k = 0; k < parts.Length; k++)
+    {
+        var who = $"the Integration part {k + 1} of 3 ({parts[k]})";
+        if (at[k] < 0)
+        {
+            f.Add($"no step has `LogFileName=integration-{parts[k]}.trx`, so {who} is missing");
+            continue;
+        }
+        var own = Minutes(steps[at[k]].Keys.GetValueOrDefault("timeout-minutes"));
+        if (own is < 20 or > 25)
+            f.Add($"step {at[k] + 1} ({who}) needs a numeric `timeout-minutes` of 20 to 25, it has `{own}`");
+        Need(runs[at[k]], $"step {at[k] + 1} ({who})", ["dotnet-coverage collect",
+            "--settings tests/integration-coverage.xml", $"--output TestResults/integration-{parts[k]}.coverage",
+            "--no-build", "--filter"], f);
+    }
+    var merge = runs.FindIndex(r => Has(r, "dotnet-coverage merge"));
+    if (merge < 0) f.Add("no step runs `dotnet-coverage merge`, which writes the one cobertura file of the Integration tier");
+    else
+    {
+        Need(runs[merge], "the coverage merge step", ["--output TestResults/integration.cobertura.xml",
+            "--output-format cobertura", .. parts.Select(p => $"TestResults/integration-{p}.coverage")], f);
+        if (at.Any(a => a >= merge)) f.Add("the coverage merge step must come after the three Integration parts");
+        if (steps[merge].Keys.ContainsKey("if")) f.Add("the coverage merge step has an `if:`");
+    }
 }
 
 // ---- self-test: a passing fixture, and one mutated negative per assertion ----
@@ -163,7 +207,7 @@ jobs:
     name: 2 test (.NET ${{ matrix.dotnet }})
     needs: static
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -184,6 +228,7 @@ jobs:
           ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
         run: >-
           dotnet test X --no-build --logger "trx;LogFileName=tests.trx" --logger "console;verbosity=detailed"
+          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 10m --blame-hang-dump-type mini
           -- xUnit.MaxParallelThreads=1
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w
       - name: Zone
@@ -191,10 +236,45 @@ jobs:
           TZ: Pacific/Auckland
         run: >-
           dotnet test X --no-build --filter DataLiteral --logger "trx;LogFileName=zone.trx"
+          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 10m --blame-hang-dump-type mini
           -- xUnit.MaxParallelThreads=1
       - run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/zone.trx tests/zone-allowlist.txt
           --require-postgres tests/zone-witness.txt
+      - name: IntegrationConsumer
+        timeout-minutes: 25
+        env:
+          ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
+        run: >-
+          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
+          --output TestResults/integration-consumer.coverage --output-format coverage
+          'dotnet test I --no-build --filter F --logger "trx;LogFileName=integration-consumer.trx"
+          --logger "console;verbosity=detailed" --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini -- xUnit.MaxParallelThreads=1'
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-consumer.trx a --require-postgres b
+      - name: IntegrationPostgres
+        timeout-minutes: 25
+        env:
+          ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
+        run: >-
+          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
+          --output TestResults/integration-postgres.coverage --output-format coverage
+          'dotnet test I --no-build --filter F --logger "trx;LogFileName=integration-postgres.trx"
+          --logger "console;verbosity=detailed" --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini -- xUnit.MaxParallelThreads=1'
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-postgres.trx a --require-postgres b
+      - name: IntegrationRest
+        timeout-minutes: 25
+        env:
+          ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
+        run: >-
+          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
+          --output TestResults/integration-rest.coverage --output-format coverage
+          'dotnet test I --no-build --filter F --logger "trx;LogFileName=integration-rest.trx"
+          --logger "console;verbosity=detailed" --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini -- xUnit.MaxParallelThreads=1'
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-rest.trx a --require-postgres b
+      - run: .tools/dotnet-coverage merge --output TestResults/integration.cobertura.xml --output-format cobertura TestResults/integration-consumer.coverage TestResults/integration-postgres.coverage TestResults/integration-rest.coverage
       - name: Keep
         if: always()
         uses: actions/upload-artifact@v7
@@ -227,7 +307,8 @@ bool Holds(Case c)
 {
     var mutated = Apply(Good(), c);
     var fails = Judge(mutated);
-    var ok = mutated != Good() && fails.Any(m => m.Contains(c.Expect, StringComparison.Ordinal));
+    var ok = mutated != Good()
+        && (c.Expect.Length == 0 ? fails.Count == 0 : fails.Any(m => m.Contains(c.Expect, StringComparison.Ordinal)));
     if (!ok)
         Console.Error.WriteLine($"SELF-TEST FAIL: {c.Name}: expected `{c.Expect}`, applied: {mutated != Good()}, got: "
             + (fails.Count == 0 ? "none" : string.Join(" | ", fails)));
@@ -263,11 +344,34 @@ List<Case> CaseTable() =>
     zone gate without the allow-list~sub~tests/zone-allowlist.txt~x.txt~lacks `tests/zone-allowlist.txt`
     zone gate without the witnesses~sub~ --require-postgres tests/zone-witness.txt~~lacks `--require-postgres tests/z
     an if on the zone step~ins~TZ: Pacific/Auckland~        if: always()~a zone step has an `if:`
-    no step timeout~drop~timeout-minutes: 15~~needs a numeric `timeout-minutes` of 1 to 15
-    a step timeout of sixteen~sub~timeout-minutes: 15~timeout-minutes: 16~needs a numeric `timeout-minutes` of 1 to 15
+    no step timeout~drop~timeout-minutes: 15~~needs a numeric `timeout-minutes` of 1 to 25
+    a step timeout of twenty-six~sub~timeout-minutes: 15~timeout-minutes: 26~needs a numeric `timeout-minutes` of 1 to 25
+    a step timeout of sixteen is allowed now~sub~timeout-minutes: 15~timeout-minutes: 16~
     a step timeout that is no number~sub~timeout-minutes: 15~timeout-minutes: soon~needs a numeric `timeout-minutes`
-    a job timeout below the step timeout~sub~timeout-minutes: 30~timeout-minutes: 10~must be below the timeout-minutes
-    no job timeout~drop~timeout-minutes: 30~~must be below the timeout-minutes of job test (-1)
+    a job timeout below the step timeout~sub~timeout-minutes: 60~timeout-minutes: 10~must be below the timeout-minutes
+    no job timeout~drop~timeout-minutes: 60~~must be below the timeout-minutes of job test (-1)
+    a job timeout of thirty~sub~timeout-minutes: 60~timeout-minutes: 30~the timeout-minutes of job test must be at least 45
+    a job timeout below a part timeout~sub~timeout-minutes: 60~timeout-minutes: 24~must be below the timeout-minutes of job test (24)
+    the consumer part has no TRX of its own~drop~LogFileName=integration-consumer.trx~~no step has `LogFileName=integration-consumer.trx`
+    the Postgres part has no TRX of its own~sub~LogFileName=integration-postgres.trx~LogFileName=integration.trx~no step has `LogFileName=integration-postgres.trx`
+    the rest part has no TRX of its own~sub~LogFileName=integration-rest.trx~LogFileName=tier.trx~no step has `LogFileName=integration-rest.trx`
+    the Postgres part timeout of nineteen~sub~- name: IntegrationPostgres\n        timeout-minutes: 25~- name: IntegrationPostgres\n        timeout-minutes: 19~needs a numeric `timeout-minutes` of 20 to 25
+    the rest part timeout of twenty-six~sub~- name: IntegrationRest\n        timeout-minutes: 25~- name: IntegrationRest\n        timeout-minutes: 26~needs a numeric `timeout-minutes` of 20 to 25
+    the consumer part without a timeout~sub~- name: IntegrationConsumer\n        timeout-minutes: 25~- name: IntegrationConsumer~needs a numeric `timeout-minutes` of 20 to 25
+    a part without coverage settings~sub~--settings tests/integration-coverage.xml~~lacks `--settings tests/integration-coverage.xml`
+    a part without dotnet-coverage~sub~.tools/dotnet-coverage collect~.tools/other collect~lacks `dotnet-coverage collect`
+    a part with another coverage file~sub~--output TestResults/integration-rest.coverage --output-format coverage~--output TestResults/x.coverage --output-format coverage~lacks `--output TestResults/integration-rest.coverage`
+    a part without a filter~sub~ --filter F~~lacks `--filter`
+    the crash dump is a full core dump~sub~ --blame-crash-dump-type mini~~lacks `--blame-crash-dump-type mini`
+    the hang dump is a full core dump~sub~ --blame-hang-dump-type mini~~lacks `--blame-hang-dump-type mini`
+    the zone step lacks the hang dump type~sub~--blame-hang-timeout 10m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-~--blame-hang-timeout 10m\n          -- xUnit.MaxParallelThreads=1\n      - run: >-~lacks `--blame-hang-dump-type mini`
+    a part without --no-build~sub~I --no-build --filter F --logger "trx;LogFileName=integration-postgres.trx"~I --filter F --logger "trx;LogFileName=integration-postgres.trx"~lacks `--no-build`
+    no coverage merge step~sub~dotnet-coverage merge~dotnet-coverage other~no step runs `dotnet-coverage merge`
+    a merge that writes another file~sub~--output TestResults/integration.cobertura.xml~--output TestResults/x.xml~lacks `--output TestResults/integration.cobertura.xml`
+    a merge that writes another format~sub~--output-format cobertura TestResults~--output-format coverage TestResults~lacks `--output-format cobertura`
+    a merge that leaves a part out~sub~ TestResults/integration-rest.coverage~~lacks `TestResults/integration-rest.coverage`
+    the merge before the parts~before~dotnet-coverage merge~- name: IntegrationConsumer~must come after the three Integration parts
+    an if on the merge~sub~- run: .tools/dotnet-coverage merge~- if: always()\n        run: .tools/dotnet-coverage merge~the coverage merge step has an `if:`
     no console logger~sub~ --logger "console;verbosity=detailed"~~lacks `--logger "console;verbosity=detailed"`
     """.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split('~'))
         .Select(p => (p[0].Trim(), p[1], p[2].Replace("\\n", "\n"), p[3].Replace("\\n", "\n"), p[4])).ToList();

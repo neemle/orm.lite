@@ -23,7 +23,7 @@ checkout only (`dotnet test` above).
 `tests/Integration/Neemle.OrmLite.Tests.Integration` runs the generated repositories of its `Model/` entities (the
 generator runs as an analyzer, as in a consumer) against a fresh SQLite file and a fresh PostgreSQL database of the
 server `ORMLITE_TEST_POSTGRES` names. Each tier is its own CI step with its own TRX and skip gate
-(`tests/unit-*.txt`, `tests/integration-*.txt`). `tests/Tests` is the older mixed suite; add nothing to it.
+(`tests/unit-*.txt`, `tests/integration-*.txt`; the Integration tier runs in three parts, see "The steps of the CI test job"). `tests/Tests` is the older mixed suite; add nothing to it.
 
 ```bash
 dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit -c Release --collect "XPlat Code Coverage"
@@ -128,6 +128,48 @@ ORMLITE_TEST_POSTGRES='Host=127.0.0.1;Port=55433;Username=postgres' dotnet test 
 dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt \
   --require-postgres tests/skip-witness.txt
 docker compose -f tests/compose.yaml down
+```
+
+## The steps of the CI test job
+
+The job `2 test` is a cascade, not one long step. A failing step stops the ones after it (the upload of the TRX files
+and the crash and hang dumps still runs), and each step has a name that says what it runs, a timeout of its own below
+the 60 minutes of the job, and its own TRX in `TestResults`. In order: build (15 minutes), pack (10), the older mixed
+suite `tests/Tests` with `tests/skip-allowlist.txt` and `tests/skip-witness.txt` (15, then its gate), the non-UTC
+re-run (10, then its gate), `tests/Ports.Tests` (10, then its gate), the Unit tier (10, then its gate) and the
+Integration tier in three parts, each with a timeout of 25 minutes, a gate of its own and a coverage file of its own:
+
+| Part | Filter of `dotnet test` | TRX and gate lists |
+| --- | --- | --- |
+| 1 consumer builds | `FullyQualifiedName~.ConsumerBuild.` | `integration-consumer.trx`, `tests/integration-consumer-allowlist.txt`, `tests/integration-consumer-witness.txt` |
+| 2 Postgres-named tests | `FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName~Postgres` | `integration-postgres.trx`, `tests/integration-postgres-*.txt` |
+| 3 every other test (SQLite and engine-neutral) | `FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName!~Postgres` | `integration-rest.trx`, `tests/integration-rest-*.txt` |
+
+The three filters are a complete partition of the Integration project (a test matches exactly one), so every test runs
+once and a new test needs no list change to run; `scripts/WorkflowShape.cs` fails a filter set that leaves a hole or
+overlaps and a step that is removed (with `scripts/StepShape.cs` for the timeouts and the TRX names and
+`scripts/StageShape.cs` for the order of the steps). Part 2 and part 3 split by the word Postgres in the full name of the test
+(namespace, class and method), so a class with a method named `Postgres_...` and others (`MaterializedViewTests`,
+`RoundTwoRefusalOrderTests`, `TableReadTypeTests`) has its tests in both and is a witness of both lists. A skipped test
+by design goes into the allow-list of the part it runs in (the old single list `tests/integration-allowlist.txt` that
+some test comments still name is these three lists). Each part runs under `dotnet-coverage` and writes
+`TestResults/integration-<part>.coverage`; the step after the three gates merges them with `dotnet-coverage merge` into
+`TestResults/integration.cobertura.xml`, the one cobertura file of the tier (the coverage gate that will read it is
+`scripts/CoverageGate.cs` of ORML-161, which is not on main yet). Four facts about the cascade that are easy to miss:
+the step timeouts add up to more than the 60 minutes of the job (they are ceilings, each far above what the step
+needs; the job timeout is the real bound and a killed job ends before the later steps, the coverage merge being the last
+one, so a job killed by its timeout has no merged coverage file); a step that runs tests, a gate or the merge may not
+hide its exit code (`|| true`, a pipe, `set +e`, `shell:`; `scripts/WorkflowShape.cs` refuses it) and may not drop the mini
+dump types of the crash and hang blame (`scripts/StepShape.cs`); the upload keeps the whole `TestResults` folder (the
+TRX files, the `.coverage` files and the dumps; `scripts/MatrixShape.cs` pins `path: TestResults`); and the witness lists
+of the tier name the classes that must have run, not every class (about 44 test classes of the Integration project are
+in no witness list, which this split did not change: the partition runs every test, the witness list only proves that
+the named classes passed). The same run of one part locally:
+
+```bash
+ORMLITE_TEST_POSTGRES='Host=127.0.0.1;Port=55433;Username=postgres' \
+  dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration -c Release \
+  --filter "FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName~Postgres"
 ```
 
 ## Run the non-UTC tests
