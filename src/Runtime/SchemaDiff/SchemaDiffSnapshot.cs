@@ -43,7 +43,8 @@ internal sealed class SchemaDiffSnapshot
             throw new SchemaDiffException(SchemaDiffError.Ownership);
         var baseline = Array.AsReadOnly(target.Schema.Baseline().ToArray());
         var desired = Array.AsReadOnly(entities.Select(e => new SchemaDesiredTable(e.Table,
-            Array.AsReadOnly(e.Columns.Select(c => c with { }).ToArray()), e.IsView,
+            Array.AsReadOnly(e.Columns.Select(c => c with { }).ToArray()),
+            Array.AsReadOnly(e.KeyColumns.Select(c => c.Column).ToArray()), e.IsView,
             e.Indexes.Count > 0 || e.Soft is not null || e.ManyToMany.Count > 0, e.KeyGenerated,
             target.Scope.Namespace, e.ForeignKeys.Count > 0 || e.LinkForeignKeys.Count > 0)).ToArray());
         return new SchemaDiffSnapshot(target, tables, baseline, desired);

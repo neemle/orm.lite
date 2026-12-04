@@ -8,7 +8,7 @@ internal static class SchemaCompareTables
     {
         if (!SchemaCompareKnowledge.Table(state, actual)) return;
         var item = new SchemaObjectRef(desired.Name, null);
-        if (desired.IsView || desired.ComplexEffects || desired.Columns.Count(c => c.Key) > 1)
+        if (desired.IsView || desired.ComplexEffects || Composite(desired, actual))
         {
             state.Change(SchemaDiffChangeKind.KeyOrConstraintChange, item, SchemaDiffImpact.CompatibilityRisk,
                 "unsupported-declared-effects");
@@ -17,6 +17,11 @@ internal static class SchemaCompareTables
         if (!actual.Exists.GetKnown()) { Missing(state, desired, actual); return; }
         Existing(state, desired, actual);
     }
+
+    // ORML-590: a composite key is compared on a table that exists. A table that does not exist is not created with one
+    // (the create path and the identity model assume a sole key column), and a composite key is never a generated one.
+    private static bool Composite(SchemaDesiredTable desired, SchemaObservedTable actual) =>
+        desired.KeyColumns.Count > 1 && (desired.KeyGenerated || !actual.Exists.GetKnown());
 
     private static void Missing(SchemaCompareState state, SchemaDesiredTable desired, SchemaObservedTable actual)
     {
@@ -41,7 +46,8 @@ internal static class SchemaCompareTables
         {
             var found = actual.Columns.SingleOrDefault(c => c.Name == column.Column);
             if (found is null) SchemaCompareAdd.Column(state, desired, actual, column);
-            else SchemaCompareColumns.Existing(state, desired.Name, column, found, desired.KeyGenerated);
+            else SchemaCompareColumns.Existing(state, desired.Name, column, found, desired.KeyPosition(column.Column),
+                desired.KeyGenerated);
         }
         foreach (var extra in actual.Columns.Where(c => desired.Columns.All(d => d.Column != c.Name)))
             state.Change(SchemaDiffChangeKind.DropColumn, new(desired.Name, extra.Name),

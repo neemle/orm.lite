@@ -9,7 +9,7 @@ internal static class SchemaTargetIdentity
         {
             var other = right.Desired.SingleOrDefault(t => t.Name == table.Name);
             if (other is null || table.IsView != other.IsView || table.ComplexEffects != other.ComplexEffects
-                || table.KeyGenerated != other.KeyGenerated
+                || table.KeyGenerated != other.KeyGenerated || !table.KeyColumns.SequenceEqual(other.KeyColumns)
                 || !table.Columns.OrderBy(c => c.Column, StringComparer.Ordinal)
                     .SequenceEqual(other.Columns.OrderBy(c => c.Column, StringComparer.Ordinal))) return false;
         }
