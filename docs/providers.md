@@ -364,3 +364,10 @@ PostgreSQL prints them.
 - **Connection requirements:** A statement that uses the functions cannot run on a bare connection to the same file, which
 has none of them; and the refusals of malformed input are SQLite errors where PostgreSQL's are server errors, both
 `DbException`s.
+
+## Sharding across files
+
+The optional `IShardingProvider` port (row sharding of one table across database files, see [Shard one table across
+SQLite files](sharding.md)) is implemented by the SQLite provider only. It is not a capability and `ISqlProvider` has no new
+member: PostgreSQL and any provider written before the port refuse `OrmLite.OpenShardedAsync` with
+`ShardingRefusalKind.UnsupportedProvider` before any connection opens.

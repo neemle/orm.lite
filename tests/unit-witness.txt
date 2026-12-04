@@ -374,3 +374,12 @@ Neemle.OrmLite.Tests.Unit.CustomFieldTests.CustomFieldQueryAnalyzerTests	ORML-31
 Neemle.OrmLite.Tests.Unit.CustomFieldTests.CustomFieldQueryNoReflectionTests	ORML-311 the sources of the custom-field query markers call no reflection or dynamic-code API
 Neemle.OrmLite.Tests.Unit.CustomFieldTests.CustomFieldReadDocumentTests	§803 reviewer test: a with-expression cannot leave a CustomFieldRead without its document, on either serializer (ORML-311 FULL round 1 F2)
 Neemle.OrmLite.Tests.Unit.CustomFieldTests.CustomFieldMarkerArgumentTests	§803 reviewer test: a custom field marker in the column slot of AnyOf, NullSafeEquals or EqualsIgnoreCase is refused naming the marker (ORML-311 FULL round 1 F3)
+Neemle.OrmLite.Tests.Unit.Sharding.ShardRoutingTests	the routing rule is key modulo the slot count, never negative, written as a golden table (ORML-133)
+Neemle.OrmLite.Tests.Unit.Sharding.ShardLayoutTests	a layout is validated and frozen before the provider is asked, a provider without the port is UnsupportedProvider, and the sharded surface is closed (ORML-133)
+Neemle.OrmLite.Tests.Unit.Sharding.ShardBindingTests	a mapping the sharded point path cannot honour is refused by name, default-deny (ORML-133)
+Neemle.OrmLite.Tests.Unit.Sharding.ShardMigrationTests	a sharded migration refuses what it can know before any change and reports per slot what is committed (ORML-133)
+Neemle.OrmLite.Tests.Unit.Sharding.SqliteShardAdmissionTests	the physical admission refuses aliases, links, sidecars, other filesystems and unadmitted hosts before any SQLite call, on a double of the kernel (ORML-133)
+Neemle.OrmLite.Tests.Unit.Sharding.SqliteStatxTests	the statx buffer decoder and the mount table reader (ORML-133)
+Neemle.OrmLite.Tests.Unit.Sharding.ShardCompatibilityTests	the sharding port is optional and additive: no provider contract or capability gained a member (ORML-133)
+Neemle.OrmLite.Tests.Unit.Sharding.ShardCleanupTests	a release that fails after a commit is a ShardCleanupException that says it committed, and after a failed call it is named on the primary exception (ORML-133)
+Neemle.OrmLite.Tests.Unit.Sharding.ShardMigrationScopeTests	a migration plan for a table other than the bound one is refused before any slot is asked (ORML-133, section 803 FULL round 1)
