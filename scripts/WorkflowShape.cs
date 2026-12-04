@@ -10,7 +10,9 @@
 // variable, writes a TRX of its own and is followed by a gate on that TRX with --require-postgres, so its PostgreSQL
 // classes cannot be skipped either. A tier project runs in ONE step with no `--filter`, or in several steps whose
 // `--filter` values are a complete partition (every test matches exactly one filter, ORML-592: the Integration tier is
-// three parts, each with its own TRX, coverage file and gate); a filter that leaves a hole or overlaps another is refused. The build and compose steps, every `dotnet test` step and every
+// three parts, each with its own TRX, coverage file and gate); a filter that leaves a hole or overlaps another is refused.
+// A step of the Integration project counts in that partition whether or not it sets the variable, and a step that runs
+// tests, a gate or the coverage merge may not hide its exit code (`|| true`, a pipe, `set +e`, `shell:`). The build and compose steps, every `dotnet test` step and every
 // `SkipGate.cs -- check` step of job test (the main, zone, ports and each tier's, whether or not it sets the variable)
 // and job test itself run unconditionally: no `if:` other than `success()` (ADR e8c50bcc D14.6). Other steps, such as
 // the artifact upload, may keep `if: always()`.
@@ -253,7 +255,26 @@ void TestJob(List<Node> n, int job, List<string> f)
     foreach (var i in Under(n, job).Where(i => n[i].Key == "continue-on-error"))
         f.Add($"line {n[i].Line}: continue-on-error inside job test");
     Steps(n, job, f);
+    Masked(n, job, f);
     Variable(n, job, f);
+}
+
+// A step that runs tests, a skip gate or the coverage merge must fail the job when its command fails: no `|| true`, no
+// pipe (the default shell has no pipefail), no `; true`, `set +e` or `exit 0`, and no `shell:` key that changes how the
+// exit code is read (ORML-592 review F1: a skip or a red part would turn green). `continue-on-error` is refused above.
+void Masked(List<Node> n, int job, List<string> f)
+{
+    var hiders = new[] { "|", "set +e", "exit 0", "; true", ";true", "; :", ";:" };
+    foreach (var s in Kids(n, Kid(n, job, "steps")))
+    {
+        var run = Run(n, s);
+        if (!new[] { "dotnet test", "SkipGate.cs -- check", "dotnet-coverage" }.Any(t => run.Contains(t, StringComparison.Ordinal)))
+            continue;
+        foreach (var token in hiders.Where(t => run.Contains(t, StringComparison.Ordinal)))
+            f.Add($"line {n[s].Line}: a step that runs tests, a gate or the coverage merge hides its exit code with `{token}`");
+        if (Kid(n, s, "shell") >= 0)
+            f.Add($"line {n[s].Line}: a step that runs tests, a gate or the coverage merge has a `shell:` key, which can change how its exit code is read");
+    }
 }
 
 // a major-line tag only: the prefix, digits, the suffix; no patch, no digest, never latest
@@ -292,6 +313,14 @@ List<int> Tiers(List<Node> n, List<int> steps, int gate, List<string> f)
     for (var s = gate + 1; s < steps.Count; s++)
     {
         var run = Run(n, steps[s]);
+        if (!SetsVariable(n, steps[s]) && run.Contains("dotnet test tests/Integration/", StringComparison.Ordinal))
+        {
+            // a step of the Integration project without the variable is still a step of its partition (ORML-592 review F5)
+            f.Add($"line {n[steps[s]].Line}: the Integration test step does not set ORMLITE_TEST_POSTGRES (its PostgreSQL classes would skip)");
+            var bare = ProjectOf(run);
+            if (!filtered.TryAdd(bare, [(n[steps[s]].Line, FilterOf(run))])) filtered[bare].Add((n[steps[s]].Line, FilterOf(run)));
+            continue;
+        }
         if (!SetsVariable(n, steps[s]) || !run.Contains("dotnet test", StringComparison.Ordinal)) continue;
         var line = n[steps[s]].Line;
         if (!Text(n, Kid(n, Kid(n, steps[s], "env"), "ORMLITE_TEST_POSTGRES")).StartsWith("Host=", StringComparison.Ordinal))
@@ -705,6 +734,14 @@ List<Case> StepCases() => Cases("""
     gate without the witness list~sub~ --require-postgres w~~lacks `--require-postgres`
     gate on another TRX~sub~check TestResults/tests.trx~check out/tests.trx~lacks `check TestResults
     gate without the allow-list~sub~tests/skip-allowlist.txt~x.txt~lacks `tests/skip-allowlist.txt`
+    the gate ends in or true~sub~--require-postgres w~--require-postgres w || true~hides its exit code with `|`
+    the test step ends in or true~sub~--blame-hang-timeout 10m~--blame-hang-timeout 10m || true~hides its exit code with `|`
+    the test step is piped to tee~sub~--blame-hang-timeout 10m~--blame-hang-timeout 10m | tee log.txt~hides its exit code with `|`
+    the gate is followed by set +e~sub~--require-postgres w~--require-postgres w; set +e~hides its exit code with `set +e`
+    the gate is followed by true~sub~--require-postgres w~--require-postgres w; true~hides its exit code with `; true`
+    the test step exits 0~sub~--blame-hang-timeout 10m~--blame-hang-timeout 10m; exit 0~hides its exit code with `exit 0`
+    a shell key on the gate step~ins~check TestResults/tests.trx~        shell: bash~has a `shell:` key
+    a shell key on a step that runs no test is fine~ins~-f tests/compose.yaml up -d --wait~        shell: bash~
     """);
 
 List<Case> TierCases() => Cases("""
@@ -741,8 +778,11 @@ List<Case> PartCases() => Cases("""
     a filter on another property~sub@parts~FullyQualifiedName{T}.ConsumerBuild.~Name{T}.ConsumerBuild.~complete partition
     a part without a filter beside the others~sub@parts~--no-build --filter "FullyQualifiedName{T}.ConsumerBuild."~--no-build~whole
     a part without its own TRX gate~drop@parts~check TestResults/integration-Rest.trx~~has no gate step checking its own TRX
-    a part without the variable is no tier step and leaves a hole~sub@parts~ORMLITE_TEST_POSTGRES: Host=tier\n        run: >-\n          dotnet test tests/Integration/I.csproj --no-build --filter "FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName!{T}Postgres"~OTHER: x\n        run: >-\n          dotnet test tests/Integration/I.csproj --no-build --filter "FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName!{T}Postgres"~complete partition
+    a part without the variable is refused~sub@parts~ORMLITE_TEST_POSTGRES: Host=tier\n        run: >-\n          dotnet test tests/Integration/I.csproj --no-build --filter "FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName!{T}Postgres"~OTHER: x\n        run: >-\n          dotnet test tests/Integration/I.csproj --no-build --filter "FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName!{T}Postgres"~Integration test step does not set ORMLITE_TEST_POSTGRES
     an if on a part~ins@parts~- name: IntegrationPostgres~        if: always()~a step has `if: always()`
+    an Integration step without the variable beside the parts~ins@parts~integration-Rest.trx~      - run: dotnet test tests/Integration/I.csproj --no-build~whole
+    a gate that ends in or true~sub@parts~integration-Rest.trx a --require-postgres b~integration-Rest.trx a --require-postgres b || true~hides its exit code with `|`
+    a part that ends in or true~sub@parts~--blame-hang-timeout 5m\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-Rest.trx~--blame-hang-timeout 5m || true\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-Rest.trx~hides its exit code with `|`
     literals of one filter in another order are still the partition~sub@parts~FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName{T}Postgres~FullyQualifiedName{T}Postgres&FullyQualifiedName!{T}.ConsumerBuild.~
     """);
 

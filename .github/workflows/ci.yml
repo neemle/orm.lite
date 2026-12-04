@@ -199,7 +199,8 @@ jobs:
       # f6938f06): its profiler is inherited by the child processes, so the generator running in the compiler of a consumer
       # build is measured with the test host's code. Each part writes a coverage file of its own (kept with the TRX files)
       # and the merge step after the three gates writes the one cobertura file of the whole tier
-      # (TestResults/integration.cobertura.xml), the file the coverage gate of the tier reads.
+      # (TestResults/integration.cobertura.xml), the file the coverage gate of the tier (scripts/CoverageGate.cs of
+      # ORML-161, not on main yet) will read.
       - name: Run the Integration tier, part 1 of 3, the consumer builds of the packed library (namespace ConsumerBuild)
         timeout-minutes: 25
         env:

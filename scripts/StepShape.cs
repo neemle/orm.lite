@@ -49,6 +49,9 @@ List<string> Judge(string text)
     foreach (var i in Enumerable.Range(0, runs.Count).Where(i => Has(runs[i], "dotnet test")))
         if (!Has(runs[i], "-- xUnit.MaxParallelThreads=1"))
             f.Add($"step {i + 1} runs dotnet test and lacks `-- xUnit.MaxParallelThreads=1`");
+    // a crash or a hang must leave a mini dump in TestResults (a bare --blame-crash writes a full core dump, ORML-592 review F3)
+    foreach (var i in Enumerable.Range(0, runs.Count).Where(i => Has(runs[i], "dotnet test")))
+        Need(runs[i], $"step {i + 1} (a dotnet test step)", ["--blame-crash-dump-type mini", "--blame-hang-dump-type mini"], f);
     var zones = Enumerable.Range(0, steps.Count).Where(i => steps[i].Env.ContainsKey("TZ")).ToList();
     if (lines.Count(l => l.TrimStart().StartsWith("TZ:", StringComparison.Ordinal)) != zones.Count)
         f.Add("TZ is set outside the env of a step of job test");
@@ -225,6 +228,7 @@ jobs:
           ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
         run: >-
           dotnet test X --no-build --logger "trx;LogFileName=tests.trx" --logger "console;verbosity=detailed"
+          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 10m --blame-hang-dump-type mini
           -- xUnit.MaxParallelThreads=1
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w
       - name: Zone
@@ -232,6 +236,7 @@ jobs:
           TZ: Pacific/Auckland
         run: >-
           dotnet test X --no-build --filter DataLiteral --logger "trx;LogFileName=zone.trx"
+          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 10m --blame-hang-dump-type mini
           -- xUnit.MaxParallelThreads=1
       - run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/zone.trx tests/zone-allowlist.txt
@@ -244,7 +249,8 @@ jobs:
           .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
           --output TestResults/integration-consumer.coverage --output-format coverage
           'dotnet test I --no-build --filter F --logger "trx;LogFileName=integration-consumer.trx"
-          --logger "console;verbosity=detailed" -- xUnit.MaxParallelThreads=1'
+          --logger "console;verbosity=detailed" --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini -- xUnit.MaxParallelThreads=1'
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-consumer.trx a --require-postgres b
       - name: IntegrationPostgres
         timeout-minutes: 25
@@ -254,7 +260,8 @@ jobs:
           .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
           --output TestResults/integration-postgres.coverage --output-format coverage
           'dotnet test I --no-build --filter F --logger "trx;LogFileName=integration-postgres.trx"
-          --logger "console;verbosity=detailed" -- xUnit.MaxParallelThreads=1'
+          --logger "console;verbosity=detailed" --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini -- xUnit.MaxParallelThreads=1'
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-postgres.trx a --require-postgres b
       - name: IntegrationRest
         timeout-minutes: 25
@@ -264,7 +271,8 @@ jobs:
           .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
           --output TestResults/integration-rest.coverage --output-format coverage
           'dotnet test I --no-build --filter F --logger "trx;LogFileName=integration-rest.trx"
-          --logger "console;verbosity=detailed" -- xUnit.MaxParallelThreads=1'
+          --logger "console;verbosity=detailed" --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini -- xUnit.MaxParallelThreads=1'
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-rest.trx a --require-postgres b
       - run: .tools/dotnet-coverage merge --output TestResults/integration.cobertura.xml --output-format cobertura TestResults/integration-consumer.coverage TestResults/integration-postgres.coverage TestResults/integration-rest.coverage
       - name: Keep
@@ -354,6 +362,9 @@ List<Case> CaseTable() =>
     a part without dotnet-coverage~sub~.tools/dotnet-coverage collect~.tools/other collect~lacks `dotnet-coverage collect`
     a part with another coverage file~sub~--output TestResults/integration-rest.coverage --output-format coverage~--output TestResults/x.coverage --output-format coverage~lacks `--output TestResults/integration-rest.coverage`
     a part without a filter~sub~ --filter F~~lacks `--filter`
+    the crash dump is a full core dump~sub~ --blame-crash-dump-type mini~~lacks `--blame-crash-dump-type mini`
+    the hang dump is a full core dump~sub~ --blame-hang-dump-type mini~~lacks `--blame-hang-dump-type mini`
+    the zone step lacks the hang dump type~sub~--blame-hang-timeout 10m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-~--blame-hang-timeout 10m\n          -- xUnit.MaxParallelThreads=1\n      - run: >-~lacks `--blame-hang-dump-type mini`
     a part without --no-build~sub~I --no-build --filter F --logger "trx;LogFileName=integration-postgres.trx"~I --filter F --logger "trx;LogFileName=integration-postgres.trx"~lacks `--no-build`
     no coverage merge step~sub~dotnet-coverage merge~dotnet-coverage other~no step runs `dotnet-coverage merge`
     a merge that writes another file~sub~--output TestResults/integration.cobertura.xml~--output TestResults/x.xml~lacks `--output TestResults/integration.cobertura.xml`

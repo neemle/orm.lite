@@ -154,7 +154,17 @@ overlaps and a step that is removed (with `scripts/StepShape.cs` for the timeout
 by design goes into the allow-list of the part it runs in (the old single list `tests/integration-allowlist.txt` that
 some test comments still name is these three lists). Each part runs under `dotnet-coverage` and writes
 `TestResults/integration-<part>.coverage`; the step after the three gates merges them with `dotnet-coverage merge` into
-`TestResults/integration.cobertura.xml`, the one cobertura file of the tier. The same run of one part locally:
+`TestResults/integration.cobertura.xml`, the one cobertura file of the tier (the coverage gate that will read it is
+`scripts/CoverageGate.cs` of ORML-161, which is not on main yet). Four facts about the cascade that are easy to miss:
+the step timeouts add up to more than the 60 minutes of the job (they are ceilings, each far above what the step
+needs; the job timeout is the real bound and a killed job ends before the later steps, the coverage merge being the last
+one, so a job killed by its timeout has no merged coverage file); a step that runs tests, a gate or the merge may not
+hide its exit code (`|| true`, a pipe, `set +e`, `shell:`; `scripts/WorkflowShape.cs` refuses it) and may not drop the mini
+dump types of the crash and hang blame (`scripts/StepShape.cs`); the upload keeps the whole `TestResults` folder (the
+TRX files, the `.coverage` files and the dumps; `scripts/MatrixShape.cs` pins `path: TestResults`); and the witness lists
+of the tier name the classes that must have run, not every class (about 44 test classes of the Integration project are
+in no witness list, which this split did not change: the partition runs every test, the witness list only proves that
+the named classes passed). The same run of one part locally:
 
 ```bash
 ORMLITE_TEST_POSTGRES='Host=127.0.0.1;Port=55433;Username=postgres' \
