@@ -1,11 +1,11 @@
 using System.Data.Common;
 using Neemle.OrmLite.Postgres;
 
-namespace Neemle.OrmLite.Tests.Unit.PoolOptions;
+namespace Neemle.OrmLite.Tests.Integration.PoolOptions;
 
 // ORML-275 AC2 and AC4 for provider 'postgres', on the data source the factory builds (nothing connects: a data source
 // is created without opening a connection, and a refusal is thrown before one exists).
-public sealed class PostgresPoolOptionsTests
+public sealed class PostgresPoolOptionsDataSourceTests
 {
     private static OrmLiteOptions Options(string? connectionString = null, Action<OrmLiteOptions>? set = null)
     {

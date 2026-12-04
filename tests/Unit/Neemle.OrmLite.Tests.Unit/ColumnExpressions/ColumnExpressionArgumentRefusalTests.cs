@@ -1,8 +1,8 @@
-namespace Neemle.OrmLite.Tests.Integration.ColumnExpressions;
+namespace Neemle.OrmLite.Tests.Unit.ColumnExpressions;
 
 // ORML-280 AC3 I4 on the Integration tier (each tier is meant to exercise the changed lines on its own, so the matrix is written again here; coverage was not measured, deferred to ORML-352): every refusal of the builders, at the call, by the name of the argument and its
 // position. A refusal builds no node (the call throws before a term or a predicate exists).
-public sealed class ColumnExpressionRefusalTests
+public sealed class ColumnExpressionArgumentRefusalTests
 {
     private static readonly ColumnValue A = ColumnValue.Column("a");
     private static readonly ColumnValue Nothing = ColumnValue.NullLiteral();

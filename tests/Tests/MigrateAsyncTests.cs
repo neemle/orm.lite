@@ -5,12 +5,6 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests;
 
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class ProcessStateCollection
-{
-    public const string Name = "OrmLiteProcessState";
-}
-
 [Collection(ProcessStateCollection.Name)]
 public sealed class MigrateAsyncTests : IDisposable
 {

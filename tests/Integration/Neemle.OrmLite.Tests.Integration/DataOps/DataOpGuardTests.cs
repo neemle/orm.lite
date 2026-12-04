@@ -165,14 +165,4 @@ public sealed class DataOpGuardTests
         Assert.NotEqual(Set("a", I(1)).ToString(), Set("b", I(1)).ToString());
         Assert.False(Set("a", I(1)).Equals((object)"a"));
     }
-
-    [Fact(DisplayName = "ORML-284 S1 SQLite plans both recorded nodes as plain statements, so a migration of either op does not rebuild a table")]
-    public void Sqlite_plans_both_nodes_as_statements()
-    {
-        var nodes = new MigrationBuilder(Neemle.OrmLite.Sqlite.SqliteProvider.Instance)
-            .UpdateData("t", [Set("a", I(1))], ColumnPredicate.Always())
-            .DeleteData("t", ColumnPredicate.Always()).Nodes;
-
-        Assert.All(nodes, n => Assert.Equal(Neemle.OrmLite.Sqlite.Disposition.Statement, Neemle.OrmLite.Sqlite.SqliteDispositions.Of(n)));
-    }
 }

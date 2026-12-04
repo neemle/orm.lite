@@ -1,6 +1,6 @@
 using Neemle.OrmLite.Nodes;
 
-namespace Neemle.OrmLite.Tests.Integration.ColumnExpressions;
+namespace Neemle.OrmLite.Tests.Unit.ColumnExpressions;
 
 // ORML-280 I4 on the Integration tier: the value semantics of the two builders and the conversion of an IndexCondition,
 // the same cases as the Unit tier in fewer words, so that each tier exercises the members of the types on its own. Line

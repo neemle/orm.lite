@@ -97,13 +97,6 @@ public sealed class SqliteCommentTests
         }
     }
 
-    [Fact(DisplayName = "the SQLite disposition of a comment node is Refused, for a table op, a column op and a removal")]
-    public void The_disposition_is_refused()
-    {
-        Assert.Equal(Disposition.Refused, SqliteDispositions.Of(new SetComment("docs", null, "x")));
-        Assert.Equal(Disposition.Refused, SqliteDispositions.Of(new SetComment("docs", "title", null)));
-    }
-
     [Fact(DisplayName = "the catalog reads null for the comment of an existing table and an existing column, and for a missing one")]
     public async Task The_catalog_reads_null()
     {

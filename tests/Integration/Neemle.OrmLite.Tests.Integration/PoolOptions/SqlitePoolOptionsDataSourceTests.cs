@@ -1,11 +1,11 @@
 using System.Data.Common;
 using Neemle.OrmLite.Sqlite;
 
-namespace Neemle.OrmLite.Tests.Unit.PoolOptions;
+namespace Neemle.OrmLite.Tests.Integration.PoolOptions;
 
 // ORML-275 AC3 and AC4 for provider 'sqlite', on the provider and the data source the factory builds (the data source is
 // created without opening the file).
-public sealed class SqlitePoolOptionsTests
+public sealed class SqlitePoolOptionsDataSourceTests
 {
     private static OrmLiteOptions Options(Action<OrmLiteOptions>? set = null, string? connectionString = null)
     {

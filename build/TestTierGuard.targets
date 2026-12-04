@@ -1,0 +1,40 @@
+<Project>
+
+  <!-- The tier-root structure guard (ORML-317, ORML-161 AD3). A test project is in exactly one tier and the tier is its
+       folder: tests/Unit/ is the Unit tier, tests/Integration/ is the Integration tier. The build fails for a test
+       project (IsTestProject, which Microsoft.NET.Test.Sdk sets) anywhere else, under tests/ as well as under demo/ or
+       examples/, because this file is imported by the root Directory.Build.targets and so reaches every project of the
+       repository. The only other places are the two legacy projects of the set below, a CLOSED list that only
+       shrinks: an entry whose project no longer exists fails the build, so the list cannot go stale and is deleted
+       together with the last legacy project. The NativeAOT consumers (tests/AotSmoke, ForeignKeysAot, SchemaDiffAot,
+       StreamingAot) and tests/PackConsumer carry no IsTestProject (they are programs that a CI step runs, outside both
+       tiers by owner decision D3), so this target does not touch them. There is deliberately no tests/Directory.Build.targets:
+       one without an import of its parent would stop the root version-resolution targets applying under tests/.
+       scripts/TierRootGuard.cs proves this file on planted projects and runs in the static stage of ci.yml. -->
+  <PropertyGroup>
+    <!-- The closed legacy set: folders relative to the repository root, each holding <folder name>.csproj. -->
+    <OrmLiteLegacyTestProjects>tests/Tests;tests/Ports.Tests</OrmLiteLegacyTestProjects>
+  </PropertyGroup>
+
+  <Target Name="OrmLiteTestTierGuard" BeforeTargets="BeforeBuild" Condition="'$(IsTestProject)' == 'true'">
+    <PropertyGroup>
+      <_OrmLiteTierRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))</_OrmLiteTierRoot>
+      <_OrmLiteTierPath>$([MSBuild]::MakeRelative('$(_OrmLiteTierRoot)', '$(MSBuildProjectDirectory)/').Replace('\', '/').TrimEnd('/'))</_OrmLiteTierPath>
+      <_OrmLiteInTier Condition="$(_OrmLiteTierPath.StartsWith('tests/Unit/', System.StringComparison.Ordinal)) Or $(_OrmLiteTierPath.StartsWith('tests/Integration/', System.StringComparison.Ordinal))">true</_OrmLiteInTier>
+      <_OrmLiteInLegacy Condition="$([System.String]::Copy(';$(OrmLiteLegacyTestProjects);').Contains(';$(_OrmLiteTierPath);'))">true</_OrmLiteInLegacy>
+    </PropertyGroup>
+    <ItemGroup>
+      <_OrmLiteLegacy Include="$(OrmLiteLegacyTestProjects)" />
+      <_OrmLiteLegacyFile Include="@(_OrmLiteLegacy->'$(_OrmLiteTierRoot)%(Identity)/%(Filename)%(Extension).csproj')" />
+      <_OrmLiteLegacyStale Include="@(_OrmLiteLegacyFile)" Condition="!Exists('%(FullPath)')" />
+    </ItemGroup>
+
+    <Error Code="ORMTIER001"
+           Condition="'$(_OrmLiteInTier)' != 'true' And '$(_OrmLiteInLegacy)' != 'true'"
+           Text="The test project $(MSBuildProjectName) ($(_OrmLiteTierPath)) is outside the two tier roots tests/Unit/ and tests/Integration/. A test project belongs to exactly one tier, and the tier is its folder; move it under one of them." />
+    <Error Code="ORMTIER002"
+           Condition="'@(_OrmLiteLegacyStale)' != ''"
+           Text="The legacy test project @(_OrmLiteLegacyStale, ', ') of the closed set OrmLiteLegacyTestProjects (build/TestTierGuard.targets) does not exist any more. The closed legacy set only shrinks: delete the entry, and the set itself with the last one." />
+  </Target>
+
+</Project>

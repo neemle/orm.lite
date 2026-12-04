@@ -16,6 +16,8 @@
     <!-- The orphan guard SQL builder (Orphans/OrphanGuardSql.cs) is internal; the two adapters consume it. -->
     <InternalsVisibleTo Include="$(OrmLiteRoot).Postgres" Key="$(OrmLitePublicKey)" />
     <InternalsVisibleTo Include="$(OrmLiteRoot).Sqlite" Key="$(OrmLitePublicKey)" />
+    <!-- The Unit tier's white-box tests of the pure logic (ORML-324); the set of grants is closed (Unit Gates/InternalsGrantTests). -->
+    <InternalsVisibleTo Include="$(OrmLiteRoot).Tests.Unit" Key="$(OrmLitePublicKey)" />
   </ItemGroup>
 
 </Project>

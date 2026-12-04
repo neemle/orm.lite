@@ -164,12 +164,4 @@ public sealed class MaterializedViewTests
 
         Assert.Contains("'mv_plain' is not a materialized view", error.Message, StringComparison.Ordinal);
     }
-
-    [Fact(DisplayName = "the compiled consumer keeps the declaration:" +
-        " mv_snapshot is declared materialized, mv_plain is not")]
-    public void The_declaration_is_compiled_in()
-    {
-        Assert.True(typeof(MvSnapshot).GetCustomAttribute<ViewAttribute>()!.Materialized);
-        Assert.False(typeof(MvPlain).GetCustomAttribute<ViewAttribute>()!.Materialized);
-    }
 }

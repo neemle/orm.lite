@@ -1,0 +1,5 @@
+# The helpers that the tiers and the legacy project share keep the Neemle.OrmLite.Tests namespace (ORML-324): they are linked
+# into assemblies whose root namespaces differ, so no folder-derived namespace is right for all of them, and no using is
+# needed in any legacy or tier file.
+[*.cs]
+dotnet_diagnostic.IDE0130.severity = none

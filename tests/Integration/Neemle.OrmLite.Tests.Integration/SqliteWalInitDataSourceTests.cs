@@ -1,10 +1,10 @@
 using Neemle.OrmLite.Sqlite;
 using Xunit;
 
-namespace Neemle.OrmLite.Tests.Unit;
+namespace Neemle.OrmLite.Tests.Integration;
 
 // ORML-154: the WAL switch at initialization runs on a connection outside the pool; ordinary leases keep the pool.
-public sealed class SqliteWalInitTests
+public sealed class SqliteWalInitDataSourceTests
 {
     [Fact(DisplayName = "the WAL switch opens its connection with Pooling=False and leaves the source's connection string as it was")]
     public async Task The_switch_runs_unpooled()

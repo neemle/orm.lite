@@ -1,7 +1,7 @@
 using System.Data.Common;
 using Neemle.OrmLite.Sqlite;
 
-namespace Neemle.OrmLite.Tests.Unit.Exclusive;
+namespace Neemle.OrmLite.Tests.Integration.Exclusive;
 
 // A context on a shared in-memory SQLite database of its own, composed through OrmLite.OpenAsync (so it sits behind the
 // library's gated data source and the SQLite provider's writer gate), with one raw connection held open so the database

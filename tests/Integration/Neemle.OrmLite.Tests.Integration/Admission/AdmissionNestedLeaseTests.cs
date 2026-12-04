@@ -1,6 +1,6 @@
-using Neemle.OrmLite.Tests.Unit.Exclusive;
+using Neemle.OrmLite.Tests.Integration.Exclusive;
 
-namespace Neemle.OrmLite.Tests.Unit.Admission;
+namespace Neemle.OrmLite.Tests.Integration.Admission;
 
 // ORML-142 S11 (the library-internal audit, pinned): under the SQLite default of one connection per database no library
 // call takes a second lease while it holds the first. Each flow runs on a real SQLite context at the default and must

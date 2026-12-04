@@ -74,6 +74,7 @@ string[] StaticTokens() =>
     "dotnet run scripts/StageShape.cs -- self-test", "dotnet run scripts/StageShape.cs -- check",
     "dotnet run scripts/RetentionShape.cs -- self-test", "dotnet run scripts/RetentionShape.cs -- check",
     "dotnet run scripts/RunRetention.cs -- self-test",
+    "dotnet run scripts/TierRootGuard.cs -- self-test", "dotnet run scripts/TierRootGuard.cs -- check",
     "dotnet build Neemle.OrmLite.slnx -c Release -warnaserror",
 ];
 
@@ -216,6 +217,8 @@ jobs:
       - run: dotnet run scripts/RetentionShape.cs -- self-test
       - run: dotnet run scripts/RetentionShape.cs -- check
       - run: dotnet run scripts/RunRetention.cs -- self-test
+      - run: dotnet run scripts/TierRootGuard.cs -- self-test
+      - run: dotnet run scripts/TierRootGuard.cs -- check
       - run: dotnet build Neemle.OrmLite.slnx -c Release -warnaserror
   test:
     name: 2 test (.NET ${{ matrix.dotnet }})

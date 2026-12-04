@@ -1,6 +1,6 @@
 using System.Data.Common;
 
-namespace Neemle.OrmLite.Tests.Unit.Exclusive;
+namespace Neemle.OrmLite.Tests.Integration.Exclusive;
 
 // The writer pass of the SQLite provider, through its public surface (SqliteProvider.EnterWriteAsync and the gated data
 // source of a context): a flow that holds a database's writer gate is let through the gate an acquisition has raised, only

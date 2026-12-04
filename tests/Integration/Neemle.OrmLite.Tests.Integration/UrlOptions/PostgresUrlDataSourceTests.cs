@@ -1,11 +1,11 @@
 using System.Data.Common;
 using Neemle.OrmLite.Postgres;
-using Neemle.OrmLite.Tests.Unit.PoolOptions;
+using Neemle.OrmLite.Tests.Integration.PoolOptions;
 
-namespace Neemle.OrmLite.Tests.Unit.UrlOptions;
+namespace Neemle.OrmLite.Tests.Integration.UrlOptions;
 
 // ORML-293 for provider 'postgres' on the data source the factory builds from OrmLite:Url (nothing connects).
-public sealed class PostgresUrlTests
+public sealed class PostgresUrlDataSourceTests
 {
     private const string Password = "s3cret%2Fpw";
 

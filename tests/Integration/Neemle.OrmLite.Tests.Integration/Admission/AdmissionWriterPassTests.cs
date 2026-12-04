@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Data.Common;
-using Neemle.OrmLite.Tests.Unit.Exclusive;
+using Neemle.OrmLite.Tests.Integration.Exclusive;
 
-namespace Neemle.OrmLite.Tests.Unit.Admission;
+namespace Neemle.OrmLite.Tests.Integration.Admission;
 
 // ORML-142 S06 (AC-142-09): the SQLite writer gate and a limited slot must not close a hold-and-wait cycle (a flow that
 // holds the writer gate and waits for a slot, and a flow that holds the slot and waits for the writer gate). A flow that
