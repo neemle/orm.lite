@@ -9,7 +9,7 @@ namespace Neemle.OrmLite.Tests.Integration.Maintenance;
 
 public sealed class RawWriterCallerBlockingTests
 {
-    [Theory(Skip = "HELD (§803.8): 302660ed; ORML-305 owes the redesign. SQLite's driver runs async commands synchronously and busy-waits up to CommandTimeout (documented driver behaviour); D15.2 makes maintenance writes behave exactly as ordinary ORM writes.")]
+    [Theory]
     [InlineData("Vacuum")]
     [InlineData("Analyze")]
     [InlineData("Reindex")]

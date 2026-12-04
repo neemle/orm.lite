@@ -29,9 +29,18 @@ integrity check, and the provider decides how its engine does it. Nothing runs o
    the gate, the open and the command. `Timeout` is the driver's `CommandTimeout`, in whole seconds rounded up; without
    it the driver's default applies. A SQLite table-scope `AnalyzeAsync` runs two commands on that one connection, the
    table check and then the `ANALYZE`, and `Timeout` applies to each, so such a call can wait up to twice `Timeout`.
-   On SQLite the driver runs commands synchronously, so while another connection holds the database's write lock a
-   writing call can block the calling thread for up to its timeout (the request's `Timeout`, else the driver's default)
-   before its task is returned, then completes or throws `SqliteException` unchanged.
+   The SQLite driver runs commands synchronously, so the built-in SQLite provider moves VACUUM, ANALYZE and REINDEX off
+   the calling context before any connection opens or command runs: while another connection holds the database's
+   write lock, such a call returns its task without waiting for the driver's busy wait. The task then completes or
+   throws `SqliteException` unchanged, after the same timeout (the request's `Timeout`, else the driver's default), and
+   the writer gate, the cancellation checks and the diagnostic events keep their order. The same holds on an
+   [exclusive scope](#exclusive-access). Checkpoint, the integrity check, PostgreSQL and a provider that is not the
+   built-in one keep their scheduling, so a SQLite checkpoint called on its own is not covered; the checkpoint that
+   VACUUM runs first is part of VACUUM and runs after the hop. The writer gate stays held across the hop, so a call that
+   waits for a starved thread pool holds it for that long, and an ordinary write that waits for it meets the writer
+   gate's own busy-timeout failure, which carries the same SQLite code as a lock held by another connection. The
+   [runnable write maintenance case](../demo/MaintenanceDemo.cs) runs all three operations on both providers
+   ([how to run it](../demo/README.md#run-all-three-writing-maintenance-operations)).
 5. The provider reads the command's answer and the call returns the result.
 
 Each call ends in one of three ways:
@@ -95,6 +104,8 @@ name passes the check while `ANALYZE` does nothing for it.
 await db.Maintenance.AnalyzeAsync(new AnalyzeRequest { Table = NoteOrm.Descriptor });
 ```
 
+The [runnable write maintenance case](../demo/MaintenanceDemo.cs) analyzes the notes table on both providers.
+
 ## REINDEX
 
 `ReindexAsync` rebuilds the indexes of one table (`Table`), one index (`Index`), or the whole database when both are
@@ -104,6 +115,8 @@ statement; a missing table or index fails with the database's own error.
 ```csharp
 await db.Maintenance.ReindexAsync(new ReindexRequest { Index = NoteOrm.Descriptor.Indexes[0] });
 ```
+
+The [runnable write maintenance case](../demo/MaintenanceDemo.cs) rebuilds the notes table's indexes on both providers.
 
 ## Integrity check
 
@@ -197,6 +210,12 @@ Run maintenance through `scope.Maintenance`. It is the same five commands of thi
 own connection, and it enters neither the database gate nor the writer gate. Any other call on that database, including
 one from the holder's own flow, waits like everyone else's until the scope is disposed. After disposal
 `scope.Maintenance` throws `ObjectDisposedException`.
+
+Await each scope call before you start the next one and before you dispose the scope. On SQLite, VACUUM, ANALYZE and
+REINDEX leave the calling context before they read the scope's connection, so a call that is started and not awaited
+before `DisposeAsync` is no longer finished by the time the call returns: it can find the scope already disposed and
+fault its task with `ObjectDisposedException`, or reach a connection that is closing. Neither the scope nor the call
+tracks the other, so this is outside the contract, as is overlapping two calls on one scope.
 
 The scope takes no writer gate on purpose. The library takes the SQLite writer gate and a connection in both orders: a
 unit of work leases a connection and then takes the writer gate, while a write or a maintenance call takes the writer
