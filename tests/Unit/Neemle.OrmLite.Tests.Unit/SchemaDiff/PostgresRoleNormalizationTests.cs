@@ -82,6 +82,20 @@ public sealed class PostgresRoleNormalizationTests
         Assert.Equal([Dependent + "|" + name + "|uq:1\nuq:2"], result);
     }
 
+    [Theory(DisplayName = "AC-590-03 role rows that disagree leave the row unclassified in either order, even when each role alone would classify it (QA QF-1)")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Conflicting_roles_that_would_each_classify_leave_the_row(bool defaultFirst)
+    {
+        var name = "default value for column:public.t.c";
+        var asDefault = Role(Dependent, name, "default", "c");
+        var asRowType = Role(Dependent, name, "row-type", "");
+        var result = Normalize([Row(Dependent, name, "x:1"), Row(Dependent, name, "x:2")],
+            defaultFirst ? [asDefault, asRowType] : [asRowType, asDefault]);
+
+        Assert.Equal([Dependent + "|" + name + "|x:1\nx:2"], result);
+    }
+
     [Fact(DisplayName = "AC-590-03 each role of a single-column object still maps as before")]
     public void Every_single_column_role_keeps_its_mapping()
     {
