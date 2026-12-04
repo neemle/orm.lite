@@ -57,26 +57,6 @@ public sealed class AdmissionDocsTests
             Assert.Contains(fact, section, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "the defaults the section states are the defaults the factories give")]
-    public async Task The_defaults_are_the_defaults_of_the_factories()
-    {
-        var section = Admission();
-        await using var file = SqliteProviderFactory.Instance.CreateDataSource(
-            new OrmLiteOptions { Provider = "sqlite", ConnectionString = "Data Source=admission-docs.db" }, DbLaneKind.Request);
-        await using var server = PostgresProviderFactory.Instance.CreateDataSource(new OrmLiteOptions
-        {
-            Provider = "postgres", ConnectionString = "Host=db.example;Database=app;Username=u",
-        }, DbLaneKind.Request);
-
-        Assert.Equal(1, SqliteProviderFactory.Instance.DefaultMaxActive(file));
-        Assert.True(SqliteProviderFactory.Instance.AdmissionPerDatabase);
-        Assert.Equal(100, PostgresProviderFactory.Instance.DefaultMaxActive(server));
-        foreach (var fact in new[] { "| SQLite | 1 connection per database |", "the driver's 100 when the connection string names none",
-            "none when `Pooling` is off", "| Another provider | none, unless its factory states one |",
-            "the Request and Background lanes and every context of that database in the process" })
-            Assert.Contains(fact, section, StringComparison.Ordinal);
-    }
-
     [Fact(DisplayName = "the section says what holds a place, what never takes one, the order with the exclusive gate and what the driver's pool still does")]
     public void What_takes_a_place()
     {

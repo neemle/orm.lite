@@ -2,7 +2,7 @@ using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
 
-namespace Neemle.OrmLite.Tests.Integration.Migrations;
+namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
 // ORML-281, the refusals again on the Integration tier (each tier covers the changed lines on its own): what the four builder members
 // and the compiler refuse before any statement and without a database, on both providers. The engine behaviour of the same operations

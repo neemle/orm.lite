@@ -70,4 +70,12 @@
     </ItemGroup>
   </Target>
 
+  <!-- The helpers that moved out of this project's root (ORML-324) and that its tests still use: the engine-free ones in
+       tests/Common (shared with both tiers) and the ones that need an engine in the Integration tier's Support folder.
+       The links go with this project at its deletion. -->
+  <ItemGroup>
+    <Compile Include="../Common/**/*.cs" LinkBase="Common" />
+    <Compile Include="../Integration/Neemle.OrmLite.Tests.Integration/Support/**/*.cs" LinkBase="Support" />
+  </ItemGroup>
+
 </Project>

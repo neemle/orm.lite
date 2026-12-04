@@ -1,6 +1,6 @@
 using Neemle.OrmLite.Sqlite;
 
-namespace Neemle.OrmLite.Tests.Unit.Exclusive;
+namespace Neemle.OrmLite.Tests.Integration.Exclusive;
 
 // Rule W3 at every site that writes on a connection of its own: a write that starts while the database's gate is raised
 // waits at the gate first, holding neither a ticket nor the SQLite writer gate, and only then queues for the writer gate.

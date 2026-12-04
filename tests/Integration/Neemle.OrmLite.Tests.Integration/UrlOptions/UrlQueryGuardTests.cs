@@ -1,9 +1,9 @@
 using System.Data.Common;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
-using Neemle.OrmLite.Tests.Unit.PoolOptions;
+using Neemle.OrmLite.Tests.Integration.PoolOptions;
 
-namespace Neemle.OrmLite.Tests.Unit.UrlOptions;
+namespace Neemle.OrmLite.Tests.Integration.UrlOptions;
 
 // ORML-293 AC4: an unescaped '?' in a user or password makes System.Uri read the rest of the userinfo as the query, and
 // the query keys are echoed by the refusals. The query is refused before any key is read when it holds an '@', and a

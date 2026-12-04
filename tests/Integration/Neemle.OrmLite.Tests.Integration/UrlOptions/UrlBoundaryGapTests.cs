@@ -1,8 +1,8 @@
 using System.Data.Common;
 using Neemle.OrmLite.Postgres;
-using Neemle.OrmLite.Tests.Unit.PoolOptions;
+using Neemle.OrmLite.Tests.Integration.PoolOptions;
 
-namespace Neemle.OrmLite.Tests.Unit.UrlOptions;
+namespace Neemle.OrmLite.Tests.Integration.UrlOptions;
 
 // QA regression gap (ORML-293): query options whose empty value would otherwise be accepted, the edges of the valid
 // ranges, and the pool-size rules not reaching a plain ConnectionString. Mutants V21, V30, V31 and V35 survived the
