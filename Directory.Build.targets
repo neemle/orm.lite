@@ -1,5 +1,8 @@
 <Project>
 
+  <!-- The tier-root structure guard: a test project outside tests/Unit and tests/Integration fails the build (ORML-317). -->
+  <Import Project="build/TestTierGuard.targets" />
+
   <PropertyGroup>
     <OrmLiteRequireReleaseTag Condition="'$(OrmLiteRequireReleaseTag)' == ''">false</OrmLiteRequireReleaseTag>
   </PropertyGroup>
