@@ -169,11 +169,16 @@ and values its columns allocate, so defining a view twice from one query gives t
   [Admission queue](configuration.md#admission-queue)). A flow that holds a connection and asks for a second one waits
   for its own token, so inside a unit of work or a stream use the connection you hold.
 - Several processes may write one SQLite file only through that busy timeout.
-- SQLite's driver runs commands synchronously, so while another connection holds the database's write lock every
-  writing call (a write, a unit of work or a maintenance call that writes) can block the calling thread for up to its
-  command timeout before its task is returned, then completes or throws `SqliteException` unchanged. That timeout is
-  a maintenance request's `Timeout` when it has one, else the driver's default: the busy timeout above, unless the
-  connection string sets `Default Timeout` itself.
+- SQLite's driver runs commands synchronously, so while another connection holds the database's write lock a writing
+  call (a write, a unit of work or a maintenance call that writes) can block the calling thread for up to its command
+  timeout before its task is returned, then completes or throws `SqliteException` unchanged. The one exception is the
+  built-in provider's VACUUM, ANALYZE and REINDEX, which leave the calling context before any I/O and return their task
+  without waiting (the exclusive scope's calls too; see [Maintenance](maintenance.md)); a SQLite checkpoint called on
+  its own and the integrity check keep the synchronous call. The timeout is a maintenance request's `Timeout` when it has one, else the
+  driver's default: the busy timeout above, unless the connection string sets `Default Timeout` itself. The
+  [runnable write maintenance case](../demo/MaintenanceDemo.cs) runs the three operations
+  ([how to run it](../demo/README.md#run-all-three-writing-maintenance-operations)).
+
 ### Constraint violations
 
 `ConstraintViolationException` ([entities](entities.md#constraint-violations)) is built from each driver's documented
@@ -331,7 +336,7 @@ text) and stores the canonical form: keys ordered by length then bytes, the last
 printed as PostgreSQL prints them, non-ASCII text unescaped. The operations are connection functions the provider
 registers on every connection it opens (`orm_json_text`, `orm_json_has`, `orm_json_array_has`, `orm_json_concat`,
 `orm_json_remove`, `orm_json_object`, `orm_json_int`, `orm_json_number`, `orm_json_number_text`, `orm_json_double`, `orm_json_boolean`,
-`orm_epoch_millis`), not SQLite's own `->>`, `json_patch` and `json_extract`, because those differ from `jsonb` in ways
+`orm_epoch_millis`, and for custom-field queries `orm_json_field` and `orm_json_instant`), not SQLite's own `->>`, `json_patch` and `json_extract`, because those differ from `jsonb` in ways
 a statement cannot paper over: `->>` returns the JSON type, so a number sorts before text (`9` before `10`, where text
 order puts `10` first) and a key starting with `$` is read as a path and raises an error; `json_patch` removes a key set
 to null and merges nested objects where `||` keeps the null and replaces the nested object; an integer past int64
@@ -344,8 +349,18 @@ against a server over thousands of seeded strings.
 The shared tests cover the differences below.
 
 - **Numbers:** Comparisons use IEEE double, so integers differing past 2^53 compare equal. Hexadecimal floats and NaN read as no number.
+- **Custom-field reads** ([`Db.CustomField<T>`](queries.md#filter-and-order-on-a-custom-field)): `orm_json_field(document, name, kind)` returns
+  the value by the JSON kind it must be (`'text'`, `'number'`, `'boolean'`, `'instant'` as integer microseconds since the epoch,
+  `'present'`) and NULL for an absent key, JSON null, another kind or a string that is no moment; it never raises, and
+  `orm_json_instant(text)` converts the bound moment of the comparison. Both are deterministic, so they are legal in an index
+  expression. On PostgreSQL the same read is `CASE WHEN jsonb_typeof(...) = '<kind>' THEN ... END` over immutable functions
+  only (text, number, boolean and presence reads can be indexed), while the moment read goes through a stable `timestamptz`
+  cast behind a format test and is query-only (`TypedJsonKeyIndex` stays `None`). A moment is compared at the microsecond on both.
+- **Custom-field decimals in a query:** `Db.CustomField<decimal>` (and the other number kinds) reads a stored number as `numeric` on PostgreSQL and as an IEEE double on SQLite (`orm_json_field` with kind `number`), by design, as `orm_json_number` does. A `decimal` with more than about 15 to 17 significant digits therefore compares exactly on PostgreSQL and rounded to a double on SQLite: stored `1` and `1.0000000000000000001` are two rows for `== 1.0000000000000000001m` on PostgreSQL and both match on SQLite, and `> 1m` matches one row on PostgreSQL and none on SQLite. The value read back through `CustomFields.Get<decimal>` is exact on both.
 - **Custom field numbers:** A [custom field](entities.md#custom-fields) number is read through its stored text, not through these comparisons: a `decimal` keeps its scale (`1.50` stays `1.50`) on both providers, and a `double` comes back with the same value although the canonical form may print it again.
-- **Text:** Text order is SQLite's byte order (PostgreSQL's under a `C` collation, not under others).
+- **Text:** Text order is SQLite's byte order (PostgreSQL's under a `C` collation, not under others). A custom-field text read
+  (`Db.CustomField<string>`, `Guid`, `DateOnly`) states `COLLATE "C"` itself on PostgreSQL, so it orders by bytes, as on SQLite, whatever
+  the database's collation is.
 - **External writes:** A document written outside
 the library is stored as written (the check still refuses malformed text) though every read treats it as canonical.
 - **Storage types:** `orm_json_object` takes its JSON type from the SQLite storage class, so a boolean it is given becomes a number; a double
@@ -354,3 +369,10 @@ PostgreSQL prints them.
 - **Connection requirements:** A statement that uses the functions cannot run on a bare connection to the same file, which
 has none of them; and the refusals of malformed input are SQLite errors where PostgreSQL's are server errors, both
 `DbException`s.
+
+## Sharding across files
+
+The optional `IShardingProvider` port (row sharding of one table across database files, see [Shard one table across
+SQLite files](sharding.md)) is implemented by the SQLite provider only. It is not a capability and `ISqlProvider` has no new
+member: PostgreSQL and any provider written before the port refuse `OrmLite.OpenShardedAsync` with
+`ShardingRefusalKind.UnsupportedProvider` before any connection opens.

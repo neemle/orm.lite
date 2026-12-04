@@ -1,0 +1,6 @@
+-- sql
+SELECT * FROM "corpus_customs" WHERE (("title" = @p0 AND (CASE WHEN jsonb_typeof(("fields" -> 'seats')) = 'number' THEN ("fields" -> 'seats')::numeric END) > @p1::numeric) AND COALESCE((jsonb_typeof(("fields" -> 'tags')) = 'array' AND jsonb_exists(("fields" -> 'tags'), @p2)), false))
+-- parameters (3)
+[0] String "w"
+[1] String "1"
+[2] String "x"

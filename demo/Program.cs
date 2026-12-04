@@ -107,7 +107,15 @@
 //   17aa    CustomFieldsDemo.cs  an entity with a CustomFields property keeps application-defined fields in one hidden JSON
 //                        column: typed values (a string, an int, a decimal that keeps its scale, a date, a list, a nested
 //                        JSON value) are set and read back, SetCustomField and RemoveCustomField change one key in one
-//                        UPDATE and leave the others, a read that does not fit and a bad field name are refused by name.
+//                        UPDATE and leave the others, a read that does not fit and a bad field name are refused by name; a second
+//                        line filters and orders customers by a field with Db.CustomField<T>, CustomFieldHas and CustomFieldContains,
+//                        a field that is absent or of another kind reading as NULL.
+//   17ab    ShardingDemo.cs  rows of one table spread over several SQLite files (ShardedTable): six customers land in the
+//                        files their key selects, the same Guid in two files is two rows, a wrong key in the same bucket finds
+//                        nothing, a second table reads the rows, a migration is applied to every file and repeated as a no-op,
+//                        and a one-slot layout, an empty key and absent files are refused. A host outside the admitted
+//                        file-identity profile prints one refusal line instead; PostgreSQL prints the refusal of the same
+//                        open (UnsupportedProvider) and the unchanged ordinary insert, read and delete.
 //   18      SlowQueryReport.cs  how many statements the library ran and the three slowest. The count and the times
 //                        change on every run and differ between providers, so they are not compared.
 //   Then "demo ok". Apart from the provider id in 1, the user id in 7, the constraint name in 17i, the sequence outcome
@@ -131,6 +139,7 @@ if (args.FirstOrDefault() == "maintenance") return await MaintenanceDemo.RunAsyn
 if (args.FirstOrDefault() == "connections") return await ConnectionDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "materialized-views") return await MaterializedViewDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "schema-sync") return await SchemaSyncDemo.RunAsync(args.Skip(1).ToArray());
+if (args.FirstOrDefault() == "shard") return await ShardingChapter.RunAsync(args.Skip(1).ToArray());
 
 // The settings: provider and credentials come from appsettings.json (next to the program) and OrmLite__* environment
 // variables, never from code.
@@ -209,6 +218,7 @@ await using (var db = await OrmLite.OpenAsync(options))
     var uniqueConstraints = await UniqueConstraintsDemo.RunAsync(db);
     var tableRead = await TableReadDemo.RunAsync(db);
     var customFields = await CustomFieldsChapter.RunAsync(db);
+    var sharding = await ShardingChapter.RunAsync(db);
     var isolation = await ConnectionDemo.CheckIsolationAsync(db);
     var constraints = await ConstraintViolationChapter.RunAsync(db);
     var typedStatements = await TypedStatementChapter.RunAsync(db);
@@ -244,6 +254,7 @@ await using (var db = await OrmLite.OpenAsync(options))
         && uniqueConstraints
         && tableRead
         && customFields
+        && sharding
         && isolation
         && constraints
         && typedStatements

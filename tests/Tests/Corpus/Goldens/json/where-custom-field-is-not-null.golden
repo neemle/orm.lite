@@ -1,0 +1,3 @@
+-- sql
+SELECT * FROM "corpus_customs" WHERE (CASE WHEN jsonb_typeof(("fields" -> 'Colour')) = 'string' THEN ("fields" ->> 'Colour') END COLLATE "C") IS NOT NULL
+-- parameters (0)

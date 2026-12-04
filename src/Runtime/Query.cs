@@ -221,7 +221,7 @@ namespace Neemle.OrmLite;
 
         public Query<T> Where(Expression<Func<T, bool>> predicate)
         {
-            _where.Add(_translator.Predicate(predicate.Parameters[0], predicate.Body));
+            _where.Add(_translator.WherePredicate(predicate.Parameters[0], predicate.Body));
             return this;
         }
 

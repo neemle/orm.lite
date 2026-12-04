@@ -1,0 +1,4 @@
+-- sql
+SELECT * FROM "corpus_customs" WHERE (CASE WHEN jsonb_typeof(("fields" -> 'owner')) = 'string' THEN ("fields" ->> 'owner') END COLLATE "C") <= @p0
+-- parameters (1)
+[0] String "a0000000-0000-0000-0000-00000000000a"

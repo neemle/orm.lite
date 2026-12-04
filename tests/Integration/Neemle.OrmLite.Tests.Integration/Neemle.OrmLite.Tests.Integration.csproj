@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- A friend of the library's assemblies carries the strong name their InternalsVisibleTo grants name (ORML-378): the
+       sharding file-identity tests (Sharding) read the SQLite adapter's statx primitives and policy constant directly. -->
+  <Import Project="../../../build/Signing.props" />
+
   <!-- The Integration tier: tests against a real database, SQLite in-process and PostgreSQL at ORMLITE_TEST_POSTGRES
        (a PostgreSQL test skips without it, and the CI step's SkipGate witness list fails the job when one did not
        pass). The generator runs over this project as an analyzer, as it does for a package consumer, so the entities

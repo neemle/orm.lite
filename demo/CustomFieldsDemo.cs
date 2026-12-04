@@ -13,6 +13,10 @@
 //       between stays; a whole-entity update would have replaced the stored object.
 //   What is refused: a read that does not fit is a CustomFieldException naming the field, the type and the stored kind, and a
 //       name outside [A-Za-z_][A-Za-z0-9_]{0,62} is an ArgumentException before any statement.
+//   Db.CustomField<T>, Db.CustomFieldHas and Db.CustomFieldContains in a query (a second line of the chapter): a filter and an
+//       order on a field by its type, a field that is absent or holds another kind (a string where a number is asked for)
+//       reading as NULL, a field that is a list tested for a value. The same rows come back, in the same order, on both
+//       providers, and the code names no JSON text, key path or provider SQL.
 
 using Neemle.JsonLite;
 using Neemle.OrmLite;
@@ -61,10 +65,45 @@ internal static class CustomFieldsChapter
         Console.WriteLine($"17aa. custom fields: stored {first.Count} fields, read back tier {first.Get<string>("Tier")}, {first.Get<int>("seats")} seats, price {price}, renews {first.Get<DateOnly>("renews"):yyyy-MM-dd}, tags {tags}, plan limit {limit}; "
             + $"after one-key writes seats {after.Get<int>("seats")}, region {after.Get<string>("region")}, tier {(after.Contains("Tier") ? "kept" : "removed")} and {after.Count} fields; "
             + $"reading renews as int is refused ({misfit}); a bad name is refused ({badName})");
-        return first.Count == 6 && first.Get<string>("Tier") == "gold" && first.Get<int>("seats") == 25 && price == "1.50"
+        return await QueriesAsync(db) && first.Count == 6 && first.Get<string>("Tier") == "gold" && first.Get<int>("seats") == 25 && price == "1.50"
             && first.Get<DateOnly>("renews") == new DateOnly(2027, 1, 31) && tags == "vip/eu" && limit == 25
             && after.Get<int>("seats") == 30 && after.Get<string>("region") == "eu" && !after.Contains("Tier") && after.Count == 6
             && misfit == "CustomFieldException: int, stored string" && badName == "ArgumentException";
+    }
+
+    // Three more customers of one batch, then filters and orders over their fields. A field that is absent, or holds another
+    // kind than the query asks for, is NULL: it matches no comparison and an order puts it last.
+    private static async Task<bool> QueriesAsync(OrmContext db)
+    {
+        var batch = Guid.NewGuid();
+        async Task Add(string name, Action<CustomFields> set)
+        {
+            var customer = new DemoCustomer { Id = Guid.NewGuid(), Name = name };
+            customer.Fields.Set("batch", batch);
+            set(customer.Fields);
+            await DemoCustomerOrm.InsertAsync(db, customer);
+        }
+        await Add("Beta", f => f.Set("Tier", "silver").Set("seats", 12).Set("renews", new DateOnly(2026, 6, 30)).Set<IReadOnlyList<string>>("tags", ["eu"]));
+        await Add("Cobalt", f => f.Set("Tier", "gold").Set("seats", 40).Set("renews", new DateOnly(2026, 3, 31)).Set<IReadOnlyList<string>>("tags", ["vip", "eu"]));
+        await Add("Delta", f => f.Set("seats", "n/a"));
+        var mine = () => DemoCustomerOrm.Query(db).Where(c => Db.CustomField<Guid>(c.Fields, "batch") == batch);
+        string Names(IEnumerable<DemoCustomer> rows) => string.Join(",", rows.Select(c => c.Name));
+
+        var big = Names(await mine().Where(c => Db.CustomField<int?>(c.Fields, "seats") >= 10)
+            .OrderByDescending(c => Db.CustomField<int?>(c.Fields, "seats")).ToListAsync());
+        var gold = Names(await mine().Where(c => Db.CustomField<string?>(c.Fields, "Tier") == "gold").ToListAsync());
+        var untiered = Names(await mine().Where(c => Db.CustomField<string?>(c.Fields, "Tier") == null).ToListAsync());
+        var dated = (await mine().Where(c => Db.CustomFieldHas(c.Fields, "renews")).ToListAsync()).Count;
+        var vip = Names(await mine().Where(c => Db.CustomFieldContains(c.Fields, "tags", "vip")).ToListAsync());
+        var notVip = Names(await mine().Where(c => !Db.CustomFieldContains(c.Fields, "tags", "vip")).OrderBy(c => c.Name).ToListAsync());
+        var byRenewal = Names(await mine().OrderBy(c => Db.CustomField<DateOnly?>(c.Fields, "renews")).ThenBy(c => c.Name).ToListAsync());
+        var notANumber = Names(await mine().Where(c => Db.CustomField<int?>(c.Fields, "seats") != null && Db.CustomField<int?>(c.Fields, "seats") < 1000)
+            .OrderBy(c => c.Name).ToListAsync());
+
+        Console.WriteLine($"17aa. custom fields in queries: seats >= 10 by seats descending {big}; tier gold {gold}; no tier {untiered}; {dated} with a renewal date; "
+            + $"tag vip {vip}, other {notVip}; by renewal date, none last {byRenewal}; seats under 1000 {notANumber} (Delta's \"n/a\" is not a number, so it is NULL and matches nothing)");
+        return big == "Cobalt,Beta" && gold == "Cobalt" && untiered == "Delta" && dated == 2 && vip == "Cobalt"
+            && notVip == "Beta,Delta" && byRenewal == "Cobalt,Beta,Delta" && notANumber == "Beta,Cobalt";
     }
 
     private static string Capture(Action action)

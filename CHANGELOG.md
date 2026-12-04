@@ -79,6 +79,24 @@ are listed here. The three packages always carry one version.
   provider code. See [Custom fields](docs/entities.md#custom-fields), [Change one custom field in one
   statement](docs/queries.md#change-one-custom-field-in-one-statement) and [Add custom fields to an existing
   table](docs/migrations.md#add-custom-fields-to-an-existing-table).
+- Custom fields in queries (ORML-311): `Db.CustomField<T>(fields, name)` filters and orders by a custom field in `Where` (either side of
+  `==`, `!=`, `<`, `<=`, `>`, `>=` against a value or a captured variable, `== null`, `!= null`) and in `OrderBy`, `OrderByDescending`,
+  `ThenBy` and `ThenByDescending`; `Db.CustomFieldHas(fields, name)` tests that the field is present and not JSON null, and
+  `Db.CustomFieldContains(fields, name, value)` that a string-list field holds the value. `T` is `string`, `bool`, `int`, `long`,
+  `decimal`, `double`, `Guid`, `DateOnly` or `DateTimeOffset` (or the nullable form), compared as its type is (text in byte order,
+  a moment by the instant); a range over a `string`, a `Guid` or a `bool` is written with `CompareOrdinal` or `CompareTo` against
+  zero. An absent key, a JSON `null` and a value of another JSON kind are SQL `NULL` on both providers: never a match, `== null`
+  matches them, an order puts them last, and no stored value makes a query fail. The field name is a quoted literal checked
+  against its grammar (the text of a custom-field index expression, so an index can serve the query), the value is always a bound
+  parameter in its canonical text, and a marker anywhere but the `Where` predicate and the order keys of a `Query<T>` is a
+  `NotSupportedException` naming it. New diagnostic `ORMLITE060` (a `T` outside the comparable nine, or a constant name outside the
+  grammar, at a call). **Provider authors:** `INodeVisitor` and `StandardSerializer` gain two arms, `Visit(CustomFieldRead)` and
+  `Visit(CustomFieldOperand)`, for two new public nodes (and the public enum `CustomFieldKind`); a serializer written outside this
+  repository must implement them. The SQLite provider registers two more connection functions, `orm_json_field` and
+  `orm_json_instant`. No new capability, no schema change. See [Filter and order on a custom
+  field](docs/queries.md#filter-and-order-on-a-custom-field). Known limit: a `decimal` custom field with more than about 15 to 17
+  significant digits is compared exactly on PostgreSQL and as an IEEE double on SQLite (a query only; the stored value and
+  `Get<decimal>` are exact on both).
 - Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKey(..., ifNotExists: true)` adds a key only when
   the table holds no constraint of that name (of any kind; the match is the name alone), `DropForeignKey(name, table,
   ifExists)` and the new `DropConstraint(table, name, ifExists)` drop a named constraint of any kind, and an absent one is no
@@ -398,6 +416,27 @@ are listed here. The three packages always carry one version.
   history installs (`row_history_capture`, `row_history_u`, `row_history_d` on PostgreSQL; the pair
   `orm_history_<table>_u` and `_d` of the stated table on SQLite), by every provider that carries those ids, including one that wraps it without forwarding its planner. SQLite plans a trigger drop against the catalogue and
   drops only a trigger of the main schema that sits on the stated table (names matched as SQLite matches them), so it has no static text. `MigrationBuilder` is now `partial`.
+- Shard the rows of one table across SQLite files (ORML-133): `OrmLite.OpenShardedAsync` takes a `ShardLayout` (a set id, a
+  routing version, one approved directory and slots `0..N-1`, each a file) and a `ShardBinding` of a generated entity, and
+  returns a `ShardedTable<T>` with exactly four keyed operations (`InsertAsync`, `GetAsync(shardKey, id)`,
+  `UpdateAsync(shardKey, id, replacement)`, `DeleteAsync(shardKey, id)`) and `MigrateAsync`. A row goes to slot `key % N`
+  (never negative; `ShardRouting.SlotOf`) and only that one file is opened; both keys are bound in every statement, so the same
+  `Guid` in two files is two rows. There is no query, no keyless call, no fan-out, no row movement and no multi-file write or
+  transaction: the type has no such member. `MigrateAsync(ShardMigrationPlan)` creates absent files exclusively, stamps each file
+  (set, slot, routing version, slot count) and applies the explicit plan (create the table, add a column, add an index) to every
+  file in slot order through the normal migration runner, each file with its own history; every existing file is checked read-only
+  first, a rerun is a no-op, and a failure throws `ShardMigrationException` with a per-slot `ShardMigrationReport`
+  (`Applied`, `AlreadyCurrent`, `Failed`, `Unknown`, `NotStarted`) and nothing rolled back across files. Every refusal is a
+  `ShardingRefusedException` with a `ShardingRefusalKind` (`UnsupportedProvider`, `InvalidLayout`, `UnsupportedMapping`,
+  `UnsupportedProfile`, `UnsafeLocation`, `IdentityMismatch`, `UnavailableShard`, `InvalidKey`, `InvalidMigrationPlan`,
+  `Disposed`) whose message carries no path, key, parameter or native error. The SQLite provider admits files only on Linux
+  (64-bit, glibc, local ext4; arm64, and x64 on a recorded witness): before any SQLite call it checks the directory, the file
+  names, links, aliases, sidecars and the identity of each file with `statx` and the mount table, and it checks the path and the
+  file's stamp again on every open. Any other host is refused with `UnsupportedProfile` and no file is created; PostgreSQL has no
+  sharding and refuses with `UnsupportedProvider` before any connection. The new public types are additive: `IProviderFactory`
+  and `ISqlProvider` gained no member, there is no new capability and no new package, and a project that opens one file is
+  unchanged. `Neemle.OrmLite.Sqlite` now compiles one `unsafe` call (the metadata-only `statx`, source-generated, NativeAOT and
+  trim safe). See [Shard one table across SQLite files](docs/sharding.md) and the demo chapter 17ab.
 
 ### Changed
 
@@ -665,6 +704,20 @@ are listed here. The three packages always carry one version.
   (reported as `unsupported-declared-effects`), and so is a table whose entity declares an `[Index]`. A table made by
   `PrimaryKey(...)` and one made from an entity with a composite key both diff to `NoOp` against that entity. No public API
   changes (ORML-590).
+- On the built-in SQLite provider, `VacuumAsync`, `AnalyzeAsync` and `ReindexAsync` no longer hold the calling thread for
+  the driver's busy wait while another connection holds the database's write lock (ORML-305): the call takes the writer
+  gate as before, then leaves the calling context before any connection opens or command runs, and returns its task
+  at once. An exclusive scope's calls do the same. Awaiting the task still throws the driver's `SqliteException`
+  unchanged after the same timeout, and the cancellation checks, the diagnostic events and the release order are
+  unchanged; the token is checked again after the hop. Checkpoint, the integrity check, PostgreSQL and other providers
+  are unchanged, and there is no public API, capability or dependency change. The demo gains `maintenance sqlite|postgres
+  writes`, which runs all three operations through the public API
+  ([demo guide](demo/README.md#run-all-three-writing-maintenance-operations)); see
+  [Maintenance](docs/maintenance.md#how-every-call-runs) and [SQLite concurrency](docs/providers.md). Behavior to know:
+  the writer gate stays held across the hop, so thread-pool starvation delays it; the checkpoint that VACUUM runs first
+  is part of VACUUM and runs after the hop; and a scope call that is not awaited before the scope is disposed (outside the
+  serial-await contract) now finds the scope disposed and faults its task with `ObjectDisposedException`, where it used
+  to finish synchronously ([Inside the scope](docs/maintenance.md#inside-the-scope)).
 
 ### Tests
 

@@ -18,6 +18,7 @@
 - [Migrations](migrations.md) — apply and revert schema changes and seed data.
 - [Soft delete and row history](row-history.md) — read history, restore rows, and scope by tenant.
 - [SQL diagnostics](diagnostics.md) — send statement and transaction events to a sink.
+- [Shard one table across SQLite files](sharding.md) — route the rows of one table to two or more database files by a key, with a migration for every file.
 - [Database maintenance](maintenance.md) — checkpoint, VACUUM, ANALYZE, REINDEX and integrity checks on demand, as database-neutral commands.
 - [Examples](examples.md) — run the demo and find a complete example for a concrete task.
 
