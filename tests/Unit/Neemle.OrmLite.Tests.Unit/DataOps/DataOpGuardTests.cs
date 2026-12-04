@@ -2,9 +2,9 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite.Tests.Unit.DataOps;
 
-// ORML-284 I5, I6 and I8 on a real engine: a migration does not change the rows of a table the library keeps for itself, a
-// user table that row history tracks is not owned and its history rows are written, a delete's foreign key actions are part of
-// its statement and not counted, and the refusals of the builder, the name limit and the SQLite fold hold on live Validate.
+// ORML-284 S1, the part that runs on doubles: SQLite plans both recorded data-op nodes as plain statements. The live
+// parts (library-owned tables, row history, foreign key actions, the name limit and the SQLite fold on live Validate) are
+// in the Integration tier's DataOpGuardTests.
 public sealed class DataOpGuardTests
 {
     [Fact(DisplayName = "ORML-284 S1 SQLite plans both recorded nodes as plain statements, so a migration of either op does not rebuild a table")]

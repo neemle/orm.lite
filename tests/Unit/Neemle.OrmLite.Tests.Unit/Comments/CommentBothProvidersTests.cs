@@ -4,8 +4,10 @@ using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.Comments;
 
-// ORML-283 across both engines: one migration written once and guarded by the capability runs on both, a node that is bad
-// in itself is refused identically on both, and the serializer alone never writes a comment node.
+// ORML-283 across both engines, the part that runs on doubles: a name over the PostgreSQL limit is refused by length on
+// PostgreSQL and by capability on SQLite before any connection opens, and the public serializer of each provider refuses a
+// comment node that was not lowered. The guarded body on a real SQLite file and on a server, and the bad nodes of the
+// builder, are in the Integration tier's CommentBothProvidersTests.
 public sealed class CommentBothProvidersTests
 {
 
@@ -16,7 +18,9 @@ public sealed class CommentBothProvidersTests
         await using var unused = new DriverSource("Host=unused");
 
         var postgres = await Assert.ThrowsAsync<IdentifierTooLongException>(() => MigrationRunner.ApplyAsync(unused, PostgresProvider.Instance, [node]));
+        Assert.Equal(0, unused.Log.Created);
         var sqlite = await Assert.ThrowsAsync<CapabilityNotSupportedException>(() => MigrationRunner.ApplyAsync(unused, SqliteProvider.Instance, [node]));
+        Assert.Equal(0, unused.Log.Created);
 
         Assert.Equal("table", postgres.Kind);
         Assert.Equal(Capability.ObjectComment, sqlite.Capability);

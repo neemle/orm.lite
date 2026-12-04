@@ -82,10 +82,11 @@ internal sealed class EngineReachability
         return result;
     }
 
-    // The tests of this check (the Purity folder of the tier) read the assembly as data and reach no engine: they are the
-    // check, not subjects of it. The one exemption, by namespace; the tests of the folder prove the check on planted code.
+    // The tests of this check read the assembly as data and reach no engine: they are the check, not subjects of it. The one
+    // exemption is the class that runs the check on the assembly (the planted-code proofs of the folder are judged like any test).
     private bool IsCheckItself(TypeDefinitionHandle type) =>
-        _md.GetString(_md.GetTypeDefinition(Outer(type)).Namespace).EndsWith(".Integration.Purity", StringComparison.Ordinal);
+        _md.GetString(_md.GetTypeDefinition(Outer(type)).Name) == "EngineReachabilityTests"
+        && _md.GetString(_md.GetTypeDefinition(Outer(type)).Namespace).EndsWith(".Integration.Purity", StringComparison.Ordinal);
 
     // ---- the graph ----
 
@@ -217,7 +218,7 @@ internal sealed class EngineReachability
     private int ParamCount(MethodDefinitionHandle method) =>
         _md.GetMethodDefinition(method).DecodeSignature(new NamesProvider(this), default).ParameterTypes.Length;
 
-    // rule 1: touching another type of this assembly reaches its non-test methods, its bases' and its subclasses'
+    // rule 1: touching another type of this assembly reaches its constructors and lifetime methods, its bases' and its subclasses'
     private void Touch(TypeDefinitionHandle touched, TypeDefinitionHandle own, List<MethodDefinitionHandle> edges)
     {
         if (Outer(touched) == Outer(own))
@@ -233,7 +234,9 @@ internal sealed class EngineReachability
         var family = new HashSet<TypeDefinitionHandle> { touched };
         foreach (var b in Ancestors(touched)) family.Add(b);
         foreach (var d in Descendants(touched)) family.Add(d);
-        foreach (var t in family) edges.AddRange(_methodsOf[t].Where(m => !IsTest(m)));
+        // only what runs by itself when the type is used (its initializers, constructors and xUnit lifetime methods, the
+        // base's and the subclasses' too); the other methods are reached when called, not by the type being near
+        foreach (var t in family) edges.AddRange(_methodsOf[t].Where(m => _name[m] is ".cctor" or ".ctor" or "InitializeAsync" or "DisposeAsync" or "Dispose"));
     }
 
     private void ExpandNested(TypeDefinitionHandle type, TypeDefinitionHandle own, List<MethodDefinitionHandle> edges)

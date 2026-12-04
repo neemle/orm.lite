@@ -76,6 +76,10 @@ Report Parse(string text)
         }
     }
     report.Methods = merged.Values.ToList();
+    // A package without one measured line is not a measurement at all (a profiler that did not attach, a settings typo,
+    // an empty output): "nothing measured" is never 100 percent.
+    foreach (var name in report.Assemblies.Where(a => !report.Methods.Any(m => m.Assembly == a)))
+        throw new GateException("the package " + name + " has no measured line: nothing was measured, which is not 100 percent");
     return report;
 }
 
@@ -94,8 +98,8 @@ Method Count(string assembly, string cls, string name, XElement method)
         var match = Regex.Match((string?)line.Attribute("condition-coverage") ?? "", @"\((\d+)/(\d+)\)");
         if (!match.Success)
             throw new GateException("the report is malformed: a branch line of " + cls + "." + name + " has no condition-coverage");
-        var covered = int.Parse(match.Groups[1].Value);
-        var total = int.Parse(match.Groups[2].Value);
+        if (!int.TryParse(match.Groups[1].Value, out var covered) || !int.TryParse(match.Groups[2].Value, out var total))
+            throw new GateException("the report is malformed: a condition-coverage of " + cls + "." + name + " is not a number of branches");
         if (covered > total) throw new GateException("the report is malformed: a condition-coverage of " + cls + "." + name + " is above its total");
         branches += total;
         uncoveredBranches += total - covered;
@@ -208,7 +212,11 @@ int Run(string[] a, Func<string, string> read, TextWriter o, TextWriter e)
     {
         if (a.Length == 2 && a[0] == "baseline")
         {
-            foreach (var row in BaselineRows(Parse(read(a[1])))) o.Write(row + "\n");
+            var measured = Parse(read(a[1]));
+            var missing = AssemblyFailures(measured);
+            foreach (var m in missing) e.WriteLine("FAIL: " + m);
+            if (missing.Count > 0) return 1;
+            foreach (var row in BaselineRows(measured)) o.Write(row + "\n");
             return 0;
         }
         if (a.Length < 2 || a[0] != "check") return Usage(e, "unknown command");
@@ -348,6 +356,17 @@ int SelfTest()
     Case("a line without hits fails", "check noHits --tier unit --mode hard", 1, "no valid hits");
     files["noCondition"] = Five(Rt, Cls("A", Meth("M", "<line number=\"1\" hits=\"1\" branch=\"True\" />")));
     Case("a branch line without condition-coverage fails", "check noCondition --tier unit --mode hard", 1, "no condition-coverage");
+    // nothing measured is not 100 percent (a profiler that did not attach, a settings typo, an empty output)
+    files["emptyFive"] = Doc(Full().Split(' ').Select(a => Pkg(a + ".dll")).ToArray());
+    Case("five packages with no class at all fail hard (unit)", "check emptyFive --tier unit --mode hard", 1, "has no measured line");
+    Case("five packages with no class at all fail hard (integration)", "check emptyFive --tier integration --mode hard", 1, "has no measured line");
+    Case("five packages with no class at all fail in report mode too", "check emptyFive --tier unit --mode report", 1, "has no measured line");
+    files["noLineMethod"] = Five(Rt, Cls("A", Meth("M")));
+    Case("a required package whose only method has no line fails", "check noLineMethod --tier unit --mode hard", 1, "has no measured line");
+    files["oneEmpty"] = Five(Rt, "");
+    Case("one required package without any class fails", "check oneEmpty --tier unit --mode hard", 1, "Neemle.OrmLite.Runtime has no measured line");
+    files["bigNumber"] = Five(Rt, Cls("A", Meth("M", "<line number=\"1\" hits=\"1\" branch=\"True\" condition-coverage=\"50% (99999999999/99999999999)\" />")));
+    Case("an over-long branch count is a failure line, not a stack", "check bigNumber --tier unit --mode hard", 1, "not a number of branches");
     Case("a missing file fails", "check nothing --tier unit --mode hard", 1, "no file nothing");
 
     // the metric definitions on a dotnet-coverage-shaped fixture
@@ -396,6 +415,11 @@ int SelfTest()
     if (b3 != b1) { failed++; Console.Error.WriteLine("SELF-TEST FAIL: the baseline depends on the order of the report"); }
     Go("baseline good", out var bGood, out _);
     if (bGood != "") { failed++; Console.Error.WriteLine("SELF-TEST FAIL: a fully covered report has baseline rows"); }
+
+    files["sixthBaseline"] = Five(extra: "Neemle.OrmLite.Extra");
+    Case("baseline refuses a report with a sixth assembly", "baseline sixth", 1, "unexpected assembly Neemle.OrmLite.Extra");
+    Case("baseline refuses a report lacking an assembly", "baseline fourAssemblies", 1, "lacks the assembly");
+    Case("baseline refuses a report with nothing measured", "baseline emptyFive", 1, "has no measured line");
 
     // ratchet
     files["base"] = b1;

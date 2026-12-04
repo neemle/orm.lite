@@ -5,6 +5,14 @@ namespace Neemle.OrmLite.Tests.Unit.Purity;
 
 // ORML-318 AC-G3.2: the SQLite load probe fires. The verdict is proved on name sets, and once on a real load of the provider
 // assembly (the probe skips this class, which loads it on purpose).
+// The collection runs alone (it loads the provider for real, and a test running at the same moment would see that load).
+[CollectionDefinition(Collection, DisableParallelization = true)]
+public sealed class SqliteLoadProbeCollection
+{
+    internal const string Collection = "SqliteLoadProbe";
+}
+
+[Collection(SqliteLoadProbeCollection.Collection)]
 public sealed class SqliteLoadProbeProofTests
 {
     private const string Provider = "SQLitePCLRaw.provider.e_sqlite3";
@@ -32,7 +40,7 @@ public sealed class SqliteLoadProbeProofTests
         Assembly.Load(Provider);
         var failure = Assert.Throws<XunitException>(() => probe.After(starter));
         Assert.Contains(Provider, failure.Message);
-        // the snapshot is consumed by the After: a second After for the same method judges nothing
+        // the snapshot is consumed by the After: a second After judges nothing
         probe.After(starter);
     }
 

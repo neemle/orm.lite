@@ -129,11 +129,13 @@ public sealed class EngineReachabilityTests
         }
         """;
 
-    private static byte[] Compile(OptimizationLevel level)
+    private static byte[] Compile(OptimizationLevel level) => Compile(level, Source, "Planted");
+
+    private static byte[] Compile(OptimizationLevel level, string source, string name)
     {
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
             .Select(p => MetadataReference.CreateFromFile(p));
-        var compilation = CSharpCompilation.Create("Planted", [CSharpSyntaxTree.ParseText(Source)], references,
+        var compilation = CSharpCompilation.Create(name, [CSharpSyntaxTree.ParseText(source)], references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: level));
         using var stream = new MemoryStream();
         var emitted = compilation.Emit(stream);
@@ -195,5 +197,37 @@ public sealed class EngineReachabilityTests
         var ids = EngineApis.Ids().Where(i => i != "M:System.IO.File.WriteAllText(System.String,System.String)").ToList();
         var judged = EngineReachability.Analyze(Compile(OptimizationLevel.Release), ids).ToDictionary(j => j.Method, j => j.Reaches);
         Assert.False(judged["Planted.Plain.Using"]);
+    }
+
+    // a test is judged by the calls it makes, not by the members of a type it touched
+    private const string LedgerSource = """
+        using System.IO;
+        using Xunit;
+
+        namespace Planted2
+        {
+            // Add is the only member this assembly ever calls; Wipe is dead here.
+            public class Ledger
+            {
+                public int Add(int a, int b) => a + b;
+                public void Wipe() { File.Delete("x"); }
+            }
+
+            public class UsesLedger
+            {
+                [Fact] public void OnlyAdds() { Assert.Equal(3, new Ledger().Add(1, 2)); }
+            }
+        }
+        """;
+
+    [Theory(DisplayName = "a test that calls only a pure member of a helper type is refused although that type holds an unused engine member")]
+    [InlineData(OptimizationLevel.Release)]
+    [InlineData(OptimizationLevel.Debug)]
+    public void A_pure_call_is_not_credited_with_an_unused_engine_member(OptimizationLevel level)
+    {
+        var judged = EngineReachability.Analyze(Compile(level, LedgerSource, "Planted2"), EngineApis.Ids()).ToDictionary(j => j.Method, j => j.Reaches);
+        Assert.True(judged.ContainsKey("Planted2.UsesLedger.OnlyAdds"), "the planted test was not judged: " + string.Join(", ", judged.Keys));
+        Assert.False(judged["Planted2.UsesLedger.OnlyAdds"],
+            "OnlyAdds reaches File.Delete only through the class-hierarchy rule, never through a call it makes");
     }
 }

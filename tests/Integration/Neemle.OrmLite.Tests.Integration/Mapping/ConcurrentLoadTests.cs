@@ -6,6 +6,9 @@ namespace Neemle.OrmLite.Tests.Integration.Mapping;
 // RootFamilyFixture. xUnit runs test classes in parallel unless a run caps its threads (CI does, a plain `dotnet test` does not),
 // so concurrent loads of one generator must return ONE assembly and run the fixture's module constructor once: every extra load
 // adds migration history entries to the shared engine database, which the schema diff recipe lists with a size limit.
+// This class reads the history of its own SQLite database before and after the loads (the Integration tier's engine
+// requirement, ORML-320): the fixture here maps no entity, so the history stays as it was; the assertion that carries the
+// concurrency property is the single assembly.
 public sealed class ConcurrentLoadTests(SqliteEngine engine) : IClassFixture<SqliteEngine>
 {
     [Fact(DisplayName = "concurrent Load() calls on one MappingGenerator yield one assembly")]

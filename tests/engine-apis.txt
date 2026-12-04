@@ -58,12 +58,18 @@ M:System.Diagnostics.Process.Start(System.String,System.String,System.Security.S
 M:System.Diagnostics.Process.Start(System.String,System.String,System.String,System.Security.SecureString,System.String);a child process: Integration tier
 M:System.Diagnostics.Process.#ctor;a child process: Integration tier
 
-// socket: sockets and HTTP
+// socket: sockets, HTTP and name lookup
 T:System.Net.Sockets.Socket;a socket is a real OS resource: Integration tier
 T:System.Net.Sockets.TcpClient;a TCP client is a real OS resource: Integration tier
 T:System.Net.Http.HttpClient;an HTTP client is a real OS resource: Integration tier
+T:System.Net.Sockets.UdpClient;a UDP client is a real OS resource: Integration tier
+T:System.Net.Sockets.TcpListener;a TCP listener is a real OS resource: Integration tier
+T:System.Net.Sockets.NetworkStream;a network stream is a real OS resource: Integration tier
+T:System.Net.Http.SocketsHttpHandler;an HTTP socket handler is a real OS resource: Integration tier
+T:System.Net.NetworkInformation.Ping;a ping is a real network call: Integration tier
+T:System.Net.Dns;a name lookup is a real network call: Integration tier
 
-// file: file and directory WRITE APIs (reading a file is allowed)
+// file: file and directory WRITE APIs, file streams and writers over a path (reading a file with File.ReadAllText or File.OpenRead is allowed)
 M:System.IO.File.CreateText(System.String);a file or directory write: Integration tier
 M:System.IO.File.AppendText(System.String);a file or directory write: Integration tier
 M:System.IO.File.Copy(System.String,System.String);a file or directory write: Integration tier
@@ -113,6 +119,67 @@ M:System.IO.Directory.Move(System.String,System.String);a file or directory writ
 M:System.IO.Directory.Delete(System.String);a file or directory write: Integration tier
 M:System.IO.Directory.Delete(System.String,System.Boolean);a file or directory write: Integration tier
 M:System.IO.Path.GetTempFileName;a file or directory write: Integration tier
+M:System.IO.File.Open(System.String,System.IO.FileStreamOptions);a file or directory write: Integration tier
+M:System.IO.File.Open(System.String,System.IO.FileMode);a file or directory write: Integration tier
+M:System.IO.File.Open(System.String,System.IO.FileMode,System.IO.FileAccess);a file or directory write: Integration tier
+M:System.IO.File.Open(System.String,System.IO.FileMode,System.IO.FileAccess,System.IO.FileShare);a file or directory write: Integration tier
+M:System.IO.File.OpenHandle(System.String,System.IO.FileMode,System.IO.FileAccess,System.IO.FileShare,System.IO.FileOptions,System.Int64);a file or directory write: Integration tier
+M:System.IO.File.SetCreationTime(System.String,System.DateTime);a file or directory write: Integration tier
+M:System.IO.File.SetCreationTime(Microsoft.Win32.SafeHandles.SafeFileHandle,System.DateTime);a file or directory write: Integration tier
+M:System.IO.File.SetCreationTimeUtc(System.String,System.DateTime);a file or directory write: Integration tier
+M:System.IO.File.SetCreationTimeUtc(Microsoft.Win32.SafeHandles.SafeFileHandle,System.DateTime);a file or directory write: Integration tier
+M:System.IO.File.SetLastAccessTime(System.String,System.DateTime);a file or directory write: Integration tier
+M:System.IO.File.SetLastAccessTime(Microsoft.Win32.SafeHandles.SafeFileHandle,System.DateTime);a file or directory write: Integration tier
+M:System.IO.File.SetLastAccessTimeUtc(System.String,System.DateTime);a file or directory write: Integration tier
+M:System.IO.File.SetLastAccessTimeUtc(Microsoft.Win32.SafeHandles.SafeFileHandle,System.DateTime);a file or directory write: Integration tier
+M:System.IO.File.SetLastWriteTime(System.String,System.DateTime);a file or directory write: Integration tier
+M:System.IO.File.SetLastWriteTime(Microsoft.Win32.SafeHandles.SafeFileHandle,System.DateTime);a file or directory write: Integration tier
+M:System.IO.File.SetLastWriteTimeUtc(System.String,System.DateTime);a file or directory write: Integration tier
+M:System.IO.File.SetLastWriteTimeUtc(Microsoft.Win32.SafeHandles.SafeFileHandle,System.DateTime);a file or directory write: Integration tier
+M:System.IO.File.SetAttributes(System.String,System.IO.FileAttributes);a file or directory write: Integration tier
+M:System.IO.File.SetAttributes(Microsoft.Win32.SafeHandles.SafeFileHandle,System.IO.FileAttributes);a file or directory write: Integration tier
+M:System.IO.File.SetUnixFileMode(System.String,System.IO.UnixFileMode);a file or directory write: Integration tier
+M:System.IO.File.SetUnixFileMode(Microsoft.Win32.SafeHandles.SafeFileHandle,System.IO.UnixFileMode);a file or directory write: Integration tier
+M:System.IO.File.Encrypt(System.String);a file or directory write: Integration tier
+M:System.IO.File.Decrypt(System.String);a file or directory write: Integration tier
+M:System.IO.File.CreateSymbolicLink(System.String,System.String);a file or directory write: Integration tier
+M:System.IO.Directory.CreateTempSubdirectory(System.String);a file or directory write: Integration tier
+M:System.IO.Directory.SetCreationTime(System.String,System.DateTime);a file or directory write: Integration tier
+M:System.IO.Directory.SetCreationTimeUtc(System.String,System.DateTime);a file or directory write: Integration tier
+M:System.IO.Directory.SetLastWriteTime(System.String,System.DateTime);a file or directory write: Integration tier
+M:System.IO.Directory.SetLastWriteTimeUtc(System.String,System.DateTime);a file or directory write: Integration tier
+M:System.IO.Directory.SetLastAccessTime(System.String,System.DateTime);a file or directory write: Integration tier
+M:System.IO.Directory.SetLastAccessTimeUtc(System.String,System.DateTime);a file or directory write: Integration tier
+M:System.IO.Directory.CreateSymbolicLink(System.String,System.String);a file or directory write: Integration tier
+M:System.IO.StreamWriter.#ctor(System.String);a file or directory write: Integration tier
+M:System.IO.StreamWriter.#ctor(System.String,System.Boolean);a file or directory write: Integration tier
+M:System.IO.StreamWriter.#ctor(System.String,System.Boolean,System.Text.Encoding);a file or directory write: Integration tier
+M:System.IO.StreamWriter.#ctor(System.String,System.Boolean,System.Text.Encoding,System.Int32);a file or directory write: Integration tier
+M:System.IO.StreamWriter.#ctor(System.String,System.IO.FileStreamOptions);a file or directory write: Integration tier
+M:System.IO.StreamWriter.#ctor(System.String,System.Text.Encoding,System.IO.FileStreamOptions);a file or directory write: Integration tier
+M:System.IO.FileInfo.Open(System.IO.FileStreamOptions);a file or directory write: Integration tier
+M:System.IO.FileInfo.CreateText;a file or directory write: Integration tier
+M:System.IO.FileInfo.AppendText;a file or directory write: Integration tier
+M:System.IO.FileInfo.CopyTo(System.String);a file or directory write: Integration tier
+M:System.IO.FileInfo.CopyTo(System.String,System.Boolean);a file or directory write: Integration tier
+M:System.IO.FileInfo.Create;a file or directory write: Integration tier
+M:System.IO.FileInfo.Delete;a file or directory write: Integration tier
+M:System.IO.FileInfo.Open(System.IO.FileMode);a file or directory write: Integration tier
+M:System.IO.FileInfo.Open(System.IO.FileMode,System.IO.FileAccess);a file or directory write: Integration tier
+M:System.IO.FileInfo.Open(System.IO.FileMode,System.IO.FileAccess,System.IO.FileShare);a file or directory write: Integration tier
+M:System.IO.FileInfo.OpenWrite;a file or directory write: Integration tier
+M:System.IO.FileInfo.MoveTo(System.String);a file or directory write: Integration tier
+M:System.IO.FileInfo.MoveTo(System.String,System.Boolean);a file or directory write: Integration tier
+M:System.IO.FileInfo.Replace(System.String,System.String);a file or directory write: Integration tier
+M:System.IO.FileInfo.Replace(System.String,System.String,System.Boolean);a file or directory write: Integration tier
+M:System.IO.FileInfo.Decrypt;a file or directory write: Integration tier
+M:System.IO.FileInfo.Encrypt;a file or directory write: Integration tier
+M:System.IO.DirectoryInfo.CreateSubdirectory(System.String);a file or directory write: Integration tier
+M:System.IO.DirectoryInfo.Create;a file or directory write: Integration tier
+M:System.IO.DirectoryInfo.MoveTo(System.String);a file or directory write: Integration tier
+M:System.IO.DirectoryInfo.Delete;a file or directory write: Integration tier
+M:System.IO.DirectoryInfo.Delete(System.Boolean);a file or directory write: Integration tier
+T:System.IO.FileStream;a file stream is a real OS resource (a read goes through File.ReadAllText or File.OpenRead): Integration tier
 
 // harness: the consumer-build harness of the Integration tier (a child process and file writes). The Unit assembly cannot
 // resolve this type (it lives in the Integration assembly), so the ban never fires there and the analyzer ignores the

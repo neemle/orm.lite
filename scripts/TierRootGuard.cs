@@ -11,7 +11,7 @@
 //               tier roots; a test project that is not a test project (no IsTestProject) outside the tiers passes;
 //               a legacy entry without a project fails (the stale-entry case); the real Directory.Build.targets
 //               imports the guard and the target keys on IsTestProject
-//   check       the two tier projects and both legacy projects of the repository pass the real guard and really are
+//   check       the tier projects (found under the two tier folders) and the legacy projects (read from the targets file) pass the real guard and really are
 //               test projects (so the guard is not vacuous for them); no other project of the repository (the four
 //               NativeAOT consumers, PackConsumer, demo/) mentions Microsoft.NET.Test.Sdk or IsTestProject
 //   dotnet run scripts/TierRootGuard.cs -- self-test | check          exit 0 pass, 1 failure, 2 usage
@@ -19,6 +19,7 @@
 using System.Diagnostics;
 
 const string Target = "OrmLiteTestTierGuard";
+string[] TierFolders = ["tests/Unit", "tests/Integration"];
 const string Stub = """
     <Project Sdk="Microsoft.NET.Sdk">
       <PropertyGroup>
@@ -27,17 +28,33 @@ const string Stub = """
       </PropertyGroup>
     </Project>
     """;
-string[] TierProjects =
-[
-    "tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj",
-    "tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj",
-];
-string[] LegacyProjects = ["tests/Tests/Tests.csproj", "tests/Ports.Tests/Ports.Tests.csproj"];
+// Neither list is written here: the legacy set is read from the OrmLiteLegacyTestProjects property of the targets file (the one
+// place that holds it), and the tier projects are the project files found under the two tier folders.
+string[] LegacyProjects = LegacyFolders().Select(f => f + "/" + Path.GetFileName(f) + ".csproj").ToArray();
+string[] TierProjects = TierFolders.SelectMany(TierProjectsOf).ToArray();
 
 if (args.Length == 1 && args[0] == "self-test") return SelfTest();
 if (args.Length == 1 && args[0] == "check") return Check();
 Console.Error.WriteLine("usage: TierRootGuard.cs self-test | check");
 return 2;
+
+string[] LegacyFolders()
+{
+    var targets = System.Xml.Linq.XDocument.Load(Path.Combine(Root(), "build", "TestTierGuard.targets"));
+    var value = targets.Descendants("OrmLiteLegacyTestProjects").Select(e => e.Value).SingleOrDefault()
+        ?? throw new InvalidOperationException("build/TestTierGuard.targets holds no OrmLiteLegacyTestProjects property");
+    return value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}
+
+IEnumerable<string> TierProjectsOf(string tierFolder)
+{
+    var root = Root();
+    var folder = Path.Combine(root, tierFolder);
+    if (!Directory.Exists(folder)) return [];
+    return Directory.EnumerateFiles(folder, "*.csproj", SearchOption.AllDirectories)
+        .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+        .Where(f => !f.Split('/').Any(x => x is "bin" or "obj")).Order(StringComparer.Ordinal);
+}
 
 string Root()
 {
@@ -133,6 +150,11 @@ int SelfTest()
     {
         foreach (var r in roots) Directory.Delete(r, true);
     }
+    // the scan of the other projects sees a test framework without the SDK (an xunit.v3 project), and a plain library passes
+    foreach (var framework in new[] { "<PackageReference Include=\"xunit.v3\" />", "<PackageReference Include=\"xunit.v3.mtp-v2\" />", "<PackageReference Include=\"NUnit\" />",
+                 "<PackageReference Include=\"MSTest.TestFramework\" />", "<PackageReference Include=\"Microsoft.NET.Test.Sdk\" />" })
+        if (!NamesATestProject("<Project>" + framework + "</Project>")) failures.Add("the scan does not see " + framework);
+    if (NamesATestProject("<Project><PackageReference Include=\"Npgsql\" /></Project>")) failures.Add("the scan refuses a plain library");
     if (Directory.GetFileSystemEntries(real, "*", SearchOption.TopDirectoryOnly).Length != before)
         failures.Add("the self-test changed the top level of the repository");
     foreach (var f in failures) Console.Error.WriteLine("SELF-TEST FAIL: " + f);
@@ -150,10 +172,16 @@ int SelfTest()
 
 // ---- check ----
 
+bool NamesATestProject(string text) =>
+    text.Contains("Microsoft.NET.Test.Sdk", StringComparison.Ordinal) || text.Contains("IsTestProject", StringComparison.Ordinal)
+    || System.Text.RegularExpressions.Regex.IsMatch(text, "Include\\s*=\\s*\"(xunit|nunit|mstest)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
 int Check()
 {
     var root = Root();
     var failures = new List<string>();
+    foreach (var tier in TierFolders)
+        if (!TierProjectsOf(tier).Any()) failures.Add("the tier folder " + tier + " holds no test project");
     foreach (var project in TierProjects.Concat(LegacyProjects))
     {
         var path = Path.Combine(root, project);
@@ -170,8 +198,10 @@ int Check()
         var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
         if (known.Contains(file) || relative.Split('/').Any(s => s is "bin" or "obj" or ".git" or ".tools" or "artifacts")) continue;
         var text = File.ReadAllText(file);
-        if (text.Contains("Microsoft.NET.Test.Sdk", StringComparison.Ordinal) || text.Contains("IsTestProject", StringComparison.Ordinal))
-            failures.Add(relative + " names Microsoft.NET.Test.Sdk or IsTestProject but is not one of the tier or legacy test projects");
+        // a test framework reference counts as much as the SDK: an xunit.v3 project needs no Microsoft.NET.Test.Sdk, so the
+        // guard target (keyed on IsTestProject) would never see it
+        if (NamesATestProject(text))
+            failures.Add(relative + " names Microsoft.NET.Test.Sdk, IsTestProject or a test framework but is not one of the tier or legacy test projects");
     }
     foreach (var f in failures) Console.Error.WriteLine("FAIL: " + f);
     if (failures.Count == 0) Console.WriteLine("PASS: the tier and legacy test projects pass the structure guard and no other project is a test project.");

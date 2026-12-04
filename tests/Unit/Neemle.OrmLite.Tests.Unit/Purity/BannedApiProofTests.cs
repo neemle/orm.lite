@@ -53,6 +53,13 @@ public sealed class BannedApiProofTests
     [InlineData("class P { void M() { using var c = new System.Net.Http.HttpClient(); } }", "HttpClient")]
     [InlineData("class P { void M() { using var c = new System.Net.Sockets.TcpClient(); } }", "TcpClient")]
     [InlineData("class P { object M(Neemle.OrmLite.OrmLiteOptions o) => new Neemle.OrmLite.Sqlite.SqliteProviderFactory().CreateDataSource(o, Neemle.OrmLite.DbLaneKind.Request); }", "SqliteProviderFactory.CreateDataSource")]
+    [InlineData("class P { void M() { using var f = File.Open(\"x\", FileMode.CreateNew); } }", "File.Open")]
+    [InlineData("class P { void M() { using var w = new System.IO.StreamWriter(\"x\"); } }", "StreamWriter")]
+    [InlineData("class P { void M() { Directory.CreateTempSubdirectory(); } }", "CreateTempSubdirectory")]
+    [InlineData("class P { void M() { using var u = new System.Net.Sockets.UdpClient(); } }", "UdpClient")]
+    [InlineData("class P { void M() { var l = new System.Net.Sockets.TcpListener(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0)); l.Start(); l.Stop(); } }", "TcpListener")]
+    [InlineData("class P { void M() { var a = System.Net.Dns.GetHostAddresses(\"localhost\"); } }", "'Dns'")]
+    [InlineData("class P { void M() { using var s = new System.IO.FileStream(\"x\", FileMode.Open); } }", "FileStream")]
     public async Task A_planted_violation_is_banned(string snippet, string symbol)
     {
         var (banned, errors) = await Analyze(snippet);
@@ -65,6 +72,8 @@ public sealed class BannedApiProofTests
     [InlineData("class P { object M() => new Npgsql.NpgsqlConnectionStringBuilder(\"Host=x\").Host; }")]
     [InlineData("class P { object M() => File.ReadAllText(\"x\"); }")]
     [InlineData("class P { object M() => Directory.Exists(\"x\"); }")]
+    [InlineData("class P { object M() => new System.IO.StreamWriter(new MemoryStream()); }")]
+    [InlineData("class P { object M() => File.OpenRead(\"x\"); }")]
     public async Task A_builder_or_a_read_is_not_banned(string snippet)
     {
         var (banned, errors) = await Analyze(snippet);
