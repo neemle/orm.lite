@@ -65,7 +65,7 @@ internal static class EmbeddedReader
             var leafIssue = shape is null
                 ? "its leaf '" + leaf.Name + "' of type '" + leaf.Type.ToDisplayString()
                     + "' is not a scalar column type; an embedded class holds scalar leaves only (one level)"
-                : leaf.GetAttributes().FirstOrDefault(a => IsOrmAttribute(a)
+                : EffectiveAttrs(leaf).FirstOrDefault(a => IsOrmAttribute(a)
                     && !LeafAttributes.Contains(AttributeName(a))) is { } other
                     ? "its leaf '" + leaf.Name + "' carries [" + other.AttributeClass!.Name.Replace("Attribute", "")
                         + "], which a leaf of an embedded class does not take; only [Column], [Numeric] and [NotAColumn] "

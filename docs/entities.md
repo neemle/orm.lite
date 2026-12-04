@@ -108,7 +108,8 @@ leaf accessor the entity's assembly cannot reach; such a constructor does not hi
 optional parameters, which is then the one called; two or more constructors callable without arguments with no
 parameterless one are refused, as `new` would not know which to call), and each of its `required` members must be a public scalar property
 (or the constructor called carries `[SetsRequiredMembers]`). A leaf takes `[Column]` (the part after the prefix) and
-`[Numeric]`; `[NotAColumn]` leaves a property of the class out, and any other ORM attribute on a leaf is refused.
+`[Numeric]`; `[NotAColumn]` leaves a property of the class out, and any other ORM attribute on a leaf is refused, declared or
+inherited through an override (a leaf that overrides a base leaf carrying `[Key]` is refused as if it wrote `[Key]`).
 A property is either embedded or a [JSON column](#json-columns-as-typed-properties): one marked both `[Embedded]` and
 `[JsonColumn]` is refused (`ORMLITE050`); keep one of the two attributes.
 Diagnostics: `ORMLITE050`, `ORMLITE051`, `ORMLITE054`.
@@ -239,7 +240,9 @@ refused (`ORMLITE023`) because the key could not be assigned. A model mapped by 
 same rule: an ORM attribute its override inherits is refused (`ORMLITE053`) like one written on the override, and an
 `[Index]` a leaf of an `[Embedded]` class inherits is refused (`ORMLITE054`) like one it declares. A property left out with
 `[NotAColumn]` (on the override too) is never the key a link or navigation targets: when no property is a mapped `[Key]`
-or `Id`, the target is the default `id` column of type `Guid`.
+or `Id`, the target is the default `id` column of type `Guid`. The same default applies to an entity whose only `[Key]` is on a navigation, a collection or an
+`[Embedded]` property (none of them is a column), so a link to it joins on `id`; a `[Key]` on a `[JsonColumn]` property is a
+column and is the target.
 
 ## Constraint violations
 

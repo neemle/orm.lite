@@ -565,6 +565,9 @@ are listed here. The three packages always carry one version.
   `[ExternalMapping]` whose override of a base property inherits an ORM attribute such as `[NotAColumn]` (`ORMLITE053`,
   as when the attribute is written on the model's own property; the column used to be silently left out); and a leaf of
   an `[Embedded]` class that overrides a leaf carrying `[Index]` (`ORMLITE054`, as for a leaf that declares it).
+  Also refused (ORML-345): a leaf of an `[Embedded]` class that overrides a base leaf carrying `[Key]`, or another ORM
+  attribute a leaf does not take, without restating it (`ORMLITE050`, as when the attribute is written on the leaf; the
+  message is unchanged; a leaf's inherited `[Column]`, `[Numeric]` and `[NotAColumn]` stay allowed).
   A link or navigation to an entity whose `[Key]` and `Id` are both left out with `[NotAColumn]` targets the default
   `id` column of type `Guid`, as for an entity without a key (ORML-262).
 - Behaviour change (ORML-292): a write the library runs that breaks a unique, foreign key, check or not-null constraint
@@ -714,6 +717,16 @@ are listed here. The three packages always carry one version.
   A keyed `List<R>` or `List<A>` of a `[SingleTable]` root or `[Variant]` type never compiled and is refused the same way
   (no `[Table]` is possible on a family member; use `[JsonColumn]` or `[NotAColumn]`). A to-one `[Reference]` to a
   `[Table]` entity, family root or variant that implements `IEnumerable<T>` is not a collection and keeps its loader.
+- A many-to-many link or a navigation targets the entity's scalar key, no longer a navigation (or collection) that carries
+  `[Key]`, declared or inherited through an override: the link's key column was the navigation's column (such as
+  `obsolete`) instead of the real key, and a `Guid` is assumed for it. A `[Key]` on a navigation is not a key here, nor is a
+  navigation named `Id`; the target is the scalar `[Key]`, else a scalar `Id`, else the default `id` of type `Guid`. An
+  entity with a `[Key]` on a navigation beside a scalar `[Key]` no longer counts as composite (ORML-344, ORML-262). No new
+  diagnostic.
+- The attributes in effect on an overriding property are resolved without a list or a set per level of the override chain
+  (a deep chain allocates no more per lookup than a shallow one), and an attribute class declared `Inherited = false` is found
+  only on the property that declares it, not on its overrides; no mapping attribute of the library is `Inherited = false`,
+  so no mapping changes (ORML-346, ORML-347).
 - The schema diff of a table with a composite primary key or a multi-column constraint index no longer fails on PostgreSQL
   with `SchemaDiffError.ProviderFailure` (the inspection found one role row per column of the constraint and expected
   one), and no longer reports the second part of a composite key as `ManualRequired` (`KeyOrConstraintChange`) on SQLite,
