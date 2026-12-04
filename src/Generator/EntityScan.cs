@@ -208,7 +208,8 @@ internal sealed class EntityScan
         var table = AttrArg(t, TableAttribute) ?? Snake(t.Name);
         var members = PropertiesOf(t);
         var keyProp = members.FirstOrDefault(IsMappedKey)
-                      ?? members.FirstOrDefault(p => p.Name == "Id" && !HasAttr(p, "Neemle.OrmLite.NotAColumnAttribute"));
+                      ?? members.FirstOrDefault(p => p.Name == "Id" && !HasAttr(p, "Neemle.OrmLite.NotAColumnAttribute")
+                                                  && IsScalarColumn(p));
         var keyCol = keyProp is null ? "id" : ColumnOf(keyProp);
         var keyCs = keyProp is null
             ? "global::System.Guid"

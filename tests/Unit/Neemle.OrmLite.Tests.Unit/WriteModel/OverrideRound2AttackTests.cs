@@ -1,18 +1,12 @@
-// §803 reviewer tests of ORML-262 (FULL, round 2), admitted as written. R2_2 runs. R2_1 and R2_3 are HELD (§803.8): old
-// defects (a navigation as the link key; an embedded leaf inheriting [Key]) left as residuals by the round cap waiver, routed
-// to ORML-344 and ORML-345. The only edits are this header, the Skip constants and their use; both are allow-listed in
-// tests/unit-allowlist.txt.
+// §803 reviewer tests of ORML-262 (FULL, round 2), admitted as written. R2_1 and R2_3 were HELD (§803.8) and run since ORML-344 and
+// ORML-345 landed; the only edits to them are the removal of this header's HELD text and of their Skip constants.
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Unit.WriteModel;
 
 public sealed class OverrideRound2AttackTests
 {
-    private const string HeldR21 = "HELD (§803.8): ORML-344 owes a link key that is a scalar column";
-
-    private const string HeldR23 = "HELD (§803.8): ORML-345 owes the inherited [Key] of an embedded leaf";
-
-    [Fact(Skip = HeldR21)]
+    [Fact]
     public void R2_1_Inherited_key_on_navigation_cannot_target_link()
     {
         var result = Generate.Run("""
@@ -83,7 +77,7 @@ public sealed class OverrideRound2AttackTests
         Assert.Contains(result.Diagnostics, d => d.Id == "ORMLITE053");
     }
 
-    [Fact(Skip = HeldR23)]
+    [Fact]
     public void R2_3_Embedded_leaf_must_validate_inherited_key()
     {
         const string source = """

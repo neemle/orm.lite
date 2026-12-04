@@ -97,6 +97,26 @@ are listed here. The three packages always carry one version.
   field](docs/queries.md#filter-and-order-on-a-custom-field). Known limit: a `decimal` custom field with more than about 15 to 17
   significant digits is compared exactly on PostgreSQL and as an IEEE double on SQLite (a query only; the stored value and
   `Get<decimal>` are exact on both).
+- Index a custom field in a migration (ORML-312): `IndexTerm.CustomFieldOf<T>(entity, name, descending = false)` is an index term over
+  one custom field of an entity, written as the read `Db.CustomField<T>` writes for that name and type (the same node, so the index
+  expression equals the query's text on both providers and the index can serve the query; the name is a checked quoted literal).
+  `CreateIndex`, `CreateUniqueIndex` and the multi-term overloads take it unchanged (no new `MigrationBuilder` member), the derived
+  inverse is `DropIndex`, and the term's identity (`:cf:kind:length:name`) is part of the index-set hash and of reconcile. `T` is
+  one of the nine comparable types or its nullable form: text, number and boolean fields are indexed on both providers; a
+  `DateTimeOffset` field is indexed on SQLite and refused by name on PostgreSQL before any statement (`TypedJsonKeyIndex`, and
+  `ORMLITE016` at the call). `NullsFirst` and `NullsLast` are written on PostgreSQL and refused on SQLite (`IndexNullsOrdering`);
+  `Lower` and `Collate` are refused. A bad name is an `ArgumentException` (`ORMLITE060` at a constant), a type outside the nine a
+  `NotSupportedException` (`ORMLITE060`), an entity without a custom-fields column an `ArgumentException`. No new capability, no new
+  public member takes SQL text; `IndexTerm` gains the read-only `CustomFieldName`. Known limit: on SQLite a `decimal` custom field
+  is indexed as an IEEE double, as the query compares it. After review: an entity descriptor that names the `CustomFields.Writer` on
+  two columns is an `ArgumentException` naming both (it took the first one before), `ORMLITE060` at `IndexTerm.CustomFieldOf` and
+  `Db.CustomField*` no longer fires for a consumer type that reuses the library's full names, its message at `CustomFieldOf` no
+  longer points at `Db.CustomFieldContains`/`Db.CustomFieldHas`, and the refusal of `Lower`/`Collate` names the property. Known
+  limits, kept: the rule "an instant needs `TypedJsonKeyIndex`" is written three times (analyzer, `CustomFieldKinds`, DDL check)
+  because the generator cannot reference the runtime, and unit tests pin each side over the nine types; `IndexTerm.CustomFieldName`
+  has an `internal init` that does not validate (only code inside the assembly or an `InternalsVisibleTo` friend can set it, and
+  a term missing its kind fails with `InvalidOperationException` at `ToNode`, as the node constructor would refuse it).
+  See [Index a custom field](docs/migrations.md#index-a-custom-field).
 - Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKey(..., ifNotExists: true)` adds a key only when
   the table holds no constraint of that name (of any kind; the match is the name alone), `DropForeignKey(name, table,
   ifExists)` and the new `DropConstraint(table, name, ifExists)` drop a named constraint of any kind, and an absent one is no
@@ -545,6 +565,9 @@ are listed here. The three packages always carry one version.
   `[ExternalMapping]` whose override of a base property inherits an ORM attribute such as `[NotAColumn]` (`ORMLITE053`,
   as when the attribute is written on the model's own property; the column used to be silently left out); and a leaf of
   an `[Embedded]` class that overrides a leaf carrying `[Index]` (`ORMLITE054`, as for a leaf that declares it).
+  Also refused (ORML-345): a leaf of an `[Embedded]` class that overrides a base leaf carrying `[Key]`, or another ORM
+  attribute a leaf does not take, without restating it (`ORMLITE050`, as when the attribute is written on the leaf; the
+  message is unchanged; a leaf's inherited `[Column]`, `[Numeric]` and `[NotAColumn]` stay allowed).
   A link or navigation to an entity whose `[Key]` and `Id` are both left out with `[NotAColumn]` targets the default
   `id` column of type `Guid`, as for an entity without a key (ORML-262).
 - Behaviour change (ORML-292): a write the library runs that breaks a unique, foreign key, check or not-null constraint
@@ -694,6 +717,16 @@ are listed here. The three packages always carry one version.
   A keyed `List<R>` or `List<A>` of a `[SingleTable]` root or `[Variant]` type never compiled and is refused the same way
   (no `[Table]` is possible on a family member; use `[JsonColumn]` or `[NotAColumn]`). A to-one `[Reference]` to a
   `[Table]` entity, family root or variant that implements `IEnumerable<T>` is not a collection and keeps its loader.
+- A many-to-many link or a navigation targets the entity's scalar key, no longer a navigation (or collection) that carries
+  `[Key]`, declared or inherited through an override: the link's key column was the navigation's column (such as
+  `obsolete`) instead of the real key, and a `Guid` is assumed for it. A `[Key]` on a navigation is not a key here, nor is a
+  navigation named `Id`; the target is the scalar `[Key]`, else a scalar `Id`, else the default `id` of type `Guid`. An
+  entity with a `[Key]` on a navigation beside a scalar `[Key]` no longer counts as composite (ORML-344, ORML-262). No new
+  diagnostic.
+- The attributes in effect on an overriding property are resolved without a list or a set per level of the override chain
+  (a deep chain allocates no more per lookup than a shallow one), and an attribute class declared `Inherited = false` is found
+  only on the property that declares it, not on its overrides; no mapping attribute of the library is `Inherited = false`,
+  so no mapping changes (ORML-346, ORML-347).
 - The schema diff of a table with a composite primary key or a multi-column constraint index no longer fails on PostgreSQL
   with `SchemaDiffError.ProviderFailure` (the inspection found one role row per column of the constraint and expected
   one), and no longer reports the second part of a composite key as `ManualRequired` (`KeyOrConstraintChange`) on SQLite,
