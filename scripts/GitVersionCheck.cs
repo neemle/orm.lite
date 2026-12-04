@@ -10,7 +10,9 @@ try
     var folder = fixture.FullName;
     File.Copy(Path.Combine(source, "Directory.Build.targets"), Path.Combine(folder, "Directory.Build.targets"));
     Directory.CreateDirectory(Path.Combine(folder, "build"));
-    File.Copy(Path.Combine(source, "build", "ResolveGitVersion.cs"), Path.Combine(folder, "build", "ResolveGitVersion.cs"));
+    // the root Directory.Build.targets imports the tier-root guard (build/TestTierGuard.targets), so the copy carries it too
+    foreach (var file in new[] { "ResolveGitVersion.cs", "TestTierGuard.targets" })
+        File.Copy(Path.Combine(source, "build", file), Path.Combine(folder, "build", file));
     File.WriteAllText(Path.Combine(folder, "Probe.csproj"),
         "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
 
