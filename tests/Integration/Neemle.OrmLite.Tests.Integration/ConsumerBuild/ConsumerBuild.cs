@@ -26,6 +26,8 @@ internal static partial class ConsumerBuild
 
     private static readonly Lazy<string> Work = new(() => Directory.CreateTempSubdirectory("ormlite-consumer-").FullName);
 
+    private static readonly TimeSpan BuildTimeout = TimeSpan.FromMinutes(10);
+
     private static int counter;
 
     private static string? Feed => Environment.GetEnvironmentVariable(PackagesVariable) is { Length: > 0 } s ? s : null;
@@ -161,12 +163,15 @@ internal static partial class ConsumerBuild
     // SDK's own) comes from the package cache the solution was restored into, as for scripts/PackCheck.cs.
     private static string NuGetConfig(string feed)
     {
-        var ambient = new[]
-            {
-                Environment.GetEnvironmentVariable("NUGET_PACKAGES"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages"),
-            }
-            .First(p => !string.IsNullOrWhiteSpace(p) && Directory.Exists(p));
+        var candidates = new[]
+        {
+            Environment.GetEnvironmentVariable("NUGET_PACKAGES"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages"),
+        };
+        var ambient = candidates.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p) && Directory.Exists(p))
+            ?? throw new InvalidOperationException(
+                "no package cache for the consumer: NUGET_PACKAGES and the user package folder are both absent ("
+                + string.Join(", ", candidates.Select(c => c ?? "unset")) + "); restore the solution first");
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<configuration>\n  <packageSources>\n    <clear />\n"
             + "    <add key=\"fresh\" value=\"" + feed + "\" />\n    <add key=\"ambient\" value=\"" + ambient + "\" />\n"
             + "  </packageSources>\n  <packageSourceMapping>\n"
@@ -198,9 +203,15 @@ internal static partial class ConsumerBuild
         info.Environment["DOTNET_NOLOGO"] = "1";
         using var process = Process.Start(info)!;
         var stderr = process.StandardError.ReadToEndAsync();
-        var stdout = process.StandardOutput.ReadToEnd();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        // A hung build ends the test with a message of its own instead of holding the step until its timeout.
+        if (!process.WaitForExit(BuildTimeout))
+        {
+            process.Kill(entireProcessTree: true);
+            throw new TimeoutException("the consumer build in " + dir + " did not end within " + BuildTimeout);
+        }
         process.WaitForExit();
-        return (process.ExitCode, stdout + stderr.Result);
+        return (process.ExitCode, stdout.Result + stderr.Result);
     }
 
     private static string FindRoot()
