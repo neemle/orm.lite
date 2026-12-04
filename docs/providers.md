@@ -169,11 +169,16 @@ and values its columns allocate, so defining a view twice from one query gives t
   [Admission queue](configuration.md#admission-queue)). A flow that holds a connection and asks for a second one waits
   for its own token, so inside a unit of work or a stream use the connection you hold.
 - Several processes may write one SQLite file only through that busy timeout.
-- SQLite's driver runs commands synchronously, so while another connection holds the database's write lock every
-  writing call (a write, a unit of work or a maintenance call that writes) can block the calling thread for up to its
-  command timeout before its task is returned, then completes or throws `SqliteException` unchanged. That timeout is
-  a maintenance request's `Timeout` when it has one, else the driver's default: the busy timeout above, unless the
-  connection string sets `Default Timeout` itself.
+- SQLite's driver runs commands synchronously, so while another connection holds the database's write lock a writing
+  call (a write, a unit of work or a maintenance call that writes) can block the calling thread for up to its command
+  timeout before its task is returned, then completes or throws `SqliteException` unchanged. The one exception is the
+  built-in provider's VACUUM, ANALYZE and REINDEX, which leave the calling context before any I/O and return their task
+  without waiting (the exclusive scope's calls too; see [Maintenance](maintenance.md)); a SQLite checkpoint called on
+  its own and the integrity check keep the synchronous call. The timeout is a maintenance request's `Timeout` when it has one, else the
+  driver's default: the busy timeout above, unless the connection string sets `Default Timeout` itself. The
+  [runnable write maintenance case](../demo/MaintenanceDemo.cs) runs the three operations
+  ([how to run it](../demo/README.md#run-all-three-writing-maintenance-operations)).
+
 ### Constraint violations
 
 `ConstraintViolationException` ([entities](entities.md#constraint-violations)) is built from each driver's documented
@@ -365,3 +370,10 @@ PostgreSQL prints them.
 - **Connection requirements:** A statement that uses the functions cannot run on a bare connection to the same file, which
 has none of them; and the refusals of malformed input are SQLite errors where PostgreSQL's are server errors, both
 `DbException`s.
+
+## Sharding across files
+
+The optional `IShardingProvider` port (row sharding of one table across database files, see [Shard one table across
+SQLite files](sharding.md)) is implemented by the SQLite provider only. It is not a capability and `ISqlProvider` has no new
+member: PostgreSQL and any provider written before the port refuse `OrmLite.OpenShardedAsync` with
+`ShardingRefusalKind.UnsupportedProvider` before any connection opens.

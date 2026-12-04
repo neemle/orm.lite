@@ -7,9 +7,9 @@ internal static class MaintenanceDemo
 {
     internal static async Task<int> RunAsync(string[] args)
     {
-        if (args is not (["sqlite" or "postgres"] or ["sqlite" or "postgres", "vacuum"]))
+        if (args is not (["sqlite" or "postgres"] or ["sqlite" or "postgres", "vacuum" or "writes"]))
         {
-            Console.Error.WriteLine("Usage: maintenance sqlite|postgres [vacuum]");
+            Console.Error.WriteLine("Usage: maintenance sqlite|postgres [vacuum|writes]");
             return 1;
         }
 
@@ -20,7 +20,9 @@ internal static class MaintenanceDemo
             var db = scratch.Context;
             var schema = OrmSchema.Of("demo_maintenance", NoteOrm.Descriptor);
             await db.MigrateAsync(schema.Contributions());
-            ok = args.Length == 2 ? await VacuumAsync(db) : await CheckpointCaseAsync(db);
+            ok = args.Length == 2
+                ? await WriteMaintenanceCaseAsync(db, includeAnalyzeAndReindex: args[1] == "writes")
+                : await CheckpointCaseAsync(db);
         }
 
         ok &= scratch.CleanupSucceeded;
@@ -41,7 +43,7 @@ internal static class MaintenanceDemo
         return checkpoint && preserved;
     }
 
-    private static async Task<bool> VacuumAsync(OrmContext db)
+    private static async Task<bool> WriteMaintenanceCaseAsync(OrmContext db, bool includeAnalyzeAndReindex)
     {
         var retained = new Note { Id = Guid.NewGuid(), Title = "retained note", Body = "keep", Stars = 3 };
         var deleted = new Note { Id = Guid.NewGuid(), Title = "disposable note", Body = "remove", Stars = 1 };
@@ -51,6 +53,13 @@ internal static class MaintenanceDemo
 
         var result = await db.Maintenance.VacuumAsync();
         Console.WriteLine($"vacuum: {result.Status}");
+        if (includeAnalyzeAndReindex)
+        {
+            await db.Maintenance.AnalyzeAsync(new AnalyzeRequest { Table = NoteOrm.Descriptor });
+            Console.WriteLine("analyze: Completed");
+            await db.Maintenance.ReindexAsync(new ReindexRequest { Table = NoteOrm.Descriptor });
+            Console.WriteLine("reindex: Completed");
+        }
         var preserved = Matches(await NoteOrm.GetAsync(db, retained.Id), retained);
         var absent = await NoteOrm.GetAsync(db, deleted.Id) is null;
         Console.WriteLine(preserved && absent

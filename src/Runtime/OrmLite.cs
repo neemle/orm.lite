@@ -2,7 +2,7 @@ using System.Data.Common;
 
 namespace Neemle.OrmLite;
 
-public static class OrmLite
+public static partial class OrmLite
 {
     public static async Task<OrmContext> OpenAsync(OrmLiteOptions options, CancellationToken ct = default)
     {

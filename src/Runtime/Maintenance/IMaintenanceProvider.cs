@@ -10,6 +10,11 @@ namespace Neemle.OrmLite;
 /// </summary>
 public interface IMaintenanceProvider
 {
+    // True when the provider's driver runs this operation's I/O synchronously on the calling thread, so the runner
+    // must leave the calling context before it. Internal and false by default: only the built-in SQLite provider
+    // opts in, for VACUUM, ANALYZE and REINDEX; other providers and decorators keep their scheduling.
+    internal bool RequiresAsyncDispatch(MaintenanceOperation operation) => false;
+
     /// <summary>The checkpoint command.</summary>
     string RenderCheckpoint() => throw Unsupported(nameof(RenderCheckpoint));
 

@@ -41,15 +41,16 @@ to add, and there is no default provider.
 The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
 the entity-write chapters 17a to 17d, the typed JSON column chapter 17e, the hierarchy chapter 17f, the row-lock
 wait chapter 17g, the mapping-shapes chapter 17h, the constraint-violation chapter 17i, the partial-index
-chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n, the stored-objects chapter 17o, the foreign-key-actions chapter 17p, the JSON-key index chapter 17q, the alter-column chapter 17r, the constraint-guards chapter 17s, the admission-queue chapter 17u, the check-constraints chapter 17v, the set-based data chapter 17w, the insert-from-select chapter 17x, the unique-constraints chapter 17y, the table-read chapter 17z and the custom-fields chapter 17aa between 17 and 18, and then `demo ok`.
+chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n, the stored-objects chapter 17o, the foreign-key-actions chapter 17p, the JSON-key index chapter 17q, the alter-column chapter 17r, the constraint-guards chapter 17s, the admission-queue chapter 17u, the check-constraints chapter 17v, the set-based data chapter 17w, the insert-from-select chapter 17x, the unique-constraints chapter 17y, the table-read chapter 17z the custom-fields chapter 17aa and the sharding chapter 17ab between 17 and 18, and then `demo ok`.
 Each number is a chapter. Source comments explain the library features and steps that are not obvious.
 This section gives a reading order for someone who has not seen the library.
 
 The separately selected [graph-save chapter](#save-an-explicit-graph) uses the same project to demonstrate atomic
 related writes. Invoke it with `graph-save sqlite` or `graph-save postgres`; it is not part of the default numbered run.
 
-The opt-in maintenance chapter demonstrates [checkpoint](#checkpoint-a-scratch-database) and
-[VACUUM](#vacuum-a-scratch-database) on both providers.
+The opt-in maintenance chapter demonstrates [checkpoint](#checkpoint-a-scratch-database),
+[VACUUM](#vacuum-a-scratch-database) and the [combined write case](#run-all-three-writing-maintenance-operations)
+on both providers.
 
 The [connections chapter](#try-transaction-isolation-and-replica-reads) uses the same project and ledger model
 to demonstrate explicit isolation and replica routing.
@@ -232,6 +233,8 @@ and the compose file makes a new database each time you bring it up.
   line filters and orders customers by a field with `Db.CustomField<T>`, `Db.CustomFieldHas` and `Db.CustomFieldContains`, a
   field that is absent or of another kind reading as `NULL`. A third line indexes two of the fields in a migration with
   `IndexTerm.CustomFieldOf<T>` and shows the reads planned over the indexes. See [Custom fields](#custom-fields-chapter-17aa) below.
+- **Chapter 17ab** ([ShardingDemo.cs](ShardingDemo.cs), model [ShardOrder.cs](ShardOrder.cs)): rows of one table spread over
+  two SQLite files. See [Sharding (chapter 17ab)](#sharding-chapter-17ab) below.
 - **Chapter 18** (`SlowQueryReport.cs`): every statement the library ran reaches a sink you supply, with its text and
   duration, and no parameter values.
 
@@ -374,6 +377,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17y | unique constraints and composite keys as typed calls: `CreateTable` declares a composite `PrimaryKey` and a named multi-column `Unique`, `AddUniqueConstraint` adds one to a table that holds rows (rebuilt on SQLite, native on PostgreSQL), a repeated pair or tuple is the database's refusal, rows that already repeat the tuple stop the add and change nothing, and the guarded add applied again changes nothing ([UniqueConstraintsDemo.cs](UniqueConstraintsDemo.cs)) |
 | 17z | `ReadTableAsync` and `StreamTableAsync` read every column of a table known only by its name, with no entity class: typed options, rows as `TableRow` over a `TableSchema` with the provider's CLR types (exact decimal, `Jsonb`, NULL as `null`), a unit that sees its own uncommitted row, and a library table, an absent table and an unknown column refused by name ([TableReadDemo.cs](TableReadDemo.cs)) |
 | 17aa | custom fields: a `CustomFields` property is one hidden JSON column; a string, an int, a decimal that keeps its scale, a date, a list and a nested `JsonLiteValue` are set and read back typed, `SetCustomField` and `RemoveCustomField` change one key in one `UPDATE` and leave the others, and a read that does not fit and a bad field name are refused by name; a second line filters and orders by a field with `Db.CustomField<T>`, `CustomFieldHas` and `CustomFieldContains`, a field that is absent or of another kind reading as `NULL`; a third line indexes two of the fields in a migration with `IndexTerm.CustomFieldOf<T>`, plans the reads over the indexes and drops them by the revert ([CustomFieldsDemo.cs](CustomFieldsDemo.cs)) |
+| 17ab | sharding: six customers land in the file their key selects (a plain SQLite driver counts the rows of each file), the same Guid in two files is two rows, a wrong routing key in the same bucket finds nothing, a second table reads the rows, a migration is applied to every file and repeated as a no-op, and a one-slot layout, an empty key and absent files are refused; PostgreSQL prints the refusal of the same open and the unchanged ordinary insert, read and delete; a host outside the admitted file-identity profile prints one refusal line ([ShardingDemo.cs](ShardingDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
@@ -550,6 +554,33 @@ artifacts/vacuum-native-net10/OrmLiteDemo maintenance postgres vacuum
 With the .NET 11 SDK, set `-p:DemoTfm=net11.0` and use a separate publish output directory. On PostgreSQL, use the
 disposable server above with an account that can create and drop scratch databases. After the PostgreSQL runs,
 stop it with `docker compose -f demo/compose.yaml down -v`.
+
+## Run all three writing maintenance operations
+
+The [write maintenance case](MaintenanceDemo.cs) runs [VACUUM](../docs/maintenance.md#vacuum),
+[ANALYZE](../docs/maintenance.md#analyze) and [REINDEX](../docs/maintenance.md#reindex) on the same scratch database
+through the public API. ANALYZE and REINDEX target the notes table. Both providers report completion for all three
+operations, then the case checks that the retained note is intact, the deleted note is absent and the scratch database
+is removed.
+
+From the repository root, [pack the packages](#run-it) and use the [PostgreSQL setup above](#vacuum-a-scratch-database)
+for the PostgreSQL command:
+
+```sh
+dotnet run --project demo -c Release -- maintenance sqlite writes
+dotnet run --project demo -c Release -- maintenance postgres writes
+```
+
+For NativeAOT on Linux ARM64, publish the same demo project and run it with the same arguments:
+
+```sh
+dotnet publish demo -c Release -p:DemoTfm=net10.0 -r linux-arm64 -p:PublishAot=true -o artifacts/maintenance-native-net10
+artifacts/maintenance-native-net10/OrmLiteDemo maintenance sqlite writes
+artifacts/maintenance-native-net10/OrmLiteDemo maintenance postgres writes
+```
+
+With the .NET 11 SDK, pass `-p:DemoTfm=net11.0` to `dotnet run` or `dotnet publish`. Use a separate output directory
+when publishing the .NET 11 binary.
 
 ## Save an explicit graph
 
@@ -841,6 +872,32 @@ See [Index a custom field](../docs/migrations.md#index-a-custom-field),
 [Custom fields](../docs/entities.md#custom-fields), [Change one custom field in one
 statement](../docs/queries.md#change-one-custom-field-in-one-statement) and [Filter and order on a custom
 field](../docs/queries.md#filter-and-order-on-a-custom-field).
+
+## Sharding (chapter 17ab)
+
+`ShardOrder` (`ShardOrder.cs`) is mapped to one logical table, `shard_orders`, whose rows live in two SQLite files.
+`ShardingDemo.cs` is the case: it declares the layout, binds the generated descriptor to the routing key (`Customer`) and the
+`Guid` key (`Id`), migrates (every file is created, stamped and given version `v1`), inserts six customers and lets a plain
+SQLite driver count the rows in a copy of each file (3 and 3), shows that the same `Guid` in two files is two rows and
+that a wrong routing key in the same bucket finds, changes and removes nothing, reopens the files with a second table, repeats the migration
+(`AlreadyCurrent` in both) and applies an additive version, and ends with the refusals (a one-slot layout, an empty key,
+files that do not exist). It runs as part of the whole demo and on its own:
+
+    dotnet run --project demo -c Release -- shard sqlite        # prints "shard chapter ok"
+    ORMLITE_GRAPH_POSTGRES='Host=127.0.0.1;Port=55432;Username=postgres' dotnet run --project demo -c Release -- shard postgres
+
+The SQLite files are admitted only on a Linux host with a local `ext4` directory (see
+[the admitted profile](../docs/sharding.md#the-admitted-profile)). The chapter uses a temporary folder, or the directory
+named by `ORMLITE_DEMO_SHARD_DIR`; in a container, mount an ext4 volume there (a container's overlay file system is
+refused):
+
+    docker run --rm -v "$PWD":/src -v shard-scratch:/scratch -e ORMLITE_DEMO_SHARD_DIR=/scratch \
+      mcr.microsoft.com/dotnet/sdk:10.0 sh -c 'cd /src && dotnet run --project demo -c Release -- shard sqlite'
+
+On any other host the same call is refused with `UnsupportedProfile`, no file is created, and the chapter prints one line
+saying so and passes. On PostgreSQL the same `OpenShardedAsync` is refused with `UnsupportedProvider` before a connection
+opens, and the ordinary unsharded insert, read and delete are shown unchanged. The folder is removed at the end of every run.
+See [Shard one table across SQLite files](../docs/sharding.md).
 
 ## Soft delete, restore and history
 

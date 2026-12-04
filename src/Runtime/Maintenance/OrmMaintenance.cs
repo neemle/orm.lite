@@ -50,7 +50,8 @@ public sealed partial class OrmMaintenance
     // The writer gate (for an operation that writes), then one Ops-lane connection with no transaction; everything is
     // released by `await using` whatever happens, connection then lane then writer. The blocks end before the return,
     // so no return leaves a finally that awaits.
-    private async Task<T> RunAsync<T>(bool writes, Func<DbConnection, Task<T>> run, CancellationToken ct)
+    private async Task<T> RunAsync<T>(
+        bool writes, Func<DbConnection, Task<T>> run, CancellationToken ct, bool dispatchBeforeIo = false)
     {
         ct.ThrowIfCancellationRequested();
         // An exclusive scope's commands run on the scope's connection and enter neither the writer gate nor the database
@@ -58,13 +59,32 @@ public sealed partial class OrmMaintenance
         // only, and a holder that took it would wait on an ordinary write that holds it. The units of work that began
         // before the acquisition and the writes that hold the writer gate are let through the raised gate by their
         // writer pass until the grant, so the drain never waits for a flow that waits for the acquirer.
-        if (_scope is not null) return await run(_scope.Connection);
+        if (_scope is not null)
+        {
+            // The scope's connection is read only after the hop: the synchronous driver never runs on the caller.
+            if (dispatchBeforeIo)
+            {
+                await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+                ct.ThrowIfCancellationRequested();
+            }
+            return await run(_scope.Connection);
+        }
         T result;
         // A write that starts after an acquisition began waits for its scope holding nothing, then queues for the
         // writer gate; EnterWriteAsync is awaited here, in the method that opens the connection (the writer pass).
         if (writes) await GateCheck.WaitAsync(_context.DataSource, ct);
         await using (var writer = writes ? await _context.Provider.EnterWriteAsync(_context.DataSource, ct) : null)
         {
+            // The writer pass stays in this async frame; the hop comes after it and before the lane, the open and any
+            // I/O. ForceYielding makes the completed await suspend; with no ContinueOnCapturedContext the continuation
+            // runs on the thread pool, never back in the caller's SynchronizationContext or scheduler, and the
+            // ExecutionContext (the writer pass included) still flows. The token is checked again before the first I/O;
+            // the writer is released on a throw.
+            if (dispatchBeforeIo)
+            {
+                await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+                ct.ThrowIfCancellationRequested();
+            }
             using var lane = DbLane.Enter(DbLaneKind.Ops);
             await using (var connection = await _context.DataSource.OpenConnectionAsync(ct))
                 result = await run(connection);
