@@ -756,6 +756,15 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- The PostgreSQL comment reads refuse a name over the identifier limit, and the default refusal names the right remedy (ORML-400):
+  `PostgresCatalog.TableCommentAsync` and `ColumnCommentAsync` throw `IdentifierTooLongException` (kind `table` or `column`) for a
+  table or column name over 63 bytes in UTF-8 (bytes, not characters; exactly 63 is read), before the query is sent. Before, the name
+  went unchecked into `to_regclass`, which the server cuts at 63 bytes, so the read answered with the comment of the table the first
+  63 bytes name; it now throws instead of answering. A NUL or lone-surrogate name is still an `ArgumentException` and is reported
+  before the length. The default `ISchemaCatalog.TableCommentAsync` and `ColumnCommentAsync` (a catalog written before comments
+  existed) still throw `NotSupportedException` naming the catalog, but now say to implement or forward both members instead of
+  pointing at `Capabilities.Of(Capability.ObjectComment)`, which is no remedy. See
+  [Table and column comments](docs/migrations.md#table-and-column-comments).
 - A hand-built string literal is held to what a SQL literal can carry, by `Validate` as by `Compile` (ORML-399): `DdlCompiler.Validate`,
   `Render` and `Compile` refuse a `StringLit` whose value holds a NUL or a lone surrogate, wherever the node stands (alone, in a `Script`,
   or as the text of a PostgreSQL `PgComment`), on both providers, with an `ArgumentException` named `StringLit.Value` (a null value is an

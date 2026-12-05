@@ -44,10 +44,6 @@ Neemle.OrmLite.Tests.Unit.RunStatement.InvalidSqlTextCharacterTests.Invalid_text
 Neemle.OrmLite.Tests.Unit.RunStatement.R2NumericQualifierTests.A_column_name_cannot_merge_into_a_numeric_literal	HELD for ORML-383
 Neemle.OrmLite.Tests.Unit.RunStatement.R2RequiredNullSlotTests.Required_null_slots_are_refused_by_owner_and_member	HELD for ORML-382
 Neemle.OrmLite.Tests.Unit.RunStatement.R2ReadCompletionCancellationTests.Cancellation_at_read_completion_precedes_mapping_and_EOF	HELD for ORML-384
-# Comments/CommentReadOverlongNameTests.cs and Comments/CommentDefaultCatalogRemedyTests.cs: §803 reviewer tests HELD per §803.8 (ORML-283 FULL round 1, F4 and F5).
-# The comment catalog read answers for a name over 63 bytes, and the default refusal names the wrong remedy; ORML-400 owes both. Remove these lines with the tests' Skip when it lands.
-Neemle.OrmLite.Tests.Unit.Comments.CommentReadOverlongNameTests.An_overlong_table_name_does_not_read_another_tables_comment	HELD for ORML-400
-Neemle.OrmLite.Tests.Unit.Comments.CommentDefaultCatalogRemedyTests.The_refusal_tells_the_author_to_forward_both_members	HELD for ORML-400
 # Comments/CommentDiagnosticAdviceTests.cs: a §803 reviewer test HELD per §803.8 (ORML-283 FULL round 1, F6). ORMLITE016 advises another member for members that have none;
 # ORML-401 owes the message. Remove this line with the test's Skip when it lands.
 Neemle.OrmLite.Tests.Unit.Comments.CommentDiagnosticAdviceTests.The_advice_names_no_other_member	HELD for ORML-401

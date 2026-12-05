@@ -5,10 +5,12 @@ namespace Neemle.OrmLite.Postgres;
 public sealed partial class PostgresCatalog
 {
     // The comment of an ordinary or partitioned table, by the oid its name resolves to; null when it has none or is not there.
+    // A name with a NUL or a lone surrogate, or over the 63 bytes the server keeps, is refused before the query:
+    // to_regclass would cut it at the limit and answer for the table its first 63 bytes name.
     public async Task<string?> TableCommentAsync(string table, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(table);
-        NameRules.Text(nameof(table), table);
+        NameRules.Name(provider, "table", nameof(table), table);
         var query = new Select(
             [new PgCall("obj_description", NodeList.Of([Name("c.oid"), new StringLit("pg_class")]))],
             new TableRef("pg_class", "c"),
@@ -25,8 +27,8 @@ public sealed partial class PostgresCatalog
     {
         ArgumentException.ThrowIfNullOrEmpty(table);
         ArgumentException.ThrowIfNullOrEmpty(column);
-        NameRules.Text(nameof(table), table);
-        NameRules.Text(nameof(column), column);
+        NameRules.Name(provider, "table", nameof(table), table);
+        NameRules.Name(provider, "column", nameof(column), column);
         var query = new Select(
             [new PgCall("col_description", NodeList.Of([Name("a.attrelid"), Name("a.attnum")]))],
             new TableRef("pg_attribute", "a"),

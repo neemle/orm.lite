@@ -34,6 +34,18 @@ internal static class NameRules
         if (node is StringLit literal) Text(nameof(StringLit) + "." + nameof(StringLit.Value), literal.Value);
     }
 
+    /// <summary>
+    /// Holds a name a direct caller (not a node) hands over to both rules, text first so a name with a NUL or a lone
+    /// surrogate is an <see cref="ArgumentException"/> named <paramref name="member"/> whatever its length, then length
+    /// (<see cref="IdentifierTooLongException"/> of <paramref name="kind"/>). The catalog comment reads use it
+    /// (ORML-400).
+    /// </summary>
+    internal static void Name(ISqlProvider provider, string kind, string member, string? name)
+    {
+        Text(member, name);
+        Length(provider, kind, name!);
+    }
+
     /// <summary>Refuses a name over the identifier limit of the provider; a provider that states none refuses nothing.</summary>
     internal static void Length(ISqlProvider provider, string kind, string name)
     {
