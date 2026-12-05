@@ -199,7 +199,7 @@ internal sealed partial class SqliteMigrationUnit
         change(edit);
         if (!edit.Changed) return [];
         var remaining = edit.ColumnNames.ToList();
-        var copied = await CopiedColumnsAsync(catalog, current.Name, remaining, ct);
+        var copied = await CopiedColumnsAsync(catalog, current.Name, edit.Originals.Where(d => d.Kind == DefinitionKind.Column).Select(d => d.Name!).ToList(), remaining, ct);
 
         var found = new SqliteRebuildObjects(objects, current.Name);
         var (history, marker) = await OwnedHistoryAsync(catalog, found.Own, current.Name, ct);
@@ -230,12 +230,28 @@ internal sealed partial class SqliteMigrationUnit
         + value.Replace(SqliteDataLiterals.Quote, SqliteDataLiterals.DoubledQuote, StringComparison.Ordinal)
         + SqliteDataLiterals.Quote;
 
+    // ORML-390: the copy list is the catalogue's columns that the stored text still defines. When the text read by the tokenizer
+    // and the catalogue do not name the same columns, a column would be left out of the copy and its values lost without a
+    // word, so the rebuild is refused by name before any statement is planned. Names are compared as SQLite compares them.
     private static async Task<List<Node>> CopiedColumnsAsync(
-        SqliteCatalog catalog, string table, IReadOnlyCollection<string> remaining, CancellationToken ct) =>
-        (await catalog.TableColumnsAsync(table, ct))
+        SqliteCatalog catalog, string table, IReadOnlyCollection<string> declared, IReadOnlyCollection<string> remaining, CancellationToken ct)
+    {
+        var stored = await catalog.TableColumnsAsync(table, ct);
+        var unread = stored.Where(c => !declared.Any(d => SqliteNames.Same(d, c.Name))).Select(c => c.Name).ToList();
+        var absent = declared.Where(d => !stored.Any(c => SqliteNames.Same(d, c.Name))).ToList();
+        if (unread.Count + absent.Count > 0)
+            throw new InvalidOperationException(
+                $"the stored definition of table '{table}' and the catalogue do not name the same columns (columns the catalogue lists that the definition does not name: "
+                + $"{Names(unread)}; columns the definition names that the catalogue does not list: {Names(absent)}), so a rebuild would lose the values of a column; "
+                + "nothing was changed.");
+        return stored
             .Where(c => c.Copyable && remaining.Any(r => Same(r, c.Name)))
             .Select(c => (Node)new ColumnRef(c.Name))
             .ToList();
+    }
+
+    private static string Names(IReadOnlyList<string> names) =>
+        names.Count == 0 ? "none" : string.Join(", ", names.Select(n => "'" + n + "'"));
 
     private void RequireEnforcementOff(string table)
     {
