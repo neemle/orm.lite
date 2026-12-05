@@ -224,7 +224,7 @@ public sealed partial class PostgresSerializer : StandardSerializer, ISchemaDiff
     {
         W.Open();
         Write(node.Document);
-        W.Atom("->>").Str(node.Field);
+        W.Atom("->>").Atom(TextLiteral(node.Field));
         W.Close();
     }
 

@@ -11,13 +11,15 @@ public sealed partial class PostgresProvider
             : null;
 
     /// <summary>
-    /// The kind of constraint an SQLSTATE reports: 23505 unique, 23503 foreign key, 23514 check, 23502 not-null. Every
-    /// other state, the other 23xxx ones included (an exclusion constraint is 23P01), is null.
+    /// The kind of constraint an SQLSTATE reports: 23505 unique, 23503 and 23001 foreign key, 23514 check, 23502
+    /// not-null. 23001 (restrict_violation) is what a parent delete or update blocked by an ON DELETE/UPDATE RESTRICT
+    /// key reports, structurally the same as 23503 (constraint and referencing table). Every other state, the other
+    /// 23xxx ones included (an exclusion constraint is 23P01), is null.
     /// </summary>
     public static ConstraintViolationKind? ConstraintKindOf(string? sqlState) => sqlState switch
     {
         "23505" => ConstraintViolationKind.Unique,
-        "23503" => ConstraintViolationKind.ForeignKey,
+        "23503" or "23001" => ConstraintViolationKind.ForeignKey,
         "23514" => ConstraintViolationKind.Check,
         "23502" => ConstraintViolationKind.NotNull,
         _ => null,

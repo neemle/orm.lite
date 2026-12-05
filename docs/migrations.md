@@ -31,7 +31,14 @@ become single-quoted text, and a number keeps its invariant spelling whatever th
 `InsertData`, a `null` in `DeleteData`, a non-finite number, a value of a type with no literal form, and a string or
 character that holds a NUL character or a lone surrogate is refused when the migration is built. On PostgreSQL a string
 that holds a backslash is written as an escape string (`E'a\\b'`), so its meaning does not depend on
-`standard_conforming_strings`; on SQLite a backslash is an ordinary character and nothing changes.
+`standard_conforming_strings`; on SQLite a backslash is an ordinary character and nothing changes. The same holds for every
+other string the PostgreSQL provider writes into a statement as a literal: a JSON key of
+[`IndexTerm.JsonKeyOf`](#index-a-json-key-or-search-inside-a-document), a custom-field name, the names inside the generated
+reconcile blocks and the statement text a block runs with `EXECUTE` are each one literal, written as an escape string with the
+backslash and the quote doubled when the text holds a backslash and as the plain quote-doubled literal otherwise, so the
+meaning never depends on the setting. PostgreSQL 19 refuses `standard_conforming_strings = off` on every route
+(SQLSTATE `0A000`), so on that engine the guarantee is pinned by the rendered text and by a test that the server refuses the
+setting; PostgreSQL 16 to 18, which the provider supports, still allow it.
 
 On SQLite a decimal value in `InsertData`, `DeleteData` or a view definition is written as quoted text (`'1.10'`), so
 it keeps its scale and every digit the way a bound parameter does; on PostgreSQL it stays a bare numeric literal.
@@ -919,7 +926,8 @@ before any statement of any pending version runs, and `ORMLITE016` reports the c
 that member can use the index. The term is written as the same read the query layer writes for a literal key (the
 `Db.MovedFieldEquals`, `MovedFieldIsNull` and `MovedFieldContains` reads), on both providers. The key is always written as a
 quoted literal: quotes, backslashes, `$1`, `--`, semicolons, newlines and text beyond the Basic Multilingual Plane are
-plain characters, and the empty key is a valid member name. A null key, a NUL character, half of a surrogate pair, a null
+plain characters, and the empty key is a valid member name. On PostgreSQL a key that holds a backslash is an escape string,
+so it is the same key whatever `standard_conforming_strings` is. A null key, a NUL character, half of a surrogate pair, a null
 or empty column or an undefined order is refused with an `ArgumentException`. The order is how the member is read:
 
 | Order | Read as | PostgreSQL | SQLite |
@@ -928,9 +936,15 @@ or empty column or an undefined order is refused with an `ArgumentException`. Th
 | `JsonValueOrder.Number` | a number | refused by name (`TypedJsonKeyIndex`) | created |
 | `JsonValueOrder.Boolean` | a flag | refused by name (`TypedJsonKeyIndex`) | created |
 
-PostgreSQL refuses the number and flag reads in an index expression (the validity test the query layer uses is not an
-immutable function), so a unit that holds one is refused before any statement runs. No shipped query form reads a number
-or a flag by a literal key before the custom-field work of ORML-311, so a Number or Boolean JSON-key index is used by
+PostgreSQL refuses the number and flag reads in an index expression: the validity test the query layer uses
+(`pg_input_is_valid`) is not an immutable function, and the server answers an index over it with SQLSTATE `42P17`
+(`functions in index expression must be marked IMMUTABLE`). The refusal is the guarantee: a unit that holds one is refused by
+name (`CapabilityNotSupportedException`, `TypedJsonKeyIndex`) before any statement runs and nothing is applied. The read keeps
+that form because it reads a string member that PostgreSQL parses as a number or a flag (`' 12 '`, `'0x10'`) as that number,
+which the SQLite emulation reads the same way; an immutable spelling by JSON kind would read such a member as no number. To
+index a typed member on PostgreSQL, index a custom field with [`IndexTerm.CustomFieldOf`](#index-a-custom-field) (number and
+boolean kinds, an immutable read by JSON kind), or index the key in the default text order. No shipped query form reads a
+number or a flag by a literal key before the custom-field work of ORML-311, so a Number or Boolean JSON-key index is used by
 reads built from nodes only. A Number or Boolean term has no text to lower or collate, and `Lower` and `Collate` on one are
 refused.
 

@@ -15,7 +15,10 @@ public sealed partial class SqliteProvider
     /// <summary>
     /// The kind of constraint an extended result code reports: 2067 (UNIQUE), 1555 (PRIMARYKEY) and 2579 (ROWID) unique,
     /// 787 foreign key, 275 check, 1299 not-null. Every other code, the plain 19 and the trigger, data type, function
-    /// and virtual table ones included, is null.
+    /// and virtual table ones included, is null. 1811 (trigger) is deliberately left unclassified even though a parent
+    /// delete or update blocked by an ON DELETE/UPDATE RESTRICT key reports it: a trigger RAISE reports the same code
+    /// and message shape, the driver gives no constraint name, and the message text is never parsed, so no structural
+    /// signal separates the two causes (ORML-363; the caller receives the driver's SqliteException).
     /// </summary>
     public static ConstraintViolationKind? ConstraintKindOf(int extendedResultCode) => extendedResultCode switch
     {

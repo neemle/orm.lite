@@ -56,7 +56,7 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `Sequence` | `MigrationBuilder.CreateSequence` and `DropSequence` (migrations) | Native | None, refused by name |
 | `ObjectComment` | `MigrationBuilder.SetTableComment` and `SetColumnComment` and their read-back (`ISchemaCatalog.TableCommentAsync`, `ColumnCommentAsync`) ([migrations](migrations.md#table-and-column-comments)) | Native | None, refused by name |
 | `StoredFunction` | `DropFunction`: a function that takes no argument, by name | Native | None, refused by name |
-| `TypedJsonKeyIndex` | `IndexTerm.JsonKeyOf` with a Number or Boolean order: an index over a JSON key read as a number or a flag; `IndexTerm.CustomFieldOf<DateTimeOffset>`: an index over a custom field read as an instant | None, refused by name | Emulated (the library's connection functions) |
+| `TypedJsonKeyIndex` | `IndexTerm.JsonKeyOf` with a Number or Boolean order: an index over a JSON key read as a number or a flag; `IndexTerm.CustomFieldOf<DateTimeOffset>`: an index over a custom field read as an instant | None, refused by name: the typed JSON-key read is not an immutable expression on PostgreSQL (see [migrations](migrations.md#index-a-json-key-or-search-inside-a-document)) | Emulated (the library's connection functions) |
 | `InvertedIndex` | `IndexMethod.Inverted(...)`: a GIN index for JSON containment or trigram text (trigram needs the pg_trgm extension) | Native | None, refused by name |
 | `AlterColumn` | `MigrationBuilder.AlterColumn` ([migrations](migrations.md#change-a-column)): the type, default and nullability of one column in one operation, limited to the conversions both providers store alike | Native (one `ALTER TABLE`) | Emulated (a rebuild of the table; the stored text of the one column is edited; a key or generated column is refused) |
 | `ExclusiveMaintenance` | `Maintenance.AcquireExclusiveAsync` ([maintenance](maintenance.md#exclusive-access)): exclusive access to the database for administrative work | Native (the in-process gate, and an advisory lock on a reserved key against another process's acquisition) | Native (the in-process gate only) |
@@ -187,14 +187,14 @@ error contract, never from message text, so what it can say differs by provider:
 | Kind | PostgreSQL (`SqlState`) | SQLite (extended result code) |
 | --- | --- | --- |
 | `Unique` | `23505` | `2067` (unique), `1555` (primary key), `2579` (rowid) |
-| `ForeignKey` | `23503` | `787` |
+| `ForeignKey` | `23503`, `23001` (a parent delete or update that an `ON DELETE`/`ON UPDATE RESTRICT` key blocks) | `787` |
 | `Check` | `23514` | `275` |
 | `NotNull` | `23502` | `1299` |
 
 | Field | PostgreSQL | SQLite |
 | --- | --- | --- |
 | `ConstraintName` | the constraint's name (a primary key is `<table>_pkey` unless named); `null` for `NotNull`, whose error names the column and the table but no constraint | `null`: SQLite reports no name |
-| `Table` | the table the violated constraint belongs to, without its schema (for a foreign key violated by a delete, the referencing table) | `null` |
+| `Table` | the table the violated constraint belongs to, without its schema (for a foreign key violated by a delete, or blocked by `RESTRICT`, the referencing table) | `null` |
 | `Column` | the column, for `NotNull`; `null` for the other kinds, whose violation the server does not tie to one column | `null` |
 
 SQLite names the constraint, table and column only inside the message text of its error, and the library does not
@@ -202,6 +202,16 @@ parse text, so it reports the kind and nothing else. Every other code stays the 
 other `23xxx` states (such as `23P01`, an exclusion constraint), on SQLite the plain `19` result and the trigger,
 data type, function and virtual table codes. `PostgresProvider.ConstraintKindOf(sqlState)` and
 `SqliteProvider.ConstraintKindOf(extendedResultCode)` are these two tables as code.
+
+A parent delete or update that an `ON DELETE`/`ON UPDATE RESTRICT` key blocks (the library's own documented parent action,
+[`ReferentialAction.Restrict`](relations.md)) differs between the providers. PostgreSQL reports `23001`
+(`restrict_violation`) with the constraint name and the referencing table, exactly as it does for `23503`, so it is a
+`ConstraintViolationException` of `Kind` `ForeignKey` there. SQLite reports the extended result code `1811`
+(`SQLITE_CONSTRAINT_TRIGGER`), which a trigger `RAISE` reports too and which carries no constraint name, so no structural
+signal separates the two causes and the library leaves it unclassified: the caller receives the driver's `SqliteException`.
+The default `NoAction` key and every missing-parent write are `ForeignKey` on both providers. Portable code that must
+handle a `Restrict` block catches both shapes: a `ConstraintViolationException` of kind `ForeignKey`, or a `SqliteException`
+with `SqliteExtendedErrorCode` `1811`, which on SQLite is a hint and not proof of a foreign key.
 
 A statement is read by the `ISqlProvider.ClassifyConstraintViolation` of the provider of the context that compiled it:
 nothing is shared between contexts, so what one context's provider reports never depends on which other contexts or
@@ -356,6 +366,8 @@ The shared tests cover the differences below.
   expression. On PostgreSQL the same read is `CASE WHEN jsonb_typeof(...) = '<kind>' THEN ... END` over immutable functions
   only (text, number, boolean and presence reads can be indexed), while the moment read goes through a stable `timestamptz`
   cast behind a format test and is query-only (`TypedJsonKeyIndex` stays `None`). A moment is compared at the microsecond on both.
+  A `Number` or `Boolean` `IndexTerm.JsonKeyOf` is refused by name on PostgreSQL for the same capability, because its read
+  (a validity test, `pg_input_is_valid`) is not immutable; index a number or a flag there with `IndexTerm.CustomFieldOf`.
   A custom-field index ([`IndexTerm.CustomFieldOf`](migrations.md#index-a-custom-field), ORML-312) is the same expression as the query's, so text, number and boolean fields are indexed on both providers and an instant field on SQLite only.
 - **Custom-field decimals in a query:** `Db.CustomField<decimal>` (and the other number kinds) reads a stored number as `numeric` on PostgreSQL and as an IEEE double on SQLite (`orm_json_field` with kind `number`), by design, as `orm_json_number` does. A `decimal` with more than about 15 to 17 significant digits therefore compares exactly on PostgreSQL and rounded to a double on SQLite: stored `1` and `1.0000000000000000001` are two rows for `== 1.0000000000000000001m` on PostgreSQL and both match on SQLite, and `> 1m` matches one row on PostgreSQL and none on SQLite. The value read back through `CustomFields.Get<decimal>` is exact on both. An [index over a `decimal` custom field](migrations.md#index-a-custom-field) inherits it: on SQLite it holds the double, so it is as precise as the comparison.
 - **Custom field numbers:** A [custom field](entities.md#custom-fields) number is read through its stored text, not through these comparisons: a `decimal` keeps its scale (`1.50` stays `1.50`) on both providers, and a `double` comes back with the same value although the canonical form may print it again.
@@ -367,6 +379,9 @@ the library is stored as written (the check still refuses malformed text) though
 - **Storage types:** `orm_json_object` takes its JSON type from the SQLite storage class, so a boolean it is given becomes a number; a double
 parameter compared to a text member keeps SQLite's spelling (`1.0`, not `1`), while booleans and decimals are bound as
 PostgreSQL prints them.
+- **Restrict foreign keys:** A parent delete or update blocked by an `ON DELETE`/`ON UPDATE RESTRICT` key is a
+  `ConstraintViolationException` of kind `ForeignKey` on PostgreSQL and the driver's `SqliteException` (extended code
+  `1811`, shared with a trigger `RAISE`) on SQLite; see [constraint violations](#constraint-violations).
 - **Connection requirements:** A statement that uses the functions cannot run on a bare connection to the same file, which
 has none of them; and the refusals of malformed input are SQLite errors where PostgreSQL's are server errors, both
 `DbException`s.
