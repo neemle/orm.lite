@@ -335,7 +335,7 @@ What is recorded here is what can be checked.
 - A test keeps it public-only. `tests/Tests/Signing/PublicKeyBlobTests.cs` reads every `*.snk` under the repository
   (whatever the case of the extension, not in `bin`, `obj` or `.git`) and fails unless the one it finds is
   `build/OrmLite.public.snk` and has exactly that layout, so a key pair (`sn -k` writes a private key blob with the
-  magic `RSA2`, 596 bytes for 1024 bits and 1172 for 2048) or a second key file cannot be committed unnoticed. It also
+  magic `RSA2`, 596 bytes for 1024 bits and 1172 for 2048) or a second `.snk` file cannot be committed unnoticed. It also
   fails unless `build/OrmLite.public.snk` equals `OrmLitePublicKey` and the public key of the built Runtime assembly,
   and unless the token given above is the token of the file. The layout in that test is written from the
   strong-name format, not read from the file.

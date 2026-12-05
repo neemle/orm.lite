@@ -24,6 +24,7 @@ public sealed class JsonLiteValueNotLoadedTests
     {
         var result = Generate.Run(OnlyValues, BuildProperties.Of("OrmLiteJsonLiteGenerator", "false"));
 
+        Assert.Empty(result.CompileErrors);
         Assert.DoesNotContain("ORMLITE062", result.Ids);
     }
 }

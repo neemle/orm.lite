@@ -82,7 +82,7 @@ in the project removes it from the analyzers), no codec is generated and the fir
 type throws JsonLite's `InvalidOperationException` ("No json.lite codec is registered for T"). The package's build
 assets tell the library's generator whether the analyzer is given (the build property `OrmLiteJsonLiteGenerator`, set by
 the package's targets: do not set it; the target also counts an analyzer given by path whose file is
-`Neemle.JsonLite.Generator`), and the generator reports
+`Neemle.JsonLite.Generator`, which is trusted by its name and is not loaded to check it), and the generator reports
 [`ORMLITE062`](generator-diagnostics.md#build-configuration), a warning, once per compilation at the first `[JsonColumn]`
 property. It is a warning because JsonLite lets you register a codec by hand. Excluding `analyzers` on your own
 reference to `Neemle.JsonLite` does not trigger it and does not unload the generator: the analyzer reaches the compiler

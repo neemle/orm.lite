@@ -253,6 +253,10 @@ int BuildAssetRulesSelfTest()
     Case("crlf-line-endings", false, targets.Replace("\n", "\r\n", StringComparison.Ordinal));
     Case("byte-order-mark-prefixed", false, "\u00EF\u00BB\u00BF" + targets);
     Case("props-trailing-newline-missing", false, targets, props.TrimEnd('\n'));
+    Case("props-case-only-different", false, targets,
+        props.Replace("<Project />", "<project />", StringComparison.Ordinal));
+    const string otherProps = "<Project><!-- another props --></Project>\n";
+    Case("props-equal-and-not-the-default", true, targets, otherProps, targets, otherProps);
 
     Console.WriteLine(failed
         ? "FAIL: the build asset rules do not hold their own cases"
