@@ -756,6 +756,17 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- PostgreSQL index reconcile (ORML-409 C2): the reconcile compared the definition of the stored index with the one of its probe
+  after removing the table part from each side by different means (`replace` over every occurrence on the stored side,
+  `regexp_replace` over the first match on the probe side), so an unchanged index whose key or filter literal held the text
+  ` ON <table> USING `, or whose index name held ` ON x USING `, never compared equal and was dropped and created again on every
+  reconcile, under an `ACCESS EXCLUSIVE` lock. The reconcile now builds the exact prefix `CREATE [UNIQUE ]INDEX <name> ON
+  <schema>.<table> USING ` from the catalog, removes it by its length, once, from each definition and compares the rest; a
+  definition that does not start with it is compared whole and so rebuilds the index. An unchanged index is kept (the same
+  `oid`); a changed key, filter or uniqueness still replaces it. An index on a table whose quoted name holds a space was not
+  affected (the probe table is named by the library) and is pinned by a test. The SQLite half of the same defect (ORML-409 C1)
+  is the token compare of the entry below. See [What the PostgreSQL reconciliation
+  compares](docs/migrations.md#partial-indexes).
 - Index filters and the index reconcile (ORML-353; the SQLite compare is also ORML-409 C1, the outer identity also ORML-435 F1):
   three defects found by the ORML-279 review. (1) The SQLite index reconcile compared the stored and the rendered text after
   collapsing every white space run and removing the words `IF NOT EXISTS` everywhere, quoted literals included, so a filter

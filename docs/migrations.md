@@ -873,6 +873,17 @@ literal or name included. A filter literal that changes by a space, a newline, a
 different filter: the index is dropped and created again with the new one, where an earlier version kept the old index. A
 uniqueness change, another term or another table are differences too. The comparison is case-sensitive, as it was.
 
+**What the PostgreSQL reconciliation compares (ORML-409).** The reconciliation builds the declared index on a temporary
+probe table and compares the definition PostgreSQL prints for the probe index with the one it prints for the stored index.
+Both definitions start with the same words, `CREATE [UNIQUE ]INDEX <name> ON <schema>.<table> USING `, which differ only
+in the table. The reconciliation builds that prefix from the catalog (the declared uniqueness, the index name and the
+schema and table of each index, written as the server writes them), removes it by its length, once, from the start of each
+definition, and compares what is left exactly. It searches no text, so a key, a filter literal, an index name or a table
+name that holds ` ON <table> USING ` or a space is never taken for the prefix, and an unchanged index is kept (the same
+`oid`); an earlier version dropped and created again, on every run, an index whose key or filter literal held that text. A
+definition that does not start with the prefix (a changed uniqueness, say) is compared whole, so it differs and the index is
+replaced. The comparison is case-sensitive.
+
 **The identity of a filter.** The identity of an index, which names the reconciliation version (see [How reconciliation
 versions are assigned](#how-reconciliation-versions-are-assigned)), writes each condition as its column and operator and then,
 for a text, its length and its text, for a number `i:` and the number and for a flag `b:` and `true` or `false`; the characters

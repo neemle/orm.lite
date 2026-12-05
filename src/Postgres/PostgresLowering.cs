@@ -347,7 +347,10 @@ internal static class PostgresLowering
         var current = Id(PostgresDdlDataLiterals.DriftCurrent);
         return new PgBlock(
             "drift",
-            L(new PgDeclare(PostgresDdlDataLiterals.DriftCurrent, "oid")),
+            L(
+                new PgDeclare(PostgresDdlDataLiterals.DriftCurrent, "oid"),
+                new PgDeclare(PostgresDdlDataLiterals.DriftLivePrefix, "text"),
+                new PgDeclare(PostgresDdlDataLiterals.DriftProbePrefix, "text")),
             L(new PgIf(
                 ColumnsPresent(create.Table, columns),
                 L(
@@ -382,7 +385,10 @@ internal static class PostgresLowering
         var probeIndex = Call(
             "to_regclass",
             S(PostgresDdlDataLiterals.TempSchema + "." + PostgresNames.Ident(create.Index).Text));
-        var differs = new Compare(CompareOp.NotEqual, ExactDefinition(create.Table, current), DefinitionOf(probeIndex));
+        var differs = new Compare(
+            CompareOp.NotEqual,
+            DefinitionTail(current, Id(PostgresDdlDataLiterals.DriftLivePrefix)),
+            DefinitionTail(probeIndex, Id(PostgresDdlDataLiterals.DriftProbePrefix)));
         var dropProbe = new PgDataLiteral(PostgresDdlDataLiterals.DriftDropProbe);
         var compare = new PgIf(
             differs,
@@ -397,30 +403,44 @@ internal static class PostgresLowering
             L(
                 new PgDataLiteral(table),
                 new PgExecuteStatement(create with { Table = PostgresDdlDataLiterals.DriftProbeName }),
+                PrefixInto(create, current, PostgresDdlDataLiterals.DriftLivePrefix),
+                PrefixInto(create, probeIndex, PostgresDdlDataLiterals.DriftProbePrefix),
                 compare),
             NodeList.Empty);
     }
 
-    private static PgCall ExactDefinition(string table, Node index)
+    // The definition of an index without its prefix "CREATE [UNIQUE ]INDEX <index> ON <schema>.<table> USING ",
+    // which names the table and so differs between the live index and the probe. The prefix is built from catalog
+    // values and removed by its length, once, only when the definition starts with it; any other text stays whole and
+    // so differs, which rebuilds the index. No text of a key, a filter literal or a name is searched for, so none can
+    // be taken for the prefix. The schema is written as the server writes it: pg_temp for the session's own temporary
+    // schema (where the probe lives), the quoted name of any other. The cut starts at the prefix's last character, the
+    // space before the access method, which both sides keep alike. The CASE stands in parentheses: PL/pgSQL ends the
+    // condition of an IF at the first THEN outside them.
+    private static Group DefinitionTail(Node index, PgName prefix)
     {
-        var qualified = new PgScalar(new PgQuery(
-            L(Call("concat", Call("quote_ident", Id("n.nspname")), S("."), Call("quote_ident", Id("c.relname")))),
-            new PgRelation(PostgresDdlDataLiterals.ClassWithNamespace),
-            new Where(L(Eq(Id("c.oid"), Regclass(table))))));
-        var onTable = Call(
-            "concat",
-            S(PostgresDdlDataLiterals.DriftOn),
-            qualified,
-            S(PostgresDdlDataLiterals.DriftTableReplacement));
-        return Call(
-            "replace",
-            Call("pg_get_indexdef", index),
-            onTable,
-            S(PostgresDdlDataLiterals.DriftTableReplacement));
+        var definition = Call("pg_get_indexdef", index);
+        var length = Call("length", prefix);
+        return new Group(
+            new CaseWhen(Eq(Call("left", definition, length), prefix), Call("substr", definition, length), definition));
     }
 
-    private static PgCall DefinitionOf(Node index) =>
-        Call("regexp_replace", Call("pg_get_indexdef", index), S(PostgresDdlDataLiterals.DriftTablePattern), S(PostgresDdlDataLiterals.DriftTableReplacement));
+    private static PgQuery PrefixInto(CreateIndex create, Node index, string variable) => new(
+        L(Call(
+            "concat",
+            S("CREATE " + (create.Unique ? "UNIQUE " : "") + "INDEX "),
+            Call("quote_ident", S(create.Index)),
+            S(PostgresDdlDataLiterals.DriftOn),
+            new CaseWhen(
+                Eq(Id("n.oid"), Call("pg_my_temp_schema")),
+                S(PostgresDdlDataLiterals.TempSchema),
+                Call("quote_ident", Id("n.nspname"))),
+            S("."),
+            Call("quote_ident", Id("t.relname")),
+            S(PostgresDdlDataLiterals.DriftUsing))),
+        new PgRelation(PostgresDdlDataLiterals.IndexWithTable),
+        new Where(L(Eq(Id("i.indexrelid"), index))),
+        Into: variable);
 
     private static PgAll ColumnsPresent(string table, IReadOnlyList<string> columns)
     {
