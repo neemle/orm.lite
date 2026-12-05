@@ -1,7 +1,7 @@
 // Provenance (ORML-141, FULL, round 1): reviewer-authored test source, placed unchanged except this header and the Skip
-// constant with its use. Identical_postgres_defaults_share_a_gate is HELD (section 803.8) and allow-listed in
-// tests/unit-allowlist.txt: passing it amends the recorded TL ruling that an empty part gives a null key; ORML-374 owes it.
-// The other two tests of this class are not held: they FAIL at 7604eea and DEV fixes the implementation.
+// constant with its use. Identical_postgres_defaults_share_a_gate was HELD (section 803.8) until ORML-374 admitted it
+// (a connection string that omits Username and Database now has one fixed process-default key); its allow-list line
+// is gone. The other two tests of this class were not held: they FAILED at 7604eea and DEV fixed the implementation.
 using System.Data.Common;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
@@ -11,9 +11,6 @@ namespace Neemle.OrmLite.Tests.Unit.Exclusive;
 
 public sealed class AttackDatabaseIdentityTests
 {
-    private const string Held = "HELD (section 803.8): ORML-374 owes a PostgreSQL database key for a connection string that "
-        + "omits Username and Database (ORML-141 FULL round 1, finding L8).";
-
     private sealed class TextSource(string text) : DbDataSource
     {
         public override string ConnectionString => text;
@@ -101,7 +98,7 @@ public sealed class AttackDatabaseIdentityTests
         await AssertIndependentAsync(postgres, sqlite).Within();
     }
 
-    [Fact(Skip = Held)]
+    [Fact]
     public async Task Identical_postgres_defaults_share_a_gate()
     {
         const string text = "Host=default-user-review.invalid";

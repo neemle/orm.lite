@@ -88,13 +88,27 @@ takes part through default members, so a provider written before them keeps comp
 
 - `ISqlProvider.DatabaseKeyOf(DbDataSource)` names the database a lane's data source reaches, or returns null (the
   default). Every `GatedDataSource` of one key shares one gate, so the scope holds back all of them; a null key makes the
-  gate private to that data source. The key is only a dictionary key in this process and is never printed. SQLite names
-  the canonical file; PostgreSQL names the host (with its length), port and database, so that no host can run into the
-  port or the database name.
+  gate private to that data source. The key is a dictionary key in this process; do not rely on it staying out of text: the
+  busy error of the SQLite single-writer gate names the database file (the canonical path), while the shard slots mask it
+  in their own messages. SQLite names the canonical file; PostgreSQL names the host (with its length), port and database,
+  so that no host can run into the port or the database name. A gate lives while a data source, a connection, an exclusive
+  scope or a waiter uses its database; an idle database's gate is reclaimed by the garbage collector and made again on the
+  next use. A reclaimed gate leaves a small entry (the key and a dead reference) that an automatic sweep removes, and the
+  sweep runs when the entries held reach twice the entries that stayed after the previous sweep (never fewer than 256), so
+  after a peak of P databases up to about P such entries can stay until about P more distinct databases are opened: the
+  entries held are bounded by about twice the largest number of databases in use at once since the last sweep, not by the
+  number ever opened, and the memory of a reclaimed gate is released when the garbage collector runs (the registry holds
+  gates by weak reference). The SQLite single-writer gate follows the same rule.
 - `IMaintenanceProvider.RenderExclusiveEnter()` is the command that takes the engine's cross-process lock on the scope's
   own connection, waiting while another session holds it (PostgreSQL: `pg_advisory_lock` on a reserved key), or null
   (the default, and SQLite).
 - `IMaintenanceProvider.RenderExclusiveExit()` releases it. A provider that renders an enter command renders the exit.
+- The PostgreSQL `DatabaseKeyOf` names the database, else the user name; a connection string with a host but neither
+  Username nor Database gets one fixed key per host and port (the driver takes both from the process, and the library
+  does not read the environment), so every data source of one such string shares a gate. It is a different key from a
+  string that names the same user or database, and a string with no host, or one that does not parse, still gets a
+  private gate. Such a string now holds one entry per host and port in the gate registry, where it used to get a private
+  gate that the collector reclaimed; reclaiming registry entries is a separate item (ORML-445).
 - `IProviderFactory.CreateExclusiveDataSource(OrmLiteOptions)` (on the factory, not the provider) returns a data source
   whose connections end their session when they are closed, or null (the default, and SQLite: the scope then uses the Ops
   lane). A provider whose scope holds session state that must not outlive the scope returns one: PostgreSQL returns its

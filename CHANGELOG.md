@@ -222,16 +222,21 @@ are listed here. The three packages always carry one version.
   given back; once the database's gate is raised (on PostgreSQL after the cross-process lock is granted) every caller that
   comes after it waits at the gate until the scope is disposed or its own token is cancelled, and the scope's
   `Maintenance` runs the five maintenance commands on the scope's own connection without entering the gate or the writer
-  gate. `ExclusiveRequest.Timeout` bounds the acquisition only (positive, at most `uint.MaxValue - 1` milliseconds; null
-  waits for the token): when it passes the call throws `TimeoutException`, when the token is cancelled
-  `OperationCanceledException`, and a failed acquisition gives back everything it took, with a bounded clean-up that never
-  replaces the original exception. On PostgreSQL the scope runs on a session of its own that is never pooled and also
-  holds `pg_advisory_lock` on a reserved key (`5715715867062846284`, which `AdvisorySessionLocks` users must not pick), so
-  another process's acquisition waits and no lock can outlive the scope. On SQLite a flow that holds the writer gate is
-  let through a raised gate until the grant, so units of work that wait for that gate can finish. Not excluded: other
-  SQLite processes, ordinary queries of other PostgreSQL processes, direct clients and the migration runner's own lock.
+  gate, one at a time (a call made while another runs waits for it; `DisposeAsync` waits for the running call, and a
+  call after the disposal began throws `ObjectDisposedException`; await scope calls from a context that runs
+  continuations, and do not wait for the scope from a diagnostics sink). `ExclusiveRequest.Timeout` bounds the
+  acquisition only (positive, at most `uint.MaxValue - 1` milliseconds; null waits for the token): when it passes the
+  call throws `TimeoutException`, when the token is cancelled `OperationCanceledException`, and a failed acquisition
+  gives back everything it took, with a bounded clean-up that never replaces the original exception. On PostgreSQL the
+  scope runs on a session of its own that is never pooled and also holds `pg_advisory_lock` on a reserved key
+  (`5715715867062846284`, which `AdvisorySessionLocks` users must not pick), so another process's acquisition waits and
+  no lock can outlive the scope. On SQLite a flow that holds the writer gate is let through a raised gate until the
+  grant, so units of work that wait for that gate can finish. Not excluded: other SQLite processes, ordinary queries of
+  other PostgreSQL processes, direct clients and the migration runner's own lock.
   Always pass a `Timeout` or a token: a flow that holds one connection and opens a second while an acquisition is pending
-  (a migration run, a read inside an open unit of work or stream) waits for the acquirer. New capability
+  (a migration run, a read inside an open unit of work or stream) waits for the acquirer. On PostgreSQL, data sources
+  of a connection string that gives a host but neither Username nor Database share one gate, one registry entry per host
+  and port (ORML-374). New capability
   `ExclusiveMaintenance` (PostgreSQL and SQLite Native, appended to `Capability`), new `MaintenanceOperation.Exclusive` that
   tags the enter and exit events, and four default members so that existing providers and factories keep compiling:
   `ISqlProvider.DatabaseKeyOf`, `IMaintenanceProvider.RenderExclusiveEnter` and `RenderExclusiveExit`, and
@@ -634,7 +639,11 @@ are listed here. The three packages always carry one version.
   one-to-one, a variant's own many-to-many, index, key (a generated key included) or calculated field, a variant's own
   `[Version]`, and an override whose own attributes map a
   root column differently from the root (an override that repeats the root's mapping exactly is accepted) are refused
-  too (`ORMLITE055`). The family's columns, the read aliases of the root's calculated fields and the discriminator share
+  too (`ORMLITE055`); a variant's own key, generated key, composite key part or `[Version]` is that one error and
+  nothing after it (no `ORMLITE022`, `ORMLITE040` or `ORMLITE041` on the key it refuses). A variant the generated code cannot
+  name (generic, nested in a generic type, file-local, private) is refused as any entity is (`ORMLITE025`) and left out of
+  its family (columns of it that collide with the family's, such as one named like the discriminator, still add
+  `ORMLITE052`). The family's columns, the read aliases of the root's calculated fields and the discriminator share
   one name space; a name used twice is refused (`ORMLITE052`), once: a calculated alias of a family member is not also
   reported as `ORMLITE023`, nor an embedded leaf column as `ORMLITE051`. A family gets no typed join registrations.
 - `[ExternalMapping(typeof(Model), table)]` with `[ExternalColumn]` on a static partial class maps a model that carries
@@ -714,6 +723,12 @@ are listed here. The three packages always carry one version.
   statement that holds a backslash is now written as an escape string, so it means the same whatever
   `standard_conforming_strings` is (PostgreSQL 16 to 18 still allow it off; 19 refuses it). A `Number` or `Boolean` `JsonKeyOf` index stays refused by name on PostgreSQL; the documentation now says why
   and which indexes to use instead ([Migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document)).
+- A single-table family or an entity of several hundred columns no longer ends in `ORMLITE031`
+  (`InsufficientExecutionStackException`, ORML-517), and a generic or nested-in-generic `[Variant]` no longer ends in it
+  with `GEN003` (ORML-516): the generator wrote the descriptor of an entity as one call chain with a link per column (a
+  family's root carries the union of its variants' columns) and rewrote it with Roslyn's rewriter, one stack frame per link,
+  so the number of columns decided the crash, not the number of variants; and it named a variant that no generated class
+  stands for. A family has no limit on its variants; the generated code of the sizes that already worked is unchanged.
 - Two properties of a `[Table]` or `[View]` entity that map to the same column (compared ignoring case) are refused at
   build time as `ORMLITE023`, one error at each of the properties, naming the column and the others. The generator used
   to accept them silently, and the generated module initializer of a table then threw `TypeInitializationException`
@@ -788,6 +803,26 @@ are listed here. The three packages always carry one version.
   is part of VACUUM and runs after the hop; and a scope call that is not awaited before the scope is disposed (outside the
   serial-await contract) now finds the scope disposed and faults its task with `ObjectDisposedException`, where it used
   to finish synchronously ([Inside the scope](docs/maintenance.md#inside-the-scope)).
+- The registries of the in-process gates no longer grow with every distinct database the process ever opens (ORML-445,
+  ORML-413). The gate of one database (`DatabaseGate`, about 1.15 KB per database with a 122-character key) and the SQLite
+  single-writer gate (one `SemaphoreSlim` per file) were kept in a static dictionary for the life of the process, so a
+  process that opens an unbounded number of distinct databases (a SQLite file per tenant or per request, PostgreSQL
+  databases created and dropped) grew without bound, also after each context was disposed. Both registries now hold their
+  gates weakly: a gate lives while a data source, a lease, an exclusive scope or a waiter uses its database and is reclaimed
+  by the collector when none does, so one database never has two live gates and the entries held are bounded by about
+  twice the largest number of databases in use at once since the last sweep, and the memory of a reclaimed gate is released
+  when the garbage collector runs (a small entry of a reclaimed gate stays until an automatic sweep removes it, and the
+  sweep runs when the entries reach twice those that stayed after the previous one, never fewer than 256). A read of an initialised
+  `GatedDataSource.Gate` also no longer allocates (it allocated 64 bytes on every lease, owned write and writer-pass begin).
+  No public member changes. An idle SQLite database's writer gate may be reclaimed between two writes and made again at the
+  next one. See [Provider capabilities](docs/providers.md).
+- A command of the SQLite connection keeps the `CommandTimeout` its caller assigned (ORML-362): the command made by
+  `CreateCommand` used to replace it with the connection's lock wait whenever the text assigned after it started with `BEGIN`,
+  `COMMIT`, `END` or `ROLLBACK`, so `cmd.CommandTimeout = 5; cmd.CommandText = "COMMIT"` (the timeout assigned first, the
+  reverse of what an alphabetical object initializer gives) ran with the `Default Timeout`, and `0` (no limit) was lost the same
+  way. A timeout the caller assigned is now kept, in either order, `0` included; a command with no assigned timeout, the
+  driver's own transaction commands included, still takes the lock wait as before, so a migration unit's lock and statement
+  timeouts are unchanged.
 - A SQLite table rebuild changes the table it names when the database holds two tables whose names differ only by the case of a non-ASCII
   letter, such as `é` and `É` (ORML-442). SQLite folds ASCII case only, but the rebuild took the indexes and triggers of both for the
   table it rebuilt, so a call naming the later-declared twin failed with `index ... already exists` and rolled back; the indexes and
