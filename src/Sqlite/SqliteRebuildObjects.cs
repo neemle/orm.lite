@@ -52,6 +52,7 @@ internal sealed class SqliteRebuildObjects
         return names.Any(n => Same(owner, n) || tokens.Any(t => t.MayName(n)));
     }
 
-    private static bool Same(string left, string right) =>
-        string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+    // ORML-442: the names SQLite compares, ASCII letters folded and no other letter, so the indexes and triggers of
+    // the table "é" are not taken for those of its twin "É".
+    private static bool Same(string left, string right) => SqliteNames.Same(left, right);
 }

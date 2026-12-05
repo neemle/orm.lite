@@ -16,13 +16,14 @@ internal sealed partial class SqliteMigrationUnit
     {
         var table = item.Create.Table;
         if (!await catalog.TableExistsAsync(table, ct)) return [];
-        var present = (await catalog.TableColumnsAsync(table, ct)).Select(c => c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (!item.GuardColumns.Cast<ColumnRef>().All(c => present.Contains(c.Column))) return [];
+        // ORML-442: names as SQLite compares them (ASCII letters folded), here and for the stored index below.
+        var present = (await catalog.TableColumnsAsync(table, ct)).Select(c => c.Name).ToList();
+        if (!item.GuardColumns.Cast<ColumnRef>().All(c => present.Any(p => Same(p, c.Column)))) return [];
         if (item.CollisionKeys is not null) await RefuseCollisionAsync(catalog, item, ct);
         await RefuseDecimalTermAsync(catalog, item.Create, ct);
         var create = Compile(item.Create);
         var stored = (await catalog.ObjectsAsync(ct))
-            .FirstOrDefault(o => o.Type == SqliteDataLiterals.IndexType && string.Equals(o.Name, item.Create.Index, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(o => o.Type == SqliteDataLiterals.IndexType && Same(o.Name, item.Create.Index));
         return stored is not null && Canonical(stored.Sql) != Canonical(create.Text)
             ? [Compile(new DropIndex(item.Create.Index, false)), create]
             : [create];
