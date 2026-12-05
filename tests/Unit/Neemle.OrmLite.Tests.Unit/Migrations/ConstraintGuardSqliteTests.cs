@@ -194,7 +194,8 @@ public sealed class ConstraintGuardSqliteTests
     [Fact(DisplayName = "a plain add of a name an inline constraint already carries is refused like one that a table-level definition carries, so no later Down can cut the pre-existing key")]
     public async Task Plain_add_over_an_inline_name()
     {
-        var stored = "CREATE TABLE \"t\" (\"a\" INTEGER CONSTRAINT fk_x REFERENCES \"p\" (\"id\"), \"b\" INTEGER)";
+        var stored = "CREATE TABLE \"t\" (\"id\" INTEGER, \"a\" INTEGER CONSTRAINT fk_x REFERENCES \"p\" (\"id\"), "
+            + "\"b\" INTEGER)";
         var node = new AddForeignKey("fk_x", "t", [new ColumnRef("b")], "p", [new ColumnRef("id")]);
 
         foreach (var spelling in new[] { "fk_x", "FK_X" })
@@ -217,7 +218,8 @@ public sealed class ConstraintGuardSqliteTests
     {
         foreach (var other in new[] { "NOT NULL", "DEFAULT 'x'", "COLLATE NOCASE" })
         {
-            var stored = $"CREATE TABLE \"t\" (\"id\" integer, \"c\" TEXT CONSTRAINT k {other} CONSTRAINT k UNIQUE)";
+            var stored = "CREATE TABLE \"t\" (\"id\" integer, \"a\" integer, \"b\" integer, "
+                + $"\"c\" TEXT CONSTRAINT k {other} CONSTRAINT k UNIQUE)";
             var plan = await Plan(Catalog(stored), new DropConstraint("t", "k", true));
 
             Assert.Contains($"\"c\" TEXT CONSTRAINT k {other})", plan[0], StringComparison.Ordinal);
@@ -230,7 +232,8 @@ public sealed class ConstraintGuardSqliteTests
     {
         var inlineTwice = "CREATE TABLE \"t\" (\"a\" integer CONSTRAINT k UNIQUE CONSTRAINT k CHECK (\"a\" > 0), \"b\" integer)";
         var mixed = "CREATE TABLE \"t\" (\"a\" integer CONSTRAINT k UNIQUE, \"b\" integer, CONSTRAINT K CHECK (\"b\" > 0))";
-        var oneKind = "CREATE TABLE \"t\" (\"a\" integer CONSTRAINT k UNIQUE, \"b\" integer, CONSTRAINT k FOREIGN KEY (\"b\") REFERENCES \"p\" (\"id\"))";
+        var oneKind = "CREATE TABLE \"t\" (\"id\" integer, \"a\" integer CONSTRAINT k UNIQUE, \"b\" integer, "
+            + "CONSTRAINT k FOREIGN KEY (\"b\") REFERENCES \"p\" (\"id\"))";
 
         foreach (var stored in new[] { inlineTwice, mixed })
         {
