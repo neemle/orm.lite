@@ -42,6 +42,32 @@ public sealed partial class SqliteSerializer
 
     protected override bool ConflictNeedsFilter => true;
 
+    // ORML-353 (D2): a flag is written as 1 or 0 wherever an expression can see columns (an index filter, a
+    // WHERE, a CHECK, an ON, a projection, a SET). SQLite reads the bare words true and false as a column or
+    // other object of that name when one exists, so `active = true` compares two columns on a table that has a
+    // column called true. A column DEFAULT cannot see columns, so it keeps the words, which are also the text the
+    // catalogue and orphan readers expect there (SqliteSchemaTypes.Default, SqliteOrphanDefaults.Constant).
+    private int _defaultDepth;
+
+    public override void Visit(BoolLit node)
+    {
+        if (_defaultDepth > 0) base.Visit(node);
+        else W.Int(node.Value ? 1 : 0);
+    }
+
+    private void WriteDefault(Node value)
+    {
+        _defaultDepth++;
+        try
+        {
+            Write(value);
+        }
+        finally
+        {
+            _defaultDepth--;
+        }
+    }
+
     public override void Visit(BareLit node)
     {
         if (node.ExactDecimal) W.Str(node.Text);

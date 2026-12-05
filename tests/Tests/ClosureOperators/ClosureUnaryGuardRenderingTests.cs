@@ -74,8 +74,10 @@ public class ClosureUnaryGuardRenderingTests
         var bare = ClosureItems.Of(provider).Where(n => n.Active);
         var negated = ClosureItems.Of(provider).Where(n => !n.Active);
 
-        Assert.Equal(ClosureItems.Select + "\"active\" = true", bare.RenderSelect());
-        Assert.Equal(ClosureItems.Select + "\"active\" = false", negated.RenderSelect());
+        // ORML-353 (D2): SQLite writes a flag as 1 or 0, as the words true and false can name a column there.
+        var (yes, no) = provider == "sqlite" ? ("1", "0") : ("true", "false");
+        Assert.Equal(ClosureItems.Select + "\"active\" = " + yes, bare.RenderSelect());
+        Assert.Equal(ClosureItems.Select + "\"active\" = " + no, negated.RenderSelect());
         Assert.Empty(bare.BoundParameters);
         Assert.Empty(negated.BoundParameters);
     }
