@@ -61,10 +61,28 @@ internal static class CorpusLoweringDeviations
         + Quoted(table) + "))) "
         + "THEN RAISE EXCEPTION '" + Msg + "', '" + index + "', '" + table + "'; END IF;";
 
-    private static string CompareNew(string table) =>
-        "IF replace(pg_get_indexdef(current_index), concat(' ON ', (SELECT concat(quote_ident(n.nspname), '.', "
-        + "quote_ident(c.relname)) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
-        + "WHERE c.oid = to_regclass(" + Quoted(table) + ")), ' USING '), ' USING ') <>";
+    private static readonly HashSet<string> PlainIndexes =
+    [
+        "ix_ce_accounts_name", "ix_ce_everything_searchable", "ix_ce_projects_title", "ix_fixture_notes_title",
+        "ix_projects_state",
+    ];
+
+    private static string PrefixInto(string index, string variable, string source) =>
+        "SELECT concat('CREATE " + (PlainIndexes.Contains(index) ? "" : "UNIQUE ") + "INDEX ', quote_ident('" + index
+        + "'), ' ON ', CASE WHEN n.oid = pg_my_temp_schema() THEN 'pg_temp' ELSE quote_ident(n.nspname) END, '.', "
+        + "quote_ident(t.relname), ' USING ') INTO " + variable + " FROM pg_index i JOIN pg_class t ON t.oid = "
+        + "i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = " + source + "; ";
+
+    private const string LiveTail =
+        "(CASE WHEN left(pg_get_indexdef(current_index), length(live_prefix)) = live_prefix "
+        + "THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE pg_get_indexdef(current_index) END)";
+
+    private static string CompareNew(string index)
+    {
+        var probe = "to_regclass('pg_temp.\"" + index + "\"')";
+        return PrefixInto(index, "live_prefix", "current_index") + PrefixInto(index, "probe_prefix", probe)
+            + "IF " + LiveTail + " <>";
+    }
 
     private static CorpusIndex.Deviation Lookup(string set, (string Table, string Index)[] indexes) => new(
         set + "/" + Transcripts + " (drift lookup and name refusal, one per index)",
@@ -76,15 +94,20 @@ internal static class CorpusLoweringDeviations
         + "index through pg_index.indrelid of its own table and refuses a name another relation of the schema "
         + "holds. Every drift block of the set changes this way; the fragments are listed per index.");
 
-    private static CorpusIndex.Deviation Compare(string set, string[] tables) => new(
-        set + "/" + Transcripts + " (drift compare, one per table)",
+    private static CorpusIndex.Deviation Compare(string set, (string Table, string Index)[] indexes) => new(
+        set + "/" + Transcripts + " (drift compare, one per index)",
         CorpusIndex.DeviationKind.Changed,
-        string.Join("\n", tables.Select(_ => CompareOld)),
-        string.Join("\n", tables.Select(CompareNew)),
-        "B48 (ORML-30): the current definition was stripped of its table by ' ON \\S+ USING ', which cannot span "
-        + "whitespace, so a table name with whitespace always differed and its index was rebuilt on every run; the "
-        + "exact schema-qualified table text is removed instead. The probe side keeps the pattern: its table name "
-        + "is the fixed probe name. The fragment is listed once per table of the set.");
+        string.Join("\n", indexes.Select(_ => CompareOld)),
+        string.Join("\n", indexes.Select(i => CompareNew(i.Index))),
+        "B48 (ORML-30), then ORML-409 C2 (ADR cd11fb25 decision 2): the current definition was stripped of its table "
+        + "by ' ON \\S+ USING ' (a table name with whitespace, or an index name or key literal that held ' ON x "
+        + "USING ', never compared equal and its index was rebuilt on every run), and ORML-30 replaced that text over "
+        + "every occurrence on the current side while the probe side kept the first-match pattern. Both sides now "
+        + "remove the exact prefix 'CREATE [UNIQUE ]INDEX <name> ON <schema>.<table> USING ' built from the catalog "
+        + "(the session's temporary schema as pg_temp, as the server prints it), by its length, once, and compare "
+        + "the rest; the prefix is held in two new variables of the block "
+        + "(the DECLARE line gains live_prefix and probe_prefix). Only the PostgreSQL reconcile-drift text "
+        + "changed; the fragments are listed once per index of the set.");
 
     private static CorpusIndex.Deviation ExistingTables() => new(
         "executed/soft-trash-existing-tables-are-cached-per-data-source, soft-trash-list-with-more-rows, "
@@ -272,7 +295,7 @@ internal static class CorpusLoweringDeviations
 
     internal static readonly CorpusIndex.Deviation[] All =
     [
-        .. Sets.SelectMany(set => new[] { Lookup(set.Set, set.Indexes), Compare(set.Set, set.Tables) }),
+        .. Sets.SelectMany(set => new[] { Lookup(set.Set, set.Indexes), Compare(set.Set, set.Indexes) }),
         UpPlainKey,
         UpLoweredKey,
         DownPlainKey,
