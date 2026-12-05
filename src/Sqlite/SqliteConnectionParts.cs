@@ -25,6 +25,23 @@ internal sealed class OrmSqliteCommand : SqliteCommand
     // own, the unit's lock timeout when it declared one.
     internal required int LockWait { get; init; }
 
+    // The wait a command starts with (the migration unit's statement timeout, else the connection's): the library's
+    // choice, not a caller's, so it never counts as an explicit timeout.
+    internal required int InitialTimeout { init => base.CommandTimeout = value; }
+
+    private bool _explicitTimeout;
+
+    // A timeout the caller assigned is theirs, 0 (no limit) included, whichever of it and the text came first.
+    public override int CommandTimeout
+    {
+        get => base.CommandTimeout;
+        set
+        {
+            _explicitTimeout = true;
+            base.CommandTimeout = value;
+        }
+    }
+
     [AllowNull]
     public override string CommandText
     {
@@ -32,7 +49,7 @@ internal sealed class OrmSqliteCommand : SqliteCommand
         set
         {
             base.CommandText = value;
-            if (TransactionControl.Is(value)) CommandTimeout = LockWait;
+            if (!_explicitTimeout && TransactionControl.Is(value)) base.CommandTimeout = LockWait;
         }
     }
 
@@ -144,7 +161,7 @@ internal sealed class OrmSqliteConnection(string connectionString, Version minim
         {
             Connection = this,
             LockWait = DefaultTimeout,
-            CommandTimeout = MigrationStatementTimeout.For(this) ?? DefaultTimeout,
+            InitialTimeout = MigrationStatementTimeout.For(this) ?? DefaultTimeout,
             Transaction = InTransaction ? _transaction : null,
         };
 
