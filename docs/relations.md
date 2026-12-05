@@ -129,7 +129,7 @@ produces one constraint; conflicting declarations are refused.
 | `ReferentialAction` | Effect of a physical delete of the referenced row |
 | --- | --- |
 | `NoAction` | The database rejects a delete that violates the constraint. |
-| `Restrict` | The database restricts deletion while referencing rows remain. |
+| `Restrict` | The database restricts deletion while referencing rows remain. A blocked delete or update is a `ConstraintViolationException` of kind `ForeignKey` on PostgreSQL and the driver's `SqliteException` on SQLite ([constraint violations](entities.md#constraint-violations)). |
 | `Cascade` | The database deletes the referencing rows. |
 | `SetNull` | The database clears the referencing key; that key must be nullable. |
 
