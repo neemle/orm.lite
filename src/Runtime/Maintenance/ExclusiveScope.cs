@@ -37,7 +37,11 @@ public sealed class ExclusiveScope : IAsyncDisposable
     /// The context's maintenance commands, run on the scope's own connection without entering the database gate or the
     /// writer gate. Calls on one scope run one at a time: a call made while another runs waits for it (its own token
     /// cancels the wait and leaves the scope as it was) and then runs. Throws <see cref="ObjectDisposedException"/>
-    /// once the scope is disposed, also for a call that was waiting when the disposal began.
+    /// once the scope is disposed, also for a call that was waiting when the disposal began (once the running call has
+    /// ended). A call that does not leave the caller's context before its command (checkpoint, integrity check, every
+    /// PostgreSQL operation) gives the scope's turn back where the caller's context runs the continuation, so await it
+    /// from a context that does. The turn is also held while the call's diagnostics event is reported, so a sink must
+    /// not wait for another call or the disposal of the same scope.
     /// </summary>
     public OrmMaintenance Maintenance => Live(_maintenance);
 
@@ -47,7 +51,7 @@ public sealed class ExclusiveScope : IAsyncDisposable
     // disposal finds the scope disposed; the turn is given back when the command ends, whatever way it ends.
     internal async Task<T> RunAsync<T>(Func<DbConnection, Task<T>> run, bool dispatchBeforeIo, CancellationToken ct)
     {
-        // A call that had to wait resumes on the thread pool, never on the caller's context (see the hop below).
+        // The wait for the turn does not resume on the caller's context; what follows the command is the command's own.
         await _commands.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -75,16 +79,19 @@ public sealed class ExclusiveScope : IAsyncDisposable
     /// connection, the gate, in that order, each in its own finally so one failing cannot skip the next. It first waits
     /// for the call that is running on the scope, if any (cancel that call's token or give it a Timeout to hurry it),
     /// so the exit command and the disposal of the connection never run under a command; a call made after the
-    /// disposal began, or still waiting for its turn, throws <see cref="ObjectDisposedException"/>. Safe to call more
-    /// than once, and never bounded by the acquisition's timeout or token.
+    /// disposal began, or still waiting for its turn, throws <see cref="ObjectDisposedException"/> (a waiting call
+    /// once the running call has ended). Safe to call more than once, and never bounded by the acquisition's timeout
+    /// or token.
     /// </summary>
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        await _commands.WaitAsync(CancellationToken.None);
+        // The process-wide state the scope holds (the raised gate, the slot) is released from here, so no await on this
+        // path may return to the caller's context, which may never run it.
+        await _commands.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
-            await OrmMaintenance.EndAsync(_connection, _exit, _gate, _slot, null);
+            await OrmMaintenance.EndAsync(_connection, _exit, _gate, _slot, null).ConfigureAwait(false);
         }
         finally
         {

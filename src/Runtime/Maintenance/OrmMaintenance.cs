@@ -59,7 +59,8 @@ public sealed partial class OrmMaintenance
         // gate is in-process only, and a holder that took it would wait on an ordinary write that holds it. The units
         // of work that began before the acquisition and the writes that hold the writer gate are let through the raised
         // gate by their writer pass until the grant, so the drain never waits for a flow that waits for the acquirer.
-        // Not back to the caller's context: after the hop a command must never post to it (ORML-305).
+        // The scope's task is awaited without the caller's context: a call that hops (ORML-305) has left that context
+        // before its I/O and must not come back to it through this await.
         if (_scope is not null) return await _scope.RunAsync(run, dispatchBeforeIo, ct).ConfigureAwait(false);
         T result;
         // A write that starts after an acquisition began waits for its scope holding nothing, then queues for the

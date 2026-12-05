@@ -173,9 +173,9 @@ public sealed class ScopeSerializationTests
         Assert.Throws<ObjectDisposedException>(() => scope.Maintenance);
     }
 
-    [Fact(DisplayName = "a call that waited for the call before it resumes without posting to the caller's context," +
-        " even though that context is never pumped")]
-    public async Task A_waiter_never_posts_to_the_callers_context()
+    [Fact(DisplayName = "the wait for the scope's turn does not resume on the caller's context: a call that waited" +
+        " finishes although that context is never pumped")]
+    public async Task The_wait_for_the_turn_does_not_post_to_the_callers_context()
     {
         var rig = GateRig.Of();
         var started = Gate();

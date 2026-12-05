@@ -216,8 +216,15 @@ no command sent, and then runs; its own token cancels that wait and leaves the s
 the running call before it sends the exit command and disposes the connection (to hurry a call, give it a `Timeout` or
 cancel its token; a call with neither that is stuck on the server keeps the scope, and the database, held until it
 returns). A call made after the disposal began, or still waiting for its turn when it began, throws
-`ObjectDisposedException` and sends nothing. You can therefore start calls without awaiting each one first; await them
-before you rely on their answers.
+`ObjectDisposedException` and sends nothing; a waiting call throws it once the running call has ended. You can
+therefore start calls without awaiting each one first; await them before you rely on their answers.
+
+Two limits belong to the calls themselves. A call that does not leave the calling context before its command (the
+checkpoint, the integrity check and every PostgreSQL operation; VACUUM, ANALYZE and REINDEX on SQLite do leave it) gives
+the scope's turn back where the caller's context runs the continuation, so await scope calls from a context that does:
+a caller whose context is never run keeps the next call and the disposal waiting. And the scope's turn is held while the
+call's diagnostics event is reported (and while the exit command's event is reported at disposal), so a diagnostics sink
+that waits for another call on the same scope, or for its disposal, waits for itself.
 
 The scope takes no writer gate on purpose. The library takes the SQLite writer gate and a connection in both orders: a
 unit of work leases a connection and then takes the writer gate, while a write or a maintenance call takes the writer
