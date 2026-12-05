@@ -1,18 +1,19 @@
 <Project>
 
-  <!-- The strong name of the assemblies that are friends of one another (ORML-378). An InternalsVisibleTo grant that names
-       an assembly without a key is met by any assembly given that name: the compiler and the runtime compare the name
-       alone. A grant that carries this public key is met only by an assembly that carries it too, so an assembly of a
-       consumer that is merely named like a friend sees no internal member of the library. The key is the public half of a
-       pair whose private half nobody holds (public signing): the assemblies are not signed by a secret, and the name is
-       not a boundary against code that sets this key on purpose; what it ends is the grant that a name alone satisfies. -->
+  <!-- The strong name of the assemblies that are friends of one another (ORML-378). An InternalsVisibleTo grant that
+       names an assembly without a key is met by any assembly given that name: the compiler and the runtime compare the
+       name alone. A grant that carries this public key is met only by an assembly that carries it too, so an assembly
+       of a consumer that is merely named like a friend sees no internal member of the library. The key is the public
+       half of a pair (public signing): the assemblies are not signed by a secret, and the name is not a boundary
+       against code that sets this key on purpose; what it ends is the grant that a name alone satisfies. Who made the
+       pair and whether a private half exists is not evidenced; docs/development.md (Signing key) records what is known
+       and the procedure to make a replacement. tests/Tests/Signing/PublicKeyBlobTests.cs fails if a key file here is
+       not a public key. -->
   <PropertyGroup>
     <OrmLitePublicKey>002400000480000014010000060200000024000052534131000800000100010031a6094a1ab2afb1fa33bd37290e9ba504276248221fb3d9f8c1103ecd492b2e1b056c5ce1c4d610e9572189d0992dc9784829074c57a5d03b90466ba767d701f94ff0b45db85047045db0c5c31b4e91a2544878bc5c979fd6adedae2c3fd155ca7ef8a0d724a8002bfb2e244fcdf8379dafe8cc68cc9da519c77d4bdb808ac791eb0dcc8ac3eea06ef978b4adc7cb94533133f0b5b4b2cdf563cf69d49d893f542290b9fd76fe2851170980f40012eb398f8a764a702b2c3914b6d0a91e4243f22597d48a144362225063bd84c3281991f7894a2776c003357c13841cd423fd78bd5430283c01919d63e6336b5d7c3c958505a3acbe335d1153be0e9568dce6</OrmLitePublicKey>
     <SignAssembly>true</SignAssembly>
     <PublicSign>true</PublicSign>
     <AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)OrmLite.public.snk</AssemblyOriginatorKeyFile>
-    <!-- A signed assembly that references one that is not (the code generation library, a driver) says so. -->
-    <NoWarn>$(NoWarn);CS8002</NoWarn>
   </PropertyGroup>
 
 </Project>

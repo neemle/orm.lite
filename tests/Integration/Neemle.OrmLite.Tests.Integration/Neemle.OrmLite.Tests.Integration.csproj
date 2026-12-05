@@ -22,6 +22,10 @@
          generator by project reference and so does not get the package's build assets, and names the root itself. -->
     <JsonLiteRootAttributes>Neemle.OrmLite.JsonColumnAttribute</JsonLiteRootAttributes>
     <IntegrationComposerPackage>neemle.csharpcomposer/$(OrmLiteComposerVersion)</IntegrationComposerPackage>
+    <!-- This assembly is signed and references Neemle.JsonLite.Runtime and Neemle.JsonLite.Generator, which have no
+       strong name (CS8002). It is silenced here and in the other projects that show it, no longer for every importer
+       of Signing.props (ORML-432). -->
+    <NoWarn>$(NoWarn);CS8002</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

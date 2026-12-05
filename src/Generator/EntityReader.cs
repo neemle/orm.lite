@@ -64,6 +64,7 @@ internal static class EntityReader
             OneToOneIntents = OneToOneReader.Read(s), SaveSafety = GraphSave.SaveSafetyReader.Read(scan),
             OrphanSafety = Orphans.OrphanSafetyReader.Read(scan),
             MappingIssues = CustomFieldsBinding.WithDuplicates(scan, EmbeddedReader.Issues(scan)),
+            JsonSites = scan.JsonSites.ToImmutableArray(),
             VersionMarks = scan.VersionMarks.ToImmutableArray(), GeneratedMarks = scan.GeneratedMarks.ToImmutableArray(),
         };
     }

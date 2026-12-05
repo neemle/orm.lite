@@ -746,6 +746,27 @@ are listed here. The three packages always carry one version.
   Db.Exists<Leaf>(...)).OrderBy(...).AsCte("leaves")` (the rendered statement does not read `leaves`). A read is counted
   once per clause: a table another clause still reads, and the reads of terms added with `ThenBy`, stay refused
   (ORML-301).
+- The package's build target `OrmLiteRegisterJsonLiteRoot` (it adds the library's root to `JsonLiteRootAttributes`) no longer decodes
+  `%XX` escapes after it has normalised the list, and no longer hands the list to an item `Include` unchecked (ORML-429). A doubled
+  escape (`%250A`) wrote a real line break into the generated editorconfig file, an entry with `*` or `?` was expanded as a file
+  wildcard against the project directory, and `@(Compile)` as an item reference. The list is text until it is checked: roots are
+  separated by any run of white space, `;` or `,`, and each must be a type name (identifiers joined by `.`, `+` for a nested type
+  and the arity suffix of a generic attribute: the spellings JsonLite matches). Any other list fails the build with the new error
+  `ORMLITE061`, before the list is written to the editorconfig file, and the message shows the first 64 characters of the list
+  after its separators are collapsed to `,`, with every character that is not a letter, a digit, `_`, `.` or `,` replaced by `?`. **Behaviour change:** a list entry with other punctuation used to
+  be passed on and now fails the build. See [Build properties](docs/build-properties.md#json-columns).
+- A project that is given no Neemle.JsonLite analyzer (something in the project removed it from the compiler's analyzers) and maps a
+  `[JsonColumn]` property now gets the build warning `ORMLITE062`, once per compilation at the first `[JsonColumn]` property, instead of
+  a clean build and JsonLite's `InvalidOperationException` ("No json.lite codec is registered for T") at the first database call
+  (ORML-395). The package's build assets set the compiler-visible property `OrmLiteJsonLiteGenerator` to `true` or `false` from the
+  analyzers the compiler is given, and the generator warns for exactly `false`; a compilation the package's targets did not run for
+  has no value and gets no warning; an analyzer given to the compiler by path (vendored, or a project reference) counts as loaded, and a
+  project whose `[JsonColumn]` properties are all `Neemle.JsonLite.JsonLiteValue` is not warned (that codec is in JsonLite's runtime
+  assembly). Excluding `analyzers` on a direct `Neemle.JsonLite` reference does not unload the generator (NuGet
+  gives the analyzer through `Neemle.OrmLite`'s dependency), so it does not trigger the warning. Documented limits: a non-C# project
+  gets no generated mapping at all, a null value of a `[JsonColumn]` property that is not declared nullable is refused only by the
+  provider's `NOT NULL`, and a leftover `OrmLiteJsonCodec` property is still ignored without a message. See
+  [Build properties](docs/build-properties.md#json-columns).
 - A table that the `Join` of a view definition reads through a correlated `Db.Exists` belongs to the stored view, not to
   the query it was defined from: `query.AsView(...)` no longer makes `query.AsCte("loose")` refuse the name of that
   table. The definition still refuses, before `CREATE VIEW`, a common table expression that hides such a table, whether
@@ -846,8 +867,26 @@ are listed here. The three packages always carry one version.
   parameter is written without parentheses (`e => e.Id`) and `value` is no longer written as `@value`. Neither changes
   what the code means. [0.7.1](https://github.com/neemle/cs-composer/releases/tag/v0.7.1) changes no library code
   (package icon, README and release-notes link only), so the generated code is the same as with 0.7.0.
+- `Neemle.OrmLite` now depends on [Neemle.JsonLite](https://github.com/neemle/json.lite) 0.1.0 (new in this release; 0.1.0 of the
+  ORM had no such dependency), the codec behind `[JsonColumn]` (ORML-309). The nuspec states a lower bound (0.1.0 or higher) and no
+  upper bound, and excludes no asset of it: its generator and its build assets reach the consumer through the ORM package, which
+  carries no copy of either. The library's build assets register `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite root, so a
+  consumer sets nothing. See [JSON columns](docs/build-properties.md#json-columns).
 
 ### Tests
+
+- The strong-name key file is checked (ORML-432): `tests/Tests/Signing/PublicKeyBlobTests.cs` fails unless every `*.snk` of the
+  repository is the 288-byte public key blob (RSA1, 2048 bits, exponent 65537) and `build/OrmLite.public.snk` is `OrmLitePublicKey`
+  of `build/Signing.props` and the key of the built Runtime assembly, so a key pair cannot be committed unnoticed; its own cases
+  refuse a 596-byte pair, a blob with the magic RSA2 and truncated, header-less and altered blobs. `docs/development.md` records
+  what is known of the key and what is not evidenced about its origin, with the procedure to make a replacement. The compiler's
+  CS8002 is no longer silenced for every project that imports `build/Signing.props`: it is silenced in the four projects that show it
+  (Generator, Runtime, and the Unit and Integration test projects), each with the unsigned reference named.
+- The package check compares the packed `Neemle.OrmLite.targets` and `.props` with `src/Core/assets` byte for byte, in place of a
+  list of substrings (ORML-397). `JsonColumnBuildTests` has one row per shape the docs list as refused by JsonLite (`object`,
+  `byte[]`, an interface, a multi-dimensional array, a dictionary with a non-string key, each `JSONLITE001`), one test pins every
+  repeat of the JsonColumn root attribute name to `JsonCodecBinding.AttributeName`, and the message of `JsonColumns.Writer<T>` no
+  longer says "or a Jsonb" (it accepts only a `T`) and names a null argument as `null` instead of throwing a `NullReferenceException`.
 
 - Common table expressions, tree reads and row-lock wait policies are tested in the Unit tier (SQL goldens on
   doubles) and in the Integration tier (real SQLite and the PostgreSQL of `tests/compose.yaml`), each class on its

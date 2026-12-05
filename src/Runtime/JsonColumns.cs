@@ -28,7 +28,8 @@ namespace Neemle.OrmLite;
             return value => value is T typed
                 ? write(typed)
                 : throw new ArgumentException(
-                    "a [JsonColumn] value must be a " + typeof(T).Name + " or a Jsonb, not a " + value.GetType().Name + ".",
+                    "a [JsonColumn] value must be a " + typeof(T).Name + ", not a "
+                    + (value?.GetType().Name ?? "null") + ".",
                     nameof(value));
         }
     }
