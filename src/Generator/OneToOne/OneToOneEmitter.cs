@@ -36,10 +36,11 @@ internal static class OneToOneEmitter
     { 0 => "NoAction", 1 => "Restrict", 2 => "Cascade", _ => "SetNull" };
 
     /// <summary>
-    /// The most links of a call chain that Roslyn's whitespace normalizer is given. It spends one stack frame per link, and
-    /// the descriptor of an entity is one chain with a link per column, so a document with a chain longer than this is not
-    /// laid out as a whole: what the pass adds is laid out member by member, as the other augment passes do, and the rest
-    /// keeps the layout the composer gave it. A document without such a chain is laid out as a whole, as it always was.
+    /// The most links of a call chain that Roslyn's whitespace normalizer is given. It spends one stack frame per link,
+    /// and the descriptor of an entity is one chain with a link per column, so a document with a chain longer than this
+    /// is not laid out as a whole: what the pass adds is laid out member by member, as the other augment passes do, and
+    /// the rest keeps the layout the composer gave it. A document without such a chain is laid out as a whole, as it
+    /// always was.
     /// </summary>
     private const int DeepChain = 64;
 
@@ -56,7 +57,7 @@ internal static class OneToOneEmitter
         return (deep ? augmented : augmented.NormalizeWhitespace()).ToFullString();
     }
 
-    /// <summary>The links of the call chain a field starts with: the calls on a call on a call, down to its first.</summary>
+    /// <summary>The links of the call chain a field starts with: the calls on a call on a call, to the first.</summary>
     private static int Links(FieldDeclarationSyntax field)
     {
         var links = 0;
@@ -70,7 +71,8 @@ internal static class OneToOneEmitter
     }
 
     private static MemberDeclarationSyntax Laid(MemberDeclarationSyntax member, bool deep) => !deep ? member
-        : member.NormalizeWhitespace().WithLeadingTrivia(SyntaxFactory.LineFeed).WithTrailingTrivia(SyntaxFactory.LineFeed);
+        : member.NormalizeWhitespace().WithLeadingTrivia(SyntaxFactory.LineFeed)
+            .WithTrailingTrivia(SyntaxFactory.LineFeed);
 
     private static ClassDeclarationSyntax AugmentType(ClassDeclarationSyntax type, ImmutableArray<Entity> entities,
         bool deep)

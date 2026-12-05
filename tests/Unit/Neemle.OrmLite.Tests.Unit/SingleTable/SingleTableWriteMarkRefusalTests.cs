@@ -60,10 +60,11 @@ public sealed class SingleTableWriteMarkRefusalTests
         Assert.DoesNotContain(run.Diagnostics, d => d.Id is "ORMLITE041" or "ORMLITE042");
     }
 
-    [Fact(DisplayName = "the exact id set of a variant's own [Key, DatabaseGenerated]: its own [Key] causes no finding besides the refusal")]
+    [Fact(DisplayName = "the exact id set of a variant's own [Key, DatabaseGenerated]: no finding besides the refusal")]
     public void An_own_generated_key_id_set()
     {
-        Assert.Equal(["ORMLITE055"], Ids(Root + "[Variant(\"a\")] public sealed class A : R { [Key, DatabaseGenerated] public long Num { get; set; } }"));
+        Assert.Equal(["ORMLITE055"], Ids(Root + "[Variant(\"a\")] public sealed class A : R { "
+            + "[Key, DatabaseGenerated] public long Num { get; set; } }"));
     }
 
     [Fact(DisplayName = "on a root that has no key of its own, a variant's own [Key, DatabaseGenerated] is the only finding (the consumer-build fixture)")]
@@ -75,7 +76,8 @@ public sealed class SingleTableWriteMarkRefusalTests
     [Fact(DisplayName = "a variant's own plain [Key] id set is the baseline the generated key adds nothing to")]
     public void An_own_plain_key_id_set()
     {
-        Assert.Equal(["ORMLITE055"], Ids(Root + "[Variant(\"a\")] public sealed class A : R { [Key] public long Num { get; set; } }"));
+        Assert.Equal(["ORMLITE055"],
+            Ids(Root + "[Variant(\"a\")] public sealed class A : R { [Key] public long Num { get; set; } }"));
     }
 
     [Fact(DisplayName = "the root's own [Version] and generated key build clean: the refusals are the variant's alone")]
@@ -109,11 +111,14 @@ public sealed class SingleTableWriteMarkRefusalTests
     }
 
     // docs/generator-diagnostics.md says which of these shapes add a finding besides the ORMLITE055 (ORML-297 review L2): the
-    // sets below are what the generator reports today. ORML-518 (Architecture Decision 0e5edb0e v1, D3) changed the three
-    // own-key rows of this file from ORMLITE022,ORMLITE022,ORMLITE055 (the generated key beside the root's: also 041 twice) to
-    // ORMLITE055: a variant's own key marks are stripped after the refusal; the two override rows below stay as they were.
+    // sets below are what the generator reports today. ORML-518 (Architecture Decision 0e5edb0e v1, D3) changed the
+    // three own-key rows of this file from ORMLITE022,ORMLITE022,ORMLITE055 (the generated key beside the root's:
+    // also 041 twice) to ORMLITE055: a variant's own key marks are stripped after the refusal; the two override rows
+    // below stay as they were.
     [Theory(DisplayName = "the exact id sets of the shapes where a refused write mark is not the only finding")]
-    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { [Key, DatabaseGenerated] public long Id { get; set; } } [Variant(\"a\")] public sealed class A : R { [Key, DatabaseGenerated] public long Num { get; set; } }", "ORMLITE055")]
+    [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { "
+        + "[Key, DatabaseGenerated] public long Id { get; set; } } [Variant(\"a\")] public sealed class A : R { "
+        + "[Key, DatabaseGenerated] public long Num { get; set; } }", "ORMLITE055")]
     [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } [NotAColumn] public virtual long Rev { get; set; } } [Variant(\"a\")] public sealed class A : R { [Version] public override long Rev { get; set; } }", "ORMLITE042,ORMLITE055")]
     [InlineData("[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } [NotAColumn] public virtual long Seq { get; set; } } [Variant(\"a\")] public sealed class A : R { [Key, DatabaseGenerated] public override long Seq { get; set; } }", "ORMLITE041,ORMLITE055")]
     public void Some_refused_shapes_add_findings_of_their_own(string source, string expected) =>

@@ -10,6 +10,8 @@ public sealed class SingleTableRefusalBuildTests
 
     private const string Unsupported = "ORMLITE055";
 
+    private const string Unnameable = "ORMLITE025";
+
     internal static readonly Dictionary<string, ConsumerBuild.Refusal> Rows = new()
     {
         ["an override mapped otherwise than its root"] = new(Unsupported, ["maps 'Text' otherwise than its root 'Root'"], """
@@ -271,6 +273,33 @@ public sealed class SingleTableRefusalBuildTests
             public sealed class /*@*/Circle : Shape
             {
                 [Key] public Guid Serial { get; set; }
+            }
+            """),
+        ["a generic variant"] = new(Unnameable, ["Entity 'Circle' cannot be named by the generated code"], """
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("circle")]
+            public sealed class /*@*/Circle<T> : Shape
+            {
+                public int Radius { get; set; }
+            }
+            """),
+        ["a variant with a key of its own beside its root's"] = new(Unsupported,
+            ["'Circle' is part of a single-table family and has a key of its own, 'Serial'"], """
+            [SingleTable("shapes", "kind")]
+            public abstract class Shape
+            {
+                public Guid Id { get; set; }
+            }
+
+            [Variant("circle")]
+            public sealed class /*@*/Circle : Shape
+            {
+                [Key] public long Serial { get; set; }
             }
             """),
         ["a variant's own generated key"] = new(Unsupported, ["'Circle' is part of a single-table family and has a key of its own, 'Serial', marked [DatabaseGenerated]"], """

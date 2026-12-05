@@ -140,6 +140,11 @@ family's table is read or written under twice: its columns, the read aliases of 
 discriminator share one name space, compared case-insensitively; an embedded leaf that repeats a column of a family
 member is reported here once, not as `ORMLITE051`).
 
+A variant is a closed class the generated code can name: not generic, not nested in a generic type, not file-local and not
+private or protected. One that is not is refused with `ORMLITE025`, as any entity is, and is left out of its family, so
+the one error is what the build reports. A family has no limit on the number of its variants or on the columns of its
+variants and root; the generator needs no more stack for a large one than for a small one.
+
 A variant only adds members. Each instance property or field it declares has a name that neither the root nor a base
 of the root has where the variant can see it, mapped or not (a private root member, or an internal one of another
 assembly, is not hidden by a variant member of its name), or it is an `override` of a root virtual or abstract property that keeps the root's
@@ -161,8 +166,10 @@ property (an `override` of a scalar root property, the key included, is the root
 differently from the root (an override that repeats the root's mapping exactly is accepted), one marked `[NotAColumn]`
 over a root column, or one whose own attributes map as a column what the root leaves out (an override marked
 `[NotAColumn]` like its root member is fine, and so is a plain `override` of a root `[NotAColumn]` or
-`[CalculatedLower]` property, which keeps the root's mapping). A `[DatabaseGenerated]` on a variant's own property that
-is not a key is the generic `ORMLITE041`, as it is on any entity.
+`[CalculatedLower]` property, which keeps the root's mapping). A variant's own `[Key]`, generated key, part of a composite
+key or `[Version]` is one `ORMLITE055` and nothing after it: the variant's own properties lose their key marks once it is
+reported, so no `ORMLITE022`, `ORMLITE040` or `ORMLITE041` names a second, unrelated cause. A `[DatabaseGenerated]` on a
+variant's own property that is not a key is the generic `ORMLITE041`, as it is on any entity.
 
 A family's `[Version]`, its generated key (`[Key, DatabaseGenerated]` on an int or a long) and its composite key (two
 `[Key(Order = n)]` parts) are declared on the root and apply to every variant. A variant's repository inserts at version 1;

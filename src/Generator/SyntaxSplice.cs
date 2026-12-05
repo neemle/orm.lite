@@ -10,10 +10,10 @@ namespace Neemle.OrmLite.Generator;
 
 /// <summary>
 /// Replaces the classes of generated source that do not nest, without Roslyn's rewriter. The rewriter walks every node
-/// inside a replaced class with one stack frame per level, and the descriptor of an entity is one call chain with a link
-/// per column, so an entity of a few hundred columns (or a single-table family whose root has that many in union) ended in
-/// ORMLITE031 InsufficientExecutionStackException. A splice reads the text of each class once, which a call chain does not
-/// deepen, and writes the same text the rewriter wrote.
+/// inside a replaced class with one stack frame per level, and the descriptor of an entity is one call chain with a
+/// link per column, so an entity of a few hundred columns (or a single-table family whose root has that many in
+/// union) ended in ORMLITE031 InsufficientExecutionStackException. A splice reads the text of each class once, which a
+/// call chain does not deepen, and writes the same text the rewriter wrote.
 /// </summary>
 internal static class SyntaxSplice
 {
