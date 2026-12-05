@@ -726,13 +726,6 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
-- PostgreSQL `RenameTable` (and its derived `Down`) no longer renames past a history install that commits while it waits, no
-  longer lets a relation named `pg_trigger` earlier on the `search_path` hide the history triggers, and no longer renames a view,
-  a materialized view, an index or a sequence as a table (ORML-387). The block reads the kind of the source (a table, a partitioned
-  table and a partition rename; any other relation is refused by name and kind), locks the table `ACCESS EXCLUSIVE`, checks that
-  the name still belongs to the same relation, reads the history triggers of that relation and only then renames, with every
-  catalogue name `pg_catalog`-qualified. A source that does not exist still fails with the engine's own error. A rename that is
-  refused holds the table lock until its unit rolls back. See [Rename a table](docs/migrations.md#rename-a-table).
 - A single-table family or an entity of several hundred columns no longer ends in `ORMLITE031`
   (`InsufficientExecutionStackException`, ORML-517), and a generic or nested-in-generic `[Variant]` no longer ends in it
   with `GEN003` (ORML-516): the generator wrote the descriptor of an entity as one call chain with a link per column (a
@@ -849,6 +842,13 @@ are listed here. The three packages always carry one version.
   row-history triggers on an unmanaged soft-delete table when it creates the model's tables (ORML-358), no longer adopts a table
   created after the observation (ORML-354) and no longer leaves the index and reconciliation receipts unrecorded after an
   interrupted baseline (ORML-355).
+- PostgreSQL `RenameTable` (and its derived `Down`) no longer renames past a history install that commits while it waits, no
+  longer lets a relation named `pg_trigger` earlier on the `search_path` hide the history triggers, and no longer renames a view,
+  a materialized view, an index or a sequence as a table (ORML-387). The block reads the kind of the source (a table, a partitioned
+  table and a partition rename; any other relation is refused by name and kind), locks the table `ACCESS EXCLUSIVE`, checks that
+  the name still belongs to the same relation, reads the history triggers of that relation and only then renames, with every
+  catalogue name `pg_catalog`-qualified. A source that does not exist still fails with the engine's own error. A rename that is
+  refused holds the table lock until its unit rolls back. See [Rename a table](docs/migrations.md#rename-a-table).
 
 ### Tests
 
