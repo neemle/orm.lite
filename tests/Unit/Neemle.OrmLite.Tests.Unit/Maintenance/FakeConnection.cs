@@ -45,6 +45,12 @@ internal sealed class FakeConnection(FakeSource source) : DbConnection
 
     protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel)
     {
+        if (source.ScopeTransactions)
+        {
+            var transaction = new FakeTransaction(this, source.Journal);
+            source.Transactions.Add(transaction);
+            return transaction;
+        }
         source.Journal.Add("begin");
         throw new NotSupportedException("maintenance runs outside any transaction.");
     }

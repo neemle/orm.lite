@@ -1,6 +1,6 @@
-// Provenance (ORML-155, FULL, round 2): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. The test is HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: the table-scope REINDEX has no
-// probe and the parent had none; ORML-155 scopes the probe to AnalyzeAsync, ORML-364 owes the REINDEX.
+// Provenance (ORML-155, FULL, round 2): reviewer-authored, placed unchanged except this header and the removal of
+// the Skip constant with its use. The test was HELD (section 803.8) until ORML-364 delivered the table-scope REINDEX
+// guard.
 using Microsoft.Data.Sqlite;
 using Xunit;
 
@@ -8,9 +8,6 @@ namespace Neemle.OrmLite.Tests.Integration.Maintenance;
 
 public sealed class ReindexMissingTableAttackTests
 {
-    private const string Held = "HELD (section 803.8): ORML-364 owes a table-scope REINDEX that cannot rebuild another "
-        + "table's same-named index (ORML-155 FULL round 2, finding N2).";
-
     // MAJOR; PRE-EXISTING, verified against HEAD^:
     // ReindexAsync and its ambiguous SQLite rendering already existed.
     //
@@ -21,7 +18,7 @@ public sealed class ReindexMissingTableAttackTests
     //
     // Smallest fix for this ordinary-table case: execute the table probe
     // before table-scoped REINDEX under the same gate and connection.
-    [Fact(Skip = Held)]
+    [Fact]
     public async Task Missing_table_must_not_reindex_another_tables_index()
     {
         await using var db = await SqliteDatabase.WalAsync();

@@ -53,7 +53,7 @@ public sealed class SqliteMaintenanceCallerContextTests
     {
         await using var db = await SqliteDatabase.JournalAsync(busyTimeoutSeconds: 1).Within();
         await SeedAsync(db);
-        await BeginMaintenance(db.Maintenance, operation).Within();
+        await BeginMaintenance(db.Maintenance, operation, tableScope: false).Within();
         var warmed = db.Sink.Maintenance.Count;
 
         await using var holder = await db.RawAsync().Within();
@@ -62,7 +62,8 @@ public sealed class SqliteMaintenanceCallerContextTests
 
         var context = new NeverPumpedContext();
         var watch = Stopwatch.StartNew();
-        var pending = InvokeUnder(context, () => BeginMaintenance(db.Maintenance, operation));
+        var pending = InvokeUnder(
+            context, () => BeginMaintenance(db.Maintenance, operation, tableScope: false));
         var invocation = watch.Elapsed;
 
         var failure = await Assert.ThrowsAsync<SqliteException>(() => pending.WaitAsync(Finished));
@@ -74,8 +75,51 @@ public sealed class SqliteMaintenanceCallerContextTests
         Assert.Equal(0, context.Posts);
         Assert.Contains(db.Sink.Maintenance.Skip(warmed),
             statement => statement.Error is SqliteException { SqliteErrorCode: 5 });
-        await BeginMaintenance(db.Maintenance, operation).Within();
+        await BeginMaintenance(db.Maintenance, operation, tableScope: false).Within();
     }
+
+    // ORML-364, ORML-365: a table-scope call takes the write reservation at its BEGIN (the guarded transaction). With
+    // another connection holding it, the call still returns to the unpumped caller at once and the driver's busy
+    // failure reaches the task; the refusal is raised at the BEGIN, which is no Maintenance event, so none is reported,
+    // and the same call succeeds once the lock is gone.
+    [Theory]
+    [InlineData(MaintenanceOperation.Analyze)]
+    [InlineData(MaintenanceOperation.Reindex)]
+    public async Task A_guarded_call_returns_to_an_unpumped_caller_at_once_while_the_file_is_locked(
+        MaintenanceOperation operation)
+    {
+        await using var db = await SqliteDatabase.JournalAsync(busyTimeoutSeconds: 1).Within();
+        await SeedAsync(db);
+        await BeginGuarded(db.Maintenance, operation).Within();
+        var warmed = db.Sink.All.Count;
+
+        await using var holder = await db.RawAsync().Within();
+        await using var transaction = holder.BeginTransaction(deferred: false);
+        await Sql.ExecAsync(holder, "UPDATE items SET value = value WHERE id = 1", transaction).Within();
+
+        var context = new NeverPumpedContext();
+        var watch = Stopwatch.StartNew();
+        var pending = InvokeUnder(context, () => BeginGuarded(db.Maintenance, operation));
+        var invocation = watch.Elapsed;
+
+        var failure = await Assert.ThrowsAsync<SqliteException>(() => pending.WaitAsync(Finished));
+        await transaction.RollbackAsync().Within();
+
+        Assert.Equal(5, failure.SqliteErrorCode);
+        Assert.True(invocation < TimeSpan.FromMilliseconds(250),
+            $"{operation} took {invocation.TotalMilliseconds:N0} ms before returning its task.");
+        Assert.Equal(0, context.Posts);
+        Assert.Equal(warmed, db.Sink.All.Count);
+        await BeginGuarded(db.Maintenance, operation).Within();
+        Assert.Equal(warmed + 1, db.Sink.All.Count);
+    }
+
+    private static Task BeginGuarded(OrmMaintenance maintenance, MaintenanceOperation operation) => operation switch
+    {
+        MaintenanceOperation.Analyze => maintenance.AnalyzeAsync(
+            new AnalyzeRequest { Table = Sql.Table("items"), Timeout = CommandTimeout }),
+        _ => maintenance.ReindexAsync(new ReindexRequest { Table = Sql.Table("items"), Timeout = CommandTimeout }),
+    };
 
     private static async Task SeedAsync(SqliteDatabase db)
     {
@@ -111,11 +155,12 @@ public sealed class SqliteMaintenanceCallerContextTests
         }
     }
 
-    private static Task BeginMaintenance(OrmMaintenance maintenance, MaintenanceOperation operation) => operation switch
+    private static Task BeginMaintenance(
+        OrmMaintenance maintenance, MaintenanceOperation operation, bool tableScope = true) => operation switch
     {
         MaintenanceOperation.Vacuum => maintenance.VacuumAsync(new VacuumRequest { Timeout = CommandTimeout }),
         MaintenanceOperation.Analyze => maintenance.AnalyzeAsync(
-            new AnalyzeRequest { Table = Sql.Table("items"), Timeout = CommandTimeout }),
+            new AnalyzeRequest { Table = tableScope ? Sql.Table("items") : null, Timeout = CommandTimeout }),
         MaintenanceOperation.Reindex => maintenance.ReindexAsync(
             new ReindexRequest { Index = Sql.Index("ix_items_value"), Timeout = CommandTimeout }),
         _ => throw new ArgumentOutOfRangeException(nameof(operation))

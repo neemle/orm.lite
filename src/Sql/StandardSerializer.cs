@@ -142,7 +142,11 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
     // The invariant text of a decimal holds digits, a sign and a point only (never an exponent or a group separator).
     public virtual void Visit(DecimalLit node) => W.Atom(node.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-    public virtual void Visit(StringLit node) => W.Str(node.Value);
+    public virtual void Visit(StringLit node) => WriteTextLiteral(node.Value);
+
+    // A string literal that holds caller text: every writer of one goes through here. A provider whose literal needs
+    // more than the doubled quote writes it differently (PostgreSQL: an escape string when the text holds a backslash).
+    protected virtual void WriteTextLiteral(string value) => W.Str(value);
 
     public virtual void Visit(AliasRef node) => W.Bare(node.Alias);
 
@@ -290,7 +294,14 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
         Write(node.Operand);
         W.Kw(Kw.Like);
         Write(node.Pattern);
-        W.Kw(Kw.Escape).Str(node.Escape.ToString());
+        WriteEscapeClause(node.Escape);
+    }
+
+    // ESCAPE 'c'.
+    protected void WriteEscapeClause(char escape)
+    {
+        W.Kw(Kw.Escape);
+        WriteTextLiteral(escape.ToString());
     }
 
     public abstract void Visit(ILike node);
