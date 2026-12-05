@@ -613,16 +613,22 @@ drop and create it instead. The runnable case is the demo's
 
 ## Table and column comments
 
-`SetTableComment(table, text)` and `SetColumnComment(table, column, text)` set or replace the comment the database keeps
-for a table or one of its columns; a `null` text removes it. The text is a value: the provider writes it as a string
+`SetTableComment(table, comment)` and `SetColumnComment(table, column, comment)` set or replace the comment the database keeps
+for a table or one of its columns; a `null` comment removes it. The comment is a value: the provider writes it as a string
 literal (a quote is doubled, a backslash is escaped), so a comment may hold quotes, backslashes, newlines, non-ASCII text,
-`$` signs or something shaped like a second statement and stays one comment. The members take no statement text. An empty
-text is refused by name, at the call and for a node added by hand with `Add(Node)`: the server reads an empty comment as
-a removal, so it would delete what you meant to set; pass `null` to remove. So is a text, a table name or a column name
-that holds a zero character (U+0000) or half of a surrogate pair (a lone surrogate): no SQL literal can carry either, so
-the server would store or address another text than the one you wrote (`ArgumentException`, by the parameter or field
-name; a whole surrogate pair, an emoji, is a text). A table or column name longer than the provider keeps (63 bytes on
-PostgreSQL) is refused too, because the server would cut it and address another object. Whitespace-only text is a text.
+`$` signs or something shaped like a second statement and stays one comment. The members take no statement text. Whitespace-only
+text is a text.
+
+What is refused, and where. The builder call names the parameters `table`, `column`, `comment` and, for the text of a
+`PriorComment`, `previous`; a node built by hand (`SetComment`) names the fields `Table`, `Column`, `Text` and `Prior` for the
+same things. At the call the builder checks the text; for a hand-built node `MigrationBuilder.Add(Node)` checks nothing and the
+same checks run at `DdlCompiler.Validate`, `Render` and `Compile`, which refuse alike. An empty text is refused by name: the
+server reads an empty comment as a removal, so it would delete what you meant to set; pass `null` to remove. So is a text, a
+table name or a column name that holds a zero character (U+0000) or half of a surrogate pair (a lone surrogate): no SQL literal
+can carry either, so the server would store or address another text than the one you wrote (`ArgumentException`; a whole
+surrogate pair, an emoji, is a text). A table or column name longer than the provider keeps (63 bytes on PostgreSQL) is
+refused too (`IdentifierTooLongException`, by `Validate`, `Render` and `Compile`, not at the call), because the server would
+cut it and address another object.
 
 ```csharp
 public sealed class DocsComments : Migration
@@ -637,8 +643,9 @@ public sealed class DocsComments : Migration
 Read a comment back with the schema catalog: `TableCommentAsync(table)` and `ColumnCommentAsync(table, column)` return the
 stored text, or `null` when the object has no comment or does not exist (`TableExistsAsync` and `ColumnsAsync` tell those
 apart). A name that is null, empty or holds a zero character or a lone surrogate is an `ArgumentException` before the query is
-sent. Obtain the catalog with `provider.CreateCatalog(connection)`. The table read answers for tables only (a view's
-own comment is the library's marker, which `ViewAsync` reads). Comments are not part of the schema diff.
+sent. Obtain the catalog with `provider.CreateCatalog(connection)`. The table read answers for tables only (ordinary and
+partitioned: for a view it answers `null`, because the comment a view has is the library's marker, which `ViewAsync` reads),
+whereas the column read does not filter by the kind of relation. Comments are not part of the schema diff.
 
 **Reversibility.** A comment op has no inverse unless you say what the comment was: without it the op is classified
 `Unknown`, a migration that holds it has no derived `Down`, and `MigrationOps.Audit` reports a migration declared
@@ -653,23 +660,28 @@ in a server error that quotes it: a comment is no place for a secret. And the li
 on a table with `[SoftDelete]` the `deleted_at` column's comment is the migration version that added it. Setting or
 removing that comment replaces the marker, after which the soft-delete migration's `Down` leaves the column and its rows
 in place instead of dropping the column; nothing is lost, and the column stays until you drop it yourself. The library
-does not guard against this: the marker has no shape that tells it from your text. A table comment on a view is refused by
-the server (the unit rolls back); views are not addressed by these members.
+does not guard against this: the marker has no shape that tells it from your text. Views: `SetTableComment` on a view or a
+materialized view is refused by the server (`"v" is not a table`; the unit rolls back), but `SetColumnComment` on a column of
+a view or a materialized view is accepted by PostgreSQL and `ColumnCommentAsync` reads it back.
 
 **SQLite** stores no comment (`ObjectComment=None`), so a comment op is refused with `CapabilityNotSupportedException`
-naming the provider, the node and the capability. The refusal comes before any statement of the run: `ApplyAsync` refuses
+naming the provider, the node and the capability. The refusal comes before any migration statement: `ApplyAsync` refuses
 before any I/O, and a versioned `MigrateAsync` or `RunAsync` validates every pending migration after it has created the
 `schema_migrations` history table and before the first migration statement, so a comment in the second pending migration
 stops the first from being applied too. A migration that must run on both providers builds its operations from the
-provider it will run on (`db.Provider`) and guards the call:
+provider it will run on (`db.Provider`) and guards the call at run time; in a project that lists SQLite the guard alone
+does not build (`ORMLITE016` is an error at the call), so the example writes the `#pragma` as well:
 
 ```csharp
 static IReadOnlyList<Node> Docs(ISqlProvider provider)
 {
     var b = new MigrationBuilder(provider)
         .CreateTable("docs", t => t.Column("id", ColumnType.Int64, nullable: false, primaryKey: true));
+    // The build refuses the call below in a project that lists SQLite (ORMLITE016); the guard is the run-time half.
+#pragma warning disable ORMLITE016
     if (provider.Capabilities.Of(Capability.ObjectComment) != Support.None)
         b.SetTableComment("docs", "one row per published document", PriorComment.Absent);
+#pragma warning restore ORMLITE016
     return b.Nodes;
 }
 
@@ -679,9 +691,9 @@ await MigrationRunner.RunAsync(db.DataSource, db.Provider,
 
 `ORMLITE016` holds the same line at build time: a project that lists SQLite in `OrmLiteProviders` (or references the SQLite
 package) fails to build at every `SetTableComment` and `SetColumnComment` call, with the member, the capability and the
-provider in the message, whatever runtime guard surrounds the call. A project that lists both providers therefore cannot
-call them: put the commenting migrations in a project that names only providers that store comments, or write
-`#pragma warning disable ORMLITE016` around a call that is guarded at run time. The SQLite catalog answers `null` to both
+provider in the message, whatever runtime guard surrounds the call. A project that lists both providers therefore calls
+them only under `#pragma warning disable ORMLITE016`, around a call guarded at run time as above; the other way is to put the
+commenting migrations in a project that names only providers that store comments. The SQLite catalog answers `null` to both
 reads, which is true: there is no comment.
 
 A third-party `ISchemaCatalog` written before comments existed does not implement the two reads; its default refuses with

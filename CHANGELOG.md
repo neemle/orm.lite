@@ -277,16 +277,18 @@ are listed here. The three packages always carry one version.
   (ORML-378); the `Parameters` of a compiled `Statement` are a read-only copy. `StatementExecutor` also refuses a write on a replica and
   takes the writer gate for a write through its read terminals. docs/queries.md, "Run a typed statement"; demo chapter
   17m.
-- Table and column comments as a typed migration op: `MigrationBuilder.SetTableComment(table, text)` and
-  `SetColumnComment(table, column, text)`, each with an overload that takes a `PriorComment` (`PriorComment.Absent`, or
-  `PriorComment.Was(text)`), set or replace the comment the database keeps; a `null` text removes it (ORML-283). The text
-  is a value, never statement text. An empty text and a text holding a zero character are refused by name, at the call and
-  for a node added with `Add(Node)`, and a table or column name longer than the provider keeps is refused. New node
-  `SetComment` and capability `ObjectComment` (PostgreSQL Native, SQLite None: a comment op is refused with
-  `CapabilityNotSupportedException` before any statement of the run, so a migration that must run on both guards the call
+- Table and column comments as a typed migration op: `MigrationBuilder.SetTableComment(table, comment)` and
+  `SetColumnComment(table, column, comment)`, each with an overload that takes a `PriorComment` (`PriorComment.Absent`, or
+  `PriorComment.Was(text)`, passed as `previous`), set or replace the comment the database keeps; a `null` comment removes it
+  (ORML-283). The text is a value, never statement text. An empty text is refused by name at the call (parameters `comment`,
+  `previous`, `table`, `column`) and, for a hand-built `SetComment` node (fields `Text`, `Prior`, `Table`, `Column`), by
+  `DdlCompiler.Validate`, `Render` and `Compile`; `Add(Node)` checks nothing. A table or column name longer than the provider keeps
+  is refused as well, by those three. The comment of a view's or a materialized view's column is accepted, the table comment of
+  a view is refused by the server. New node `SetComment` and capability `ObjectComment` (PostgreSQL Native, SQLite None: a comment op is refused with
+  `CapabilityNotSupportedException` before any migration statement, so a migration that must run on both guards the call
   with `Capabilities.Of(Capability.ObjectComment)`; a project that lists SQLite in `OrmLiteProviders` fails to build at the
-  call with ORMLITE016). Without a prior the op is classified `Unknown` and has no derived `Down`; with one it is
-  reversible and its inverse restores the prior state. `ISchemaCatalog` gains `TableCommentAsync` and `ColumnCommentAsync`
+  call with ORMLITE016 unless the call is under `#pragma warning disable ORMLITE016`). Without a prior the op is
+  classified `Unknown` and has no derived `Down`; with one it is reversible and its inverse restores the prior state. `ISchemaCatalog` gains `TableCommentAsync` and `ColumnCommentAsync`
   as default members that refuse with a `NotSupportedException` (a catalog written before comments must forward them
   instead of answering `null`); the PostgreSQL catalog reads the stored text and the SQLite catalog answers `null`. A
   visitor that implements `INodeVisitor` directly adds one method, `Visit(SetComment)`; `StandardSerializer` refuses the
