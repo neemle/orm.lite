@@ -91,7 +91,7 @@
   <Target Name="OrmLiteRegisterJsonLiteRoot" BeforeTargets="GenerateMSBuildEditorConfigFileCore" Condition="'$(Language)' == 'C#'">
     <Error Code="ORMLITE061"
            Text="The JsonLiteRootAttributes build property holds an entry that is not a type name. Separate the roots with white space, ';' or ',', and write each as identifiers joined by '.' ('+' for a nested type), for example Company.Product.MyAttribute. The first 64 characters of the list after its separators are collapsed to ',', every character that is not a letter, a digit, '_', '.' or ',' shown as '?': $([System.Text.RegularExpressions.Regex]::Replace($([System.Text.RegularExpressions.Regex]::Replace($([System.Text.RegularExpressions.Regex]::Replace('$(JsonLiteRootAttributes)', '[\s;,]+', ',').Trim(',')), '(?s)\A(.{0,64}).*', '$1')), '[^A-Za-z0-9_.,]', '?'))"
-           Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($([System.Text.RegularExpressions.Regex]::Replace('$(JsonLiteRootAttributes)', '[\s;,]+', ',').Trim(',')), '\A(?:[\p{L}_][\p{L}\p{Nd}_]*(?:`\d+)?(?:[.+][\p{L}_][\p{L}\p{Nd}_]*(?:`\d+)?)*(?:,|\z))*\z'))" />
+           Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($([System.Text.RegularExpressions.Regex]::Replace('$(JsonLiteRootAttributes)', '[\s;,]+', ',').Trim(',')), '\A(?:[\p{L}_][\p{L}\p{Nd}_]*(?:`[0-9]+)?(?:[.+][\p{L}_][\p{L}\p{Nd}_]*(?:`[0-9]+)?)*(?:,|\z))*\z'))" />
     <ItemGroup>
       <_OrmLiteJsonLiteRoot Include="$([MSBuild]::Unescape($([System.Text.RegularExpressions.Regex]::Replace('$(JsonLiteRootAttributes)', '[\s;,]+', ',').Trim(',').Replace(',', ';'))));Neemle.OrmLite.JsonColumnAttribute" />
     </ItemGroup>

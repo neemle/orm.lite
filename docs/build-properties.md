@@ -60,7 +60,7 @@ other.
 
 The list is checked as text before anything uses it. Each root must be a type name as JsonLite matches it: identifiers
 (a letter or `_` first, then letters, digits or `_`) joined by `.`, with `+` between a type and the type nested in it
-and the arity suffix of a generic attribute (`` `1 ``), for example `Company.Product.JsonRootAttribute`. Anything else
+and the arity suffix of a generic attribute (a backtick and ASCII digits, `` `1 ``), for example `Company.Product.JsonRootAttribute`. Anything else
 fails the build with [`ORMLITE061`](generator-diagnostics.md#build-configuration), before the list is written to the
 editorconfig file: a `%` (an escape such as `%250A` is not decoded), a wildcard (`*` or `?`), an item reference (`@(`),
 a `$`, a quote, a backslash, a control character other than white space, and any other punctuation. The message shows
@@ -91,6 +91,11 @@ configuration file is written; a project target that removes the analyzer later 
 `BeforeTargets="CoreCompile"`) is not seen and gets no warning. A project whose `[JsonColumn]` properties are all
 `Neemle.JsonLite.JsonLiteValue` is not warned, because that codec is in JsonLite's runtime assembly and needs no
 generator. A project that wants to silence a report it knows to be false uses `<NoWarn>$(NoWarn);ORMLITE062</NoWarn>`.
+
+One more silent case is documented, not diagnosed (the same before this warning existed): a direct `Neemle.JsonLite`
+reference whose `ExcludeAssets` contains `buildTransitive` removes JsonLite's own build properties, so its generator
+sees no root, and the build ends with exit 0, no codec and no `ORMLITE062`, because the generator is loaded. The first
+read or write of a `[JsonColumn]` value then throws JsonLite's `InvalidOperationException`.
 
 Two limits are documented, not diagnosed. The library's generator is C# only, so a Visual Basic or F# project gets no
 generated mapping at all (and so no `[JsonColumn]` mapping); `ORMLITE033` is the one build message for such a project,

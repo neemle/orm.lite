@@ -65,6 +65,14 @@ public sealed class RootListRefusalBuildTests
     [InlineData("A.X..Evil", "A.X..Evil")]
     [InlineData("1.Evil", "1.Evil")]
     [InlineData("A.X=Evil", "A.X?Evil")]
+    [InlineData("A.X*Evil", "A.X?Evil")]
+    [InlineData("A.X?Evil", "A.X?Evil")]
+    [InlineData("A*", "A?")]
+    [InlineData("A.X@Evil", "A.X?Evil")]
+    [InlineData("A.X@(Compile)", "A.X??Compile?")]
+    [InlineData("A.X$Evil", "A.X?Evil")]
+    [InlineData("Consumer.GenericRootAttribute`\u0661", "Consumer.GenericRootAttribute??")]
+    [InlineData("Consumer.GenericRootAttribute`1\u0663", "Consumer.GenericRootAttribute?1?")]
     public void A_list_that_is_not_type_names_fails(string list, string shown) =>
         AssertRefused(new($"<JsonLiteRootAttributes>{list}</JsonLiteRootAttributes>"), shown);
 
@@ -72,6 +80,12 @@ public sealed class RootListRefusalBuildTests
     [SkippableFact(DisplayName = "AC3 a control character other than white space fails with ORMLITE061")]
     public void A_control_character_fails() => AssertRefused(
         new("", "JsonLiteRootAttributes=Consumer.OwnRootAttribute%01Evil"), "Consumer.OwnRootAttribute?Evil");
+
+    // ORML-429, FULL, QA: a property reference after a valid first character. In the project file MSBuild expands it
+    // itself, so it comes in as a global property of the build, where it stays text.
+    [SkippableFact(DisplayName = "AC2 a property reference after a valid character fails with ORMLITE061")]
+    public void A_property_reference_after_a_valid_character_fails() => AssertRefused(
+        new("", "JsonLiteRootAttributes=Consumer.OwnRootAttribute$(Evil)"), "Consumer.OwnRootAttribute??Evil?");
 
     [SkippableFact(DisplayName = "AC2 an escaped wildcard in a global property fails with ORMLITE061")]
     public void An_escaped_wildcard_in_a_global_property_fails() => AssertRefused(
