@@ -270,6 +270,10 @@ waits 5 seconds for the write lock, and 2 minutes for a statement), and a shorte
 for the lock short. A unit that declares a statement timeout and no lock timeout leaves them at the connection's ordinary
 wait (its `Default Timeout`), as a migration that declares nothing has it.
 
+A command of the connection whose caller assigned a `CommandTimeout` keeps it, in either order of the timeout and the text.
+Only a command with no assigned timeout whose text starts with `BEGIN`, `COMMIT`, `END` or `ROLLBACK` takes the lock wait
+(the driver's own commands for the unit's transaction are such commands); any other text keeps the statement timeout.
+
 The driver's command timeout is whole seconds on both, so a sub-second value rounds up for it; PostgreSQL's own
 settings keep the milliseconds.
 
