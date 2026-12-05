@@ -755,6 +755,16 @@ are listed here. The three packages always carry one version.
   `ORMLITE061`, before an item or a file is written, and the message shows at most 64 characters of the list with every character
   that is not a letter, a digit, `_`, `.` or `,` replaced by `?`. **Behaviour change:** a list entry with other punctuation used to
   be passed on and now fails the build. See [Build properties](docs/build-properties.md#json-columns).
+- A project that is given no Neemle.JsonLite analyzer (something in the project removed it from the compiler's analyzers) and maps a
+  `[JsonColumn]` property now gets the build warning `ORMLITE062`, once per compilation at the first `[JsonColumn]` property, instead of
+  a clean build and JsonLite's `InvalidOperationException` ("No json.lite codec is registered for T") at the first database call
+  (ORML-395). The package's build assets set the compiler-visible property `OrmLiteJsonLiteGenerator` to `true` or `false` from the
+  analyzers the compiler is given, and the generator warns for exactly `false`; a compilation the package's targets did not run for
+  has no value and gets no warning. Excluding `analyzers` on a direct `Neemle.JsonLite` reference does not unload the generator (NuGet
+  gives the analyzer through `Neemle.OrmLite`'s dependency), so it does not trigger the warning. Documented limits: a non-C# project
+  gets no generated mapping at all, a null value of a `[JsonColumn]` property that is not declared nullable is refused only by the
+  provider's `NOT NULL`, and a leftover `OrmLiteJsonCodec` property is still ignored without a message. See
+  [Build properties](docs/build-properties.md#json-columns).
 - A table that the `Join` of a view definition reads through a correlated `Db.Exists` belongs to the stored view, not to
   the query it was defined from: `query.AsView(...)` no longer makes `query.AsCte("loose")` refuse the name of that
   table. The definition still refuses, before `CREATE VIEW`, a common table expression that hides such a table, whether

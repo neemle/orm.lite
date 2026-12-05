@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace Neemle.OrmLite.Tests.Integration.ConsumerBuild;
 
@@ -50,8 +51,20 @@ internal static partial class ConsumerBuild
     public static Result BuildAt(string langVersion, string source, params string[] providerPackages) =>
         BuildWith(new Setup("<LangVersion>" + langVersion + "</LangVersion>"), source, null, providerPackages);
 
-    /// <summary>What a consumer sets besides its source: project properties, global properties of the build command.</summary>
-    internal sealed record Setup(string ProjectProperties = "", params string[] GlobalProperties);
+    /// <summary>
+    /// What a consumer sets besides its source: project properties, global properties of the build command, and
+    /// <see cref="Body"/>, more project elements after the template's ItemGroup (an ItemGroup with a package reference
+    /// of its own, a target).
+    /// </summary>
+    internal sealed record Setup(string ProjectProperties = "", params string[] GlobalProperties)
+    {
+        public string Body { get; init; } = "";
+    }
+
+    /// <summary>The Neemle.JsonLite version the library depends on: the one Directory.Build.props names.</summary>
+    internal static string JsonLiteVersion() =>
+        XDocument.Load(Path.Combine(Root.Value, "Directory.Build.props")).Descendants()
+            .Single(e => e.Name.LocalName == "OrmLiteJsonLiteVersion").Value.Trim();
 
     /// <summary>
     /// <see cref="Build"/> with project properties written into the consumer's own PropertyGroup (as a user's project file
@@ -86,7 +99,8 @@ internal static partial class ConsumerBuild
             File.ReadAllText(Path.Combine(Root.Value, "tests", "PackConsumer", "Consumer.csproj.template"))
                 .Replace("__OUTPUT__", "Library")
                 .Replace("</PropertyGroup>", setup.ProjectProperties + "</PropertyGroup>")
-                .Replace("__REFERENCES__", references));
+                .Replace("__REFERENCES__", references)
+                .Replace("</Project>", setup.Body + "</Project>"));
         File.WriteAllText(Path.Combine(dir, "nuget.config"), NuGetConfig(feed));
         var (code, output) = Run(consumer, setup.GlobalProperties);
         AssertSameGenerator(version);

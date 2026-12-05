@@ -103,6 +103,25 @@
     </PropertyGroup>
   </Target>
 
+  <!-- A [JsonColumn] type is read and written through the codec that Neemle.JsonLite's generator writes. That generator
+       is an analyzer of the Neemle.JsonLite package, which this package depends on, so NuGet gives it to the compiler of
+       every project that references this package (measured: also when the project's own reference to Neemle.JsonLite
+       excludes its analyzers or all of its assets). If a project removes it from the analyzers, the build ends with no
+       message and the first database call throws. This target tells the ORM's generator which it is, through the
+       compiler-visible property OrmLiteJsonLiteGenerator ("true" when the compiler is given a Neemle.JsonLite analyzer,
+       "false" when not; the test is the one JsonLite's own targets use). The generator warns (ORMLITE062) only for the
+       value "false" and only where a [JsonColumn] property exists, which this target cannot see. A compilation these
+       targets did not run for has no value and gets no warning. -->
+  <Target Name="OrmLiteDetectJsonLiteGenerator" BeforeTargets="GenerateMSBuildEditorConfigFileCore" DependsOnTargets="ResolveLockFileAnalyzers" Condition="'$(Language)' == 'C#'">
+    <ItemGroup>
+      <_OrmLiteJsonLiteAnalyzer Include="@(Analyzer)" Condition="'%(Analyzer.NuGetPackageId)' == 'Neemle.JsonLite'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <OrmLiteJsonLiteGenerator>false</OrmLiteJsonLiteGenerator>
+      <OrmLiteJsonLiteGenerator Condition="'@(_OrmLiteJsonLiteAnalyzer)' != ''">true</OrmLiteJsonLiteGenerator>
+    </PropertyGroup>
+  </Target>
+
   <Target Name="OrmLiteComposerAnalyzer" BeforeTargets="CoreCompile" DependsOnTargets="ResolveReferences">
     <ItemGroup>
       <_OrmLiteGeneratorAnalyzer Include="@(Analyzer)" Condition="'%(Analyzer.NuGetPackageId)' == 'Neemle.OrmLite'" />

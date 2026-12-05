@@ -18,6 +18,12 @@ public sealed class OrmGenerator : IIncrementalGenerator
 {
     private const string DefaultTenantProperty = "build_property.OrmLiteDefaultTenant";
 
+    /// <summary>
+    /// Set by the package's build target to "true" when a Neemle.JsonLite analyzer is given to the compiler and to
+    /// "false" when none is (ORML-395). Absent in every compilation the package's targets did not run for.
+    /// </summary>
+    private const string JsonLiteGeneratorProperty = "build_property.OrmLiteJsonLiteGenerator";
+
     /// <summary>Tracking names of the per-entity steps; tests read them to see whether an edit regenerated.</summary>
     public const string TablesStep = "OrmLiteTables";
 
@@ -43,15 +49,20 @@ public sealed class OrmGenerator : IIncrementalGenerator
             p.GlobalOptions.TryGetValue(DefaultTenantProperty, out var value) ? (value ?? "").Trim() : "");
         var providers = context.AnalyzerConfigOptionsProvider.Combine(context.AdditionalTextsProvider.Collect())
             .Select(static (pair, ct) => CapabilityManifest.Read(pair.Left, pair.Right, ct));
+        var mappings = ReadMappings(context, reportIssues);
         if (reportIssues)
         {
+            var jsonLite = context.AnalyzerConfigOptionsProvider.Select(static (p, _) =>
+                p.GlobalOptions.TryGetValue(JsonLiteGeneratorProperty, out var value) ? value : null);
             context.RegisterSourceOutput(defaultTenant, static (spc, value) =>
                 SoftDeleteDiagnostics.ReportDefaultTenant(spc, value));
             context.RegisterSourceOutput(providers, static (spc, set) =>
                 CapabilityDiagnostics.ReportProviders(spc, set));
+            context.RegisterSourceOutput(mappings.Combine(jsonLite), static (spc, pair) =>
+                JsonLiteDiagnostics.Report(spc, pair.Left, pair.Right));
         }
 
-        return ReadMappings(context, reportIssues).Combine(defaultTenant)
+        return mappings.Combine(defaultTenant)
             .Select(static (pair, _) => DefaultTenants.Resolve(pair.Left, pair.Right)).Combine(providers);
     }
 
@@ -152,6 +163,9 @@ public sealed class OrmGenerator : IIncrementalGenerator
 
         public EquatableArray<MappingIssue> MappingIssues { get; init; } = default;
 
+        /// <summary>The [JsonColumn] properties that became columns, in declaration order (ORML-395).</summary>
+        public EquatableArray<JsonSite> JsonSites { get; init; } = default;
+
         public Family? Family { get; init; }
 
         public ExternalMarker? Marker { get; init; }
@@ -172,6 +186,7 @@ public sealed class OrmGenerator : IIncrementalGenerator
     internal sealed record Family(string Column, string? Value, EquatableArray<FamilyMember> Members);
     internal sealed record FamilyMember(string Value, string Type, string Full);
     internal sealed record MappingIssue(string Id, string Message, Location Location);
+    internal sealed record JsonSite(string Property, Location Location);
     internal sealed record EmbeddedLeaf(
         string Container, string Leaf, string ContainerFull, bool ContainerNullable, bool LeafNullable);
     internal sealed record CalculatedProp(Prop Property, string SourceProperty);

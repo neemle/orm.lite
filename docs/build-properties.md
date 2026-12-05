@@ -70,6 +70,22 @@ value itself. A list that used to pass with such punctuation now fails the build
 The build property `OrmLiteJsonCodec`, which an unreleased build of this library read, is gone, with `ORMLITE044` and
 `ORMLITE045`; a project that still sets it is not affected, the value is ignored.
 
+If JsonLite's generator is not loaded (the compiler is given no `Neemle.JsonLite` analyzer, which happens when something
+in the project removes it from the analyzers), no codec is generated and the first read or write of a `[JsonColumn]`
+type throws JsonLite's `InvalidOperationException` ("No json.lite codec is registered for T"). The package's build
+assets tell the library's generator whether the analyzer is given (the build property `OrmLiteJsonLiteGenerator`, set by
+the package's targets: do not set it), and the generator reports
+[`ORMLITE062`](generator-diagnostics.md#build-configuration), a warning, once per compilation at the first `[JsonColumn]`
+property. It is a warning because JsonLite lets you register a codec by hand. Excluding `analyzers` on your own
+reference to `Neemle.JsonLite` does not trigger it and does not unload the generator: the analyzer reaches the compiler
+through `Neemle.OrmLite`'s own dependency.
+
+Two limits are documented, not diagnosed. The library's generator is C# only, so a Visual Basic or F# project gets no
+generated mapping at all (and so no `[JsonColumn]` mapping); `ORMLITE033` is the one build message for such a project,
+and only for the actor setting. A null value of a `[JsonColumn]` property that is not declared nullable is bound as SQL
+`NULL` and refused by the provider's `NOT NULL`, which names the table and the column; the library adds no check of its
+own.
+
 ## Provider capability checks
 
 Separate provider IDs with semicolons, such as `postgres;sqlite`. The build passes manifests from referenced
