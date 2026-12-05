@@ -232,6 +232,46 @@ of stage 1 (one extra build in the run, and no artifact hand-off). `scripts/Stag
 stage name, its `needs` or a gate step of its stage, when a job-level `if:` or a `continue-on-error` could skip a stage,
 or when an uploaded artifact has no `retention-days`; the test results are kept for 7 days.
 
+## Landing replays: the append-only lists
+
+Branches append to the same few files, so a landing replay (merging or rebasing a branch over a newer `main`) used to
+stop on a conflict that was always resolved the same way, by hand. `.gitattributes` now marks the 14 skip-gate lists
+(every `tests/*-witness.txt` and `tests/*-allowlist.txt`) `merge=union`: git keeps both sides of a conflicting hunk, one
+after the other, so a replay of two appends goes through with no conflict and nothing to edit. The other files still
+conflict, and are resolved like this:
+
+- `CHANGELOG.md`: keep both sides, `main`'s bullets first, each bullet whole (its indented continuation lines with it) and
+  each `###` heading once. It stays out of union because a bullet is edited in place and spans lines: on the experiment
+  of ORML-431 union dropped a continuation line that both sides shared, and kept both versions of a reworded bullet,
+  with no gate to see either.
+- `tests/Tests/Corpus/INDEX.md`: never merge it; take either side and regenerate it with `dotnet run scripts/CorpusCapture.cs -- capture`.
+- `tests/Tests/Ports/core-coupling-allowlist.txt`: a ratchet. An entry is lowered or deleted, never added, so keep the
+  lower count of each entry and delete an entry one side deleted.
+- `tests/engine-apis.txt`: keep both sides inside the category block they were added to; a line both sides edited is
+  one line, the edited one.
+
+Union is for appends only. A branch that removes or rewrites an entry (a skip that is lifted, a witness class that
+moves) is not an append: when the other branch touched the neighbouring lines, union brings the removed lines back.
+After the replay of such a branch, look at the lists it removed from and delete the entry again; the stage 2 skip gate
+fails with `stale allow-list entry` if the line stays. `scripts/AppendOnlyLists.cs` runs in the `1 static` job (a
+self-test of its rules, then a check) and fails on the damage union can leave without a marker: an entry key twice in
+one list (both branches added the same class or test), a `#` comment block with no entry directly below it (the header
+at the top of a file excepted), a list without its final newline or with a carriage return, a list in `tests/` that
+`.gitattributes` leaves out of union, and a file under union that is not such a list. Run it locally with
+`dotnet run scripts/AppendOnlyLists.cs -- check` after a replay.
+
+Known limits of this setup:
+
+- The union attribute is honoured by a local `git merge` or `git rebase`, which is what a landing replay runs. It is not
+  relied on for GitHub's server-side merge or the "Update branch" button (not verified there); a conflict raised there is
+  resolved by hand as described above.
+- A free-standing `#` note in a list (a trailing note, or a comment above a blank line) is refused by the guard although
+  `scripts/SkipGate.cs` would accept it. That is by design: union would separate such a comment from its entry.
+- `scripts/StageShape.cs` pins a step command by its prefix, so a `|| true` tail on the pinned `AppendOnlyLists.cs` step
+  still passes the pin (the same holds for every other pinned gate).
+- The union set is derived from the file-name suffix (`-witness.txt`, `-allowlist.txt`). A list that is renamed out of
+  that pattern conflicts on a replay instead of merging, which fails safe.
+
 ## Workflow retention
 
 `.github/workflows/retention.yml` cleans the history of workflow runs by itself, with no switch to turn on and no step
@@ -309,7 +349,8 @@ configuration; CI runs it first, then `-- source` as a step of its own, which ca
   `ComposeCoherence.cs` (the PostgreSQL image major and the two host ports are written in the compose files and
   must agree in CI and the development and demo documentation), `StageShape.cs` (fails when a CI job loses its stage, its `needs` or a
   gate step of its stage), `RetentionShape.cs` (fails when the retention workflow widens its triggers, its permissions
-  or its steps, or gets a gate on its deletion) and `RunRetention.cs` (the retention script itself)
+  or its steps, or gets a gate on its deletion), `RunRetention.cs` (the retention script itself) and `AppendOnlyLists.cs`
+  (fails when a witness or allow-list file leaves `merge=union` or repeats an entry, see "Landing replays")
 - `.github/workflows/ci.yml`: four ordered stages. Stage 1 runs the guards and a strict build; stage 2 builds and tests
   against the PostgreSQL of `tests/compose.yaml`, with the skip gate, once on .NET 10 and once on .NET 11; stage 3 packs
   with the consumer matrix and the guards that need the packages, and runs the NativeAOT smoke consumer on both

@@ -79,9 +79,11 @@ Neemle.OrmLite.Tests.Integration.StoredObjects.SqliteStoredObjectsAttackTests	a 
 # result to witness. Restore the entry, without the leading "# ", together with the removal of the Skip when ORML-407 lands.
 # Neemle.OrmLite.Tests.Integration.StoredObjects.PostgresStoredObjectsAttackTests	section 803 FULL round 1 reviewer test, admitted: a drop name longer than the server keeps does not drop a shorter trigger (ORML-288, ORML-407)
 Neemle.OrmLite.Tests.Integration.StoredObjects.SqliteScriptDoubleDropTests	two DropTrigger of one trigger in one Script leave it dropped and fail nothing on real SQLite (section 803 FULL round 2 reviewer test, admitted; ORML-288)
-# HELD (§803.8, ORML-288 FULL round 2, routed to ORML-406): the only case of the class below is skipped and allow-listed in the Integration allow-list of its part (tests/integration-<part>-allowlist.txt), so it has no Passed
-# result to witness. Restore the entry, without the leading "# ", together with the removal of the Skip when ORML-406 lands.
-# Neemle.OrmLite.Tests.Integration.StoredObjects.SqliteScriptDropSeesCreatedTriggerTests	section 803 FULL round 2 reviewer test, admitted: a DropTrigger sees the trigger an earlier statement of its Script created (ORML-288, ORML-406)
+Neemle.OrmLite.Tests.Integration.StoredObjects.SqliteScriptDropSeesCreatedTriggerTests	section 803 FULL round 2 reviewer test (ORML-288), amended by ORML-406: a DropTrigger inside a Script does not see the trigger an earlier statement of that Script creates (the documented planning limit), and one placed as a later operation of the unit does
+Neemle.OrmLite.Tests.Integration.Migrations.SqliteTwinTableRebuildTests	a SQLite rebuild (AlterColumn, AddColumn, AddForeignKey, DropForeignKey, ConvertForeignKeyAction) changes the table it names and takes apart only that table's indexes and triggers when the database holds the tables e-acute and E-acute, whichever is declared first (ORML-442)
+Neemle.OrmLite.Tests.Integration.Migrations.SqliteTwinForeignKeyCatalogTests	the catalogue names each foreign key by its own parent table and columns when two tables or two columns differ only by the case of a non-ASCII letter (ORML-442)
+Neemle.OrmLite.Tests.Integration.Migrations.SqliteTwinIndexReconcileTests	an index reconcile finds the stored index by SQLite's name rule, so ix_e-acute and ix_E-acute are two indexes (ORML-442)
+Neemle.OrmLite.Tests.Integration.Migrations.SqliteReconcileGuardTwinColumnTests	an index reconcile guard column is present only under SQLite's name rule: the twin of a real column does not pass (ORML-442)
 # HELD (section 803.8, ORML-279 FULL round 1, routed to ORML-353): every case of the class below is skipped and allow-listed in
 # the Integration allow-list of its part (tests/integration-<part>-allowlist.txt), so it has no Passed result to witness. Restore the entry, without the leading "# ",
 # together with the removal of the Skip when ORML-353 lands.

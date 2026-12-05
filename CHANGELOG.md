@@ -764,6 +764,17 @@ are listed here. The three packages always carry one version.
   `GatedDataSource.Gate` also no longer allocates (it allocated 64 bytes on every lease, owned write and writer-pass begin).
   No public member changes. An idle SQLite database's writer gate may be reclaimed between two writes and made again at the
   next one. See [Provider capabilities](docs/providers.md).
+- A SQLite table rebuild changes the table it names when the database holds two tables whose names differ only by the case of a non-ASCII
+  letter, such as `é` and `É` (ORML-442). SQLite folds ASCII case only, but the rebuild took the indexes and triggers of both for the
+  table it rebuilt, so a call naming the later-declared twin failed with `index ... already exists` and rolled back; the indexes and
+  triggers of a table are now matched with the same ASCII fold that finds the table, for `AlterColumn`, `AddColumn`, `AddForeignKey`,
+  `DropForeignKey`, `AddConstraint`, `DropConstraint` and `ConvertForeignKeyAction` (see [Provider behavior during schema
+  changes](docs/migrations.md#provider-behavior-during-schema-changes)). A rebuild now also refuses, by the name of the column and before any
+  statement, a table whose catalogue lists a column that its stored definition, as the library reads it, does not name, where it used to
+  copy fewer columns and lose the values of the missing one (ORML-390; the tokenizer part of that finding was fixed earlier). The catalogue's foreign key names and the index
+  reconciliation (guard column, stored index) use the same ASCII fold. The
+  `DropTrigger` limit inside a `Script` (the drop is planned before the statements of the same `Script` run, so it does not see a trigger
+  that `Script` creates) stays and is now documented, with the later operation of the unit as the way out (ORML-406).
 
 ### Tests
 

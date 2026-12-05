@@ -154,9 +154,11 @@ internal sealed class SqliteCatalog(SqliteProvider provider, DbConnection connec
             var referenced = rows.Select(r => (string?)r[4]).ToList();
             if (referenced.Any(r => r is null))
                 referenced = (await TableColumnsAsync(parent, ct)).Where(c => c.KeyPosition > 0).OrderBy(c => c.KeyPosition).Select(c => (string?)c.Name).ToList();
+            // ORML-442: names as SQLite compares them (ASCII letters folded), so the keys of "é" and "É" stay apart.
             var name = named.FirstOrDefault(n =>
-                string.Equals(n.ReferencedTable, parent, StringComparison.OrdinalIgnoreCase)
-                && n.Columns.SequenceEqual(columns, StringComparer.OrdinalIgnoreCase))?.Name;
+                SqliteNames.Same(n.ReferencedTable, parent)
+                && n.Columns.Count == columns.Count
+                && n.Columns.Zip(columns).All(pair => SqliteNames.Same(pair.First, pair.Second)))?.Name;
             keys.Add(new CatalogForeignKey(
                 name,
                 columns,
