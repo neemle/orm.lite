@@ -24,6 +24,26 @@ internal static class PostgresDdlDataLiterals
 
     internal const string LockTimeoutValue = "5s";
 
+    // ORML-433, ORML-426: the variables of the conversion of a key's delete action and what it refuses, by key and
+    // table (RAISE fills the two % in order). The catalogue column of the update action and the letter of SET DEFAULT.
+    internal const string ConvertUpdateVariable = "update_action";
+
+    internal const string ConvertPlainVariable = "plain";
+
+    internal const string UpdateActionColumn = "c.confupdtype";
+
+    internal const string SetDefaultCode = "d";
+
+    internal const string ConvertNotPlainMessage =
+        "cannot convert the delete action of foreign key % of table %: the key is MATCH FULL, DEFERRABLE or NOT VALID, "
+        + "which the rewritten key cannot state, so the conversion would drop it. Nothing was changed; rewrite the key "
+        + "with a migration of your own (MigrationBuilder.Raw).";
+
+    internal const string ConvertSetDefaultMessage =
+        "cannot convert the delete action of foreign key % of table %: its ON UPDATE action is SET DEFAULT, which the "
+        + "rewritten key cannot state. Nothing was changed; rewrite the key with a migration of your own "
+        + "(MigrationBuilder.Raw).";
+
     internal const string ListSeparator = ", ";
 
     internal const string ExpressionTerm = "<expression>";

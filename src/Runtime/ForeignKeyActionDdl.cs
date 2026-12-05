@@ -19,6 +19,16 @@ public static class ForeignKeyActionDdl
 
     private static readonly Regex Identifier = new(@"\A[a-z][a-z0-9_]{0,62}\z", RegexOptions.CultureInvariant);
 
+    /// <summary>
+    /// Converts the delete action of the key <paramref name="constraint"/> of <paramref name="table"/> to
+    /// <paramref name="newAction"/> (CASCADE or SET NULL); <see cref="Down"/> restores it to
+    /// <paramref name="oldAction"/> (NO ACTION or RESTRICT). The key is rewritten from its columns and actions and
+    /// keeps the update action it has. <paramref name="onUpdate"/> is validated (NO ACTION or RESTRICT) and then
+    /// ignored: it is not written, so a key that carries ON UPDATE CASCADE keeps CASCADE whatever it says. A key the
+    /// rewrite cannot write faithfully (MATCH FULL, DEFERRABLE, NOT VALID on PostgreSQL, ON UPDATE SET DEFAULT) is
+    /// refused by name, unchanged. A key that is absent, or whose delete action is already the target, is left alone,
+    /// except that SQLite refuses a key it cannot read (SET DEFAULT on either action) whatever its delete action is.
+    /// </summary>
     public static Node Up(
         string table, string constraint, IReadOnlyList<string> columns, string referencedTable, IReadOnlyList<string> referencedColumns,
         string newAction, string oldAction, string onUpdate = NoAction)
@@ -27,6 +37,11 @@ public static class ForeignKeyActionDdl
         return Convert(table, constraint, columns, referencedTable, referencedColumns, newAction, oldAction, onUpdate);
     }
 
+    /// <summary>
+    /// The inverse of <see cref="Up"/>: converts the delete action back to <paramref name="oldAction"/>. The key keeps
+    /// the update action it has, <paramref name="onUpdate"/> is validated and ignored, and a key the rewrite cannot
+    /// write faithfully is refused by name, all as for <see cref="Up"/>.
+    /// </summary>
     public static Node Down(
         string table, string constraint, IReadOnlyList<string> columns, string referencedTable, IReadOnlyList<string> referencedColumns,
         string newAction, string oldAction, string onUpdate = NoAction)

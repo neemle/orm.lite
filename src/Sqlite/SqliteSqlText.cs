@@ -225,6 +225,41 @@ internal static class SqliteSqlText
         return false;
     }
 
+    // ORML-359, ORML-433: the REFERENCES word at the top level of a definition (not inside a CHECK expression), from a
+    // given token on; -1 when there is none.
+    internal static int IndexOfReferences(IReadOnlyList<SqlToken> tokens, int from)
+    {
+        var depth = 0;
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            if (tokens[i].IsSymbol('(')) depth++;
+            else if (tokens[i].IsSymbol(')')) depth--;
+            else if (i >= from && depth == 0 && tokens[i].IsWord("REFERENCES")) return i;
+        }
+        return -1;
+    }
+
+    // ORML-359, ORML-433: the one definition of a plain key on SQLite, a key whose clauses a declaration can state.
+    // The text after the REFERENCES word says MATCH, or says DEFERRABLE not preceded by NOT, and then it is not plain.
+    // The first of the two found, as written, or null for a plain key. The schema observation and the conversion
+    // both read it here.
+    internal static string? NotPlainProperty(IReadOnlyList<SqlToken> tokens, int references)
+    {
+        var i = references + 2;
+        // The referenced column list is names, not clauses: a column SQLite lets a name be, such as match, is no MATCH.
+        if (i < tokens.Count && tokens[i].IsSymbol('('))
+        {
+            while (i < tokens.Count && !tokens[i].IsSymbol(')')) i++;
+            i++;
+        }
+        for (; i < tokens.Count; i++)
+        {
+            if (tokens[i].IsWord("MATCH")) return "MATCH";
+            if (tokens[i].IsWord("DEFERRABLE") && !tokens[i - 1].IsWord("NOT")) return "DEFERRABLE";
+        }
+        return null;
+    }
+
     internal static ForeignKeyText ParseForeignKey(TableDefinition definition)
     {
         var tokens = definition.Tokens;

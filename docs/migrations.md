@@ -354,7 +354,8 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
 - The five-string form is the one of version 0.1.0 and stays as it was. The second form adds `onDelete` and `onUpdate`
   after the five strings; the third takes `IReadOnlyList<string>` for the columns and the referenced columns (an array, a
   list or a collection expression) and the same two actions. Every call that compiled before still binds to the same member,
-  including one that passes an untyped `null` for the column and the referenced column.
+  including one that passes an untyped `null` for the column and the referenced column (which binds to the five-string
+  member and is refused there when it is called, see the `null` bullet below).
 - An action left out (`null`, the default) is not written, so the database's default, `NO ACTION`, applies. Either
   action may be given alone. `ReferentialAction` has `NoAction`, `Restrict`, `Cascade` and `SetNull`; a value that is none
   of them is refused by name, before any statement runs.
@@ -374,6 +375,11 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
   beside a non-empty one is this last case); a `null` element of either list is refused as `ArgumentNullException` naming the
   key and the position. Each is refused when the method is called, before an operation is added, so the
   migration's unit never begins and nothing is recorded.
+- Every form refuses a `null` name, table, referenced table, column and referenced column the same way: at the call, as
+  `ArgumentNullException` naming the parameter (`name`, `table`, `refTable`, `column`, `refColumn`), before an operation is
+  added. The two single-column forms used to take such a `null` and fail only when the migration ran (`ColumnRef.Column is
+  null`), so no migration that ran could depend on it; the call now fails where the `null` is written. No signature and no
+  binding changes: a call with an untyped `null` still binds to the same member, and that member refuses it.
 - Two shapes that worked for a single overload no longer do, because the member now has three overloads: the method group
   `b.AddForeignKey` has no natural delegate type, so `var add = b.AddForeignKey;` fails to compile (CS8917; assign it to an
   explicitly typed delegate, which still binds to the five-string member), and `typeof(MigrationBuilder).GetMethod("AddForeignKey")`
@@ -389,6 +395,39 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
 - The operation needs the `AlterConstraint` capability, as `DropForeignKey` does. PostgreSQL has it natively and SQLite
   by the rebuild. A provider that does not state it refuses the operation by name before any statement of the migration
   runs, and the build reports it for a project that names such a provider (ORMLITE016).
+
+### Converting a key's delete action
+
+`ForeignKeyActionDdl.Up` and `Down` (the `ConvertForeignKeyAction` operation, which the generated migrations of the
+[relation attributes](relations.md) use) change the delete action of a key that exists, between `NO ACTION` or `RESTRICT`
+and `CASCADE` or `SET NULL`.
+
+- The key is rewritten from the columns, the referenced table and the referenced columns **the operation names** (the stored key's are not read or compared) and its actions, and **keeps the update action it has**:
+  PostgreSQL reads it from the catalog, SQLite from the stored table text. The `onUpdate` parameter of `Up` and `Down`, and
+  `ConvertForeignKeyAction.OnUpdate`, are validated (`NO ACTION` or `RESTRICT`) and then **ignored**: converting a key that
+  carries `ON UPDATE CASCADE` with `onUpdate` `RESTRICT` leaves `CASCADE`. The parameter stays for source compatibility; an
+  absent key is not touched either, whatever it says.
+- A conversion that would rewrite a key it cannot write faithfully is **refused by name** instead of changing the key
+  silently, on both providers, before the key is touched: a key with `MATCH FULL`, one that is `DEFERRABLE` (either initial
+  mode), a `NOT VALID` one on PostgreSQL, and one whose update action is `SET DEFAULT`. The library cannot create any of these (the builder has no member
+  for `MATCH`, `DEFERRABLE`, `NOT VALID` or `SET DEFAULT`), so only a key made outside it is affected. SQLite also refuses a key a
+  column declares inline (`CONSTRAINT fk REFERENCES ...`), because the table rebuild replaces table-level keys only
+  (PostgreSQL converts it), and a key whose delete action is `SET DEFAULT` (PostgreSQL converts that one: the delete action is
+  the one being replaced); an inline key whose delete action is already the target is left alone. On PostgreSQL the key of a
+  partition, inherited from the partitioned parent, is refused by PostgreSQL itself (`cannot drop inherited constraint`)
+  when it is plain, before any change; one that also carries `MATCH FULL`, `DEFERRABLE` or `NOT VALID` is refused by the
+  library first (the named error below). Convert the parent's key, the partitions follow. PostgreSQL raises an error naming the
+  key and the table, inside the migration's unit; SQLite raises `NotSupportedException` naming the table, the key and the
+  property it found, while the migration is planned, before any statement runs. Rewrite such a key with a migration of
+  your own (`MigrationBuilder.Raw`). A conversion whose delete action is already the target does nothing on PostgreSQL and
+  refuses nothing, whatever the key carries; SQLite also refuses a key it cannot read (`SET DEFAULT` on either action) when
+  the delete action is already the target.
+- PostgreSQL locks the table (`ACCESS EXCLUSIVE`, which the replacing `DROP CONSTRAINT` takes anyway, under the
+  five-second `lock_timeout` of the block) only in the branch that rewrites, and reads the update action and the checks above
+  once after the lock, so the key that is read is the key that is replaced. A conversion that changes nothing locks nothing.
+- What counts as a plain key is the one definition of the [schema observation](#development-schema-sync) too: `MATCH
+  SIMPLE`, not deferrable, validated on PostgreSQL; no `MATCH` and no `DEFERRABLE` clause (a `NOT DEFERRABLE` one is fine)
+  on SQLite.
 
 ## Add custom fields to an existing table
 

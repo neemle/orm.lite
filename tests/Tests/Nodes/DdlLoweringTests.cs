@@ -30,13 +30,17 @@ public sealed class DdlLoweringTests
         var block = Block(FkUp());
 
         Assert.Equal("fk", block.Tag);
-        Assert.Equal(new PgDeclare("current_action", "text"), Assert.Single(block.Declarations));
+        // ORML-433, ORML-426: two more variables, for what the rewriting branch reads once after the table lock.
+        Assert.Equal(new PgDeclare("current_action", "text"), block.Declarations[0]);
+        Assert.Equal(3, block.Declarations.Count);
         Assert.IsType<PgPerform>(block.Statements[0]);
         var lookup = Assert.IsType<PgQuery>(block.Statements[1]);
         Assert.Equal("current_action", lookup.Into);
         var guard = Assert.IsType<PgIf>(block.Statements[2]);
         // The replacement keeps the update action the key has: one branch per action, the last one NO ACTION.
-        var branch = Assert.IsType<PgIf>(Assert.Single(guard.Then));
+        // ORML-433, ORML-426: the branch that rewrites first locks, reads and refuses; the replacement is its last.
+        Assert.Equal(5, guard.Then.Count);
+        var branch = Assert.IsType<PgIf>(guard.Then[^1]);
         var replace = Assert.IsType<PgReplaceConstraint>(Assert.Single(branch.Then));
         Assert.Equal(ReferentialAction.Cascade, replace.Added.OnDelete);
         Assert.Equal(ReferentialAction.Cascade, replace.Added.OnUpdate);

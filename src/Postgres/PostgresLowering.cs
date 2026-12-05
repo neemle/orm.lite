@@ -59,29 +59,68 @@ internal static class PostgresLowering
 
     private static Node ConvertForeignKey(ConvertForeignKeyAction n)
     {
-        PgQuery Catalogue(string column, string? into) => new(
-            L(new PgCast(Id(column), "text")),
-            new PgRelation("pg_constraint", "c"),
-            new Where(L(Eq(Id("c.contype"), S("f")), Eq(Id("c.conname"), S(n.Constraint)), Eq(Id("c.conrelid"), Regclass(n.Table)))),
-            Into: into);
-        var lookup = Catalogue("c.confdeltype", "current_action");
+        var lookup = Catalogue(n, L(new PgCast(Id("c.confdeltype"), "text")), "current_action");
         var differs = new PgAll(L(
             new IsNotNull(Id("current_action")),
             new Compare(CompareOp.NotEqual, Id("current_action"), S(ForeignKeyCode(n.Target)))));
-        return new PgBlock("fk", L(new PgDeclare("current_action", "text")), L(LockTimeout(), lookup, new PgIf(differs, L(KeepUpdateAction(n, Catalogue)), NodeList.Empty)));
+        var declarations = L(
+            new PgDeclare("current_action", "text"),
+            new PgDeclare(PostgresDdlDataLiterals.ConvertUpdateVariable, "text"),
+            new PgDeclare(PostgresDdlDataLiterals.ConvertPlainVariable, "boolean"));
+        return new PgBlock("fk", declarations, L(LockTimeout(), lookup, new PgIf(differs, Rewrite(n), NodeList.Empty)));
     }
 
-    // A conversion changes the delete action only: the replacement is written with the update action the key has now
-    // (the letter in pg_constraint.confupdtype), one branch per action.
-    private static Node KeepUpdateAction(ConvertForeignKeyAction n, Func<string, string?, PgQuery> catalogue)
+    private static PgQuery Catalogue(ConvertForeignKeyAction n, NodeList columns, string into) => new(
+        columns,
+        new PgRelation("pg_constraint", "c"),
+        new Where(L(
+            Eq(Id("c.contype"), S("f")),
+            Eq(Id("c.conname"), S(n.Constraint)),
+            Eq(Id("c.conrelid"), Regclass(n.Table)))),
+        Into: into);
+
+    // A conversion that rewrites takes the table lock first and reads what it keeps once after it: the update action
+    // and whether the key is plain (PostgresSchemaForeignKeys.PlainTerms, the observation's own definition of plain),
+    // so the read and the replacement are one view. The observation also refuses the key of a partition (inherited,
+    // conparentid <> 0); the conversion leaves that key to PostgreSQL's own refusal (cannot drop inherited constraint),
+    // raised before any change. A key the rewrite cannot write faithfully is refused by name, unchanged.
+    private static NodeList Rewrite(ConvertForeignKeyAction n)
+    {
+        var terms = PostgresSchemaForeignKeys.PlainTerms.Select(t => (Node)Eq(
+            t.Value is string ? new PgCast(Id("c." + t.Column), "text") : Id("c." + t.Column), Literal(t.Value)));
+        var read = Catalogue(
+            n, L(new PgCast(Id(PostgresDdlDataLiterals.UpdateActionColumn), "text"), new PgAll(L([.. terms]))),
+            PostgresDdlDataLiterals.ConvertUpdateVariable + PostgresDdlDataLiterals.ListSeparator
+            + PostgresDdlDataLiterals.ConvertPlainVariable);
+        var notPlain = new PgNegate(Id(PostgresDdlDataLiterals.ConvertPlainVariable));
+        var setDefault = Eq(
+            Id(PostgresDdlDataLiterals.ConvertUpdateVariable), S(PostgresDdlDataLiterals.SetDefaultCode));
+        return L(
+            new PgDataLiteral(
+                PostgresSchemaDataLiterals.LockTablePrefix + PostgresNames.Ident(n.Table).Text
+                + PostgresSchemaDataLiterals.ExclusiveLockSuffix),
+            read,
+            Refuse(PostgresDdlDataLiterals.ConvertNotPlainMessage, notPlain, n),
+            Refuse(PostgresDdlDataLiterals.ConvertSetDefaultMessage, setDefault, n),
+            KeepUpdateAction(n));
+    }
+
+    private static Node Literal(object value) => value is string text ? S(text) : new BoolLit((bool)value);
+
+    private static PgIf Refuse(string message, Node when, ConvertForeignKeyAction n) =>
+        new(when, L(new PgRaise(S(message), L(S(n.Constraint), S(n.Table)))), NodeList.Empty);
+
+    // A conversion changes the delete action only: the replacement is written with the update action the key has
+    // (the letter read above), one branch per action.
+    private static Node KeepUpdateAction(ConvertForeignKeyAction n)
     {
         PgReplaceConstraint Replace(ReferentialAction update) => new(
             n.Table, n.Constraint,
             new AddForeignKey(n.Constraint, n.Table, n.Columns, n.ReferencedTable, n.ReferencedColumns, n.Target, update));
+        var read = Id(PostgresDdlDataLiterals.ConvertUpdateVariable);
         Node chain = Replace(ReferentialAction.NoAction);
         foreach (var update in new[] { ReferentialAction.Restrict, ReferentialAction.SetNull, ReferentialAction.Cascade })
-            chain = new PgIf(
-                Eq(new PgScalar(catalogue("c.confupdtype", null)), S(ForeignKeyCode(update))), L(Replace(update)), L(chain));
+            chain = new PgIf(Eq(read, S(ForeignKeyCode(update))), L(Replace(update)), L(chain));
         return chain;
     }
 

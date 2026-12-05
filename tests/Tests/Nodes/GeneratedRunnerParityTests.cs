@@ -22,14 +22,25 @@ public sealed class GeneratedRunnerParityTests
             var sql = Regex.Replace(match.Groups[1].Value, "^        ", "", RegexOptions.Multiline).TrimEnd('\n');
             if (sql.Contains("schema_migrations", StringComparison.Ordinal)) continue;
             if (sql.StartsWith("DO $lc$", StringComparison.Ordinal)) continue;
-            if (!legacy) { if (!sql.StartsWith("DO $drift$", StringComparison.Ordinal)) found.Add(sql); continue; }
+            if (!legacy)
+            {
+                // ORML-433, ORML-426: the conversion block loses its guard prefix (ConversionGuardInverseTests).
+                sql = ConversionGuardInverse.Apply(sql);
+                if (!sql.StartsWith("DO $drift$", StringComparison.Ordinal)) found.Add(sql);
+                continue;
+            }
             sql = sql.Replace("''::text", "''", StringComparison.Ordinal).Replace("numeric(12,4)", "numeric(12, 4)", StringComparison.Ordinal);
             found.AddRange(Regex.Split(sql, "; (?=CREATE TABLE)"));
         }
         return found;
     }
 
-    [Theory(DisplayName = "the operation statements the core runner executes for the generated migrations are the statements the legacy generated runner executed, in the same order, apart from three spellings (an unnamed text default, the decimal type's comma and the baseline split into one statement per table) and the drift block the reconcile adds ahead of each index")]
+    [Theory(DisplayName = "the operation statements the core runner executes for the generated migrations "
+        + "are the statements the legacy generated runner executed, in the same order, "
+        + "apart from three spellings (an unnamed text default, the decimal type's comma "
+        + "and the baseline split into one statement per table), the guard prefix of a foreign "
+        + "key conversion block (taken out by a pinned inverse, the rest of the block compared "
+        + "whole) and the drift block the reconcile adds ahead of each index")]
     [InlineData("corpus-entities", "migration-runner-fresh-database")]
     [InlineData("corpus-entities", "migration-runner-partially-applied")]
     [InlineData("demo", "migration-runner-fresh-database")]
