@@ -153,9 +153,9 @@ public sealed class SequenceOwnershipEngineTests
 
     [SkippableTheory(DisplayName = "PostgreSQL: the refusal of a relation that is not a sequence names the "
         + "relation and its kind, and the whole unit rolls back")]
-    [InlineData("CREATE TABLE s(id integer)", "table")]
-    [InlineData("CREATE TABLE backing(id integer); CREATE INDEX s ON backing(id)", "index")]
-    [InlineData("CREATE VIEW s AS SELECT 1 AS id", "view")]
+    [InlineData("CREATE TABLE s(id integer)", "a table")]
+    [InlineData("CREATE TABLE backing(id integer); CREATE INDEX s ON backing(id)", "an index")]
+    [InlineData("CREATE VIEW s AS SELECT 1 AS id", "a view")]
     public async Task A_relation_of_another_kind_is_refused_by_name_and_kind(string setup, string kind)
     {
         await using var scratch = await OpenAsync();
@@ -166,7 +166,7 @@ public sealed class SequenceOwnershipEngineTests
         var error = await Assert.ThrowsAsync<PostgresException>(() => RunAsync(scratch, refused));
 
         Assert.Equal(PostgresErrorCodes.RaiseException, error.SqlState);
-        var expected = "cannot create sequence s: a " + kind + " of that name already exists";
+        var expected = "cannot create sequence s: a relation of that name already exists and it is " + kind + ",";
         Assert.Contains(expected, error.MessageText, StringComparison.Ordinal);
         Assert.Equal("0", await scratch.ScalarAsync("SELECT count(*) FROM pg_catalog.pg_class WHERE relname = 'made'"));
         Assert.Equal("0", await RecordedAsync(scratch, "0100_refused"));

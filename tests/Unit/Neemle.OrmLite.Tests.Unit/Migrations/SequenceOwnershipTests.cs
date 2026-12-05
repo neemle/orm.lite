@@ -83,7 +83,7 @@ public sealed class SequenceOwnershipTests
         Assert.StartsWith("DO $", text, StringComparison.Ordinal);
         Assert.Contains("pg_catalog.current_schema()", text[read..create], StringComparison.Ordinal);
         Assert.Contains("c.relname = 's'", text[read..create], StringComparison.Ordinal);
-        Assert.Contains("which is not a sequence", text[refuse..], StringComparison.Ordinal);
+        Assert.Contains("not a sequence", text[refuse..], StringComparison.Ordinal);
         Assert.DoesNotContain("IF NOT EXISTS", text, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(text, "CREATE SEQUENCE"));
     }

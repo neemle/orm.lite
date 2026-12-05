@@ -31,7 +31,7 @@ public sealed class RenameTableGuardBlockTests
 
         var kind = At(text, "relkind");
         var refuseKind = At(text, "RAISE EXCEPTION", kind);
-        var lockAt = At(text, "LOCK TABLE \"a\" IN ACCESS EXCLUSIVE MODE", refuseKind);
+        var lockAt = At(text, "LOCK TABLE ONLY \"a\" IN ACCESS EXCLUSIVE MODE", refuseKind);
         var sameObject = At(text, "RAISE EXCEPTION", lockAt);
         var history = At(text, "pg_catalog.pg_trigger", sameObject);
         var refuseHistory = At(text, "RAISE EXCEPTION", history);
@@ -97,7 +97,8 @@ public sealed class RenameTableGuardBlockTests
     {
         var text = Block("100%\"it's\"$rn$", "b");
 
-        Assert.Contains("LOCK TABLE \"100%\"\"it's\"\"$rn$\" IN ACCESS EXCLUSIVE MODE", text, StringComparison.Ordinal);
+        Assert.Contains(
+            "LOCK TABLE ONLY \"100%\"\"it's\"\"$rn$\" IN ACCESS EXCLUSIVE MODE", text, StringComparison.Ordinal);
         Assert.Contains("'100%\"it''s\"$rn$'", text, StringComparison.Ordinal);
         var shape = Regex.Match(text, @"\ADO \$([^$]*)\$ (.*) END \$\1\$\z", RegexOptions.Singleline);
         Assert.True(shape.Success, text);
@@ -110,5 +111,33 @@ public sealed class RenameTableGuardBlockTests
         var down = Assert.Single(MigrationOps.DeriveDown([new RenameTable("a", "b")])!);
 
         Assert.Equal(Block("b", "a"), Assert.Single(DdlCompiler.Render([down], PostgresProvider.Instance)));
+    }
+
+    private static string Quoted(string name) => "\"" + name.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+
+    // Provenance (ORML-387, FULL, round 1): reviewer-proposed, adopted as written except the name of the helper.
+    [Theory(DisplayName = "the rename block locks only the renamed relation (LOCK TABLE ONLY), not its partitions or "
+        + "children")]
+    [InlineData("a")]
+    [InlineData("Mi\"x%'\\$rn$")]
+    public void The_lock_is_ONLY_the_renamed_relation(string from)
+    {
+        var text = Block(from, from + "_2");
+
+        var expected = "LOCK TABLE ONLY " + Quoted(from) + " IN ACCESS EXCLUSIVE MODE";
+        Assert.Contains(expected, text, StringComparison.Ordinal);
+        foreach (Match lockStatement in Regex.Matches(text, "LOCK TABLE [^;]*;"))
+            Assert.StartsWith("LOCK TABLE ONLY ", lockStatement.Value, StringComparison.Ordinal);
+    }
+
+    // Provenance (ORML-387, FULL, round 1): reviewer-proposed (F3-R4), verbatim. Kills the mutant that drops the
+    // partitioned-table arm.
+    [Fact(DisplayName = "the kind check admits a table and a partitioned table, and refuses every other kind")]
+    public void The_kind_check_admits_both_table_kinds()
+    {
+        var text = Block("a", "b");
+
+        var guard = text[..At(text, "RAISE EXCEPTION")];
+        Assert.Equal(2, Regex.Matches(guard, @"found_kind\s*<>\s*'(r|p)'").Count);
     }
 }

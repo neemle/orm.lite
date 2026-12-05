@@ -932,16 +932,20 @@ against the identifier limit; the new name is (kind `table`). The derived `Down`
 
 On PostgreSQL the rename is one block that checks before it renames, in this order: (1) it reads the kind of the source,
 and a relation that is not a table is refused by a message that names the relation and its kind (a view, a materialized
-view, an index, a sequence, a foreign table or a composite type; `ALTER TABLE ... RENAME` would accept them, so the typed
-table operation does not), while a table, a partitioned table and a partition rename; (2) it locks the table in `ACCESS
-EXCLUSIVE` mode, so that no history can be installed between the check and the rename, and `MigrationBuilder.LockTimeout`
-bounds the wait for that lock; (3) it checks that the name still belongs to the relation it read, and refuses if the name
+view, an index, a sequence, a foreign table, also as a partition, or a composite type; `ALTER TABLE ... RENAME` would
+accept them, so the typed table operation does not), while a table, a partitioned table and a partition rename; (2) it
+locks that one relation in `ACCESS EXCLUSIVE` mode (`LOCK TABLE ONLY`: the partitions of a partitioned table and the
+children of an inheritance parent are not locked, as `ALTER TABLE ... RENAME` does not lock them either), so that no
+history can be installed between the check and the rename, and `MigrationBuilder.LockTimeout` bounds the wait for that
+lock; (3) it checks that the name still belongs to the relation it read, and refuses if the name
 came to belong to another one while it waited; (4) it reads the history triggers of that relation; (5) it renames. Every
 catalogue name in the block is written `pg_catalog`-qualified, so a relation or function of the same name earlier on
 the `search_path` (a temporary table named `pg_trigger`, say) cannot stand in for the catalogue. A source that does not
 exist is not refused by the library: the lock raises the engine's own error (`undefined_table`), as before. The derived
-`Down` is the same block. A rename that is refused holds its table lock until the unit rolls back, which takes
-milliseconds. SQLite refuses a relation that is not a table by its own error; the check above is PostgreSQL's.
+`Down` is the same block. A rename refused after the lock (a name that moved, a table with history) holds it until the unit
+rolls back, which takes milliseconds; the kind refusal comes before the lock and holds none. The block's lock needs
+`UPDATE`, `DELETE` or `TRUNCATE` (or `MAINTAIN`) on the table, which a plain `ALTER TABLE ... RENAME` does not: an owner
+who revoked its own privileges must grant itself one first. SQLite refuses a relation that is not a table by its own error; the check above is PostgreSQL's.
 
 **A table that carries row history is not renamed.** Row history is one shared table, `row_history`, whose
 `source_table` column holds the name of the table as text, and the triggers that write it stay attached when the table
@@ -969,8 +973,8 @@ start of 1 are refused by the server, and the unit is rolled back). The extreme 
 `Irreversible`. The name of a created sequence is checked against the identifier limit (kind `sequence`).
 
 **What the derived `Down` of `CreateSequence` drops.** A `CreateSequence` with `ifNotExists` (the default) is decided
-inside the migration's transaction against the live catalogue, in the schema a create lands in (the first of the
-`search_path`): if no relation of that name is there, it creates the sequence and records on it a marker, a comment
+inside the migration's transaction against the live catalogue, in the schema a create lands in (the first schema of the
+`search_path` that exists): if no relation of that name is there, it creates the sequence and records on it a marker, a comment
 `ormlite:created:<version of the migration>`; if the relation is a sequence, it does nothing; if it is anything else (a
 table, an index, a view), it is refused by a message naming the relation and its kind, the unit rolls back and nothing is
 recorded (the plain `IF NOT EXISTS` would have treated that relation as the sequence and `nextval` would then fail). The
@@ -987,7 +991,10 @@ guards the same name, made. Three consequences to know:
   `Down` is the plain `DROP SEQUENCE IF EXISTS`. A `DropSequence` rendered outside a migration unit (a direct
   `DdlCompiler` render) is the plain drop too: the marker needs the version, which only the unit knows. A custom
   `IMigrationPlanner` that forwards to the library's planner through the public interface does not pass the version, and its
-  units write and read the marker without one. `MigrationRunner.ApplyAsync`, which has no migration, does the same.
+  units write and read the marker without one. `MigrationRunner.ApplyAsync`, which has no migration, does the same, and an owned drop planned by a unit with
+  no version drops a sequence that carries that bare marker (the limit of a version-less unit).
+  `MigrationBuilder.Render`, `StatementPlanner` and any provider other than PostgreSQL render the derived inverse as the
+  plain `DROP SEQUENCE IF EXISTS`; only the PostgreSQL unit applies `OnlyIfCreated`.
 
 The other guarded creates are not made ownership-safe; see [What a derived Down removes](#what-a-derived-down-removes).
 

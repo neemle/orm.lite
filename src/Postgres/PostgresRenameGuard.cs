@@ -9,8 +9,9 @@ namespace Neemle.OrmLite.Postgres;
 // not a table or a partitioned table is refused by name and kind), the table is locked (so no history install can
 // commit between the check and the rename), the name must still be the same object, the history triggers of that
 // object are read, then the rename. A source that does not exist is left to the lock, which raises the engine's own
-// error. Every catalogue name of the block is pg_catalog-qualified, so a relation or function of the same name
-// earlier on the search path cannot replace it.
+// error. Every catalogue relation and function of the block is pg_catalog-qualified, so a relation or function of the
+// same name earlier on the search path cannot replace it (operators and type names rely on an implicit pg_catalog,
+// which an explicit search_path that lists pg_catalog late defeats).
 internal static class PostgresRenameGuard
 {
     private const string SourceOid = "src_oid";

@@ -44,10 +44,10 @@ public sealed class PostgresRenameGuardTests
     // which names the relation and its kind, is what the block raises first.
     [SkippableTheory(DisplayName = "PostgreSQL: the refusal of a relation that is not a table is the library's, "
         + "naming the relation and its kind")]
-    [InlineData("CREATE VIEW target AS SELECT 1 AS id", "view")]
-    [InlineData("CREATE MATERIALIZED VIEW target AS SELECT 1 AS id", "materialized view")]
-    [InlineData("CREATE TABLE backing(id integer); CREATE INDEX target ON backing(id)", "index")]
-    [InlineData("CREATE SEQUENCE target", "sequence")]
+    [InlineData("CREATE VIEW target AS SELECT 1 AS id", "a view")]
+    [InlineData("CREATE MATERIALIZED VIEW target AS SELECT 1 AS id", "a materialized view")]
+    [InlineData("CREATE TABLE backing(id integer); CREATE INDEX target ON backing(id)", "an index")]
+    [InlineData("CREATE SEQUENCE target", "a sequence")]
     public async Task A_refusal_names_the_relation_and_its_kind(string setup, string kind)
     {
         await using var scratch = await OpenAsync();
@@ -57,7 +57,7 @@ public sealed class PostgresRenameGuardTests
             () => ApplyAsync(scratch, new RenameTable("target", "moved")));
 
         Assert.Equal(PostgresErrorCodes.RaiseException, refusal.SqlState);
-        Assert.Contains("cannot rename target: it is a " + kind + ",", refusal.MessageText, StringComparison.Ordinal);
+        Assert.Contains("cannot rename target: it is " + kind + ",", refusal.MessageText, StringComparison.Ordinal);
     }
 
     [SkippableFact(DisplayName = "PostgreSQL: a rename of a source that does not exist fails with the engine's own "
@@ -175,5 +175,38 @@ public sealed class PostgresRenameGuardTests
         await using var command = new NpgsqlCommand(sql, holder, transaction) { CommandTimeout = 5 };
         command.Parameters.AddWithValue("holder", holder.ProcessID);
         return (bool)(await command.ExecuteScalarAsync(ct))!;
+    }
+
+    // Provenance (ORML-387, FULL, round 1): reviewer-authored, adopted as written except the helper name.
+    [SkippableFact(DisplayName = "PostgreSQL: the rename of a partitioned table does not wait for a lock that another "
+        + "session holds on one of its partitions (ALTER TABLE ... RENAME locks the parent only)")]
+    public async Task A_busy_partition_does_not_block_the_rename_of_its_parent()
+    {
+        await using var scratch = await OpenAsync();
+        await scratch.ExecuteAsync(
+            "CREATE TABLE par(id integer, k integer) PARTITION BY RANGE (k); "
+            + "CREATE TABLE par1 PARTITION OF par FOR VALUES FROM (0) TO (10)");
+        await using var holder = new NpgsqlConnection(scratch.PostgresConnection);
+        await holder.OpenAsync();
+        await using var transaction = await holder.BeginTransactionAsync();
+        await using (var read = new NpgsqlCommand("SELECT count(*) FROM par1", holder, transaction))
+            await read.ExecuteScalarAsync();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var rename = Record.ExceptionAsync(() => MigrationRunner.ApplyAsync(
+            scratch.Db.DataSource, scratch.Db.Provider, [new RenameTable("par", "par_moved")], deadline.Token));
+        try
+        {
+            var finished = await Task.WhenAny(rename, Task.Delay(TimeSpan.FromSeconds(5)));
+            Assert.True(
+                ReferenceEquals(finished, rename),
+                "the rename of the parent is waiting for a lock on its partition par1");
+            Assert.Null(await rename);
+        }
+        finally
+        {
+            await transaction.RollbackAsync();
+            deadline.Cancel();
+            await rename.WaitAsync(TimeSpan.FromSeconds(20));
+        }
     }
 }

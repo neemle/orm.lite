@@ -845,10 +845,12 @@ are listed here. The three packages always carry one version.
 - PostgreSQL `RenameTable` (and its derived `Down`) no longer renames past a history install that commits while it waits, no
   longer lets a relation named `pg_trigger` earlier on the `search_path` hide the history triggers, and no longer renames a view,
   a materialized view, an index or a sequence as a table (ORML-387). The block reads the kind of the source (a table, a partitioned
-  table and a partition rename; any other relation is refused by name and kind), locks the table `ACCESS EXCLUSIVE`, checks that
+  table and a partition rename; any other relation is refused by name and kind), locks that relation alone (`LOCK TABLE ONLY`, so its partitions and children are not locked) `ACCESS EXCLUSIVE`, checks that
   the name still belongs to the same relation, reads the history triggers of that relation and only then renames, with every
-  catalogue name `pg_catalog`-qualified. A source that does not exist still fails with the engine's own error. A rename that is
-  refused holds the table lock until its unit rolls back. See [Rename a table](docs/migrations.md#rename-a-table).
+  catalogue name `pg_catalog`-qualified. A source that does not exist still fails with the engine's own error. A rename refused
+  after the lock holds it until its unit rolls back, and the lock needs `UPDATE`, `DELETE` or `TRUNCATE` (or `MAINTAIN`) on the
+  table, which a plain `ALTER TABLE ... RENAME` does not (an owner who revoked its own privileges must grant itself one first).
+  See [Rename a table](docs/migrations.md#rename-a-table).
 
 ### Tests
 
