@@ -142,7 +142,9 @@ member is reported here once, not as `ORMLITE051`).
 
 A variant is a closed class the generated code can name: not generic, not nested in a generic type, not file-local and not
 private or protected. One that is not is refused with `ORMLITE025`, as any entity is, and is left out of its family, so
-the one error is what the build reports. A family has no limit on the number of its variants or on the columns of its
+the one error is what the build reports, unless its columns collide with the family's (a column named like the
+discriminator, or one property name on two columns): the family's column name space is judged over every variant, so
+`ORMLITE052` is reported as well. A family has no limit on the number of its variants or on the columns of its
 variants and root; the generator needs no more stack for a large one than for a small one.
 
 A variant only adds members. Each instance property or field it declares has a name that neither the root nor a base

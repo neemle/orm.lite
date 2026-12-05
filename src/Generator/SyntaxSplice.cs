@@ -13,7 +13,10 @@ namespace Neemle.OrmLite.Generator;
 /// inside a replaced class with one stack frame per level, and the descriptor of an entity is one call chain with a
 /// link per column, so an entity of a few hundred columns (or a single-table family whose root has that many in
 /// union) ended in ORMLITE031 InsufficientExecutionStackException. A splice reads the text of each class once, which a
-/// call chain does not deepen, and writes the same text the rewriter wrote.
+/// call chain does not deepen, and writes the same text the rewriter wrote. The nodes must be neither nested nor
+/// overlapping, which holds for the entity classes of the one rendered document (each is a member of the namespace and
+/// none holds another); two that did would splice the text of the outer one twice, a defect the generator guard would
+/// report as ORMLITE031, which no input reaches today.
 /// </summary>
 internal static class SyntaxSplice
 {

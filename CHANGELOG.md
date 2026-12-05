@@ -604,7 +604,8 @@ are listed here. The three packages always carry one version.
   too (`ORMLITE055`); a variant's own key, generated key, composite key part or `[Version]` is that one error and
   nothing after it (no `ORMLITE022`, `ORMLITE040` or `ORMLITE041` on the key it refuses). A variant the generated code cannot
   name (generic, nested in a generic type, file-local, private) is refused as any entity is (`ORMLITE025`) and left out of
-  its family. The family's columns, the read aliases of the root's calculated fields and the discriminator share
+  its family (columns of it that collide with the family's, such as one named like the discriminator, still add
+  `ORMLITE052`). The family's columns, the read aliases of the root's calculated fields and the discriminator share
   one name space; a name used twice is refused (`ORMLITE052`), once: a calculated alias of a family member is not also
   reported as `ORMLITE023`, nor an embedded leaf column as `ORMLITE051`. A family gets no typed join registrations.
 - `[ExternalMapping(typeof(Model), table)]` with `[ExternalColumn]` on a static partial class maps a model that carries

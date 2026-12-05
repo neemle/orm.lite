@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -36,59 +37,56 @@ internal static class OneToOneEmitter
     { 0 => "NoAction", 1 => "Restrict", 2 => "Cascade", _ => "SetNull" };
 
     /// <summary>
-    /// The most links of a call chain that Roslyn's whitespace normalizer is given. It spends one stack frame per link,
-    /// and the descriptor of an entity is one chain with a link per column, so a document with a chain longer than this
-    /// is not laid out as a whole: what the pass adds is laid out member by member, as the other augment passes do, and
-    /// the rest keeps the layout the composer gave it. A document without such a chain is laid out as a whole, as it
-    /// always was.
+    /// Lays the whole document out again, as it always was. Roslyn's whitespace normalizer spends one stack frame per
+    /// link of a call chain, and the descriptor of an entity is one chain with a link per column, so a document with a
+    /// very wide entity can exhaust the stack of the thread it runs on (InsufficientExecutionStackException). Only
+    /// then is what the pass adds laid out member by member, as the other augment passes do, and the rest left as the
+    /// composer wrote it: a document that was laid out before is written byte for byte as before, whatever its width.
     /// </summary>
-    private const int DeepChain = 64;
-
     internal static string Augment(string source, ImmutableArray<Entity> entities)
     {
         if (!entities.Any(e => !e.OneToOnePairs.IsEmpty)) return source;
         var root = CSharpSyntaxTree.ParseText(source).GetCompilationUnitRoot();
         var space = root.Members.OfType<FileScopedNamespaceDeclarationSyntax>().Single();
-        var deep = root.DescendantNodes().OfType<FieldDeclarationSyntax>().Any(f => Links(f) > DeepChain);
-        var members = space.Members.Select(m => m is ClassDeclarationSyntax type
-            ? AugmentType(type, entities, deep) : m);
-        var augmented = root.WithMembers(SyntaxFactory.SingletonList<MemberDeclarationSyntax>(space.WithMembers(
-            SyntaxFactory.List(members))));
-        return (deep ? augmented : augmented.NormalizeWhitespace()).ToFullString();
-    }
-
-    /// <summary>The links of the call chain a field starts with: the calls on a call on a call, to the first.</summary>
-    private static int Links(FieldDeclarationSyntax field)
-    {
-        var links = 0;
-        var chain = field.Declaration.Variables.Select(v => v.Initializer?.Value).FirstOrDefault();
-        while (chain is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access })
+        try
         {
-            links++;
-            chain = access.Expression;
+            return Augmented(root, space, entities, false).NormalizeWhitespace().ToFullString();
         }
-        return links;
+        catch (InsufficientExecutionStackException)
+        {
+            // The handler runs on top of the frames that overflowed, so the second attempt is made after it.
+        }
+        return Augmented(root, space, entities, true).ToFullString();
     }
 
-    private static MemberDeclarationSyntax Laid(MemberDeclarationSyntax member, bool deep) => !deep ? member
-        : member.NormalizeWhitespace().WithLeadingTrivia(SyntaxFactory.LineFeed)
+    private static CompilationUnitSyntax Augmented(CompilationUnitSyntax root,
+        FileScopedNamespaceDeclarationSyntax space, ImmutableArray<Entity> entities, bool piecewise)
+    {
+        var members = space.Members.Select(m => m is ClassDeclarationSyntax type
+            ? AugmentType(type, entities, piecewise) : m);
+        return root.WithMembers(SyntaxFactory.SingletonList<MemberDeclarationSyntax>(space.WithMembers(
+            SyntaxFactory.List(members))));
+    }
+
+    private static MemberDeclarationSyntax Laid(MemberDeclarationSyntax member, bool piecewise) =>
+        !piecewise ? member : member.NormalizeWhitespace().WithLeadingTrivia(SyntaxFactory.LineFeed)
             .WithTrailingTrivia(SyntaxFactory.LineFeed);
 
     private static ClassDeclarationSyntax AugmentType(ClassDeclarationSyntax type, ImmutableArray<Entity> entities,
-        bool deep)
+        bool piecewise)
     {
-        if (type.Identifier.ValueText == "OrmMetaInit") return Register(type, entities, deep);
+        if (type.Identifier.ValueText == "OrmMetaInit") return Register(type, entities, piecewise);
         var entity = entities.FirstOrDefault(e => type.Identifier.ValueText == e.Type + "Orm");
         if (entity is null) return type;
         foreach (var pair in entity.OneToOnePairs)
             foreach (var unit in new[] { false, true })
                 type = type.AddMembers(Laid(SyntaxFactory.ParseMemberDeclaration(
-                    new OneToOneLoader(entity, pair, unit).Source())!, deep));
+                    new OneToOneLoader(entity, pair, unit).Source())!, piecewise));
         return type;
     }
 
     private static ClassDeclarationSyntax Register(ClassDeclarationSyntax type, ImmutableArray<Entity> entities,
-        bool deep)
+        bool piecewise)
     {
         var init = type.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "Init");
         var statements = init.Body!.Statements.AddRange(entities.Where(e => !e.OneToOnePairs.IsEmpty).Select(e =>
@@ -100,7 +98,7 @@ internal static class OneToOneEmitter
         type = type.ReplaceNode(init, init.WithBody(SyntaxFactory.Block(calls)));
         foreach (var (group, i) in groups.Select((g, i) => (g, i)))
             type = type.AddMembers(Laid(SyntaxFactory.ParseMemberDeclaration("private static void InitPhase" + i
-                + "() { " + string.Join("\n", group.Select(s => s.ToFullString())) + " }")!, deep));
+                + "() { " + string.Join("\n", group.Select(s => s.ToFullString())) + " }")!, piecewise));
         return type;
     }
 

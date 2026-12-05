@@ -54,4 +54,17 @@ public sealed class OwnKeyFollowOnTests
         "ORMLITE042,ORMLITE055")]
     public void An_override_keeps_its_extra_finding(string source, string expected) =>
         Assert.Equal(expected, Ids(source));
+
+    // The strip leaves an override alone: where the root declares a member virtually but maps none (a get-only virtual
+    // is no column) and the variant's override maps it with a [Key], that key is a second key on the variant and on
+    // the root's copy, and its findings stay (ORML-518 §803 FULL R3: this row kills the mutant that strips overrides).
+    [Fact(DisplayName = "a [Key] override of a root member the root does not map keeps the second-key findings")]
+    public void A_key_override_of_an_unmapped_root_member_keeps_its_findings()
+    {
+        const string unmapped = "[SingleTable(\"f\", \"kind\")] public abstract class R "
+            + "{ public Guid Id { get; set; } public virtual long Seq { get; } } ";
+
+        Assert.Equal("ORMLITE022,ORMLITE022,ORMLITE055,ORMLITE055",
+            Ids(unmapped + Variant + "[Key] public override long Seq { get; set; } }"));
+    }
 }
