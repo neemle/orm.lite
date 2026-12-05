@@ -53,7 +53,7 @@ public sealed class CapabilityAnalyzer : DiagnosticAnalyzer
                 context.ReportDiagnostic(Diagnostic.Create(
                     MemberNeedsCapability, context.Operation.Syntax.GetLocation(),
                     method.ContainingType.Name + "." + method.Name, capability, provider.Provider,
-                    BuilderCapabilities.Remedy(capability, provider.Provider)));
+                    BuilderCapabilities.Remedy(capability, provider.Provider, method)));
     }
 
     private static IEnumerable<string> NeedsOf(IMethodSymbol named, IMethodSymbol method, IInvocationOperation? call) =>

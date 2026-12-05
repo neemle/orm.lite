@@ -787,6 +787,8 @@ are listed here. The three packages always carry one version.
   member or take 'provider' out of OrmLiteProviders." The id, the severity, the location and the first sentence of the message
   are unchanged; a project that suppresses or matches the diagnostic by id is not affected, one that matched the last sentence of the
   text sees the new one for those capabilities. See [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
+  `LiveOnlyConversionDdl.Up` and `Down` get that remedy for `PartialIndex` as well, because no other member converts an
+  index to its live-only form.
 - PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
   trash branch, or a nested
   statement that holds a backslash is now written as an escape string, so it means the same whatever

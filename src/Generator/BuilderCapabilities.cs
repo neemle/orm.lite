@@ -70,6 +70,14 @@ internal static class BuilderCapabilities
         "ObjectComment", "StoredFunction", "ObjectMarker", "Sequence", "AlterColumn", "AlterConstraint",
     };
 
+    // Members that no other member can stand in for although a capability they need is one that another member can
+    // (PartialIndex has the unfiltered CreateIndex, but nothing replaces the live-only conversion). The remedy follows
+    // the member as well as the capability.
+    private static readonly HashSet<string> MembersWithoutSibling = new(StringComparer.Ordinal)
+    {
+        Lite + "LiveOnlyConversionDdl.Up", Lite + "LiveOnlyConversionDdl.Down",
+    };
+
     private static readonly Dictionary<string, string> ColumnTypes = new(StringComparer.Ordinal)
     {
         ["Json"] = "JsonDocument",
@@ -79,11 +87,18 @@ internal static class BuilderCapabilities
     // The remedy of ORMLITE016 for a capability, without its period (the message format adds it): another member where
     // there is one, otherwise the two ways out that remain (the provider leaves OrmLiteProviders, or the call is
     // guarded at run time and the diagnostic is suppressed around it, as docs/migrations.md shows).
-    internal static string Remedy(string capability, string provider) =>
-        WithoutSibling.Contains(capability)
+    internal static string Remedy(string capability, string provider, IMethodSymbol method) =>
+        WithoutSibling.Contains(capability) || IsMemberWithoutSibling(method.OriginalDefinition)
             ? $"Take '{provider}' out of OrmLiteProviders, "
                 + "or guard the call for that provider and suppress ORMLITE016 around it"
             : $"Use another member or take '{provider}' out of OrmLiteProviders";
+
+    // The member is the library's (a type of the consumer that reuses the name is not) and is listed above.
+    private static bool IsMemberWithoutSibling(IMethodSymbol definition) =>
+        IsRuntime(definition) && MembersWithoutSibling.Contains(KeyOf(definition));
+
+    private static string KeyOf(IMethodSymbol definition) =>
+        definition.ContainingType.ToDisplayString() + "." + definition.Name;
 
     // The capabilities a member needs. method is the member as a call or a method group names it (a constructed
     // generic member keeps its type arguments there). call is the invocation when the member is called and null when
@@ -96,7 +111,7 @@ internal static class BuilderCapabilities
         // A member of a type of the consumer that reuses a library name is not the library's: every member here belongs
         // to the runtime assembly (the attribute-marked members are read in CapabilityAnalyzer, by attribute).
         if (!IsRuntime(definition)) return [];
-        var key = definition.ContainingType.ToDisplayString() + "." + definition.Name;
+        var key = KeyOf(definition);
         if (Members.TryGetValue(key, out var needs)) return needs;
         if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(call);
         if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"

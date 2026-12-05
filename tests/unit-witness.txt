@@ -442,3 +442,5 @@ Neemle.OrmLite.Tests.Unit.Migrations.MigrationRunnerArgumentOrderTests	a hand-bu
 Neemle.OrmLite.Tests.Unit.Migrations.CustomFieldLookalikeAssemblyTests	a non-generic CustomFieldOf, called or as a method group, in a runtime-named compilation raises no AD0001 and no ORMLITE016 (ORML-361)
 # Migrations/TwoProviderCapabilityTests.cs: one call is reported once for each provider of the project that refuses the capability (ORML-361, section 803 FULL round 1, F10-A4)
 Neemle.OrmLite.Tests.Unit.Migrations.TwoProviderCapabilityTests	one call is one ORMLITE016 for each of two providers that refuse the capability, naming each (ORML-361)
+# Migrations/LiveOnlyConversionRemedyTests.cs: ORMLITE016 tells LiveOnlyConversionDdl.Up and Down, whose PartialIndex has no sibling there, to guard the call (ORML-401, section 803 FULL round 1 F10-M1)
+Neemle.OrmLite.Tests.Unit.Migrations.LiveOnlyConversionRemedyTests	LiveOnlyConversionDdl.Up and Down get the guard remedy for PartialIndex, a filtered CreateIndex and a lookalike helper keep the sibling remedy (ORML-401, section 803 FULL round 1 F10-M1)
