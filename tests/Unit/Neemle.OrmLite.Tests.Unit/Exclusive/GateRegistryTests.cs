@@ -246,4 +246,34 @@ public sealed class GateRegistryTests
 
         Assert.Equal(0, violations.Sum());
     }
+
+    // The count the automatic sweep is driven from, read by name on an instance of the test's own (the map's own Count
+    // takes every lock, so the registry keeps this one).
+    private static int Counted(GateRegistry<Box> registry) =>
+        (int)typeof(GateRegistry<Box>).GetField("_size", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(registry)!;
+
+    [Fact(DisplayName = "the counted size that drives the automatic sweep is exactly the number of entries, also across"
+        + " the replacement of a reclaimed instance")]
+    public void Counted_size_tracks_the_entries_across_a_replace()
+    {
+        var registry = new GateRegistry<Box>(1000);
+
+        var held = registry.GetOrCreate("live", Create);
+        Assert.Equal(registry.Count, Counted(registry));
+        var first = Drop(registry, "a");
+        Assert.Equal(registry.Count, Counted(registry));
+        CollectUntilDead(first);
+        Assert.Equal(registry.Count, Counted(registry));
+
+        var again = registry.GetOrCreate("a", Create);
+
+        Assert.Equal(registry.Count, Counted(registry));
+        Assert.Equal(0, registry.Sweep());
+        Assert.Equal(2, registry.Count);
+        Assert.Equal(2, Counted(registry));
+        Assert.NotSame(held, again);
+        GC.KeepAlive(held);
+        GC.KeepAlive(again);
+    }
 }

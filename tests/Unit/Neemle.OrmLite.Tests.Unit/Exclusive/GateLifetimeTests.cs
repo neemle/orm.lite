@@ -114,16 +114,17 @@ public sealed class GateLifetimeTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await waiting);
     }
 
-    [Fact(DisplayName = "a null database key still gives a private gate and registers nothing")]
+    // A null key is no dictionary key, so it can register nothing; what is left to pin is that every call gives a gate
+    // of its own and that the writer gate takes none. (The global registry count is not compared: another test running
+    // at the same moment moves it.)
+    [Fact(DisplayName = "a null database key gives a gate of its own on every call, and the writer gate takes none")]
     public async Task Null_key_is_private()
     {
-        var before = DatabaseGate.RegistryCount;
-
         var first = DatabaseGate.For(null);
         var second = DatabaseGate.For(null);
 
         Assert.NotSame(first, second);
-        Assert.Equal(before, DatabaseGate.RegistryCount);
+        Assert.NotSame(first, DatabaseGate.For("null-key-neighbour-" + Guid.NewGuid().ToString("N")));
         Assert.Null(await SqliteWriterGate.EnterAsync(null, TimeSpan.Zero, default));
     }
 

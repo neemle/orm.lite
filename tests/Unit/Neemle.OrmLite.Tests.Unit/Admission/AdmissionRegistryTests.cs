@@ -52,12 +52,15 @@ public sealed class AdmissionRegistryTests
 
         var retained = Gates().Keys.Cast<string>().Count(key => key.Contains(marker, StringComparison.Ordinal));
         Assert.Equal(Databases, retained);
-        GC.KeepAlive(rigs);
         Assert.Empty(StaticFields(Internal("Admission")));
         Assert.Empty(StaticFields(Internal("AdmissionSlot")));
         Assert.Empty(StaticFields(Internal("AdmissionPlan")));
         Assert.Equal(["s_gates"], StaticFields(Internal("DatabaseGate")).Select(f => f.Name).Order().ToArray());
         Assert.Equal(["s_leases"], StaticFields(typeof(GatedDataSource)).Select(f => f.Name).Order().ToArray());
+        // The rigs stay referenced through the count and every assertion above. That the registry holds each gate while
+        // its data source lives is pinned by GateRegistryTests and GateLifetimeTests, not by this count, which also
+        // counts the shells of reclaimed gates.
+        GC.KeepAlive(rigs);
     }
 
     [Fact(DisplayName = "the queue of a pooled data source is one instance-level weak table on the gate, and the queue holds no reference to its data source")]

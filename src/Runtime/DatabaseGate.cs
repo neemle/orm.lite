@@ -16,8 +16,10 @@ namespace Neemle.OrmLite;
 /// ticket holder may be waiting for. Gates are shared by the key <see cref="ISqlProvider.DatabaseKeyOf"/> gives, so
 /// every <see cref="GatedDataSource"/> of one database meets in one gate; a null key is private to its data source. The
 /// registry holds its gates weakly (<see cref="GateRegistry{T}"/>): a gate lives while a data source, a ticket, a scope
-/// or a waiter can reach it, and is reclaimed when none can, so the gates held follow the live databases and not the
-/// databases ever opened.
+/// or a waiter can reach it, and is reclaimed when none can. A reclaimed gate leaves a small entry that a sweep removes
+/// when the entries reach twice those that stayed after the previous sweep (at least 256), so after a peak of P
+/// databases about P entries can stay until about P more distinct databases open: the entries held are bounded by
+/// about twice the databases in use, not by the databases ever opened.
 /// </summary>
 internal sealed class DatabaseGate
 {
