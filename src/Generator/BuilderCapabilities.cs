@@ -109,9 +109,8 @@ internal static class BuilderCapabilities
 
     // CreateIndex and CreateUniqueIndex need PartialIndex only in the overloads that take IndexCondition values
     // (the filter becomes the index's WHERE); the overloads without a filter need nothing, so the name alone
-    // cannot decide it. The member must belong to the runtime assembly and its last parameter must be an array of
-    // that assembly's IndexCondition: a type of the consumer that reuses the library's full name is not the
-    // library's, and a member without parameters has no last one.
+    // cannot decide it. Of has already held the member to the runtime assembly; its last parameter must be an array of
+    // that assembly's IndexCondition, and a member without parameters has no last one.
     private static bool IsFilteredIndex(string key, IMethodSymbol method)
     {
         if (key != Lite + "MigrationBuilder.CreateIndex" && key != Lite + "MigrationBuilder.CreateUniqueIndex") return false;
@@ -141,6 +140,8 @@ internal static class BuilderCapabilities
     // argument is known at the call, unlike an order argument.
     private static IEnumerable<string> CustomFieldNeeds(IMethodSymbol method)
     {
+        // A compilation named like the runtime assembly may declare a non-generic CustomFieldOf: not an ORM operation.
+        if (method.TypeArguments.Length == 0) return [];
         var type = method.TypeArguments[0];
         if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
             type = nullable.TypeArguments[0];
