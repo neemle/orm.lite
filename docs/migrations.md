@@ -34,11 +34,13 @@ that holds a backslash is written as an escape string (`E'a\\b'`), so its meanin
 `standard_conforming_strings`; on SQLite a backslash is an ordinary character and nothing changes. The same holds for every
 other string the PostgreSQL provider writes into a statement as a literal: a JSON key of
 [`IndexTerm.JsonKeyOf`](#index-a-json-key-or-search-inside-a-document), a custom-field name, the names inside the generated
-reconcile blocks and the statement text a block runs with `EXECUTE` are each one literal, written as an escape string with the
+reconcile blocks, the `ESCAPE` character of a hand-built `Like` or `ILike` and the statement text a block runs with
+`EXECUTE` are each one literal, written as an escape string with the
 backslash and the quote doubled when the text holds a backslash and as the plain quote-doubled literal otherwise, so the
-meaning never depends on the setting. PostgreSQL 19 refuses `standard_conforming_strings = off` on every route
+meaning never depends on the setting (a literal built from a validated identifier, such as a soft-delete entity or table
+name, can hold no backslash and is written plainly). PostgreSQL 19 refuses `standard_conforming_strings = off` on every route
 (SQLSTATE `0A000`), so on that engine the guarantee is pinned by the rendered text and by a test that the server refuses the
-setting; PostgreSQL 16 to 18, which the provider supports, still allow it.
+setting; PostgreSQL 16 to 18, which the provider supports, still allow it (no such server is in CI yet).
 
 On SQLite a decimal value in `InsertData`, `DeleteData` or a view definition is written as quoted text (`'1.10'`), so
 it keeps its scale and every digit the way a bound parameter does; on PostgreSQL it stays a bare numeric literal.

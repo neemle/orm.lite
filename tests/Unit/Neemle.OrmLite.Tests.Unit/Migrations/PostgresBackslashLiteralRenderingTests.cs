@@ -111,6 +111,28 @@ public sealed class PostgresBackslashLiteralRenderingTests
         Assert.Contains("E'ix\\\\1', E'we\\\\ird', E'k\\\\1'", text);
     }
 
+    // The ESCAPE character of a hand-built Like or ILike is a literal that can hold caller text. Rendered as '\' it is
+    // an unterminated literal on a PostgreSQL 16 to 18 server with standard_conforming_strings off (42601).
+    [Fact(DisplayName = "ORML-441 AC2 a backslash ESCAPE character of Like and ILike is an escape string, doubled")]
+    public void A_backslash_escape_character_is_an_escape_string()
+    {
+        var like = new Like(new ColumnRef("a"), new StringLit("x"), '\\');
+        var ilike = new ILike(new ColumnRef("a"), new StringLit("x"), '\\');
+
+        Assert.EndsWith("ESCAPE E'\\\\'", Render(like), StringComparison.Ordinal);
+        Assert.EndsWith("ESCAPE E'\\\\'", Render(ilike), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "ORML-441 AC2 the library's own ESCAPE character and a quote stay plain literals")]
+    public void The_library_escape_character_is_unchanged()
+    {
+        var tilde = new Like(new ColumnRef("a"), new StringLit("x"), '~');
+        var quote = new ILike(new ColumnRef("a"), new StringLit("x"), '\'');
+
+        Assert.EndsWith("ESCAPE '~'", Render(tilde), StringComparison.Ordinal);
+        Assert.EndsWith("ESCAPE ''''", Render(quote), StringComparison.Ordinal);
+    }
+
     private static int Count(string text, string part)
     {
         var count = 0;

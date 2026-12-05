@@ -290,8 +290,11 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
         Write(node.Operand);
         W.Kw(Kw.Like);
         Write(node.Pattern);
-        W.Kw(Kw.Escape).Str(node.Escape.ToString());
+        WriteEscapeClause(node.Escape);
     }
+
+    // ESCAPE 'c'. A provider whose string literal needs more than the doubled quote writes it differently (PostgreSQL).
+    protected virtual void WriteEscapeClause(char escape) => W.Kw(Kw.Escape).Str(escape.ToString());
 
     public abstract void Visit(ILike node);
 

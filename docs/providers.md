@@ -206,7 +206,9 @@ data type, function and virtual table codes. `PostgresProvider.ConstraintKindOf(
 A parent delete or update that an `ON DELETE`/`ON UPDATE RESTRICT` key blocks (the library's own documented parent action,
 [`ReferentialAction.Restrict`](relations.md)) differs between the providers. PostgreSQL reports `23001`
 (`restrict_violation`) with the constraint name and the referencing table, exactly as it does for `23503`, so it is a
-`ConstraintViolationException` of `Kind` `ForeignKey` there. SQLite reports the extended result code `1811`
+`ConstraintViolationException` of `Kind` `ForeignKey` there. That holds for the engine's own `RESTRICT` block; the kind is
+read from the SQLSTATE alone, as for every mapped state, so a user `RAISE EXCEPTION` with `ERRCODE = 'restrict_violation'`
+is classified `ForeignKey` too, with no constraint name or table. SQLite reports the extended result code `1811`
 (`SQLITE_CONSTRAINT_TRIGGER`), which a trigger `RAISE` reports too and which carries no constraint name, so no structural
 signal separates the two causes and the library leaves it unclassified: the caller receives the driver's `SqliteException`.
 The default `NoAction` key and every missing-parent write are `ForeignKey` on both providers. Portable code that must

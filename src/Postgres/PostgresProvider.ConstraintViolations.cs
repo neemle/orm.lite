@@ -13,8 +13,9 @@ public sealed partial class PostgresProvider
     /// <summary>
     /// The kind of constraint an SQLSTATE reports: 23505 unique, 23503 and 23001 foreign key, 23514 check, 23502
     /// not-null. 23001 (restrict_violation) is what a parent delete or update blocked by an ON DELETE/UPDATE RESTRICT
-    /// key reports, structurally the same as 23503 (constraint and referencing table). Every other state, the other
-    /// 23xxx ones included (an exclusion constraint is 23P01), is null.
+    /// key reports, structurally the same as 23503 (constraint and referencing table). The kind is read from the
+    /// SQLSTATE alone, so a user RAISE with ERRCODE restrict_violation is a ForeignKey too, with no constraint name or
+    /// table. Every other state, the other 23xxx ones included (an exclusion constraint is 23P01), is null.
     /// </summary>
     public static ConstraintViolationKind? ConstraintKindOf(string? sqlState) => sqlState switch
     {
