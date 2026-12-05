@@ -13,7 +13,10 @@ public sealed class IndexIdentityGoldenTests
 
     private const string CollatedNoFilterHash = "0abd6ba5ed055de6";
 
-    private const string FilteredHash = "6b4207eaab0eabe3";
+    // The hash origin/main 28f3cd51 gave the same declarations: the text identity of a condition was ambiguous.
+    private const string FilteredHashBefore = "6b4207eaab0eabe3";
+
+    private const string FilteredHash = "ef68a4347e47bdf1";
 
     private static EntityDescriptor Members() =>
         EntityDescriptor.Of("Gold.Member", "members", true)
@@ -70,7 +73,11 @@ public sealed class IndexIdentityGoldenTests
         Assert.Equal(CollatedNoFilterHash, CollatedNoFilter().IndexSetHash);
 
     [Fact(DisplayName = "a set with a filter has the new typed identity, pinned")]
-    public void A_set_with_a_filter_has_the_new_hash() => Assert.Equal(FilteredHash, Filtered().IndexSetHash);
+    public void A_set_with_a_filter_has_the_new_hash()
+    {
+        Assert.Equal(FilteredHash, Filtered().IndexSetHash);
+        Assert.NotEqual(FilteredHashBefore, Filtered().IndexSetHash);
+    }
 
     [Fact(DisplayName = "the reconcile version name is the prefix, the token and the index-set hash")]
     public void The_reconcile_version_name_has_its_format()

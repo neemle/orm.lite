@@ -10,10 +10,6 @@ Neemle.OrmLite.Tests.Unit.SingleTable.FamilyCollectionTargetReviewTests.A_collec
 # line together with its test's Skip when its item lands; the test must then pass.
 Neemle.OrmLite.Tests.Unit.Runtime.ConstraintReadAllocationTests.Read_scalar_does_not_allocate_translation_closures	HELD for ORML-349
 Neemle.OrmLite.Tests.Unit.Runtime.ConstraintBindingLifetimeTests.Disposed_unit_releases_provider_while_connection_is_retained	HELD for ORML-350
-# Migrations/PartialIndexAttackTests.cs, Different_predicates_have_different_reconcile_versions: a §803 reviewer test HELD per §803.8
-# (ORML-279 FULL r1, F6). The identity text of an [Index] filter is ambiguous (IndexFilter.cs, EntityDescriptor.cs, untouched by
-# ORML-279); ORML-353 (D3) owes it. Remove this line with the test's Skip when it lands.
-Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexAttackTests.Different_predicates_have_different_reconcile_versions	HELD for ORML-353
 # Migrations/PartialIndexCompilationAttackTests.cs, Existing_null_calls_keep_their_binding: a §803 reviewer test HELD per §803.8
 # (ORML-279 FULL r1, F3). The test compiles at C# 12, where OverloadResolutionPriority (the fix, honoured from C# 13) is ignored; the
 # residual source break for a consumer pinned to LangVersion 12 or lower is documented in the CHANGELOG and accepted by ruling;

@@ -98,22 +98,17 @@ public readonly record struct IndexTerm(
 
     // The identity names the term in the index-set hash and in an index's shape, where terms are joined by "," between "|"
     // and a term's own parts by ":". Every free-text part (the column, the collation, the JSON key) is written with the
-    // four characters that carry the structure escaped, so no part can close itself and read as the next one: two
-    // different terms never share an identity. A part without those characters is written as it always was.
+    // four characters that carry the structure escaped (IdentityText), so no part can close itself and read as the next
+    // one: two different terms never share an identity. A part without those characters is written as it always was.
     public string Identity => string.Join(
         ":", Escaped(Column), Lower ? "lowered" : "plain", Descending ? "desc" : "asc", Nulls, Escaped(Collation))
-        + (JsonKey is null
-            ? ""
-            : ":json:" + JsonOrder + ":" + JsonKey.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + Escaped(JsonKey))
-        + (CustomFieldName is null
-            ? ""
-            : ":cf:" + CustomFieldKind + ":" + CustomFieldName.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + Escaped(CustomFieldName));
+        + (JsonKey is null ? "" : ":json:" + JsonOrder + ":" + Counted(JsonKey))
+        + (CustomFieldName is null ? "" : ":cf:" + CustomFieldKind + ":" + Counted(CustomFieldName));
 
-    private static string Escaped(string? part) => (part ?? "")
-        .Replace("\\", "\\\\", StringComparison.Ordinal)
-        .Replace(":", "\\:", StringComparison.Ordinal)
-        .Replace(",", "\\,", StringComparison.Ordinal)
-        .Replace("|", "\\|", StringComparison.Ordinal);
+    private static string Escaped(string? part) => IdentityText.Escaped(part, IdentityText.TermStructure);
+
+    private static string Counted(string part) =>
+        part.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + Escaped(part);
 
     private Node JsonRead()
     {
