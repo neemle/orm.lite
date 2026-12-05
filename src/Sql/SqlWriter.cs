@@ -27,7 +27,8 @@ public sealed class SqlWriter
 
     public SqlWriter Int(long value) => Emit(value.ToString(System.Globalization.CultureInfo.InvariantCulture), true, true);
 
-    public SqlWriter Str(string value) => Emit("'" + value.Replace("'", "''") + "'", true, true);
+    public SqlWriter Str(string value) =>
+        Emit("'" + Whole(value, "string literal", "value").Replace("'", "''") + "'", true, true);
 
     public SqlWriter Open() => Emit('(', true, false);
 
@@ -61,7 +62,23 @@ public sealed class SqlWriter
     }
 
     private static string Quoted(string identifier) =>
-        '"' + identifier.Replace("\"", "\"\"") + '"';
+        '"' + Whole(identifier, "name", "identifier").Replace("\"", "\"\"") + '"';
+
+    // A NUL or half of a surrogate pair reaches the engine as other text (U+FFFD, a cut-off string) and names another
+    // object or holds another value: refuse it, never rewrite it (ORML-367). Every name and string literal passes here,
+    // the Fragment route of the maintenance statements included, which never meets a node compile.
+    private static string Whole(string text, string what, string parameter)
+    {
+        var at = TextDefects.FirstDefectAt(text);
+        if (at < 0) return text;
+        var defect = TextDefects.Of(text[at].ToString());
+        var near = text[Math.Max(0, at - 30)..Math.Min(text.Length, at + 31)];
+        var shown = string.Concat(near.Select(c => c < ' ' || char.IsSurrogate(c) ? $"<U+{(int)c:X4}>" : c.ToString()));
+        throw new ArgumentException(
+            $"a SQL {what} holds {defect} (U+{(int)text[at]:X4} at index {at}, near \"{shown}\"); "
+            + "it is refused, not rewritten.",
+            parameter);
+    }
 
     private static string[] BuildWords()
     {

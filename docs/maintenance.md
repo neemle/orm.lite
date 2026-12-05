@@ -113,6 +113,12 @@ not read are analyzed as `ANALYZE` alone analyzes them. Another connection canno
 and the `ANALYZE`, because the call holds the write reservation across both. The check is not a diagnostics event, so a
 call that fails it reports none. A view passes the check while `ANALYZE` does nothing for it.
 
+A table name that holds a NUL character or half of a surrogate pair (a lone surrogate) is refused with an
+`ArgumentException` before any statement is sent, on both providers, here and in [REINDEX](#reindex): the driver would
+send a lone surrogate to SQLite as U+FFFD, so the request would analyze the table named with U+FFFD instead. The
+refusal sits where the name is written, so it covers every statement that quotes a name; a name with a whole
+surrogate pair (an emoji) is accepted.
+
 ```csharp
 await db.Maintenance.AnalyzeAsync(new AnalyzeRequest { Table = NoteOrm.Descriptor });
 ```

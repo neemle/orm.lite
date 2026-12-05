@@ -342,7 +342,12 @@ statement can still carry is what the provider of your context writes, see "What
   (`AliasRef.Alias is a reserved word`), and `Select.Joins` takes `InnerJoin` and `LeftJoin` only (`Select.Joins takes
   joins only, not AliasRef`), because it is written as one join after the other with nothing between them. A name
   written through a quote (a column, a table, an `Aliased` alias, a collation, a string literal) is escaped by the
-  serializer and may hold anything. A null where a node or a name is required is refused by owner and member
+  serializer and may hold anything but a NUL character (U+0000) or half of a surrogate pair (a lone surrogate): the
+  serializer's writer refuses either with an `ArgumentException` that shows the code point and its place, before any
+  command exists, on every route that writes a name or a literal, because the driver would send a lone surrogate as
+  U+FFFD and name another object, and a NUL ends the text. Text with a whole surrogate pair (an emoji) is written as it
+  is; a refused text is never rewritten, escaped or truncated; a bound parameter value is not statement text and is not
+  checked. A null where a node or a name is required is refused by owner and member
   (`Group holds a null node (Group.Inner)`, `AliasRef.Alias is null`).
 - **What the tree does.** The kind of a statement is the kind of the whole tree, not of its root. A write anywhere in
   it (a data-modifying common table, `WITH d AS (DELETE ... RETURNING id) SELECT ...`, which PostgreSQL runs) makes it a

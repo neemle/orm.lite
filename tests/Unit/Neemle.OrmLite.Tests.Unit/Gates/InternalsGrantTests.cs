@@ -4,7 +4,8 @@ namespace Neemle.OrmLite.Tests.Unit.Gates;
 
 // ORML-324 (ORML-161 AD8 with its amendment A1): the InternalsVisibleTo grants of the four product projects are a CLOSED set,
 // read from the project files. Every project grants the Unit assembly; the legacy Neemle.OrmLite.Tests grants stay only where
-// they exist today and only until the legacy deletion; Runtime and Sql grant Sqlite and Postgres; and ONE named exception,
+// they exist today and only until the legacy deletion; Runtime grants Sql, Sqlite and Postgres (Sql since ORML-367, for
+// the one text-defect detector it shares) and Sql grants Sqlite and Postgres; and ONE named exception,
 // Sqlite to Neemle.OrmLite.Tests.Integration (ORML-133, the sharding statx tests). Any other grant, any Integration grant on
 // Runtime, Sql or Postgres, a second Integration grant and a grant without the strong-name key fail.
 public sealed class InternalsGrantTests
@@ -17,7 +18,7 @@ public sealed class InternalsGrantTests
     // project -> every grant allowed besides the Unit grant, which each of them must carry
     internal static readonly IReadOnlyDictionary<string, string[]> Allowed = new Dictionary<string, string[]>
     {
-        ["Runtime"] = [Legacy, Root + "Sqlite", Root + "Postgres"],
+        ["Runtime"] = [Legacy, Root + "Sql", Root + "Sqlite", Root + "Postgres"],
         ["Sql"] = [Root + "Postgres", Root + "Sqlite"],
         ["Sqlite"] = [Legacy, Integration],
         ["Postgres"] = [Legacy],

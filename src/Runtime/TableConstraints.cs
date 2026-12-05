@@ -39,7 +39,8 @@ public static class TableConstraints
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(column);
         if (string.IsNullOrWhiteSpace(column)) throw new ArgumentException("ColumnCheck: the column name is empty or blank.", nameof(column));
-        if (DdlLiterals.TextDefect(column) is { } defect) throw new ArgumentException($"ColumnCheck: the column name holds {defect}.", nameof(column));
+        if (TextDefects.Of(column) is { } defect)
+            throw new ArgumentException($"ColumnCheck: the column name holds {defect}.", nameof(column));
         return table.AttachCheck(column, CheckRules.Definition(name, predicate, nameof(ColumnCheck)));
     }
 

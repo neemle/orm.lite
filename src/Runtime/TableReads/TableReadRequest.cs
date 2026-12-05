@@ -34,7 +34,7 @@ internal static class TableReadRequest
         ArgumentNullException.ThrowIfNull(table);
         if (string.IsNullOrWhiteSpace(table))
             throw new ArgumentException("the table name is empty or blank.", TableArgument);
-        if (DdlLiterals.TextDefect(table) is { } defect)
+        if (TextDefects.Of(table) is { } defect)
             throw new ArgumentException("the table name holds " + defect + "; give the name of a table.", TableArgument);
         if (table.Contains('.'))
             throw new ArgumentException(
@@ -56,7 +56,7 @@ internal static class TableReadRequest
                 var column = order[i].Column;
                 if (column is null || string.IsNullOrWhiteSpace(column))
                     throw new ArgumentException("OrderBy[" + i + "] names no column.", OptionsArgument);
-                if (DdlLiterals.TextDefect(column) is { } defect)
+                if (TextDefects.Of(column) is { } defect)
                     throw new ArgumentException("OrderBy[" + i + "] holds " + defect + "; name a column.", OptionsArgument);
             }
         if (options.Where is { } where && Columns(where).Any(c => c.Owner is not null))

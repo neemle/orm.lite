@@ -22,7 +22,7 @@ public readonly record struct IndexTerm(
     {
         ArgumentException.ThrowIfNullOrEmpty(column);
         ArgumentNullException.ThrowIfNull(key);
-        if (DdlLiterals.TextDefect(key) is { } defect)
+        if (TextDefects.Of(key) is { } defect)
             throw new ArgumentException($"the JSON key of an index term holds {defect}; remove it from the key.", nameof(key));
         if (!Enum.IsDefined(order))
             throw new ArgumentOutOfRangeException(nameof(order), order, "the order is not one of the JsonValueOrder members.");

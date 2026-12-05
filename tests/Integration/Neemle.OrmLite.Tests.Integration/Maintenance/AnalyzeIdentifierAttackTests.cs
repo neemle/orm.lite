@@ -1,18 +1,14 @@
-// Provenance (ORML-155, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. Both cases are HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: SqlWriter.Quoted does not
-// refuse an unpaired surrogate, a defect of the parent too; ORML-367 owes the refusal.
+// Provenance (ORML-155, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constant
+// with its use, removed with the allow-list line when ORML-367 added the refusal in SqlWriter.Quoted.
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Integration.Maintenance;
 
 public sealed class AnalyzeIdentifierAttackTests
 {
-    private const string Held = "HELD (section 803.8): ORML-367 owes a refusal of a name with an unpaired surrogate "
-        + "(ORML-155 FULL round 1, finding S1).";
-
     // MAJOR, PRE-EXISTING: malformed UTF-16 names alias a different,
     // valid identifier during the driver's UTF-8 conversion.
-    [Theory(Skip = Held)]
+    [Theory]
     [InlineData(0xD800)]
     [InlineData(0xDC00)]
     public async Task Unpaired_surrogate_must_not_analyze_replacement_name(

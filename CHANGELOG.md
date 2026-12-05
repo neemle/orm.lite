@@ -756,6 +756,20 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- A name or string literal with a NUL or half of a surrogate pair is refused (ORML-367): `SqlWriter.Ident` and `SqlWriter.Str`
+  throw an `ArgumentException` that shows the code point and its place, so a table, index, column or alias name, a
+  string literal and a `Like` or `ILike` escape character holding either is refused before a command exists, on both
+  providers and on every route that writes a name, the maintenance statements (`ANALYZE`, `REINDEX`) included. Before,
+  the text was written as is and the driver turned a lone surrogate into U+FFFD, so `AnalyzeAsync` of
+  `Sql.Table("victim" + (char)0xD800)` analyzed the table named `victim` and U+FFFD. Behaviour change: such a name or
+  literal, written through the public `SqlWriter`, used to be accepted and is now refused; names with quotes, unicode,
+  reserved words and whole surrogate pairs are written exactly as before, and the messages of the typed DDL literal
+  refusals do not change. The one definition of the defect, `TextDefects` (internal, formerly `DdlLiterals.TextDefect`),
+  is shared with the writer through a keyed `InternalsVisibleTo` grant from the runtime assembly to the SQL assembly.
+  Two existing tests that list the runtime's grants as a closed set (`InternalsGrantTests`,
+  `OrmLiteRuntimeVisibilityRosterTests`) name the new grantee; both still refuse any other grant (an edit of existing
+  tests, with the owner's standing word, for the owner to confirm). See [Maintenance](docs/maintenance.md#analyze) and
+  [Run a typed statement](docs/queries.md#run-a-typed-statement).
 - PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
   trash branch, or a nested
   statement that holds a backslash is now written as an escape string, so it means the same whatever
