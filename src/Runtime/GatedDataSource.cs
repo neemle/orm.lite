@@ -116,8 +116,12 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
     // constructor.
     private DatabaseGate? _gate;
 
-    internal DatabaseGate Gate =>
-        LazyInitializer.EnsureInitialized(ref _gate, () => DatabaseGate.For(RegistryKey()));
+    // A read of an initialised gate allocates nothing (no closure over this). Two racing first readers get one gate:
+    // for a key both reach the same registry entry, for a null key the loser's private gate is dropped unused.
+    internal DatabaseGate Gate => Volatile.Read(ref _gate) ?? CreateGate();
+
+    private DatabaseGate CreateGate() =>
+        Interlocked.CompareExchange(ref _gate, DatabaseGate.For(RegistryKey()), null) ?? _gate!;
 
     // The registry key: the provider's id and its key, joined so that no two (id, key) pairs can give one string (the id
     // is length-prefixed). A provider whose key is null stays private to this data source.

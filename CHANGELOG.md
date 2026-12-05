@@ -790,6 +790,19 @@ are listed here. The three packages always carry one version.
   is part of VACUUM and runs after the hop; and a scope call that is not awaited before the scope is disposed (outside the
   serial-await contract) now finds the scope disposed and faults its task with `ObjectDisposedException`, where it used
   to finish synchronously ([Inside the scope](docs/maintenance.md#inside-the-scope)).
+- The registries of the in-process gates no longer grow with every distinct database the process ever opens (ORML-445,
+  ORML-413). The gate of one database (`DatabaseGate`, about 1.15 KB per database with a 122-character key) and the SQLite
+  single-writer gate (one `SemaphoreSlim` per file) were kept in a static dictionary for the life of the process, so a
+  process that opens an unbounded number of distinct databases (a SQLite file per tenant or per request, PostgreSQL
+  databases created and dropped) grew without bound, also after each context was disposed. Both registries now hold their
+  gates weakly: a gate lives while a data source, a lease, an exclusive scope or a waiter uses its database and is reclaimed
+  by the collector when none does, so one database never has two live gates and the entries held are bounded by about
+  twice the largest number of databases in use at once since the last sweep, and the memory of a reclaimed gate is released
+  when the garbage collector runs (a small entry of a reclaimed gate stays until an automatic sweep removes it, and the
+  sweep runs when the entries reach twice those that stayed after the previous one, never fewer than 256). A read of an initialised
+  `GatedDataSource.Gate` also no longer allocates (it allocated 64 bytes on every lease, owned write and writer-pass begin).
+  No public member changes. An idle SQLite database's writer gate may be reclaimed between two writes and made again at the
+  next one. See [Provider capabilities](docs/providers.md).
 - A command of the SQLite connection keeps the `CommandTimeout` its caller assigned (ORML-362): the command made by
   `CreateCommand` used to replace it with the connection's lock wait whenever the text assigned after it started with `BEGIN`,
   `COMMIT`, `END` or `ROLLBACK`, so `cmd.CommandTimeout = 5; cmd.CommandText = "COMMIT"` (the timeout assigned first, the
