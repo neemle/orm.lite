@@ -51,11 +51,15 @@ public sealed partial class PostgresProvider : IMaintenanceProvider
         StatementCompiler.Compile(new SessionLock(op, new IntLit(ExclusiveKey)), this, StatementKind.Read).Text;
 
     /// <summary>
-    /// <c>length:host:port/database</c> of the data source (the length of the host, so that no host can run into the port
-    /// or the database name): the host lower-cased, the port 5432 when the connection string
-    /// names none, the database or else the user name. Null when any part is empty or the connection string does not
-    /// parse, which gives the data source a gate of its own. Used only as an in-process dictionary key and never
-    /// printed; two spellings of one server (an alias, a pooler) are two keys.
+    /// <c>length:host:port/name</c> of the data source (the length of the host, so that no host can run into the port
+    /// or the name): the host lower-cased, the port 5432 when the connection string names none, and the name: the
+    /// database, else the user name, else the process-default marker, a single NUL (no database or role name can
+    /// contain one) that stands for "the identity the driver takes from the process" when the string names neither.
+    /// Null only when the host is empty or the connection string does not parse, which gives the data source a gate of
+    /// its own. Used only as an in-process dictionary key and never printed; two spellings of one server (an alias, a
+    /// pooler) are two keys, and so are an omitted identity and an explicit one equal to the process default. The host
+    /// is lower-cased even when it is a Unix-socket directory, so two paths that differ only in case share one key
+    /// (more waiting than needed, never a missed exclusion).
     /// </summary>
     public string? DatabaseKeyOf(DbDataSource source)
     {
@@ -63,12 +67,15 @@ public sealed partial class PostgresProvider : IMaintenanceProvider
         try { builder = new NpgsqlConnectionStringBuilder(source.ConnectionString); }
         catch (Exception refusal) when (refusal is ArgumentException or FormatException) { return null; }
         var host = builder.Host?.Trim().ToLowerInvariant();
-        var database = builder.Database ?? builder.Username;
-        return string.IsNullOrEmpty(host) || string.IsNullOrEmpty(database)
+        var name = string.IsNullOrEmpty(builder.Database) ? builder.Username : builder.Database;
+        return string.IsNullOrEmpty(host)
             ? null
             : host.Length.ToString(CultureInfo.InvariantCulture) + ":" + host + ":"
-                + builder.Port.ToString(CultureInfo.InvariantCulture) + "/" + database;
+                + builder.Port.ToString(CultureInfo.InvariantCulture) + "/"
+                + (string.IsNullOrEmpty(name) ? ProcessDefaultIdentity : name);
     }
+
+    private const string ProcessDefaultIdentity = "\0";
 
     private static string Quoted(EntityDescriptor table) =>
         new PostgresSerializer().Fragment(new TableRef(table.Table));

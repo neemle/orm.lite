@@ -56,6 +56,11 @@ public sealed class ExclusiveRenderTests
     [InlineData("Host=db.example;Database=App", "10:db.example:5432/App")]
     [InlineData("Host=127.0.0.1;Port=55433;Username=Postgres", "9:127.0.0.1:55433/Postgres")]
     [InlineData("Host=h;Database=d;Password=hunter2;Username=u", "1:h:5432/d")]
+    [InlineData("Host=h;Username=u", "1:h:5432/u")]
+    [InlineData("Host=h", "1:h:5432/\0")]
+    [InlineData("Host=H;Port=5432", "1:h:5432/\0")]
+    [InlineData("Host=h;Username=", "1:h:5432/\0")]
+    [InlineData("Host=h;Database=", "1:h:5432/\0")]
     public void Postgres_database_key(string connectionString, string expected)
     {
         var key = Key(connectionString);
@@ -64,15 +69,27 @@ public sealed class ExclusiveRenderTests
         Assert.DoesNotContain("hunter2", key, StringComparison.Ordinal);
     }
 
-    [Theory(DisplayName = "PostgreSQL names no database when a part is missing or the connection string does not parse," +
-        " which gives the data source a gate of its own")]
+    [Theory(DisplayName = "PostgreSQL names no database when the host is missing or the connection string does not " +
+        "parse, which gives the data source a gate of its own")]
     [InlineData("Database=d")]
-    [InlineData("Host=h")]
     [InlineData("Host=;Database=d")]
     [InlineData("Host=h;Port=not-a-port;Database=d")]
     [InlineData("this is not a connection string")]
     [InlineData("")]
     public void Postgres_database_key_is_null(string connectionString) => Assert.Null(Key(connectionString));
+
+    [Fact(DisplayName = "PostgreSQL names a connection string that omits Username and Database by one fixed marker, " +
+        "a single NUL after the slash, which no database or user name can be and so no named key equals")]
+    public void Postgres_default_identity_marker_differs_from_every_named_key()
+    {
+        var marker = Key("Host=h");
+
+        Assert.Equal("1:h:5432/\0", marker);
+        Assert.NotEqual(marker, Key("Host=h;Database=x"));
+        Assert.NotEqual(marker, Key("Host=h;Username=x"));
+        Assert.NotEqual(marker, Key("Host=h;Database=*"));
+        Assert.NotEqual(marker, Key("Host=h;Port=5433"));
+    }
 
     [Theory(DisplayName = "SQLite names a shared in-memory database by its name and a private one by nothing, so a private" +
         " database gets a gate of its own")]

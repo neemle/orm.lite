@@ -88,7 +88,3 @@ Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L5_bare_default_m
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L6_text_default_defects	HELD for ORML-391
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L7_refusal_does_not_echo_default	HELD for ORML-392
 Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L8_quoted_collation_matches	HELD for ORML-392
-# Exclusive/AttackDatabaseIdentityTests.cs, Identical_postgres_defaults_share_a_gate: a §803 reviewer test HELD per §803.8 (ORML-141 FULL r1, L8).
-# PostgresProvider.DatabaseKeyOf returns null when Username and Database are both omitted (the recorded TL ruling OD3), so two contexts on one
-# database get private gates; ORML-374 owes the decision. Remove this line with the test's Skip when it lands; the test must then pass.
-Neemle.OrmLite.Tests.Unit.Exclusive.AttackDatabaseIdentityTests.Identical_postgres_defaults_share_a_gate	HELD for ORML-374

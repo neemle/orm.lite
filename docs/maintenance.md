@@ -267,8 +267,14 @@ until the process ends; there is no finalizer to rescue it.
   is terminated, the network drops) silently ends the cross-process lock while in-process exclusion goes on; the scope
   does not detect it. The lock command waits for as long as another session holds the lock, bounded only by your `Timeout` and token. That key is
   reserved: do not use it with `AdvisorySessionLocks`. The in-process gate is keyed by host, port and database name
-  (the host compared case-insensitively), so two contexts that spell one server differently (an alias, a pooler) do not
-  share a gate in this process; they still meet at the advisory lock.
+  (the host compared case-insensitively; the user name when no database is given), so two contexts that spell one server
+  differently (an alias, a pooler) do not share a gate in this process; they still meet at the advisory lock. The host
+  is lower-cased even when it is a Unix-socket directory, whose path is case-sensitive, so `/Var/Run/Postgresql` and
+  `/var/run/postgresql` share one gate (more waiting than needed, never a missed exclusion). A
+  connection string that gives a host but neither Username nor Database has one fixed key for that host and port, so
+  two contexts built from it share a gate; the library does not read PGUSER or the operating-system user, so such a
+  string and one that names the same user or database explicitly are two gates. A connection string with no host, or
+  that does not parse, gets a gate of its own.
 - **Both.** The enter and exit commands are reported to [diagnostics](diagnostics.md) like any maintenance command, as
   `MaintenanceOperation.Exclusive`; SQLite sends none.
 

@@ -103,6 +103,12 @@ takes part through default members, so a provider written before them keeps comp
   own connection, waiting while another session holds it (PostgreSQL: `pg_advisory_lock` on a reserved key), or null
   (the default, and SQLite).
 - `IMaintenanceProvider.RenderExclusiveExit()` releases it. A provider that renders an enter command renders the exit.
+- The PostgreSQL `DatabaseKeyOf` names the database, else the user name; a connection string with a host but neither
+  Username nor Database gets one fixed key per host and port (the driver takes both from the process, and the library
+  does not read the environment), so every data source of one such string shares a gate. It is a different key from a
+  string that names the same user or database, and a string with no host, or one that does not parse, still gets a
+  private gate. Such a string now holds one entry per host and port in the gate registry, where it used to get a private
+  gate that the collector reclaimed; reclaiming registry entries is a separate item (ORML-445).
 - `IProviderFactory.CreateExclusiveDataSource(OrmLiteOptions)` (on the factory, not the provider) returns a data source
   whose connections end their session when they are closed, or null (the default, and SQLite: the scope then uses the Ops
   lane). A provider whose scope holds session state that must not outlive the scope returns one: PostgreSQL returns its
