@@ -1,5 +1,5 @@
-// Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: the derived Down of CreateSequence drops a sequence the migration did not create, and IF NOT EXISTS is satisfied by a table, index or view (introduced, documented design); ORML-388 owes the fix or the decision.
+// Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except that the Skip constant of the hold
+// (section 803.8) was removed when the item that owed the fix landed (ORML-387, ORML-388).
 using Neemle.OrmLite.Nodes;
 using Xunit;
 
