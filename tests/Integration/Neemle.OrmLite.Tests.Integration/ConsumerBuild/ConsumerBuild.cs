@@ -256,11 +256,6 @@ internal static partial class ConsumerBuild
             .EnumerateFiles(GeneratedDirectory, "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
 
         /// <summary>
-        /// The build failed, and its compiler errors are exactly one per fragment: each is <paramref name="id"/>, stands
-        /// at one of the marked tokens of the fixture file, and carries its fragment in its message; every mark has one.
-        /// No assembly was written and no other ORMLITE id was reported anywhere in the build output.
-        /// </summary>
-        /// <summary>
         /// The build failed with Neemle.JsonLite's diagnostic <paramref name="id"/> naming <paramref name="type"/>, the ORM
         /// reported no ORMLITE id of its own (it adds no fallback), and no assembly was written. A framework type is
         /// reported without a location, so the diagnostic is matched by its id and the type name in its text.
@@ -275,6 +270,11 @@ internal static partial class ConsumerBuild
             Assert.False(AssemblyWritten, "the refused consumer build wrote its assembly");
         }
 
+        /// <summary>
+        /// The build failed, and its compiler errors are exactly one per fragment: each is <paramref name="id"/>,
+        /// stands at one of the marked tokens of the fixture file, and carries its fragment in its message; every
+        /// mark has one. No assembly was written and no other ORMLITE id was reported anywhere in the build output.
+        /// </summary>
         public void AssertRefused(string id, params string[] fragments)
         {
             Assert.True(ExitCode != 0, "the consumer build succeeded:\n" + Output);

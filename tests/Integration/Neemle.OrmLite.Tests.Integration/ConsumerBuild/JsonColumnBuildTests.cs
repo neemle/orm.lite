@@ -149,6 +149,31 @@ public sealed class JsonColumnBuildTests
         result.AssertRefusedByJsonLite("JSONLITE001", "HashSet");
     }
 
+    // ORML-397 (3): every shape the docs list as refused has its own row. JsonLite reports each as JSONLITE001, naming
+    // the type (measured once per shape against Neemle.JsonLite 0.1.0, the id docs/entities.md names).
+    [SkippableTheory(DisplayName = "AC3 a shape JsonLite does not write is JSONLITE001 naming the type, no ORMLITE id")]
+    [InlineData("object", "'object'")]
+    [InlineData("byte[]", "'byte[]'")]
+    [InlineData("IShape", "'global::Consumer.IShape'")]
+    [InlineData("int[,]", "'int[,]'")]
+    [InlineData("Dictionary<int, string>", "'global::System.Collections.Generic.Dictionary<int, string>'")]
+    public void A_documented_shape_is_refused_by_jsonlite(string type, string named)
+    {
+        var result = Build(new(), $$"""
+            public interface IShape { int N { get; } }
+
+            [Table("boards")]
+            public class Board
+            {
+                [Key] public Guid Id { get; set; }
+
+                [JsonColumn] public {{type}} Value { get; set; } = default!;
+            }
+            """);
+
+        result.AssertRefusedByJsonLite("JSONLITE001", named);
+    }
+
     [SkippableFact(DisplayName = "R2 a [JsonColumn] value type declared in a referenced library is reached")]
     public void A_value_type_from_a_library_is_reached()
     {

@@ -57,7 +57,8 @@ public sealed class JsonColumnRuntimeTests
 
         Assert.Equal("{\"theme\":\"a\"}", writer(new Prefs("a")));
         var wrong = Assert.Throws<ArgumentException>(() => writer("{}"));
-        Assert.StartsWith("a [JsonColumn] value must be a Prefs or a Jsonb, not a String.", wrong.Message, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "a [JsonColumn] value must be a Prefs, not a String.", wrong.Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "AC1 a descriptor writer needs a JSON property described before it")]

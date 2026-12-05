@@ -865,6 +865,11 @@ are listed here. The three packages always carry one version.
   parameter is written without parentheses (`e => e.Id`) and `value` is no longer written as `@value`. Neither changes
   what the code means. [0.7.1](https://github.com/neemle/cs-composer/releases/tag/v0.7.1) changes no library code
   (package icon, README and release-notes link only), so the generated code is the same as with 0.7.0.
+- `Neemle.OrmLite` now depends on [Neemle.JsonLite](https://github.com/neemle/json.lite) 0.1.0 (new in this release; 0.1.0 of the
+  ORM had no such dependency), the codec behind `[JsonColumn]` (ORML-309). The nuspec states a lower bound (0.1.0 or higher) and no
+  upper bound, and excludes no asset of it: its generator and its build assets reach the consumer through the ORM package, which
+  carries no copy of either. The library's build assets register `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite root, so a
+  consumer sets nothing. See [JSON columns](docs/build-properties.md#json-columns).
 
 ### Tests
 
