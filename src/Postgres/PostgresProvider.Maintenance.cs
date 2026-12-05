@@ -57,7 +57,9 @@ public sealed partial class PostgresProvider : IMaintenanceProvider
     /// contain one) that stands for "the identity the driver takes from the process" when the string names neither.
     /// Null only when the host is empty or the connection string does not parse, which gives the data source a gate of
     /// its own. Used only as an in-process dictionary key and never printed; two spellings of one server (an alias, a
-    /// pooler) are two keys, and so are an omitted identity and an explicit one equal to the process default.
+    /// pooler) are two keys, and so are an omitted identity and an explicit one equal to the process default. The host
+    /// is lower-cased even when it is a Unix-socket directory, so two paths that differ only in case share one key
+    /// (more waiting than needed, never a missed exclusion).
     /// </summary>
     public string? DatabaseKeyOf(DbDataSource source)
     {
