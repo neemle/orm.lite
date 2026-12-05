@@ -43,10 +43,10 @@ public sealed class OneToOneSchemaDiffTests
 
     private static SchemaObservedTable Existing(string table, params string[] columns) =>
         new(table, SchemaFact<bool>.Known(true), [Column("id", true), ..columns.Select(c => Column(c, false))],
-            new(None(), None(), None(), None()));
+            new(None(), None(), None(), None()) { ForeignKeys = SchemaCreatedInventory.NoKeys() });
 
     private static SchemaObservedTable Missing(string table) =>
-        new(table, SchemaFact<bool>.Known(false), [], new(None(), None(), None(), None()));
+        new(table, SchemaFact<bool>.Known(false), [], new(None(), None(), None(), None()) { ForeignKeys = SchemaCreatedInventory.NoKeys() });
 
     private static SchemaDiffReport Compare(SchemaDiffTarget target, params SchemaObservedTable[] tables) =>
         Diff.Compare(target, SchemaDiffObservation.FromFacts(new("unit-database", Profile, true), tables,

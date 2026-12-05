@@ -39,13 +39,14 @@ public sealed class GeneratedKeySchemaDiffTests
         new(table, SchemaFact<bool>.Known(true),
             [Column("id", keyType, true, keyIdentity), Column("note", "text", false, noteIdentity)],
             new(None(), SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Known(
-                constrained.Select(c => new SchemaObjectStamp("constraint", c.Column, c.Digest)).ToArray()), None(), None()));
+                constrained.Select(c => new SchemaObjectStamp("constraint", c.Column, c.Digest)).ToArray()), None(), None())
+            { ForeignKeys = SchemaCreatedInventory.NoKeys() });
 
     // The digest SQLite reports for "id" integer NOT NULL PRIMARY KEY AUTOINCREMENT CHECK ("id" <= 2147483647).
     private const string IntRange = "686c4c48b58c453e8e799a90395d19d22e3bd2d77f8fdd96e0fa754239f356dc";
 
     private static SchemaObservedTable Missing(string table) => new(table, SchemaFact<bool>.Known(false), [],
-        new(None(), None(), None(), None()));
+        new(None(), None(), None(), None()) { ForeignKeys = SchemaCreatedInventory.NoKeys() });
 
     private static SchemaDiffReport Compare(SchemaDiffTarget target, string profile, params SchemaObservedTable[] tables) =>
         Diff.Compare(target, SchemaDiffObservation.FromFacts(new("unit-database", profile, true), tables,

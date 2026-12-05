@@ -17,7 +17,8 @@ internal static class PostgresSchemaInventory
         return new SchemaObservedTableFacts(Select(rows, "index"), Select(rows, "constraint:"),
             Select(rows, "trigger"), roles.Any(r => (string)r[2]! == "toast-unsupported")
                 ? SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Unsupported("toast-options")
-                : Select(rows, "dependent-"));
+                : Select(rows, "dependent-"))
+        { ForeignKeys = await PostgresSchemaForeignKeys.ReadAsync(read, relation, ct) };
     }
 
     private static SchemaFact<IReadOnlyList<SchemaObjectStamp>> Select(IReadOnlyList<object?[]> rows, string prefix) =>

@@ -1,10 +1,8 @@
-// §803 reviewer test of ORML-118 (FULL, round 2), admitted as written; the only edits are this header, the Skip
-//   constant and its use (a Skip.If at the top of the test: a SkippableTheory ignores a Skip on one InlineData row).
-// HELD (§803.8): ORML-359 owes the comparison of foreign keys; the two removed-declaration cases are skipped, the two
-//   unchanged cases run. The test is allow-listed in tests/integration-allowlist.txt and must pass in all four cases
-//   when ORML-359 lands.
-// Witness: R2-F4 and R2-F5: an unchanged foreign key model reported ManualRequired instead of NoOp (admitted cases);
-//   removing only the key declaration reports NoOp (held cases).
+// §803 reviewer test of ORML-118 (FULL, round 2), admitted as written; the only edits are this header and the removal of
+//   the Held constant and the Skip.If at the top of the test (the two removed-declaration cases were HELD, §803.8, for
+//   ORML-359; ORML-359 landed and all four cases pass).
+// Witness: R2-F4 and R2-F5: an unchanged foreign key model reported ManualRequired instead of NoOp (the unchanged cases);
+//   removing only the key declaration reported NoOp (the removed cases).
 using System.Threading.Tasks;
 using Neemle.OrmLite;
 using Neemle.OrmLite.Nodes;
@@ -14,9 +12,6 @@ namespace Neemle.OrmLite.Tests.Integration;
 
 public sealed class DevelopmentSyncForeignKeyEqualityAttackTests
 {
-    private const string Held =
-        "HELD (§803.8): ORML-359 owes the comparison of foreign keys (a removed declaration is not seen).";
-
     [SkippableTheory]
     [InlineData("sqlite", false)]
     [InlineData("postgres", false)]
@@ -25,7 +20,6 @@ public sealed class DevelopmentSyncForeignKeyEqualityAttackTests
     public async Task Constraint_equality_distinguishes_unchanged_from_removed(
         string provider, bool removeDeclaration)
     {
-        Skip.If(removeDeclaration, Held);
         await using var scratch = await Scratch.OpenAsync(provider);
         await scratch.Db.MigrateAsync(Model(true).Contributions());
         var history = await scratch.ScalarAsync(

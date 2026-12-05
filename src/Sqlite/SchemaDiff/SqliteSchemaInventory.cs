@@ -12,7 +12,8 @@ internal static class SqliteSchemaInventory
             .Select(r => new SchemaObjectStamp("trigger", (string)r[1]!,
                 SqliteSchemaRead.Hash((string)r[3]!))).ToArray();
         var dependent = await SqliteSchemaReferences.ReadAsync(read, table, schema, ct);
-        return new(indexes, constraints, SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Known(triggers), dependent);
+        return new(indexes, constraints, SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Known(triggers), dependent)
+            { ForeignKeys = await SqliteSchemaForeignKeys.ReadAsync(read, table, definition, ct) };
     }
 
     private static SchemaFact<IReadOnlyList<SchemaObjectStamp>> Constraints(ParsedTable? table)

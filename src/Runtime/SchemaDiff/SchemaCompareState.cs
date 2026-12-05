@@ -13,6 +13,10 @@ internal sealed class SchemaCompareState(SchemaDiffSnapshot target, SchemaDiffOb
     internal bool Incomplete { get; set; }
     internal bool Manual { get; set; }
 
+    // ORML-359: a recipe is validated without its keys. The observed keys are no part of an artifact or its digests and the
+    // target a recipe restores declares none; the report the recipe came from compared them.
+    internal bool SkipKeys { get; init; }
+
     internal void Change(SchemaDiffChangeKind kind, SchemaObjectRef item, SchemaDiffImpact impact, string category)
     {
         Changes.Add(new(kind, item, impact, category));

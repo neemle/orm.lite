@@ -47,7 +47,8 @@ internal sealed class SchemaDiffSnapshot
             Array.AsReadOnly(e.KeyColumns.Select(c => c.Column).ToArray()), e.IsView,
             e.Indexes.Count > 0 || e.Soft is not null || e.ManyToMany.Count > 0 || e.OneToOnes.Count > 0,
             e.KeyGenerated,
-            target.Scope.Namespace, e.ForeignKeys.Count > 0 || e.LinkForeignKeys.Count > 0)).ToArray());
+            target.Scope.Namespace, e.ForeignKeys.Count > 0 || e.LinkForeignKeys.Count > 0)
+            { DeclaredKeys = Array.AsReadOnly(e.ForeignKeys.ToArray()) }).ToArray());
         return new SchemaDiffSnapshot(target, tables, baseline, desired);
     }
     private static void RefuseLibraryOwnership(IReadOnlyList<string> tables)
