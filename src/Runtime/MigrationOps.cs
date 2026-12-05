@@ -35,6 +35,10 @@ public static class MigrationOps
         CreateIndex n => new DropIndex(n.Index),
         RenameColumn n => n with { From = n.To, To = n.From },
         RenameTable n => n with { From = n.To, To = n.From },
+        // ORML-388: a create that skipped a sequence which was already there must not drop it on the way back, so its
+        // inverse drops only a sequence that carries this migration's marker; a strict create fails on any existing
+        // name, which proves the sequence was ours.
+        CreateSequence { IfNotExists: true } n => new DropSequence(n.Sequence) { OnlyIfCreated = true },
         CreateSequence n => new DropSequence(n.Sequence),
         AddForeignKey { IfNotExists: false } n => new DropForeignKey(n.Constraint, n.Table),
         // ORML-286: a strict add proves the name was ours, so the rollback drops a constraint of the kind it added and refuses a name that

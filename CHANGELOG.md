@@ -475,6 +475,20 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- The derived `Down` of a `CreateSequence` that skips a sequence it did not create no longer drops it (ORML-388, ORML-509). A
+  `CreateSequence` with `ifNotExists` (the default) is decided in the migration's own transaction against the catalogue and
+  marks the sequence it creates with the comment `ormlite:created:<migration version>`; its derived inverse is a `DropSequence`
+  with the new `init` property `OnlyIfCreated` (the one public addition, false for every drop you write), which drops the
+  sequence only when it carries its own migration's marker and otherwise leaves it. A guarded create over a table, an index or a
+  view of that name is now refused by name and kind and the unit rolls back, where it used to skip. A strict create
+  (`ifNotExists: false`) and a `DropSequence` you write keep the plain statements. **Behaviour change:** a sequence made by an
+  earlier version of the library has no marker, so reverting its migration now leaves the sequence; write `DropSequence` to drop
+  it. The version of the migration reaches the PostgreSQL unit through an internal interface; `IMigrationPlanner` is unchanged.
+- A conditional create keeps its derived inverse (ORML-509, decision only): `CreateTable`, `CreateIndex` and `AddColumn` stay
+  `Reversible` with the plain `DropTable`, `DropIndex` and `DropColumn` as their derived `Down`, and the build-time scan counts
+  them reversible, as before. Their `Up` is a no-op when the object already exists and a revert then drops that object, a
+  table with its rows or a column with its values; [What a derived Down removes](docs/migrations.md#what-a-derived-down-removes)
+  states the hazard and the way out (a `Down` of your own, or `Irreversible`), and unit tests pin the classification.
 - `INodeVisitor` gains seven members: `Visit(CheckDef)` (ORML-281), `Visit(UniqueDef)` and `Visit(AddConstraint)` (ORML-286),
   `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284), `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285). This is a
   source and binary break for a type that implements the interface directly, which adds the seven members; `StandardSerializer`
@@ -712,6 +726,13 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- PostgreSQL `RenameTable` (and its derived `Down`) no longer renames past a history install that commits while it waits, no
+  longer lets a relation named `pg_trigger` earlier on the `search_path` hide the history triggers, and no longer renames a view,
+  a materialized view, an index or a sequence as a table (ORML-387). The block reads the kind of the source (a table, a partitioned
+  table and a partition rename; any other relation is refused by name and kind), locks the table `ACCESS EXCLUSIVE`, checks that
+  the name still belongs to the same relation, reads the history triggers of that relation and only then renames, with every
+  catalogue name `pg_catalog`-qualified. A source that does not exist still fails with the engine's own error. A rename that is
+  refused holds the table lock until its unit rolls back. See [Rename a table](docs/migrations.md#rename-a-table).
 - A single-table family or an entity of several hundred columns no longer ends in `ORMLITE031`
   (`InsufficientExecutionStackException`, ORML-517), and a generic or nested-in-generic `[Variant]` no longer ends in it
   with `GEN003` (ORML-516): the generator wrote the descriptor of an entity as one call chain with a link per column (a

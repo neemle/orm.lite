@@ -9,7 +9,8 @@ namespace Neemle.OrmLite.Postgres;
 // MigrationRunner plans each operation after the previous one ran, so a column added earlier in the same unit is seen.
 // ORML-277: a foreign key added with IfNotExists is decided the same way (ORML-286: so is any constraint added with AddConstraint): the constraint is read from the catalogue inside
 // the unit's transaction when the operation is planned, and a key of that name already on the table plans nothing.
-internal sealed class PostgresMigrationUnit(ISqlProvider provider, DbConnection connection) : IMigrationUnit
+internal sealed class PostgresMigrationUnit(ISqlProvider provider, DbConnection connection, string? version)
+    : IMigrationUnit
 {
     // The constraint a guarded add decides on, by table and name: a foreign key (ORML-277) or any other named constraint added with
     // AddConstraint (ORML-286); null for every other operation.
@@ -30,6 +31,10 @@ internal sealed class PostgresMigrationUnit(ISqlProvider provider, DbConnection 
 
     public async Task<IReadOnlyList<Statement>> PlanAsync(Node operation, DbTransaction transaction, CancellationToken ct)
     {
+        // ORML-388: a guarded CreateSequence and its owned drop are blocks that decide against the catalogue
+        // themselves.
+        if (PostgresSequenceOwnership.Plan(operation, version) is { } sequence)
+            return DdlCompiler.Compile(sequence, provider);
         if (operation is AlterColumn { From: not null } alter) await GuardAsync(alter, transaction, ct);
         if (Guarded(operation) is { } guarded
             && await new PostgresCatalog(provider, connection, transaction).ConstraintAsync(guarded.Table, guarded.Name, ct) is not null)

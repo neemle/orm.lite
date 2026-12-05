@@ -77,6 +77,33 @@ internal static class PostgresDdlDataLiterals
     internal const string DropSoftColumnMessage =
         "cannot drop {0} from {1}: % soft-deleted row(s) would read as live";
 
+    internal const string CatalogSchema = "pg_catalog.";
+
+    // The variable that holds the relkind of a relation in a generated block, and its words for a message (ORML-387,
+    // ORML-388).
+    internal const string KindVariable = "found_kind";
+
+    internal const string RelationKindWord =
+        "CASE " + KindVariable + " WHEN 'r' THEN 'table' WHEN 'p' THEN 'partitioned table' WHEN 'v' THEN 'view'"
+        + " WHEN 'm' THEN 'materialized view' WHEN 'i' THEN 'index'"
+        + " WHEN 'I' THEN 'partitioned index' WHEN 'S' THEN 'sequence' WHEN 'c' THEN 'composite type'"
+        + " WHEN 'f' THEN 'foreign table' WHEN 't' THEN 'TOAST table' ELSE " + KindVariable + " END";
+
+    internal const string LockTableTemplate = "LOCK TABLE {0} IN ACCESS EXCLUSIVE MODE";
+
+    internal const string RenameKindMessage =
+        "cannot rename %: it is a %, and RenameTable renames tables only "
+        + "(a table, a partitioned table or a partition); nothing was changed";
+
+    internal const string RenameMovedMessage =
+        "cannot rename %: while the rename waited for its lock the name came to belong to another relation, "
+        + "so nothing was renamed";
+
+    internal const string SequenceMarkerPrefix = "ormlite:created:";
+
+    internal const string SequenceKindMessage =
+        "cannot create sequence %: a % of that name already exists, which is not a sequence; nothing was created";
+
     internal const string RenameHistoryMessage =
         "cannot rename table %: it carries row history, which is one shared table keyed by the name of the table, so a rename would split it; "
         + "rename it with MigrationBuilder.Raw and move its history yourself";

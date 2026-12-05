@@ -7,8 +7,6 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 
 public sealed class SecondOpinionSequenceOwnershipTests
 {
-    private const string Held = "HELD (section 803.8): ORML-388 owes the fix or the decision (ORML-287 FULL round 1).";
-
     // L5: MAJOR, INTRODUCED for sequences.
     // src/Runtime/MigrationOps.cs:30
     // Unconditional inverses for other guarded creates existed in the parent.
@@ -17,7 +15,7 @@ public sealed class SecondOpinionSequenceOwnershipTests
     //
     // Boundary options here exercise the skipped-create path. They do not claim
     // that these options are all valid for a newly created sequence.
-    [SkippableTheory(Skip = Held)]
+    [SkippableTheory]
     [InlineData(1L, 1L)]
     [InlineData(long.MaxValue, long.MaxValue)]
     [InlineData(long.MinValue, long.MinValue)]
@@ -66,7 +64,7 @@ public sealed class SecondOpinionSequenceOwnershipTests
     // src/Sql/StandardSerializer.Ddl.cs:197
     // Smallest fix: IF NOT EXISTS may skip only an actual sequence in the
     // creation namespace; refuse a relation of another kind.
-    [SkippableTheory(Skip = Held)]
+    [SkippableTheory]
     [InlineData("CREATE TABLE s(id integer)", "r")]
     [InlineData(
         "CREATE TABLE backing(id integer); CREATE INDEX s ON backing(id)", "i")]
