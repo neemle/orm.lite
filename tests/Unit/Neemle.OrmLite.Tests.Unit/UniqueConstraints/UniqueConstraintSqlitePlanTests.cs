@@ -92,7 +92,7 @@ public sealed class UniqueConstraintSqlitePlanTests
     {
         foreach (var guarded in new[] { false, true })
             Assert.Contains("table 't' does not exist", (await Assert.ThrowsAsync<InvalidOperationException>(() => Plan(Catalog(null), Add(guarded: guarded)))).Message, StringComparison.Ordinal);
-        var stored = "CREATE TABLE \"t\" (\"id\" integer, \"b\" integer, CONSTRAINT \"é\" UNIQUE (\"b\"))";
+        var stored = "CREATE TABLE \"t\" (\"id\" integer, \"a\" integer, \"b\" integer, CONSTRAINT \"é\" UNIQUE (\"b\"))";
 
         Assert.Empty(await Plan(Catalog(stored), Add("é", guarded: true)));
         Assert.NotEmpty(await Plan(Catalog(stored), Add("É", guarded: true)));
@@ -115,7 +115,7 @@ public sealed class UniqueConstraintSqlitePlanTests
     [Fact(DisplayName = "the kind-checked drop of an inline unique clause cuts the clause and keeps the column's other clauses")]
     public async Task Only_kind_drops_an_inline_constraint()
     {
-        var stored = "CREATE TABLE \"t\" (\"id\" integer, \"b\" text CONSTRAINT uq_inl UNIQUE NOT NULL)";
+        var stored = "CREATE TABLE \"t\" (\"id\" integer, \"a\" integer, \"b\" text CONSTRAINT uq_inl UNIQUE NOT NULL)";
 
         var plan = await Plan(Catalog(stored), DropUnique("uq_inl"));
 

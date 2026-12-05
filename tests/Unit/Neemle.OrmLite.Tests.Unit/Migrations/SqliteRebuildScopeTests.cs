@@ -84,28 +84,24 @@ public sealed class SqliteRebuildScopeTests
     public async Task A_column_of_the_catalogue_that_the_definition_lacks_is_refused()
     {
         var catalog = Catalog(
-            [.. Stored, ("ghost", "text", 0)],
+            [.. Stored, ("ghost", "text", 0), ("spook", "text", 0)],
             ("table", "t", "t", "CREATE TABLE \"t\" " + Columns));
 
         var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => Plan(catalog, new AlterColumn("t", "v", Nullable: false)));
 
         Assert.Contains("table 't'", refusal.Message, StringComparison.Ordinal);
-        Assert.Contains("'ghost'", refusal.Message, StringComparison.Ordinal);
-        Assert.Contains("columns the definition names that the catalogue does not list: none", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("'ghost', 'spook'", refusal.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("INTEGER PRIMARY KEY", refusal.Message, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "a rebuild of a table whose stored definition names a column the catalogue does not list is refused by that name")]
-    public async Task A_column_of_the_definition_that_the_catalogue_lacks_is_refused()
+    [Fact(DisplayName = "a definition that names a column the catalogue does not list loses no value, so it is rebuilt")]
+    public async Task A_column_of_the_definition_that_the_catalogue_lacks_loses_nothing()
     {
-        var catalog = Catalog(
-            Stored[..2],
-            ("table", "t", "t", "CREATE TABLE \"t\" " + Columns));
+        var catalog = Catalog(Stored[..2], ("table", "t", "t", "CREATE TABLE \"t\" " + Columns));
 
-        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => Plan(catalog, new AlterColumn("t", "v", Nullable: false)));
+        var plan = await Plan(catalog, new AlterColumn("t", "v", Nullable: false));
 
-        Assert.Contains("columns the catalogue lists that the definition does not name: none", refusal.Message, StringComparison.Ordinal);
-        Assert.Contains("'w'", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains(plan, p => p.StartsWith("INSERT INTO", StringComparison.Ordinal));
     }
 
     [Fact(DisplayName = "a definition and a catalogue that name the same columns, in another ASCII case, are rebuilt")]

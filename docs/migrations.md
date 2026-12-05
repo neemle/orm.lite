@@ -651,13 +651,19 @@ migration of your own.
 - **SQLite** has no stored functions: capability `StoredFunction` is `None` there, and a `DropFunction` anywhere in any
   pending migration, a `Script` included, is refused with `CapabilityNotSupportedException` before any statement of any
   migration unit runs. A trigger is planned against the live catalogue: only a trigger of that name that sits on the
-  stated table (names compared ignoring case) is dropped, because SQLite trigger names are database-wide and a plain
-  `DROP TRIGGER name` would drop another table's. It has therefore no static text: rendering it for SQLite with
-  `DdlCompiler.Compile` or `MigrationBuilder.Render` throws `NotSupportedException`; run it through `MigrationRunner`.
-  Names are matched as SQLite matches them (ASCII case folded, no other letter), the catalogue read and the drop name the
-  `main` schema (a trigger of the `temp` schema, or of an attached database, is out of scope and is never dropped in its
-  place), and a `Script` plans every statement before it runs any, so a `DropTrigger` placed after the statement that
-  creates its trigger in the same `Script` finds nothing: put the drop in a later operation of the unit instead.
+  stated table is dropped, because SQLite trigger names are database-wide and a plain `DROP TRIGGER name` would drop
+  another table's. It has therefore no static text: rendering it for SQLite with `DdlCompiler.Compile` or
+  `MigrationBuilder.Render` throws `NotSupportedException`; run it through `MigrationRunner`. What the drop sees is the
+  `main` schema only, by the exact name as SQLite compares names (ASCII letters folded, no other letter): the catalogue
+  read and the `DROP TRIGGER` statement both name the `main` schema, so a trigger of the `temp` schema or of an attached
+  database is out of scope and is never dropped in its place, and two triggers whose names differ only by the case of a
+  non-ASCII letter (`tr_é` and `tr_É`) are two triggers, of which only the one named is dropped (ORML-406). A `Script`
+  plans every statement before it runs any, so a `DropTrigger` placed after the statement that creates its trigger in the
+  same `Script` finds nothing: with `ifExists` (the default) it plans nothing and the trigger stays, without it the unit
+  fails with `has no trigger named` and nothing is changed. This is a documented limit, shared by every other operation
+  that is planned from the catalogue inside a `Script` (`AddColumn`, `DropColumn`, `DropIndex`): planning a `Script`
+  child by child would need the runner to run a child before the next is planned, which the planner contract does not
+  do. Put the drop in a later operation of the unit instead (the operations of one unit are planned and run in order).
 - **Row history's own objects are refused by name.** The library installs the function `row_history_capture` and, per
   tracked table, the triggers `row_history_u` and `row_history_d` on PostgreSQL (the names are exact and the same on
   every table), and the triggers `orm_history_<table>_u` and `orm_history_<table>_d` on SQLite (the pair of the stated
@@ -1338,6 +1344,19 @@ schema already holds is refused by name, because index names are schema-global t
 quotes, percent signs, whitespace or dollar tags are quoted and escaped in every generated block, and a table lookup
 accepts only an ordinary or partitioned table.
 A trigger drop on SQLite is planned the same way, against the triggers of the stated table (see [Drop a trigger or a function](#drop-a-trigger-or-a-function)).
+
+**Which table a SQLite rebuild changes (ORML-442).** SQLite folds the case of ASCII letters in a table name and of nothing
+else, so a database may hold the tables `é` and `É`. Every rebuild (`AlterColumn`, `AddColumn` with an expression default,
+`AddForeignKey`, `DropForeignKey`, `AddConstraint`, `DropConstraint`, `ConvertForeignKeyAction`) finds its table with that
+fold (`SqliteNames.Same`) and the names are not the same under it, so a call naming `É` rebuilds `É` and leaves `é` as
+stored, whichever of the two was declared first. The same fold decides which indexes, triggers and views belong to the table
+(the indexes and triggers of `é` are neither taken apart nor put back by the rebuild of `É`), and the scan for readers of a
+changed column reads the views, triggers, indexes and foreign keys of the table that was rebuilt, so a type change of `É`
+under a view over `é` is not refused, and under a view over `É` is refused by name. A table is found by its exact name or one
+that differs from it by ASCII case only; no call is refused for the twin that exists. A rebuild also refuses, by the name of
+the column and before any statement, a table whose catalogue lists a column that the stored definition, as the library reads
+it, does not name (the copy would leave it out and lose its values); the library's reading of a stored definition follows
+SQLite's, so this is a guard against a stored definition the library cannot read, not a case a valid table meets.
 
 ## Revert and audit migrations
 
