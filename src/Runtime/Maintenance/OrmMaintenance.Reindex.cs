@@ -17,7 +17,9 @@ public sealed partial class OrmMaintenance
         var timeout = CommandTimeoutSeconds(request.Timeout);
         return RunAsync(
             true,
-            connection => CommandAsync(connection, text, MaintenanceOperation.Reindex, timeout, Done, ct),
+            connection => TableScopeAsync(
+                port, connection, request.Table, timeout,
+                () => CommandAsync(connection, text, MaintenanceOperation.Reindex, timeout, Done, ct), ct),
             ct,
             dispatchBeforeIo: port.RequiresAsyncDispatch(MaintenanceOperation.Reindex));
     }

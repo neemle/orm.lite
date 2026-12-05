@@ -38,13 +38,18 @@ public interface IMaintenanceProvider
     string RenderAnalyze(EntityDescriptor? table) => throw Unsupported(nameof(RenderAnalyze));
 
     /// <summary>
-    /// A statement that fails natively when <paramref name="table"/> does not exist, run before the table-scope ANALYZE
-    /// (only <c>AnalyzeAsync</c> calls it; <c>ReindexAsync</c> does not yet), under the same gate entry on the same
-    /// connection and not as a Maintenance event; null (the default) means the operation's own command already fails for a
-    /// missing table. A provider that decorates another and forwards this port must forward this member too, or it
-    /// silently loses the check.
+    /// Opens the provider's guard for a table-scope operation on <paramref name="connection"/>: verifies, in a
+    /// transaction it opens and returns, that <paramref name="table"/> exists, and throws the engine's "no such table"
+    /// (disposing the transaction first) when it does not. The core runs it before the table-scope ANALYZE or REINDEX,
+    /// on the same connection and gate entry, not as a Maintenance event; it passes the request's timeout and the
+    /// caller's token. The core runs the operation's command inside the returned transaction and commits it; null (the
+    /// default) means the operation's own command already fails for a missing table and runs alone, outside any
+    /// transaction. A provider that decorates another and forwards this port must forward this member too, or it
+    /// silently loses the guard.
     /// </summary>
-    string? RenderTableProbe(EntityDescriptor table) => null;
+    ValueTask<DbTransaction?> BeginTableScopeAsync(
+        DbConnection connection, EntityDescriptor table, int? commandTimeoutSeconds, CancellationToken ct) =>
+        ValueTask.FromResult<DbTransaction?>(null);
 
     /// <summary>
     /// REINDEX of <paramref name="table"/>, of <paramref name="index"/>, or of the whole database when both are null.
