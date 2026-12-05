@@ -18,4 +18,16 @@ public sealed class MaintenanceTableScopeCommandAssociationTests
         var command = (DbCommand)Assert.Single(rig.Ops.Commands);
         Assert.Same(Assert.Single(rig.Ops.Transactions), command.Transaction);
     }
+
+    // Provenance (ORML-365, QA, round 1, finding F-QA-3): the REINDEX call site passes the transaction too.
+    [Fact(DisplayName = "the table-scope REINDEX command is associated with the transaction the guard returned")]
+    public async Task The_reindex_command_carries_the_guard_transaction()
+    {
+        var rig = Rig.Of(j => new ScriptedProvider(j) { Scopes = true });
+
+        await rig.Maintenance.ReindexAsync(new ReindexRequest { Table = Fixtures.Table("a") });
+
+        var command = (DbCommand)Assert.Single(rig.Ops.Commands);
+        Assert.Same(Assert.Single(rig.Ops.Transactions), command.Transaction);
+    }
 }

@@ -65,7 +65,7 @@ Each call ends in one of three ways:
 operation's own command is reported to [diagnostics](diagnostics.md) as one `StatementKind.Maintenance` event naming
 its operation and covering the read of the answer. The SQLite table-scope check, its `BEGIN` and its `COMMIT` (see
 [ANALYZE](#analyze)) are not reported, and a call that fails the check reports no event. A table-scope call refused at
-its `BEGIN` (busy, read-only file) or at the check reports no event at all, unlike index and database scope, where a
+its `BEGIN` (busy) or at the check reports no event at all, unlike index and database scope, where a
 failure is one event carrying the error; a call that waits at the `BEGIN` reports nothing until it ends.
 
 ## Checkpoint
