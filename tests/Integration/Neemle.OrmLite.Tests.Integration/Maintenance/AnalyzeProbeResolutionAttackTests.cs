@@ -1,7 +1,7 @@
-// Provenance (ORML-155, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constants with
-// their use. All four tests are HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: the eponymous-table
-// case is a pre-existing defect routed to ORML-365; the other three are introduced by the ORML-155 probe and routed to ORML-366
-// (passing needs an amendment of the probe text pinned by the ORML-155 Architecture Decision).
+// Provenance (ORML-155, FULL, round 1): reviewer-authored, placed unchanged except this header and the removal of the
+// Skip constants with their use. All four tests were HELD (section 803.8) until ORML-365 (the eponymous-table case)
+// and ORML-366 (the other three) delivered the table-scope catalog check that replaced the probe the ORML-155
+// decision pinned.
 using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Sqlite;
@@ -12,14 +12,8 @@ namespace Neemle.OrmLite.Tests.Integration.Maintenance;
 
 public sealed class AnalyzeProbeResolutionAttackTests
 {
-    private const string HeldEponymous = "HELD (section 803.8): ORML-365 owes a table check that cannot resolve an eponymous "
-        + "virtual table (ORML-155 FULL round 1, finding L1).";
-
-    private const string HeldReads = "HELD (section 803.8): ORML-366 owes a table check that does not require the target "
-        + "to be queryable (ORML-155 FULL round 1, finding L3).";
-
     // L1: MAJOR, PRE-EXISTING. HEAD still analyzes b's json_each index.
-    [Fact(Skip = HeldEponymous)]
+    [Fact]
     public async Task Eponymous_virtual_table_must_not_validate_an_index_target()
     {
         await using var db = await SqliteDatabase.WalAsync();
@@ -51,7 +45,7 @@ public sealed class AnalyzeProbeResolutionAttackTests
     }
 
     // L3: MINOR, INTRODUCED. Native ANALYZE accepts this existing view.
-    [Fact(Skip = HeldReads)]
+    [Fact]
     public async Task Existing_broken_view_must_keep_native_analyze_behavior()
     {
         await using var db = await SqliteDatabase.WalAsync();
@@ -70,7 +64,7 @@ public sealed class AnalyzeProbeResolutionAttackTests
 
     // L3: MINOR, INTRODUCED. Manufacture the schema state of a database
     // whose virtual-table module is unavailable, entirely in the helper file.
-    [Fact(Skip = HeldReads)]
+    [Fact]
     public async Task Existing_virtual_table_must_not_require_its_module()
     {
         await using var db = await SqliteDatabase.WalAsync();
@@ -106,7 +100,7 @@ public sealed class AnalyzeProbeResolutionAttackTests
 
     // L3: MINOR, INTRODUCED. Permit ANALYZE but deny SQLITE_READ of a.
     // Reads of sqlite_schema/sqlite_stat1 remain permitted.
-    [Fact(Skip = HeldReads)]
+    [Fact]
     public async Task Analyze_permission_must_not_require_select_permission()
     {
         await using var db = await SqliteDatabase.WalAsync();

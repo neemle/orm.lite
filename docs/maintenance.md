@@ -25,15 +25,25 @@ integrity check, and the provider decides how its engine does it. Nothing runs o
 3. An operation that writes (checkpoint, VACUUM, ANALYZE, REINDEX) takes the writer gate exactly as an ordinary ORM
    write does: on SQLite it waits up to the busy timeout and throws the same exception when the gate stays taken; on
    PostgreSQL there is no gate. The integrity check only reads and takes no gate.
-4. The command runs on its own connection from the Ops lane, outside any transaction. The cancellation token goes to
-   the gate, the open and the command. `Timeout` is the driver's `CommandTimeout`, in whole seconds rounded up; without
-   it the driver's default applies. A SQLite table-scope `AnalyzeAsync` runs two commands on that one connection, the
-   table check and then the `ANALYZE`, and `Timeout` applies to each, so such a call can wait up to twice `Timeout`.
+4. The command runs on its own connection from the Ops lane, outside any transaction, except for the SQLite
+   table-scope `AnalyzeAsync` and `ReindexAsync`. The cancellation token goes to the gate, the open and the command.
+   `Timeout` is the driver's `CommandTimeout`, in whole seconds rounded up; without it the driver's default applies. A
+   SQLite table-scope `AnalyzeAsync` or `ReindexAsync` runs one guarded transaction on that one connection: it begins
+   (taking the database's write reservation, so another connection's write waits until the call ends), checks that the
+   table exists, runs the `ANALYZE` or `REINDEX` and commits. `Timeout` applies to the check and to the statement, so
+   such a call can wait up to the connection's default timeout at the `BEGIN` (`OrmLiteOptions.CommandTimeoutSeconds`,
+   never the request's `Timeout`), plus `Timeout` for the check, plus `Timeout` for the statement, plus (in
+   rollback-journal mode, while a reader holds the file) the connection's default timeout at the `COMMIT`. A `COMMIT`
+   that fails after the statement was reported leaves one completed event and the exception. The write reservation is
+   held until the `COMMIT`, which follows the report of the call's event; a diagnostics sink must not block. Index
+   scope, database scope and PostgreSQL run the one command alone, outside any transaction.
    The SQLite driver runs commands synchronously, so the built-in SQLite provider moves VACUUM, ANALYZE and REINDEX off
    the calling context before any connection opens or command runs: while another connection holds the database's
    write lock, such a call returns its task without waiting for the driver's busy wait. The task then completes or
-   throws `SqliteException` unchanged, after the same timeout (the request's `Timeout`, else the driver's default), and
-   the writer gate, the cancellation checks and the diagnostic events keep their order. The same holds on an
+   throws `SqliteException` unchanged, after the same timeout (the request's `Timeout`, else the driver's default). A
+   table-scope `ANALYZE` or `REINDEX` instead waits for the write lock at its `BEGIN` for the connection's default
+   timeout whatever the request's `Timeout` says, and the writer gate stays held for that wait. The writer gate, the
+   cancellation checks and the diagnostic events keep their order. The same holds on an
    [exclusive scope](#exclusive-access). Checkpoint, the integrity check, PostgreSQL and a provider that is not the
    built-in one keep their scheduling, so a SQLite checkpoint called on its own is not covered; the checkpoint that
    VACUUM runs first is part of VACUUM and runs after the hop. The writer gate stays held across the hop, so a call that
@@ -53,8 +63,10 @@ Each call ends in one of three ways:
 
 `result.ThrowIfNotComplete()` turns a result that is not `Completed` into `MaintenanceIncompleteException`. The
 operation's own command is reported to [diagnostics](diagnostics.md) as one `StatementKind.Maintenance` event naming
-its operation and covering the read of the answer. The SQLite table-scope `ANALYZE` check (see [ANALYZE](#analyze)) is
-not reported, and a call that fails it reports no event.
+its operation and covering the read of the answer. The SQLite table-scope check, its `BEGIN` and its `COMMIT` (see
+[ANALYZE](#analyze)) are not reported, and a call that fails the check reports no event. A table-scope call refused at
+its `BEGIN` (busy) or at the check reports no event at all, unlike index and database scope, where a
+failure is one event carrying the error; a call that waits at the `BEGIN` reports nothing until it ends.
 
 ## Checkpoint
 
@@ -90,15 +102,16 @@ the deleted note stays absent. See [the SQLite and PostgreSQL run commands](../d
 ## ANALYZE
 
 `AnalyzeAsync` refreshes the planner statistics of one table, or of the whole database when `Table` is null. Data is
-never changed. A table that does not exist fails with the database's own error. On SQLite an index shares the
-table's namespace, and `ANALYZE main.<name>` also accepts an index name, so the library first runs
-`SELECT 1 FROM main.<table> LIMIT 0` on the same connection under the same writer-gate entry: a missing table fails
-there with SQLite's own "no such table" and nothing is analyzed, even when an index of that name exists on another
-table. That check is not a diagnostics event, so a call that fails it reports none. The check has known limits: the
-target must be one that can be queried (a table or a view), so a view over an absent table or a virtual table whose
-module is not available fails at the check; a change made by another connection between the check and the `ANALYZE`
-is not covered; an eponymous virtual table named like an index (such as `json_each`) is not covered; and a view of that
-name passes the check while `ANALYZE` does nothing for it.
+never changed. A table that does not exist fails with "no such table". On SQLite an index shares the table's namespace,
+and `ANALYZE main.<name>` also accepts an index name, so the library first checks the database's catalog, in the same
+write transaction as the `ANALYZE` (see [the numbered rules](#how-every-call-runs)): the name must be a table or a view
+of the main schema (the match ignores ASCII case, as SQLite resolves names). A name that is only an index, an
+eponymous virtual table such as `json_each` or `pragma_table_info`, or `sqlite_master` or `sqlite_schema` fails with
+`SqliteException` "no such table: main.<name>" and nothing is analyzed. The check needs the target to exist, not to be
+queryable: a view over an absent table, a virtual table whose module is not available and a table the connection may
+not read are analyzed as `ANALYZE` alone analyzes them. Another connection cannot change the schema between the check
+and the `ANALYZE`, because the call holds the write reservation across both. The check is not a diagnostics event, so a
+call that fails it reports none. A view passes the check while `ANALYZE` does nothing for it.
 
 ```csharp
 await db.Maintenance.AnalyzeAsync(new AnalyzeRequest { Table = NoteOrm.Descriptor });
@@ -109,8 +122,12 @@ The [runnable write maintenance case](../demo/MaintenanceDemo.cs) analyzes the n
 ## REINDEX
 
 `ReindexAsync` rebuilds the indexes of one table (`Table`), one index (`Index`), or the whole database when both are
-null. Naming both throws `ArgumentException`. Table data is preserved. A name resolves as in every other ORM
-statement; a missing table or index fails with the database's own error.
+null. Naming both throws `ArgumentException`. Table data is preserved. On SQLite a table-scope `REINDEX` makes the
+same check as [ANALYZE](#analyze) in the same write transaction: a name that is not a table or a view of the main
+schema, an index name included, fails with "no such table: main.<name>" before any `REINDEX` is sent (a plain missing
+table now reads "no such table" instead of SQLite's "unable to identify the object to be reindexed"). Index scope and
+database scope run the command alone, and a missing index fails with the database's own error; so does a table name
+given as the `Index`, which rebuilds that table's indexes.
 
 ```csharp
 await db.Maintenance.ReindexAsync(new ReindexRequest { Index = NoteOrm.Descriptor.Indexes[0] });

@@ -1,5 +1,8 @@
-// Provenance (ORML-155, FULL, round 2): reviewer-authored, placed unchanged except this header. The test is ACTIVE (section 803.8)
-// and has no allow-list line: it must run. It is witnessed in tests/integration-witness.txt.
+// Provenance (ORML-155, FULL, round 2): reviewer-authored, placed unchanged except this header and the one trigger
+// edit of ORML-365 (section 701.1, Architecture Decision b9aec310 E4): the hook fires when the table check completes,
+// which is now the catalog statement run as a scalar, where it fired on the removed probe SELECT run as a non-query.
+// Every assertion is unedited. The test is ACTIVE (section 803.8) and has no allow-list line: it must run. It is
+// witnessed in tests/integration-rest-witness.txt.
 using System.Data;
 using System.Data.Common;
 using Microsoft.Data.Sqlite;
@@ -10,7 +13,8 @@ namespace Neemle.OrmLite.Tests.Integration.Maintenance;
 
 public sealed class AnalyzeProbeCancellationBoundaryTests
 {
-    private const string Probe = "SELECT 1 FROM main.\"a\" LIMIT 0";
+    private const string Probe = "SELECT 1 FROM main.sqlite_schema WHERE type IN ('table', 'view') "
+        + "AND name = $table COLLATE NOCASE LIMIT 1";
     private const string Analyze = "ANALYZE main.\"a\"";
 
     // MINOR; INTRODUCED: the new inter-command boundary does not check
@@ -99,6 +103,16 @@ public sealed class AnalyzeProbeCancellationBoundaryTests
             CancellationToken cancellationToken)
         {
             var result = await base.ExecuteNonQueryAsync(cancellationToken);
+            if (CommandText == Probe)
+                afterProbe();
+
+            return result;
+        }
+
+        public override async Task<object?> ExecuteScalarAsync(
+            CancellationToken cancellationToken)
+        {
+            var result = await base.ExecuteScalarAsync(cancellationToken);
             if (CommandText == Probe)
                 afterProbe();
 

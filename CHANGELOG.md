@@ -402,9 +402,10 @@ are listed here. The three packages always carry one version.
   `Checkpoint` and `IntegrityCheck` (SQLite only), `Vacuum`, `Analyze` and `Reindex` (both providers). Diagnostics report
   maintenance commands as `StatementKind.Maintenance` with `StatementEvent.Operation` naming the operation. The
   [Checkpoint guide](docs/maintenance.md#checkpoint) links to the runnable demo. On SQLite a table-scope `AnalyzeAsync`
-  first checks that the table exists (`SELECT 1 FROM main.<table> LIMIT 0`, through the new default-bodied
-  `IMaintenanceProvider.RenderTableProbe`), so a dropped table fails with "no such table" even when an index of that
-  name exists on another table; the check is not a diagnostics event (ORML-155).
+  and `ReindexAsync` first check, in one write transaction with the statement, that the table exists in the catalog (the
+  new default-bodied `IMaintenanceProvider.BeginTableScopeAsync`); a missing name, an index name or an eponymous virtual
+  table fails with "no such table", a broken view, an absent module or a denied read still analyze, and the check is not
+  a diagnostics event (ORML-155, ORML-364, ORML-365, ORML-366).
 - Typed pool and session options on `OrmLiteOptions`: `MaxPoolSize`, `MinPoolSize`, `ApplicationName` and
   `CommandTimeoutSeconds`, bound from settings, the environment and JSON like the existing keys and applied by the
   provider to the data source it creates (ORML-275). PostgreSQL maps them to `Maximum Pool Size`, `Minimum Pool Size`,

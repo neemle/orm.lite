@@ -1,6 +1,8 @@
-// Provenance (ORML-155, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. The test is HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: a concurrent DROP TABLE and
-// CREATE INDEX between the probe and the ANALYZE is the pre-existing window of the parent too; ORML-365 owes the design.
+// Provenance (ORML-155, FULL, round 1): reviewer-authored, placed unchanged except this header, the removal of the
+// Skip constant with its use (the test was HELD, section 803.8, until ORML-365 delivered the design), and the one
+// trigger edit of ORML-365 (section 701.1, Architecture Decision b9aec310 E3): the hook fires after the table check,
+// which is now the catalog statement run as a scalar, where it fired after the removed probe SELECT run as a
+// non-query. Every assertion and the replacement body are unedited.
 using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Sqlite;
@@ -10,14 +12,12 @@ namespace Neemle.OrmLite.Tests.Integration.Maintenance;
 
 public sealed class AnalyzeProbeRaceAttackTests
 {
-    private const string Held = "HELD (section 803.8): ORML-365 owes a design in which a concurrent DROP TABLE and CREATE "
-        + "INDEX cannot retarget the ANALYZE (ORML-155 FULL round 1, finding L2).";
-
-    private const string Probe = "SELECT 1 FROM main.\"a\" LIMIT 0";
+    private const string Probe = "SELECT 1 FROM main.sqlite_schema WHERE type IN ('table', 'view') "
+        + "AND name = $table COLLATE NOCASE LIMIT 1";
 
     // L2: MAJOR, PRE-EXISTING, explicitly accepted/out of scope.
     // The assertion forbids statistics for the replacement index.
-    [Fact(Skip = Held)]
+    [Fact]
     public async Task Replacement_between_probe_and_analyze_must_not_retarget()
     {
         await using var db = await SqliteDatabase.WalAsync();
@@ -121,6 +121,19 @@ public sealed class AnalyzeProbeRaceAttackTests
             {
                 // ExecuteNonQuery has finished consuming/disposal of its
                 // reader. Await the other connection's commit before return.
+                await afterProbe();
+            }
+            return result;
+        }
+
+        public override async Task<object?> ExecuteScalarAsync(
+            CancellationToken cancellationToken)
+        {
+            var result = await base.ExecuteScalarAsync(cancellationToken);
+            if (CommandText == Probe)
+            {
+                // The table check has finished; await the other connection's
+                // commit (or its refusal) before the ANALYZE is sent.
                 await afterProbe();
             }
             return result;
