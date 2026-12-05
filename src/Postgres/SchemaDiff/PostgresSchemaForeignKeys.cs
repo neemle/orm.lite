@@ -1,9 +1,9 @@
 using Data = global::Neemle.OrmLite.Postgres.PostgresSchemaDataLiterals;
 namespace Neemle.OrmLite.Postgres;
 
-// ORML-359: the foreign keys of a table, from pg_constraint. Map is a pure function of the rows ForeignKeys selects, in the
-// order that literal gives: name, local columns, target namespace, target relation, target columns, delete, update and match
-// codes, deferrable, initially deferred, validated, enforced, partition child.
+// ORML-359: the foreign keys of a table, from pg_constraint. Map is a pure function of the rows ForeignKeys selects, in
+// the order that literal gives: name, local columns, target namespace, target relation, target columns, delete, update
+// and match codes, deferrable, initially deferred, validated, enforced, partition child.
 internal static class PostgresSchemaForeignKeys
 {
     internal static async Task<SchemaFact<IReadOnlyList<SchemaObservedForeignKey>>> ReadAsync(PostgresSchemaRead read,
@@ -20,16 +20,22 @@ internal static class PostgresSchemaForeignKeys
         var keys = new List<SchemaObservedForeignKey>();
         foreach (var row in rows)
         {
-            if ((bool)row[12]!)
-                return SchemaFact<IReadOnlyList<SchemaObservedForeignKey>>.Unsupported("partition-key");
-            if (Action((string)row[5]!) is not { } onDelete || Action((string)row[6]!) is not { } onUpdate)
-                return SchemaFact<IReadOnlyList<SchemaObservedForeignKey>>.Unsupported("key-action");
-            var plain = (string)row[7]! == "s" && !(bool)row[8]! && !(bool)row[9]! && (bool)row[10]! && (bool)row[11]!;
+            var onDelete = Action((string)row[5]!);
+            var onUpdate = Action((string)row[6]!);
+            if ((bool)row[12]!) return Refused("partition-key");
+            if (onDelete is null || onUpdate is null) return Refused("key-action");
             keys.Add(new((string)row[0]!, Names(row[1]), new((string)row[2]!, (string)row[3]!, Names(row[4])),
-                new(onDelete, onUpdate, plain)));
+                new(onDelete.Value, onUpdate.Value, Plain(row))));
         }
         return SchemaFact<IReadOnlyList<SchemaObservedForeignKey>>.Known(keys);
     }
+
+    private static SchemaFact<IReadOnlyList<SchemaObservedForeignKey>> Refused(string reason) =>
+        SchemaFact<IReadOnlyList<SchemaObservedForeignKey>>.Unsupported(reason);
+
+    // MATCH SIMPLE, not deferrable, not initially deferred, validated and enforced: nothing a declaration cannot state.
+    private static bool Plain(object?[] row) => (string)row[7]! == "s" && !(bool)row[8]! && !(bool)row[9]!
+        && (bool)row[10]! && (bool)row[11]!;
 
     private static string[] Names(object? value) =>
         ((System.Collections.IEnumerable)value!).Cast<object>().Select(o => (string)o).ToArray();

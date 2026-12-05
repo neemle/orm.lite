@@ -40,7 +40,8 @@ public sealed class DevelopmentSchemaSyncTests
         var database = new ScriptedSchemaProvider();
         database.Tables.AddRange(tables);
         database.Model.AddRange(model.Entities);
-        database.Applied.Add(OrmSchema.BaselinePrefix + Token);
+        // A database the model created holds every receipt of its own migrations (ORML-355: a retry completes missing ones).
+        database.Applied.AddRange(DevelopmentSyncBaseline.ManagedScope(model).Contributions().Select(c => c.Version));
         var source = database.Source();
         return (new OrmContext(source, database), database, source);
     }

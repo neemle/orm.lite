@@ -145,16 +145,22 @@ internal static class PostgresSchemaDataLiterals
         + "n ON n.oid=c.relnamespace\nWHERE n.nspname=current_schema() AND c.relname=@tab"
         + "le";
 
-    // ORML-359: the foreign keys of a relation, one row each: name, local columns, referenced namespace, relation and columns
-    // (both in the key's own column order), the delete, update and match codes, then deferrable, initially deferred, validated,
-    // enforced and whether the key belongs to a partitioned parent (a partition's key is inherited, not its own).
+    // ORML-359: the foreign keys of a relation, one row each: name, local columns, referenced namespace, relation
+    // and columns (both in the key's own column order), the delete, update and match codes, then deferrable,
+    // initially deferred, validated, enforced and whether the key belongs to a partitioned parent (a partition's key
+    // is inherited, not its own).
     internal const string ForeignKeys =
-        "SELECT c.conname::text,\n  (SELECT array_agg(a.attname::text ORDER BY k.ordinality) FROM unnest(c.conkey) "
-        + "WITH ORDINALITY k(attnum,ordinality)\n    JOIN pg_catalog.pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.attnum),\n"
-        + "  tn.nspname::text,t.relname::text,\n  (SELECT array_agg(a.attname::text ORDER BY k.ordinality) FROM unnest(c.confkey) "
-        + "WITH ORDINALITY k(attnum,ordinality)\n    JOIN pg_catalog.pg_attribute a ON a.attrelid=c.confrelid AND a.attnum=k.attnum),\n"
-        + "  c.confdeltype::text,c.confupdtype::text,c.confmatchtype::text,c.condeferrable,c.condeferred,c.convalidated,\n"
-        + "  c.conenforced,c.conparentid<>0\nFROM pg_catalog.pg_constraint c JOIN pg_catalog.pg_class t ON t.oid=c.confrelid\n"
+        "SELECT c.conname::text,\n  (SELECT array_agg(a.attname::text ORDER BY k.ordinality)"
+        + " FROM unnest(c.conkey) WITH ORDINALITY k(attnum,ordinality)\n"
+        + "    JOIN pg_catalog.pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.attnum),\n"
+        + "  tn.nspname::text,t.relname::text,\n"
+        + "  (SELECT array_agg(a.attname::text ORDER BY k.ordinality)"
+        + " FROM unnest(c.confkey) WITH ORDINALITY k(attnum,ordinality)\n"
+        + "    JOIN pg_catalog.pg_attribute a ON a.attrelid=c.confrelid AND a.attnum=k.attnum),\n"
+        + "  c.confdeltype::text,c.confupdtype::text,c.confmatchtype::text,"
+        + "c.condeferrable,c.condeferred,c.convalidated,\n"
+        + "  c.conenforced,c.conparentid<>0\n"
+        + "FROM pg_catalog.pg_constraint c JOIN pg_catalog.pg_class t ON t.oid=c.confrelid\n"
         + "JOIN pg_catalog.pg_namespace tn ON tn.oid=t.relnamespace\n"
         + "WHERE c.conrelid=CAST(@relation AS oid) AND c.contype='f'";
 

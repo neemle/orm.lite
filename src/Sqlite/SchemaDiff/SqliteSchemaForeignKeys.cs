@@ -1,10 +1,10 @@
 using Data = global::Neemle.OrmLite.Sqlite.SqliteSchemaDataLiterals;
 namespace Neemle.OrmLite.Sqlite;
 
-// ORML-359: the foreign keys of a table. The structure comes from pragma_foreign_key_list (its rows are grouped by key id,
-// ordered by position); the pragma reports no constraint name and no DEFERRABLE or MATCH clause, so those come from the
-// table's own CREATE text, paired to a key by what it joins (the id is no pairing: SQLite numbers keys in reverse order of
-// declaration). A key the text cannot be attributed to, or a target named without its columns, is not guessed.
+// ORML-359: the foreign keys of a table. The structure comes from pragma_foreign_key_list (its rows are grouped by key
+// id, ordered by position); the pragma reports no constraint name and no DEFERRABLE or MATCH clause, so those come from
+// the table's own CREATE text, paired to a key by what it joins (the id is no pairing: SQLite numbers keys in reverse
+// order of declaration). A key the text cannot be attributed to, or a target named without its columns, is not guessed.
 internal static class SqliteSchemaForeignKeys
 {
     private const int Id = 0, Seq = 1, Target = 2, From = 3, To = 4, OnUpdate = 5, OnDelete = 6;
@@ -26,24 +26,36 @@ internal static class SqliteSchemaForeignKeys
         if (definition is null) return Unknown("table-definition");
         var declared = Declared(definition);
         var keys = new List<SchemaObservedForeignKey>();
-        foreach (var group in rows.GroupBy(r => Convert.ToInt64(r[Id], System.Globalization.CultureInfo.InvariantCulture)))
+        foreach (var group in rows.GroupBy(r => Number(r[Id])))
         {
-            var parts = group.OrderBy(r => Convert.ToInt64(r[Seq], System.Globalization.CultureInfo.InvariantCulture))
-                .ToArray();
-            if (parts.Any(r => r[To] is null)) return Unsupported("implicit-key-target");
-            var actions = (Action(parts[0][OnDelete]), Action(parts[0][OnUpdate]));
-            if (actions.Item1 is not { } onDelete || actions.Item2 is not { } onUpdate)
-                return Unsupported("key-action");
-            var columns = parts.Select(r => (string)r[From]!).ToArray();
-            var table = (string)parts[0][Target]!;
-            var targets = parts.Select(r => (string)r[To]!).ToArray();
-            var text = declared.Where(d => Joins(d, columns, table, targets)).ToArray();
-            if (text.Length == 0) return Unknown("foreign-key-definition");
-            var name = text.Length == 1 ? text[0].Name : null;
-            keys.Add(new(name, columns, new(null, table, targets),
-                new(onDelete, onUpdate, text.All(d => d.Plain))));
+            var key = One(group.OrderBy(r => Number(r[Seq])).ToArray(), declared, out var refusal);
+            if (key is null) return refusal!;
+            keys.Add(key);
         }
         return SchemaFact<IReadOnlyList<SchemaObservedForeignKey>>.Known(keys);
+    }
+
+    private static long Number(object? value) =>
+        Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
+
+    // One key from its pragma rows (one per column, in position order) and the clauses of the text that write the keys;
+    // null, with the fact to report, when the key cannot be stated.
+    private static SchemaObservedForeignKey? One(object?[][] parts, IReadOnlyList<Written> declared,
+        out SchemaFact<IReadOnlyList<SchemaObservedForeignKey>>? refusal)
+    {
+        refusal = null;
+        var onDelete = Action(parts[0][OnDelete]);
+        var onUpdate = Action(parts[0][OnUpdate]);
+        var columns = parts.Select(r => (string)r[From]!).ToArray();
+        var table = (string)parts[0][Target]!;
+        var targets = parts.Select(r => r[To] as string).ToArray();
+        if (targets.Any(t => t is null)) refusal = Unsupported("implicit-key-target");
+        else if (onDelete is null || onUpdate is null) refusal = Unsupported("key-action");
+        var text = declared.Where(d => Joins(d, columns, table, targets!)).ToArray();
+        if (refusal is null && text.Length == 0) refusal = Unknown("foreign-key-definition");
+        if (refusal is not null) return null;
+        return new(text.Length == 1 ? text[0].Name : null, columns, new(null, table, targets!),
+            new(onDelete!.Value, onUpdate!.Value, text.All(d => d.Plain)));
     }
 
     private static SchemaFact<IReadOnlyList<SchemaObservedForeignKey>> Unknown(string reason) =>

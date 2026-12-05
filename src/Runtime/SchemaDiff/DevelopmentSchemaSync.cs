@@ -34,7 +34,11 @@ public static class DevelopmentSchemaSync
         // A ForReads() context is refused before the replica is observed; Preview stays allowed there.
         context.RequirePrimary(nameof(ApplyAsync));
         var report = SchemaDiff.Compare(target, await SchemaDiff.ObserveAsync(context, target, ct));
-        if (report.Status == SchemaDiffStatus.NoOp) return report;
+        if (report.Status == SchemaDiffStatus.NoOp)
+        {
+            await DevelopmentSyncBaseline.CompleteAsync(context, model, report, ct);
+            return report;
+        }
         if (report.Status != SchemaDiffStatus.Changes) throw new DevelopmentSchemaSyncException(report);
         if (!DevelopmentSyncBaseline.Recorded(report, model))
         {

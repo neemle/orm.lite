@@ -1,8 +1,8 @@
 namespace Neemle.OrmLite;
 
-// Copies and validates the observed foreign keys of a table (ORML-359): names are real names, a key's local and referenced
-// columns pair up, the actions are defined, the keys come out in one canonical order, and each key spends one catalogue
-// object of the budget.
+// Copies and validates the observed foreign keys of a table (ORML-359): names are real names, a key's local and
+// referenced columns pair up, the actions are defined, the keys come out in one canonical order, and each key spends
+// one catalogue object of the budget.
 internal static class SchemaKeyCopies
 {
     internal static SchemaFact<IReadOnlyList<SchemaObservedForeignKey>> Keys(
