@@ -19,7 +19,8 @@ public sealed class CommentNameTextTests
         { "a high surrogate at the end", "ab\uD83D" },
     };
 
-    [Theory(DisplayName = "the builder refuses a table or column name holding a NUL or a lone surrogate, by the parameter name")]
+    [Theory(DisplayName = "the builder refuses a table or column name holding a NUL or a lone surrogate, by the "
+        + "parameter name")]
     [MemberData(nameof(Defects))]
     public void The_builder_refuses_the_names(string why, string name)
     {
@@ -37,7 +38,8 @@ public sealed class CommentNameTextTests
         Assert.False(string.IsNullOrEmpty(why));
     }
 
-    [Theory(DisplayName = "the builder refuses a prior text holding a NUL or a lone surrogate, by the parameter name previous or text")]
+    [Theory(DisplayName = "the builder refuses a prior text holding a NUL or a lone surrogate, by the parameter name "
+        + "previous or text")]
     [MemberData(nameof(Defects))]
     public void The_builder_refuses_the_prior_text(string why, string text)
     {
@@ -53,7 +55,8 @@ public sealed class CommentNameTextTests
         Assert.False(string.IsNullOrEmpty(why));
     }
 
-    [Theory(DisplayName = "a hand-built comment node with such a name or prior text is refused by Validate and Compile on both providers")]
+    [Theory(DisplayName = "a hand-built comment node with such a name or prior text is refused by Validate and "
+        + "Compile on both providers")]
     [MemberData(nameof(Defects))]
     public void A_hand_built_node_is_refused_everywhere(string why, string text)
     {
@@ -77,7 +80,8 @@ public sealed class CommentNameTextTests
         Assert.False(string.IsNullOrEmpty(why));
     }
 
-    [Theory(DisplayName = "the catalog reads refuse a table or column name holding a NUL or a lone surrogate before any command")]
+    [Theory(DisplayName = "the catalog reads refuse a table or column name holding a NUL or a lone surrogate before "
+        + "any command")]
     [MemberData(nameof(Defects))]
     public async Task The_catalog_reads_send_no_command(string why, string name)
     {
@@ -95,7 +99,8 @@ public sealed class CommentNameTextTests
         Assert.False(string.IsNullOrEmpty(why));
     }
 
-    [Fact(DisplayName = "a table or column name with a whole surrogate pair is a name: the builder accepts it and the catalog sends the read")]
+    [Fact(DisplayName = "a table or column name with a whole surrogate pair is a name: the builder accepts it and the "
+        + "catalog sends the read")]
     public async Task A_valid_pair_in_a_name_is_accepted()
     {
         var builder = new MigrationBuilder(PostgresProvider.Instance).SetColumnComment("docs😀", "c😀", "x");
@@ -109,7 +114,8 @@ public sealed class CommentNameTextTests
         Assert.Equal(2, database.Executed.Count);
     }
 
-    [Fact(DisplayName = "NameRules.Text refuses null as a null argument and names the defect without repeating the text")]
+    [Fact(DisplayName = "NameRules.Text refuses null as a null argument and names the defect without repeating the "
+        + "text")]
     public void The_text_rule_names_the_member()
     {
         var none = Assert.Throws<ArgumentNullException>(() => NameRules.Text("member", null));

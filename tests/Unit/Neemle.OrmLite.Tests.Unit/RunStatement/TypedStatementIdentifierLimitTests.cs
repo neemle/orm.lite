@@ -5,9 +5,9 @@ using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.RunStatement;
 
-// ORML-376 AC1: a typed data statement that names an identifier over the byte limit of the provider is refused before any
-// command, in the Node form of the context and of the unit of work and in StatementCompiler.Compile. The check rides the one
-// walk of StatementShape.Inspect (NameRules.Written names what each node writes quoted).
+// ORML-376 AC1: a typed data statement that names an identifier over the byte limit of the provider is refused before
+// any command, in the Node form of the context and of the unit of work and in StatementCompiler.Compile. The check
+// rides the one walk of StatementShape.Inspect (NameRules.Written names what each node writes quoted).
 public sealed class TypedStatementIdentifierLimitTests
 {
     private static readonly string[] Members =
@@ -64,7 +64,8 @@ public sealed class TypedStatementIdentifierLimitTests
             (refusal.Provider, refusal.Kind, refusal.Name, refusal.Bytes, refusal.Limit));
     }
 
-    [Theory(DisplayName = "ORML-376 StatementCompiler.Compile refuses a name of 64 bytes in every member, and keeps 63 bytes")]
+    [Theory(DisplayName = "ORML-376 StatementCompiler.Compile refuses a name of 64 bytes in every member, and keeps "
+        + "63 bytes")]
     [MemberData(nameof(All))]
     public void Compile_holds_every_member_to_the_limit(string member)
     {
@@ -80,7 +81,8 @@ public sealed class TypedStatementIdentifierLimitTests
             StringComparison.Ordinal);
     }
 
-    [Theory(DisplayName = "ORML-376 the limit counts UTF-8 bytes: 32 two-byte letters are refused, 31 and one more byte are kept")]
+    [Theory(DisplayName = "ORML-376 the limit counts UTF-8 bytes: 32 two-byte letters are refused, 31 and one more "
+        + "byte are kept")]
     [MemberData(nameof(Quoted))]
     public void Compile_counts_bytes_not_characters(string member)
     {
@@ -98,7 +100,8 @@ public sealed class TypedStatementIdentifierLimitTests
         Assert.NotEmpty(StatementCompiler.Compile(kept, PostgresProvider.Instance, KindOf(kept)).Text);
     }
 
-    [Theory(DisplayName = "ORML-376 the Node form of the context and of the unit of work refuses it before any command")]
+    [Theory(DisplayName = "ORML-376 the Node form of the context and of the unit of work refuses it before any "
+        + "command")]
     [MemberData(nameof(All))]
     public async Task The_node_form_refuses_before_a_command(string member)
     {
@@ -151,7 +154,8 @@ public sealed class TypedStatementIdentifierLimitTests
         Assert.Equal(("column", wide, 64), (refusal.Kind, refusal.Name, refusal.Bytes));
     }
 
-    [Fact(DisplayName = "ORML-376 a statement the library lowers from DDL is not read by the typed rule: DdlCompiler owns it")]
+    [Fact(DisplayName = "ORML-376 a statement the library lowers from DDL is not read by the typed rule: DdlCompiler "
+        + "owns it")]
     public void A_ddl_compile_is_not_checked_here()
     {
         var tree = new Delete(new TableRef(Bytes(64)));

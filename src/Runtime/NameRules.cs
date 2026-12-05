@@ -4,10 +4,10 @@ using Neemle.OrmLite.Nodes;
 namespace Neemle.OrmLite;
 
 /// <summary>
-/// The one length rule of the names a statement writes (ORML-376): a name over what the provider keeps (63 UTF-8 bytes on
-/// PostgreSQL) would be cut by the server and address another object that starts with the same bytes, so it is refused by
-/// name, never cut and never rewritten. The migration check (<see cref="DeclaredIdentifiers"/>) and the typed data
-/// statements (<see cref="StatementShape"/>, one walk) both refuse through <see cref="Length"/>, with
+/// The one length rule of the names a statement writes (ORML-376): a name over what the provider keeps (63 UTF-8 bytes
+/// on PostgreSQL) would be cut by the server and address another object that starts with the same bytes, so it is
+/// refused by name, never cut and never rewritten. The migration check (<see cref="DeclaredIdentifiers"/>) and the
+/// typed data statements (<see cref="StatementShape"/>, one walk) both refuse through <see cref="Length"/>, with
 /// <see cref="IdentifierTooLongException"/>.
 /// </summary>
 internal static class NameRules
@@ -46,7 +46,9 @@ internal static class NameRules
         Length(provider, kind, name!);
     }
 
-    /// <summary>Refuses a name over the identifier limit of the provider; a provider that states none refuses nothing.</summary>
+    /// <summary>
+    /// Refuses a name over the identifier limit of the provider; a provider that states none refuses nothing.
+    /// </summary>
     internal static void Length(ISqlProvider provider, string kind, string name)
     {
         if (provider.Capabilities.MaxIdentifierBytes is not { } limit) return;
@@ -63,7 +65,9 @@ internal static class NameRules
         if (kind != StatementKind.Ddl && shape.Longest is { } longest) Length(provider, longest.Kind, longest.Name);
     }
 
-    /// <summary>The names a node of a typed data statement writes quoted: what the server would cut at the limit.</summary>
+    /// <summary>
+    /// The names a node of a typed data statement writes quoted: what the server would cut at the limit.
+    /// </summary>
     internal static IEnumerable<(string Kind, string Name)> Written(Node node) => node switch
     {
         TableRef n => n.Alias is null ? [("table", n.Table)] : [("table", n.Table), ("alias", n.Alias)],
