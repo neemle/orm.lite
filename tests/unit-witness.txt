@@ -388,3 +388,4 @@ Neemle.OrmLite.Tests.Unit.SchemaDiff.SchemaCompareForeignKeysTests	declared and 
 Neemle.OrmLite.Tests.Unit.SchemaDiff.PostgresSchemaForeignKeysTests	the pg_constraint row mapper: key order, every action code, MATCH, deferrable and NOT VALID are not plain, a partition key is unsupported (ORML-359)
 Neemle.OrmLite.Tests.Unit.SchemaDiff.SqliteSchemaForeignKeysTests	the pragma_foreign_key_list mapper: names paired by what a key joins, reverse ids, composite order, inline keys, DEFERRABLE and MATCH, implicit targets and unattributable keys (ORML-359)
 Neemle.OrmLite.Tests.Unit.DevelopmentSyncBaselineScopeTests	the baseline route runs the managed tables only: no row-history version, history table or trigger for an unmanaged soft-delete table (ORML-358)
+Neemle.OrmLite.Tests.Unit.DevelopmentSyncStrictBaselineTests	the create the baseline route runs has no IF NOT EXISTS, its receipt follows it and a refused create leaves no table and no receipt (ORML-354)

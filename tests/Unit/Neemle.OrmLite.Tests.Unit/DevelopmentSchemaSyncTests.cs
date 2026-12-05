@@ -148,10 +148,11 @@ public sealed class DevelopmentSchemaSyncTests
 
         Assert.Equal([SchemaDiffChangeKind.CreateTable, SchemaDiffChangeKind.CreateTable],
             report.Changes.Select(c => c.Kind));
+        // ORML-354: the route creates strictly, so the create carries no IF NOT EXISTS (the assertion named it before).
         Assert.Contains(source.Executed,
-            sql => sql.StartsWith("CREATE TABLE IF NOT EXISTS \"fresh_items\"", StringComparison.Ordinal));
+            sql => sql.StartsWith("CREATE TABLE \"fresh_items\"", StringComparison.Ordinal));
         Assert.Contains(source.Executed,
-            sql => sql.StartsWith("CREATE TABLE IF NOT EXISTS \"items\"", StringComparison.Ordinal));
+            sql => sql.StartsWith("CREATE TABLE \"items\"", StringComparison.Ordinal));
         Assert.Subset(database.Applied.ToHashSet(), model.Contributions().Select(c => c.Version).ToHashSet());
         Assert.Single(Syncs(database));
         Assert.Equal(SchemaDiffStatus.NoOp, (await DevelopmentSchemaSync.PreviewAsync(db, model)).Status);

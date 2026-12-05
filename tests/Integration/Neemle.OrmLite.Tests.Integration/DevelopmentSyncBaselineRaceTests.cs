@@ -1,6 +1,5 @@
-// §803 reviewer test of ORML-118 (FULL, round 1), admitted as written; the only edits are this header, the Skip constant and its use.
-// HELD (§803.8): ORML-354 owes a baseline route that does not adopt a table created after observation; the test is
-// allow-listed in tests/integration-allowlist.txt and must pass when ORML-354 lands.
+// §803 reviewer test of ORML-118 (FULL, round 1), admitted as written; the only edits are this header and the removal of the
+// Held constant and the Skip (it was HELD, §803.8, for ORML-354; ORML-354 landed and the test passes).
 // Witness: F1: a table created between observation and apply was adopted on the baseline-absent route (the foreign table survived and Apply succeeded).
 using System.Data.Common;
 using Neemle.OrmLite;
@@ -11,9 +10,7 @@ namespace Neemle.OrmLite.Tests.Integration;
 
 public sealed class DevelopmentSyncBaselineRaceTests
 {
-    private const string Held = "HELD (§803.8): ORML-354 owes a baseline route that refuses a table created after observation.";
-
-    [SkippableTheory(Skip = Held)]
+    [SkippableTheory]
     [InlineData("sqlite")]
     [InlineData("postgres")]
     public async Task A_table_created_after_observation_is_not_adopted(string provider)
