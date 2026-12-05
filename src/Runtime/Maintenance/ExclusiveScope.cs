@@ -47,7 +47,8 @@ public sealed class ExclusiveScope : IAsyncDisposable
     // disposal finds the scope disposed; the turn is given back when the command ends, whatever way it ends.
     internal async Task<T> RunAsync<T>(Func<DbConnection, Task<T>> run, bool dispatchBeforeIo, CancellationToken ct)
     {
-        await _commands.WaitAsync(ct);
+        // A call that had to wait resumes on the thread pool, never on the caller's context (see the hop below).
+        await _commands.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var connection = Connection;

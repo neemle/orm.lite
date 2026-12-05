@@ -67,8 +67,8 @@ public sealed class ScopeSerializationTests
         Assert.Equal(8, finished);
     }
 
-    [Fact(DisplayName = "a call that is waiting when the disposal begins throws ObjectDisposedException and sends nothing;" +
-        " the running call finishes first")]
+    [Fact(DisplayName = "a call that is waiting when the disposal begins throws ObjectDisposedException and sends" +
+        " nothing; the running call finishes first")]
     public async Task A_waiter_through_a_disposal_throws_ObjectDisposedException()
     {
         var rig = GateRig.Of(enter: "ENTER", exit: Exit);
@@ -92,8 +92,8 @@ public sealed class ScopeSerializationTests
         Assert.Equal(1, rig.Log.Count("execute:" + Exit));
     }
 
-    [Fact(DisplayName = "disposal during a running call sends the exit command only after that call ends, and disposes the" +
-        " connection after the exit command")]
+    [Fact(DisplayName = "disposal during a running call sends the exit command only after that call ends, and" +
+        " disposes the connection after the exit command")]
     public async Task Disposal_orders_after_the_running_call()
     {
         var rig = GateRig.Of(enter: "ENTER", exit: Exit);
@@ -116,8 +116,8 @@ public sealed class ScopeSerializationTests
         Assert.Equal(1, log.Count("dispose-connection:ops"));
     }
 
-    [Fact(DisplayName = "a second disposal during a running call returns at once and sends nothing; the exit command is" +
-        " sent once, after the call")]
+    [Fact(DisplayName = "a second disposal during a running call returns at once and sends nothing; the exit command" +
+        " is sent once, after the call")]
     public async Task Disposing_twice_during_a_call()
     {
         var rig = GateRig.Of(enter: "ENTER", exit: Exit);
@@ -139,7 +139,8 @@ public sealed class ScopeSerializationTests
         Assert.Equal(1, rig.Log.Count("execute:" + Exit));
     }
 
-    [Fact(DisplayName = "a command that fails gives the scope's turn back: the next call runs and the scope ends cleanly")]
+    [Fact(DisplayName = "a command that fails gives the scope's turn back: the next call runs and the scope ends" +
+        " cleanly")]
     public async Task A_failed_command_frees_the_scope()
     {
         var rig = GateRig.Of(enter: "ENTER", exit: Exit);
@@ -170,5 +171,56 @@ public sealed class ScopeSerializationTests
         var log = rig.Log;
         Assert.True(log.IndexOf("execute:" + Exit) < log.IndexOf("dispose-connection:ops"));
         Assert.Throws<ObjectDisposedException>(() => scope.Maintenance);
+    }
+
+    [Fact(DisplayName = "a call that waited for the call before it resumes without posting to the caller's context," +
+        " even though that context is never pumped")]
+    public async Task A_waiter_never_posts_to_the_callers_context()
+    {
+        var rig = GateRig.Of();
+        var started = Gate();
+        var release = Gate();
+        HoldVacuum(rig, started, release);
+        var scope = await rig.Maintenance.AcquireExclusiveAsync().Within();
+        var first = scope.Maintenance.VacuumAsync();
+        await started.Task.Within();
+        var context = new NeverPumpedContext();
+        var waiter = InvokeUnder(context, () => scope.Maintenance.CheckpointAsync());
+        await Wait.StaysPending(waiter);
+
+        release.TrySetResult();
+
+        await first.Within();
+        await waiter.Within();
+        Assert.Equal(0, context.Posts);
+        // The scope is not disposed here: a regression of this test would leave its turn held and disposal would wait.
+    }
+
+    // The synchronous part of the call runs with the context current, so a captured context would be this one.
+    private static Task InvokeUnder(SynchronizationContext context, Func<Task> call)
+    {
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(context);
+        try
+        {
+            return call();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    // A context that takes every post and never runs it.
+    private sealed class NeverPumpedContext : SynchronizationContext
+    {
+        private int _posts;
+
+        internal int Posts => Volatile.Read(ref _posts);
+
+        public override void Post(SendOrPostCallback d, object? state) => Interlocked.Increment(ref _posts);
+
+        public override void Send(SendOrPostCallback d, object? state) =>
+            throw new InvalidOperationException("the caller's context is never entered synchronously.");
     }
 }
