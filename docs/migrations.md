@@ -690,14 +690,30 @@ yet, none of the model's tables exists, and apply runs the model's own generated
 and record the baseline (and the model's generated index and reconciliation versions); when the baseline is there, apply
 adds the missing tables and nullable columns and records one `9800_development_sync_NNNNNN` version. Either way the
 existing rows are kept, and running it again returns `NoOp` and writes nothing. `ApplyAsync` on a `ForReads()` context is
-refused before any I/O (`PreviewAsync` stays allowed there). Foreign keys, unique constraints and other CHECK constraints are
-not compared with the database (the key, NOT NULL and the identity CHECK are), so a declared foreign key is never created on
-an existing table. A model that adds a new column to a table that declares a foreign key is `ManualRequired` (apply throws),
-because the column may carry the key; a model that adds a new table that declares a foreign key is `ManualRequired` as well
-(it already was). A model whose tables already match is `NoOp` whether or not the database holds the key, and a key declared
-or removed on a column that already exists is not seen. A one-to-one column added to an existing table is applied as a plain
-nullable column, without its foreign key and its unique index (a known limitation, ORML-357, deferred), so a development
-database must add them by a reviewed migration. A type, nullability or default difference on an existing column is `ManualRequired` and
+refused before any I/O (`PreviewAsync` stays allowed there).
+
+*What the baseline route does.* It runs the model's own migrations, limited to its **managed** tables: a table the model only
+maps (an unmanaged entity, whatever it declares, soft deletion included) gets no table, no row-history version and no trigger
+from it. It creates each table **strictly** (no `IF NOT EXISTS`), so a table that appears between the observation and the
+apply is refused by the database: the unit rolls back, no receipt is recorded and the other table is left as it was. A retry
+after an apply that was interrupted between the baseline and its index or reconciliation receipt does not report `NoOp` over
+that history: when the baseline is recorded and a generated version of the managed scope is not, `ApplyAsync` records the
+missing ones (they run no schema statement) and returns the same `NoOp` report; a database that matches the model without a
+recorded baseline stays `NoOp` and writes nothing.
+
+*What is compared.* A table's foreign keys are compared with the model's declarations (name, column, target table and column,
+delete action; the update action must be `NO ACTION`, and the key must be a plain one: `MATCH SIMPLE`, not deferrable,
+validated). A declared key the existing table lacks, a key the table holds that the model does not declare, and a key held
+differently (another action, target or name, or a deferrable, `MATCH FULL` or `NOT VALID` one) are each `ManualRequired` (apply throws,
+nothing is applied); equal keys are `NoOp`. A provider that does not report the keys makes the report `Incomplete`, never a
+table without keys. The diff only observes keys: it never creates, changes or drops one, so a key a model adds is created by
+a reviewed migration. A model that adds a new column to a table that declares a foreign key is `ManualRequired`, because the
+column may carry the key; a model that adds a new table that declares a foreign key is `ManualRequired` as well. Unique
+constraints, other CHECK constraints and declared indexes are not compared with the database (the key, NOT NULL and the
+identity CHECK are). A model whose entity declares a **one-to-one** is `ManualRequired` whether its table is missing, changed
+or already matches: the unique index of the relation cannot be observed, so the sync does not claim to have verified it (as
+for a declared index, soft deletion or many-to-many); the relation is created and changed by a reviewed migration. A type,
+nullability or default difference on an existing column is `ManualRequired` and
 the diff never emits `AlterColumn`: write it as a reviewed migration with [`MigrationBuilder.AlterColumn`](#change-a-column). A deployed
 database changes through reviewed migrations, never through this command. The
 runnable case is the demo's [`schema-sync preview|apply` case](../demo/README.md#development-schema-sync).

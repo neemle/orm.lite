@@ -458,6 +458,16 @@ are listed here. The three packages always carry one version.
   unchanged. `Neemle.OrmLite.Sqlite` now compiles one `unsafe` call (the metadata-only `statx`, source-generated, NativeAOT and
   trim safe). See [Shard one table across SQLite files](docs/sharding.md) and the demo chapter 17ab.
 
+- Foreign-key observation for the schema diff (ORML-359): new public types `SchemaObservedForeignKey` (name or null, local
+  columns, target, actions), `SchemaObservedKeyTarget` (namespace or null, table, columns), `SchemaObservedKeyActions` (delete and
+  update action, and whether the key is plain: `MATCH SIMPLE`, not deferrable, validated and enforced), the enum
+  `SchemaForeignKeyAction` (`NoAction`, `Restrict`, `Cascade`, `SetNull`, `SetDefault`) and the init property
+  `SchemaObservedTableFacts.ForeignKeys`. The property is additive: no constructor changes, and a provider that does not set it
+  reports it Unknown, so the comparison answers `Incomplete` for such a provider instead of reading a table without keys.
+  PostgreSQL reads `pg_constraint`, SQLite reads `pragma_foreign_key_list` and takes a key's name and any `DEFERRABLE` or `MATCH`
+  clause from the table's own `CREATE` text. The keys are in no digest, recipe or target identity, so every stored digest and
+  artifact stays valid.
+
 ### Changed
 
 - `INodeVisitor` gains seven members: `Visit(CheckDef)` (ORML-281), `Visit(UniqueDef)` and `Visit(AddConstraint)` (ORML-286),
@@ -547,8 +557,8 @@ are listed here. The three packages always carry one version.
   nullable column to a table that declares a foreign key, because the column may carry the key and the diff never creates a
   constraint; before, the key was dropped from the plan and the column was added without it (ORML-118). A new table that
   declares a foreign key was already `ManualRequired` and is unchanged. A model whose tables already match the database is
-  still `NoOp`: foreign keys, unique constraints and other CHECK constraints are not compared with the database (the key, NOT NULL
-  and the identity CHECK are).
+  still `NoOp`: unique constraints and other CHECK constraints are not compared with the database (the key, NOT NULL and the
+  identity CHECK are). Foreign keys are compared since ORML-359, see below; this entry said they were not.
 - Of several lock calls on one query the last one decides, strength and wait together: `ForNoKeyUpdate().ForUpdate()`
   is now `FOR UPDATE` (it was `FOR NO KEY UPDATE`, the key-preserving lock kept over a later plain one), and
   `ForNoKeyUpdate(LockWait.SkipLocked).ForUpdate(LockWait.NoWait)` is `FOR UPDATE NOWAIT` (ORML-233).
@@ -582,6 +592,22 @@ are listed here. The three packages always carry one version.
   current database cannot be found in `pg_database`, and while a prepared transaction exists in the database; the
   prepared-transaction check, the privilege gate, ownership, visibility and the other modes and providers are unchanged.
   Admitting a same-database writer needs an opt-in contract and is follow-up ORML-448.
+- `SchemaDiff.Compare` and `DevelopmentSchemaSync` compare the foreign keys of an existing table with the model's declarations
+  (ORML-359): a declared key the table lacks, a key the table holds that the model does not declare, and a key held differently
+  (another action, target or name, a deferrable, `MATCH FULL` or `NOT VALID` one) are `ManualRequired`; equal keys stay `NoOp`.
+  Before, a removed or added key on an existing column was reported `NoOp`. The diff still never creates or drops a key. A
+  database a model's own migrations created compares equal; a development database whose keys were changed by hand now needs
+  a reviewed migration.
+- A model that declares a one-to-one is `ManualRequired` in `SchemaDiff.Compare` and `DevelopmentSchemaSync`, whether its table is
+  missing, extended with the relation's column or already matches, as a model with a declared index already was: the unique index
+  of the relation cannot be observed (ORML-357). An unchanged one-to-one model reported `NoOp` before and is `ManualRequired`
+  now; create or change a one-to-one by a reviewed migration.
+- The development sync's baseline route (a model whose baseline is not in the history yet) runs the migrations of the model's
+  managed tables only and creates them strictly (ORML-358, ORML-354): a table the model only maps gets no row-history version,
+  history table or trigger, and a table created between the observation and the apply is refused by the database, which rolls
+  the unit back with no receipt, instead of being adopted. A retry after an interrupted baseline records the index and
+  reconciliation receipts that were missing and returns `NoOp` (ORML-355). `db.MigrateAsync(model.Contributions())` is unchanged:
+  it still installs row history for an unmanaged soft-delete table.
 
 ### Entity mapping
 
@@ -751,6 +777,11 @@ are listed here. The three packages always carry one version.
   is part of VACUUM and runs after the hop; and a scope call that is not awaited before the scope is disposed (outside the
   serial-await contract) now finds the scope disposed and faults its task with `ObjectDisposedException`, where it used
   to finish synchronously ([Inside the scope](docs/maintenance.md#inside-the-scope)).
+- `DevelopmentSchemaSync` no longer applies a one-to-one column to an existing table without its foreign key and unique index
+  (ORML-357), no longer reports `NoOp` for a key that was removed from or added to an existing column (ORML-359), no longer installs
+  row-history triggers on an unmanaged soft-delete table when it creates the model's tables (ORML-358), no longer adopts a table
+  created after the observation (ORML-354) and no longer leaves the index and reconciliation receipts unrecorded after an
+  interrupted baseline (ORML-355).
 
 ### Tests
 
