@@ -181,8 +181,18 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
         W.Close();
     }
 
+    // The object kinds the library writes itself (PostgresLowering, PostgresComments, PostgresSequenceOwnership).
+    // The kind is written as a bare word, so a hand-built node could otherwise carry a second statement.
+    private static readonly HashSet<string> CommentKinds =
+        ["TABLE", "COLUMN", "VIEW", PostgresDdlDataLiterals.MaterializedViewKind, "INDEX", "TRIGGER", "SEQUENCE"];
+
     public void Visit(PgComment node)
     {
+        if (!CommentKinds.Contains(node.ObjectKind))
+            throw new ArgumentException(
+                $"PgComment.ObjectKind '{TextDefects.Shown(node.ObjectKind)}' is not an object kind a comment names "
+                + "(TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX, TRIGGER or SEQUENCE).",
+                nameof(node));
         W.Ddl(DdlKw.Comment).Ddl(DdlKw.On).Atom(node.ObjectKind);
         Write(node.Subject);
         if (node.On is not null)

@@ -343,8 +343,11 @@ statement can still carry is what the provider of your context writes, see "What
   joins only, not AliasRef`), because it is written as one join after the other with nothing between them. A name
   written through a quote (a column, a table, an `Aliased` alias, a collation, a string literal) is escaped by the
   serializer and may hold anything but a NUL character (U+0000) or half of a surrogate pair (a lone surrogate): the
-  serializer's writer refuses either with an `ArgumentException` that shows the code point and its place, before any
-  command exists, on every route that writes a name or a literal, because the driver would send a lone surrogate as
+  serializer's writer refuses either with an `ArgumentException` (`ParamName` is `identifier` for a name and `value` for
+  a literal; the writer knows no node member) that shows the code point and its place, before any command exists, on
+  every route that writes a name or a literal. For a name it also shows up to 30 characters on each side, a control,
+  format or line-separator character as `<U+XXXX>`; a refused string literal is a value, possibly a secret, and is
+  not repeated. The reason: because the driver would send a lone surrogate as
   U+FFFD and name another object, and a NUL ends the text. Text with a whole surrogate pair (an emoji) is written as it
   is; a refused text is never rewritten, escaped or truncated; a bound parameter value is not statement text and is not
   checked. A name longer than the provider keeps (63 bytes in UTF-8 on PostgreSQL; an é is two bytes; SQLite states no

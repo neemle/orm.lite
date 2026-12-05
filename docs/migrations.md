@@ -1507,6 +1507,14 @@ b.DropCheckConstraint("product", "ck_old_rule", ifExists: true);
 **Known limits (a node built by hand).** A column qualified by an alias inside a hand-built `CheckDef` passes the undeclared-column rule of the
 builder and is the engine's error when the migration runs, and a `BareLit` or `RawSql` inside one is written as given, as for `Raw`.
 
+**Provider-realised nodes.** The nodes the providers lower to (`Pg*` on PostgreSQL, `Sqlite*` on SQLite, for example
+`PgComment`, `PgCreateTrigger`, `PgRaise`) carry statement text as built: the library writes them itself from names and
+values it has already checked, and a hand-built one is not checked as a node of the common set is. The one writer-level
+refusal that holds for every name and string literal on every route, a NUL or a lone surrogate, still applies to the names
+and literals such a node holds; `PgComment.ObjectKind` is the exception that is held to a closed set (TABLE, COLUMN, VIEW,
+MATERIALIZED VIEW, INDEX, TRIGGER, SEQUENCE; anything else is an `ArgumentException` named `node`), because it is written as
+a bare word.
+
 ## Provider behavior during schema changes
 
 On SQLite the runner has no advisory lock to take: each version runs in one IMMEDIATE transaction behind the

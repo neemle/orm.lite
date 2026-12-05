@@ -66,17 +66,19 @@ public sealed class SqlWriter
 
     // A NUL or half of a surrogate pair reaches the engine as other text (U+FFFD, a cut-off string) and names another
     // object or holds another value: refuse it, never rewrite it (ORML-367). Every name and string literal passes here,
-    // the Fragment route of the maintenance statements included, which never meets a node compile.
+    // the Fragment route of the maintenance statements included, which never meets a node compile. A name is shown
+    // around the defect; a string literal is a value, possibly a secret, and is never repeated (NameRules.Text says
+    // the same), so it gets the code point and the index only.
     private static string Whole(string text, string what, string parameter)
     {
         var at = TextDefects.FirstDefectAt(text);
         if (at < 0) return text;
-        var defect = TextDefects.Of(text[at].ToString());
-        var near = text[Math.Max(0, at - 30)..Math.Min(text.Length, at + 31)];
-        var shown = string.Concat(near.Select(c => c < ' ' || char.IsSurrogate(c) ? $"<U+{(int)c:X4}>" : c.ToString()));
+        var defect = TextDefects.Of(text[at].ToString())!
+            .Replace("SQL text literal", "SQL " + what, StringComparison.Ordinal);
+        var window = text[Math.Max(0, at - 30)..Math.Min(text.Length, at + 31)];
+        var near = what == "name" ? $", near \"{TextDefects.Shown(window)}\"" : "";
         throw new ArgumentException(
-            $"a SQL {what} holds {defect} (U+{(int)text[at]:X4} at index {at}, near \"{shown}\"); "
-            + "it is refused, not rewritten.",
+            $"a SQL {what} holds {defect} (U+{(int)text[at]:X4} at index {at}{near}); it is refused, not rewritten.",
             parameter);
     }
 

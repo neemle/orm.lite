@@ -806,7 +806,9 @@ are listed here. The three packages always carry one version.
   statement](docs/queries.md#run-a-typed-statement), [Rename a table](docs/migrations.md#rename-a-table) and
   [Sequences](docs/migrations.md#sequences-postgresql).
 - A name or string literal with a NUL or half of a surrogate pair is refused (ORML-367): `SqlWriter.Ident` and `SqlWriter.Str`
-  throw an `ArgumentException` that shows the code point and its place, so a table, index, column or alias name, a
+  throw an `ArgumentException` (`ParamName` `identifier` or `value`) whose message shows the code point and its place; for a
+  name it also shows up to 30 characters on each side, control, format and line-separator characters shown as `<U+XXXX>`; a
+  refused string literal is not repeated. So a table, index, column or alias name, a
   string literal and a `Like` or `ILike` escape character holding either is refused before a command exists, on both
   providers and on every route that writes a name, the maintenance statements (`ANALYZE`, `REINDEX`) included. Before,
   the text was written as is and the driver turned a lone surrogate into U+FFFD, so `AnalyzeAsync` of
@@ -817,7 +819,10 @@ are listed here. The three packages always carry one version.
   is shared with the writer through a keyed `InternalsVisibleTo` grant from the runtime assembly to the SQL assembly.
   Two existing tests that list the runtime's grants as a closed set (`InternalsGrantTests`,
   `OrmLiteRuntimeVisibilityRosterTests`) name the new grantee; both still refuse any other grant (an edit of existing
-  tests, with the owner's standing word, for the owner to confirm). See [Maintenance](docs/maintenance.md#analyze) and
+  tests, with the owner's standing word, for the owner to confirm). A hand-built PostgreSQL `PgComment` whose `ObjectKind` is
+  not one of TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX, TRIGGER or SEQUENCE (the kinds the library writes) is refused with
+  an `ArgumentException` named `node`: the kind was written as a bare word, so a hand-built node could append a second
+  statement (the provider-realised nodes, `Pg*` and `Sqlite*`, otherwise carry statement text as built). See [Maintenance](docs/maintenance.md#analyze) and
   [Run a typed statement](docs/queries.md#run-a-typed-statement).
 - PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
   trash branch, or a nested
