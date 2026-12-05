@@ -230,10 +230,9 @@ are listed here. The three packages always carry one version.
   another process's acquisition waits and no lock can outlive the scope. On SQLite a flow that holds the writer gate is
   let through a raised gate until the grant, so units of work that wait for that gate can finish. Not excluded: other
   SQLite processes, ordinary queries of other PostgreSQL processes, direct clients and the migration runner's own lock.
-  On PostgreSQL, data sources of a connection string that gives a host but neither Username nor Database share one gate
-  (ORML-374).
   Always pass a `Timeout` or a token: a flow that holds one connection and opens a second while an acquisition is pending
-  (a migration run, a read inside an open unit of work or stream) waits for the acquirer. New capability
+  (a migration run, a read inside an open unit of work or stream) waits for the acquirer. On PostgreSQL, data sources
+  of a connection string that gives a host but neither Username nor Database share one gate (ORML-374). New capability
   `ExclusiveMaintenance` (PostgreSQL and SQLite Native, appended to `Capability`), new `MaintenanceOperation.Exclusive` that
   tags the enter and exit events, and four default members so that existing providers and factories keep compiling:
   `ISqlProvider.DatabaseKeyOf`, `IMaintenanceProvider.RenderExclusiveEnter` and `RenderExclusiveExit`, and
