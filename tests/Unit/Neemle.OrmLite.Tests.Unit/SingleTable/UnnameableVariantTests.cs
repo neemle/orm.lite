@@ -21,6 +21,8 @@ public sealed class UnnameableVariantTests
     [InlineData("[Variant(\"a\")] file sealed class A : R { }")]
     [InlineData("public class Outer { [Variant(\"a\")] private sealed class A : R { } }")]
     [InlineData("public class Outer { [Variant(\"a\")] protected sealed class A : R { } }")]
+    [InlineData("[Variant(\"a\")] public sealed class A<T> : R { public string Own { get; set; } = \"\"; }")]
+    [InlineData("[Variant(\"a\")] file sealed class A : R { public string Own { get; set; } = \"\"; }")]
     public void An_unnameable_variant_is_one_refusal(string variant) => Assert.Equal(["ORMLITE025"], Ids(Root + variant));
 
     [Fact(DisplayName = "the ORMLITE025 of a generic variant is an error at the variant and names the variant and the cause")]
