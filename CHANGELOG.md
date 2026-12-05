@@ -943,6 +943,17 @@ are listed here. The three packages always carry one version.
   `DeclaredIrreversibleButInvertible`), as the same operations declared through `Nodes` always did. `MigrationContribution.For`
   and the `Of` overloads set both, so their findings do not change. A contribution with neither `Nodes` nor `Plan` (only
   `Render`) is still reported as `None`.
+- The refusal of row history's own objects now holds for a wrapper of a shipped provider that reports another id (ORML-434): the owned-name
+  rule was keyed on the provider id alone, so a caller-written `ISqlProvider` that wrapped `PostgresProvider`, forwarded its
+  serializer, reported an id such as `postgres-wrapped` and forwarded no `Planner` could drop `row_history_u`, `row_history_d` and
+  `row_history_capture` (the audit triggers and function) through `MigrationRunner`, and change the library's own tables. The rule
+  now also follows the serializer: a provider whose `CreateSerializer()` returns the shipped PostgreSQL or SQLite serializer is held
+  to that provider's names whatever id it reports and whether or not it forwards its planner, and `LibraryOwnedObjectException`
+  carries the id the wrapper reports. The serializer is asked once per operation validated or compiled, and not at all for a provider
+  that carries the shipped id. A SQLite wrapper that already failed closed for a history trigger now raises the same refusal by name
+  before any statement. A provider with a serializer of its own and an id that is not the shipped one keeps the limit (the rule cannot
+  know the names a serializer of its own writes, so such a provider has no owned names). A plannerless wrapper still has no PostgreSQL run lock and history
+  bootstrap: forward `Planner` to keep them. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
 
 ### Tests
 

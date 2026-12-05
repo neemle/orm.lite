@@ -8,7 +8,8 @@ public static class DdlCompiler
     {
         ArgumentNullException.ThrowIfNull(op);
         ArgumentNullException.ThrowIfNull(provider);
-        Walk(op, node => Check(node, provider));
+        var owned = OwnedObjects.RuleFor(provider);
+        Walk(op, node => Check(node, provider, owned));
         var lowered = provider.Lower(op);
         if (lowered is Script script)
             return script.Statements.Select(s => StatementCompiler.Compile(s, provider, StatementKind.Ddl)).ToList();
@@ -19,13 +20,14 @@ public static class DdlCompiler
     {
         ArgumentNullException.ThrowIfNull(op);
         ArgumentNullException.ThrowIfNull(provider);
-        Walk(op, node => Check(node, provider));
+        var owned = OwnedObjects.RuleFor(provider);
+        Walk(op, node => Check(node, provider, owned));
     }
 
     public static IReadOnlyList<string> Render(IEnumerable<Node> ops, ISqlProvider provider) =>
         ops.SelectMany(op => Compile(op, provider)).Select(s => s.Text).ToList();
 
-    private static void Check(Node node, ISqlProvider provider)
+    private static void Check(Node node, ISqlProvider provider, Func<Node, (string Kind, string Name)?>? owned)
     {
         if (node is SetComment comment) CommentRules.Check(comment);
         DeclaredIdentifiers.Check(node, provider);
@@ -39,7 +41,7 @@ public static class DdlCompiler
         if (node is CreateIndex create && create.Refusal() is { } reason)
             throw new ArgumentException($"The index '{create.Index}' on table '{create.Table}' {reason}", nameof(node));
         RequireCapabilities(node, provider);
-        OwnedObjects.Check(node, provider);
+        OwnedObjects.Check(node, provider, owned);
         if (node is AlterColumn alter) AlterColumnRules.Require(alter);
         if (node is Script script && script.Statements.OfType<AlterColumn>().Any()) AlterColumnRules.RefuseInScript();
         if (node is Script nested && nested.Statements.FirstOrDefault(ConstraintGuards.NeedsCatalogue) is { } guarded) ConstraintGuards.RefuseInScript(guarded);

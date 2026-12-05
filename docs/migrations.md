@@ -741,9 +741,13 @@ migration of your own.
   to carry one of those names is refused too. On SQLite the exact-pair rule is sound only together with the
   on-the-stated-table rule above: a history trigger sits on its own table, so a drop that can reach it states that
   table. A user trigger that merely starts with `orm_history_` is an ordinary trigger. The refusal is made where every
-  migration is validated or rendered (`DdlCompiler`), keyed on the provider id, so it holds for a provider that wraps a
-  shipped one and does not forward its planner, and `DdlCompiler.Compile` refuses an owned name too; a third-party
-  provider with another id has no owned names.
+  migration is validated or rendered (`DdlCompiler`), and `DdlCompiler.Compile` refuses an owned name too. The rule
+  applies to a provider that carries the shipped provider's id or its serializer: a provider that wraps a shipped one and
+  forwards `CreateSerializer()` is held to the same names whatever id it reports and whether or not it forwards its
+  planner (`LibraryOwnedObjectException.Provider` is the id it reports). A wrapper that forwards no planner also loses the
+  PostgreSQL planner's run lock and history bootstrap; forward `Planner` to keep them. A provider that neither carries the
+  shipped id nor forwards the shipped serializer keeps the limit: the rule cannot know the names a serializer of its own
+  writes, so it has no owned names.
 - **Lossy.** Both operations are classified `Lossy` with no inverse: a migration holding one has no derived `Down`,
   and `ORMLITE017` names them on a `Reversible` declaration. `ORMLITE016` is reported for a `DropFunction` call when a
   referenced provider package says `StoredFunction=None`; `DropTrigger` needs no capability.
