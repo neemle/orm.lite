@@ -43,6 +43,8 @@ setting; PostgreSQL 16 to 18, which the provider supports, still allow it (no su
 
 On SQLite a decimal value in `InsertData`, `DeleteData` or a view definition is written as quoted text (`'1.10'`), so
 it keeps its scale and every digit the way a bound parameter does; on PostgreSQL it stays a bare numeric literal.
+On SQLite a flag is written as `1` or `0` in every expression (an index filter, a `WHERE`, a `CHECK`, an `ON`, a
+projection, a value of `InsertData`); on PostgreSQL it stays `true` or `false` (see [Partial indexes](#partial-indexes)).
 
 A null array given to `InsertData` or `DeleteData` is an `ArgumentNullException`, and negative zero is written as `0`.
 Two limits of the targets are accepted, not worked around: SQLite stores an integer in 64 bits, so a `ulong` above
@@ -855,6 +857,29 @@ PostgreSQL and SQLite both hold it `Native`. These overloads take `IndexConditio
 value; a filter that needs more (a function of a column, `OR`, `NOT`, a list of values) is written with
 [`ColumnPredicate`](#name-based-predicates-and-values).
 
+**A flag in a filter on SQLite (ORML-353).** SQLite reads the bare words `true` and `false` as a column or another object of
+that name when the table has one, so `WHERE active = true` on a table with a column called `true` would compare two columns
+and a unique partial index would accept the duplicates it must refuse. The SQLite provider therefore writes a flag as `1` or
+`0` in every expression, an index filter included (`WHERE "active" = 1`); only the expression of a column `DEFAULT`, which
+cannot see a column, keeps `true` and `false`, as the schema reader and the orphan check expect that text there. PostgreSQL
+writes `true` and `false` everywhere, as before. A SQLite index created by an earlier version with `= true` in its filter is
+replaced once by the next index reconciliation, which compares its stored text with the new one (below).
+
+**What the SQLite reconciliation compares (ORML-353, ORML-409).** The reconciliation decides whether the stored index is the
+declared one by reading both texts as SQLite tokens: white space and comments between tokens mean nothing (an index written
+by another tool or an older version is not rebuilt for its spacing), the words `IF NOT EXISTS` directly after `INDEX` are
+ignored (SQLite does not keep them in the stored text), and everything else is compared exactly, the contents of a quoted
+literal or name included. A filter literal that changes by a space, a newline, a letter or the words `IF NOT EXISTS` is a
+different filter: the index is dropped and created again with the new one, where an earlier version kept the old index. A
+uniqueness change, another term or another table are differences too. The comparison is case-sensitive, as it was.
+
+**The identity of a filter.** The identity of an index, which names the reconciliation version (see [How reconciliation
+versions are assigned](#how-reconciliation-versions-are-assigned)), writes each condition as its column and operator and then,
+for a text, its length and its text, for a number `i:` and the number and for a flag `b:` and `true` or `false`; the characters
+that carry the structure (backslash, colon, comma, bar) are escaped in every free-text part. No two different filters share
+an identity: a text that spells `and status Equal b` is not two conditions, the flag `true` is not the text `True` and the
+number `1` is not the text `1`.
+
 ### Name-based predicates and values
 
 A migration addresses tables and columns by name, so a condition in one cannot be a `Query<T>` expression. Two small
@@ -1539,7 +1564,7 @@ deployment already authorises; none of them records the state it replaced):
 ## How reconciliation versions are assigned
 
 The two version names of `9900_` carry a hash of what the assembly declares: the index reconcile the set of declared
-indexes (table, index name, uniqueness, live column, columns), the row history the tables it covers and their key,
+indexes (table, index name, uniqueness, live column, columns, terms and filter), the row history the tables it covers and their key,
 soft, tenant and unversioned columns, plus the actor setting name when it is not the default `ormlite.actor` (the
 capture function names it, so a changed setting installs the function again). The hash is computed by the core from
 those declarations alone, so the names are
@@ -1549,3 +1574,12 @@ that provider was loaded, so a PostgreSQL database created by that build carries
 the next run does nothing. Both installs are written to be run again (`CREATE TABLE IF NOT EXISTS`, `CREATE OR REPLACE`
 for the function and the triggers, and an index is only dropped when its stored definition drifted from the
 declaration), so the one repeated run changes nothing that is already right. SQLite already used the declaration hash.
+
+**The index reconcile is renamed once for a set with an index filter (ORML-353).** The identity text of a filter became typed and
+unambiguous (see [Partial indexes](#partial-indexes)), and the outer parts of an index (table, index name, live column and
+columns) are written with the backslash, comma and bar escaped, so the hash of a set that holds an index with a filter, or a
+name with one of those three characters, is not the hash it had. `MigrateAsync` on a database that ran the reconcile under
+the old name finds the new version unrecorded, runs it once and records it beside the old row; the run is idempotent, so an
+index that already stands as declared is left alone, one whose stored definition drifted is dropped and created again (on
+SQLite that includes a filter written with the bare word `true` or `false`, which is replaced by `1` or `0`), and the next run
+does nothing. A set with no filter, and names without those characters, keep their hash and their version.

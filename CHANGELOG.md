@@ -756,6 +756,27 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- Index filters and the index reconcile (ORML-353; the SQLite compare is also ORML-409 C1, the outer identity also ORML-435 F1):
+  three defects found by the ORML-279 review. (1) The SQLite index reconcile compared the stored and the rendered text after
+  collapsing every white space run and removing the words `IF NOT EXISTS` everywhere, quoted literals included, so a filter
+  literal that changed by a space, a newline or those words kept the old index; it now compares the two texts as SQLite tokens
+  (white space and comments between tokens ignored, `IF NOT EXISTS` ignored only directly after `INDEX`, a quoted literal or
+  name compared by its exact contents) and replaces the index. (2) The SQLite serializer wrote a flag as the bare word `true` or
+  `false`, which SQLite reads as a column of that name when the table has one, so a unique partial index on `active = true`
+  could accept duplicates; it now writes `1` or `0` in every expression (index filter, `WHERE`, `CHECK`, `ON`, projection,
+  `SET`, data literal) and keeps `true` and `false` only inside a column `DEFAULT`, which cannot see columns; PostgreSQL is
+  unchanged, and the text of every SQLite statement that carries a flag literal changes. (3) The identity text of an index
+  filter was ambiguous (a text holding `and status Equal b` and two conditions, the flag `true` and the text `True`, the number
+  `1` and the text `1` shared a text), and the table, index name and column names of the outer identity were joined unescaped;
+  an index condition now writes `column:operator` and a typed value (`:s:<length>:<escaped text>`, `:i:<number>`,
+  `:b:true`), and one internal helper escapes the structural characters of terms, conditions and, with a narrower set, of the
+  outer names. **Behaviour change, one time:** the hash of a set that holds an index with a filter, or a name with a backslash,
+  comma or bar, changes, so the reconcile version `9900_orm_index_reconcile_<token>_<hash>` is renamed once for such a
+  database; `MigrateAsync` runs the renamed reconcile once, which is idempotent (an index that stands as declared is not
+  rebuilt, a drifted one, such as a SQLite filter written with the bare `true`, is replaced once) and records it beside the old
+  version. A set with no filter keeps its hash. No public signature changes. See [Partial
+  indexes](docs/migrations.md#partial-indexes) and [How reconciliation versions are
+  assigned](docs/migrations.md#how-reconciliation-versions-are-assigned).
 - PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
   trash branch, or a nested
   statement that holds a backslash is now written as an escape string, so it means the same whatever
