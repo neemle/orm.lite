@@ -64,4 +64,45 @@ public sealed class SqliteCommandTimeoutTests
 
         Assert.Equal(ConnectionDefault, command.CommandTimeout);
     }
+
+    // The lock wait and the starting wait differ here (3 and 9), as inside a migration unit that declares a lock
+    // timeout and a longer statement timeout, so a verb the rule does not know reads 9 and one it knows reads 3.
+    private static OrmSqliteCommand InUnit(DbConnection connection) =>
+        new() { Connection = (OrmSqliteConnection)connection, LockWait = 3, InitialTimeout = 9 };
+
+    [Theory(DisplayName = "each of BEGIN, COMMIT, END and ROLLBACK, in any case, takes the lock wait")]
+    [InlineData("BEGIN")]
+    [InlineData("BEGIN IMMEDIATE")]
+    [InlineData("COMMIT")]
+    [InlineData("commit")]
+    [InlineData("END")]
+    [InlineData(" End Transaction")]
+    [InlineData("ROLLBACK")]
+    [InlineData("\tRollback To sp")]
+    public void Each_transaction_verb_takes_the_lock_wait(string text)
+    {
+        using var connection = Connection();
+        using var command = InUnit(connection);
+
+        command.CommandText = text;
+
+        Assert.Equal(3, command.CommandTimeout);
+    }
+
+    [Theory(DisplayName = "text not starting with one of the four words keeps the starting wait")]
+    [InlineData("SELECT 1")]
+    [InlineData("BEGINNING")]
+    [InlineData("COMMITTED")]
+    [InlineData("ENDING")]
+    [InlineData("SAVEPOINT sp")]
+    [InlineData("")]
+    public void Other_text_keeps_the_starting_wait(string text)
+    {
+        using var connection = Connection();
+        using var command = InUnit(connection);
+
+        command.CommandText = text;
+
+        Assert.Equal(9, command.CommandTimeout);
+    }
 }

@@ -753,10 +753,11 @@ are listed here. The three packages always carry one version.
   to finish synchronously ([Inside the scope](docs/maintenance.md#inside-the-scope)).
 - A command of the SQLite connection keeps the `CommandTimeout` its caller assigned (ORML-362): the command made by
   `CreateCommand` used to replace it with the connection's lock wait whenever the text assigned after it started with `BEGIN`,
-  `COMMIT`, `END` or `ROLLBACK`, so `cmd.CommandTimeout = 5; cmd.CommandText = "COMMIT"` (the order an object initializer in
-  alphabetical order gives) ran with the `Default Timeout`, and `0` (no limit) was lost the same way. A timeout the caller
-  assigned is now kept, in either order, `0` included; the commands the driver makes itself for a transaction, and a command
-  with no assigned timeout, still take the lock wait as before, so a migration unit's lock and statement timeouts are unchanged.
+  `COMMIT`, `END` or `ROLLBACK`, so `cmd.CommandTimeout = 5; cmd.CommandText = "COMMIT"` (the timeout assigned first, the
+  reverse of what an alphabetical object initializer gives) ran with the `Default Timeout`, and `0` (no limit) was lost the same
+  way. A timeout the caller assigned is now kept, in either order, `0` included; a command with no assigned timeout, the
+  driver's own transaction commands included, still takes the lock wait as before, so a migration unit's lock and statement
+  timeouts are unchanged.
 
 ### Tests
 
