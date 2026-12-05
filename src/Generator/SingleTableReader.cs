@@ -18,7 +18,9 @@ namespace Neemle.OrmLite.Generator;
 /// unmanaged entity per variant over the same table. Both carry the Family that the emitters turn into the
 /// discriminator column, its value and the read dispatch. A root that is not abstract, a variant that is not sealed or
 /// not a direct subclass of a root, a value two variants share and a name the family's table reads twice are errors. A
-/// variant only adds members: one that declares a name its root's chain already has is refused (ORMLITE055).
+/// variant only adds members: one that declares a name its root's chain already has is refused (ORMLITE055). A variant
+/// the generated code cannot name (generic, file-local, inaccessible) is refused as any entity is (ORMLITE025) and is
+/// left out of its family: the root's value, dispatch and union columns name only the variants it can name.
 /// </summary>
 internal static class SingleTableReader
 {
@@ -163,8 +165,12 @@ internal static class SingleTableReader
             var union = Union(root, members);
             issues.AddRange(IssuesOf(root, own, members, union));
             members = members.Select(v => Stripped(root, v)).ToList();
-            var family = members.Select(v => new FamilyMember(v.Value, v.Entity.Type, v.Entity.Full)).ToImmutableArray();
-            entities.Add(root.Entity with { Props = union.ToImmutableArray(), Family = new Family(root.Column, null, family) });
+            var named = members.Where(v => v.Entity.NameIssue is null).ToList();
+            var family = named.Select(v => new FamilyMember(v.Value, v.Entity.Type, v.Entity.Full)).ToImmutableArray();
+            entities.Add(root.Entity with
+            {
+                Props = Union(root, named).ToImmutableArray(), Family = new Family(root.Column, null, family),
+            });
             entities.AddRange(members.Select(v =>
                 v.Entity with { Table = root.Entity.Table, Family = new Family(root.Column, v.Value, default) }));
         }
@@ -240,9 +246,10 @@ internal static class SingleTableReader
 
     /// <summary>
     /// Drop follow-on findings for redeclared navigations and mapped embedded containers already refused by ORMLITE055,
-    /// and for the write marks ORMLITE055 refuses on a variant's own property: its [Version] and its generated key. The
-    /// root owns a family's write marks, so the refusal is the one finding of such a mark. A variant's own non-key
-    /// [DatabaseGenerated] is no root mark either (it is invalid on a root too) and stays for the generic ORMLITE041.
+    /// and for the write marks ORMLITE055 refuses on a variant's own property: its [Version], its key (see
+    /// <see cref="Unmarked"/>) and its generated key. The root owns a family's write marks, so the refusal is the one
+    /// finding of such a mark. A variant's own non-key [DatabaseGenerated] is no root mark either (it is invalid on a
+    /// root too) and stays for the generic ORMLITE041.
     /// </summary>
     private static Variant Stripped(Root root, Variant v)
     {
@@ -256,7 +263,8 @@ internal static class SingleTableReader
             Entity = v.Entity with
             {
                 Props = v.Entity.Props.Select(p => root.Entity.Props.Any(r => r.Name == p.Name) ? p
-                    : p with { Version = false, Generated = p.Generated && !p.IsKey }).ToImmutableArray(),
+                    : Unmarked(p with { Version = false, Generated = p.Generated && !p.IsKey },
+                        v.Overrides.Contains(p.Name))).ToImmutableArray(),
                 Relations = v.Entity.Relations.Where(r => !redeclared.Contains(r.Nav)).ToImmutableArray(),
                 Collections = v.Entity.Collections.Where(c => !redeclared.Contains(c.Nav)).ToImmutableArray(),
                 ManyToMany = v.Entity.ManyToMany.Where(m => !redeclared.Contains(m.Nav)).ToImmutableArray(),
@@ -266,6 +274,15 @@ internal static class SingleTableReader
             },
         };
     }
+
+    /// <summary>
+    /// A property the variant declares itself without its key marks: ORMLITE055 has refused them, and the root's key is
+    /// the key of every row, so a second key on the variant's entity or on the root's union copy of it would only add
+    /// findings (the part is nullable, a second key) that name no cause. An override is the root's member and keeps
+    /// what it has.
+    /// </summary>
+    private static OrmGenerator.Prop Unmarked(OrmGenerator.Prop p, bool overridden) => overridden ? p
+        : p with { IsKey = false, KeyOrder = 0, KeyByName = false };
 
     private static List<OrmGenerator.Prop> Union(Root root, List<Variant> members)
     {

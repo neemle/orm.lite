@@ -630,7 +630,11 @@ are listed here. The three packages always carry one version.
   one-to-one, a variant's own many-to-many, index, key (a generated key included) or calculated field, a variant's own
   `[Version]`, and an override whose own attributes map a
   root column differently from the root (an override that repeats the root's mapping exactly is accepted) are refused
-  too (`ORMLITE055`). The family's columns, the read aliases of the root's calculated fields and the discriminator share
+  too (`ORMLITE055`); a variant's own key, generated key, composite key part or `[Version]` is that one error and
+  nothing after it (no `ORMLITE022`, `ORMLITE040` or `ORMLITE041` on the key it refuses). A variant the generated code cannot
+  name (generic, nested in a generic type, file-local, private) is refused as any entity is (`ORMLITE025`) and left out of
+  its family (columns of it that collide with the family's, such as one named like the discriminator, still add
+  `ORMLITE052`). The family's columns, the read aliases of the root's calculated fields and the discriminator share
   one name space; a name used twice is refused (`ORMLITE052`), once: a calculated alias of a family member is not also
   reported as `ORMLITE023`, nor an embedded leaf column as `ORMLITE051`. A family gets no typed join registrations.
 - `[ExternalMapping(typeof(Model), table)]` with `[ExternalColumn]` on a static partial class maps a model that carries
@@ -706,6 +710,12 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- A single-table family or an entity of several hundred columns no longer ends in `ORMLITE031`
+  (`InsufficientExecutionStackException`, ORML-517), and a generic or nested-in-generic `[Variant]` no longer ends in it
+  with `GEN003` (ORML-516): the generator wrote the descriptor of an entity as one call chain with a link per column (a
+  family's root carries the union of its variants' columns) and rewrote it with Roslyn's rewriter, one stack frame per link,
+  so the number of columns decided the crash, not the number of variants; and it named a variant that no generated class
+  stands for. A family has no limit on its variants; the generated code of the sizes that already worked is unchanged.
 - Two properties of a `[Table]` or `[View]` entity that map to the same column (compared ignoring case) are refused at
   build time as `ORMLITE023`, one error at each of the properties, naming the column and the others. The generator used
   to accept them silently, and the generated module initializer of a table then threw `TypeInitializationException`
