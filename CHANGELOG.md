@@ -475,6 +475,13 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- The two single-column forms of `MigrationBuilder.AddForeignKey` (the five-string member and the one with actions) refuse a `null` name,
+  table, referenced table, column and referenced column when they are called, as `ArgumentNullException` naming the parameter
+  (`name`, `table`, `refTable`, `column`, `refColumn`), before an operation is added; the column-list member already refused a `null`
+  element and now refuses a `null` name, table and referenced table the same way (ORML-418, ORML-427). A `null` used to be accepted at the
+  call and failed only when the migration ran (`ArgumentException` "ColumnRef.Column is null" through `MigrationRunner`, a
+  `NullReferenceException` when the node is rendered directly), so no migration that ran depended on it. No signature changes and no call
+  stops compiling: a call with an untyped `null` for the column still binds to the five-string member, which now refuses it.
 - `INodeVisitor` gains seven members: `Visit(CheckDef)` (ORML-281), `Visit(UniqueDef)` and `Visit(AddConstraint)` (ORML-286),
   `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284), `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285). This is a
   source and binary break for a type that implements the interface directly, which adds the seven members; `StandardSerializer`

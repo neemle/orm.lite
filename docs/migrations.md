@@ -346,7 +346,8 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
 - The five-string form is the one of version 0.1.0 and stays as it was. The second form adds `onDelete` and `onUpdate`
   after the five strings; the third takes `IReadOnlyList<string>` for the columns and the referenced columns (an array, a
   list or a collection expression) and the same two actions. Every call that compiled before still binds to the same member,
-  including one that passes an untyped `null` for the column and the referenced column.
+  including one that passes an untyped `null` for the column and the referenced column (which binds to the five-string
+  member and is refused there when it is called, see the `null` bullet below).
 - An action left out (`null`, the default) is not written, so the database's default, `NO ACTION`, applies. Either
   action may be given alone. `ReferentialAction` has `NoAction`, `Restrict`, `Cascade` and `SetNull`; a value that is none
   of them is refused by name, before any statement runs.
@@ -366,6 +367,11 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
   beside a non-empty one is this last case); a `null` element of either list is refused as `ArgumentNullException` naming the
   key and the position. Each is refused when the method is called, before an operation is added, so the
   migration's unit never begins and nothing is recorded.
+- Every form refuses a `null` name, table, referenced table, column and referenced column the same way: at the call, as
+  `ArgumentNullException` naming the parameter (`name`, `table`, `refTable`, `column`, `refColumn`), before an operation is
+  added. The two single-column forms used to take such a `null` and fail only when the migration ran (`ColumnRef.Column is
+  null`), so no migration that ran could depend on it; the call now fails where the `null` is written. No signature and no
+  binding changes: a call with an untyped `null` still binds to the same member, and that member refuses it.
 - Two shapes that worked for a single overload no longer do, because the member now has three overloads: the method group
   `b.AddForeignKey` has no natural delegate type, so `var add = b.AddForeignKey;` fails to compile (CS8917; assign it to an
   explicitly typed delegate, which still binds to the five-string member), and `typeof(MigrationBuilder).GetMethod("AddForeignKey")`

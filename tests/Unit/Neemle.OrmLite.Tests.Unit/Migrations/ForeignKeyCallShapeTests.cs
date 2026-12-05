@@ -62,8 +62,7 @@ public sealed class ForeignKeyCallShapeTests
         Assert.All(Members(), m => Assert.DoesNotContain(
             m.GetCustomAttributes(inherit: false), a => a.GetType().Name == "OverloadResolutionPriorityAttribute"));
 
-    // The shapes that must compile. An untyped null in the column and the referenced-column position fits a string and a
-    // list alike, and binds to the five-string member, which does not refuse it.
+    // The shapes that must compile and run.
     private static MigrationBuilder Shapes(MigrationBuilder b) => b
         .AddForeignKey("fk", "t", "a", "o", "id")
         .AddForeignKey("fk", "t", "a", "o", "id", ReferentialAction.Cascade)
@@ -74,20 +73,28 @@ public sealed class ForeignKeyCallShapeTests
         .AddForeignKey("fk", "t", ["a"], "o", ["id"], null, ReferentialAction.Cascade)
         .AddForeignKey("fk", "t", new[] { "a" }, "o", new[] { "id" })
         .AddForeignKey("fk", "t", new List<string> { "a" }, "o", new List<string> { "id" })
-        .AddForeignKey("fk", "t", ImmutableArray.Create("a"), "o", ImmutableArray.Create("id"))
+        .AddForeignKey("fk", "t", ImmutableArray.Create("a"), "o", ImmutableArray.Create("id"));
+
+    // The shapes that must compile and are never invoked (ORML-418): an untyped null in the column and the
+    // referenced-column position fits a string and a list alike and binds to the five-string member, which refuses it
+    // when called. The refusal is pinned in Untyped_nulls_bind_to_the_published_member; here only the binding is.
+    private static MigrationBuilder NullShapes(MigrationBuilder b) => b
         .AddForeignKey("fk", "t", null!, "o", null!)
         .AddForeignKey("fk", "t", (string)null!, "o", (string)null!);
 
-    [Fact(DisplayName = "an untyped null in the column and the referenced-column position binds to the five-string member, which does not check it")]
+    [Fact(DisplayName = "an untyped null in the column and the referenced-column position binds to the five-string "
+        + "member, which refuses it")]
     public void Untyped_nulls_bind_to_the_published_member()
     {
         var builder = ForeignKeyNodes.Builder();
 
-        builder.AddForeignKey("fk", "t", null!, "o", null!);
-        builder.AddForeignKey("fk", "t", (string)null!, "o", (string)null!);
+        var untyped = Assert.Throws<ArgumentNullException>(() => builder.AddForeignKey("fk", "t", null!, "o", null!));
+        var typed = Assert.Throws<ArgumentNullException>(
+            () => builder.AddForeignKey("fk", "t", (string)null!, "o", (string)null!));
 
-        Assert.Equal(2, builder.Nodes.Count);
-        Assert.All(builder.Nodes.Cast<AddForeignKey>(), n => Assert.Equal(new ColumnRef(null!), Assert.Single(n.Columns)));
+        Assert.Equal("column", untyped.ParamName);
+        Assert.Equal("column", typed.ParamName);
+        Assert.Empty(builder.Nodes);
     }
 
     [Fact(DisplayName = "a null as the sixth argument is an absent action of the single-column member")]
@@ -124,5 +131,6 @@ public sealed class ForeignKeyCallShapeTests
 
         Assert.Equal(ForeignKeyNodes.Only(single), ForeignKeyNodes.Only(listed));
         Assert.NotNull(Shapes(ForeignKeyNodes.Builder()));
+        Assert.NotNull((Func<MigrationBuilder, MigrationBuilder>)NullShapes);
     }
 }
