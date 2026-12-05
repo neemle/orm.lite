@@ -756,6 +756,17 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- The migration runner refuses an operation whose capability the provider it was given states as `None` even when that provider
+  forwards the `Planner` of another provider (ORML-381): `MigrationRunner.ApplyAsync`, `RunAsync` and `RevertAsync` check the
+  capabilities of every operation (nested ones included) against the given provider before the planner validates, so a wrapper that
+  states `AlterConstraint` as `None` and forwards its `Planner` is refused with `CapabilityNotSupportedException` for
+  `AddForeignKey`, `DropForeignKey` and `ConvertForeignKeyAction`, where the forwarded planner validated against the wrapped provider
+  and the key was installed. A provider written elsewhere whose planner relied on that bypass is now refused. `ApplyAsync` and
+  `RevertAsync` refuse before a connection opens; `RunAsync` refuses at the validation of the pending migrations, before the first
+  statement of any of them and before any is recorded (it has read the history and stamped the acting user by then), and it does
+  not check a migration that is already applied. Only the capability rule is added: identifier, raw-SQL scope and owned-object
+  rules stay with the provider's planner, so the shipped providers and a wrapper that runs `Raw` for the provider it forwards to are
+  unchanged. See [migrations](docs/migrations.md#what-the-runner-refuses-by-capability).
 - `ORMLITE016` now sees a capability member that is reached as a method group, a delegate conversion (ORML-361): a build that converts
   a `MigrationBuilder`, `IndexTerm`, `IndexMethod` or `ColumnValue` member that needs a capability, or a member marked
   `[RequiresCapability]`, for a provider that does not support the capability, as in `Func<string, bool, MigrationBuilder> f =

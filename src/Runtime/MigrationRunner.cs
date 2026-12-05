@@ -87,6 +87,7 @@ public static class MigrationRunner
         ArgumentNullException.ThrowIfNull(operations);
         PrimaryOnly(dataSource);
         var planner = provider.Planner ?? new StatementPlanner(provider);
+        DdlCompiler.RequireCapabilities(operations, provider);
         planner.Validate(operations);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
@@ -108,6 +109,7 @@ public static class MigrationRunner
         var (operations, options) = DownOf(provider, contribution);
         RequireSupport(provider, contribution.Version, options);
         var planner = provider.Planner ?? new StatementPlanner(provider);
+        DdlCompiler.RequireCapabilities(operations, provider);
         planner.Validate(operations);
         var plan = planner.PlanRun(provider);
         var forget = new DeleteData(HistoryTable, VersionColumn, [new NamedParam(VersionParameter, contribution.Version)]);
@@ -200,6 +202,7 @@ public static class MigrationRunner
             .ToList();
         foreach (var (contribution, (operations, options)) in pending)
         {
+            DdlCompiler.RequireCapabilities(operations, host.Provider);
             host.Planner.Validate(operations);
             RequireSupport(host.Provider, contribution.Version, options);
         }

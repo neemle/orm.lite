@@ -38,17 +38,31 @@ public static class DdlCompiler
                 $"raw SQL is scoped to provider '{scope}' and cannot run on provider '{provider.Id}'.");
         if (node is CreateIndex create && create.Refusal() is { } reason)
             throw new ArgumentException($"The index '{create.Index}' on table '{create.Table}' {reason}", nameof(node));
-        foreach (var capability in node.Requires())
-            if (provider.Capabilities.Of(capability) == Support.None)
-                throw (node is ReconcileIndex reconcile ? reconcile.Create : node as CreateIndex) is { } index
-                    ? new CapabilityNotSupportedException(provider.Id, node.Name, capability, index.Table, "Index '" + index.Index + "'.")
-                    : new CapabilityNotSupportedException(provider.Id, node.Name, capability);
+        RequireCapabilities(node, provider);
         OwnedObjects.Check(node, provider);
         if (node is AlterColumn alter) AlterColumnRules.Require(alter);
         if (node is Script script && script.Statements.OfType<AlterColumn>().Any()) AlterColumnRules.RefuseInScript();
         if (node is Script nested && nested.Statements.FirstOrDefault(ConstraintGuards.NeedsCatalogue) is { } guarded) ConstraintGuards.RefuseInScript(guarded);
         if (node is CheckDef check) CheckRules.RequireDeterministic(check.Predicate, nameof(node), "CheckDef");
         if (node is CreateTable table) TableRules.RequireDistinctConstraintNames(table, nameof(node));
+    }
+
+    // The capability rule alone, so that the migration runner can hold a provider to the capabilities it states even
+    // when the provider hands out a planner that validates against another provider (a decorator that forwards its
+    // Planner).
+    internal static void RequireCapabilities(IReadOnlyList<Node> operations, ISqlProvider provider)
+    {
+        foreach (var operation in operations) Walk(operation, node => RequireCapabilities(node, provider));
+    }
+
+    internal static void RequireCapabilities(Node node, ISqlProvider provider)
+    {
+        foreach (var capability in node.Requires())
+            if (provider.Capabilities.Of(capability) == Support.None)
+                throw (node is ReconcileIndex reconcile ? reconcile.Create : node as CreateIndex) is { } index
+                    ? new CapabilityNotSupportedException(
+                        provider.Id, node.Name, capability, index.Table, "Index '" + index.Index + "'.")
+                    : new CapabilityNotSupportedException(provider.Id, node.Name, capability);
     }
 
     private static void Walk(Node node, Action<Node> visit)

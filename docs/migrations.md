@@ -234,6 +234,24 @@ table, so replicas migrating an empty database together queue on the lock, and i
 migration before the first one begins, so a render or capability refusal in a later migration leaves the earlier ones
 unapplied, as on SQLite; a SQL error raised while a migration runs still leaves the earlier ones committed.
 
+### What the runner refuses by capability
+
+`MigrationRunner.ApplyAsync`, `RunAsync` and `RevertAsync` hold every operation of a migration (a nested one, in a `Script`
+or a child node, included) to the capabilities of the provider you give them, before they ask that provider's planner to
+validate it. An operation whose capability the provider states as `None` is refused with `CapabilityNotSupportedException`
+naming the provider, the operation and the capability, and a provider that does not state it refuses the operation by name
+before any statement of the migration runs. This holds for a provider that wraps another one and forwards its `Planner`: the
+forwarded planner validates against the provider it was built for, so a wrapper that states `AlterConstraint` as `None` would
+otherwise still have `AddForeignKey`, `DropForeignKey` and `ConvertForeignKeyAction` run. `ApplyAsync` and `RevertAsync`
+refuse before they open a connection, so nothing is stamped or executed. `RunAsync` reads the history table first, because the
+migrations still to run are only known then, so it opens the connection, stamps the acting user and creates the history
+table before it refuses; it refuses before the first statement of the first pending migration and before any migration is
+recorded, and it checks only the pending migrations, so a migration that is already applied is neither rendered nor refused.
+The check is the capability rule alone: the identifier, raw-SQL scope and owned-object rules stay with the provider's own
+planner, so a wrapper that runs a `Raw` scoped to the provider it forwards to keeps running. The two shipped providers state
+the capabilities they hold, so nothing changes for them; a provider written elsewhere whose planner validated against another
+provider's capabilities is now refused where it ran the operation before.
+
 ## Limit how long a migration waits or runs
 
 A migration can say how long its unit may wait for a lock and how long any one statement may run, with two typed
