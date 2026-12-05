@@ -1,5 +1,6 @@
-// §803 reviewer test of ORML-118 (FULL, round 1), admitted as written; the only edits are this header and the removal of the
-// Held constant and the Skip (it was HELD, §803.8, for ORML-354; ORML-354 landed and the test passes).
+// §803 reviewer test of ORML-118 (FULL, round 1), admitted as written; the only edits are this header and the
+// removal of the Held constant and the Skip (it was HELD, §803.8, for ORML-354; ORML-354 landed and the test
+// passes).
 // Witness: F1: a table created between observation and apply was adopted on the baseline-absent route (the foreign table survived and Apply succeeded).
 using System.Data.Common;
 using Neemle.OrmLite;

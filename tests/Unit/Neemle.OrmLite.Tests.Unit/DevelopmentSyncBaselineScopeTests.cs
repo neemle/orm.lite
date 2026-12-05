@@ -4,9 +4,9 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Unit;
 
-// ORML-358 (F1 D4): the baseline-absent route of the development sync runs the contributions of the MANAGED tables only.
-// A model that also maps an unmanaged table with soft deletion (a foreign table the sync does not own) must get no row-history
-// version, no history table and no trigger from it. On a scripted database, no engine.
+// ORML-358 (F1 D4): the baseline-absent route of the development sync runs the contributions of the MANAGED tables
+// only. A model that also maps an unmanaged table with soft deletion (a foreign table the sync does not own) must
+// get no row-history version, no history table and no trigger from it. On a scripted database, no engine.
 public sealed class DevelopmentSyncBaselineScopeTests
 {
     private const string Token = "unit_scope";
@@ -27,7 +27,9 @@ public sealed class DevelopmentSyncBaselineScopeTests
         return (new OrmContext(source, database), database, source);
     }
 
-    [Fact(DisplayName = "ORML-358 the baseline route creates the managed table and records no row-history version for an unmanaged soft-delete table")]
+    [Fact(DisplayName =
+        "ORML-358 the baseline route creates the managed table and records no row-history version for " +
+        "an unmanaged soft-delete table")]
     public async Task An_unmanaged_soft_delete_table_gets_no_history()
     {
         var model = OrmSchema.Of(Token, Managed(), Foreign());
@@ -40,12 +42,16 @@ public sealed class DevelopmentSyncBaselineScopeTests
         Assert.Equal((SchemaDiffChangeKind.CreateTable, "new_rows"), (created.Kind, created.Object.Table));
         Assert.Contains(database.Tables, t => t.Table == "new_rows");
         Assert.Contains(OrmSchema.BaselinePrefix + Token, database.Applied);
-        Assert.DoesNotContain(database.Applied, v => v.StartsWith(RowHistoryDdl.VersionPrefix, StringComparison.Ordinal));
+        Assert.DoesNotContain(database.Applied,
+            v => v.StartsWith(RowHistoryDdl.VersionPrefix, StringComparison.Ordinal));
         Assert.DoesNotContain(source.Executed, sql => sql.Contains("row_history", StringComparison.OrdinalIgnoreCase)
-            || sql.Contains("TRIGGER", StringComparison.OrdinalIgnoreCase) || sql.Contains("foreign_rows", StringComparison.Ordinal));
+            || sql.Contains("TRIGGER", StringComparison.OrdinalIgnoreCase)
+            || sql.Contains("foreign_rows", StringComparison.Ordinal));
     }
 
-    [Fact(DisplayName = "ORML-358 a managed soft-delete table is refused before the route runs (an effect the diff cannot verify)")]
+    [Fact(DisplayName =
+        "ORML-358 a managed soft-delete table is refused before the route runs (an effect the diff " +
+        "cannot verify)")]
     public async Task A_managed_soft_delete_table_is_refused_not_half_applied()
     {
         var managed = EntityDescriptor.Of("Doc", "docs", true)

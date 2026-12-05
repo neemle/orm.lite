@@ -1,5 +1,6 @@
-// §803 reviewer test of ORML-118 (FULL, round 1), admitted as written; the only edits are this header and the removal of the
-// Held constant and the Skip (it was HELD, §803.8, for ORML-355; ORML-355 landed and the test passes).
+// §803 reviewer test of ORML-118 (FULL, round 1), admitted as written; the only edits are this header and the
+// removal of the Held constant and the Skip (it was HELD, §803.8, for ORML-355; ORML-355 landed and the test
+// passes).
 // Witness: F3: a retry after an interrupted baseline returned NoOp and left the index and reconcile receipts unrecorded.
 using Neemle.OrmLite;
 using Neemle.OrmLite.Nodes;

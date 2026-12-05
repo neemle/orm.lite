@@ -48,7 +48,8 @@ public sealed class CompositeKeySchemaDiffTests
             new(None(), None(), None(), None()) { ForeignKeys = SchemaCreatedInventory.NoKeys() });
 
     private static SchemaObservedTable Missing(string table) =>
-        new(table, SchemaFact<bool>.Known(false), [], new(None(), None(), None(), None()) { ForeignKeys = SchemaCreatedInventory.NoKeys() });
+        new(table, SchemaFact<bool>.Known(false), [],
+            new(None(), None(), None(), None()) { ForeignKeys = SchemaCreatedInventory.NoKeys() });
 
     private static SchemaDiffReport Compare(SchemaDiffTarget target, string profile, params SchemaObservedTable[] tables) =>
         Diff.Compare(target, SchemaDiffObservation.FromFacts(new("unit-database", profile, true), tables,

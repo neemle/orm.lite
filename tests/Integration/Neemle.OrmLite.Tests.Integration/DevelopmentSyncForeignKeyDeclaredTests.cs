@@ -3,10 +3,11 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Integration;
 
-// ORML-359 (F1 I1), on real SQLite and PostgreSQL: the development sync compares the foreign keys an existing table holds with
-// the ones the model declares. Equal keys are NoOp for every action the model can declare (this pins the real catalogue text
-// and codes); a declared key the database lacks, a key held with another ON DELETE, a key to another table and an undeclared key
-// are ManualRequired, Apply throws before any statement, and history and rows stay as they were.
+// ORML-359 (F1 I1), on real SQLite and PostgreSQL: the development sync compares the foreign keys an existing table
+// holds with the ones the model declares. Equal keys are NoOp for every action the model can declare (this pins the
+// real catalogue text and codes); a declared key the database lacks, a key held with another ON DELETE, a key to
+// another table and an undeclared key are ManualRequired, Apply throws before any statement, and history and rows
+// stay as they were.
 public sealed class DevelopmentSyncForeignKeyDeclaredTests
 {
     private const string Token = "declared_keys";
@@ -37,7 +38,8 @@ public sealed class DevelopmentSyncForeignKeyDeclaredTests
         return (scratch, await scratch.ScalarAsync("SELECT count(*) FROM schema_migrations"));
     }
 
-    private static async Task RefusedAsync(Scratch scratch, string? history, OrmSchema model, params string[] categories)
+    private static async Task RefusedAsync(Scratch scratch, string? history,
+        OrmSchema model, params string[] categories)
     {
         var preview = await DevelopmentSchemaSync.PreviewAsync(scratch.Db, model);
         var failure = await Record.ExceptionAsync(() => DevelopmentSchemaSync.ApplyAsync(scratch.Db, model));
@@ -45,12 +47,14 @@ public sealed class DevelopmentSyncForeignKeyDeclaredTests
         Assert.Equal(SchemaDiffStatus.ManualRequired, preview.Status);
         Assert.Equal(categories.Order(), preview.Changes.Select(c => c.Category).Order());
         Assert.All(preview.Changes, c => Assert.Equal(SchemaDiffImpact.CompatibilityRisk, c.Impact));
-        Assert.Equal(SchemaDiffStatus.ManualRequired, Assert.IsType<DevelopmentSchemaSyncException>(failure).Report.Status);
+        Assert.Equal(SchemaDiffStatus.ManualRequired,
+            Assert.IsType<DevelopmentSchemaSyncException>(failure).Report.Status);
         Assert.Equal(history, await scratch.ScalarAsync("SELECT count(*) FROM schema_migrations"));
         Assert.Equal("kept", await scratch.ScalarAsync("SELECT id FROM dk_children"));
     }
 
-    [SkippableTheory(DisplayName = "ORML-359 a declared key that the database lacks is ManualRequired and nothing is applied")]
+    [SkippableTheory(DisplayName =
+        "ORML-359 a declared key that the database lacks is ManualRequired and nothing is applied")]
     [InlineData("sqlite")]
     [InlineData("postgres")]
     public async Task A_declared_key_the_database_lacks_is_refused(string provider)
@@ -72,7 +76,8 @@ public sealed class DevelopmentSyncForeignKeyDeclaredTests
         await RefusedAsync(scratch, history, Model(ReferentialAction.Restrict), "foreign-key-differs");
     }
 
-    [SkippableTheory(DisplayName = "ORML-359 a key the database holds to another table than the declared one is ManualRequired")]
+    [SkippableTheory(DisplayName =
+        "ORML-359 a key the database holds to another table than the declared one is ManualRequired")]
     [InlineData("sqlite")]
     [InlineData("postgres")]
     public async Task A_key_to_another_table_is_refused(string provider)
@@ -89,13 +94,16 @@ public sealed class DevelopmentSyncForeignKeyDeclaredTests
     [InlineData("postgres")]
     public async Task An_undeclared_key_is_refused(string provider)
     {
-        var (scratch, history) = await OpenAsync(provider, Model(ReferentialAction.Restrict, ReferentialAction.Cascade));
+        var (scratch, history) = await OpenAsync(
+            provider, Model(ReferentialAction.Restrict, ReferentialAction.Cascade));
         await using var _ = scratch;
 
         await RefusedAsync(scratch, history, Model(), "foreign-key-undeclared");
     }
 
-    [SkippableTheory(DisplayName = "ORML-359 unchanged keys are NoOp for every action the model can declare, and apply writes nothing")]
+    [SkippableTheory(DisplayName =
+        "ORML-359 unchanged keys are NoOp for every action the model can declare, and apply writes " +
+        "nothing")]
     [InlineData("sqlite", ReferentialAction.NoAction, ReferentialAction.Restrict)]
     [InlineData("sqlite", ReferentialAction.Cascade, ReferentialAction.SetNull)]
     [InlineData("postgres", ReferentialAction.NoAction, ReferentialAction.Restrict)]
@@ -115,19 +123,24 @@ public sealed class DevelopmentSyncForeignKeyDeclaredTests
         Assert.Equal(history, await scratch.ScalarAsync("SELECT count(*) FROM schema_migrations"));
     }
 
-    [SkippableTheory(DisplayName = "ORML-359 two keys on one table: one held wrongly makes the table ManualRequired for that key only")]
+    [SkippableTheory(DisplayName =
+        "ORML-359 two keys on one table: one held wrongly makes the table ManualRequired for that key " +
+        "only")]
     [InlineData("sqlite")]
     [InlineData("postgres")]
     public async Task Two_keys_one_wrong(string provider)
     {
-        var (scratch, history) = await OpenAsync(provider, Model(ReferentialAction.Restrict, ReferentialAction.Cascade));
+        var (scratch, history) = await OpenAsync(
+            provider, Model(ReferentialAction.Restrict, ReferentialAction.Cascade));
         await using var _ = scratch;
 
         await RefusedAsync(scratch, history, Model(ReferentialAction.Restrict, ReferentialAction.SetNull),
             "foreign-key-differs");
     }
 
-    [Fact(DisplayName = "ORML-359 SQLite: a hand-made table with an unnamed inline REFERENCES, equal in structure, is NoOp")]
+    [Fact(DisplayName =
+        "ORML-359 SQLite: a hand-made table with an unnamed inline REFERENCES, equal in structure, is " +
+        "NoOp")]
     public async Task An_unnamed_inline_key_is_noop()
     {
         await using var scratch = await Scratch.OpenAsync("sqlite");
@@ -161,7 +174,9 @@ public sealed class DevelopmentSyncForeignKeyDeclaredTests
     {
         await using var scratch = await Scratch.OpenAsync("postgres");
         await scratch.Db.MigrateAsync(Model().Contributions());
-        await scratch.ExecuteAsync("ALTER TABLE dk_children ALTER CONSTRAINT fk_dk_parent DEFERRABLE INITIALLY DEFERRED");
+        await scratch.ExecuteAsync(
+            "ALTER TABLE dk_children ALTER CONSTRAINT " +
+            "fk_dk_parent DEFERRABLE INITIALLY DEFERRED");
 
         var preview = await DevelopmentSchemaSync.PreviewAsync(scratch.Db, Model());
 

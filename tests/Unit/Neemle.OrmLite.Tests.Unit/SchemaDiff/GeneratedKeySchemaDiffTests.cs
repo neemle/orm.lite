@@ -39,7 +39,8 @@ public sealed class GeneratedKeySchemaDiffTests
         new(table, SchemaFact<bool>.Known(true),
             [Column("id", keyType, true, keyIdentity), Column("note", "text", false, noteIdentity)],
             new(None(), SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Known(
-                constrained.Select(c => new SchemaObjectStamp("constraint", c.Column, c.Digest)).ToArray()), None(), None())
+                constrained.Select(c => new SchemaObjectStamp("constraint", c.Column, c.Digest)).ToArray()),
+                None(), None())
             { ForeignKeys = SchemaCreatedInventory.NoKeys() });
 
     // The digest SQLite reports for "id" integer NOT NULL PRIMARY KEY AUTOINCREMENT CHECK ("id" <= 2147483647).

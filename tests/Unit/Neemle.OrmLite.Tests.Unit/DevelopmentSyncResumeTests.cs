@@ -4,9 +4,9 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Unit;
 
-// ORML-355 (F1 D6): a NoOp report on a model whose baseline receipt is in the history completes the receipts of the managed
-// scope that are missing (the index and reconcile units), writing nothing else; with every receipt there, or with no baseline
-// recorded, it writes nothing. On a scripted database, no engine.
+// ORML-355 (F1 D6): a NoOp report on a model whose baseline receipt is in the history completes the receipts of the
+// managed scope that are missing (the index and reconcile units), writing nothing else; with every receipt there, or
+// with no baseline recorded, it writes nothing. On a scripted database, no engine.
 public sealed class DevelopmentSyncResumeTests
 {
     private const string Token = "unit_resume";
@@ -63,7 +63,9 @@ public sealed class DevelopmentSyncResumeTests
         Assert.Empty(source.Executed);
     }
 
-    [Fact(DisplayName = "ORML-355 with matching tables and no baseline recorded the report stays NoOp and nothing is written")]
+    [Fact(DisplayName =
+        "ORML-355 with matching tables and no baseline recorded the report stays NoOp and nothing is " +
+        "written")]
     public async Task No_recorded_baseline_stays_noop_and_writes_nothing()
     {
         var (db, database, source) = Open();
@@ -75,7 +77,9 @@ public sealed class DevelopmentSyncResumeTests
         Assert.Empty(database.Applied);
     }
 
-    [Fact(DisplayName = "ORML-355 a second failure while resuming propagates as it is and keeps the receipt already written")]
+    [Fact(DisplayName =
+        "ORML-355 a second failure while resuming propagates as it is and keeps the receipt already " +
+        "written")]
     public async Task A_second_failure_keeps_the_first_state()
     {
         var (db, database, source) = Open(OrmSchema.BaselinePrefix + Token);

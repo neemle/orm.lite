@@ -38,7 +38,8 @@ public sealed class DevelopmentSyncOneToOneExistingTests
             .Property("ParentId", "parent_id", ColumnType.Text, true, false)
             .OneToOne(new OneToOneDescriptor(new OneToOneOwner("Child", "ParentId", "parent_id"),
                 new OneToOneTarget("Parent", "id", "Parent", "Child"),
-                new OneToOneConstraints("fk_oto_existing_parent", "uq_oto_existing_parent", ReferentialAction.Restrict)));
+                new OneToOneConstraints("fk_oto_existing_parent", "uq_oto_existing_parent",
+                    ReferentialAction.Restrict)));
         return OrmSchema.Of("existing_one_to_one", parent, child);
     }
 }

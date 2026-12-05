@@ -4,12 +4,10 @@ using Diff = global::Neemle.OrmLite.SchemaDiff;
 
 namespace Neemle.OrmLite.Tests.Unit.SchemaDiff;
 
-/// <summary>
-/// ORML-359 (F1 D2, D3): the schema diff compares the foreign keys of an existing table with the keys the model declares for
-/// it. Equal keys are NoOp; a declared key the table lacks, a key the model does not declare and a key held differently are
-/// ManualRequired (the diff never creates or drops a key); an unobserved key set is Incomplete, never an assumed empty one.
-/// Hand-built observations, no engine.
-/// </summary>
+/// <summary> ORML-359 (F1 D2, D3): the schema diff compares the foreign keys of an existing table with the keys the
+/// model declares for it. Equal keys are NoOp; a declared key the table lacks, a key the model does not declare and a
+/// key held differently are ManualRequired (the diff never creates or drops a key); an unobserved key set is
+/// Incomplete, never an assumed empty one. Hand-built observations, no engine. </summary>
 public sealed class SchemaCompareForeignKeysTests
 {
     private const string Sqlite = "sqlite:schema-diff-v1";
@@ -59,24 +57,29 @@ public sealed class SchemaCompareForeignKeysTests
     private static SchemaObservedTable Child(string profile, params SchemaObservedForeignKey[] keys) =>
         Existing(profile, "fk_children", keys);
 
-    private static SchemaDiffReport Compare(SchemaDiffTarget target, string profile, params SchemaObservedTable[] tables) =>
+    private static SchemaDiffReport Compare(SchemaDiffTarget target, string profile,
+        params SchemaObservedTable[] tables) =>
         Diff.Compare(target, Observe(target, profile, tables));
 
     private static SchemaDiffObservation Observe(SchemaDiffTarget target, string profile,
         params SchemaObservedTable[] tables) =>
         SchemaDiffObservation.FromFacts(new("unit-database", profile, true), tables,
-            new(SchemaFact<bool>.Known(true), SchemaFact<IReadOnlyList<string>>.Known([OrmSchema.BaselinePrefix + "unit_fk"])),
+            new(SchemaFact<bool>.Known(true),
+                SchemaFact<IReadOnlyList<string>>.Known([OrmSchema.BaselinePrefix + "unit_fk"])),
             new(target, profile));
 
     private static string Describe(SchemaDiffReport report) => report.Status + " [" + string.Join(";",
         report.Changes.Select(c => c.Kind + " " + c.Object.Table + "." + c.Object.Column + " " + c.Category)) + "]";
 
-    [Theory(DisplayName = "ORML-359 a declared key and an observed key that agree are NoOp, for every action the model can declare")]
+    [Theory(DisplayName =
+        "ORML-359 a declared key and an observed key that agree are NoOp, for every action the model " +
+        "can declare")]
     [InlineData(Sqlite, ReferentialAction.Restrict, SchemaForeignKeyAction.Restrict)]
     [InlineData(Sqlite, ReferentialAction.Cascade, SchemaForeignKeyAction.Cascade)]
     [InlineData(Postgres, ReferentialAction.SetNull, SchemaForeignKeyAction.SetNull)]
     [InlineData(Postgres, ReferentialAction.NoAction, SchemaForeignKeyAction.NoAction)]
-    public void Equal_keys_are_no_difference(string profile, ReferentialAction declared, SchemaForeignKeyAction observed)
+    public void Equal_keys_are_no_difference(string profile,
+        ReferentialAction declared, SchemaForeignKeyAction observed)
     {
         var target = Target(profile, Parent(), Child(declared));
 
@@ -85,7 +88,9 @@ public sealed class SchemaCompareForeignKeysTests
         Assert.Equal("NoOp []", Describe(report));
     }
 
-    [Fact(DisplayName = "ORML-359 an observed key without a name stays equal (a provider that cannot attribute one reports null)")]
+    [Fact(DisplayName =
+        "ORML-359 an observed key without a name stays equal (a provider that cannot attribute one " +
+        "reports null)")]
     public void An_unnamed_observed_key_is_not_compared_by_name()
     {
         var report = Compare(Target(Sqlite, Parent(), Child()), Sqlite, Parent(Sqlite), Child(Sqlite, Key(name: null)));
@@ -114,7 +119,8 @@ public sealed class SchemaCompareForeignKeysTests
     {
         var report = Compare(Target(profile, Parent(), Child()), profile, Parent(profile), Child(profile));
 
-        Assert.Equal("ManualRequired [KeyOrConstraintChange fk_children.parent_id foreign-key-missing]", Describe(report));
+        Assert.Equal(
+            "ManualRequired [KeyOrConstraintChange fk_children.parent_id foreign-key-missing]", Describe(report));
         Assert.Empty(report.Comparison.Up);
     }
 
@@ -126,10 +132,13 @@ public sealed class SchemaCompareForeignKeysTests
         var report = Compare(Target(profile, Parent(), Child(key: false)), profile, Parent(profile),
             Child(profile, Key()));
 
-        Assert.Equal("ManualRequired [KeyOrConstraintChange fk_children.parent_id foreign-key-undeclared]", Describe(report));
+        Assert.Equal(
+            "ManualRequired [KeyOrConstraintChange fk_children.parent_id foreign-key-undeclared]", Describe(report));
     }
 
-    [Theory(DisplayName = "ORML-359 a key held differently from its declaration is ManualRequired, named by what differs")]
+    [Theory(DisplayName =
+        "ORML-359 a key held differently from its declaration is ManualRequired, named by what " +
+        "differs")]
     [InlineData("table", "foreign-key-undeclared")]
     [InlineData("column", "foreign-key-undeclared")]
     [InlineData("delete", "foreign-key-differs")]
@@ -151,8 +160,10 @@ public sealed class SchemaCompareForeignKeysTests
         var report = Compare(Target(Sqlite, Parent(), Child()), Sqlite, Parent(Sqlite), Child(Sqlite, observed));
 
         Assert.Equal(SchemaDiffStatus.ManualRequired, report.Status);
-        Assert.Contains(report.Changes, c => c.Category == category && c.Kind == SchemaDiffChangeKind.KeyOrConstraintChange
-            && c.Impact == SchemaDiffImpact.CompatibilityRisk && c.Object == new SchemaObjectRef("fk_children", "parent_id"));
+        Assert.Contains(report.Changes,
+            c => c.Category == category && c.Kind == SchemaDiffChangeKind.KeyOrConstraintChange
+                && c.Impact == SchemaDiffImpact.CompatibilityRisk
+                && c.Object == new SchemaObjectRef("fk_children", "parent_id"));
         Assert.All(report.Changes, c => Assert.StartsWith("foreign-key-", c.Category));
     }
 
@@ -191,16 +202,20 @@ public sealed class SchemaCompareForeignKeysTests
 
         var report = Compare(Target(Sqlite, Parent(), TwoKeys()), Sqlite, Parent(Sqlite), observedChild);
 
-        Assert.Equal("ManualRequired [KeyOrConstraintChange fk_children.other_id foreign-key-differs]", Describe(report));
+        Assert.Equal(
+            "ManualRequired [KeyOrConstraintChange fk_children.other_id foreign-key-differs]", Describe(report));
     }
 
-    [Fact(DisplayName = "ORML-359 a declared key on a column the table lacks is the add refusal only, not also a missing key")]
+    [Fact(DisplayName =
+        "ORML-359 a declared key on a column the table lacks is the add refusal only, not also a " +
+        "missing key")]
     public void A_key_on_an_absent_column_is_the_add_refusal()
     {
         var report = Compare(Target(Sqlite, Parent(), Child()), Sqlite, Parent(Sqlite),
             Existing(Sqlite, "fk_children", [], withParent: false));
 
-        Assert.Equal("ManualRequired [KeyOrConstraintChange fk_children.parent_id unsupported-add-effects]", Describe(report));
+        Assert.Equal(
+            "ManualRequired [KeyOrConstraintChange fk_children.parent_id unsupported-add-effects]", Describe(report));
     }
 
     [Fact(DisplayName = "ORML-359 an unknown key set is Incomplete and an unsupported one is ManualRequired")]
@@ -219,7 +234,9 @@ public sealed class SchemaCompareForeignKeysTests
         Assert.Equal("ManualRequired [UnknownMetadata fk_children. foreign-keys]", Describe(unsupported));
     }
 
-    [Fact(DisplayName = "ORML-359 a facts object from a provider that never sets the keys is Incomplete, not a table without keys")]
+    [Fact(DisplayName =
+        "ORML-359 a facts object from a provider that never sets the keys is Incomplete, not a table " +
+        "without keys")]
     public void A_provider_that_reports_no_keys_is_incomplete()
     {
         var legacy = new SchemaObservedTableFacts(None(), None(), None(), None());
@@ -259,15 +276,16 @@ public sealed class SchemaCompareForeignKeysTests
         var bad = defect switch
         {
             "empty-name" => Key(table: " "),
-            "no-columns" => new SchemaObservedForeignKey("k", [], new(null, "t", []), new(SchemaForeignKeyAction.NoAction,
-                SchemaForeignKeyAction.NoAction, true)),
+            "no-columns" => new SchemaObservedForeignKey("k", [], new(null, "t", []),
+                new(SchemaForeignKeyAction.NoAction, SchemaForeignKeyAction.NoAction, true)),
             "arity" => new SchemaObservedForeignKey("k", ["a", "b"], new(null, "t", ["x"]),
                 new(SchemaForeignKeyAction.NoAction, SchemaForeignKeyAction.NoAction, true)),
             _ => Key(onDelete: (SchemaForeignKeyAction)99),
         };
         var target = Target(Sqlite, Parent(), Child());
 
-        var failure = Assert.Throws<SchemaDiffException>(() => Observe(target, Sqlite, Parent(Sqlite), Child(Sqlite, bad)));
+        var failure = Assert.Throws<SchemaDiffException>(
+            () => Observe(target, Sqlite, Parent(Sqlite), Child(Sqlite, bad)));
 
         Assert.Equal(SchemaDiffError.InvalidRequest, failure.Error);
     }
@@ -279,12 +297,15 @@ public sealed class SchemaCompareForeignKeysTests
             new("unit-scope", "main", ["fk_parents", "fk_children"]), new(8, 40, 2, 20, 500));
         var keys = new[] { Key("fk_a", "a", "t", "x"), Key("fk_b", "b", "t", "x"), Key("fk_c", "c", "t", "x") };
 
-        var failure = Assert.Throws<SchemaDiffException>(() => Observe(target, Sqlite, Parent(Sqlite), Child(Sqlite, keys)));
+        var failure = Assert.Throws<SchemaDiffException>(
+            () => Observe(target, Sqlite, Parent(Sqlite), Child(Sqlite, keys)));
 
         Assert.Equal(SchemaDiffError.LimitExceeded, failure.Error);
     }
 
-    [Fact(DisplayName = "ORML-359 the digest of an observation does not depend on its key facts (every stored digest stays valid)")]
+    [Fact(DisplayName =
+        "ORML-359 the digest of an observation does not depend on its key facts (every stored digest " +
+        "stays valid)")]
     public void The_digest_ignores_the_key_facts()
     {
         var target = Target(Sqlite, Parent(), Child());
@@ -295,7 +316,9 @@ public sealed class SchemaCompareForeignKeysTests
         Assert.Equal(without.Digest, with.Digest);
     }
 
-    [Fact(DisplayName = "ORML-359 a recipe whose model keeps an unchanged key is emitted and validated (the recipe checks everything but the keys)")]
+    [Fact(DisplayName =
+        "ORML-359 a recipe whose model keeps an unchanged key is emitted and validated (the recipe " +
+        "checks everything but the keys)")]
     public void A_recipe_beside_an_unchanged_key_is_valid()
     {
         EntityDescriptor Notes(bool added) => added

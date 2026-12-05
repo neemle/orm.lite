@@ -1,5 +1,6 @@
-// §803 reviewer test of ORML-118 (FULL, round 2), admitted as written; the only edits are this header and the removal of
-//   the Held constant and the Skip (it was HELD, §803.8, for ORML-358; ORML-358 landed and the test passes).
+// §803 reviewer test of ORML-118 (FULL, round 2), admitted as written; the only edits are this header and the
+// removal of   the Held constant and the Skip (it was HELD, §803.8, for ORML-358; ORML-358 landed and the test
+// passes).
 // Witness: R2-F1: the baseline-absent route installed row-history triggers on an existing unmanaged soft-delete table
 //   (2 triggers).
 using System;

@@ -2,14 +2,14 @@ using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.SchemaDiff;
 
-/// <summary>
-/// ORML-359 (F1 D2): the SQLite mapper of the foreign-key read. A pure function over the rows of pragma_foreign_key_list
-/// (id, seq, table, from, to, on_update, on_delete, match) and the table's own CREATE text, which alone carries a key's name
-/// and any DEFERRABLE or MATCH clause. The real pragma output is pinned in the Integration tier.
-/// </summary>
+/// <summary> ORML-359 (F1 D2): the SQLite mapper of the foreign-key read. A pure function over the rows of
+/// pragma_foreign_key_list (id, seq, table, from, to, on_update, on_delete, match) and the table's own CREATE text,
+/// which alone carries a key's name and any DEFERRABLE or MATCH clause. The real pragma output is pinned in the
+/// Integration tier. </summary>
 public sealed class SqliteSchemaForeignKeysTests
 {
-    private static object?[] Row(long id, long seq, string table, string from, string? to, string onUpdate = "NO ACTION",
+    private static object?[] Row(long id, long seq, string table, string from, string? to,
+        string onUpdate = "NO ACTION",
         string onDelete = "NO ACTION") => [id, seq, table, from, to, onUpdate, onDelete, "NONE"];
 
     private static SchemaFact<IReadOnlyList<SchemaObservedForeignKey>> Map(string sql, params object?[][] rows) =>
@@ -19,7 +19,9 @@ public sealed class SqliteSchemaForeignKeysTests
         "CREATE TABLE \"c\" (\"id\" text NOT NULL PRIMARY KEY, \"p\" text, CONSTRAINT \"fk_c_p\" FOREIGN KEY (\"p\") "
         + "REFERENCES \"parents\" (\"id\") ON DELETE CASCADE)";
 
-    [Fact(DisplayName = "ORML-359 a named table-level key maps with its name, its action and the main namespace left null")]
+    [Fact(DisplayName =
+        "ORML-359 a named table-level key maps with its name, its action and the main namespace left " +
+        "null")]
     public void A_named_key_maps()
     {
         var key = Assert.Single(Map(Named, Row(0, 0, "parents", "p", "id", onDelete: "CASCADE")).GetKnown());
@@ -27,11 +29,14 @@ public sealed class SqliteSchemaForeignKeysTests
         Assert.Equal("fk_c_p", key.Name);
         Assert.Equal(["p"], key.Columns);
         Assert.Equal((null, "parents"), (key.Target.Namespace, key.Target.Table));
-        Assert.Equal(new SchemaObservedKeyActions(SchemaForeignKeyAction.Cascade, SchemaForeignKeyAction.NoAction, true),
+        Assert.Equal(
+            new SchemaObservedKeyActions(SchemaForeignKeyAction.Cascade, SchemaForeignKeyAction.NoAction, true),
             key.Actions);
     }
 
-    [Fact(DisplayName = "ORML-359 keys are paired to their names by what they join, not by the pragma's reverse-numbered ids")]
+    [Fact(DisplayName =
+        "ORML-359 keys are paired to their names by what they join, not by the pragma's " +
+        "reverse-numbered ids")]
     public void Names_follow_the_join_not_the_id()
     {
         const string sql = "CREATE TABLE \"c\" (\"id\" text PRIMARY KEY, \"a\" text, \"b\" text, "
@@ -76,8 +81,8 @@ public sealed class SqliteSchemaForeignKeysTests
     [InlineData("", true)]
     public void Deferrable_and_match_are_not_plain(string clause, bool plain)
     {
-        var sql = "CREATE TABLE \"c\" (\"p\" text, CONSTRAINT \"fk\" FOREIGN KEY (\"p\") REFERENCES \"parents\" (\"id\")"
-            + clause + ")";
+        var sql = "CREATE TABLE \"c\" (\"p\" text, CONSTRAINT \"fk\" FOREIGN KEY (\"p\") "
+            + "REFERENCES \"parents\" (\"id\")" + clause + ")";
 
         var key = Assert.Single(Map(sql, Row(0, 0, "parents", "p", "id")).GetKnown());
 
@@ -87,7 +92,8 @@ public sealed class SqliteSchemaForeignKeysTests
     [Fact(DisplayName = "ORML-359 the names of the text and of the pragma agree through the ASCII case fold")]
     public void The_pairing_folds_ascii_case()
     {
-        const string sql = "CREATE TABLE \"c\" (\"P\" text, CONSTRAINT \"fk\" FOREIGN KEY (\"P\") REFERENCES \"Parents\" (\"ID\"))";
+        const string sql = "CREATE TABLE \"c\" (\"P\" text, CONSTRAINT \"fk\" FOREIGN KEY (\"P\") "
+            + "REFERENCES \"Parents\" (\"ID\"))";
 
         var key = Assert.Single(Map(sql, Row(0, 0, "parents", "p", "id")).GetKnown());
 

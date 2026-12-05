@@ -706,7 +706,7 @@ delete action; the update action must be `NO ACTION`, and the key must be a plai
 validated). A declared key the existing table lacks, a key the table holds that the model does not declare, and a key held
 differently (another action, target or name, or a deferrable, `MATCH FULL` or `NOT VALID` one) are each `ManualRequired` (apply throws,
 nothing is applied); equal keys are `NoOp`. A provider that does not report the keys makes the report `Incomplete`, never a
-table without keys. The diff only observes keys: it never creates, changes or drops one, so a key a model adds is created by
+table without keys (the reasons a key fact is Unknown or Unsupported are in the public observation facts, `SchemaFact.Reason`; the report names only the category `foreign-keys`). The diff only observes keys: it never creates, changes or drops one, so a key a model adds is created by
 a reviewed migration. A model that adds a new column to a table that declares a foreign key is `ManualRequired`, because the
 column may carry the key; a model that adds a new table that declares a foreign key is `ManualRequired` as well. Unique
 constraints, other CHECK constraints and declared indexes are not compared with the database (the key, NOT NULL and the

@@ -2,11 +2,10 @@ using Neemle.OrmLite.Postgres;
 
 namespace Neemle.OrmLite.Tests.Unit.SchemaDiff;
 
-/// <summary>
-/// ORML-359 (F1 D2): the PostgreSQL row mapper of the foreign-key read. A pure function over the rows of pg_constraint (name,
-/// local columns, target namespace, relation and columns, delete, update and match codes, deferrable, deferred, validated,
-/// enforced, partition child), so the codes are pinned here and the real catalogue text is pinned in the Integration tier.
-/// </summary>
+/// <summary> ORML-359 (F1 D2): the PostgreSQL row mapper of the foreign-key read. A pure function over the rows of
+/// pg_constraint (name, local columns, target namespace, relation and columns, delete, update and match codes,
+/// deferrable, deferred, validated, enforced, partition child), so the codes are pinned here and the real catalogue
+/// text is pinned in the Integration tier. </summary>
 public sealed class PostgresSchemaForeignKeysTests
 {
     private static object?[] Row(string name = "fk_a", string[]? columns = null, string space = "public",
@@ -28,7 +27,8 @@ public sealed class PostgresSchemaForeignKeysTests
         Assert.Equal(["b", "a"], key.Columns);
         Assert.Equal(("other", "t"), (key.Target.Namespace, key.Target.Table));
         Assert.Equal(["y", "x"], key.Target.Columns);
-        Assert.Equal(new SchemaObservedKeyActions(SchemaForeignKeyAction.NoAction, SchemaForeignKeyAction.NoAction, true),
+        Assert.Equal(
+            new SchemaObservedKeyActions(SchemaForeignKeyAction.NoAction, SchemaForeignKeyAction.NoAction, true),
             key.Actions);
     }
 
@@ -67,7 +67,9 @@ public sealed class PostgresSchemaForeignKeysTests
         Assert.False(Assert.Single(Keys(row)).Actions.Plain);
     }
 
-    [Fact(DisplayName = "ORML-359 the key of a partition is inherited, so the table's keys are unsupported, not guessed")]
+    [Fact(DisplayName =
+        "ORML-359 the key of a partition is inherited, so the table's keys are unsupported, not " +
+        "guessed")]
     public void A_partition_key_is_unsupported()
     {
         var fact = PostgresSchemaForeignKeys.Map([Row(), Row(name: "fk_b", partition: true)]);

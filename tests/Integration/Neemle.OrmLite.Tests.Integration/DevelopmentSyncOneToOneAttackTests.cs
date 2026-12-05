@@ -1,5 +1,6 @@
-// §803 reviewer test of ORML-118 (FULL, round 2), admitted as written; the only edits are this header and the removal of
-//   the Skip constant and its use (it was HELD, §803.8, for ORML-357; ORML-357 landed and the test passes).
+// §803 reviewer test of ORML-118 (FULL, round 2), admitted as written; the only edits are this header and the
+// removal of   the Skip constant and its use (it was HELD, §803.8, for ORML-357; ORML-357 landed and the test
+// passes).
 // Witness: R2-F2: a nullable one-to-one column on an existing table was applied as plain additive, without its foreign
 //   key and unique index (expected ManualRequired).
 using System.Data.Common;

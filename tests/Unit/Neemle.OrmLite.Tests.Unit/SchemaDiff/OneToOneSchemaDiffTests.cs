@@ -5,12 +5,10 @@ using Diff = global::Neemle.OrmLite.SchemaDiff;
 
 namespace Neemle.OrmLite.Tests.Unit.SchemaDiff;
 
-/// <summary>
-/// ORML-357 (F1 D1): a table that owns a declared one-to-one is a declared effect the diff cannot verify (its unique index is
-/// not observed), so the schema diff refuses it, as it refuses a declared index: ComplexEffects on the snapshot, OneToOnes kept
-/// by the target copy (flag without copy is a ScopeMismatch), and ManualRequired for a missing, unchanged or extended table.
-/// Hand-built observations, no engine.
-/// </summary>
+/// <summary> ORML-357 (F1 D1): a table that owns a declared one-to-one is a declared effect the diff cannot verify
+/// (its unique index is not observed), so the schema diff refuses it, as it refuses a declared index: ComplexEffects
+/// on the snapshot, OneToOnes kept by the target copy (flag without copy is a ScopeMismatch), and ManualRequired for
+/// a missing, unchanged or extended table. Hand-built observations, no engine. </summary>
 public sealed class OneToOneSchemaDiffTests
 {
     private const string Profile = "sqlite:schema-diff-v1";
@@ -46,17 +44,21 @@ public sealed class OneToOneSchemaDiffTests
             new(None(), None(), None(), None()) { ForeignKeys = SchemaCreatedInventory.NoKeys() });
 
     private static SchemaObservedTable Missing(string table) =>
-        new(table, SchemaFact<bool>.Known(false), [], new(None(), None(), None(), None()) { ForeignKeys = SchemaCreatedInventory.NoKeys() });
+        new(table, SchemaFact<bool>.Known(false), [],
+            new(None(), None(), None(), None()) { ForeignKeys = SchemaCreatedInventory.NoKeys() });
 
     private static SchemaDiffReport Compare(SchemaDiffTarget target, params SchemaObservedTable[] tables) =>
         Diff.Compare(target, SchemaDiffObservation.FromFacts(new("unit-database", Profile, true), tables,
-            new(SchemaFact<bool>.Known(true), SchemaFact<IReadOnlyList<string>>.Known([OrmSchema.BaselinePrefix + "unit_oto"])),
+            new(SchemaFact<bool>.Known(true),
+                SchemaFact<IReadOnlyList<string>>.Known([OrmSchema.BaselinePrefix + "unit_oto"])),
             new(target, Profile)));
 
     private static string Describe(SchemaDiffReport report) => report.Status + " [" + string.Join(";",
         report.Changes.Select(c => c.Kind + " " + c.Object.Table + "." + c.Object.Column + " " + c.Category)) + "]";
 
-    [Fact(DisplayName = "ORML-357 the snapshot of a model with a one-to-one flags the owner table as having complex effects")]
+    [Fact(DisplayName =
+        "ORML-357 the snapshot of a model with a one-to-one flags the owner table as having complex " +
+        "effects")]
     public void The_snapshot_flags_the_owner_table()
     {
         var desired = SchemaDiffSnapshot.Capture(Target(true)).Desired;
@@ -82,27 +84,36 @@ public sealed class OneToOneSchemaDiffTests
     {
         var report = Compare(Target(true), Existing("oto_parents"), Missing("oto_children"));
 
-        Assert.Equal("ManualRequired [KeyOrConstraintChange oto_children. unsupported-declared-effects]", Describe(report));
+        Assert.Equal(
+            "ManualRequired [KeyOrConstraintChange oto_children. unsupported-declared-effects]", Describe(report));
     }
 
-    [Fact(DisplayName = "ORML-357 a one-to-one table is refused when it is unchanged (its unique index cannot be observed)")]
+    [Fact(DisplayName =
+        "ORML-357 a one-to-one table is refused when it is unchanged (its unique index cannot be " +
+        "observed)")]
     public void An_unchanged_one_to_one_table_is_refused()
     {
         var report = Compare(Target(true), Existing("oto_parents"), Existing("oto_children", "parent_id"));
 
-        Assert.Equal("ManualRequired [KeyOrConstraintChange oto_children. unsupported-declared-effects]", Describe(report));
+        Assert.Equal(
+            "ManualRequired [KeyOrConstraintChange oto_children. unsupported-declared-effects]", Describe(report));
     }
 
-    [Fact(DisplayName = "ORML-357 a one-to-one column that the table lacks is refused, not added as a plain nullable column")]
+    [Fact(DisplayName =
+        "ORML-357 a one-to-one column that the table lacks is refused, not added as a plain nullable " +
+        "column")]
     public void An_added_one_to_one_column_is_refused()
     {
         var report = Compare(Target(true), Existing("oto_parents"), Existing("oto_children"));
 
-        Assert.Equal("ManualRequired [KeyOrConstraintChange oto_children. unsupported-declared-effects]", Describe(report));
+        Assert.Equal(
+            "ManualRequired [KeyOrConstraintChange oto_children. unsupported-declared-effects]", Describe(report));
         Assert.DoesNotContain(report.Changes, c => c.Kind == SchemaDiffChangeKind.AddNullableColumn);
     }
 
-    [Fact(DisplayName = "ORML-357 a model without a one-to-one still compares NoOp (the refusal is the relation's only)")]
+    [Fact(DisplayName =
+        "ORML-357 a model without a one-to-one still compares NoOp (the refusal is the relation's " +
+        "only)")]
     public void A_model_without_a_relation_is_noop()
     {
         var report = Compare(Target(false), Existing("oto_parents"), Existing("oto_children"));
@@ -110,7 +121,9 @@ public sealed class OneToOneSchemaDiffTests
         Assert.Equal("NoOp []", Describe(report));
     }
 
-    [Fact(DisplayName = "ORML-357 through the facade a one-to-one model is ManualRequired (no ScopeMismatch), and apply runs nothing")]
+    [Fact(DisplayName =
+        "ORML-357 through the facade a one-to-one model is ManualRequired (no ScopeMismatch), and " +
+        "apply runs nothing")]
     public async Task The_facade_refuses_the_model_before_any_statement()
     {
         var model = OrmSchema.Of("unit_oto", Parent(), Child(true));
