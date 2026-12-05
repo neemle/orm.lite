@@ -74,7 +74,18 @@ public sealed class GeneratedSourceGoldenTests
         ["entity-20-columns"] = Columns(20),
         ["entities-30"] = Entities(30),
         ["entity-with-collection"] = WithCollection,
+        ["family-80-variants-one-column-each-beside-one-to-one"] = Family(80, true) + OneToOne,
     };
+
+    // The one-to-one pass lays the whole document out again; a wide entity beside the pair must not change that. The
+    // descriptor of N columns is N + 2 calls, so 62 to 65 are the sizes around the 64 links an earlier change cut at.
+    private static readonly int[] WideBesidePair = [62, 63, 64, 65, 100, 200];
+
+    static GeneratedSourceGoldenTests()
+    {
+        foreach (var columns in WideBesidePair)
+            Sources["columns-" + columns.ToString("D3") + "-beside-one-to-one"] = OneToOne + " " + Columns(columns);
+    }
 
     internal static string Describe(string source)
     {
