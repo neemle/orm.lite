@@ -73,6 +73,10 @@ jobs:
         run: dotnet run scripts/TierRootGuard.cs -- self-test
       - name: Check that every test project sits in a tier root or the closed legacy set
         run: dotnet run scripts/TierRootGuard.cs -- check
+      - name: Check that the append-only list guard refuses what it is meant to refuse
+        run: dotnet run scripts/AppendOnlyLists.cs -- self-test
+      - name: Check that the witness and allow-list files are under merge=union and repeat no entry
+        run: dotnet run scripts/AppendOnlyLists.cs -- check
       - name: Verify Git-derived tagged and development versions
         run: dotnet run scripts/GitVersionCheck.cs
       - name: Build the solution in Release with every warning an error
