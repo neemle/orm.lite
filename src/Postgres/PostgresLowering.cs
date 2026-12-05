@@ -75,8 +75,10 @@ internal static class PostgresLowering
         Into: into);
 
     // A conversion that rewrites takes the table lock first and reads what it keeps once after it: the update action
-    // and whether the key is plain (PostgresSchemaForeignKeys.PlainTerms, the observation's own definition), so the
-    // read and the replacement are one view. A key the rewrite cannot write faithfully is refused by name, unchanged.
+    // and whether the key is plain (PostgresSchemaForeignKeys.PlainTerms, the observation's own definition of plain),
+    // so the read and the replacement are one view. The observation also refuses the key of a partition (inherited,
+    // conparentid <> 0); the conversion leaves that key to PostgreSQL's own refusal (cannot drop inherited constraint),
+    // raised before any change. A key the rewrite cannot write faithfully is refused by name, unchanged.
     private static NodeList Rewrite(ConvertForeignKeyAction n)
     {
         var terms = PostgresSchemaForeignKeys.PlainTerms.Select(t => (Node)Eq(
@@ -90,7 +92,7 @@ internal static class PostgresLowering
             Id(PostgresDdlDataLiterals.ConvertUpdateVariable), S(PostgresDdlDataLiterals.SetDefaultCode));
         return L(
             new PgDataLiteral(
-                PostgresSchemaDataLiterals.LockTablePrefix + PostgresNames.FormatIdent(n.Table).Text
+                PostgresSchemaDataLiterals.LockTablePrefix + PostgresNames.Ident(n.Table).Text
                 + PostgresSchemaDataLiterals.ExclusiveLockSuffix),
             read,
             Refuse(PostgresDdlDataLiterals.ConvertNotPlainMessage, notPlain, n),

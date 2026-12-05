@@ -394,14 +394,14 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
 [relation attributes](relations.md) use) change the delete action of a key that exists, between `NO ACTION` or `RESTRICT`
 and `CASCADE` or `SET NULL`.
 
-- The key is rewritten from its columns, its referenced columns and its actions, and **keeps the update action it has**:
+- The key is rewritten from the columns, the referenced table and the referenced columns **the operation names** (the stored key's are not read or compared) and its actions, and **keeps the update action it has**:
   PostgreSQL reads it from the catalog, SQLite from the stored table text. The `onUpdate` parameter of `Up` and `Down`, and
   `ConvertForeignKeyAction.OnUpdate`, are validated (`NO ACTION` or `RESTRICT`) and then **ignored**: converting a key that
   carries `ON UPDATE CASCADE` with `onUpdate` `RESTRICT` leaves `CASCADE`. The parameter stays for source compatibility; an
   absent key is not touched either, whatever it says.
 - A conversion that would rewrite a key it cannot write faithfully is **refused by name** instead of changing the key
   silently, on both providers, before the key is touched: a key with `MATCH FULL`, one that is `DEFERRABLE` (either initial
-  mode), a `NOT VALID` one on PostgreSQL, and one whose update action is `SET DEFAULT`. The library cannot create such a
+  mode), a `NOT VALID` one on PostgreSQL, and one whose update action is `SET DEFAULT`. SQLite also refuses a key a column declares inline (`CONSTRAINT fk REFERENCES ...`), because the table rebuild replaces table-level keys only (PostgreSQL converts it), and a key whose delete action is `SET DEFAULT` (PostgreSQL converts that one: the delete action is the one being replaced); an inline key whose delete action is already the target is left alone. On PostgreSQL the key of a partition, inherited from the partitioned parent, is refused by PostgreSQL itself (`cannot drop inherited constraint`), before any change: convert the parent's key, the partitions follow. The library cannot create such a
   key (the builder has no member for them), so only a key made outside it is affected. PostgreSQL raises an error naming the
   key and the table, inside the migration's unit; SQLite raises `NotSupportedException` naming the table, the key and the
   property it found, while the migration is planned, before any statement runs. Rewrite such a key with a migration of

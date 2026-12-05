@@ -37,8 +37,9 @@ internal static class PostgresSchemaForeignKeys
     // pg_constraint columns and the value each holds for MATCH SIMPLE, not deferrable, not initially deferred and
     // validated, in the order the ForeignKeys literal selects them. A NOT ENFORCED key (PostgreSQL 18) is never
     // validated, so the validated term refuses it without naming that column. Plain reads a row against it; the
-    // conversion of a key's delete action (PostgresLowering) writes the same terms as a condition, so the
-    // observation and the conversion cannot differ.
+    // conversion of a key's delete action (PostgresLowering) writes the same terms as a condition, so the two agree on
+    // what a plain key is (the observation additionally refuses the key of a partition, which the conversion leaves to
+    // PostgreSQL).
     internal static readonly (string Column, object Value)[] PlainTerms =
         [("confmatchtype", "s"), ("condeferrable", false), ("condeferred", false), ("convalidated", true)];
 

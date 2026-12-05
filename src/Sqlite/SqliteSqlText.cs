@@ -245,7 +245,14 @@ internal static class SqliteSqlText
     // both read it here.
     internal static string? NotPlainProperty(IReadOnlyList<SqlToken> tokens, int references)
     {
-        for (var i = references + 2; i < tokens.Count; i++)
+        var i = references + 2;
+        // The referenced column list is names, not clauses: a column SQLite lets a name be, such as match, is no MATCH.
+        if (i < tokens.Count && tokens[i].IsSymbol('('))
+        {
+            while (i < tokens.Count && !tokens[i].IsSymbol(')')) i++;
+            i++;
+        }
+        for (; i < tokens.Count; i++)
         {
             if (tokens[i].IsWord("MATCH")) return "MATCH";
             if (tokens[i].IsWord("DEFERRABLE") && !tokens[i - 1].IsWord("NOT")) return "DEFERRABLE";

@@ -26,7 +26,8 @@ public static class ForeignKeyActionDdl
     /// keeps the update action it has. <paramref name="onUpdate"/> is validated (NO ACTION or RESTRICT) and then
     /// ignored: it is not written, so a key that carries ON UPDATE CASCADE keeps CASCADE whatever it says. A key the
     /// rewrite cannot write faithfully (MATCH FULL, DEFERRABLE, NOT VALID on PostgreSQL, ON UPDATE SET DEFAULT) is
-    /// refused by name, unchanged. A key that is absent, or whose delete action is already the target, is left alone.
+    /// refused by name, unchanged. A key that is absent, or whose delete action is already the target, is left alone,
+    /// except that SQLite refuses a key it cannot read (SET DEFAULT on either action) whatever its delete action is.
     /// </summary>
     public static Node Up(
         string table, string constraint, IReadOnlyList<string> columns, string referencedTable, IReadOnlyList<string> referencedColumns,

@@ -494,6 +494,9 @@ are listed here. The three packages always carry one version.
   node or type changes. `ForeignKeyActionDdl.Up` and `Down` keep their `onUpdate` parameter, and `ConvertForeignKeyAction.OnUpdate`
   its member: both are validated and ignored, as the entry above says, and now documented so (ORML-425). See [Converting a key's
   delete action](docs/migrations.md#converting-a-keys-delete-action).
+  On SQLite a key that a column declares inline with a name is no longer skipped silently (the unit used to be recorded as applied
+  over nothing): it is refused by name unless its delete action is already the target. A referenced column that SQLite lets a name be,
+  such as `match`, is no longer read as a `MATCH` clause.
 - `INodeVisitor` gains seven members: `Visit(CheckDef)` (ORML-281), `Visit(UniqueDef)` and `Visit(AddConstraint)` (ORML-286),
   `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284), `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285). This is a
   source and binary break for a type that implements the interface directly, which adds the seven members; `StandardSerializer`
