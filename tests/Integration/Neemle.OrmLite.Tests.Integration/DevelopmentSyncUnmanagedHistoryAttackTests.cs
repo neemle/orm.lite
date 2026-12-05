@@ -1,7 +1,5 @@
-// §803 reviewer test of ORML-118 (FULL, round 2), admitted as written; the only edits are this header, the Skip
-//   constant and its use.
-// HELD (§803.8): ORML-358 owes a baseline route that leaves an unmanaged table alone. The test is allow-listed in
-//   tests/integration-allowlist.txt and must pass when ORML-358 lands.
+// §803 reviewer test of ORML-118 (FULL, round 2), admitted as written; the only edits are this header and the removal of
+//   the Held constant and the Skip (it was HELD, §803.8, for ORML-358; ORML-358 landed and the test passes).
 // Witness: R2-F1: the baseline-absent route installed row-history triggers on an existing unmanaged soft-delete table
 //   (2 triggers).
 using System;
@@ -14,9 +12,7 @@ namespace Neemle.OrmLite.Tests.Integration;
 
 public sealed class DevelopmentSyncUnmanagedHistoryAttackTests
 {
-    private const string Held = "HELD (§803.8): ORML-358 owes a baseline route that leaves an unmanaged table alone.";
-
-    [Fact(Skip = Held)]
+    [Fact]
     public async Task Sync_does_not_attach_history_to_an_unmanaged_table()
     {
         await using var scratch = await Scratch.OpenAsync("sqlite");

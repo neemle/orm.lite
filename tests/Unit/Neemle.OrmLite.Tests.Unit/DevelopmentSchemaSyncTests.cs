@@ -286,7 +286,10 @@ public sealed class DevelopmentSchemaSyncTests
     public async Task A_matching_database_with_a_foreign_key_is_noop()
     {
         var model = Model(Keyed(Items(added: true)), Fresh());
-        var (db, _, source) = Open(model, Items(added: true), Fresh());
+        var (db, database, source) = Open(model, Items(added: true), Fresh());
+        // The database holds the declared key (ORML-359 compares it; before, the scripted database held none).
+        database.Keys["items"] = [new("fk_items_fresh", ["original"], new(null, "fresh_items", ["id"]),
+            new(SchemaForeignKeyAction.Restrict, SchemaForeignKeyAction.NoAction, true))];
 
         var preview = await DevelopmentSchemaSync.PreviewAsync(db, model);
         var applied = await DevelopmentSchemaSync.ApplyAsync(db, model);
