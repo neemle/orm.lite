@@ -21,8 +21,8 @@ public sealed class GateLifetimeTests
 
     private static string KeyOf(GateRig rig) => rig.Provider.Key!;
 
-    // The gate-wait refusal of the writer gate, read without naming the driver's exception type (the Unit tier references
-    // no driver, TierGuardTests): its type and the marker its Data carries.
+    // The gate-wait refusal of the writer gate, read without naming the driver's exception type (the Unit tier
+    // references no driver, TierGuardTests): its type and the marker its Data carries.
     private static async Task AssertGateWaitAsync(string key)
     {
         var refused = await Assert.ThrowsAnyAsync<Exception>(
