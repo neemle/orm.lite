@@ -20,6 +20,10 @@
     <IsAotCompatible>false</IsAotCompatible>
     <AssemblyName>Neemle.OrmLite.Tests.Unit</AssemblyName>
     <RootNamespace>$(AssemblyName)</RootNamespace>
+    <!-- This assembly is signed and references Neemle.JsonLite.Runtime, which has no strong name (CS8002).
+         It is silenced here and in the other projects that show it, no longer for every importer of Signing.props
+         (ORML-432). -->
+    <NoWarn>$(NoWarn);CS8002</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

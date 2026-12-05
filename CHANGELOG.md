@@ -873,6 +873,19 @@ are listed here. The three packages always carry one version.
 
 ### Tests
 
+- The strong-name key file is checked (ORML-432): `tests/Tests/Signing/PublicKeyBlobTests.cs` fails unless every `*.snk` of the
+  repository is the 288-byte public key blob (RSA1, 2048 bits, exponent 65537) and `build/OrmLite.public.snk` is `OrmLitePublicKey`
+  of `build/Signing.props` and the key of the built Runtime assembly, so a key pair cannot be committed unnoticed; its own cases
+  refuse a 596-byte pair, a blob with the magic RSA2 and truncated, header-less and altered blobs. `docs/development.md` records
+  what is known of the key and what is not evidenced about its origin, with the procedure to make a replacement. The compiler's
+  CS8002 is no longer silenced for every project that imports `build/Signing.props`: it is silenced in the four projects that show it
+  (Generator, Runtime, and the Unit and Integration test projects), each with the unsigned reference named.
+- The package check compares the packed `Neemle.OrmLite.targets` and `.props` with `src/Core/assets` byte for byte, in place of a
+  list of substrings (ORML-397). `JsonColumnBuildTests` has one row per shape the docs list as refused by JsonLite (`object`,
+  `byte[]`, an interface, a multi-dimensional array, a dictionary with a non-string key, each `JSONLITE001`), one test pins every
+  repeat of the JsonColumn root attribute name to `JsonCodecBinding.AttributeName`, and the message of `JsonColumns.Writer<T>` no
+  longer says "or a Jsonb" (it accepts only a `T`).
+
 - Common table expressions, tree reads and row-lock wait policies are tested in the Unit tier (SQL goldens on
   doubles) and in the Integration tier (real SQLite and the PostgreSQL of `tests/compose.yaml`), each class on its
   tier's witness list.

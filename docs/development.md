@@ -311,6 +311,56 @@ input, the tree rules each in a throwaway git repository started without the cal
 configuration; CI runs it first, then `-- source` as a step of its own, which catches a removed call in
 `PackCheck.cs`, then `PackCheck.cs -- package artifacts`.
 
+## Signing key
+
+The first-party assemblies are signed with one public key so that an `InternalsVisibleTo` grant names an assembly by
+name and key, and an assembly of a consumer that is only named like a friend sees no internal member
+(`build/Signing.props`, ORML-378). Nothing in the build holds a secret: `PublicSign` is on, so the compiler stamps the
+public key and signs nothing.
+
+What is recorded here is what can be checked.
+
+- The key is `build/OrmLite.public.snk`, a strong-name public key file of 288 bytes: a 12-byte header (RSA sign
+  `0x2400`, SHA-1 `0x8004`, the 276 bytes that follow), then a CryptoAPI public key blob (type `0x06`, version 2, key
+  algorithm `0x2400`, the magic `RSA1`, 2048 bits, public exponent 65537, a 256-byte modulus). The same bytes, as hex,
+  are `OrmLitePublicKey` in `build/Signing.props`, which the `InternalsVisibleTo` grants of `src/Runtime`, `src/Sql`,
+  `src/Sqlite` and `src/Postgres` carry.
+- Its public key token is `0f85fe9110cb8a27` (the last eight bytes of the SHA-1 of the file, reversed), which the built
+  Runtime, Sql, Sqlite, Postgres and Generator assemblies carry.
+- It was added by commit `9de88cd4` (ORML-378, 2026-12-01). No release contains it: the tag `v0.1.0` is older.
+- A test keeps it public-only. `tests/Tests/Signing/PublicKeyBlobTests.cs` reads every `*.snk` under the repository
+  (not in `bin`, `obj` or `.git`) and fails unless each is exactly that layout, so a key pair (`sn -k` writes a private
+  key blob with the magic `RSA2`, 596 bytes for 1024 bits and 1172 for 2048) or a second key file cannot be committed
+  unnoticed. It also fails unless `build/OrmLite.public.snk` equals `OrmLitePublicKey` and the public key of the built
+  Runtime assembly. The layout in that test is written from the strong-name format, not read from the file.
+
+What is **not evidenced**: who generated the key pair, how, when and where, and whether a private half exists anywhere.
+Neither the repository nor its history says. The file holds the public half only, which is what the test proves; that
+no private half exists is not a claim this repository can make.
+
+To replace the key, which is the owner's decision (it changes the public key token and with it every grant at once, and
+after a release it breaks every friend that names the old key), generate the pair in memory and write the public half
+only, then put the same bytes, as hex, into `OrmLitePublicKey`:
+
+```csharp
+using System.Security.Cryptography;
+
+using var rsa = RSA.Create(2048);
+var modulus = rsa.ExportParameters(includePrivateParameters: false).Modulus!;
+var file = new byte[288];
+new byte[] { 0x00, 0x24, 0x00, 0x00, 0x04, 0x80, 0x00, 0x00, 0x14, 0x01, 0x00, 0x00 }.CopyTo(file, 0);
+new byte[] { 0x06, 0x02, 0x00, 0x00, 0x00, 0x24, 0x00, 0x00 }.CopyTo(file, 12);
+"RSA1"u8.CopyTo(file.AsSpan(20));
+BitConverter.GetBytes(2048).CopyTo(file, 24);
+BitConverter.GetBytes(65537).CopyTo(file, 28);
+Array.Reverse(modulus);                            // the blob keeps the modulus little-endian
+modulus.CopyTo(file, 32);
+File.WriteAllBytes("OrmLite.public.snk", file);
+Console.WriteLine(Convert.ToHexString(file));      // the new OrmLitePublicKey
+```
+
+The private parameters never leave the process, so nothing but the public file exists afterwards.
+
 ## Repository layout
 
 - `src/Generator`: the net10.0 analyzer (entity and migration generators and the capability analyzer; they render through Neemle.CSharpComposer)
@@ -328,6 +378,8 @@ configuration; CI runs it first, then `-- source` as a step of its own, which ca
   folders with their own `.editorconfig` that gives the reason: the public diagnostics types of
   `src/Runtime/Diagnostics` stay in `Neemle.OrmLite`, and `tests/Tests/Corpus/Support` keeps
   `Neemle.OrmLite.Tests.Corpus` because a golden embeds it
+- `build/Signing.props`, `build/OrmLite.public.snk`: the strong name of the first-party assemblies, see
+  [Signing key](#signing-key)
 - `src/PackageAssets`: the SVG logo and icon originals, plus the 128 x 128 `icon.png` used by all three packages;
   [the asset guide](../src/PackageAssets/README.md) covers the light and dark variants and how to regenerate the PNG
 - `CHANGELOG.md`: what changed in each version of the packages
