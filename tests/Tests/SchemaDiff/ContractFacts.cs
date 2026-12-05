@@ -19,7 +19,8 @@ internal static class ContractFacts
     internal static SchemaFact<IReadOnlyList<SchemaObjectStamp>> Empty() =>
         SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Known([]);
 
-    internal static SchemaObservedTableFacts Inventory() => new(Empty(), Empty(), Empty(), Empty());
+    internal static SchemaObservedTableFacts Inventory() => new(Empty(), Empty(), Empty(), Empty())
+        { ForeignKeys = SchemaFact<IReadOnlyList<SchemaObservedForeignKey>>.Known([]) };
 
     internal static SchemaObservedColumn Column(string name, bool nullable = true) =>
         new(name, SchemaFact<SchemaStorageType>.Known(new(name == "id" ? "integer" : "text", null, null)),

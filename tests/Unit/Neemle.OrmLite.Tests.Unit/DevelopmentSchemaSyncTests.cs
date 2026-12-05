@@ -40,7 +40,9 @@ public sealed class DevelopmentSchemaSyncTests
         var database = new ScriptedSchemaProvider();
         database.Tables.AddRange(tables);
         database.Model.AddRange(model.Entities);
-        database.Applied.Add(OrmSchema.BaselinePrefix + Token);
+        // A database the model created holds every receipt of its own migrations (ORML-355: a retry completes
+        // missing ones).
+        database.Applied.AddRange(DevelopmentSyncBaseline.ManagedScope(model).Contributions().Select(c => c.Version));
         var source = database.Source();
         return (new OrmContext(source, database), database, source);
     }
@@ -148,10 +150,11 @@ public sealed class DevelopmentSchemaSyncTests
 
         Assert.Equal([SchemaDiffChangeKind.CreateTable, SchemaDiffChangeKind.CreateTable],
             report.Changes.Select(c => c.Kind));
+        // ORML-354: the route creates strictly, so the create carries no IF NOT EXISTS (the assertion named it before).
         Assert.Contains(source.Executed,
-            sql => sql.StartsWith("CREATE TABLE IF NOT EXISTS \"fresh_items\"", StringComparison.Ordinal));
+            sql => sql.StartsWith("CREATE TABLE \"fresh_items\"", StringComparison.Ordinal));
         Assert.Contains(source.Executed,
-            sql => sql.StartsWith("CREATE TABLE IF NOT EXISTS \"items\"", StringComparison.Ordinal));
+            sql => sql.StartsWith("CREATE TABLE \"items\"", StringComparison.Ordinal));
         Assert.Subset(database.Applied.ToHashSet(), model.Contributions().Select(c => c.Version).ToHashSet());
         Assert.Single(Syncs(database));
         Assert.Equal(SchemaDiffStatus.NoOp, (await DevelopmentSchemaSync.PreviewAsync(db, model)).Status);
@@ -286,7 +289,10 @@ public sealed class DevelopmentSchemaSyncTests
     public async Task A_matching_database_with_a_foreign_key_is_noop()
     {
         var model = Model(Keyed(Items(added: true)), Fresh());
-        var (db, _, source) = Open(model, Items(added: true), Fresh());
+        var (db, database, source) = Open(model, Items(added: true), Fresh());
+        // The database holds the declared key (ORML-359 compares it; before, the scripted database held none).
+        database.Keys["items"] = [new("fk_items_fresh", ["original"], new(null, "fresh_items", ["id"]),
+            new(SchemaForeignKeyAction.Restrict, SchemaForeignKeyAction.NoAction, true))];
 
         var preview = await DevelopmentSchemaSync.PreviewAsync(db, model);
         var applied = await DevelopmentSchemaSync.ApplyAsync(db, model);

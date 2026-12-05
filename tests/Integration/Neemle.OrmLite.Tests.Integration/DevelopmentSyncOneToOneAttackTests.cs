@@ -1,7 +1,6 @@
-// §803 reviewer test of ORML-118 (FULL, round 2), admitted as written; the only edits are this header, the Skip
-//   constant and its use.
-// HELD (§803.8): ORML-357 owes the refusal of a one-to-one column on an existing table (the owner deferred it,
-//   2026-12-01). The test is allow-listed in tests/integration-allowlist.txt and must pass when ORML-357 lands.
+// §803 reviewer test of ORML-118 (FULL, round 2), admitted as written; the only edits are this header and the
+// removal of   the Skip constant and its use (it was HELD, §803.8, for ORML-357; ORML-357 landed and the test
+// passes).
 // Witness: R2-F2: a nullable one-to-one column on an existing table was applied as plain additive, without its foreign
 //   key and unique index (expected ManualRequired).
 using System.Data.Common;
@@ -14,9 +13,7 @@ namespace Neemle.OrmLite.Tests.Integration;
 
 public sealed class DevelopmentSyncOneToOneAttackTests
 {
-    private const string Held = "HELD (§803.8): ORML-357 owes the refusal of a one-to-one column on an existing table.";
-
-    [SkippableTheory(Skip = Held)]
+    [SkippableTheory]
     [InlineData("sqlite")]
     [InlineData("postgres")]
     public async Task A_one_to_one_column_is_not_applied_without_its_constraints(

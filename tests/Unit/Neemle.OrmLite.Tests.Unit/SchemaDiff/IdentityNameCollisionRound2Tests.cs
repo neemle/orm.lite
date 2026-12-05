@@ -14,7 +14,7 @@ public sealed class IdentityNameCollisionRound2Tests
 
     private static SchemaObservedTable Missing(string name) =>
         new(name, SchemaFact<bool>.Known(false), [],
-            new(None(), None(), None(), None()));
+            new(None(), None(), None(), None()) { ForeignKeys = SchemaCreatedInventory.NoKeys() });
 
     [Fact]
     public void Identity_sequence_cannot_occupy_another_requested_table_name()
