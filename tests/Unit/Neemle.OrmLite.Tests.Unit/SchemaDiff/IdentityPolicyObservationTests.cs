@@ -100,8 +100,10 @@ public sealed class IdentityPolicyObservationTests
                 ["dependent-external:i", "sequence:public.items_id_seq", "public.items_id_seq:1"],
                 ["constraint:p", "items_pkey", "PRIMARY KEY (id)"])
             .Answer(FakeDatabase.Rows([("identity", "public.items_id_seq"), ("baseline", baseline),
-                ("policy", baseline ? "d|bigint|1|1|1|9223372036854775807|1|false" : "a|bigint|1|1|1|2|1|true")]));
+                ("policy", baseline ? "d|bigint|1|1|1|9223372036854775807|1|false" : "a|bigint|1|1|1|2|1|true")]))
+            .Answer(null);
         Table(store, 16385L, false, ["constraint:p", "plain_items_pkey", "PRIMARY KEY (id)"])
+            .Answer(null)
             .Answer(FakeDatabase.Rows([("relkind", "r"), ("nspname", "public"), ("relrowsecurity", false),
                 ("oid", 2L), ("relhasrules", false), ("triggers", false), ("incoming", false)]))
             .Answer(FakeDatabase.Rows(
