@@ -751,6 +751,12 @@ are listed here. The three packages always carry one version.
   is part of VACUUM and runs after the hop; and a scope call that is not awaited before the scope is disposed (outside the
   serial-await contract) now finds the scope disposed and faults its task with `ObjectDisposedException`, where it used
   to finish synchronously ([Inside the scope](docs/maintenance.md#inside-the-scope)).
+- A command of the SQLite connection keeps the `CommandTimeout` its caller assigned (ORML-362): the command made by
+  `CreateCommand` used to replace it with the connection's lock wait whenever the text assigned after it started with `BEGIN`,
+  `COMMIT`, `END` or `ROLLBACK`, so `cmd.CommandTimeout = 5; cmd.CommandText = "COMMIT"` (the order an object initializer in
+  alphabetical order gives) ran with the `Default Timeout`, and `0` (no limit) was lost the same way. A timeout the caller
+  assigned is now kept, in either order, `0` included; the commands the driver makes itself for a transaction, and a command
+  with no assigned timeout, still take the lock wait as before, so a migration unit's lock and statement timeouts are unchanged.
 
 ### Tests
 
