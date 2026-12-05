@@ -448,3 +448,5 @@ Neemle.OrmLite.Tests.Unit.Migrations.LiveOnlyConversionRemedyTests	LiveOnlyConve
 Neemle.OrmLite.Tests.Unit.Migrations.MigrationAuditNullNodesTests	MigrationOps.Audit refuses a Plan that returns no node list instead of reporting None (ORML-403, section 803 FULL round 1)
 # Migrations/MigrationAuditPlanOptionsTests.cs: Audit names the migration whose Plan declares a timeout no engine can hold (ORML-403, section 803 FULL round 1)
 Neemle.OrmLite.Tests.Unit.Migrations.MigrationAuditPlanOptionsTests	MigrationOps.Audit refuses an out-of-range timeout of Plan naming the migration, and a valid timeout audits as before (ORML-403, section 803 FULL round 1)
+# Migrations/MigrationRunnerPendingOrderTests.cs: the §803 FULL round 1 test of ORML-381 (F10-B3): every pending migration, the first included, is held to the capabilities of the given provider
+Neemle.OrmLite.Tests.Unit.Migrations.MigrationRunnerPendingOrderTests	a run refuses the first of several pending migrations whose capability the given provider states as None, before any statement of the later ones (ORML-381)
