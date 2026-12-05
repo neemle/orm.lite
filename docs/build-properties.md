@@ -58,8 +58,50 @@ that differ only in case collapse to one, and a mis-cased spelling of the librar
 build properties (naming policy, enum style, the name and ignore attributes) apply to `[JsonColumn]` types as to any
 other.
 
+The list is checked as text before anything uses it. Each root must be a type name as JsonLite matches it: identifiers
+(a letter or `_` first, then letters, digits or `_`) joined by `.`, with `+` between a type and the type nested in it
+and the arity suffix of a generic attribute (a backtick and ASCII digits, `` `1 ``), for example `Company.Product.JsonRootAttribute`. Anything else
+fails the build with [`ORMLITE061`](generator-diagnostics.md#build-configuration), before the list is written to the
+editorconfig file: a `%` (an escape such as `%250A` is not decoded), a wildcard (`*` or `?`), an item reference (`@(`),
+a `$`, a quote, a backslash, a control character other than white space, and any other punctuation. The message shows
+the first 64 characters of the list after its separators are collapsed to `,`, with every character that is not a
+letter, a digit, `_`, `.` or `,` replaced by `?`, so it never carries the value itself. A list that used to pass with such
+punctuation now fails the build, which is the change.
+
+An identifier here is `[\p{L}_][\p{L}\p{Nd}_]*` per segment: letters of any script, decimal digits and `_`. A C# name
+that uses a character of another category (a letter number such as a Roman numeral, a combining mark, a connector punctuation
+other than `_`, a formatting character) is legal C# and is refused here, as is a `\u0041` escape; it is not a
+spelling JsonLite's roots are written with in practice. Only `JsonLiteRootAttributes` is checked: the other build
+properties are written to the compiler's configuration as they are.
+
 The build property `OrmLiteJsonCodec`, which an unreleased build of this library read, is gone, with `ORMLITE044` and
 `ORMLITE045`; a project that still sets it is not affected, the value is ignored.
+
+If JsonLite's generator is not loaded (the compiler is given no `Neemle.JsonLite` analyzer, which happens when something
+in the project removes it from the analyzers), no codec is generated and the first read or write of a `[JsonColumn]`
+type throws JsonLite's `InvalidOperationException` ("No json.lite codec is registered for T"). The package's build
+assets tell the library's generator whether the analyzer is given (the build property `OrmLiteJsonLiteGenerator`, set by
+the package's targets: do not set it; the target also counts an analyzer given by path whose file is
+`Neemle.JsonLite.Generator`, which is trusted by its name and is not loaded to check it), and the generator reports
+[`ORMLITE062`](generator-diagnostics.md#build-configuration), a warning, once per compilation at the first `[JsonColumn]`
+property. It is a warning because JsonLite lets you register a codec by hand. Excluding `analyzers` on your own
+reference to `Neemle.JsonLite` does not trigger it and does not unload the generator: the analyzer reaches the compiler
+through `Neemle.OrmLite`'s own dependency. The value is taken when the package's target runs, before the compiler's
+configuration file is written; a project target that removes the analyzer later (for example with
+`BeforeTargets="CoreCompile"`) is not seen and gets no warning. A project whose `[JsonColumn]` properties are all
+`Neemle.JsonLite.JsonLiteValue` is not warned, because that codec is in JsonLite's runtime assembly and needs no
+generator. A project that wants to silence a report it knows to be false uses `<NoWarn>$(NoWarn);ORMLITE062</NoWarn>`.
+
+One more silent case is documented, not diagnosed (the same before this warning existed): a direct `Neemle.JsonLite`
+reference whose `ExcludeAssets` contains `buildTransitive` removes JsonLite's own build properties, so its generator
+sees no root, and the build ends with exit 0, no codec and no `ORMLITE062`, because the generator is loaded. The first
+read or write of a `[JsonColumn]` value then throws JsonLite's `InvalidOperationException`.
+
+Two limits are documented, not diagnosed. The library's generator is C# only, so a Visual Basic or F# project gets no
+generated mapping at all (and so no `[JsonColumn]` mapping); `ORMLITE033` is the one build message for such a project,
+and only for the actor setting. A null value of a `[JsonColumn]` property that is not declared nullable is bound as SQL
+`NULL` and refused by the provider's `NOT NULL`, which names the table and the column; the library adds no check of its
+own.
 
 ## Provider capability checks
 

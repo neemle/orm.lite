@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace Neemle.OrmLite.Tests.Integration.ConsumerBuild;
 
@@ -50,8 +51,20 @@ internal static partial class ConsumerBuild
     public static Result BuildAt(string langVersion, string source, params string[] providerPackages) =>
         BuildWith(new Setup("<LangVersion>" + langVersion + "</LangVersion>"), source, null, providerPackages);
 
-    /// <summary>What a consumer sets besides its source: project properties, global properties of the build command.</summary>
-    internal sealed record Setup(string ProjectProperties = "", params string[] GlobalProperties);
+    /// <summary>
+    /// What a consumer sets besides its source: project properties, global properties of the build command, and
+    /// <see cref="Body"/>, more project elements after the template's ItemGroup (an ItemGroup with a package reference
+    /// of its own, a target).
+    /// </summary>
+    internal sealed record Setup(string ProjectProperties = "", params string[] GlobalProperties)
+    {
+        public string Body { get; init; } = "";
+    }
+
+    /// <summary>The Neemle.JsonLite version the library depends on: the one Directory.Build.props names.</summary>
+    internal static string JsonLiteVersion() =>
+        XDocument.Load(Path.Combine(Root.Value, "Directory.Build.props")).Descendants()
+            .Single(e => e.Name.LocalName == "OrmLiteJsonLiteVersion").Value.Trim();
 
     /// <summary>
     /// <see cref="Build"/> with project properties written into the consumer's own PropertyGroup (as a user's project file
@@ -86,7 +99,8 @@ internal static partial class ConsumerBuild
             File.ReadAllText(Path.Combine(Root.Value, "tests", "PackConsumer", "Consumer.csproj.template"))
                 .Replace("__OUTPUT__", "Library")
                 .Replace("</PropertyGroup>", setup.ProjectProperties + "</PropertyGroup>")
-                .Replace("__REFERENCES__", references));
+                .Replace("__REFERENCES__", references)
+                .Replace("</Project>", setup.Body + "</Project>"));
         File.WriteAllText(Path.Combine(dir, "nuget.config"), NuGetConfig(feed));
         var (code, output) = Run(consumer, setup.GlobalProperties);
         AssertSameGenerator(version);
@@ -242,11 +256,6 @@ internal static partial class ConsumerBuild
             .EnumerateFiles(GeneratedDirectory, "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
 
         /// <summary>
-        /// The build failed, and its compiler errors are exactly one per fragment: each is <paramref name="id"/>, stands
-        /// at one of the marked tokens of the fixture file, and carries its fragment in its message; every mark has one.
-        /// No assembly was written and no other ORMLITE id was reported anywhere in the build output.
-        /// </summary>
-        /// <summary>
         /// The build failed with Neemle.JsonLite's diagnostic <paramref name="id"/> naming <paramref name="type"/>, the ORM
         /// reported no ORMLITE id of its own (it adds no fallback), and no assembly was written. A framework type is
         /// reported without a location, so the diagnostic is matched by its id and the type name in its text.
@@ -261,6 +270,11 @@ internal static partial class ConsumerBuild
             Assert.False(AssemblyWritten, "the refused consumer build wrote its assembly");
         }
 
+        /// <summary>
+        /// The build failed, and its compiler errors are exactly one per fragment: each is <paramref name="id"/>,
+        /// stands at one of the marked tokens of the fixture file, and carries its fragment in its message; every
+        /// mark has one. No assembly was written and no other ORMLITE id was reported anywhere in the build output.
+        /// </summary>
         public void AssertRefused(string id, params string[] fragments)
         {
             Assert.True(ExitCode != 0, "the consumer build succeeded:\n" + Output);

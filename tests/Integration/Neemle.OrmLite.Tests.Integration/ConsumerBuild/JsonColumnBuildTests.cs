@@ -149,6 +149,31 @@ public sealed class JsonColumnBuildTests
         result.AssertRefusedByJsonLite("JSONLITE001", "HashSet");
     }
 
+    // ORML-397 (3): every shape the docs list as refused has its own row. JsonLite reports each as JSONLITE001, naming
+    // the type (measured once per shape against Neemle.JsonLite 0.1.0, the id docs/entities.md names).
+    [SkippableTheory(DisplayName = "AC3 a shape JsonLite does not write is JSONLITE001 naming the type, no ORMLITE id")]
+    [InlineData("object", "'object'")]
+    [InlineData("byte[]", "'byte[]'")]
+    [InlineData("IShape", "'global::Consumer.IShape'")]
+    [InlineData("int[,]", "'int[,]'")]
+    [InlineData("Dictionary<int, string>", "'global::System.Collections.Generic.Dictionary<int, string>'")]
+    public void A_documented_shape_is_refused_by_jsonlite(string type, string named)
+    {
+        var result = Build(new(), $$"""
+            public interface IShape { int N { get; } }
+
+            [Table("boards")]
+            public class Board
+            {
+                [Key] public Guid Id { get; set; }
+
+                [JsonColumn] public {{type}} Value { get; set; } = default!;
+            }
+            """);
+
+        result.AssertRefusedByJsonLite("JSONLITE001", named);
+    }
+
     [SkippableFact(DisplayName = "R2 a [JsonColumn] value type declared in a referenced library is reached")]
     public void A_value_type_from_a_library_is_reached()
     {
@@ -165,5 +190,103 @@ public sealed class JsonColumnBuildTests
         AssertBuilt(result);
         Assert.Contains("global::Neemle.JsonLite.JsonCodec.Read<global::Library.Theme>(", result.ReadGeneratedSources(),
             StringComparison.Ordinal);
+    }
+
+    // ORML-395: the build says so when Neemle.JsonLite's generator is not loaded. The package's target sets the build
+    // property OrmLiteJsonLiteGenerator from the analyzers the compiler is given; the ORM's generator warns
+    // (ORMLITE062) for the value false and a [JsonColumn] property. NuGet hands Neemle.JsonLite's analyzer to the
+    // compiler through the package's own dependency whatever the project's reference to Neemle.JsonLite excludes
+    // (measured: ExcludeAssets="analyzers" and ExcludeAssets="all" on a direct reference both leave it loaded), so
+    // the way to the value false is an Analyzer item that the project itself removes.
+    private static ConsumerBuild.Setup NoJsonLiteAnalyzer(params string[] globals) => new("", globals)
+    {
+        Body = """
+            <Target Name="DropJsonLiteAnalyzer" AfterTargets="ResolveLockFileAnalyzers">
+              <ItemGroup>
+                <Analyzer Remove="@(Analyzer)" Condition="'%(Analyzer.NuGetPackageId)' == 'Neemle.JsonLite'" />
+              </ItemGroup>
+            </Target>
+            """,
+    };
+
+    private static string[] NotLoadedWarnings(ConsumerBuild.Result result) => result.Output.Split('\n')
+        .Where(l => l.Contains("warning ORMLITE062:", StringComparison.Ordinal))
+        .Select(l => l.Trim()).Distinct().ToArray();
+
+    private static string GeneratorLine(ConsumerBuild.Result result) => Directory
+        .EnumerateFiles(Path.GetDirectoryName(result.GeneratedDirectory)!,
+            "*.GeneratedMSBuildEditorConfig.editorconfig", SearchOption.AllDirectories)
+        .SelectMany(File.ReadAllLines)
+        .Single(l => l.StartsWith("build_property.OrmLiteJsonLiteGenerator", StringComparison.Ordinal));
+
+    [SkippableFact(DisplayName = "AC1 a build given no JsonLite analyzer ends with exit 0 and one ORMLITE062 warning")]
+    public void No_jsonlite_analyzer_warns_once()
+    {
+        var result = Build(NoJsonLiteAnalyzer(), Entity);
+
+        AssertBuilt(result);
+        var warning = Assert.Single(NotLoadedWarnings(result));
+        Assert.Contains("Fixture.cs(", warning, StringComparison.Ordinal);
+        Assert.Contains("'Board.Layout' and 3 other [JsonColumn] properties", warning, StringComparison.Ordinal);
+        Assert.Contains("Neemle.JsonLite's generator is not loaded", warning, StringComparison.Ordinal);
+        Assert.Empty(result.Errors);
+        Assert.Empty(Directory.EnumerateFiles(result.GeneratedDirectory, "JsonLite.Codecs.g.cs",
+            SearchOption.AllDirectories));
+        Assert.EndsWith("= false", GeneratorLine(result), StringComparison.Ordinal);
+    }
+
+    [SkippableFact(DisplayName = "AC2 the default consumer, with JsonLite's analyzers, gets no ORMLITE062")]
+    public void The_default_consumer_gets_no_warning()
+    {
+        var result = Build(new(), Entity);
+
+        AssertBuilt(result);
+        Assert.Empty(NotLoadedWarnings(result));
+        Assert.DoesNotContain("ORMLITE062", result.Output, StringComparison.Ordinal);
+        Assert.EndsWith("= true", GeneratorLine(result), StringComparison.Ordinal);
+    }
+
+    [SkippableFact(DisplayName = "AC2 excluding the analyzers of a direct JsonLite reference leaves them loaded")]
+    public void A_direct_exclusion_leaves_the_analyzer_loaded()
+    {
+        var setup = new ConsumerBuild.Setup
+        {
+            Body = "<ItemGroup><PackageReference Include=\"Neemle.JsonLite\" Version=\""
+                + ConsumerBuild.JsonLiteVersion() + "\" ExcludeAssets=\"analyzers\" /></ItemGroup>",
+        };
+        var result = Build(setup, Entity);
+
+        AssertBuilt(result);
+        AssertCodecFor(result, "Layout");
+        Assert.DoesNotContain("ORMLITE062", result.Output, StringComparison.Ordinal);
+        Assert.EndsWith("= true", GeneratorLine(result), StringComparison.Ordinal);
+    }
+
+    [SkippableFact(DisplayName = "AC2 a project with no [JsonColumn] gets no ORMLITE062, whatever the analyzers")]
+    public void A_project_without_a_json_column_gets_no_warning()
+    {
+        var result = Build(NoJsonLiteAnalyzer(), """
+            [Table("plain")]
+            public class Plain
+            {
+                [Key] public Guid Id { get; set; }
+
+                public string Name { get; set; } = "";
+            }
+            """);
+
+        AssertBuilt(result);
+        Assert.DoesNotContain("ORMLITE062", result.Output, StringComparison.Ordinal);
+        Assert.EndsWith("= false", GeneratorLine(result), StringComparison.Ordinal);
+    }
+
+    [SkippableFact(DisplayName = "AC2 the property is the target's: a global true does not hide the warning")]
+    public void A_global_property_does_not_hide_the_warning()
+    {
+        var result = Build(NoJsonLiteAnalyzer("OrmLiteJsonLiteGenerator=true"), Entity);
+
+        AssertBuilt(result);
+        Assert.Single(NotLoadedWarnings(result));
+        Assert.EndsWith("= false", GeneratorLine(result), StringComparison.Ordinal);
     }
 }

@@ -7,6 +7,10 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+// One case of the equality rule: its name, whether it must be accepted, and the pairs (source, packed) of the
+// targets and of the props.
+using AssetCase = (string Name, bool Clean,
+    (string Source, string Packed) Targets, (string Source, string Packed) Props);
 
 if (args.Length < 1)
 {
@@ -191,6 +195,97 @@ int DependencyRulesSelfTest()
     return failed ? 1 : 0;
 }
 
+// The pack copies the two build assets of src/Core/assets into buildTransitive verbatim (Core.csproj,
+// OrmLitePackContent), so a packed asset must equal its source file in every byte. A check for a list of substrings
+// is satisfied by a file that differs (a comment can hold them all); equality cannot be. Both texts are the raw bytes
+// read as Latin-1, one char per byte. The packed targets must also name the attribute the generator reads a
+// [JsonColumn] property by, and neither packed asset may mention the retired OrmLiteJsonCodec property. The
+// behavioural check of the root list is the P1 to P4 consumers.
+static List<string> BuildAssetIssues(
+    string sourceTargets, string packedTargets, string sourceProps, string packedProps, string attributeName)
+{
+    var issues = new List<string>();
+    if (!string.Equals(sourceTargets, packedTargets, StringComparison.Ordinal))
+        issues.Add("the packed Neemle.OrmLite.targets differs from src/Core/assets/Neemle.OrmLite.targets");
+    if (!string.Equals(sourceProps, packedProps, StringComparison.Ordinal))
+        issues.Add("the packed Neemle.OrmLite.props differs from src/Core/assets/Neemle.OrmLite.props");
+    if (!packedTargets.Contains(attributeName, StringComparison.Ordinal))
+        issues.Add("the packed Neemle.OrmLite.targets does not name " + attributeName + " (the JsonColumn root)");
+    if (packedTargets.Contains("OrmLiteJsonCodec", StringComparison.Ordinal)
+        || packedProps.Contains("OrmLiteJsonCodec", StringComparison.Ordinal))
+        issues.Add("the packed build assets still mention the retired OrmLiteJsonCodec property");
+    return issues;
+}
+
+static (string Source, string Packed) Same(string text) => (text, text);
+
+// The cases that change the targets in the pack, or in the source and the pack alike.
+static List<AssetCase> TargetsCases(string targets, string props)
+{
+    var t = Same(targets);
+    var p = Same(props);
+    const string oldSubstrings = "OrmLiteRegisterJsonLiteRoot TreatAsLocalProperty=\"JsonLiteRootAttributes\" "
+        + "GenerateMSBuildEditorConfigFileCore [\\s;,]+ Distinct() ";
+    var retired = targets.Replace("</Target>", "<!-- OrmLiteJsonCodec --></Target>", StringComparison.Ordinal);
+    (string Source, string Packed) Packed(string text) => (targets, text);
+    return
+    [
+        ("identical", true, t, p),
+        ("one-byte-different", false, Packed(targets.Replace("</Target>", " </Target>", StringComparison.Ordinal)), p),
+        ("old-substrings-kept-in-a-comment", false,
+            Packed(targets.Replace("<!--", "<!-- " + oldSubstrings, StringComparison.Ordinal)), p),
+        ("attribute-not-named", false, Same(targets.Replace("Ns.MarkAttribute", "Other", StringComparison.Ordinal)), p),
+        ("retired-property-mentioned", false, Same(retired), p),
+        ("case-only-different", false, Packed(targets.Replace("Register", "register", StringComparison.Ordinal)), p),
+        ("same-length-one-character", false,
+            Packed(targets.Replace("Project", "Projecx", StringComparison.Ordinal)), p),
+        ("trailing-newline-missing", false, Packed(targets.TrimEnd('\n')), p),
+        ("crlf-line-endings", false, Packed(targets.Replace("\n", "\r\n", StringComparison.Ordinal)), p),
+        ("byte-order-mark-prefixed", false, Packed("\u00EF\u00BB\u00BF" + targets), p),
+    ];
+}
+
+// The cases that change the props in the pack, or give the source props a text of their own.
+static List<AssetCase> PropsCases(string targets, string props)
+{
+    var t = Same(targets);
+    const string other = "<Project><!-- another props --></Project>\n";
+    var retired = props.Replace("<Project />", "<Project><!--OrmLiteJsonCodec--></Project>", StringComparison.Ordinal);
+    (string Source, string Packed) Packed(string text) => (props, text);
+    return
+    [
+        ("props-different", false, t, Packed("<Project> </Project>\n")),
+        ("retired-property-in-props-only", false, t, Same(retired)),
+        ("props-trailing-newline-missing", false, t, Packed(props.TrimEnd('\n'))),
+        ("props-case-only-different", false, t,
+            Packed(props.Replace("<Project />", "<project />", StringComparison.Ordinal))),
+        ("props-equal-and-not-the-default", true, t, Same(other)),
+    ];
+}
+
+// The equality rule must refuse its own violations, and the case that made the old substring list worthless is one of
+// them: a targets text that differs from its source but still carries every substring that list looked for (ORML-397).
+int BuildAssetRulesSelfTest()
+{
+    var failed = false;
+    const string targets =
+        "<Project><Target Name=\"OrmLiteRegisterJsonLiteRoot\"><!-- Ns.MarkAttribute --></Target></Project>\n";
+    const string props = "<Project />\n";
+    foreach (var (name, clean, t, p) in TargetsCases(targets, props).Concat(PropsCases(targets, props)))
+    {
+        var issues = BuildAssetIssues(t.Source, t.Packed, p.Source, p.Packed, "Ns.MarkAttribute");
+        var ok = (issues.Count == 0) == clean;
+        Console.WriteLine((ok ? "ok   " : "FAIL ") + "build asset case " + name + ": expected "
+            + (clean ? "clean" : "refused") + ", got " + (issues.Count == 0 ? "clean" : "refused"));
+        if (!ok) failed = true;
+    }
+
+    Console.WriteLine(failed
+        ? "FAIL: the build asset rules do not hold their own cases"
+        : "PASS: the build asset rules refuse every violation they are meant to refuse.");
+    return failed ? 1 : 0;
+}
+
 // The README rules live in scripts/ReadmeCheck.cs (a file-based app is one file); its output is this process's own.
 int RunReadmeGuard(string artifacts, string version)
 {
@@ -328,6 +423,7 @@ int DemoGuardSelfTest()
 int PackageChecks(string location)
 {
     if (DependencyRulesSelfTest() != 0) return 1;
+    if (BuildAssetRulesSelfTest() != 0) return 1;
     var failed = false;
     string? HeldForOrml396 = "HELD for ORML-396: consumer B still loads Neemle.JsonLite's generator (architecture decision D4)";
     void Fail(string message)
@@ -449,15 +545,15 @@ int PackageChecks(string location)
     foreach (var (id, names) in entries)
         foreach (var name in names.Where(n => n.Contains("JsonLite", StringComparison.OrdinalIgnoreCase)))
             Fail(id + " carries " + name + "; Neemle.JsonLite is a dependency resolved by NuGet, not a bundled file");
-    Console.WriteLine("==> the packed targets register the JsonColumn attribute as a JsonLite root, and write ',' between roots");
-    var packedTargets = ReadEntry(packages["Neemle.OrmLite"], "buildTransitive/Neemle.OrmLite.targets");
+    Console.WriteLine("==> the packed build assets equal src/Core/assets byte for byte, and name the JsonColumn root");
     var attributeName = JsonColumnAttributeName();
     if (attributeName.Length == 0) Fail("src/Generator/JsonCodecBinding.cs holds no AttributeName");
-    foreach (var wanted in new[] { "OrmLiteRegisterJsonLiteRoot", "TreatAsLocalProperty=\"JsonLiteRootAttributes\"", "GenerateMSBuildEditorConfigFileCore", "[\\s;,]+", "Distinct()", attributeName })
-        if (!packedTargets.Contains(wanted, StringComparison.Ordinal))
-            Fail("the packed Neemle.OrmLite.targets does not contain " + wanted + " (the JsonColumn root registration)");
-    if (packedTargets.Contains("OrmLiteJsonCodec", StringComparison.Ordinal) || ReadEntry(packages["Neemle.OrmLite"], "buildTransitive/Neemle.OrmLite.props").Contains("OrmLiteJsonCodec", StringComparison.Ordinal))
-        Fail("the packed build assets still mention the retired OrmLiteJsonCodec property");
+    string Source(string file) =>
+        Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(root, "src", "Core", "assets", file)));
+    string Packed(string file) => ReadEntryRaw(packages["Neemle.OrmLite"], "buildTransitive/" + file);
+    foreach (var issue in BuildAssetIssues(Source("Neemle.OrmLite.targets"), Packed("Neemle.OrmLite.targets"),
+        Source("Neemle.OrmLite.props"), Packed("Neemle.OrmLite.props"), attributeName))
+        Fail(issue);
 
     Console.WriteLine("==> each provider package ships its capability manifest and declares its provider to the build");
     foreach (var (id, provider, factory) in new[]
@@ -1158,6 +1254,17 @@ static string ReadNuspec(string nupkg)
     var entry = zip.Entries.First(e => e.FullName.EndsWith(".nuspec", StringComparison.Ordinal));
     using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
     return reader.ReadToEnd();
+}
+
+// The bytes of an entry as Latin-1 text, one char per byte, so that two texts are equal exactly when their bytes are.
+static string ReadEntryRaw(string nupkg, string name)
+{
+    using var zip = ZipFile.OpenRead(nupkg);
+    var entry = zip.GetEntry(name) ?? throw new FileNotFoundException(name + " is not in " + nupkg);
+    using var stream = entry.Open();
+    using var memory = new MemoryStream();
+    stream.CopyTo(memory);
+    return Encoding.Latin1.GetString(memory.ToArray());
 }
 
 static string ReadEntry(string nupkg, string name)

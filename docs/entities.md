@@ -337,10 +337,13 @@ public sealed class Setting
   multi-dimensional array, a set such as `HashSet<T>`, a `byte[]`, a dictionary with a non-string key, a framework type
   not on that list) is a build error, `JSONLITE001` naming the type (a framework type is reported without a source
   location); the library adds no fallback and no reflection. Stored text the type cannot read raises JsonLite's
-  `JsonException` from the read, not wrapped. A type whose codec was never generated (JsonLite's generator excluded
-  with `ExcludeAssets="analyzers"` on a direct `Neemle.JsonLite` reference) is an `InvalidOperationException`
+  `JsonException` from the read, not wrapped. A type whose codec was never generated (JsonLite's generator is not
+  loaded because something in the project removed `Neemle.JsonLite`'s analyzer from the compiler's analyzers; the build
+  warns with [`ORMLITE062`](generator-diagnostics.md#build-configuration)) is an `InvalidOperationException`
   ("No json.lite codec is registered for T") at the first use; a `[JsonColumn]` type declared in another assembly has to
   be reachable by JsonLite's generator in the assembly of the entity.
+- A null value of a `[JsonColumn]` property that is not declared nullable is bound as SQL `NULL`, like any null; the
+  library adds no check of its own, so the provider's `NOT NULL` refuses it and names the table and the column.
 - A `[JsonColumn]` holds a JSON document, not a single value. A record, a class, a struct, a list, a dictionary, an enum
   and a `JsonLiteValue` are accepted (each also nullable); a property of a number, `bool`, `char`, `string`, date, time or
   `Guid` type (nullable or not) is [`ORMLITE056`](generator-diagnostics.md#entity-mapping) at build time, nullable or

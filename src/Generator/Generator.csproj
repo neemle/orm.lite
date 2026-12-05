@@ -12,6 +12,10 @@
     <IsAotCompatible>false</IsAotCompatible>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <NoWarn>$(NoWarn);RS1041;RS2008</NoWarn>
+    <!-- This assembly is signed and references Neemle.CSharpComposer, which has no strong name (CS8002).
+         It is silenced here and in the other projects that show it, no longer for every importer of Signing.props
+         (ORML-432). -->
+    <NoWarn>$(NoWarn);CS8002</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
