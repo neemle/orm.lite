@@ -156,6 +156,28 @@ public sealed class MethodGroupCapabilityTests
         Assert.DoesNotContain(all, d => d.Id == "AD0001");
     }
 
+    [Theory(DisplayName = "a consumer member under the library type name is reported neither called nor grouped")]
+    [InlineData("MigrationBuilder", "DropFunction")]
+    [InlineData("MigrationBuilder", "AddForeignKey")]
+    [InlineData("MigrationBuilder", "AddUniqueConstraint")]
+    [InlineData("IndexTerm", "LowerOf")]
+    [InlineData("ColumnValue", "NewUuid")]
+    [InlineData("LiveOnlyConversionDdl", "Up")]
+    public async Task A_lookalike_member_is_reported_neither_called_nor_as_a_method_group(string type, string member)
+    {
+        var owner = "Neemle.OrmLite." + type + "." + member;
+        var source = "using System;\nnamespace Neemle.OrmLite {\n  public static class " + type + " {\n"
+            + "    public static void " + member + "(string value) { }\n  }\n}\n"
+            + "public static class Consumer {\n  public static void Run() {\n    " + owner + "(\"a\");\n"
+            + "    Action<string> f = " + owner + ";\n  }\n}\n";
+        var everything = Enum.GetNames<Capability>();
+
+        var (found, all) = await Analyze(source, everything, includeRuntime: false);
+
+        Assert.Empty(found);
+        Assert.DoesNotContain(all, d => d.Id == "AD0001");
+    }
+
     private sealed record Finding(string Message, string Text, string Capability);
 
     private static async Task<List<Finding>> Findings(string statement, params string[] none)

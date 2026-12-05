@@ -764,7 +764,8 @@ are listed here. The three packages always carry one version.
   once, at the conversion; invoking the delegate reports nothing more, and a call is still reported once. A method group cannot
   show the arguments of the call, so it reports only the member's argument-independent needs (`AddForeignKey` reports
   `AlterConstraint`; the capability that depends on a `ColumnType`, a constant `ifNotExists` or a `JsonKeyOf` order is read from
-  a call). Reflection, `Delegate.CreateDelegate` and `nameof` are not analyzed. The run-time refusal is unchanged. See
+  a call). Reflection, `Delegate.CreateDelegate` and `nameof` are not analyzed. A member of a type of yours that reuses a library
+  type's full name is no longer reported (the listed members were matched by name only, a call included). The run-time refusal is unchanged. See
   [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
 - PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
   trash branch, or a nested

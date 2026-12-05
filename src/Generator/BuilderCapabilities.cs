@@ -72,14 +72,17 @@ internal static class BuilderCapabilities
     internal static IEnumerable<string> Of(IMethodSymbol method, IInvocationOperation? call)
     {
         var definition = method.OriginalDefinition;
+        // A member of a type of the consumer that reuses a library name is not the library's: every member here belongs
+        // to the runtime assembly (the attribute-marked members are read in CapabilityAnalyzer, by attribute).
+        if (!IsRuntime(definition)) return [];
         var key = definition.ContainingType.ToDisplayString() + "." + definition.Name;
         if (Members.TryGetValue(key, out var needs)) return needs;
         if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(call);
         if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"
             || key == Lite + "MigrationBuilder.AddCheckConstraint") return ConstraintAddNeeds(call);
-        if (key == Lite + "IndexTerm.JsonKeyOf") return IsRuntime(definition) ? JsonKeyNeeds(call) : [];
-        if (key == Lite + "IndexTerm.CustomFieldOf") return IsRuntime(definition) ? CustomFieldNeeds(method) : [];
-        if (key == Lite + "IndexMethod.Inverted") return IsRuntime(definition) ? ["InvertedIndex"] : [];
+        if (key == Lite + "IndexTerm.JsonKeyOf") return JsonKeyNeeds(call);
+        if (key == Lite + "IndexTerm.CustomFieldOf") return CustomFieldNeeds(method);
+        if (key == Lite + "IndexMethod.Inverted") return ["InvertedIndex"];
         return IsFilteredIndex(key, definition) ? ["PartialIndex"] : [];
     }
 
