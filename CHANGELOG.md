@@ -482,6 +482,18 @@ are listed here. The three packages always carry one version.
   call and failed only when the migration ran (`ArgumentException` "ColumnRef.Column is null" through `MigrationRunner`, a
   `NullReferenceException` when the node is rendered directly), so no migration that ran depended on it. No signature changes and no call
   stops compiling: a call with an untyped `null` for the column still binds to the five-string member, which now refuses it.
+- Converting a foreign key's delete action (`ForeignKeyActionDdl.Up` and `Down`, `ConvertForeignKeyAction`) refuses by name a key it
+  cannot rewrite faithfully, on PostgreSQL and on SQLite, before the key is touched (ORML-433, ORML-426): a key with `MATCH FULL`, a
+  `DEFERRABLE` one (either initial mode), a `NOT VALID` one (PostgreSQL) and one whose update action is `SET DEFAULT`. It used to rewrite
+  the key from its columns and actions and lose those clauses silently (`MATCH FULL` became `MATCH SIMPLE`, a deferrable key became
+  immediate, `SET DEFAULT` became `NO ACTION` on PostgreSQL), and to refuse `SET DEFAULT` on SQLite without naming the key. PostgreSQL
+  raises an error naming the key and the table; SQLite raises `NotSupportedException` naming the table, the key and the property.
+  A conversion whose delete action is already the target still does nothing. Only a key made outside the library is affected: the
+  builder cannot declare these clauses. On PostgreSQL the block now locks the table first, in the branch that rewrites, and reads
+  the update action once after the lock (it used to read it three times before the lock), so its text is longer again. No signature,
+  node or type changes. `ForeignKeyActionDdl.Up` and `Down` keep their `onUpdate` parameter, and `ConvertForeignKeyAction.OnUpdate`
+  its member: both are validated and ignored, as the entry above says, and now documented so (ORML-425). See [Converting a key's
+  delete action](docs/migrations.md#converting-a-keys-delete-action).
 - `INodeVisitor` gains seven members: `Visit(CheckDef)` (ORML-281), `Visit(UniqueDef)` and `Visit(AddConstraint)` (ORML-286),
   `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284), `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285). This is a
   source and binary break for a type that implements the interface directly, which adds the seven members; `StandardSerializer`

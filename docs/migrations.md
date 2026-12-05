@@ -388,6 +388,33 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
   by the rebuild. A provider that does not state it refuses the operation by name before any statement of the migration
   runs, and the build reports it for a project that names such a provider (ORMLITE016).
 
+### Converting a key's delete action
+
+`ForeignKeyActionDdl.Up` and `Down` (the `ConvertForeignKeyAction` operation, which the generated migrations of the
+[relation attributes](relations.md) use) change the delete action of a key that exists, between `NO ACTION` or `RESTRICT`
+and `CASCADE` or `SET NULL`.
+
+- The key is rewritten from its columns, its referenced columns and its actions, and **keeps the update action it has**:
+  PostgreSQL reads it from the catalog, SQLite from the stored table text. The `onUpdate` parameter of `Up` and `Down`, and
+  `ConvertForeignKeyAction.OnUpdate`, are validated (`NO ACTION` or `RESTRICT`) and then **ignored**: converting a key that
+  carries `ON UPDATE CASCADE` with `onUpdate` `RESTRICT` leaves `CASCADE`. The parameter stays for source compatibility; an
+  absent key is not touched either, whatever it says.
+- A conversion that would rewrite a key it cannot write faithfully is **refused by name** instead of changing the key
+  silently, on both providers, before the key is touched: a key with `MATCH FULL`, one that is `DEFERRABLE` (either initial
+  mode), a `NOT VALID` one on PostgreSQL, and one whose update action is `SET DEFAULT`. The library cannot create such a
+  key (the builder has no member for them), so only a key made outside it is affected. PostgreSQL raises an error naming the
+  key and the table, inside the migration's unit; SQLite raises `NotSupportedException` naming the table, the key and the
+  property it found, while the migration is planned, before any statement runs. Rewrite such a key with a migration of
+  your own (`MigrationBuilder.Raw`). A conversion whose delete action is already the target does nothing on PostgreSQL and
+  refuses nothing, whatever the key carries; SQLite also refuses a key it cannot read (`SET DEFAULT` on either action) when
+  the delete action is already the target.
+- PostgreSQL locks the table (`ACCESS EXCLUSIVE`, which the replacing `DROP CONSTRAINT` takes anyway, under the
+  five-second `lock_timeout` of the block) only in the branch that rewrites, and reads the update action and the checks above
+  once after the lock, so the key that is read is the key that is replaced. A conversion that changes nothing locks nothing.
+- What counts as a plain key is the one definition of the [schema observation](#development-schema-sync) too: `MATCH
+  SIMPLE`, not deferrable, validated on PostgreSQL; no `MATCH` and no `DEFERRABLE` clause (a `NOT DEFERRABLE` one is fine)
+  on SQLite.
+
 ## Add custom fields to an existing table
 
 A `CustomFields` property of a new table is part of the generated baseline. To add [custom fields](entities.md#custom-fields) to

@@ -1,4 +1,5 @@
 using Data = global::Neemle.OrmLite.Sqlite.SqliteSchemaDataLiterals;
+using static Neemle.OrmLite.Sqlite.SqliteSqlText;
 namespace Neemle.OrmLite.Sqlite;
 
 // ORML-359: the foreign keys of a table. The structure comes from pragma_foreign_key_list (its rows are grouped by key
@@ -104,19 +105,6 @@ internal static class SqliteSchemaForeignKeys
         return written;
     }
 
-    // The REFERENCES word at the top level of a definition (not inside a CHECK expression), from a given token on.
-    private static int IndexOfReferences(IReadOnlyList<SqlToken> tokens, int from)
-    {
-        var depth = 0;
-        for (var i = 0; i < tokens.Count; i++)
-        {
-            if (tokens[i].IsSymbol('(')) depth++;
-            else if (tokens[i].IsSymbol(')')) depth--;
-            else if (i >= from && depth == 0 && tokens[i].IsWord("REFERENCES")) return i;
-        }
-        return -1;
-    }
-
     private static string? Constraint(IReadOnlyList<SqlToken> tokens, int references) =>
         references >= 2 && tokens[references - 2].IsWord("CONSTRAINT")
             && tokens[references - 1].Kind != SqlTokenKind.Symbol ? tokens[references - 1].Value : null;
@@ -127,11 +115,7 @@ internal static class SqliteSchemaForeignKeys
         var table = references + 1 < tokens.Count ? tokens[references + 1].Value : "";
         var open = references + 2;
         var targets = open < tokens.Count && tokens[open].IsSymbol('(') ? Names(tokens, open) : [];
-        var plain = true;
-        for (var i = references + 2; i < tokens.Count; i++)
-            if (tokens[i].IsWord("MATCH") || tokens[i].IsWord("DEFERRABLE") && !tokens[i - 1].IsWord("NOT"))
-                plain = false;
-        return new(name, columns, table, targets, plain);
+        return new(name, columns, table, targets, NotPlainProperty(tokens, references) is null);
     }
 
     private static List<string> Names(IReadOnlyList<SqlToken> tokens, int open)

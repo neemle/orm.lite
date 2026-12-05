@@ -33,10 +33,19 @@ internal static class PostgresSchemaForeignKeys
     private static SchemaFact<IReadOnlyList<SchemaObservedForeignKey>> Refused(string reason) =>
         SchemaFact<IReadOnlyList<SchemaObservedForeignKey>>.Unsupported(reason);
 
-    // MATCH SIMPLE, not deferrable, not initially deferred and validated: nothing a declaration cannot state. A NOT
-    // ENFORCED key (PostgreSQL 18) is never validated, so the validated test refuses it without naming that column.
-    private static bool Plain(object?[] row) => (string)row[7]! == "s" && !(bool)row[8]! && !(bool)row[9]!
-        && (bool)row[10]!;
+    // ORML-433: the ONE definition of a plain key, a key that nothing a declaration cannot state is on: the
+    // pg_constraint columns and the value each holds for MATCH SIMPLE, not deferrable, not initially deferred and
+    // validated, in the order the ForeignKeys literal selects them. A NOT ENFORCED key (PostgreSQL 18) is never
+    // validated, so the validated term refuses it without naming that column. Plain reads a row against it; the
+    // conversion of a key's delete action (PostgresLowering) writes the same terms as a condition, so the
+    // observation and the conversion cannot differ.
+    internal static readonly (string Column, object Value)[] PlainTerms =
+        [("confmatchtype", "s"), ("condeferrable", false), ("condeferred", false), ("convalidated", true)];
+
+    private const int FirstPlainCell = 7;
+
+    private static bool Plain(object?[] row) =>
+        PlainTerms.Select((term, at) => Equals(row[FirstPlainCell + at], term.Value)).All(same => same);
 
     private static string[] Names(object? value) =>
         ((System.Collections.IEnumerable)value!).Cast<object>().Select(o => (string)o).ToArray();
