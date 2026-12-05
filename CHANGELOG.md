@@ -758,8 +758,9 @@ are listed here. The three packages always carry one version.
   databases created and dropped) grew without bound, also after each context was disposed. Both registries now hold their
   gates weakly: a gate lives while a data source, a lease, an exclusive scope or a waiter uses its database and is reclaimed
   by the collector when none does, so one database never has two live gates and the entries held are bounded by about
-  twice the databases in use (a small entry of a reclaimed gate stays until an automatic sweep removes it, and the sweep
-  runs when the entries reach twice those that stayed after the previous one, never fewer than 256). A read of an initialised
+  twice the largest number of databases in use at once since the last sweep, and the memory of a reclaimed gate is released
+  when the garbage collector runs (a small entry of a reclaimed gate stays until an automatic sweep removes it, and the
+  sweep runs when the entries reach twice those that stayed after the previous one, never fewer than 256). A read of an initialised
   `GatedDataSource.Gate` also no longer allocates (it allocated 64 bytes on every lease, owned write and writer-pass begin).
   No public member changes. An idle SQLite database's writer gate may be reclaimed between two writes and made again at the
   next one. See [Provider capabilities](docs/providers.md).

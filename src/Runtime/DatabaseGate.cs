@@ -19,7 +19,8 @@ namespace Neemle.OrmLite;
 /// or a waiter can reach it, and is reclaimed when none can. A reclaimed gate leaves a small entry that a sweep removes
 /// when the entries reach twice those that stayed after the previous sweep (at least 256), so after a peak of P
 /// databases about P entries can stay until about P more distinct databases open: the entries held are bounded by
-/// about twice the databases in use, not by the databases ever opened.
+/// about twice the largest number of databases in use at once since the last sweep, not by the databases ever opened,
+/// and the memory of a reclaimed gate is released when the garbage collector runs (the values are weak references).
 /// </summary>
 internal sealed class DatabaseGate
 {

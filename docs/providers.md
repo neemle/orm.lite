@@ -96,8 +96,9 @@ takes part through default members, so a provider written before them keeps comp
   next use. A reclaimed gate leaves a small entry (the key and a dead reference) that an automatic sweep removes, and the
   sweep runs when the entries held reach twice the entries that stayed after the previous sweep (never fewer than 256), so
   after a peak of P databases up to about P such entries can stay until about P more distinct databases are opened: the
-  entries held are bounded by about twice the databases in use, not by the number ever opened. The SQLite single-writer
-  gate follows the same rule.
+  entries held are bounded by about twice the largest number of databases in use at once since the last sweep, not by the
+  number ever opened, and the memory of a reclaimed gate is released when the garbage collector runs (the registry holds
+  gates by weak reference). The SQLite single-writer gate follows the same rule.
 - `IMaintenanceProvider.RenderExclusiveEnter()` is the command that takes the engine's cross-process lock on the scope's
   own connection, waiting while another session holds it (PostgreSQL: `pg_advisory_lock` on a reserved key), or null
   (the default, and SQLite).
