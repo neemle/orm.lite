@@ -75,16 +75,25 @@
   <!-- A [JsonColumn] type is written by Neemle.JsonLite, which generates the codec of every type that a member carrying a
        root attribute declares. This target adds the attribute to the project's roots, once, keeping the ones the project
        lists. It is a target so that it sees the value however and wherever the project set it (a props file, the project
-       body, a global property). It reads the project's list with every separator a person can write (';', ',', a space, a
-       tab, a carriage return, a line feed, and any run of them), drops repeats and empty entries (the first spelling stays; item names compare
-       without regard to case) and writes the list with ',' between roots, because the compiler reads the editorconfig file the
-       property is written to and cuts a ';' list at its first entry, and a line break would cut it too. -->
+       body, a global property).
+       The project's list is TEXT until it has been checked (ORML-429). Roots are separated by any run of white space, ';'
+       and ',' (leading, trailing and doubled separators are ignored), and each root is a type name as JsonLite matches it:
+       identifiers (a letter or '_' first, then letters, digits or '_') joined by '.', by '+' for a nested type, with the
+       arity suffix of a generic attribute (`1). Nothing else is accepted: a '%' (a doubled escape such as %250A would turn
+       into a line break in the editorconfig file the property is written to), a wildcard, an item reference, a quote or any
+       other punctuation fails the build with ORMLITE061 before any item or file is touched. Every step below works on the
+       property inside one expression and never copies it into a property or item body first, because a body expands
+       @(item) references in what it copies. The error shows at most 64 characters of the list with every character outside
+       letters, digits, '_', '.' and ',' replaced by '?', so a log never carries the value itself.
+       The checked list is written with ',' between roots, without repeats (item names compare without regard to case; the
+       first spelling stays), because the compiler reads the editorconfig file the property is written to and cuts a ';'
+       list at its first entry. -->
   <Target Name="OrmLiteRegisterJsonLiteRoot" BeforeTargets="GenerateMSBuildEditorConfigFileCore" Condition="'$(Language)' == 'C#'">
-    <PropertyGroup>
-      <_OrmLiteJsonLiteRootList>$([MSBuild]::Unescape($([System.Text.RegularExpressions.Regex]::Replace('$(JsonLiteRootAttributes)', '[\s;,]+', ';'))))</_OrmLiteJsonLiteRootList>
-    </PropertyGroup>
+    <Error Code="ORMLITE061"
+           Text="The JsonLiteRootAttributes build property holds an entry that is not a type name. Separate the roots with white space, ';' or ',', and write each as identifiers joined by '.' ('+' for a nested type), for example Company.Product.MyAttribute. The first 64 characters of the list, every character that is not a letter, a digit, '_', '.' or ',' shown as '?': $([System.Text.RegularExpressions.Regex]::Replace($([System.Text.RegularExpressions.Regex]::Replace($([System.Text.RegularExpressions.Regex]::Replace('$(JsonLiteRootAttributes)', '[\s;,]+', ',').Trim(',')), '(?s)\A(.{0,64}).*', '$1')), '[^A-Za-z0-9_.,]', '?'))"
+           Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($([System.Text.RegularExpressions.Regex]::Replace('$(JsonLiteRootAttributes)', '[\s;,]+', ',').Trim(',')), '\A(?:[\p{L}_][\p{L}\p{Nd}_]*(?:`\d+)?(?:[.+][\p{L}_][\p{L}\p{Nd}_]*(?:`\d+)?)*(?:,|\z))*\z'))" />
     <ItemGroup>
-      <_OrmLiteJsonLiteRoot Include="$(_OrmLiteJsonLiteRootList);Neemle.OrmLite.JsonColumnAttribute" />
+      <_OrmLiteJsonLiteRoot Include="$([MSBuild]::Unescape($([System.Text.RegularExpressions.Regex]::Replace('$(JsonLiteRootAttributes)', '[\s;,]+', ',').Trim(',').Replace(',', ';'))));Neemle.OrmLite.JsonColumnAttribute" />
     </ItemGroup>
     <PropertyGroup>
       <!-- The Unescape above matters: the text a property function returns keeps its ';' escaped, which would make the whole

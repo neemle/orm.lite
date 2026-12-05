@@ -746,6 +746,15 @@ are listed here. The three packages always carry one version.
   Db.Exists<Leaf>(...)).OrderBy(...).AsCte("leaves")` (the rendered statement does not read `leaves`). A read is counted
   once per clause: a table another clause still reads, and the reads of terms added with `ThenBy`, stay refused
   (ORML-301).
+- The package's build target `OrmLiteRegisterJsonLiteRoot` (it adds the library's root to `JsonLiteRootAttributes`) no longer decodes
+  `%XX` escapes after it has normalised the list, and no longer hands the list to an item `Include` unchecked (ORML-429). A doubled
+  escape (`%250A`) wrote a real line break into the generated editorconfig file, an entry with `*` or `?` was expanded as a file
+  wildcard against the project directory, and `@(Compile)` as an item reference. The list is text until it is checked: roots are
+  separated by any run of white space, `;` or `,`, and each must be a type name (identifiers joined by `.`, `+` for a nested type
+  and the arity suffix of a generic attribute: the spellings JsonLite matches). Any other list fails the build with the new error
+  `ORMLITE061`, before an item or a file is written, and the message shows at most 64 characters of the list with every character
+  that is not a letter, a digit, `_`, `.` or `,` replaced by `?`. **Behaviour change:** a list entry with other punctuation used to
+  be passed on and now fails the build. See [Build properties](docs/build-properties.md#json-columns).
 - A table that the `Join` of a view definition reads through a correlated `Db.Exists` belongs to the stored view, not to
   the query it was defined from: `query.AsView(...)` no longer makes `query.AsCte("loose")` refuse the name of that
   table. The definition still refuses, before `CREATE VIEW`, a common table expression that hides such a table, whether

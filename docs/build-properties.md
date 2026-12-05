@@ -58,6 +58,15 @@ that differ only in case collapse to one, and a mis-cased spelling of the librar
 build properties (naming policy, enum style, the name and ignore attributes) apply to `[JsonColumn]` types as to any
 other.
 
+The list is checked as text before anything uses it. Each root must be a type name as JsonLite matches it: identifiers
+(a letter or `_` first, then letters, digits or `_`) joined by `.`, with `+` between a type and the type nested in it
+and the arity suffix of a generic attribute (`` `1 ``), for example `Company.Product.JsonRootAttribute`. Anything else
+fails the build with [`ORMLITE061`](generator-diagnostics.md#build-configuration), before a file is written: a `%` (an
+escape such as `%250A` is not decoded), a wildcard (`*` or `?`), an item reference (`@(`), a `$`, a quote, a backslash, a
+control character other than white space, and any other punctuation. The message shows at most the first 64 characters
+of the list with every character that is not a letter, a digit, `_`, `.` or `,` replaced by `?`, so it never carries the
+value itself. A list that used to pass with such punctuation now fails the build, which is the change.
+
 The build property `OrmLiteJsonCodec`, which an unreleased build of this library read, is gone, with `ORMLITE044` and
 `ORMLITE045`; a project that still sets it is not affected, the value is ignored.
 

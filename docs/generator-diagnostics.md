@@ -93,6 +93,7 @@ so no loader is generated and the generated code compiles. A list of a plain cla
 | `ORMLITE014` | Error | The OrmLiteDefaultTenant build property is set to a value that is not a C# identifier; the value names the tenant property a `[SoftDelete]` entity carries when it declares no Tenant, and a bad value is refused rather than replaced by the library default. |
 | `ORMLITE032` | Error | Use a lowercase `prefix.name` for `OrmLiteActorSetting`. See [Build properties](build-properties.md#postgresql-actor-setting). |
 | `ORMLITE033` | Warning | The actor setting initializer is generated for C# projects. See [Build properties](build-properties.md#postgresql-actor-setting). |
+| `ORMLITE061` | Error | The `JsonLiteRootAttributes` build property holds an entry that is not a type name, so the package's build target stops before it writes the list: roots are separated by white space, `;` or `,`, and each is identifiers joined by `.` (`+` for a nested type, the arity suffix of a generic attribute). A `%` (an escape is not decoded), a wildcard, an item reference, a quote or any other punctuation is refused. The message shows at most 64 characters of the list with every other character as `?`. It is an MSBuild error of the package's target, not a compiler diagnostic. See [Build properties](build-properties.md#json-columns). |
 
 `ORMLITE044` and `ORMLITE045` are retired: they reported a `[JsonColumn]` property with no codec bound, or with a bad
 `OrmLiteJsonCodec`, and the codec is now Neemle.JsonLite's, so there is nothing to bind. The ids are not reused. A
