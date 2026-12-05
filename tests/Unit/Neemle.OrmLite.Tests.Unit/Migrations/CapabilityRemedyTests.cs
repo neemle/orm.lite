@@ -8,9 +8,9 @@ using Neemle.OrmLite.Generator;
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
 // ORML-401 on the Unit tier: the sentence that ends ORMLITE016 is chosen by capability. A member with a sibling keeps
-// "Use another member or take the provider out of OrmLiteProviders"; a member that nothing else can stand in for is told
-// the two ways out that remain (take the provider out, or guard the call and suppress ORMLITE016 around it). The held
-// reviewer case for the two comment members is CommentDiagnosticAdviceTests.
+// "Use another member or take the provider out of OrmLiteProviders"; a member that nothing else can stand in for is
+// told the two ways out that remain (take the provider out, or guard the call and suppress ORMLITE016 around it).
+// The held reviewer case for the two comment members is CommentDiagnosticAdviceTests.
 public sealed class CapabilityRemedyTests
 {
     private const string Guard =
@@ -18,7 +18,8 @@ public sealed class CapabilityRemedyTests
 
     private const string Sibling = "Use another member or take 'review' out of OrmLiteProviders.";
 
-    [Theory(DisplayName = "a member that no other member can replace is told to take the provider out or to guard the call")]
+    [Theory(DisplayName = "a member that no other member can replace is told to take the provider out or to guard "
+        + "the call")]
     [InlineData("b.SetTableComment(\"t\", \"x\");", "ObjectComment", "MigrationBuilder.SetTableComment")]
     [InlineData("b.SetColumnComment(\"t\", \"c\", \"x\");", "ObjectComment", "MigrationBuilder.SetColumnComment")]
     [InlineData("b.DropFunction(\"f\");", "StoredFunction", "MigrationBuilder.DropFunction")]
@@ -26,7 +27,8 @@ public sealed class CapabilityRemedyTests
     [InlineData("b.CreateSequence(\"s\");", "Sequence", "MigrationBuilder.CreateSequence")]
     [InlineData("b.AlterColumn(\"t\", \"c\", c => c.SetNotNull());", "AlterColumn", "MigrationBuilder.AlterColumn")]
     [InlineData("b.DropConstraint(\"t\", \"n\", true);", "AlterConstraint", "MigrationBuilder.DropConstraint")]
-    public async Task A_member_without_a_sibling_gets_the_guard_remedy(string statement, string capability, string member)
+    public async Task A_member_without_a_sibling_gets_the_guard_remedy(
+        string statement, string capability, string member)
     {
         var message = Assert.Single(await Messages(statement, capability));
 
@@ -73,7 +75,8 @@ public sealed class CapabilityRemedyTests
 
     private static async Task<List<string>> Messages(string statement, params string[] none)
     {
-        var source = "using System;\nusing Neemle.OrmLite;\nusing Neemle.OrmLite.Nodes;\npublic static class Consumer {\n"
+        var source = "using System;\nusing Neemle.OrmLite;\nusing Neemle.OrmLite.Nodes;\n"
+            + "public static class Consumer {\n"
             + "  public static void Run(MigrationBuilder b) {\n    " + statement + "\n  }\n}\n";
         var platform = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "")
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
