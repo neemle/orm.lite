@@ -238,10 +238,10 @@ internal sealed partial class SqliteMigrationUnit
         SqliteCatalog catalog, string table, IReadOnlyCollection<string> declared, IReadOnlyCollection<string> remaining, CancellationToken ct)
     {
         var stored = await catalog.TableColumnsAsync(table, ct);
-        var unread = stored.Where(c => !declared.Any(d => SqliteNames.Same(d, c.Name))).Select(c => "'" + c.Name + "'").ToList();
+        var unread = stored.Where(c => !declared.Any(d => SqliteNames.Same(d, c.Name))).Select(c => c.Name).ToList();
         if (unread.Count > 0)
             throw new InvalidOperationException(
-                $"the catalogue of table '{table}' lists the column(s) {string.Join(", ", unread)}, which the stored definition of the table does not name, "
+                $"the catalogue of table '{table}' lists the column(s) '{string.Join("', '", unread)}', which the stored definition of the table does not name, "
                 + "so a rebuild would leave them out of the copy and lose their values; nothing was changed.");
         return stored
             .Where(c => c.Copyable && remaining.Any(r => Same(r, c.Name)))
