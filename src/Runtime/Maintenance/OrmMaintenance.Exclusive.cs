@@ -125,14 +125,14 @@ public sealed partial class OrmMaintenance
                 {
                     if (connection is not null && exit is not null)
                         await CommandAsync(connection, exit, MaintenanceOperation.Exclusive, null, Done,
-                            cleanup?.Token ?? CancellationToken.None);
+                            cleanup?.Token ?? CancellationToken.None).ConfigureAwait(false);
                 }
                 catch (Exception failure) when (undo || failure is DbException or InvalidOperationException)
                 {
                 }
                 finally
                 {
-                    if (connection is not null) await DisposedAsync(connection, undo);
+                    if (connection is not null) await DisposedAsync(connection, undo).ConfigureAwait(false);
                 }
             }
             finally
@@ -148,7 +148,7 @@ public sealed partial class OrmMaintenance
 
     private static async ValueTask DisposedAsync(DbConnection connection, bool swallow)
     {
-        try { await connection.DisposeAsync(); }
+        try { await connection.DisposeAsync().ConfigureAwait(false); }
         catch when (swallow) { }
     }
 }

@@ -222,14 +222,17 @@ are listed here. The three packages always carry one version.
   given back; once the database's gate is raised (on PostgreSQL after the cross-process lock is granted) every caller that
   comes after it waits at the gate until the scope is disposed or its own token is cancelled, and the scope's
   `Maintenance` runs the five maintenance commands on the scope's own connection without entering the gate or the writer
-  gate. `ExclusiveRequest.Timeout` bounds the acquisition only (positive, at most `uint.MaxValue - 1` milliseconds; null
-  waits for the token): when it passes the call throws `TimeoutException`, when the token is cancelled
-  `OperationCanceledException`, and a failed acquisition gives back everything it took, with a bounded clean-up that never
-  replaces the original exception. On PostgreSQL the scope runs on a session of its own that is never pooled and also
-  holds `pg_advisory_lock` on a reserved key (`5715715867062846284`, which `AdvisorySessionLocks` users must not pick), so
-  another process's acquisition waits and no lock can outlive the scope. On SQLite a flow that holds the writer gate is
-  let through a raised gate until the grant, so units of work that wait for that gate can finish. Not excluded: other
-  SQLite processes, ordinary queries of other PostgreSQL processes, direct clients and the migration runner's own lock.
+  gate, one at a time (a call made while another runs waits for it; `DisposeAsync` waits for the running call, and a
+  call after the disposal began throws `ObjectDisposedException`; await scope calls from a context that runs
+  continuations, and do not wait for the scope from a diagnostics sink). `ExclusiveRequest.Timeout` bounds the
+  acquisition only (positive, at most `uint.MaxValue - 1` milliseconds; null waits for the token): when it passes the
+  call throws `TimeoutException`, when the token is cancelled `OperationCanceledException`, and a failed acquisition
+  gives back everything it took, with a bounded clean-up that never replaces the original exception. On PostgreSQL the
+  scope runs on a session of its own that is never pooled and also holds `pg_advisory_lock` on a reserved key
+  (`5715715867062846284`, which `AdvisorySessionLocks` users must not pick), so another process's acquisition waits and
+  no lock can outlive the scope. On SQLite a flow that holds the writer gate is let through a raised gate until the
+  grant, so units of work that wait for that gate can finish. Not excluded: other SQLite processes, ordinary queries of
+  other PostgreSQL processes, direct clients and the migration runner's own lock.
   Always pass a `Timeout` or a token: a flow that holds one connection and opens a second while an acquisition is pending
   (a migration run, a read inside an open unit of work or stream) waits for the acquirer. New capability
   `ExclusiveMaintenance` (PostgreSQL and SQLite Native, appended to `Capability`), new `MaintenanceOperation.Exclusive` that

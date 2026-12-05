@@ -211,11 +211,20 @@ own connection, and it enters neither the database gate nor the writer gate. Any
 one from the holder's own flow, waits like everyone else's until the scope is disposed. After disposal
 `scope.Maintenance` throws `ObjectDisposedException`.
 
-Await each scope call before you start the next one and before you dispose the scope. On SQLite, VACUUM, ANALYZE and
-REINDEX leave the calling context before they read the scope's connection, so a call that is started and not awaited
-before `DisposeAsync` is no longer finished by the time the call returns: it can find the scope already disposed and
-fault its task with `ObjectDisposedException`, or reach a connection that is closing. Neither the scope nor the call
-tracks the other, so this is outside the contract, as is overlapping two calls on one scope.
+The scope runs its calls one at a time: a call made while another is running waits for it, with no connection held and
+no command sent, and then runs; its own token cancels that wait and leaves the scope as it was. `DisposeAsync` waits for
+the running call before it sends the exit command and disposes the connection (to hurry a call, give it a `Timeout` or
+cancel its token; a call with neither that is stuck on the server keeps the scope, and the database, held until it
+returns). A call made after the disposal began, or still waiting for its turn when it began, throws
+`ObjectDisposedException` and sends nothing; a waiting call throws it once the running call has ended. You can
+therefore start calls without awaiting each one first; await them before you rely on their answers.
+
+Two limits belong to the calls themselves. A call that does not leave the calling context before its command (the
+checkpoint, the integrity check and every PostgreSQL operation; VACUUM, ANALYZE and REINDEX on SQLite do leave it) gives
+the scope's turn back where the caller's context runs the continuation, so await scope calls from a context that does:
+a caller whose context is never run keeps the next call and the disposal waiting. And the scope's turn is held while the
+call's diagnostics event is reported (and while the exit command's event is reported at disposal), so a diagnostics sink
+that waits for another call on the same scope, or for its disposal, waits for itself.
 
 The scope takes no writer gate on purpose. The library takes the SQLite writer gate and a connection in both orders: a
 unit of work leases a connection and then takes the writer gate, while a write or a maintenance call takes the writer
@@ -239,10 +248,11 @@ before the connection opens, does not carry it and that flow waits at the raised
 
 ### Ending the scope
 
-`DisposeAsync` runs the engine's release command (on PostgreSQL, a failure on a session that is already gone is
-ignored), disposes the scope's connection (on PostgreSQL that ends the scope's own session), lets the waiting callers
-in, and frees the slot for the next acquirer, each step even if the one before it failed. It is safe to call twice. A scope that is never disposed holds the database in
-this process until the process ends; there is no finalizer to rescue it.
+`DisposeAsync` first waits for the call that is running on the scope, if any, then runs the engine's release command (on
+PostgreSQL, a failure on a session that is already gone is ignored), disposes the scope's connection (on PostgreSQL that
+ends the scope's own session), lets the waiting callers in, and frees the slot for the next acquirer, each step even if
+the one before it failed. It is safe to call twice. A scope that is never disposed holds the database in this process
+until the process ends; there is no finalizer to rescue it.
 
 ### The engines
 
