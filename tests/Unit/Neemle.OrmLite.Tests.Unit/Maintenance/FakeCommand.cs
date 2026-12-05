@@ -41,7 +41,7 @@ internal sealed class FakeCommand(FakeConnection connection, FakeSource source) 
         set => throw new NotSupportedException();
     }
 
-    protected override DbParameterCollection DbParameterCollection { get; } = new NoParameters();
+    protected override DbParameterCollection DbParameterCollection { get; } = new Doubles.FakeParameterCollection();
 
     protected override DbTransaction? DbTransaction { get; set; }
 
@@ -53,7 +53,7 @@ internal sealed class FakeCommand(FakeConnection connection, FakeSource source) 
 
     public override void Prepare() => throw new NotSupportedException();
 
-    protected override DbParameter CreateDbParameter() => throw new NotSupportedException();
+    protected override DbParameter CreateDbParameter() => new Doubles.FakeParameter();
 
     protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior) =>
         throw new NotSupportedException("the maintenance core executes asynchronously.");
@@ -78,7 +78,7 @@ internal sealed class FakeCommand(FakeConnection connection, FakeSource source) 
     public override Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken)
     {
         RecordOrdinaryExecution(cancellationToken);
-        return Task.FromResult<object?>(17L);
+        return Task.FromResult<object?>(source.Scalar is { } answer ? answer() : 17L);
     }
 
     private void RecordOrdinaryExecution(CancellationToken cancellationToken)

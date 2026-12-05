@@ -230,6 +230,13 @@ namespace Neemle.OrmLite;
 
         public MigrationBuilder DropIndex(string name) => Add(new DropIndex(name));
 
+        /// <summary>
+        /// Creates a sequence (PostgreSQL). With <paramref name="ifNotExists"/> (the default) the unit reads the
+        /// catalogue: no relation of that name, and it creates the sequence and marks it with this migration's version;
+        /// a sequence, and it does nothing; any other relation, and it is refused by name and kind. The derived Down
+        /// drops the sequence only when it carries this migration's marker, and leaves any other. With <c>false</c> an
+        /// existing relation of the name fails and the derived Down is the plain drop.
+        /// </summary>
         public MigrationBuilder CreateSequence(string name, long start = 1, long increment = 1, bool ifNotExists = true)
         {
             ArgumentOutOfRangeException.ThrowIfZero(increment);
@@ -241,7 +248,8 @@ namespace Neemle.OrmLite;
         /// <summary>
         /// Adds a foreign key over one column, with the database's default action (NO ACTION) on delete and on update.
         /// The same as the member below with both actions left out; it stays so that a migration compiled against an
-        /// earlier version still binds to it.
+        /// earlier version still binds to it. A null argument is refused as <see cref="ArgumentNullException"/>
+        /// naming the parameter, before any operation is added.
         /// </summary>
         public MigrationBuilder AddForeignKey(string name, string table, string column, string refTable, string refColumn) =>
             AddForeignKey(name, table, column, refTable, refColumn, null, null);
@@ -257,11 +265,18 @@ namespace Neemle.OrmLite;
         /// definition under another name adds a second key and the same name with another definition adds nothing. The
         /// guarded form has no static statement and no derived inverse (whether it added the key is decided when it runs, and a
         /// rollback must not drop a key the migration did not create), so a migration that holds it writes its own Down.
+        /// A null name, table, column, referenced table or referenced column is refused as
+        /// <see cref="ArgumentNullException"/> naming the parameter, before any operation is added.
         /// </summary>
         public MigrationBuilder AddForeignKey(
             string name, string table, string column, string refTable, string refColumn,
-            ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null, bool ifNotExists = false) =>
-            AddKey(name, table, new[] { column }, refTable, new[] { refColumn }, onDelete, onUpdate, ifNotExists);
+            ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null, bool ifNotExists = false)
+        {
+            ArgumentNullException.ThrowIfNull(column);
+            ArgumentNullException.ThrowIfNull(refColumn);
+            return AddKey(
+                name, table, new[] { column }, refTable, new[] { refColumn }, onDelete, onUpdate, ifNotExists);
+        }
 
         /// <summary>
         /// Adds a foreign key over one or more columns: <paramref name="columns"/> of the table reference
@@ -298,6 +313,9 @@ namespace Neemle.OrmLite;
             string name, string table, IReadOnlyList<string> columns, string refTable, IReadOnlyList<string> refColumns,
             ReferentialAction? onDelete, ReferentialAction? onUpdate, bool ifNotExists)
         {
+            ArgumentNullException.ThrowIfNull(name);
+            ArgumentNullException.ThrowIfNull(table);
+            ArgumentNullException.ThrowIfNull(refTable);
             CheckAction(name, onDelete, nameof(onDelete));
             CheckAction(name, onUpdate, nameof(onUpdate));
             return Add(new AddForeignKey(

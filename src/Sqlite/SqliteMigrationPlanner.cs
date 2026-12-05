@@ -301,13 +301,88 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
     {
         var tableObject = SqliteCatalog.TableOf(await catalog.ObjectsAsync(ct), node.Table);
         if (tableObject is null) return [];
-        var current = SqliteSqlText.ParseTable(tableObject.Sql).Definitions
-            .Where(d => SqliteSqlText.IsForeignKey(d) && d.Name is not null && Same(d.Name, node.Constraint))
-            .Select(SqliteSqlText.ParseForeignKey)
-            .FirstOrDefault();
-        if (current is null || current.OnDelete == node.Target) return [];
+        var parsed = SqliteSqlText.ParseTable(tableObject.Sql);
+        var definition = parsed.Definitions
+            .FirstOrDefault(d => SqliteSqlText.IsForeignKey(d) && d.Name is not null && Same(d.Name, node.Constraint));
+        if (definition is null)
+        {
+            RefuseInline(node, parsed);
+            return [];
+        }
+        var current = ParseKey(node, definition);
+        if (current.OnDelete == node.Target) return [];
+        RefuseUnplain(node, definition);
         // A conversion changes the delete action only: the key keeps the update action it has.
         var replacement = new ForeignKeyDef(node.Constraint, node.Columns, node.ReferencedTable, node.ReferencedColumns, node.Target, current.OnUpdate);
         return await RebuildAsync(catalog, node.Table, edit => edit.Replace(edit.RequireForeignKey(node.Constraint), replacement), ct);
+    }
+
+    // A key declared inline on a column (CONSTRAINT name REFERENCES ...) is one the table rebuild cannot replace, and
+    // the conversion must not report it applied: it is refused by name, while planning, before any statement, unless
+    // its delete action is already the target (then nothing is to be done, as for a table-level key).
+    private static void RefuseInline(ConvertForeignKeyAction node, ParsedTable table)
+    {
+        foreach (var column in table.Definitions.Where(d => d.Kind == DefinitionKind.Column))
+        {
+            var tokens = column.Tokens;
+            for (var i = 1; i + 2 < tokens.Count; i++)
+            {
+                if (!tokens[i].IsWord("CONSTRAINT") || !tokens[i + 2].IsWord("REFERENCES")
+                    || !tokens[i + 1].Names(node.Constraint)) continue;
+                if (InlineDeleteAction(tokens, i + 3) == node.Target) return;
+                throw new NotSupportedException(
+                    $"ConvertForeignKeyAction on table '{node.Table}', key '{node.Constraint}': the key is declared "
+                    + "inline on a column, which the rewritten key cannot replace. Nothing was executed; rewrite "
+                    + "the key with a migration of your own (MigrationBuilder.Raw).");
+            }
+        }
+    }
+
+    // The ON DELETE action written after an inline REFERENCES word, up to the next CONSTRAINT clause: NO ACTION when
+    // none is written, null when it is one the library does not model (SET DEFAULT).
+    private static ReferentialAction? InlineDeleteAction(IReadOnlyList<SqlToken> tokens, int from)
+    {
+        for (var i = from; i + 2 < tokens.Count && !tokens[i].IsWord("CONSTRAINT"); i++)
+        {
+            if (!tokens[i].IsWord("ON") || !tokens[i + 1].IsWord("DELETE")) continue;
+            try
+            {
+                return SqliteSqlText.Action(tokens, i + 2);
+            }
+            catch (NotSupportedException)
+            {
+                return null;
+            }
+        }
+        return ReferentialAction.NoAction;
+    }
+
+    // ORML-426: a key with ON UPDATE (or ON DELETE) SET DEFAULT is one the library cannot write, so the conversion
+    // is refused naming the table and the key, while planning, before any statement.
+    private static ForeignKeyText ParseKey(ConvertForeignKeyAction node, TableDefinition definition)
+    {
+        try
+        {
+            return SqliteSqlText.ParseForeignKey(definition);
+        }
+        catch (NotSupportedException refusal)
+        {
+            throw new NotSupportedException(
+                $"ConvertForeignKeyAction on table '{node.Table}', key '{node.Constraint}': {refusal.Message} "
+                + "Nothing was executed.",
+                refusal);
+        }
+    }
+
+    // ORML-433: the replacement is written from the columns and the actions, so a key that says MATCH or DEFERRABLE
+    // would lose it silently. The test is the one definition of a plain key that the schema observation reads too.
+    private static void RefuseUnplain(ConvertForeignKeyAction node, TableDefinition definition)
+    {
+        var references = SqliteSqlText.IndexOfReferences(definition.Tokens, 0);
+        if (SqliteSqlText.NotPlainProperty(definition.Tokens, references) is { } property)
+            throw new NotSupportedException(
+                $"ConvertForeignKeyAction on table '{node.Table}', key '{node.Constraint}': the key says {property}, "
+                + "which the rewritten key cannot state, so the conversion would drop it. Nothing was executed; "
+                + "rewrite the key with a migration of your own (MigrationBuilder.Raw).");
     }
 }

@@ -30,15 +30,18 @@ public sealed class ForeignKeyBuilderTests
         Assert.Equal(ForeignKeyNodes.Expected(["a"], ["id"]), ForeignKeyNodes.Only(builder));
     }
 
-    [Fact(DisplayName = "the five-string member keeps accepting a column it does not check, as it did before")]
-    public void The_five_string_member_does_not_check_its_column()
+    // ORML-418 (F9 ADR 7d7cc616, D1): this test pinned that the member accepted a null column and added a node whose
+    // ColumnRef had a null name. It now pins the refusal at the call, by parameter, with nothing added.
+    [Fact(DisplayName = "the five-string member refuses a column that is null where it is called, and adds nothing")]
+    public void The_five_string_member_checks_its_column()
     {
         var builder = ForeignKeyNodes.Builder();
 
-        builder.AddForeignKey("fk", "child", null!, "parent", "id");
+        var error = Assert.Throws<ArgumentNullException>(
+            () => builder.AddForeignKey("fk", "child", null!, "parent", "id"));
 
-        var node = ForeignKeyNodes.Only(builder);
-        Assert.Equal(new ColumnRef(null!), Assert.Single(node.Columns));
+        Assert.Equal("column", error.ParamName);
+        Assert.Empty(builder.Nodes);
     }
 
     [Theory(DisplayName = "the single-column member with actions leaves one node holding exactly the two actions given")]

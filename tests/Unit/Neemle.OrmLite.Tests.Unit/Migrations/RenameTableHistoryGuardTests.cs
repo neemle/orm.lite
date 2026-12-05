@@ -117,7 +117,9 @@ public sealed class RenameTableHistoryGuardTests
         var text = Block("a", "b");
 
         var check = text.IndexOf("pg_trigger", StringComparison.Ordinal);
-        var raise = text.IndexOf("RAISE EXCEPTION", StringComparison.Ordinal);
+        // ORML-387: the block raises for a non-table before the history check; the refusal pinned here is the history
+        // one.
+        var raise = text.IndexOf("RAISE EXCEPTION 'cannot rename table", StringComparison.Ordinal);
         var rename = text.IndexOf("ALTER TABLE \"a\" RENAME TO \"b\"", StringComparison.Ordinal);
         Assert.StartsWith("DO $", text, StringComparison.Ordinal);
         Assert.InRange(check, 1, raise - 1);

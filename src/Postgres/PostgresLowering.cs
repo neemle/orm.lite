@@ -19,7 +19,7 @@ internal static class PostgresLowering
         ConvertToLiveOnlyIndex n => LiveOnlyDown(n),
         SoftDeleteColumn { Remove: false } n => SoftColumnUp(n),
         SoftDeleteColumn n => SoftColumnDown(n),
-        RenameTable n => GuardedRename(n),
+        RenameTable n => PostgresRenameGuard.Block(n),
         RowHistoryFunction n => new PgDataLiteral(CaptureFunction(n.ActorSetting)),
         RowHistoryInstall n => Install(n),
         ReconcileIndexes n => Reconcile(n),
@@ -37,46 +37,90 @@ internal static class PostgresLowering
         _ => throw new ArgumentException($"no catalog code for the referential action {action}.", nameof(action)),
     };
 
-    private static StringLit S(string value) => new(value);
+    internal static StringLit S(string value) => new(value);
 
-    private static PgName Id(string text) => new(text);
+    internal static PgName Id(string text) => new(text);
 
-    private static NodeList L(params Node[] nodes) => NodeList.Of(nodes);
+    internal static NodeList L(params Node[] nodes) => NodeList.Of(nodes);
 
-    private static PgCall Call(string function, params Node[] arguments) => new(function, NodeList.Of(arguments));
+    internal static PgCall Call(string function, params Node[] arguments) => new(function, NodeList.Of(arguments));
 
-    private static Compare Eq(Node left, Node right) => new(CompareOp.Equal, left, right);
+    internal static Compare Eq(Node left, Node right) => new(CompareOp.Equal, left, right);
 
     private static PgCall Regclass(string name) => Call("to_regclass", PostgresNames.Regclass(name));
+
+    // The catalogue function written schema-qualified, so a function of the same name earlier on the search path
+    // cannot answer for it.
+    internal static PgCall CatalogRegclass(string name) =>
+        Call(PostgresDdlDataLiterals.CatalogSchema + "to_regclass", PostgresNames.Regclass(name));
 
     private static PgPerform LockTimeout() =>
         new(Call("set_config", S(PostgresDdlDataLiterals.LockTimeoutSetting), S(PostgresDdlDataLiterals.LockTimeoutValue), new BoolLit(true)));
 
     private static Node ConvertForeignKey(ConvertForeignKeyAction n)
     {
-        PgQuery Catalogue(string column, string? into) => new(
-            L(new PgCast(Id(column), "text")),
-            new PgRelation("pg_constraint", "c"),
-            new Where(L(Eq(Id("c.contype"), S("f")), Eq(Id("c.conname"), S(n.Constraint)), Eq(Id("c.conrelid"), Regclass(n.Table)))),
-            Into: into);
-        var lookup = Catalogue("c.confdeltype", "current_action");
+        var lookup = Catalogue(n, L(new PgCast(Id("c.confdeltype"), "text")), "current_action");
         var differs = new PgAll(L(
             new IsNotNull(Id("current_action")),
             new Compare(CompareOp.NotEqual, Id("current_action"), S(ForeignKeyCode(n.Target)))));
-        return new PgBlock("fk", L(new PgDeclare("current_action", "text")), L(LockTimeout(), lookup, new PgIf(differs, L(KeepUpdateAction(n, Catalogue)), NodeList.Empty)));
+        var declarations = L(
+            new PgDeclare("current_action", "text"),
+            new PgDeclare(PostgresDdlDataLiterals.ConvertUpdateVariable, "text"),
+            new PgDeclare(PostgresDdlDataLiterals.ConvertPlainVariable, "boolean"));
+        return new PgBlock("fk", declarations, L(LockTimeout(), lookup, new PgIf(differs, Rewrite(n), NodeList.Empty)));
     }
 
-    // A conversion changes the delete action only: the replacement is written with the update action the key has now
-    // (the letter in pg_constraint.confupdtype), one branch per action.
-    private static Node KeepUpdateAction(ConvertForeignKeyAction n, Func<string, string?, PgQuery> catalogue)
+    private static PgQuery Catalogue(ConvertForeignKeyAction n, NodeList columns, string into) => new(
+        columns,
+        new PgRelation("pg_constraint", "c"),
+        new Where(L(
+            Eq(Id("c.contype"), S("f")),
+            Eq(Id("c.conname"), S(n.Constraint)),
+            Eq(Id("c.conrelid"), Regclass(n.Table)))),
+        Into: into);
+
+    // A conversion that rewrites takes the table lock first and reads what it keeps once after it: the update action
+    // and whether the key is plain (PostgresSchemaForeignKeys.PlainTerms, the observation's own definition of plain),
+    // so the read and the replacement are one view. The observation also refuses the key of a partition (inherited,
+    // conparentid <> 0); the conversion leaves that key to PostgreSQL's own refusal (cannot drop inherited constraint),
+    // raised before any change. A key the rewrite cannot write faithfully is refused by name, unchanged.
+    private static NodeList Rewrite(ConvertForeignKeyAction n)
+    {
+        var terms = PostgresSchemaForeignKeys.PlainTerms.Select(t => (Node)Eq(
+            t.Value is string ? new PgCast(Id("c." + t.Column), "text") : Id("c." + t.Column), Literal(t.Value)));
+        var read = Catalogue(
+            n, L(new PgCast(Id(PostgresDdlDataLiterals.UpdateActionColumn), "text"), new PgAll(L([.. terms]))),
+            PostgresDdlDataLiterals.ConvertUpdateVariable + PostgresDdlDataLiterals.ListSeparator
+            + PostgresDdlDataLiterals.ConvertPlainVariable);
+        var notPlain = new PgNegate(Id(PostgresDdlDataLiterals.ConvertPlainVariable));
+        var setDefault = Eq(
+            Id(PostgresDdlDataLiterals.ConvertUpdateVariable), S(PostgresDdlDataLiterals.SetDefaultCode));
+        return L(
+            new PgDataLiteral(
+                PostgresSchemaDataLiterals.LockTablePrefix + PostgresNames.Ident(n.Table).Text
+                + PostgresSchemaDataLiterals.ExclusiveLockSuffix),
+            read,
+            Refuse(PostgresDdlDataLiterals.ConvertNotPlainMessage, notPlain, n),
+            Refuse(PostgresDdlDataLiterals.ConvertSetDefaultMessage, setDefault, n),
+            KeepUpdateAction(n));
+    }
+
+    private static Node Literal(object value) => value is string text ? S(text) : new BoolLit((bool)value);
+
+    private static PgIf Refuse(string message, Node when, ConvertForeignKeyAction n) =>
+        new(when, L(new PgRaise(S(message), L(S(n.Constraint), S(n.Table)))), NodeList.Empty);
+
+    // A conversion changes the delete action only: the replacement is written with the update action the key has
+    // (the letter read above), one branch per action.
+    private static Node KeepUpdateAction(ConvertForeignKeyAction n)
     {
         PgReplaceConstraint Replace(ReferentialAction update) => new(
             n.Table, n.Constraint,
             new AddForeignKey(n.Constraint, n.Table, n.Columns, n.ReferencedTable, n.ReferencedColumns, n.Target, update));
+        var read = Id(PostgresDdlDataLiterals.ConvertUpdateVariable);
         Node chain = Replace(ReferentialAction.NoAction);
         foreach (var update in new[] { ReferentialAction.Restrict, ReferentialAction.SetNull, ReferentialAction.Cascade })
-            chain = new PgIf(
-                Eq(new PgScalar(catalogue("c.confupdtype", null)), S(ForeignKeyCode(update))), L(Replace(update)), L(chain));
+            chain = new PgIf(Eq(read, S(ForeignKeyCode(update))), L(Replace(update)), L(chain));
         return chain;
     }
 
@@ -233,20 +277,6 @@ internal static class PostgresLowering
             L(count, refuse, new DropColumn(n.Table, SoftDeleteColumnDdl.Column, false)),
             NodeList.Empty);
         return new PgBlock("sd", L(new PgDeclare("soft_rows", "bigint")), L(LockTimeout(), drop));
-    }
-
-    // Row history is one shared table keyed by the name of the table, written by triggers that stay attached through a
-    // rename: the guard refuses a table that carries either of them, before the rename is issued.
-    private static Node GuardedRename(RenameTable n)
-    {
-        var history = new PgExists(false, new PgQuery(
-            L(new IntLit(1)),
-            new PgRelation("pg_trigger", "g"),
-            new Where(L(
-                Eq(Id("g.tgrelid"), Regclass(n.From)),
-                new InList(Id("g.tgname"), [S(PostgresDdlDataLiterals.RowHistoryUpdateTrigger), S(PostgresDdlDataLiterals.RowHistoryDeleteTrigger)])))));
-        var refuse = new PgIf(history, L(new PgRaise(S(PostgresDdlDataLiterals.RenameHistoryMessage), L(S(n.From)))), NodeList.Empty);
-        return new PgBlock("rn", NodeList.Empty, L(refuse, n));
     }
 
     internal static string CaptureFunction(string actorSetting)

@@ -31,7 +31,15 @@ become single-quoted text, and a number keeps its invariant spelling whatever th
 `InsertData`, a `null` in `DeleteData`, a non-finite number, a value of a type with no literal form, and a string or
 character that holds a NUL character or a lone surrogate is refused when the migration is built. On PostgreSQL a string
 that holds a backslash is written as an escape string (`E'a\\b'`), so its meaning does not depend on
-`standard_conforming_strings`; on SQLite a backslash is an ordinary character and nothing changes.
+`standard_conforming_strings`; on SQLite a backslash is an ordinary character and nothing changes. The same holds for every
+other string the PostgreSQL provider writes into a statement as a literal: a JSON key of
+[`IndexTerm.JsonKeyOf`](#index-a-json-key-or-search-inside-a-document), a custom-field name, the names inside the
+generated reconcile blocks, a comment text, an index-filter text value, the `ESCAPE` character of a hand-built `Like` or
+`ILike`, the entity and table text of a soft-delete trash branch and the statement text a block runs with `EXECUTE` are
+each one literal, written as an escape string with the backslash and the quote doubled when the text holds a backslash
+and as the plain quote-doubled literal otherwise, so the meaning never depends on the setting. PostgreSQL 19 refuses `standard_conforming_strings = off` on every route
+(SQLSTATE `0A000`), so on that engine the guarantee is pinned by the rendered text and by a test that the server refuses the
+setting; PostgreSQL 16 to 18, which the provider supports, still allow it (no such server is in CI yet).
 
 On SQLite a decimal value in `InsertData`, `DeleteData` or a view definition is written as quoted text (`'1.10'`), so
 it keeps its scale and every digit the way a bound parameter does; on PostgreSQL it stays a bare numeric literal.
@@ -346,7 +354,8 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
 - The five-string form is the one of version 0.1.0 and stays as it was. The second form adds `onDelete` and `onUpdate`
   after the five strings; the third takes `IReadOnlyList<string>` for the columns and the referenced columns (an array, a
   list or a collection expression) and the same two actions. Every call that compiled before still binds to the same member,
-  including one that passes an untyped `null` for the column and the referenced column.
+  including one that passes an untyped `null` for the column and the referenced column (which binds to the five-string
+  member and is refused there when it is called, see the `null` bullet below).
 - An action left out (`null`, the default) is not written, so the database's default, `NO ACTION`, applies. Either
   action may be given alone. `ReferentialAction` has `NoAction`, `Restrict`, `Cascade` and `SetNull`; a value that is none
   of them is refused by name, before any statement runs.
@@ -366,6 +375,11 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
   beside a non-empty one is this last case); a `null` element of either list is refused as `ArgumentNullException` naming the
   key and the position. Each is refused when the method is called, before an operation is added, so the
   migration's unit never begins and nothing is recorded.
+- Every form refuses a `null` name, table, referenced table, column and referenced column the same way: at the call, as
+  `ArgumentNullException` naming the parameter (`name`, `table`, `refTable`, `column`, `refColumn`), before an operation is
+  added. The two single-column forms used to take such a `null` and fail only when the migration ran (`ColumnRef.Column is
+  null`), so no migration that ran could depend on it; the call now fails where the `null` is written. No signature and no
+  binding changes: a call with an untyped `null` still binds to the same member, and that member refuses it.
 - Two shapes that worked for a single overload no longer do, because the member now has three overloads: the method group
   `b.AddForeignKey` has no natural delegate type, so `var add = b.AddForeignKey;` fails to compile (CS8917; assign it to an
   explicitly typed delegate, which still binds to the five-string member), and `typeof(MigrationBuilder).GetMethod("AddForeignKey")`
@@ -381,6 +395,39 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
 - The operation needs the `AlterConstraint` capability, as `DropForeignKey` does. PostgreSQL has it natively and SQLite
   by the rebuild. A provider that does not state it refuses the operation by name before any statement of the migration
   runs, and the build reports it for a project that names such a provider (ORMLITE016).
+
+### Converting a key's delete action
+
+`ForeignKeyActionDdl.Up` and `Down` (the `ConvertForeignKeyAction` operation, which the generated migrations of the
+[relation attributes](relations.md) use) change the delete action of a key that exists, between `NO ACTION` or `RESTRICT`
+and `CASCADE` or `SET NULL`.
+
+- The key is rewritten from the columns, the referenced table and the referenced columns **the operation names** (the stored key's are not read or compared) and its actions, and **keeps the update action it has**:
+  PostgreSQL reads it from the catalog, SQLite from the stored table text. The `onUpdate` parameter of `Up` and `Down`, and
+  `ConvertForeignKeyAction.OnUpdate`, are validated (`NO ACTION` or `RESTRICT`) and then **ignored**: converting a key that
+  carries `ON UPDATE CASCADE` with `onUpdate` `RESTRICT` leaves `CASCADE`. The parameter stays for source compatibility; an
+  absent key is not touched either, whatever it says.
+- A conversion that would rewrite a key it cannot write faithfully is **refused by name** instead of changing the key
+  silently, on both providers, before the key is touched: a key with `MATCH FULL`, one that is `DEFERRABLE` (either initial
+  mode), a `NOT VALID` one on PostgreSQL, and one whose update action is `SET DEFAULT`. The library cannot create any of these (the builder has no member
+  for `MATCH`, `DEFERRABLE`, `NOT VALID` or `SET DEFAULT`), so only a key made outside it is affected. SQLite also refuses a key a
+  column declares inline (`CONSTRAINT fk REFERENCES ...`), because the table rebuild replaces table-level keys only
+  (PostgreSQL converts it), and a key whose delete action is `SET DEFAULT` (PostgreSQL converts that one: the delete action is
+  the one being replaced); an inline key whose delete action is already the target is left alone. On PostgreSQL the key of a
+  partition, inherited from the partitioned parent, is refused by PostgreSQL itself (`cannot drop inherited constraint`)
+  when it is plain, before any change; one that also carries `MATCH FULL`, `DEFERRABLE` or `NOT VALID` is refused by the
+  library first (the named error below). Convert the parent's key, the partitions follow. PostgreSQL raises an error naming the
+  key and the table, inside the migration's unit; SQLite raises `NotSupportedException` naming the table, the key and the
+  property it found, while the migration is planned, before any statement runs. Rewrite such a key with a migration of
+  your own (`MigrationBuilder.Raw`). A conversion whose delete action is already the target does nothing on PostgreSQL and
+  refuses nothing, whatever the key carries; SQLite also refuses a key it cannot read (`SET DEFAULT` on either action) when
+  the delete action is already the target.
+- PostgreSQL locks the table (`ACCESS EXCLUSIVE`, which the replacing `DROP CONSTRAINT` takes anyway, under the
+  five-second `lock_timeout` of the block) only in the branch that rewrites, and reads the update action and the checks above
+  once after the lock, so the key that is read is the key that is replaced. A conversion that changes nothing locks nothing.
+- What counts as a plain key is the one definition of the [schema observation](#development-schema-sync) too: `MATCH
+  SIMPLE`, not deferrable, validated on PostgreSQL; no `MATCH` and no `DEFERRABLE` clause (a `NOT DEFERRABLE` one is fine)
+  on SQLite.
 
 ## Add custom fields to an existing table
 
@@ -747,6 +794,30 @@ you supply the prior text ([Table and column comments](#table-and-column-comment
 `UpdateData` and `DeleteData(table, where)` are lossy: they overwrite or remove rows, so no `Down` is derived for a migration
 that holds one ([Change or remove rows by condition](#change-or-remove-rows-by-condition)).
 
+### What a derived Down removes
+
+A derived `Down` is the inverse of what an operation was written to do, not a record of what it did. Most creates are
+guarded: `CreateTable` and `CreateIndex` always render `IF NOT EXISTS` (neither has a flag to turn it off), and
+`MigrationBuilder.AddColumn` always passes `IfNotExists = true`. When the object is already there, the `Up` is a no-op and
+the derived `Down` still drops it on revert: a table with its rows, a column with its values, an index. These creates
+stay `Reversible` and keep their derived inverse (`DropTable`, `DropColumn`, `DropIndex`), because they carry no way to
+choose the strict form: classing them `Unknown`, as a guarded `AddForeignKey` is, would take the derived `Down` from
+nearly every migration. The hazard is the price, and it is yours to manage:
+
+- A migration that adopts an object it did not create (a table from an older schema, a column added by hand, an index that
+  exists in production) writes its own `Down` that leaves the object, or is declared `Irreversible`.
+- `CreateTable` and `CreateIndex` have no strict builder form. `AddColumn` has one only as a hand-built node,
+  `b.Add(new AddColumn(table, column, false))`, which fails when the column exists, so its derived `Down` drops a column
+  that the migration did create.
+- On PostgreSQL a name held by an object of another kind satisfies the create: `CREATE TABLE IF NOT EXISTS` over a view of
+  that name is skipped, not refused, and what the derived `Down` then does with that name is the engine's. This residual is
+  not handled by the library.
+- `CreateSequence` is the one create that does not have the hazard on PostgreSQL: its derived `Down` drops only a sequence
+  that its own migration created ([Sequences](#sequences-postgresql)).
+
+`MigrationOps.Audit` and the build-time scan (`ORMLITE017`) classify these three creates as reversible, so a migration of
+them declared `Irreversible` is reported as needlessly so; the declaration is where you say that a revert would be unsafe.
+
 ### Partial indexes
 
 `CreateIndex` and `CreateUniqueIndex` take the key as an array, `string[]` columns or `IndexTerm[]` terms, followed by
@@ -904,8 +975,25 @@ the old name gets a differently numbered one from the engine. A soft-delete tabl
 soft-delete marker SQLite keeps stays under the old name, which only makes a later removal of that column for the new
 name a no-op. There is no `IF EXISTS` form: a source that does not exist, a target that does, or the same name twice is
 the engine's own error, and the unit is rolled back with its version. The name the rename leaves is not checked
-against the identifier limit; the new name is (kind `table`). On PostgreSQL the rename takes an `ACCESS EXCLUSIVE` lock
-on the table, and `MigrationBuilder.LockTimeout` bounds the wait for it. The derived `Down` is the reverse rename.
+against the identifier limit; the new name is (kind `table`). The derived `Down` is the reverse rename.
+
+On PostgreSQL the rename is one block that checks before it renames, in this order: (1) it reads the kind of the source,
+and a relation that is not a table is refused by a message that names the relation and its kind (a view, a materialized
+view, an index, a sequence or a foreign table, also as a partition; `ALTER TABLE ... RENAME` would accept them, so the
+typed table operation does not; a composite type and a partitioned index, which the engine itself refuses with `42809`,
+are refused by the same library message, so the check no longer relies on the engine for them), while a table, a partitioned table and a partition rename; (2) it
+locks that one relation in `ACCESS EXCLUSIVE` mode (`LOCK TABLE ONLY`: the partitions of a partitioned table and the
+children of an inheritance parent are not locked, as `ALTER TABLE ... RENAME` does not lock them either), so that no
+history can be installed between the check and the rename, and `MigrationBuilder.LockTimeout` bounds the wait for that
+lock; (3) it checks that the name still belongs to the relation it read, and refuses if the name
+came to belong to another one while it waited; (4) it reads the history triggers of that relation; (5) it renames. Every
+catalogue name in the block is written `pg_catalog`-qualified, so a relation or function of the same name earlier on
+the `search_path` (a temporary table named `pg_trigger`, say) cannot stand in for the catalogue. A source that does not
+exist is not refused by the library: the lock raises the engine's own error (`undefined_table`), as before. The derived
+`Down` is the same block. A rename refused after the lock (a name that moved, a table with history) holds it until the unit
+rolls back, which takes milliseconds; the kind refusal comes before the lock and holds none. The block's lock needs
+`UPDATE`, `DELETE` or `TRUNCATE` (or `MAINTAIN`) on the table, which a plain `ALTER TABLE ... RENAME` does not: an owner
+who revoked its own privileges must grant itself one first. SQLite refuses a relation that is not a table by its own error; the check above is PostgreSQL's.
 
 **A table that carries row history is not renamed.** Row history is one shared table, `row_history`, whose
 `source_table` column holds the name of the table as text, and the triggers that write it stay attached when the table
@@ -913,9 +1001,9 @@ is renamed: PostgreSQL then writes new rows under the new name and leaves the ea
 SQLite keeps writing under the old name (its trigger text holds it) while a reconcile for the new name attaches a second
 set of triggers, so every change is captured twice. Both would be silent, so `RenameTable` of a table with either history
 trigger is refused before the rename takes effect, on both providers: SQLite raises `NotSupportedException`, naming the
-table and its triggers, from the plan; PostgreSQL's statement is one block that checks `pg_trigger` for `row_history_u`
-and `row_history_d` on the table, raises, and only then renames, so the derived `Down` is guarded the same way. The unit
-is rolled back and nothing changes. A migration that must rename such a table writes the rename with
+table and its triggers, from the plan; PostgreSQL's statement is the block above, which checks `pg_catalog.pg_trigger`
+for `row_history_u` and `row_history_d` on the locked table, raises, and only then renames, so the derived `Down` is
+guarded the same way. The unit is rolled back and nothing changes. A migration that must rename such a table writes the rename with
 `MigrationBuilder.Raw` and moves the history itself.
 
 ### Sequences (PostgreSQL)
@@ -928,10 +1016,41 @@ options: there is no minimum, maximum, cycle, cache or owned-by, and no reader f
 parameter `increment`); the engine decides the rest and the library does not copy its rules: with no minimum or maximum an
 ascending sequence needs a start of 1 or more and a descending one a start of -1 or less (`START 0` and a descending
 start of 1 are refused by the server, and the unit is rolled back). The extreme `long` values are accepted. `CreateSequence` with
-`ifNotExists` skips a sequence that exists whatever its start and increment, silently, so the derived `Down`, a
-`DropSequence`, also drops a sequence that existed before the migration; `DropSequence` has no inverse (its current value
-is lost), so a migration that holds one declares its own `Down` or is `Irreversible`. The name of a created sequence
-is checked against the identifier limit (kind `sequence`).
+`ifNotExists` skips a sequence that exists whatever its start and increment, silently, without reading the options.
+`DropSequence` has no inverse (its current value is lost), so a migration that holds one declares its own `Down` or is
+`Irreversible`. The name of a created sequence is checked against the identifier limit (kind `sequence`).
+
+**What the derived `Down` of `CreateSequence` drops.** A `CreateSequence` with `ifNotExists` (the default) is decided
+inside the migration's transaction against the live catalogue, in the schema a create lands in (the first schema of the
+`search_path` that exists): if no relation of that name is there, it creates the sequence and records on it a marker, a comment
+`ormlite:created:<version of the migration>`; if the relation is a sequence, it does nothing; if it is anything else (a
+table, an index, a view), it is refused by a message naming the relation and its kind, the unit rolls back and nothing is
+recorded (the plain `IF NOT EXISTS` would have treated that relation as the sequence and `nextval` would then fail). The
+derived `Down` is a `DropSequence` with `OnlyIfCreated` set (the one public addition: an `init` property, false for every
+drop you write): it drops the sequence only when the marker is the one its own migration wrote, and otherwise leaves the
+sequence, with its position, and succeeds. So a revert never drops a sequence that another tool, or another migration that
+guards the same name, made. Three consequences to know:
+
+- A sequence created by an earlier version of the library has no marker, so reverting its migration now **leaves** the
+  sequence. A migration that should drop it writes `b.DropSequence(name)`, which is unconditional.
+- The marker is the library's: a comment you put on a sequence replaces it, and the revert then leaves the sequence (the safe
+  direction). Do not comment a sequence a migration created if you want its revert to drop it.
+- `ifNotExists: false` fails on any existing relation of the name, so the sequence is the migration's own and its derived
+  `Down` is the plain `DROP SEQUENCE IF EXISTS`. A `DropSequence` rendered outside a migration unit (a direct
+  `DdlCompiler` render) is the plain drop too: the marker needs the version, which only the unit knows. A custom
+  `IMigrationPlanner` that forwards to the library's planner through the public interface does not pass the version, and its
+  units write and read the marker without one. `MigrationRunner.ApplyAsync`, which has no migration, does the same, and an owned drop planned by a unit with
+  no version drops a sequence that carries that bare marker (the limit of a version-less unit).
+  `MigrationBuilder.Render`, `StatementPlanner` and any provider other than PostgreSQL render the derived inverse as the
+  plain `DROP SEQUENCE IF EXISTS`; only the PostgreSQL unit applies `OnlyIfCreated`.
+
+Two residuals leave a sequence behind or fail the unit, never drop one that is not the migration's: the create decides in
+`current_schema()`, while the owned drop resolves the name along the whole `search_path`, so a `Down` that runs under another
+`search_path`, or with an unmarked sequence of the same name earlier on the path, leaves the migration's own sequence; and a
+same-named relation in `pg_temp` made earlier in the same unit is seen as the name's holder (a temporary sequence takes the
+marker, a temporary table fails the unit with the engine's `42809` and rolls it back).
+
+The other guarded creates are not made ownership-safe; see [What a derived Down removes](#what-a-derived-down-removes).
 
 SQLite has no sequence object (capability `Sequence=None`, no emulation: a counter table is not a sequence): a version
 that holds `CreateSequence` or `DropSequence` is refused with `CapabilityNotSupportedException` from the validate pass,
@@ -945,7 +1064,8 @@ before any statement of any pending version runs, and `ORMLITE016` reports the c
 that member can use the index. The term is written as the same read the query layer writes for a literal key (the
 `Db.MovedFieldEquals`, `MovedFieldIsNull` and `MovedFieldContains` reads), on both providers. The key is always written as a
 quoted literal: quotes, backslashes, `$1`, `--`, semicolons, newlines and text beyond the Basic Multilingual Plane are
-plain characters, and the empty key is a valid member name. A null key, a NUL character, half of a surrogate pair, a null
+plain characters, and the empty key is a valid member name. On PostgreSQL a key that holds a backslash is an escape string,
+so it is the same key whatever `standard_conforming_strings` is. A null key, a NUL character, half of a surrogate pair, a null
 or empty column or an undefined order is refused with an `ArgumentException`. The order is how the member is read:
 
 | Order | Read as | PostgreSQL | SQLite |
@@ -954,9 +1074,15 @@ or empty column or an undefined order is refused with an `ArgumentException`. Th
 | `JsonValueOrder.Number` | a number | refused by name (`TypedJsonKeyIndex`) | created |
 | `JsonValueOrder.Boolean` | a flag | refused by name (`TypedJsonKeyIndex`) | created |
 
-PostgreSQL refuses the number and flag reads in an index expression (the validity test the query layer uses is not an
-immutable function), so a unit that holds one is refused before any statement runs. No shipped query form reads a number
-or a flag by a literal key before the custom-field work of ORML-311, so a Number or Boolean JSON-key index is used by
+PostgreSQL refuses the number and flag reads in an index expression: the validity test the query layer uses
+(`pg_input_is_valid`) is not an immutable function, and the server answers an index over it with SQLSTATE `42P17`
+(`functions in index expression must be marked IMMUTABLE`). The refusal is the guarantee: a unit that holds one is refused by
+name (`CapabilityNotSupportedException`, `TypedJsonKeyIndex`) before any statement runs and nothing is applied. The read keeps
+that form because it reads a string member that PostgreSQL parses as a number or a flag (`' 12 '`, `'0x10'`) as that number,
+which the SQLite emulation reads the same way; an immutable spelling by JSON kind would read such a member as no number. To
+index a typed member on PostgreSQL, index a custom field with [`IndexTerm.CustomFieldOf`](#index-a-custom-field) (number and
+boolean kinds, an immutable read by JSON kind), or index the key in the default text order. No shipped query form reads a
+number or a flag by a literal key before the custom-field work of ORML-311, so a Number or Boolean JSON-key index is used by
 reads built from nodes only. A Number or Boolean term has no text to lower or collate, and `Lower` and `Collate` on one are
 refused.
 

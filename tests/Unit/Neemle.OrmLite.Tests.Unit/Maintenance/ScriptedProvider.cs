@@ -41,13 +41,35 @@ internal sealed class ScriptedProvider(Journal journal) : ISqlProvider, IMainten
 
     public string RenderIntegrityCheck(int maxFindings) => "integrity " + maxFindings;
 
-    // True: the provider renders a table probe; false (the default) it renders none, as the port's default does.
-    internal bool Probes { get; init; }
+    // True: the provider opens a table-scope guard transaction; false (the default) it opens none, as the port's
+    // default does.
+    internal bool Scopes { get; init; }
 
-    public string? RenderTableProbe(EntityDescriptor table)
+    // A failure of the guard's check, thrown after its transaction began (so the core must see it disposed).
+    internal Exception? ScopeFailure { get; init; }
+
+    // Cancelled by the provider when the guard has begun, before the core runs the operation's command.
+    internal CancellationTokenSource? CancelAfterScope { get; init; }
+
+    internal CancellationToken ScopeToken { get; private set; }
+
+    internal int? ScopeTimeout { get; private set; }
+
+    public async ValueTask<DbTransaction?> BeginTableScopeAsync(
+        DbConnection connection, EntityDescriptor table, int? commandTimeoutSeconds, CancellationToken ct)
     {
-        journal.Add("probe-render");
-        return Probes ? "probe " + table.Table : null;
+        journal.Add("scope " + table.Table);
+        ScopeToken = ct;
+        ScopeTimeout = commandTimeoutSeconds;
+        if (!Scopes) return null;
+        var transaction = await connection.BeginTransactionAsync(ct);
+        if (ScopeFailure is not null)
+        {
+            await transaction.DisposeAsync();
+            throw ScopeFailure;
+        }
+        CancelAfterScope?.Cancel();
+        return transaction;
     }
 
     internal Queue<MaintenanceStatus> Checkpoints { get; } = new();

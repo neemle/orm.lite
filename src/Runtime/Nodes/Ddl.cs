@@ -193,6 +193,12 @@ public sealed record CreateSequence(string Sequence, long Start = 1, long Increm
 
 public sealed record DropSequence(string Sequence, bool IfExists = true) : Leaf
 {
+    // ORML-388: set on the derived inverse of a CreateSequence that skips a sequence which is already there. A
+    // migration unit that knows the version of its migration (PostgreSQL) drops the sequence only when it carries the
+    // marker that version's own guarded create wrote, and leaves any other sequence; a drop the caller writes leaves
+    // this false and drops unconditionally. Rendered outside such a unit the node is the plain drop.
+    public bool OnlyIfCreated { get; init; }
+
     public override IReadOnlyList<Capability> Requires() => [Capability.Sequence];
 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
@@ -358,6 +364,12 @@ public sealed record DeleteDataWhere(string Table, Node Where) : Node
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 
+/// <summary>
+/// Converts the delete action of a foreign key to <see cref="Target"/> (or back to <see cref="Restore"/>). The key
+/// keeps the update action it has; <see cref="OnUpdate"/> is validated by <c>ForeignKeyActionDdl</c> and ignored when
+/// the key exists, and when it is absent too. A key the rewrite cannot write faithfully (MATCH FULL, DEFERRABLE, NOT
+/// VALID on PostgreSQL, ON UPDATE SET DEFAULT) is refused by name before it is touched.
+/// </summary>
 public sealed record ConvertForeignKeyAction(
     string Table,
     string Constraint,

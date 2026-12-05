@@ -402,9 +402,10 @@ are listed here. The three packages always carry one version.
   `Checkpoint` and `IntegrityCheck` (SQLite only), `Vacuum`, `Analyze` and `Reindex` (both providers). Diagnostics report
   maintenance commands as `StatementKind.Maintenance` with `StatementEvent.Operation` naming the operation. The
   [Checkpoint guide](docs/maintenance.md#checkpoint) links to the runnable demo. On SQLite a table-scope `AnalyzeAsync`
-  first checks that the table exists (`SELECT 1 FROM main.<table> LIMIT 0`, through the new default-bodied
-  `IMaintenanceProvider.RenderTableProbe`), so a dropped table fails with "no such table" even when an index of that
-  name exists on another table; the check is not a diagnostics event (ORML-155).
+  and `ReindexAsync` first check, in one write transaction with the statement, that the table exists in the catalog (the
+  new default-bodied `IMaintenanceProvider.BeginTableScopeAsync`); a missing name, an index name or an eponymous virtual
+  table fails with "no such table", a broken view, an absent module or a denied read still analyze, and the check is not
+  a diagnostics event (ORML-155, ORML-364, ORML-365, ORML-366).
 - Typed pool and session options on `OrmLiteOptions`: `MaxPoolSize`, `MinPoolSize`, `ApplicationName` and
   `CommandTimeoutSeconds`, bound from settings, the environment and JSON like the existing keys and applied by the
   provider to the data source it creates (ORML-275). PostgreSQL maps them to `Maximum Pool Size`, `Minimum Pool Size`,
@@ -475,6 +476,42 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- The two single-column forms of `MigrationBuilder.AddForeignKey` (the five-string member and the one with actions) refuse a `null` name,
+  table, referenced table, column and referenced column when they are called, as `ArgumentNullException` naming the parameter
+  (`name`, `table`, `refTable`, `column`, `refColumn`), before an operation is added; the column-list member already refused a `null`
+  element and now refuses a `null` name, table and referenced table the same way (ORML-418, ORML-427). A `null` used to be accepted at the
+  call and failed only when the migration ran (`ArgumentException` "ColumnRef.Column is null" through `MigrationRunner`, a
+  `NullReferenceException` when the node is rendered directly), so no migration that ran depended on it. No signature changes and no call
+  stops compiling: a call with an untyped `null` for the column still binds to the five-string member, which now refuses it.
+- Converting a foreign key's delete action (`ForeignKeyActionDdl.Up` and `Down`, `ConvertForeignKeyAction`) refuses by name a key it
+  cannot rewrite faithfully, on PostgreSQL and on SQLite, before the key is touched (ORML-433, ORML-426): a key with `MATCH FULL`, a
+  `DEFERRABLE` one (either initial mode), a `NOT VALID` one (PostgreSQL) and one whose update action is `SET DEFAULT`. It used to rewrite
+  the key from its columns and actions and lose those clauses silently (`MATCH FULL` became `MATCH SIMPLE`, a deferrable key became
+  immediate, `SET DEFAULT` became `NO ACTION` on PostgreSQL), and to refuse `SET DEFAULT` on SQLite without naming the key. PostgreSQL
+  raises an error naming the key and the table; SQLite raises `NotSupportedException` naming the table, the key and the property.
+  A conversion whose delete action is already the target still does nothing. Only a key made outside the library is affected: the
+  builder cannot declare these clauses. On PostgreSQL the block now locks the table first, in the branch that rewrites, and reads
+  the update action once after the lock (it used to read it three times before the lock), so its text is longer again. No signature,
+  node or type changes. `ForeignKeyActionDdl.Up` and `Down` keep their `onUpdate` parameter, and `ConvertForeignKeyAction.OnUpdate`
+  its member: both are validated and ignored, as the entry above says, and now documented so (ORML-425). See [Converting a key's
+  delete action](docs/migrations.md#converting-a-keys-delete-action).
+  On SQLite a key that a column declares inline with a name is no longer skipped silently (the unit used to be recorded as applied
+  over nothing): it is refused by name unless its delete action is already the target. A referenced column that SQLite lets a name be,
+  such as `match`, is no longer read as a `MATCH` clause.
+- The derived `Down` of a `CreateSequence` that skips a sequence it did not create no longer drops it (ORML-388, ORML-509). A
+  `CreateSequence` with `ifNotExists` (the default) is decided in the migration's own transaction against the catalogue and
+  marks the sequence it creates with the comment `ormlite:created:<migration version>`; its derived inverse is a `DropSequence`
+  with the new `init` property `OnlyIfCreated` (the one public addition, false for every drop you write), which drops the
+  sequence only when it carries its own migration's marker and otherwise leaves it. A guarded create over a table, an index or a
+  view of that name is now refused by name and kind and the unit rolls back, where it used to skip. A strict create
+  (`ifNotExists: false`) and a `DropSequence` you write keep the plain statements. **Behaviour change:** a sequence made by an
+  earlier version of the library has no marker, so reverting its migration now leaves the sequence; write `DropSequence` to drop
+  it. The version of the migration reaches the PostgreSQL unit through an internal interface; `IMigrationPlanner` is unchanged.
+- A conditional create keeps its derived inverse (ORML-509, decision only): `CreateTable`, `CreateIndex` and `AddColumn` stay
+  `Reversible` with the plain `DropTable`, `DropIndex` and `DropColumn` as their derived `Down`, and the build-time scan counts
+  them reversible, as before. Their `Up` is a no-op when the object already exists and a revert then drops that object, a
+  table with its rows or a column with its values; [What a derived Down removes](docs/migrations.md#what-a-derived-down-removes)
+  states the hazard and the way out (a `Down` of your own, or `Irreversible`), and unit tests pin the classification.
 - `INodeVisitor` gains seven members: `Visit(CheckDef)` (ORML-281), `Visit(UniqueDef)` and `Visit(AddConstraint)` (ORML-286),
   `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284), `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285). This is a
   source and binary break for a type that implements the interface directly, which adds the seven members; `StandardSerializer`
@@ -590,6 +627,13 @@ are listed here. The three packages always carry one version.
   `PostgresException` or `SqliteException` around an ORM write, or filters on a driver type, stops matching for those
   four kinds; catch `ConstraintViolationException` (or `DbException`, which it derives from) and read the driver's
   exception from `InnerException`. Every other driver error is unchanged.
+- Behaviour change (ORML-363): a delete or update of a PostgreSQL parent row that an `ON DELETE`/`ON UPDATE RESTRICT`
+  foreign key blocks (SQLSTATE `23001`) now throws `ConstraintViolationException` of kind `ForeignKey` instead of the
+  driver's `PostgresException`; code that catches `PostgresException` with `SqlState` `23001` must catch
+  `ConstraintViolationException` (a `DbException`; `InnerException` is the `PostgresException`) instead.
+  `PostgresProvider.ConstraintKindOf("23001")` returns `ForeignKey`. On SQLite a `RESTRICT`-blocked parent delete or update
+  (extended code `1811`, shared with a trigger `RAISE`) stays the driver's `SqliteException`: a documented limit
+  ([Constraint violations](docs/providers.md#constraint-violations)).
 - The in-flight check of a history-backed `SoftDelete` orphan replacement on PostgreSQL now looks only at the current
   database (ORML-152): a writer holding an open transaction in another database of the same server no longer makes the
   replacement refuse with `UnverifiedEffects`. It still refuses while another session of the same database holds an open
@@ -712,6 +756,11 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
+  trash branch, or a nested
+  statement that holds a backslash is now written as an escape string, so it means the same whatever
+  `standard_conforming_strings` is (PostgreSQL 16 to 18 still allow it off; 19 refuses it). A `Number` or `Boolean` `JsonKeyOf` index stays refused by name on PostgreSQL; the documentation now says why
+  and which indexes to use instead ([Migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document)).
 - A single-table family or an entity of several hundred columns no longer ends in `ORMLITE031`
   (`InsufficientExecutionStackException`, ORML-517), and a generic or nested-in-generic `[Variant]` no longer ends in it
   with `GEN003` (ORML-516): the generator wrote the descriptor of an entity as one call chain with a link per column (a
@@ -828,6 +877,15 @@ are listed here. The three packages always carry one version.
   row-history triggers on an unmanaged soft-delete table when it creates the model's tables (ORML-358), no longer adopts a table
   created after the observation (ORML-354) and no longer leaves the index and reconciliation receipts unrecorded after an
   interrupted baseline (ORML-355).
+- PostgreSQL `RenameTable` (and its derived `Down`) no longer renames past a history install that commits while it waits, no
+  longer lets a relation named `pg_trigger` earlier on the `search_path` hide the history triggers, and no longer renames a view,
+  a materialized view, an index or a sequence as a table (ORML-387). The block reads the kind of the source (a table, a partitioned
+  table and a partition rename; any other relation is refused by name and kind), locks that relation alone (`LOCK TABLE ONLY`, so its partitions and children are not locked) `ACCESS EXCLUSIVE`, checks that
+  the name still belongs to the same relation, reads the history triggers of that relation and only then renames, with every
+  catalogue name `pg_catalog`-qualified. A source that does not exist still fails with the engine's own error. A rename refused
+  after the lock holds it until its unit rolls back, and the lock needs `UPDATE`, `DELETE` or `TRUNCATE` (or `MAINTAIN`) on the
+  table, which a plain `ALTER TABLE ... RENAME` does not (an owner who revoked its own privileges must grant itself one first).
+  See [Rename a table](docs/migrations.md#rename-a-table).
 
 ### Tests
 
