@@ -12,14 +12,6 @@ public sealed class GeneratedRunnerParityTests
     private static string Read(string relative) =>
         File.ReadAllText(Path.Combine(RuntimeSources.LibraryRoot(), relative.Replace('/', Path.DirectorySeparatorChar)));
 
-    // ORML-433, ORML-426: a conversion of a key's delete action now locks the table and reads what it keeps once, and
-    // refuses a key it cannot write (the guard around the replacement is pinned by DdlLoweringTests and the corpus
-    // goldens). Each side is compared by the replacement of the update action 'c' that the block holds, which names the
-    // table, the key, the columns, the target and the delete action the legacy block wrote as well.
-    private static readonly Regex ConversionBlock = new(
-        @"DO \$fk\$ .*? THEN (ALTER TABLE .*?;) .*?END \$fk\$",
-        RegexOptions.Singleline | RegexOptions.CultureInvariant);
-
     private static List<string> Statements(string transcript, bool legacy)
     {
         var found = new List<string>();
@@ -30,8 +22,13 @@ public sealed class GeneratedRunnerParityTests
             var sql = Regex.Replace(match.Groups[1].Value, "^        ", "", RegexOptions.Multiline).TrimEnd('\n');
             if (sql.Contains("schema_migrations", StringComparison.Ordinal)) continue;
             if (sql.StartsWith("DO $lc$", StringComparison.Ordinal)) continue;
-            sql = ConversionBlock.Replace(sql, "DO $fk$ [conversion] $1 [/conversion] END $fk$");
-            if (!legacy) { if (!sql.StartsWith("DO $drift$", StringComparison.Ordinal)) found.Add(sql); continue; }
+            if (!legacy)
+            {
+                // ORML-433, ORML-426: the conversion block loses its guard prefix (ConversionGuardInverseTests).
+                sql = ConversionGuardInverse.Apply(sql);
+                if (!sql.StartsWith("DO $drift$", StringComparison.Ordinal)) found.Add(sql);
+                continue;
+            }
             sql = sql.Replace("''::text", "''", StringComparison.Ordinal).Replace("numeric(12,4)", "numeric(12, 4)", StringComparison.Ordinal);
             found.AddRange(Regex.Split(sql, "; (?=CREATE TABLE)"));
         }
@@ -41,8 +38,9 @@ public sealed class GeneratedRunnerParityTests
     [Theory(DisplayName = "the operation statements the core runner executes for the generated migrations "
         + "are the statements the legacy generated runner executed, in the same order, "
         + "apart from three spellings (an unnamed text default, the decimal type's comma "
-        + "and the baseline split into one statement per table), the guard of a foreign "
-        + "key conversion and the drift block the reconcile adds ahead of each index")]
+        + "and the baseline split into one statement per table), the guard prefix of a foreign "
+        + "key conversion block (taken out by a pinned inverse, the rest of the block compared "
+        + "whole) and the drift block the reconcile adds ahead of each index")]
     [InlineData("corpus-entities", "migration-runner-fresh-database")]
     [InlineData("corpus-entities", "migration-runner-partially-applied")]
     [InlineData("demo", "migration-runner-fresh-database")]

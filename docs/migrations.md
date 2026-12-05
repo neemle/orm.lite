@@ -401,8 +401,13 @@ and `CASCADE` or `SET NULL`.
   absent key is not touched either, whatever it says.
 - A conversion that would rewrite a key it cannot write faithfully is **refused by name** instead of changing the key
   silently, on both providers, before the key is touched: a key with `MATCH FULL`, one that is `DEFERRABLE` (either initial
-  mode), a `NOT VALID` one on PostgreSQL, and one whose update action is `SET DEFAULT`. SQLite also refuses a key a column declares inline (`CONSTRAINT fk REFERENCES ...`), because the table rebuild replaces table-level keys only (PostgreSQL converts it), and a key whose delete action is `SET DEFAULT` (PostgreSQL converts that one: the delete action is the one being replaced); an inline key whose delete action is already the target is left alone. On PostgreSQL the key of a partition, inherited from the partitioned parent, is refused by PostgreSQL itself (`cannot drop inherited constraint`), before any change: convert the parent's key, the partitions follow. The library cannot create such a
-  key (the builder has no member for them), so only a key made outside it is affected. PostgreSQL raises an error naming the
+  mode), a `NOT VALID` one on PostgreSQL, and one whose update action is `SET DEFAULT`. The library cannot create any of these (the builder has no member
+  for `MATCH`, `DEFERRABLE`, `NOT VALID` or `SET DEFAULT`), so only a key made outside it is affected. SQLite also refuses a key a
+  column declares inline (`CONSTRAINT fk REFERENCES ...`), because the table rebuild replaces table-level keys only
+  (PostgreSQL converts it), and a key whose delete action is `SET DEFAULT` (PostgreSQL converts that one: the delete action is
+  the one being replaced); an inline key whose delete action is already the target is left alone. On PostgreSQL the key of a
+  partition, inherited from the partitioned parent, is refused by PostgreSQL itself (`cannot drop inherited constraint`),
+  before any change: convert the parent's key, the partitions follow. PostgreSQL raises an error naming the
   key and the table, inside the migration's unit; SQLite raises `NotSupportedException` naming the table, the key and the
   property it found, while the migration is planned, before any statement runs. Rewrite such a key with a migration of
   your own (`MigrationBuilder.Raw`). A conversion whose delete action is already the target does nothing on PostgreSQL and
