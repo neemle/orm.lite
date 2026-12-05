@@ -706,11 +706,13 @@ a `NotSupportedException` naming the catalog and both members, and says to imple
 members (asking `Capabilities.Of(Capability.ObjectComment)` is no remedy: it says what the provider stores, not what the
 catalog implements).
 
-The PostgreSQL reads hold the table and column names to the same limit as a migration: a name over 63 bytes in UTF-8 (the
-bytes, not the characters) is refused with `IdentifierTooLongException` (kind `table` or `column`) before the query is
-sent, because `to_regclass` would cut it at 63 bytes and answer with the comment of another table that starts with the same
-bytes; a name of exactly 63 bytes is read. A NUL or a lone surrogate in a name is an `ArgumentException` named `table` or
-`column`, and it is reported before the length.
+Every PostgreSQL catalog read holds the names it is given to the same limit as a migration (`TableCommentAsync`,
+`ColumnCommentAsync`, `TableExistsAsync`, `ViewAsync`, `ColumnsAsync`, `IndexesAsync`, `ForeignKeysAsync` and
+`ConstraintAsync`): a table, view, column or constraint name over 63 bytes in UTF-8 (the bytes, not the characters) is
+refused with `IdentifierTooLongException` (kind `table`, `view`, `column` or `constraint`) before the query is sent,
+because `to_regclass`, and a name compared as the catalog type `name`, cut it at 63 bytes and would answer for another
+object that starts with the same bytes; a name of exactly 63 bytes is read. A NUL or a lone surrogate in a name is an
+`ArgumentException` named `table`, `view`, `column` or `name`, and it is reported before the length.
 
 ## Drop a trigger or a function
 

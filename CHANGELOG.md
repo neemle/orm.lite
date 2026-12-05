@@ -765,8 +765,11 @@ are listed here. The three packages always carry one version.
   63 bytes name; it now throws instead of answering. A NUL or lone-surrogate name is still an `ArgumentException` and is reported
   before the length. The default `ISchemaCatalog.TableCommentAsync` and `ColumnCommentAsync` (a catalog written before comments
   existed) still throw `NotSupportedException` naming the catalog, but now say to implement or forward both members instead of
-  pointing at `Capabilities.Of(Capability.ObjectComment)`, which is no remedy. See
-  [Table and column comments](docs/migrations.md#table-and-column-comments).
+  pointing at `Capabilities.Of(Capability.ObjectComment)`, which is no remedy. The other six catalog reads (`TableExistsAsync`,
+  `ViewAsync`, `ColumnsAsync`, `IndexesAsync`, `ForeignKeysAsync` and `ConstraintAsync`, for the table, the view and the constraint
+  name) refuse a name over 63 bytes the same way, before the query, where `to_regclass` or the name comparison cut it at 63 bytes
+  and answered for another object (a guarded constraint operation was decided by that answer); a NUL or lone-surrogate name in
+  them is an `ArgumentException`. See [Table and column comments](docs/migrations.md#table-and-column-comments).
 - A hand-built string literal is held to what a SQL literal can carry, by `Validate` as by `Compile` (ORML-399): `DdlCompiler.Validate`,
   `Render` and `Compile` refuse a `StringLit` whose value holds a NUL or a lone surrogate, wherever the node stands (alone, in a `Script`,
   or as the text of a PostgreSQL `PgComment`), on both providers, with an `ArgumentException` named `StringLit.Value` (a null value is an
