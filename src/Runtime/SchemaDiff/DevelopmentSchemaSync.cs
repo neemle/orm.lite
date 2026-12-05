@@ -34,14 +34,15 @@ public static class DevelopmentSchemaSync
         // A ForReads() context is refused before the replica is observed; Preview stays allowed there.
         context.RequirePrimary(nameof(ApplyAsync));
         var report = SchemaDiff.Compare(target, await SchemaDiff.ObserveAsync(context, target, ct));
-        if (report.Status == SchemaDiffStatus.NoOp) return report;
-        if (report.Status != SchemaDiffStatus.Changes) throw new DevelopmentSchemaSyncException(report);
-        if (!report.Comparison.Before.History.AppliedVersions.GetKnown()
-                .Contains(OrmSchema.BaselinePrefix + model.Token, StringComparer.Ordinal))
+        if (report.Status == SchemaDiffStatus.NoOp)
         {
-            // Without the model's baseline the comparison admits no existing model table, so every change is a
-            // CreateTable of a plain table, and the model's own migrations create exactly those tables.
-            await MigrationRunner.RunAsync(context.DataSource, context.Provider, model.Contributions(), ct);
+            await DevelopmentSyncBaseline.CompleteAsync(context, model, report, ct);
+            return report;
+        }
+        if (report.Status != SchemaDiffStatus.Changes) throw new DevelopmentSchemaSyncException(report);
+        if (!DevelopmentSyncBaseline.Recorded(report, model))
+        {
+            await DevelopmentSyncBaseline.CreateAsync(context, model, ct);
             return report;
         }
         var artifact = SchemaDiff.Emit(report, new(NextVersion(report), "OrmLite.Development", "DevelopmentSync"));

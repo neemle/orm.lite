@@ -29,6 +29,9 @@ internal sealed class ScriptedSchemaProvider : ISqlProvider, ISchemaDiffProvider
 
     public string? UnknownTable { get; set; }
 
+    // The foreign keys the scripted database holds, by table; a table without an entry holds none (ORML-359).
+    public Dictionary<string, List<SchemaObservedForeignKey>> Keys { get; } = [];
+
     public bool Consistent { get; set; } = true;
 
     public Task<SchemaDiffObservation> InspectAsync(DbConnection connection, SchemaDiffInspection request,
@@ -119,7 +122,11 @@ internal sealed class ScriptedSchemaProvider : ISqlProvider, ISchemaDiffProvider
 
     private SchemaObservedTable Observe(string name)
     {
-        var facts = new SchemaObservedTableFacts(None(), None(), None(), None());
+        var facts = new SchemaObservedTableFacts(None(), None(), None(), None())
+        {
+            ForeignKeys = SchemaFact<IReadOnlyList<SchemaObservedForeignKey>>.Known(
+                Keys.TryGetValue(name, out var keys) ? keys : []),
+        };
         if (name == UnknownTable) return new(name, SchemaFact<bool>.Unknown("scripted"), [], facts);
         var table = Tables.SingleOrDefault(t => t.Table == name);
         if (table is null) return new(name, SchemaFact<bool>.Known(false), [], facts);
