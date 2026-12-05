@@ -933,7 +933,8 @@ against the identifier limit; the new name is (kind `table`). The derived `Down`
 On PostgreSQL the rename is one block that checks before it renames, in this order: (1) it reads the kind of the source,
 and a relation that is not a table is refused by a message that names the relation and its kind (a view, a materialized
 view, an index, a sequence or a foreign table, also as a partition; `ALTER TABLE ... RENAME` would accept them, so the
-typed table operation does not, and a composite type is refused by the engine itself), while a table, a partitioned table and a partition rename; (2) it
+typed table operation does not; a composite type and a partitioned index, which the engine itself refuses with `42809`,
+are refused by the same library message, so the check no longer relies on the engine for them), while a table, a partitioned table and a partition rename; (2) it
 locks that one relation in `ACCESS EXCLUSIVE` mode (`LOCK TABLE ONLY`: the partitions of a partitioned table and the
 children of an inheritance parent are not locked, as `ALTER TABLE ... RENAME` does not lock them either), so that no
 history can be installed between the check and the rename, and `MigrationBuilder.LockTimeout` bounds the wait for that
