@@ -424,3 +424,4 @@ Neemle.OrmLite.Tests.Unit.Maintenance.SqliteTableScopeCancellationTests	section 
 Neemle.OrmLite.Tests.Unit.Migrations.CustomFieldArrowLiteralTests	the -> form of a custom-field name (Number, Boolean, Present reads) is an escape string when it holds a backslash (ORML-441, section 803 round 1 M1)
 Neemle.OrmLite.Tests.Unit.Runtime.PostgresUnmappedConstraintStatesTests	every other PostgreSQL 23xxx state stays null, so a widened 23001 arm is caught (ORML-363, section 803 round 1 M2)
 Neemle.OrmLite.Tests.Unit.Migrations.PostgresTrashBranchLiteralTests	the entity and table text of a SoftTrashBranch is an escape string on PostgreSQL when it holds a backslash (ORML-441, section 803 round 1 QA1)
+Neemle.OrmLite.Tests.Unit.Migrations.EmptyCollationIdentityTests	the empty collation has an identity of its own, written as a backslash and a zero no collation text produces; no collation and named ones keep theirs (ORML-435 F3)

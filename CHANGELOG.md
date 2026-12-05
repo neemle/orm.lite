@@ -788,6 +788,16 @@ are listed here. The three packages always carry one version.
   version. A set with no filter keeps its hash. No public signature changes. See [Partial
   indexes](docs/migrations.md#partial-indexes) and [How reconciliation versions are
   assigned](docs/migrations.md#how-reconciliation-versions-are-assigned).
+- Index identity and one documentation sentence (ORML-435; the outer identity is F1 and is the end of the entry above): (F3)
+  `IndexTerm.Collate("")` (and the generator's `IndexTerm.Of(..., "", ...)`) is a different term from a term without a
+  collation but had the same identity text, hence the same hash; the empty collation is now written as a backslash and a zero,
+  which no escaped text contains, so no two different terms share an identity, the empty collation included, and no other
+  term, a missing collation included, changes its identity or its hash. No engine accepts an empty collation, so no valid
+  index is affected. (F2) The SQLite paragraph of [Migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document) said an insert, an update or
+  any delete fails with `unknown function` when another tool writes a table that has an index over the library's functions; an
+  unfiltered `DELETE FROM` may succeed (SQLite can empty a table without reading its indexes, which depends on the SQLite
+  version). It now lists the insert, the update, the delete with a `WHERE` clause, `REINDEX` and `PRAGMA integrity_check` and
+  says so. Documentation only; no behaviour changes.
 - PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
   trash branch, or a nested
   statement that holds a backslash is now written as an escape string, so it means the same whatever

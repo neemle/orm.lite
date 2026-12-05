@@ -891,6 +891,10 @@ that carry the structure (backslash, colon, comma, bar) are escaped in every fre
 an identity: a text that spells `and status Equal b` is not two conditions, the flag `true` is not the text `True` and the
 number `1` is not the text `1`.
 
+The identity of a term follows the same rule: no two different terms share an identity. A term with an empty collation, which no
+engine accepts but which is a different term from one without a collation, writes the collation as a backslash and a zero (a
+text the escape never produces), so it has an identity of its own; every other term keeps the identity it had.
+
 ### Name-based predicates and values
 
 A migration addresses tables and columns by name, so a condition in one cannot be a `Query<T>` expression. Two small
@@ -1151,9 +1155,11 @@ third argument followed by an index term (CS0121, never a silent rebind); `defau
 everywhere.
 
 On SQLite the index expression calls the library's connection functions, which are registered on every connection the
-library opens. Another tool can open the file, read every table and drop the index, but an insert, an update or a delete
-on the indexed table, `REINDEX` and `PRAGMA integrity_check` fail there with `unknown function` (the same contract as the
-row-history triggers, see [row history](row-history.md)).
+library opens. Another tool can open the file, read every table and drop the index, but an insert, an update, a delete
+with a `WHERE` clause on the indexed table, `REINDEX` and `PRAGMA integrity_check` fail there with `unknown function` (the
+same contract as the row-history triggers, see [row history](row-history.md)). An unfiltered `DELETE FROM` may succeed: SQLite
+can empty a table without reading its indexes, which depends on the SQLite version, so it is no part of the contract.
+
 ### Change a column
 
 `MigrationBuilder.AlterColumn(table, column, change)` changes the type, the default and the nullability of one existing

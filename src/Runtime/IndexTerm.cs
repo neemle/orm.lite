@@ -100,10 +100,16 @@ public readonly record struct IndexTerm(
     // and a term's own parts by ":". Every free-text part (the column, the collation, the JSON key) is written with the
     // four characters that carry the structure escaped (IdentityText), so no part can close itself and read as the next
     // one: two different terms never share an identity. A part without those characters is written as it always was.
+    // The empty collation is a different term from no collation (ORML-435, F3), so it is written as EmptyCollation, a
+    // backslash and a zero, which the escape never produces: it writes a backslash only before a backslash or one of
+    // the structural characters.
     public string Identity => string.Join(
-        ":", Escaped(Column), Lower ? "lowered" : "plain", Descending ? "desc" : "asc", Nulls, Escaped(Collation))
+        ":", Escaped(Column), Lower ? "lowered" : "plain", Descending ? "desc" : "asc", Nulls,
+        Collation is "" ? EmptyCollation : Escaped(Collation))
         + (JsonKey is null ? "" : ":json:" + JsonOrder + ":" + Counted(JsonKey))
         + (CustomFieldName is null ? "" : ":cf:" + CustomFieldKind + ":" + Counted(CustomFieldName));
+
+    private const string EmptyCollation = "\\0";
 
     private static string Escaped(string? part) => IdentityText.Escaped(part, IdentityText.TermStructure);
 
