@@ -1,0 +1,75 @@
+using System.Security.Cryptography;
+using System.Text;
+using Neemle.OrmLite.Tests.Unit.Gates;
+using Xunit;
+
+namespace Neemle.OrmLite.Tests.Unit.SingleTable;
+
+// ORML-516, ORML-517 and ORML-518 change how src/Generator reads and rewrites a family, and none may change the code it
+// generates for a declaration that was valid before (Architecture Decision 0e5edb0e v1, AC3 of each item). The golden is the
+// SHA-256 and the length of the generated source of each fixture below, recorded from origin/main BEFORE the changes
+// (generated-source-golden.txt, one line per fixture: name, hash, length): a family of 80 variants and smaller ones, valid
+// families that own the root's marks, a wide entity, many entities and an entity with a collection.
+public sealed class GeneratedSourceGoldenTests
+{
+    private const string GoldenFile = "generated-source-golden.txt";
+
+    private const string Root = "[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } } ";
+
+    internal static string Family(int variants, bool column) => Root + string.Concat(Enumerable.Range(0, variants).Select(i =>
+        "[Variant(\"v" + i + "\")] public sealed class V" + i + " : R { "
+        + (column ? "public string C" + i + " { get; set; } = \"\"; " : "") + "} "));
+
+    internal static string Columns(int columns) => "[Table(\"wide\")] public class W { public Guid Id { get; set; } "
+        + string.Concat(Enumerable.Range(0, columns).Select(i => "public string C" + i + " { get; set; } = \"\"; ")) + "}";
+
+    internal static string Entities(int entities) => string.Concat(Enumerable.Range(0, entities).Select(i =>
+        "[Table(\"t" + i + "\")] public class E" + i + " { public Guid Id { get; set; } } "));
+
+    private static readonly SortedDictionary<string, string> Sources = new(StringComparer.Ordinal)
+    {
+        ["family-80-variants"] = Family(80, false),
+        ["family-80-variants-one-column-each"] = Family(80, true),
+        ["family-3-variants-one-column-each"] = Family(3, true),
+        ["family-root-key-and-version"] = "[SingleTable(\"f\", \"kind\")] public abstract class R { [Key, DatabaseGenerated] public long Id { get; set; } "
+            + "[Version] public long Rev { get; set; } } [Variant(\"a\")] public sealed class A : R { public string Text { get; set; } = \"\"; } "
+            + "[Variant(\"b\")] public sealed class B : R { public int Num { get; set; } }",
+        ["family-composite-key"] = "[SingleTable(\"f\", \"kind\")] public abstract class R { [Key(Order = 2)] public int No { get; set; } "
+            + "[Key(Order = 1)] public Guid Tenant { get; set; } } [Variant(\"a\")] public sealed class A : R { public string Text { get; set; } = \"\"; } "
+            + "[Variant(\"b\")] public sealed class B : R { public int N { get; set; } }",
+        ["family-plain-override"] = "[SingleTable(\"f\", \"kind\")] public abstract class R { public Guid Id { get; set; } "
+            + "[NotAColumn] public virtual long Rev { get; set; } } [Variant(\"a\")] public sealed class A : R { public override long Rev { get; set; } "
+            + "public string Own { get; set; } = \"\"; }",
+        ["entity-20-columns"] = Columns(20),
+        ["entities-30"] = Entities(30),
+        ["entity-with-collection"] = "using System.Collections.Generic; [Table(\"g_owners\")] public class Owner { public Guid Id { get; set; } "
+            + "[Reference(\"OwnerId\")] public List<Item> Items { get; set; } = new(); } "
+            + "[Table(\"g_items\")] public class Item { public Guid Id { get; set; } public Guid OwnerId { get; set; } }",
+    };
+
+    internal static string Describe(string source)
+    {
+        // GeneratorRun names its compilation, so the generated source (which names its schema by it, and wraps its lines by
+        // that name's length) is the same in every run; MappingGenerator numbers its compilations.
+        var generated = GeneratorRun.Generated(source);
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(generated))) + "\t" + generated.Length;
+    }
+
+    private static string[] Recorded() => File.ReadAllLines(Path.Combine(GeneratorRoslynParseCensusTests.Root(), "tests", "Unit",
+        "Neemle.OrmLite.Tests.Unit", "SingleTable", GoldenFile)).Where(l => l.Length > 0 && !l.StartsWith('#')).ToArray();
+
+    public static IEnumerable<object[]> Names() => Sources.Keys.Select(name => new object[] { name });
+
+    [Theory(DisplayName = "the generated source of a fixture is byte-identical to what origin/main generated before ORML-516, 517 and 518")]
+    [MemberData(nameof(Names))]
+    public void Generated_source_is_unchanged(string name)
+    {
+        var recorded = Recorded().Single(line => line.StartsWith(name + "\t", StringComparison.Ordinal));
+
+        Assert.Equal(recorded, name + "\t" + Describe(Sources[name]));
+    }
+
+    [Fact(DisplayName = "every line of the golden names a fixture and every fixture has its line")]
+    public void The_golden_and_the_fixtures_match() =>
+        Assert.Equal(Sources.Keys, Recorded().Select(line => line.Split('\t')[0]));
+}
