@@ -21,6 +21,9 @@ internal sealed class MaintenanceSink : IOrmDiagnosticsSink
     {
     }
 
+    // Every statement event, whatever its kind: a call that reports only its own command shows no other.
+    internal IReadOnlyList<StatementEvent> All => [.. _statements];
+
     internal IReadOnlyList<StatementEvent> Maintenance => [.. _statements.Where(s => s.Kind ==
         StatementKind.Maintenance)];
 }

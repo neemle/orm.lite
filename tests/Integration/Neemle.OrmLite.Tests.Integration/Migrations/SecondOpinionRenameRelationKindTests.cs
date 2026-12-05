@@ -1,5 +1,5 @@
-// Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: RenameTable renames a view, materialized view, index or sequence on PostgreSQL as if it were a table (introduced, owner decision owed); ORML-387 owes the fix or the decision.
+// Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except that the Skip constant of the hold
+// (section 803.8) was removed when the item that owed the fix landed (ORML-387, ORML-388).
 using Neemle.OrmLite.Nodes;
 using Xunit;
 
@@ -7,8 +7,6 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 
 public sealed class SecondOpinionRenameRelationKindTests
 {
-    private const string Held = "HELD (section 803.8): ORML-387 owes the fix or the decision (ORML-287 FULL round 1).";
-
     // New: MAJOR, INTRODUCED.
     // src/Postgres/PostgresLowering.cs:227
     // src/Sql/StandardSerializer.Ddl.cs:191
@@ -17,7 +15,7 @@ public sealed class SecondOpinionRenameRelationKindTests
     // Smallest fix: check the resolved relation kind, while locking the same
     // object used by the rename. Keep actual tables, including partitions and
     // partitioned tables, supported.
-    [SkippableTheory(Skip = Held)]
+    [SkippableTheory]
     [InlineData("CREATE VIEW target AS SELECT 1 AS id", "v")]
     [InlineData("CREATE MATERIALIZED VIEW target AS SELECT 1 AS id", "m")]
     [InlineData(

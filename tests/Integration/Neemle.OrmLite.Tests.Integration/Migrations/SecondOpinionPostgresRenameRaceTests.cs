@@ -1,5 +1,5 @@
-// Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: the PostgreSQL rename guard checks the history triggers without a table lock, so a history install committed while the rename waits is missed (introduced); ORML-387 owes the fix or the decision.
+// Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except that the Skip constant of the hold
+// (section 803.8) was removed when the item that owed the fix landed (ORML-387, ORML-388).
 using System.Data.Common;
 using Neemle.OrmLite.Nodes;
 using Npgsql;
@@ -9,8 +9,6 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 
 public sealed class SecondOpinionPostgresRenameRaceTests
 {
-    private const string Held = "HELD (section 803.8): ORML-387 owes the fix or the decision (ORML-287 FULL round 1).";
-
     // This source lends exactly the already-open session B to MigrationRunner.
     // MigrationRunner owns disposal of its lease.
     private sealed class OpenSessionSource(NpgsqlConnection connection) : DbDataSource
@@ -68,7 +66,7 @@ public sealed class SecondOpinionPostgresRenameRaceTests
     // src/Postgres/PostgresLowering.cs:227
     // Smallest fix: acquire a conflicting table lock before inspecting history,
     // then inspect the committed catalog while retaining that lock through rename.
-    [SkippableFact(Skip = Held)]
+    [SkippableFact]
     public async Task History_committed_while_rename_waits_is_seen_before_renaming()
     {
         await using var scratch = await Scratch.OpenAsync("postgres");

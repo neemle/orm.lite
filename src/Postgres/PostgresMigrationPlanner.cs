@@ -10,7 +10,7 @@ namespace Neemle.OrmLite.Postgres;
 // migration that cannot be written for this provider leaves the earlier pending ones unapplied. A foreign key added with
 // IfNotExists is checked (capabilities and identifiers) as written and rendered as the plain add, because whether it is
 // added is decided by the catalogue later, inside the unit; nothing is read from the catalogue here.
-internal sealed class PostgresMigrationPlanner(ISqlProvider owner) : IMigrationPlanner
+internal sealed class PostgresMigrationPlanner(ISqlProvider owner) : IVersionedMigrationPlanner
 {
     internal const long LockKey = 727274;
 
@@ -33,7 +33,13 @@ internal sealed class PostgresMigrationPlanner(ISqlProvider owner) : IMigrationP
 
     public ValueTask<IMigrationUnit> BeginUnitAsync(
         DbConnection connection, IReadOnlyList<Node> operations, CancellationToken ct) =>
-        ValueTask.FromResult<IMigrationUnit>(new PostgresMigrationUnit(owner, connection));
+        BeginUnitAsync(connection, operations, null, ct);
+
+    // ORML-388: the unit knows the version of the migration it applies, which it writes into what a guarded create
+    // makes.
+    public ValueTask<IMigrationUnit> BeginUnitAsync(
+        DbConnection connection, IReadOnlyList<Node> operations, string? version, CancellationToken ct) =>
+        ValueTask.FromResult<IMigrationUnit>(new PostgresMigrationUnit(owner, connection, version));
 
     private static Statement SessionStatement(ISqlProvider provider, SessionLockOp op) =>
         StatementCompiler.Compile(new SessionLock(op, new IntLit(LockKey)), provider, StatementKind.Read);

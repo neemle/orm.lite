@@ -62,6 +62,7 @@ public sealed partial class SqliteSerializer(int maxBindParameters = SqliteProvi
         Write(node.Operand);
         W.Comma();
         Write(node.Pattern);
+        // Not WriteEscapeClause: here the escape character is a function argument, not an ESCAPE clause.
         W.Comma().Str(node.Escape.ToString()).Close();
     }
 
