@@ -907,6 +907,13 @@ are listed here. The three packages always carry one version.
   after the lock holds it until its unit rolls back, and the lock needs `UPDATE`, `DELETE` or `TRUNCATE` (or `MAINTAIN`) on the
   table, which a plain `ALTER TABLE ... RENAME` does not (an owner who revoked its own privileges must grant itself one first).
   See [Rename a table](docs/migrations.md#rename-a-table).
+- `MigrationOps.Audit(MigrationContribution, ISqlProvider)` audits the nodes the runner runs (ORML-403): the nodes of `Plan` when
+  `Plan` is set, otherwise the nodes of `Nodes`, and it invokes exactly one of the two declarations, once. A hand-built
+  contribution that declared only `Plan` was audited as clean (`ReversibilityFinding.None`) even when its operations could not be
+  inverted, and was then refused at revert; it now reports `DeclaredReversibleButNotInvertible` (or
+  `DeclaredIrreversibleButInvertible`), as the same operations declared through `Nodes` always did. `MigrationContribution.For`
+  and the `Of` overloads set both, so their findings do not change. A contribution with neither `Nodes` nor `Plan` (only
+  `Render`) is still reported as `None`.
 
 ### Tests
 

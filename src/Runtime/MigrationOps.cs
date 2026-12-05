@@ -67,9 +67,12 @@ public static class MigrationOps
     {
         ArgumentNullException.ThrowIfNull(provider);
         contribution.Require();
-        return contribution.Nodes is { } nodes
-            ? Audit(nodes(provider), contribution.Reversibility, contribution.Down is not null)
-            : ReversibilityFinding.None;
+        // ORML-403: audit what the runner runs. It prefers Plan, so a contribution that declares only Plan is audited
+        // from Plan; exactly one of the two declarations is invoked, once.
+        var nodes = contribution.Plan is { } plan ? plan(provider).Nodes : contribution.Nodes?.Invoke(provider);
+        return nodes is null
+            ? ReversibilityFinding.None
+            : Audit(nodes, contribution.Reversibility, contribution.Down is not null);
     }
 
     public static ReversibilityFinding Audit(IReadOnlyList<Node> up, Reversibility declared, bool hasDownOverride)
