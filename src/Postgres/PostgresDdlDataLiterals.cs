@@ -86,6 +86,10 @@ internal static class PostgresDdlDataLiterals
 
     internal const string DriftUsing = " USING ";
 
+    internal const string DriftHead = "CREATE INDEX ";
+
+    internal const string DriftHeadUnique = "CREATE UNIQUE INDEX ";
+
     internal const string DriftOn = " ON ";
 
     internal const string RowHistoryTableDdl =

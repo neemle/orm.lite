@@ -428,7 +428,7 @@ internal static class PostgresLowering
     private static PgQuery PrefixInto(CreateIndex create, Node index, string variable) => new(
         L(Call(
             "concat",
-            S("CREATE " + (create.Unique ? "UNIQUE " : "") + "INDEX "),
+            S(create.Unique ? PostgresDdlDataLiterals.DriftHeadUnique : PostgresDdlDataLiterals.DriftHead),
             Call("quote_ident", S(create.Index)),
             S(PostgresDdlDataLiterals.DriftOn),
             new CaseWhen(
