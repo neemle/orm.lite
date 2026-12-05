@@ -4,18 +4,20 @@ using Neemle.OrmLite.Postgres;
 namespace Neemle.OrmLite.Tests.Unit.SchemaDiff;
 
 /// <summary>
-/// ORML-359: the PostgreSQL foreign-key read is one catalogue literal, and the library's minimum PostgreSQL is 16, so the
-/// literal may select only columns that exist there (pg_constraint.conenforced, for one, is PostgreSQL 18). The guard is the
-/// text of the literal against an explicit list of the columns each catalogue alias may name; a column that is not on the
-/// list fails it and must be argued onto the list. Engine-free.
+/// ORML-359: the PostgreSQL foreign-key read is one catalogue literal, and the library's minimum PostgreSQL is 16,
+/// so the literal may select only columns that exist there (pg_constraint.conenforced, for one, is PostgreSQL 18).
+/// The guard is the text of the literal against an explicit list of the columns each catalogue alias may name; a
+/// column that is not on the list fails it and must be argued onto the list. Engine-free.
 /// </summary>
 public sealed class PostgresCatalogueColumnsTests
 {
-    // The aliases the literal uses and the columns of the catalogue each may name, all present since PostgreSQL 16 or earlier.
+    // The aliases the literal uses and the columns of the catalogue each may name, all present since PostgreSQL 16
+    // or earlier.
     private static readonly Dictionary<string, string[]> Allowed = new()
     {
-        ["c"] = ["oid", "conname", "contype", "conrelid", "conkey", "confrelid", "confkey", "confupdtype", "confdeltype",
-            "confmatchtype", "condeferrable", "condeferred", "convalidated", "conparentid", "connamespace", "conindid"],
+        ["c"] = ["oid", "conname", "contype", "conrelid", "conkey", "confrelid", "confkey", "confupdtype",
+            "confdeltype", "confmatchtype", "condeferrable", "condeferred", "convalidated", "conparentid",
+            "connamespace", "conindid"],
         ["a"] = ["attname", "attrelid", "attnum"],
         ["t"] = ["oid", "relname", "relnamespace"],
         ["tn"] = ["oid", "nspname"],
@@ -39,7 +41,8 @@ public sealed class PostgresCatalogueColumnsTests
     [Fact(DisplayName = "ORML-359 the guard names a column that is newer than PostgreSQL 16 (a planted conenforced)")]
     public void The_guard_catches_a_planted_new_column()
     {
-        var planted = PostgresSchemaDataLiterals.ForeignKeys.Replace("c.convalidated,", "c.convalidated,c.conenforced,");
+        var planted = PostgresSchemaDataLiterals.ForeignKeys
+            .Replace("c.convalidated,", "c.convalidated,c.conenforced,");
 
         Assert.Equal(["c.conenforced"], Unlisted(planted));
     }
