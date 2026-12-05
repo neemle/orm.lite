@@ -1,6 +1,5 @@
 #nullable enable
 using System;
-using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -16,11 +15,16 @@ namespace Neemle.OrmLite;
 /// the one exception while the drain is on: it is let through a raised gate until the grant, because it holds what a
 /// ticket holder may be waiting for. Gates are shared by the key <see cref="ISqlProvider.DatabaseKeyOf"/> gives, so
 /// every <see cref="GatedDataSource"/> of one database meets in one gate; a null key is private to its data source. The
-/// registry is never pruned (one small object per distinct database, as the SQLite writer gate does).
+/// registry holds its gates weakly (<see cref="GateRegistry{T}"/>): a gate lives while a data source, a ticket, a scope
+/// or a waiter can reach it, and is reclaimed when none can. A reclaimed gate leaves a small entry that a sweep removes
+/// when the entries reach twice those that stayed after the previous sweep (at least 256), so after a peak of P
+/// databases about P entries can stay until about P more distinct databases open: the entries held are bounded by
+/// about twice the largest number of databases in use at once since the last sweep, not by the databases ever opened,
+/// and the memory of a reclaimed gate is released when the garbage collector runs (the values are weak references).
 /// </summary>
 internal sealed class DatabaseGate
 {
-    private static readonly ConcurrentDictionary<string, DatabaseGate> s_gates = new(StringComparer.Ordinal);
+    private static readonly GateRegistry<DatabaseGate> s_gates = new();
 
     private readonly object _lock = new();
     private readonly SemaphoreSlim _acquirers = new(1, 1);
@@ -50,7 +54,12 @@ internal sealed class DatabaseGate
         _perSource.GetValue(source, _ => new Admission(limit));
 
     internal static DatabaseGate For(string? key) =>
-        key is null ? new DatabaseGate() : s_gates.GetOrAdd(key, static _ => new DatabaseGate());
+        key is null ? new DatabaseGate() : s_gates.GetOrCreate(key, static () => new DatabaseGate());
+
+    // The entries of the registry (the shells of reclaimed gates included) and a sweep of those shells: for the tests.
+    internal static int RegistryCount => s_gates.Count;
+
+    internal static int SweepRegistry() => s_gates.Sweep();
 
     // A ticket, at once while the gate is down; while it is raised the caller waits here (holding no connection) until
     // the gate is lowered or its token is cancelled. A cancelled waiter owns no state, so there is nothing to undo.

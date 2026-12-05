@@ -222,14 +222,17 @@ are listed here. The three packages always carry one version.
   given back; once the database's gate is raised (on PostgreSQL after the cross-process lock is granted) every caller that
   comes after it waits at the gate until the scope is disposed or its own token is cancelled, and the scope's
   `Maintenance` runs the five maintenance commands on the scope's own connection without entering the gate or the writer
-  gate. `ExclusiveRequest.Timeout` bounds the acquisition only (positive, at most `uint.MaxValue - 1` milliseconds; null
-  waits for the token): when it passes the call throws `TimeoutException`, when the token is cancelled
-  `OperationCanceledException`, and a failed acquisition gives back everything it took, with a bounded clean-up that never
-  replaces the original exception. On PostgreSQL the scope runs on a session of its own that is never pooled and also
-  holds `pg_advisory_lock` on a reserved key (`5715715867062846284`, which `AdvisorySessionLocks` users must not pick), so
-  another process's acquisition waits and no lock can outlive the scope. On SQLite a flow that holds the writer gate is
-  let through a raised gate until the grant, so units of work that wait for that gate can finish. Not excluded: other
-  SQLite processes, ordinary queries of other PostgreSQL processes, direct clients and the migration runner's own lock.
+  gate, one at a time (a call made while another runs waits for it; `DisposeAsync` waits for the running call, and a
+  call after the disposal began throws `ObjectDisposedException`; await scope calls from a context that runs
+  continuations, and do not wait for the scope from a diagnostics sink). `ExclusiveRequest.Timeout` bounds the
+  acquisition only (positive, at most `uint.MaxValue - 1` milliseconds; null waits for the token): when it passes the
+  call throws `TimeoutException`, when the token is cancelled `OperationCanceledException`, and a failed acquisition
+  gives back everything it took, with a bounded clean-up that never replaces the original exception. On PostgreSQL the
+  scope runs on a session of its own that is never pooled and also holds `pg_advisory_lock` on a reserved key
+  (`5715715867062846284`, which `AdvisorySessionLocks` users must not pick), so another process's acquisition waits and
+  no lock can outlive the scope. On SQLite a flow that holds the writer gate is let through a raised gate until the
+  grant, so units of work that wait for that gate can finish. Not excluded: other SQLite processes, ordinary queries of
+  other PostgreSQL processes, direct clients and the migration runner's own lock.
   Always pass a `Timeout` or a token: a flow that holds one connection and opens a second while an acquisition is pending
   (a migration run, a read inside an open unit of work or stream) waits for the acquirer. On PostgreSQL, data sources
   of a connection string that gives a host but neither Username nor Database share one gate, one registry entry per host
@@ -789,6 +792,19 @@ are listed here. The three packages always carry one version.
   is part of VACUUM and runs after the hop; and a scope call that is not awaited before the scope is disposed (outside the
   serial-await contract) now finds the scope disposed and faults its task with `ObjectDisposedException`, where it used
   to finish synchronously ([Inside the scope](docs/maintenance.md#inside-the-scope)).
+- The registries of the in-process gates no longer grow with every distinct database the process ever opens (ORML-445,
+  ORML-413). The gate of one database (`DatabaseGate`, about 1.15 KB per database with a 122-character key) and the SQLite
+  single-writer gate (one `SemaphoreSlim` per file) were kept in a static dictionary for the life of the process, so a
+  process that opens an unbounded number of distinct databases (a SQLite file per tenant or per request, PostgreSQL
+  databases created and dropped) grew without bound, also after each context was disposed. Both registries now hold their
+  gates weakly: a gate lives while a data source, a lease, an exclusive scope or a waiter uses its database and is reclaimed
+  by the collector when none does, so one database never has two live gates and the entries held are bounded by about
+  twice the largest number of databases in use at once since the last sweep, and the memory of a reclaimed gate is released
+  when the garbage collector runs (a small entry of a reclaimed gate stays until an automatic sweep removes it, and the
+  sweep runs when the entries reach twice those that stayed after the previous one, never fewer than 256). A read of an initialised
+  `GatedDataSource.Gate` also no longer allocates (it allocated 64 bytes on every lease, owned write and writer-pass begin).
+  No public member changes. An idle SQLite database's writer gate may be reclaimed between two writes and made again at the
+  next one. See [Provider capabilities](docs/providers.md).
 - A command of the SQLite connection keeps the `CommandTimeout` its caller assigned (ORML-362): the command made by
   `CreateCommand` used to replace it with the connection's lock wait whenever the text assigned after it started with `BEGIN`,
   `COMMIT`, `END` or `ROLLBACK`, so `cmd.CommandTimeout = 5; cmd.CommandText = "COMMIT"` (the timeout assigned first, the
