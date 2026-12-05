@@ -273,7 +273,11 @@ catch (ConstraintViolationException e) when (e.Kind == ConstraintViolationKind.U
 ```
 
 - `Kind` is `Unique` (a unique index or constraint, a primary key), `ForeignKey` (a missing parent on a write, or a
-  delete or update of a parent that a row still references), `Check` or `NotNull`.
+  delete or update of a parent that a row still references), `Check` or `NotNull`. A parent delete or update blocked by
+  an `ON DELETE`/`ON UPDATE RESTRICT` key ([`ReferentialAction.Restrict`](relations.md)) is `ForeignKey` on PostgreSQL
+  only: SQLite reports it with a code a trigger `RAISE` shares, so there it stays the driver's `SqliteException`
+  ([provider limits](providers.md#constraint-violations)). Portable code that must handle a `Restrict` block catches both
+  shapes.
 - `ConstraintName`, `Table` and `Column` are the names the driver reports and are `null` where it does not; they are
   never read out of the message text. [Provider limits](providers.md#constraint-violations) says what each provider
   reports.

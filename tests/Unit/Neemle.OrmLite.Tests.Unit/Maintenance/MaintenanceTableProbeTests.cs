@@ -4,122 +4,149 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Unit.Maintenance;
 
-// ORML-155: a table-scope ANALYZE first runs the provider's table probe, un-evented, on the same gate entry and
-// connection; the port's default and every provider that does not override it run the ANALYZE alone.
+// ORML-155 (rewritten by ORML-364, ORML-365 and ORML-366, section 701.1, each test keeps its intent): a table-scope
+// ANALYZE first opens the provider's table-scope guard, which is no event, on the same gate entry and connection, and
+// runs inside the transaction it returns; the port's default and every provider that does not override it run the
+// ANALYZE alone. The class keeps the name of the probe it was written for.
 public sealed class MaintenanceTableProbeTests
 {
     private static AnalyzeRequest Table(string name, TimeSpan? timeout = null) =>
         new() { Table = Fixtures.Table(name), Timeout = timeout };
 
-    private static Rig Probing() => Rig.Of(j => new ScriptedProvider(j) { Probes = true });
+    private static Rig Scoping() => Rig.Of(j => new ScriptedProvider(j) { Scopes = true });
 
-    [Fact(DisplayName = "a table-scope ANALYZE runs the probe then the ANALYZE on one gate entry and one connection, and reports exactly one event, the ANALYZE")]
-    public async Task Probe_then_analyze_one_event()
+    [Fact(DisplayName = "a table-scope ANALYZE opens the guard, runs the ANALYZE inside it and commits, on one " +
+        "gate entry and one connection, and reports exactly one event, the ANALYZE")]
+    public async Task Scope_then_analyze_one_event()
     {
-        var rig = Probing();
+        var rig = Scoping();
 
         await rig.Maintenance.AnalyzeAsync(Table("a"));
 
-        Assert.Equal(1, rig.Journal.Count("probe-render"));
         Assert.Equal(
-            ["gate", "open:ops", "execute:probe a", "execute:analyze a", "close", "dispose-connection", "gate-release"],
-            rig.Journal.Entries.Where(e => e != "probe-render"));
+            [
+                "gate", "open:ops", "scope a", "execute:analyze a", "commit", "close", "dispose-connection",
+                "gate-release",
+            ],
+            rig.Journal.Entries);
         Assert.Single(rig.Ops.Connections);
+        var transaction = Assert.Single(rig.Ops.Transactions);
+        Assert.True(transaction.Committed);
+        Assert.False(transaction.RolledBack);
+        Assert.True(transaction.IsDisposed);
         var statement = Assert.Single(rig.Sink.Statements);
         Assert.Equal("analyze a", statement.Text);
         Assert.Equal(MaintenanceOperation.Analyze, statement.Operation);
         Assert.Equal(StatementKind.Maintenance, statement.Kind);
     }
 
-    [Fact(DisplayName = "a failed probe propagates as the same instance, the ANALYZE is never sent, nothing is reported and everything is released")]
-    public async Task Probe_failure()
+    [Fact(DisplayName = "a failed guard propagates as the same instance, its transaction is disposed uncommitted, " +
+        "the ANALYZE is never sent, nothing is reported and everything is released")]
+    public async Task Scope_failure()
     {
         var failure = new InvalidOperationException("no such table");
-        var rig = Probing();
-        rig.Ops.FailureByText["probe a"] = failure;
+        var rig = Rig.Of(j => new ScriptedProvider(j) { Scopes = true, ScopeFailure = failure });
 
         var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => rig.Maintenance.AnalyzeAsync(Table("a")));
 
         Assert.Same(failure, thrown);
-        Assert.Equal(["probe a"], rig.Executed.Select(e => e["execute:".Length..]));
+        Assert.Empty(rig.Executed);
         Assert.Empty(rig.Sink.Statements);
-        Assert.All(rig.Ops.Commands, c => Assert.True(c.IsDisposed));
+        var transaction = Assert.Single(rig.Ops.Transactions);
+        Assert.False(transaction.Committed);
+        Assert.True(transaction.IsDisposed);
         Assert.True(rig.Ops.Connections[0].IsDisposed);
         Assert.Equal(1, rig.Journal.Count("gate"));
         Assert.Equal(1, rig.Journal.Count("gate-release"));
     }
 
-    [Fact(DisplayName = "a database-scope ANALYZE renders and runs no probe")]
-    public async Task Database_scope_has_no_probe()
+    [Fact(DisplayName = "a database-scope ANALYZE opens no guard")]
+    public async Task Database_scope_has_no_scope()
     {
-        var rig = Probing();
+        var rig = Scoping();
 
         await rig.Maintenance.AnalyzeAsync();
 
-        Assert.Equal(0, rig.Journal.Count("probe-render"));
         Assert.Equal(["gate", "open:ops", "execute:analyze *", "close", "dispose-connection", "gate-release"], rig.Journal.Entries);
+        Assert.Empty(rig.Ops.Transactions);
         Assert.Single(rig.Sink.Statements);
     }
 
-    [Fact(DisplayName = "a provider that renders no probe (the port's default) runs the ANALYZE alone")]
-    public async Task Null_probe_runs_analyze_only()
+    [Fact(DisplayName = "a provider that opens no guard (the port's default) runs the ANALYZE alone, outside any " +
+        "transaction")]
+    public async Task Null_scope_runs_analyze_only()
     {
         var rig = Rig.Of();
 
         await rig.Maintenance.AnalyzeAsync(Table("a"));
 
-        Assert.Equal(1, rig.Journal.Count("probe-render"));
+        Assert.Equal(1, rig.Journal.Count("scope a"));
         Assert.Equal(["execute:analyze a"], rig.Executed);
+        Assert.DoesNotContain(rig.Journal.Entries, e => e is "commit" or "rollback" or "begin");
         Assert.Equal("analyze a", Assert.Single(rig.Sink.Statements).Text);
     }
 
-    [Fact(DisplayName = "the caller's token and the request's timeout reach the probe command as well as the ANALYZE")]
-    public async Task Token_and_timeout_reach_the_probe()
+    [Fact(DisplayName = "the caller's token and the request's timeout reach the guard as well as the ANALYZE command")]
+    public async Task Token_and_timeout_reach_the_scope()
     {
-        var rig = Probing();
+        var rig = Scoping();
         using var cts = new CancellationTokenSource();
 
         await rig.Maintenance.AnalyzeAsync(Table("a", TimeSpan.FromMilliseconds(1200)), cts.Token);
 
-        Assert.Equal(2, rig.Ops.Commands.Count);
-        Assert.All(rig.Ops.Commands, c => Assert.Equal(2, c.CommandTimeout));
-        Assert.All(rig.Ops.Commands, c => Assert.Equal(cts.Token, c.ExecuteToken));
+        Assert.Equal(cts.Token, rig.Scripted.ScopeToken);
+        Assert.Equal(2, rig.Scripted.ScopeTimeout);
+        var command = Assert.Single(rig.Ops.Commands);
+        Assert.Equal(2, command.CommandTimeout);
+        Assert.Equal(cts.Token, command.ExecuteToken);
     }
 
-    [Fact(DisplayName = "without a timeout the probe leaves CommandTimeout to the driver")]
-    public async Task No_timeout_on_the_probe()
+    [Fact(DisplayName = "without a timeout the guard is asked for none and the command leaves CommandTimeout to " +
+        "the driver")]
+    public async Task No_timeout_on_the_scope()
     {
-        var rig = Probing();
+        var rig = Scoping();
 
         await rig.Maintenance.AnalyzeAsync(Table("a"));
 
-        Assert.Equal(2, rig.Ops.Commands.Count);
-        Assert.All(rig.Ops.Commands, c => Assert.False(c.TimeoutSet));
+        Assert.Null(rig.Scripted.ScopeTimeout);
+        Assert.False(Assert.Single(rig.Ops.Commands).TimeoutSet);
     }
 
-    [Fact(DisplayName = "the port's default and PostgreSQL render no probe")]
-    public void Default_and_postgres_render_no_probe()
+    [Fact(DisplayName = "the port's default and PostgreSQL open no guard")]
+    public async Task Default_and_postgres_open_no_scope()
     {
         IMaintenanceProvider bare = new BarePort();
         IMaintenanceProvider postgres = PostgresProvider.Instance;
+        await using var connection = new FakeSource("ops", new Journal()).CreateConnection();
 
-        Assert.Null(bare.RenderTableProbe(Fixtures.Table("notes")));
-        Assert.Null(postgres.RenderTableProbe(Fixtures.Table("notes")));
+        Assert.Null(await bare.BeginTableScopeAsync(connection, Fixtures.Table("notes"), null, default));
+        Assert.Null(await postgres.BeginTableScopeAsync(connection, Fixtures.Table("notes"), 5, default));
     }
 
-    [Fact(DisplayName = "SQLite renders the probe as a SELECT of the one quoted table, and names the table as its ANALYZE does")]
-    public void Sqlite_probe_render()
+    [Fact(DisplayName = "SQLite's guard tests the main catalog for the one table, bound as a parameter, and names " +
+        "the table as its ANALYZE does")]
+    public async Task Sqlite_scope_names_the_table_as_its_analyze_does()
     {
         IMaintenanceProvider sqlite = SqliteProvider.Instance;
 
-        Assert.Equal("SELECT 1 FROM main.\"notes\" LIMIT 0", sqlite.RenderTableProbe(Fixtures.Table("notes")));
-        Assert.Equal("SELECT 1 FROM main.\"no\"\"tes\" LIMIT 0", sqlite.RenderTableProbe(Fixtures.Table("no\"tes")));
         foreach (var name in new[] { "notes", "no\"tes", "a b", "ünï" })
         {
+            var source = new FakeSource("ops", new Journal()) { ScopeTransactions = true };
+            await using var connection = await source.OpenConnectionAsync();
             var table = Fixtures.Table(name);
-            var probe = sqlite.RenderTableProbe(table)!;
-            var analyze = sqlite.RenderAnalyze(table);
-            Assert.Equal(analyze["ANALYZE ".Length..], probe["SELECT 1 FROM ".Length..^" LIMIT 0".Length]);
+
+            await sqlite.BeginTableScopeAsync(connection, table, null, default);
+
+            var command = Assert.Single(source.Commands);
+            Assert.Equal(
+                "SELECT 1 FROM main.sqlite_schema WHERE type IN ('table', 'view') "
+                + "AND name = $table COLLATE NOCASE LIMIT 1",
+                command.CommandText);
+            var parameter = Assert.Single(((Doubles.FakeParameterCollection)command.Parameters).Items);
+            Assert.Equal("$table", parameter.ParameterName);
+            Assert.Equal(name, parameter.Value);
+            Assert.Equal("ANALYZE main.\"" + name.Replace("\"", "\"\"") + "\"", sqlite.RenderAnalyze(table));
         }
     }
 }

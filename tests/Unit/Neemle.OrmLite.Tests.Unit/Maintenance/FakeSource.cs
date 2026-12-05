@@ -21,6 +21,15 @@ internal sealed class FakeSource(string lane, Journal journal) : DbDataSource
     // The reader every command answers instead of the empty in-memory one, when set.
     internal Func<DbDataReader>? Answer { get; set; }
 
+    // True: a connection of this source begins a transaction (the guard of a table-scope operation); false it refuses,
+    // as maintenance outside a guard runs outside any transaction.
+    internal bool ScopeTransactions { get; set; }
+
+    internal List<FakeTransaction> Transactions { get; } = [];
+
+    // The answer of a scalar command (null answers no row), instead of the default 17, when set.
+    internal Func<object?>? Scalar { get; set; }
+
     internal List<FakeConnection> Connections { get; } = [];
 
     internal List<FakeCommand> Commands { get; } = [];

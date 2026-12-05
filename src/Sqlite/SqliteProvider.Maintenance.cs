@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Globalization;
+using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Sql;
 
@@ -8,6 +9,9 @@ namespace Neemle.OrmLite.Sqlite;
 public sealed partial class SqliteProvider : IMaintenanceProvider
 {
     private const string MainSchema = "main";
+
+    // SQLITE_ERROR, the code of the native "no such table".
+    private const int NoSuchTableCode = 1;
 
     // The driver runs these three writes synchronously and busy-waits, so the runner hops off the caller first.
     bool IMaintenanceProvider.RequiresAsyncDispatch(MaintenanceOperation operation) =>
@@ -60,14 +64,51 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
         Qualified(new SqlWriter().Atom("ANALYZE").Atom(MainSchema), table, null);
 
     /// <summary>
-    /// <c>SELECT 1 FROM main.&lt;table&gt; LIMIT 0</c>: SQLite resolves <c>ANALYZE main.&lt;name&gt;</c> to an index of
-    /// that name when no such table exists, so this statement, which resolves tables and views, fails for a missing
-    /// table. It also requires the target to be queryable, and it does not cover a concurrent change between the check
-    /// and the ANALYZE or an eponymous virtual table named like an index.
+    /// SQLite resolves <c>ANALYZE main.&lt;name&gt;</c> and <c>REINDEX main.&lt;name&gt;</c> to an index of that name
+    /// when no such table exists, and a query against the name resolves an eponymous virtual table such as
+    /// <c>json_each</c> and needs the target to be queryable. So this opens one <c>BEGIN IMMEDIATE</c> transaction (the
+    /// driver's own begin), which holds the write reservation across the check and the statement, and tests the main
+    /// catalog for a table or view row of the name (ASCII-case-insensitive, as SQLite resolves identifiers, the name
+    /// bound as a parameter). No row throws <see cref="SqliteException"/> "no such table" after the transaction is
+    /// disposed; a failure of the check disposes it too and rethrows the same instance.
     /// </summary>
-    public string? RenderTableProbe(EntityDescriptor table) =>
-        TableName(new SqlWriter().Kw(Kw.Select).Int(1).Kw(Kw.From).Atom(MainSchema), table)
-            .Blank().Kw(Kw.Limit).Int(0).ToString();
+    public async ValueTask<DbTransaction?> BeginTableScopeAsync(
+        DbConnection connection, EntityDescriptor table, int? commandTimeoutSeconds, CancellationToken ct)
+    {
+        var transaction = await connection.BeginTransactionAsync(ct);
+        try
+        {
+            await RequireTableAsync(connection, transaction, table, commandTimeoutSeconds, ct);
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
+    // The catalog row test, one command in the guard transaction: the same name the quoted ANALYZE and REINDEX name, as
+    // a parameter. The block ends before the throw.
+    private static async Task RequireTableAsync(
+        DbConnection connection, DbTransaction transaction, EntityDescriptor table, int? timeout, CancellationToken ct)
+    {
+        object? found;
+        await using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText = SqliteMaintenanceDataLiterals.TableExists;
+            if (timeout is { } seconds) command.CommandTimeout = seconds;
+            var name = command.CreateParameter();
+            name.ParameterName = SqliteMaintenanceDataLiterals.TableParameter;
+            name.Value = table.Table;
+            command.Parameters.Add(name);
+            found = await command.ExecuteScalarAsync(ct);
+        }
+        if (found is null)
+            throw new SqliteException(
+                "SQLite Error 1: 'no such table: " + MainSchema + "." + table.Table + "'.", NoSuchTableCode);
+    }
 
     /// <summary><c>REINDEX</c>, <c>REINDEX main.&lt;table&gt;</c> or <c>REINDEX main.&lt;index&gt;</c>.</summary>
     public string RenderReindex(EntityDescriptor? table, IndexDescriptor? index) =>
@@ -167,7 +208,7 @@ public sealed partial class SqliteProvider : IMaintenanceProvider
         : index is not null ? sql.Dot().Ident(index.Name).ToString()
         : sql.ToString();
 
-    // .<table>, the one place the ANALYZE, REINDEX and the table probe name a table, so they name the same object.
+    // .<table>, the one place the ANALYZE and the REINDEX name a table.
     private SqlWriter TableName(SqlWriter sql, EntityDescriptor table) =>
         sql.Dot().Attach(CreateSerializer().Fragment(new TableRef(table.Table)));
 }
