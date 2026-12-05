@@ -23,7 +23,10 @@ internal static class PostgresSchemaTable
         var facts = await PostgresSchemaInventory.ReadAsync(read, relation, table, ct);
         if ((string)row[1]! != "r" || (string)row[2]! != "p" || (bool)row[3]! || (bool)row[4]! || row[5] is not null)
             facts = facts with
-            { Constraints = SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Unsupported("table-effects") };
+            {
+                Constraints = SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Unsupported("table-effects"),
+                ForeignKeys = SchemaFact<IReadOnlyList<SchemaObservedForeignKey>>.Unsupported("table-effects"),
+            };
         return new SchemaObservedTable(table, SchemaFact<bool>.Known(true), columns, facts);
     }
 
@@ -31,6 +34,6 @@ internal static class PostgresSchemaTable
     {
         var empty = SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Known([]);
         return new SchemaObservedTable(table, SchemaFact<bool>.Known(false), [],
-            new SchemaObservedTableFacts(empty, empty, empty, empty));
+            new SchemaObservedTableFacts(empty, empty, empty, empty) { ForeignKeys = SchemaCreatedInventory.NoKeys() });
     }
 }

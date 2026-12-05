@@ -35,6 +35,9 @@ internal static class SqliteSchemaDataLiterals
     internal const string ForeignKeys =
         "SELECT * FROM pragma_foreign_key_list(@table,'main')";
 
+    internal const string SetDefault =
+        "SET DEFAULT";
+
     internal const string ForeignKeysOff =
         "PRAGMA foreign_keys=OFF";
 
