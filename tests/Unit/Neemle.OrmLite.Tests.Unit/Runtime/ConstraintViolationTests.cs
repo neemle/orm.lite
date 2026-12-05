@@ -329,18 +329,19 @@ public sealed class ConstraintViolationTests
         Assert.Single(source.Executed);
     }
 
-    [Theory(DisplayName = "ORML-292 AC2 PostgreSQL maps SqlState 23505, 23503, 23514 and 23502 and nothing else")]
+    [Theory(DisplayName =
+        "ORML-292 AC2 PostgreSQL maps the five states 23505, 23503, 23001, 23514, 23502 and nothing else")]
     [InlineData("23505", ConstraintViolationKind.Unique)]
     [InlineData("23503", ConstraintViolationKind.ForeignKey)]
+    [InlineData("23001", ConstraintViolationKind.ForeignKey)]
     [InlineData("23514", ConstraintViolationKind.Check)]
     [InlineData("23502", ConstraintViolationKind.NotNull)]
-    public void PostgreSQL_maps_the_four_states(string state, ConstraintViolationKind kind) =>
+    public void PostgreSQL_maps_the_five_states(string state, ConstraintViolationKind kind) =>
         Assert.Equal(kind, PostgresProvider.ConstraintKindOf(state));
 
     [Theory(DisplayName = "ORML-292 AC2 PostgreSQL leaves every other state to the driver: exclusion, the class itself, deadlock, no state")]
     [InlineData("23P01")]
     [InlineData("23000")]
-    [InlineData("23001")]
     [InlineData("40P01")]
     [InlineData("")]
     [InlineData(null)]

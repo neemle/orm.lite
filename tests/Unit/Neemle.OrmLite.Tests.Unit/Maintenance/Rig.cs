@@ -14,7 +14,7 @@ internal sealed class Rig
         Provider = provider;
         Request = new FakeSource("request", journal);
         Background = new FakeSource("background", journal);
-        Ops = new FakeSource("ops", journal);
+        Ops = new FakeSource("ops", journal) { ScopeTransactions = provider is ScriptedProvider { Scopes: true } };
         var factory = new RigFactory("rig-" + Guid.NewGuid().ToString("N"), this);
         ProviderRegistry.Register(factory);
         var options = new OrmLiteOptions { Provider = factory.Id };

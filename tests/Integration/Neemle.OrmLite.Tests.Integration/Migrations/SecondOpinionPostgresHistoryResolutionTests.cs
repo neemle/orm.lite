@@ -1,5 +1,5 @@
-// Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: the PostgreSQL rename guard names pg_trigger unqualified, so a shadowing relation hides the history triggers (introduced); ORML-387 owes the fix or the decision.
+// Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except that the Skip constant of the hold
+// (section 803.8) was removed when the item that owed the fix landed (ORML-387, ORML-388).
 using Neemle.OrmLite.Nodes;
 using Xunit;
 
@@ -7,8 +7,6 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 
 public sealed class SecondOpinionPostgresHistoryResolutionTests
 {
-    private const string Held = "HELD (section 803.8): ORML-387 owes the fix or the decision (ORML-287 FULL round 1).";
-
     private static string Quote(string identifier) =>
         "\"" + identifier.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
 
@@ -32,7 +30,7 @@ public sealed class SecondOpinionPostgresHistoryResolutionTests
     // src/Postgres/PostgresLowering.cs:231
     // Smallest fix: qualify the system catalog as pg_catalog.pg_trigger.
     // Qualify catalog functions too, so an explicit search_path cannot replace them.
-    [SkippableTheory(Skip = Held)]
+    [SkippableTheory]
     [InlineData(false, "t")]
     [InlineData(true, "t")]
     [InlineData(false, "MiX.ed%\"'\\$rn$")]

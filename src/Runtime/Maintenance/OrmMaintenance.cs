@@ -6,9 +6,11 @@ namespace Neemle.OrmLite;
 /// Explicit, database-neutral maintenance for one <see cref="OrmContext"/>. Every call runs one shape: the request is
 /// validated, the capability is checked (an unsupported operation throws <see cref="CapabilityNotSupportedException"/>
 /// before any connection opens), an operation that writes takes the writer gate exactly as an ordinary ORM write does,
-/// the provider's command runs on its own Ops-lane connection outside any transaction with the token and the request's
-/// timeout passed to the driver, and the provider reads the answer. Any exception propagates unchanged; an answer the
-/// provider does not recognise throws <see cref="MaintenanceUnexpectedResponseException"/>.
+/// the provider's command runs on its own Ops-lane connection outside any transaction with the token and the
+/// request's timeout passed to the driver, and the provider reads the answer. The one exception is the table-scope
+/// ANALYZE and REINDEX of a provider that opens a guard transaction (SQLite's does), which run inside it. Any
+/// exception propagates unchanged; an answer the provider does not recognise throws
+/// <see cref="MaintenanceUnexpectedResponseException"/>.
 /// </summary>
 public sealed partial class OrmMaintenance
 {
@@ -90,28 +92,39 @@ public sealed partial class OrmMaintenance
     // blocks end before the return, as in RunAsync.
     internal static async Task<T> CommandAsync<T>(
         DbConnection connection, string text, MaintenanceOperation operation, int? timeout,
-        Func<DbDataReader, ValueTask<T>> read, CancellationToken ct)
+        Func<DbDataReader, ValueTask<T>> read, CancellationToken ct, DbTransaction? transaction = null)
     {
         T result;
         await using (var command = connection.CreateCommand())
         {
             command.CommandText = text;
+            if (transaction is not null) command.Transaction = transaction;
             if (timeout is { } seconds) command.CommandTimeout = seconds;
             result = await command.RunMaintenanceAsync(operation, read, ct);
         }
         return result;
     }
 
-    // One command that is no event: the check that runs before an operation's own command. Its exception propagates
-    // unchanged. The block ends before the method does, as in CommandAsync.
-    private static async Task ProbeAsync(DbConnection connection, string text, int? timeout, CancellationToken ct)
+    // The guard of a table-scope operation: the provider's transaction, which verifies the table and holds the write
+    // reservation, is opened first; the command is associated with it and runs inside it, and the caller's token is
+    // checked once more before it. The commit ignores the token: the command has already run and been reported, so
+    // abandoning it would throw for a completed operation. A transaction left uncommitted (a throw, a cancellation)
+    // is rolled back by its disposal. A null table or a port that answers no transaction runs the command alone. The
+    // block ends before the return, as in RunAsync.
+    private static async Task<T> TableScopeAsync<T>(
+        IMaintenanceProvider port, DbConnection connection, EntityDescriptor? table, int? timeout,
+        Func<DbTransaction?, Task<T>> run, CancellationToken ct)
     {
-        await using (var command = connection.CreateCommand())
+        var scope = table is null ? null : await port.BeginTableScopeAsync(connection, table, timeout, ct);
+        if (scope is null) return await run(null);
+        T result;
+        await using (scope)
         {
-            command.CommandText = text;
-            if (timeout is { } seconds) command.CommandTimeout = seconds;
-            await command.ExecuteNonQueryAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            result = await run(scope);
+            await scope.CommitAsync(CancellationToken.None);
         }
+        return result;
     }
 
     // A command whose answer carries nothing to read: success is the absence of an exception.

@@ -4,8 +4,6 @@
 # (a witness class with tests in two parts is listed in both). The rules of the former list hold unchanged:
 # Tests of the Integration tier (tests/Integration/Neemle.OrmLite.Tests.Integration) that are skipped ON PURPOSE, one
 # per line: <class>.<test method> TAB <reason>. The CI step gives them their PostgreSQL, so any other skip is a fault.
-Neemle.OrmLite.Tests.Integration.Migrations.SecondOpinionPostgresRenameRaceTests.History_committed_while_rename_waits_is_seen_before_renaming	HELD for ORML-387
-Neemle.OrmLite.Tests.Integration.Migrations.SecondOpinionPostgresHistoryResolutionTests.A_shadow_catalog_cannot_hide_history	HELD for ORML-387
 # RunStatement/PostgresIdentifierTruncationTests.cs: a section 803 reviewer test HELD per section 803.8 (ORML-290 FULL round 1). A
 # PostgreSQL identifier over 63 bytes is truncated by the server and changes the table with the 63-byte prefix (pre-existing);
 # ORML-376 owes the byte-limit refusal, placed in Later under the owner decision of 2026-12-01. Remove this line together with the

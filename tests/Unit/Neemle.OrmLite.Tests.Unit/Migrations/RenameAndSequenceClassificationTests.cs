@@ -23,10 +23,11 @@ public sealed class RenameAndSequenceClassificationTests
         Assert.Equal(new RenameTable("a", "b"), MigrationOps.Inverse(inverse!));
     }
 
-    [Fact(DisplayName = "the inverse of CreateSequence drops it with the default guard, whatever the create asked for")]
+    [Fact(DisplayName = "the inverse of CreateSequence drops it with the default guard, whatever the create asked "
+        + "for; a guarded create's inverse drops only what the migration created")]
     public void The_create_inverts_to_a_drop()
     {
-        Assert.Equal(new DropSequence("s"), MigrationOps.Inverse(new CreateSequence("s")));
+        Assert.Equal(new DropSequence("s") { OnlyIfCreated = true }, MigrationOps.Inverse(new CreateSequence("s")));
         Assert.Equal(new DropSequence("s", true), MigrationOps.Inverse(new CreateSequence("s", -4, -2, false)));
     }
 
@@ -39,7 +40,9 @@ public sealed class RenameAndSequenceClassificationTests
     {
         var down = MigrationOps.DeriveDown([new RenameTable("a", "b"), new CreateSequence("s"), new RenameTable("b", "c")]);
 
-        Assert.Equal<Node[]>([new RenameTable("c", "b"), new DropSequence("s"), new RenameTable("b", "a")], [.. down!]);
+        Assert.Equal<Node[]>(
+            [new RenameTable("c", "b"), new DropSequence("s") { OnlyIfCreated = true }, new RenameTable("b", "a")],
+            [.. down!]);
         Assert.Null(MigrationOps.DeriveDown([new RenameTable("a", "b"), new DropSequence("s")]));
     }
 

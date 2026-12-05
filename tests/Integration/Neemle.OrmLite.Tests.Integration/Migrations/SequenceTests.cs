@@ -110,7 +110,8 @@ public sealed class SequenceTests
         await Assert.ThrowsAnyAsync<DbException>(() => ApplyAsync(scratch, new DropSequence("seq_a", false)));
     }
 
-    [SkippableFact(DisplayName = "PostgreSQL: the derived Down of CreateSequence drops it, also when ifNotExists had skipped a sequence that was there before")]
+    [SkippableFact(DisplayName = "PostgreSQL: the derived Down of CreateSequence drops the sequence it created, "
+        + "and leaves one that ifNotExists had skipped because it was there before")]
     public async Task The_derived_down_drops_the_sequence()
     {
         await using var scratch = await OpenAsync();
@@ -125,7 +126,7 @@ public sealed class SequenceTests
         var skipped = MigrationContribution.Of("0200_seq", Reversibility.Reversible, [new CreateSequence("seq_earlier")]);
         await MigrationRunner.RunAsync(scratch.Db.DataSource, scratch.Db.Provider, [skipped]);
         await MigrationRunner.RevertAsync(scratch.Db.DataSource, scratch.Db.Provider, skipped);
-        Assert.False(await ExistsAsync(scratch, "seq_earlier"));
+        Assert.True(await ExistsAsync(scratch, "seq_earlier"));
     }
 
     [SkippableFact(DisplayName = "PostgreSQL: a hand-built node with an increment of zero reaches the engine, which refuses it, and nothing is created")]
