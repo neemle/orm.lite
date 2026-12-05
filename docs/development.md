@@ -260,6 +260,18 @@ at the top of a file excepted), a list without its final newline or with a carri
 `.gitattributes` leaves out of union, and a file under union that is not such a list. Run it locally with
 `dotnet run scripts/AppendOnlyLists.cs -- check` after a replay.
 
+Known limits of this setup:
+
+- The union attribute is honoured by a local `git merge` or `git rebase`, which is what a landing replay runs. It is not
+  relied on for GitHub's server-side merge or the "Update branch" button (not verified there); a conflict raised there is
+  resolved by hand as described above.
+- A free-standing `#` note in a list (a trailing note, or a comment above a blank line) is refused by the guard although
+  `scripts/SkipGate.cs` would accept it. That is by design: union would separate such a comment from its entry.
+- `scripts/StageShape.cs` pins a step command by its prefix, so a `|| true` tail on the pinned `AppendOnlyLists.cs` step
+  still passes the pin (the same holds for every other pinned gate).
+- The union set is derived from the file-name suffix (`-witness.txt`, `-allowlist.txt`). A list that is renamed out of
+  that pattern conflicts on a replay instead of merging, which fails safe.
+
 ## Workflow retention
 
 `.github/workflows/retention.yml` cleans the history of workflow runs by itself, with no switch to turn on and no step
