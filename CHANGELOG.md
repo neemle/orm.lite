@@ -751,6 +751,17 @@ are listed here. The three packages always carry one version.
   is part of VACUUM and runs after the hop; and a scope call that is not awaited before the scope is disposed (outside the
   serial-await contract) now finds the scope disposed and faults its task with `ObjectDisposedException`, where it used
   to finish synchronously ([Inside the scope](docs/maintenance.md#inside-the-scope)).
+- The registries of the in-process gates no longer grow with every distinct database the process ever opens (ORML-445,
+  ORML-413). The gate of one database (`DatabaseGate`, about 1.15 KB per database with a 122-character key) and the SQLite
+  single-writer gate (one `SemaphoreSlim` per file) were kept in a static dictionary for the life of the process, so a
+  process that opens an unbounded number of distinct databases (a SQLite file per tenant or per request, PostgreSQL
+  databases created and dropped) grew without bound, also after each context was disposed. Both registries now hold their
+  gates weakly: a gate lives while a data source, a lease, an exclusive scope or a waiter uses its database and is reclaimed
+  by the collector when none does, so one database never has two live gates and the entries held follow the live databases
+  (a small shell of a reclaimed gate stays until an automatic sweep removes it). A read of an initialised
+  `GatedDataSource.Gate` also no longer allocates (it allocated 64 bytes on every lease, owned write and writer-pass begin).
+  No public member changes. An idle SQLite database's writer gate may be reclaimed between two writes and made again at the
+  next one. See [Provider capabilities](docs/providers.md).
 
 ### Tests
 

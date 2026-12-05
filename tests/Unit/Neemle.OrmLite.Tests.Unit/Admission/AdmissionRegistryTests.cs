@@ -22,27 +22,37 @@ public sealed class AdmissionRegistryTests
     private static IEnumerable<FieldInfo> StaticFields(Type type) =>
         type.GetFields(All).Where(f => f.IsStatic && !f.IsLiteral);
 
-    private static IDictionary Gates() =>
-        (IDictionary)Internal("DatabaseGate").GetField("s_gates", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+    // ORML-445 (701.1, a necessary edit): s_gates is now a weak-value GateRegistry; its entries are the registry's map.
+    private static IDictionary Gates()
+    {
+        var registry = Internal("DatabaseGate")
+            .GetField("s_gates", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+        return (IDictionary)registry.GetType()
+            .GetField("_map", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(registry)!;
+    }
 
     private static object GateOf(DbDataSource source) =>
         typeof(GatedDataSource).GetProperty("Gate", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(source)!;
 
-    [Fact(DisplayName = "contexts over many distinct databases leave one retained gate each and no other per-database object: the gate registry is the only one")]
+    [Fact(DisplayName = "contexts over many distinct databases leave one retained gate each while their data sources"
+        + " live and no other per-database object: the gate registry is the only one")]
     public async Task One_registry_holds_the_per_database_state()
     {
         const int Databases = 40;
         var marker = "admission-registry-" + Guid.NewGuid().ToString("N") + "-";
+        var rigs = new List<GateRig>();
         for (var i = 0; i < Databases; i++)
         {
             var rig = GateRig.Of(marker + i, defaults: new RigDefaults { DefaultMaxActive = _ => 1, PerDatabase = true });
             using var _ = DbLane.Enter(DbLaneKind.Request);
             await (await rig.DataSource.OpenConnectionAsync().AsTask().Within()).DisposeAsync();
             await rig.Context.DisposeAsync();
+            rigs.Add(rig);
         }
 
         var retained = Gates().Keys.Cast<string>().Count(key => key.Contains(marker, StringComparison.Ordinal));
         Assert.Equal(Databases, retained);
+        GC.KeepAlive(rigs);
         Assert.Empty(StaticFields(Internal("Admission")));
         Assert.Empty(StaticFields(Internal("AdmissionSlot")));
         Assert.Empty(StaticFields(Internal("AdmissionPlan")));

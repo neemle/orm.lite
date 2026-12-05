@@ -90,7 +90,10 @@ takes part through default members, so a provider written before them keeps comp
   default). Every `GatedDataSource` of one key shares one gate, so the scope holds back all of them; a null key makes the
   gate private to that data source. The key is only a dictionary key in this process and is never printed. SQLite names
   the canonical file; PostgreSQL names the host (with its length), port and database, so that no host can run into the
-  port or the database name.
+  port or the database name. A gate lives while a data source, a connection, an exclusive scope or a waiter uses its
+  database; an idle database's gate is reclaimed by the garbage collector and made again on the next use, so the registry
+  holds no more than a small entry per reclaimed database until its next automatic sweep: the memory follows the number of
+  live databases, not the number ever opened. The SQLite single-writer gate follows the same rule.
 - `IMaintenanceProvider.RenderExclusiveEnter()` is the command that takes the engine's cross-process lock on the scope's
   own connection, waiting while another session holds it (PostgreSQL: `pg_advisory_lock` on a reserved key), or null
   (the default, and SQLite).
