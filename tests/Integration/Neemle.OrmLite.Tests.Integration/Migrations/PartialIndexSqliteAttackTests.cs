@@ -15,13 +15,10 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 
 public sealed class PartialIndexSqliteAttackTests
 {
-    private const string HeldReconcile = "HELD (section 803.8): ORML-353 owes a SQLite reconcile that keeps the "
-        + "contents of a quoted literal (ORML-279 FULL round 1, finding F1, D1).";
-
     private const string HeldBoolean = "HELD (section 803.8): ORML-353 owes a SQLite flag literal that cannot "
         + "resolve to a column named true or false (ORML-279 FULL round 1, finding F5, D2).";
 
-    [Theory(Skip = HeldReconcile)]
+    [Theory]
     [InlineData("a  b", "a b")]
     [InlineData("a\nb", "a b")]
     [InlineData("a IF NOT EXISTS b", "a b")]

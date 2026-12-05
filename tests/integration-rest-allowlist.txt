@@ -13,7 +13,6 @@ Neemle.OrmLite.Tests.Integration.WriteModel.ConstraintClassifierReuseTests.Histo
 # collapses whitespace and IF NOT EXISTS inside a quoted literal (D1), and SQLite writes a flag as the bare word true or false that
 # resolves to a column of that name (D2); both are pre-existing code ORML-279 does not touch. ORML-353 owes them. Remove these lines
 # together with the tests' Skip when ORML-353 lands; the tests must then pass.
-Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests.Reconciliation_must_replace_a_different_literal	HELD for ORML-353
 Neemle.OrmLite.Tests.Integration.Migrations.PartialIndexSqliteAttackTests.Boolean_filter_value_is_not_a_column_reference	HELD for ORML-353
 # Maintenance/AnalyzeIdentifierAttackTests.cs: a §803 reviewer test HELD per §803.8 (ORML-155 FULL r1, S1). A table name with an unpaired
 # surrogate reaches SQLite as U+FFFD and names another table; SqlWriter.Quoted does not refuse it, the parent neither. ORML-367 owes the

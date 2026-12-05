@@ -2,10 +2,11 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
-// ORML-353 (D3) and ORML-435 (F1): the identity of an index set names the reconcile migration, so it is pinned here on three
-// fixtures whose hash was captured on origin/main 28f3cd51, BEFORE any change of the identity text. The plain set and the set
-// with collated, lowered, descending, nulls and JSON-key terms but no filter keep their hash; the set with a filter has a new
-// one (a typed, length-prefixed condition), which is pinned too. The version name of the reconcile has its format pinned.
+// ORML-353 (D3) and ORML-435 (F1): the identity of an index set names the reconcile migration, so it is pinned here on
+// three fixtures whose hash was captured on origin/main 28f3cd51, BEFORE any change of the identity text. The plain set
+// and the set with collated, lowered, descending, nulls and JSON-key terms but no filter keep their hash; the set with
+// a filter has a new one (a typed, length-prefixed condition), which is pinned too. The version name of the reconcile
+// has its format pinned.
 public sealed class IndexIdentityGoldenTests
 {
     private const string PlainHash = "52d4d85f92a8beef";
@@ -32,7 +33,9 @@ public sealed class IndexIdentityGoldenTests
 
     private static OrmSchema Plain() => OrmSchema.Of(
         "Gold",
-        Members().Index("ix_members_email", true, true, "email").Index("ix_members_rank", false, false, "rank", "status"),
+        Members()
+            .Index("ix_members_email", true, true, "email")
+            .Index("ix_members_rank", false, false, "rank", "status"),
         Teams().Index("ix_teams_name", true, false, "name"));
 
     private static EntityDescriptor Collated() => Members()
@@ -46,7 +49,8 @@ public sealed class IndexIdentityGoldenTests
             IndexTerm.Desc("rank").NullsLast(),
             IndexTerm.JsonKeyOf("doc", "k", JsonValueOrder.Number));
 
-    private static OrmSchema CollatedNoFilter() => OrmSchema.Of("Gold", Collated(), Teams().Index("ix_teams_name", true, false, "name"));
+    private static OrmSchema CollatedNoFilter() =>
+        OrmSchema.Of("Gold", Collated(), Teams().Index("ix_teams_name", true, false, "name"));
 
     private static OrmSchema Filtered() => OrmSchema.Of(
         "Gold",
@@ -61,7 +65,7 @@ public sealed class IndexIdentityGoldenTests
     [Fact(DisplayName = "a set of plain indexes keeps the hash it had before the identity text changed")]
     public void A_plain_set_keeps_its_hash() => Assert.Equal(PlainHash, Plain().IndexSetHash);
 
-    [Fact(DisplayName = "a set with collated, lowered, descending, nulls and JSON-key terms and no filter keeps its hash")]
+    [Fact(DisplayName = "a set of collated, lowered, descending, nulls and JSON-key terms, no filter, keeps its hash")]
     public void A_set_of_terms_without_a_filter_keeps_its_hash() =>
         Assert.Equal(CollatedNoFilterHash, CollatedNoFilter().IndexSetHash);
 

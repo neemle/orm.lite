@@ -79,13 +79,9 @@ internal static class SqliteDataLiterals
 
     internal const string ExplicitIndexOrigin = "c";
 
-    internal const string IfNotExists = "IF NOT EXISTS ";
-
     internal const string Collations = "BINARY, NOCASE, RTRIM";
 
     internal const string CollationSeparator = ", ";
-
-    internal const string WordSeparator = " ";
 
     internal const string CollationMessage = "SQLite index term uses collation '{0}', which provider 'sqlite' does not have; its collations are {1}.";
 
