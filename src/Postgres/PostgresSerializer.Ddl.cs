@@ -238,7 +238,7 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
     public void Visit(PgExecuteStatement node)
     {
         var text = new PostgresSerializer().Serialize(node.Statement).Text;
-        W.Atom("EXECUTE").Str(text);
+        W.Atom("EXECUTE").Atom(TextLiteral(text));
     }
 
     public void Visit(PgDataLiteral node) => W.Atom(node.Text);
