@@ -351,8 +351,10 @@ statement can still carry is what the provider of your context writes, see "What
   limit) is refused with `IdentifierTooLongException`, naming the kind and the name, before any command exists, in the Node
   form and in `StatementCompiler.Compile`, because the server would cut it and address the object that starts with the
   same bytes: a `TableRef` table or alias, a `ColumnRef` column, an `AliasRef` or `Aliased` alias, a `CommonTable` name,
-  the qualifier of a `Star`, the collation of an `OrderTerm`, and the table and column of `InsertData` and `DeleteData`
-  (the longest name of the tree is the one named, found in the same walk that decides what the tree may do; a
+  the qualifier of a `Star`, the collation of an `OrderTerm`, the table and column of `InsertData` and `DeleteData`, and
+  the target table of `UpdateData`, `DeleteDataWhere` and `InsertSelect`, whose name is a string member and not a
+  child node. The message shows a control, format or line-separator character and a lone surrogate of the name as
+  `<U+XXXX>` and never repeats it raw (`IdentifierTooLongException.Name` keeps the exact text). (the longest name of the tree is the one named, found in the same walk that decides what the tree may do; a
   statement the library lowers from a migration is checked by the migration instead). A null where a node or a name is required is refused by owner and member
   (`Group holds a null node (Group.Inner)`, `AliasRef.Alias is null`).
 - **What the tree does.** The kind of a statement is the kind of the whole tree, not of its root. A write anywhere in

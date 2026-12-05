@@ -104,11 +104,15 @@ internal static class StatementShape
         // Keeps the longest of the names a node writes quoted; the byte count is made once, here.
         internal void Note(Node node)
         {
-            foreach (var (kind, name) in NameRules.Written(node))
-            {
-                var bytes = System.Text.Encoding.UTF8.GetByteCount(name);
-                if (bytes > (Longest?.Bytes ?? -1)) Longest = (kind, name, bytes);
-            }
+            var count = NameRules.Written(node, out var first, out var second);
+            if (count > 0) Keep(first);
+            if (count > 1) Keep(second);
+        }
+
+        private void Keep((string Kind, string Name) written)
+        {
+            var bytes = System.Text.Encoding.UTF8.GetByteCount(written.Name);
+            if (bytes > (Longest?.Bytes ?? -1)) Longest = (written.Kind, written.Name, bytes);
         }
     }
 

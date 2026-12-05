@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Neemle.OrmLite;
 
 /// <summary>
@@ -24,6 +26,31 @@ internal static class TextDefects
         var half = LoneSurrogateAt(value);
         return nul < 0 ? half : half < 0 ? nul : Math.Min(nul, half);
     }
+
+    /// <summary>
+    /// The text for a message: a control, format, line-separator, paragraph-separator or lone-surrogate character is
+    /// shown as <c>&lt;U+XXXX&gt;</c>, a whole surrogate pair as itself, so a message never repeats a character that
+    /// breaks a log line or hides text.
+    /// </summary>
+    internal static string Shown(string text)
+    {
+        var shown = new System.Text.StringBuilder(text.Length);
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                shown.Append(c).Append(text[++i]);
+            else if (Unshowable(c))
+                shown.Append("<U+").Append(((int)c).ToString("X4", CultureInfo.InvariantCulture)).Append('>');
+            else shown.Append(c);
+        }
+        return shown.ToString();
+    }
+
+    private static bool Unshowable(char c) =>
+        char.IsControl(c) || char.IsSurrogate(c) || char.GetUnicodeCategory(c) is
+            System.Globalization.UnicodeCategory.Format or System.Globalization.UnicodeCategory.LineSeparator
+            or System.Globalization.UnicodeCategory.ParagraphSeparator;
 
     private static int LoneSurrogateAt(string value)
     {

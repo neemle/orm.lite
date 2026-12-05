@@ -57,34 +57,46 @@ internal static class NameRules
     }
 
     /// <summary>
-    /// Refuses the longest name a typed data statement holds when it is over the limit. A statement the library lowers
-    /// from DDL (<see cref="StatementKind.Ddl"/>) is checked by <see cref="DdlCompiler"/> and is not read here.
+    /// Refuses the longest name a typed data statement holds when it is over the limit; the byte count was made once,
+    /// by the walk. A statement the library lowers from DDL (<see cref="StatementKind.Ddl"/>) is checked by
+    /// <see cref="DdlCompiler"/> and is not read here.
     /// </summary>
     internal static void Refuse(ISqlProvider provider, StatementKind kind, StatementShape.Shape shape)
     {
-        if (kind != StatementKind.Ddl && shape.Longest is { } longest) Length(provider, longest.Kind, longest.Name);
+        if (kind == StatementKind.Ddl || shape.Longest is not { } longest) return;
+        if (provider.Capabilities.MaxIdentifierBytes is { } limit && longest.Bytes > limit)
+            throw new IdentifierTooLongException(provider.Id, longest.Kind, longest.Name, longest.Bytes, limit);
     }
 
     /// <summary>
-    /// The names a node of a typed data statement writes quoted: what the server would cut at the limit.
+    /// The names a node of a typed data statement writes quoted, which the server would cut at the limit: how many
+    /// there are (0, 1 or 2, none allocated) and the first and the second of them.
     /// </summary>
-    internal static IEnumerable<(string Kind, string Name)> Written(Node node) => node switch
+    internal static int Written(Node node, out (string Kind, string Name) first, out (string Kind, string Name) second)
     {
-        TableRef n => n.Alias is null ? [("table", n.Table)] : [("table", n.Table), ("alias", n.Alias)],
-        ColumnRef n => [("column", n.Column)],
-        AliasRef n => [("alias", n.Alias)],
-        Aliased n => [("alias", n.Alias)],
-        CommonTable n => [("common table expression", n.Table)],
-        _ => WrittenBeside(node),
-    };
-
-    // The rest of the nodes that name an object: the qualifier of a star, a collation, the target of a data write.
-    private static IEnumerable<(string Kind, string Name)> WrittenBeside(Node node) => node switch
-    {
-        Star { Qualifier: { } qualifier } => [("alias", qualifier)],
-        OrderTerm { Collation: { } collation } => [("collation", collation)],
-        InsertData n => [("table", n.Table)],
-        DeleteData n => [("table", n.Table), ("column", n.Column)],
-        _ => [],
-    };
+        second = default;
+        switch (node)
+        {
+            case TableRef n:
+                first = ("table", n.Table);
+                if (n.Alias is null) return 1;
+                second = ("alias", n.Alias);
+                return 2;
+            case ColumnRef n: first = ("column", n.Column); return 1;
+            case AliasRef n: first = ("alias", n.Alias); return 1;
+            case Aliased n: first = ("alias", n.Alias); return 1;
+            case CommonTable n: first = ("common table expression", n.Table); return 1;
+            case Star { Qualifier: { } qualifier }: first = ("alias", qualifier); return 1;
+            case OrderTerm { Collation: { } collation }: first = ("collation", collation); return 1;
+            case InsertData n: first = ("table", n.Table); return 1;
+            case UpdateData n: first = ("table", n.Table); return 1;
+            case DeleteDataWhere n: first = ("table", n.Table); return 1;
+            case InsertSelect n: first = ("table", n.Table); return 1;
+            case DeleteData n:
+                first = ("table", n.Table);
+                second = ("column", n.Column);
+                return 2;
+            default: first = default; return 0;
+        }
+    }
 }

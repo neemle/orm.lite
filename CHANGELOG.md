@@ -786,8 +786,8 @@ are listed here. The three packages always carry one version.
   exception type and parameter name did not. A whole surrogate pair (an emoji) is still a text. See [Table and column
   comments](docs/migrations.md#table-and-column-comments).
 - An identifier over the 63-byte limit of PostgreSQL is refused, not cut by the server (ORML-376). A typed data statement built
-  from nodes that names a table, alias, column, common table, star qualifier, collation, or the table or column of
-  `InsertData` or `DeleteData` longer than 63 UTF-8 bytes (an é counts two) now throws `IdentifierTooLongException` before any
+  from nodes that names a table, alias, column, common table, star qualifier, collation, the table or column of
+  `InsertData` or `DeleteData`, or the target table of `UpdateData`, `DeleteDataWhere` or `InsertSelect` longer than 63 UTF-8 bytes (an é counts two) now throws `IdentifierTooLongException` before any
   command, in the Node form of `OrmContext` and `UnitOfWork` and in `StatementCompiler.Compile`; before, PostgreSQL cut the
   name and the statement acted on the table that has its 63-byte prefix (a `Delete` of `<63 bytes>_different` deleted the
   rows of `<63 bytes>`). The check rides the one walk that already decides what a tree may do and adds one byte count per
@@ -796,12 +796,15 @@ are listed here. The three packages always carry one version.
   change: a `Down` that renames from, or drops, an over-long name now needs the 63-byte name. Residual, unchanged:
   `DropTable`, `DropIndex`, `DropView`, `DropTrigger`, `DropFunction`, the source column of a `RenameColumn`, and the
   table of a constraint operation are still looked up and not held to the limit (an owner decision, ORML-376 question
-  Q1, may widen the rule). SQLite states no limit and is unchanged. Two existing tests of
+  Q1, may widen the rule: the Drop* and reference names beyond `RenameTable.From` and `DropSequence` are not held to
+  the limit yet). The PostgreSQL `ANALYZE` and `REINDEX` renderers refuse a table or index name over 63 bytes too. The
+  refusal message shows a control, format or line-separator character and a lone surrogate of the name as `<U+XXXX>`,
+  never raw (`IdentifierTooLongException.Name` keeps the exact text). SQLite states no limit and is unchanged. Two existing tests of
   `RenameAndSequenceIdentifierTests` pinned the old behaviour and are inverted, with the owner's standing word, for the owner to
   confirm: `The_old_table_name_is_not_checked` is now `The_old_table_name_is_checked` and `A_long_drop_is_not_checked` is now
   `A_long_drop_is_checked`; each asserts the refusal and keeps a 63-byte control that renders. See [Run a typed
   statement](docs/queries.md#run-a-typed-statement), [Rename a table](docs/migrations.md#rename-a-table) and
-  [Sequences](docs/migrations.md#sequences).
+  [Sequences](docs/migrations.md#sequences-postgresql).
 - A name or string literal with a NUL or half of a surrogate pair is refused (ORML-367): `SqlWriter.Ident` and `SqlWriter.Str`
   throw an `ArgumentException` that shows the code point and its place, so a table, index, column or alias name, a
   string literal and a `Like` or `ILike` escape character holding either is refused before a command exists, on both

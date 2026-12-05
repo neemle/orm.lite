@@ -117,7 +117,9 @@ A table name that holds a NUL character or half of a surrogate pair (a lone surr
 `ArgumentException` before any statement is sent, on both providers, here and in [REINDEX](#reindex): the driver would
 send a lone surrogate to SQLite as U+FFFD, so the request would analyze the table named with U+FFFD instead. The
 refusal sits where the name is written, so it covers every statement that quotes a name; a name with a whole
-surrogate pair (an emoji) is accepted.
+surrogate pair (an emoji) is accepted. On PostgreSQL a table or index name over 63 bytes is refused the same way, with
+`IdentifierTooLongException`, since the server would cut it and analyze or reindex another object that starts with the
+same bytes; SQLite states no limit.
 
 ```csharp
 await db.Maintenance.AnalyzeAsync(new AnalyzeRequest { Table = NoteOrm.Descriptor });
