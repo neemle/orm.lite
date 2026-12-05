@@ -262,9 +262,7 @@ Neemle.OrmLite.Tests.Unit.Exclusive.ExclusiveDiagnosticsTests	the enter and exit
 Neemle.OrmLite.Tests.Unit.Exclusive.ExclusiveRenderTests	the PostgreSQL enter and exit commands on the reserved key, SQLite's none, and each provider's database key (ORML-141)
 Neemle.OrmLite.Tests.Unit.Exclusive.ExclusiveDocsTests	docs/maintenance.md says what exclusive access excludes, who waits, what the timeout covers, the nested-entry stall, the reserved key and its limits (ORML-141)
 Neemle.OrmLite.Tests.Unit.Exclusive.MetadataPathTests	the schema-diff metadata open enters the gate before it opens, frees its ticket, wraps a failure as a schema-diff does and stamps no actor (ORML-141)
-# HELD (§803.8, ORML-141 FULL round 1, routed to ORML-373): every test of the class below is skipped and allow-listed in tests/unit-allowlist.txt,
-# so it has no Passed result to witness. Restore the entry, without the leading "# ", together with the removal of the Skip.
-# Neemle.OrmLite.Tests.Unit.Exclusive.AttackScopeConcurrencyTests	section 803 FULL round 1 reviewer tests, admitted: the commands and the disposal of one exclusive scope are serialized (ORML-373)
+Neemle.OrmLite.Tests.Unit.Exclusive.AttackScopeConcurrencyTests	section 803 FULL round 1 reviewer tests, admitted: the commands and the disposal of one exclusive scope are serialized (ORML-373)
 Neemle.OrmLite.Tests.Unit.Exclusive.AttackAcquisitionCleanupBoundTests	section 803 FULL round 1 reviewer test, admitted: a timed-out acquisition does not wait indefinitely for its undo (ORML-141, L5)
 Neemle.OrmLite.Tests.Unit.Exclusive.AttackDatabaseIdentityTests	section 803 FULL round 1 reviewer tests, admitted: providers and tuple delimiters cannot merge distinct databases; the one HELD case is allow-listed for ORML-374 (ORML-141, L7)
 Neemle.OrmLite.Tests.Unit.Exclusive.AttackExclusiveDocumentationTests	section 803 FULL round 1 reviewer test, admitted: the documentation does not promise a barrier at method entry (ORML-141, L12)
@@ -383,3 +381,4 @@ Neemle.OrmLite.Tests.Unit.ColumnExpressions.ColumnExpressionArgumentRefusalTests
 Neemle.OrmLite.Tests.Unit.ColumnExpressions.ColumnExpressionValueTests	value semantics of the builders and the IndexCondition conversion on doubles (moved from the Integration tier, ORML-320) (ORML-280)
 Neemle.OrmLite.Tests.Unit.Migrations.UniqueConstraintRefusalTests	the call-time and CreateTable-time refusals of PrimaryKey, Unique and AddUniqueConstraint, the compiler's name rule and identifier limits, owned-table and Script refusals, classification and text (ORML-286)
 Neemle.OrmLite.Tests.Unit.Migrations.CheckConstraintRefusalTests	the call-time and CreateTable-time refusals of Check, ColumnCheck, AddCheckConstraint and DropCheckConstraint, the compiler's clock and name rules and identifier limits, owned-table and Script refusals, classification and text (ORML-281)
+Neemle.OrmLite.Tests.Unit.Exclusive.ScopeSerializationTests	the scope runs its calls one at a time, disposal waits for the running call, a waiter through a disposal throws ObjectDisposedException, a cancelled waiter and a failed command free the scope (ORML-373)

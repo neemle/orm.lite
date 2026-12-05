@@ -54,21 +54,12 @@ public sealed partial class OrmMaintenance
         bool writes, Func<DbConnection, Task<T>> run, CancellationToken ct, bool dispatchBeforeIo = false)
     {
         ct.ThrowIfCancellationRequested();
-        // An exclusive scope's commands run on the scope's connection and enter neither the writer gate nor the database
-        // gate: the database gate already excludes every in-process caller that takes part, the writer gate is in-process
-        // only, and a holder that took it would wait on an ordinary write that holds it. The units of work that began
-        // before the acquisition and the writes that hold the writer gate are let through the raised gate by their
-        // writer pass until the grant, so the drain never waits for a flow that waits for the acquirer.
-        if (_scope is not null)
-        {
-            // The scope's connection is read only after the hop: the synchronous driver never runs on the caller.
-            if (dispatchBeforeIo)
-            {
-                await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
-                ct.ThrowIfCancellationRequested();
-            }
-            return await run(_scope.Connection);
-        }
+        // An exclusive scope's commands run on the scope's connection, one at a time, and enter neither the writer gate
+        // nor the database gate: the database gate already excludes every in-process caller that takes part, the writer
+        // gate is in-process only, and a holder that took it would wait on an ordinary write that holds it. The units
+        // of work that began before the acquisition and the writes that hold the writer gate are let through the raised
+        // gate by their writer pass until the grant, so the drain never waits for a flow that waits for the acquirer.
+        if (_scope is not null) return await _scope.RunAsync(run, dispatchBeforeIo, ct);
         T result;
         // A write that starts after an acquisition began waits for its scope holding nothing, then queues for the
         // writer gate; EnterWriteAsync is awaited here, in the method that opens the connection (the writer pass).

@@ -17,6 +17,10 @@ public sealed class ExclusiveScope : IAsyncDisposable
     private readonly DbConnection _connection;
     private readonly string? _exit;
     private readonly OrmMaintenance _maintenance;
+
+    // One command at a time on the scope's one connection, and no disposal under a running command. It holds no
+    // unmanaged resource (AvailableWaitHandle is never read), so it is never disposed.
+    private readonly SemaphoreSlim _commands = new(1, 1);
     private int _disposed;
 
     internal ExclusiveScope(OrmContext context, DatabaseGate gate, IDisposable slot, DbConnection connection,
@@ -31,24 +35,59 @@ public sealed class ExclusiveScope : IAsyncDisposable
 
     /// <summary>
     /// The context's maintenance commands, run on the scope's own connection without entering the database gate or the
-    /// writer gate. Calls on one scope run one at a time. Throws <see cref="ObjectDisposedException"/> once the scope is
-    /// disposed.
+    /// writer gate. Calls on one scope run one at a time: a call made while another runs waits for it (its own token
+    /// cancels the wait and leaves the scope as it was) and then runs. Throws <see cref="ObjectDisposedException"/>
+    /// once the scope is disposed, also for a call that was waiting when the disposal began.
     /// </summary>
     public OrmMaintenance Maintenance => Live(_maintenance);
 
     internal DbConnection Connection => Live(_connection);
+
+    // The only way a scope command runs. The state is read after the turn is taken, so a call that waited through a
+    // disposal finds the scope disposed; the turn is given back when the command ends, whatever way it ends.
+    internal async Task<T> RunAsync<T>(Func<DbConnection, Task<T>> run, bool dispatchBeforeIo, CancellationToken ct)
+    {
+        await _commands.WaitAsync(ct);
+        try
+        {
+            var connection = Connection;
+            // The scope's connection is read before the hop only to refuse a disposed scope; the synchronous driver
+            // never runs on the caller.
+            if (dispatchBeforeIo)
+            {
+                await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+                ct.ThrowIfCancellationRequested();
+            }
+            return await run(connection);
+        }
+        finally
+        {
+            _commands.Release();
+        }
+    }
 
     private T Live<T>(T value) =>
         Volatile.Read(ref _disposed) == 0 ? value : throw new ObjectDisposedException(nameof(ExclusiveScope));
 
     /// <summary>
     /// Ends the scope: the engine's exit command (a failure on a connection that is already gone is ignored), the
-    /// connection, the gate, in that order, each in its own finally so one failing cannot skip the next. Safe to call
-    /// more than once, and never bounded by the acquisition's timeout or token.
+    /// connection, the gate, in that order, each in its own finally so one failing cannot skip the next. It first waits
+    /// for the call that is running on the scope, if any (cancel that call's token or give it a Timeout to hurry it),
+    /// so the exit command and the disposal of the connection never run under a command; a call made after the
+    /// disposal began, or still waiting for its turn, throws <see cref="ObjectDisposedException"/>. Safe to call more
+    /// than once, and never bounded by the acquisition's timeout or token.
     /// </summary>
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        await OrmMaintenance.EndAsync(_connection, _exit, _gate, _slot, null);
+        await _commands.WaitAsync(CancellationToken.None);
+        try
+        {
+            await OrmMaintenance.EndAsync(_connection, _exit, _gate, _slot, null);
+        }
+        finally
+        {
+            _commands.Release();
+        }
     }
 }
