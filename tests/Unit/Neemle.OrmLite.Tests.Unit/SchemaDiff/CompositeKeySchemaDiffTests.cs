@@ -45,10 +45,11 @@ public sealed class CompositeKeySchemaDiffTests
         new(table, SchemaFact<bool>.Known(true),
             [Column("a", Long(profile), a, !notNull.Contains('a')), Column("b", Long(profile), b, !notNull.Contains('b')),
                 Column("c", Long(profile), c, !notNull.Contains('c')), Column("note", "text", 0, true)],
-            new(None(), None(), None(), None()));
+            new(None(), None(), None(), None()) { ForeignKeys = SchemaCreatedInventory.NoKeys() });
 
     private static SchemaObservedTable Missing(string table) =>
-        new(table, SchemaFact<bool>.Known(false), [], new(None(), None(), None(), None()));
+        new(table, SchemaFact<bool>.Known(false), [],
+            new(None(), None(), None(), None()) { ForeignKeys = SchemaCreatedInventory.NoKeys() });
 
     private static SchemaDiffReport Compare(SchemaDiffTarget target, string profile, params SchemaObservedTable[] tables) =>
         Diff.Compare(target, SchemaDiffObservation.FromFacts(new("unit-database", profile, true), tables,

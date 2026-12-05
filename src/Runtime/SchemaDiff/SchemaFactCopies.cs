@@ -15,7 +15,8 @@ internal static class SchemaFactCopies
         var facts = table.Facts;
         var copied = new SchemaObservedTableFacts(
             Inventory(facts.Indexes, budget), Inventory(facts.Constraints, budget),
-            Inventory(facts.Triggers, budget), Inventory(facts.DependentObjects, budget));
+            Inventory(facts.Triggers, budget), Inventory(facts.DependentObjects, budget))
+        { ForeignKeys = SchemaKeyCopies.Keys(facts.ForeignKeys, budget) };
         if (table.Exists.Knowledge == SchemaKnowledge.Known && !table.Exists.GetKnown()
             && columns.Count > 0)
             throw new SchemaDiffException(SchemaDiffError.InvalidRequest);

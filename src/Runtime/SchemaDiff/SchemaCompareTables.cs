@@ -42,6 +42,7 @@ internal static class SchemaCompareTables
 
     private static void Existing(SchemaCompareState state, SchemaDesiredTable desired, SchemaObservedTable actual)
     {
+        if (!state.SkipKeys) SchemaCompareForeignKeys.Compare(state, desired, actual);
         foreach (var column in desired.Columns)
         {
             var found = actual.Columns.SingleOrDefault(c => c.Name == column.Column);

@@ -10,6 +10,7 @@ internal static class SchemaCompareKnowledge
         known &= state.Known(table.Facts.Constraints, item, "constraints");
         known &= state.Known(table.Facts.Triggers, item, "triggers");
         known &= state.Known(table.Facts.DependentObjects, item, "dependencies");
+        if (!state.SkipKeys) known &= state.Known(table.Facts.ForeignKeys, item, "foreign-keys");
         foreach (var column in table.Columns) known &= Column(state, table.Name, column);
         return known;
     }
