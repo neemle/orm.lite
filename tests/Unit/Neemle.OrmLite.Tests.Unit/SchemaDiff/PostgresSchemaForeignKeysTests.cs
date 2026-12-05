@@ -2,18 +2,20 @@ using Neemle.OrmLite.Postgres;
 
 namespace Neemle.OrmLite.Tests.Unit.SchemaDiff;
 
-/// <summary> ORML-359 (F1 D2): the PostgreSQL row mapper of the foreign-key read. A pure function over the rows of
+/// <summary>
+/// ORML-359 (F1 D2): the PostgreSQL row mapper of the foreign-key read. A pure function over the rows of
 /// pg_constraint (name, local columns, target namespace, relation and columns, delete, update and match codes,
-/// deferrable, deferred, validated, enforced, partition child), so the codes are pinned here and the real catalogue
-/// text is pinned in the Integration tier. </summary>
+/// deferrable, deferred, validated, partition child), so the codes are pinned here and the real catalogue
+/// text is pinned in the Integration tier.
+/// </summary>
 public sealed class PostgresSchemaForeignKeysTests
 {
     private static object?[] Row(string name = "fk_a", string[]? columns = null, string space = "public",
         string table = "parents", string[]? targets = null, string onDelete = "a", string onUpdate = "a",
         string match = "s", bool deferrable = false, bool deferred = false, bool validated = true,
-        bool enforced = true, bool partition = false) =>
+        bool partition = false) =>
         [name, columns ?? ["parent_id"], space, table, targets ?? ["id"], onDelete, onUpdate, match, deferrable,
-            deferred, validated, enforced, partition];
+            deferred, validated, partition];
 
     private static IReadOnlyList<SchemaObservedForeignKey> Keys(params object?[][] rows) =>
         PostgresSchemaForeignKeys.Map(rows).GetKnown();
@@ -51,7 +53,6 @@ public sealed class PostgresSchemaForeignKeysTests
     [InlineData("deferrable")]
     [InlineData("deferred")]
     [InlineData("not-valid")]
-    [InlineData("not-enforced")]
     public void A_key_with_extras_is_not_plain(string extra)
     {
         var row = extra switch
@@ -60,8 +61,7 @@ public sealed class PostgresSchemaForeignKeysTests
             "partial" => Row(match: "p"),
             "deferrable" => Row(deferrable: true),
             "deferred" => Row(deferrable: true, deferred: true),
-            "not-valid" => Row(validated: false),
-            _ => Row(enforced: false),
+            _ => Row(validated: false),
         };
 
         Assert.False(Assert.Single(Keys(row)).Actions.Plain);

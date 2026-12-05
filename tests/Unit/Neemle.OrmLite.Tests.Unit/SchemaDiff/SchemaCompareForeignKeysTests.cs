@@ -4,10 +4,12 @@ using Diff = global::Neemle.OrmLite.SchemaDiff;
 
 namespace Neemle.OrmLite.Tests.Unit.SchemaDiff;
 
-/// <summary> ORML-359 (F1 D2, D3): the schema diff compares the foreign keys of an existing table with the keys the
+/// <summary>
+/// ORML-359 (F1 D2, D3): the schema diff compares the foreign keys of an existing table with the keys the
 /// model declares for it. Equal keys are NoOp; a declared key the table lacks, a key the model does not declare and a
 /// key held differently are ManualRequired (the diff never creates or drops a key); an unobserved key set is
-/// Incomplete, never an assumed empty one. Hand-built observations, no engine. </summary>
+/// Incomplete, never an assumed empty one. Hand-built observations, no engine.
+/// </summary>
 public sealed class SchemaCompareForeignKeysTests
 {
     private const string Sqlite = "sqlite:schema-diff-v1";

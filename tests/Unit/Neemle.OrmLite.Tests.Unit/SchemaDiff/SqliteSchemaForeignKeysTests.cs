@@ -2,10 +2,12 @@ using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.SchemaDiff;
 
-/// <summary> ORML-359 (F1 D2): the SQLite mapper of the foreign-key read. A pure function over the rows of
+/// <summary>
+/// ORML-359 (F1 D2): the SQLite mapper of the foreign-key read. A pure function over the rows of
 /// pragma_foreign_key_list (id, seq, table, from, to, on_update, on_delete, match) and the table's own CREATE text,
 /// which alone carries a key's name and any DEFERRABLE or MATCH clause. The real pragma output is pinned in the
-/// Integration tier. </summary>
+/// Integration tier.
+/// </summary>
 public sealed class SqliteSchemaForeignKeysTests
 {
     private static object?[] Row(long id, long seq, string table, string from, string? to,

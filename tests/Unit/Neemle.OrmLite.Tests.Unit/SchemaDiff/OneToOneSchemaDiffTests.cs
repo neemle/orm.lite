@@ -5,10 +5,12 @@ using Diff = global::Neemle.OrmLite.SchemaDiff;
 
 namespace Neemle.OrmLite.Tests.Unit.SchemaDiff;
 
-/// <summary> ORML-357 (F1 D1): a table that owns a declared one-to-one is a declared effect the diff cannot verify
+/// <summary>
+/// ORML-357 (F1 D1): a table that owns a declared one-to-one is a declared effect the diff cannot verify
 /// (its unique index is not observed), so the schema diff refuses it, as it refuses a declared index: ComplexEffects
 /// on the snapshot, OneToOnes kept by the target copy (flag without copy is a ScopeMismatch), and ManualRequired for
-/// a missing, unchanged or extended table. Hand-built observations, no engine. </summary>
+/// a missing, unchanged or extended table. Hand-built observations, no engine.
+/// </summary>
 public sealed class OneToOneSchemaDiffTests
 {
     private const string Profile = "sqlite:schema-diff-v1";

@@ -460,7 +460,7 @@ are listed here. The three packages always carry one version.
 
 - Foreign-key observation for the schema diff (ORML-359): new public types `SchemaObservedForeignKey` (name or null, local
   columns, target, actions), `SchemaObservedKeyTarget` (namespace or null, table, columns), `SchemaObservedKeyActions` (delete and
-  update action, and whether the key is plain: `MATCH SIMPLE`, not deferrable, validated and enforced), the enum
+  update action, and whether the key is plain: `MATCH SIMPLE`, not deferrable, validated), the enum
   `SchemaForeignKeyAction` (`NoAction`, `Restrict`, `Cascade`, `SetNull`, `SetDefault`) and the init property
   `SchemaObservedTableFacts.ForeignKeys`. The property is additive: no constructor changes, and a provider that does not set it
   reports it Unknown, so the comparison answers `Incomplete` for such a provider instead of reading a table without keys.

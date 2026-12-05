@@ -197,4 +197,19 @@ public sealed class DevelopmentSyncForeignKeyDeclaredTests
         Assert.Equal(SchemaDiffStatus.ManualRequired, preview.Status);
         Assert.Equal(["foreign-key-differs"], preview.Changes.Select(c => c.Category));
     }
+
+    [SkippableFact(DisplayName =
+        "ORML-359 PostgreSQL: a NOT ENFORCED key is a different key from the declaration (it is never validated)")]
+    public async Task A_not_enforced_server_key_is_not_the_declared_key()
+    {
+        await using var scratch = await Scratch.OpenAsync("postgres");
+        await scratch.Db.MigrateAsync(Model(null).Contributions());
+        await scratch.ExecuteAsync("ALTER TABLE dk_children ADD CONSTRAINT fk_dk_parent FOREIGN KEY (parent_id) "
+            + "REFERENCES dk_parents (id) ON DELETE RESTRICT NOT ENFORCED");
+
+        var preview = await DevelopmentSchemaSync.PreviewAsync(scratch.Db, Model());
+
+        Assert.Equal(SchemaDiffStatus.ManualRequired, preview.Status);
+        Assert.Equal(["foreign-key-differs"], preview.Changes.Select(c => c.Category));
+    }
 }
