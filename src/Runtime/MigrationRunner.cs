@@ -160,7 +160,7 @@ public static class MigrationRunner
 
     // A refusal raised while a migration declares its timeouts on the builder names the option and the value; here the
     // migration is known as well, so it is named too.
-    private static T Named<T>(string version, Func<T> declare)
+    internal static T Named<T>(string version, Func<T> declare)
     {
         try
         {

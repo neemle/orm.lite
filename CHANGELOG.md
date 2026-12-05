@@ -947,6 +947,9 @@ are listed here. The three packages always carry one version.
   `DeclaredIrreversibleButInvertible`), as the same operations declared through `Nodes` always did. `MigrationContribution.For`
   and the `Of` overloads set both, so their findings do not change. A contribution with neither `Nodes` nor `Plan` (only
   `Render`) is still reported as `None`.
+  A declaration that returns no list is refused with `ArgumentNullException`, as `Audit(IReadOnlyList<Node>, ...)`
+  refuses it, and a `LockTimeout` or `StatementTimeout` that `Plan` declares out of range is refused naming the
+  migration, as the runner refuses it.
 - The refusal of row history's own objects now holds for a wrapper of a shipped provider that reports another id (ORML-434): the owned-name
   rule was keyed on the provider id alone, so a caller-written `ISqlProvider` that wrapped `PostgresProvider`, forwarded its
   serializer, reported an id such as `postgres-wrapped` and forwarded no `Planner` could drop `row_history_u`, `row_history_d` and

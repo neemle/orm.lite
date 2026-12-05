@@ -444,3 +444,7 @@ Neemle.OrmLite.Tests.Unit.Migrations.CustomFieldLookalikeAssemblyTests	a non-gen
 Neemle.OrmLite.Tests.Unit.Migrations.TwoProviderCapabilityTests	one call is one ORMLITE016 for each of two providers that refuse the capability, naming each (ORML-361)
 # Migrations/LiveOnlyConversionRemedyTests.cs: ORMLITE016 tells LiveOnlyConversionDdl.Up and Down, whose PartialIndex has no sibling there, to guard the call (ORML-401, section 803 FULL round 1 F10-M1)
 Neemle.OrmLite.Tests.Unit.Migrations.LiveOnlyConversionRemedyTests	LiveOnlyConversionDdl.Up and Down get the guard remedy for PartialIndex, a filtered CreateIndex and a lookalike helper keep the sibling remedy (ORML-401, section 803 FULL round 1 F10-M1)
+# Migrations/MigrationAuditNullNodesTests.cs: a Plan that declares no nodes is refused with ArgumentNullException, not audited as clean (ORML-403, section 803 FULL round 1)
+Neemle.OrmLite.Tests.Unit.Migrations.MigrationAuditNullNodesTests	MigrationOps.Audit refuses a Plan that returns no node list instead of reporting None (ORML-403, section 803 FULL round 1)
+# Migrations/MigrationAuditPlanOptionsTests.cs: Audit names the migration whose Plan declares a timeout no engine can hold (ORML-403, section 803 FULL round 1)
+Neemle.OrmLite.Tests.Unit.Migrations.MigrationAuditPlanOptionsTests	MigrationOps.Audit refuses an out-of-range timeout of Plan naming the migration, and a valid timeout audits as before (ORML-403, section 803 FULL round 1)

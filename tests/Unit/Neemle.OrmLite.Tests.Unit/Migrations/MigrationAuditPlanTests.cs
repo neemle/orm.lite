@@ -86,4 +86,12 @@ public sealed class MigrationAuditPlanTests
 
         Assert.Equal(ReversibilityFinding.None, MigrationOps.Audit(contribution, PostgresProvider.Instance));
     }
+
+    [Fact(DisplayName = "a Nodes declaration that returns no list is refused as the list form refuses it")]
+    public void A_nodes_declaration_with_no_list_is_refused()
+    {
+        var contribution = Hand(Reversibility.Reversible) with { Nodes = _ => null! };
+
+        Assert.Throws<ArgumentNullException>(() => MigrationOps.Audit(contribution, PostgresProvider.Instance));
+    }
 }

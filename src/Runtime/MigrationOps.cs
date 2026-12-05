@@ -68,11 +68,18 @@ public static class MigrationOps
         ArgumentNullException.ThrowIfNull(provider);
         contribution.Require();
         // ORML-403: audit what the runner runs. It prefers Plan, so a contribution that declares only Plan is audited
-        // from Plan; exactly one of the two declarations is invoked, once.
-        var nodes = contribution.Plan is { } plan ? plan(provider).Nodes : contribution.Nodes?.Invoke(provider);
-        return nodes is null
-            ? ReversibilityFinding.None
-            : Audit(nodes, contribution.Reversibility, contribution.Down is not null);
+        // from Plan; exactly one of the two declarations is invoked, once. A declaration that returns no list is
+        // refused as the list form refuses it (ArgumentNullException), never audited as clean, and a timeout refusal
+        // that the Plan raises names the migration, as the runner names it.
+        var hasDown = contribution.Down is not null;
+        if (contribution.Plan is { } plan)
+        {
+            var planned = MigrationRunner.Named(contribution.Version, () => plan(provider)).Nodes;
+            return Audit(planned, contribution.Reversibility, hasDown);
+        }
+        return contribution.Nodes is { } declared
+            ? Audit(declared(provider), contribution.Reversibility, hasDown)
+            : ReversibilityFinding.None;
     }
 
     public static ReversibilityFinding Audit(IReadOnlyList<Node> up, Reversibility declared, bool hasDownOverride)
