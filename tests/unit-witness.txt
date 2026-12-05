@@ -199,9 +199,10 @@ Neemle.OrmLite.Tests.Unit.Comments.CommentOpsTests	a comment op is Unknown witho
 Neemle.OrmLite.Tests.Unit.Comments.CommentNodeChecksTests	a hand-built comment node is held to the builder rules, and an addressed name is checked for length (ORML-283)
 Neemle.OrmLite.Tests.Unit.Comments.CommentCatalogTests	PostgreSQL reads comments back, SQLite answers null, and a catalog without the members refuses by name (ORML-283)
 Neemle.OrmLite.Tests.Unit.Comments.CommentDiagnosticsTests	ORMLITE016 is an Error on the comment members for a project that names sqlite (ORML-283)
-Neemle.OrmLite.Tests.Unit.Comments.CommentLoneSurrogateTests	§803 FULL round 1 reviewer test of ORML-283: the control (a valid surrogate pair is a comment text) runs; the two refusals are HELD for ORML-398
+Neemle.OrmLite.Tests.Unit.Comments.CommentLoneSurrogateTests	§803 FULL round 1 reviewer test of ORML-283: a lone surrogate in a comment text is refused by the builder and by Validate, and a valid surrogate pair is still a comment text (ORML-398)
 Neemle.OrmLite.Tests.Unit.Comments.CommentAuditPlanOnlyTests	§803 FULL round 2 reviewer test of ORML-283: the Nodes-only control runs; the Plan-only audit is HELD for ORML-403
-# Neemle.OrmLite.Tests.Unit.Comments.CommentNulNameTests	§803 FULL round 1 reviewer tests of ORML-283, all HELD for ORML-398 (no running test, so no Passed result to require)
+Neemle.OrmLite.Tests.Unit.Comments.CommentNulNameTests	§803 FULL round 1 reviewer tests of ORML-283: a NUL in a table or column name is refused by the builder, by Validate and by the catalog reads before the query (ORML-398)
+Neemle.OrmLite.Tests.Unit.Comments.CommentNameTextTests	a comment's table and column names and prior text, and the names a catalog comment read addresses, are refused for a NUL or a lone surrogate on both providers, before any command, and a whole surrogate pair is accepted (ORML-398)
 # Neemle.OrmLite.Tests.Unit.Comments.CommentHandBuiltPgCommentNulTests	§803 FULL round 1 reviewer tests of ORML-283, all HELD for ORML-399
 # Neemle.OrmLite.Tests.Unit.Comments.CommentReadOverlongNameTests	§803 FULL round 1 reviewer test of ORML-283, HELD for ORML-400
 # Neemle.OrmLite.Tests.Unit.Comments.CommentDefaultCatalogRemedyTests	§803 FULL round 1 reviewer test of ORML-283, HELD for ORML-400

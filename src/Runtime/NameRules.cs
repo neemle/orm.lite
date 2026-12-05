@@ -12,6 +12,18 @@ namespace Neemle.OrmLite;
 /// </summary>
 internal static class NameRules
 {
+    /// <summary>
+    /// Refuses a text a SQL name or literal cannot carry (<see cref="TextDefects"/>: a NUL, a lone surrogate) with an
+    /// <see cref="ArgumentException"/> naming <paramref name="member"/>; null is an
+    /// <see cref="ArgumentNullException"/>. The message names the defect and never repeats the text.
+    /// </summary>
+    internal static void Text(string member, string? value)
+    {
+        ArgumentNullException.ThrowIfNull(value, member);
+        if (TextDefects.Of(value) is { } defect)
+            throw new ArgumentException($"{member} holds {defect}; remove it from the text.", member);
+    }
+
     /// <summary>Refuses a name over the identifier limit of the provider; a provider that states none refuses nothing.</summary>
     internal static void Length(ISqlProvider provider, string kind, string name)
     {

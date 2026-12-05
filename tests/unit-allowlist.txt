@@ -44,14 +44,6 @@ Neemle.OrmLite.Tests.Unit.RunStatement.InvalidSqlTextCharacterTests.Invalid_text
 Neemle.OrmLite.Tests.Unit.RunStatement.R2NumericQualifierTests.A_column_name_cannot_merge_into_a_numeric_literal	HELD for ORML-383
 Neemle.OrmLite.Tests.Unit.RunStatement.R2RequiredNullSlotTests.Required_null_slots_are_refused_by_owner_and_member	HELD for ORML-382
 Neemle.OrmLite.Tests.Unit.RunStatement.R2ReadCompletionCancellationTests.Cancellation_at_read_completion_precedes_mapping_and_EOF	HELD for ORML-384
-# Comments/CommentLoneSurrogateTests.cs and Comments/CommentNulNameTests.cs: §803 reviewer tests HELD per §803.8 (ORML-283 FULL round 1, F1 and F3).
-# A lone surrogate in a comment text and a NUL in a table or column name pass the builder and DdlCompiler.Validate; ORML-398 owes the refusal.
-# Remove these lines together with the tests' Skip when it lands; the tests must then pass.
-Neemle.OrmLite.Tests.Unit.Comments.CommentLoneSurrogateTests.The_builder_refuses_a_lone_surrogate	HELD for ORML-398
-Neemle.OrmLite.Tests.Unit.Comments.CommentLoneSurrogateTests.Validate_refuses_a_lone_surrogate	HELD for ORML-398
-Neemle.OrmLite.Tests.Unit.Comments.CommentNulNameTests.A_table_name_with_nul_is_refused_by_the_builder	HELD for ORML-398
-Neemle.OrmLite.Tests.Unit.Comments.CommentNulNameTests.A_column_name_with_nul_is_refused_by_validate	HELD for ORML-398
-Neemle.OrmLite.Tests.Unit.Comments.CommentNulNameTests.A_catalog_read_with_nul_does_not_send_the_query	HELD for ORML-398
 # Comments/CommentHandBuiltPgCommentNulTests.cs: two §803 reviewer tests HELD per §803.8 (ORML-283 FULL round 1, F2; not introduced by ORML-283).
 # A hand-built PgComment or StringLit holding a NUL passes Compile and Validate; ORML-399 owes the refusal. Remove these lines with the tests' Skip when it lands.
 Neemle.OrmLite.Tests.Unit.Comments.CommentHandBuiltPgCommentNulTests.A_pg_comment_with_a_nul_is_refused	HELD for ORML-399

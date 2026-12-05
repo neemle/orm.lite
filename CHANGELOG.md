@@ -756,6 +756,16 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- A comment text, and the table and column a comment op or a comment read addresses, are held to what a SQL literal can carry
+  (ORML-398): `SetTableComment`, `SetColumnComment`, `PriorComment.Was` and a hand-built `SetComment` (by `DdlCompiler.Validate`
+  and `Compile` alike) refuse a text, a table name or a column name that holds a lone surrogate, as well as a NUL, with an
+  `ArgumentException` named by the parameter or field (`comment`, `previous`, `table`, `column`; `Text`, `Prior`, `Table`,
+  `Column`), and `PostgresCatalog.TableCommentAsync` and `ColumnCommentAsync` refuse a NUL or lone-surrogate name before the
+  query is sent. Before, such a text passed the call, `Validate` and `Compile` and failed late, at the driver and possibly after
+  earlier migrations of the run had committed, and a NUL name reached `to_regclass` unchecked. The rule is the one detector of
+  ORML-367 (`TextDefects`), so the private NUL rule of the comment text is gone; the message of the NUL refusal changed, its
+  exception type and parameter name did not. A whole surrogate pair (an emoji) is still a text. See [Table and column
+  comments](docs/migrations.md#table-and-column-comments).
 - An identifier over the 63-byte limit of PostgreSQL is refused, not cut by the server (ORML-376). A typed data statement built
   from nodes that names a table, alias, column, common table, star qualifier, collation, or the table or column of
   `InsertData` or `DeleteData` longer than 63 UTF-8 bytes (an é counts two) now throws `IdentifierTooLongException` before any

@@ -8,6 +8,7 @@ public sealed partial class PostgresCatalog
     public async Task<string?> TableCommentAsync(string table, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(table);
+        NameRules.Text(nameof(table), table);
         var query = new Select(
             [new PgCall("obj_description", NodeList.Of([Name("c.oid"), new StringLit("pg_class")]))],
             new TableRef("pg_class", "c"),
@@ -24,6 +25,8 @@ public sealed partial class PostgresCatalog
     {
         ArgumentException.ThrowIfNullOrEmpty(table);
         ArgumentException.ThrowIfNullOrEmpty(column);
+        NameRules.Text(nameof(table), table);
+        NameRules.Text(nameof(column), column);
         var query = new Select(
             [new PgCall("col_description", NodeList.Of([Name("a.attrelid"), Name("a.attnum")]))],
             new TableRef("pg_attribute", "a"),

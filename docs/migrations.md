@@ -612,10 +612,12 @@ drop and create it instead. The runnable case is the demo's
 for a table or one of its columns; a `null` text removes it. The text is a value: the provider writes it as a string
 literal (a quote is doubled, a backslash is escaped), so a comment may hold quotes, backslashes, newlines, non-ASCII text,
 `$` signs or something shaped like a second statement and stays one comment. The members take no statement text. An empty
-text and a text holding a zero character (U+0000) are refused by name, at the call and for a node added by hand with
-`Add(Node)`: the server reads an empty comment as a removal, so it would delete what you meant to set, and it cannot keep
-a zero character; pass `null` to remove. A table or column name longer than the provider keeps (63 bytes on PostgreSQL) is
-refused too, because the server would cut it and address another object. Whitespace-only text is a text.
+text is refused by name, at the call and for a node added by hand with `Add(Node)`: the server reads an empty comment as
+a removal, so it would delete what you meant to set; pass `null` to remove. So is a text, a table name or a column name
+that holds a zero character (U+0000) or half of a surrogate pair (a lone surrogate): no SQL literal can carry either, so
+the server would store or address another text than the one you wrote (`ArgumentException`, by the parameter or field
+name; a whole surrogate pair, an emoji, is a text). A table or column name longer than the provider keeps (63 bytes on
+PostgreSQL) is refused too, because the server would cut it and address another object. Whitespace-only text is a text.
 
 ```csharp
 public sealed class DocsComments : Migration
@@ -629,7 +631,8 @@ public sealed class DocsComments : Migration
 
 Read a comment back with the schema catalog: `TableCommentAsync(table)` and `ColumnCommentAsync(table, column)` return the
 stored text, or `null` when the object has no comment or does not exist (`TableExistsAsync` and `ColumnsAsync` tell those
-apart). Obtain the catalog with `provider.CreateCatalog(connection)`. The table read answers for tables only (a view's
+apart). A name that is null, empty or holds a zero character or a lone surrogate is an `ArgumentException` before the query is
+sent. Obtain the catalog with `provider.CreateCatalog(connection)`. The table read answers for tables only (a view's
 own comment is the library's marker, which `ViewAsync` reads). Comments are not part of the schema diff.
 
 **Reversibility.** A comment op has no inverse unless you say what the comment was: without it the op is classified
