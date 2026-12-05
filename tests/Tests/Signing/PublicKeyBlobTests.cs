@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Xml.Linq;
 using Xunit;
 
@@ -12,9 +13,11 @@ public sealed class PublicKeyBlobTests
 {
     private static readonly string[] SkippedFolders = ["bin", "obj", ".git"];
 
+    private static readonly EnumerationOptions AnyCase = new() { MatchCasing = MatchCasing.CaseInsensitive };
+
     private static IEnumerable<string> KeyFiles(string folder)
     {
-        foreach (var file in Directory.EnumerateFiles(folder, "*.snk")) yield return file;
+        foreach (var file in Directory.EnumerateFiles(folder, "*.snk", AnyCase)) yield return file;
         foreach (var child in Directory.EnumerateDirectories(folder))
             if (!SkippedFolders.Contains(Path.GetFileName(child), StringComparer.Ordinal))
                 foreach (var file in KeyFiles(child)) yield return file;
@@ -26,12 +29,33 @@ public sealed class PublicKeyBlobTests
 
     private static byte[] Shipped => File.ReadAllBytes(Path.Combine(Root, "build", "OrmLite.public.snk"));
 
+    [Fact(DisplayName = "ORML-432 the key scan finds a key file whatever the case of its extension")]
+    public void The_scan_ignores_the_case_of_the_extension()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "orml-keyscan-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            foreach (var name in new[] { "Lower.snk", "Upper.SNK", "Mixed.Snk" })
+                File.WriteAllBytes(Path.Combine(folder, name), new byte[596]);
+
+            var found = KeyFiles(folder).Select(f => Path.GetFileName(f)!)
+                .OrderBy(n => n, StringComparer.Ordinal).ToArray();
+
+            Assert.Equal(["Lower.snk", "Mixed.Snk", "Upper.SNK"], found);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Fact(DisplayName = "ORML-432 every *.snk of the repository is the 288-byte RSA1 public key blob")]
     public void Every_key_file_is_a_public_blob()
     {
         var files = KeyFiles(Root).ToList();
 
-        Assert.Contains(files, f => Relative(f) == "build/OrmLite.public.snk");
+        Assert.Equal(["build/OrmLite.public.snk"], files.Select(Relative).ToArray());
         var issues = files
             .SelectMany(f => PublicKeyBlob.Issues(File.ReadAllBytes(f)).Select(i => Relative(f) + ": " + i)).ToList();
         Assert.True(issues.Count == 0, string.Join("\n", issues));
@@ -46,6 +70,18 @@ public sealed class PublicKeyBlobTests
         Assert.Equal(Convert.ToHexString(Shipped), hex, ignoreCase: true);
         var built = typeof(Query<>).Assembly.GetName().GetPublicKey()!;
         Assert.Equal(Convert.ToHexString(Shipped), Convert.ToHexString(built));
+    }
+
+    [Fact(DisplayName = "ORML-432 the public key token that docs/development.md gives is the one of the key file")]
+    public void The_documented_token_is_the_token_of_the_file()
+    {
+        var hash = SHA1.HashData(Shipped)[^8..];
+        Array.Reverse(hash);
+
+        var token = Convert.ToHexString(hash).ToLowerInvariant();
+
+        Assert.Contains("`" + token + "`", File.ReadAllText(Path.Combine(Root, "docs", "development.md")),
+            StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "ORML-432 the checker accepts the real key file, a copy and a well-formed synthesized one")]

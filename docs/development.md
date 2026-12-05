@@ -221,6 +221,10 @@ demo on SQLite (no service) and against a PostgreSQL started from `demo/compose.
 requiring the `demo ok` line from each, the soft delete, restore and history chapter included (see demo/README.md).
 CI packs into the workspace only; nothing is published.
 
+The package check also compares the packed `buildTransitive/Neemle.OrmLite.targets` and `.props` with
+`src/Core/assets` byte for byte. The pack takes those two files only from `src/Core/Core.csproj` (the two `None` items
+of the `OrmLitePackContent` target); a copy of the assets anywhere else in the repository is not compared.
+
 ## CI stages
 
 The CI jobs run in four ordered stages, each a set of jobs that `needs` the one before: `1 static` (every guard and
@@ -329,10 +333,12 @@ What is recorded here is what can be checked.
   Runtime, Sql, Sqlite, Postgres and Generator assemblies carry.
 - It was added by commit `9de88cd4` (ORML-378, 2026-12-01). No release contains it: the tag `v0.1.0` is older.
 - A test keeps it public-only. `tests/Tests/Signing/PublicKeyBlobTests.cs` reads every `*.snk` under the repository
-  (not in `bin`, `obj` or `.git`) and fails unless each is exactly that layout, so a key pair (`sn -k` writes a private
-  key blob with the magic `RSA2`, 596 bytes for 1024 bits and 1172 for 2048) or a second key file cannot be committed
-  unnoticed. It also fails unless `build/OrmLite.public.snk` equals `OrmLitePublicKey` and the public key of the built
-  Runtime assembly. The layout in that test is written from the strong-name format, not read from the file.
+  (whatever the case of the extension, not in `bin`, `obj` or `.git`) and fails unless the one it finds is
+  `build/OrmLite.public.snk` and has exactly that layout, so a key pair (`sn -k` writes a private key blob with the
+  magic `RSA2`, 596 bytes for 1024 bits and 1172 for 2048) or a second key file cannot be committed unnoticed. It also
+  fails unless `build/OrmLite.public.snk` equals `OrmLitePublicKey` and the public key of the built Runtime assembly,
+  and unless the token given above is the token of the file. The layout in that test is written from the
+  strong-name format, not read from the file.
 
 What is **not evidenced**: who generated the key pair, how, when and where, and whether a private half exists anywhere.
 Neither the repository nor its history says. The file holds the public half only, which is what the test proves; that

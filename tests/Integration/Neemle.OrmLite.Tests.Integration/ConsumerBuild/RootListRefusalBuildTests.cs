@@ -6,7 +6,8 @@ namespace Neemle.OrmLite.Tests.Integration.ConsumerBuild;
 // %XX escapes after it had normalised the list (a doubled escape such as %250A then wrote a real line break into the
 // editorconfig file the property is written to) and handed the result to an item Include (a '*' or '?' was a file
 // wildcard, '@(Compile)' an item reference). Now every entry must be a type name, and any other list fails the build
-// with ORMLITE061 before an item or a file is written; the message shows the list with every other character as '?'.
+// with ORMLITE061 before the list is written to the editorconfig file; the message shows the list with every other
+// character as '?'.
 public sealed class RootListRefusalBuildTests
 {
     private const string Entity = """
@@ -101,6 +102,9 @@ public sealed class RootListRefusalBuildTests
         Assert.Contains("FromGeneric", codecs, StringComparison.Ordinal);
         Assert.Contains("Layout", codecs, StringComparison.Ordinal);
         Assert.Single(RootLines(result));
+        // No file carries a line that the list did not make: only the root line holds the roots.
+        Assert.All(ConfigFiles(result),
+            c => Assert.DoesNotContain("Evil", File.ReadAllText(c), StringComparison.Ordinal));
     }
 
     private static void AssertRefused(ConsumerBuild.Setup setup, string shown)
@@ -115,13 +119,8 @@ public sealed class RootListRefusalBuildTests
         // The message ends in the shown form, and carries no raw '%' of an escape and no raw quote.
         Assert.Contains(": " + shown + " [", line, StringComparison.Ordinal);
         Assert.DoesNotContain("%", line, StringComparison.Ordinal);
-        // No file carries a second line, an injected property or a name the value matched.
-        foreach (var config in ConfigFiles(result))
-        {
-            var text = File.ReadAllText(config);
-            Assert.DoesNotContain("Evil", text, StringComparison.Ordinal);
-            Assert.DoesNotContain("injected", text, StringComparison.Ordinal);
-        }
+        // The target stops before the list reaches the editorconfig file: none was written.
+        Assert.Empty(ConfigFiles(result));
     }
 
     private static IEnumerable<string> ConfigFiles(ConsumerBuild.Result result) => Directory.EnumerateFiles(

@@ -12,7 +12,8 @@ namespace Neemle.OrmLite.Generator;
 /// Neemle.OrmLite (it is a dependency of the package), also when the project excludes the analyzers of its own
 /// reference to Neemle.JsonLite, so "false" means that something in the project removed it. The warning needs that
 /// exact value: a compilation the package's targets did not run for (every in-process compile of the tests) has no
-/// value and stays silent, and so does "true". It is reported once per compilation, at the first [JsonColumn] property.
+/// value and stays silent, and so does "true". It is reported once per compilation, at the first [JsonColumn]
+/// property. A JsonLiteValue column has its codec in JsonLite's runtime assembly and is not counted.
 /// </summary>
 internal static class JsonLiteDiagnostics
 {

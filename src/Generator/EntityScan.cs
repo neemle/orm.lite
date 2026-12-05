@@ -101,9 +101,11 @@ internal sealed class EntityScan
                     + "in a record.", LocationOf(m)));
                 return;
             }
-            JsonSites.Add(new OrmGenerator.JsonSite(m.Name, LocationOf(m)));
-            AddColumn(m, (JsonCodecBinding.ReadKind, "Json", type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)),
-                JsonTypeShape.Of(type));
+            // JsonLite carries the codec of JsonLiteValue in its runtime assembly, so such a column needs no generator.
+            var full = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            if (full != "global::Neemle.JsonLite.JsonLiteValue")
+                JsonSites.Add(new OrmGenerator.JsonSite(m.Name, LocationOf(m)));
+            AddColumn(m, (JsonCodecBinding.ReadKind, "Json", full), JsonTypeShape.Of(type));
             return;
         }
         var reference = FirstAttr(m, "Neemle.OrmLite.ReferenceAttribute");

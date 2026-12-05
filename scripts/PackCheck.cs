@@ -225,9 +225,10 @@ int BuildAssetRulesSelfTest()
     const string oldSubstrings = "OrmLiteRegisterJsonLiteRoot TreatAsLocalProperty=\"JsonLiteRootAttributes\" "
         + "GenerateMSBuildEditorConfigFileCore [\\s;,]+ Distinct() ";
 
-    void Case(string name, bool clean, string packed, string packedProps = props, string source = targets)
+    void Case(string name, bool clean, string packed, string packedProps = props, string source = targets,
+        string sourceProps = props)
     {
-        var issues = BuildAssetIssues(source, packed, props, packedProps, attribute);
+        var issues = BuildAssetIssues(source, packed, sourceProps, packedProps, attribute);
         var ok = (issues.Count == 0) == clean;
         Console.WriteLine((ok ? "ok   " : "FAIL ") + "build asset case " + name + ": expected "
             + (clean ? "clean" : "refused") + ", got " + (issues.Count == 0 ? "clean" : "refused"));
@@ -243,6 +244,15 @@ int BuildAssetRulesSelfTest()
     Case("props-different", false, targets, "<Project> </Project>\n");
     Case("attribute-not-named", false, unnamed, props, unnamed);
     Case("retired-property-mentioned", false, retired, props, retired);
+    var retiredProps = props.Replace(
+        "<Project />", "<Project><!--OrmLiteJsonCodec--></Project>", StringComparison.Ordinal);
+    Case("retired-property-in-props-only", false, targets, retiredProps, targets, retiredProps);
+    Case("case-only-different", false, targets.Replace("Register", "register", StringComparison.Ordinal));
+    Case("same-length-one-character", false, targets.Replace("Project", "Projecx", StringComparison.Ordinal));
+    Case("trailing-newline-missing", false, targets.TrimEnd('\n'));
+    Case("crlf-line-endings", false, targets.Replace("\n", "\r\n", StringComparison.Ordinal));
+    Case("byte-order-mark-prefixed", false, "\u00EF\u00BB\u00BF" + targets);
+    Case("props-trailing-newline-missing", false, targets, props.TrimEnd('\n'));
 
     Console.WriteLine(failed
         ? "FAIL: the build asset rules do not hold their own cases"

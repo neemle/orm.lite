@@ -752,15 +752,17 @@ are listed here. The three packages always carry one version.
   wildcard against the project directory, and `@(Compile)` as an item reference. The list is text until it is checked: roots are
   separated by any run of white space, `;` or `,`, and each must be a type name (identifiers joined by `.`, `+` for a nested type
   and the arity suffix of a generic attribute: the spellings JsonLite matches). Any other list fails the build with the new error
-  `ORMLITE061`, before an item or a file is written, and the message shows at most 64 characters of the list with every character
-  that is not a letter, a digit, `_`, `.` or `,` replaced by `?`. **Behaviour change:** a list entry with other punctuation used to
+  `ORMLITE061`, before the list is written to the editorconfig file, and the message shows the first 64 characters of the list
+  after its separators are collapsed to `,`, with every character that is not a letter, a digit, `_`, `.` or `,` replaced by `?`. **Behaviour change:** a list entry with other punctuation used to
   be passed on and now fails the build. See [Build properties](docs/build-properties.md#json-columns).
 - A project that is given no Neemle.JsonLite analyzer (something in the project removed it from the compiler's analyzers) and maps a
   `[JsonColumn]` property now gets the build warning `ORMLITE062`, once per compilation at the first `[JsonColumn]` property, instead of
   a clean build and JsonLite's `InvalidOperationException` ("No json.lite codec is registered for T") at the first database call
   (ORML-395). The package's build assets set the compiler-visible property `OrmLiteJsonLiteGenerator` to `true` or `false` from the
   analyzers the compiler is given, and the generator warns for exactly `false`; a compilation the package's targets did not run for
-  has no value and gets no warning. Excluding `analyzers` on a direct `Neemle.JsonLite` reference does not unload the generator (NuGet
+  has no value and gets no warning; an analyzer given to the compiler by path (vendored, or a project reference) counts as loaded, and a
+  project whose `[JsonColumn]` properties are all `Neemle.JsonLite.JsonLiteValue` is not warned (that codec is in JsonLite's runtime
+  assembly). Excluding `analyzers` on a direct `Neemle.JsonLite` reference does not unload the generator (NuGet
   gives the analyzer through `Neemle.OrmLite`'s dependency), so it does not trigger the warning. Documented limits: a non-C# project
   gets no generated mapping at all, a null value of a `[JsonColumn]` property that is not declared nullable is refused only by the
   provider's `NOT NULL`, and a leftover `OrmLiteJsonCodec` property is still ignored without a message. See
@@ -884,7 +886,7 @@ are listed here. The three packages always carry one version.
   list of substrings (ORML-397). `JsonColumnBuildTests` has one row per shape the docs list as refused by JsonLite (`object`,
   `byte[]`, an interface, a multi-dimensional array, a dictionary with a non-string key, each `JSONLITE001`), one test pins every
   repeat of the JsonColumn root attribute name to `JsonCodecBinding.AttributeName`, and the message of `JsonColumns.Writer<T>` no
-  longer says "or a Jsonb" (it accepts only a `T`).
+  longer says "or a Jsonb" (it accepts only a `T`) and names a null argument as `null` instead of throwing a `NullReferenceException`.
 
 - Common table expressions, tree reads and row-lock wait policies are tested in the Unit tier (SQL goldens on
   doubles) and in the Integration tier (real SQLite and the PostgreSQL of `tests/compose.yaml`), each class on its

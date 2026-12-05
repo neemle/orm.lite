@@ -81,16 +81,17 @@
        identifiers (a letter or '_' first, then letters, digits or '_') joined by '.', by '+' for a nested type, with the
        arity suffix of a generic attribute (`1). Nothing else is accepted: a '%' (a doubled escape such as %250A would turn
        into a line break in the editorconfig file the property is written to), a wildcard, an item reference, a quote or any
-       other punctuation fails the build with ORMLITE061 before any item or file is touched. Every step below works on the
+       other punctuation fails the build with ORMLITE061 before an item is made or the list is written to the editorconfig file. Every step below works on the
        property inside one expression and never copies it into a property or item body first, because a body expands
-       @(item) references in what it copies. The error shows at most 64 characters of the list with every character outside
-       letters, digits, '_', '.' and ',' replaced by '?', so a log never carries the value itself.
+       @(item) references in what it copies. The error shows the first 64 characters of the list after its separators are
+       collapsed to ',', with every character outside letters, digits, '_', '.' and ',' replaced by '?', so a log never
+       carries the value itself.
        The checked list is written with ',' between roots, without repeats (item names compare without regard to case; the
        first spelling stays), because the compiler reads the editorconfig file the property is written to and cuts a ';'
        list at its first entry. -->
   <Target Name="OrmLiteRegisterJsonLiteRoot" BeforeTargets="GenerateMSBuildEditorConfigFileCore" Condition="'$(Language)' == 'C#'">
     <Error Code="ORMLITE061"
-           Text="The JsonLiteRootAttributes build property holds an entry that is not a type name. Separate the roots with white space, ';' or ',', and write each as identifiers joined by '.' ('+' for a nested type), for example Company.Product.MyAttribute. The first 64 characters of the list, every character that is not a letter, a digit, '_', '.' or ',' shown as '?': $([System.Text.RegularExpressions.Regex]::Replace($([System.Text.RegularExpressions.Regex]::Replace($([System.Text.RegularExpressions.Regex]::Replace('$(JsonLiteRootAttributes)', '[\s;,]+', ',').Trim(',')), '(?s)\A(.{0,64}).*', '$1')), '[^A-Za-z0-9_.,]', '?'))"
+           Text="The JsonLiteRootAttributes build property holds an entry that is not a type name. Separate the roots with white space, ';' or ',', and write each as identifiers joined by '.' ('+' for a nested type), for example Company.Product.MyAttribute. The first 64 characters of the list after its separators are collapsed to ',', every character that is not a letter, a digit, '_', '.' or ',' shown as '?': $([System.Text.RegularExpressions.Regex]::Replace($([System.Text.RegularExpressions.Regex]::Replace($([System.Text.RegularExpressions.Regex]::Replace('$(JsonLiteRootAttributes)', '[\s;,]+', ',').Trim(',')), '(?s)\A(.{0,64}).*', '$1')), '[^A-Za-z0-9_.,]', '?'))"
            Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($([System.Text.RegularExpressions.Regex]::Replace('$(JsonLiteRootAttributes)', '[\s;,]+', ',').Trim(',')), '\A(?:[\p{L}_][\p{L}\p{Nd}_]*(?:`\d+)?(?:[.+][\p{L}_][\p{L}\p{Nd}_]*(?:`\d+)?)*(?:,|\z))*\z'))" />
     <ItemGroup>
       <_OrmLiteJsonLiteRoot Include="$([MSBuild]::Unescape($([System.Text.RegularExpressions.Regex]::Replace('$(JsonLiteRootAttributes)', '[\s;,]+', ',').Trim(',').Replace(',', ';'))));Neemle.OrmLite.JsonColumnAttribute" />
@@ -109,12 +110,13 @@
        excludes its analyzers or all of its assets). If a project removes it from the analyzers, the build ends with no
        message and the first database call throws. This target tells the ORM's generator which it is, through the
        compiler-visible property OrmLiteJsonLiteGenerator ("true" when the compiler is given a Neemle.JsonLite analyzer,
-       "false" when not; the test is the one JsonLite's own targets use). The generator warns (ORMLITE062) only for the
+       "false" when not; the test is the one JsonLite's own targets use, widened to the file name of the generator for an analyzer
+       that reaches the compiler by path with no package id, vendored or by project reference). The generator warns (ORMLITE062) only for the
        value "false" and only where a [JsonColumn] property exists, which this target cannot see. A compilation these
        targets did not run for has no value and gets no warning. -->
   <Target Name="OrmLiteDetectJsonLiteGenerator" BeforeTargets="GenerateMSBuildEditorConfigFileCore" DependsOnTargets="ResolveLockFileAnalyzers" Condition="'$(Language)' == 'C#'">
     <ItemGroup>
-      <_OrmLiteJsonLiteAnalyzer Include="@(Analyzer)" Condition="'%(Analyzer.NuGetPackageId)' == 'Neemle.JsonLite'" />
+      <_OrmLiteJsonLiteAnalyzer Include="@(Analyzer)" Condition="'%(Analyzer.NuGetPackageId)' == 'Neemle.JsonLite' Or '%(Analyzer.Filename)' == 'Neemle.JsonLite.Generator'" />
     </ItemGroup>
     <PropertyGroup>
       <OrmLiteJsonLiteGenerator>false</OrmLiteJsonLiteGenerator>
