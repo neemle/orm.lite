@@ -199,7 +199,8 @@ internal sealed partial class SqliteMigrationUnit
         change(edit);
         if (!edit.Changed) return [];
         var remaining = edit.ColumnNames.ToList();
-        var copied = await CopiedColumnsAsync(catalog, current.Name, edit.Originals.Where(d => d.Kind == DefinitionKind.Column).Select(d => d.Name!).ToList(), remaining, ct);
+        var declared = edit.Originals.Where(d => d.Kind == DefinitionKind.Column).Select(d => d.Name!).ToList();
+        var copied = await CopiedColumnsAsync(catalog, current.Name, declared, remaining, ct);
 
         var found = new SqliteRebuildObjects(objects, current.Name);
         var (history, marker) = await OwnedHistoryAsync(catalog, found.Own, current.Name, ct);
@@ -230,18 +231,23 @@ internal sealed partial class SqliteMigrationUnit
         + value.Replace(SqliteDataLiterals.Quote, SqliteDataLiterals.DoubledQuote, StringComparison.Ordinal)
         + SqliteDataLiterals.Quote;
 
-    // ORML-390: the copy list is the catalogue's columns that the stored text still defines. When the catalogue lists a column
-    // that the text, as the tokenizer reads it, does not name, that column would be left out of the copy and its values lost
-    // without a word, so the rebuild is refused by name before any statement is planned. Names are compared as SQLite compares
-    // them, and no stored text is repeated.
+    // ORML-390: the copy list is the catalogue's columns that the stored text still defines. When the catalogue lists a
+    // column that the text, as the tokenizer reads it, does not name, that column would be left out of the copy and its
+    // values lost without a word, so the rebuild is refused by name before any statement is planned. Names are compared
+    // as SQLite compares them, and no stored text is repeated.
     private static async Task<List<Node>> CopiedColumnsAsync(
-        SqliteCatalog catalog, string table, IReadOnlyCollection<string> declared, IReadOnlyCollection<string> remaining, CancellationToken ct)
+        SqliteCatalog catalog,
+        string table,
+        IReadOnlyCollection<string> declared,
+        IReadOnlyCollection<string> remaining,
+        CancellationToken ct)
     {
         var stored = await catalog.TableColumnsAsync(table, ct);
         var unread = stored.Where(c => !declared.Any(d => SqliteNames.Same(d, c.Name))).Select(c => c.Name).ToList();
         if (unread.Count > 0)
             throw new InvalidOperationException(
-                $"the catalogue of table '{table}' lists the column(s) '{string.Join("', '", unread)}', which the stored definition of the table does not name, "
+                $"the catalogue of table '{table}' lists the column(s) '{string.Join("', '", unread)}', "
+                + "which the stored definition of the table does not name, "
                 + "so a rebuild would leave them out of the copy and lose their values; nothing was changed.");
         return stored
             .Where(c => c.Copyable && remaining.Any(r => Same(r, c.Name)))

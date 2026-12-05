@@ -1357,6 +1357,11 @@ that differs from it by ASCII case only; no call is refused for the twin that ex
 the column and before any statement, a table whose catalogue lists a column that the stored definition, as the library reads
 it, does not name (the copy would leave it out and lose its values); the library's reading of a stored definition follows
 SQLite's, so this is a guard against a stored definition the library cannot read, not a case a valid table meets.
+The same fold names a foreign key in `ISchemaCatalog.ForeignKeysAsync` (by its parent table and columns) and decides, in the
+generated index reconciliation, whether a guard column is present and which stored index a `CREATE` is compared with. One
+place still compares ignoring case: the row-history spec (`SqliteHistory`: a column listed as unversioned, a required
+column, the history trigger names), where a column twin of another non-ASCII case could be read as its twin; it is a known
+limit, and a table that holds such twin columns should not be given row history.
 
 ## Revert and audit migrations
 

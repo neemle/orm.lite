@@ -92,7 +92,8 @@ public sealed class UniqueConstraintSqlitePlanTests
     {
         foreach (var guarded in new[] { false, true })
             Assert.Contains("table 't' does not exist", (await Assert.ThrowsAsync<InvalidOperationException>(() => Plan(Catalog(null), Add(guarded: guarded)))).Message, StringComparison.Ordinal);
-        var stored = "CREATE TABLE \"t\" (\"id\" integer, \"a\" integer, \"b\" integer, CONSTRAINT \"é\" UNIQUE (\"b\"))";
+        var stored = "CREATE TABLE \"t\" (\"id\" integer, \"a\" integer, \"b\" integer, "
+            + "CONSTRAINT \"é\" UNIQUE (\"b\"))";
 
         Assert.Empty(await Plan(Catalog(stored), Add("é", guarded: true)));
         Assert.NotEmpty(await Plan(Catalog(stored), Add("É", guarded: true)));

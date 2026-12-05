@@ -758,7 +758,8 @@ are listed here. The three packages always carry one version.
   `DropForeignKey`, `AddConstraint`, `DropConstraint` and `ConvertForeignKeyAction` (see [Provider behavior during schema
   changes](docs/migrations.md#provider-behavior-during-schema-changes)). A rebuild now also refuses, by the name of the column and before any
   statement, a table whose catalogue lists a column that its stored definition, as the library reads it, does not name, where it used to
-  copy fewer columns and lose the values of the missing one (ORML-390; the tokenizer part of that finding was fixed earlier). The
+  copy fewer columns and lose the values of the missing one (ORML-390; the tokenizer part of that finding was fixed earlier). The catalogue's foreign key names and the index
+  reconciliation (guard column, stored index) use the same ASCII fold. The
   `DropTrigger` limit inside a `Script` (the drop is planned before the statements of the same `Script` run, so it does not see a trigger
   that `Script` creates) stays and is now documented, with the later operation of the unit as the way out (ORML-406).
 
