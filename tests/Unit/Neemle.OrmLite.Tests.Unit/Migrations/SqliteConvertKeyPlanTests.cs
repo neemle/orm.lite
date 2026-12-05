@@ -64,6 +64,19 @@ public sealed class SqliteConvertKeyPlanTests
         Assert.Contains("Nothing was executed", refusal.Message, StringComparison.Ordinal);
     }
 
+    [Theory(DisplayName = "a key that names no referenced column is still read for MATCH and DEFERRABLE")]
+    [InlineData("MATCH FULL", "MATCH")]
+    [InlineData("DEFERRABLE", "DEFERRABLE")]
+    public async Task A_key_with_an_implicit_target_is_refused(string clauses, string property)
+    {
+        var sql = "CREATE TABLE \"t\" (\"id\" integer NOT NULL PRIMARY KEY, \"p\" integer, "
+            + "CONSTRAINT \"fk\" FOREIGN KEY (\"p\") REFERENCES \"o\" " + clauses + ")";
+
+        var refusal = await Assert.ThrowsAsync<NotSupportedException>(() => Plan(sql, Convert()));
+
+        Assert.Contains("says " + property, refusal.Message, StringComparison.Ordinal);
+    }
+
     [Theory(DisplayName = "a key with SET DEFAULT on an action is refused naming the table and the key")]
     [InlineData("ON UPDATE SET DEFAULT")]
     [InlineData("ON DELETE SET DEFAULT")]
