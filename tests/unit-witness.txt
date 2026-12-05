@@ -428,3 +428,7 @@ Neemle.OrmLite.Tests.Unit.Migrations.PostgresTrashBranchLiteralTests	the entity 
 Neemle.OrmLite.Tests.Unit.Migrations.MigrationAuditPlanTests	MigrationOps.Audit audits the nodes of Plan when Plan is set, otherwise of Nodes, invoking exactly one declaration once (ORML-403)
 # Migrations/MethodGroupCapabilityTests.cs: ORMLITE016 for a capability member reached as a method group (ORML-361)
 Neemle.OrmLite.Tests.Unit.Migrations.MethodGroupCapabilityTests	a capability member converted to a delegate is one ORMLITE016 at the conversion (listed, marked, generic, instance and reduced extension members), the argument-dependent needs stay with the call, a delegate invoked twice, a call and a lambda report once, nameof and a lookalike type report nothing (ORML-361)
+# Comments/CommentDiagnosticAdviceTests.cs: the held §803 reviewer test of ORML-283 (FULL round 1, F6) runs since ORML-401 landed the per-capability remedy
+Neemle.OrmLite.Tests.Unit.Comments.CommentDiagnosticAdviceTests	ORMLITE016 on a comment member does not tell the author to use another member, admitted unedited (ORML-401)
+# Migrations/CapabilityRemedyTests.cs: the ORMLITE016 remedy is chosen by capability (ORML-401)
+Neemle.OrmLite.Tests.Unit.Migrations.CapabilityRemedyTests	a member without a sibling is told to take the provider out or to guard the call, a member with a sibling keeps the advice to use another member, one call reports each with its own remedy (ORML-401)

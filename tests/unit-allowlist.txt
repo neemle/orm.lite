@@ -56,9 +56,6 @@ Neemle.OrmLite.Tests.Unit.Comments.CommentHandBuiltPgCommentNulTests.A_bare_stri
 # The comment catalog read answers for a name over 63 bytes, and the default refusal names the wrong remedy; ORML-400 owes both. Remove these lines with the tests' Skip when it lands.
 Neemle.OrmLite.Tests.Unit.Comments.CommentReadOverlongNameTests.An_overlong_table_name_does_not_read_another_tables_comment	HELD for ORML-400
 Neemle.OrmLite.Tests.Unit.Comments.CommentDefaultCatalogRemedyTests.The_refusal_tells_the_author_to_forward_both_members	HELD for ORML-400
-# Comments/CommentDiagnosticAdviceTests.cs: a §803 reviewer test HELD per §803.8 (ORML-283 FULL round 1, F6). ORMLITE016 advises another member for members that have none;
-# ORML-401 owes the message. Remove this line with the test's Skip when it lands.
-Neemle.OrmLite.Tests.Unit.Comments.CommentDiagnosticAdviceTests.The_advice_names_no_other_member	HELD for ORML-401
 # Comments/CommentVisitorCompatibilityTests.cs: a §803 reviewer test HELD per §803.8 (ORML-283 FULL round 1, F7). INodeVisitor.Visit(SetComment) is abstract;
 # ORML-402 owes the owner's policy decision. Remove this line with the test's Skip, or retire the test with the decision.
 Neemle.OrmLite.Tests.Unit.Comments.CommentVisitorCompatibilityTests.The_new_visit_has_a_default	HELD for ORML-402

@@ -58,11 +58,32 @@ internal static class BuilderCapabilities
         [Lite + "ColumnValue.NewUuid"] = ["GeneratedUuid"],
     };
 
+    // The capabilities whose members have no sibling: no other member of the library does what they do, so a project
+    // that names a provider without the capability cannot reach the same end by calling another member. ORMLITE016 does
+    // not advise "use another member" for these (Remedy). A capability is left out when a member needing it has an
+    // alternative (the unfiltered CreateIndex for PartialIndex, another ColumnType for ExactDecimal, a plain term for
+    // IndexExpression, a call without a constant ifNotExists for CatalogGuard) and for every capability that only a
+    // [RequiresCapability] member of Db or Query needs. AlterConstraint is listed because the drops and the foreign
+    // key action change have no alternative, and the guard advice is true for the adds as well.
+    private static readonly HashSet<string> WithoutSibling = new(StringComparer.Ordinal)
+    {
+        "ObjectComment", "StoredFunction", "ObjectMarker", "Sequence", "AlterColumn", "AlterConstraint",
+    };
+
     private static readonly Dictionary<string, string> ColumnTypes = new(StringComparer.Ordinal)
     {
         ["Json"] = "JsonDocument",
         ["Decimal"] = "ExactDecimal",
     };
+
+    // The remedy of ORMLITE016 for a capability, without its period (the message format adds it): another member where
+    // there is one, otherwise the two ways out that remain (the provider leaves OrmLiteProviders, or the call is
+    // guarded at run time and the diagnostic is suppressed around it, as docs/migrations.md shows).
+    internal static string Remedy(string capability, string provider) =>
+        WithoutSibling.Contains(capability)
+            ? $"Take '{provider}' out of OrmLiteProviders, "
+                + "or guard the call for that provider and suppress ORMLITE016 around it"
+            : $"Use another member or take '{provider}' out of OrmLiteProviders";
 
     // The capabilities a member needs. method is the member as a call or a method group names it (a constructed
     // generic member keeps its type arguments there). call is the invocation when the member is called and null when

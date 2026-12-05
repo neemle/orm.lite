@@ -17,8 +17,7 @@ public sealed class CapabilityAnalyzer : DiagnosticAnalyzer
         id: "ORMLITE016",
         title: "A query member needs a capability that a provider of the project does not support",
         messageFormat:
-            "'{0}' needs the {1} capability; provider '{2}' does not support it. "
-            + "Use another member or take '{2}' out of OrmLiteProviders.",
+            "'{0}' needs the {1} capability; provider '{2}' does not support it. {3}.",
         category: "OrmLite",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
@@ -53,7 +52,8 @@ public sealed class CapabilityAnalyzer : DiagnosticAnalyzer
             foreach (var provider in providers.Where(p => CapabilityManifest.Refuses(p, capability)))
                 context.ReportDiagnostic(Diagnostic.Create(
                     MemberNeedsCapability, context.Operation.Syntax.GetLocation(),
-                    method.ContainingType.Name + "." + method.Name, capability, provider.Provider));
+                    method.ContainingType.Name + "." + method.Name, capability, provider.Provider,
+                    BuilderCapabilities.Remedy(capability, provider.Provider)));
     }
 
     private static IEnumerable<string> NeedsOf(IMethodSymbol named, IMethodSymbol method, IInvocationOperation? call) =>

@@ -767,6 +767,13 @@ are listed here. The three packages always carry one version.
   a call). Reflection, `Delegate.CreateDelegate` and `nameof` are not analyzed. A member of a type of yours that reuses a library
   type's full name is no longer reported (the listed members were matched by name only, a call included). The run-time refusal is unchanged. See
   [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
+- `ORMLITE016` no longer advises "Use another member" for a member that has no other member to use (ORML-401): the message ends with a
+  remedy chosen by capability. For `ObjectComment` (`SetTableComment`, `SetColumnComment`), `StoredFunction` (`DropFunction`), `ObjectMarker`
+  (the view members and the soft-delete and live-only DDL helpers), `Sequence`, `AlterColumn` and `AlterConstraint` it now says "Take 'provider' out
+  of OrmLiteProviders, or guard the call for that provider and suppress ORMLITE016 around it."; every other capability keeps "Use another
+  member or take 'provider' out of OrmLiteProviders." The id, the severity, the location and the first sentence of the message
+  are unchanged; a project that suppresses or matches the diagnostic by id is not affected, one that matched the last sentence of the
+  text sees the new one for those capabilities. See [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
 - PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
   trash branch, or a nested
   statement that holds a backslash is now written as an escape string, so it means the same whatever
