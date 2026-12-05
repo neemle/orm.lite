@@ -773,7 +773,11 @@ are listed here. The three packages always carry one version.
   `ArgumentNullException` of the same member). Before, `Validate` passed such a node and the refusal, if any, came from the SQL writer
   at `Compile` or never (a text cut at the NUL by the server). `MigrationBuilder.Add` still checks nothing; the refusal comes at
   validation, `Render` and `Compile`. The rule is the one detector of ORML-367 (`TextDefects`); a well-formed literal (quotes, a backslash,
-  non-ASCII text, a whole surrogate pair) is unchanged, and the literals the typed members write (`DdlLiterals`) never held a defect. See
+  non-ASCII text, a whole surrogate pair) is unchanged, and the literals the typed members write (`DdlLiterals`) never held a defect.
+  The same check holds every name a hand-built node holds, declared or only looked up (`DropTable`, `DropColumn`, `DropIndex`,
+  `CreateTable`, a `TableRef` of a `PgComment`, and so on): `Validate` refuses a NUL or lone surrogate in it by node and kind
+  (`DropTable.table`), on SQLite too, where before it passed and only the SQL writer refused it at `Compile`, with the parameter name
+  `identifier`; the length rule is not widened. See
   [A node built by hand](docs/migrations.md#change-or-remove-rows-by-condition).
 - A comment text, and the table and column a comment op or a comment read addresses, are held to what a SQL literal can carry
   (ORML-398): `SetTableComment`, `SetColumnComment`, `PriorComment.Was` and a hand-built `SetComment` (by `DdlCompiler.Validate`

@@ -2,6 +2,8 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
+// Every declared name is also held to the text rule first (no NUL, no lone surrogate, ORML-399) on every provider,
+// so Validate refuses what the SQL writer would refuse at Compile; the rest of this note is about the length only.
 // The names a migration operation creates, checked against the length the provider keeps. Dropping or
 // comparing a name that already exists is not checked: a server that cut it once cuts it the same way again.
 // Two reference names are the exception (ORML-376): the source of a RenameTable and the name of a DropSequence are held
@@ -17,8 +19,11 @@ internal static class DeclaredIdentifiers
 {
     internal static void Check(Node node, ISqlProvider provider)
     {
-        if (provider.Capabilities.MaxIdentifierBytes is null) return;
-        foreach (var (kind, name) in Declared(node)) NameRules.Length(provider, kind, name);
+        foreach (var (kind, name) in Declared(node))
+        {
+            NameRules.Text(node.Name + "." + kind, name);
+            NameRules.Length(provider, kind, name);
+        }
     }
 
     // The names a tree refers to: the columns of a partial index's filter, every column a set-based data write assigns or reads

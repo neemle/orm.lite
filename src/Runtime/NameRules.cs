@@ -99,4 +99,37 @@ internal static class NameRules
             default: first = default; return 0;
         }
     }
+
+    /// <summary>
+    /// Holds every name a node of a migration holds to <see cref="Text"/> (ORML-399): the looked-up names listed here
+    /// and the names a data statement writes (<see cref="Written"/>); the names a node declares are held by
+    /// <see cref="DeclaredIdentifiers"/>. So Validate, which never serializes, refuses a NUL or a lone surrogate as
+    /// Compile does, by the node and the kind (<c>DropTable.table</c>). Only the text rule: a looked-up name over the
+    /// length limit is not refused (the owner decides that, ORML-376).
+    /// </summary>
+    internal static void Names(Node node)
+    {
+        foreach (var (kind, name) in Looked(node)) Text(node.Name + "." + kind, name);
+        var count = Written(node, out var first, out var second);
+        if (count > 0) Text(node.Name + "." + first.Kind, first.Name);
+        if (count > 1) Text(node.Name + "." + second.Kind, second.Name);
+    }
+
+    // The names a node only looks up, which the server finds again by the same text.
+    private static IEnumerable<(string Kind, string Name)> Looked(Node node) => node switch
+    {
+        DropTable n => [("table", n.Table)],
+        AddColumn n => [("table", n.Table)],
+        DropColumn n => [("table", n.Table), ("column", n.Column)],
+        RenameColumn n => [("table", n.Table), ("column", n.From)],
+        CreateIndex n => [("table", n.Table)],
+        DropIndex n => [("index", n.Index)],
+        DropView n => [("view", n.View)],
+        DropForeignKey n => [("table", n.Table)],
+        DropConstraint n => [("table", n.Table)],
+        AddConstraint n => [("table", n.Table)],
+        DropTrigger n => [("table", n.Table), ("trigger", n.Trigger)],
+        DropFunction n => [("function", n.Function)],
+        _ => [],
+    };
 }
