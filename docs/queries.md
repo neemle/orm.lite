@@ -347,7 +347,13 @@ statement can still carry is what the provider of your context writes, see "What
   command exists, on every route that writes a name or a literal, because the driver would send a lone surrogate as
   U+FFFD and name another object, and a NUL ends the text. Text with a whole surrogate pair (an emoji) is written as it
   is; a refused text is never rewritten, escaped or truncated; a bound parameter value is not statement text and is not
-  checked. A null where a node or a name is required is refused by owner and member
+  checked. A name longer than the provider keeps (63 bytes in UTF-8 on PostgreSQL; an é is two bytes; SQLite states no
+  limit) is refused with `IdentifierTooLongException`, naming the kind and the name, before any command exists, in the Node
+  form and in `StatementCompiler.Compile`, because the server would cut it and address the object that starts with the
+  same bytes: a `TableRef` table or alias, a `ColumnRef` column, an `AliasRef` or `Aliased` alias, a `CommonTable` name,
+  the qualifier of a `Star`, the collation of an `OrderTerm`, and the table and column of `InsertData` and `DeleteData`
+  (the longest name of the tree is the one named, found in the same walk that decides what the tree may do; a
+  statement the library lowers from a migration is checked by the migration instead). A null where a node or a name is required is refused by owner and member
   (`Group holds a null node (Group.Inner)`, `AliasRef.Alias is null`).
 - **What the tree does.** The kind of a statement is the kind of the whole tree, not of its root. A write anywhere in
   it (a data-modifying common table, `WITH d AS (DELETE ... RETURNING id) SELECT ...`, which PostgreSQL runs) makes it a

@@ -729,8 +729,10 @@ migration of your own.
 - **Lossy.** Both operations are classified `Lossy` with no inverse: a migration holding one has no derived `Down`,
   and `ORMLITE017` names them on a `Reversible` declaration. `ORMLITE016` is reported for a `DropFunction` call when a
   referenced provider package says `StoredFunction=None`; `DropTrigger` needs no capability.
-- Drop names are looked up, not declared, so a name longer than the provider keeps is not refused (the server cuts it
-  the same way it did when the object was made).
+- Drop names are looked up, not declared, so a trigger or function name longer than the provider keeps is not refused (the
+  server cuts it the same way it did when the object was made). The same holds for `DropTable`, `DropIndex`, `DropView` and
+  the source column of a `RenameColumn`; the two reference names that are refused are the name of a `DropSequence` and the
+  source of a `RenameTable` (see [Rename a table](#rename-a-table) and [Sequences](#sequences-postgresql)).
 
 The runnable case is chapter 17o of the [demo](../demo/README.md#how-to-read-the-demo).
 
@@ -958,8 +960,8 @@ What the providers do with a term, as recorded by the Integration tier:
 A column that the filter of an index names with more bytes (UTF-8) than the provider keeps of a name is refused by name with
 `IdentifierTooLongException` when the migration is validated, as the names a migration declares are: PostgreSQL keeps 63
 bytes, so a longer name would address another column that starts with the same bytes, and SQLite states no limit. The
-builders are database-neutral and check no length themselves; a typed statement that names such a column is not checked
-yet: the byte limit of the typed-statement path is a separate piece of work.
+builders are database-neutral and check no length themselves; a typed statement that names such a column is refused the
+same way when it is compiled or run (see [Run a typed statement](queries.md#run-a-typed-statement)).
 
 A term a provider cannot render is refused by name with `CapabilityNotSupportedException` (a decimal literal needs
 `ExactDecimal`, a JSON member read needs `JsonDocument`), and the build refuses the call with `ORMLITE016` when
@@ -974,8 +976,11 @@ the ones it holds, and a view over it. It does not rename what the table owns by
 the old name gets a differently numbered one from the engine. A soft-delete table with no history renames; the
 soft-delete marker SQLite keeps stays under the old name, which only makes a later removal of that column for the new
 name a no-op. There is no `IF EXISTS` form: a source that does not exist, a target that does, or the same name twice is
-the engine's own error, and the unit is rolled back with its version. The name the rename leaves is not checked
-against the identifier limit; the new name is (kind `table`). The derived `Down` is the reverse rename.
+the engine's own error, and the unit is rolled back with its version. Both names are held to the identifier limit (kind
+`table`), the source as well as the new name (ORML-376): PostgreSQL cuts a name over 63 bytes, so a 64-byte source would
+rename the table that has its 63-byte prefix; `DdlCompiler.Validate` and `Compile` refuse it with
+`IdentifierTooLongException` before any command. A `Down` that renames from an over-long name now needs the 63-byte name.
+The derived `Down` is the reverse rename.
 
 On PostgreSQL the rename is one block that checks before it renames, in this order: (1) it reads the kind of the source,
 and a relation that is not a table is refused by a message that names the relation and its kind (a view, a materialized
@@ -1018,7 +1023,10 @@ ascending sequence needs a start of 1 or more and a descending one a start of -1
 start of 1 are refused by the server, and the unit is rolled back). The extreme `long` values are accepted. `CreateSequence` with
 `ifNotExists` skips a sequence that exists whatever its start and increment, silently, without reading the options.
 `DropSequence` has no inverse (its current value is lost), so a migration that holds one declares its own `Down` or is
-`Irreversible`. The name of a created sequence is checked against the identifier limit (kind `sequence`).
+`Irreversible`. The name of a created sequence is checked against the identifier limit (kind `sequence`), and so is the
+name of a dropped one (ORML-376): a 64-byte `DropSequence` on PostgreSQL is refused with `IdentifierTooLongException` by
+`DdlCompiler.Validate` and `Compile`, because the server would cut it and drop the sequence that has its 63-byte prefix. A
+`Down` that drops by an over-long name now needs the 63-byte name.
 
 **What the derived `Down` of `CreateSequence` drops.** A `CreateSequence` with `ifNotExists` (the default) is decided
 inside the migration's transaction against the live catalogue, in the schema a create lands in (the first schema of the

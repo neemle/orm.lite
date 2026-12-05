@@ -85,7 +85,10 @@ internal static class StatementShape
 
     // The shape of a tree, read in ONE walk: the kind it runs as, the first thing in it that may not run, and whether it
     // holds a lock that only the primary may take.
-    internal readonly record struct Shape(StatementKind? Kind, string? Refusal, bool NeedsPrimary)
+    // Longest is the longest name the tree writes quoted (kind, name, UTF-8 bytes), read in the same walk, or null when
+    // it holds none: the provider's limit is not known here, so the compiler compares it (NameRules.Refuse).
+    internal readonly record struct Shape(
+        StatementKind? Kind, string? Refusal, bool NeedsPrimary, (string Kind, string Name, int Bytes)? Longest = null)
     {
         // True when a statement built from the tree may run as the kind asked for: a runnable root, the kind the whole
         // tree has, and nothing in it that is refused. The one predicate of the run members and of the compiler's stamp.
@@ -96,6 +99,17 @@ internal static class StatementShape
     {
         internal bool Writes;
         internal bool Locks;
+        internal (string Kind, string Name, int Bytes)? Longest;
+
+        // Keeps the longest of the names a node writes quoted; the byte count is made once, here.
+        internal void Note(Node node)
+        {
+            foreach (var (kind, name) in NameRules.Written(node))
+            {
+                var bytes = System.Text.Encoding.UTF8.GetByteCount(name);
+                if (bytes > (Longest?.Bytes ?? -1)) Longest = (kind, name, bytes);
+            }
+        }
     }
 
     // Whether a root is one that runs: a Select, or one of the writes. The kind a tree runs as is not the root's alone
@@ -122,13 +136,15 @@ internal static class StatementShape
         if (!RunnableRoot(tree)) return new Shape(null, null, false);
         var effects = new Effects();
         var refusal = Refuse(tree, effects);
-        return new Shape(effects.Writes ? StatementKind.Write : StatementKind.Read, refusal, effects.Locks);
+        var kind = effects.Writes ? StatementKind.Write : StatementKind.Read;
+        return new Shape(kind, refusal, effects.Locks, effects.Longest);
     }
 
     private static string? Refuse(Node tree, Effects effects)
     {
         var own = Own(tree, effects);
         if (own is not null) return own;
+        effects.Note(tree);
         foreach (var child in tree.Children())
         {
             var inner = child is null ? NullChild(tree) : Refuse(child, effects);

@@ -1,10 +1,13 @@
-using System.Text;
 using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
 // The names a migration operation creates, checked against the length the provider keeps. Dropping or
 // comparing a name that already exists is not checked: a server that cut it once cuts it the same way again.
+// Two reference names are the exception (ORML-376): the source of a RenameTable and the name of a DropSequence are held
+// to the limit too, since a server that cuts an over-long name addresses the object that starts with the same bytes.
+// The other drop and reference names (DropTable, DropIndex, DropView, DropTrigger, DropFunction, the source column of a
+// RenameColumn) stay unchecked.
 // A comment operation is an exception: it only addresses a table and a column that exist, but a server that
 // cuts an over-long name would address another object that starts with the same bytes, so it is held to the limit.
 // A set-based data write is held to the limit too (ORML-284): it overwrites or deletes the rows it addresses.
@@ -14,12 +17,8 @@ internal static class DeclaredIdentifiers
 {
     internal static void Check(Node node, ISqlProvider provider)
     {
-        if (provider.Capabilities.MaxIdentifierBytes is not { } limit) return;
-        foreach (var (kind, name) in Declared(node))
-        {
-            var bytes = Encoding.UTF8.GetByteCount(name);
-            if (bytes > limit) throw new IdentifierTooLongException(provider.Id, kind, name, bytes, limit);
-        }
+        if (provider.Capabilities.MaxIdentifierBytes is null) return;
+        foreach (var (kind, name) in Declared(node)) NameRules.Length(provider, kind, name);
     }
 
     // The names a tree refers to: the columns of a partial index's filter, every column a set-based data write assigns or reads
@@ -46,8 +45,9 @@ internal static class DeclaredIdentifiers
         CreateTable n => [("table", n.Table)],
         ColumnDef n => [("column", n.Column)],
         RenameColumn n => [("column", n.To)],
-        RenameTable n => [("table", n.To)],
+        RenameTable n => [("table", n.To), ("table", n.From)],
         CreateSequence n => [("sequence", n.Sequence)],
+        DropSequence n => [("sequence", n.Sequence)],
         ForeignKeyDef n => [("constraint", n.Constraint)],
         UniqueDef n => [("constraint", n.Constraint), .. n.Columns.OfType<ColumnRef>().Select(c => ("column", c.Column))],
         CheckDef n => [("constraint", n.Constraint), .. ColumnsUnder(n.Predicate)],
