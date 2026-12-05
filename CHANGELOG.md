@@ -955,7 +955,7 @@ are listed here. The three packages always carry one version.
   serializer, reported an id such as `postgres-wrapped` and forwarded no `Planner` could drop `row_history_u`, `row_history_d` and
   `row_history_capture` (the audit triggers and function) through `MigrationRunner`, and change the library's own tables. The rule
   now also follows the serializer: a provider whose `CreateSerializer()` returns the shipped PostgreSQL or SQLite serializer is held
-  to that provider's names whatever id it reports and whether or not it forwards its planner, and `LibraryOwnedObjectException`
+  to that provider's names whatever id it reports that the library does not itself know (the id of the other shipped provider selects that provider's names) and whether or not it forwards its planner, and `LibraryOwnedObjectException`
   carries the id the wrapper reports. The serializer is asked once per operation validated or compiled, and not at all for a provider
   that carries the shipped id. A SQLite wrapper that already failed closed for a history trigger now raises the same refusal by name
   before any statement. A provider with a serializer of its own and an id that is not the shipped one keeps the limit (the rule cannot

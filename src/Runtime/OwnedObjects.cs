@@ -40,6 +40,12 @@ internal static class OwnedObjects
             : (provider.CreateSerializer() as IOwnedNameSource)?.OwnedNameRule;
     }
 
+    // The same rule, resolved when the first node needs it: the argument refusals of Check come first for a provider
+    // whose serializer cannot be made yet, as they did before the rule followed the serializer, and the serializer is
+    // still asked at most once per call.
+    internal static Lazy<Func<Node, (string Kind, string Name)?>?> LazyRuleFor(ISqlProvider provider) =>
+        new(() => RuleFor(provider), LazyThreadSafetyMode.None);
+
     internal static void Check(Node node, ISqlProvider provider, Func<Node, (string Kind, string Name)?>? rule)
     {
         if (rule?.Invoke(node) is not { } owned) return;
