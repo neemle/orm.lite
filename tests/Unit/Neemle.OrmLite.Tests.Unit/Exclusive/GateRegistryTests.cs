@@ -183,7 +183,7 @@ public sealed class GateRegistryTests
     {
         var registry = new GateRegistry<Box>(1000);
         var comparer = new HookedComparer();
-        typeof(GateRegistry<Box>).GetField("_map", BindingFlags.Instance | BindingFlags.NonPublic)!
+        typeof(GateRegistry<Box>).GetField("_entries", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(registry, new ConcurrentDictionary<string, WeakReference<Box>>(comparer));
         var probe = Drop(registry, "a");
         CollectUntilDead(probe);

@@ -28,7 +28,7 @@ public sealed class AdmissionRegistryTests
         var registry = Internal("DatabaseGate")
             .GetField("s_gates", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
         return (IDictionary)registry.GetType()
-            .GetField("_map", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(registry)!;
+            .GetField("_entries", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(registry)!;
     }
 
     private static object GateOf(DbDataSource source) =>

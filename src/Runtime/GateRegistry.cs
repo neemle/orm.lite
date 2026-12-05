@@ -17,7 +17,7 @@ namespace Neemle.OrmLite;
 /// </summary>
 internal sealed class GateRegistry<T> where T : class
 {
-    private readonly ConcurrentDictionary<string, WeakReference<T>> _map = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, WeakReference<T>> _entries = new(StringComparer.Ordinal);
     private readonly int _minimum;
     // The entries of the map as counted by the adds and the removals (the map's own Count takes every lock), the size
     // at which the next automatic sweep runs, and the single-flight flag of that sweep.
@@ -35,7 +35,7 @@ internal sealed class GateRegistry<T> where T : class
     }
 
     // The entries held, the shells of reclaimed objects included.
-    internal int Count => _map.Count;
+    internal int Count => _entries.Count;
 
     // The object of the key while anything can reach it; otherwise a new one (the loser of a race drops its fresh
     // object, which has no side effect at construction, and takes the winner's). A dead entry is replaced only against
@@ -45,15 +45,15 @@ internal sealed class GateRegistry<T> where T : class
     {
         while (true)
         {
-            if (_map.TryGetValue(key, out var weak))
+            if (_entries.TryGetValue(key, out var weak))
             {
                 if (weak.TryGetTarget(out var live)) return live;
                 var replacement = create();
-                if (_map.TryUpdate(key, new WeakReference<T>(replacement), weak)) return replacement;
+                if (_entries.TryUpdate(key, new WeakReference<T>(replacement), weak)) return replacement;
                 continue;
             }
             var fresh = create();
-            if (!_map.TryAdd(key, new WeakReference<T>(fresh))) continue;
+            if (!_entries.TryAdd(key, new WeakReference<T>(fresh))) continue;
             Added();
             return fresh;
         }
@@ -65,8 +65,8 @@ internal sealed class GateRegistry<T> where T : class
     internal int Sweep()
     {
         var removed = 0;
-        var pairs = (ICollection<KeyValuePair<string, WeakReference<T>>>)_map;
-        foreach (var pair in _map)
+        var pairs = (ICollection<KeyValuePair<string, WeakReference<T>>>)_entries;
+        foreach (var pair in _entries)
             if (!pair.Value.TryGetTarget(out _) && pairs.Remove(pair)) removed++;
         Interlocked.Add(ref _size, -removed);
         return removed;
