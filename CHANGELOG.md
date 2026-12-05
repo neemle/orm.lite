@@ -591,6 +591,13 @@ are listed here. The three packages always carry one version.
   `PostgresException` or `SqliteException` around an ORM write, or filters on a driver type, stops matching for those
   four kinds; catch `ConstraintViolationException` (or `DbException`, which it derives from) and read the driver's
   exception from `InnerException`. Every other driver error is unchanged.
+- Behaviour change (ORML-363): a delete or update of a PostgreSQL parent row that an `ON DELETE`/`ON UPDATE RESTRICT`
+  foreign key blocks (SQLSTATE `23001`) now throws `ConstraintViolationException` of kind `ForeignKey` instead of the
+  driver's `PostgresException`; code that catches `PostgresException` with `SqlState` `23001` must catch
+  `ConstraintViolationException` (a `DbException`; `InnerException` is the `PostgresException`) instead.
+  `PostgresProvider.ConstraintKindOf("23001")` returns `ForeignKey`. On SQLite a `RESTRICT`-blocked parent delete or update
+  (extended code `1811`, shared with a trigger `RAISE`) stays the driver's `SqliteException`: a documented limit
+  ([Constraint violations](docs/providers.md#constraint-violations)).
 - The in-flight check of a history-backed `SoftDelete` orphan replacement on PostgreSQL now looks only at the current
   database (ORML-152): a writer holding an open transaction in another database of the same server no longer makes the
   replacement refuse with `UnverifiedEffects`. It still refuses while another session of the same database holds an open
@@ -713,6 +720,11 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
+  trash branch, or a nested
+  statement that holds a backslash is now written as an escape string, so it means the same whatever
+  `standard_conforming_strings` is (PostgreSQL 16 to 18 still allow it off; 19 refuses it). A `Number` or `Boolean` `JsonKeyOf` index stays refused by name on PostgreSQL; the documentation now says why
+  and which indexes to use instead ([Migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document)).
 - A single-table family or an entity of several hundred columns no longer ends in `ORMLITE031`
   (`InsufficientExecutionStackException`, ORML-517), and a generic or nested-in-generic `[Variant]` no longer ends in it
   with `GEN003` (ORML-516): the generator wrote the descriptor of an entity as one call chain with a link per column (a

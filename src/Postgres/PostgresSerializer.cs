@@ -42,7 +42,7 @@ public sealed partial class PostgresSerializer : StandardSerializer, ISchemaDiff
         Write(node.Operand);
         W.Atom("ILIKE");
         Write(node.Pattern);
-        W.Kw(Kw.Escape).Str(node.Escape.ToString());
+        WriteEscapeClause(node.Escape);
     }
 
     public override void Visit(AnyOf node)
@@ -224,7 +224,7 @@ public sealed partial class PostgresSerializer : StandardSerializer, ISchemaDiff
     {
         W.Open();
         Write(node.Document);
-        W.Atom("->>").Str(node.Field);
+        W.Atom("->>").Atom(TextLiteral(node.Field));
         W.Close();
     }
 

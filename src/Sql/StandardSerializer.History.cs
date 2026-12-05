@@ -28,8 +28,11 @@ public abstract partial class StandardSerializer
 
     public virtual void Visit(SoftTrashBranch node)
     {
-        W.Kw(Kw.Select).Str(node.Entity).Kw(Kw.As).Bare("entity").Comma();
-        W.Str(node.Table).Kw(Kw.As).Bare("source_table").Comma();
+        W.Kw(Kw.Select);
+        WriteTextLiteral(node.Entity);
+        W.Kw(Kw.As).Bare("entity").Comma();
+        WriteTextLiteral(node.Table);
+        W.Kw(Kw.As).Bare("source_table").Comma();
         W.Ident(node.KeyColumn).Kw(Kw.As).Bare("id").Comma();
         if (node.LabelColumn is { } label) WriteTrashLabel(label);
         else WriteTypedNull(CastType.Text);
