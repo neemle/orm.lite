@@ -6,8 +6,17 @@ namespace Neemle.OrmLite.Tests.HostileNames;
 
 public sealed class HostileNameRenderingTests
 {
-    // The probe side keeps the regular expression; a string with a backslash is written as an escape string.
+    // The regular expression the drift block used to strip the table from the probe definition (ORML-409 C2 removed
+    // it); a string with a backslash is written as an escape string.
     private const string Pattern = "E' ON \\\\S+ USING '";
+
+    // The statement that reads the prefix "CREATE UNIQUE INDEX <name> ON <schema>.<table> USING " of one index from the
+    // catalog into a variable; it names neither the table nor its quoting.
+    private static string PrefixInto(string variable, string index) =>
+        "SELECT concat('CREATE UNIQUE INDEX ', quote_ident('ix_a'), ' ON ', CASE WHEN n.oid = pg_my_temp_schema() "
+        + "THEN 'pg_temp' ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO " + variable
+        + " FROM pg_index i JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace "
+        + "WHERE i.indexrelid = " + index + "; ";
 
     private static ReconcileIndexes Items(string index, string table, bool live, string[] columns)
     {
@@ -86,20 +95,18 @@ public sealed class HostileNameRenderingTests
             StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "a table name with whitespace is compared by its exact qualified text, so the regular "
-        + "expression that cannot span whitespace stays on the probe side only")]
+    [Fact(DisplayName = "a table name with whitespace is compared by the exact prefix built from the catalog, and no "
+        + "replace, regexp_replace or regular expression is left in the block")]
     public void A_table_name_with_whitespace_is_stripped_by_its_exact_text()
     {
         var drift = Render("ix_a", "my docs")[1];
 
         Assert.Contains("to_regclass('\"my docs\"')", drift, StringComparison.Ordinal);
-        Assert.Contains(
-            "replace(pg_get_indexdef(current_index), concat(' ON ', (SELECT concat(quote_ident(n.nspname), '.', "
-            + "quote_ident(c.relname)) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
-            + "WHERE c.oid = to_regclass('\"my docs\"')), ' USING '), ' USING ')",
-            drift,
-            StringComparison.Ordinal);
-        Assert.Equal(1, drift.Split(Pattern).Length - 1);
+        Assert.Contains(PrefixInto("live_prefix", "current_index"), drift, StringComparison.Ordinal);
+        Assert.Contains(PrefixInto("probe_prefix", "to_regclass('pg_temp.\"ix_a\"')"), drift, StringComparison.Ordinal);
+        Assert.DoesNotContain("replace(", drift, StringComparison.Ordinal);
+        Assert.DoesNotContain("regexp_replace", drift, StringComparison.Ordinal);
+        Assert.DoesNotContain(Pattern, drift, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "[SEC] a name that holds the dollar tag of its block moves the block to a tag the body does "
