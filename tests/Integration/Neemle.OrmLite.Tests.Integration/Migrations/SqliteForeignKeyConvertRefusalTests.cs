@@ -126,4 +126,43 @@ public sealed class SqliteForeignKeyConvertRefusalTests
         Assert.Contains("ON UPDATE CASCADE ON DELETE CASCADE", text, StringComparison.Ordinal);
         Assert.DoesNotContain("RESTRICT", text, StringComparison.Ordinal);
     }
+
+    private static async Task<string> CreateInlineAsync(SqliteFiles files, string clauses)
+    {
+        var path = files.Path("inline.db");
+        await using var connection = new SqliteConnection("Data Source=" + path + ";Pooling=False");
+        await connection.OpenAsync();
+        await SqliteFiles.ExecAsync(
+            connection,
+            Parent + "CREATE TABLE child(id INTEGER PRIMARY KEY, parent_id INTEGER CONSTRAINT fk REFERENCES parent(id) "
+            + clauses + ");");
+        return path;
+    }
+
+    [Fact(DisplayName = "a named key a column declares inline is refused by name, not skipped, and unchanged")]
+    public async Task A_named_inline_key_is_refused_and_unchanged()
+    {
+        using var files = new SqliteFiles();
+        var path = await CreateInlineAsync(files, "");
+        var before = await TableTextAsync(path);
+
+        var refusal = await Assert.ThrowsAnyAsync<NotSupportedException>(() => RunAsync(path, Convert()));
+
+        Assert.Contains("'child'", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("'fk'", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("inline", refusal.Message, StringComparison.Ordinal);
+        Assert.Equal(before, await TableTextAsync(path));
+    }
+
+    [Fact(DisplayName = "a named inline key already at the target passes through and changes nothing")]
+    public async Task An_inline_key_at_the_target_passes_through()
+    {
+        using var files = new SqliteFiles();
+        var path = await CreateInlineAsync(files, "ON DELETE CASCADE");
+        var before = await TableTextAsync(path);
+
+        await RunAsync(path, Convert());
+
+        Assert.Equal(before, await TableTextAsync(path));
+    }
 }

@@ -406,8 +406,9 @@ and `CASCADE` or `SET NULL`.
   column declares inline (`CONSTRAINT fk REFERENCES ...`), because the table rebuild replaces table-level keys only
   (PostgreSQL converts it), and a key whose delete action is `SET DEFAULT` (PostgreSQL converts that one: the delete action is
   the one being replaced); an inline key whose delete action is already the target is left alone. On PostgreSQL the key of a
-  partition, inherited from the partitioned parent, is refused by PostgreSQL itself (`cannot drop inherited constraint`),
-  before any change: convert the parent's key, the partitions follow. PostgreSQL raises an error naming the
+  partition, inherited from the partitioned parent, is refused by PostgreSQL itself (`cannot drop inherited constraint`)
+  when it is plain, before any change; one that also carries `MATCH FULL`, `DEFERRABLE` or `NOT VALID` is refused by the
+  library first (the named error below). Convert the parent's key, the partitions follow. PostgreSQL raises an error naming the
   key and the table, inside the migration's unit; SQLite raises `NotSupportedException` naming the table, the key and the
   property it found, while the migration is planned, before any statement runs. Rewrite such a key with a migration of
   your own (`MigrationBuilder.Raw`). A conversion whose delete action is already the target does nothing on PostgreSQL and

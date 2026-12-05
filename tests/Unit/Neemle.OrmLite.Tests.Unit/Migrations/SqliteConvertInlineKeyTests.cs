@@ -80,6 +80,18 @@ public sealed class SqliteConvertInlineKeyTests
         Assert.Contains("key 'fk'", refusal.Message, StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "an inline key with ON DELETE SET DEFAULT is refused for the NO ACTION target too")]
+    public async Task An_inline_set_default_key_is_refused_for_the_no_action_target()
+    {
+        var sql = "CREATE TABLE \"t\" (\"id\" integer NOT NULL PRIMARY KEY, \"p\" integer CONSTRAINT \"fk\" "
+            + "REFERENCES \"o\" (\"id\") ON DELETE SET DEFAULT)";
+
+        var refusal = await Assert.ThrowsAsync<NotSupportedException>(
+            () => Plan(sql, "o", action: ReferentialAction.NoAction));
+
+        Assert.Contains("key 'fk'", refusal.Message, StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "the action of a following inline key on the same column is not this key's delete action")]
     public async Task The_next_inline_key_is_not_read_as_the_delete_action()
     {
