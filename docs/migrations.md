@@ -237,8 +237,9 @@ unapplied, as on SQLite; a SQL error raised while a migration runs still leaves 
 ### What the runner refuses by capability
 
 `MigrationRunner.ApplyAsync`, `RunAsync` and `RevertAsync` hold every operation of a migration (a nested one, in a `Script`
-or a child node, included) to the capabilities of the provider you give them, before they ask that provider's planner to
-validate it. An operation whose capability the provider states as `None` is refused with `CapabilityNotSupportedException`
+or a child node, included) to the capabilities of the provider you give them, right after that provider's planner has validated
+it (so an argument error of a hand-built node, which the planner names first, still comes first). An operation whose
+capability the provider states as `None` is refused with `CapabilityNotSupportedException`
 naming the provider, the operation and the capability, and a provider that does not state it refuses the operation by name
 before any statement of the migration runs. This holds for a provider that wraps another one and forwards its `Planner`: the
 forwarded planner validates against the provider it was built for, so a wrapper that states `AlterConstraint` as `None` would

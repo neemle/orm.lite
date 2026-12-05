@@ -758,7 +758,7 @@ are listed here. The three packages always carry one version.
 
 - The migration runner refuses an operation whose capability the provider it was given states as `None` even when that provider
   forwards the `Planner` of another provider (ORML-381): `MigrationRunner.ApplyAsync`, `RunAsync` and `RevertAsync` check the
-  capabilities of every operation (nested ones included) against the given provider before the planner validates, so a wrapper that
+  capabilities of every operation (nested ones included) against the given provider right after the planner has validated them (an argument error of a hand-built node still comes first), so a wrapper that
   states `AlterConstraint` as `None` and forwards its `Planner` is refused with `CapabilityNotSupportedException` for
   `AddForeignKey`, `DropForeignKey` and `ConvertForeignKeyAction`, where the forwarded planner validated against the wrapped provider
   and the key was installed. A provider written elsewhere whose planner relied on that bypass is now refused. `ApplyAsync` and

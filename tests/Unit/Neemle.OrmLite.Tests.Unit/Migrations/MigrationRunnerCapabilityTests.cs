@@ -6,11 +6,11 @@ using Neemle.OrmLite.Sqlite;
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
 // ORML-381 on the Unit tier: the migration runner holds an operation to the capabilities of the provider it was GIVEN,
-// before it asks that provider's planner. A decorator that states AlterConstraint as None and forwards the planner of a
-// provider that holds it (the planner validates against the provider it captured) is refused by name on apply, run and
-// revert, for every operation that requires the capability, before a connection is opened (apply, revert) or before the
-// first statement of a unit (run). The check is the capability rule alone: nothing else of DdlCompiler.Validate is
-// imposed.
+// right after that provider's planner has validated it. A decorator that states AlterConstraint as None and forwards
+// the planner of a provider that holds it (the planner validates against the provider it captured) is refused by name
+// on apply, run and revert, for every operation that requires the capability, before a connection is opened (apply,
+// revert) or before the first statement of a unit (run). The check is the capability rule alone: nothing else of
+// DdlCompiler.Validate is imposed. The order is pinned by MigrationRunnerArgumentOrderTests.
 public sealed class MigrationRunnerCapabilityTests
 {
     private const string DecoratorId = "decorated";
