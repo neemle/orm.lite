@@ -89,8 +89,11 @@ takes part through default members, so a provider written before them keeps comp
 - `ISqlProvider.DatabaseKeyOf(DbDataSource)` names the database a lane's data source reaches, or returns null (the
   default). Every `GatedDataSource` of one key shares one gate, so the scope holds back all of them; a null key makes the
   gate private to that data source. The key is only a dictionary key in this process and is never printed. SQLite names
-  the canonical file; PostgreSQL names the host (with its length), port and database, so that no host can run into the
-  port or the database name.
+  the canonical file; PostgreSQL names the host (with its length), port and database (else the user name), so that no
+  host can run into the port or the database name. A PostgreSQL connection string with a host but neither Username nor
+  Database gets one fixed key per host and port (the driver takes both from the process, and the library does not read
+  the environment), so every data source of one such string shares a gate; it is a different key from a string that
+  names the same user or database, and a string with no host or one that does not parse still gets a private gate.
 - `IMaintenanceProvider.RenderExclusiveEnter()` is the command that takes the engine's cross-process lock on the scope's
   own connection, waiting while another session holds it (PostgreSQL: `pg_advisory_lock` on a reserved key), or null
   (the default, and SQLite).
