@@ -20,7 +20,7 @@ internal static class PolicySourceEmitter
         var classes = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
             .Where(type => entities.Any(e => type.Identifier.ValueText == e.Type + "Orm" && GraphEmitter.Supported(e)))
             .ToArray();
-        root = root.ReplaceNodes(classes, (type, _) => Members(type,
+        root = SyntaxSplice.ReplaceNodes(root, classes, type => Members(type,
             entities.Single(e => type.Identifier.ValueText == e.Type + "Orm"), entities));
         return AddInitialization(root, entities).ToFullString();
     }

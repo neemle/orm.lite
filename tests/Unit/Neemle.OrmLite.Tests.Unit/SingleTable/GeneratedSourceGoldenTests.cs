@@ -26,8 +26,17 @@ public sealed class GeneratedSourceGoldenTests
     internal static string Entities(int entities) => string.Concat(Enumerable.Range(0, entities).Select(i =>
         "[Table(\"t" + i + "\")] public class E" + i + " { public Guid Id { get; set; } } "));
 
+    // A one-to-one pair makes the generator lay the whole document out again, and a document with a family in it too.
+    private const string OneToOne = "[Table(\"owners\")] public class Owner { [Key] public int Id { get; set; } "
+        + "[InverseOneToOne(\"Owner\")] public Row? Row { get; set; } } "
+        + "[Table(\"rows\")] public class Row { [Key] public int Id { get; set; } public int? OwnerId { get; set; } "
+        + "[OneToOne(\"OwnerId\", \"Row\")] [OneToOneUnique(\"uq_rows_owner\")] "
+        + "[ForeignKey(\"fk_rows_owner\", Neemle.OrmLite.Nodes.ReferentialAction.Restrict)] public Owner? Owner { get; set; } }";
+
     private static readonly SortedDictionary<string, string> Sources = new(StringComparer.Ordinal)
     {
+        ["one-to-one-pair"] = OneToOne,
+        ["family-beside-one-to-one"] = Family(3, true) + OneToOne,
         ["family-80-variants"] = Family(80, false),
         ["family-80-variants-one-column-each"] = Family(80, true),
         ["family-3-variants-one-column-each"] = Family(3, true),

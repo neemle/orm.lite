@@ -75,4 +75,23 @@ public sealed class WideEntityStackTests
 
         Assert.InRange((double)wide / narrow, 2.0, 3.0);
     }
+
+    private static string WideOneToOne(int columns) =>
+        "[Table(\"owners\")] public class Owner { [Key] public int Id { get; set; } [InverseOneToOne(\"Owner\")] public Row? Row { get; set; } } "
+        + "[Table(\"rows\")] public class Row { [Key] public int Id { get; set; } public int? OwnerId { get; set; } "
+        + string.Concat(Enumerable.Range(0, columns).Select(i => "public string C" + i + " { get; set; } = \"\"; "))
+        + "[OneToOne(\"OwnerId\", \"Row\")] [OneToOneUnique(\"uq_rows_owner\")] "
+        + "[ForeignKey(\"fk_rows_owner\", Neemle.OrmLite.Nodes.ReferentialAction.Restrict)] public Owner? Owner { get; set; } }";
+
+    [Theory(DisplayName = "an entity of many columns beside a one-to-one pair generates on a 160 KB stack and its generated source compiles")]
+    [InlineData(150)]
+    [InlineData(400)]
+    public void A_wide_entity_in_a_one_to_one_document_generates(int columns)
+    {
+        var run = Run(WideOneToOne(columns));
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Contains("\"C" + (columns - 1) + "\"", run.Generated);
+        Assert.Empty(run.Output.GetDiagnostics().Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error));
+    }
 }
