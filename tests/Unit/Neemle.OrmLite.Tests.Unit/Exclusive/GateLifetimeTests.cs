@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.Exclusive;
@@ -21,6 +20,17 @@ public sealed class GateLifetimeTests
     }
 
     private static string KeyOf(GateRig rig) => rig.Provider.Key!;
+
+    // The gate-wait refusal of the writer gate, read without naming the driver's exception type (the Unit tier references
+    // no driver, TierGuardTests): its type and the marker its Data carries.
+    private static async Task AssertGateWaitAsync(string key)
+    {
+        var refused = await Assert.ThrowsAnyAsync<Exception>(
+            async () => await SqliteWriterGate.EnterAsync(key, TimeSpan.FromMilliseconds(50), default));
+
+        Assert.Equal("Microsoft.Data.Sqlite.SqliteException", refused.GetType().FullName);
+        Assert.True(refused.Data.Contains("orm.sqlite.writer-gate"));
+    }
 
     // The gate is reachable from nothing but the ticket the caller keeps.
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -72,10 +82,7 @@ public sealed class GateLifetimeTests
         var lease = await SqliteWriterGate.EnterAsync(key, Wait.Bound, default);
 
         CollectAndSweep();
-        var refused = await Assert.ThrowsAsync<SqliteException>(
-            async () => await SqliteWriterGate.EnterAsync(key, TimeSpan.FromMilliseconds(50), default));
-
-        Assert.True(SqliteWriterGate.IsGateWait(refused));
+        await AssertGateWaitAsync(key);
         await lease!.DisposeAsync();
         var next = await SqliteWriterGate.EnterAsync(key, Wait.Bound, default);
         await next!.DisposeAsync();
@@ -101,9 +108,7 @@ public sealed class GateLifetimeTests
 
         CollectAndSweep();
 
-        var refused = await Assert.ThrowsAsync<SqliteException>(
-            async () => await SqliteWriterGate.EnterAsync(key, TimeSpan.FromMilliseconds(50), default));
-        Assert.True(SqliteWriterGate.IsGateWait(refused));
+        await AssertGateWaitAsync(key);
         Assert.False(waiting.IsCompleted);
         await cancellation.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await waiting);
