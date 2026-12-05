@@ -50,10 +50,13 @@ public sealed class SqliteTableScopeTests
         Assert.False(command.TimeoutSet);
     }
 
-    [Theory(DisplayName = "a quote-bearing or unicode name is the parameter's value exactly, never part of the text")]
+    [Theory(DisplayName = "a quote-bearing, unicode or space-padded name is the parameter's value exactly, " +
+        "never part of the text")]
     [InlineData("no\"tes")]
     [InlineData("it's")]
     [InlineData("ünï")]
+    [InlineData("tbl ")]
+    [InlineData(" tbl")]
     public async Task The_name_is_a_parameter(string name)
     {
         var (source, connection) = await OpenAsync();

@@ -41,8 +41,10 @@ public interface IMaintenanceProvider
     /// Opens the provider's guard for a table-scope operation on <paramref name="connection"/>: verifies, in a
     /// transaction it opens and returns, that <paramref name="table"/> exists, and throws the engine's "no such table"
     /// (disposing the transaction first) when it does not. The core runs it before the table-scope ANALYZE or REINDEX,
-    /// on the same connection and gate entry, not as a Maintenance event; it passes the request's timeout and the
-    /// caller's token. The core runs the operation's command inside the returned transaction and commits it; null (the
+    /// on the same connection and gate entry, not as a Maintenance event; it passes the request's timeout (used by the
+    /// catalog command only) and the caller's token (a synchronous driver's busy wait at the begin is not cancellable).
+    /// The returned transaction must belong to <paramref name="connection"/>. The core runs the operation's command
+    /// inside the returned transaction and commits it; null (the
     /// default) means the operation's own command already fails for a missing table and runs alone, outside any
     /// transaction. A provider that decorates another and forwards this port must forward this member too, or it
     /// silently loses the guard.

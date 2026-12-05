@@ -16,7 +16,7 @@ public sealed partial class OrmMaintenance
             true,
             connection => TableScopeAsync(
                 port, connection, request.Table, timeout,
-                () => CommandAsync(connection, text, MaintenanceOperation.Analyze, timeout, Done, ct), ct),
+                tx => CommandAsync(connection, text, MaintenanceOperation.Analyze, timeout, Done, ct, tx), ct),
             ct,
             dispatchBeforeIo: port.RequiresAsyncDispatch(MaintenanceOperation.Analyze));
     }

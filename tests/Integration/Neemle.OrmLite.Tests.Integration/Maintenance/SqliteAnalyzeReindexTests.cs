@@ -215,4 +215,21 @@ public sealed class SqliteAnalyzeReindexTests
             db.Sink.Maintenance.Select(s => s.Text).Where(t => !t.StartsWith("PRAGMA", StringComparison.Ordinal)));
         Assert.DoesNotContain(db.Sink.All, s => s.Kind != StatementKind.Maintenance);
     }
+
+    // Provenance (ORML-365, FULL, round 1, findings A-F3 and B-6): the name is the table's name exactly, never trimmed.
+    [Theory(DisplayName = "a table named with surrounding spaces is another name: the check refuses it as written")]
+    [InlineData("a ")]
+    [InlineData(" a")]
+    public async Task A_padded_name_is_not_the_table(string name)
+    {
+        await using var db = await SqliteDatabase.WalAsync();
+        await SeedAsync(db);
+
+        var thrown = await Assert.ThrowsAsync<SqliteException>(
+            () => db.Maintenance.AnalyzeAsync(new AnalyzeRequest { Table = Sql.Table(name) }));
+
+        Assert.Equal("SQLite Error 1: 'no such table: main." + name + "'.", thrown.Message);
+        Assert.Empty(db.Sink.Maintenance);
+        Assert.Equal(0, await db.LongAsync("SELECT count(*) FROM sqlite_master WHERE name = 'sqlite_stat1'"));
+    }
 }

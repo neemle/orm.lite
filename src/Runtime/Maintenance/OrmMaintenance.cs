@@ -92,12 +92,13 @@ public sealed partial class OrmMaintenance
     // blocks end before the return, as in RunAsync.
     internal static async Task<T> CommandAsync<T>(
         DbConnection connection, string text, MaintenanceOperation operation, int? timeout,
-        Func<DbDataReader, ValueTask<T>> read, CancellationToken ct)
+        Func<DbDataReader, ValueTask<T>> read, CancellationToken ct, DbTransaction? transaction = null)
     {
         T result;
         await using (var command = connection.CreateCommand())
         {
             command.CommandText = text;
+            if (transaction is not null) command.Transaction = transaction;
             if (timeout is { } seconds) command.CommandTimeout = seconds;
             result = await command.RunMaintenanceAsync(operation, read, ct);
         }
@@ -105,22 +106,22 @@ public sealed partial class OrmMaintenance
     }
 
     // The guard of a table-scope operation: the provider's transaction, which verifies the table and holds the write
-    // reservation, is opened first; the command runs inside it and the caller's token is checked once more before
-    // it. The commit ignores the token: the command has already run and been reported, so abandoning it would throw
-    // for a completed operation. A transaction left uncommitted (a throw, a cancellation) is rolled back by its
-    // disposal. A null table or a port that answers no transaction runs the command alone. The block ends before the
-    // return, as in RunAsync.
+    // reservation, is opened first; the command is associated with it and runs inside it, and the caller's token is
+    // checked once more before it. The commit ignores the token: the command has already run and been reported, so
+    // abandoning it would throw for a completed operation. A transaction left uncommitted (a throw, a cancellation)
+    // is rolled back by its disposal. A null table or a port that answers no transaction runs the command alone. The
+    // block ends before the return, as in RunAsync.
     private static async Task<T> TableScopeAsync<T>(
         IMaintenanceProvider port, DbConnection connection, EntityDescriptor? table, int? timeout,
-        Func<Task<T>> run, CancellationToken ct)
+        Func<DbTransaction?, Task<T>> run, CancellationToken ct)
     {
         var scope = table is null ? null : await port.BeginTableScopeAsync(connection, table, timeout, ct);
-        if (scope is null) return await run();
+        if (scope is null) return await run(null);
         T result;
         await using (scope)
         {
             ct.ThrowIfCancellationRequested();
-            result = await run();
+            result = await run(scope);
             await scope.CommitAsync(CancellationToken.None);
         }
         return result;

@@ -31,15 +31,19 @@ integrity check, and the provider decides how its engine does it. Nothing runs o
    SQLite table-scope `AnalyzeAsync` or `ReindexAsync` runs one guarded transaction on that one connection: it begins
    (taking the database's write reservation, so another connection's write waits until the call ends), checks that the
    table exists, runs the `ANALYZE` or `REINDEX` and commits. `Timeout` applies to the check and to the statement, so
-   such a call can wait up to twice `Timeout`; the wait for the write reservation at the start follows the connection's
-   default timeout (`OrmLiteOptions.CommandTimeoutSeconds`), not the request's `Timeout`. A `COMMIT` that fails after
-   the statement was reported leaves one completed event and the exception. Index scope, database scope and PostgreSQL
-   run the one command alone, outside any transaction.
+   such a call can wait up to the connection's default timeout at the `BEGIN` (`OrmLiteOptions.CommandTimeoutSeconds`,
+   never the request's `Timeout`), plus `Timeout` for the check, plus `Timeout` for the statement, plus (in
+   rollback-journal mode, while a reader holds the file) the connection's default timeout at the `COMMIT`. A `COMMIT`
+   that fails after the statement was reported leaves one completed event and the exception. The write reservation is
+   held until the `COMMIT`, which follows the report of the call's event; a diagnostics sink must not block. Index
+   scope, database scope and PostgreSQL run the one command alone, outside any transaction.
    The SQLite driver runs commands synchronously, so the built-in SQLite provider moves VACUUM, ANALYZE and REINDEX off
    the calling context before any connection opens or command runs: while another connection holds the database's
    write lock, such a call returns its task without waiting for the driver's busy wait. The task then completes or
-   throws `SqliteException` unchanged, after the same timeout (the request's `Timeout`, else the driver's default), and
-   the writer gate, the cancellation checks and the diagnostic events keep their order. The same holds on an
+   throws `SqliteException` unchanged, after the same timeout (the request's `Timeout`, else the driver's default). A
+   table-scope `ANALYZE` or `REINDEX` instead waits for the write lock at its `BEGIN` for the connection's default
+   timeout whatever the request's `Timeout` says, and the writer gate stays held for that wait. The writer gate, the
+   cancellation checks and the diagnostic events keep their order. The same holds on an
    [exclusive scope](#exclusive-access). Checkpoint, the integrity check, PostgreSQL and a provider that is not the
    built-in one keep their scheduling, so a SQLite checkpoint called on its own is not covered; the checkpoint that
    VACUUM runs first is part of VACUUM and runs after the hop. The writer gate stays held across the hop, so a call that
@@ -60,7 +64,9 @@ Each call ends in one of three ways:
 `result.ThrowIfNotComplete()` turns a result that is not `Completed` into `MaintenanceIncompleteException`. The
 operation's own command is reported to [diagnostics](diagnostics.md) as one `StatementKind.Maintenance` event naming
 its operation and covering the read of the answer. The SQLite table-scope check, its `BEGIN` and its `COMMIT` (see
-[ANALYZE](#analyze)) are not reported, and a call that fails the check reports no event.
+[ANALYZE](#analyze)) are not reported, and a call that fails the check reports no event. A table-scope call refused at
+its `BEGIN` (busy, read-only file) or at the check reports no event at all, unlike index and database scope, where a
+failure is one event carrying the error; a call that waits at the `BEGIN` reports nothing until it ends.
 
 ## Checkpoint
 
