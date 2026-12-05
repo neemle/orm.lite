@@ -7,6 +7,10 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+// One case of the equality rule: its name, whether it must be accepted, and the pairs (source, packed) of the
+// targets and of the props.
+using AssetCase = (string Name, bool Clean,
+    (string Source, string Packed) Targets, (string Source, string Packed) Props);
 
 if (args.Length < 1)
 {
@@ -213,50 +217,68 @@ static List<string> BuildAssetIssues(
     return issues;
 }
 
+static (string Source, string Packed) Same(string text) => (text, text);
+
+// The cases that change the targets in the pack, or in the source and the pack alike.
+static List<AssetCase> TargetsCases(string targets, string props)
+{
+    var t = Same(targets);
+    var p = Same(props);
+    const string oldSubstrings = "OrmLiteRegisterJsonLiteRoot TreatAsLocalProperty=\"JsonLiteRootAttributes\" "
+        + "GenerateMSBuildEditorConfigFileCore [\\s;,]+ Distinct() ";
+    var retired = targets.Replace("</Target>", "<!-- OrmLiteJsonCodec --></Target>", StringComparison.Ordinal);
+    (string Source, string Packed) Packed(string text) => (targets, text);
+    return
+    [
+        ("identical", true, t, p),
+        ("one-byte-different", false, Packed(targets.Replace("</Target>", " </Target>", StringComparison.Ordinal)), p),
+        ("old-substrings-kept-in-a-comment", false,
+            Packed(targets.Replace("<!--", "<!-- " + oldSubstrings, StringComparison.Ordinal)), p),
+        ("attribute-not-named", false, Same(targets.Replace("Ns.MarkAttribute", "Other", StringComparison.Ordinal)), p),
+        ("retired-property-mentioned", false, Same(retired), p),
+        ("case-only-different", false, Packed(targets.Replace("Register", "register", StringComparison.Ordinal)), p),
+        ("same-length-one-character", false,
+            Packed(targets.Replace("Project", "Projecx", StringComparison.Ordinal)), p),
+        ("trailing-newline-missing", false, Packed(targets.TrimEnd('\n')), p),
+        ("crlf-line-endings", false, Packed(targets.Replace("\n", "\r\n", StringComparison.Ordinal)), p),
+        ("byte-order-mark-prefixed", false, Packed("\u00EF\u00BB\u00BF" + targets), p),
+    ];
+}
+
+// The cases that change the props in the pack, or give the source props a text of their own.
+static List<AssetCase> PropsCases(string targets, string props)
+{
+    var t = Same(targets);
+    const string other = "<Project><!-- another props --></Project>\n";
+    var retired = props.Replace("<Project />", "<Project><!--OrmLiteJsonCodec--></Project>", StringComparison.Ordinal);
+    (string Source, string Packed) Packed(string text) => (props, text);
+    return
+    [
+        ("props-different", false, t, Packed("<Project> </Project>\n")),
+        ("retired-property-in-props-only", false, t, Same(retired)),
+        ("props-trailing-newline-missing", false, t, Packed(props.TrimEnd('\n'))),
+        ("props-case-only-different", false, t,
+            Packed(props.Replace("<Project />", "<project />", StringComparison.Ordinal))),
+        ("props-equal-and-not-the-default", true, t, Same(other)),
+    ];
+}
+
 // The equality rule must refuse its own violations, and the case that made the old substring list worthless is one of
 // them: a targets text that differs from its source but still carries every substring that list looked for (ORML-397).
 int BuildAssetRulesSelfTest()
 {
     var failed = false;
-    const string attribute = "Ns.MarkAttribute";
     const string targets =
         "<Project><Target Name=\"OrmLiteRegisterJsonLiteRoot\"><!-- Ns.MarkAttribute --></Target></Project>\n";
     const string props = "<Project />\n";
-    const string oldSubstrings = "OrmLiteRegisterJsonLiteRoot TreatAsLocalProperty=\"JsonLiteRootAttributes\" "
-        + "GenerateMSBuildEditorConfigFileCore [\\s;,]+ Distinct() ";
-
-    void Case(string name, bool clean, string packed, string packedProps = props, string source = targets,
-        string sourceProps = props)
+    foreach (var (name, clean, t, p) in TargetsCases(targets, props).Concat(PropsCases(targets, props)))
     {
-        var issues = BuildAssetIssues(source, packed, sourceProps, packedProps, attribute);
+        var issues = BuildAssetIssues(t.Source, t.Packed, p.Source, p.Packed, "Ns.MarkAttribute");
         var ok = (issues.Count == 0) == clean;
         Console.WriteLine((ok ? "ok   " : "FAIL ") + "build asset case " + name + ": expected "
             + (clean ? "clean" : "refused") + ", got " + (issues.Count == 0 ? "clean" : "refused"));
         if (!ok) failed = true;
     }
-
-    var retired = targets.Replace("</Target>", "<!-- OrmLiteJsonCodec --></Target>", StringComparison.Ordinal);
-    var unnamed = targets.Replace("Ns.MarkAttribute", "Other", StringComparison.Ordinal);
-    Case("identical", true, targets);
-    Case("one-byte-different", false, targets.Replace("</Target>", " </Target>", StringComparison.Ordinal));
-    Case("old-substrings-kept-in-a-comment", false,
-        targets.Replace("<!--", "<!-- " + oldSubstrings, StringComparison.Ordinal));
-    Case("props-different", false, targets, "<Project> </Project>\n");
-    Case("attribute-not-named", false, unnamed, props, unnamed);
-    Case("retired-property-mentioned", false, retired, props, retired);
-    var retiredProps = props.Replace(
-        "<Project />", "<Project><!--OrmLiteJsonCodec--></Project>", StringComparison.Ordinal);
-    Case("retired-property-in-props-only", false, targets, retiredProps, targets, retiredProps);
-    Case("case-only-different", false, targets.Replace("Register", "register", StringComparison.Ordinal));
-    Case("same-length-one-character", false, targets.Replace("Project", "Projecx", StringComparison.Ordinal));
-    Case("trailing-newline-missing", false, targets.TrimEnd('\n'));
-    Case("crlf-line-endings", false, targets.Replace("\n", "\r\n", StringComparison.Ordinal));
-    Case("byte-order-mark-prefixed", false, "\u00EF\u00BB\u00BF" + targets);
-    Case("props-trailing-newline-missing", false, targets, props.TrimEnd('\n'));
-    Case("props-case-only-different", false, targets,
-        props.Replace("<Project />", "<project />", StringComparison.Ordinal));
-    const string otherProps = "<Project><!-- another props --></Project>\n";
-    Case("props-equal-and-not-the-default", true, targets, otherProps, targets, otherProps);
 
     Console.WriteLine(failed
         ? "FAIL: the build asset rules do not hold their own cases"

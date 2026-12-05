@@ -68,6 +68,27 @@ public sealed class JsonLiteVendoredByPathBuildTests
         Assert.EndsWith("= false", GeneratorLine(result), StringComparison.Ordinal);
     }
 
+    // The value is taken when the package's target runs, before the compiler's configuration file is written. A project
+    // target that takes the analyzer out later is not seen: the documented limit of ORMLITE062.
+    private const string LateDrop = """
+        <Target Name="LateDropJsonLiteAnalyzer" BeforeTargets="CoreCompile" DependsOnTargets="ResolveLockFileAnalyzers">
+          <ItemGroup>
+            <Analyzer Remove="@(Analyzer)" Condition="'%(Analyzer.NuGetPackageId)' == 'Neemle.JsonLite'" />
+          </ItemGroup>
+        </Target>
+        """;
+
+    [SkippableFact(DisplayName = "AC3 an analyzer removed just before the compiler runs is not seen, no ORMLITE062")]
+    public void A_removal_after_the_value_is_taken_is_not_seen()
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+        var result = ConsumerBuild.BuildWith(new ConsumerBuild.Setup("") { Body = LateDrop }, Entity, null);
+
+        Assert.True(result.ExitCode == 0, "the consumer build failed:\n" + result.Output);
+        Assert.DoesNotContain("ORMLITE062", result.Output, StringComparison.Ordinal);
+        Assert.EndsWith("= true", GeneratorLine(result), StringComparison.Ordinal);
+    }
+
     private static string[] NotLoadedWarnings(ConsumerBuild.Result result) => result.Output.Split('\n')
         .Where(l => l.Contains("warning ORMLITE062:", StringComparison.Ordinal))
         .Select(l => l.Trim()).Distinct().ToArray();
