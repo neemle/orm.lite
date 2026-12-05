@@ -64,18 +64,23 @@ internal static class BuilderCapabilities
         ["Decimal"] = "ExactDecimal",
     };
 
-    internal static IEnumerable<string> Of(IInvocationOperation invocation)
+    // The capabilities a member needs. method is the member as a call or a method group names it (a constructed
+    // generic member keeps its type arguments there). call is the invocation when the member is called and null when
+    // it is only named (a method group converted to a delegate): a method group cannot show the arguments of the call
+    // it will take part in, so a need that depends on an argument (an AddColumn type, a constant ifNotExists, a JSON
+    // key order) is read from the call and left out without one, and the member's argument-independent needs remain.
+    internal static IEnumerable<string> Of(IMethodSymbol method, IInvocationOperation? call)
     {
-        var method = invocation.TargetMethod.OriginalDefinition;
-        var key = method.ContainingType.ToDisplayString() + "." + method.Name;
+        var definition = method.OriginalDefinition;
+        var key = definition.ContainingType.ToDisplayString() + "." + definition.Name;
         if (Members.TryGetValue(key, out var needs)) return needs;
-        if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(invocation);
+        if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(call);
         if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"
-            || key == Lite + "MigrationBuilder.AddCheckConstraint") return ConstraintAddNeeds(invocation);
-        if (key == Lite + "IndexTerm.JsonKeyOf") return IsRuntime(method) ? JsonKeyNeeds(invocation) : [];
-        if (key == Lite + "IndexTerm.CustomFieldOf") return IsRuntime(method) ? CustomFieldNeeds(invocation.TargetMethod) : [];
-        if (key == Lite + "IndexMethod.Inverted") return IsRuntime(method) ? ["InvertedIndex"] : [];
-        return IsFilteredIndex(key, method) ? ["PartialIndex"] : [];
+            || key == Lite + "MigrationBuilder.AddCheckConstraint") return ConstraintAddNeeds(call);
+        if (key == Lite + "IndexTerm.JsonKeyOf") return IsRuntime(definition) ? JsonKeyNeeds(call) : [];
+        if (key == Lite + "IndexTerm.CustomFieldOf") return IsRuntime(definition) ? CustomFieldNeeds(method) : [];
+        if (key == Lite + "IndexMethod.Inverted") return IsRuntime(definition) ? ["InvertedIndex"] : [];
+        return IsFilteredIndex(key, definition) ? ["PartialIndex"] : [];
     }
 
     // CreateIndex and CreateUniqueIndex need PartialIndex only in the overloads that take IndexCondition values
@@ -98,9 +103,9 @@ internal static class BuilderCapabilities
 
     // A JSON key term is an expression over a document; a constant Number or Boolean order also needs the typed key
     // index (as AddColumn reads a constant type, a non-constant order adds nothing).
-    private static IEnumerable<string> JsonKeyNeeds(IInvocationOperation invocation)
+    private static IEnumerable<string> JsonKeyNeeds(IInvocationOperation? call)
     {
-        var order = invocation.Arguments.FirstOrDefault(a => a.Parameter?.Name == OrderParameter);
+        var order = call?.Arguments.FirstOrDefault(a => a.Parameter?.Name == OrderParameter);
         var typed = order is not null && order.Value.ConstantValue is { HasValue: true, Value: var written }
             && order.Value.Type?.GetMembers().OfType<IFieldSymbol>()
                 .Any(f => f.HasConstantValue && Equals(f.ConstantValue, written) && f.Name is "Number" or "Boolean") == true;
@@ -123,17 +128,17 @@ internal static class BuilderCapabilities
     // A foreign key or a unique constraint needs AlterConstraint; one added with a constant true ifNotExists is decided from the
     // catalogue and also needs CatalogGuard (as AddColumn reads a constant type, an argument that is not a constant adds nothing
     // here, and the runtime refuses it).
-    private static IEnumerable<string> ConstraintAddNeeds(IInvocationOperation invocation)
+    private static IEnumerable<string> ConstraintAddNeeds(IInvocationOperation? call)
     {
-        var guard = invocation.Arguments.FirstOrDefault(a => a.Parameter?.Name == IfNotExistsParameter);
+        var guard = call?.Arguments.FirstOrDefault(a => a.Parameter?.Name == IfNotExistsParameter);
         return guard is not null && guard.Value.ConstantValue is { HasValue: true, Value: true }
             ? ["AlterConstraint", "CatalogGuard"]
             : ["AlterConstraint"];
     }
 
-    private static IEnumerable<string> ColumnTypeNeeds(IInvocationOperation invocation)
+    private static IEnumerable<string> ColumnTypeNeeds(IInvocationOperation? call)
     {
-        var argument = invocation.Arguments.FirstOrDefault(a => a.Parameter?.Name == TypeParameter);
+        var argument = call?.Arguments.FirstOrDefault(a => a.Parameter?.Name == TypeParameter);
         if (argument is null || !argument.Value.ConstantValue.HasValue) return [];
         var written = argument.Value.ConstantValue.Value;
         var member = argument.Value.Type?.GetMembers().OfType<IFieldSymbol>()

@@ -37,27 +37,31 @@ public sealed class CapabilityAnalyzer : DiagnosticAnalyzer
             var checkable = providers.Providers
                 .Select(providers.Find).Where(m => m is not null).Select(m => m!).ToImmutableArray();
             if (checkable.IsEmpty) return;
-            start.RegisterOperationAction(operation => Check(operation, checkable), OperationKind.Invocation);
+            // A member is reached by a call or by naming it as a method group (a delegate conversion); a delegate that
+            // was made that way reports at the conversion only, because its own Invoke is not a library member.
+            start.RegisterOperationAction(
+                operation => Check(operation, checkable), OperationKind.Invocation, OperationKind.MethodReference);
         });
     }
 
     private static void Check(OperationAnalysisContext context, ImmutableArray<ProviderManifest> providers)
     {
-        var invocation = (IInvocationOperation)context.Operation;
-        var method = invocation.TargetMethod.OriginalDefinition;
-        foreach (var capability in NeedsOf(invocation, method))
+        var call = context.Operation as IInvocationOperation;
+        var named = call?.TargetMethod ?? ((IMethodReferenceOperation)context.Operation).Method;
+        var method = named.OriginalDefinition;
+        foreach (var capability in NeedsOf(named, method, call))
             foreach (var provider in providers.Where(p => CapabilityManifest.Refuses(p, capability)))
                 context.ReportDiagnostic(Diagnostic.Create(
-                    MemberNeedsCapability, invocation.Syntax.GetLocation(),
+                    MemberNeedsCapability, context.Operation.Syntax.GetLocation(),
                     method.ContainingType.Name + "." + method.Name, capability, provider.Provider));
     }
 
-    private static IEnumerable<string> NeedsOf(IInvocationOperation invocation, IMethodSymbol method) =>
+    private static IEnumerable<string> NeedsOf(IMethodSymbol named, IMethodSymbol method, IInvocationOperation? call) =>
         method.GetAttributes()
             .Where(a => a.AttributeClass?.ToDisplayString() == AttributeName)
             .Select(CapabilityName)
             .OfType<string>()
-            .Concat(BuilderCapabilities.Of(invocation))
+            .Concat(BuilderCapabilities.Of(named, call))
             .Distinct(StringComparer.Ordinal);
 
     private static string? CapabilityName(AttributeData attribute)
