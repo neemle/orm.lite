@@ -48,7 +48,8 @@ public sealed class SqliteTableScopeQaTests
         Assert.Equal(1L, await db.LongAsync("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name='a'"));
     }
 
-    [Theory(DisplayName = "a name that holds LIKE wildcards is not the table it would match: both operations refuse it")]
+    [Theory(DisplayName = "a name that holds LIKE wildcards is not the table it would match: " +
+        "both operations refuse it")]
     [InlineData("t%")]
     [InlineData("%")]
     [InlineData("_")]
