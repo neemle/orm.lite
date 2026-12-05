@@ -230,6 +230,13 @@ namespace Neemle.OrmLite;
 
         public MigrationBuilder DropIndex(string name) => Add(new DropIndex(name));
 
+        /// <summary>
+        /// Creates a sequence (PostgreSQL). With <paramref name="ifNotExists"/> (the default) the unit reads the
+        /// catalogue: no relation of that name, and it creates the sequence and marks it with this migration's version;
+        /// a sequence, and it does nothing; any other relation, and it is refused by name and kind. The derived Down
+        /// drops the sequence only when it carries this migration's marker, and leaves any other. With <c>false</c> an
+        /// existing relation of the name fails and the derived Down is the plain drop.
+        /// </summary>
         public MigrationBuilder CreateSequence(string name, long start = 1, long increment = 1, bool ifNotExists = true)
         {
             ArgumentOutOfRangeException.ThrowIfZero(increment);

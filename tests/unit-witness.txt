@@ -154,6 +154,9 @@ Neemle.OrmLite.Tests.Unit.Migrations.RenameAndSequenceCapabilityTests	Capability
 Neemle.OrmLite.Tests.Unit.Migrations.RenameAndSequenceRefusalTests	a sequence in a list or a version is refused on SQLite by name before any connection, command or earlier version applies (ORML-287)
 Neemle.OrmLite.Tests.Unit.Migrations.RenameAndSequenceDiagnosticsTests	the migration scan classifies the three builder calls and ORMLITE016 reports a sequence for a provider without the capability (ORML-287)
 Neemle.OrmLite.Tests.Unit.Migrations.RenameTableHistoryGuardTests	the SQLite planner and the PostgreSQL guarded block refuse a rename of a table that carries row history (ORML-287)
+Neemle.OrmLite.Tests.Unit.Migrations.RenameTableGuardBlockTests	the PostgreSQL rename block checks the kind, locks, re-checks the object, reads the history of the locked oid and renames, in that order, with every catalogue name pg_catalog-qualified (ORML-387)
+Neemle.OrmLite.Tests.Unit.Migrations.SequenceOwnershipTests	a guarded CreateSequence is planned as a marking block and its derived inverse as a marker-checked drop, a strict create and a caller's drop stay plain, and the runner hands the migration version to the unit (ORML-388)
+Neemle.OrmLite.Tests.Unit.Migrations.GuardedCreateInverseTests	CreateTable, CreateIndex and AddColumn keep their Reversible class, plain inverse and reversible scan count (ORML-509)
 # HELD (section 803.8, ORML-287 FULL round 1): every case of the classes below is skipped and allow-listed in tests/unit-allowlist.txt, so none has a
 # Passed result to witness. Restore each entry, without the leading "# ", together with the removal of its Skip.
 # Neemle.OrmLite.Tests.Unit.Migrations.SecondOpinionVisitorCompatibilityTests	section 803 FULL round 1 reviewer test, admitted: INodeVisitor gained three abstract members, so a compiled visitor of the previous release no longer loads (introduced, accepted source break) (ORML-389)

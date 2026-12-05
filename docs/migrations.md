@@ -755,6 +755,30 @@ you supply the prior text ([Table and column comments](#table-and-column-comment
 `UpdateData` and `DeleteData(table, where)` are lossy: they overwrite or remove rows, so no `Down` is derived for a migration
 that holds one ([Change or remove rows by condition](#change-or-remove-rows-by-condition)).
 
+### What a derived Down removes
+
+A derived `Down` is the inverse of what an operation was written to do, not a record of what it did. Most creates are
+guarded: `CreateTable` and `CreateIndex` always render `IF NOT EXISTS` (neither has a flag to turn it off), and
+`MigrationBuilder.AddColumn` always passes `IfNotExists = true`. When the object is already there, the `Up` is a no-op and
+the derived `Down` still drops it on revert: a table with its rows, a column with its values, an index. These creates
+stay `Reversible` and keep their derived inverse (`DropTable`, `DropColumn`, `DropIndex`), because they carry no way to
+choose the strict form: classing them `Unknown`, as a guarded `AddForeignKey` is, would take the derived `Down` from
+nearly every migration. The hazard is the price, and it is yours to manage:
+
+- A migration that adopts an object it did not create (a table from an older schema, a column added by hand, an index that
+  exists in production) writes its own `Down` that leaves the object, or is declared `Irreversible`.
+- `CreateTable` and `CreateIndex` have no strict builder form. `AddColumn` has one only as a hand-built node,
+  `b.Add(new AddColumn(table, column, false))`, which fails when the column exists, so its derived `Down` drops a column
+  that the migration did create.
+- On PostgreSQL a name held by an object of another kind satisfies the create: `CREATE TABLE IF NOT EXISTS` over a view of
+  that name is skipped, not refused, and what the derived `Down` then does with that name is the engine's. This residual is
+  not handled by the library.
+- `CreateSequence` is the one create that does not have the hazard on PostgreSQL: its derived `Down` drops only a sequence
+  that its own migration created ([Sequences](#sequences-postgresql)).
+
+`MigrationOps.Audit` and the build-time scan (`ORMLITE017`) classify these three creates as reversible, so a migration of
+them declared `Irreversible` is reported as needlessly so; the declaration is where you say that a revert would be unsafe.
+
 ### Partial indexes
 
 `CreateIndex` and `CreateUniqueIndex` take the key as an array, `string[]` columns or `IndexTerm[]` terms, followed by
@@ -912,8 +936,25 @@ the old name gets a differently numbered one from the engine. A soft-delete tabl
 soft-delete marker SQLite keeps stays under the old name, which only makes a later removal of that column for the new
 name a no-op. There is no `IF EXISTS` form: a source that does not exist, a target that does, or the same name twice is
 the engine's own error, and the unit is rolled back with its version. The name the rename leaves is not checked
-against the identifier limit; the new name is (kind `table`). On PostgreSQL the rename takes an `ACCESS EXCLUSIVE` lock
-on the table, and `MigrationBuilder.LockTimeout` bounds the wait for it. The derived `Down` is the reverse rename.
+against the identifier limit; the new name is (kind `table`). The derived `Down` is the reverse rename.
+
+On PostgreSQL the rename is one block that checks before it renames, in this order: (1) it reads the kind of the source,
+and a relation that is not a table is refused by a message that names the relation and its kind (a view, a materialized
+view, an index, a sequence or a foreign table, also as a partition; `ALTER TABLE ... RENAME` would accept them, so the
+typed table operation does not; a composite type and a partitioned index, which the engine itself refuses with `42809`,
+are refused by the same library message, so the check no longer relies on the engine for them), while a table, a partitioned table and a partition rename; (2) it
+locks that one relation in `ACCESS EXCLUSIVE` mode (`LOCK TABLE ONLY`: the partitions of a partitioned table and the
+children of an inheritance parent are not locked, as `ALTER TABLE ... RENAME` does not lock them either), so that no
+history can be installed between the check and the rename, and `MigrationBuilder.LockTimeout` bounds the wait for that
+lock; (3) it checks that the name still belongs to the relation it read, and refuses if the name
+came to belong to another one while it waited; (4) it reads the history triggers of that relation; (5) it renames. Every
+catalogue name in the block is written `pg_catalog`-qualified, so a relation or function of the same name earlier on
+the `search_path` (a temporary table named `pg_trigger`, say) cannot stand in for the catalogue. A source that does not
+exist is not refused by the library: the lock raises the engine's own error (`undefined_table`), as before. The derived
+`Down` is the same block. A rename refused after the lock (a name that moved, a table with history) holds it until the unit
+rolls back, which takes milliseconds; the kind refusal comes before the lock and holds none. The block's lock needs
+`UPDATE`, `DELETE` or `TRUNCATE` (or `MAINTAIN`) on the table, which a plain `ALTER TABLE ... RENAME` does not: an owner
+who revoked its own privileges must grant itself one first. SQLite refuses a relation that is not a table by its own error; the check above is PostgreSQL's.
 
 **A table that carries row history is not renamed.** Row history is one shared table, `row_history`, whose
 `source_table` column holds the name of the table as text, and the triggers that write it stay attached when the table
@@ -921,9 +962,9 @@ is renamed: PostgreSQL then writes new rows under the new name and leaves the ea
 SQLite keeps writing under the old name (its trigger text holds it) while a reconcile for the new name attaches a second
 set of triggers, so every change is captured twice. Both would be silent, so `RenameTable` of a table with either history
 trigger is refused before the rename takes effect, on both providers: SQLite raises `NotSupportedException`, naming the
-table and its triggers, from the plan; PostgreSQL's statement is one block that checks `pg_trigger` for `row_history_u`
-and `row_history_d` on the table, raises, and only then renames, so the derived `Down` is guarded the same way. The unit
-is rolled back and nothing changes. A migration that must rename such a table writes the rename with
+table and its triggers, from the plan; PostgreSQL's statement is the block above, which checks `pg_catalog.pg_trigger`
+for `row_history_u` and `row_history_d` on the locked table, raises, and only then renames, so the derived `Down` is
+guarded the same way. The unit is rolled back and nothing changes. A migration that must rename such a table writes the rename with
 `MigrationBuilder.Raw` and moves the history itself.
 
 ### Sequences (PostgreSQL)
@@ -936,10 +977,41 @@ options: there is no minimum, maximum, cycle, cache or owned-by, and no reader f
 parameter `increment`); the engine decides the rest and the library does not copy its rules: with no minimum or maximum an
 ascending sequence needs a start of 1 or more and a descending one a start of -1 or less (`START 0` and a descending
 start of 1 are refused by the server, and the unit is rolled back). The extreme `long` values are accepted. `CreateSequence` with
-`ifNotExists` skips a sequence that exists whatever its start and increment, silently, so the derived `Down`, a
-`DropSequence`, also drops a sequence that existed before the migration; `DropSequence` has no inverse (its current value
-is lost), so a migration that holds one declares its own `Down` or is `Irreversible`. The name of a created sequence
-is checked against the identifier limit (kind `sequence`).
+`ifNotExists` skips a sequence that exists whatever its start and increment, silently, without reading the options.
+`DropSequence` has no inverse (its current value is lost), so a migration that holds one declares its own `Down` or is
+`Irreversible`. The name of a created sequence is checked against the identifier limit (kind `sequence`).
+
+**What the derived `Down` of `CreateSequence` drops.** A `CreateSequence` with `ifNotExists` (the default) is decided
+inside the migration's transaction against the live catalogue, in the schema a create lands in (the first schema of the
+`search_path` that exists): if no relation of that name is there, it creates the sequence and records on it a marker, a comment
+`ormlite:created:<version of the migration>`; if the relation is a sequence, it does nothing; if it is anything else (a
+table, an index, a view), it is refused by a message naming the relation and its kind, the unit rolls back and nothing is
+recorded (the plain `IF NOT EXISTS` would have treated that relation as the sequence and `nextval` would then fail). The
+derived `Down` is a `DropSequence` with `OnlyIfCreated` set (the one public addition: an `init` property, false for every
+drop you write): it drops the sequence only when the marker is the one its own migration wrote, and otherwise leaves the
+sequence, with its position, and succeeds. So a revert never drops a sequence that another tool, or another migration that
+guards the same name, made. Three consequences to know:
+
+- A sequence created by an earlier version of the library has no marker, so reverting its migration now **leaves** the
+  sequence. A migration that should drop it writes `b.DropSequence(name)`, which is unconditional.
+- The marker is the library's: a comment you put on a sequence replaces it, and the revert then leaves the sequence (the safe
+  direction). Do not comment a sequence a migration created if you want its revert to drop it.
+- `ifNotExists: false` fails on any existing relation of the name, so the sequence is the migration's own and its derived
+  `Down` is the plain `DROP SEQUENCE IF EXISTS`. A `DropSequence` rendered outside a migration unit (a direct
+  `DdlCompiler` render) is the plain drop too: the marker needs the version, which only the unit knows. A custom
+  `IMigrationPlanner` that forwards to the library's planner through the public interface does not pass the version, and its
+  units write and read the marker without one. `MigrationRunner.ApplyAsync`, which has no migration, does the same, and an owned drop planned by a unit with
+  no version drops a sequence that carries that bare marker (the limit of a version-less unit).
+  `MigrationBuilder.Render`, `StatementPlanner` and any provider other than PostgreSQL render the derived inverse as the
+  plain `DROP SEQUENCE IF EXISTS`; only the PostgreSQL unit applies `OnlyIfCreated`.
+
+Two residuals leave a sequence behind or fail the unit, never drop one that is not the migration's: the create decides in
+`current_schema()`, while the owned drop resolves the name along the whole `search_path`, so a `Down` that runs under another
+`search_path`, or with an unmarked sequence of the same name earlier on the path, leaves the migration's own sequence; and a
+same-named relation in `pg_temp` made earlier in the same unit is seen as the name's holder (a temporary sequence takes the
+marker, a temporary table fails the unit with the engine's `42809` and rolls it back).
+
+The other guarded creates are not made ownership-safe; see [What a derived Down removes](#what-a-derived-down-removes).
 
 SQLite has no sequence object (capability `Sequence=None`, no emulation: a counter table is not a sequence): a version
 that holds `CreateSequence` or `DropSequence` is refused with `CapabilityNotSupportedException` from the validate pass,

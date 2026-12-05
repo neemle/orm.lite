@@ -231,7 +231,7 @@ public static class MigrationRunner
     {
         // Declared first, so it ends last: the planner's own commands, before the transaction and after it, carry the limit.
         using var running = MigrationStatementTimeout.Enter(conn, options.StatementSeconds);
-        await using var unit = await planner.BeginUnitAsync(conn, operations, ct);
+        await using var unit = await BeginUnitAsync(planner, conn, operations, version, ct);
         var started = options.IsEmpty
             ? await provider.BeginTransactionAsync(conn, source, ct)
             : await provider.BeginMigrationUnitAsync(conn, source, options, ct);
@@ -260,6 +260,14 @@ public static class MigrationRunner
             if (started.Release is not null) await started.Release.DisposeAsync();
         }
     }
+
+    // ORML-388: a planner that states it takes the version of the migration (the PostgreSQL one) is told it.
+    private static ValueTask<IMigrationUnit> BeginUnitAsync(
+        IMigrationPlanner planner, DbConnection conn, IReadOnlyList<Node> operations, string? version,
+        CancellationToken ct) =>
+        planner is IVersionedMigrationPlanner versioned
+            ? versioned.BeginUnitAsync(conn, operations, version, ct)
+            : planner.BeginUnitAsync(conn, operations, ct);
 
     private enum UnitGuard
     {
