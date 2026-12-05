@@ -203,7 +203,8 @@ Neemle.OrmLite.Tests.Unit.Comments.CommentLoneSurrogateTests	§803 FULL round 1 
 Neemle.OrmLite.Tests.Unit.Comments.CommentAuditPlanOnlyTests	§803 FULL round 2 reviewer test of ORML-283: the Nodes-only control runs; the Plan-only audit is HELD for ORML-403
 Neemle.OrmLite.Tests.Unit.Comments.CommentNulNameTests	§803 FULL round 1 reviewer tests of ORML-283: a NUL in a table or column name is refused by the builder, by Validate and by the catalog reads before the query (ORML-398)
 Neemle.OrmLite.Tests.Unit.Comments.CommentNameTextTests	a comment's table and column names and prior text, and the names a catalog comment read addresses, are refused for a NUL or a lone surrogate on both providers, before any command, and a whole surrogate pair is accepted (ORML-398)
-# Neemle.OrmLite.Tests.Unit.Comments.CommentHandBuiltPgCommentNulTests	§803 FULL round 1 reviewer tests of ORML-283, all HELD for ORML-399
+Neemle.OrmLite.Tests.Unit.Comments.CommentHandBuiltPgCommentNulTests	§803 FULL round 1 reviewer tests of ORML-283: a hand-built PgComment or StringLit holding a NUL is refused by Compile and by Validate (ORML-399)
+Neemle.OrmLite.Tests.Unit.Comments.HandBuiltStringLitTests	a hand-built StringLit with a NUL or a lone surrogate is refused by Validate and Compile wherever it stands, by the member StringLit.Value, and a well-formed literal passes (ORML-399)
 # Neemle.OrmLite.Tests.Unit.Comments.CommentReadOverlongNameTests	§803 FULL round 1 reviewer test of ORML-283, HELD for ORML-400
 # Neemle.OrmLite.Tests.Unit.Comments.CommentDefaultCatalogRemedyTests	§803 FULL round 1 reviewer test of ORML-283, HELD for ORML-400
 # Neemle.OrmLite.Tests.Unit.Comments.CommentDiagnosticAdviceTests	§803 FULL round 1 reviewer test of ORML-283, HELD for ORML-401

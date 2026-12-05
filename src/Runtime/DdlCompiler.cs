@@ -28,6 +28,7 @@ public static class DdlCompiler
     private static void Check(Node node, ISqlProvider provider)
     {
         if (node is SetComment comment) CommentRules.Check(comment);
+        NameRules.Literal(node);
         DeclaredIdentifiers.Check(node, provider);
         if (StatementShape.UnquotedNameRefusal(node) is { } unquoted)
             throw new ArgumentException($"{unquoted}: a name written without quotes must be a plain name (ASCII letters, digits and underscore, not starting with a digit, not a reserved word).", nameof(node));

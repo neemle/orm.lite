@@ -44,10 +44,6 @@ Neemle.OrmLite.Tests.Unit.RunStatement.InvalidSqlTextCharacterTests.Invalid_text
 Neemle.OrmLite.Tests.Unit.RunStatement.R2NumericQualifierTests.A_column_name_cannot_merge_into_a_numeric_literal	HELD for ORML-383
 Neemle.OrmLite.Tests.Unit.RunStatement.R2RequiredNullSlotTests.Required_null_slots_are_refused_by_owner_and_member	HELD for ORML-382
 Neemle.OrmLite.Tests.Unit.RunStatement.R2ReadCompletionCancellationTests.Cancellation_at_read_completion_precedes_mapping_and_EOF	HELD for ORML-384
-# Comments/CommentHandBuiltPgCommentNulTests.cs: two §803 reviewer tests HELD per §803.8 (ORML-283 FULL round 1, F2; not introduced by ORML-283).
-# A hand-built PgComment or StringLit holding a NUL passes Compile and Validate; ORML-399 owes the refusal. Remove these lines with the tests' Skip when it lands.
-Neemle.OrmLite.Tests.Unit.Comments.CommentHandBuiltPgCommentNulTests.A_pg_comment_with_a_nul_is_refused	HELD for ORML-399
-Neemle.OrmLite.Tests.Unit.Comments.CommentHandBuiltPgCommentNulTests.A_bare_string_literal_with_a_nul_is_refused	HELD for ORML-399
 # Comments/CommentReadOverlongNameTests.cs and Comments/CommentDefaultCatalogRemedyTests.cs: §803 reviewer tests HELD per §803.8 (ORML-283 FULL round 1, F4 and F5).
 # The comment catalog read answers for a name over 63 bytes, and the default refusal names the wrong remedy; ORML-400 owes both. Remove these lines with the tests' Skip when it lands.
 Neemle.OrmLite.Tests.Unit.Comments.CommentReadOverlongNameTests.An_overlong_table_name_does_not_read_another_tables_comment	HELD for ORML-400

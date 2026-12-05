@@ -123,8 +123,13 @@ The [demo](../demo/README.md) shows both ops with their row counts in a migratio
 **A node built by hand.** A node assembled by hand and added with `Add` is held to the rules of the builder members that matter for text: a name the
 serializer writes without quotes (a `ColumnRef` with `Bare` set, an alias of a `TableRef` or an `AliasRef`) must be a plain name (ASCII letters,
 digits and underscore, not starting with a digit, not a reserved word) or the migration is refused by name with an `ArgumentException` before any
-statement, and a slot of the `SET` list that is not an `Assignment` is refused too. `BareLit` and `RawSql` are written as they stand, by design (a
-numeric `InsertData` value and `Raw`). The typed statement executor (`ExecuteAsync` of an `UpdateData`, `DeleteDataWhere` or `InsertSelect` node) applies the
+statement, and a slot of the `SET` list that is not an `Assignment` is refused too. A `StringLit`, wherever it stands in the node (alone, in a
+`Script`, or as the text of a PostgreSQL `PgComment`), is held to what the typed literal members hold a value to: a value with a zero character
+(U+0000) or half of a surrogate pair (a lone surrogate) is refused by name (`ArgumentException`, member `StringLit.Value`; a missing value is an
+`ArgumentNullException` of the same member) by `DdlCompiler.Validate`, `Render` and `Compile` alike, on both providers, because no SQL text literal can
+carry it and the server would store another text. `Add` itself checks nothing; the refusal comes when the migration is validated or rendered. A
+well-formed text (quotes, a backslash, non-ASCII text, a whole surrogate pair) is written unchanged. `BareLit` and `RawSql` are written as they stand,
+by design (a numeric `InsertData` value and `Raw`). The typed statement executor (`ExecuteAsync` of an `UpdateData`, `DeleteDataWhere` or `InsertSelect` node) applies the
 same identifier limit and, on SQLite, the same refusal of `a` and `A` as one column that a migration does (the owned-table rule stays migration-only). **Known limits:** a null filter or null slot of
 a hand-built node is a `NullReferenceException` and an empty assignment list renders an empty `SET`, and a predicate folded from tens of thousands of
 operands is walked recursively and can overflow the stack. Build the operation with the builder members, whose argument checks cover these.

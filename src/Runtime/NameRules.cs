@@ -24,6 +24,16 @@ internal static class NameRules
             throw new ArgumentException($"{member} holds {defect}; remove it from the text.", member);
     }
 
+    /// <summary>
+    /// Holds a string literal of a node tree to <see cref="Text"/> (ORML-399), by the member <c>StringLit.Value</c>:
+    /// the node check of <see cref="DdlCompiler"/>, so a hand-built literal is refused by Validate as by Compile, alone
+    /// or inside another node (a <c>PgComment</c> text is such a literal). Other nodes pass.
+    /// </summary>
+    internal static void Literal(Node node)
+    {
+        if (node is StringLit literal) Text(nameof(StringLit) + "." + nameof(StringLit.Value), literal.Value);
+    }
+
     /// <summary>Refuses a name over the identifier limit of the provider; a provider that states none refuses nothing.</summary>
     internal static void Length(ISqlProvider provider, string kind, string name)
     {

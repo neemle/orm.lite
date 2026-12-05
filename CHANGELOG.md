@@ -756,6 +756,14 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- A hand-built string literal is held to what a SQL literal can carry, by `Validate` as by `Compile` (ORML-399): `DdlCompiler.Validate`,
+  `Render` and `Compile` refuse a `StringLit` whose value holds a NUL or a lone surrogate, wherever the node stands (alone, in a `Script`,
+  or as the text of a PostgreSQL `PgComment`), on both providers, with an `ArgumentException` named `StringLit.Value` (a null value is an
+  `ArgumentNullException` of the same member). Before, `Validate` passed such a node and the refusal, if any, came from the SQL writer
+  at `Compile` or never (a text cut at the NUL by the server). `MigrationBuilder.Add` still checks nothing; the refusal comes at
+  validation, `Render` and `Compile`. The rule is the one detector of ORML-367 (`TextDefects`); a well-formed literal (quotes, a backslash,
+  non-ASCII text, a whole surrogate pair) is unchanged, and the literals the typed members write (`DdlLiterals`) never held a defect. See
+  [A node built by hand](docs/migrations.md#change-or-remove-rows-by-condition).
 - A comment text, and the table and column a comment op or a comment read addresses, are held to what a SQL literal can carry
   (ORML-398): `SetTableComment`, `SetColumnComment`, `PriorComment.Was` and a hand-built `SetComment` (by `DdlCompiler.Validate`
   and `Compile` alike) refuse a text, a table name or a column name that holds a lone surrogate, as well as a NUL, with an
