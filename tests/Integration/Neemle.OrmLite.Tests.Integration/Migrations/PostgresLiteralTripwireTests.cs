@@ -60,7 +60,18 @@ public sealed class PostgresLiteralTripwireTests
         }
         else
         {
-            await PostgresServer.ExecAsync(database, "SET standard_conforming_strings TO off");
+            await using var connection = new NpgsqlConnection(database);
+            await connection.OpenAsync();
+            await using (var off = new NpgsqlCommand("SET standard_conforming_strings TO off", connection))
+                await off.ExecuteNonQueryAsync();
+
+            foreach (var text in new[] { "a\\b", "a\\b'c\\", "\\", "\\'" })
+            {
+                var literal = PostgresProvider.Instance.CreateSerializer().Fragment(new StringLit(text));
+                await using var read = new NpgsqlCommand("SELECT length(" + literal + ")", connection);
+
+                Assert.Equal(text.Length, (int)(await read.ExecuteScalarAsync())!);
+            }
         }
     }
 

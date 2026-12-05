@@ -407,4 +407,29 @@ public sealed class PostgresConstraintViolationTests(PostgresEngine engine) : Co
         Assert.Equal("23001", driver.SqlState);
         Assert.Equal("23001", error.SqlState);
     }
+
+    // ORML-363 F15 FULL round 1: the kind is read from the SQLSTATE alone, so a user RAISE with ERRCODE
+    // restrict_violation is a ForeignKey with no constraint name, table or column (docs/providers.md says so).
+    [SkippableFact(DisplayName =
+        "ORML-363 AC1 a user RAISE with ERRCODE restrict_violation is ForeignKey with no constraint name or table")]
+    public async Task A_user_raise_with_the_restrict_state_is_ForeignKey_without_names()
+    {
+        await ExecuteRawAsync("CREATE TABLE IF NOT EXISTS cv_rraise (id bigint PRIMARY KEY)");
+        await ExecuteRawAsync("CREATE OR REPLACE FUNCTION cv_rraise_refuse() RETURNS trigger LANGUAGE plpgsql AS $f$ "
+            + "BEGIN RAISE EXCEPTION 'refused' USING ERRCODE = 'restrict_violation'; END $f$");
+        await ExecuteRawAsync("DROP TRIGGER IF EXISTS cv_rraise_t ON cv_rraise");
+        await ExecuteRawAsync("CREATE TRIGGER cv_rraise_t BEFORE INSERT ON cv_rraise FOR EACH ROW "
+            + "EXECUTE FUNCTION cv_rraise_refuse()");
+        var target = EntityDescriptor.Of("CvRaise", "cv_rraise", false)
+            .Property("Id", "id", ColumnType.Int64, false, true);
+
+        var error = await Assert.ThrowsAsync<ConstraintViolationException>(
+            () => OrmExec.InsertAsync(Db, target, [NewId()]));
+
+        Assert.Equal(ConstraintViolationKind.ForeignKey, error.Kind);
+        Assert.Null(error.ConstraintName);
+        Assert.Null(error.Table);
+        Assert.Null(error.Column);
+        Assert.Equal("23001", Assert.IsType<PostgresException>(error.InnerException).SqlState);
+    }
 }

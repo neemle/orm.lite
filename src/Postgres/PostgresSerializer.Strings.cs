@@ -5,7 +5,8 @@ namespace Neemle.OrmLite.Postgres;
 
 public sealed partial class PostgresSerializer
 {
-    public override void Visit(StringLit node) => W.Atom(TextLiteral(node.Value));
+    // Every string literal of caller text, the ESCAPE character and a trash branch's entity and table included.
+    protected override void WriteTextLiteral(string value) => W.Atom(TextLiteral(value));
 
     // The one routine that writes a text as a PostgreSQL string literal. A text without a backslash is the plain
     // quote-doubled literal, which means the same whatever standard_conforming_strings is. A text with a backslash is

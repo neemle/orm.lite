@@ -719,7 +719,8 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
-- PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, or a nested
+- PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
+  trash branch, or a nested
   statement that holds a backslash is now written as an escape string, so it means the same whatever
   `standard_conforming_strings` is (PostgreSQL 16 to 18 still allow it off; 19 refuses it). A `Number` or `Boolean` `JsonKeyOf` index stays refused by name on PostgreSQL; the documentation now says why
   and which indexes to use instead ([Migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document)).

@@ -45,10 +45,6 @@ public sealed partial class PostgresSerializer : StandardSerializer, ISchemaDiff
         WriteEscapeClause(node.Escape);
     }
 
-    // The escape character is a literal like any other: an escape string when it is a backslash (ORML-441).
-    protected override void WriteEscapeClause(char escape) =>
-        W.Kw(Kw.Escape).Atom(TextLiteral(escape.ToString()));
-
     public override void Visit(AnyOf node)
     {
         Write(node.Operand);
