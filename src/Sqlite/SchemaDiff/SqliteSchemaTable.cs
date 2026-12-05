@@ -16,7 +16,10 @@ internal static class SqliteSchemaTable
         var columns = await SqliteSchemaColumns.ReadAsync(read, table, definition, ct);
         var facts = await SqliteSchemaInventory.ReadAsync(read, table, definition, schema, ct);
         if ((string)own[0]! != "table" || SqliteSchemaDefinition.IsVirtual((string?)own[3])) facts = facts with
-            { Constraints = SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Unsupported("relation-kind") };
+        {
+            Constraints = SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Unsupported("relation-kind"),
+            ForeignKeys = SchemaFact<IReadOnlyList<SchemaObservedForeignKey>>.Unsupported("relation-kind"),
+        };
         return new(table, SchemaFact<bool>.Known(true), columns, facts);
     }
 
@@ -25,6 +28,7 @@ internal static class SqliteSchemaTable
     {
         var empty = SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Known([]);
         var incoming = await SqliteSchemaReferences.ReadAsync(read, table, schema, ct);
-        return new(table, SchemaFact<bool>.Known(false), [], new(empty, empty, empty, incoming));
+        return new(table, SchemaFact<bool>.Known(false), [],
+            new(empty, empty, empty, incoming) { ForeignKeys = SchemaCreatedInventory.NoKeys() });
     }
 }

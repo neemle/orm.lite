@@ -74,7 +74,7 @@ internal static class SchemaCreatedInventory
         }
         dependent.AddRange(constraints.Select(SchemaLocalRoles.ConstraintDependency));
         if (table.KeyGenerated) dependent.Add(Identity(table));
-        return new(Known(indexes), Known(constraints), Known([]), Known(dependent));
+        return new(Known(indexes), Known(constraints), Known([]), Known(dependent)) { ForeignKeys = NoKeys() };
     }
 
     // ORML-120: the identity sequence as PostgreSQL reports it, an internal dependency on the key column's position.
@@ -93,8 +93,12 @@ internal static class SchemaCreatedInventory
         if (key is not null && key.Type is not (ColumnType.Int32 or ColumnType.Int64))
             indexes.Add(new("index:pk", "sqlite_autoindex_" + table.Name + "_1",
                 SchemaLocalRoles.Digest("sqlite-primary-index-v1", key.Column)));
-        return new(Known(indexes), Known([]), Known([]), Known([]));
+        return new(Known(indexes), Known([]), Known([]), Known([])) { ForeignKeys = NoKeys() };
     }
+
+    // A table the diff creates is a plain table: it has no foreign key (a model table with a declared key is refused).
+    internal static SchemaFact<IReadOnlyList<SchemaObservedForeignKey>> NoKeys() =>
+        SchemaFact<IReadOnlyList<SchemaObservedForeignKey>>.Known([]);
 
     private static SchemaFact<IReadOnlyList<SchemaObjectStamp>> Known(IReadOnlyList<SchemaObjectStamp> stamps) =>
         SchemaFact<IReadOnlyList<SchemaObjectStamp>>.Known(stamps);

@@ -5,12 +5,15 @@ public static class SchemaDiff
     public static Task<SchemaDiffObservation> ObserveAsync(OrmContext context, SchemaDiffTarget target,
         CancellationToken ct = default) => SchemaObserve.RunAsync(context, target, ct);
 
-    public static SchemaDiffReport Compare(SchemaDiffTarget target, SchemaDiffObservation observation)
+    public static SchemaDiffReport Compare(SchemaDiffTarget target, SchemaDiffObservation observation) =>
+        Compare(target, observation, false);
+
+    internal static SchemaDiffReport Compare(SchemaDiffTarget target, SchemaDiffObservation observation, bool skipKeys)
     {
         ArgumentNullException.ThrowIfNull(observation);
         var snapshot = SchemaDiffSnapshot.Capture(target);
         ValidateTarget(snapshot, observation.Target);
-        var state = new SchemaCompareState(snapshot, observation);
+        var state = new SchemaCompareState(snapshot, observation) { SkipKeys = skipKeys };
         if (!observation.Identity.Consistent)
         { state.Incomplete = true; state.Diagnostics.Add("inconsistent-observation"); }
         if (!SchemaPhysicalTypes.Supported(observation.ProviderProfile))

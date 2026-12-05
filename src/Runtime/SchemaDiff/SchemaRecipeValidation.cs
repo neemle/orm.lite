@@ -24,7 +24,7 @@ internal static class SchemaRecipeValidation
     {
         var before = recipe.Before; var manifest = recipe.Manifest;
         var target = SchemaSnapshotCopies.Target(before.Target);
-        var report = SchemaDiff.Compare(target, before);
+        var report = SchemaDiff.Compare(target, before, true);
         ValidatePhysical(recipe, report, target);
         ValidateManifest(manifest, before);
         SchemaSourceNames.Validate(manifest.Identity);
@@ -37,7 +37,7 @@ internal static class SchemaRecipeValidation
     {
         var before = recipe.Before; var after = recipe.After;
         if (report.Status != SchemaDiffStatus.Changes || !report.Comparison.Up.SequenceEqual(recipe.Nodes.Up)
-            || SchemaDiff.Compare(target, after).Status != SchemaDiffStatus.NoOp)
+            || SchemaDiff.Compare(target, after, true).Status != SchemaDiffStatus.NoOp)
             throw new SchemaDiffException(SchemaDiffError.InvalidArtifact);
         if (before.Identity != after.Identity || before.HistoryDigest != after.HistoryDigest
             || SchemaAfterProjection.Expected(before, recipe.Nodes.Up).Digest != after.Digest)
