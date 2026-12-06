@@ -804,7 +804,10 @@ are listed here. The three packages always carry one version.
   `DropTable`, `DropIndex`, `DropView`, `DropTrigger`, `DropFunction`, the source column of a `RenameColumn`, and the
   table of a constraint operation are still looked up and not held to the limit (an owner decision, ORML-376 question
   Q1, may widen the rule: the Drop* and reference names beyond `RenameTable.From` and `DropSequence` are not held to
-  the limit yet). The PostgreSQL `ANALYZE` and `REINDEX` renderers refuse a table or index name over 63 bytes too. The
+  the limit yet). The PostgreSQL `ANALYZE` and `REINDEX` renderers and `RefreshMaterializedView` refuse a table, index or view name over
+  63 bytes too (kind `view` for the refresh). Documented limit: the names of the soft-trash branches the library writes
+  for itself (`SoftTrashBranch`, five quoted names taken from the entity descriptors) are not length-checked, because
+  `Inspect` skips a root that does not run and the statement is not a typed one. The
   refusal message shows a control, format or line-separator character and a lone surrogate of the name as `<U+XXXX>`,
   never raw (`IdentifierTooLongException.Name` keeps the exact text). SQLite states no limit and is unchanged. Two existing tests of
   `RenameAndSequenceIdentifierTests` pinned the old behaviour and are inverted, with the owner's standing word, for the owner to

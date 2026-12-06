@@ -605,7 +605,9 @@ for any view (`b.From<T>().Where(...).AsView<TView>(...)`), and `CreateView`/`Cr
 `CREATE MATERIALIZED VIEW name AS ...` (the rows are computed when it is created). `DropViews` and the derived Down emit
 `DROP MATERIALIZED VIEW`. Reads use the generated `TViewOrm.Query(db)` and `Map`, like any view, and return the stored
 rows: they do not change when the base tables change. `await db.RefreshMaterializedViewAsync<TView>(ct)` runs
-`REFRESH MATERIALIZED VIEW name`; an error from the server (for example the view does not exist) propagates as is.
+`REFRESH MATERIALIZED VIEW name`; an error from the server (for example the view does not exist) propagates as is. A
+view name over 63 bytes on PostgreSQL is refused first with `IdentifierTooLongException` (kind `view`), since the server
+would cut it and refresh the view that starts with the same bytes.
 
 SQLite has no materialized views (capability `MaterializedView=None`): a migration that creates or drops one and a
 refresh are refused with `CapabilityNotSupportedException`: the refresh and `MigrationRunner.ApplyAsync` before any
