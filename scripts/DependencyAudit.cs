@@ -11,10 +11,13 @@
 //        finding, so its JSON is parsed here) names a High or Critical package, direct or transitive, in any project;
 //     2. the restore of any project logged NU1903 or NU1904 (project.assets.json `logs`). Why a second channel: on the
 //        SDK 10.0.100 `dotnet list package --vulnerable` did not report log4net 2.0.8 (critical, GHSA-2cwj-8chv-9pp9)
-//        although the restore of the same project logged NU1904 for it; the two channels are unioned, never traded;
+//        although the restore of the same project logged NU1904 for it (the SDK 11.0.100 does report it); the two
+//        channels are unioned, never traded. The assets file is read only in the versions whose `logs` were captured
+//        from a real restore, 3 (SDK 10.0.100) and 4 (SDK 11.0.100, the SDK of the ubuntu-latest runner);
 //     3. the audit data is not there: empty or unparseable output, an unknown JSON `version`, a non-empty `problems`
 //        list, no sources, a solution project missing from the output, a non-zero exit, a project that was not
-//        restored (no obj/project.assets.json) or whose restore logged NU1900 (audit source unreachable). Only the
+//        restored (no obj/project.assets.json), an assets file of another version, or a restore that logged NU1900
+//        (audit source unreachable). Only the
 //        unreachable-data class is retried (3 attempts, 5 s and 15 s apart); a finding is never retried;
 //     4. a file of the repository sets NuGetAudit=false outside the closed exempt list below, or a listed file no
 //        longer does. The scan covers *.csproj, *.props, *.targets, *.template, *.cs, *.yml and *.yaml everywhere but
@@ -31,9 +34,10 @@
 // data of 2026-12-06): the `dotnet list package --vulnerable --include-transitive --format json --no-restore` output of
 // this solution and of scratch projects outside the repository (Newtonsoft.Json 12.0.1; Microsoft.Rest.ClientRuntime
 // 2.3.0 with its transitive Newtonsoft.Json 8.0.3; a mix of log4net, SharpZipLib, Npgsql and others), of a refused
-// source and of an unreachable one, and the project.assets.json of a clean and of a log4net 2.0.8 project. The only
-// edit is the checkout path, replaced by /work/repo, /work/scratch and /home/user. Only the fail-closed shapes of the
-// self-test are written by hand.
+// source and of an unreachable one, and the project.assets.json of a clean and of a log4net 2.0.8 project. The
+// fixtures named -sdk11 are captures of the SDK 11.0.100 (the mcr.microsoft.com/dotnet/sdk:11.0 image, the SDK that the
+// CI runner uses) and are byte for byte as written; in the others the only edit is the checkout path, replaced by
+// /work/repo, /work/scratch and /home/user. Only the fail-closed shapes of the self-test are written by hand.
 //   dotnet run scripts/DependencyAudit.cs -- check [<slnx|csproj>] | self-test      exit 0 pass, 1 failure, 2 usage
 // scripts/StageShape.cs requires the self-test step before and the check step after the build of the `1 static` job.
 using System.Diagnostics;
@@ -62,6 +66,9 @@ string[] WarningSeverities = ["Low", "Moderate"];
 string[] ScannedExtensions = [".csproj", ".props", ".targets", ".template", ".cs", ".yml", ".yaml"];
 string[] SkippedFolders = ["bin", "obj", "artifacts", ".git", "node_modules", "TestResults", ".tools"];
 int[] BackoffSeconds = [5, 15];
+// the versions of project.assets.json whose `logs` shape was captured from a real restore: 3 (SDK 10.0.100) and 4
+// (SDK 11.0.100, the SDK of the ubuntu-latest runner); any other version fails closed until it is captured
+int[] AssetsVersions = [3, 4];
 const int Attempts = 3;
 var AuditOff = new Regex(@"NuGetAudit\s*(>|=|:)\s*\\?""?false|<NuGetAudit\b[^>]*>\s*false", RegexOptions.IgnoreCase);
 
@@ -84,7 +91,7 @@ Verdict Judge(string text, int exit, string[] expectedProjects)
     {
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object) return new(Kind.Invalid, ["the list output is not a JSON object"]);
-        if (!root.TryGetProperty("version", out var v) || v.ValueKind != JsonValueKind.Number || v.GetInt32() != 1)
+        if (!root.TryGetProperty("version", out var v) || !v.TryGetInt32(out var version) || version != 1)
             return new(Kind.Invalid, ["the list output has an unknown `version` (this script reads version 1)"]);
         var found = new List<string>();
         var warned = new List<string>();
@@ -181,8 +188,10 @@ List<string> JudgeAssets(string label, string text)
     {
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("version", out var v)
-            || v.ValueKind != JsonValueKind.Number || v.GetInt32() != 3 || !root.TryGetProperty("project", out _))
-            return [label + ": project.assets.json is not an assets file of version 3"];
+            || !v.TryGetInt32(out var version) || !AssetsVersions.Contains(version)
+            || !root.TryGetProperty("project", out _))
+            return [label + ": project.assets.json is not an assets file of a verified version "
+                + "(3 from the SDK 10.0.100, 4 from the SDK 11.0.100; an unknown one fails closed)"];
         if (!root.TryGetProperty("logs", out var logs)) return fails;
         foreach (var log in logs.EnumerateArray())
         {
@@ -360,6 +369,10 @@ int SelfTest()
     var clean = Fixture("list-clean.json");
     // real captures
     Judged("this solution, clean (real capture)", clean, 0, solution, Kind.Pass);
+    Judged("this solution, clean (real capture, SDK 11.0.100)", Fixture("list-clean-sdk11.json"), 0, solution,
+        Kind.Pass);
+    Judged("log4net 2.0.8 Critical as the SDK 11.0.100 reports it", Fixture("list-critical-sdk11.json"), 0,
+        ["L4n.csproj"], Kind.Finding, "log4net 2.0.8 (top-level) Critical", "GHSA-2cwj-8chv-9pp9");
     Judged("a High top-level package names package, version, severity and advisory", Fixture("list-high-toplevel.json"),
         0, ["Vuln.csproj"], Kind.Finding, "Newtonsoft.Json", "12.0.1", "High", "GHSA-5crp-9r3c-p9vr", "top-level");
     Judged("a High transitive package is found under a Moderate top-level one", Fixture("list-high-transitive.json"),
@@ -385,6 +398,8 @@ int SelfTest()
     Judged("a JSON array", "[]", 0, solution, Kind.Invalid, "not a JSON object");
     Judged("an empty object", "{}", 0, solution, Kind.Invalid, "unknown `version`");
     Judged("an unknown version", clean.Replace("\"version\": 1", "\"version\": 2"), 0, solution, Kind.Invalid,
+        "unknown `version`");
+    Judged("a fractional version", clean.Replace("\"version\": 1", "\"version\": 1.5"), 0, solution, Kind.Invalid,
         "unknown `version`");
     Judged("a clean output with a non-zero exit", clean, 1, solution, Kind.Unavailable, "exited with 1");
     Judged("a High finding with a non-zero exit is still a finding", Fixture("list-high-toplevel.json"), 1,
@@ -421,12 +436,24 @@ int SelfTest()
     Assets("a clean assets file (real capture)", Fixture("assets-clean.json"), true);
     Assets("an assets file whose restore logged NU1904 (real capture; `dotnet list` did not report it)",
         Fixture("assets-critical.json"), false, "NU1904", "log4net", "critical");
+    Assets("a clean assets file of version 4 (real capture, SDK 11.0.100)", Fixture("assets-clean-sdk11.json"), true);
+    Assets("an assets file of version 4 whose restore logged NU1904 (real capture, SDK 11.0.100)",
+        Fixture("assets-critical-sdk11.json"), false, "NU1904", "log4net", "critical");
+    var v4 = Fixture("assets-critical-sdk11.json");
+    Assets("an assets file of version 5 fails closed", v4.Replace("\"version\": 4", "\"version\": 5"), false,
+        "verified version");
+    Assets("an assets file of version 4.5 fails closed", v4.Replace("\"version\": 4", "\"version\": 4.5"), false,
+        "verified version");
+    Assets("an assets file of version 2 fails closed", v4.Replace("\"version\": 4", "\"version\": 2"), false,
+        "verified version");
+    Assets("a version 4 file without `project` fails closed", v4.Replace("\"project\"", "\"projectz\""), false,
+        "verified version");
     Assets("NU1902 only passes", Fixture("assets-critical.json").Replace("NU1904", "NU1902"), true);
     Assets("NU1903 fails", Fixture("assets-critical.json").Replace("NU1904", "NU1903"), false, "NU1903");
     Assets("NU1900 fails", Fixture("assets-critical.json").Replace("NU1904", "NU1900"), false, "NU1900");
     Assets("an assets file that is not JSON", "x", false, "not JSON");
-    var otherVersion = Fixture("assets-clean.json").Replace("\"version\": 3", "\"version\": 4");
-    Assets("an assets file of another version", otherVersion, false, "version 3");
+    var otherVersion = Fixture("assets-clean.json").Replace("\"version\": 3", "\"version\": 9");
+    Assets("an assets file of version 9 fails closed", otherVersion, false, "verified version");
     // the NuGetAudit=false scan
     var exempt = Exempt.Select(e => e.Path).ToArray();
     var asListed = new SortedSet<string>(exempt, StringComparer.Ordinal);

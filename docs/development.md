@@ -257,7 +257,10 @@ dotnet run scripts/DependencyAudit.cs -- self-test          # no network
   --include-transitive --format json --no-restore` (it exits 0 on a finding, so the script parses the JSON) and the
   `NU1903` / `NU1904` entries that the restore logged in each `obj/project.assets.json`. The second exists because, on the
   SDK 10.0.100, `dotnet list package --vulnerable` did not report log4net 2.0.8 (critical) although the restore of the same
-  project logged `NU1904` for it.
+  project logged `NU1904` for it (the SDK 11.0.100 reports it). The assets file is read in version 3 (SDK 10.0.100) and
+  version 4 (SDK 11.0.100, which the `ubuntu-latest` runner uses); any other version fails the step with "not an assets
+  file of a verified version" until a real restore of that SDK is captured as a fixture and the version is added to
+  `AssetsVersions` in the script.
 - **Fails closed.** It also fails when the audit could not be read: empty or non-JSON output, an unknown JSON `version`
   (the script reads version 1), a non-empty `problems` list, no source, a solution project missing from the output, a
   non-zero exit of `dotnet list`, a project with no `obj/project.assets.json`, or a restore that logged `NU1900` (audit
@@ -291,7 +294,9 @@ dotnet run scripts/DependencyAudit.cs -- self-test          # no network
 - **Fixtures.** `scripts/fixtures/dependency-audit/` holds captures of real runs (SDK 10.0.100, vulnerability data of
   2026-12-06), not files written from the parser's assumptions: the `dotnet list` JSON of this solution and of scratch
   projects outside the repository, a refused source, an unreachable one, and the `project.assets.json` of a clean and of a
-  log4net 2.0.8 project; only the checkout path is replaced (`/work/repo`, `/work/scratch`, `/home/user`). Refresh them by
+  log4net 2.0.8 project, from the SDK 10.0.100, and the same kinds of capture from the SDK 11.0.100 (`*-sdk11.json`,
+  taken in the `mcr.microsoft.com/dotnet/sdk:11.0` image, byte for byte). In the SDK 10 captures only the checkout path is
+  replaced (`/work/repo`, `/work/scratch`, `/home/user`). Refresh them by
   re-running the same command on projects that restore the same packages.
 
 ## Landing replays: the append-only lists
