@@ -1,0 +1,324 @@
+using Neemle.OrmLite.Sqlite;
+
+namespace Neemle.OrmLite.Tests.Unit.FileIds;
+
+// The registry rules of ORML-446 (AC5) over a fake file system: which name a name settles to as the files appear,
+// disappear and are replaced. A "source" below is one Settle call whose answer is kept: the real data source fixes its
+// key at its first use and never asks again. Every expectation is written from the rules, not read from the code.
+public sealed class SqliteFileIdsTests
+{
+    private const string A = "/db/a.db";
+
+    private const string L = "/db/link.db";
+
+    private static FileId One => FakeFileIdProbe.Id(100);
+
+    private static FileId Two => FakeFileIdProbe.Id(200);
+
+    [Fact(DisplayName = "a file reached by one name settles to that name")]
+    public void One_name_settles_to_itself()
+    {
+        var ids = new SqliteFileIds(new FakeFileIdProbe().Put(A, One));
+
+        Assert.Equal(A, ids.Settle(A));
+        Assert.Equal(A, ids.Settle(A));
+        Assert.Equal(1, ids.Count);
+    }
+
+    [Fact(DisplayName = "two names of one existing file settle to the first name seen, in either order")]
+    public void Hard_links_share_the_first_name_seen()
+    {
+        var forward = new SqliteFileIds(new FakeFileIdProbe().Put(A, One).Put(L, One));
+        var backward = new SqliteFileIds(new FakeFileIdProbe().Put(A, One).Put(L, One));
+
+        Assert.Equal((A, A), (forward.Settle(A), forward.Settle(L)));
+        Assert.Equal((L, L), (backward.Settle(L), backward.Settle(A)));
+    }
+
+    [Fact(DisplayName = "two different files never share a key")]
+    public void Different_files_stay_apart()
+    {
+        var ids = new SqliteFileIds(new FakeFileIdProbe().Put(A, One).Put(L, Two));
+
+        Assert.Equal((A, L), (ids.Settle(A), ids.Settle(L)));
+    }
+
+    [Fact(DisplayName = "the same inode number on two devices is two files")]
+    public void The_volume_is_part_of_the_id()
+    {
+        var ids = new SqliteFileIds(
+            new FakeFileIdProbe().Put(A, FakeFileIdProbe.Id(100, 1)).Put(L, FakeFileIdProbe.Id(100, 2)));
+
+        Assert.Equal((A, L), (ids.Settle(A), ids.Settle(L)));
+    }
+
+    [Fact(DisplayName = "a name with no file keeps its own name, the very string, and waits")]
+    public void A_missing_file_keeps_its_path_key()
+    {
+        var ids = new SqliteFileIds(new FakeFileIdProbe());
+        var name = new string(A.AsSpan());
+
+        Assert.Same(name, ids.Settle(name));
+        Assert.True(ids.IsAwaiting(name));
+        Assert.Equal(0, ids.Count);
+    }
+
+    [Fact(DisplayName = "a name settled twice before its file exists waits once")]
+    public void A_waiting_name_is_listed_once()
+    {
+        var ids = new SqliteFileIds(new FakeFileIdProbe());
+
+        ids.Settle(A);
+        ids.Settle(A);
+
+        Assert.Equal(1, ids.Awaiting);
+    }
+
+    [Fact(DisplayName = "one spelling gives one key before and after its file appears")]
+    public void One_spelling_one_key_across_the_creation()
+    {
+        var files = new FakeFileIdProbe();
+        var ids = new SqliteFileIds(files);
+        var before = ids.Settle(A);
+
+        files.Put(A, One);
+        var after = ids.Settle(A);
+
+        Assert.Equal((A, A), (before, after));
+        Assert.False(ids.IsAwaiting(A));
+    }
+
+    [Fact(DisplayName = "a name keyed before its file existed is the representative ahead of a link settled after " +
+        "the file appeared")]
+    public void A_waiting_name_wins_over_a_later_alias()
+    {
+        var files = new FakeFileIdProbe();
+        var ids = new SqliteFileIds(files);
+        Assert.Equal(A, ids.Settle(A));
+
+        files.Put(A, One).Put(L, One);
+
+        Assert.Equal(A, ids.Settle(L));
+        Assert.Equal(1, ids.Count);
+        Assert.False(ids.IsAwaiting(A));
+    }
+
+    [Fact(DisplayName = "a link seen first stays the representative of a name that is a link to it and settles later")]
+    public void The_link_seen_first_is_the_representative()
+    {
+        var files = new FakeFileIdProbe().Put(L, One);
+        var ids = new SqliteFileIds(files);
+        Assert.Equal(L, ids.Settle(L));
+
+        files.Put(A, One);
+
+        Assert.Equal(L, ids.Settle(A));
+    }
+
+    [Fact(DisplayName = "R1: two names keyed before their file existed keep two keys for those sources for life, " +
+        "and the next sources converge on the older one")]
+    public void R1_two_names_keyed_before_the_file_existed()
+    {
+        var files = new FakeFileIdProbe();
+        var ids = new SqliteFileIds(files);
+        var (first, second) = (ids.Settle(A), ids.Settle(L));
+        files.Put(A, One).Put(L, One);
+
+        var (laterFirst, laterSecond) = (ids.Settle(A), ids.Settle(L));
+
+        Assert.Equal((A, L), (first, second));
+        Assert.Equal((A, A), (laterFirst, laterSecond));
+    }
+
+    [Fact(DisplayName = "R2: when the representative is replaced by another file while an alias still reaches the " +
+        "old one, keyed sources keep it and a later first use on the alias gets the alias")]
+    public void R2_the_representative_is_replaced_under_an_alias()
+    {
+        var files = new FakeFileIdProbe().Put(A, One).Put(L, One);
+        var ids = new SqliteFileIds(files);
+        var (onA, onL) = (ids.Settle(A), ids.Settle(L));
+        files.Put(A, Two);
+
+        var laterOnL = ids.Settle(L);
+        var laterOnA = ids.Settle(A);
+
+        Assert.Equal((A, A), (onA, onL));
+        Assert.Equal(L, laterOnL);
+        Assert.Equal(A, laterOnA);
+        Assert.NotEqual(onL, laterOnL);
+    }
+
+    [Fact(DisplayName = "an inode number that a deleted file left to another file never merges the two")]
+    public void A_reused_id_does_not_merge_two_files()
+    {
+        var files = new FakeFileIdProbe().Put(A, One);
+        var ids = new SqliteFileIds(files);
+        Assert.Equal(A, ids.Settle(A));
+        files.Remove(A).Put(L, One);
+
+        Assert.Equal(L, ids.Settle(L));
+    }
+
+    [Fact(DisplayName = "a representative whose file now has another id is replaced, and a third name of the new " +
+        "file then joins the replacement")]
+    public void A_stale_representative_is_replaced()
+    {
+        var files = new FakeFileIdProbe().Put(A, One);
+        var ids = new SqliteFileIds(files);
+        Assert.Equal(A, ids.Settle(A));
+        files.Put(A, Two).Put(L, One).Put("/db/third.db", One);
+
+        Assert.Equal(L, ids.Settle(L));
+        Assert.Equal(L, ids.Settle("/db/third.db"));
+    }
+
+    [Fact(DisplayName = "a waiting name whose file now carries the id a stale representative left replaces it, and a " +
+        "later link of that file joins the waiting name")]
+    public void A_waiting_name_replaces_a_stale_representative()
+    {
+        var files = new FakeFileIdProbe();
+        var ids = new SqliteFileIds(files);
+        Assert.Equal(L, ids.Settle(L));
+        files.Put(A, One);
+        Assert.Equal(A, ids.Settle(A));
+        files.Remove(A).Put(L, One).Put("/db/other.db", Two);
+
+        Assert.Equal("/db/other.db", ids.Settle("/db/other.db"));
+        files.Put("/db/later.db", One);
+
+        Assert.Equal(L, ids.Settle("/db/later.db"));
+    }
+
+    [Fact(DisplayName = "a deleted representative is replaced by the next name of that file")]
+    public void A_deleted_representative_is_replaced()
+    {
+        var files = new FakeFileIdProbe().Put(A, One).Put(L, One);
+        var ids = new SqliteFileIds(files);
+        Assert.Equal(A, ids.Settle(A));
+        files.Remove(A);
+
+        Assert.Equal(L, ids.Settle(L));
+    }
+
+    [Fact(DisplayName = "the sweep removes the representatives that no longer reach their file and keeps the others")]
+    public void The_sweep_removes_stale_entries()
+    {
+        var files = new FakeFileIdProbe().Put(A, One).Put(L, Two);
+        var ids = new SqliteFileIds(files);
+        ids.Settle(A);
+        ids.Settle(L);
+        files.Remove(A);
+
+        Assert.Equal(1, ids.Sweep());
+        Assert.Equal(1, ids.Count);
+        Assert.Equal(0, ids.Sweep());
+    }
+
+    [Fact(DisplayName = "the registry sweeps by itself once it holds the minimum, so stale entries do not pile up")]
+    public void The_registry_sweeps_on_its_own()
+    {
+        var files = new FakeFileIdProbe();
+        var ids = new SqliteFileIds(files);
+        for (var i = 0; i < SqliteFileIds.SweepMinimum - 1; i++)
+        {
+            files.Put("/db/" + i, FakeFileIdProbe.Id((ulong)i + 1));
+            ids.Settle("/db/" + i);
+        }
+        for (var i = 0; i < SqliteFileIds.SweepMinimum - 1; i++) files.Remove("/db/" + i);
+
+        files.Put("/db/last", FakeFileIdProbe.Id(99999));
+        ids.Settle("/db/last");
+
+        Assert.Equal(1, ids.Count);
+    }
+
+    [Fact(DisplayName = "a full waiting list drops the oldest name, which then behaves as a name never listed (R3)")]
+    public void The_waiting_list_is_bounded()
+    {
+        var files = new FakeFileIdProbe();
+        var ids = new SqliteFileIds(files);
+        for (var i = 0; i <= SqliteFileIds.MaxAwaiting; i++) ids.Settle("/wait/" + i);
+
+        Assert.Equal(SqliteFileIds.MaxAwaiting, ids.Awaiting);
+        Assert.False(ids.IsAwaiting("/wait/0"));
+        Assert.True(ids.IsAwaiting("/wait/1"));
+        files.Put("/wait/0", One).Put("/wait/0-link", One).Put("/wait/1", Two).Put("/wait/1-link", Two);
+        Assert.Equal("/wait/0-link", ids.Settle("/wait/0-link"));
+        Assert.Equal("/wait/1", ids.Settle("/wait/1-link"));
+    }
+
+    [Fact(DisplayName = "a settle that finds no file for a name does not read the names that wait")]
+    public void A_missing_file_reads_one_path()
+    {
+        var files = new FakeFileIdProbe();
+        var ids = new SqliteFileIds(files);
+        ids.Settle(A);
+        var before = files.Reads;
+
+        ids.Settle(L);
+
+        Assert.Equal(1, files.Reads - before);
+    }
+
+    [Fact(DisplayName = "settling one name again, in a row and from two threads, gives one answer and one entry")]
+    public void Settle_is_idempotent()
+    {
+        var files = new FakeFileIdProbe().Put(A, One).Put(L, One);
+        var ids = new SqliteFileIds(files);
+
+        var results = Enumerable.Range(0, 64).AsParallel().WithDegreeOfParallelism(8)
+            .Select(_ => ids.Settle(L)).ToArray();
+
+        Assert.All(results, answer => Assert.Equal(L, answer));
+        Assert.Equal(1, ids.Count);
+        Assert.Equal(L, ids.Settle(L));
+    }
+
+    [Fact(DisplayName = "two threads that settle the first use of two names of one file agree on one representative")]
+    public async Task Racers_agree()
+    {
+        for (var round = 0; round < 200; round++)
+        {
+            var ids = new SqliteFileIds(new FakeFileIdProbe().Put(A, One).Put(L, One));
+            using var barrier = new Barrier(2);
+            string Race(string name)
+            {
+                barrier.SignalAndWait();
+                return ids.Settle(name);
+            }
+
+            var first = Task.Run(() => Race(A));
+            var second = Task.Run(() => Race(L));
+
+            Assert.Equal(await first, await second);
+            Assert.Equal(1, ids.Count);
+        }
+    }
+
+    [Fact(DisplayName = "no file-system read happens under the lock of the waiting list: a read that blocks does " +
+        "not stop another settle")]
+    public async Task No_read_runs_under_the_lock()
+    {
+        var files = new FakeFileIdProbe().Put(L, One);
+        var ids = new SqliteFileIds(files);
+        ids.Settle(A);
+        files.Put(A, Two);
+        using var inRead = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        files.OnRead = name =>
+        {
+            if (name != A) return;
+            inRead.Set();
+            release.Wait(TimeSpan.FromSeconds(20));
+        };
+        var blocked = Task.Run(() => ids.Settle(L));
+        Assert.True(inRead.Wait(TimeSpan.FromSeconds(20)));
+
+        var other = Task.Run(() => ids.Settle("/db/never-existed.db"));
+        var finished = await Task.WhenAny(other, Task.Delay(TimeSpan.FromSeconds(10))) == other;
+        release.Set();
+
+        Assert.True(finished);
+        Assert.Equal(L, await blocked);
+    }
+}

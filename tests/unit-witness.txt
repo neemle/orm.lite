@@ -486,3 +486,7 @@ Neemle.OrmLite.Tests.Unit.Migrations.IndexIdentityInjectivityTests	no two index 
 Neemle.OrmLite.Tests.Unit.Migrations.IndexSetIdentityTests	the outer identity of an index escapes backslash, comma and bar and keeps the hash of ordinary names (ORML-353 D3, ORML-435 F1)
 Neemle.OrmLite.Tests.Unit.Migrations.IndexIdentityGoldenTests	three index-set hashes captured before the identity change, the new filtered hash and the reconcile version name format are pinned (ORML-353 D3)
 Neemle.OrmLite.Tests.Unit.Migrations.SqliteFlagLiteralTests	SQLite writes a flag as 1 or 0 in every expression and as true or false only in a column DEFAULT; PostgreSQL is unchanged (ORML-353 D2)
+Neemle.OrmLite.Tests.Unit.FileIds.LinuxFileIdDecodeTests	the narrow statx decode of the file-id read needs the type and inode only, takes the device from 136 and 140 and refuses a non-regular entry (ORML-446)
+Neemle.OrmLite.Tests.Unit.FileIds.FileIdProbeBreakerTests	every failure kind of the Linux file-id probe answers null without throwing, and only a structural one switches the probe off for good (ORML-446)
+Neemle.OrmLite.Tests.Unit.FileIds.FileIdProbeSelectorTests	only Linux on a little-endian CPU with glibc gets the statx file-id probe (ORML-446)
+Neemle.OrmLite.Tests.Unit.FileIds.SqliteFileIdsTests	the registry settles the names of one database file to the first name seen, keeps a file not yet created at its path key, and never merges two files that reused an id (ORML-446)
