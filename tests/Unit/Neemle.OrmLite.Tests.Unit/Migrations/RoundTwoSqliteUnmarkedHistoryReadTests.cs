@@ -1,6 +1,6 @@
-// Provenance (ORML-287, FULL, round 2): reviewer-authored, placed unchanged except this header, the xUnit2031 analyzer form of the final
-// assertion (Assert.Single(collection, predicate), same meaning) and the removal of the Skip constant with its use. It was HELD
-// (section 803.8) until ORML-386 landed the single schema snapshot.
+// Provenance (ORML-287, FULL, round 2): reviewer-authored, placed unchanged except this header, the xUnit2031
+// analyzer form of the final assertion (Assert.Single(collection, predicate), same meaning) and the removal of the
+// Skip constant with its use. It was HELD (section 803.8) until ORML-386 landed the single schema snapshot.
 using System.Data;
 using System.Data.Common;
 using Neemle.OrmLite.Nodes;

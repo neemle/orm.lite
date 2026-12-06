@@ -1,6 +1,6 @@
-// Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except this header and the removal of the Skip constant
-// with its use. They were HELD (section 803.8) until ORML-386 landed the fix: a RenameTable inside a Script is refused on SQLite, and the
-// soft-delete marker follows a renamed table.
+// Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except this header and the removal of
+// the Skip constant with its use. They were HELD (section 803.8) until ORML-386 landed the fix: a RenameTable
+// inside a Script is refused on SQLite, and the soft-delete marker follows a renamed table.
 using Neemle.OrmLite.Nodes;
 using Xunit;
 
