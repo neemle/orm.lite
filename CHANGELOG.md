@@ -487,6 +487,14 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- Dropping, renaming or changing the library's own tables stays permitted and is now documented with its risks (ORML-434, owner
+  decision): `DropTable`, `RenameTable`, `DropColumn` and `AlterColumn` of `schema_migrations`, `row_history` and (SQLite)
+  `orm_object_markers` are accepted, the constraint operations and the set-based data writes stay refused, and there is no
+  setting for the history-table model. [Changing the library's own tables](docs/migrations.md#changing-the-librarys-own-tables)
+  states what was measured on a real SQLite file and a real PostgreSQL 19 (an applied migration is applied again after the
+  history table is dropped or renamed; a dropped or renamed `row_history`, and a dropped column the capture writes, fail the
+  next write to a tracked table whole, except that SQLite keeps capturing into a renamed `row_history`), what is lost, and that
+  the migration author is responsible. No behaviour changes.
 - `Neemle.OrmLite` now depends on Neemle.JsonLite 0.1.1 (was 0.1.0), a bug-fix release (the ignore attribute on an
   override, hidden properties and constructor binding, attribute arguments read safely, planner limits reported as
   `JSONLITE001`, roots collected in declaration order); the nuspec lower bound moves with the pinned version, to 0.1.1

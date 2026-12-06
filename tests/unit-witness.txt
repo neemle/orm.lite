@@ -490,3 +490,6 @@ Neemle.OrmLite.Tests.Unit.Migrations.SqliteFlagLiteralTests	SQLite writes a flag
 # StoredObjects/OwnedNameForeignIdAttackTests.cs and OwnedNameUnionRuleTests.cs: the owned-name rule is the union of the id rule and the serializer rule (ORML-434, design D5 version 2)
 Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameForeignIdAttackTests	section 803 reviewer test: a wrapper that reports the other shipped provider id and forwards this provider serializer is held to the owned names of both dialects (admitted; ORML-434, F10-B1)
 Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameUnionRuleTests	the owned-name rule is the union of the id rule and the serializer rule: a mixed wrapper is refused both dialects names, the id rule is asked first, the serializer is made once per operation and lazily, and the decorator and null-serializer limit stays (ORML-434, D5 v2)
+
+# StoredObjects/OwnedTableWholeDropPermittedTests.cs: the permission to drop, rename or change the library own tables is pinned with its boundary (ORML-434, owner decision B2)
+Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedTableWholeDropPermittedTests	DropTable, DropColumn, RenameTable and AlterColumn of the library tables stay accepted on both shipped providers and a mixed wrapper and reach the driver, DropConstraint stays refused, and the derived Down is audited (ORML-434, B2, ADR D6)

@@ -91,3 +91,6 @@ Neemle.OrmLite.Tests.Integration.Migrations.RoundOnePostgresReconcileChurnTests	
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresReconcileCompareTests	the PostgreSQL reconcile removes only the exact index-definition prefix: an unchanged index is kept whatever its key, name or table name holds, a changed key or uniqueness replaces it (ORML-409)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresReconcileCatalogNameTests	the PostgreSQL reconcile keeps an unchanged index, and replaces a changed one, in a session that quotes every identifier (ORML-409, section 803 FULL)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresReconcilePartitionedKeepTests	the PostgreSQL reconcile keeps an unchanged index of a partitioned table and of a partitioned partition, and replaces a changed one (ORML-409, section 803 FULL)
+
+# OwnedTables/OwnedTableWholeDropPostgresTests.cs: what dropping, renaming or changing the library own tables does on a real PostgreSQL (ORML-434, owner decision B2)
+Neemle.OrmLite.Tests.Integration.OwnedTables.OwnedTableWholeDropPostgresTests	DropTable, RenameTable, DropColumn and AlterColumn of schema_migrations and row_history are accepted and each documented consequence is measured on a real PostgreSQL (ORML-434, B2)
