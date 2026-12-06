@@ -132,7 +132,10 @@ well-formed text (quotes, a backslash, non-ASCII text, a whole surrogate pair) i
 node holds, whether it declares the name or only looks it up (`DropTable`, `DropColumn`, `RenameColumn`, `AddColumn`, `CreateIndex`, `DropIndex`, `DropView`,
 `DropForeignKey`, `DropConstraint`, `AddConstraint`, `DropTrigger`, `DropFunction`, `AlterColumn`, a `TableRef` or `ColumnRef` of a `PgComment` or a data statement): a NUL or a
 lone surrogate in it is refused by `Validate` with an `ArgumentException` named by the node and the kind of the name (`DropTable.table`), on SQLite as well as
-PostgreSQL, and before the length rule. The length rule is unchanged: a looked-up name over 63 bytes is still not refused. `BareLit` and `RawSql` are written as they stand,
+PostgreSQL, and before the length rule. **Documented limit (an open owner question of the F6 decision):** the name members of other node kinds are not
+covered by this `Validate` rule; the SQL writer refuses them at `Compile` (`ArgumentException`, parameter `identifier`), not at `Validate`:
+`AddForeignKey` (`Table`, `ReferencedTable`), `ForeignKeyDef.ReferencedTable`, `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`,
+`SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch` and the provider-internal `Pg*` and `Sqlite*` nodes. The length rule is unchanged: a looked-up name over 63 bytes is still not refused. `BareLit` and `RawSql` are written as they stand,
 by design (a numeric `InsertData` value and `Raw`). The typed statement executor (`ExecuteAsync` of an `UpdateData`, `DeleteDataWhere` or `InsertSelect` node) applies the
 same identifier limit and, on SQLite, the same refusal of `a` and `A` as one column that a migration does (the owned-table rule stays migration-only). **Known limits:** a null filter or null slot of
 a hand-built node is a `NullReferenceException` and an empty assignment list renders an empty `SET`, and a predicate folded from tens of thousands of

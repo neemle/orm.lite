@@ -780,7 +780,9 @@ are listed here. The three packages always carry one version.
   The same check holds every name a hand-built node holds, declared or only looked up (`DropTable`, `DropColumn`, `DropIndex`,
   `AlterColumn`, `CreateTable`, a `TableRef` of a `PgComment`, and so on): `Validate` refuses a NUL or lone surrogate in it by node and kind
   (`DropTable.table`), on SQLite too, where before it passed and only the SQL writer refused it at `Compile`, with the parameter name
-  `identifier`; the length rule is not widened. See
+  `identifier`; the length rule is not widened. The name members of other node kinds (`AddForeignKey`, `ForeignKeyDef`,
+  `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`, `SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch`, the `Pg*` and
+  `Sqlite*` nodes) are still refused only at `Compile`, by the writer: a documented limit, pending an owner decision. See
   [A node built by hand](docs/migrations.md#change-or-remove-rows-by-condition).
 - A comment text, and the table and column a comment op or a comment read addresses, are held to what a SQL literal can carry
   (ORML-398): `SetTableComment`, `SetColumnComment`, `PriorComment.Was` and a hand-built `SetComment` (by `DdlCompiler.Validate`
@@ -832,7 +834,9 @@ are listed here. The three packages always carry one version.
   tests, with the owner's standing word, for the owner to confirm). A hand-built PostgreSQL `PgComment` whose `ObjectKind` is
   not one of TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX, TRIGGER or SEQUENCE (the kinds the library writes) is refused with
   an `ArgumentException` named `node`: the kind was written as a bare word, so a hand-built node could append a second
-  statement (the provider-realised nodes, `Pg*` and `Sqlite*`, otherwise carry statement text as built). See [Maintenance](docs/maintenance.md#analyze) and
+  statement (the provider-realised nodes, `Pg*` and `Sqlite*`, otherwise carry statement text as built).
+  A hand-built `PgComment` with no kind is an `ArgumentNullException` named `node`, not a `NullReferenceException`, and the
+  window of a refused name never shows half of a whole surrogate pair at its edge. See [Maintenance](docs/maintenance.md#analyze) and
   [Run a typed statement](docs/queries.md#run-a-typed-statement).
 - PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
   trash branch, or a nested

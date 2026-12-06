@@ -75,11 +75,20 @@ public sealed class SqlWriter
         if (at < 0) return text;
         var defect = TextDefects.Of(text[at].ToString())!
             .Replace("SQL text literal", "SQL " + what, StringComparison.Ordinal);
-        var window = text[Math.Max(0, at - 30)..Math.Min(text.Length, at + 31)];
-        var near = what == "name" ? $", near \"{TextDefects.Shown(window)}\"" : "";
+        var near = what == "name" ? $", near \"{TextDefects.Shown(Window(text, at))}\"" : "";
         throw new ArgumentException(
             $"a SQL {what} holds {defect} (U+{(int)text[at]:X4} at index {at}{near}); it is refused, not rewritten.",
             parameter);
+    }
+
+    // 30 units each side of the defect; a whole surrogate pair on an edge is shown whole, never as an orphan half.
+    private static string Window(string text, int at)
+    {
+        var from = Math.Max(0, at - 30);
+        var to = Math.Min(text.Length, at + 31);
+        if (from > 0 && char.IsLowSurrogate(text[from]) && char.IsHighSurrogate(text[from - 1])) from--;
+        if (to < text.Length && char.IsHighSurrogate(text[to - 1]) && char.IsLowSurrogate(text[to])) to++;
+        return text[from..to];
     }
 
     private static string[] BuildWords()

@@ -188,6 +188,7 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
 
     public void Visit(PgComment node)
     {
+        ArgumentNullException.ThrowIfNull(node.ObjectKind, nameof(node));
         if (!CommentKinds.Contains(node.ObjectKind))
             throw new ArgumentException(
                 $"PgComment.ObjectKind '{TextDefects.Shown(node.ObjectKind)}' is not an object kind a comment names "
