@@ -408,3 +408,17 @@ The optional `IShardingProvider` port (row sharding of one table across database
 SQLite files](sharding.md)) is implemented by the SQLite provider only. It is not a capability and `ISqlProvider` has no new
 member: PostgreSQL and any provider written before the port refuse `OrmLite.OpenShardedAsync` with
 `ShardingRefusalKind.UnsupportedProvider` before any connection opens.
+
+## Node visitors and compatibility
+
+A visitor or a `StandardSerializer` subclass written for 0.1.0 compiles, loads and visits every 0.1.0 node, whatever the library has added since. A node added after that release is refused by name, once per tree, at the first such node: a member `INodeVisitor` gained has a default body, never an abstract one.
+
+**Supporting a node.** On a visitor that implements `INodeVisitor` directly, write `Visit(X)` for the node; on a `StandardSerializer`, override `Visit(X)` (the members of `StandardSerializer` for the nodes added since 0.1.0 are `virtual`, so a serializer built on it needs no change). A default body is seen through the interface type only: a call written against your visitor class never reaches it, but `Node.Accept` always does, so call a visitor through `INodeVisitor` (or through `node.Accept(visitor)`) in your own tests.
+
+**What a 0.1.0 visitor gets.** The `Visit` of a node it does not know throws a `NotSupportedException` that names the node and the visitor, `With is not supported by MyVisitor: it has no Visit(With); implement the member, or forward it to the visitor this one wraps.`, before it writes or visits anything. It never skips the node: a skipped `CreateSequence` or `DecimalLit` would be silently wrong SQL, and a skipped `With` or `UnionAll` would lose the parameters and capabilities under it. A visitor that wants a pass-through for a node overrides the member itself.
+
+**Wrappers.** A visitor that wraps or forwards to another visitor must forward every member added since 0.1.0 as well as the old ones, or it refuses a node the visitor it wraps supports (the refusal says so: it names the visitor that has no member). The library does not enforce this; none of its own types wraps a visitor.
+
+**Contributors.** A node added from now on is a new member of `INodeVisitor` with a refusing default body through the one internal helper `INodeVisitor.Unsupported`, never an abstract member, and a row in the refusal table of the unit tests (`tests/Unit/Neemle.OrmLite.Tests.Unit/Visitors`). The guard tests there fail on an abstract member that 0.1.0 did not have, on a `sealed` or static member, on a member without a row, and on a `StandardSerializer` member that became abstract again. The floor they compare with, the members of 0.1.0, does not change at a release; only a deliberate, owner-approved break raises it.
+
+The members that gained a default body are listed in the [changelog](../CHANGELOG.md) entry "Every member added to `INodeVisitor` since 0.1.0 has a default body".
