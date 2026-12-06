@@ -101,7 +101,7 @@ public sealed class SelectSource
     {
         if (table is null) throw new ArgumentNullException(nameof(table), "a table name is required.");
         if (string.IsNullOrWhiteSpace(table)) throw new ArgumentException("the table name is empty or blank.", nameof(table));
-        if (DdlLiterals.TextDefect(table) is { } defect)
+        if (TextDefects.Of(table) is { } defect)
             throw new ArgumentException("the table name holds " + defect + "; remove it from the name.", nameof(table));
         return new TableRef(table, AliasOf(alias, nameof(alias)));
     }

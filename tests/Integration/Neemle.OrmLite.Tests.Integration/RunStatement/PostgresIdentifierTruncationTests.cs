@@ -1,5 +1,7 @@
 // Provenance (ORML-290, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: a PostgreSQL identifier over 63 bytes is truncated by the server and changes the prefix-named table, a defect of the parent too; ORML-376 owes the byte-limit refusal.
+// its use. It was HELD (section 803.8) for ORML-376 and is ADMITTED with that item: a PostgreSQL identifier over 63
+// bytes is truncated by the server and changes the prefix-named table, so a typed statement that names one is refused
+// before any command.
 using System.Text;
 using Neemle.OrmLite.Nodes;
 using Xunit;
@@ -17,9 +19,7 @@ namespace Neemle.OrmLite.Tests.Integration.RunStatement;
 // compilation/execution; count UTF-8 bytes, not UTF-16 code units.
 public sealed class PostgresIdentifierTruncationTests
 {
-    private const string Held = "HELD (section 803.8): ORML-376 owes the identifier byte-limit refusal (ORML-290 FULL round 1).";
-
-    [SkippableTheory(Skip = Held)]
+    [SkippableTheory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]

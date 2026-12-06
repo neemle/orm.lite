@@ -1,5 +1,7 @@
 // Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: an overlong RenameTable source or DropSequence name is truncated by PostgreSQL and addresses the 63-byte object (pre-existing class); ORML-376 owes the fix or the decision.
+// its use. It was HELD (section 803.8) for ORML-376 and is ADMITTED with that item: an overlong RenameTable source or
+// DropSequence name is truncated by PostgreSQL and would address the 63-byte object, so it is refused before any
+// command.
 using Neemle.OrmLite.Nodes;
 using Xunit;
 
@@ -7,14 +9,12 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 
 public sealed class SecondOpinionIdentifierAliasTests
 {
-    private const string Held = "HELD (section 803.8): ORML-376 owes the fix or the decision (ORML-287 FULL round 1).";
-
     // L6: MAJOR, INTRODUCED for these operations.
     // src/Runtime/DeclaredIdentifiers.cs:20
     // The declaration-only validation policy is PRE-EXISTING.
     // Smallest fix: validate RenameTable.From and DropSequence.Sequence too,
     // using the same UTF-8 byte limit before executing migration statements.
-    [SkippableTheory(Skip = Held)]
+    [SkippableTheory]
     [InlineData(true, false)]
     [InlineData(false, false)]
     [InlineData(true, true)]

@@ -122,7 +122,7 @@ public sealed partial class MigrationBuilder
     {
         if (table is null) throw new ArgumentNullException(nameof(table), member + " needs the name of the table.");
         if (string.IsNullOrWhiteSpace(table)) throw new ArgumentException(member + ": the table name is empty or blank.", nameof(table));
-        return DdlLiterals.TextDefect(table) is { } defect
+        return TextDefects.Of(table) is { } defect
             ? throw new ArgumentException(member + ": the table name holds " + defect + "; remove it from the name.", nameof(table))
             : table;
     }
