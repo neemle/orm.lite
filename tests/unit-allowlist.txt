@@ -10,11 +10,6 @@ Neemle.OrmLite.Tests.Unit.SingleTable.FamilyCollectionTargetReviewTests.A_collec
 # line together with its test's Skip when its item lands; the test must then pass.
 Neemle.OrmLite.Tests.Unit.Runtime.ConstraintReadAllocationTests.Read_scalar_does_not_allocate_translation_closures	HELD for ORML-349
 Neemle.OrmLite.Tests.Unit.Runtime.ConstraintBindingLifetimeTests.Disposed_unit_releases_provider_while_connection_is_retained	HELD for ORML-350
-# Migrations/PartialIndexCompilationAttackTests.cs, Existing_null_calls_keep_their_binding: a §803 reviewer test HELD per §803.8
-# (ORML-279 FULL r1, F3). The test compiles at C# 12, where OverloadResolutionPriority (the fix, honoured from C# 13) is ignored; the
-# residual source break for a consumer pinned to LangVersion 12 or lower is documented in the CHANGELOG and accepted by ruling;
-# ORML-356 owes the test (Roslyn 4.14 or later at C# 13 in the Unit project) or its retirement. Remove this line with the test's Skip then.
-Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexCompilationAttackTests.Existing_null_calls_keep_their_binding	HELD for ORML-356
 # Migrations/SecondOpinion*Tests.cs: section 803 reviewer tests HELD per section 803.8 (ORML-287 FULL round 1, owner decisions of 2026-12-01 by
 # analogy). Each routing item owes the fix or the decision, placed in Later: ORML-386 and ORML-387 and ORML-388 (introduced), ORML-376 (pre-existing),
 # ORML-389 (accepted design). Remove each line together with its test's Skip when its item lands; the test must then pass.

@@ -1,12 +1,8 @@
 // Provenance (ORML-279, FULL, round 1): reviewer-authored, placed unchanged except this header, the Skip constant and its use.
 // Filtered_overload_reports_missing_capability is admitted (ORMLITE016 for the filtered overloads; fixed in this item).
-// Existing_null_calls_keep_their_binding is HELD (section 803.8): the four filtered overloads carry
-// [OverloadResolutionPriority(-1)], which restores the binding of the two-null shapes to the unfiltered overloads for every
-// consumer at C# 13 or later (net10.0 defaults to C# 14; proved by a real consumer build, ConsumerBuild/
-// PartialIndexBindingBuildTests, and by this test run at LanguageVersion 13 with a Roslyn that has it). This harness parses
-// at C# 12 with Roslyn 4.8.0, where the compiler ignores the attribute, so the test cannot pass here and the residual
-// source break for a consumer that pins LangVersion 12 or lower is documented in the CHANGELOG. Allow-listed in
-// tests/unit-allowlist.txt; the residual is accepted by ruling and ORML-356 owes the test (or its retirement).
+// The two-null binding theory (Existing_null_calls_keep_their_binding, ORML-279 FULL round 1, F3) moved to the
+// Roslyn 4.14 harness, tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14 (ORML-356): it needs a compiler that honours
+// [OverloadResolutionPriority] at C# 13, which this project, pinned to Roslyn 4.8.0 on purpose, is not.
 using System;
 using System.Collections.Immutable;
 using System.IO;
@@ -15,7 +11,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 using Neemle.OrmLite;
@@ -26,45 +21,6 @@ namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
 public sealed class PartialIndexCompilationAttackTests
 {
-    private const string Held = "HELD (section 803.8): C# 12 ignores OverloadResolutionPriority, so two untyped nulls stay "
-        + "ambiguous for a consumer pinned to LangVersion 12 or lower; C# 13 and later bind them to the unfiltered "
-        + "overloads (ORML-279 FULL round 1, finding F3); ORML-356 owes the test.";
-
-    [Theory(Skip = Held)]
-    [InlineData("CreateIndex", "null, null")]
-    [InlineData("CreateUniqueIndex", "null, null")]
-    [InlineData("CreateIndex", "null, default")]
-    [InlineData("CreateUniqueIndex", "null, default")]
-    public void Existing_null_calls_keep_their_binding(
-        string methodName, string arguments)
-    {
-        var compilation = Compile(
-            $"b.{methodName}(\"i\", \"t\", {arguments});");
-
-        var errors = compilation.GetDiagnostics()
-            .Where(d => d.Severity == DiagnosticSeverity.Error)
-            .ToArray();
-
-        Assert.True(
-            errors.Length == 0,
-            string.Join(Environment.NewLine, errors.Select(d => d.ToString())));
-
-        var tree = compilation.SyntaxTrees.Single();
-        var invocation = tree.GetRoot().DescendantNodes()
-            .OfType<InvocationExpressionSyntax>().Single();
-
-        var symbol = Assert.IsAssignableFrom<IMethodSymbol>(
-            compilation.GetSemanticModel(tree)
-                .GetSymbolInfo(invocation).Symbol);
-
-        Assert.Equal(3, symbol.Parameters.Length);
-        Assert.True(symbol.Parameters[2].IsParams);
-
-        var array = Assert.IsAssignableFrom<IArrayTypeSymbol>(
-            symbol.Parameters[2].Type);
-        Assert.Equal(SpecialType.System_String, array.ElementType.SpecialType);
-    }
-
     [Theory]
     [InlineData("CreateIndex", false)]
     [InlineData("CreateUniqueIndex", false)]
