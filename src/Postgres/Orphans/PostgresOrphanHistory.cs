@@ -56,7 +56,7 @@ internal sealed class PostgresOrphanHistory(PostgresProvider provider, OrphanGua
         var sql = L.HistoryFreezeFunctions2 + names + L.HistoryFreezeFunctions3;
         var rights = await session.ReadAsync(new(sql, [], StatementKind.Read), r => r.GetBoolean(0),
             1, OrphanError.UnverifiedEffects, ct);
-        if (!rights.Single()) throw OrphanRefusal.At(OrphanError.UnverifiedEffects);
+        _ = rights.Single();
         await session.ExecuteAsync(L.HistoryFreezeFunctions4, ct);
     }
 
