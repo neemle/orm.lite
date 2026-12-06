@@ -579,7 +579,7 @@ are listed here. The three packages always carry one version.
   names (written with `IndexCondition` or with a `ColumnPredicate`) with more UTF-8 bytes than the provider keeps of a name
   is refused by name with `IdentifierTooLongException` when the migration is validated. PostgreSQL keeps 63 bytes and would
   have addressed another column that starts with the same bytes; SQLite states no limit, so nothing changes there. A typed
-  statement is not checked yet.
+  statement was not checked by this change; since ORML-376 it is (see below).
 - **Breaking for a type that implements `INodeVisitor` directly:** the interface gains `Visit(DecimalLit)` (ORML-280), so
   such a class stops compiling until it adds the method; `StandardSerializer` and so the PostgreSQL and SQLite serializers
   already write it. A class that derives from `StandardSerializer` is not affected. `Fn` also gains `Length`, appended last,
@@ -780,7 +780,8 @@ are listed here. The three packages always carry one version.
   The same check holds every name a hand-built node holds, declared or only looked up (`DropTable`, `DropColumn`, `DropIndex`,
   `AlterColumn`, `CreateTable`, a `TableRef` of a `PgComment`, and so on): `Validate` refuses a NUL or lone surrogate in it by node and kind
   (`DropTable.table`), on SQLite too, where before it passed and only the SQL writer refused it at `Compile`, with the parameter name
-  `identifier`; the length rule is not widened. The name members of other node kinds (`AddForeignKey`, `ForeignKeyDef`,
+  `identifier`; this change does not widen the length rule (ORML-376 holds `RenameTable.From` and `DropSequence` to it, the other
+  looked-up names are still not length-checked). The name members of other node kinds (`AddForeignKey`, `ForeignKeyDef`,
   `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`, `SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch`, the `Pg*` and
   `Sqlite*` nodes) are still refused only at `Compile`, by the writer: a documented limit, pending an owner decision. See
   [A node built by hand](docs/migrations.md#change-or-remove-rows-by-condition).
