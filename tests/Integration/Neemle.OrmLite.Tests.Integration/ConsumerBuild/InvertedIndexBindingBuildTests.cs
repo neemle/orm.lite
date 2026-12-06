@@ -76,6 +76,34 @@ public sealed class InvertedIndexBindingBuildTests
         Assert.True(result.AssemblyWritten, "the consumer build wrote no assembly:\n" + result.Output);
     }
 
+    // ORML-412 S9: the method overload takes a first term, so a method with no term has no overload to bind. The C# 12 outcome
+    // (CS1503) is RoundTwoOverloadShapeTests'; here the SDK's C# and C# 13 are measured in a real build, where the error is
+    // CS1503 or CS7036 and never CS0121 (an ambiguity) and never a build that succeeds by binding another overload.
+    private const string TermLess = """
+        public static class Migrations
+        {
+            public static void Run(MigrationBuilder b)
+            {
+                b.CreateIndex("i", "t", IndexMethod.BTree);
+            }
+        }
+        """;
+
+    [SkippableTheory(DisplayName = "a method with no index term does not compile, at the SDK's C# and at C# 13, and the error is no ambiguity")]
+    [InlineData(null)]
+    [InlineData("13")]
+    public void A_method_with_no_term_does_not_compile(string? langVersion)
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+
+        var result = langVersion is null ? ConsumerBuild.Build(TermLess) : ConsumerBuild.BuildAt(langVersion, TermLess);
+
+        Assert.NotEqual(0, result.ExitCode);
+        var ids = result.Errors.Select(e => e.Id).Distinct().ToList();
+        Assert.Contains(ids, id => id is "CS1503" or "CS7036");
+        Assert.DoesNotContain("CS0121", ids);
+    }
+
     [SkippableFact(DisplayName = "IndexMethod.Inverted is refused by ORMLITE016 against the SQLite package, wherever its result is used")]
     public void Inverted_is_refused_for_sqlite()
     {

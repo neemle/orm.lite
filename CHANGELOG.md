@@ -320,7 +320,7 @@ are listed here. The three packages always carry one version.
 - Expression index terms and inverted indexes (ORML-289): `IndexTerm.JsonKeyOf(column, key, order)` indexes one member of
   a JSON document column as the same read the query layer writes for a literal key (Text, Number or Boolean order),
   and `IndexMethod` with `InvertedOperatorClass` (`JsonPathContainment`, `TrigramText`) gives `CreateIndex` an inverted
-  index: `MigrationBuilder.CreateIndex(name, table, IndexMethod, params IndexTerm[])`, `CreateIndex.Method` (an init
+  index: `MigrationBuilder.CreateIndex(name, table, IndexMethod, IndexTerm first, params IndexTerm[] rest)`, `CreateIndex.Method` (an init
   property), a GIN index on PostgreSQL (`jsonb_path_ops`, or `gin_trgm_ops` with the pg_trgm extension). Two new
   capabilities: `InvertedIndex` (PostgreSQL Native, SQLite None, refused by name before any statement and by
   `ORMLITE016`) and `TypedJsonKeyIndex` (PostgreSQL None, SQLite Emulated: a Number or Boolean JSON-key term is refused
@@ -332,6 +332,13 @@ are listed here. The three packages always carry one version.
   inverted `CreateIndex` node and the JSON path class over a term that reads text are refused by name before any
   statement (ORML-411); `IndexTerm.Identity` escapes the separators in a column, collation or JSON key, so no two
   different terms share an identity (ORML-410; an identity without such characters is unchanged).
+- **Breaking for a caller of the unreleased method overload with no term (ORML-412, S9):** `CreateIndex(name, table, IndexMethod)` with
+  no term compiled and threw an `ArgumentException` at run time, so no caller can have worked. The overload now takes the first
+  term and the rest, `CreateIndex(name, table, IndexMethod, IndexTerm first, params IndexTerm[] rest)`, and a call with no term does
+  not compile (CS1503, or CS7036; never an ambiguity and never another overload). Pass at least one term; a caller that holds an
+  array passes `terms[0], terms[1..]`. The overload is not in 0.1.0, so no released caller breaks, and `[OverloadResolutionPriority(-1)]`
+  stays: from C# 13 no call that bound before binds differently, and a project pinned to `LangVersion` 12 or lower still must
+  not pass the literal `default` as the method followed by a term (CS0121). See [migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document).
 - `MigrationBuilder.AlterColumn(table, column, change)` changes the type, the default and the nullability of one
   existing column in one operation (ORML-282). A `ColumnAlteration` states `ChangeType(from, to)`, `SetDefault`
   (a typed value or a `Defaults` node), `DropDefault`, `SetNotNull` and `DropNotNull`, each facet once. A type change is
@@ -1128,6 +1135,14 @@ are listed here. The three packages always carry one version.
   undefined `InvertedOperatorClass` (a hand-built node, or a member added later without an arm) would have been indexed as
   trigram text without a word. `TrigramText` now has its own arm and any other value throws a `NotSupportedException` naming
   the value. The text of both defined classes is unchanged.
+- An index with no term is refused by name, before any statement (ORML-412, S9): the eight array overloads of `CreateIndex` and
+  `CreateUniqueIndex` (`string[]` columns or `IndexTerm[]` terms, with or without a filter) compiled with no column, and the engine
+  answered `CREATE INDEX ... ()` with a syntax error in the middle of the unit. They now throw an `ArgumentException` naming the index
+  and the argument (`columns` or `terms`), and a null array an `ArgumentNullException` with the same argument name (it named a LINQ
+  `source` before). The node refuses the shape too, so a hand-built `CreateIndex`, a `ReconcileIndex` and a managed entity whose
+  index declares no column are refused by `DdlCompiler` before any statement of the unit; an entity that is not managed still
+  declares such an index and never creates it. No signature changed, so no compiled caller breaks; a caller that built an empty
+  index passes a column, and one that caught the engine's error catches `ArgumentException`.
 
 ### Tests
 

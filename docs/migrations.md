@@ -892,8 +892,8 @@ them declared `Irreversible` is reported as needlessly so; the declaration is wh
 
 ### Partial indexes
 
-`CreateIndex` and `CreateUniqueIndex` take the key as an array, `string[]` columns or `IndexTerm[]` terms, followed by
-one or more `IndexCondition` values. Only the rows that match every condition are indexed; the conditions are
+`CreateIndex` and `CreateUniqueIndex` take the key as an array, `string[]` columns or `IndexTerm[]` terms (at least one: an
+empty array is an `ArgumentException`), followed by one or more `IndexCondition` values. Only the rows that match every condition are indexed; the conditions are
 AND-combined and written as the index's `WHERE` on both providers:
 
 ```csharp
@@ -1217,7 +1217,7 @@ b.CreateIndex("ix_docs_body", "docs", IndexMethod.Inverted(InvertedOperatorClass
 
 Which reads use a JSON-key index: a literal-key read (the moved-field forms) uses it on both providers. `Db.JsonKeyEquals`
 binds its key as a parameter, which SQLite never matches to an expression index, and PostgreSQL matches only when it plans
-for the value (a custom plan). `CreateIndex(name, table, IndexMethod, params IndexTerm[])` takes the index method. The
+for the value (a custom plan). `CreateIndex(name, table, IndexMethod, IndexTerm first, params IndexTerm[] rest)` takes the index method. The
 default, `IndexMethod.BTree`, is the ordered index and writes the same text as the overload without a method.
 `IndexMethod.Inverted(InvertedOperatorClass)` writes a GIN index on PostgreSQL: `JsonPathContainment` is `jsonb_path_ops`
 (containment, `@>`, over a `jsonb` column or a `jsonb`-valued expression) and `TrigramText` is `gin_trgm_ops` (text
@@ -1237,6 +1237,13 @@ The overload carries `[OverloadResolutionPriority(-1)]`, so no call that bound b
 is the default for net10.0). A project that pins `LangVersion` to 12 or lower must not pass the literal `default` as the
 third argument followed by an index term (CS0121, never a silent rebind); `default(IndexMethod)` and `IndexMethod.BTree` bind
 everywhere.
+
+An index has at least one term. The overload that takes a method asks for the first term, so a call with no term does not
+compile (CS1503, or CS7036; never an ambiguity and never another overload): pass at least one term, and `terms[0], terms[1..]`
+when the terms are in an array. The other `CreateIndex` and `CreateUniqueIndex` overloads take an array and keep their signature,
+so an empty array is refused when the call is made, with an `ArgumentException` that names the index and the argument
+(`columns` or `terms`); a node with no term, built by hand, wrapped in a reconcile or declared by a managed entity, is refused
+by name before any statement of the unit.
 
 On SQLite the index expression calls the library's connection functions, which are registered on every connection the
 library opens. Another tool can open the file, read every table and drop the index, but an insert, an update, a delete

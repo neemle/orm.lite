@@ -155,9 +155,11 @@ public sealed record CreateIndex(string Index, string Table, NodeList Terms, boo
     // What no provider can build from this node, said by name so that the unit is refused before any statement of it runs
     // (DdlCompiler.Check, and the builder when it makes the node). Null when the node is buildable. An inverted index
     // cannot enforce uniqueness, and the JSON path class indexes a JSON value: a term that reads text (a JSON member read,
-    // a number or flag read, a function of one) is not one.
+    // a number or flag read, a function of one) is not one. An index with no term at all is refused first: the engine would
+    // answer CREATE INDEX ... () with a syntax error in the middle of a unit.
     internal string? Refusal()
     {
+        if (Terms.Count == 0) return "has no term, and an index needs at least one (a column or an expression).";
         if (!Method.IsInverted) return null;
         if (Unique) return "is unique and inverted, and an inverted index cannot enforce uniqueness; make it a plain index or drop the method.";
         return Method.OperatorClass == InvertedOperatorClass.JsonPathContainment && Terms.Any(ReadsText)
