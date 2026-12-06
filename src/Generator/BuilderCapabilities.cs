@@ -63,8 +63,9 @@ internal static class BuilderCapabilities
     // not advise "use another member" for these (Remedy). A capability is left out when a member needing it has an
     // alternative (the unfiltered CreateIndex for PartialIndex, another ColumnType for ExactDecimal, a plain term for
     // IndexExpression, a call without a constant ifNotExists for CatalogGuard) and for every capability that only a
-    // [RequiresCapability] member of Db or Query needs. AlterConstraint is listed because the drops and the foreign
-    // key action change have no alternative, and the guard advice is true for the adds as well.
+    // [RequiresCapability] member needs (those of Db, Query, CteQueries, Grouping, UnitOfWork, AdvisorySessionLocks).
+    // AlterConstraint is listed because the drops and the foreign key action change have no alternative, and the guard
+    // advice is true for the adds as well.
     private static readonly HashSet<string> WithoutSibling = new(StringComparer.Ordinal)
     {
         "ObjectComment", "StoredFunction", "ObjectMarker", "Sequence", "AlterColumn", "AlterConstraint",

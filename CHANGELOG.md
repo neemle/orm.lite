@@ -776,7 +776,10 @@ are listed here. The three packages always carry one version.
   show the arguments of the call, so it reports only the member's argument-independent needs (`AddForeignKey` reports
   `AlterConstraint`; the capability that depends on a `ColumnType`, a constant `ifNotExists` or a `JsonKeyOf` order is read from
   a call). Reflection, `Delegate.CreateDelegate` and `nameof` are not analyzed. A member of a type of yours that reuses a library
-  type's full name is no longer reported (the listed members were matched by name only, a call included). The run-time refusal is unchanged. The build does not report
+  type's full name is no longer reported (the listed members were matched by name only, a call included). The run-time refusal is unchanged. A list of providers written with ';'
+  (the example of the build-properties page, and the list the package makes from the provider packages) was checked for its first
+  provider only, because the compiler cuts the editorconfig line the build wrote at ';': the build now writes ',' (values with
+  `%`, `@` or `$` are left as written), so every provider of the list is checked. The build does not report
   `MaterializedView` for a materialized view (`CreateViews` with `Materialized = true` on SQLite, for one) and lists `DropView` under
   `ObjectMarker`; both are documented limits of the member table, and the run-time refusal covers them. See
   [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
