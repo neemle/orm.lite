@@ -142,6 +142,8 @@ internal static class RootFamilyWriteModel
                 catch (Exception e) { error = e; }
 
                 lines.Add("overflow insert threw: " + (error is not null));
+                lines.Add("the failure is the driver's: " + (error is System.Data.Common.DbException)
+                    + ", the entity's key is unchanged: " + (over.Id == 0));
                 lines.Add("rows: " + await SlipOrm.Query(db).CountAsync()
                     + ", over: " + await RedOrm.Query(db).Where(x => x.Title == "over").CountAsync()
                     + ", earlier: " + await RedOrm.Query(db).Where(x => x.Title == "boundary").CountAsync());

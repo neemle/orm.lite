@@ -3,7 +3,8 @@ using Neemle.OrmLite.Tests.Integration.Mapping;
 namespace Neemle.OrmLite.Tests.Integration.SingleTable;
 
 // The root write shapes of a single-table family (ORML-297, ORML-521): a root [Version], a root generated key and a
-// root composite key, each with its own tables and its own scenario, and the marks combined (ORML-521), compiled and
+// root composite key, each with its own tables and its own scenario, and the marks combined (ORML-521, with its delta
+// scenarios and families in RootFamilyDeltaModel and RootFamilyDeepKeysModel), compiled and
 // loaded ONCE for all of them and for both providers. Every load of a fixture runs its module constructor and
 // registers its migrations for the rest of the process, so the migration history of the shared engine database (which
 // the schema diff tests list in a recipe of limited size) grows with each load; one load for every case keeps this
@@ -228,5 +229,5 @@ internal static class RootFamilyFixture
             }
         }
         """ + RootFamilyMarksModel.Text + RootFamilyKeyPartsModel.Text
-        + RootFamilyWriteModel.Text;
+        + RootFamilyWriteModel.Text + RootFamilyDeltaModel.Text + RootFamilyDeepKeysModel.Text;
 }
