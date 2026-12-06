@@ -11,11 +11,19 @@ namespace Neemle.OrmLite.Tests.Integration.Decimals;
 // functions are the ones the provider registers on every connection of its data source (SqliteDecimal.Register).
 internal static class SqliteDecimalSql
 {
-    internal static async Task<(OrmContext Db, SqliteFiles Files, DbConnection Connection)> OpenAsync()
+    internal static async Task<(OrmContext Db, SqliteFiles Files)> OpenDatabaseAsync()
     {
         SqliteProviderFactory.Register();
         var files = new SqliteFiles();
         var db = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = files.Path("agg.db") });
+        return (db, files);
+    }
+
+    // The one connection of a SQLite database is taken by the raw connection: a test that also runs statements through the
+    // context (migrations, typed reads) opens the database alone with OpenDatabaseAsync.
+    internal static async Task<(OrmContext Db, SqliteFiles Files, DbConnection Connection)> OpenAsync()
+    {
+        var (db, files) = await OpenDatabaseAsync();
         return (db, files, await db.DataSource.OpenConnectionAsync());
     }
 

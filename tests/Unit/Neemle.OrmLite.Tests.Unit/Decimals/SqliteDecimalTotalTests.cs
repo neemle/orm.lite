@@ -55,7 +55,7 @@ public sealed class SqliteDecimalTotalTests
         var wideA = SqliteDecimalTotal.Add(Fold(Repeat(Nines, 8)), "8");
         var wideB = SqliteDecimalTotal.Add(Fold(Repeat(Nines, 8)), "9");
 
-        Assert.Equal(["1", "3", "6"], new[] { one, three, six }.Select(SqliteDecimalTotal.Text));
+        Assert.Equal("1|3|6", string.Join("|", new[] { one, three, six }.Select(SqliteDecimalTotal.Text)));
         Assert.Equal("80000000000000000000000000000", SqliteDecimalTotal.Text(wideA));
         Assert.Equal("80000000000000000000000000001", SqliteDecimalTotal.Text(wideB));
         Assert.Null(SqliteDecimalTotal.Text(default));

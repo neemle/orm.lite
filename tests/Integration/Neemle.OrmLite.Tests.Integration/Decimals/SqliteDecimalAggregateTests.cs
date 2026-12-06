@@ -107,7 +107,7 @@ public sealed class SqliteDecimalAggregateTests
             await using var command = connection.CreateCommand();
             command.CommandText = "SELECT column2, orm_decimal_sum(column1), orm_decimal_average(column1, 1) "
                 + "FROM (VALUES " + string.Join(", ", rows) + ") GROUP BY column2 ORDER BY column2";
-            var seen = new List<string?>();
+            var seen = new List<string>();
             await using var reader = await command.ExecuteReaderAsync();
             while (await reader.ReadAsync())
                 seen.Add(reader.GetInt64(0) + "|" + (reader.IsDBNull(1) ? null : reader.GetString(1)) + "|"
@@ -121,10 +121,9 @@ public sealed class SqliteDecimalAggregateTests
     [Fact(DisplayName = "ORML-527 R1 R2 the typed sum of a decimal column is exact, with 0 and 2 decimals")]
     public async Task The_typed_sum_of_a_column_is_exact()
     {
-        var (db, files, connection) = await OpenAsync();
+        var (db, files) = await OpenDatabaseAsync();
         using (files)
         await using (db)
-        await using (connection)
         {
             await MigrationRunner.RunAsync(db.DataSource, db.Provider, [Contribution]);
             async Task<string?> Typed(string table)
@@ -201,7 +200,7 @@ public sealed class SqliteDecimalAggregateTests
                 CultureInfo.CurrentCulture = before;
             }
 
-            Assert.Equal(["-3", "-80000000000000000000000000000", "-2"], seen);
+            Assert.Equal("-3|-80000000000000000000000000000|-2", string.Join("|", seen));
         }
     }
 
