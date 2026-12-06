@@ -90,8 +90,9 @@ b.DeleteData("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnVal
   case-folded on SQLite, exact on PostgreSQL). A table that row history tracks is not owned: the ops run and its history
   triggers fire. `InsertData` and the column-and-values `DeleteData` are not refused on those tables, because the runner
   writes its own history through them. The rule lives in the migration compile path, so it guards migrations only: the same
-  node run through `OrmContext.ExecuteAsync` is not refused, and a wrapper provider that reports another id and forwards no
-  planner is not covered (the limit stated for row-history triggers). On PostgreSQL a table, a SET column or a column the
+  node run through `OrmContext.ExecuteAsync` is not refused. The rule reads the id the provider reports and the serializer it
+  forwards, so a wrapper of a shipped provider is covered whatever id it reports and whether or not it forwards a planner (the
+  reach and its limits are stated under the row-history triggers). On PostgreSQL a table, a SET column or a column the
   statement reads that is longer than 63 bytes is refused by name, since the server would cut it and address another column.
 - **Both are lossy and have no derived inverse.** A migration that holds one writes its own `Down` (which may use the same
   members) or is declared `Irreversible`; `MigrationOps.Audit` reports a `Reversible` declaration with no `Down`, reverting
@@ -784,17 +785,20 @@ migration of your own.
   on-the-stated-table rule above: a history trigger sits on its own table, so a drop that can reach it states that
   table. A user trigger that merely starts with `orm_history_` is an ordinary trigger. The refusal is made where every
   migration is validated or rendered (`DdlCompiler`), and `DdlCompiler.Compile` refuses an owned name too. The rule
-  applies to a provider that carries the id of a shipped provider or forwards its serializer. The registered id is read
-  first: a wrapper that forwards `CreateSerializer()` and reports an id the library does not know (`postgres-wrapped`,
-  `Postgres`, `postgres `) is held to the names of the serializer it forwards, whether or not it forwards its planner
-  (`LibraryOwnedObjectException.Provider` is the id it reports); a wrapper that reports the id of the OTHER shipped
-  provider (`sqlite` over the PostgreSQL provider) is held to that provider's names, not to those of the serializer it
-  forwards. The serializer is asked once per operation validated or compiled, when the first node needs the rule, and a
-  provider whose `CreateSerializer()` throws is stopped at validation with that exception. A wrapper that forwards no planner also loses the
-  PostgreSQL planner's run lock (the run is lock-free), but the history table is still created and read; forward
-  `Planner` to keep the lock. A provider that neither carries the
-  shipped id nor forwards the shipped serializer keeps the limit: the rule cannot know the names a serializer of its own
-  writes, so it has no owned names.
+  is the union of two rules, and both are read: the rule registered under the id the provider reports, asked first, and the
+  rule of the serializer the provider forwards. A provider that reports the id of a shipped provider, or forwards a shipped
+  serializer, is held to that provider's names. A wrapper that forwards `CreateSerializer()` and reports an id the library does
+  not know (`postgres-wrapped`, `Postgres`, `postgres `) is held to the names of the serializer it forwards, whether or not it
+  forwards its planner (`LibraryOwnedObjectException.Provider` is the id it reports). A wrapper that reports the id of one
+  shipped provider and forwards the serializer of the OTHER (`sqlite` over the PostgreSQL provider, `postgres` over the SQLite
+  provider) is held to the names of both dialects. The serializer is made lazily, at most once per operation validated or
+  compiled, and only for the first node the id rule leaves unnamed (a node the id rule names is refused without making one); a
+  provider whose `CreateSerializer()` throws is stopped at validation with that exception. A wrapper that forwards no planner
+  also loses the PostgreSQL planner's run lock (the run is lock-free), but the history table is still created and read; forward
+  `Planner` to keep the lock. The limit: a provider whose serializer is not one of the library's (a decorator over the shipped
+  serializer, a serializer of its own, or none) is not asked for names, because the rule cannot know the names such a serializer
+  writes. It is held by the id rule alone when it reports a shipped id and is not refused otherwise; a null serializer does not
+  throw.
 - **Lossy.** Both operations are classified `Lossy` with no inverse: a migration holding one has no derived `Down`,
   and `ORMLITE017` names them on a `Reversible` declaration. `ORMLITE016` is reported for a `DropFunction` call when a
   referenced provider package says `StoredFunction=None`; `DropTrigger` needs no capability.
@@ -1384,8 +1388,8 @@ b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constrain
 - **The library's own tables keep their constraints.** `DropConstraint` and `DropForeignKey` (any form) on the migration
   history table (`schema_migrations`), the row-history table (`row_history`) and, on SQLite, the object-marker table
   (`orm_object_markers`) are refused with `LibraryOwnedObjectException` before any statement, by the owned-name rule that
-  refuses row history's triggers, with the same reach (a provider that carries the id of a shipped provider or forwards its serializer; see the limits
-  under the row-history triggers). The refusal covers the constraint operations and the set-based data writes;
+  refuses row history's triggers, with the same reach (the union of the rule of the id the provider reports and the rule of the serializer it forwards; see
+  the limits under the row-history triggers). The refusal covers the constraint operations and the set-based data writes;
   `DropTable`, `DropColumn`, `RenameTable` and `AlterColumn` of a library table are not refused (removing the migration
   history or the row history is the author's decision).
 - **The lookup** is `ISchemaCatalog.ConstraintAsync(table, name)`, which answers a `CatalogConstraint(Name, Kind)` with

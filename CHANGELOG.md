@@ -1108,12 +1108,17 @@ are listed here. The three packages always carry one version.
   rule was keyed on the provider id alone, so a caller-written `ISqlProvider` that wrapped `PostgresProvider`, forwarded its
   serializer, reported an id such as `postgres-wrapped` and forwarded no `Planner` could drop `row_history_u`, `row_history_d` and
   `row_history_capture` (the audit triggers and function) through `MigrationRunner`, and change the library's own tables. The rule
-  now also follows the serializer: a provider whose `CreateSerializer()` returns the shipped PostgreSQL or SQLite serializer is held
-  to that provider's names whatever id it reports that the library does not itself know (the id of the other shipped provider selects that provider's names) and whether or not it forwards its planner, and `LibraryOwnedObjectException`
-  carries the id the wrapper reports. The serializer is asked once per operation validated or compiled, and not at all for a provider
-  that carries the shipped id. A SQLite wrapper that already failed closed for a history trigger now raises the same refusal by name
-  before any statement. A provider with a serializer of its own and an id that is not the shipped one keeps the limit (the rule cannot
-  know the names a serializer of its own writes, so such a provider has no owned names). A plannerless wrapper still has no PostgreSQL run lock (the run is
+  is now the union of two rules, both read, the rule registered under the id the provider reports first and then the rule of the
+  serializer it forwards: a provider whose `CreateSerializer()` returns the shipped PostgreSQL or SQLite serializer is held to that
+  provider's names whatever id it reports and whether or not it forwards its planner, and a wrapper that reports the id of one
+  shipped provider while it forwards the serializer of the other (`sqlite` over the PostgreSQL provider, `postgres` over the SQLite
+  provider) is held to the names of both dialects. `LibraryOwnedObjectException` carries the id the wrapper reports. The serializer
+  is made lazily, once per operation validated or compiled, and only for the first node the id rule leaves unnamed (none when the
+  id rule names the node); a `CreateSerializer()` that throws stops validation with its exception. A SQLite wrapper that already
+  failed closed for a history trigger now raises the same refusal by name before any statement. The limit stays for a provider whose
+  serializer is a decorator over the shipped one, a serializer of its own, or null: it is not asked for names, so it is held by
+  the id rule alone when it reports a shipped id and is not refused otherwise (the rule cannot know the names such a serializer
+  writes), and a null serializer does not throw. A plannerless wrapper still has no PostgreSQL run lock (the run is
   lock-free) but the history table is still created and read: forward `Planner` to keep the lock. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
 
 ### Tests
