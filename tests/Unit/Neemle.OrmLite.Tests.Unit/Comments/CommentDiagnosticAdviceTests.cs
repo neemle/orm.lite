@@ -1,5 +1,6 @@
-// §803 reviewer test (ORML-283, FULL, round 1); placed as proposed. The only edits are this header, the Held constant and its use; the
-// held tests are allow-listed in tests/unit-allowlist.txt (HELD per §803.8, routing item named in the constant).
+// §803 reviewer test (ORML-283, FULL, round 1); placed as proposed. The only edits are this header, the removal of
+// the Held constant and its use (it was HELD per §803.8 until ORML-401 landed the per-capability remedy) and the
+// wrapping of the Fact attribute line to the 120-character limit.
 // One analyzer-forced mechanical form besides: Assert.Equal(1, count) became Assert.Single (same assertion).
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
@@ -15,8 +16,6 @@ namespace Neemle.OrmLite.Tests.Unit.Comments;
 
 public sealed class CommentDiagnosticAdviceTests
 {
-    private const string Held = "HELD (§803.8): ORML-401 owes ORMLITE016 advice for members with no alternative";
-
     private const string Source = """
         using Neemle.OrmLite;
         namespace Fixture;
@@ -73,7 +72,8 @@ public sealed class CommentDiagnosticAdviceTests
         return (await withAnalyzers.GetAnalyzerDiagnosticsAsync()).Where(d => d.Id == "ORMLITE016").ToList();
     }
 
-    [Fact(DisplayName = "ORMLITE016 on a comment member does not tell the author to use another member, which is no remedy for it", Skip = Held)]
+    [Fact(DisplayName =
+        "ORMLITE016 on a comment member does not tell the author to use another member, which is no remedy for it")]
     public async Task The_advice_names_no_other_member()
     {
         var found = await RunAsync("sqlite");

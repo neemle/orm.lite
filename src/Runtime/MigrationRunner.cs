@@ -88,6 +88,7 @@ public static class MigrationRunner
         PrimaryOnly(dataSource);
         var planner = provider.Planner ?? new StatementPlanner(provider);
         planner.Validate(operations);
+        DdlCompiler.RequireCapabilities(operations, provider);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
         await provider.StampActorAsync(conn, DbActorValue.System, ct);
@@ -109,6 +110,7 @@ public static class MigrationRunner
         RequireSupport(provider, contribution.Version, options);
         var planner = provider.Planner ?? new StatementPlanner(provider);
         planner.Validate(operations);
+        DdlCompiler.RequireCapabilities(operations, provider);
         var plan = planner.PlanRun(provider);
         var forget = new DeleteData(HistoryTable, VersionColumn, [new NamedParam(VersionParameter, contribution.Version)]);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
@@ -158,7 +160,7 @@ public static class MigrationRunner
 
     // A refusal raised while a migration declares its timeouts on the builder names the option and the value; here the
     // migration is known as well, so it is named too.
-    private static T Named<T>(string version, Func<T> declare)
+    internal static T Named<T>(string version, Func<T> declare)
     {
         try
         {
@@ -201,6 +203,7 @@ public static class MigrationRunner
         foreach (var (contribution, (operations, options)) in pending)
         {
             host.Planner.Validate(operations);
+            DdlCompiler.RequireCapabilities(operations, host.Provider);
             RequireSupport(host.Provider, contribution.Version, options);
         }
         var guard = plan.Exclusive ? UnitGuard.None : UnitGuard.SkipWhenApplied;
