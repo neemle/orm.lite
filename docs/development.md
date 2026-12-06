@@ -237,6 +237,9 @@ of stage 1 (one extra build in the run, and no artifact hand-off). `scripts/Stag
 stage name, its `needs` or a gate step of its stage, when a job-level `if:` or a `continue-on-error` could skip a stage,
 or when an uploaded artifact has no `retention-days`; the test results are kept for 7 days.
 
+CI runs on Linux only (`ubuntu-latest`): Windows and macOS are untested, and the SQLite file-shard path already refuses
+them ([Sharding](sharding.md)).
+
 ## Dependency audit
 
 `Directory.Build.props` keeps `NU1901`-`NU1904` (the NuGet audit warnings) in `WarningsNotAsErrors` on purpose: a local or
