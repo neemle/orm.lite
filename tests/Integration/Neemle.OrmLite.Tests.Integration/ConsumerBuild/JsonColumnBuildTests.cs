@@ -150,7 +150,7 @@ public sealed class JsonColumnBuildTests
     }
 
     // ORML-397 (3): every shape the docs list as refused has its own row. JsonLite reports each as JSONLITE001, naming
-    // the type (measured once per shape against Neemle.JsonLite 0.1.0, the id docs/entities.md names).
+    // the type (measured per shape on Neemle.JsonLite 0.1.0, rechecked on 0.1.1, the id docs/entities.md names).
     [SkippableTheory(DisplayName = "AC3 a shape JsonLite does not write is JSONLITE001 naming the type, no ORMLITE id")]
     [InlineData("object", "'object'")]
     [InlineData("byte[]", "'byte[]'")]

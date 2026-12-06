@@ -32,7 +32,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-- Neemle.JsonLite 0.1.0 (the floor of the declared range), declared as a NuGet dependency of Neemle.OrmLite and resolved by NuGet; not redistributed inside the package.
+- Neemle.JsonLite 0.1.1 (the floor of the declared range), declared as a NuGet dependency of Neemle.OrmLite and resolved by NuGet; not redistributed inside the package.
   It is the codec of `[JsonColumn]` properties, and its source generator and build assets reach the consumer's project.
   License MIT, `Copyright (c) 2026 Neemle`. Project: https://github.com/neemle/json.lite. The full license text it ships in its package is:
 
