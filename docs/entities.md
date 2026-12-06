@@ -342,6 +342,10 @@ public sealed class Setting
   warns with [`ORMLITE062`](generator-diagnostics.md#build-configuration)) is an `InvalidOperationException`
   ("No json.lite codec is registered for T") at the first use; a `[JsonColumn]` type declared in another assembly has to
   be reachable by JsonLite's generator in the assembly of the entity.
+- JsonLite's planner has limits: 64 types deep, 256 parts per closed type, 8,192 closed types per plan and 2,000,000
+  parts of fuel. Reaching one is reported as `JSONLITE001`, and a plan that fails this way generates no codec for any
+  root. Since Neemle.JsonLite 0.1.1 a document can also differ from 0.1.0 for two shapes: an ignore attribute on an
+  override is now honoured, and a base property hidden by a more derived accessible member is left out.
 - A null value of a `[JsonColumn]` property that is not declared nullable is bound as SQL `NULL`, like any null; the
   library adds no check of its own, so the provider's `NOT NULL` refuses it and names the table and the column.
 - A `[JsonColumn]` holds a JSON document, not a single value. A record, a class, a struct, a list, a dictionary, an enum

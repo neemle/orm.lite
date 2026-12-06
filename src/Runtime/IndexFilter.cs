@@ -67,7 +67,27 @@ public readonly record struct IndexCondition(string Column, IndexFilterOp Op, ob
     /// </summary>
     public static implicit operator ColumnPredicate(IndexCondition condition) => condition.ToPredicate();
 
-    public string Identity => Column + " " + Op + " " + Convert.ToString(Value, CultureInfo.InvariantCulture);
+    // The identity of the condition in the index-set hash and in an index's shape, where conditions are
+    // joined by " and ". It is typed and self-delimiting: the column is escaped (IdentityText), a text
+    // value carries its length and is escaped, and a number and a flag carry a tag of their own, so no
+    // value can close itself, and the text 'True', the flag true, the text '1' and the number 1 are four
+    // identities. A condition reads from the left without its separator.
+    public string Identity => Op is IndexFilterOp.IsNull or IndexFilterOp.NotNull
+        ? Head
+        : Head + Value switch
+        {
+            string text => ":s:" + Length(text) + ":" + Escaped(text),
+            long number => ":i:" + number.ToString(CultureInfo.InvariantCulture),
+            bool flag => flag ? ":b:true" : ":b:false",
+            _ => ":x:" + Length(Convert.ToString(Value, CultureInfo.InvariantCulture) ?? "") + ":"
+                + Escaped(Convert.ToString(Value, CultureInfo.InvariantCulture)),
+        };
+
+    private string Head => Escaped(Column) + ":" + Op;
+
+    private static string Length(string text) => text.Length.ToString(CultureInfo.InvariantCulture);
+
+    private static string Escaped(string? part) => IdentityText.Escaped(part, IdentityText.TermStructure);
 
     private static CompareOp Operator(IndexFilterOp op) => op switch
     {

@@ -5,8 +5,9 @@ namespace Neemle.OrmLite.Sqlite;
 
 internal static class SqliteOrphanDefinitions
 {
-    internal static string Text(SqliteProvider provider, Node node) =>
-        provider.CreateSerializer().Serialize(node).Text.Trim().TrimEnd(';');
+    internal static string Text(SqliteProvider provider, Node node, bool legacyFlags = false) =>
+        new SqliteSerializer(provider.MaxBindParameters) { LegacyFlags = legacyFlags }
+            .Serialize(node).Text.Trim().TrimEnd(';');
 
     internal static void Table(SqliteProvider provider, EntityDescriptor entity,
         IReadOnlyList<SqliteOrphanObject> objects)
@@ -30,15 +31,16 @@ internal static class SqliteOrphanDefinitions
     internal static void Indexes(SqliteProvider provider, EntityDescriptor entity,
         IReadOnlyList<SqliteOrphanObject> objects)
     {
-        var expected = EntityStatements.CreateIndexes(entity).Select(n => IndexText(provider, n)).ToArray();
+        var expected = EntityStatements.CreateIndexes(entity)
+            .SelectMany(n => new[] { IndexText(provider, n, false), IndexText(provider, n, true) }).ToArray();
         if (objects.Where(o => o.Type == "index").Any(o =>
             !expected.Contains(o.Sql.Trim().TrimEnd(';'), StringComparer.Ordinal)))
             throw OrphanRefusal.At(OrphanError.UnverifiedEffects);
     }
 
-    private static string IndexText(SqliteProvider provider, CreateIndex index)
+    private static string IndexText(SqliteProvider provider, CreateIndex index, bool legacyFlags)
     {
-        var sql = Text(provider, index);
+        var sql = Text(provider, index, legacyFlags);
         var create = index.Unique ? L.DefinitionsUniqueIndex : L.DefinitionsIndex;
         var expected = create + L.DefinitionsIfNotExists;
         if (!sql.StartsWith(expected, StringComparison.Ordinal))

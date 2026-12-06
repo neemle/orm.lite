@@ -98,22 +98,23 @@ public readonly record struct IndexTerm(
 
     // The identity names the term in the index-set hash and in an index's shape, where terms are joined by "," between "|"
     // and a term's own parts by ":". Every free-text part (the column, the collation, the JSON key) is written with the
-    // four characters that carry the structure escaped, so no part can close itself and read as the next one: two
-    // different terms never share an identity. A part without those characters is written as it always was.
+    // four characters that carry the structure escaped (IdentityText), so no part can close itself and read as the next
+    // one: two different terms never share an identity. A part without those characters is written as it always was.
+    // The empty collation is a different term from no collation (ORML-435, F3), so it is written as EmptyCollation, a
+    // backslash and a zero, which the escape never produces: it writes a backslash only before a backslash or one of
+    // the structural characters.
     public string Identity => string.Join(
-        ":", Escaped(Column), Lower ? "lowered" : "plain", Descending ? "desc" : "asc", Nulls, Escaped(Collation))
-        + (JsonKey is null
-            ? ""
-            : ":json:" + JsonOrder + ":" + JsonKey.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + Escaped(JsonKey))
-        + (CustomFieldName is null
-            ? ""
-            : ":cf:" + CustomFieldKind + ":" + CustomFieldName.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + Escaped(CustomFieldName));
+        ":", Escaped(Column), Lower ? "lowered" : "plain", Descending ? "desc" : "asc", Nulls,
+        Collation is "" ? EmptyCollation : Escaped(Collation))
+        + (JsonKey is null ? "" : ":json:" + JsonOrder + ":" + Counted(JsonKey))
+        + (CustomFieldName is null ? "" : ":cf:" + CustomFieldKind + ":" + Counted(CustomFieldName));
 
-    private static string Escaped(string? part) => (part ?? "")
-        .Replace("\\", "\\\\", StringComparison.Ordinal)
-        .Replace(":", "\\:", StringComparison.Ordinal)
-        .Replace(",", "\\,", StringComparison.Ordinal)
-        .Replace("|", "\\|", StringComparison.Ordinal);
+    private const string EmptyCollation = "\\0";
+
+    private static string Escaped(string? part) => IdentityText.Escaped(part, IdentityText.TermStructure);
+
+    private static string Counted(string part) =>
+        part.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + Escaped(part);
 
     private Node JsonRead()
     {

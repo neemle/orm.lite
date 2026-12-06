@@ -1,8 +1,9 @@
 // Provenance (ORML-279, FULL, round 1): reviewer-authored, placed unchanged except this header, one added
 // `using Neemle.OrmLite.Nodes;` and the Skip constant with its use. Undefined_operator_is_rejected and
 // Default_condition_is_rejected are admitted (fixed in this item). Different_predicates_have_different_reconcile_versions
-// is HELD (section 803.8): the identity text of an entity index filter is ambiguous in code this item does not touch
-// (IndexFilter.cs Identity, EntityDescriptor.cs Shape); routed to ORML-353 (D3), allow-listed in tests/unit-allowlist.txt.
+// was HELD (section 803.8): the identity text of an entity index filter was ambiguous in code that item did not touch
+// (IndexFilter.cs Identity, EntityDescriptor.cs Shape). ORML-353 (D3) fixed it and admitted the test: its Skip constant
+// and its line of tests/unit-allowlist.txt are removed, its body is unchanged.
 using System;
 using Neemle.OrmLite;
 using Neemle.OrmLite.Nodes;
@@ -14,9 +15,6 @@ namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
 public sealed class PartialIndexAttackTests
 {
-    private const string Held = "HELD (section 803.8): ORML-353 owes an index filter identity that tells different "
-        + "predicates apart (ORML-279 FULL round 1, finding F6, D3).";
-
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -58,7 +56,7 @@ public sealed class PartialIndexAttackTests
         }
     }
 
-    [Fact(Skip = Held)]
+    [Fact]
     public void Different_predicates_have_different_reconcile_versions()
     {
         var one = Schema(

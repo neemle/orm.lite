@@ -1,5 +1,8 @@
 // Provenance (ORML-289, FULL, round 1): reviewer-authored, placed unchanged except this header, the Skip constant with its use.
-// HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: a SQLite reconcile of an index whose JSON key differs only in its spaces keeps the old index (Canonical collapses whitespace); ORML-409 owes the fix or the decision.
+// It was HELD (section 803.8) and allow-listed in tests/integration-rest-allowlist.txt: a SQLite reconcile of an
+// index whose JSON key differs only in its spaces kept the old index (Canonical collapsed whitespace). ORML-409
+// (with ORML-353 D1) fixed it and admitted the test: the Skip constant and the allow-list line are removed, the test
+// body is unchanged.
 using System.Data.Common;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Sqlite;
@@ -11,15 +14,13 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 // it compares. The unique index then guards the wrong member.
 public sealed class RoundOneSqliteWhitespaceDriftTests
 {
-    private const string Held = "HELD (section 803.8): ORML-409 owes the fix or the decision (ORML-289 FULL round 1).";
-
     private const string Index = "ix_round_one_key";
 
     private static ReconcileIndexes Unique(string key) => new([new ReconcileIndex(
         new CreateIndex(Index, "docs", NodeList.Of([IndexTerm.JsonKeyOf("doc", key).ToNode()]), true),
         NodeList.Of([new ColumnRef("doc")]))]);
 
-    [Fact(DisplayName = "a unique JSON-key index reconciled to a key that differs only in its spaces is replaced, so the new key is the one it guards", Skip = Held)]
+    [Fact(DisplayName = "a unique JSON-key index reconciled to a key that differs only in its spaces is replaced, so the new key is the one it guards")]
     public async Task Reconcile_replaces_a_unique_key_index_that_differs_only_in_spaces()
     {
         using var files = new SqliteFiles();

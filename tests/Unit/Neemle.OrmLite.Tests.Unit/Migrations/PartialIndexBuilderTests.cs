@@ -90,8 +90,11 @@ public sealed class PartialIndexBuilderTests
             IndexCondition.Of("rank", IndexFilterOp.Less, 5L),
             IndexCondition.Of("live", IndexFilterOp.Equal, true));
 
+        // ORML-353 (D2): SQLite writes a flag as 1, as the word true can name a column there; PostgreSQL keeps it.
+        var flag = id == "sqlite" ? "1" : "true";
         Assert.Equal(
-            "CREATE UNIQUE INDEX IF NOT EXISTS \"uq\" ON \"t\" (\"a\") WHERE \"status\" = 'open' AND \"rank\" < 5 AND \"live\" = true",
+            "CREATE UNIQUE INDEX IF NOT EXISTS \"uq\" ON \"t\" (\"a\") "
+            + "WHERE \"status\" = 'open' AND \"rank\" < 5 AND \"live\" = " + flag,
             Text(builder, provider));
     }
 

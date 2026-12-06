@@ -374,14 +374,28 @@ A golden that was changed, removed or added because the library output was wrong
   name another relation of the schema holds. Every drift block of the set changes this way; the fragments are listed per
   index.
 - `generator-demo/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (drift compare, one per table)`, Changed. Old text: `IF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>`. New text: `IF
-  replace(pg_get_indexdef(current_index), concat(' ON ', (SELECT concat(quote_ident(n.nspname), '.',
-  quote_ident(c.relname)) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid =
-  to_regclass('"notes"')), ' USING '), ' USING ') <>`. Reason: B48 (ORML-30): the current definition was stripped of its
-  table by ' ON \S+ USING ', which cannot span whitespace, so a table name with whitespace always differed and its index
-  was rebuilt on every run; the exact schema-qualified table text is removed instead. The probe side keeps the pattern:
-  its table name is the fixed probe name. The fragment is listed once per table of the set.
+  executed-schema-contributions-and-registry (drift compare, one per index)`, Changed. Old text: `IF
+  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>`. New text: `SELECT concat('CREATE
+  UNIQUE INDEX ', quote_ident('ix_notes_tenant_id_title_live'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON '
+  END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.',
+  quote_ident(t.relname), ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN
+  pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = current_index;
+  SELECT concat('CREATE UNIQUE INDEX ', quote_ident('ix_notes_tenant_id_title_live'), CASE WHEN ic.relkind = 'I' THEN '
+  ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE
+  quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic
+  ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE
+  i.indexrelid = to_regclass('pg_temp."ix_notes_tenant_id_title_live"'); IF (CASE WHEN
+  left(pg_get_indexdef(current_index), length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index),
+  length(live_prefix)) ELSE pg_get_indexdef(current_index) END) <>`. Reason: B48 (ORML-30), then ORML-409 C2 (ADR
+  cd11fb25 decision 2): the current definition was stripped of its table by ' ON \S+ USING ' (a table name with
+  whitespace, or an index name or key literal that held ' ON x USING ', never compared equal and its index was rebuilt
+  on every run), and ORML-30 replaced that text over every occurrence on the current side while the probe side kept the
+  first-match pattern. Both sides now remove the exact prefix 'CREATE [UNIQUE ]INDEX <name> ON <schema>.<table> USING '
+  built from the catalog (the session's temporary schema as pg_temp, as the server prints it), by its length, once, and
+  compare the rest; the prefix is held in two new variables of the block (the DECLARE line gains live_prefix and
+  probe_prefix). ORML-409 section 803 delta (F11-O2, F11-B1): the prefix quotes pg_temp as the session quotes every
+  identifier, and writes ON ONLY for the index of a partitioned table, as pg_get_indexdef does. Only the PostgreSQL
+  reconcile-drift text changed; the fragments are listed once per index of the set.
 - `generator-corpus-entities/migration-runner-fresh-database, migration-runner-partially-applied and
   executed-schema-contributions-and-registry (drift lookup and name refusal, one per index)`, Changed. Old text:
   `current_index := to_regclass('"ix_ce_accounts_code_live"');\ncurrent_index :=
@@ -443,25 +457,109 @@ A golden that was changed, removed or added because the library output was wrong
   name another relation of the schema holds. Every drift block of the set changes this way; the fragments are listed per
   index.
 - `generator-corpus-entities/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (drift compare, one per table)`, Changed. Old text: `IF
+  executed-schema-contributions-and-registry (drift compare, one per index)`, Changed. Old text: `IF
   regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
   regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
   regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>`. New text: `IF
-  replace(pg_get_indexdef(current_index), concat(' ON ', (SELECT concat(quote_ident(n.nspname), '.',
-  quote_ident(c.relname)) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid =
-  to_regclass('"ce_accounts"')), ' USING '), ' USING ') <>\nIF replace(pg_get_indexdef(current_index), concat(' ON ',
-  (SELECT concat(quote_ident(n.nspname), '.', quote_ident(c.relname)) FROM pg_class c JOIN pg_namespace n ON n.oid =
-  c.relnamespace WHERE c.oid = to_regclass('"ce_everything"')), ' USING '), ' USING ') <>\nIF
-  replace(pg_get_indexdef(current_index), concat(' ON ', (SELECT concat(quote_ident(n.nspname), '.',
-  quote_ident(c.relname)) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid =
-  to_regclass('"ce_projects"')), ' USING '), ' USING ') <>\nIF replace(pg_get_indexdef(current_index), concat(' ON ',
-  (SELECT concat(quote_ident(n.nspname), '.', quote_ident(c.relname)) FROM pg_class c JOIN pg_namespace n ON n.oid =
-  c.relnamespace WHERE c.oid = to_regclass('"ce_tasks"')), ' USING '), ' USING ') <>`. Reason: B48 (ORML-30): the
-  current definition was stripped of its table by ' ON \S+ USING ', which cannot span whitespace, so a table name with
-  whitespace always differed and its index was rebuilt on every run; the exact schema-qualified table text is removed
-  instead. The probe side keeps the pattern: its table name is the fixed probe name. The fragment is listed once per
-  table of the set.
+  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
+  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
+  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
+  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
+  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>`. New text: `SELECT concat('CREATE
+  UNIQUE INDEX ', quote_ident('ix_ce_accounts_code_live'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END,
+  CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.',
+  quote_ident(t.relname), ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN
+  pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = current_index;
+  SELECT concat('CREATE UNIQUE INDEX ', quote_ident('ix_ce_accounts_code_live'), CASE WHEN ic.relkind = 'I' THEN ' ON
+  ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname)
+  END, '.', quote_ident(t.relname), ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid =
+  i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid =
+  to_regclass('pg_temp."ix_ce_accounts_code_live"'); IF (CASE WHEN left(pg_get_indexdef(current_index),
+  length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE
+  pg_get_indexdef(current_index) END) <>\nSELECT concat('CREATE INDEX ', quote_ident('ix_ce_accounts_name'), CASE WHEN
+  ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp')
+  ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO live_prefix FROM pg_index i JOIN
+  pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid =
+  t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE INDEX ', quote_ident('ix_ce_accounts_name'),
+  CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN
+  quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO probe_prefix FROM
+  pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON
+  n.oid = t.relnamespace WHERE i.indexrelid = to_regclass('pg_temp."ix_ce_accounts_name"'); IF (CASE WHEN
+  left(pg_get_indexdef(current_index), length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index),
+  length(live_prefix)) ELSE pg_get_indexdef(current_index) END) <>\nSELECT concat('CREATE INDEX ',
+  quote_ident('ix_ce_everything_searchable'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN
+  n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname),
+  ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid =
+  i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE
+  INDEX ', quote_ident('ix_ce_everything_searchable'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE
+  WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.',
+  quote_ident(t.relname), ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN
+  pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid =
+  to_regclass('pg_temp."ix_ce_everything_searchable"'); IF (CASE WHEN left(pg_get_indexdef(current_index),
+  length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE
+  pg_get_indexdef(current_index) END) <>\nSELECT concat('CREATE UNIQUE INDEX ', quote_ident('ix_ce_everything_unique'),
+  CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN
+  quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO live_prefix FROM
+  pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON
+  n.oid = t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE UNIQUE INDEX ',
+  quote_ident('ix_ce_everything_unique'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid =
+  pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING
+  ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid
+  JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = to_regclass('pg_temp."ix_ce_everything_unique"');
+  IF (CASE WHEN left(pg_get_indexdef(current_index), length(live_prefix)) = live_prefix THEN
+  substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE pg_get_indexdef(current_index) END) <>\nSELECT
+  concat('CREATE UNIQUE INDEX ', quote_ident('ix_ce_projects_tenant_id_title_live'), CASE WHEN ic.relkind = 'I' THEN '
+  ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE
+  quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic
+  ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE
+  i.indexrelid = current_index; SELECT concat('CREATE UNIQUE INDEX ',
+  quote_ident('ix_ce_projects_tenant_id_title_live'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE
+  WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.',
+  quote_ident(t.relname), ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN
+  pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid =
+  to_regclass('pg_temp."ix_ce_projects_tenant_id_title_live"'); IF (CASE WHEN left(pg_get_indexdef(current_index),
+  length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE
+  pg_get_indexdef(current_index) END) <>\nSELECT concat('CREATE INDEX ', quote_ident('ix_ce_projects_title'), CASE WHEN
+  ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp')
+  ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO live_prefix FROM pg_index i JOIN
+  pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid =
+  t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE INDEX ', quote_ident('ix_ce_projects_title'),
+  CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN
+  quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO probe_prefix FROM
+  pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON
+  n.oid = t.relnamespace WHERE i.indexrelid = to_regclass('pg_temp."ix_ce_projects_title"'); IF (CASE WHEN
+  left(pg_get_indexdef(current_index), length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index),
+  length(live_prefix)) ELSE pg_get_indexdef(current_index) END) <>\nSELECT concat('CREATE UNIQUE INDEX ',
+  quote_ident('ix_ce_tasks_project_id_name'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN
+  n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname),
+  ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid =
+  i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE
+  UNIQUE INDEX ', quote_ident('ix_ce_tasks_project_id_name'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON '
+  END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.',
+  quote_ident(t.relname), ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN
+  pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid =
+  to_regclass('pg_temp."ix_ce_tasks_project_id_name"'); IF (CASE WHEN left(pg_get_indexdef(current_index),
+  length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE
+  pg_get_indexdef(current_index) END) <>\nSELECT concat('CREATE INDEX ', quote_ident('ix_projects_state'), CASE WHEN
+  ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp')
+  ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO live_prefix FROM pg_index i JOIN
+  pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid =
+  t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE INDEX ', quote_ident('ix_projects_state'),
+  CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN
+  quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO probe_prefix FROM
+  pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON
+  n.oid = t.relnamespace WHERE i.indexrelid = to_regclass('pg_temp."ix_projects_state"'); IF (CASE WHEN
+  left(pg_get_indexdef(current_index), length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index),
+  length(live_prefix)) ELSE pg_get_indexdef(current_index) END) <>`. Reason: B48 (ORML-30), then ORML-409 C2 (ADR
+  cd11fb25 decision 2): the current definition was stripped of its table by ' ON \S+ USING ' (a table name with
+  whitespace, or an index name or key literal that held ' ON x USING ', never compared equal and its index was rebuilt
+  on every run), and ORML-30 replaced that text over every occurrence on the current side while the probe side kept the
+  first-match pattern. Both sides now remove the exact prefix 'CREATE [UNIQUE ]INDEX <name> ON <schema>.<table> USING '
+  built from the catalog (the session's temporary schema as pg_temp, as the server prints it), by its length, once, and
+  compare the rest; the prefix is held in two new variables of the block (the DECLARE line gains live_prefix and
+  probe_prefix). ORML-409 section 803 delta (F11-O2, F11-B1): the prefix quotes pg_temp as the session quotes every
+  identifier, and writes ON ONLY for the index of a partitioned table, as pg_get_indexdef does. Only the PostgreSQL
+  reconcile-drift text changed; the fragments are listed once per index of the set.
 - `generator-golden-fixtures/migration-runner-fresh-database, migration-runner-partially-applied and
   executed-schema-contributions-and-registry (drift lookup and name refusal, one per index)`, Changed. Old text:
   `current_index := to_regclass('"ix_fixture_notes_title"');`. New text: `SELECT ic.oid INTO current_index FROM pg_index
@@ -476,14 +574,28 @@ A golden that was changed, removed or added because the library output was wrong
   refuses a name another relation of the schema holds. Every drift block of the set changes this way; the fragments are
   listed per index.
 - `generator-golden-fixtures/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (drift compare, one per table)`, Changed. Old text: `IF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>`. New text: `IF
-  replace(pg_get_indexdef(current_index), concat(' ON ', (SELECT concat(quote_ident(n.nspname), '.',
-  quote_ident(c.relname)) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid =
-  to_regclass('"fixture_notes"')), ' USING '), ' USING ') <>`. Reason: B48 (ORML-30): the current definition was
-  stripped of its table by ' ON \S+ USING ', which cannot span whitespace, so a table name with whitespace always
-  differed and its index was rebuilt on every run; the exact schema-qualified table text is removed instead. The probe
-  side keeps the pattern: its table name is the fixed probe name. The fragment is listed once per table of the set.
+  executed-schema-contributions-and-registry (drift compare, one per index)`, Changed. Old text: `IF
+  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>`. New text: `SELECT concat('CREATE
+  INDEX ', quote_ident('ix_fixture_notes_title'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN
+  n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname),
+  ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid =
+  i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE
+  INDEX ', quote_ident('ix_fixture_notes_title'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN
+  n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname),
+  ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid =
+  i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid =
+  to_regclass('pg_temp."ix_fixture_notes_title"'); IF (CASE WHEN left(pg_get_indexdef(current_index),
+  length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE
+  pg_get_indexdef(current_index) END) <>`. Reason: B48 (ORML-30), then ORML-409 C2 (ADR cd11fb25 decision 2): the
+  current definition was stripped of its table by ' ON \S+ USING ' (a table name with whitespace, or an index name or
+  key literal that held ' ON x USING ', never compared equal and its index was rebuilt on every run), and ORML-30
+  replaced that text over every occurrence on the current side while the probe side kept the first-match pattern. Both
+  sides now remove the exact prefix 'CREATE [UNIQUE ]INDEX <name> ON <schema>.<table> USING ' built from the catalog
+  (the session's temporary schema as pg_temp, as the server prints it), by its length, once, and compare the rest; the
+  prefix is held in two new variables of the block (the DECLARE line gains live_prefix and probe_prefix). ORML-409
+  section 803 delta (F11-O2, F11-B1): the prefix quotes pg_temp as the session quotes every identifier, and writes ON
+  ONLY for the index of a partitioned table, as pg_get_indexdef does. Only the PostgreSQL reconcile-drift text changed;
+  the fragments are listed once per index of the set.
 - `generator-global-namespace/migration-runner-fresh-database, migration-runner-partially-applied and
   executed-schema-contributions-and-registry (drift lookup and name refusal, one per index)`, Changed. Old text:
   `current_index := to_regclass('"ix_gn_orchards_name_live"');\ncurrent_index :=
@@ -505,18 +617,40 @@ A golden that was changed, removed or added because the library output was wrong
   and refuses a name another relation of the schema holds. Every drift block of the set changes this way; the fragments
   are listed per index.
 - `generator-global-namespace/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (drift compare, one per table)`, Changed. Old text: `IF
+  executed-schema-contributions-and-registry (drift compare, one per index)`, Changed. Old text: `IF
   regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>`. New text: `IF
-  replace(pg_get_indexdef(current_index), concat(' ON ', (SELECT concat(quote_ident(n.nspname), '.',
-  quote_ident(c.relname)) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid =
-  to_regclass('"gn_orchards"')), ' USING '), ' USING ') <>\nIF replace(pg_get_indexdef(current_index), concat(' ON ',
-  (SELECT concat(quote_ident(n.nspname), '.', quote_ident(c.relname)) FROM pg_class c JOIN pg_namespace n ON n.oid =
-  c.relnamespace WHERE c.oid = to_regclass('"gn_trees"')), ' USING '), ' USING ') <>`. Reason: B48 (ORML-30): the
-  current definition was stripped of its table by ' ON \S+ USING ', which cannot span whitespace, so a table name with
-  whitespace always differed and its index was rebuilt on every run; the exact schema-qualified table text is removed
-  instead. The probe side keeps the pattern: its table name is the fixed probe name. The fragment is listed once per
-  table of the set.
+  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>`. New text: `SELECT concat('CREATE
+  UNIQUE INDEX ', quote_ident('ix_gn_orchards_name_live'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END,
+  CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.',
+  quote_ident(t.relname), ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN
+  pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = current_index;
+  SELECT concat('CREATE UNIQUE INDEX ', quote_ident('ix_gn_orchards_name_live'), CASE WHEN ic.relkind = 'I' THEN ' ON
+  ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname)
+  END, '.', quote_ident(t.relname), ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid =
+  i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid =
+  to_regclass('pg_temp."ix_gn_orchards_name_live"'); IF (CASE WHEN left(pg_get_indexdef(current_index),
+  length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE
+  pg_get_indexdef(current_index) END) <>\nSELECT concat('CREATE UNIQUE INDEX ',
+  quote_ident('ix_gn_trees_orchard_id_species'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN
+  n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname),
+  ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid =
+  i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE
+  UNIQUE INDEX ', quote_ident('ix_gn_trees_orchard_id_species'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON '
+  END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.',
+  quote_ident(t.relname), ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN
+  pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid =
+  to_regclass('pg_temp."ix_gn_trees_orchard_id_species"'); IF (CASE WHEN left(pg_get_indexdef(current_index),
+  length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE
+  pg_get_indexdef(current_index) END) <>`. Reason: B48 (ORML-30), then ORML-409 C2 (ADR cd11fb25 decision 2): the
+  current definition was stripped of its table by ' ON \S+ USING ' (a table name with whitespace, or an index name or
+  key literal that held ' ON x USING ', never compared equal and its index was rebuilt on every run), and ORML-30
+  replaced that text over every occurrence on the current side while the probe side kept the first-match pattern. Both
+  sides now remove the exact prefix 'CREATE [UNIQUE ]INDEX <name> ON <schema>.<table> USING ' built from the catalog
+  (the session's temporary schema as pg_temp, as the server prints it), by its length, once, and compare the rest; the
+  prefix is held in two new variables of the block (the DECLARE line gains live_prefix and probe_prefix). ORML-409
+  section 803 delta (F11-O2, F11-B1): the prefix quotes pg_temp as the session quotes every identifier, and writes ON
+  ONLY for the index of a partitioned table, as pg_get_indexdef does. Only the PostgreSQL reconcile-drift text changed;
+  the fragments are listed once per index of the set.
 - `ddl-helpers/live-only-up-plain-key`, Changed. Old text: `DO $lc$ DECLARE owner_constraint name; BEGIN PERFORM
   set_config('lock_timeout', '5s', true); IF to_regclass('"uq_samples_name"') IS NOT NULL THEN CREATE UNIQUE INDEX IF
   NOT EXISTS "ix_samples_name_live" ON "samples" ("name") WHERE "deleted_at" IS NULL; COMMENT ON INDEX
