@@ -1115,6 +1115,16 @@ are listed here. The three packages always carry one version.
   before any statement. A provider with a serializer of its own and an id that is not the shipped one keeps the limit (the rule cannot
   know the names a serializer of its own writes, so such a provider has no owned names). A plannerless wrapper still has no PostgreSQL run lock (the run is
   lock-free) but the history table is still created and read: forward `Planner` to keep the lock. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
+- The SQLite decimal sum and average are exact beyond `decimal.MaxValue` and no longer round at scale > 0 (ORML-527): `orm_decimal_sum`
+  and `orm_decimal_average` (the `Sum` of a decimal column and `AvgDecimal`) added `System.Decimal` values, so eight values of
+  `9999999999999999999999999999` in a `decimal(28,0)` column threw `Value was either too large or too small for a Decimal` while
+  PostgreSQL answered `79999999999999999999999999992`, and at scale > 0 `System.Decimal` rescaled and rounded without an error (eight
+  values of `99999999999999999999999999.99` gave `799999999999999999999999999.9`, not `...99.92`). They now add the digits exactly,
+  with no range limit on the sum: the text of a sum keeps the largest scale written (`1.10` plus `2.20` is `3.30`, a zero has no sign),
+  and the average is rounded once, half away from zero, to the stated scale (before, the quotient was cut to 28 significant digits and
+  rounded a second time). Results inside the old range read as before, and an input that `decimal.Parse` refuses is refused as before:
+  only a sum has no bound, never a value. A sum of more than 28 digits is ordered, compared and cast to text exactly, but cannot be read
+  into a `decimal` on SQLite (a typed read throws). See [Grouped query behavior](docs/providers.md#grouped-query-behavior).
 
 ### Tests
 

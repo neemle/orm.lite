@@ -146,7 +146,10 @@ Grouping (`Query<T>.GroupBy`, `Having`, `AggregateMax`, `AggregateAvg`) needs no
 differ. An average of a number column is cast to a `double` on both (`numeric` on PostgreSQL, `REAL` on SQLite); over a
 decimal column `Avg` is refused, and `AvgDecimal(column, scale)` gives an exact `decimal` rounded half away from zero to the
 scale you name. Sum, min and max of a decimal column are exact on both providers (`ExactDecimal`), also in `Having` and in
-an ordering. Every grouped ordering term is `NULLS LAST`. The values of `Having` and the filters of `CountWhere` bind
+an ordering. The sum and the average have no range limit: on SQLite they add the digits exactly, past `decimal.MaxValue` and
+at any scale, and the text of a SQLite sum keeps the largest scale written (`1.10` plus `2.20` is `3.30`). A sum of more
+than 28 digits is ordered, compared and cast to text exactly, but a typed read of it into a `decimal` throws on SQLite.
+Every grouped ordering term is `NULLS LAST`. The values of `Having` and the filters of `CountWhere` bind
 into `BoundParameters` of the query the grouping came from, which is one list for every statement that query and its
 groupings render, so a `Where` added afterwards takes the next slot. `AsView` is the opposite: it gives back the aliases
 and values its columns allocate, so defining a view twice from one query gives two equal definitions.
