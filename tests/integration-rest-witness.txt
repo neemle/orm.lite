@@ -192,3 +192,4 @@ Neemle.OrmLite.Tests.Integration.Maintenance.SqliteTableScopeQaTests	QA round 1:
 Neemle.OrmLite.Tests.Integration.Migrations.SqliteReconcileLiteralTests	a SQLite index that stands as declared is not rebuilt by a second reconcile whatever its literal, and a different one is replaced (ORML-353 D1)
 Neemle.OrmLite.Tests.Integration.Migrations.SqliteFlagColumnNameTests	on a table with columns called true and false a flag in a CHECK and a data operation is 1 or 0 and a DEFAULT keeps the words, on real SQLite (ORML-353 D2)
 Neemle.OrmLite.Tests.Integration.Migrations.IndexReconcileRenameTests	a database with the old reconcile name runs the renamed reconcile once and rebuilds nothing, on SQLite and PostgreSQL (ORML-353 D3)
+Neemle.OrmLite.Tests.Integration.SingleTable.CombinedRootMarksFamilyTests	a family root's [Version] combined with a generated key, a composite key, inherited marks or a string key guards every variant on SQLite and PostgreSQL (ORML-521)
