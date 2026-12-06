@@ -66,10 +66,12 @@ public sealed class InsertSelectConflictTests
         var texts = Inserts(db, "sel_k").Select(e => e.Text).ToList();
         Assert.Equal(4, texts.Count);
         Assert.All(texts, t => Assert.EndsWith(" ON CONFLICT (\"id\") DO NOTHING", t, StringComparison.Ordinal));
-        Assert.Equal(engine == "sqlite", texts[0].Contains(" WHERE true ON CONFLICT", StringComparison.Ordinal));
-        Assert.Equal(engine == "sqlite", texts[1].Contains(" WHERE true ON CONFLICT", StringComparison.Ordinal));
-        Assert.Equal(engine == "sqlite", texts[2].Contains(" WHERE true ON CONFLICT", StringComparison.Ordinal));
-        Assert.Contains("WHERE true ON CONFLICT", texts[3], StringComparison.Ordinal);
+        // ORML-353 (D2): SQLite writes the always-true filter as 1; PostgreSQL carries one for Always only.
+        var filter = engine == "sqlite" ? " WHERE 1 ON CONFLICT" : " WHERE true ON CONFLICT";
+        Assert.Equal(engine == "sqlite", texts[0].Contains(filter, StringComparison.Ordinal));
+        Assert.Equal(engine == "sqlite", texts[1].Contains(filter, StringComparison.Ordinal));
+        Assert.Equal(engine == "sqlite", texts[2].Contains(filter, StringComparison.Ordinal));
+        Assert.Contains(filter.TrimStart(), texts[3], StringComparison.Ordinal);
     }
 
     [SkippableTheory(DisplayName = "ORML-285 AC10 a composite key skips only the rows whose whole key exists, and rows of the same statement with equal keys are inserted once")]

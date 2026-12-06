@@ -109,7 +109,8 @@ public sealed class DecimalLiteralRenderingTests
         Assert.Equal("INSERT INTO \"t\" (\"c\") VALUES (1E-05)", Insert(sqlite, 1E-05));
         Assert.Equal("INSERT INTO \"t\" (\"c\") VALUES (18446744073709551615)", Insert(sqlite, ulong.MaxValue));
         Assert.Equal("INSERT INTO \"t\" (\"c\") VALUES (7)", Insert(sqlite, 7));
-        Assert.Equal("INSERT INTO \"t\" (\"c\") VALUES (true)", Insert(sqlite, true));
+        // ORML-353 (D2): SQLite writes a flag as 1 or 0.
+        Assert.Equal("INSERT INTO \"t\" (\"c\") VALUES (1)", Insert(sqlite, true));
         Assert.Equal("1.10", sqlite.CreateSerializer().Fragment(new BareLit("1.10")));
         Assert.Equal("'1.10'", sqlite.CreateSerializer().Fragment(new BareLit("1.10", ExactDecimal: true)));
         Assert.Equal("1.10", PostgresProvider.Instance.CreateSerializer().Fragment(new BareLit("1.10", true)));

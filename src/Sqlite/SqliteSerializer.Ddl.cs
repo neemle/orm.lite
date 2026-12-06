@@ -54,7 +54,8 @@ public sealed partial class SqliteSerializer : ISqliteVisitor
         if (node.Default is not null)
         {
             W.Ddl(DdlKw.Default);
-            Write(node.Default is Cast { Type: CastType.Json, Operand: StringLit document } ? document : node.Default);
+            var json = node.Default is Cast { Type: CastType.Json, Operand: StringLit document } ? document : null;
+            WriteDefault(json ?? node.Default);
         }
         if (node.Check is not null) Write(node.Check);
     }

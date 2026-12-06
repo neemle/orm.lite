@@ -54,9 +54,19 @@ internal static class PostgresDdlDataLiterals
 
     internal const string DriftProbeName = "orm_ix_check";
 
+    internal const string DriftLivePrefix = "live_prefix";
+
+    internal const string DriftProbePrefix = "probe_prefix";
+
     internal const string IndexOfTable = "pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid";
 
-    internal const string ClassWithNamespace = "pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace";
+    internal const string IndexWithTable =
+        "pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid "
+        + "JOIN pg_namespace n ON n.oid = t.relnamespace";
+
+    internal const string PartitionedIndexKind = "I";
+
+    internal const string DriftOnOnly = " ON ONLY ";
 
     internal const string DriftProbeTable = "CREATE TEMP TABLE {0} (LIKE {1})";
 
@@ -79,9 +89,11 @@ internal static class PostgresDdlDataLiterals
 
     internal const string DriftDropCurrent = "EXECUTE 'DROP INDEX ' || current_index::regclass";
 
-    internal const string DriftTablePattern = " ON \\S+ USING ";
+    internal const string DriftUsing = " USING ";
 
-    internal const string DriftTableReplacement = " USING ";
+    internal const string DriftHead = "CREATE INDEX ";
+
+    internal const string DriftHeadUnique = "CREATE UNIQUE INDEX ";
 
     internal const string DriftOn = " ON ";
 

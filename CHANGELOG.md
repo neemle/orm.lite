@@ -7,6 +7,15 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- Dependency audit gate in CI (ORML-414): `scripts/DependencyAudit.cs` (`self-test` and `check`) runs in the `1 static` job, its
+  check after the strict Release build, and fails on a High or Critical vulnerable package, direct or transitive, in any
+  project of the solution (the message names project, package, version, severity and advisory), on audit data it could not read
+  (empty or unparseable output, unknown JSON version, a `problems` list, an unrestored project, an unreachable source after 3
+  tries), and on a `NuGetAudit=false` (or `NuGetAuditMode=direct`) outside its closed exempt list (the four NativeAOT smoke projects and the run-time consumer
+  texts, each with a reason) or an exempt entry that no longer sets it. `Directory.Build.props` is unchanged (NU1901-NU1904 stay
+  warnings in the build). `scripts/StageShape.cs` pins both steps, their order after the build and that nothing masks their exit
+  code. A new High or Critical advisory now reds every pull request, push and tag, and so blocks a release, until the package is
+  bumped (provisional policy, owner decision open). See [Dependency audit](docs/development.md#dependency-audit).
 - Whole-row read of a table named at run time, with no entity class (ORML-291): `OrmContext` and `UnitOfWork` gain `ReadTableAsync(table,
   options)` (a `TableReadResult` of every row) and `StreamTableAsync(table, options)` (a cold `QueryStream<TableRow>`). A row is a
   `TableRow` over a `TableSchema`: the table's columns in the catalogue's order (`TableColumnInfo`: name, native type, nullable,
@@ -485,6 +494,16 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- `Neemle.OrmLite` now depends on Neemle.JsonLite 0.1.1 (was 0.1.0), a bug-fix release (the ignore attribute on an
+  override, hidden properties and constructor binding, attribute arguments read safely, planner limits reported as
+  `JSONLITE001`, roots collected in declaration order); the nuspec lower bound moves with the pinned version, to 0.1.1
+  or higher (ORML-593). What 0.1.0 built and 0.1.1 refuses or changes: a constructor parameter passed by `in`, `ref` or
+  `out` is `JSONLITE003`; a custom ignore attribute with `Condition = null` is `JSONLITE004` and the member is kept; a
+  constructor with parameters that differ only in case (`Cfg(string id, string ID)`) is `JSONLITE003` (0.1.0 bound both
+  to one property); and a `[JsonColumn]` document written by 0.1.1 can differ from 0.1.0 for two shapes (an ignore
+  attribute on an override is now honoured, and a base property hidden by a more derived accessible member is left
+  out). A consumer with its own direct `Neemle.JsonLite` 0.1.0 reference gets `NU1605` against the packed
+  `Neemle.OrmLite`: raise it to 0.1.1 or remove it.
 - The two single-column forms of `MigrationBuilder.AddForeignKey` (the five-string member and the one with actions) refuse a `null` name,
   table, referenced table, column and referenced column when they are called, as `ArgumentNullException` naming the parameter
   (`name`, `table`, `refTable`, `column`, `refColumn`), before an operation is added; the column-list member already refused a `null`
@@ -721,7 +740,7 @@ are listed here. The three packages always carry one version.
 - Typed JSON columns: `[JsonColumn]` on a property of a record, class, struct, list, dictionary, enum or `JsonLiteValue`
   (each also nullable) stores it as a JSON column (`jsonb` on PostgreSQL, JSON text on SQLite), read and written through
   Neemle.JsonLite, the built-in codec, with no reflection and no serializer of the library's own. The `Neemle.OrmLite`
-  package depends on Neemle.JsonLite (0.1.0 or later) and registers `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite
+  package depends on Neemle.JsonLite (0.1.1 or later) and registers `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite
   root itself, keeping any `JsonLiteRootAttributes` the project lists (the list is read with any separator, `;`, `,`, spaces, tabs
   and line breaks, repeats are dropped, and it is written with `,`, because a `;` list is cut at its first entry when the
   compiler reads it), so nothing is configured: the generated row mapper,
@@ -765,6 +784,51 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- PostgreSQL index reconcile (ORML-409 C2): the reconcile compared the definition of the stored index with the one of its probe
+  after removing the table part from each side by different means (`replace` over every occurrence on the stored side,
+  `regexp_replace` over the first match on the probe side), so an unchanged index whose key or filter literal held the text
+  ` ON <table> USING `, or whose index name held ` ON x USING `, never compared equal and was dropped and created again on every
+  reconcile, under an `ACCESS EXCLUSIVE` lock. The reconcile now builds the exact prefix `CREATE [UNIQUE ]INDEX <name> ON
+  <schema>.<table> USING ` from the catalog, removes it by its length, once, from each definition and compares the rest; a
+  definition that does not start with it is compared whole and so rebuilds the index. An unchanged index is kept (the same
+  `oid`); a changed key, filter or uniqueness still replaces it. An index on a table whose quoted name holds a space was not
+  affected (the probe table is named by the library) and is pinned by a test. The prefix quotes every identifier as the
+  session does (`quote_all_identifiers` on made it miss the probe and rebuild every index on every run) and writes `ON ONLY`
+  for the index of a partitioned table (it was rebuilt on every run too). The SQLite half of the same defect (ORML-409 C1)
+  is the token compare of the entry below. See [What the PostgreSQL reconciliation
+  compares](docs/migrations.md#partial-indexes).
+- Index filters and the index reconcile (ORML-353; the SQLite compare is also ORML-409 C1, the outer identity also ORML-435 F1):
+  three defects found by the ORML-279 review. (1) The SQLite index reconcile compared the stored and the rendered text after
+  collapsing every white space run and removing the words `IF NOT EXISTS` everywhere, quoted literals included, so a filter
+  literal that changed by a space, a newline or those words kept the old index; it now compares the two texts as SQLite tokens
+  (white space and comments between tokens ignored, `IF NOT EXISTS` ignored only directly after `INDEX`, a quoted literal or
+  name compared by its exact contents) and replaces the index. (2) The SQLite serializer wrote a flag as the bare word `true` or
+  `false`, which SQLite reads as a column of that name when the table has one, so a unique partial index on `active = true`
+  could accept duplicates; it now writes `1` or `0` in every expression (index filter, `WHERE`, `CHECK`, `ON`, projection,
+  `SET`, data literal) and keeps `true` and `false` only inside a column `DEFAULT`, which cannot see columns; PostgreSQL is
+  unchanged, and the text of every SQLite statement that carries a flag literal changes. (3) The identity text of an index
+  filter was ambiguous (a text holding `and status Equal b` and two conditions, the flag `true` and the text `True`, the number
+  `1` and the text `1` shared a text), and the table, index name and column names of the outer identity were joined unescaped;
+  an index condition now writes `column:operator` and a typed value (`:s:<length>:<escaped text>`, `:i:<number>`,
+  `:b:true`), and one internal helper escapes the structural characters of terms, conditions and, with a narrower set, of the
+  outer names. **Behaviour change, one time:** the hash of a set that holds an index with a filter, or a name with a backslash,
+  comma or bar, changes, so the reconcile version `9900_orm_index_reconcile_<token>_<hash>` is renamed once for such a
+  database; `MigrateAsync` runs the renamed reconcile once, which is idempotent (an index that stands as declared is not
+  rebuilt, a drifted one, such as a SQLite filter written with the bare `true`, is replaced once) and records it beside the old
+  version. A set with no filter keeps its hash. Until the reconciliation has replaced such an index, the orphan check of a
+  replacement accepts both spellings of a flag in the stored index text. No public signature changes. See [Partial
+  indexes](docs/migrations.md#partial-indexes) and [How reconciliation versions are
+  assigned](docs/migrations.md#how-reconciliation-versions-are-assigned).
+- Index identity and one documentation sentence (ORML-435; the outer identity is F1 and is the end of the entry above): (F3)
+  `IndexTerm.Collate("")` (and the generator's `IndexTerm.Of(..., "", ...)`) is a different term from a term without a
+  collation but had the same identity text, hence the same hash; the empty collation is now written as a backslash and a zero,
+  which no escaped text contains, so no two different terms share an identity, the empty collation included, and no other
+  term, a missing collation included, changes its identity or its hash. No engine accepts an empty collation, so no valid
+  index is affected. (F2) The SQLite paragraph of [Migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document) said an insert, an update or
+  any delete fails with `unknown function` when another tool writes a table that has an index over the library's functions; an
+  unfiltered `DELETE FROM` may succeed (SQLite can empty a table without reading its indexes, which depends on the SQLite
+  version). It now lists the insert, the update, the delete with a `WHERE` clause, `REINDEX` and `PRAGMA integrity_check` and
+  says so. Documentation only; no behaviour changes.
 - PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
   trash branch, or a nested
   statement that holds a backslash is now written as an escape string, so it means the same whatever
@@ -934,8 +998,8 @@ are listed here. The three packages always carry one version.
   parameter is written without parentheses (`e => e.Id`) and `value` is no longer written as `@value`. Neither changes
   what the code means. [0.7.1](https://github.com/neemle/cs-composer/releases/tag/v0.7.1) changes no library code
   (package icon, README and release-notes link only), so the generated code is the same as with 0.7.0.
-- `Neemle.OrmLite` now depends on [Neemle.JsonLite](https://github.com/neemle/json.lite) 0.1.0 (new in this release; 0.1.0 of the
-  ORM had no such dependency), the codec behind `[JsonColumn]` (ORML-309). The nuspec states a lower bound (0.1.0 or higher) and no
+- `Neemle.OrmLite` now depends on [Neemle.JsonLite](https://github.com/neemle/json.lite) 0.1.1 (new in this release; 0.1.0 of the
+  ORM had no such dependency), the codec behind `[JsonColumn]` (ORML-309). The nuspec states a lower bound (0.1.1 or higher) and no
   upper bound, and excludes no asset of it: its generator and its build assets reach the consumer through the ORM package, which
   carries no copy of either. The library's build assets register `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite root, so a
   consumer sets nothing. See [JSON columns](docs/build-properties.md#json-columns).

@@ -1,7 +1,9 @@
-// Provenance (ORML-279, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. Both tests are HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: they cover defects in
-// code this item does not touch, routed to ORML-353 (D1: SqliteReconcile.cs Canonical collapses literal contents;
-// D2: StandardSerializer.cs writes bare true/false that SQLite can resolve to columns).
+// Provenance (ORML-279, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip
+// constants with their uses. Both tests were HELD (section 803.8) and allow-listed in tests/integration-rest-
+// allowlist.txt: they cover defects in code that item did not touch, routed to ORML-353 (D1: SqliteReconcile.cs
+// Canonical collapsed literal contents; D2: StandardSerializer.cs wrote bare true/false that SQLite can resolve to
+// columns). ORML-353 fixed both and admitted the tests: the Skip constants and the two allow-list lines are
+// removed, the test bodies are unchanged.
 using System;
 using System.Data.Common;
 using System.Threading.Tasks;
@@ -15,13 +17,7 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 
 public sealed class PartialIndexSqliteAttackTests
 {
-    private const string HeldReconcile = "HELD (section 803.8): ORML-353 owes a SQLite reconcile that keeps the "
-        + "contents of a quoted literal (ORML-279 FULL round 1, finding F1, D1).";
-
-    private const string HeldBoolean = "HELD (section 803.8): ORML-353 owes a SQLite flag literal that cannot "
-        + "resolve to a column named true or false (ORML-279 FULL round 1, finding F5, D2).";
-
-    [Theory(Skip = HeldReconcile)]
+    [Theory]
     [InlineData("a  b", "a b")]
     [InlineData("a\nb", "a b")]
     [InlineData("a IF NOT EXISTS b", "a b")]
@@ -85,7 +81,7 @@ public sealed class PartialIndexSqliteAttackTests
         Assert.Equal(2067, error.SqliteExtendedErrorCode);
     }
 
-    [Theory(Skip = HeldBoolean)]
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task Boolean_filter_value_is_not_a_column_reference(
