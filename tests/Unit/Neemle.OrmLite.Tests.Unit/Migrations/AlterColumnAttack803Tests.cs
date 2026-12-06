@@ -69,10 +69,14 @@ public sealed class AlterColumnAttack803Tests
         Assert.ThrowsAny<Exception>(() => DdlCompiler.Validate(node, Neemle.OrmLite.Postgres.PostgresProvider.Instance));
     }
 
+    // A lone surrogate cannot stand in an attribute argument (metadata keeps UTF-8 and the runtime reads U+FFFD
+    // for it), so it comes from a member, as in CommentLoneSurrogateTests (ORML-399, E5).
+    public static TheoryData<string> L6LoneSurrogate => new() { "a\uD800" };
+
     [Theory(DisplayName = "L6: a hand-built text default with a NUL or a lone surrogate is refused at validation, "
         + "as the typed path refuses it")]
     [InlineData("a\0b")]
-    [InlineData("a\uD800")]
+    [MemberData(nameof(L6LoneSurrogate))]
     public void L6_text_default_defects(string text)
     {
         var node = new AlterColumn("t", "c", Default: new StringLit(text));

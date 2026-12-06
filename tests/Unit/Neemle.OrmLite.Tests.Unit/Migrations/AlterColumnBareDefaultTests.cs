@@ -85,6 +85,41 @@ public sealed partial class AlterColumnBareDefaultTests
         Assert.DoesNotContain("SECRETWORD", refusal.Message, StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "the lone surrogate of L6 is one: two code units, the second a high surrogate that no low one "
+        + "follows")]
+    public void L6_lone_surrogate_data_is_a_lone_surrogate()
+    {
+        var text = (string)((IEnumerable<object[]>)AlterColumnAttack803Tests.L6LoneSurrogate).Single()[0];
+
+        Assert.Equal(2, text.Length);
+        Assert.True(char.IsHighSurrogate(text[1]));
+        Assert.False(char.IsSurrogatePair(text, 0));
+        Assert.False(text.Contains('\uFFFD', StringComparison.Ordinal));
+    }
+
+    public static TheoryData<string> Defective() => new() { "a\0b", "a" + (char)0xD800 + "b", "\0", "SECRETWORD\0" };
+
+    [Theory(DisplayName = "a text default with a NUL or a lone surrogate is refused by both providers by "
+        + "StringLit.Value, without repeating the text")]
+    [MemberData(nameof(Defective))]
+    public void Text_default_defects_are_refused_by_name(string text)
+    {
+        foreach (var provider in Providers)
+        {
+            var node = new AlterColumn("t", "c", Default: new StringLit(text));
+            foreach (var refusal in new[]
+            {
+                Assert.Throws<ArgumentException>(() => DdlCompiler.Validate(node, provider)),
+                Assert.Throws<ArgumentException>(() => DdlCompiler.Compile(node, provider)),
+            })
+            {
+                Assert.Equal("StringLit.Value", refusal.ParamName);
+                Assert.DoesNotContain("SECRETWORD", refusal.Message, StringComparison.Ordinal);
+                Assert.DoesNotContain("\0", refusal.Message, StringComparison.Ordinal);
+            }
+        }
+    }
+
     [Fact(DisplayName = "another default kind keeps its own refusal message, and the BareLit message is not it")]
     public void Other_kinds_keep_their_message()
     {
@@ -94,6 +129,7 @@ public sealed partial class AlterColumnBareDefaultTests
 
         Assert.Contains("is a RawSql; a default is a typed literal, Defaults.Now or Defaults.EmptyDocument", other.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("not a plain finite number", other.Message, StringComparison.Ordinal);
+        Assert.Contains("not a plain finite number", bare.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("is a RawSql", bare.Message, StringComparison.Ordinal);
     }
 
@@ -134,8 +170,9 @@ public sealed partial class AlterColumnBareDefaultTests
                 else refused++;
             });
 
-        Assert.True(accepted > 1000, $"only {accepted} strings are accepted, the enumeration has lost its meaning");
-        Assert.True(refused > 400000, $"only {refused} strings are refused, the enumeration has lost its meaning");
+        // The count of the reference itself (402234 strings in all), so an enumeration that stops looking is seen.
+        Assert.Equal(3033, accepted);
+        Assert.Equal(399201, refused);
     }
 
     // The public surface agrees with the predicate for every string of up to three characters (validation of one provider).
