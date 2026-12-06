@@ -40,3 +40,9 @@ Neemle.OrmLite.Tests.Integration.Migrations.SqliteForeignKeyForwardedPlannerAtta
 # on a plain filter value; ORML-409 owes the fix. Remove each line together with its test's Skip when ORML-409 lands; the tests must then pass.
 Neemle.OrmLite.Tests.Integration.Migrations.RoundOneSqliteWhitespaceDriftTests.Reconcile_replaces_a_unique_key_index_that_differs_only_in_spaces	HELD for ORML-409
 Neemle.OrmLite.Tests.Integration.Migrations.RoundTwoSqliteDriftTests.Reconcile_replaces_a_key_that_differs_by_a_removed_keyword	HELD for ORML-409
+# Migrations/SqliteRenameMarkerWriterSpellingTests.cs and SqliteRenameStaleTargetMarkerTests.cs: section 803 reviewer tests HELD per section 803.8 (ORML-386 FULL round 2,
+# ROUND-CAP, F386-9 and F386-5). A marker written under a third spelling of the table is not moved by a rename, and a rename adopts a stale marker left under the target name;
+# each needs a design amendment (a folded marker key; an absent source marker forgetting the target key, against TL AC2). ORML-386 itself owes the redesign (owner decision, no new item).
+# Remove each line together with its test's Skip when it lands; the test must then pass.
+Neemle.OrmLite.Tests.Integration.Migrations.SqliteRenameMarkerWriterSpellingTests.The_marker_written_under_a_third_spelling_still_follows_the_table	HELD for ORML-386
+Neemle.OrmLite.Tests.Integration.Migrations.SqliteRenameStaleTargetMarkerTests.A_rename_does_not_adopt_the_stale_marker_of_the_target_name	HELD for ORML-386

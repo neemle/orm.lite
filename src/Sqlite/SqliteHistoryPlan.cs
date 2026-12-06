@@ -35,9 +35,10 @@ internal sealed partial class SqliteMigrationUnit
         var columns = (await catalog.TableColumnsAsync(node.Table, ct)).Select(c => c.Name).ToList();
         spec.Bind(node.Table, columns);
         var wanted = Compile(spec.Triggers(node.Table, columns));
-        var (owned, _) = await OwnedHistoryAsync(catalog, await catalog.ObjectsAsync(ct), node.Table, ct);
+        var objects = await catalog.ObjectsAsync(ct);
+        var (owned, marker) = await OwnedHistoryAsync(catalog, objects, node.Table, ct);
         var present = owned.Select(t => t.Sql).Order(StringComparer.Ordinal).ToList();
-        var current = await ReadMarkerAsync(catalog, HistoryKey(node.Table), ct);
+        var current = marker ?? await ReadMarkerAsync(catalog, HistoryKey(node.Table), objects, ct);
         if (current == spec.Encode()
             && present.SequenceEqual(wanted.Select(s => s.Text).Order(StringComparer.Ordinal), StringComparer.Ordinal))
             return [];
@@ -99,16 +100,17 @@ internal sealed partial class SqliteMigrationUnit
                 string.Join(SqliteDataLiterals.ListSeparator, owned.Select(o => o.Name))));
         var statements = new List<Statement> { Compile(node) };
         // The two markers keyed by the name of the table follow it; an index or a view marker is keyed by its own name.
-        foreach (var (old, renamed) in new[]
-        {
-            (SoftColumnKey(node.From), SoftColumnKey(node.To)),
-            (HistoryKey(node.From), HistoryKey(node.To)),
-        })
-        {
-            if (await ReadMarkerAsync(catalog, old, objects, ct) is not { } value) continue;
-            statements.Add(Compile(ForgetMarker(old)));
-            statements.AddRange(Compile(RememberMarker(renamed, value)));
-        }
+        // SQLite resolves the source by folding ASCII case, so the marker is looked for under the spelling of the node
+        // and under the stored spelling of the table (the one a writer that read the catalogue used).
+        var stored = SqliteCatalog.TableOf(objects, node.From)?.Name ?? node.From;
+        foreach (var keyOf in new Func<string, string>[] { SoftColumnKey, HistoryKey })
+            foreach (var old in new[] { node.From, stored }.Distinct(StringComparer.Ordinal).Select(keyOf))
+            {
+                if (await ReadMarkerAsync(catalog, old, objects, ct) is not { } value) continue;
+                statements.Add(Compile(ForgetMarker(old)));
+                statements.AddRange(Compile(RememberMarker(keyOf(node.To), value)));
+                break;
+            }
         return statements;
     }
 

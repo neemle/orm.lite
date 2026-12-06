@@ -976,7 +976,11 @@ the ones it holds, and a view over it. It does not rename what the table owns by
 the old name gets a differently numbered one from the engine. A soft-delete table with no history renames; the
 markers SQLite keeps for it (the soft-delete marker and a history marker) move to the new name with it, in the same
 unit, so a later removal of that column for the new name removes it and a table later created under the old name keeps
-its own `deleted_at` (PostgreSQL keeps these as comments, which ride the rename). There is no `IF EXISTS` form: a source that does not exist, a target that does, or the same name twice is
+its own `deleted_at`. This holds when the table is spelled consistently: the marker is looked for under the spelling of
+the rename and under the stored spelling of the table, so a marker written under a third spelling of the name is left
+where it is, and so is a stale marker that a `Raw` drop left under the target name (the new table then adopts it); both
+are known limits, held by tests. PostgreSQL keeps these markers as comments, which ride the rename. There is no
+`IF EXISTS` form: a source that does not exist, a target that does, or the same name twice is
 the engine's own error, and the unit is rolled back with its version. The name the rename leaves is not checked
 against the identifier limit; the new name is (kind `table`). The derived `Down` is the reverse rename.
 

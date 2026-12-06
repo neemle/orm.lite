@@ -178,6 +178,8 @@ public sealed class SqliteRenameTableMarkerTests
         Assert.Contains("orm_history_ prefix", refusal.Message, StringComparison.Ordinal);
         Assert.Contains("orm_history_t_u, orm_history_t_d", refusal.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("one shared table", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("MigrationBuilder.Raw", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("reinstall", refusal.Message, StringComparison.Ordinal);
         Assert.Equal(1, SchemaReads(catalog));
     }
 }

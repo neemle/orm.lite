@@ -257,7 +257,9 @@ are listed here. The three packages always carry one version.
   not copied. The new table name and the sequence name are checked against the identifier limit.
 - `RenameTable` on SQLite moves the markers the library keeps for the table to the new name (ORML-386): the soft-delete
   marker and a history marker are re-keyed in the same unit, so removing the soft-delete column for the new name works
-  and a table later created under the old name no longer loses its own `deleted_at`. A `RenameTable` as a member of a
+  and a table later created under the old name no longer loses its own `deleted_at`, when the table is spelled
+  consistently (a marker written under a third spelling of the name, and a stale marker left under the target name by a
+  `Raw` drop, are known limits held by tests). A `RenameTable` as a member of a
   `Script` (nested ones and any siblings included) is refused on SQLite with `NotSupportedException` naming the history,
   because a `Script` is planned before it runs and its history check cannot see history that an earlier member installs;
   add the rename as an operation of its own (PostgreSQL is unchanged). A rename refused for unmarked `orm_history_`

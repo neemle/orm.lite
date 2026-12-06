@@ -58,9 +58,8 @@ internal static class SqliteHistoryDataLiterals
     internal const string RefusedRenameUnmarked =
         "table '{0}' carries trigger(s) {1} named with the reserved orm_history_ prefix, but the triggers are "
         + "unmarked: nothing records the history specification they were created from, so they cannot be told from "
-        + "history and are not moved or renamed; the rename is refused before any statement runs. Drop those triggers "
-        + "or reinstall the history with a migration first, or rename the table with MigrationBuilder.Raw and move "
-        + "its history yourself.";
+        + "history and are not moved or renamed; the rename is refused before any statement runs. Rename the table "
+        + "with MigrationBuilder.Raw and move its history yourself.";
 
     internal const string RefusedScriptRename =
         "RenameTable of '{0}' to '{1}' is refused inside a Script on SQLite: a Script is planned in full before any of "
