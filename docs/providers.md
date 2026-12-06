@@ -12,6 +12,27 @@ refused by name before any statement runs, and at build time when the project's 
 `src/Sqlite/assets/ormlite.capabilities.sqlite.txt`), which a test compares with the providers'
 declarations; at run time `db.Provider.Capabilities.Manifest()` prints the active provider's.
 
+### Declare the capabilities of a provider you write
+
+A provider you implement (`ISqlProvider.Capabilities`) states the level of every capability with `CapabilitySet.Declare`, one
+`(Capability, Support)` pair each. There is no default level and no way to start from "everything": a call that leaves a
+capability out is an `ArgumentException` that names every capability it left out (in the order of the enum), and a capability
+stated twice, an undefined `Capability` and an undefined `Support` are refused the same way, so a capability that a later
+version of the library adds is a construction error for your provider until it states what it supports, and is never a level
+it inherits without a word. `With` and `WithMaxIdentifierBytes` still change a declared set.
+
+```csharp
+public CapabilitySet Capabilities { get; } = CapabilitySet.Declare(
+    (Capability.PartialIndex, Support.Native),
+    (Capability.AlterConstraint, Support.Native),
+    // ... one line for each of the 38 capabilities, ending with:
+    (Capability.GeneratedUuid, Support.Native));
+```
+
+Do not build the list from `Enum.GetValues<Capability>()`: that restores the silent default the declaration removes. Before
+this release the same set was written `CapabilitySet.Everything().With(Capability.Upsert, Support.None)` (every capability
+`Native`, then the exceptions); `Everything()` and `Nothing()` are gone, see the [changelog](../CHANGELOG.md).
+
 ### Identifier length
 
 A manifest also states `MaxIdentifierBytes` when the provider keeps only so many bytes of a name. PostgreSQL keeps 63

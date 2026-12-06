@@ -490,3 +490,4 @@ Neemle.OrmLite.Tests.Unit.Migrations.IndexTermTypedReadRefusalTests	Collate refu
 Neemle.OrmLite.Tests.Unit.Migrations.InvertedOperatorClassArmTests	the PostgreSQL operator class switch names both classes and refuses an undefined class by value, with no default arm to trigram (ORML-412 S5)
 Neemle.OrmLite.Tests.Unit.Migrations.LiveOnlyRebuildIndexTests	the live-only conversion rebuilds a unique b-tree index on both PostgreSQL construction sites and the node has no Method member (ORML-412 S6)
 Neemle.OrmLite.Tests.Unit.Migrations.IndexNeedsATermTests	an index has at least one term: the eight array overloads refuse an empty or null array by name, the node refuses an empty index before any statement, the method overload takes a first term (ORML-412 S9)
+Neemle.OrmLite.Tests.Unit.CapabilityDeclareTests	a provider declares every capability with CapabilitySet.Declare, which names each missing one and has no default level; Everything and Nothing are gone (ORML-412 S7)

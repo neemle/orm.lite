@@ -339,6 +339,18 @@ are listed here. The three packages always carry one version.
   array passes `terms[0], terms[1..]`. The overload is not in 0.1.0, so no released caller breaks, and `[OverloadResolutionPriority(-1)]`
   stays: from C# 13 no call that bound before binds differently, and a project pinned to `LangVersion` 12 or lower still must
   not pass the literal `default` as the method followed by a term (CS0121). See [migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document).
+- **Breaking for a provider that builds its own `CapabilitySet` (ORML-412, S7):** `CapabilitySet.Everything(level = Native)` and
+  `CapabilitySet.Nothing()` are removed, with no shim. They gave a provider a silent `Native` default for every capability, so a
+  capability added later was inherited without a decision. The one way to build a set is now `CapabilitySet.Declare(params
+  (Capability, Support)[] levels)`, which refuses a declaration that leaves a capability out, naming each one, and a duplicate or
+  an undefined `Capability` or `Support`; `With`, `WithMaxIdentifierBytes`, `Of` and `Manifest` are unchanged. The two shipped
+  providers now state all 38 capabilities, one per line, at the levels they had (their manifests are byte-identical). Before:
+  `CapabilitySet.Everything().With(Capability.Upsert, Support.None)`. After: `CapabilitySet.Declare((Capability.PartialIndex,
+  Support.Native), ..., (Capability.Upsert, Support.None), ..., (Capability.GeneratedUuid, Support.Native))`, every capability
+  once; do not generate the list from `Enum.GetValues<Capability>()`, which restores the silent default. 0.1.0 has both removed
+  methods, so a provider recompiled against this release fails to compile, and one compiled against 0.1.0 and not recompiled
+  fails with a `MissingMethodException` when its set is built; a declaration that leaves a capability out fails at construction
+  (the provider's type initialization), naming each one. See [providers](docs/providers.md#declare-the-capabilities-of-a-provider-you-write).
 - `MigrationBuilder.AlterColumn(table, column, change)` changes the type, the default and the nullability of one
   existing column in one operation (ORML-282). A `ColumnAlteration` states `ChangeType(from, to)`, `SetDefault`
   (a typed value or a `Defaults` node), `DropDefault`, `SetNotNull` and `DropNotNull`, each facet once. A type change is

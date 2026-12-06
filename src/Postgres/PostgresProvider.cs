@@ -22,11 +22,48 @@ public sealed partial class PostgresProvider : ISqlProvider, ISchemaDiffProvider
     // NAMEDATALEN is 64 and the server keeps the first 63 bytes of an identifier.
     public const int MaxIdentifierBytes = 63;
 
-    public CapabilitySet Capabilities { get; } = CapabilitySet.Everything()
-        .With(Capability.Checkpoint, Support.None)
-        .With(Capability.IntegrityCheck, Support.None)
-        .With(Capability.TypedJsonKeyIndex, Support.None)
-        .WithMaxIdentifierBytes(MaxIdentifierBytes);
+    // Every capability is stated, one per line: a capability that is added later is a construction error here until it is
+    // stated, never a level this provider inherits (CapabilitySet.Declare).
+    public CapabilitySet Capabilities { get; } = CapabilitySet.Declare(
+        (Capability.PartialIndex, Support.Native),
+        (Capability.AlterConstraint, Support.Native),
+        (Capability.ObjectMarker, Support.Native),
+        (Capability.RowHistoryTriggers, Support.Native),
+        (Capability.SessionLock, Support.Native),
+        (Capability.ArrayParameter, Support.Native),
+        (Capability.NullSafeEquality, Support.Native),
+        (Capability.AggregateFilter, Support.Native),
+        (Capability.RowLock, Support.Native),
+        (Capability.KeyPreservingRowLock, Support.Native),
+        (Capability.JsonDocument, Support.Native),
+        (Capability.Upsert, Support.Native),
+        (Capability.Returning, Support.Native),
+        (Capability.IntervalArithmetic, Support.Native),
+        (Capability.NamedLock, Support.Native),
+        (Capability.CatalogGuard, Support.Native),
+        (Capability.ExactDecimal, Support.Native),
+        (Capability.IndexNullsOrdering, Support.Native),
+        (Capability.IndexCollation, Support.Native),
+        (Capability.IndexExpression, Support.Native),
+        (Capability.CommonTableExpression, Support.Native),
+        (Capability.RowLockWait, Support.Native),
+        (Capability.Checkpoint, Support.None),
+        (Capability.Vacuum, Support.Native),
+        (Capability.Analyze, Support.Native),
+        (Capability.Reindex, Support.Native),
+        (Capability.IntegrityCheck, Support.None),
+        (Capability.TransactionIsolation, Support.Native),
+        (Capability.MigrationTimeouts, Support.Native),
+        (Capability.MaterializedView, Support.Native),
+        (Capability.Sequence, Support.Native),
+        (Capability.ObjectComment, Support.Native),
+        (Capability.StoredFunction, Support.Native),
+        (Capability.TypedJsonKeyIndex, Support.None),
+        (Capability.InvertedIndex, Support.Native),
+        (Capability.AlterColumn, Support.Native),
+        (Capability.ExclusiveMaintenance, Support.Native),
+        (Capability.GeneratedUuid, Support.Native)
+    ).WithMaxIdentifierBytes(MaxIdentifierBytes);
 
     // PostgreSQL runs READ UNCOMMITTED as READ COMMITTED, and Npgsql begins Snapshot as REPEATABLE READ: both would be
     // another level in place of the one asked for, so they are refused rather than emulated.
