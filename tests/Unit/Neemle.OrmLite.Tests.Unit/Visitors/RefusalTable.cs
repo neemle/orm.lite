@@ -6,8 +6,11 @@ namespace Neemle.OrmLite.Tests.Unit.Visitors;
 // INodeVisitor gained after v0.1.0, keyed by a string literal of the node's name (never read by reflection, so the
 // completeness guard compares two independent lists). A member added later is a new key here and a new refusing
 // default in the interface; the floor (VisitorCompatibilityFloor) does not change. Every node with a child is built
-// with at least one, so a default that visits its children is seen: the children are old nodes, whose emitted bodies
-// throw the sentinel.
+// with at least one, so a default that visits its children before it refuses is seen where the child is an old
+// node: its emitted body throws the sentinel. Where the child is itself one of the 21 (With holds a CommonTable,
+// AddConstraint a CheckDef) the child's own refusal is a NotSupportedException too, and only the comparison of the
+// message, which must name the node of the row, tells the two apart. A leaf has no child to visit, so that mutant
+// is equivalent there.
 internal static class RefusalTable
 {
     internal static readonly IReadOnlyDictionary<string, Func<Node>> Rows = Build();

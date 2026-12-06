@@ -102,8 +102,8 @@ are listed here. The three packages always carry one version.
   grammar, at a call). **Provider authors:** `INodeVisitor` and `StandardSerializer` gain two arms, `Visit(CustomFieldRead)` and
   `Visit(CustomFieldOperand)`, for two new public nodes (and the public enum `CustomFieldKind`); on `INodeVisitor` both have a
   default body that refuses with a `NotSupportedException` naming the node and the visitor, and on `StandardSerializer` both are
-  `virtual` with the same refusal, so a visitor or a serializer written outside this repository needs neither to compile and load
-  (the policy is the entry "Every member added to `INodeVisitor` since 0.1.0 has a default body" under Added). The SQLite provider registers two more connection functions, `orm_json_field` and
+  `virtual` with the same refusal, so a visitor or a serializer written outside this repository compiles and loads without implementing
+  either (the policy is the entry "Every member added to `INodeVisitor` since 0.1.0 has a default body" under Added). The SQLite provider registers two more connection functions, `orm_json_field` and
   `orm_json_instant`. No new capability, no schema change. See [Filter and order on a custom
   field](docs/queries.md#filter-and-order-on-a-custom-field). Known limit: a `decimal` custom field with more than about 15 to 17
   significant digits is compared exactly on PostgreSQL and as an IEEE double on SQLite (a query only; the stored value and
@@ -491,9 +491,13 @@ are listed here. The three packages always carry one version.
 
 - Every member added to `INodeVisitor` since 0.1.0 has a default body (ORML-389, ORML-402). The default refuses with a
   `NotSupportedException` that names the node and the visitor (`With is not supported by MyVisitor: it has no Visit(With);
-  implement the member, or forward it to the visitor this one wraps.`), before it writes or visits anything, so a visitor or a
-  `StandardSerializer` subclass compiled against 0.1.0, the only release, and any unpublished intermediate state, loads,
-  compiles and visits every 0.1.0 node; a tree that holds a later node is refused at the first such node and never skipped.
+  implement the member, or forward it to the visitor this one wraps.`), before it writes or visits anything, so a visitor that
+  implements `INodeVisitor` directly and was compiled against 0.1.0, the only release, or against any unpublished
+  intermediate state, loads, compiles and visits every 0.1.0 node; a tree that holds a later node is refused at the first
+  such node and never skipped. A `StandardSerializer` subclass compiled against 0.1.0 loads too, but it is not refused for
+  every later node: `StandardSerializer` writes 16 of the 21 itself, `NewUuid`, `DropFunction` and `SetComment` refuse in
+  their own words, and only `Visit(CustomFieldRead)` and `Visit(CustomFieldOperand)` refuse with the text above.
+  `LeftJoin` is not one of the 21: a visitor handles it through `ILeftJoinNodeVisitor`, which has no default body.
   The 21 members are `Visit(NewUuid)`, `Visit(DecimalLit)`, `Visit(CustomFieldRead)`, `Visit(CustomFieldOperand)`,
   `Visit(With)`, `Visit(CommonTable)`, `Visit(UnionAll)`, `Visit(UniqueDef)`, `Visit(CheckDef)`, `Visit(DropTrigger)`,
   `Visit(DropFunction)`, `Visit(AddConstraint)`, `Visit(DropConstraint)`, `Visit(InsertSelect)`, `Visit(UpdateData)`,

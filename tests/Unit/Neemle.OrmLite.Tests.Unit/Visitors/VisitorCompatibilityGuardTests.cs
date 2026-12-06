@@ -36,6 +36,18 @@ public sealed class VisitorCompatibilityGuardTests
         Assert.Empty(abstractNames.Except(Floor).ToList());
     }
 
+    [Fact(DisplayName = "ORML-389 G1b the 102 members of release 0.1.0 are all still abstract, and are the only ones")]
+    public void G1b_every_floor_member_is_still_abstract()
+    {
+        var abstractNames = VisitorMethods().Where(m => m.IsAbstract).Select(Key).ToList();
+
+        Assert.Equal(abstractNames.Count, abstractNames.Distinct().Count());
+        // A floor member that gained a default body would let a new visitor compile without it and the node would
+        // silently be dropped: G1 alone (abstract is a subset of the floor) cannot see that.
+        Assert.Empty(Floor.Except(abstractNames).ToList());
+        Assert.Equal(102, abstractNames.Count);
+    }
+
     [Fact(DisplayName = "ORML-389 G2 every member of the floor is still a void Visit of one node")]
     public void G2_every_floor_member_still_exists()
     {
@@ -87,6 +99,24 @@ public sealed class VisitorCompatibilityGuardTests
 
         Assert.Equal(22, VisitorCompatibilityFloor.SerializerAbstractMembers.Count);
         Assert.Empty(abstractNames.Except(SerializerFloor).ToList());
+    }
+
+    [Fact(DisplayName = "ORML-389 G5b the 22 abstract serializer members of 0.1.0 still exist and are abstract")]
+    public void G5b_serializer_floor_members_exist_and_stay_abstract()
+    {
+        const BindingFlags Every =
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        var methods = typeof(StandardSerializer).GetMethods(Every);
+        var existing = methods.Select(Key).ToHashSet();
+        var abstractNames = methods.Where(m => m.IsAbstract).Select(Key).ToList();
+
+        foreach (var name in VisitorCompatibilityFloor.SerializerAbstractMembers)
+            Assert.True(existing.Contains(name), $"the serializer floor names Visit({name}), which no longer exists");
+        Assert.Equal(abstractNames.Count, abstractNames.Distinct().Count());
+        // A base member that became virtual lets a subclass built against 0.1.0 omit an override that a new
+        // serializer would have been forced to write; G5 (abstract is a subset of the floor) cannot see that.
+        Assert.Empty(SerializerFloor.Except(abstractNames).ToList());
+        Assert.Equal(22, abstractNames.Count);
     }
 
     [Fact(DisplayName = "ORML-389 the refusal table names 21 nodes, each factory builds the node of its key")]
