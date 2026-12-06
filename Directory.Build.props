@@ -15,7 +15,7 @@
     <!-- The one place the version of the JSON codec library is written: the core package project takes it as its
          dependency (the built-in codec of a [JsonColumn] property), the test and smoke projects that reach the
          generator by project reference take it too, and scripts/PackCheck.cs compares the packed dependency with it. -->
-    <OrmLiteJsonLiteVersion>0.1.0</OrmLiteJsonLiteVersion>
+    <OrmLiteJsonLiteVersion>0.1.1</OrmLiteJsonLiteVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
     <IsAotCompatible>true</IsAotCompatible>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
