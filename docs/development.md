@@ -130,6 +130,39 @@ dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowli
 docker compose -f tests/compose.yaml down
 ```
 
+`tests/compose.yaml` starts a second throwaway server, the service `postgres-ext`, from the official
+`postgres:19-alpine` image (the same major as `neemle/pg.lite`, the alpine variant; image variable
+`ORMLITE_TEST_PG_EXT_IMAGE`, host port variable `ORMLITE_TEST_PG_EXT_PORT`, default 55434, loopback only). The
+official image ships the contrib extensions that `neemle/pg.lite` does not, `pg_trgm` among them, so the one class
+that creates a trigram index on a real server uses it, through the connection variable `ORMLITE_TEST_POSTGRES_EXT`;
+every other test and the demo stay on `neemle/pg.lite`. The Integration step that runs the Postgres-named classes
+(part 2, below) sets that variable and no other step does, and the existing `docker compose up --wait` step starts
+both services, so CI gains no step; the `aot-smoke` job starts only the `postgres` service, by name.
+`scripts/WorkflowShape.cs` judges the second service on its own (the alpine major-line tag, a `pg_isready` health
+check over TCP, loopback ports, a tmpfs and no volumes) and requires the variable on those steps only;
+`scripts/ComposeCoherence.cs` requires the same major as the first server and three different host ports (the demo's
+55432, the first server's 55433 and the one of `postgres-ext`). The tag is a moving major tag like the first server's:
+the CI log of every run prints the image id and digest it resolved to.
+
+The class `PostgresTrigramIndexTests` of the Integration project runs on that server (ORML-440). On a server that has
+`pg_trgm` it creates the trigram index terms the library renders (plain, `lower()`, a JSON key, a collated term and an
+index of two terms), reads the catalog for the access method and the `gin_trgm_ops` operator class, runs a `LIKE` read
+that must use each index, and drops them through the derived revert; it also checks that the server refuses `DESC` and
+`NULLS FIRST/LAST` on a trigram term in its own words. Its first step lists `pg_trgm` among the extensions the server
+offers, so a variable pointed at the wrong image fails there. `Trigram_without_extension_on_postgres` of
+`PostgresJsonKeyIndexTests` stays on `neemle/pg.lite` and proves the refusal when the extension is missing. Not claimed:
+locale-dependent or non-ASCII trigram extraction, any collation but `C`, and speed. Run it locally against both servers
+that `docker compose up` starts (a run without the second variable skips the class and stays green):
+
+```bash
+docker compose -f tests/compose.yaml up -d --wait
+ORMLITE_TEST_POSTGRES='Host=127.0.0.1;Port=55433;Username=postgres' \
+ORMLITE_TEST_POSTGRES_EXT='Host=127.0.0.1;Port=55434;Username=postgres' \
+  dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration -c Release \
+  --filter "FullyQualifiedName~PostgresTrigramIndexTests"
+docker compose -f tests/compose.yaml down
+```
+
 ## The steps of the CI test job
 
 The job `2 test` is a cascade, not one long step. A failing step stops the ones after it (the upload of the TRX files
@@ -144,6 +177,9 @@ Integration tier in three parts, each with a timeout of 25 minutes, a gate of it
 | 1 consumer builds | `FullyQualifiedName~.ConsumerBuild.` | `integration-consumer.trx`, `tests/integration-consumer-allowlist.txt`, `tests/integration-consumer-witness.txt` |
 | 2 Postgres-named tests | `FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName~Postgres` | `integration-postgres.trx`, `tests/integration-postgres-*.txt` |
 | 3 every other test (SQLite and engine-neutral) | `FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName!~Postgres` | `integration-rest.trx`, `tests/integration-rest-*.txt` |
+
+The step of part 2 also sets `ORMLITE_TEST_POSTGRES_EXT` (the second server, above); parts 1 and 3 do not, and
+`scripts/WorkflowShape.cs` fails a step that runs the Postgres part without it and a step that sets it elsewhere.
 
 The three filters are a complete partition of the Integration project (a test matches exactly one), so every test runs
 once and a new test needs no list change to run; `scripts/WorkflowShape.cs` fails a filter set that leaves a hole or
