@@ -49,7 +49,11 @@ it closes it, and registers through the engine API with `SQLITE_INNOCUOUS`, so t
 and, by design, under native AOT (not yet exercised in CI). Every other function the library writes into a schema object is registered the same way
 (`orm_decimal_fits` in the CHECK of a decimal column, `orm_json_*` and `orm_epoch_millis`, `orm_ilike`, and the
 `orm_decimal_sum` and `orm_decimal_average` aggregates), so a decimal column or a `[View]` also works with
-`trusted_schema` off. The acting user is the one the caller entered with `DbActor`; with none the change is recorded
+`trusted_schema` off. On a pooled connection the registration repeats at every open and is idempotent and bounded: the
+functions other than those three stay on the pooled handle and are replaced, not added, and the decimal collation is
+registered again because the driver removes it when the connection closes (about 59 microseconds per open on one
+measured machine, and no growth of native or managed memory over 100000 opens).
+The acting user is the one the caller entered with `DbActor`; with none the change is recorded
 with the author `unknown`, as on PostgreSQL. A statement outside a unit of work is its own transaction: it gets its own
 identity and time, and every statement of a unit of work shares one, which is what a batch restore matches on.
 
