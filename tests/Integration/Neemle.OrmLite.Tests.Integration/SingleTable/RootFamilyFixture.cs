@@ -227,5 +227,6 @@ internal static class RootFamilyFixture
                 return lines;
             }
         }
-        """ + RootFamilyMarksModel.Text + RootFamilyKeyPartsModel.Text;
+        """ + RootFamilyMarksModel.Text + RootFamilyKeyPartsModel.Text
+        + RootFamilyWriteModel.Text;
 }
