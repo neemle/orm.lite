@@ -22,7 +22,7 @@ internal static class SqliteDecimal
 
     internal const int MaxPrecision = 28;
 
-    private const NumberStyles Style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+    internal const NumberStyles Style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
 
     internal static bool Accepts(TypeRef type) =>
         type.Precision <= MaxPrecision && type.Scale >= 0 && (type.Precision == 0 ? type.Scale == 0 : type.Scale <= type.Precision);
@@ -37,22 +37,17 @@ internal static class SqliteDecimal
     {
         connection.CreateCollation(Collation, Compare);
         SqliteEngineFunctions.Scalar(handle, FitsFunction, 3, a => Fits(TextOf(a[0]), LongOf(a[1]), LongOf(a[2])));
-        new SqliteEngineAggregate<decimal?>(null, (total, a) => Add(total, TextOf(a[0])), total => Text(total))
+        new SqliteEngineAggregate<SqliteDecimalTotal.Sum>(
+                default,
+                (total, a) => SqliteDecimalTotal.Add(total, TextOf(a[0])),
+                total => SqliteDecimalTotal.Text(total))
             .Register(handle, SumFunction, 1);
-        new SqliteEngineAggregate<(decimal Sum, long Count, long Scale)>(
-                (0m, 0L, 0L), (state, a) => Accumulate(state, TextOf(a[0]), LongOf(a[1])), state => Average(state))
+        new SqliteEngineAggregate<(SqliteDecimalTotal.Sum Total, long Scale)>(
+                (default, 0L),
+                (state, a) => (SqliteDecimalTotal.Add(state.Total, TextOf(a[0])), LongOf(a[1])),
+                state => SqliteDecimalTotal.Average(state.Total, state.Scale))
             .Register(handle, AverageFunction, 2);
     }
-
-    private static (decimal Sum, long Count, long Scale) Accumulate((decimal Sum, long Count, long Scale) state, string? value, long scale) =>
-        value is null
-            ? (state.Sum, state.Count, scale)
-            : (state.Sum + decimal.Parse(value, Style, CultureInfo.InvariantCulture), state.Count + 1, scale);
-
-    private static string? Average((decimal Sum, long Count, long Scale) state) =>
-        state.Count == 0
-            ? null
-            : Math.Round(state.Sum / state.Count, (int)state.Scale, MidpointRounding.AwayFromZero).ToString(CultureInfo.InvariantCulture);
 
     // The order of two texts as the numbers they spell. A decimal holds 28 digits, so a number that is longer than that, or that is
     // written with an exponent (a JSON number read as text), is ordered by its sign, then by where its first significant digit
@@ -149,9 +144,4 @@ internal static class SqliteDecimal
         var fraction = point < 0 ? "" : digits[(point + 1)..].TrimEnd('0');
         return whole.Length <= precision - scale && fraction.Length <= scale ? 1 : 0;
     }
-
-    private static decimal? Add(decimal? total, string? value) =>
-        value is null ? total : (total ?? 0m) + decimal.Parse(value, Style, CultureInfo.InvariantCulture);
-
-    private static string? Text(decimal? total) => total?.ToString(CultureInfo.InvariantCulture);
 }
