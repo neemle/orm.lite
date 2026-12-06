@@ -92,11 +92,15 @@ public sealed class OrmSchema
     private static string IdentityOf(EntityDescriptor entity, IndexDescriptor index) =>
         string.Join(
             "|",
-            entity.Table,
-            index.Name,
+            Outer(entity.Table),
+            Outer(index.Name),
             index.Unique ? "unique" : "plain",
-            index.LiveOnly && entity.Soft is not null ? entity.Soft.Column : "",
-            string.Join(",", index.Columns)) + index.Shape;
+            Outer(index.LiveOnly && entity.Soft is not null ? entity.Soft.Column : ""),
+            string.Join(",", index.Columns.Select(Outer))) + index.Shape;
+
+    // ORML-435 (F1): the names are free text between "|" and ",", so they are written with those and the backslash
+    // escaped.
+    private static string Outer(string name) => IdentityText.Escaped(name, IdentityText.OuterStructure);
 
     public static string StableHash(IEnumerable<string> statements)
     {

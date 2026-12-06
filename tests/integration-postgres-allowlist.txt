@@ -13,4 +13,3 @@ Neemle.OrmLite.Tests.Integration.RunStatement.PostgresIdentifierTruncationTests.
 # by the server to an existing 63-byte trigger name and drops it (a recorded design decision); ORML-407 owes the decision. Remove this line with the
 # test's Skip when it lands.
 Neemle.OrmLite.Tests.Integration.StoredObjects.PostgresStoredObjectsAttackTests.Overlong_name_does_not_drop_a_shorter_trigger	HELD for ORML-407
-Neemle.OrmLite.Tests.Integration.Migrations.RoundOnePostgresReconcileChurnTests.Reconcile_keeps_an_unchanged_index_whose_key_holds_a_table_pattern	HELD for ORML-409

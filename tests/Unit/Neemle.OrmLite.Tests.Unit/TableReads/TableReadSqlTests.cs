@@ -54,7 +54,12 @@ public sealed class TableReadSqlTests
     {
         Assert.Equal("SELECT \"id\", \"name\", \"rank\" FROM \"items\"" + offsetOnly, await DataTextAsync(engine, "items", new TableReadOptions { Offset = 4 }));
         Assert.Equal("SELECT \"id\", \"name\", \"rank\" FROM \"items\" LIMIT 0", await DataTextAsync(engine, "items", new TableReadOptions { Limit = 0 }));
-        Assert.Equal("SELECT \"id\", \"name\", \"rank\" FROM \"items\" WHERE true", await DataTextAsync(engine, "items", new TableReadOptions { Where = ColumnPredicate.Always() }));
+        // ORML-353 (D2): SQLite writes the flag of Always as 1.
+        var always = engine == "sqlite" ? "1" : "true";
+        var every = new TableReadOptions { Where = ColumnPredicate.Always() };
+        Assert.Equal(
+            "SELECT \"id\", \"name\", \"rank\" FROM \"items\" WHERE " + always,
+            await DataTextAsync(engine, "items", every));
     }
 
     [Theory(DisplayName = "ORML-291 AC5 AC7 a hostile table name and hostile column spellings are one quoted identifier each, and an order is written with the catalogue's spelling of the column")]

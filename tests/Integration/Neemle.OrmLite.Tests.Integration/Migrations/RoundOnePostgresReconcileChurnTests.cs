@@ -1,5 +1,8 @@
 // Provenance (ORML-289, FULL, round 1): reviewer-authored, placed unchanged except this header, the Skip constant with its use.
-// HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: a PostgreSQL reconcile of an unchanged index whose key holds an ON <table> USING text drops and recreates it (ExactDefinition replaces every occurrence); ORML-409 owes the fix or the decision.
+// It was HELD (section 803.8) and allow-listed in tests/integration-postgres-allowlist.txt: a PostgreSQL reconcile
+// of an unchanged index whose key holds an ON <table> USING text dropped and recreated it (ExactDefinition replaced
+// every occurrence). ORML-409 fixed it and admitted the test: the Skip constant and the allow-list line are removed,
+// the test body is unchanged.
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Npgsql;
@@ -12,8 +15,6 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 // text never compares equal, so each reconcile of an unchanged index drops and recreates it under an ACCESS EXCLUSIVE lock.
 public sealed class RoundOnePostgresReconcileChurnTests
 {
-    private const string Held = "HELD (section 803.8): ORML-409 owes the fix or the decision (ORML-289 FULL round 1).";
-
     private const string Index = "ix_round_one_churn";
 
     private const string Key = "x ON public.docs USING y";
@@ -22,7 +23,7 @@ public sealed class RoundOnePostgresReconcileChurnTests
         new CreateIndex(Index, "docs", NodeList.Of([IndexTerm.JsonKeyOf("doc", Key).ToNode()])),
         NodeList.Of([new ColumnRef("doc")]))]);
 
-    [SkippableFact(DisplayName = "reconciling an unchanged JSON-key index whose key holds a table pattern keeps the same index on PostgreSQL", Skip = Held)]
+    [SkippableFact(DisplayName = "reconciling an unchanged JSON-key index whose key holds a table pattern keeps the same index on PostgreSQL")]
     public async Task Reconcile_keeps_an_unchanged_index_whose_key_holds_a_table_pattern()
     {
         await using var server = PostgresServer.Require();

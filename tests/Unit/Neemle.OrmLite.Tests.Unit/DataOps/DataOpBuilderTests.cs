@@ -78,7 +78,10 @@ public sealed class DataOpBuilderTests
             .UpdateData("t", [ColumnAssignment.Set("a", ColumnValue.NullLiteral())], ColumnPredicate.Always())
             .DeleteData("t", ColumnPredicate.Always());
 
-        Assert.Equal(["UPDATE \"t\" SET \"a\" = NULL WHERE true", "DELETE FROM \"t\" WHERE true"], builder.Render(SqliteProvider.Instance));
+        // ORML-353 (D2): SQLite writes the flag of Always as 1.
+        Assert.Equal(
+            ["UPDATE \"t\" SET \"a\" = NULL WHERE 1", "DELETE FROM \"t\" WHERE 1"],
+            builder.Render(SqliteProvider.Instance));
     }
 
     [Fact(DisplayName = "ORML-284 AC3 two assignments of the names a and A are accepted at the call: only SQLite reads them as one column, and its planner refuses them")]

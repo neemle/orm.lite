@@ -111,7 +111,8 @@ public sealed class DataLiteralRenderingTests
         Renders("1.5", 1.5);
         Renders("NULL", null);
         Renders("'it''s'", "it's");
-        Renders("true", true);
-        Renders("false", false);
+        // ORML-353 (D2): SQLite writes a flag as 1 or 0.
+        Renders("true", "1", true);
+        Renders("false", "0", false);
     });
 }

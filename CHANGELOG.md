@@ -766,6 +766,51 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- PostgreSQL index reconcile (ORML-409 C2): the reconcile compared the definition of the stored index with the one of its probe
+  after removing the table part from each side by different means (`replace` over every occurrence on the stored side,
+  `regexp_replace` over the first match on the probe side), so an unchanged index whose key or filter literal held the text
+  ` ON <table> USING `, or whose index name held ` ON x USING `, never compared equal and was dropped and created again on every
+  reconcile, under an `ACCESS EXCLUSIVE` lock. The reconcile now builds the exact prefix `CREATE [UNIQUE ]INDEX <name> ON
+  <schema>.<table> USING ` from the catalog, removes it by its length, once, from each definition and compares the rest; a
+  definition that does not start with it is compared whole and so rebuilds the index. An unchanged index is kept (the same
+  `oid`); a changed key, filter or uniqueness still replaces it. An index on a table whose quoted name holds a space was not
+  affected (the probe table is named by the library) and is pinned by a test. The prefix quotes every identifier as the
+  session does (`quote_all_identifiers` on made it miss the probe and rebuild every index on every run) and writes `ON ONLY`
+  for the index of a partitioned table (it was rebuilt on every run too). The SQLite half of the same defect (ORML-409 C1)
+  is the token compare of the entry below. See [What the PostgreSQL reconciliation
+  compares](docs/migrations.md#partial-indexes).
+- Index filters and the index reconcile (ORML-353; the SQLite compare is also ORML-409 C1, the outer identity also ORML-435 F1):
+  three defects found by the ORML-279 review. (1) The SQLite index reconcile compared the stored and the rendered text after
+  collapsing every white space run and removing the words `IF NOT EXISTS` everywhere, quoted literals included, so a filter
+  literal that changed by a space, a newline or those words kept the old index; it now compares the two texts as SQLite tokens
+  (white space and comments between tokens ignored, `IF NOT EXISTS` ignored only directly after `INDEX`, a quoted literal or
+  name compared by its exact contents) and replaces the index. (2) The SQLite serializer wrote a flag as the bare word `true` or
+  `false`, which SQLite reads as a column of that name when the table has one, so a unique partial index on `active = true`
+  could accept duplicates; it now writes `1` or `0` in every expression (index filter, `WHERE`, `CHECK`, `ON`, projection,
+  `SET`, data literal) and keeps `true` and `false` only inside a column `DEFAULT`, which cannot see columns; PostgreSQL is
+  unchanged, and the text of every SQLite statement that carries a flag literal changes. (3) The identity text of an index
+  filter was ambiguous (a text holding `and status Equal b` and two conditions, the flag `true` and the text `True`, the number
+  `1` and the text `1` shared a text), and the table, index name and column names of the outer identity were joined unescaped;
+  an index condition now writes `column:operator` and a typed value (`:s:<length>:<escaped text>`, `:i:<number>`,
+  `:b:true`), and one internal helper escapes the structural characters of terms, conditions and, with a narrower set, of the
+  outer names. **Behaviour change, one time:** the hash of a set that holds an index with a filter, or a name with a backslash,
+  comma or bar, changes, so the reconcile version `9900_orm_index_reconcile_<token>_<hash>` is renamed once for such a
+  database; `MigrateAsync` runs the renamed reconcile once, which is idempotent (an index that stands as declared is not
+  rebuilt, a drifted one, such as a SQLite filter written with the bare `true`, is replaced once) and records it beside the old
+  version. A set with no filter keeps its hash. Until the reconciliation has replaced such an index, the orphan check of a
+  replacement accepts both spellings of a flag in the stored index text. No public signature changes. See [Partial
+  indexes](docs/migrations.md#partial-indexes) and [How reconciliation versions are
+  assigned](docs/migrations.md#how-reconciliation-versions-are-assigned).
+- Index identity and one documentation sentence (ORML-435; the outer identity is F1 and is the end of the entry above): (F3)
+  `IndexTerm.Collate("")` (and the generator's `IndexTerm.Of(..., "", ...)`) is a different term from a term without a
+  collation but had the same identity text, hence the same hash; the empty collation is now written as a backslash and a zero,
+  which no escaped text contains, so no two different terms share an identity, the empty collation included, and no other
+  term, a missing collation included, changes its identity or its hash. No engine accepts an empty collation, so no valid
+  index is affected. (F2) The SQLite paragraph of [Migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document) said an insert, an update or
+  any delete fails with `unknown function` when another tool writes a table that has an index over the library's functions; an
+  unfiltered `DELETE FROM` may succeed (SQLite can empty a table without reading its indexes, which depends on the SQLite
+  version). It now lists the insert, the update, the delete with a `WHERE` clause, `REINDEX` and `PRAGMA integrity_check` and
+  says so. Documentation only; no behaviour changes.
 - PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
   trash branch, or a nested
   statement that holds a backslash is now written as an escape string, so it means the same whatever

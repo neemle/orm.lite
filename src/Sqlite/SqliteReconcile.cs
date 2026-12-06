@@ -24,7 +24,7 @@ internal sealed partial class SqliteMigrationUnit
         var create = Compile(item.Create);
         var stored = (await catalog.ObjectsAsync(ct))
             .FirstOrDefault(o => o.Type == SqliteDataLiterals.IndexType && Same(o.Name, item.Create.Index));
-        return stored is not null && Canonical(stored.Sql) != Canonical(create.Text)
+        return stored is not null && !SqliteIndexText.Same(stored.Sql, create.Text)
             ? [Compile(new DropIndex(item.Create.Index, false)), create]
             : [create];
     }
@@ -60,9 +60,6 @@ internal sealed partial class SqliteMigrationUnit
             _ => null,
         };
     }
-
-    private static string Canonical(string sql) =>
-        string.Join(SqliteDataLiterals.WordSeparator, sql.Replace(SqliteDataLiterals.IfNotExists, "", StringComparison.OrdinalIgnoreCase).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private async Task RefuseCollisionAsync(SqliteCatalog catalog, ReconcileIndex item, CancellationToken ct)
     {

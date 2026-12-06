@@ -18,9 +18,10 @@ public sealed class ReconcileLoweringTests
     }
 
     // ORML-30 (B43/B44/B48): the drift block looks the index up through its own table, refuses a name another
-    // relation holds, escapes names through PostgresNames and strips the exact qualified table text.
+    // relation holds, escapes names through PostgresNames and strips the exact definition prefix (ORML-409 C2).
     private const string ExpectedDrift =
-        "DO $drift$ DECLARE current_index oid; BEGIN IF to_regclass('\"docs\"') IS NOT NULL AND (SELECT count(*) "
+        "DO $drift$ DECLARE current_index oid; live_prefix text; probe_prefix text; BEGIN "
+        + "IF to_regclass('\"docs\"') IS NOT NULL AND (SELECT count(*) "
         + "FROM pg_attribute WHERE attrelid = to_regclass('\"docs\"') AND attnum > 0 AND NOT attisdropped "
         + "AND attname = ANY (ARRAY['a', 'b'])) = 2 THEN "
         + "SELECT ic.oid INTO current_index FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid "
@@ -30,10 +31,26 @@ public sealed class ReconcileLoweringTests
         + "THEN RAISE EXCEPTION '" + PostgresDdlDataLiterals.IndexNameTakenMessage + "', 'ix_a', 'docs'; END IF; "
         + "IF current_index IS NOT NULL THEN CREATE TEMP TABLE \"orm_ix_check\" (LIKE \"docs\"); "
         + "EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS \"ix_a\" ON \"orm_ix_check\" (\"a\", \"b\")'; "
-        + "IF replace(pg_get_indexdef(current_index), concat(' ON ', (SELECT concat(quote_ident(n.nspname), '.', "
-        + "quote_ident(c.relname)) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
-        + "WHERE c.oid = to_regclass('\"docs\"')), ' USING '), ' USING ') <> "
-        + "regexp_replace(pg_get_indexdef(to_regclass('pg_temp.\"ix_a\"')), E' ON \\\\S+ USING ', ' USING ') "
+        + "SELECT concat('CREATE UNIQUE INDEX ', quote_ident('ix_a'), "
+        + "CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, "
+        + "CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, "
+        + "'.', quote_ident(t.relname), ' USING ') INTO live_prefix "
+        + "FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid "
+        + "JOIN pg_namespace n ON n.oid = t.relnamespace "
+        + "WHERE i.indexrelid = current_index; "
+        + "SELECT concat('CREATE UNIQUE INDEX ', quote_ident('ix_a'), "
+        + "CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, "
+        + "CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, "
+        + "'.', quote_ident(t.relname), ' USING ') INTO probe_prefix "
+        + "FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid "
+        + "JOIN pg_namespace n ON n.oid = t.relnamespace "
+        + "WHERE i.indexrelid = to_regclass('pg_temp.\"ix_a\"'); "
+        + "IF (CASE WHEN left(pg_get_indexdef(current_index), length(live_prefix)) = live_prefix "
+        + "THEN substr(pg_get_indexdef(current_index), length(live_prefix)) "
+        + "ELSE pg_get_indexdef(current_index) END) <> "
+        + "(CASE WHEN left(pg_get_indexdef(to_regclass('pg_temp.\"ix_a\"')), length(probe_prefix)) = probe_prefix "
+        + "THEN substr(pg_get_indexdef(to_regclass('pg_temp.\"ix_a\"')), length(probe_prefix)) "
+        + "ELSE pg_get_indexdef(to_regclass('pg_temp.\"ix_a\"')) END) "
         + "THEN DROP TABLE pg_temp.\"orm_ix_check\"; EXECUTE 'DROP INDEX ' || current_index::regclass; "
         + "ELSE DROP TABLE pg_temp.\"orm_ix_check\"; END IF; END IF; END IF; END $drift$";
 

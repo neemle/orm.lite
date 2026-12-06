@@ -94,9 +94,11 @@ public sealed class DataOpNodeTests
     public void Always_is_where_true()
     {
         Assert.Equal("UPDATE \"t\" SET \"a\" = NULL WHERE true", Pg(new UpdateData("t", [Set("a", new NullLit())], One)));
-        Assert.Equal("UPDATE \"t\" SET \"a\" = NULL WHERE true", Lite(new UpdateData("t", [Set("a", new NullLit())], One)));
+        // ORML-353 (D2): SQLite writes the flag of Always as 1.
+        var update = new UpdateData("t", [Set("a", new NullLit())], One);
+        Assert.Equal("UPDATE \"t\" SET \"a\" = NULL WHERE 1", Lite(update));
         Assert.Equal("DELETE FROM \"t\" WHERE true", Pg(new DeleteDataWhere("t", One)));
-        Assert.Equal("DELETE FROM \"t\" WHERE true", Lite(new DeleteDataWhere("t", One)));
+        Assert.Equal("DELETE FROM \"t\" WHERE 1", Lite(new DeleteDataWhere("t", One)));
     }
 
     [Fact(DisplayName = "ORML-284 AC4 a table or column name with a quote or hostile text is one quoted identifier, and hostile text is one quoted literal")]
@@ -121,7 +123,7 @@ public sealed class DataOpNodeTests
         var node = new UpdateData("t", [Set("price", new DecimalLit(1.50m))], One);
 
         Assert.Equal("UPDATE \"t\" SET \"price\" = 1.50 WHERE true", Pg(node));
-        Assert.Equal("UPDATE \"t\" SET \"price\" = '1.50' WHERE true", Lite(node));
+        Assert.Equal("UPDATE \"t\" SET \"price\" = '1.50' WHERE 1", Lite(node));
     }
 
     [Fact(DisplayName = "ORML-284 AC1 the right-hand side is any value term over the row, in the order the assignments are given")]
