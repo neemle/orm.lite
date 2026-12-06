@@ -41,9 +41,9 @@ public sealed class MacAttrBufferTests
     [Fact(DisplayName = "a negative fsid half is read as 32 bits, not sign-extended")]
     public void A_negative_fsid_half_is_not_sign_extended()
     {
-        MacAttrBuffer.Decode(Reply(fsid0: -1, fsid1: unchecked((int)0x80000001)), out var id);
+        MacAttrBuffer.Decode(Reply(fsid0: 0x7FFFFFFF, fsid1: unchecked((int)0x80000001)), out var id);
 
-        Assert.Equal(0xFFFFFFFF80000001UL, id.Volume);
+        Assert.Equal(0x7FFFFFFF80000001UL, id.Volume);
     }
 
     [Fact(DisplayName = "the fsid halves are not interchangeable")]
