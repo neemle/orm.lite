@@ -1,7 +1,5 @@
-using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Nodes;
-using Npgsql;
 using Diff = global::Neemle.OrmLite.SchemaDiff;
 
 namespace Neemle.OrmLite.Tests.Integration.WriteModel;
@@ -9,11 +7,8 @@ namespace Neemle.OrmLite.Tests.Integration.WriteModel;
 /// <summary>
 /// ORML-120 and schema diff on a real engine (QA round 2, F15/F16): a generated-key table built by the migration baseline
 /// re-diffs to NoOp, and one that schema diff creates is the same identity table the baseline would have built.
-/// Each test migrates its own schema token on a database of its own, created by the test and never migrated with the
-/// process-wide registry: the recipe that a schema diff emits lists the applied migration history of its database, and
-/// it has a size limit, so a database that holds the baseline of every fixture the process happened to load before it
-/// would make the test depend on how many that were (ORML-519). On SQLite that database is a file of its own, on
-/// PostgreSQL a database of its own beside the engine's.
+/// Each test migrates its own schema token; on SQLite it uses a database file of its own, so the Model's history does not
+/// take part in the observation.
 /// </summary>
 public abstract class GeneratedKeySchemaDiffTests<TEngine>(TEngine engine)
     : EngineTests<TEngine>(engine), IAsyncLifetime where TEngine : Engine
@@ -21,10 +16,6 @@ public abstract class GeneratedKeySchemaDiffTests<TEngine>(TEngine engine)
     private readonly string _folder = Directory.CreateTempSubdirectory("ormlite-it-sd-").FullName;
 
     private string DatabaseFile => Path.Combine(_folder, "sd.db");
-
-    private string? _database;
-
-    private string? _connection;
 
     private OrmContext? _own;
 
@@ -35,42 +26,19 @@ public abstract class GeneratedKeySchemaDiffTests<TEngine>(TEngine engine)
         if (_own is not null) await _own.DisposeAsync();
         SqliteConnection.ClearAllPools();
         Directory.Delete(_folder, recursive: true);
-        if (_database is null) return;
-        NpgsqlConnection.ClearAllPools();
-        await using var admin = Engine.Raw();
-        await admin.OpenAsync();
-        await using var cmd = admin.CreateCommand();
-        cmd.CommandText = "DROP DATABASE IF EXISTS \"" + _database + "\" WITH (FORCE)";
-        await cmd.ExecuteNonQueryAsync();
     }
 
     private bool Sqlite => Engine.Name == "sqlite";
 
     private string Namespace => Sqlite ? "main" : "public";
 
-    private async Task<OrmContext> ContextAsync()
-    {
-        if (_own is not null) return _own;
-        if (Sqlite) return _own = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = DatabaseFile });
-        Skip.IfNot(PostgresEngine.Available, PostgresEngine.PostgresVariable + " is not set");
-        _database = "ormlite_it_sd_" + Guid.NewGuid().ToString("N");
-        await using (var admin = Engine.Raw())
-        {
-            await admin.OpenAsync();
-            _connection = new NpgsqlConnectionStringBuilder(admin.ConnectionString) { Database = _database }.ConnectionString;
-            await using var create = admin.CreateCommand();
-            create.CommandText = "CREATE DATABASE \"" + _database + "\"";
-            await create.ExecuteNonQueryAsync();
-        }
-        return _own = await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "postgres", ConnectionString = _connection });
-    }
+    private async Task<OrmContext> ContextAsync() =>
+        Sqlite ? _own ??= await OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", Path = DatabaseFile }) : Db;
 
     private async Task<string?> TextAsync(string sql)
     {
-        await ContextAsync();
-        await using DbConnection conn = Sqlite
-            ? new SqliteConnection("Data Source=" + DatabaseFile + ";Pooling=False")
-            : new NpgsqlConnection(_connection);
+        if (!Sqlite) return await Engine.TextAsync(sql);
+        await using var conn = new SqliteConnection("Data Source=" + DatabaseFile + ";Pooling=False");
         await conn.OpenAsync();
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = sql;
