@@ -1,0 +1,16 @@
+<Project>
+
+  <!-- The ONE engine list, tests/engine-apis.txt, is the ban of every Unit-tier assembly. The analyzer reads additional files
+       named BannedSymbols*.txt only, so the build copies the list under that name into obj/ (a derived file, never a second
+       list). A change to the list changes the file, which recompiles the project. Imported by the Unit project and by the
+       Roslyn 4.14 harness (tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14), each of which carries its own analyzer
+       PackageReference. -->
+  <Target Name="EngineApisAsBannedSymbols" BeforeTargets="CoreCompile">
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)../tests/engine-apis.txt"
+          DestinationFiles="$(IntermediateOutputPath)BannedSymbols.engine-apis.txt" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <AdditionalFiles Include="$(IntermediateOutputPath)BannedSymbols.engine-apis.txt" />
+    </ItemGroup>
+  </Target>
+
+</Project>
