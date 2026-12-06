@@ -1,5 +1,9 @@
-// Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. HELD (section 803.8) and allow-listed in tests/unit-allowlist.txt: INodeVisitor gained three abstract members, so a compiled visitor of the previous release no longer loads (introduced, accepted source break); ORML-389 owes the fix or the decision.
+// Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except this header, the removal of
+// the Skip (the test was HELD, section 803.8, and allow-listed in tests/unit-allowlist.txt) and AddedNodes,
+// which grew from the three nodes ORML-287 added to the 21 that INodeVisitor gained after release 0.1.0 (owner
+// decision V, ORML-389 comment 3a98c409-f8fb-4916-a279-245f224b0f7e: every one of them has a default body that
+// refuses by name). The assertions are unedited; the comments below that speak of three overloads describe the
+// reviewer's original case, the set is now 21.
 using System.Reflection;
 using System.Reflection.Emit;
 using Neemle.OrmLite.Nodes;
@@ -9,13 +13,29 @@ namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
 public sealed class SecondOpinionVisitorCompatibilityTests
 {
-    private const string Held = "HELD (section 803.8): ORML-389 owes the fix or the decision (ORML-287 FULL round 1).";
-
     private static readonly HashSet<Type> AddedNodes =
     [
+        typeof(NewUuid),
+        typeof(DecimalLit),
+        typeof(CustomFieldRead),
+        typeof(CustomFieldOperand),
+        typeof(With),
+        typeof(CommonTable),
+        typeof(UnionAll),
+        typeof(UniqueDef),
+        typeof(CheckDef),
+        typeof(DropTrigger),
+        typeof(DropFunction),
+        typeof(AddConstraint),
+        typeof(DropConstraint),
+        typeof(InsertSelect),
+        typeof(UpdateData),
+        typeof(DeleteDataWhere),
+        typeof(SetComment),
         typeof(RenameTable),
         typeof(CreateSequence),
         typeof(DropSequence),
+        typeof(AlterColumn),
     ];
 
     private static bool IsAdded(MethodInfo method)
@@ -33,7 +53,7 @@ public sealed class SecondOpinionVisitorCompatibilityTests
     //
     // This is a deterministic public-surface size assertion: adding operations
     // must not add mandatory implementation slots to existing visitors.
-    [Fact(Skip = Held)]
+    [Fact]
     public void New_operations_do_not_grow_the_required_visitor_surface()
     {
         Assert.DoesNotContain(
@@ -46,7 +66,7 @@ public sealed class SecondOpinionVisitorCompatibilityTests
     // visitor binary after the interface assembly is replaced.
     //
     // No disk artifact, compiler process, or parent assembly file is needed.
-    [Fact(Skip = Held)]
+    [Fact]
     public void A_visitor_with_the_parent_method_set_still_loads_and_visits_old_nodes()
     {
         var assembly = AssemblyBuilder.DefineDynamicAssembly(
