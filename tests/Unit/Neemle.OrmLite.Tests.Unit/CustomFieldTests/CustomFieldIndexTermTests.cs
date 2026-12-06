@@ -174,11 +174,13 @@ public sealed class CustomFieldIndexTermTests
     public void Lower_and_collate_are_refused(bool lower)
     {
         var term = IndexTerm.CustomFieldOf<string>(Entity, "f");
-        term = lower ? term with { Lower = true } : term.Collate("C");
+        // ORML-412 S4 (701.1): Collate refuses at the call now (ParamName collation), so the collate row asserts
+        // there; the Lower row, and a collation a with-expression sets, stay refused by ToNode.
+        var error = lower
+            ? Assert.Throws<ArgumentException>((term with { Lower = true }).ToNode)
+            : Assert.Throws<ArgumentException>(() => term.Collate("C"));
 
-        var error = Assert.Throws<ArgumentException>(term.ToNode);
-
-        Assert.Equal(lower ? "Lower" : "Collation", error.ParamName);
+        Assert.Equal(lower ? "Lower" : "collation", error.ParamName);
         Assert.Contains("'f'", error.Message, StringComparison.Ordinal);
         Assert.Contains("lower or collate", error.Message, StringComparison.Ordinal);
     }

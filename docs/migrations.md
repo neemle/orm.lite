@@ -528,7 +528,8 @@ Notes and limits:
   inherits it: a `decimal` field holds a double there, so values that differ past about 15 to 17 significant digits are one key,
   and a unique index over a `decimal` field is unique at that precision. See [Provider capabilities](providers.md#differences-from-postgresql).
 - **Lower and Collate** are refused with an `ArgumentException`: the read carries its own comparison, and an index with another
-  collation would not match the query.
+  collation would not match the query. `Collate` throws at the call (parameter `collation`); a `Lower` or `Collation` set by a
+  `with` expression is refused when the node is built.
 - **A bad name or type** is refused where the call is written: a name outside `[A-Za-z_][A-Za-z0-9_]{0,62}` is an `ArgumentException`
   (and `ORMLITE060` at a constant name), a `T` outside the nine a `NotSupportedException` (and `ORMLITE060`), a null entity, an entity
   without a custom-fields column and an entity that describes the `CustomFields.Writer` on two columns (a descriptor built by hand;
@@ -1205,8 +1206,9 @@ which the SQLite emulation reads the same way; an immutable spelling by JSON kin
 index a typed member on PostgreSQL, index a custom field with [`IndexTerm.CustomFieldOf`](#index-a-custom-field) (number and
 boolean kinds, an immutable read by JSON kind), or index the key in the default text order. No shipped query form reads a
 number or a flag by a literal key before the custom-field work of ORML-311, so a Number or Boolean JSON-key index is used by
-reads built from nodes only. A Number or Boolean term has no text to lower or collate, and `Lower` and `Collate` on one are
-refused.
+reads built from nodes only. A Number or Boolean term has no text to lower or collate: `Collate` on one throws an
+`ArgumentException` at the call (parameter `collation`), and a `Lower` or `Collation` that a `with` expression sets is refused
+when the node is built (parameter `Lower` or `Collation`).
 
 ```csharp
 b.CreateIndex("ix_docs_theme", "docs", IndexTerm.JsonKeyOf("doc", "theme"));

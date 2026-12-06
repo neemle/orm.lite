@@ -148,10 +148,12 @@ public sealed class JsonKeyIndexTermTests
     public void Lower_and_collate_need_text(JsonValueOrder order)
     {
         var lowered = IndexTerm.JsonKeyOf("doc", "k", order) with { Lower = true };
-        var collated = IndexTerm.JsonKeyOf("doc", "k", order).Collate("C");
 
         Assert.Contains("lower", Assert.Throws<ArgumentException>(lowered.ToNode).Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("collat", Assert.Throws<ArgumentException>(collated.ToNode).Message, StringComparison.OrdinalIgnoreCase);
+        // ORML-412 S4 (701.1): Collate refuses at the call now, so the call moves inside the assertion; the ToNode
+        // backstop for a collation a with-expression sets is pinned in IndexTermTypedReadRefusalTests.
+        var collated = Assert.Throws<ArgumentException>(() => IndexTerm.JsonKeyOf("doc", "k", order).Collate("C"));
+        Assert.Contains("collat", collated.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact(DisplayName = "AC1 the term keeps the five-parameter constructor, Deconstruct and Of, and the two new members are internal-init properties")]

@@ -119,8 +119,10 @@ public sealed class InvertedIndexTests
         var missing = Assert.Throws<ArgumentException>(() => builder.CreateIndex("ix", "t", Json, "a", default(IndexTerm)));
         Assert.Contains("Term 2", missing.Message);
         Assert.Contains("'ix'", missing.Message);
-        var bad = Assert.Throws<ArgumentException>(() =>
-            builder.CreateIndex("ix", "t", Json, IndexTerm.JsonKeyOf("d", "k", JsonValueOrder.Number).Collate("C")));
+        // ORML-412 S4 (701.1): Collate refuses a Number order at the call now, so the term is built by a
+        // with-expression to keep the builder's own refusal (position, index name, inner exception) under test.
+        var unbuildable = IndexTerm.JsonKeyOf("d", "k", JsonValueOrder.Number) with { Collation = "C" };
+        var bad = Assert.Throws<ArgumentException>(() => builder.CreateIndex("ix", "t", Json, unbuildable));
         Assert.Contains("Term 1", bad.Message);
         Assert.Contains("'ix'", bad.Message);
         Assert.IsType<ArgumentException>(bad.InnerException);

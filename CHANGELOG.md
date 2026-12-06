@@ -1115,6 +1115,14 @@ are listed here. The three packages always carry one version.
   before any statement. A provider with a serializer of its own and an id that is not the shipped one keeps the limit (the rule cannot
   know the names a serializer of its own writes, so such a provider has no owned names). A plannerless wrapper still has no PostgreSQL run lock (the run is
   lock-free) but the history table is still created and read: forward `Planner` to keep the lock. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
+- `IndexTerm.Collate` refuses a typed read at the call (ORML-412, S4): a Number or Boolean JSON key term and a custom field
+  term have no text to collate, and the refusal used to come later, from `ToNode` inside `CreateIndex` or the migration, with the
+  stack far from the cause and `Column` as the parameter name of an error about the order. `Collate` now throws the
+  `ArgumentException` itself, naming `collation`, the key or field, the column and the order; `Collate(null)` still clears the
+  collation. `ToNode` keeps the refusal as the backstop for a term that `with { Lower = true }` or `with { Collation = ... }` made
+  (its parameter name is now `Lower` or `Collation`, as the custom field refusal already was, not `Column`). `Lower` has no
+  member of its own on a JSON term, so it is only reachable through the with-expression and stays refused by `ToNode`. Valid
+  terms and every index text and identity are unchanged. See [migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document).
 
 ### Tests
 
