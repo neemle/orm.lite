@@ -18,10 +18,8 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.JsonLiteVendoredByPathBuildTests	
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.DependencyFlowBuildTests	§803 reviewer test: a consumer's output holds no copy of Neemle.CSharpComposer (ORML-309 FULL round 1)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.NestedShapeBuildTests	§803 reviewer test: a nested generic [JsonColumn] of a user type builds and JsonLite writes its codec (ORML-309 FULL round 2)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.CommentRefusalBuildTests	a consumer that references the SQLite provider and comments fails the real build with ORMLITE016, one that references only PostgreSQL builds (ORML-283)
-# HELD (section 803.8, ORML-278 FULL round 1, routed to ORML-381): every case of the class below is skipped and allow-listed in
-# the Integration allow-list of its part (tests/integration-<part>-allowlist.txt), so it has no Passed result to witness. Restore the entry, without the leading "# ", together
-# with the removal of the Skip.
-# Neemle.OrmLite.Tests.Integration.Migrations.SqliteForeignKeyForwardedPlannerAttackTests	section 803 FULL round 1 reviewer test, admitted: a provider that states AlterConstraint as None is refused by the runner even when it forwards its planner (ORML-381)
+# SqliteForeignKeyForwardedPlannerAttackTests (section 803.8, ORML-278 FULL round 1) was held for ORML-381 and runs since it landed: it is an
+# Integration "rest" class, so its witness entry is in tests/integration-rest-witness.txt and the consumer-build part has nothing to witness for it.
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.InvertedIndexBindingBuildTests	every existing CreateIndex call shape still builds and the method shapes bind at the SDK's C# and at C# 13, and ORMLITE016 is raised for IndexMethod.Inverted and a constant Number or Boolean JSON-key term, in a real consumer build of the packed library (ORML-289)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.ConstraintGuardBuildTests	a consumer that writes the guarded add and both drops builds against both providers in a real build of the packed library (ORML-277)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.DataOpBuildTests	a consumer of the packed library builds UpdateData and both DeleteData forms against both providers, the packed generator reports them as lossy (ORMLITE017), and a call with no filter does not compile (ORML-284)
@@ -34,4 +32,6 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.LostKeyBuildTests	a [Key] the gen
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.LinkKeyBuildTests	a many-to-many to an entity with no [Key] links to its scalar Id, and to the column id when the Id is [NotAColumn] or a navigation, in a real consumer build (ORML-352)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.CollectionRefusalBuildTests	an unloadable collection navigation (view, odd shape, family member, non-entity element) is ORMLITE023 at the property in a real consumer build (ORML-352, ORML-178)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.SharedColumnBuildTests	two properties on one column are ORMLITE023 for each, at the property or at the entity for one inherited from another assembly, in a real consumer build (ORML-352, ORML-263)
+# ConsumerBuild/ProviderListSeparatorBuildTests.cs: a list of providers written with a semicolon is checked for every provider in a real build (ORML-361, QA delta)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.ProviderListSeparatorBuildTests	OrmLiteProviders written with ; , or a space, and the list the package makes from the provider packages, raise ORMLITE016 for the PostgreSQL provider in a real consumer build; a value with an escape is not rewritten (ORML-361)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.JsonColumnCodecShapeBuildTests	a case-only constructor binding is JSONLITE003 and an expanding generic [JsonColumn] type is JSONLITE001 in a real consumer build, two behaviours of Neemle.JsonLite 0.1.1 (ORML-593)
