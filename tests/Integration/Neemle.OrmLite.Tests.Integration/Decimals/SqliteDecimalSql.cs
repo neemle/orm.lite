@@ -19,8 +19,8 @@ internal static class SqliteDecimalSql
         return (db, files);
     }
 
-    // The one connection of a SQLite database is taken by the raw connection: a test that also runs statements through the
-    // context (migrations, typed reads) opens the database alone with OpenDatabaseAsync.
+    // The one connection of a SQLite database is taken by the raw connection: a test that also runs statements through
+    // the context (migrations, typed reads) opens the database alone with OpenDatabaseAsync.
     internal static async Task<(OrmContext Db, SqliteFiles Files, DbConnection Connection)> OpenAsync()
     {
         var (db, files) = await OpenDatabaseAsync();
