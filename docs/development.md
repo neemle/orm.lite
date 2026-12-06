@@ -172,6 +172,20 @@ ORMLITE_TEST_POSTGRES='Host=127.0.0.1;Port=55433;Username=postgres' \
   --filter "FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName~Postgres"
 ```
 
+A new test project, or a new part of one, needs a row in `GateTable()` of `scripts/StageShape.cs` (the one table of
+the test job: Id, Job, Project, TRX, allow-list and witness list), its test step and its gate step in `ci.yml`, and
+its two list files `tests/<name>-allowlist.txt` and `tests/<name>-witness.txt`, each under `merge=union` in
+`.gitattributes` (`scripts/AppendOnlyLists.cs` checks that). One rule set holds for every row: exactly one step
+writes the row's TRX, runs its project and has no `shell:` and no `if:` but `success()`; exactly one step is the
+gate `dotnet run scripts/SkipGate.cs -- check TestResults/<trx> <allow-list> --require-postgres <witness>` as a
+whole command (no extra argument, another list or a missing witness), after its test step and before the next row's;
+every `dotnet test` step and every skip-gate command of `ci.yml` belongs to a row; and `StageShape.cs -- check` also
+reads the disk, so a test project (the tier folders and the legacy set of `build/TestTierGuard.targets`) or a
+top-level `tests/*-allowlist.txt` or `*-witness.txt` that no row names fails, and so does a row whose file is
+missing. Each message names the row. What it cannot see: deleting the row, both steps and the test project together,
+which is a test deletion that review owns (`scripts/WorkflowShape.cs` and `scripts/StepShape.cs` keep their own pins
+and read nothing from the table).
+
 ## Run the non-UTC tests
 
 The test job then runs the data-literal tests once more under a non-UTC time zone (`TZ=Pacific/Auckland`, the

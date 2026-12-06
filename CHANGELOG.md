@@ -7,6 +7,15 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- One required set of test steps and gates in the CI guard (ORML-296): `scripts/StageShape.cs` holds `GateTable()`,
+  a row per test step (the main step, its zone rerun, the ports project, the Unit tier and the three Integration
+  parts) with its project, TRX, allow-list and witness list, and one rule set over every row: exactly one step
+  writes the TRX and runs the project, exactly one step is the whole gate command `SkipGate.cs -- check
+  TestResults/<trx> <allow-list> --require-postgres <witness>` after it, and every `dotnet test` step and skip-gate
+  command of `ci.yml` belongs to a row. A `ci.yml` that loses a tier's step or gate, points a gate at other lists or
+  drops its witness now fails `StageShape.cs -- check` with the row named; `check` also fails on a test project or a
+  `tests/*-allowlist.txt` or `*-witness.txt` file that no row names. See [The steps of the CI test
+  job](docs/development.md#the-steps-of-the-ci-test-job).
 - Dependency audit gate in CI (ORML-414): `scripts/DependencyAudit.cs` (`self-test` and `check`) runs in the `1 static` job, its
   check after the strict Release build, and fails on a High or Critical vulnerable package, direct or transitive, in any
   project of the solution (the message names project, package, version, severity and advisory), on audit data it could not read

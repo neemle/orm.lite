@@ -13,7 +13,8 @@
 // three parts, each with its own TRX, coverage file and gate); a filter that leaves a hole or overlaps another is refused.
 // A step of the Integration project counts in that partition whether or not it sets the variable, and a step that runs
 // tests, a gate or the coverage merge may not hide its exit code (`|| true`, a pipe, `set +e`, `shell:`). The build and compose steps, every `dotnet test` step and every
-// `SkipGate.cs -- check` step of job test (the main, zone, ports and each tier's, whether or not it sets the variable)
+// `SkipGate.cs -- check` step of job test (the main, zone, ports and each tier's; the variable is read only for the
+// steps that set it, and the steps and gates that set none are the rows of GateTable() in scripts/StageShape.cs)
 // and job test itself run unconditionally: no `if:` other than `success()` (ADR e8c50bcc D14.6). Other steps, such as
 // the artifact upload, may keep `if: always()`.
 //   dotnet run scripts/WorkflowShape.cs -- check [<ci.yml> [<tests-compose> [<demo-compose>]]]
