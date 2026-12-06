@@ -26,7 +26,8 @@ are listed here. The three packages always carry one version.
   derived revert, and checks that the server refuses `DESC` and `NULLS FIRST/LAST` on a trigram term; it is in the witness list
   of part 2 and in no allow-list, so a run that skips it fails the gate. `Trigram_without_extension_on_postgres` is unchanged and
   still proves the refusal on the first server. `scripts/WorkflowShape.cs` judges the second service (image form, health check,
-  loopback ports, tmpfs, no volumes) and where the variable may be set, and `scripts/ComposeCoherence.cs` requires the same major
+  loopback ports, tmpfs, no volumes), where the variable may be set, the step that logs the image ids and digests and the
+  service name of the `aot-smoke` compose step, and `scripts/ComposeCoherence.cs` requires the same major
   as the first server and three different host ports. Not claimed: locale-dependent or non-ASCII trigram extraction, a collation
   other than `C`, speed. See [Run the CI test matrix](docs/development.md).
 - Whole-row read of a table named at run time, with no entity class (ORML-291): `OrmContext` and `UnitOfWork` gain `ReadTableAsync(table,

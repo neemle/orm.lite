@@ -34,13 +34,20 @@ public sealed class PostgresTrigramIndexTests
         ("ix_notes_c", "x COLLATE \"C\" LIKE '%amm%'"),
     ];
 
-    private sealed class FourIndexes : Migration
+    // The table is a unit of its own, so that the revert of the index unit is a DropIndex and nothing else: a revert
+    // that also dropped the table would drop its indexes with it and hide a missing DropIndex.
+    private sealed class NotesTable : Migration
     {
         public override void Up(MigrationBuilder b) => b
             .CreateTable("notes", t => t
                 .Column("id", ColumnType.Int64, false, true)
                 .Column("x", ColumnType.Text)
-                .Column("doc", ColumnType.Json))
+                .Column("doc", ColumnType.Json));
+    }
+
+    private sealed class FourIndexes : Migration
+    {
+        public override void Up(MigrationBuilder b) => b
             .CreateIndex("ix_notes_plain", "notes", Trigram, "x")
             .CreateIndex("ix_notes_lower", "notes", Trigram, IndexTerm.LowerOf("x"))
             .CreateIndex("ix_notes_key", "notes", Trigram, IndexTerm.JsonKeyOf("doc", "k"))
@@ -50,10 +57,6 @@ public sealed class PostgresTrigramIndexTests
     private sealed class TwoTerms : Migration
     {
         public override void Up(MigrationBuilder b) => b
-            .CreateTable("notes", t => t
-                .Column("id", ColumnType.Int64, false, true)
-                .Column("x", ColumnType.Text)
-                .Column("doc", ColumnType.Json))
             .CreateIndex("ix_notes_two", "notes", Trigram, IndexTerm.LowerOf("x"), IndexTerm.JsonKeyOf("doc", "k"));
     }
 
@@ -86,9 +89,10 @@ public sealed class PostgresTrigramIndexTests
         var connection = await server.CreateDatabaseAsync();
         await using var source = NpgsqlDataSource.Create(connection);
         var scenario = await WithExtensionAsync(source, connection);
-        var unit = Unit<FourIndexes>("0001_trigram");
+        var table = Unit<NotesTable>("0001_notes");
+        var unit = Unit<FourIndexes>("0002_trigram");
 
-        await MigrationRunner.RunAsync(source, PostgresProvider.Instance, [unit]);
+        await MigrationRunner.RunAsync(source, PostgresProvider.Instance, [table, unit]);
         await PostgresServer.ExecAsync(connection, Rows);
 
         foreach (var (index, where) in Probes)
@@ -100,6 +104,7 @@ public sealed class PostgresTrigramIndexTests
         await MigrationRunner.RevertAsync(source, PostgresProvider.Instance, unit);
 
         Assert.Equal(0L, await Count(scenario, "pg_indexes WHERE indexname LIKE 'ix_notes_%'"));
+        Assert.Equal(3L, await Count(scenario, "notes"));
     }
 
     [SkippableFact(DisplayName = "ORML-440 a trigram index of two terms has two gin_trgm_ops keys, a read of either "
@@ -110,9 +115,10 @@ public sealed class PostgresTrigramIndexTests
         var connection = await server.CreateDatabaseAsync();
         await using var source = NpgsqlDataSource.Create(connection);
         var scenario = await WithExtensionAsync(source, connection);
-        var unit = Unit<TwoTerms>("0001_two");
+        var table = Unit<NotesTable>("0001_notes");
+        var unit = Unit<TwoTerms>("0002_two");
 
-        await MigrationRunner.RunAsync(source, PostgresProvider.Instance, [unit]);
+        await MigrationRunner.RunAsync(source, PostgresProvider.Instance, [table, unit]);
         await PostgresServer.ExecAsync(connection, Rows);
 
         Assert.Equal(1L, await scenario.ScalarAsync(TrigramKeys("ix_notes_two", 2)));
@@ -124,6 +130,7 @@ public sealed class PostgresTrigramIndexTests
         await MigrationRunner.RevertAsync(source, PostgresProvider.Instance, unit);
 
         Assert.Equal(0L, await Count(scenario, "pg_indexes WHERE indexname = 'ix_notes_two'"));
+        Assert.Equal(3L, await Count(scenario, "notes"));
     }
 
     [SkippableFact(DisplayName = "ORML-440 DESC on a trigram term is refused by the server in its own words and the "
@@ -177,7 +184,9 @@ public sealed class PostgresTrigramIndexTests
         Assert.Equal("0A000", error.SqlState);
         Assert.Contains("gin", error.MessageText);
         Assert.Contains(words, error.MessageText);
-        Assert.NotNull(await Record.ExceptionAsync(() => Count(scenario, "notes")));
+        var absent = Assert.IsType<PostgresException>(
+            ServerError(await Record.ExceptionAsync(() => Count(scenario, "notes"))));
+        Assert.Equal("42P01", absent.SqlState);
         Assert.Equal(0L, await Count(scenario, "schema_migrations WHERE version = '" + version + "'"));
     }
 

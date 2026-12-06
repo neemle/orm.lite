@@ -6,11 +6,12 @@ using System.Text.RegularExpressions;
 // ComposeCoherence keeps the PostgreSQL image major and the host ports written once (ORML-79). The compose files are
 // the source: the image default and the host port default of tests/compose.yaml, the image and the host port of
 // demo/compose.yaml; the second server of tests/compose.yaml, postgres-ext, the official image (ORML-440), has its own
-// image and port defaults (the first server's major, a host port of its own). Everything else that repeats a value (ci.yml, the development and demo docs, the comments of the compose files)
-// must say the same, so a change to a source that misses a repetition fails here instead of in a hosted run.
+// image and port defaults (the first server's major, a host port of its own). Everything else that repeats a value
+// (ci.yml, the development and demo docs, the comments of the compose files) must say the same, so a change to a
+// source that misses a repetition fails here instead of in a hosted run.
 //   check          the container port of every server is 5432, every server uses one image major, the three host
-//                  ports differ, every repetition of the major and of each port equals its source, and the test server's
-//                  command sets max_prepared_transactions to a positive number
+//                  ports differ, every repetition of the major and of each port equals its source, and the test
+//                  server's command sets max_prepared_transactions to a positive number
 //   self-test      a passing fixture and one mutated negative per assertion
 // scripts/StageShape.cs requires the two steps of the ci.yml static job (stage 1) that run this script.
 internal static class ComposeCoherence
@@ -232,7 +233,11 @@ internal static class ComposeCoherence
         ("ci test port drifts", ".github/workflows/ci.yml", "Port=55433", "Port=55434", "the test server is 55434"),
         ("ci demo port drifts", ".github/workflows/ci.yml", "\"55432\"", "\"55440\"", "the demo server is 55440"),
         ("tests default port moves", "tests/compose.yaml", "-55433}", "-55440}", "the compose file says 55440"),
-        ("tests container port", "tests/compose.yaml", "}:5432", "}:5433", "container port 5433, not 5432"),
+        // The operand is unique to the first server and the Expect names the tests file without the postgres-ext word:
+        // `}:5432` is also on the second server's line, whose message ends in the same words (the first server's own
+        // rule had no row of its own, ORML-440 verification M1).
+        ("tests container port", "tests/compose.yaml", "PG_PORT:-55433}:5432", "PG_PORT:-55433}:5433",
+            "tests/compose.yaml maps its host port to container port 5433, not 5432"),
         ("demo container port", "demo/compose.yaml", ":5432\"", ":5433\"", "container port 5433, not 5432"),
         ("demo image major", "demo/compose.yaml", "pg.lite:19", "pg.lite:18", "differs from the tests image major 19"),
         ("readme image major", "docs/development.md", "pg.lite:19", "pg.lite:18", "docs/development.md says the PostgreSQL major is 18"),

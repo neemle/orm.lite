@@ -72,6 +72,7 @@ List<string> Judge(string text, string compose, string demoCompose)
     if (test < 0) f.Add("there is no job `test` under `jobs`");
     else TestJob(n, test, f);
     DemoPostgres(n, Kid(n, jobs, "demo-postgres"), f);
+    AotSmoke(n, Kid(n, jobs, "aot-smoke"), f);
     return f;
 }
 
@@ -335,6 +336,38 @@ void Steps(List<Node> n, int job, List<string> f)
     if (at[3] >= 0) Tiers(n, steps, at[3], f);
     if (at[2] >= 0) TestStep(n, steps[at[2]], f);
     if (at[3] >= 0) GateStep(Run(n, steps[at[3]]), f);
+    ImageLog(n, steps, at[1], f);
+}
+
+// The step that logs what every image of tests/compose.yaml resolved to (the compose header and docs/development.md
+// name it as the place the second server's image id and digest are read, ORML-440), after the compose step pulled them.
+void ImageLog(List<Node> n, List<int> steps, int up, List<string> f)
+{
+    var log = steps.FindIndex(s => Run(n, s).Contains("-f tests/compose.yaml config --images", StringComparison.Ordinal)
+        && Run(n, s).Contains("docker image inspect", StringComparison.Ordinal));
+    if (log < 0)
+        f.Add("job test has no step logging the images of tests/compose.yaml "
+            + "(`-f tests/compose.yaml config --images` with `docker image inspect`)");
+    else if (up >= 0 && log < up)
+        f.Add("the step that logs the images of tests/compose.yaml must come after the compose step");
+    if (log >= 0) Unconditional(n, steps[log], f);
+}
+
+// The AOT job needs one server only, the first (the typed joins), so its compose step names the service `postgres` and
+// the unused postgres-ext container is neither pulled nor started (ORML-440).
+void AotSmoke(List<Node> n, int job, List<string> f)
+{
+    if (job < 0)
+    {
+        f.Add("there is no job `aot-smoke` under `jobs`");
+        return;
+    }
+    var steps = Kids(n, Kid(n, job, "steps"));
+    var up = steps.Where(s => Run(n, s).Contains("-f tests/compose.yaml up", StringComparison.Ordinal)).ToList();
+    if (up.Count == 0) f.Add("job aot-smoke has no step running `-f tests/compose.yaml up`");
+    foreach (var s in up.Where(s => Run(n, s).Split(' ', StringSplitOptions.RemoveEmptyEntries)[^1] != "postgres"))
+        f.Add($"line {n[s].Line}: the aot-smoke compose step must name only the service `postgres` as its last "
+            + "word (it would start the postgres-ext server the job does not use)");
 }
 
 // ---- tier steps: a `dotnet test` after the main gate that sets the variable, with its own TRX and its own gate ----
@@ -471,8 +504,8 @@ void GateStep(string run, List<string> f)
 }
 
 // The variable belongs on the env of the main test step and of the Integration-tier test step of job test, nowhere else.
-// ORMLITE_TEST_POSTGRES_EXT (the postgres-ext server, ORML-440) belongs on the env of the Integration-project steps that
-// run the Postgres-named classes, and on each of them (they would skip the trigram class without it).
+// ORMLITE_TEST_POSTGRES_EXT (the postgres-ext server, ORML-440) belongs on the env of the Integration-project steps
+// that run the Postgres-named classes, and on each of them (they would skip the trigram class without it).
 void Variable(List<Node> n, int job, List<string> f)
 {
     var steps = Kids(n, Kid(n, job, "steps"));
@@ -515,7 +548,8 @@ bool PostgresPart(string? filter)
 {
     if (filter is null) return true;
     var literals = Conjunction(filter);
-    return literals is { Count: 2 } && literals.Contains((".ConsumerBuild.", false)) && literals.Contains(("Postgres", true));
+    return literals is { Count: 2 } && literals.Contains((".ConsumerBuild.", false))
+        && literals.Contains(("Postgres", true));
 }
 
 void DemoPostgres(List<Node> n, int job, List<string> f)
@@ -551,6 +585,10 @@ string FxTest() => """
           dotnet-version: ${{ matrix.dotnet }}
       - run: dotnet build Neemle.OrmLite.slnx -c Release
       - run: docker compose -f tests/compose.yaml up -d --wait
+      - name: Log
+        run: >-
+          for image in $(docker compose -f tests/compose.yaml config --images); do
+          docker image inspect "$image"; done
       - name: Test
         env:
           ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
@@ -620,6 +658,7 @@ string FxAot() => """
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ matrix.dotnet }}
+      - run: docker compose -f tests/compose.yaml up -d --wait --wait-timeout 120 postgres
       - run: dotnet publish tests/AotSmoke -p:AotSmokeTfm=${{ matrix.tfm }}
 """ + "\n";
 
@@ -852,6 +891,40 @@ List<Case> StepCases() => Cases("""
         ~        env:\n          ORMLITE_TEST_POSTGRES_EXT: Host=a~ORMLITE_TEST_POSTGRES_EXT must be set only
     ext variable twice on one step~ins~ORMLITE_TEST_POSTGRES_EXT: Host=ext\
         ~          ORMLITE_TEST_POSTGRES_EXT: Host=ext2~ORMLITE_TEST_POSTGRES_EXT` appears twice
+    ext variable as a stray key of a child of the Integration test step~ins~- name: Integration\
+        ~        with:\n          ORMLITE_TEST_POSTGRES_EXT: Host=a~ORMLITE_TEST_POSTGRES_EXT must be set only
+    ext variable on two Integration steps that run Postgres, both set~ins~\
+        check TestResults/tier.trx a --require-postgres b~      - name: Integration2\n        env:\n          \
+        ORMLITE_TEST_POSTGRES: Host=tier\n          ORMLITE_TEST_POSTGRES_EXT: Host=ext\n        run: >-\n          \
+        dotnet test tests/Integration/I.csproj --no-build --logger "trx;LogFileName=tier2.trx" \
+        --results-directory TestResults --blame-crash --blame-hang-timeout 5m\n      \
+        - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier2.trx a --require-postgres b~
+    ext variable missing on the second of two Integration steps that run Postgres~ins~\
+        check TestResults/tier.trx a --require-postgres b~      - name: Integration2\n        env:\n          \
+        ORMLITE_TEST_POSTGRES: Host=tier\n        run: >-\n          \
+        dotnet test tests/Integration/I.csproj --no-build --logger "trx;LogFileName=tier2.trx" \
+        --results-directory TestResults --blame-crash --blame-hang-timeout 5m\n      \
+        - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier2.trx a --require-postgres b\
+        ~ORMLITE_TEST_POSTGRES_EXT is not set
+    no step logs the images of tests/compose.yaml~drop~config --images~~has no step logging the images
+    the image log without the inspect~sub~docker image inspect~docker image ls~has no step logging the images
+    the image log before the compose step~sub~      - run: docker compose -f tests/compose.yaml up -d --wait\n      \
+        - name: Log\n        run: >-\n          \
+        for image in $(docker compose -f tests/compose.yaml config --images); do\n          \
+        docker image inspect "$image"; done\n\
+        ~      - name: Log\n        run: >-\n          \
+        for image in $(docker compose -f tests/compose.yaml config --images); do\n          \
+        docker image inspect "$image"; done\n      - run: docker compose -f tests/compose.yaml up -d --wait\n\
+        ~must come after the compose step
+    an if on the image log step~ins~- name: Log~        if: always()~a step has `if: always()`
+    the aot compose step names no service~sub~--wait-timeout 120 postgres~--wait-timeout 120\
+        ~must name only the service `postgres`
+    the aot compose step names the second server too~sub~120 postgres~120 postgres postgres-ext\
+        ~must name only the service `postgres`
+    the aot compose step names only the second server~sub~120 postgres~120 postgres-ext\
+        ~must name only the service `postgres`
+    the aot job has no compose step~drop~--wait-timeout 120~~job aot-smoke has no step running
+    no aot job~sub~  aot-smoke:~  aot:~there is no job `aot-smoke`
     no logger~sub~ --logger "trx;LogFileName=tests.trx"~~lacks `trx;LogFileName=tests.trx`
     another log file name~sub~LogFileName=tests.trx~LogFileName=other.trx~lacks `trx;LogFileName=tests.trx`
     no blame-crash~sub~ --blame-crash~~lacks `--blame-crash`

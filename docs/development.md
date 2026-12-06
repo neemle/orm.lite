@@ -22,7 +22,8 @@ doubles of its `Doubles/` folder; `TierGuardTests` fails when the assembly refer
 checkout only (`dotnet test` above).
 `tests/Integration/Neemle.OrmLite.Tests.Integration` runs the generated repositories of its `Model/` entities (the
 generator runs as an analyzer, as in a consumer) against a fresh SQLite file and a fresh PostgreSQL database of the
-server `ORMLITE_TEST_POSTGRES` names. Each tier is its own CI step with its own TRX and skip gate
+server `ORMLITE_TEST_POSTGRES` names (the one class that creates trigram indexes needs the second server that
+`ORMLITE_TEST_POSTGRES_EXT` names, see "The steps of the CI test job"). Each tier is its own CI step with its own TRX and skip gate
 (`tests/unit-*.txt`, `tests/integration-*.txt`; the Integration tier runs in three parts, see "The steps of the CI test job"). `tests/Tests` is the older mixed suite; add nothing to it.
 
 ```bash
@@ -103,8 +104,9 @@ to the installed .NET 11 runtime (`DOTNET_ROLL_FORWARD=LatestMajor`; the .NET 10
 libraries stay net10.0. The `aot-smoke` job publishes the NativeAOT consumer on both runtimes too (its target framework
 follows the leg: `-p:AotSmokeTfm=net10.0` or `net11.0`) and compares the runtime the binary prints with the leg;
 `scripts/MatrixShape.cs` fails when either job loses a leg or this wiring. Each leg uploads its own
-`test-results-<version>` artifact. The CI test job starts `tests/compose.yaml` (the `neemle/pg.lite:19` image) with
-`docker compose up --wait`, sets `ORMLITE_TEST_POSTGRES` for the test step, runs `dotnet test` with the TRX logger and
+`test-results-<version>` artifact. The CI test job starts both services of `tests/compose.yaml` (the first server, the
+`neemle/pg.lite:19` image, and `postgres-ext`, the official `postgres:19-alpine` image, see below) with
+`docker compose up --wait`, logs the image id and digest each resolved to, sets `ORMLITE_TEST_POSTGRES` for the test step, runs `dotnet test` with the TRX logger and
 one test thread (`xUnit.MaxParallelThreads=1`; the default parallel run was killed for memory in a capped container),
 and then runs `dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt
 --require-postgres tests/skip-witness.txt`. The gate fails on a skipped test that is not on
@@ -139,7 +141,9 @@ every other test and the demo stay on `neemle/pg.lite`. The Integration step tha
 (part 2, below) sets that variable and no other step does, and the existing `docker compose up --wait` step starts
 both services, so CI gains no step; the `aot-smoke` job starts only the `postgres` service, by name.
 `scripts/WorkflowShape.cs` judges the second service on its own (the alpine major-line tag, a `pg_isready` health
-check over TCP, loopback ports, a tmpfs and no volumes) and requires the variable on those steps only;
+check over TCP, loopback ports, a tmpfs and no volumes), requires the variable on those steps only, requires the
+step that logs the image ids and digests (the log this paragraph points to) and requires the `aot-smoke` compose step to
+name the service `postgres`;
 `scripts/ComposeCoherence.cs` requires the same major as the first server and three different host ports (the demo's
 55432, the first server's 55433 and the one of `postgres-ext`). The tag is a moving major tag like the first server's:
 the CI log of every run prints the image id and digest it resolved to.
