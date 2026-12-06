@@ -61,7 +61,12 @@ internal static class PostgresDdlDataLiterals
     internal const string IndexOfTable = "pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid";
 
     internal const string IndexWithTable =
-        "pg_index i JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace";
+        "pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid "
+        + "JOIN pg_namespace n ON n.oid = t.relnamespace";
+
+    internal const string PartitionedIndexKind = "I";
+
+    internal const string DriftOnOnly = " ON ONLY ";
 
     internal const string DriftProbeTable = "CREATE TEMP TABLE {0} (LIKE {1})";
 

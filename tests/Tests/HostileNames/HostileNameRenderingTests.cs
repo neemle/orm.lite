@@ -13,9 +13,12 @@ public sealed class HostileNameRenderingTests
     // The statement that reads the prefix "CREATE UNIQUE INDEX <name> ON <schema>.<table> USING " of one index from the
     // catalog into a variable; it names neither the table nor its quoting.
     private static string PrefixInto(string variable, string index) =>
-        "SELECT concat('CREATE UNIQUE INDEX ', quote_ident('ix_a'), ' ON ', CASE WHEN n.oid = pg_my_temp_schema() "
-        + "THEN 'pg_temp' ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO " + variable
-        + " FROM pg_index i JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace "
+        "SELECT concat('CREATE UNIQUE INDEX ', quote_ident('ix_a'), "
+        + "CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, "
+        + "CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, "
+        + "'.', quote_ident(t.relname), ' USING ') INTO " + variable
+        + " FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid "
+        + "JOIN pg_namespace n ON n.oid = t.relnamespace "
         + "WHERE i.indexrelid = " + index + "; ";
 
     private static ReconcileIndexes Items(string index, string table, bool live, string[] columns)

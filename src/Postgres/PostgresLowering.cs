@@ -409,14 +409,15 @@ internal static class PostgresLowering
             NodeList.Empty);
     }
 
-    // The definition of an index without its prefix "CREATE [UNIQUE ]INDEX <index> ON <schema>.<table> USING ",
+    // The definition of an index without its prefix "CREATE [UNIQUE ]INDEX <index> ON[ ONLY] <schema>.<table> USING ",
     // which names the table and so differs between the live index and the probe. The prefix is built from catalog
     // values and removed by its length, once, only when the definition starts with it; any other text stays whole and
     // so differs, which rebuilds the index. No text of a key, a filter literal or a name is searched for, so none can
-    // be taken for the prefix. The schema is written as the server writes it: pg_temp for the session's own temporary
-    // schema (where the probe lives), the quoted name of any other. The cut starts at the prefix's last character, the
-    // space before the access method, which both sides keep alike. The CASE stands in parentheses: PL/pgSQL ends the
-    // condition of an IF at the first THEN outside them.
+    // be taken for the prefix. Each part is written as the server writes it: every identifier through quote_ident, as
+    // the session quotes it (pg_temp for the session's own temporary schema, where the probe lives), and ON ONLY for
+    // the index of a partitioned table. The cut starts at the prefix's last character, the space before the access
+    // method, which both sides keep alike. The CASE stands in parentheses: PL/pgSQL ends the condition of an IF at the
+    // first THEN outside them.
     private static Group DefinitionTail(Node index, PgName prefix)
     {
         var definition = Call("pg_get_indexdef", index);
@@ -430,10 +431,13 @@ internal static class PostgresLowering
             "concat",
             S(create.Unique ? PostgresDdlDataLiterals.DriftHeadUnique : PostgresDdlDataLiterals.DriftHead),
             Call("quote_ident", S(create.Index)),
-            S(PostgresDdlDataLiterals.DriftOn),
+            new CaseWhen(
+                Eq(Id("ic.relkind"), S(PostgresDdlDataLiterals.PartitionedIndexKind)),
+                S(PostgresDdlDataLiterals.DriftOnOnly),
+                S(PostgresDdlDataLiterals.DriftOn)),
             new CaseWhen(
                 Eq(Id("n.oid"), Call("pg_my_temp_schema")),
-                S(PostgresDdlDataLiterals.TempSchema),
+                Call("quote_ident", S(PostgresDdlDataLiterals.TempSchema)),
                 Call("quote_ident", Id("n.nspname"))),
             S("."),
             Call("quote_ident", Id("t.relname")),

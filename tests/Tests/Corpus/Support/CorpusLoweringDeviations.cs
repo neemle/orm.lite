@@ -69,9 +69,10 @@ internal static class CorpusLoweringDeviations
 
     private static string PrefixInto(string index, string variable, string source) =>
         "SELECT concat('CREATE " + (PlainIndexes.Contains(index) ? "" : "UNIQUE ") + "INDEX ', quote_ident('" + index
-        + "'), ' ON ', CASE WHEN n.oid = pg_my_temp_schema() THEN 'pg_temp' ELSE quote_ident(n.nspname) END, '.', "
-        + "quote_ident(t.relname), ' USING ') INTO " + variable + " FROM pg_index i JOIN pg_class t ON t.oid = "
-        + "i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = " + source + "; ";
+        + "'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() "
+        + "THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') "
+        + "INTO " + variable + " FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON "
+        + "t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = " + source + "; ";
 
     private const string LiveTail =
         "(CASE WHEN left(pg_get_indexdef(current_index), length(live_prefix)) = live_prefix "
@@ -106,7 +107,9 @@ internal static class CorpusLoweringDeviations
         + "remove the exact prefix 'CREATE [UNIQUE ]INDEX <name> ON <schema>.<table> USING ' built from the catalog "
         + "(the session's temporary schema as pg_temp, as the server prints it), by its length, once, and compare "
         + "the rest; the prefix is held in two new variables of the block "
-        + "(the DECLARE line gains live_prefix and probe_prefix). Only the PostgreSQL reconcile-drift text "
+        + "(the DECLARE line gains live_prefix and probe_prefix). ORML-409 section 803 delta (F11-O2, F11-B1): the "
+        + "prefix quotes pg_temp as the session quotes every identifier, and writes ON ONLY for the index of a "
+        + "partitioned table, as pg_get_indexdef does. Only the PostgreSQL reconcile-drift text "
         + "changed; the fragments are listed once per index of the set.");
 
     private static CorpusIndex.Deviation ExistingTables() => new(

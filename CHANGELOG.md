@@ -764,7 +764,9 @@ are listed here. The three packages always carry one version.
   <schema>.<table> USING ` from the catalog, removes it by its length, once, from each definition and compares the rest; a
   definition that does not start with it is compared whole and so rebuilds the index. An unchanged index is kept (the same
   `oid`); a changed key, filter or uniqueness still replaces it. An index on a table whose quoted name holds a space was not
-  affected (the probe table is named by the library) and is pinned by a test. The SQLite half of the same defect (ORML-409 C1)
+  affected (the probe table is named by the library) and is pinned by a test. The prefix quotes every identifier as the
+  session does (`quote_all_identifiers` on made it miss the probe and rebuild every index on every run) and writes `ON ONLY`
+  for the index of a partitioned table (it was rebuilt on every run too). The SQLite half of the same defect (ORML-409 C1)
   is the token compare of the entry below. See [What the PostgreSQL reconciliation
   compares](docs/migrations.md#partial-indexes).
 - Index filters and the index reconcile (ORML-353; the SQLite compare is also ORML-409 C1, the outer identity also ORML-435 F1):

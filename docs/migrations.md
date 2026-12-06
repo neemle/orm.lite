@@ -876,14 +876,19 @@ uniqueness change, another term or another table are differences too. The compar
 
 **What the PostgreSQL reconciliation compares (ORML-409).** The reconciliation builds the declared index on a temporary
 probe table and compares the definition PostgreSQL prints for the probe index with the one it prints for the stored index.
-Both definitions start with the same words, `CREATE [UNIQUE ]INDEX <name> ON <schema>.<table> USING `, which differ only
-in the table. The reconciliation builds that prefix from the catalog (the declared uniqueness, the index name and the
-schema and table of each index, written as the server writes them), removes it by its length, once, from the start of each
+Both definitions start with the same words, `CREATE [UNIQUE ]INDEX <name> ON[ ONLY] <schema>.<table> USING `, which differ
+only in the table. The reconciliation builds that prefix from the catalog (the declared uniqueness, the index name and the
+schema and table of each index, every identifier quoted by `quote_ident`, so as the session quotes it, and `ON ONLY` for the
+index of a partitioned table, as `pg_get_indexdef` writes it), removes it by its length, once, from the start of each
 definition, and compares what is left exactly. It searches no text, so a key, a filter literal, an index name or a table
 name that holds ` ON <table> USING ` or a space is never taken for the prefix, and an unchanged index is kept (the same
-`oid`); an earlier version dropped and created again, on every run, an index whose key or filter literal held that text. A
-definition that does not start with the prefix (a changed uniqueness, say) is compared whole, so it differs and the index is
-replaced. The comparison is case-sensitive.
+`oid`), also in a session with `quote_all_identifiers` on and on a partitioned table; an earlier version dropped and
+created again, on every run, an index whose key or filter literal held that text. A definition that does not start with
+the prefix (a changed uniqueness, say) is compared whole, so it differs and the index is replaced. The comparison is
+case-sensitive. Three limits: an index declared with the name `orm_ix_check`, which the probe table is called, is never
+replaced when its declaration changes (the probe index takes the name, as before); a missing prefix or definition makes the
+comparison unknown, which keeps the index; and the CI runs PostgreSQL 19 only (18 was checked once by hand, 16 and 17 not),
+where a server that prints the prefix differently only rebuilds the index on every run and never keeps a wrong one.
 
 **The identity of a filter.** The identity of an index, which names the reconciliation version (see [How reconciliation
 versions are assigned](#how-reconciliation-versions-are-assigned)), writes each condition as its column and operator and then,

@@ -18,9 +18,11 @@ public sealed class PostgresReconcileDriftRenderingTests
     }
 
     private static string Prefix(string head, string variable, string index) =>
-        "SELECT concat('" + head + "', quote_ident('ix_a'), ' ON ', CASE WHEN n.oid = pg_my_temp_schema() "
-        + "THEN 'pg_temp' ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), "
-        + "' USING ') INTO " + variable + " FROM pg_index i JOIN pg_class t ON t.oid = i.indrelid "
+        "SELECT concat('" + head + "', quote_ident('ix_a'), "
+        + "CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, "
+        + "CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, "
+        + "'.', quote_ident(t.relname), ' USING ') INTO " + variable
+        + " FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid "
         + "JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = " + index + "; ";
 
     private static string Tail(string index, string prefix) =>
