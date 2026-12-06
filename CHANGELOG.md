@@ -479,7 +479,13 @@ are listed here. The three packages always carry one version.
 - `Neemle.OrmLite` now depends on Neemle.JsonLite 0.1.1 (was 0.1.0), a bug-fix release (the ignore attribute on an
   override, hidden properties and constructor binding, attribute arguments read safely, planner limits reported as
   `JSONLITE001`, roots collected in declaration order); the nuspec lower bound moves with the pinned version, to 0.1.1
-  or higher (ORML-593).
+  or higher (ORML-593). What 0.1.0 built and 0.1.1 refuses or changes: a constructor parameter passed by `in`, `ref` or
+  `out` is `JSONLITE003`; a custom ignore attribute with `Condition = null` is `JSONLITE004` and the member is kept; a
+  constructor with parameters that differ only in case (`Cfg(string id, string ID)`) is `JSONLITE003` (0.1.0 bound both
+  to one property); and a `[JsonColumn]` document written by 0.1.1 can differ from 0.1.0 for two shapes (an ignore
+  attribute on an override is now honoured, and a base property hidden by a more derived accessible member is left
+  out). A consumer with its own direct `Neemle.JsonLite` 0.1.0 reference gets `NU1605` against the packed
+  `Neemle.OrmLite`: raise it to 0.1.1 or remove it.
 - The two single-column forms of `MigrationBuilder.AddForeignKey` (the five-string member and the one with actions) refuse a `null` name,
   table, referenced table, column and referenced column when they are called, as `ArgumentNullException` naming the parameter
   (`name`, `table`, `refTable`, `column`, `refColumn`), before an operation is added; the column-list member already refused a `null`
@@ -716,7 +722,7 @@ are listed here. The three packages always carry one version.
 - Typed JSON columns: `[JsonColumn]` on a property of a record, class, struct, list, dictionary, enum or `JsonLiteValue`
   (each also nullable) stores it as a JSON column (`jsonb` on PostgreSQL, JSON text on SQLite), read and written through
   Neemle.JsonLite, the built-in codec, with no reflection and no serializer of the library's own. The `Neemle.OrmLite`
-  package depends on Neemle.JsonLite (0.1.0 or later) and registers `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite
+  package depends on Neemle.JsonLite (0.1.1 or later) and registers `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite
   root itself, keeping any `JsonLiteRootAttributes` the project lists (the list is read with any separator, `;`, `,`, spaces, tabs
   and line breaks, repeats are dropped, and it is written with `,`, because a `;` list is cut at its first entry when the
   compiler reads it), so nothing is configured: the generated row mapper,
@@ -929,8 +935,8 @@ are listed here. The three packages always carry one version.
   parameter is written without parentheses (`e => e.Id`) and `value` is no longer written as `@value`. Neither changes
   what the code means. [0.7.1](https://github.com/neemle/cs-composer/releases/tag/v0.7.1) changes no library code
   (package icon, README and release-notes link only), so the generated code is the same as with 0.7.0.
-- `Neemle.OrmLite` now depends on [Neemle.JsonLite](https://github.com/neemle/json.lite) 0.1.0 (new in this release; 0.1.0 of the
-  ORM had no such dependency), the codec behind `[JsonColumn]` (ORML-309). The nuspec states a lower bound (0.1.0 or higher) and no
+- `Neemle.OrmLite` now depends on [Neemle.JsonLite](https://github.com/neemle/json.lite) 0.1.1 (new in this release; 0.1.0 of the
+  ORM had no such dependency), the codec behind `[JsonColumn]` (ORML-309). The nuspec states a lower bound (0.1.1 or higher) and no
   upper bound, and excludes no asset of it: its generator and its build assets reach the consumer through the ORM package, which
   carries no copy of either. The library's build assets register `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite root, so a
   consumer sets nothing. See [JSON columns](docs/build-properties.md#json-columns).
