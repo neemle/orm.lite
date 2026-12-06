@@ -11,7 +11,7 @@ are listed here. The three packages always carry one version.
   check after the strict Release build, and fails on a High or Critical vulnerable package, direct or transitive, in any
   project of the solution (the message names project, package, version, severity and advisory), on audit data it could not read
   (empty or unparseable output, unknown JSON version, a `problems` list, an unrestored project, an unreachable source after 3
-  tries), and on a `NuGetAudit=false` outside its closed exempt list (the four NativeAOT smoke projects and the run-time consumer
+  tries), and on a `NuGetAudit=false` (or `NuGetAuditMode=direct`) outside its closed exempt list (the four NativeAOT smoke projects and the run-time consumer
   texts, each with a reason) or an exempt entry that no longer sets it. `Directory.Build.props` is unchanged (NU1901-NU1904 stay
   warnings in the build). `scripts/StageShape.cs` pins both steps, their order after the build and that nothing masks their exit
   code. A new High or Critical advisory now reds every pull request, push and tag, and so blocks a release, until the package is

@@ -19,17 +19,20 @@
 //        restored (no obj/project.assets.json), an assets file of another version, or a restore that logged NU1900
 //        (audit source unreachable). Only the
 //        unreachable-data class is retried (3 attempts, 5 s and 15 s apart); a finding is never retried;
-//     4. a file of the repository sets NuGetAudit=false outside the closed exempt list below, or a listed file no
-//        longer does. The scan covers *.csproj, *.props, *.targets, *.template, *.cs, *.yml and *.yaml everywhere but
-//        bin, obj, artifacts, .git and this script, so a NuGetAudit=false in a shared props or targets file, or in the
-//        text a run-time generated consumer is written from, is seen too.
+//     4. a file of the repository sets NuGetAudit=false (or NuGetAuditMode=direct) outside the closed exempt list
+//        below, or a listed file no longer does. The scan covers *.csproj, *.props, *.targets, *.template, *.cs, *.yml
+//        and *.yaml (and *.rsp, the MSBuild auto-response files) everywhere but bin, obj, artifacts, .git,
+//        node_modules, TestResults, .tools and this script, so a NuGetAudit=false in a shared props or targets file, or
+//        in the text a run-time generated consumer is written from, is seen too; a line that starts with // or # is a
+//        comment and is not read.
 //   self-test               no network, no solution restore; every assertion has a negative case
 // A clean `dotnet list --vulnerable` run lists every project with its path only (no `frameworks`), so a project without
 // `frameworks` is clean; a run that read nothing is told apart by the checks of item 3, not by that shape.
 // Not covered, and said so in docs/development.md: demo/, examples/ and artifacts/ (not in the solution, not shipped,
 // no NuGetAudit=false in them), and the ILCompiler and runtime packs that a NativeAOT publish downloads. Moderate and
-// Low advisories stay warnings. NuGetAuditSuppress is not honoured by `dotnet list package` (unverified) and this item
-// builds no suppression (OQ-2).
+// Low advisories stay warnings. `dotnet list package --vulnerable` ignores NuGetAuditSuppress, NuGetAuditLevel, a
+// NoWarn of NU1903/NU1904 and NuGetAudit=false (checked on the SDK 10.0.100, docs/development.md), so those narrow the
+// restore-log channel only; this item builds no suppression (OQ-2).
 // The fixtures of scripts/fixtures/dependency-audit are captures of real runs (SDK 10.0.100, nuget.org vulnerability
 // data of 2026-12-06): the `dotnet list package --vulnerable --include-transitive --format json --no-restore` output of
 // this solution and of scratch projects outside the repository (Newtonsoft.Json 12.0.1; Microsoft.Rest.ClientRuntime
@@ -63,14 +66,15 @@ using System.Text.RegularExpressions;
 const string Self = "scripts/DependencyAudit.cs";
 string[] FailingSeverities = ["High", "Critical"];
 string[] WarningSeverities = ["Low", "Moderate"];
-string[] ScannedExtensions = [".csproj", ".props", ".targets", ".template", ".cs", ".yml", ".yaml"];
+string[] ScannedExtensions = [".csproj", ".props", ".targets", ".template", ".rsp", ".cs", ".yml", ".yaml"];
 string[] SkippedFolders = ["bin", "obj", "artifacts", ".git", "node_modules", "TestResults", ".tools"];
 int[] BackoffSeconds = [5, 15];
 // the versions of project.assets.json whose `logs` shape was captured from a real restore: 3 (SDK 10.0.100) and 4
 // (SDK 11.0.100, the SDK of the ubuntu-latest runner); any other version fails closed until it is captured
 int[] AssetsVersions = [3, 4];
 const int Attempts = 3;
-var AuditOff = new Regex(@"NuGetAudit\s*(>|=|:)\s*\\?""?false|<NuGetAudit\b[^>]*>\s*false", RegexOptions.IgnoreCase);
+var AuditOff = new Regex(@"NuGetAudit\s*(>|=|:)\s*\\?['""]?false|<NuGetAudit\b[^>]*>\s*['""]?false"
+    + @"|NuGetAuditMode\s*(>|=|:)\s*\\?['""]?direct", RegexOptions.IgnoreCase);
 
 if (args.Length == 1 && args[0] == "self-test") return SelfTest();
 if (args.Length is 1 or 2 && args[0] == "check") return Check(args.Length == 2 ? args[1] : null);
@@ -97,7 +101,8 @@ Verdict Judge(string text, int exit, string[] expectedProjects)
         var warned = new List<string>();
         var bad = new List<string>();
         Projects(root, expectedProjects, found, warned, bad);
-        if (bad.Count > 0) return new(Kind.Invalid, bad, warned);
+        if (bad.Count > 0)
+            return new(Kind.Invalid, [.. bad, .. found.Select(m => "and a vulnerable package: " + m)], warned);
         if (found.Count > 0) return new(Kind.Finding, found, warned);
         var problems = Problems(root);
         if (problems.Count > 0) return new(Kind.Unavailable, problems, warned);
@@ -199,7 +204,8 @@ List<string> JudgeAssets(string label, string text)
             if (code is "NU1903" or "NU1904")
                 fails.Add($"{label}: restore logged {code} {Str(log, "libraryId")}: {Str(log, "message")}");
             else if (code == "NU1900")
-                fails.Add(label + ": restore logged NU1900, the audit source was unreachable: " + Str(log, "message"));
+                fails.Add(label + ": no audit data, the restore logged NU1900, the audit source was unreachable "
+                    + "(not retried, rerun the job): " + Str(log, "message"));
         }
     }
     return fails;
@@ -207,14 +213,20 @@ List<string> JudgeAssets(string label, string text)
 
 // the files that set NuGetAudit=false, from (relative path, text) pairs
 SortedSet<string> Setters(IEnumerable<(string Path, string Text)> files) =>
-    new(files.Where(f => f.Path != Self && AuditOff.IsMatch(f.Text)).Select(f => f.Path), StringComparer.Ordinal);
+    new(files.Where(f => f.Path != Self && AuditOff.IsMatch(Uncommented(f.Text))).Select(f => f.Path),
+        StringComparer.Ordinal);
+
+// the text without its whole-line comments (a line that starts with // or #): a mention of the setting in a comment is
+// not a setting; a comment after code on the same line is still read, so it cannot hide a setter
+string Uncommented(string text) => string.Join('\n', text.Split('\n').Where(l =>
+    !l.TrimStart().StartsWith("//", StringComparison.Ordinal) && !l.TrimStart().StartsWith('#')));
 
 List<string> JudgeExempt(SortedSet<string> setters, string[] listed)
 {
     var f = new List<string>();
     foreach (var s in setters.Where(s => !listed.Contains(s)))
-        f.Add(s + " sets NuGetAudit=false and is not in the exempt list of scripts/DependencyAudit.cs "
-            + "(remove the setting, or list the file there with the reason it is exempt)");
+        f.Add(s + " sets NuGetAudit=false (or NuGetAuditMode=direct) and is not in the exempt list of "
+            + "scripts/DependencyAudit.cs (remove the setting, or list the file there with the reason it is exempt)");
     foreach (var l in listed.Where(l => !setters.Contains(l)))
         f.Add(l + " is in the exempt list but no longer sets NuGetAudit=false "
             + "(or is gone): remove the entry, an exemption must not rot");
@@ -278,11 +290,12 @@ string[] ProjectsOf(string root, string target)
     using var p = Process.Start(info)!;
     var err = p.StandardError.ReadToEndAsync();
     var output = p.StandardOutput.ReadToEndAsync();
-    if (!p.WaitForExit(TimeSpan.FromMinutes(5)))
+    if (!Task.WhenAll(output, err).Wait(TimeSpan.FromMinutes(2)))
     {
         p.Kill(true);
         return ("", -1);
     }
+    p.WaitForExit();
     return (output.Result + (output.Result.TrimStart().StartsWith('{') ? "" : err.Result), p.ExitCode);
 }
 
@@ -373,6 +386,8 @@ int SelfTest()
         Kind.Pass);
     Judged("log4net 2.0.8 Critical as the SDK 11.0.100 reports it", Fixture("list-critical-sdk11.json"), 0,
         ["L4n.csproj"], Kind.Finding, "log4net 2.0.8 (top-level) Critical", "GHSA-2cwj-8chv-9pp9");
+    Judged("log4net 2.0.8 as the SDK 10.0.100 reports it: nothing, the blind shape the assets channel exists for",
+        Fixture("list-blind-sdk10.json"), 0, ["L.csproj"], Kind.Pass);
     Judged("a High top-level package names package, version, severity and advisory", Fixture("list-high-toplevel.json"),
         0, ["Vuln.csproj"], Kind.Finding, "Newtonsoft.Json", "12.0.1", "High", "GHSA-5crp-9r3c-p9vr", "top-level");
     Judged("a High transitive package is found under a Moderate top-level one", Fixture("list-high-transitive.json"),
@@ -505,6 +520,36 @@ int SelfTest()
     Expect("an outage that ends is retried", run([Kind.Unavailable, Kind.Pass]) == (Kind.Pass, 2, 1));
     Expect("an outage is retried three times, then fails", run([Kind.Unavailable]) == (Kind.Unavailable, 3, 2));
     Expect("a pass is not retried", run([Kind.Pass]) == (Kind.Pass, 1, 0));
+    // reviewer test, placed unchanged (ORML-414, FULL, round 1)
+    cases++;
+    Expect("the YAML env spelling is seen",
+        Setters([(".github/workflows/ci.yml", "NuGetAudit: 'false'")]).Count == 1);
+    // reviewer test, placed unchanged (ORML-414, FULL, round 1)
+    Judged("a real finding is still named when the output is also anomalous",
+        Fixture("list-high-toplevel.json")
+            .Replace("/work/scratch/vuln/Vuln.csproj", "/work/scratch/other/Other.csproj"),
+        0, ["Vuln.csproj"], Kind.Invalid, "Newtonsoft.Json");
+    // reviewer test, placed unchanged (ORML-414, FULL, round 1)
+    cases++;
+    Expect("NuGetAuditMode is a setter",
+        Setters([("Directory.Build.props", "<NuGetAuditMode>direct</NuGetAuditMode>")]).Count == 1);
+    // reviewer test, placed unchanged (ORML-414, FULL, round 2)
+    // (one setup line added, Directory.CreateDirectory: as written the folder was never created)
+    cases++;
+    var rspRoot = Path.Combine(Path.GetTempPath(), "dependency-audit-rsp-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        Directory.CreateDirectory(rspRoot);
+        File.WriteAllText(Path.Combine(rspRoot, "Directory.Build.rsp"), "-p:NuGetAuditMode=direct\n");
+        Expect("an MSBuild auto-response file that narrows the audit is seen",
+            Setters(ReadScanned(rspRoot)).Count == 1,
+            "seen: " + string.Join(",", Setters(ReadScanned(rspRoot))));
+    }
+    finally { Directory.Delete(rspRoot, true); }
+    // reviewer test, placed unchanged (ORML-414, FULL, round 2)
+    cases++;
+    Expect("a comment that only names the setting is not a setter",
+        Setters([("src/Core/AuditNote.cs", "// NuGetAudit=false is refused by the gate; do not add it")]).Count == 0);
     Console.WriteLine("self-test: " + cases + " cases, " + failed + " failed");
     return failed == 0 ? 0 : 1;
 }

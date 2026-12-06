@@ -19,7 +19,8 @@
 // anything else: a step is matched by the commands of its `run:` value (a `|` block is one command per line, a folded
 // `>` block is one command), a command is the token or starts with the token and a space. In the static stage a step
 // that runs a required token must not mask its exit code (`||`, `|`, `;`, `&` in its command), which is how a guard
-// such as the dependency audit (ORML-414) would be turned into a step that never fails.
+// such as the dependency audit (ORML-414) would be turned into a step that never fails, and it must be exactly that one
+// command (no argument that narrows it, no other command in its run block, no `shell:` key that replaces the shell).
 using Case = (string Name, string Op, string A, string B, string Expect);
 using Stage = (string Job, string Name, string Needs, string[] Tokens);
 
@@ -186,6 +187,16 @@ void Required(List<List<string>> steps, Stage stage, List<string> f)
         foreach (var k in Enumerable.Range(0, at.Length).Where(k => at[k] >= 0))
             foreach (var c in Commands(steps[at[k]]).Where(c => Masks(c, stage.Tokens[k])))
                 f.Add($"job {stage.Job}: the command `{c}` masks the exit code of `{stage.Tokens[k]}`");
+    if (stage.Job == "static")
+        foreach (var k in Enumerable.Range(0, at.Length).Where(k => at[k] >= 0))
+            if (Commands(steps[at[k]]) is var commands && (commands.Count != 1 || commands[0] != stage.Tokens[k]))
+                f.Add($"job {stage.Job}: the step for `{stage.Tokens[k]}` must run exactly that command, found: "
+                    + Join(commands));
+    if (stage.Job == "static")
+        foreach (var s in at.Where(s => s >= 0).Where(s => steps[s].Any(l => l.StartsWith("        shell:",
+                     StringComparison.Ordinal))))
+            f.Add($"job {stage.Job}: a step that runs a required token has a `shell:` key, which can replace the "
+                + "shell that runs it");
     foreach (var s in at.Where(s => s >= 0))
         if (steps[s].FirstOrDefault(l => l.StartsWith("        if:", StringComparison.Ordinal)) is { } c
             && c.Trim() != "if: success()")
@@ -351,6 +362,9 @@ List<Case> Cases()
     return table.Concat(removed).ToList();
 }
 
+// The rows `the audit check with a shell that never runs it`, `the audit check narrowed to one project` and `the audit
+// check in a block that swallows its exit code` are reviewer tests placed unchanged (ORML-414, FULL, round 1 for the
+// last two, round 2 for the first); a row cannot carry a comment, and may be longer than 120 characters.
 string CaseTable() => """
     test without needs~drop~    needs: static~~job test must have exactly the needs line `needs: static`
     test needs another stage~sub~    needs: static~    needs: package~job test must have exactly the needs line
@@ -385,6 +399,9 @@ string CaseTable() => """
     the audit check piped~sub~Audit.cs -- check~Audit.cs -- check | tee a.log~masks the exit code
     the audit self-test masked~sub~Audit.cs -- self-test~Audit.cs -- self-test || true~masks the exit code
     continue-on-error on the audit~ins~Audit.cs -- check~        continue-on-error: true~continue-on-error is not
+    the audit check with a shell that never runs it~ins~Audit.cs -- check~        shell: cat~has a `shell:` key
+    the audit check narrowed to one project~sub~      - run: dotnet run scripts/DependencyAudit.cs -- check~      - run: dotnet run scripts/DependencyAudit.cs -- check src/Core/Core.csproj~must run exactly that command
+    the audit check in a block that swallows its exit code~sub~      - run: dotnet run scripts/DependencyAudit.cs -- check~      - run: |\n          set +e\n          dotnet run scripts/DependencyAudit.cs -- check\n          true~must run exactly that command
     a build that is not strict~sub~ -c Release -warnaserror~ -c Release~Release -warnaserror`
     the ReadmeCheck source first~before~ReadmeCheck.cs -- source~ReadmeCheck.cs -- self-test~must come after
     the gate of the test job before the tests~before~SkipGate.cs -- check~- name: Test~must come after

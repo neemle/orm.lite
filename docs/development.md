@@ -258,16 +258,18 @@ dotnet run scripts/DependencyAudit.cs -- self-test          # no network
   `NU1903` / `NU1904` entries that the restore logged in each `obj/project.assets.json`. The second exists because, on the
   SDK 10.0.100, `dotnet list package --vulnerable` did not report log4net 2.0.8 (critical) although the restore of the same
   project logged `NU1904` for it (the SDK 11.0.100 reports it). The assets file is read in version 3 (SDK 10.0.100) and
-  version 4 (SDK 11.0.100, which the `ubuntu-latest` runner uses); any other version fails the step with "not an assets
+  version 4 (SDK 11.0.100, which the `ubuntu-latest` runner uses: the repository has no `global.json`, so the newest SDK
+  of the runner image runs the job even though `setup-dotnet` asks for `10.0.x`, and a newer image may change that); any other version fails the step with "not an assets
   file of a verified version" until a real restore of that SDK is captured as a fixture and the version is added to
   `AssetsVersions` in the script.
 - **Fails closed.** It also fails when the audit could not be read: empty or non-JSON output, an unknown JSON `version`
   (the script reads version 1), a non-empty `problems` list, no source, a solution project missing from the output, a
   non-zero exit of `dotnet list`, a project with no `obj/project.assets.json`, or a restore that logged `NU1900` (audit
-  source unreachable). A clean run lists each project with its path only, so a project without `frameworks` is clean; it is
+  source unreachable; this one is not retried, it says `no audit data`: rerun the job). A clean run lists each project with its path only, so a project without `frameworks` is clean; it is
   the checks above that tell a clean run from one that read nothing.
 - **Outage.** The vulnerability source (nuget.org) is now a dependency of the stage that gates every other stage. An
-  unreachable source is retried 3 times (5 s, then 15 s apart) and then fails; a finding is never retried. A red step that
+  unreachable source is retried 3 times (5 s, then 15 s apart) and then fails, and a `dotnet list` that hangs is cut after
+  2 minutes per attempt; a finding is never retried. A red step that
   says `no audit data` is a rerun of the job, not a code change.
 - **Exempt list.** Only the files in the closed list in `scripts/DependencyAudit.cs` may set `NuGetAudit=false`, each with
   its reason: the four NativeAOT smoke projects (`tests/AotSmoke`, `ForeignKeysAot`, `SchemaDiffAot`, `StreamingAot`) are not
@@ -275,14 +277,17 @@ dotnet run scripts/DependencyAudit.cs -- self-test          # no network
   no package of their own beyond project references to `src/` and `Neemle.CSharpComposer` or `Neemle.JsonLite`, which the
   solution audits; `tests/PackConsumer/Consumer.csproj.template`, `scripts/PackCheck.cs` and the integration tier's
   `ConsumerBuild.cs` are the text of throwaway consumer projects written at run time. The check scans `*.csproj`, `*.props`,
-  `*.targets`, `*.template`, `*.cs`, `*.yml` and `*.yaml` (outside `bin`, `obj`, `artifacts`, `.git`) for a `NuGetAudit=false`
-  in any of its spellings, so a setting in a shared props or targets file, or in a generated consumer, is seen too. It fails
-  for an unlisted file that sets it and for a listed file that no longer does.
+  `*.targets`, `*.template`, `*.rsp`, `*.cs`, `*.yml` and `*.yaml` (outside `bin`, `obj`, `artifacts`, `.git`, `node_modules`,
+  `TestResults` and `.tools`, at any depth) for `NuGetAudit=false` or `NuGetAuditMode=direct` as an XML element, a `-p:`
+  switch or a `NuGetAudit: false` / `NuGetAudit=false` assignment, with or without single or double quotes (a line that
+  starts with `//` or `#` is a comment and is not read; a value computed from another property is not seen), so a setting in a shared props or targets file, or in a generated consumer,
+  is seen too. It fails for an unlisted file that sets it and for a listed file that no longer does.
 - **Not covered.** `demo/`, `examples/` and `artifacts/` (committed evidence) are outside the solution, are not shipped
   and set no `NuGetAudit=false`; the ILCompiler and runtime packs that a NativeAOT publish downloads are covered by no
-  gate here (a residual risk). `dotnet list package --vulnerable` ignores
-  `NuGetAuditSuppress` and `NuGetAudit=false` (both checked on the SDK 10.0.100: it still reported Newtonsoft.Json
-  12.0.1), while the restore honours both; this item builds no suppression.
+  gate here (a residual risk). `dotnet list package --vulnerable` ignores `NuGetAuditSuppress`, `NuGetAuditLevel`, a
+  `NoWarn` of `NU1903` / `NU1904` and `NuGetAudit=false` (checked on the SDK 10.0.100: it still reported Newtonsoft.Json
+  12.0.1), while the restore honours them; so they narrow the restore-log channel only, and the scan above polices just
+  `NuGetAudit=false` and `NuGetAuditMode=direct`. This item builds no suppression.
 - **Policy (provisional, owner decision open).** A newly published High or Critical advisory fails the stage on every pull
   request, push and tag with no code change, until the package is bumped. That includes a release: `release.yml` needs a
   green CI run for the tag, and a tag push runs `1 static` again with fresh advisory data. This is the default of the tech
@@ -290,11 +295,13 @@ dotnet run scripts/DependencyAudit.cs -- self-test          # no network
   step moved); a per-package suppression with an expiry (OQ-2) does not exist.
 - **When main goes red on an advisory.** Read the `FAIL: vulnerable package:` line, bump or replace the package (the
   version is in the project file, or in `Directory.Build.props` for the two library versions), and push; unrelated pull
-  requests stay red until that lands. Do not set `NuGetAudit=false` to make it pass: the check refuses it.
+  requests stay red until that lands. Do not set `NuGetAudit=false` to make it pass: the check refuses it, unless the
+  exempt list in `scripts/DependencyAudit.cs` is widened in the same change, which a reviewer sees.
 - **Fixtures.** `scripts/fixtures/dependency-audit/` holds captures of real runs (SDK 10.0.100, vulnerability data of
   2026-12-06), not files written from the parser's assumptions: the `dotnet list` JSON of this solution and of scratch
   projects outside the repository, a refused source, an unreachable one, and the `project.assets.json` of a clean and of a
-  log4net 2.0.8 project, from the SDK 10.0.100, and the same kinds of capture from the SDK 11.0.100 (`*-sdk11.json`,
+  log4net 2.0.8 project, and the `dotnet list` of that log4net project, which reports nothing (`list-blind-sdk10.json`), from
+  the SDK 10.0.100, and the same kinds of capture from the SDK 11.0.100 (`*-sdk11.json`,
   taken in the `mcr.microsoft.com/dotnet/sdk:11.0` image, byte for byte). In the SDK 10 captures only the checkout path is
   replaced (`/work/repo`, `/work/scratch`, `/home/user`). Refresh them by
   re-running the same command on projects that restore the same packages.
