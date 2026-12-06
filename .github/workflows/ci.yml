@@ -97,9 +97,10 @@ jobs:
   # test host runs on another major than the leg names (TestHostRuntimeTests). scripts/MatrixShape.cs guards this.
   # The job is a cascade of steps, one per kind of check, each with its own timeout and its own TRX, and a name that says
   # where it fails: build, pack, the legacy mixed suite (tests/Tests) and its gate, the non-UTC re-run and its gate, the
-  # ports project, the Unit tier, then the Integration tier in three parts (the consumer builds, the Postgres-named
-  # tests, every other test) with a gate each and one merged coverage file, then the upload. A failing step stops the
-  # ones after it (nothing after it can pass on a broken base) and the upload still keeps the TRX files and the dumps.
+  # ports project, the Unit tier, the Roslyn 4.14 harness of the Unit tier, then the Integration tier in three parts (the
+  # consumer builds, the Postgres-named tests, every other test) with a gate each and one merged coverage file, then the
+  # upload. A failing step stops the ones after it (nothing after it can pass on a broken base) and the upload still keeps
+  # the TRX files and the dumps.
   # scripts/WorkflowShape.cs, StepShape.cs and StageShape.cs pin the steps, the timeouts and the filters of the parts.
   test:
     name: 2 test (.NET ${{ matrix.dotnet }})
@@ -206,6 +207,22 @@ jobs:
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt
           --require-postgres tests/unit-witness.txt
+      # The Unit tier compiles on Roslyn 4.8.0 on purpose (the minimum compiler of the generator), and a compiler that old
+      # ignores [OverloadResolutionPriority]. The harness beside it, a Unit-tier project of its own on Roslyn 4.14, runs the
+      # tests that need a compiler that honours it (ORML-356); it has its own step, TRX, gate and lists, and no PostgreSQL.
+      - name: Run the Unit-tier Roslyn 4.14 harness (consumer compiles at C# 13)
+        timeout-minutes: 10
+        run: >-
+          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build
+          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"
+          --results-directory TestResults
+          --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini
+          -- xUnit.MaxParallelThreads=1
+      - name: Fail when a harness test skipped or a harness witness class did not run and pass
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt
+          --require-postgres tests/unit-roslyn14-witness.txt
       # The Integration tier is one project run in three steps, each with its own TRX, coverage file, gate, allow-list and
       # witness list: part 1 the consumer builds (the namespace ConsumerBuild, which compile consumer projects against the
       # packed library), part 2 what is not a consumer build and has Postgres in its full name (the server half), part 3
