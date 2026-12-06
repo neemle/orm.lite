@@ -357,10 +357,10 @@ statement can still carry is what the provider of your context writes, see "What
   the qualifier of a `Star`, the collation of an `OrderTerm`, the table and column of `InsertData` and `DeleteData`, and
   the target table of `UpdateData`, `DeleteDataWhere` and `InsertSelect`, whose name is a string member and not a
   child node. The message shows a control, format or line-separator character and a lone surrogate of the name as
-  `<U+XXXX>` and never repeats it raw (`IdentifierTooLongException.Name` keeps the exact text). (the longest name of the tree is the one named, found in the same walk that decides what the tree may do; a
-  statement the library lowers from a migration is checked by the migration instead, and the soft-trash branches the
-  library writes for itself (`SoftTrashBranch`, five quoted names from the descriptors) are not read by this rule
-  because they are not a root that runs). A null where a node or a name is required is refused by owner and member
+  `<U+XXXX>` and never repeats it raw (`IdentifierTooLongException.Name` keeps the exact text). The longest name of the tree is the one named, found in the
+  same walk that decides what the tree may do; a statement the library lowers from a migration is checked by the
+  migration instead, and the soft-trash branches the library writes for itself (`SoftTrashBranch`, five quoted names from
+  the descriptors) are not read by this rule because they are not a root that runs. A null where a node or a name is required is refused by owner and member
   (`Group holds a null node (Group.Inner)`, `AliasRef.Alias is null`).
 - **What the tree does.** The kind of a statement is the kind of the whole tree, not of its root. A write anywhere in
   it (a data-modifying common table, `WITH d AS (DELETE ... RETURNING id) SELECT ...`, which PostgreSQL runs) makes it a

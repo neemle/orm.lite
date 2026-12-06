@@ -782,8 +782,12 @@ are listed here. The three packages always carry one version.
   (`DropTable.table`), on SQLite too, where before it passed and only the SQL writer refused it at `Compile`, with the parameter name
   `identifier`; this change does not widen the length rule (ORML-376 holds `RenameTable.From` and `DropSequence` to it, the other
   looked-up names are still not length-checked). The name members of other node kinds (`AddForeignKey`, `ForeignKeyDef`,
-  `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`, `SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch`, the `Pg*` and
-  `Sqlite*` nodes) are still refused only at `Compile`, by the writer: a documented limit, pending an owner decision. See
+  `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`, `SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch`, and the
+  members of the `Pg*` and `Sqlite*` nodes that the serializer writes through the quoted-name route) are still refused only at
+  `Compile`, by the writer, not by `Validate`: a documented limit, pending an owner decision. The members written bare, as an
+  atom or as a function name (`PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and
+  `PgPlainIndex.Table`, `PgDataLiteral`, `SqliteStored`, and `RawSql` and `BareLit`) are not refused at all: they carry statement
+  text as built. See
   [A node built by hand](docs/migrations.md#change-or-remove-rows-by-condition).
 - A comment text, and the table and column a comment op or a comment read addresses, are held to what a SQL literal can carry
   (ORML-398): `SetTableComment`, `SetColumnComment`, `PriorComment.Was` and a hand-built `SetComment` (by `DdlCompiler.Validate`

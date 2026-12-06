@@ -1521,10 +1521,12 @@ builder and is the engine's error when the migration runs, and a `BareLit` or `R
 **Provider-realised nodes.** The nodes the providers lower to (`Pg*` on PostgreSQL, `Sqlite*` on SQLite, for example
 `PgComment`, `PgCreateTrigger`, `PgRaise`) carry statement text as built: the library writes them itself from names and
 values it has already checked, and a hand-built one is not checked as a node of the common set is. The one writer-level
-refusal that holds for every name and string literal on every route, a NUL or a lone surrogate, still applies to the names
-and literals such a node holds; `PgComment.ObjectKind` is the exception that is held to a closed set (TABLE, COLUMN, VIEW,
-MATERIALIZED VIEW, INDEX, TRIGGER, SEQUENCE; anything else is an `ArgumentException` named `node`), because it is written as
-a bare word.
+refusal of a NUL or a lone surrogate applies to what the writer writes as a quoted name or as a string literal, at `Compile`
+and not at `Validate`; a member the serializer writes bare, as an atom or as a function name (`PgName`, `PgRelation`,
+`PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and `PgPlainIndex.Table`, `PgDataLiteral`,
+`SqliteStored`, and `RawSql` and `BareLit`) is not refused at all and carries statement text as built.
+`PgComment.ObjectKind` is the exception that is held to a closed set (TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX,
+TRIGGER, SEQUENCE; anything else is an `ArgumentException` named `node`), because it is written as a bare word.
 
 ## Provider behavior during schema changes
 
