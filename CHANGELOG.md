@@ -778,7 +778,7 @@ are listed here. The three packages always carry one version.
   validation, `Render` and `Compile`. The rule is the one detector of ORML-367 (`TextDefects`); a well-formed literal (quotes, a backslash,
   non-ASCII text, a whole surrogate pair) is unchanged, and the literals the typed members write (`DdlLiterals`) never held a defect.
   The same check holds every name a hand-built node holds, declared or only looked up (`DropTable`, `DropColumn`, `DropIndex`,
-  `CreateTable`, a `TableRef` of a `PgComment`, and so on): `Validate` refuses a NUL or lone surrogate in it by node and kind
+  `AlterColumn`, `CreateTable`, a `TableRef` of a `PgComment`, and so on): `Validate` refuses a NUL or lone surrogate in it by node and kind
   (`DropTable.table`), on SQLite too, where before it passed and only the SQL writer refused it at `Compile`, with the parameter name
   `identifier`; the length rule is not widened. See
   [A node built by hand](docs/migrations.md#change-or-remove-rows-by-condition).

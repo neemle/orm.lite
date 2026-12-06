@@ -130,6 +130,7 @@ internal static class NameRules
         AddConstraint n => [("table", n.Table)],
         DropTrigger n => [("table", n.Table), ("trigger", n.Trigger)],
         DropFunction n => [("function", n.Function)],
+        AlterColumn n => [("table", n.Table), ("column", n.Column)],
         _ => [],
     };
 }

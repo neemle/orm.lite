@@ -130,7 +130,7 @@ statement, and a slot of the `SET` list that is not an `Assignment` is refused t
 carry it and the server would store another text. `Add` itself checks nothing; the refusal comes when the migration is validated or rendered. A
 well-formed text (quotes, a backslash, non-ASCII text, a whole surrogate pair) is written unchanged. The same holds for every name a hand-built
 node holds, whether it declares the name or only looks it up (`DropTable`, `DropColumn`, `RenameColumn`, `AddColumn`, `CreateIndex`, `DropIndex`, `DropView`,
-`DropForeignKey`, `DropConstraint`, `AddConstraint`, `DropTrigger`, `DropFunction`, a `TableRef` or `ColumnRef` of a `PgComment` or a data statement): a NUL or a
+`DropForeignKey`, `DropConstraint`, `AddConstraint`, `DropTrigger`, `DropFunction`, `AlterColumn`, a `TableRef` or `ColumnRef` of a `PgComment` or a data statement): a NUL or a
 lone surrogate in it is refused by `Validate` with an `ArgumentException` named by the node and the kind of the name (`DropTable.table`), on SQLite as well as
 PostgreSQL, and before the length rule. The length rule is unchanged: a looked-up name over 63 bytes is still not refused. `BareLit` and `RawSql` are written as they stand,
 by design (a numeric `InsertData` value and `Raw`). The typed statement executor (`ExecuteAsync` of an `UpdateData`, `DeleteDataWhere` or `InsertSelect` node) applies the
