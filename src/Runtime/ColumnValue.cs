@@ -83,7 +83,7 @@ public sealed class ColumnValue : IEquatable<ColumnValue>
     {
         var name = Name(column, nameof(column));
         if (key.Equals(default)) throw new ArgumentException("the key was never constructed: it is default and carries no key.", nameof(key));
-        if (DdlLiterals.TextDefect(key.Name) is { } defect)
+        if (TextDefects.Of(key.Name) is { } defect)
             throw new ArgumentException("the key holds " + defect + "; remove it from the key.", nameof(key));
         if (!Enum.IsDefined(order)) throw new ArgumentException("the order is not a JsonValueOrder.", nameof(order));
         return new ColumnValue(new Comparable(new JsonKeyText(new ColumnRef(name), new StringLit(key.Name)), order));
@@ -130,7 +130,7 @@ public sealed class ColumnValue : IEquatable<ColumnValue>
     private static string Plain(string? text, string argument)
     {
         if (text is null) throw new ArgumentNullException(argument, "a text is required; for the null value use NullLiteral.");
-        return DdlLiterals.TextDefect(text) is { } defect
+        return TextDefects.Of(text) is { } defect
             ? throw new ArgumentException("the text holds " + defect + "; remove it from the text.", argument)
             : text;
     }

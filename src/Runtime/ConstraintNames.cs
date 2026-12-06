@@ -10,7 +10,7 @@ internal static class ConstraintNames
         if (name is null) throw new ArgumentNullException(parameter, $"{member}: the constraint name is null.");
         if (name.Length == 0 || string.IsNullOrWhiteSpace(name))
             throw new ArgumentException($"{member}: the constraint name is empty or blank; give it a name.", parameter);
-        if (DdlLiterals.TextDefect(name) is { } defect)
+        if (TextDefects.Of(name) is { } defect)
             throw new ArgumentException($"{member}: the constraint name holds {defect}.", parameter);
         return name;
     }
@@ -21,7 +21,7 @@ internal static class ConstraintNames
         if (table is null) throw new ArgumentNullException(nameof(table), $"{member}: the table name is null.");
         if (table.Length == 0 || string.IsNullOrWhiteSpace(table))
             throw new ArgumentException($"{member}: the table name is empty or blank.", nameof(table));
-        if (DdlLiterals.TextDefect(table) is { } defect)
+        if (TextDefects.Of(table) is { } defect)
             throw new ArgumentException($"{member}: the table name holds {defect}.", nameof(table));
         return table;
     }
@@ -41,7 +41,7 @@ internal static class ConstraintNames
             if (column is null) throw new ArgumentNullException(parameter, $"{member}: column {i + 1} is null.");
             if (column.Length == 0 || string.IsNullOrWhiteSpace(column))
                 throw new ArgumentException($"{member}: column {i + 1} is empty or blank.", parameter);
-            if (DdlLiterals.TextDefect(column) is { } defect)
+            if (TextDefects.Of(column) is { } defect)
                 throw new ArgumentException($"{member}: column {i + 1} holds {defect}.", parameter);
             var first = copy.FindIndex(earlier => string.Equals(earlier, column, StringComparison.Ordinal));
             if (first < i) throw new ArgumentException($"{member}: column '{column}' is named at positions {first + 1} and {i + 1}.", parameter);

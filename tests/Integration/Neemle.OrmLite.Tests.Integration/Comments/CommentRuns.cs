@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Npgsql;
@@ -73,6 +72,4 @@ internal static class CommentRuns
         await using var command = new NpgsqlCommand(sql, connection);
         return Convert.ToInt64(await command.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture);
     }
-
-    internal static DbConnection Unused() => throw new InvalidOperationException("no connection is wanted here");
 }

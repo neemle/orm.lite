@@ -1,11 +1,9 @@
-// §803 reviewer test (ORML-283, FULL, round 1); placed as proposed. The only edits are this header, the Held constant and its use; the
-// held tests are allow-listed in tests/unit-allowlist.txt (HELD per §803.8, routing item named in the constant).
+// §803 reviewer test (ORML-283, FULL, round 1); placed as proposed. The only edits are this header and the removal
+// of the Held constant and its use, when ORML-400 added the length refusal to the catalog reads and reworded the default.
 namespace Neemle.OrmLite.Tests.Unit.Comments;
 
 public sealed class CommentDefaultCatalogRemedyTests
 {
-    private const string Held = "HELD (§803.8): ORML-400 owes the default catalog refusal says to forward the members";
-
     private sealed class FiveMembers : ISchemaCatalog
     {
         public Task<bool> TableExistsAsync(string table, CancellationToken ct = default) => throw new NotSupportedException();
@@ -19,7 +17,7 @@ public sealed class CommentDefaultCatalogRemedyTests
         public Task<IReadOnlyList<CatalogForeignKey>> ForeignKeysAsync(string table, CancellationToken ct = default) => throw new NotSupportedException();
     }
 
-    [Fact(DisplayName = "the refusal tells the author to forward both comment members, and does not point at the capability", Skip = Held)]
+    [Fact(DisplayName = "the refusal tells the author to forward both comment members, and does not point at the capability")]
     public async Task The_refusal_tells_the_author_to_forward_both_members()
     {
         ISchemaCatalog catalog = new FiveMembers();

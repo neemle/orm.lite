@@ -8,7 +8,9 @@ public static class StatementCompiler
     {
         if (tree is null) throw new ArgumentNullException(nameof(tree));
         if (provider is null) throw new ArgumentNullException(nameof(provider));
-        return Statement.Compiled(tree, provider, kind, table, StatementShape.Inspect(tree));
+        var shape = StatementShape.Inspect(tree);
+        NameRules.Refuse(provider, kind, shape);
+        return Statement.Compiled(tree, provider, kind, table, shape);
     }
 
     public static IReadOnlyList<Capability> RequiredBy(Node tree)

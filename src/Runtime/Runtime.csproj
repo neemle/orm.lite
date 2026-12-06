@@ -22,6 +22,7 @@
     <!-- Each grant names the key of its friend: an assembly that is merely named like one is not a friend (ORML-378). -->
     <InternalsVisibleTo Include="$(OrmLiteRoot).Tests" Key="$(OrmLitePublicKey)" />
     <InternalsVisibleTo Include="$(OrmLiteRoot).Tests.Unit" Key="$(OrmLitePublicKey)" />
+    <InternalsVisibleTo Include="$(OrmLiteRoot).Sql" Key="$(OrmLitePublicKey)" />
     <InternalsVisibleTo Include="$(OrmLiteRoot).Sqlite" Key="$(OrmLitePublicKey)" />
     <InternalsVisibleTo Include="$(OrmLiteRoot).Postgres" Key="$(OrmLitePublicKey)" />
   </ItemGroup>
