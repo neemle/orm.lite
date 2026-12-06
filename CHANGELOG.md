@@ -777,6 +777,42 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- The migration runner refuses an operation whose capability the provider it was given states as `None` even when that provider
+  forwards the `Planner` of another provider (ORML-381): `MigrationRunner.ApplyAsync`, `RunAsync` and `RevertAsync` check the
+  capabilities of every operation (nested ones included) against the given provider right after the planner has validated them (an argument error of a hand-built node still comes first), so a wrapper that
+  states `AlterConstraint` as `None` and forwards its `Planner` is refused with `CapabilityNotSupportedException` for
+  `AddForeignKey`, `DropForeignKey` and `ConvertForeignKeyAction`, where the forwarded planner validated against the wrapped provider
+  and the key was installed. A provider written elsewhere whose planner relied on that bypass is now refused. `ApplyAsync` and
+  `RevertAsync` refuse before a connection opens; `RunAsync` refuses at the validation of the pending migrations, before the first
+  statement of any of them and before any is recorded (it has read the history and stamped the acting user by then), and it does
+  not check a migration that is already applied. Only the capability rule is added: identifier, raw-SQL scope and owned-object
+  rules stay with the provider's planner, so the shipped providers and a wrapper that runs `Raw` for the provider it forwards to are
+  unchanged. See [migrations](docs/migrations.md#what-the-runner-refuses-by-capability).
+- `ORMLITE016` now sees a capability member that is reached as a method group, a delegate conversion (ORML-361): a build that converts
+  a `MigrationBuilder`, `IndexTerm`, `IndexMethod` or `ColumnValue` member that needs a capability, or a member marked
+  `[RequiresCapability]`, for a provider that does not support the capability, as in `Func<string, bool, MigrationBuilder> f =
+  b.DropFunction;` or `var f = b.AddForeignKey;`, now fails with `ORMLITE016`; it did not before, so the build of a project that
+  names such a provider in `OrmLiteProviders` and converts such a member can now fail where it passed. The diagnostic is reported
+  once, at the conversion; invoking the delegate reports nothing more, and a call is still reported once. A method group cannot
+  show the arguments of the call, so it reports only the member's argument-independent needs (`AddForeignKey` reports
+  `AlterConstraint`; the capability that depends on a `ColumnType`, a constant `ifNotExists` or a `JsonKeyOf` order is read from
+  a call). Reflection, `Delegate.CreateDelegate` and `nameof` are not analyzed. A member of a type of yours that reuses a library
+  type's full name is no longer reported (the listed members were matched by name only, a call included). The run-time refusal is unchanged. A list of providers written with ';'
+  (the example of the build-properties page, and the list the package makes from the provider packages) was checked for its first
+  provider only, because the compiler cuts the editorconfig line the build wrote at ';': the build now writes ',' (values with
+  `%`, `@` or `$` are left as written), so every provider of the list is checked. The build does not report
+  `MaterializedView` for a materialized view (`CreateViews` with `Materialized = true` on SQLite, for one) and lists `DropView` under
+  `ObjectMarker`; both are documented limits of the member table, and the run-time refusal covers them. See
+  [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
+- `ORMLITE016` no longer advises "Use another member" for a member that has no other member to use (ORML-401): the message ends with a
+  remedy chosen by capability. For `ObjectComment` (`SetTableComment`, `SetColumnComment`), `StoredFunction` (`DropFunction`), `ObjectMarker`
+  (the view members and the soft-delete and live-only DDL helpers), `Sequence`, `AlterColumn` and `AlterConstraint` it now says "Take 'provider' out
+  of OrmLiteProviders, or guard the call for that provider and suppress ORMLITE016 around it."; every other capability keeps "Use another
+  member or take 'provider' out of OrmLiteProviders." The id, the severity, the location and the first sentence of the message
+  are unchanged; a project that suppresses or matches the diagnostic by id is not affected, one that matched the last sentence of the
+  text sees the new one for those capabilities. See [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
+  `LiveOnlyConversionDdl.Up` and `Down` get that remedy for `PartialIndex` as well, because no other member converts an
+  index to its live-only form.
 - The PostgreSQL comment reads refuse a name over the identifier limit, and the default refusal names the right remedy (ORML-400):
   `PostgresCatalog.TableCommentAsync` and `ColumnCommentAsync` throw `IdentifierTooLongException` (kind `table` or `column`) for a
   table or column name over 63 bytes in UTF-8 (bytes, not characters; exactly 63 is read), before the query is sent. Before, the name
@@ -1058,6 +1094,27 @@ are listed here. The three packages always carry one version.
   after the lock holds it until its unit rolls back, and the lock needs `UPDATE`, `DELETE` or `TRUNCATE` (or `MAINTAIN`) on the
   table, which a plain `ALTER TABLE ... RENAME` does not (an owner who revoked its own privileges must grant itself one first).
   See [Rename a table](docs/migrations.md#rename-a-table).
+- `MigrationOps.Audit(MigrationContribution, ISqlProvider)` audits the nodes the runner runs (ORML-403): the nodes of `Plan` when
+  `Plan` is set, otherwise the nodes of `Nodes`, and it invokes exactly one of the two declarations, once. A hand-built
+  contribution that declared only `Plan` was audited as clean (`ReversibilityFinding.None`) even when its operations could not be
+  inverted, and was then refused at revert; it now reports `DeclaredReversibleButNotInvertible` (or
+  `DeclaredIrreversibleButInvertible`), as the same operations declared through `Nodes` always did. `MigrationContribution.For`
+  and the `Of` overloads set both, so their findings do not change. A contribution with neither `Nodes` nor `Plan` (only
+  `Render`) is still reported as `None`.
+  A declaration that returns no list is refused with `ArgumentNullException`, as `Audit(IReadOnlyList<Node>, ...)`
+  refuses it, and a `LockTimeout` or `StatementTimeout` that `Plan` declares out of range is refused naming the
+  migration, as the runner refuses it.
+- The refusal of row history's own objects now holds for a wrapper of a shipped provider that reports another id (ORML-434): the owned-name
+  rule was keyed on the provider id alone, so a caller-written `ISqlProvider` that wrapped `PostgresProvider`, forwarded its
+  serializer, reported an id such as `postgres-wrapped` and forwarded no `Planner` could drop `row_history_u`, `row_history_d` and
+  `row_history_capture` (the audit triggers and function) through `MigrationRunner`, and change the library's own tables. The rule
+  now also follows the serializer: a provider whose `CreateSerializer()` returns the shipped PostgreSQL or SQLite serializer is held
+  to that provider's names whatever id it reports that the library does not itself know (the id of the other shipped provider selects that provider's names) and whether or not it forwards its planner, and `LibraryOwnedObjectException`
+  carries the id the wrapper reports. The serializer is asked once per operation validated or compiled, and not at all for a provider
+  that carries the shipped id. A SQLite wrapper that already failed closed for a history trigger now raises the same refusal by name
+  before any statement. A provider with a serializer of its own and an id that is not the shipped one keeps the limit (the rule cannot
+  know the names a serializer of its own writes, so such a provider has no owned names). A plannerless wrapper still has no PostgreSQL run lock (the run is
+  lock-free) but the history table is still created and read: forward `Planner` to keep the lock. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
 
 ### Tests
 

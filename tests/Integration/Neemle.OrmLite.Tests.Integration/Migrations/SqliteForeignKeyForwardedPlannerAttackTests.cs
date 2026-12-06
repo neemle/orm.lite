@@ -1,7 +1,7 @@
-// Provenance (ORML-278, FULL, round 1): reviewer-authored test source, placed unchanged except this header and the Skip
-// constant with its use. HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: the migration runner validates
-// through the provider's own planner, so a decorator that states AlterConstraint as None but forwards its Planner still runs the
-// operation, a defect of the parent too (MigrationRunner, SqliteMigrationPlanner); ORML-381 owes the runner-side validation.
+// Provenance (ORML-278, FULL, round 1): reviewer-authored test source, placed unchanged except this header and the
+// removal of the Held constant with its Skip. It was HELD (section 803.8) until ORML-381 landed: the migration runner
+// now checks the capabilities of an operation against the provider it was given before it asks the provider's
+// planner, so a decorator that states AlterConstraint as None is refused even when it forwards its Planner.
 using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Nodes;
@@ -12,10 +12,7 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 
 public sealed class SqliteForeignKeyForwardedPlannerAttackTests
 {
-    private const string Held = "HELD (section 803.8): ORML-381 owes a migration runner that refuses an operation the given provider states "
-        + "as unsupported even when its forwarded planner would run it (ORML-278 FULL round 1, finding L5).";
-
-    [Theory(Skip = Held)]
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]

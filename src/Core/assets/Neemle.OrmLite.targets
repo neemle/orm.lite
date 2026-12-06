@@ -49,6 +49,19 @@
     </PropertyGroup>
   </Target>
 
+  <!-- The list is read by the analyzer and the generator from the editorconfig file that the compiler is given, and the
+       compiler's reader cuts a line at ';' as a comment: a list written with ';' (the form of the documented example, and
+       of the list the target above makes) would name its first provider only. The ';' separators become ','. The
+       analyzer reads ',' ';' and white space alike, so every spelling a project can write still means what it did. The
+       property function works on the value as it stands, with no copy into a body first, and runs only for a value
+       with none of '%', '@' or '$': a value that carries an escape or a reference is left exactly as the project wrote it,
+       so no text that was not a line break before becomes one in the editorconfig file. -->
+  <Target Name="OrmLiteNormalizeProviders" BeforeTargets="GenerateMSBuildEditorConfigFileCore" DependsOnTargets="OrmLiteResolveProviders">
+    <PropertyGroup Condition="$(OrmLiteProviders.Contains(';')) And !$(OrmLiteProviders.Contains('%')) And !$(OrmLiteProviders.Contains('@')) And !$(OrmLiteProviders.Contains('$'))">
+      <OrmLiteProviders>$(OrmLiteProviders.Replace(';', ','))</OrmLiteProviders>
+    </PropertyGroup>
+  </Target>
+
   <Target Name="OrmLiteEmitProviderRegistration" BeforeTargets="CoreCompile" DependsOnTargets="OrmLiteResolveProviders" Condition="'$(OrmLiteRegisterProviders)' != 'false' And '$(Language)' == 'C#'">
     <PropertyGroup>
       <OrmLiteProviderRegistrationFile>$(IntermediateOutputPath)OrmLiteProviderRegistration.g.cs</OrmLiteProviderRegistrationFile>
