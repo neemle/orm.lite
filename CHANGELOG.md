@@ -1115,6 +1115,16 @@ are listed here. The three packages always carry one version.
   before any statement. A provider with a serializer of its own and an id that is not the shipped one keeps the limit (the rule cannot
   know the names a serializer of its own writes, so such a provider has no owned names). A plannerless wrapper still has no PostgreSQL run lock (the run is
   lock-free) but the history table is still created and read: forward `Planner` to keep the lock. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
+- Two names of one SQLite file now share one gate (ORML-446): a hard link used to key its own single-writer gate,
+  database gate and admission slot, so two lanes could race one file under two keys. The key stays the canonical path;
+  a name whose file exists now takes the key of the first name seen for that file. On Linux (glibc, kernel 4.11 or
+  later) hard links are recognised, verified in CI, and bind mounts by the same read, not testable in CI. On Windows
+  and macOS the file-id read is implemented from the platform documentation, not exercised in CI on this platform.
+  musl, Bionic, BSD and every host that cannot read a file id keep the path key, so a hard link is not recognised
+  there. `DatabaseKeyOf` and the busy-error name of an alias are the first name's and depend on first use in the
+  process; a read that fails falls back to the path key. Not joined: two names both used before their file existed
+  (R1) and a first name whose file was replaced while an alias still reaches the old one (R2). See [SQLite
+  concurrency](docs/providers.md#sqlite-concurrency).
 
 ### Tests
 
