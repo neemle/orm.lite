@@ -1069,7 +1069,9 @@ int PackageChecks(string location)
         {
             var files = Find(Path.Combine(dir, "obj"), "*.GeneratedMSBuildEditorConfig.editorconfig");
             var line = files.SelectMany(File.ReadAllLines).FirstOrDefault(x => x.StartsWith("build_property.OrmLiteProviders", StringComparison.Ordinal));
-            var got = (line?.Split('=', 2)[1] ?? "").Trim().Split([';', ','], StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal).ToArray();
+            var value = (line?.Split('=', 2)[1] ?? "").Trim();
+            var got = value.Split([';', ','], StringSplitOptions.RemoveEmptyEntries)
+                .Order(StringComparer.Ordinal).ToArray();
             if (!got.SequenceEqual(expected.Order(StringComparer.Ordinal)))
                 Fail(who + ": the generator sees OrmLiteProviders '" + string.Join(';', got) + "', expected '" + string.Join(';', expected) + "'");
         }
