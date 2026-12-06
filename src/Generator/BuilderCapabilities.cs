@@ -58,31 +58,75 @@ internal static class BuilderCapabilities
         [Lite + "ColumnValue.NewUuid"] = ["GeneratedUuid"],
     };
 
+    // The capabilities whose members have no sibling: no other member of the library does what they do, so a project
+    // that names a provider without the capability cannot reach the same end by calling another member. ORMLITE016 does
+    // not advise "use another member" for these (Remedy). A capability is left out when a member needing it has an
+    // alternative (the unfiltered CreateIndex for PartialIndex, another ColumnType for ExactDecimal, a plain term for
+    // IndexExpression, a call without a constant ifNotExists for CatalogGuard) and for every capability that only a
+    // [RequiresCapability] member needs (those of Db, Query, CteQueries, Grouping, UnitOfWork, AdvisorySessionLocks).
+    // AlterConstraint is listed because the drops and the foreign key action change have no alternative, and the guard
+    // advice is true for the adds as well.
+    private static readonly HashSet<string> WithoutSibling = new(StringComparer.Ordinal)
+    {
+        "ObjectComment", "StoredFunction", "ObjectMarker", "Sequence", "AlterColumn", "AlterConstraint",
+    };
+
+    // Members that no other member can stand in for although a capability they need is one that another member can
+    // (PartialIndex has the unfiltered CreateIndex, but nothing replaces the live-only conversion). The remedy follows
+    // the member as well as the capability.
+    private static readonly HashSet<string> MembersWithoutSibling = new(StringComparer.Ordinal)
+    {
+        Lite + "LiveOnlyConversionDdl.Up", Lite + "LiveOnlyConversionDdl.Down",
+    };
+
     private static readonly Dictionary<string, string> ColumnTypes = new(StringComparer.Ordinal)
     {
         ["Json"] = "JsonDocument",
         ["Decimal"] = "ExactDecimal",
     };
 
-    internal static IEnumerable<string> Of(IInvocationOperation invocation)
+    // The remedy of ORMLITE016 for a capability, without its period (the message format adds it): another member where
+    // there is one, otherwise the two ways out that remain (the provider leaves OrmLiteProviders, or the call is
+    // guarded at run time and the diagnostic is suppressed around it, as docs/migrations.md shows).
+    internal static string Remedy(string capability, string provider, IMethodSymbol method) =>
+        WithoutSibling.Contains(capability) || IsMemberWithoutSibling(method.OriginalDefinition)
+            ? $"Take '{provider}' out of OrmLiteProviders, "
+                + "or guard the call for that provider and suppress ORMLITE016 around it"
+            : $"Use another member or take '{provider}' out of OrmLiteProviders";
+
+    // The member is the library's (a type of the consumer that reuses the name is not) and is listed above.
+    private static bool IsMemberWithoutSibling(IMethodSymbol definition) =>
+        IsRuntime(definition) && MembersWithoutSibling.Contains(KeyOf(definition));
+
+    private static string KeyOf(IMethodSymbol definition) =>
+        definition.ContainingType.ToDisplayString() + "." + definition.Name;
+
+    // The capabilities a member needs. method is the member as a call or a method group names it (a constructed
+    // generic member keeps its type arguments there). call is the invocation when the member is called and null when
+    // it is only named (a method group converted to a delegate): a method group cannot show the arguments of the call
+    // it will take part in, so a need that depends on an argument (an AddColumn type, a constant ifNotExists, a JSON
+    // key order) is read from the call and left out without one, and the member's argument-independent needs remain.
+    internal static IEnumerable<string> Of(IMethodSymbol method, IInvocationOperation? call)
     {
-        var method = invocation.TargetMethod.OriginalDefinition;
-        var key = method.ContainingType.ToDisplayString() + "." + method.Name;
+        var definition = method.OriginalDefinition;
+        // A member of a type of the consumer that reuses a library name is not the library's: every member here belongs
+        // to the runtime assembly (the attribute-marked members are read in CapabilityAnalyzer, by attribute).
+        if (!IsRuntime(definition)) return [];
+        var key = KeyOf(definition);
         if (Members.TryGetValue(key, out var needs)) return needs;
-        if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(invocation);
+        if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(call);
         if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"
-            || key == Lite + "MigrationBuilder.AddCheckConstraint") return ConstraintAddNeeds(invocation);
-        if (key == Lite + "IndexTerm.JsonKeyOf") return IsRuntime(method) ? JsonKeyNeeds(invocation) : [];
-        if (key == Lite + "IndexTerm.CustomFieldOf") return IsRuntime(method) ? CustomFieldNeeds(invocation.TargetMethod) : [];
-        if (key == Lite + "IndexMethod.Inverted") return IsRuntime(method) ? ["InvertedIndex"] : [];
-        return IsFilteredIndex(key, method) ? ["PartialIndex"] : [];
+            || key == Lite + "MigrationBuilder.AddCheckConstraint") return ConstraintAddNeeds(call);
+        if (key == Lite + "IndexTerm.JsonKeyOf") return JsonKeyNeeds(call);
+        if (key == Lite + "IndexTerm.CustomFieldOf") return CustomFieldNeeds(method);
+        if (key == Lite + "IndexMethod.Inverted") return ["InvertedIndex"];
+        return IsFilteredIndex(key, definition) ? ["PartialIndex"] : [];
     }
 
     // CreateIndex and CreateUniqueIndex need PartialIndex only in the overloads that take IndexCondition values
     // (the filter becomes the index's WHERE); the overloads without a filter need nothing, so the name alone
-    // cannot decide it. The member must belong to the runtime assembly and its last parameter must be an array of
-    // that assembly's IndexCondition: a type of the consumer that reuses the library's full name is not the
-    // library's, and a member without parameters has no last one.
+    // cannot decide it. Of has already held the member to the runtime assembly; its last parameter must be an array of
+    // that assembly's IndexCondition, and a member without parameters has no last one.
     private static bool IsFilteredIndex(string key, IMethodSymbol method)
     {
         if (key != Lite + "MigrationBuilder.CreateIndex" && key != Lite + "MigrationBuilder.CreateUniqueIndex") return false;
@@ -98,9 +142,9 @@ internal static class BuilderCapabilities
 
     // A JSON key term is an expression over a document; a constant Number or Boolean order also needs the typed key
     // index (as AddColumn reads a constant type, a non-constant order adds nothing).
-    private static IEnumerable<string> JsonKeyNeeds(IInvocationOperation invocation)
+    private static IEnumerable<string> JsonKeyNeeds(IInvocationOperation? call)
     {
-        var order = invocation.Arguments.FirstOrDefault(a => a.Parameter?.Name == OrderParameter);
+        var order = call?.Arguments.FirstOrDefault(a => a.Parameter?.Name == OrderParameter);
         var typed = order is not null && order.Value.ConstantValue is { HasValue: true, Value: var written }
             && order.Value.Type?.GetMembers().OfType<IFieldSymbol>()
                 .Any(f => f.HasConstantValue && Equals(f.ConstantValue, written) && f.Name is "Number" or "Boolean") == true;
@@ -112,6 +156,8 @@ internal static class BuilderCapabilities
     // argument is known at the call, unlike an order argument.
     private static IEnumerable<string> CustomFieldNeeds(IMethodSymbol method)
     {
+        // A compilation named like the runtime assembly may declare a non-generic CustomFieldOf: not an ORM operation.
+        if (method.TypeArguments.Length == 0) return [];
         var type = method.TypeArguments[0];
         if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
             type = nullable.TypeArguments[0];
@@ -123,17 +169,17 @@ internal static class BuilderCapabilities
     // A foreign key or a unique constraint needs AlterConstraint; one added with a constant true ifNotExists is decided from the
     // catalogue and also needs CatalogGuard (as AddColumn reads a constant type, an argument that is not a constant adds nothing
     // here, and the runtime refuses it).
-    private static IEnumerable<string> ConstraintAddNeeds(IInvocationOperation invocation)
+    private static IEnumerable<string> ConstraintAddNeeds(IInvocationOperation? call)
     {
-        var guard = invocation.Arguments.FirstOrDefault(a => a.Parameter?.Name == IfNotExistsParameter);
+        var guard = call?.Arguments.FirstOrDefault(a => a.Parameter?.Name == IfNotExistsParameter);
         return guard is not null && guard.Value.ConstantValue is { HasValue: true, Value: true }
             ? ["AlterConstraint", "CatalogGuard"]
             : ["AlterConstraint"];
     }
 
-    private static IEnumerable<string> ColumnTypeNeeds(IInvocationOperation invocation)
+    private static IEnumerable<string> ColumnTypeNeeds(IInvocationOperation? call)
     {
-        var argument = invocation.Arguments.FirstOrDefault(a => a.Parameter?.Name == TypeParameter);
+        var argument = call?.Arguments.FirstOrDefault(a => a.Parameter?.Name == TypeParameter);
         if (argument is null || !argument.Value.ConstantValue.HasValue) return [];
         var written = argument.Value.ConstantValue.Value;
         var member = argument.Value.Type?.GetMembers().OfType<IFieldSymbol>()

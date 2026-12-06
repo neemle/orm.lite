@@ -248,6 +248,25 @@ table, so replicas migrating an empty database together queue on the lock, and i
 migration before the first one begins, so a render or capability refusal in a later migration leaves the earlier ones
 unapplied, as on SQLite; a SQL error raised while a migration runs still leaves the earlier ones committed.
 
+### What the runner refuses by capability
+
+`MigrationRunner.ApplyAsync`, `RunAsync` and `RevertAsync` hold every operation of a migration (a nested one, in a `Script`
+or a child node, included) to the capabilities of the provider you give them, right after that provider's planner has validated
+it (so an argument error of a hand-built node, which the planner names first, still comes first). An operation whose
+capability the provider states as `None` is refused with `CapabilityNotSupportedException`
+naming the provider, the operation and the capability, and a provider that does not state it refuses the operation by name
+before any statement of the migration runs. This holds for a provider that wraps another one and forwards its `Planner`: the
+forwarded planner validates against the provider it was built for, so a wrapper that states `AlterConstraint` as `None` would
+otherwise still have `AddForeignKey`, `DropForeignKey` and `ConvertForeignKeyAction` run. `ApplyAsync` and `RevertAsync`
+refuse before they open a connection, so nothing is stamped or executed. `RunAsync` reads the history table first, because the
+migrations still to run are only known then, so it opens the connection, stamps the acting user and creates the history
+table before it refuses; it refuses before the first statement of the first pending migration and before any migration is
+recorded, and it checks only the pending migrations, so a migration that is already applied is neither rendered nor refused.
+The check is the capability rule alone: the identifier, raw-SQL scope and owned-object rules stay with the provider's own
+planner, so a wrapper that runs a `Raw` scoped to the provider it forwards to keeps running. The two shipped providers state
+the capabilities they hold, so nothing changes for them; a provider written elsewhere whose planner validated against another
+provider's capabilities is now refused where it ran the operation before.
+
 ## Limit how long a migration waits or runs
 
 A migration can say how long its unit may wait for a lock and how long any one statement may run, with two typed
@@ -764,9 +783,18 @@ migration of your own.
   to carry one of those names is refused too. On SQLite the exact-pair rule is sound only together with the
   on-the-stated-table rule above: a history trigger sits on its own table, so a drop that can reach it states that
   table. A user trigger that merely starts with `orm_history_` is an ordinary trigger. The refusal is made where every
-  migration is validated or rendered (`DdlCompiler`), keyed on the provider id, so it holds for a provider that wraps a
-  shipped one and does not forward its planner, and `DdlCompiler.Compile` refuses an owned name too; a third-party
-  provider with another id has no owned names.
+  migration is validated or rendered (`DdlCompiler`), and `DdlCompiler.Compile` refuses an owned name too. The rule
+  applies to a provider that carries the id of a shipped provider or forwards its serializer. The registered id is read
+  first: a wrapper that forwards `CreateSerializer()` and reports an id the library does not know (`postgres-wrapped`,
+  `Postgres`, `postgres `) is held to the names of the serializer it forwards, whether or not it forwards its planner
+  (`LibraryOwnedObjectException.Provider` is the id it reports); a wrapper that reports the id of the OTHER shipped
+  provider (`sqlite` over the PostgreSQL provider) is held to that provider's names, not to those of the serializer it
+  forwards. The serializer is asked once per operation validated or compiled, when the first node needs the rule, and a
+  provider whose `CreateSerializer()` throws is stopped at validation with that exception. A wrapper that forwards no planner also loses the
+  PostgreSQL planner's run lock (the run is lock-free), but the history table is still created and read; forward
+  `Planner` to keep the lock. A provider that neither carries the
+  shipped id nor forwards the shipped serializer keeps the limit: the rule cannot know the names a serializer of its own
+  writes, so it has no owned names.
 - **Lossy.** Both operations are classified `Lossy` with no inverse: a migration holding one has no derived `Down`,
   and `ORMLITE017` names them on a `Reversible` declaration. `ORMLITE016` is reported for a `DropFunction` call when a
   referenced provider package says `StoredFunction=None`; `DropTrigger` needs no capability.
@@ -1356,8 +1384,10 @@ b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constrain
 - **The library's own tables keep their constraints.** `DropConstraint` and `DropForeignKey` (any form) on the migration
   history table (`schema_migrations`), the row-history table (`row_history`) and, on SQLite, the object-marker table
   (`orm_object_markers`) are refused with `LibraryOwnedObjectException` before any statement, by the owned-name rule that
-  refuses row history's triggers, with the same reach: it is keyed on the provider id of the shipped providers, so a
-  wrapper that reports another id and forwards no planner is not covered (the same limit as for the triggers).
+  refuses row history's triggers, with the same reach (a provider that carries the id of a shipped provider or forwards its serializer; see the limits
+  under the row-history triggers). The refusal covers the constraint operations and the set-based data writes;
+  `DropTable`, `DropColumn`, `RenameTable` and `AlterColumn` of a library table are not refused (removing the migration
+  history or the row history is the author's decision).
 - **The lookup** is `ISchemaCatalog.ConstraintAsync(table, name)`, which answers a `CatalogConstraint(Name, Kind)` with
   `CatalogConstraintKind.PrimaryKey`, `ForeignKey`, `Unique` or `Check` (PostgreSQL also reports `Exclusion` and
   `ConstraintTrigger` and, from PostgreSQL 18, where a NOT NULL is a constraint row of its own, `NotNull`; so a guarded add
@@ -1624,7 +1654,11 @@ declared `Irreversible`. A declaration that is not a named member of `Reversibil
 `MigrationRunner.RunAsync` refuses it, a blank version and a default entry before any statement.
 `MigrationOps.Audit(contribution, provider)` compares a hand-built entry's declaration with its operations (a
 `Reversible` entry that holds an operation with no inverse and no `Down`, an `Irreversible` entry whose every operation
-can be inverted); the runner does not refuse on a finding, so call it from a startup check or a test of your own.
+can be inverted); the runner does not refuse on a finding, so call it from a startup check or a test of your own. The
+schema-diff fixture and the development-sync baseline read each contribution's `Nodes` and ignore the precedence of
+`Plan` (the baseline passes a contribution with no `Nodes` through unchanged, so a `Plan`-only one is not
+baselined); a hand-built contribution cannot reach either, because the contributions they read come from `OrmSchema`
+with both `Nodes` and `Plan` set, and sharding refuses a `Plan`-only contribution by name.
 
 ## Recover generated migrations
 
