@@ -493,3 +493,10 @@ Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameUnionRuleTests	the owned-name r
 
 # StoredObjects/OwnedTableWholeDropPermittedTests.cs: the permission to drop, rename or change the library own tables is pinned with its boundary (ORML-434, owner decision B2)
 Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedTableWholeDropPermittedTests	DropTable, DropColumn, RenameTable and AlterColumn of the library tables stay accepted on both shipped providers and a mixed wrapper and reach the driver, DropConstraint stays refused, and the derived Down is audited (ORML-434, B2, ADR D6)
+
+# Migrations/MaterializedViewArgumentTests.cs: the two shapes the build reads for a materialized view, the params array, the method group, the lookalikes, the null arguments and the stated limits (ORML-403, D7 and D8)
+Neemle.OrmLite.Tests.Unit.Migrations.MaterializedViewArgumentTests	ORMLITE016 names MaterializedView for a literal Materialized = true or an AsView of a materialized view type, reads every element of the params array, reads nothing held in a variable, method result, with-expression or collection expression, ignores lookalike types and odd arguments, and DropView and DropViews need no ObjectMarker (ORML-403, D7 and D8)
+
+# Migrations/MaterializedViewCapabilityTests.cs and DropViewCapabilityParityTests.cs: section 803 FULL round 1 reviewer tests of ORML-403, admitted (F10-A2 and F10-A3)
+Neemle.OrmLite.Tests.Unit.Migrations.MaterializedViewCapabilityTests	section 803 reviewer test: a materialized view member is refused at build time by MaterializedView (admitted; ORML-403, F10-A2)
+Neemle.OrmLite.Tests.Unit.Migrations.DropViewCapabilityParityTests	section 803 reviewer test: DropView requires no capability, so a provider without ObjectMarker is not refused it at build time (admitted; ORML-403, F10-A3)

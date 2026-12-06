@@ -487,6 +487,13 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- ORMLITE016 now names `MaterializedView` for a materialized view that a migration creates or drops in a form the build can read (ORML-403): a
+  `CreateView`, `ReplaceView`, `CreateViews` or `DropViews` call whose definition is written `new ViewDefinition(...) { Materialized = true }`
+  (a literal or a `const` true) or is built with `Query<T>.AsView<TView>` of a `TView` declared `[View(Materialized = true)]`, the elements of
+  a params array read one by one, is now a build error for a project that lists a provider whose manifest holds `MaterializedView=None`
+  (SQLite), where the run-time refusal was the only one. The remedy is the guard remedy: guard the call and suppress ORMLITE016 around it,
+  or take the provider out of OrmLiteProviders. A definition held in a variable, a field or the result of a method, a `with` expression,
+  a non-constant `Materialized` and a collection-expression argument are not read and stay refused at run time.
 - Dropping, renaming or changing the library's own tables stays permitted and is now documented with its risks (ORML-434, owner
   decision): `DropTable`, `RenameTable`, `DropColumn` and `AlterColumn` of `schema_migrations`, `row_history` and (SQLite)
   `orm_object_markers` are accepted, the constraint operations and the set-based data writes stay refused, and there is no
@@ -785,6 +792,8 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- `DropView` and `DropViews` are no longer a build error for a project that lists a provider without `ObjectMarker` (ORML-403): their node asks
+  for no capability unless a definition is materialized, so ORMLITE016 listed a need the runner does not have.
 - The migration runner refuses an operation whose capability the provider it was given states as `None` even when that provider
   forwards the `Planner` of another provider (ORML-381): `MigrationRunner.ApplyAsync`, `RunAsync` and `RevertAsync` check the
   capabilities of every operation (nested ones included) against the given provider right after the planner has validated them (an argument error of a hand-built node still comes first), so a wrapper that

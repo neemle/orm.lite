@@ -636,7 +636,7 @@ rows: they do not change when the base tables change. `await db.RefreshMateriali
 view name over 63 bytes on PostgreSQL is refused first with `IdentifierTooLongException` (kind `view`), since the server
 would cut it and refresh the view that starts with the same bytes.
 
-SQLite has no materialized views (capability `MaterializedView=None`): a migration that creates or drops one and a
+SQLite has no materialized views (capability `MaterializedView=None`): a project that lists it and writes `new ViewDefinition(...) { Materialized = true }` or `AsView` of a `[View(Materialized = true)]` type at a `CreateView`, `ReplaceView`, `CreateViews` or `DropViews` call fails to build with `ORMLITE016`; a definition held in a variable is not read by the build and is refused at run time, as is every other way to reach it. A migration that creates or drops one and a
 refresh are refused with `CapabilityNotSupportedException`: the refresh and `MigrationRunner.ApplyAsync` before any
 I/O, a versioned `MigrateAsync` run before a migration statement, after it has created its `schema_migrations` history
 table. A refresh on a `ForReads()` context is refused too. PostgreSQL has no

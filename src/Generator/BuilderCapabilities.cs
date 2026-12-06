@@ -8,10 +8,13 @@ namespace Neemle.OrmLite.Generator;
 
 /// <summary>
 /// The capabilities that migration members need, for ORMLITE016. [RequiresCapability] cannot say what a call needs
-/// when the need depends on an argument (AddColumn with ColumnType.Decimal), and the runtime types that carry the
-/// migration surface are shared with other changes, so the list lives here, next to the analyzer that reads it. It
-/// mirrors what the nodes of those members ask the provider for when they are rendered (Node.Requires), so a member
-/// listed here is refused at build time for exactly the providers that would refuse it at run time.
+/// when the need depends on an argument (AddColumn with ColumnType.Decimal, a materialized view definition), and the
+/// runtime types that carry the migration surface are shared with other changes, so the list lives here, next to the
+/// analyzer that reads it. It mirrors what the nodes of those members ask the provider for when they are rendered
+/// (Node.Requires), so a member listed here is refused at build time for exactly the providers that would refuse it at
+/// run time, for what the build can see: a need that depends on an argument is read from the call and only where the
+/// argument is written in a form the build can read (see MaterializedNeeds). DropView and DropViews need nothing of
+/// their own, so they are not listed; a materialized definition is the one need they can have.
 /// </summary>
 internal static class BuilderCapabilities
 {
@@ -32,9 +35,7 @@ internal static class BuilderCapabilities
         [Lite + "MigrationBuilder.DropCheckConstraint"] = ["AlterConstraint"],
         [Lite + "MigrationBuilder.CreateView"] = ["ObjectMarker"],
         [Lite + "MigrationBuilder.ReplaceView"] = ["ObjectMarker"],
-        [Lite + "MigrationBuilder.DropView"] = ["ObjectMarker"],
         [Lite + "MigrationBuilder.CreateViews"] = ["ObjectMarker"],
-        [Lite + "MigrationBuilder.DropViews"] = ["ObjectMarker"],
         [Lite + "MigrationBuilder.SetTableComment"] = ["ObjectComment"],
         [Lite + "MigrationBuilder.SetColumnComment"] = ["ObjectComment"],
         [Lite + "MigrationBuilder.DropFunction"] = ["StoredFunction"],
@@ -65,10 +66,12 @@ internal static class BuilderCapabilities
     // IndexExpression, a call without a constant ifNotExists for CatalogGuard) and for every capability that only a
     // [RequiresCapability] member needs (those of Db, Query, CteQueries, Grouping, UnitOfWork, AdvisorySessionLocks).
     // AlterConstraint is listed because the drops and the foreign key action change have no alternative, and the guard
-    // advice is true for the adds as well.
+    // advice is true for the adds as well. MaterializedView is listed because no member makes a materialized view
+    // other than the one that was called, and a plain view is a different object.
     private static readonly HashSet<string> WithoutSibling = new(StringComparer.Ordinal)
     {
         "ObjectComment", "StoredFunction", "ObjectMarker", "Sequence", "AlterColumn", "AlterConstraint",
+        "MaterializedView",
     };
 
     // Members that no other member can stand in for although a capability they need is one that another member can
@@ -113,7 +116,9 @@ internal static class BuilderCapabilities
         // to the runtime assembly (the attribute-marked members are read in CapabilityAnalyzer, by attribute).
         if (!IsRuntime(definition)) return [];
         var key = KeyOf(definition);
-        if (Members.TryGetValue(key, out var needs)) return needs;
+        if (key == Lite + "MigrationBuilder.DropViews") return MaterializedNeeds(call);
+        if (Members.TryGetValue(key, out var needs))
+            return IsViewDefinitionMember(key) ? needs.Concat(MaterializedNeeds(call)) : needs;
         if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(call);
         if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"
             || key == Lite + "MigrationBuilder.AddCheckConstraint") return ConstraintAddNeeds(call);
@@ -186,4 +191,49 @@ internal static class BuilderCapabilities
             .FirstOrDefault(f => f.HasConstantValue && Equals(f.ConstantValue, written));
         return member is not null && ColumnTypes.TryGetValue(member.Name, out var need) ? [need] : [];
     }
+
+    // The members that take view definitions (DropViews is read on its own: it needs nothing else).
+    private static bool IsViewDefinitionMember(string key) =>
+        key == Lite + "MigrationBuilder.CreateView" || key == Lite + "MigrationBuilder.ReplaceView"
+        || key == Lite + "MigrationBuilder.CreateViews";
+
+    // A materialized view needs MaterializedView. A ViewDefinition is a run-time value, so the build can read it only
+    // where it is written at the call: an object creation of the library's ViewDefinition whose initializer assigns
+    // Materialized a constant true, or Query<T>.AsView<TView> of a type declared [View(Materialized = true)]. The
+    // params array of CreateViews and DropViews is read element by element. A definition held in a variable, a field
+    // or the result of a method, a with-expression, a non-constant Materialized and a collection-expression argument
+    // are not read (the run-time refusal remains); a method group has no arguments and adds nothing.
+    private static IEnumerable<string> MaterializedNeeds(IInvocationOperation? call) =>
+        call is not null && call.Arguments.Any(a => IsMaterialized(a.Value)) ? ["MaterializedView"] : [];
+
+    private static bool IsMaterialized(IOperation? operation)
+    {
+        while (operation is IConversionOperation conversion) operation = conversion.Operand;
+        return operation switch
+        {
+            IArrayCreationOperation { Initializer: { } initializer } => initializer.ElementValues.Any(IsMaterialized),
+            IObjectCreationOperation creation => IsMaterializedLiteral(creation),
+            IInvocationOperation invocation => IsMaterializedAsView(invocation.TargetMethod),
+            _ => false,
+        };
+    }
+
+    private static bool IsMaterializedLiteral(IObjectCreationOperation creation) =>
+        IsRuntimeType(creation.Type, "ViewDefinition", 0)
+        && creation.Initializer is { } initializer
+        && initializer.Initializers.OfType<ISimpleAssignmentOperation>().Any(assignment =>
+            assignment.Target is IPropertyReferenceOperation { Property.Name: "Materialized" }
+            && assignment.Value.ConstantValue is { HasValue: true, Value: true });
+
+    private static bool IsMaterializedAsView(IMethodSymbol target) =>
+        target.Name == "AsView" && IsRuntimeType(target.ContainingType, "Query", 1)
+        && target.TypeArguments is [INamedTypeSymbol view]
+        && view.GetAttributes().Any(attribute => IsRuntimeType(attribute.AttributeClass, "ViewAttribute", 0)
+            && attribute.NamedArguments.Any(named => named.Key == "Materialized" && named.Value.Value is true));
+
+    // A type of the library: a consumer type that reuses the name, or a type of another assembly, is not it.
+    private static bool IsRuntimeType(ITypeSymbol? type, string name, int arity) =>
+        type is INamedTypeSymbol named && named.Name == name && named.Arity == arity && named.ContainingType is null
+        && named.ContainingAssembly?.Name == RuntimeAssembly
+        && named.ContainingNamespace?.ToDisplayString() == "Neemle.OrmLite";
 }
