@@ -390,7 +390,11 @@ are listed here. The three packages always carry one version.
   table name, keeps its binding from C# 13 on (the compiler honours the attribute from there; C# 14 is the default for net10.0); a
   project that pins `LangVersion` to 12 or lower and writes such a call gets the ambiguity error CS0121 and needs a cast
   of the first null to `string` (`(string)null`). Casting it to `string[]` does not help: that call binds the filtered
-  overload and throws `ArgumentNullException`.
+  overload and throws `ArgumentNullException`. A collection-expression key next to a filter (`["email"]`) is the same
+  ambiguity at C# 12 (the collection fits both `string[]` and `IndexTerm[]`); spell the key `new[] { "email" }` or
+  `new string[] { "email" }`, as the example in `docs/migrations.md` now does (it was written with the collection
+  expression and did not build at `LangVersion` 12). The same collection expression with no filter was already CS0121 at
+  C# 12 before these overloads. ORML-356 pins the two-null binding at C# 13 and these ambiguities at C# 12 in tests.
 - Common table expressions: `Query.AsCte(name)`, `db.Query(cte)` and `WhereIn(column, cte[, selected])` render one
   `WITH name AS (...) SELECT` with distinct parameter slots for the definition and the reader (ORML-115). New nodes
   `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (a visitor that implements the interface directly adds three
