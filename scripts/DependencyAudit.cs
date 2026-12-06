@@ -313,8 +313,8 @@ int Check(string? target)
     if (fails.Count == 0)
         Console.WriteLine("PASS: no High or Critical package in " + projects.Length + " project(s), "
             + Exempt.Length + " exempt file(s) as listed.");
-    else Console.Error.WriteLine("dependency audit failed: bump or replace the package (docs/development.md, "
-        + "Dependency audit); an outage of the vulnerability source is a rerun, not a code change.");
+    else Console.Error.WriteLine("dependency audit failed (docs/development.md, Dependency audit): a vulnerable "
+        + "package is fixed by a bump or a replacement, an outage of the vulnerability source by a rerun.");
     return fails.Count == 0 ? 0 : 1;
 }
 
