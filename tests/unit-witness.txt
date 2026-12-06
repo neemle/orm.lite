@@ -455,3 +455,4 @@ Neemle.OrmLite.Tests.Unit.Migrations.IndexIdentityInjectivityTests	no two index 
 Neemle.OrmLite.Tests.Unit.Migrations.IndexSetIdentityTests	the outer identity of an index escapes backslash, comma and bar and keeps the hash of ordinary names (ORML-353 D3, ORML-435 F1)
 Neemle.OrmLite.Tests.Unit.Migrations.IndexIdentityGoldenTests	three index-set hashes captured before the identity change, the new filtered hash and the reconcile version name format are pinned (ORML-353 D3)
 Neemle.OrmLite.Tests.Unit.Migrations.SqliteFlagLiteralTests	SQLite writes a flag as 1 or 0 in every expression and as true or false only in a column DEFAULT; PostgreSQL is unchanged (ORML-353 D2)
+Neemle.OrmLite.Tests.Unit.Exclusive.EnterWriteCallerGuardTests	the src callers of ISqlProvider.EnterWriteAsync are a closed list: each site has the method shape of its kind, the W3 check and its owned-write rows, and an unknown or vanished site fails (ORML-439)
