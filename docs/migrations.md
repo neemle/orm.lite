@@ -863,7 +863,8 @@ and a unique partial index would accept the duplicates it must refuse. The SQLit
 `0` in every expression, an index filter included (`WHERE "active" = 1`); only the expression of a column `DEFAULT`, which
 cannot see a column, keeps `true` and `false`, as the schema reader and the orphan check expect that text there. PostgreSQL
 writes `true` and `false` everywhere, as before. A SQLite index created by an earlier version with `= true` in its filter is
-replaced once by the next index reconciliation, which compares its stored text with the new one (below).
+replaced once by the next index reconciliation, which compares its stored text with the new one (below). Until the
+reconciliation has replaced it, the orphan check of a replacement accepts both spellings of a flag in the stored index text.
 
 **What the SQLite reconciliation compares (ORML-353, ORML-409).** The reconciliation decides whether the stored index is the
 declared one by reading both texts as SQLite tokens: white space and comments between tokens mean nothing (an index written
@@ -889,7 +890,8 @@ versions are assigned](#how-reconciliation-versions-are-assigned)), writes each 
 for a text, its length and its text, for a number `i:` and the number and for a flag `b:` and `true` or `false`; the characters
 that carry the structure (backslash, colon, comma, bar) are escaped in every free-text part. No two different filters share
 an identity: a text that spells `and status Equal b` is not two conditions, the flag `true` is not the text `True` and the
-number `1` is not the text `1`.
+number `1` is not the text `1`. A value of another kind (an `int`, a `char` or a `double`, which the index refuses when it is
+rendered) has an identity of its own that does not tell those kinds apart.
 
 The identity of a term follows the same rule: no two different terms share an identity. A term with an empty collation, which no
 engine accepts but which is a different term from one without a collation, writes the collation as a backslash and a zero (a

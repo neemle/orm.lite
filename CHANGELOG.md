@@ -785,7 +785,8 @@ are listed here. The three packages always carry one version.
   comma or bar, changes, so the reconcile version `9900_orm_index_reconcile_<token>_<hash>` is renamed once for such a
   database; `MigrateAsync` runs the renamed reconcile once, which is idempotent (an index that stands as declared is not
   rebuilt, a drifted one, such as a SQLite filter written with the bare `true`, is replaced once) and records it beside the old
-  version. A set with no filter keeps its hash. No public signature changes. See [Partial
+  version. A set with no filter keeps its hash. Until the reconciliation has replaced such an index, the orphan check of a
+  replacement accepts both spellings of a flag in the stored index text. No public signature changes. See [Partial
   indexes](docs/migrations.md#partial-indexes) and [How reconciliation versions are
   assigned](docs/migrations.md#how-reconciliation-versions-are-assigned).
 - Index identity and one documentation sentence (ORML-435; the outer identity is F1 and is the end of the entry above): (F3)

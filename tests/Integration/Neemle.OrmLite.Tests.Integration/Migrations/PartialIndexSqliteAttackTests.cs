@@ -18,6 +18,70 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 public sealed class PartialIndexSqliteAttackTests
 {
     [Theory]
+    [InlineData("a  b", "a b")]
+    [InlineData("a\nb", "a b")]
+    [InlineData("a IF NOT EXISTS b", "a b")]
+    public async Task Reconciliation_must_replace_a_different_literal(
+        string oldValue, string newValue)
+    {
+        using var files = new SqliteFiles();
+        var options = new OrmLiteOptions
+        {
+            Provider = "sqlite",
+            Path = files.Path("reconcile.db")
+        };
+
+        await using var source =
+            SqliteProviderFactory.Instance.CreateDataSource(
+                options, DbLaneKind.Request);
+        var provider = SqliteProviderFactory.Instance.CreateProvider(options);
+
+        var initial = new MigrationBuilder(provider)
+            .CreateTable("members", t => t
+                .Column("email", ColumnType.Text, false)
+                .Column("status", ColumnType.Text, false))
+            .CreateUniqueIndex(
+                "uq", "members", new[] { "email" },
+                IndexCondition.Of("status", IndexFilterOp.Equal, oldValue));
+
+        var first = MigrationContribution.Of(
+            "0001_initial", Reversibility.Reversible, initial.Nodes);
+
+        await MigrationRunner.RunAsync(source, provider, new[] { first });
+
+        var desired = new MigrationBuilder(provider).CreateUniqueIndex(
+            "uq", "members", new[] { "email" },
+            IndexCondition.Of("status", IndexFilterOp.Equal, newValue));
+
+        var create = Assert.IsType<CreateIndex>(Assert.Single(desired.Nodes));
+        var reconcile = new ReconcileIndex(
+            create,
+            NodeList.Of(new Node[]
+            {
+                new ColumnRef("email"),
+                new ColumnRef("status")
+            }));
+
+        var second = MigrationContribution.Of(
+            "0002_reconcile", Reversibility.Irreversible,
+            new Node[] { reconcile });
+
+        await MigrationRunner.RunAsync(
+            source, provider, new[] { first, second });
+
+        await using var connection = await source.OpenConnectionAsync();
+        await InsertStatusAsync(connection, newValue);
+
+        // These rows belong to the NEW filter and must be unique.
+        // Retaining the old index incorrectly permits this duplicate.
+        var error = await Assert.ThrowsAsync<SqliteException>(
+            () => InsertStatusAsync(connection, newValue));
+
+        Assert.Equal(19, error.SqliteErrorCode);
+        Assert.Equal(2067, error.SqliteExtendedErrorCode);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task Boolean_filter_value_is_not_a_column_reference(

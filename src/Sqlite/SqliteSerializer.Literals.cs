@@ -49,9 +49,13 @@ public sealed partial class SqliteSerializer
     // catalogue and orphan readers expect there (SqliteSchemaTypes.Default, SqliteOrphanDefaults.Constant).
     private int _defaultDepth;
 
+    // The orphan guard compares a stored definition with the text this library writes, and an index written by an
+    // earlier version carries the words true and false: it asks for that spelling too.
+    internal bool LegacyFlags { get; init; }
+
     public override void Visit(BoolLit node)
     {
-        if (_defaultDepth > 0) base.Visit(node);
+        if (_defaultDepth > 0 || LegacyFlags) base.Visit(node);
         else W.Int(node.Value ? 1 : 0);
     }
 
