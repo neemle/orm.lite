@@ -19,11 +19,12 @@ internal sealed class Rig
         var factory = new RigFactory("rig-" + Guid.NewGuid().ToString("N"), this);
         ProviderRegistry.Register(factory);
         var options = new OrmLiteOptions { Provider = factory.Id };
+        // No sink: every level stays None (the library refuses a level without a sink) and Sink stays empty.
         if (withSink) options.Diagnostics.Sink = Sink;
-        options.Diagnostics.StatementLevel = statementLevel;
+        if (withSink) options.Diagnostics.StatementLevel = statementLevel;
         // With every level None the library reports nothing at all, so a rig that asks for no statement reports keeps
         // the transaction reports on to keep the sink attached, unless it asks for the silent case.
-        if (statementLevel == OrmLogLevel.None && transactionReports)
+        if (withSink && statementLevel == OrmLogLevel.None && transactionReports)
             options.Diagnostics.TransactionLevel = OrmLogLevel.Information;
         // The factory initializes nothing, so the public open completes synchronously.
         Context = OrmLite.OpenAsync(options).GetAwaiter().GetResult();
