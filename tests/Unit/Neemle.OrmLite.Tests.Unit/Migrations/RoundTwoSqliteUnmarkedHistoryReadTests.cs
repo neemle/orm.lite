@@ -1,6 +1,6 @@
 // Provenance (ORML-287, FULL, round 2): reviewer-authored, placed unchanged except this header, the xUnit2031 analyzer form of the final
-// assertion (Assert.Single(collection, predicate), same meaning) and the Skip constant with its use. HELD (section 803.8) and allow-listed in
-// tests/unit-allowlist.txt: a SQLite rename refused for unmarked history reads sqlite_schema twice (the parent's marker read), ORML-386 owes the single snapshot.
+// assertion (Assert.Single(collection, predicate), same meaning) and the removal of the Skip constant with its use. It was HELD
+// (section 803.8) until ORML-386 landed the single schema snapshot.
 using System.Data;
 using System.Data.Common;
 using Neemle.OrmLite.Nodes;
@@ -14,8 +14,6 @@ namespace Neemle.OrmLite.Tests.Unit.Migrations;
 // in MarkerAsync through TableExistsAsync, so this test fails with a count of 2 and passes once the snapshot is reused.
 public sealed class RoundTwoSqliteUnmarkedHistoryReadTests
 {
-    private const string Held = "HELD (section 803.8): ORML-386 owes the single schema snapshot (ORML-287 FULL round 2).";
-
     private sealed class Transaction(DbConnection connection) : DbTransaction
     {
         public override IsolationLevel IsolationLevel => IsolationLevel.Serializable;
@@ -44,7 +42,7 @@ public sealed class RoundTwoSqliteUnmarkedHistoryReadTests
         return (await unit.PlanAsync(operation, new Transaction(connection), CancellationToken.None)).Select(s => s.Text).ToList();
     }
 
-    [Fact(Skip = Held, DisplayName = "SQLite refuses a rename of a table with unmarked history after reading the schema once: the refusal decides on one snapshot")]
+    [Fact(DisplayName = "SQLite refuses a rename of a table with unmarked history after reading the schema once: the refusal decides on one snapshot")]
     public async Task Unmarked_history_refusal_reads_the_schema_once()
     {
         var schema = Schema(("table", "t", "t"), Trigger("orm_history_t_u", "t"), Trigger("orm_history_t_d", "t"));

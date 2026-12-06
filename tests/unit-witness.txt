@@ -164,8 +164,7 @@ Neemle.OrmLite.Tests.Unit.Migrations.GuardedCreateInverseTests	CreateTable, Crea
 # HELD (section 803.8, ORML-287 FULL round 1): every case of the classes below is skipped and allow-listed in tests/unit-allowlist.txt, so none has a
 # Passed result to witness. Restore each entry, without the leading "# ", together with the removal of its Skip.
 # Neemle.OrmLite.Tests.Unit.Migrations.SecondOpinionVisitorCompatibilityTests	section 803 FULL round 1 reviewer test, admitted: INodeVisitor gained three abstract members, so a compiled visitor of the previous release no longer loads (introduced, accepted source break) (ORML-389)
-# HELD (section 803.8, ORML-287 FULL round 2, routed to ORML-386): the class below is skipped and allow-listed in tests/unit-allowlist.txt, so it has no Passed result to witness.
-# Neemle.OrmLite.Tests.Unit.Migrations.RoundTwoSqliteUnmarkedHistoryReadTests	section 803 FULL round 2 reviewer test, admitted: a SQLite refusal for unmarked history decides on one schema snapshot (ORML-386)
+Neemle.OrmLite.Tests.Unit.Migrations.RoundTwoSqliteUnmarkedHistoryReadTests	section 803 FULL round 2 reviewer test: a SQLite refusal for unmarked history decides on one schema snapshot (ORML-386)
 Neemle.OrmLite.Tests.Unit.JsonDocuments.JsonLiteStoredInputTests	§803 reviewer test: malformed stored text is a System.Text.Json.JsonException from the codec, not a wrapper (ORML-309 FULL round 1)
 Neemle.OrmLite.Tests.Unit.RunStatement.RunStatementTests	the six members run a node and a compiled statement on a context and in a unit, with the text, values, counts and conversions of the answers (ORML-290)
 Neemle.OrmLite.Tests.Unit.RunStatement.RunStatementRefusalTests	a root that is not a data statement, verbatim text, a Statement the library did not compile, a null, a finished unit and a missing capability are refused by the call with no connection and no command (ORML-290)
@@ -424,3 +423,5 @@ Neemle.OrmLite.Tests.Unit.Maintenance.SqliteTableScopeCancellationTests	section 
 Neemle.OrmLite.Tests.Unit.Migrations.CustomFieldArrowLiteralTests	the -> form of a custom-field name (Number, Boolean, Present reads) is an escape string when it holds a backslash (ORML-441, section 803 round 1 M1)
 Neemle.OrmLite.Tests.Unit.Runtime.PostgresUnmappedConstraintStatesTests	every other PostgreSQL 23xxx state stays null, so a widened 23001 arm is caught (ORML-363, section 803 round 1 M2)
 Neemle.OrmLite.Tests.Unit.Migrations.PostgresTrashBranchLiteralTests	the entity and table text of a SoftTrashBranch is an escape string on PostgreSQL when it holds a backslash (ORML-441, section 803 round 1 QA1)
+Neemle.OrmLite.Tests.Unit.Migrations.SqliteRenameTableMarkerTests	the SQLite RenameTable plan re-keys the soft-delete and history markers after the ALTER, plans nothing for an absent marker, reads the schema once and words the unmarked-history refusal apart (ORML-386)
+Neemle.OrmLite.Tests.Unit.Migrations.SqliteScriptRenameRefusalTests	a RenameTable inside a Script, nested or beside any sibling, is refused on SQLite by validation and by the unit, and not on PostgreSQL (ORML-386)

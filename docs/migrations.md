@@ -972,8 +972,9 @@ A term a provider cannot render is refused by name with `CapabilityNotSupportedE
 the ones it holds, and a view over it. It does not rename what the table owns by name: an index and a constraint keep their old names
 (the primary key too), and so does the sequence behind a PostgreSQL identity column, so a table later created under
 the old name gets a differently numbered one from the engine. A soft-delete table with no history renames; the
-soft-delete marker SQLite keeps stays under the old name, which only makes a later removal of that column for the new
-name a no-op. There is no `IF EXISTS` form: a source that does not exist, a target that does, or the same name twice is
+markers SQLite keeps for it (the soft-delete marker and a history marker) move to the new name with it, in the same
+unit, so a later removal of that column for the new name removes it and a table later created under the old name keeps
+its own `deleted_at` (PostgreSQL keeps these as comments, which ride the rename). There is no `IF EXISTS` form: a source that does not exist, a target that does, or the same name twice is
 the engine's own error, and the unit is rolled back with its version. The name the rename leaves is not checked
 against the identifier limit; the new name is (kind `table`). The derived `Down` is the reverse rename.
 
@@ -1004,7 +1005,17 @@ trigger is refused before the rename takes effect, on both providers: SQLite rai
 table and its triggers, from the plan; PostgreSQL's statement is the block above, which checks `pg_catalog.pg_trigger`
 for `row_history_u` and `row_history_d` on the locked table, raises, and only then renames, so the derived `Down` is
 guarded the same way. The unit is rolled back and nothing changes. A migration that must rename such a table writes the rename with
-`MigrationBuilder.Raw` and moves the history itself.
+`MigrationBuilder.Raw` and moves the history itself. On SQLite the refusal names the triggers as unmarked when no history
+marker records them, and says the `orm_history_` prefix is reserved for the library.
+
+**On SQLite a rename is its own operation, not a member of a `Script`.** A `Script` is planned in full against the
+catalogue as it is before any of its statements runs, so a rename planned there cannot see the history triggers that an
+earlier statement of the same `Script` installs (nor a marker an earlier statement writes), and the history check above
+would pass for a table that gets history a moment later: the triggers would then keep writing the old name as the source
+table of the history. A `RenameTable` as a member of a `Script`, nested ones included, with any siblings, is therefore
+refused on SQLite with `NotSupportedException` naming the history, before any statement of any pending version runs;
+add the rename as an operation of its own to the migration (the operations of one unit are planned and run in order).
+PostgreSQL is unchanged: its block checks the history when it runs.
 
 ### Sequences (PostgreSQL)
 

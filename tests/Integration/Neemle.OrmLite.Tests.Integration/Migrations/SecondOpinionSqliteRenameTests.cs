@@ -1,5 +1,6 @@
-// Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: a RenameTable of a table in a Script that installs its history is planned past the guard, and the soft-delete marker stays under the old table name (introduced, design amendment owed); ORML-386 owes the fix or the decision.
+// Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except this header and the removal of the Skip constant
+// with its use. They were HELD (section 803.8) until ORML-386 landed the fix: a RenameTable inside a Script is refused on SQLite, and the
+// soft-delete marker follows a renamed table.
 using Neemle.OrmLite.Nodes;
 using Xunit;
 
@@ -7,8 +8,6 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 
 public sealed class SecondOpinionSqliteRenameTests
 {
-    private const string Held = "HELD (section 803.8): ORML-386 owes the fix or the decision (ORML-287 FULL round 1).";
-
     private static Task ApplyAsync(Scratch scratch, params Node[] nodes) =>
         MigrationRunner.ApplyAsync(scratch.Db.DataSource, scratch.Db.Provider, nodes);
 
@@ -18,7 +17,7 @@ public sealed class SecondOpinionSqliteRenameTests
     // The eager Script planning mechanism already existed in the parent.
     // Smallest safe fix: reject this dependent Script, or plan and execute its
     // children in order within the same transaction.
-    [Fact(Skip = Held)]
+    [Fact]
     public async Task Script_cannot_install_history_then_rename_past_the_guard()
     {
         await using var scratch = await Scratch.OpenAsync("sqlite");
@@ -50,7 +49,7 @@ public sealed class SecondOpinionSqliteRenameTests
     // src/Sqlite/SqliteMarkers.cs:37
     // Name-keyed marker consumption already existed in the parent.
     // Smallest fix: move the soft-delete ownership marker atomically with rename.
-    [Fact(Skip = Held)]
+    [Fact]
     public async Task Soft_delete_ownership_follows_the_table_when_its_old_name_is_reused()
     {
         await using var scratch = await Scratch.OpenAsync("sqlite");

@@ -55,7 +55,7 @@ internal sealed partial class SqliteMigrationUnit
             .Where(o => provider.Triggers.Owns(o.Name))
             .ToList();
         if (named.Count == 0) return ([], null);
-        var marker = await ReadMarkerAsync(catalog, HistoryKey(table), ct);
+        var marker = await ReadMarkerAsync(catalog, HistoryKey(table), objects, ct);
         return (named.Where(o => provider.Triggers.Owns(table, o.Name, marker)).ToList(), marker);
     }
 
@@ -82,15 +82,32 @@ internal sealed partial class SqliteMigrationUnit
         return statements;
     }
 
+    // ORML-386: the schema is read once; the history decision and the marker reads of the move all take that snapshot.
     private async Task<IReadOnlyList<Statement>> RenameTableAsync(SqliteCatalog catalog, RenameTable node, CancellationToken ct)
     {
-        var (owned, _) = await OwnedHistoryAsync(catalog, await catalog.ObjectsAsync(ct), node.From, ct);
-        if (owned.Count == 0) return [Compile(node)];
-        throw new NotSupportedException(string.Format(
-            CultureInfo.InvariantCulture,
-            SqliteHistoryDataLiterals.RefusedRename,
-            node.From,
-            string.Join(SqliteDataLiterals.ListSeparator, owned.Select(o => o.Name))));
+        var objects = await catalog.ObjectsAsync(ct);
+        var (owned, marker) = await OwnedHistoryAsync(catalog, objects, node.From, ct);
+        if (owned.Count > 0)
+            throw new NotSupportedException(string.Format(
+                CultureInfo.InvariantCulture,
+                SqliteHistorySpec.Decode(marker) is null
+                    ? SqliteHistoryDataLiterals.RefusedRenameUnmarked
+                    : SqliteHistoryDataLiterals.RefusedRename,
+                node.From,
+                string.Join(SqliteDataLiterals.ListSeparator, owned.Select(o => o.Name))));
+        var statements = new List<Statement> { Compile(node) };
+        // The two markers keyed by the name of the table follow it; an index or a view marker is keyed by its own name.
+        foreach (var (old, renamed) in new[]
+        {
+            (SoftColumnKey(node.From), SoftColumnKey(node.To)),
+            (HistoryKey(node.From), HistoryKey(node.To)),
+        })
+        {
+            if (await ReadMarkerAsync(catalog, old, objects, ct) is not { } value) continue;
+            statements.Add(Compile(ForgetMarker(old)));
+            statements.AddRange(Compile(RememberMarker(renamed, value)));
+        }
+        return statements;
     }
 
     private async Task<IReadOnlyList<Statement>> RenameColumnAsync(SqliteCatalog catalog, RenameColumn node, CancellationToken ct) =>

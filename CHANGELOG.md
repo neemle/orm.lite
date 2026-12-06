@@ -255,6 +255,13 @@ are listed here. The three packages always carry one version.
   reverse rename and of a `CreateSequence` a `DropSequence`; a `DropSequence` is lossy. An increment of zero is refused
   by the builder; start and increment are the only sequence options, and the engine's own sign rules are documented,
   not copied. The new table name and the sequence name are checked against the identifier limit.
+- `RenameTable` on SQLite moves the markers the library keeps for the table to the new name (ORML-386): the soft-delete
+  marker and a history marker are re-keyed in the same unit, so removing the soft-delete column for the new name works
+  and a table later created under the old name no longer loses its own `deleted_at`. A `RenameTable` as a member of a
+  `Script` (nested ones and any siblings included) is refused on SQLite with `NotSupportedException` naming the history,
+  because a `Script` is planned before it runs and its history check cannot see history that an earlier member installs;
+  add the rename as an operation of its own (PostgreSQL is unchanged). A rename refused for unmarked `orm_history_`
+  triggers now says the triggers are unmarked and the prefix is reserved, and the refusal reads the schema once.
 - `OrmContext` and `UnitOfWork` run a typed statement (ORML-290): `ExecuteAsync` (the affected rows), `ScalarAsync<T>` and
   `RowsAsync` each over a `Node` and over a `Statement` the library compiled (`StatementCompiler.Compile` and every
   `Query<T>.Compile...` call, `CompilePurge` included), with a `CancellationToken`. None takes text. The root must be a

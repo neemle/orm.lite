@@ -56,9 +56,14 @@ internal sealed class SqliteCatalog(SqliteProvider provider, DbConnection connec
 
     internal static string MarkerKey(string kind, string name) => kind + SqliteDataLiterals.MarkerSeparator + name;
 
-    internal async Task<string?> MarkerAsync(string key, CancellationToken ct)
+    internal async Task<string?> MarkerAsync(string key, CancellationToken ct) =>
+        await MarkerAsync(key, await ObjectsAsync(ct), ct);
+
+    // ORML-386: the same read from a snapshot of sqlite_schema the caller already holds, so a decision that reads the
+    // schema once for its own purpose reads the marker with one SELECT and not with a second read of the schema.
+    internal async Task<string?> MarkerAsync(string key, IEnumerable<SchemaObject> snapshot, CancellationToken ct)
     {
-        if (!await TableExistsAsync(SqliteDataLiterals.MarkerTable, ct)) return null;
+        if (TableOf(snapshot, SqliteDataLiterals.MarkerTable) is null) return null;
         var query = new Select(
             [new ColumnRef(SqliteDataLiterals.MarkerValueColumn)],
             new TableRef(SqliteDataLiterals.MarkerTable),

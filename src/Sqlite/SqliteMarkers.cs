@@ -28,13 +28,20 @@ internal sealed partial class SqliteMigrationUnit
 
     private static Task<string?> ReadMarkerAsync(SqliteCatalog catalog, string key, CancellationToken ct) => catalog.MarkerAsync(key, ct);
 
+    private static Task<string?> ReadMarkerAsync(
+        SqliteCatalog catalog, string key, IEnumerable<SchemaObject> snapshot, CancellationToken ct) =>
+        catalog.MarkerAsync(key, snapshot, ct);
+
+    private static string SoftColumnKey(string table) =>
+        MarkerKey(SqliteDataLiterals.ColumnKind, table + "." + SoftDeleteColumnDdl.Column);
+
     private async Task<List<Statement>> MarkerRemovalAsync(SqliteCatalog catalog, string key, CancellationToken ct) =>
         await ReadMarkerAsync(catalog, key, ct) is null ? [] : [Compile(ForgetMarker(key))];
 
     private async Task<IReadOnlyList<Statement>> SoftDeleteColumnAsync(SqliteCatalog catalog, SoftDeleteColumn node, CancellationToken ct)
     {
         var column = SoftDeleteColumnDdl.Column;
-        var key = MarkerKey(SqliteDataLiterals.ColumnKind, node.Table + "." + column);
+        var key = SoftColumnKey(node.Table);
         var present = (await catalog.TableColumnsAsync(node.Table, ct)).Any(c => Same(c.Name, column));
         if (!node.Remove)
         {
