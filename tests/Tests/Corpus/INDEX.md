@@ -1159,7 +1159,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 11 | 5 | 6 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 294 | 217 | 77 |
+| total | 295 | 217 | 78 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 
