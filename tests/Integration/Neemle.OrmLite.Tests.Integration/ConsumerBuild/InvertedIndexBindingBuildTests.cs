@@ -118,8 +118,12 @@ public sealed class InvertedIndexBindingBuildTests
         Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
 
         ConsumerBuild.Build(Typed, null, "Postgres").AssertRefused("ORMLITE016", "TypedJsonKeyIndex", "TypedJsonKeyIndex");
-        // PostgreSQL holds InvertedIndex Native and a Text, omitted or non-constant order needs nothing it lacks.
+        // PostgreSQL holds InvertedIndex Native and a Text or omitted order needs nothing it lacks. ORML-412 S2 (701.1): the one
+        // non-constant order of the fixture (dynamicOrder) could be a Number, which PostgreSQL refuses, so the build still
+        // succeeds (ORMLITE063 is a warning) and now reports that call, and only that call, by ORMLITE063.
         var text = ConsumerBuild.Build(Fixture, null, "Postgres");
         Assert.True(text.ExitCode == 0, "the consumer build failed:\n" + text.Output);
+        Assert.Equal(["ORMLITE063"], text.OrmLiteIds);
+        Assert.Single(text.Output.Split('\n').Where(l => l.Contains("warning ORMLITE063", StringComparison.Ordinal)).Distinct());
     }
 }

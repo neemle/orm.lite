@@ -351,6 +351,15 @@ are listed here. The three packages always carry one version.
   methods, so a provider recompiled against this release fails to compile, and one compiled against 0.1.0 and not recompiled
   fails with a `MissingMethodException` when its set is built; a declaration that leaves a capability out fails at construction
   (the provider's type initialization), naming each one. See [providers](docs/providers.md#declare-the-capabilities-of-a-provider-you-write).
+- `ORMLITE063`, a new warning (ORML-412, S2): a call that passes an argument that is not a constant to a member whose capability
+  need depends on it is no longer silent when a provider named in `OrmLiteProviders` states `None` for a capability the argument could
+  need. JSON gives no order guarantee, so a `JsonKeyOf` `order` that is a variable, a parameter or a cast could be a Number or a Boolean,
+  which PostgreSQL refuses by name at run time; the same report covers an `AddColumn` `type` (`JsonDocument`, `ExactDecimal`), the
+  `ifNotExists` of `AddForeignKey`, `AddUniqueConstraint` and `AddCheckConstraint` (`CatalogGuard`) and a `CustomFieldOf<T>` whose `T` is a
+  type parameter of the caller (`TypedJsonKeyIndex`). `ORMLITE016` stays an error and is raised only for what a constant says; a constant
+  Text order, an omitted argument and a method group are silent. With the two shipped providers only a non-constant `JsonKeyOf` order
+  against PostgreSQL warns (a project that builds with warnings as errors, and passes such an order, now sees it: pass a constant, or
+  guard the call and suppress `ORMLITE063` around it). See [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
 - `MigrationBuilder.AlterColumn(table, column, change)` changes the type, the default and the nullability of one
   existing column in one operation (ORML-282). A `ColumnAlteration` states `ChangeType(from, to)`, `SetDefault`
   (a typed value or a `Defaults` node), `DropDefault`, `SetNotNull` and `DropNotNull`, each facet once. A type change is

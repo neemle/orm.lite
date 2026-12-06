@@ -22,8 +22,19 @@ public sealed class CapabilityAnalyzer : DiagnosticAnalyzer
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor MemberMayNeedCapability = new DiagnosticDescriptor(
+        id: "ORMLITE063",
+        title: "A call passes a value that is not a constant to a member whose capability need depends on it",
+        messageFormat:
+            "'{0}' is given {1}, so it may need the {2} capability; provider '{3}' does not support it, "
+            + "and the call is refused at run time when the value needs it. Pass a constant, take '{3}' out of OrmLiteProviders, "
+            + "or guard the call for that provider and suppress ORMLITE063 around it.",
+        category: "OrmLite",
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        ImmutableArray.Create(MemberNeedsCapability);
+        ImmutableArray.Create(MemberNeedsCapability, MemberMayNeedCapability);
 
     public override void Initialize(AnalysisContext context)
     {
@@ -48,12 +59,20 @@ public sealed class CapabilityAnalyzer : DiagnosticAnalyzer
         var call = context.Operation as IInvocationOperation;
         var named = call?.TargetMethod ?? ((IMethodReferenceOperation)context.Operation).Method;
         var method = named.OriginalDefinition;
-        foreach (var capability in NeedsOf(named, method, call))
+        var certain = NeedsOf(named, method, call).ToList();
+        foreach (var capability in certain)
             foreach (var provider in providers.Where(p => CapabilityManifest.Refuses(p, capability)))
                 context.ReportDiagnostic(Diagnostic.Create(
                     MemberNeedsCapability, context.Operation.Syntax.GetLocation(),
                     method.ContainingType.Name + "." + method.Name, capability, provider.Provider,
                     BuilderCapabilities.Remedy(capability, provider.Provider, method)));
+        // A need that depends on an argument the build cannot read: what the call could need, for a provider that
+        // refuses it, and only where ORMLITE016 has not already reported the same capability.
+        foreach (var (capability, argument) in BuilderCapabilities.MaybeNeeds(named, call).Where(m => !certain.Contains(m.Capability)))
+            foreach (var provider in providers.Where(p => CapabilityManifest.Refuses(p, capability)))
+                context.ReportDiagnostic(Diagnostic.Create(
+                    MemberMayNeedCapability, context.Operation.Syntax.GetLocation(),
+                    method.ContainingType.Name + "." + method.Name, argument, capability, provider.Provider));
     }
 
     private static IEnumerable<string> NeedsOf(IMethodSymbol named, IMethodSymbol method, IInvocationOperation? call) =>

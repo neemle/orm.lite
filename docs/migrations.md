@@ -518,7 +518,9 @@ Notes and limits:
 
 - **Instant on PostgreSQL.** The instant read goes through a stable `timestamptz` cast, which an index expression cannot hold, so
   a unit that indexes a `DateTimeOffset` field is refused by name before any statement of it runs (`CapabilityNotSupportedException`,
-  `TypedJsonKeyIndex`), and the build refuses the call (`ORMLITE016`) when `OrmLiteProviders` names PostgreSQL. A query on such a
+  `TypedJsonKeyIndex`), and the build refuses the call (`ORMLITE016`) when `OrmLiteProviders` names PostgreSQL. A call whose type
+  argument is a type parameter of your own generic method could be a `DateTimeOffset`, so the build warns (`ORMLITE063`) for a
+  project that names PostgreSQL; close the type, or guard the call and suppress the warning. A query on such a
   field scans. SQLite indexes it (`orm_json_field` is deterministic). An index over the whole column for containment is the
   existing `IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment)` on the column.
 - **Nulls placement.** PostgreSQL honours it: a descending index that serves `OrderByDescending`, which sorts NULLs last, is written
@@ -1232,6 +1234,14 @@ refuses them in its own words; the library writes them as asked. An inverted ind
 by name (`CapabilityNotSupportedException`, `InvertedIndex`) before any statement runs, and the build refuses the call
 (`ORMLITE016`) when `OrmLiteProviders` names SQLite. A constant Number or Boolean order is refused the same way for
 PostgreSQL.
+
+A Number or Boolean order that is only known at run time is the one the build cannot read. `JsonKeyOf` with an `order` that is not
+a constant (a variable, a parameter, a cast) warns with `ORMLITE063` for a project that names PostgreSQL, because the value
+may be a Number or a Boolean, which PostgreSQL refuses by name at run time; the same warning covers an `AddColumn` whose `type`
+is not a constant (`JsonDocument`, `ExactDecimal`) and an `AddForeignKey`, `AddUniqueConstraint` or `AddCheckConstraint` whose
+`ifNotExists` is not a constant (`CatalogGuard`) for a provider that states `None`. The constant Text order, an omitted
+argument and a method group warn about nothing, and a constant Number or Boolean stays the `ORMLITE016` error. Pass a constant, or
+guard the call for that provider and suppress `ORMLITE063` around it ([generator diagnostics](generator-diagnostics.md#provider-capabilities)).
 
 The overload carries `[OverloadResolutionPriority(-1)]`, so no call that bound before binds differently from C# 13 on (C# 14
 is the default for net10.0). A project that pins `LangVersion` to 12 or lower must not pass the literal `default` as the
