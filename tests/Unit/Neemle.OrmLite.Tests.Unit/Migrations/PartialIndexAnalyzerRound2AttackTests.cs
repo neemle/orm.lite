@@ -1,8 +1,9 @@
-// Provenance (ORML-279, FULL, round 2): reviewer-authored, placed unchanged except this header, the Skip constant and its use.
-// Unrelated_same_named_type_is_not_an_ORM_operation is admitted and fixed in this item (BuilderCapabilities.IsFilteredIndex guards the
-// parameter count and compares symbols of the runtime assembly). Filtered_method_group_cannot_bypass_capability_check is HELD
-// (section 803.8): ORMLITE016 is not raised when a migration member is converted to a delegate and invoked, for every member
-// BuilderCapabilities lists (pre-existing, not introduced here); routed to ORML-361, allow-listed in tests/unit-allowlist.txt.
+// Provenance (ORML-279, FULL, round 2): reviewer-authored, placed unchanged except this header, the Skip constant and
+// its use. Unrelated_same_named_type_is_not_an_ORM_operation is admitted and fixed in ORML-279 (BuilderCapabilities.
+// IsFilteredIndex guards the parameter count and compares symbols of the runtime assembly).
+// Filtered_method_group_cannot_bypass_capability_check was HELD (section 803.8) and is admitted and fixed in ORML-361:
+// CapabilityAnalyzer registers OperationKind.MethodReference, so a migration member converted to a delegate raises
+// ORMLITE016 at the conversion.
 using System;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
@@ -22,11 +23,7 @@ namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
 public sealed class PartialIndexAnalyzerRound2AttackTests
 {
-    private const string Held = "HELD (section 803.8): ORMLITE016 is not raised for a migration member that is converted to a "
-        + "delegate and then invoked; pre-existing for every member BuilderCapabilities lists (ORML-279 FULL round 2, finding N2); "
-        + "ORML-361 owes the redesign.";
-
-    [Theory(Skip = Held)]
+    [Theory]
     [InlineData("CreateIndex", false)]
     [InlineData("CreateIndex", true)]
     [InlineData("CreateUniqueIndex", false)]
