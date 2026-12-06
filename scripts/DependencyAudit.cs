@@ -392,6 +392,8 @@ int SelfTest()
     Judged("a solution project missing from the output", clean, 0, [.. solution, "src/Missing/Missing.csproj"],
         Kind.Invalid, "src/Missing/Missing.csproj is missing");
     Judged("no sources", clean.Replace("\"sources\"", "\"sourcez\""), 0, solution, Kind.Invalid, "no source");
+    Judged("an empty sources array", "{\"version\":1,\"sources\":[],\"projects\":[]}", 0, [], Kind.Invalid,
+        "no source");
     Judged("no projects array", "{\"version\":1,\"sources\":[\"s\"]}", 0, solution, Kind.Invalid, "no `projects`");
     var emptyProblems = clean.Replace("\"projects\"", "\"problems\": [],\n  \"projects\"");
     Judged("an empty problems list is not a problem", emptyProblems, 0, solution, Kind.Pass);
