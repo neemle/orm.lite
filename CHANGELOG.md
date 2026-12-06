@@ -395,6 +395,13 @@ are listed here. The three packages always carry one version.
   `new string[] { "email" }`, as the example in `docs/migrations.md` now does (it was written with the collection
   expression and did not build at `LangVersion` 12). The same collection expression with no filter was already CS0121 at
   C# 12 before these overloads. ORML-356 pins the two-null binding at C# 13 and these ambiguities at C# 12 in tests.
+- A second test project that runs on Roslyn 4.14 (ORML-356): `tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14`, a Unit-tier
+  project with its own CI step, TRX and skip gate (`tests/unit-roslyn14-allowlist.txt`, `tests/unit-roslyn14-witness.txt`).
+  The Unit project stays on Roslyn 4.8.0, the minimum compiler of the generator, which ignores
+  `[OverloadResolutionPriority]`; the harness holds the tests that need a compiler that honours it (the held two-null
+  binding test of ORML-279 now runs there at C# 13, and the same shapes at C# 12 are asserted to be CS0121). No library
+  change; test-only dependency `Microsoft.CodeAnalysis.CSharp` 4.14.0, which `scripts/DependencyAudit.cs` covers with the
+  other projects of the solution.
 - Common table expressions: `Query.AsCte(name)`, `db.Query(cte)` and `WhereIn(column, cte[, selected])` render one
   `WITH name AS (...) SELECT` with distinct parameter slots for the definition and the reader (ORML-115). New nodes
   `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (a visitor that implements the interface directly adds three

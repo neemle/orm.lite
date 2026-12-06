@@ -19,11 +19,15 @@ New tests go into exactly one tier. `tests/Unit/Neemle.OrmLite.Tests.Unit` reach
 no process and no network, and reads no file other than committed repository files (docs, manifests, sources), read-only
 and resolved from the checkout root: the generator runs over in-memory sources and the runtime against the ADO.NET
 doubles of its `Doubles/` folder; `TierGuardTests` fails when the assembly references a driver. The tier runs from a
-checkout only (`dotnet test` above).
+checkout only (`dotnet test` above). The Unit project compiles consumer code with Roslyn 4.8.0 on purpose (the minimum
+compiler of the generator); the few tests that need a newer compiler sit in a second Unit-tier project, see "Test with a
+newer compiler".
 `tests/Integration/Neemle.OrmLite.Tests.Integration` runs the generated repositories of its `Model/` entities (the
 generator runs as an analyzer, as in a consumer) against a fresh SQLite file and a fresh PostgreSQL database of the
 server `ORMLITE_TEST_POSTGRES` names. Each tier is its own CI step with its own TRX and skip gate
-(`tests/unit-*.txt`, `tests/integration-*.txt`; the Integration tier runs in three parts, see "The steps of the CI test job"). `tests/Tests` is the older mixed suite; add nothing to it.
+(`tests/unit-allowlist.txt` and `tests/unit-witness.txt`, `tests/integration-*.txt`; the Integration tier runs in three
+parts, see "The steps of the CI test job"; the Roslyn 4.14 harness of the Unit tier has its own step and its own
+`tests/unit-roslyn14-*.txt`). `tests/Tests` is the older mixed suite; add nothing to it.
 
 ```bash
 dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit -c Release --collect "XPlat Code Coverage"
@@ -136,7 +140,8 @@ The job `2 test` is a cascade, not one long step. A failing step stops the ones 
 and the crash and hang dumps still runs), and each step has a name that says what it runs, a timeout of its own below
 the 60 minutes of the job, and its own TRX in `TestResults`. In order: build (15 minutes), pack (10), the older mixed
 suite `tests/Tests` with `tests/skip-allowlist.txt` and `tests/skip-witness.txt` (15, then its gate), the non-UTC
-re-run (10, then its gate), `tests/Ports.Tests` (10, then its gate), the Unit tier (10, then its gate) and the
+re-run (10, then its gate), `tests/Ports.Tests` (10, then its gate), the Unit tier (10, then its gate), the Roslyn 4.14
+harness of the Unit tier (10, then its gate) and the
 Integration tier in three parts, each with a timeout of 25 minutes, a gate of its own and a coverage file of its own:
 
 | Part | Filter of `dotnet test` | TRX and gate lists |
@@ -205,6 +210,35 @@ same run locally:
 dotnet test tests/Ports.Tests -c Release
 ```
 
+## Test with a newer compiler
+
+A few tests compile consumer code and need a compiler newer than the one the Unit project pins. The Unit project
+references `Microsoft.CodeAnalysis.CSharp` 4.8.0 on purpose, the minimum compiler of the generator, and that compiler
+ignores `[OverloadResolutionPriority]`, which the compiler honours from C# 13. `tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14`
+is a second project of the Unit tier on Roslyn 4.14.0 for those tests (the two-null binding of the filtered
+`CreateIndex` overloads at C# 13, and the same shapes at C# 12 asserted to be CS0121); it is a sibling folder of the Unit
+project because `scripts/TierRootGuard.cs` allows test projects under `tests/Unit` and `tests/Integration` only. It is a
+Unit-tier project in every other respect: it references the Runtime project and no provider or driver (its own
+`TierGuardTests` fails on `Npgsql`, `Microsoft.Data.Sqlite` and `SQLitePCLRaw.core`), grants no `InternalsVisibleTo` (it
+sees the public API only), is unsigned, and runs the banned-API analyzer over `tests/engine-apis.txt` (the target that
+copies the list, `build/EngineApisBannedSymbols.targets`, is imported by both projects). The test job runs it in a step
+of its own after the Unit tier, with its own TRX (`TestResults/unit-roslyn14.trx`), no PostgreSQL variable and no
+`--filter`, and gates it with `tests/unit-roslyn14-allowlist.txt` (comments only: nothing may skip) and
+`tests/unit-roslyn14-witness.txt` (the classes that must pass, written by hand). `scripts/StageShape.cs` pins the two
+steps and their order, `scripts/StepShape.cs` pins the step (the TRX, no filter, no variable, no `if:`) and its gate, and
+`scripts/WorkflowShape.cs` refuses an `if:` on either and the variable on the step. The harness is not a coverage input
+(the coverage gate measures the five product assemblies), and `scripts/DependencyAudit.cs` audits its packages with the
+rest of the solution. The same run locally:
+
+```bash
+dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14 -c Release
+```
+
+A test joins the harness only if it needs a compiler newer than the Unit project's; everything else is a Unit test, so
+the minimum compiler keeps covering the generator. Retirement: when the Unit project's Roslyn pin moves to 4.12 or later,
+merge the two classes of the harness into the Unit project and delete the harness, its step, its two lists, their
+`.gitattributes` entries and the guard pins in one change.
+
 ## Verify the packages
 
 CI (`.github/workflows/ci.yml`) then runs `dotnet run scripts/PackCheck.cs -- package artifacts`
@@ -244,6 +278,8 @@ offline build must not go red on an advisory, and `dotnet build -warnaserror` th
 package. The gate is `scripts/DependencyAudit.cs`, run in the `1 static` job of `.github/workflows/ci.yml`: its
 `self-test` before the build, its `check` after the strict Release build (it needs the restore of that build).
 `scripts/StageShape.cs` pins both steps, their order and their exit codes, so deleting or masking one fails the stage guard.
+The check reads every project of `Neemle.OrmLite.slnx`, so the Roslyn 4.14 harness (see "Test with a newer compiler")
+and its `Microsoft.CodeAnalysis.CSharp` 4.14.0 are audited without a line of their own.
 
 ```bash
 dotnet restore Neemle.OrmLite.slnx
@@ -309,7 +345,7 @@ dotnet run scripts/DependencyAudit.cs -- self-test          # no network
 ## Landing replays: the append-only lists
 
 Branches append to the same few files, so a landing replay (merging or rebasing a branch over a newer `main`) used to
-stop on a conflict that was always resolved the same way, by hand. `.gitattributes` now marks the 14 skip-gate lists
+stop on a conflict that was always resolved the same way, by hand. `.gitattributes` now marks the 16 skip-gate lists
 (every `tests/*-witness.txt` and `tests/*-allowlist.txt`) `merge=union`: git keeps both sides of a conflicting hunk, one
 after the other, so a replay of two appends goes through with no conflict and nothing to edit. The other files still
 conflict, and are resolved like this:
