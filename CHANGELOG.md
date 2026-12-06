@@ -1123,6 +1123,11 @@ are listed here. The three packages always carry one version.
   (its parameter name is now `Lower` or `Collation`, as the custom field refusal already was, not `Column`). `Lower` has no
   member of its own on a JSON term, so it is only reachable through the with-expression and stays refused by `ToNode`. Valid
   terms and every index text and identity are unchanged. See [migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document).
+- PostgreSQL writes the inverted operator class by name and refuses one it does not know (ORML-412, S5): the class switch of
+  the serializer ended in a default arm that wrote `gin_trgm_ops` for any value that was not the JSON path class, so an
+  undefined `InvertedOperatorClass` (a hand-built node, or a member added later without an arm) would have been indexed as
+  trigram text without a word. `TrigramText` now has its own arm and any other value throws a `NotSupportedException` naming
+  the value. The text of both defined classes is unchanged.
 
 ### Tests
 

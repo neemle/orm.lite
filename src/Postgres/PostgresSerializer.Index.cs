@@ -25,7 +25,9 @@ public sealed partial class PostgresSerializer
         var name = operatorClass switch
         {
             InvertedOperatorClass.JsonPathContainment => PostgresDdlDataLiterals.JsonPathContainmentClass,
-            _ => PostgresDdlDataLiterals.TrigramTextClass,
+            InvertedOperatorClass.TrigramText => PostgresDdlDataLiterals.TrigramTextClass,
+            _ => throw new NotSupportedException(
+                $"PostgreSQL has no spelling for the inverted operator class {operatorClass} (CreateIndex.Method)."),
         };
         W.Open();
         var first = true;
