@@ -131,7 +131,10 @@ public sealed class InsertSelectNodeTests
         var node = new InsertSelect("t", [Col("a")], Source(Of("s", "a")), new Conflict([Col("a"), Col("b")]));
 
         Assert.Equal("INSERT INTO \"t\" (\"a\") SELECT s.\"a\" FROM \"src\" s ON CONFLICT (\"a\", \"b\") DO NOTHING", Pg(node));
-        Assert.Equal("INSERT INTO \"t\" (\"a\") SELECT s.\"a\" FROM \"src\" s WHERE true ON CONFLICT (\"a\", \"b\") DO NOTHING", Lite(node));
+        // ORML-353 (D2): SQLite writes the always-true filter as 1.
+        Assert.Equal(
+            "INSERT INTO \"t\" (\"a\") SELECT s.\"a\" FROM \"src\" s WHERE 1 ON CONFLICT (\"a\", \"b\") DO NOTHING",
+            Lite(node));
     }
 
     [Fact(DisplayName = "ORML-285 U3 SQLite writes the always-true filter after a join and a left join too, and not when the select already has a where or when there is no conflict")]
@@ -140,8 +143,10 @@ public sealed class InsertSelectNodeTests
         var joined = new Select([Of("s", "a")], new TableRef("src", "s"), Joins: [new LeftJoin(new TableRef("o", "o"), new Compare(CompareOp.Equal, Of("o", "a_id"), Of("s", "a")))]);
         var filtered = joined with { Where = new Where([new IsNull(Of("o", "a_id"))]) };
 
+        // ORML-353 (D2): SQLite writes the always-true filter as 1.
         Assert.Equal(
-            "INSERT INTO \"t\" (\"a\") SELECT s.\"a\" FROM \"src\" s LEFT JOIN \"o\" o ON o.\"a_id\" = s.\"a\" WHERE true ON CONFLICT (\"a\") DO NOTHING",
+            "INSERT INTO \"t\" (\"a\") SELECT s.\"a\" FROM \"src\" s LEFT JOIN \"o\" o ON o.\"a_id\" = s.\"a\" "
+            + "WHERE 1 ON CONFLICT (\"a\") DO NOTHING",
             Lite(new InsertSelect("t", [Col("a")], joined, new Conflict([Col("a")]))));
         Assert.Equal(
             "INSERT INTO \"t\" (\"a\") SELECT s.\"a\" FROM \"src\" s LEFT JOIN \"o\" o ON o.\"a_id\" = s.\"a\" WHERE o.\"a_id\" IS NULL ON CONFLICT (\"a\") DO NOTHING",

@@ -54,7 +54,9 @@ public sealed class ColumnExpressionRenderingTests
     public void Shared_shapes(string what, ColumnPredicate predicate, string expected)
     {
         Assert.Equal(expected, Pg(predicate));
-        Assert.Equal(expected, Lite(predicate));
+        // ORML-353 (D2): SQLite writes a flag as 1 or 0, the two rows that hold one.
+        var lite = what is "bool" or "always" ? expected.Replace("true", "1", StringComparison.Ordinal) : expected;
+        Assert.Equal(lite, Lite(predicate));
         Assert.True(what.Length > 0);
     }
 

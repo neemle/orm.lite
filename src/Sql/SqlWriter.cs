@@ -27,7 +27,8 @@ public sealed class SqlWriter
 
     public SqlWriter Int(long value) => Emit(value.ToString(System.Globalization.CultureInfo.InvariantCulture), true, true);
 
-    public SqlWriter Str(string value) => Emit("'" + value.Replace("'", "''") + "'", true, true);
+    public SqlWriter Str(string value) =>
+        Emit("'" + Whole(value, "string literal", "value").Replace("'", "''") + "'", true, true);
 
     public SqlWriter Open() => Emit('(', true, false);
 
@@ -61,7 +62,34 @@ public sealed class SqlWriter
     }
 
     private static string Quoted(string identifier) =>
-        '"' + identifier.Replace("\"", "\"\"") + '"';
+        '"' + Whole(identifier, "name", "identifier").Replace("\"", "\"\"") + '"';
+
+    // A NUL or half of a surrogate pair reaches the engine as other text (U+FFFD, a cut-off string) and names another
+    // object or holds another value: refuse it, never rewrite it (ORML-367). Every name and string literal passes here,
+    // the Fragment route of the maintenance statements included, which never meets a node compile. A name is shown
+    // around the defect; a string literal is a value, possibly a secret, and is never repeated (NameRules.Text says
+    // the same), so it gets the code point and the index only.
+    private static string Whole(string text, string what, string parameter)
+    {
+        var at = TextDefects.FirstDefectAt(text);
+        if (at < 0) return text;
+        var defect = TextDefects.Of(text[at].ToString())!
+            .Replace("SQL text literal", "SQL " + what, StringComparison.Ordinal);
+        var near = what == "name" ? $", near \"{TextDefects.Shown(Window(text, at))}\"" : "";
+        throw new ArgumentException(
+            $"a SQL {what} holds {defect} (U+{(int)text[at]:X4} at index {at}{near}); it is refused, not rewritten.",
+            parameter);
+    }
+
+    // 30 units each side of the defect; a whole surrogate pair on an edge is shown whole, never as an orphan half.
+    private static string Window(string text, int at)
+    {
+        var from = Math.Max(0, at - 30);
+        var to = Math.Min(text.Length, at + 31);
+        if (from > 0 && char.IsLowSurrogate(text[from]) && char.IsHighSurrogate(text[from - 1])) from--;
+        if (to < text.Length && char.IsHighSurrogate(text[to - 1]) && char.IsLowSurrogate(text[to])) to++;
+        return text[from..to];
+    }
 
     private static string[] BuildWords()
     {

@@ -77,10 +77,18 @@ jobs:
         run: dotnet run scripts/AppendOnlyLists.cs -- self-test
       - name: Check that the witness and allow-list files are under merge=union and repeat no entry
         run: dotnet run scripts/AppendOnlyLists.cs -- check
+      - name: Check that the dependency audit refuses what it is meant to refuse
+        run: dotnet run scripts/DependencyAudit.cs -- self-test
       - name: Verify Git-derived tagged and development versions
         run: dotnet run scripts/GitVersionCheck.cs
       - name: Build the solution in Release with every warning an error
         run: dotnet build Neemle.OrmLite.slnx -c Release -warnaserror
+      # NU1901-NU1904 stay warnings in the build (Directory.Build.props), so this step is the gate: it fails on a High or
+      # Critical package, direct or transitive, in any project of the solution, and on audit data it could not read
+      # (it retries an unreachable vulnerability source three times). It needs the restore of the build above. A new
+      # advisory therefore reds every pull request, push and tag until the package is bumped (docs/development.md).
+      - name: Fail on a High or Critical vulnerable package, direct or transitive, in any project of the solution
+        run: dotnet run scripts/DependencyAudit.cs -- check
 
   # The tests run once per .NET runtime, each leg on its own runner with its own throwaway PostgreSQL. The test
   # project targets net10.0, so the .NET 11 leg builds it with the SDK 11 and lets the test host roll forward to the

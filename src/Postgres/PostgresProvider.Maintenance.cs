@@ -20,6 +20,7 @@ public sealed partial class PostgresProvider : IMaintenanceProvider
     public string RenderAnalyze(EntityDescriptor? table)
     {
         var sql = new SqlWriter().Atom("ANALYZE");
+        if (table is not null) NameRules.Length(this, "table", table.Table);
         return (table is null ? sql : sql.Atom(Quoted(table))).ToString();
     }
 
@@ -29,6 +30,8 @@ public sealed partial class PostgresProvider : IMaintenanceProvider
     public string RenderReindex(EntityDescriptor? table, IndexDescriptor? index)
     {
         var sql = new SqlWriter().Atom("REINDEX");
+        if (table is not null) NameRules.Length(this, "table", table.Table);
+        if (index is not null) NameRules.Length(this, "index", index.Name);
         if (table is not null) return sql.Atom("TABLE").Atom(Quoted(table)).ToString();
         if (index is not null) return sql.Atom("INDEX").Ident(index.Name).ToString();
         return sql.Atom("DATABASE").ToString();

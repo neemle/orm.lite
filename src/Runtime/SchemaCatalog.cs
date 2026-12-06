@@ -76,5 +76,6 @@ public interface ISchemaCatalog
 
     private static NotSupportedException WithoutCommentReads(ISchemaCatalog catalog) => new(
         $"{catalog.GetType().Name} does not implement TableCommentAsync and ColumnCommentAsync, so it cannot say what comment a table "
-        + "or a column has; ask Capabilities.Of(Capability.ObjectComment) before reading comments through it.");
+        + "or a column has; implement both, or forward both to the catalog it wraps (a provider without the "
+        + "ObjectComment capability stores no comment and answers null).");
 }

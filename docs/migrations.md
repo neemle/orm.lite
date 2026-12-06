@@ -43,6 +43,8 @@ setting; PostgreSQL 16 to 18, which the provider supports, still allow it (no su
 
 On SQLite a decimal value in `InsertData`, `DeleteData` or a view definition is written as quoted text (`'1.10'`), so
 it keeps its scale and every digit the way a bound parameter does; on PostgreSQL it stays a bare numeric literal.
+On SQLite a flag is written as `1` or `0` in every expression (an index filter, a `WHERE`, a `CHECK`, an `ON`, a
+projection, a value of `InsertData`); on PostgreSQL it stays `true` or `false` (see [Partial indexes](#partial-indexes)).
 
 A null array given to `InsertData` or `DeleteData` is an `ArgumentNullException`, and negative zero is written as `0`.
 Two limits of the targets are accepted, not worked around: SQLite stores an integer in 64 bits, so a `ulong` above
@@ -123,8 +125,20 @@ The [demo](../demo/README.md) shows both ops with their row counts in a migratio
 **A node built by hand.** A node assembled by hand and added with `Add` is held to the rules of the builder members that matter for text: a name the
 serializer writes without quotes (a `ColumnRef` with `Bare` set, an alias of a `TableRef` or an `AliasRef`) must be a plain name (ASCII letters,
 digits and underscore, not starting with a digit, not a reserved word) or the migration is refused by name with an `ArgumentException` before any
-statement, and a slot of the `SET` list that is not an `Assignment` is refused too. `BareLit` and `RawSql` are written as they stand, by design (a
-numeric `InsertData` value and `Raw`). The typed statement executor (`ExecuteAsync` of an `UpdateData`, `DeleteDataWhere` or `InsertSelect` node) applies the
+statement, and a slot of the `SET` list that is not an `Assignment` is refused too. A `StringLit`, wherever it stands in the node (alone, in a
+`Script`, or as the text of a PostgreSQL `PgComment`), is held to what the typed literal members hold a value to: a value with a zero character
+(U+0000) or half of a surrogate pair (a lone surrogate) is refused by name (`ArgumentException`, member `StringLit.Value`; a missing value is an
+`ArgumentNullException` of the same member) by `DdlCompiler.Validate`, `Render` and `Compile` alike, on both providers, because no SQL text literal can
+carry it and the server would store another text. `Add` itself checks nothing; the refusal comes when the migration is validated or rendered. A
+well-formed text (quotes, a backslash, non-ASCII text, a whole surrogate pair) is written unchanged. The same holds for every name a hand-built
+node holds, whether it declares the name or only looks it up (`DropTable`, `DropColumn`, `RenameColumn`, `AddColumn`, `CreateIndex`, `DropIndex`, `DropView`,
+`DropForeignKey`, `DropConstraint`, `AddConstraint`, `DropTrigger`, `DropFunction`, `AlterColumn`, a `TableRef` or `ColumnRef` of a `PgComment` or a data statement): a NUL or a
+lone surrogate in it is refused by `Validate` with an `ArgumentException` named by the node and the kind of the name (`DropTable.table`), on SQLite as well as
+PostgreSQL, and before the length rule. **Documented limit (an open owner question of the F6 decision):** the name members of other node kinds are not
+covered by this `Validate` rule; the SQL writer refuses them at `Compile` (`ArgumentException`, parameter `identifier`), not at `Validate`:
+`AddForeignKey` (`Table`, `ReferencedTable`), `ForeignKeyDef.ReferencedTable`, `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`,
+`SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch` and the provider-internal `Pg*` and `Sqlite*` nodes. The length rule is narrower than the text rule: the source of a `RenameTable` and the name of a `DropSequence` are refused over 63 bytes by `Validate` and `Compile` (ORML-376, as is the target table of an `UpdateData`, `DeleteDataWhere` or `InsertSelect`), but a looked-up name of the other node kinds (`DropTable`, `AddColumn`, `DropColumn`, the source column of a `RenameColumn`, the table of a `CreateIndex` or constraint operation, `DropIndex`, `DropView`, `DropTrigger`, `DropFunction`) is still not length-checked, pending the owner's decision (the PostgreSQL catalog comment reads, `ANALYZE`, `REINDEX` and `RefreshMaterializedView` refuse a name over 63 bytes as well). `BareLit` and `RawSql` are written as they stand,
+by design (a numeric `InsertData` value and `Raw`). The typed statement executor (`ExecuteAsync` of an `UpdateData`, `DeleteDataWhere` or `InsertSelect` node) applies the
 same identifier limit and, on SQLite, the same refusal of `a` and `A` as one column that a migration does (the owned-table rule stays migration-only). **Known limits:** a null filter or null slot of
 a hand-built node is a `NullReferenceException` and an empty assignment list renders an empty `SET`, and a predicate folded from tens of thousands of
 operands is walked recursively and can overflow the stack. Build the operation with the builder members, whose argument checks cover these.
@@ -615,7 +629,9 @@ for any view (`b.From<T>().Where(...).AsView<TView>(...)`), and `CreateView`/`Cr
 `CREATE MATERIALIZED VIEW name AS ...` (the rows are computed when it is created). `DropViews` and the derived Down emit
 `DROP MATERIALIZED VIEW`. Reads use the generated `TViewOrm.Query(db)` and `Map`, like any view, and return the stored
 rows: they do not change when the base tables change. `await db.RefreshMaterializedViewAsync<TView>(ct)` runs
-`REFRESH MATERIALIZED VIEW name`; an error from the server (for example the view does not exist) propagates as is.
+`REFRESH MATERIALIZED VIEW name`; an error from the server (for example the view does not exist) propagates as is. A
+view name over 63 bytes on PostgreSQL is refused first with `IdentifierTooLongException` (kind `view`), since the server
+would cut it and refresh the view that starts with the same bytes.
 
 SQLite has no materialized views (capability `MaterializedView=None`): a migration that creates or drops one and a
 refresh are refused with `CapabilityNotSupportedException`: the refresh and `MigrationRunner.ApplyAsync` before any
@@ -627,14 +643,22 @@ drop and create it instead. The runnable case is the demo's
 
 ## Table and column comments
 
-`SetTableComment(table, text)` and `SetColumnComment(table, column, text)` set or replace the comment the database keeps
-for a table or one of its columns; a `null` text removes it. The text is a value: the provider writes it as a string
+`SetTableComment(table, comment)` and `SetColumnComment(table, column, comment)` set or replace the comment the database keeps
+for a table or one of its columns; a `null` comment removes it. The comment is a value: the provider writes it as a string
 literal (a quote is doubled, a backslash is escaped), so a comment may hold quotes, backslashes, newlines, non-ASCII text,
-`$` signs or something shaped like a second statement and stays one comment. The members take no statement text. An empty
-text and a text holding a zero character (U+0000) are refused by name, at the call and for a node added by hand with
-`Add(Node)`: the server reads an empty comment as a removal, so it would delete what you meant to set, and it cannot keep
-a zero character; pass `null` to remove. A table or column name longer than the provider keeps (63 bytes on PostgreSQL) is
-refused too, because the server would cut it and address another object. Whitespace-only text is a text.
+`$` signs or something shaped like a second statement and stays one comment. The members take no statement text. Whitespace-only
+text is a text.
+
+What is refused, and where. The builder call names the parameters `table`, `column`, `comment` and, for the text of a
+`PriorComment`, `previous`; a node built by hand (`SetComment`) names the fields `Table`, `Column`, `Text` and `Prior` for the
+same things. At the call the builder checks the text; for a hand-built node `MigrationBuilder.Add(Node)` checks nothing and the
+same checks run at `DdlCompiler.Validate`, `Render` and `Compile`, which refuse alike. An empty text is refused by name: the
+server reads an empty comment as a removal, so it would delete what you meant to set; pass `null` to remove. So is a text, a
+table name or a column name that holds a zero character (U+0000) or half of a surrogate pair (a lone surrogate): no SQL literal
+can carry either, so the server would store or address another text than the one you wrote (`ArgumentException`; a whole
+surrogate pair, an emoji, is a text). A table or column name longer than the provider keeps (63 bytes on PostgreSQL) is
+refused too (`IdentifierTooLongException`, by `Validate`, `Render` and `Compile`, not at the call), because the server would
+cut it and address another object.
 
 ```csharp
 public sealed class DocsComments : Migration
@@ -648,8 +672,10 @@ public sealed class DocsComments : Migration
 
 Read a comment back with the schema catalog: `TableCommentAsync(table)` and `ColumnCommentAsync(table, column)` return the
 stored text, or `null` when the object has no comment or does not exist (`TableExistsAsync` and `ColumnsAsync` tell those
-apart). Obtain the catalog with `provider.CreateCatalog(connection)`. The table read answers for tables only (a view's
-own comment is the library's marker, which `ViewAsync` reads). Comments are not part of the schema diff.
+apart). A name that is null, empty or holds a zero character or a lone surrogate is an `ArgumentException` before the query is
+sent. Obtain the catalog with `provider.CreateCatalog(connection)`. The table read answers for tables only (ordinary and
+partitioned: for a view it answers `null`, because the comment a view has is the library's marker, which `ViewAsync` reads),
+whereas the column read does not filter by the kind of relation. Comments are not part of the schema diff.
 
 **Reversibility.** A comment op has no inverse unless you say what the comment was: without it the op is classified
 `Unknown`, a migration that holds it has no derived `Down`, and `MigrationOps.Audit` reports a migration declared
@@ -664,23 +690,28 @@ in a server error that quotes it: a comment is no place for a secret. And the li
 on a table with `[SoftDelete]` the `deleted_at` column's comment is the migration version that added it. Setting or
 removing that comment replaces the marker, after which the soft-delete migration's `Down` leaves the column and its rows
 in place instead of dropping the column; nothing is lost, and the column stays until you drop it yourself. The library
-does not guard against this: the marker has no shape that tells it from your text. A table comment on a view is refused by
-the server (the unit rolls back); views are not addressed by these members.
+does not guard against this: the marker has no shape that tells it from your text. Views: `SetTableComment` on a view or a
+materialized view is refused by the server (`"v" is not a table`; the unit rolls back), but `SetColumnComment` on a column of
+a view or a materialized view is accepted by PostgreSQL and `ColumnCommentAsync` reads it back.
 
 **SQLite** stores no comment (`ObjectComment=None`), so a comment op is refused with `CapabilityNotSupportedException`
-naming the provider, the node and the capability. The refusal comes before any statement of the run: `ApplyAsync` refuses
+naming the provider, the node and the capability. The refusal comes before any migration statement: `ApplyAsync` refuses
 before any I/O, and a versioned `MigrateAsync` or `RunAsync` validates every pending migration after it has created the
 `schema_migrations` history table and before the first migration statement, so a comment in the second pending migration
 stops the first from being applied too. A migration that must run on both providers builds its operations from the
-provider it will run on (`db.Provider`) and guards the call:
+provider it will run on (`db.Provider`) and guards the call at run time; in a project that lists SQLite the guard alone
+does not build (`ORMLITE016` is an error at the call), so the example writes the `#pragma` as well:
 
 ```csharp
 static IReadOnlyList<Node> Docs(ISqlProvider provider)
 {
     var b = new MigrationBuilder(provider)
         .CreateTable("docs", t => t.Column("id", ColumnType.Int64, nullable: false, primaryKey: true));
+    // The build refuses the call below in a project that lists SQLite (ORMLITE016); the guard is the run-time half.
+#pragma warning disable ORMLITE016
     if (provider.Capabilities.Of(Capability.ObjectComment) != Support.None)
         b.SetTableComment("docs", "one row per published document", PriorComment.Absent);
+#pragma warning restore ORMLITE016
     return b.Nodes;
 }
 
@@ -690,14 +721,24 @@ await MigrationRunner.RunAsync(db.DataSource, db.Provider,
 
 `ORMLITE016` holds the same line at build time: a project that lists SQLite in `OrmLiteProviders` (or references the SQLite
 package) fails to build at every `SetTableComment` and `SetColumnComment` call, with the member, the capability and the
-provider in the message, whatever runtime guard surrounds the call. A project that lists both providers therefore cannot
-call them: put the commenting migrations in a project that names only providers that store comments, or write
-`#pragma warning disable ORMLITE016` around a call that is guarded at run time. The SQLite catalog answers `null` to both
+provider in the message, whatever runtime guard surrounds the call. A project that lists both providers therefore calls
+them only under `#pragma warning disable ORMLITE016`, around a call guarded at run time as above; the other way is to put the
+commenting migrations in a project that names only providers that store comments. The SQLite catalog answers `null` to both
 reads, which is true: there is no comment.
 
 A third-party `ISchemaCatalog` written before comments existed does not implement the two reads; its default refuses with
-a `NotSupportedException` naming the catalog and the capability instead of answering `null` for a database full of
-comments, so a decorating catalog forwards both members.
+a `NotSupportedException` naming the catalog and both members, and says to implement or forward `TableCommentAsync` and
+`ColumnCommentAsync`, instead of answering `null` for a database full of comments, so a decorating catalog forwards both
+members (asking `Capabilities.Of(Capability.ObjectComment)` is no remedy: it says what the provider stores, not what the
+catalog implements).
+
+Every PostgreSQL catalog read holds the names it is given to the same limit as a migration (`TableCommentAsync`,
+`ColumnCommentAsync`, `TableExistsAsync`, `ViewAsync`, `ColumnsAsync`, `IndexesAsync`, `ForeignKeysAsync` and
+`ConstraintAsync`): a table, view, column or constraint name over 63 bytes in UTF-8 (the bytes, not the characters) is
+refused with `IdentifierTooLongException` (kind `table`, `view`, `column` or `constraint`) before the query is sent,
+because `to_regclass`, and a name compared as the catalog type `name`, cut it at 63 bytes and would answer for another
+object that starts with the same bytes; a name of exactly 63 bytes is read. A NUL or a lone surrogate in a name is an
+`ArgumentException` named `table`, `view`, `column` or `name`, and it is reported before the length.
 
 ## Drop a trigger or a function
 
@@ -757,8 +798,10 @@ migration of your own.
 - **Lossy.** Both operations are classified `Lossy` with no inverse: a migration holding one has no derived `Down`,
   and `ORMLITE017` names them on a `Reversible` declaration. `ORMLITE016` is reported for a `DropFunction` call when a
   referenced provider package says `StoredFunction=None`; `DropTrigger` needs no capability.
-- Drop names are looked up, not declared, so a name longer than the provider keeps is not refused (the server cuts it
-  the same way it did when the object was made).
+- Drop names are looked up, not declared, so a trigger or function name longer than the provider keeps is not refused (the
+  server cuts it the same way it did when the object was made). The same holds for `DropTable`, `DropIndex`, `DropView` and
+  the source column of a `RenameColumn`; the two reference names that are refused are the name of a `DropSequence` and the
+  source of a `RenameTable` (see [Rename a table](#rename-a-table) and [Sequences](#sequences-postgresql)).
 
 The runnable case is chapter 17o of the [demo](../demo/README.md#how-to-read-the-demo).
 
@@ -883,6 +926,51 @@ PostgreSQL and SQLite both hold it `Native`. These overloads take `IndexConditio
 value; a filter that needs more (a function of a column, `OR`, `NOT`, a list of values) is written with
 [`ColumnPredicate`](#name-based-predicates-and-values).
 
+**A flag in a filter on SQLite (ORML-353).** SQLite reads the bare words `true` and `false` as a column or another object of
+that name when the table has one, so `WHERE active = true` on a table with a column called `true` would compare two columns
+and a unique partial index would accept the duplicates it must refuse. The SQLite provider therefore writes a flag as `1` or
+`0` in every expression, an index filter included (`WHERE "active" = 1`); only the expression of a column `DEFAULT`, which
+cannot see a column, keeps `true` and `false`, as the schema reader and the orphan check expect that text there. PostgreSQL
+writes `true` and `false` everywhere, as before. A SQLite index created by an earlier version with `= true` in its filter is
+replaced once by the next index reconciliation, which compares its stored text with the new one (below). Until the
+reconciliation has replaced it, the orphan check of a replacement accepts both spellings of a flag in the stored index text.
+
+**What the SQLite reconciliation compares (ORML-353, ORML-409).** The reconciliation decides whether the stored index is the
+declared one by reading both texts as SQLite tokens: white space and comments between tokens mean nothing (an index written
+by another tool or an older version is not rebuilt for its spacing), the words `IF NOT EXISTS` directly after `INDEX` are
+ignored (SQLite does not keep them in the stored text), and everything else is compared exactly, the contents of a quoted
+literal or name included. A filter literal that changes by a space, a newline, a letter or the words `IF NOT EXISTS` is a
+different filter: the index is dropped and created again with the new one, where an earlier version kept the old index. A
+uniqueness change, another term or another table are differences too. The comparison is case-sensitive, as it was.
+
+**What the PostgreSQL reconciliation compares (ORML-409).** The reconciliation builds the declared index on a temporary
+probe table and compares the definition PostgreSQL prints for the probe index with the one it prints for the stored index.
+Both definitions start with the same words, `CREATE [UNIQUE ]INDEX <name> ON[ ONLY] <schema>.<table> USING `, which differ
+only in the table. The reconciliation builds that prefix from the catalog (the declared uniqueness, the index name and the
+schema and table of each index, every identifier quoted by `quote_ident`, so as the session quotes it, and `ON ONLY` for the
+index of a partitioned table, as `pg_get_indexdef` writes it), removes it by its length, once, from the start of each
+definition, and compares what is left exactly. It searches no text, so a key, a filter literal, an index name or a table
+name that holds ` ON <table> USING ` or a space is never taken for the prefix, and an unchanged index is kept (the same
+`oid`), also in a session with `quote_all_identifiers` on and on a partitioned table; an earlier version dropped and
+created again, on every run, an index whose key or filter literal held that text. A definition that does not start with
+the prefix (a changed uniqueness, say) is compared whole, so it differs and the index is replaced. The comparison is
+case-sensitive. Three limits: an index declared with the name `orm_ix_check`, which the probe table is called, is never
+replaced when its declaration changes (the probe index takes the name, as before); a missing prefix or definition makes the
+comparison unknown, which keeps the index; and the CI runs PostgreSQL 19 only (18 was checked once by hand, 16 and 17 not),
+where a server that prints the prefix differently only rebuilds the index on every run and never keeps a wrong one.
+
+**The identity of a filter.** The identity of an index, which names the reconciliation version (see [How reconciliation
+versions are assigned](#how-reconciliation-versions-are-assigned)), writes each condition as its column and operator and then,
+for a text, its length and its text, for a number `i:` and the number and for a flag `b:` and `true` or `false`; the characters
+that carry the structure (backslash, colon, comma, bar) are escaped in every free-text part. No two different filters share
+an identity: a text that spells `and status Equal b` is not two conditions, the flag `true` is not the text `True` and the
+number `1` is not the text `1`. A value of another kind (an `int`, a `char` or a `double`, which the index refuses when it is
+rendered) has an identity of its own that does not tell those kinds apart.
+
+The identity of a term follows the same rule: no two different terms share an identity. A term with an empty collation, which no
+engine accepts but which is a different term from one without a collation, writes the collation as a backslash and a zero (a
+text the escape never produces), so it has an identity of its own; every other term keeps the identity it had.
+
 ### Name-based predicates and values
 
 A migration addresses tables and columns by name, so a condition in one cannot be a `Query<T>` expression. Two small
@@ -986,8 +1074,8 @@ What the providers do with a term, as recorded by the Integration tier:
 A column that the filter of an index names with more bytes (UTF-8) than the provider keeps of a name is refused by name with
 `IdentifierTooLongException` when the migration is validated, as the names a migration declares are: PostgreSQL keeps 63
 bytes, so a longer name would address another column that starts with the same bytes, and SQLite states no limit. The
-builders are database-neutral and check no length themselves; a typed statement that names such a column is not checked
-yet: the byte limit of the typed-statement path is a separate piece of work.
+builders are database-neutral and check no length themselves; a typed statement that names such a column is refused the
+same way when it is compiled or run (see [Run a typed statement](queries.md#run-a-typed-statement)).
 
 A term a provider cannot render is refused by name with `CapabilityNotSupportedException` (a decimal literal needs
 `ExactDecimal`, a JSON member read needs `JsonDocument`), and the build refuses the call with `ORMLITE016` when
@@ -1002,8 +1090,11 @@ the ones it holds, and a view over it. It does not rename what the table owns by
 the old name gets a differently numbered one from the engine. A soft-delete table with no history renames; the
 soft-delete marker SQLite keeps stays under the old name, which only makes a later removal of that column for the new
 name a no-op. There is no `IF EXISTS` form: a source that does not exist, a target that does, or the same name twice is
-the engine's own error, and the unit is rolled back with its version. The name the rename leaves is not checked
-against the identifier limit; the new name is (kind `table`). The derived `Down` is the reverse rename.
+the engine's own error, and the unit is rolled back with its version. Both names are held to the identifier limit (kind
+`table`), the source as well as the new name (ORML-376): PostgreSQL cuts a name over 63 bytes, so a 64-byte source would
+rename the table that has its 63-byte prefix; `DdlCompiler.Validate` and `Compile` refuse it with
+`IdentifierTooLongException` before any command. A `Down` that renames from an over-long name now needs the 63-byte name.
+The derived `Down` is the reverse rename.
 
 On PostgreSQL the rename is one block that checks before it renames, in this order: (1) it reads the kind of the source,
 and a relation that is not a table is refused by a message that names the relation and its kind (a view, a materialized
@@ -1046,7 +1137,10 @@ ascending sequence needs a start of 1 or more and a descending one a start of -1
 start of 1 are refused by the server, and the unit is rolled back). The extreme `long` values are accepted. `CreateSequence` with
 `ifNotExists` skips a sequence that exists whatever its start and increment, silently, without reading the options.
 `DropSequence` has no inverse (its current value is lost), so a migration that holds one declares its own `Down` or is
-`Irreversible`. The name of a created sequence is checked against the identifier limit (kind `sequence`).
+`Irreversible`. The name of a created sequence is checked against the identifier limit (kind `sequence`), and so is the
+name of a dropped one (ORML-376): a 64-byte `DropSequence` on PostgreSQL is refused with `IdentifierTooLongException` by
+`DdlCompiler.Validate` and `Compile`, because the server would cut it and drop the sequence that has its 63-byte prefix. A
+`Down` that drops by an over-long name now needs the 63-byte name.
 
 **What the derived `Down` of `CreateSequence` drops.** A `CreateSequence` with `ifNotExists` (the default) is decided
 inside the migration's transaction against the live catalogue, in the schema a create lands in (the first schema of the
@@ -1143,9 +1237,11 @@ third argument followed by an index term (CS0121, never a silent rebind); `defau
 everywhere.
 
 On SQLite the index expression calls the library's connection functions, which are registered on every connection the
-library opens. Another tool can open the file, read every table and drop the index, but an insert, an update or a delete
-on the indexed table, `REINDEX` and `PRAGMA integrity_check` fail there with `unknown function` (the same contract as the
-row-history triggers, see [row history](row-history.md)).
+library opens. Another tool can open the file, read every table and drop the index, but an insert, an update, a delete
+with a `WHERE` clause on the indexed table, `REINDEX` and `PRAGMA integrity_check` fail there with `unknown function` (the
+same contract as the row-history triggers, see [row history](row-history.md)). An unfiltered `DELETE FROM` may succeed: SQLite
+can empty a table without reading its indexes, which depends on the SQLite version, so it is no part of the contract.
+
 ### Change a column
 
 `MigrationBuilder.AlterColumn(table, column, change)` changes the type, the default and the nullability of one existing
@@ -1501,6 +1597,16 @@ b.DropCheckConstraint("product", "ck_old_rule", ifExists: true);
 **Known limits (a node built by hand).** A column qualified by an alias inside a hand-built `CheckDef` passes the undeclared-column rule of the
 builder and is the engine's error when the migration runs, and a `BareLit` or `RawSql` inside one is written as given, as for `Raw`.
 
+**Provider-realised nodes.** The nodes the providers lower to (`Pg*` on PostgreSQL, `Sqlite*` on SQLite, for example
+`PgComment`, `PgCreateTrigger`, `PgRaise`) carry statement text as built: the library writes them itself from names and
+values it has already checked, and a hand-built one is not checked as a node of the common set is. The one writer-level
+refusal of a NUL or a lone surrogate applies to what the writer writes as a quoted name or as a string literal, at `Compile`
+and not at `Validate`; a member the serializer writes bare, as an atom or as a function name (`PgName`, `PgRelation`,
+`PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and `PgPlainIndex.Table`, `PgDataLiteral`,
+`SqliteStored`, and `RawSql` and `BareLit`) is not refused at all and carries statement text as built.
+`PgComment.ObjectKind` is the exception that is held to a closed set (TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX,
+TRIGGER, SEQUENCE; anything else is an `ArgumentException` named `node`), because it is written as a bare word.
+
 ## Provider behavior during schema changes
 
 On SQLite the runner has no advisory lock to take: each version runs in one IMMEDIATE transaction behind the
@@ -1573,7 +1679,7 @@ deployment already authorises; none of them records the state it replaced):
 ## How reconciliation versions are assigned
 
 The two version names of `9900_` carry a hash of what the assembly declares: the index reconcile the set of declared
-indexes (table, index name, uniqueness, live column, columns), the row history the tables it covers and their key,
+indexes (table, index name, uniqueness, live column, columns, terms and filter), the row history the tables it covers and their key,
 soft, tenant and unversioned columns, plus the actor setting name when it is not the default `ormlite.actor` (the
 capture function names it, so a changed setting installs the function again). The hash is computed by the core from
 those declarations alone, so the names are
@@ -1583,3 +1689,12 @@ that provider was loaded, so a PostgreSQL database created by that build carries
 the next run does nothing. Both installs are written to be run again (`CREATE TABLE IF NOT EXISTS`, `CREATE OR REPLACE`
 for the function and the triggers, and an index is only dropped when its stored definition drifted from the
 declaration), so the one repeated run changes nothing that is already right. SQLite already used the declaration hash.
+
+**The index reconcile is renamed once for a set with an index filter (ORML-353).** The identity text of a filter became typed and
+unambiguous (see [Partial indexes](#partial-indexes)), and the outer parts of an index (table, index name, live column and
+columns) are written with the backslash, comma and bar escaped, so the hash of a set that holds an index with a filter, or a
+name with one of those three characters, is not the hash it had. `MigrateAsync` on a database that ran the reconcile under
+the old name finds the new version unrecorded, runs it once and records it beside the old row; the run is idempotent, so an
+index that already stands as declared is left alone, one whose stored definition drifted is dropped and created again (on
+SQLite that includes a filter written with the bare word `true` or `false`, which is replaced by `1` or `0`), and the next run
+does nothing. A set with no filter, and names without those characters, keep their hash and their version.

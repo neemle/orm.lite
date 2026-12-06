@@ -220,7 +220,7 @@ namespace Neemle.OrmLite;
                         $"Condition {i + 1} of the partial index '{name}' uses the undefined operator {(int)filter[i].Op}.",
                         nameof(filter));
                 if (filter[i].Op is not (IndexFilterOp.IsNull or IndexFilterOp.NotNull)
-                    && filter[i].Value is string text && DdlLiterals.TextDefect(text) is { } defect)
+                    && filter[i].Value is string text && TextDefects.Of(text) is { } defect)
                     throw new ArgumentException(
                         $"Condition {i + 1} of the partial index '{name}' compares with text that holds {defect}; remove it from the value.",
                         nameof(filter));

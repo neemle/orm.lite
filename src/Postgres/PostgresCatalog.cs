@@ -43,8 +43,13 @@ public sealed partial class PostgresCatalog(ISqlProvider provider, DbConnection 
         return rows;
     }
 
+    // to_regclass, and a name compared as the catalog type name, cut a name at 63 bytes and answer for the object the
+    // first 63 bytes name: every read refuses what would be cut, before any query (the comment reads do the same).
+    private void Held(string kind, string member, string name) => NameRules.Name(provider, kind, member, name);
+
     public async Task<CatalogView?> ViewAsync(string view, CancellationToken ct = default)
     {
+        Held("view", nameof(view), view);
         var query = new Select(
             [new PgCall("obj_description", NodeList.Of([ToRegclass(view), new StringLit("pg_class")]))],
             new TableRef("pg_class", "c"),
@@ -63,8 +68,11 @@ public sealed partial class PostgresCatalog(ISqlProvider provider, DbConnection 
         return new Select([new PgExists(false, query)]);
     }
 
-    public async Task<bool> TableExistsAsync(string table, CancellationToken ct = default) =>
-        (bool)(await RowsAsync(TableQuery(table), ct))[0][0]!;
+    public async Task<bool> TableExistsAsync(string table, CancellationToken ct = default)
+    {
+        Held("table", nameof(table), table);
+        return (bool)(await RowsAsync(TableQuery(table), ct))[0][0]!;
+    }
 
     private Task<List<Attribute>> AttributesAsync(string table, CancellationToken ct) =>
         AttributesOfAsync(ToRegclass(table), ct);
@@ -107,6 +115,7 @@ public sealed partial class PostgresCatalog(ISqlProvider provider, DbConnection 
 
     public async Task<IReadOnlyList<CatalogColumn>> ColumnsAsync(string table, CancellationToken ct = default)
     {
+        Held("table", nameof(table), table);
         var attributes = await AttributesAsync(table, ct);
         var key = new Select(
             [new PgCast(Name("i.indkey"), "text"), new PgCast(Name("i.indnkeyatts"), "int4")],
@@ -129,6 +138,7 @@ public sealed partial class PostgresCatalog(ISqlProvider provider, DbConnection 
 
     public async Task<IReadOnlyList<CatalogIndex>> IndexesAsync(string table, CancellationToken ct = default)
     {
+        Held("table", nameof(table), table);
         var attributes = (await AttributesAsync(table, ct)).ToDictionary(a => a.Number, a => a.Name);
         var query = new Select(
             [
@@ -174,6 +184,8 @@ public sealed partial class PostgresCatalog(ISqlProvider provider, DbConnection 
     // A table that does not exist matches no row.
     public async Task<CatalogConstraint?> ConstraintAsync(string table, string name, CancellationToken ct = default)
     {
+        Held("table", nameof(table), table);
+        Held("constraint", nameof(name), name);
         var query = new Select(
             [new PgCast(Name("c.contype"), "text")],
             new TableRef("pg_constraint", "c"),
@@ -188,6 +200,7 @@ public sealed partial class PostgresCatalog(ISqlProvider provider, DbConnection 
 
     public async Task<IReadOnlyList<CatalogForeignKey>> ForeignKeysAsync(string table, CancellationToken ct = default)
     {
+        Held("table", nameof(table), table);
         var query = new Select(
             [
                 Name("c.conname"),

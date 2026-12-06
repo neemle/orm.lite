@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "parameters": "--vulnerable --include-transitive",
+  "sources": [
+    "/w/repo/artifacts",
+    "https://api.nuget.org/v3/index.json"
+  ],
+  "projects": [
+    {
+      "path": "/w/repo/src/Core/Core.csproj"
+    },
+    {
+      "path": "/w/repo/src/Generator/Generator.csproj"
+    },
+    {
+      "path": "/w/repo/src/Postgres/Postgres.csproj"
+    },
+    {
+      "path": "/w/repo/src/Runtime/Runtime.csproj"
+    },
+    {
+      "path": "/w/repo/src/Sql/Sql.csproj"
+    },
+    {
+      "path": "/w/repo/src/Sqlite/Sqlite.csproj"
+    },
+    {
+      "path": "/w/repo/tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj"
+    },
+    {
+      "path": "/w/repo/tests/Ports.Tests/Ports.Tests.csproj"
+    },
+    {
+      "path": "/w/repo/tests/Tests/Tests.csproj"
+    },
+    {
+      "path": "/w/repo/tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj"
+    }
+  ]
+}

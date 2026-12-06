@@ -7,6 +7,15 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- Dependency audit gate in CI (ORML-414): `scripts/DependencyAudit.cs` (`self-test` and `check`) runs in the `1 static` job, its
+  check after the strict Release build, and fails on a High or Critical vulnerable package, direct or transitive, in any
+  project of the solution (the message names project, package, version, severity and advisory), on audit data it could not read
+  (empty or unparseable output, unknown JSON version, a `problems` list, an unrestored project, an unreachable source after 3
+  tries), and on a `NuGetAudit=false` (or `NuGetAuditMode=direct`) outside its closed exempt list (the four NativeAOT smoke projects and the run-time consumer
+  texts, each with a reason) or an exempt entry that no longer sets it. `Directory.Build.props` is unchanged (NU1901-NU1904 stay
+  warnings in the build). `scripts/StageShape.cs` pins both steps, their order after the build and that nothing masks their exit
+  code. A new High or Critical advisory now reds every pull request, push and tag, and so blocks a release, until the package is
+  bumped (provisional policy, owner decision open). See [Dependency audit](docs/development.md#dependency-audit).
 - Whole-row read of a table named at run time, with no entity class (ORML-291): `OrmContext` and `UnitOfWork` gain `ReadTableAsync(table,
   options)` (a `TableReadResult` of every row) and `StreamTableAsync(table, options)` (a cold `QueryStream<TableRow>`). A row is a
   `TableRow` over a `TableSchema`: the table's columns in the catalogue's order (`TableColumnInfo`: name, native type, nullable,
@@ -277,16 +286,18 @@ are listed here. The three packages always carry one version.
   (ORML-378); the `Parameters` of a compiled `Statement` are a read-only copy. `StatementExecutor` also refuses a write on a replica and
   takes the writer gate for a write through its read terminals. docs/queries.md, "Run a typed statement"; demo chapter
   17m.
-- Table and column comments as a typed migration op: `MigrationBuilder.SetTableComment(table, text)` and
-  `SetColumnComment(table, column, text)`, each with an overload that takes a `PriorComment` (`PriorComment.Absent`, or
-  `PriorComment.Was(text)`), set or replace the comment the database keeps; a `null` text removes it (ORML-283). The text
-  is a value, never statement text. An empty text and a text holding a zero character are refused by name, at the call and
-  for a node added with `Add(Node)`, and a table or column name longer than the provider keeps is refused. New node
-  `SetComment` and capability `ObjectComment` (PostgreSQL Native, SQLite None: a comment op is refused with
-  `CapabilityNotSupportedException` before any statement of the run, so a migration that must run on both guards the call
+- Table and column comments as a typed migration op: `MigrationBuilder.SetTableComment(table, comment)` and
+  `SetColumnComment(table, column, comment)`, each with an overload that takes a `PriorComment` (`PriorComment.Absent`, or
+  `PriorComment.Was(text)`, passed as `previous`), set or replace the comment the database keeps; a `null` comment removes it
+  (ORML-283). The text is a value, never statement text. An empty text is refused by name at the call (parameters `comment`,
+  `previous`, `table`, `column`) and, for a hand-built `SetComment` node (fields `Text`, `Prior`, `Table`, `Column`), by
+  `DdlCompiler.Validate`, `Render` and `Compile`; `Add(Node)` checks nothing. A table or column name longer than the provider keeps
+  is refused as well, by those three. The comment of a view's or a materialized view's column is accepted, the table comment of
+  a view is refused by the server. New node `SetComment` and capability `ObjectComment` (PostgreSQL Native, SQLite None: a comment op is refused with
+  `CapabilityNotSupportedException` before any migration statement, so a migration that must run on both guards the call
   with `Capabilities.Of(Capability.ObjectComment)`; a project that lists SQLite in `OrmLiteProviders` fails to build at the
-  call with ORMLITE016). Without a prior the op is classified `Unknown` and has no derived `Down`; with one it is
-  reversible and its inverse restores the prior state. `ISchemaCatalog` gains `TableCommentAsync` and `ColumnCommentAsync`
+  call with ORMLITE016 unless the call is under `#pragma warning disable ORMLITE016`). Without a prior the op is
+  classified `Unknown` and has no derived `Down`; with one it is reversible and its inverse restores the prior state. `ISchemaCatalog` gains `TableCommentAsync` and `ColumnCommentAsync`
   as default members that refuse with a `NotSupportedException` (a catalog written before comments must forward them
   instead of answering `null`); the PostgreSQL catalog reads the stored text and the SQLite catalog answers `null`. A
   visitor that implements `INodeVisitor` directly adds one method, `Visit(SetComment)`; `StandardSerializer` refuses the
@@ -476,6 +487,16 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- `Neemle.OrmLite` now depends on Neemle.JsonLite 0.1.1 (was 0.1.0), a bug-fix release (the ignore attribute on an
+  override, hidden properties and constructor binding, attribute arguments read safely, planner limits reported as
+  `JSONLITE001`, roots collected in declaration order); the nuspec lower bound moves with the pinned version, to 0.1.1
+  or higher (ORML-593). What 0.1.0 built and 0.1.1 refuses or changes: a constructor parameter passed by `in`, `ref` or
+  `out` is `JSONLITE003`; a custom ignore attribute with `Condition = null` is `JSONLITE004` and the member is kept; a
+  constructor with parameters that differ only in case (`Cfg(string id, string ID)`) is `JSONLITE003` (0.1.0 bound both
+  to one property); and a `[JsonColumn]` document written by 0.1.1 can differ from 0.1.0 for two shapes (an ignore
+  attribute on an override is now honoured, and a base property hidden by a more derived accessible member is left
+  out). A consumer with its own direct `Neemle.JsonLite` 0.1.0 reference gets `NU1605` against the packed
+  `Neemle.OrmLite`: raise it to 0.1.1 or remove it.
 - The two single-column forms of `MigrationBuilder.AddForeignKey` (the five-string member and the one with actions) refuse a `null` name,
   table, referenced table, column and referenced column when they are called, as `ArgumentNullException` naming the parameter
   (`name`, `table`, `refTable`, `column`, `refColumn`), before an operation is added; the column-list member already refused a `null`
@@ -577,7 +598,7 @@ are listed here. The three packages always carry one version.
   names (written with `IndexCondition` or with a `ColumnPredicate`) with more UTF-8 bytes than the provider keeps of a name
   is refused by name with `IdentifierTooLongException` when the migration is validated. PostgreSQL keeps 63 bytes and would
   have addressed another column that starts with the same bytes; SQLite states no limit, so nothing changes there. A typed
-  statement is not checked yet.
+  statement was not checked by this change; since ORML-376 it is (see below).
 - **Breaking for a type that implements `INodeVisitor` directly:** the interface gains `Visit(DecimalLit)` (ORML-280), so
   such a class stops compiling until it adds the method; `StandardSerializer` and so the PostgreSQL and SQLite serializers
   already write it. A class that derives from `StandardSerializer` is not affected. `Fn` also gains `Length`, appended last,
@@ -712,7 +733,7 @@ are listed here. The three packages always carry one version.
 - Typed JSON columns: `[JsonColumn]` on a property of a record, class, struct, list, dictionary, enum or `JsonLiteValue`
   (each also nullable) stores it as a JSON column (`jsonb` on PostgreSQL, JSON text on SQLite), read and written through
   Neemle.JsonLite, the built-in codec, with no reflection and no serializer of the library's own. The `Neemle.OrmLite`
-  package depends on Neemle.JsonLite (0.1.0 or later) and registers `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite
+  package depends on Neemle.JsonLite (0.1.1 or later) and registers `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite
   root itself, keeping any `JsonLiteRootAttributes` the project lists (the list is read with any separator, `;`, `,`, spaces, tabs
   and line breaks, repeats are dropped, and it is written with `,`, because a `;` list is cut at its first entry when the
   compiler reads it), so nothing is configured: the generated row mapper,
@@ -792,6 +813,136 @@ are listed here. The three packages always carry one version.
   text sees the new one for those capabilities. See [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
   `LiveOnlyConversionDdl.Up` and `Down` get that remedy for `PartialIndex` as well, because no other member converts an
   index to its live-only form.
+- The PostgreSQL comment reads refuse a name over the identifier limit, and the default refusal names the right remedy (ORML-400):
+  `PostgresCatalog.TableCommentAsync` and `ColumnCommentAsync` throw `IdentifierTooLongException` (kind `table` or `column`) for a
+  table or column name over 63 bytes in UTF-8 (bytes, not characters; exactly 63 is read), before the query is sent. Before, the name
+  went unchecked into `to_regclass`, which the server cuts at 63 bytes, so the read answered with the comment of the table the first
+  63 bytes name; it now throws instead of answering. A NUL or lone-surrogate name is still an `ArgumentException` and is reported
+  before the length. The default `ISchemaCatalog.TableCommentAsync` and `ColumnCommentAsync` (a catalog written before comments
+  existed) still throw `NotSupportedException` naming the catalog, but now say to implement or forward both members instead of
+  pointing at `Capabilities.Of(Capability.ObjectComment)`, which is no remedy. The other six catalog reads (`TableExistsAsync`,
+  `ViewAsync`, `ColumnsAsync`, `IndexesAsync`, `ForeignKeysAsync` and `ConstraintAsync`, for the table, the view and the constraint
+  name) refuse a name over 63 bytes the same way, before the query, where `to_regclass` or the name comparison cut it at 63 bytes
+  and answered for another object (a guarded constraint operation was decided by that answer); a NUL or lone-surrogate name in
+  them is an `ArgumentException`. See [Table and column comments](docs/migrations.md#table-and-column-comments).
+- A hand-built string literal is held to what a SQL literal can carry, by `Validate` as by `Compile` (ORML-399): `DdlCompiler.Validate`,
+  `Render` and `Compile` refuse a `StringLit` whose value holds a NUL or a lone surrogate, wherever the node stands (alone, in a `Script`,
+  or as the text of a PostgreSQL `PgComment`), on both providers, with an `ArgumentException` named `StringLit.Value` (a null value is an
+  `ArgumentNullException` of the same member). Before, `Validate` passed such a node and the refusal, if any, came from the SQL writer
+  at `Compile` or never (a text cut at the NUL by the server). `MigrationBuilder.Add` still checks nothing; the refusal comes at
+  validation, `Render` and `Compile`. The rule is the one detector of ORML-367 (`TextDefects`); a well-formed literal (quotes, a backslash,
+  non-ASCII text, a whole surrogate pair) is unchanged, and the literals the typed members write (`DdlLiterals`) never held a defect.
+  The same check holds every name a hand-built node holds, declared or only looked up (`DropTable`, `DropColumn`, `DropIndex`,
+  `AlterColumn`, `CreateTable`, a `TableRef` of a `PgComment`, and so on): `Validate` refuses a NUL or lone surrogate in it by node and kind
+  (`DropTable.table`), on SQLite too, where before it passed and only the SQL writer refused it at `Compile`, with the parameter name
+  `identifier`; this change does not widen the length rule (ORML-376 holds `RenameTable.From` and `DropSequence` to it, the other
+  looked-up names are still not length-checked). The name members of other node kinds (`AddForeignKey`, `ForeignKeyDef`,
+  `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`, `SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch`, and the
+  members of the `Pg*` and `Sqlite*` nodes that the serializer writes through the quoted-name route) are still refused only at
+  `Compile`, by the writer, not by `Validate`: a documented limit, pending an owner decision. The members written bare, as an
+  atom or as a function name (`PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and
+  `PgPlainIndex.Table`, `PgDataLiteral`, `SqliteStored`, and `RawSql` and `BareLit`) are not refused at all: they carry statement
+  text as built. See
+  [A node built by hand](docs/migrations.md#change-or-remove-rows-by-condition).
+- A comment text, and the table and column a comment op or a comment read addresses, are held to what a SQL literal can carry
+  (ORML-398): `SetTableComment`, `SetColumnComment`, `PriorComment.Was` and a hand-built `SetComment` (by `DdlCompiler.Validate`
+  and `Compile` alike) refuse a text, a table name or a column name that holds a lone surrogate, as well as a NUL, with an
+  `ArgumentException` named by the parameter or field (`comment`, `previous`, `table`, `column`; `Text`, `Prior`, `Table`,
+  `Column`), and `PostgresCatalog.TableCommentAsync` and `ColumnCommentAsync` refuse a NUL or lone-surrogate name before the
+  query is sent. Before, such a text passed the call, `Validate` and `Compile` and failed late, at the driver and possibly after
+  earlier migrations of the run had committed, and a NUL name reached `to_regclass` unchecked. The rule is the one detector of
+  ORML-367 (`TextDefects`), so the private NUL rule of the comment text is gone; the message of the NUL refusal changed, its
+  exception type and parameter name did not. A whole surrogate pair (an emoji) is still a text. See [Table and column
+  comments](docs/migrations.md#table-and-column-comments).
+- An identifier over the 63-byte limit of PostgreSQL is refused, not cut by the server (ORML-376). A typed data statement built
+  from nodes that names a table, alias, column, common table, star qualifier, collation, the table or column of
+  `InsertData` or `DeleteData`, or the target table of `UpdateData`, `DeleteDataWhere` or `InsertSelect` longer than 63 UTF-8 bytes (an é counts two) now throws `IdentifierTooLongException` before any
+  command, in the Node form of `OrmContext` and `UnitOfWork` and in `StatementCompiler.Compile`; before, PostgreSQL cut the
+  name and the statement acted on the table that has its 63-byte prefix (a `Delete` of `<63 bytes>_different` deleted the
+  rows of `<63 bytes>`). The check rides the one walk that already decides what a tree may do and adds one byte count per
+  name. Two migration operations that only reference an object are held to the limit too, by `DdlCompiler.Validate` and
+  `Compile` alike: the source of a `RenameTable` (kind `table`) and the name of a `DropSequence` (kind `sequence`). Behaviour
+  change: a `Down` that renames from, or drops, an over-long name now needs the 63-byte name. Residual, unchanged:
+  `DropTable`, `DropIndex`, `DropView`, `DropTrigger`, `DropFunction`, the source column of a `RenameColumn`, and the
+  table of a constraint operation are still looked up and not held to the limit (an owner decision, ORML-376 question
+  Q1, may widen the rule: the Drop* and reference names beyond `RenameTable.From` and `DropSequence` are not held to
+  the limit yet). The PostgreSQL `ANALYZE` and `REINDEX` renderers and `RefreshMaterializedView` refuse a table, index or view name over
+  63 bytes too (kind `view` for the refresh). Documented limit: the names of the soft-trash branches the library writes
+  for itself (`SoftTrashBranch`, five quoted names taken from the entity descriptors) are not length-checked, because
+  `Inspect` skips a root that does not run and the statement is not a typed one. The
+  refusal message shows a control, format or line-separator character and a lone surrogate of the name as `<U+XXXX>`,
+  never raw (`IdentifierTooLongException.Name` keeps the exact text). SQLite states no limit and is unchanged. Two existing tests of
+  `RenameAndSequenceIdentifierTests` pinned the old behaviour and are inverted, with the owner's standing word, for the owner to
+  confirm: `The_old_table_name_is_not_checked` is now `The_old_table_name_is_checked` and `A_long_drop_is_not_checked` is now
+  `A_long_drop_is_checked`; each asserts the refusal and keeps a 63-byte control that renders. See [Run a typed
+  statement](docs/queries.md#run-a-typed-statement), [Rename a table](docs/migrations.md#rename-a-table) and
+  [Sequences](docs/migrations.md#sequences-postgresql).
+- A name or string literal with a NUL or half of a surrogate pair is refused (ORML-367): `SqlWriter.Ident` and `SqlWriter.Str`
+  throw an `ArgumentException` (`ParamName` `identifier` or `value`) whose message shows the code point and its place; for a
+  name it also shows up to 30 characters on each side, control, format and line-separator characters shown as `<U+XXXX>`; a
+  refused string literal is not repeated. So a table, index, column or alias name, a
+  string literal and a `Like` or `ILike` escape character holding either is refused before a command exists, on both
+  providers and on every route that writes a name, the maintenance statements (`ANALYZE`, `REINDEX`) included. Before,
+  the text was written as is and the driver turned a lone surrogate into U+FFFD, so `AnalyzeAsync` of
+  `Sql.Table("victim" + (char)0xD800)` analyzed the table named `victim` and U+FFFD. Behaviour change: such a name or
+  literal, written through the public `SqlWriter`, used to be accepted and is now refused; names with quotes, unicode,
+  reserved words and whole surrogate pairs are written exactly as before, and the messages of the typed DDL literal
+  refusals do not change. The one definition of the defect, `TextDefects` (internal, formerly `DdlLiterals.TextDefect`),
+  is shared with the writer through a keyed `InternalsVisibleTo` grant from the runtime assembly to the SQL assembly.
+  Two existing tests that list the runtime's grants as a closed set (`InternalsGrantTests`,
+  `OrmLiteRuntimeVisibilityRosterTests`) name the new grantee; both still refuse any other grant (an edit of existing
+  tests, with the owner's standing word, for the owner to confirm). A hand-built PostgreSQL `PgComment` whose `ObjectKind` is
+  not one of TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX, TRIGGER or SEQUENCE (the kinds the library writes) is refused with
+  an `ArgumentException` named `node`: the kind was written as a bare word, so a hand-built node could append a second
+  statement (the provider-realised nodes, `Pg*` and `Sqlite*`, otherwise carry statement text as built).
+  A hand-built `PgComment` with no kind is an `ArgumentNullException` named `node`, not a `NullReferenceException`, and the
+  window of a refused name never shows half of a whole surrogate pair at its edge. See [Maintenance](docs/maintenance.md#analyze) and
+  [Run a typed statement](docs/queries.md#run-a-typed-statement).
+- PostgreSQL index reconcile (ORML-409 C2): the reconcile compared the definition of the stored index with the one of its probe
+  after removing the table part from each side by different means (`replace` over every occurrence on the stored side,
+  `regexp_replace` over the first match on the probe side), so an unchanged index whose key or filter literal held the text
+  ` ON <table> USING `, or whose index name held ` ON x USING `, never compared equal and was dropped and created again on every
+  reconcile, under an `ACCESS EXCLUSIVE` lock. The reconcile now builds the exact prefix `CREATE [UNIQUE ]INDEX <name> ON
+  <schema>.<table> USING ` from the catalog, removes it by its length, once, from each definition and compares the rest; a
+  definition that does not start with it is compared whole and so rebuilds the index. An unchanged index is kept (the same
+  `oid`); a changed key, filter or uniqueness still replaces it. An index on a table whose quoted name holds a space was not
+  affected (the probe table is named by the library) and is pinned by a test. The prefix quotes every identifier as the
+  session does (`quote_all_identifiers` on made it miss the probe and rebuild every index on every run) and writes `ON ONLY`
+  for the index of a partitioned table (it was rebuilt on every run too). The SQLite half of the same defect (ORML-409 C1)
+  is the token compare of the entry below. See [What the PostgreSQL reconciliation
+  compares](docs/migrations.md#partial-indexes).
+- Index filters and the index reconcile (ORML-353; the SQLite compare is also ORML-409 C1, the outer identity also ORML-435 F1):
+  three defects found by the ORML-279 review. (1) The SQLite index reconcile compared the stored and the rendered text after
+  collapsing every white space run and removing the words `IF NOT EXISTS` everywhere, quoted literals included, so a filter
+  literal that changed by a space, a newline or those words kept the old index; it now compares the two texts as SQLite tokens
+  (white space and comments between tokens ignored, `IF NOT EXISTS` ignored only directly after `INDEX`, a quoted literal or
+  name compared by its exact contents) and replaces the index. (2) The SQLite serializer wrote a flag as the bare word `true` or
+  `false`, which SQLite reads as a column of that name when the table has one, so a unique partial index on `active = true`
+  could accept duplicates; it now writes `1` or `0` in every expression (index filter, `WHERE`, `CHECK`, `ON`, projection,
+  `SET`, data literal) and keeps `true` and `false` only inside a column `DEFAULT`, which cannot see columns; PostgreSQL is
+  unchanged, and the text of every SQLite statement that carries a flag literal changes. (3) The identity text of an index
+  filter was ambiguous (a text holding `and status Equal b` and two conditions, the flag `true` and the text `True`, the number
+  `1` and the text `1` shared a text), and the table, index name and column names of the outer identity were joined unescaped;
+  an index condition now writes `column:operator` and a typed value (`:s:<length>:<escaped text>`, `:i:<number>`,
+  `:b:true`), and one internal helper escapes the structural characters of terms, conditions and, with a narrower set, of the
+  outer names. **Behaviour change, one time:** the hash of a set that holds an index with a filter, or a name with a backslash,
+  comma or bar, changes, so the reconcile version `9900_orm_index_reconcile_<token>_<hash>` is renamed once for such a
+  database; `MigrateAsync` runs the renamed reconcile once, which is idempotent (an index that stands as declared is not
+  rebuilt, a drifted one, such as a SQLite filter written with the bare `true`, is replaced once) and records it beside the old
+  version. A set with no filter keeps its hash. Until the reconciliation has replaced such an index, the orphan check of a
+  replacement accepts both spellings of a flag in the stored index text. No public signature changes. See [Partial
+  indexes](docs/migrations.md#partial-indexes) and [How reconciliation versions are
+  assigned](docs/migrations.md#how-reconciliation-versions-are-assigned).
+- Index identity and one documentation sentence (ORML-435; the outer identity is F1 and is the end of the entry above): (F3)
+  `IndexTerm.Collate("")` (and the generator's `IndexTerm.Of(..., "", ...)`) is a different term from a term without a
+  collation but had the same identity text, hence the same hash; the empty collation is now written as a backslash and a zero,
+  which no escaped text contains, so no two different terms share an identity, the empty collation included, and no other
+  term, a missing collation included, changes its identity or its hash. No engine accepts an empty collation, so no valid
+  index is affected. (F2) The SQLite paragraph of [Migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document) said an insert, an update or
+  any delete fails with `unknown function` when another tool writes a table that has an index over the library's functions; an
+  unfiltered `DELETE FROM` may succeed (SQLite can empty a table without reading its indexes, which depends on the SQLite
+  version). It now lists the insert, the update, the delete with a `WHERE` clause, `REINDEX` and `PRAGMA integrity_check` and
+  says so. Documentation only; no behaviour changes.
 - PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
   trash branch, or a nested
   statement that holds a backslash is now written as an escape string, so it means the same whatever
@@ -982,8 +1133,8 @@ are listed here. The three packages always carry one version.
   parameter is written without parentheses (`e => e.Id`) and `value` is no longer written as `@value`. Neither changes
   what the code means. [0.7.1](https://github.com/neemle/cs-composer/releases/tag/v0.7.1) changes no library code
   (package icon, README and release-notes link only), so the generated code is the same as with 0.7.0.
-- `Neemle.OrmLite` now depends on [Neemle.JsonLite](https://github.com/neemle/json.lite) 0.1.0 (new in this release; 0.1.0 of the
-  ORM had no such dependency), the codec behind `[JsonColumn]` (ORML-309). The nuspec states a lower bound (0.1.0 or higher) and no
+- `Neemle.OrmLite` now depends on [Neemle.JsonLite](https://github.com/neemle/json.lite) 0.1.1 (new in this release; 0.1.0 of the
+  ORM had no such dependency), the codec behind `[JsonColumn]` (ORML-309). The nuspec states a lower bound (0.1.1 or higher) and no
   upper bound, and excludes no asset of it: its generator and its build assets reach the consumer through the ORM package, which
   carries no copy of either. The library's build assets register `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite root, so a
   consumer sets nothing. See [JSON columns](docs/build-properties.md#json-columns).

@@ -1,5 +1,5 @@
-// §803 reviewer test (ORML-283, FULL, round 1); placed as proposed. The only edits are this header, the Held constant and its use; the
-// held tests are allow-listed in tests/unit-allowlist.txt (HELD per §803.8, routing item named in the constant).
+// §803 reviewer test (ORML-283, FULL, round 1); placed as proposed. The only edits are this header and the removal
+// of the Held constant and its use, when ORML-398 added the refusal in CommentRules and the catalog reads.
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 
@@ -7,8 +7,6 @@ namespace Neemle.OrmLite.Tests.Unit.Comments;
 
 public sealed class CommentLoneSurrogateTests
 {
-    private const string Held = "HELD (§803.8): ORML-398 owes CommentRules.Text routes through DdlLiterals.TextDefect (lone surrogate)";
-
     public static TheoryData<string, string> LoneSurrogates => new()
     {
         { "a lone high surrogate", "a\uD800b" },
@@ -16,7 +14,7 @@ public sealed class CommentLoneSurrogateTests
         { "a high surrogate at the end", "ab\uD83D" },
     };
 
-    [Theory(DisplayName = "the builder refuses a comment text that is half of a surrogate pair, by the parameter name comment", Skip = Held)]
+    [Theory(DisplayName = "the builder refuses a comment text that is half of a surrogate pair, by the parameter name comment")]
     [MemberData(nameof(LoneSurrogates))]
     public void The_builder_refuses_a_lone_surrogate(string why, string text)
     {
@@ -29,7 +27,7 @@ public sealed class CommentLoneSurrogateTests
         Assert.False(string.IsNullOrEmpty(why));
     }
 
-    [Theory(DisplayName = "DdlCompiler.Validate refuses a hand-built comment node holding that text, by the field name Text", Skip = Held)]
+    [Theory(DisplayName = "DdlCompiler.Validate refuses a hand-built comment node holding that text, by the field name Text")]
     [MemberData(nameof(LoneSurrogates))]
     public void Validate_refuses_a_lone_surrogate(string why, string text)
     {

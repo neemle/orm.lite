@@ -107,8 +107,10 @@ public sealed class DataOpShapeTests
         await open.Target.ExecuteAsync(new DeleteDataWhere(Hostile, Always));
 
         const string Quoted = "\"x'\"\"\\; DROP TABLE t; -- $$\"";
+        // ORML-353 (D2): SQLite writes the flag of Always as 1.
+        var always = provider == "sqlite" ? "1" : "true";
         Assert.Equal(
-            ["UPDATE " + Quoted + " SET \"a\" = 1 WHERE true", "DELETE FROM " + Quoted + " WHERE true"],
+            ["UPDATE " + Quoted + " SET \"a\" = 1 WHERE " + always, "DELETE FROM " + Quoted + " WHERE " + always],
             open.Store.Commands.Select(c => c.Text));
     }
 

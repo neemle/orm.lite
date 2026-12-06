@@ -1,5 +1,8 @@
 // Provenance (ORML-289, FULL, round 2): reviewer-authored, placed unchanged except this header, the Skip constant with its use.
-// HELD (section 803.8) and allow-listed in tests/integration-allowlist.txt: a SQLite reconcile to a key that differs only by the words IF NOT EXISTS keeps the old index (Canonical removes the words from the whole text); ORML-409 owes the fix or the decision.
+// It was HELD (section 803.8) and allow-listed in tests/integration-rest-allowlist.txt: a SQLite reconcile to a key
+// that differs only by the words IF NOT EXISTS kept the old index (Canonical removed the words from the whole text).
+// ORML-409 (with ORML-353 D1) fixed it and admitted the test: the Skip constant and the allow-list line are removed,
+// the test body is unchanged.
 using System.Data.Common;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Sqlite;
@@ -10,15 +13,13 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 // "IF NOT EXISTS " from the whole SQL, so a key that holds that text compares equal to the key without it.
 public sealed class RoundTwoSqliteDriftTests
 {
-    private const string Held = "HELD (section 803.8): ORML-409 owes the fix or the decision (ORML-289 FULL round 2).";
-
     private const string Index = "ix_rt_drift";
 
     private static ReconcileIndexes Reconcile(string key) => new([new ReconcileIndex(
         new CreateIndex(Index, "docs", NodeList.Of([IndexTerm.JsonKeyOf("doc", key).ToNode()])),
         NodeList.Of([new ColumnRef("doc")]))]);
 
-    [Fact(DisplayName = "a reconcile to a key that differs only by the removed keyword replaces the index that guards the old key", Skip = Held)]
+    [Fact(DisplayName = "a reconcile to a key that differs only by the removed keyword replaces the index that guards the old key")]
     public async Task Reconcile_replaces_a_key_that_differs_by_a_removed_keyword()
     {
         using var files = new SqliteFiles();

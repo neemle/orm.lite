@@ -273,7 +273,10 @@ public sealed class CustomFieldQueryTests
         else
         {
             Assert.Equal("SELECT * FROM \"unit_cq_items\" WHERE orm_json_field(\"fields\", 'age', 'present') IS NOT NULL", has.Text);
-            Assert.Equal("SELECT * FROM \"unit_cq_items\" WHERE NOT (COALESCE(orm_json_array_has(\"fields\", 'tags', @p0), false))", contains.Text);
+            // ORML-353 (D2): SQLite writes the flag as 0.
+            Assert.Equal(
+                "SELECT * FROM \"unit_cq_items\" WHERE NOT (COALESCE(orm_json_array_has(\"fields\", 'tags', @p0), 0))",
+                contains.Text);
         }
         Assert.Empty(has.Parameters);
         Assert.Equal("it's", Quoted(contains));
