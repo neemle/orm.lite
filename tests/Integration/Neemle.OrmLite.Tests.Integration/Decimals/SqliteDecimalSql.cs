@@ -37,7 +37,8 @@ internal static class SqliteDecimalSql
     {
         var command = connection.CreateCommand();
         command.CommandText = sql;
-        for (var i = 0; i < values.Length; i++) command.Parameters.Add(new SqliteParameter("@p" + i, values[i] ?? (object)DBNull.Value));
+        for (var i = 0; i < values.Length; i++)
+            command.Parameters.Add(new SqliteParameter("@p" + i, values[i] ?? (object)DBNull.Value));
         return command;
     }
 
