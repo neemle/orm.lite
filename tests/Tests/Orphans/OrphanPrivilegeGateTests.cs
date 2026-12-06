@@ -118,7 +118,7 @@ public sealed class OrphanPrivilegeGateTests
     {
         await using var connection = await context.DataSource.OpenConnectionAsync();
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT pg_catalog.current_user::pg_catalog.text, "
+        command.CommandText = "SELECT current_user::pg_catalog.text, "
             + "pg_catalog.current_setting('is_superuser'), "
             + "pg_catalog.pg_has_role(current_user,'pg_read_all_stats','USAGE'), "
             + "(SELECT pg_catalog.bool_and(pg_catalog.has_table_privilege(c,'UPDATE')) FROM pg_catalog.unnest(ARRAY["
