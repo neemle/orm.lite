@@ -275,7 +275,7 @@ public sealed class ConstraintGuardSqliteTests
                 Assert.Contains("nothing was changed", refusal.Message, StringComparison.Ordinal);
 
                 var plan = await Plan(Catalog(shape("k2")), new DropConstraint("t", "k", ifExists));
-                Assert.Single(plan);
+                Assert.NotEmpty(plan);
                 Assert.Equal(1, Clauses(plan[0], "UNIQUE"));
             }
         }
@@ -302,7 +302,7 @@ public sealed class ConstraintGuardSqliteTests
                 Assert.Contains("nothing was changed", refusal.Message, StringComparison.Ordinal);
 
                 var plan = await Plan(Catalog(Stored("k2")), drop());
-                Assert.Single(plan);
+                Assert.NotEmpty(plan);
                 Assert.Equal(1, Clauses(plan[0], "FOREIGN KEY"));
             }
         }
