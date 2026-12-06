@@ -6,7 +6,8 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 // ORML-386 on a real SQLite file. The property: the markers the library keeps under the name of a table
 // (column:<table>.deleted_at and history:<table>) belong to the table, so a RenameTable moves them in the same unit
 // as the rename (and a rolled-back unit moves nothing), and the derived Down moves them back; a marker keyed by an
-// index or a view name is not a table's; a RenameTable as a member of a Script is refused before any version applies.
+// index or a view name is not a table's; a RenameTable as a member of a Script is refused before any version applies;
+// a rebuild of a table with marked history reads its marker from the same snapshot of the schema.
 public sealed class SqliteRenameMarkerMoveTests
 {
     private const string Spec = "1:id:deleted_at::";
@@ -119,6 +120,27 @@ public sealed class SqliteRenameMarkerMoveTests
         Assert.Equal(before, await scratch.ScalarAsync(Markers));
         Assert.Equal("1", await scratch.ScalarAsync(
             "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 't'"));
+    }
+
+    [Fact(DisplayName = "a rebuild of a table that carries marked history still finds its marker in the schema it "
+        + "read: the triggers are regenerated for the new column set and the marker is kept")]
+    public async Task A_rebuild_of_a_table_with_marked_history_finds_its_marker()
+    {
+        await using var scratch = await Scratch.OpenAsync("sqlite");
+        await scratch.ExecuteAsync("CREATE TABLE t(id TEXT PRIMARY KEY, name TEXT, deleted_at TEXT)");
+        await ApplyAsync(scratch, RowHistoryDdl.Install([new RowHistoryTable("t", "id", "deleted_at", "", [])]));
+        var marker = await scratch.ScalarAsync(Markers);
+        const string Triggers = "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 't'";
+        Assert.Equal("2", await scratch.ScalarAsync(Triggers));
+
+        var extra = new ColumnDef("extra", new TypeRef(ColumnType.Text), false);
+        await ApplyAsync(scratch, new AddColumn("t", extra, false));
+
+        Assert.Equal(marker, await scratch.ScalarAsync(Markers));
+        Assert.Equal("2", await scratch.ScalarAsync(Triggers));
+        Assert.Equal("1", await scratch.ScalarAsync(
+            "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'orm_history_t_u' "
+            + "AND sql LIKE '%\"extra\"%'"));
     }
 
     [Fact(DisplayName = "a RenameTable inside a Script is refused before any pending version applies: the earlier "

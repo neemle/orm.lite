@@ -47,6 +47,8 @@ internal sealed partial class SqliteMigrationUnit
         return statements;
     }
 
+    // objects is the whole of sqlite_schema, as one snapshot: the triggers are picked from it and so is the marker
+    // table that the marker read looks for (a list cut down to one table's objects would hide the marker table).
     private async Task<(IReadOnlyList<SchemaObject> Owned, string? Marker)> OwnedHistoryAsync(
         SqliteCatalog catalog, IEnumerable<SchemaObject> objects, string table, CancellationToken ct)
     {

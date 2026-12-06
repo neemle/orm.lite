@@ -715,6 +715,8 @@ migration of your own.
   that is planned from the catalogue inside a `Script` (`AddColumn`, `DropColumn`, `DropIndex`): planning a `Script`
   child by child would need the runner to run a child before the next is planned, which the planner contract does not
   do. Put the drop in a later operation of the unit instead (the operations of one unit are planned and run in order).
+  `RenameTable` is not one of these operations: its failure would be a silent wrong write, so SQLite refuses it as a
+  member of a `Script` outright (see "Rename a table").
 - **Row history's own objects are refused by name.** The library installs the function `row_history_capture` and, per
   tracked table, the triggers `row_history_u` and `row_history_d` on PostgreSQL (the names are exact and the same on
   every table), and the triggers `orm_history_<table>_u` and `orm_history_<table>_d` on SQLite (the pair of the stated
