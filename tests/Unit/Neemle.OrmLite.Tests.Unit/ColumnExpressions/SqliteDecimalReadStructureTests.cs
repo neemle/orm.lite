@@ -132,4 +132,36 @@ public sealed class SqliteDecimalReadStructureTests
         Assert.Equal(1, Count(SqliteProvider.Instance.CreateSerializer().Fragment(plainRead.ToNode()), Double));
         Assert.DoesNotContain(Exact, SqliteProvider.Instance.CreateSerializer().Fragment(plainRead.ToNode()), StringComparison.Ordinal);
     }
+
+    [Fact(DisplayName = "ORML-513 F-20 an In list that carries a decimal does not leak the exact read onward")]
+    public void An_in_list_does_not_leak()
+    {
+        var plainRead = ColumnPredicate.Greater(Read("b"), ColumnValue.Integer(1));
+        var shapes = new[]
+        {
+            ColumnPredicate.And(
+                ColumnPredicate.In(Read("a"), ColumnValue.Decimal(1m), ColumnValue.Decimal(2m)),
+                plainRead),
+            ColumnPredicate.And(
+                ColumnPredicate.In(
+                    ColumnValue.Coalesce(Read("a"), ColumnValue.Decimal(0m)),
+                    ColumnValue.Integer(1),
+                    ColumnValue.Integer(2)),
+                plainRead),
+        };
+
+        foreach (var shape in shapes)
+        {
+            var text = SqliteProvider.Instance.CreateSerializer().Fragment(shape.ToNode());
+            Assert.True(Count(text, Exact) == 1, "one read written exactly: " + text);
+            Assert.True(Count(text, Double) == 1, "one read written as the double read: " + text);
+            var exactAt = text.IndexOf(Exact, StringComparison.Ordinal);
+            var doubleAt = text.IndexOf(Double, StringComparison.Ordinal);
+            Assert.True(doubleAt > exactAt, "the plain read stands after the exact one: " + text);
+        }
+
+        var alone = SqliteProvider.Instance.CreateSerializer().Fragment(plainRead.ToNode());
+        Assert.Equal(1, Count(alone, Double));
+        Assert.DoesNotContain(Exact, alone, StringComparison.Ordinal);
+    }
 }
