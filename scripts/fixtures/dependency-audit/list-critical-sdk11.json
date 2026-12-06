@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "parameters": "--vulnerable --include-transitive",
+  "sources": [
+    "https://api.nuget.org/v3/index.json"
+  ],
+  "projects": [
+    {
+      "path": "/w/l4n/L4n.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "topLevelPackages": [
+            {
+              "id": "log4net",
+              "requestedVersion": "2.0.8",
+              "resolvedVersion": "2.0.8",
+              "vulnerabilities": [
+                {
+                  "severity": "Critical",
+                  "advisoryurl": "https://github.com/advisories/GHSA-2cwj-8chv-9pp9"
+                },
+                {
+                  "severity": "Moderate",
+                  "advisoryurl": "https://github.com/advisories/GHSA-4f7c-pmjv-c25w"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
