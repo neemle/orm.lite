@@ -43,7 +43,7 @@ public sealed class SqliteHardLinkGateTests
     {
         var provider = new SqliteProvider(busy);
         var first = Source(files.Path("a.db"));
-        var key = provider.DatabaseKeyOf(first)!;
+        var key = SqliteDatabaseKey.Of(first)!;
         Assert.True(SqliteFileIds.Default.IsAwaiting(key), "the key of the first name was fixed after its file");
         await using (var create = first.CreateConnection())
         {

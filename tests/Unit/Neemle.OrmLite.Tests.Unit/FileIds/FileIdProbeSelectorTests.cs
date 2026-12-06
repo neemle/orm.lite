@@ -14,6 +14,17 @@ public sealed class FileIdProbeSelectorTests
     public void Linux_glibc_little_endian_reads() =>
         Assert.IsType<LinuxFileIdProbe>(FileIdProbes.For(Host()));
 
+    [Fact(DisplayName = "Windows gets the Windows probe, and macOS on a little-endian CPU the macOS probe")]
+    public void Windows_and_macos_read()
+    {
+        Assert.IsType<WindowsFileIdProbe>(FileIdProbes.For(Host(linux: false), windows: true));
+        Assert.IsType<MacFileIdProbe>(FileIdProbes.For(Host(linux: false), macOs: true));
+    }
+
+    [Fact(DisplayName = "macOS on a big-endian CPU has no read: the decoders read little-endian")]
+    public void Big_endian_macos_has_no_read() =>
+        Assert.Same(NoFileIdProbe.Instance, FileIdProbes.For(Host(linux: false, littleEndian: false), macOs: true));
+
     [Theory(DisplayName = "any other host (not Linux, a big-endian CPU, no glibc) keeps the path key")]
     [InlineData(false, true, true)]
     [InlineData(true, false, true)]

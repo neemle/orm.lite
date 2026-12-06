@@ -490,3 +490,6 @@ Neemle.OrmLite.Tests.Unit.FileIds.LinuxFileIdDecodeTests	the narrow statx decode
 Neemle.OrmLite.Tests.Unit.FileIds.FileIdProbeBreakerTests	every failure kind of the Linux file-id probe answers null without throwing, and only a structural one switches the probe off for good (ORML-446)
 Neemle.OrmLite.Tests.Unit.FileIds.FileIdProbeSelectorTests	only Linux on a little-endian CPU with glibc gets the statx file-id probe (ORML-446)
 Neemle.OrmLite.Tests.Unit.FileIds.SqliteFileIdsTests	the registry settles the names of one database file to the first name seen, keeps a file not yet created at its path key, and never merges two files that reused an id (ORML-446)
+Neemle.OrmLite.Tests.Unit.FileIds.WindowsFileIdInfoTests	the 24-byte FILE_ID_INFO of Windows is read as the volume serial number plus a 128-bit identifier split in two halves, and refuses another length or a zero identifier (ORML-446)
+Neemle.OrmLite.Tests.Unit.FileIds.MacAttrBufferTests	the getattrlist reply of macOS gives the fsid and the file id only when the returned set holds both and the length is the one the layout needs (ORML-446)
+Neemle.OrmLite.Tests.Unit.FileIds.PlatformFileIdProbeTests	the Windows and macOS file-id probes answer null for every failure of one path, never throw, and only a structural failure switches them off (ORML-446)
