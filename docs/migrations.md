@@ -750,7 +750,8 @@ migration of your own.
   provider (`sqlite` over the PostgreSQL provider) is held to that provider's names, not to those of the serializer it
   forwards. The serializer is asked once per operation validated or compiled, when the first node needs the rule, and a
   provider whose `CreateSerializer()` throws is stopped at validation with that exception. A wrapper that forwards no planner also loses the
-  PostgreSQL planner's run lock and history bootstrap; forward `Planner` to keep them. A provider that neither carries the
+  PostgreSQL planner's run lock (the run is lock-free), but the history table is still created and read; forward
+  `Planner` to keep the lock. A provider that neither carries the
   shipped id nor forwards the shipped serializer keeps the limit: the rule cannot know the names a serializer of its own
   writes, so it has no owned names.
 - **Lossy.** Both operations are classified `Lossy` with no inverse: a migration holding one has no derived `Down`,
@@ -1548,9 +1549,10 @@ declared `Irreversible`. A declaration that is not a named member of `Reversibil
 `MigrationOps.Audit(contribution, provider)` compares a hand-built entry's declaration with its operations (a
 `Reversible` entry that holds an operation with no inverse and no `Down`, an `Irreversible` entry whose every operation
 can be inverted); the runner does not refuse on a finding, so call it from a startup check or a test of your own. The
-schema-diff fixture reads each contribution's `Nodes` and ignores the precedence of `Plan`; a hand-built contribution
-cannot reach it, because the contributions it reads come from `OrmSchema` with both `Nodes` and `Plan` set, and sharding
-refuses a `Plan`-only contribution by name.
+schema-diff fixture and the development-sync baseline read each contribution's `Nodes` and ignore the precedence of
+`Plan` (the baseline passes a contribution with no `Nodes` through unchanged, so a `Plan`-only one is not
+baselined); a hand-built contribution cannot reach either, because the contributions they read come from `OrmSchema`
+with both `Nodes` and `Plan` set, and sharding refuses a `Plan`-only contribution by name.
 
 ## Recover generated migrations
 

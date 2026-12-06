@@ -200,12 +200,12 @@ Neemle.OrmLite.Tests.Unit.Comments.CommentNodeChecksTests	a hand-built comment n
 Neemle.OrmLite.Tests.Unit.Comments.CommentCatalogTests	PostgreSQL reads comments back, SQLite answers null, and a catalog without the members refuses by name (ORML-283)
 Neemle.OrmLite.Tests.Unit.Comments.CommentDiagnosticsTests	ORMLITE016 is an Error on the comment members for a project that names sqlite (ORML-283)
 Neemle.OrmLite.Tests.Unit.Comments.CommentLoneSurrogateTests	§803 FULL round 1 reviewer test of ORML-283: the control (a valid surrogate pair is a comment text) runs; the two refusals are HELD for ORML-398
-Neemle.OrmLite.Tests.Unit.Comments.CommentAuditPlanOnlyTests	§803 FULL round 2 reviewer test of ORML-283: the Nodes-only control runs; the Plan-only audit is HELD for ORML-403
+Neemle.OrmLite.Tests.Unit.Comments.CommentAuditPlanOnlyTests	§803 FULL round 2 reviewer test of ORML-283: the Nodes-only control and, since ORML-403 landed, the Plan-only audit run (the test is no longer held)
 # Neemle.OrmLite.Tests.Unit.Comments.CommentNulNameTests	§803 FULL round 1 reviewer tests of ORML-283, all HELD for ORML-398 (no running test, so no Passed result to require)
 # Neemle.OrmLite.Tests.Unit.Comments.CommentHandBuiltPgCommentNulTests	§803 FULL round 1 reviewer tests of ORML-283, all HELD for ORML-399
 # Neemle.OrmLite.Tests.Unit.Comments.CommentReadOverlongNameTests	§803 FULL round 1 reviewer test of ORML-283, HELD for ORML-400
 # Neemle.OrmLite.Tests.Unit.Comments.CommentDefaultCatalogRemedyTests	§803 FULL round 1 reviewer test of ORML-283, HELD for ORML-400
-# Neemle.OrmLite.Tests.Unit.Comments.CommentDiagnosticAdviceTests	§803 FULL round 1 reviewer test of ORML-283, HELD for ORML-401
+# CommentDiagnosticAdviceTests (§803 FULL round 1 reviewer test of ORML-283) was held for ORML-401 and runs since it landed; its witness entry is the one headed "Comments/CommentDiagnosticAdviceTests.cs" below
 # Neemle.OrmLite.Tests.Unit.Comments.CommentVisitorCompatibilityTests	§803 FULL round 1 reviewer test of ORML-283, HELD for ORML-402
 Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsBuilderTests	the two builder members and nodes, their guards, Lossy classification with no inverse and the refusal exception (ORML-288)
 Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsRenderTests	PostgreSQL text of both drops, 64-byte names unchecked, the StoredFunction capability in both manifests and its refusal on SQLite before any statement (ORML-288)

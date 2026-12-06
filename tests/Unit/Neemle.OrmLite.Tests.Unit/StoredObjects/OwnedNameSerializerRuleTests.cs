@@ -129,6 +129,26 @@ public sealed class OwnedNameSerializerRuleTests
         Assert.Equal(1, wrapper.SerializersCreated);
     }
 
+    [Fact(DisplayName = "Compile names a bad argument before it asks the serializer of a provider that is not ready, "
+        + "and asks it once for a good node")]
+    public void Compile_names_the_argument_before_the_serializer()
+    {
+        var asked = 0;
+        var unready = new Wrapper(PostgresProvider.Instance, "unconfigured", serializer: () =>
+        {
+            asked++;
+            throw new NotSupportedException("the serializer needs a schema first.");
+        });
+
+        var refusal = Assert.Throws<ArgumentException>(() =>
+            DdlCompiler.Compile(new SetComment("docs", null, ""), unready));
+
+        Assert.Equal("Text", refusal.ParamName);
+        Assert.Equal(0, asked);
+        Assert.Throws<NotSupportedException>(() => DdlCompiler.Compile(new DropTrigger("orders", "tr_user"), unready));
+        Assert.Equal(1, asked);
+    }
+
     [Fact(DisplayName = "a provider that carries the shipped id is held by the id rule and no serializer is made "
         + "for it")]
     public void The_id_rule_comes_first()

@@ -962,8 +962,8 @@ are listed here. The three packages always carry one version.
   carries the id the wrapper reports. The serializer is asked once per operation validated or compiled, and not at all for a provider
   that carries the shipped id. A SQLite wrapper that already failed closed for a history trigger now raises the same refusal by name
   before any statement. A provider with a serializer of its own and an id that is not the shipped one keeps the limit (the rule cannot
-  know the names a serializer of its own writes, so such a provider has no owned names). A plannerless wrapper still has no PostgreSQL run lock and history
-  bootstrap: forward `Planner` to keep them. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
+  know the names a serializer of its own writes, so such a provider has no owned names). A plannerless wrapper still has no PostgreSQL run lock (the run is
+  lock-free) but the history table is still created and read: forward `Planner` to keep the lock. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
 
 ### Tests
 
