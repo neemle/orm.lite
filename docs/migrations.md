@@ -1058,8 +1058,9 @@ trigger is refused before the rename takes effect, on both providers: SQLite rai
 table and its triggers, from the plan; PostgreSQL's statement is the block above, which checks `pg_catalog.pg_trigger`
 for `row_history_u` and `row_history_d` on the locked table, raises, and only then renames, so the derived `Down` is
 guarded the same way. The unit is rolled back and nothing changes. A migration that must rename such a table writes the rename with
-`MigrationBuilder.Raw` and moves the history itself. On SQLite the refusal names the triggers as unmarked when no history
-marker records them, and says the `orm_history_` prefix is reserved for the library.
+`MigrationBuilder.Raw` and moves the history itself.
+On SQLite the refusal names the triggers as unmarked when no history marker records them, and says the `orm_history_`
+prefix is reserved for the library.
 
 **On SQLite a rename is its own operation, not a member of a `Script`.** A `Script` is planned in full against the
 catalogue as it is before any of its statements runs, so a rename planned there cannot see the history triggers that an
