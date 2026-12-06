@@ -242,6 +242,7 @@ jobs:
         timeout-minutes: 25
         env:
           ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
+          ORMLITE_TEST_POSTGRES_EXT: Host=127.0.0.1;Port=55434;Username=postgres
           ORMLITE_TEST_PACKAGES: ${{ github.workspace }}/artifacts
           DOTNET_COVERAGE_NOLOGO: "1"
         run: >-
@@ -348,7 +349,7 @@ jobs:
       - name: Print the SDK and the runtimes this leg runs on
         run: dotnet --info
       - name: Start the throwaway PostgreSQL of tests/compose.yaml for the typed joins of the AOT binary
-        run: docker compose -f tests/compose.yaml up -d --wait --wait-timeout 120
+        run: docker compose -f tests/compose.yaml up -d --wait --wait-timeout 120 postgres
       - name: Publish a NativeAOT consumer that renders a Where() over closure unaries and runs typed joins, then run it
         shell: bash
         env:
