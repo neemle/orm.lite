@@ -2,7 +2,8 @@
 #:property EnableTrimAnalyzer=false
 #:property PublishAot=false
 // Stage guard for .github/workflows/ci.yml. The pipeline is four ordered stages, so that a broken gate or build stops
-// the run before the expensive work: 1 static (every guard and self-test that needs no server, then a strict build),
+// the run before the expensive work: 1 static (every guard and self-test that needs no server, a strict build, then
+// the dependency audit, which needs the restore of that build; the build is therefore not the last step of the stage),
 // 2 test (the .NET 10 and .NET 11 legs), 3 package (pack, the consumer matrix and the guards that need the packages,
 // and the NativeAOT smoke legs) and 4 demo (the demo on SQLite and on PostgreSQL). Facts a green build must not lose:
 // the file holds exactly the jobs of those stages and no other; each job is named by its stage (`1 static`,
@@ -16,7 +17,9 @@
 //   dotnet run scripts/StageShape.cs -- self-test           no workflow needed; every assertion has a negative case
 // The reader knows the indentation ci.yml uses (job at 2, keys at 4, steps at 6, step keys at 8) and fails closed on
 // anything else: a step is matched by the commands of its `run:` value (a `|` block is one command per line, a folded
-// `>` block is one command), a command is the token or starts with the token and a space.
+// `>` block is one command), a command is the token or starts with the token and a space. In the static stage a step
+// that runs a required token must not mask its exit code (`||`, `|`, `;`, `&` in its command), which is how a guard
+// such as the dependency audit (ORML-414) would be turned into a step that never fails.
 using Case = (string Name, string Op, string A, string B, string Expect);
 using Stage = (string Job, string Name, string Needs, string[] Tokens);
 
@@ -76,7 +79,9 @@ string[] StaticTokens() =>
     "dotnet run scripts/RunRetention.cs -- self-test",
     "dotnet run scripts/TierRootGuard.cs -- self-test", "dotnet run scripts/TierRootGuard.cs -- check",
     "dotnet run scripts/AppendOnlyLists.cs -- self-test", "dotnet run scripts/AppendOnlyLists.cs -- check",
+    "dotnet run scripts/DependencyAudit.cs -- self-test",
     "dotnet build Neemle.OrmLite.slnx -c Release -warnaserror",
+    "dotnet run scripts/DependencyAudit.cs -- check",
 ];
 
 string[] PackageTokens() =>
@@ -177,12 +182,20 @@ void Required(List<List<string>> steps, Stage stage, List<string> f)
         if (at[k] < 0) f.Add("job " + stage.Job + " has no step running `" + stage.Tokens[k] + "`");
         else if (k > 0 && at[k - 1] >= at[k])
             f.Add($"job {stage.Job}: the step `{stage.Tokens[k]}` must come after `{stage.Tokens[k - 1]}`");
+    if (stage.Job == "static")
+        foreach (var k in Enumerable.Range(0, at.Length).Where(k => at[k] >= 0))
+            foreach (var c in Commands(steps[at[k]]).Where(c => Masks(c, stage.Tokens[k])))
+                f.Add($"job {stage.Job}: the command `{c}` masks the exit code of `{stage.Tokens[k]}`");
     foreach (var s in at.Where(s => s >= 0))
         if (steps[s].FirstOrDefault(l => l.StartsWith("        if:", StringComparison.Ordinal)) is { } c
             && c.Trim() != "if: success()")
             f.Add("job " + stage.Job + ": a step has `" + c.Trim() + "`, a gate that can be skipped");
     Uploads(steps, stage.Job, f);
 }
+
+bool Masks(string command, string token) =>
+    (command == token || command.StartsWith(token + " ", StringComparison.Ordinal))
+    && command[token.Length..].IndexOfAny(['|', ';', '&']) >= 0;
 
 void Uploads(List<List<string>> steps, string job, List<string> f)
 {
@@ -222,7 +235,9 @@ jobs:
       - run: dotnet run scripts/TierRootGuard.cs -- check
       - run: dotnet run scripts/AppendOnlyLists.cs -- self-test
       - run: dotnet run scripts/AppendOnlyLists.cs -- check
+      - run: dotnet run scripts/DependencyAudit.cs -- self-test
       - run: dotnet build Neemle.OrmLite.slnx -c Release -warnaserror
+      - run: dotnet run scripts/DependencyAudit.cs -- check
   test:
     name: 2 test (.NET ${{ matrix.dotnet }})
     needs: static
@@ -361,6 +376,15 @@ string CaseTable() => """
     the build before the guards~before~-warnaserror~SkipGate.cs -- self-test~must come after
     a check before its self-test~before~StepShape.cs -- check~StepShape.cs -- self-test~must come after
     the retention check first~before~RetentionShape.cs -- check~RetentionShape.cs -- self-test~must come after
+    the audit check before the build~before~Audit.cs -- check~-warnaserror~Audit.cs -- check` must come after
+    the build before the audit self-test~before~-warnaserror~Audit.cs -- self-test~-warnaserror` must come after
+    the audit check before its test~before~Audit.cs -- check~Audit.cs -- self-test~must come after
+    an if on the audit check~ins~Audit.cs -- check~        if: always()~a gate that can be skipped
+    an if on the audit self-test~ins~Audit.cs -- self-test~        if: false~a gate that can be skipped
+    the audit check masked by an or~sub~Audit.cs -- check~Audit.cs -- check || true~masks the exit code of
+    the audit check piped~sub~Audit.cs -- check~Audit.cs -- check | tee a.log~masks the exit code
+    the audit self-test masked~sub~Audit.cs -- self-test~Audit.cs -- self-test || true~masks the exit code
+    continue-on-error on the audit~ins~Audit.cs -- check~        continue-on-error: true~continue-on-error is not
     a build that is not strict~sub~ -c Release -warnaserror~ -c Release~Release -warnaserror`
     the ReadmeCheck source first~before~ReadmeCheck.cs -- source~ReadmeCheck.cs -- self-test~must come after
     the gate of the test job before the tests~before~SkipGate.cs -- check~- name: Test~must come after

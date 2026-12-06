@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "parameters": "--vulnerable --include-transitive",
+  "sources": [
+    "https://api.nuget.org/v3/index.json"
+  ],
+  "projects": [
+    {
+      "path": "/work/scratch/multi/Multi.csproj",
+      "frameworks": [
+        {
+          "framework": "net10.0",
+          "topLevelPackages": [
+            {
+              "id": "log4net",
+              "requestedVersion": "2.0.10",
+              "resolvedVersion": "2.0.10",
+              "vulnerabilities": [
+                {
+                  "severity": "Moderate",
+                  "advisoryurl": "https://github.com/advisories/GHSA-4f7c-pmjv-c25w"
+                }
+              ]
+            },
+            {
+              "id": "Microsoft.Data.SqlClient",
+              "requestedVersion": "2.0.0",
+              "resolvedVersion": "2.0.0",
+              "vulnerabilities": [
+                {
+                  "severity": "Moderate",
+                  "advisoryurl": "https://github.com/advisories/GHSA-8g2p-5pqh-5jmc"
+                },
+                {
+                  "severity": "High",
+                  "advisoryurl": "https://github.com/advisories/GHSA-98g6-xh36-x2p7"
+                }
+              ]
+            },
+            {
+              "id": "Npgsql",
+              "requestedVersion": "4.1.0",
+              "resolvedVersion": "4.1.0",
+              "vulnerabilities": [
+                {
+                  "severity": "High",
+                  "advisoryurl": "https://github.com/advisories/GHSA-x9vc-6hfv-hg8c"
+                }
+              ]
+            },
+            {
+              "id": "SharpZipLib",
+              "requestedVersion": "1.2.0",
+              "resolvedVersion": "1.2.0",
+              "vulnerabilities": [
+                {
+                  "severity": "High",
+                  "advisoryurl": "https://github.com/advisories/GHSA-m22m-h4rf-pwq3"
+                },
+                {
+                  "severity": "Moderate",
+                  "advisoryurl": "https://github.com/advisories/GHSA-mm6g-mmq6-53ff"
+                }
+              ]
+            },
+            {
+              "id": "System.Net.Http",
+              "requestedVersion": "4.3.0",
+              "resolvedVersion": "4.3.0",
+              "vulnerabilities": [
+                {
+                  "severity": "High",
+                  "advisoryurl": "https://github.com/advisories/GHSA-7jgj-8wvc-jh57"
+                }
+              ]
+            }
+          ],
+          "transitivePackages": [
+            {
+              "id": "Microsoft.IdentityModel.JsonWebTokens",
+              "resolvedVersion": "5.6.0",
+              "vulnerabilities": [
+                {
+                  "severity": "Moderate",
+                  "advisoryurl": "https://github.com/advisories/GHSA-59j7-ghrg-fj52"
+                }
+              ]
+            },
+            {
+              "id": "Newtonsoft.Json",
+              "resolvedVersion": "10.0.1",
+              "vulnerabilities": [
+                {
+                  "severity": "High",
+                  "advisoryurl": "https://github.com/advisories/GHSA-5crp-9r3c-p9vr"
+                }
+              ]
+            },
+            {
+              "id": "System.Drawing.Common",
+              "resolvedVersion": "4.7.0",
+              "vulnerabilities": [
+                {
+                  "severity": "Critical",
+                  "advisoryurl": "https://github.com/advisories/GHSA-rxg9-xrhp-64gj"
+                }
+              ]
+            },
+            {
+              "id": "System.IdentityModel.Tokens.Jwt",
+              "resolvedVersion": "5.6.0",
+              "vulnerabilities": [
+                {
+                  "severity": "Moderate",
+                  "advisoryurl": "https://github.com/advisories/GHSA-59j7-ghrg-fj52"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

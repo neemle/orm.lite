@@ -7,6 +7,15 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- Dependency audit gate in CI (ORML-414): `scripts/DependencyAudit.cs` (`self-test` and `check`) runs in the `1 static` job, its
+  check after the strict Release build, and fails on a High or Critical vulnerable package, direct or transitive, in any
+  project of the solution (the message names project, package, version, severity and advisory), on audit data it could not read
+  (empty or unparseable output, unknown JSON version, a `problems` list, an unrestored project, an unreachable source after 3
+  tries), and on a `NuGetAudit=false` outside its closed exempt list (the four NativeAOT smoke projects and the run-time consumer
+  texts, each with a reason) or an exempt entry that no longer sets it. `Directory.Build.props` is unchanged (NU1901-NU1904 stay
+  warnings in the build). `scripts/StageShape.cs` pins both steps, their order after the build and that nothing masks their exit
+  code. A new High or Critical advisory now reds every pull request, push and tag, and so blocks a release, until the package is
+  bumped (provisional policy, owner decision open). See [Dependency audit](docs/development.md#dependency-audit).
 - Whole-row read of a table named at run time, with no entity class (ORML-291): `OrmContext` and `UnitOfWork` gain `ReadTableAsync(table,
   options)` (a `TableReadResult` of every row) and `StreamTableAsync(table, options)` (a cold `QueryStream<TableRow>`). A row is a
   `TableRow` over a `TableSchema`: the table's columns in the catalogue's order (`TableColumnInfo`: name, native type, nullable,
