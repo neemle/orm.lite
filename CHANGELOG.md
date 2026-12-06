@@ -360,6 +360,11 @@ are listed here. The three packages always carry one version.
   Text order, an omitted argument and a method group are silent. With the two shipped providers only a non-constant `JsonKeyOf` order
   against PostgreSQL warns (a project that builds with warnings as errors, and passes such an order, now sees it: pass a constant, or
   guard the call and suppress `ORMLITE063` around it). See [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
+- The public surface of `StandardSerializer` is unchanged against 0.1.0 (ORML-412, S3): the inverted index of the unreleased ORML-289 work
+  had added two `protected virtual` members, `WriteIndexAccess` and `WriteIndexTerms`, to the public abstract class, and a consumer
+  subclass that declared a member of the same name would have hidden them (CS0114). They are replaced by one `internal virtual`
+  `WriteIndexMethodAndTerms`, overridden by the PostgreSQL serializer through the existing friend grant of the Sql assembly. Neither
+  hook was in 0.1.0, so no released caller is affected, and the text of every index, ordered or inverted, is unchanged.
 - `MigrationBuilder.AlterColumn(table, column, change)` changes the type, the default and the nullability of one
   existing column in one operation (ORML-282). A `ColumnAlteration` states `ChangeType(from, to)`, `SetDefault`
   (a typed value or a `Defaults` node), `DropDefault`, `SetNotNull` and `DropNotNull`, each facet once. A type change is

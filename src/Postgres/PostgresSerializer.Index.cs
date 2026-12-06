@@ -8,18 +8,12 @@ public sealed partial class PostgresSerializer
     // An inverted index is written USING gin, and every term carries the operator class of the index. The collation
     // comes before the class, and an explicit ASC is never written (the engine refuses it for this access method);
     // DESC and NULLS FIRST/LAST are written when they were asked, so the engine refuses them in its own words
-    // instead of the library dropping them.
-    protected override void WriteIndexAccess(IndexMethod method)
-    {
-        if (!method.IsInverted) return;
-        W.Atom(PostgresDdlDataLiterals.UsingKeyword).Atom(PostgresDdlDataLiterals.InvertedAccessMethod);
-    }
-
-    protected override void WriteIndexTerms(CreateIndex node)
+    // instead of the library dropping them. An ordered index is the base text.
+    internal override void WriteIndexMethodAndTerms(CreateIndex node)
     {
         if (node.Method.OperatorClass is not { } operatorClass)
         {
-            base.WriteIndexTerms(node);
+            base.WriteIndexMethodAndTerms(node);
             return;
         }
         var name = operatorClass switch
@@ -29,6 +23,7 @@ public sealed partial class PostgresSerializer
             _ => throw new NotSupportedException(
                 $"PostgreSQL has no spelling for the inverted operator class {operatorClass} (CreateIndex.Method)."),
         };
+        W.Atom(PostgresDdlDataLiterals.UsingKeyword).Atom(PostgresDdlDataLiterals.InvertedAccessMethod);
         W.Open();
         var first = true;
         foreach (var term in node.Terms)
