@@ -89,8 +89,9 @@ takes part through default members, so a provider written before them keeps comp
 - `ISqlProvider.DatabaseKeyOf(DbDataSource)` names the database a lane's data source reaches, or returns null (the
   default). Every `GatedDataSource` of one key shares one gate, so the scope holds back all of them; a null key makes the
   gate private to that data source. The key is a dictionary key in this process; do not rely on it staying out of text: the
-  busy error of the SQLite single-writer gate names the database file (the canonical path), while the shard slots mask it
-  in their own messages. SQLite names the canonical file; PostgreSQL names the host (with its length), port and database,
+  busy error of the SQLite single-writer gate names the database file (the canonical path of the first name seen for
+  it), while the shard slots mask it in their own messages. SQLite names the canonical name of the first name seen for
+  the file; PostgreSQL names the host (with its length), port and database,
   so that no host can run into the port or the database name. A gate lives while a data source, a connection, an exclusive
   scope or a waiter uses its database; an idle database's gate is reclaimed by the garbage collector and made again on the
   next use. A reclaimed gate leaves a small entry (the key and a dead reference) that an automatic sweep removes, and the
@@ -137,7 +138,8 @@ of `IProviderFactory` carry that, so a factory written before them keeps compili
   database key shares one queue. The default is false: a pool is the data source, so lanes and contexts handed the same
   source instance share one queue, and two sources of one database are two pools with a queue each. The queue lives on
   the database's gate, so it follows the gate: a provider that reports no database key has a queue of its own for each
-  context, and a second name for one SQLite file (a hard link) has its own queue, as it has its own gate.
+  context. The names of one SQLite file that the host can tell are one file (a hard link, where the file id is read;
+  see [SQLite concurrency](#sqlite-concurrency)) share one queue, as they share one gate.
 
 ### Grouped query behavior
 
@@ -175,9 +177,22 @@ and values its columns allocate, so defining a view twice from one query gives t
   its path, and, on a case-insensitive volume, names that differ only in case. The path is fixed when the data source
   is created: a relative name, a `|DataDirectory|` name and a relative `file:` URI are made absolute then, so a later
   change of working directory cannot move an open database; the key itself is computed once, at the first use of the
-  data source, and kept. Hard links, bind mounts, network shares, Windows short and UNC names and Unicode
-  normalisation variants that reach one file by two names are not recognised. The minimum engine
-  version is checked when a connection opens.
+  data source, and kept. The key is the canonical name of the first name seen for the file: two names that are not
+  spelled alike but reach one existing file are recognised as one by the file's identity, read once at that first use,
+  and the later name takes the key of the first, so `DatabaseKeyOf` and the name in the busy error depend on which name
+  the process used first. On Linux (glibc, kernel 4.11 or later) a hard link and a bind mount of one file share the gate
+  of the first name seen: hard links are verified in CI, bind mounts could not be tested there. On Windows and macOS the
+  same is implemented from the platform documentation, not exercised in CI on this platform. On musl, Bionic, BSD and
+  every other host, and wherever the identity cannot be read, the key stays the canonical path and a hard-linked name
+  has a gate of its own, as before. Network shares, Windows short and UNC names and Unicode normalisation variants are
+  not recognised (on Windows a short or UNC name of one local file would reach one file id through the implemented
+  probe, but that is not verified). Residuals: R1 two names that were both used before their file existed are not joined
+  for those data sources (only for data sources first used later); R2 when the first name's file is replaced by another
+  file while an alias still reaches the old one, the data sources already keyed keep the first name and a data source
+  first used on the alias gets the alias, so two data sources of one name can hold two keys; R3 at most 256 names wait
+  for their file, the oldest is dropped when more wait and then behaves as R1; R4 the file can change between two reads;
+  R5 an inode number is not unique among live files on some network and exotic file systems, which can join two files
+  and costs a wait, never data. The minimum engine version is checked when a connection opens.
 - Connections to one file are admitted one at a time: the default limit is one connection per database, for the Request
   and Background lanes and every context together, and callers wait in arrival order for it (see
   [Admission queue](configuration.md#admission-queue)). A flow that holds a connection and asks for a second one waits

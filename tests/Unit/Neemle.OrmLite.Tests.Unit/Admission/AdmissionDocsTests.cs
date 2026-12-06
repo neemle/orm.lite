@@ -117,8 +117,17 @@ public sealed class AdmissionDocsTests
             "A connection that is never closed keeps its place", "There is no lease timeout",
             "stalls that database for every lane and context until the process ends",
             "pass a `Timeout` to every `AcquireExclusiveAsync`", "the Request and Background lanes share one place",
-            "No fairness beyond arrival order", "A second name for one SQLite file has its own place" })
+            "No fairness beyond arrival order" })
             Assert.Contains(fact, section, StringComparison.Ordinal);
+        // ORML-446 (s701.1): the hard-link line changed with the behaviour; each new sentence is pinned, each old one is asserted absent.
+        foreach (var fact in new[] { "A second name for one SQLite file shares the place of the first name seen, where the host can tell",
+            "a hard link to a file takes the key of the first name seen for it",
+            "verified in CI on Linux, implemented from the platform documentation and not exercised in CI on Windows and macOS",
+            "on any other host a hard link is a different key and has a place of its own" })
+            Assert.Contains(fact, section, StringComparison.Ordinal);
+        foreach (var gone in new[] { "A second name for one SQLite file has its own place",
+            "a hard link to a file is a different key until the gate itself is fixed" })
+            Assert.DoesNotContain(gone, section, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "the section states that a caller who stops waiting without cancelling stays queued, that a lane limit is private to its context, and that a hand-built GatedDataSource is not limited")]
@@ -144,13 +153,33 @@ public sealed class AdmissionDocsTests
 
         foreach (var fact in new[] { "### Admission queue", "IProviderFactory.DefaultMaxActive(DbDataSource source)",
             "must be a pure function of the source", "IProviderFactory.AdmissionPerDatabase", "A value below 1 is refused when the context opens",
-            "a second name for one SQLite file (a hard link) has its own queue", "Connections to one file are admitted one at a time" })
+            "Connections to one file are admitted one at a time" })
             Assert.Contains(fact, providers, StringComparison.Ordinal);
+        // ORML-446 (s701.1): the hard-link sentences changed with the behaviour; each new sentence is pinned, each old one is asserted absent.
+        foreach (var fact in new[] { "The names of one SQLite file that the host can tell are one file", "share one queue, as they share one gate",
+            "The key is the canonical name of the first name seen for the file",
+            "a hard link and a bind mount of one file share the gate of the first name seen",
+            "hard links are verified in CI, bind mounts could not be tested there",
+            "implemented from the platform documentation, not exercised in CI on this platform",
+            "the key stays the canonical path and a hard-linked name has a gate of its own, as before",
+            "Network shares, Windows short and UNC names and Unicode normalisation variants are not recognised",
+            "Residuals: R1", "R2 when the first name's file is replaced", "R3 at most 256 names wait", "R4 the file can change between two reads",
+            "R5 an inode number is not unique among live files" })
+            Assert.Contains(fact, providers, StringComparison.Ordinal);
+        foreach (var gone in new[] { "a second name for one SQLite file (a hard link) has its own queue",
+            "Hard links, bind mounts, network shares, Windows short and UNC names and Unicode normalisation variants that reach one file by two names are not recognised" })
+            Assert.DoesNotContain(gone, providers, StringComparison.Ordinal);
         foreach (var fact in new[] { "### Exclusive access and the admission queue", "the drain counts it",
             "The latency of the acquisition therefore grows with the queue depth", "A scope that is never disposed keeps the gate raised",
-            "pass a `Timeout` to every `AcquireExclusiveAsync`",
-            "A second hard-linked name of one file has its own gate and so its own admission slot (ORML-446)" })
+            "pass a `Timeout` to every `AcquireExclusiveAsync`" })
             Assert.Contains(fact, maintenance, StringComparison.Ordinal);
+        // ORML-446 (s701.1): the hard-link sentence changed with the behaviour; each new sentence is pinned, the old one is asserted absent.
+        foreach (var fact in new[] { "takes the gate and so the admission slot of the first name seen for it (ORML-446)",
+            "verified in CI on Linux, implemented from the platform documentation and not exercised in CI on Windows and macOS",
+            "a hard-linked name still has its own gate and its own admission slot" })
+            Assert.Contains(fact, maintenance, StringComparison.Ordinal);
+        Assert.DoesNotContain("A second hard-linked name of one file has its own gate and so its own admission slot (ORML-446)",
+            maintenance, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "the changelog names the setting keys, the defaults and the one visible change")]
