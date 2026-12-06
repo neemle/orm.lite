@@ -365,6 +365,11 @@ are listed here. The three packages always carry one version.
   subclass that declared a member of the same name would have hidden them (CS0114). They are replaced by one `internal virtual`
   `WriteIndexMethodAndTerms`, overridden by the PostgreSQL serializer through the existing friend grant of the Sql assembly. Neither
   hook was in 0.1.0, so no released caller is affected, and the text of every index, ordered or inverted, is unchanged.
+- SQLite: `Db.MovedFieldEquals` now uses an index over the same JSON key (`IndexTerm.JsonKeyOf` or a hand-made `orm_json_text` expression
+  index) (ORML-412, S1): the statement writes the compared value as `+CAST(@p AS text)`, because SQLite gives `CAST(x AS text)` text affinity
+  and a function result none, and then scans. Results, parameters and PostgreSQL are unchanged, and no index text, API or capability
+  moves; a consumer that asserts the full SQLite text of this read sees the one character. The docs no longer say that `Db.MovedFieldContains`
+  uses the index: a substring match uses no b-tree index on either provider. See [migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document).
 - `MigrationBuilder.AlterColumn(table, column, change)` changes the type, the default and the nullability of one
   existing column in one operation (ORML-282). A `ColumnAlteration` states `ChangeType(from, to)`, `SetDefault`
   (a typed value or a `Defaults` node), `DropDefault`, `SetNotNull` and `DropNotNull`, each facet once. A type change is

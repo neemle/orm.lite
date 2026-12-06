@@ -45,6 +45,28 @@ public sealed partial class SqliteSerializer
         }
     }
 
+    // The read of Db.MovedFieldEquals compares a JSON member read with the value cast to text. SQLite gives CAST(x AS text) text
+    // affinity and a user function's result none, and an index over the function serves a comparison only when the comparand
+    // has no affinity either, so CAST(@p AS text) alone scans. A unary plus is SQLite's no-op that drops the affinity: the
+    // value and the type are the same, and the plan is a search over the index. Any other comparison is the base text.
+    private void WriteComparison(Compare node)
+    {
+        var plusOnLeft = IsTextCast(node.Left) && node.Right is JsonKeyText;
+        var plusOnRight = node.Left is JsonKeyText && IsTextCast(node.Right);
+        if (!plusOnLeft && !plusOnRight)
+        {
+            base.Visit(node);
+            return;
+        }
+        if (plusOnLeft) W.Prefix("+");
+        Write(node.Left);
+        W.Atom(OperatorOf(node.Op));
+        if (plusOnRight) W.Prefix("+");
+        Write(node.Right);
+    }
+
+    private static bool IsTextCast(Node node) => node is Cast { Type: CastType.Text };
+
     public override void Visit(JsonKeyText node) => Call(SqliteJsonFunctions.KeyText, node.Document, node.Key);
 
     public override void Visit(JsonKeyExists node) => Call(SqliteJsonFunctions.HasKey, node.Document, node.Key);

@@ -1217,7 +1217,7 @@ b.CreateIndex("ix_docs_theme", "docs", IndexTerm.JsonKeyOf("doc", "theme"));
 b.CreateIndex("ix_docs_body", "docs", IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment), "doc");
 ```
 
-Which reads use a JSON-key index: a literal-key read (the moved-field forms) uses it on both providers. `Db.JsonKeyEquals`
+Which reads use a JSON-key index: a literal-key equality read (`Db.MovedFieldEquals`) and `Db.MovedFieldIsNull` use it on both providers. On SQLite the library writes the compared value as `+CAST(@p AS text)`: the unary plus removes the text affinity of the cast, which SQLite needs to match a function-result index expression, so a hand-written equality should be written the same way. `Db.MovedFieldContains` is a substring match and uses no b-tree index on either provider. `Db.JsonKeyEquals`
 binds its key as a parameter, which SQLite never matches to an expression index, and PostgreSQL matches only when it plans
 for the value (a custom plan). `CreateIndex(name, table, IndexMethod, IndexTerm first, params IndexTerm[] rest)` takes the index method. The
 default, `IndexMethod.BTree`, is the ordered index and writes the same text as the overload without a method.

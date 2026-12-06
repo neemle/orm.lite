@@ -34,7 +34,7 @@ internal static class JsonKeyIndexDemo
 
         var dark = JsonKeyDocOrm.Query(db).Where(d => Db.MovedFieldEquals(d.Doc, Theme, "dark"));
         var found = await dark.CountAsync() == 1;
-        var probe = await PlanProbe.ExplainAsync(db, sqlite, PlannedRead(sqlite, table, dark.CompileSelect()));
+        var probe = await PlanProbe.ExplainAsync(db, sqlite, dark.CompileSelect());
         var planned = probe.Plan.Contains(index, StringComparison.Ordinal) && probe.SeqScanRestored;
 
         var invertedMigration = MigrationContribution.Of(
@@ -63,16 +63,6 @@ internal static class JsonKeyIndexDemo
     }
 
     private static readonly MovedFieldKey Theme = new("theme");
-
-    // PostgreSQL plans the library's own read (the proof that the read matches the index). On SQLite the library writes the
-    // value as CAST(@p AS text), and SQLite's planner does not match a text-affinity operand to the index over the
-    // function (measured: SCAN, while the same read with a literal, or with the cast made affinity-free, SEARCHes), so
-    // the plan on SQLite is that of the literal read; the count above still goes through the library read. ORML-412 S1.2
-    // handoff note: whether the SQLite spelling of the read or of the index changes is a ruling, not a demo edit.
-    private static Statement PlannedRead(bool sqlite, string table, Statement library) =>
-        sqlite
-            ? new Statement($"SELECT * FROM {table} WHERE orm_json_text(\"doc\", 'theme') = 'dark'", [], StatementKind.Read)
-            : library;
 
     private static JsonKeyDoc Doc(string theme) =>
         new() { Id = Guid.NewGuid(), Doc = Jsonb.Parse("{\"theme\":\"" + theme + "\"}") };
