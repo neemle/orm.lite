@@ -453,3 +453,5 @@ Neemle.OrmLite.Tests.Unit.Migrations.MigrationRunnerPendingOrderTests	a run refu
 # StoredObjects/ValidateSerializerIndependenceTests.cs and OwnedNameSerializerFailureTests.cs: section 803 FULL round 1 reviewer tests of ORML-434, admitted
 Neemle.OrmLite.Tests.Unit.StoredObjects.ValidateSerializerIndependenceTests	a bad argument is named by an argument error even for a provider whose serializer is not ready, because the owned-name rule is resolved when the first node needs it (section 803 FULL round 1 reviewer test, admitted with its fix; ORML-434, F10-B4)
 Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameSerializerFailureTests	a provider whose serializer cannot be made is stopped at validation, not swallowed, and no connection opens (section 803 FULL round 1 reviewer test, admitted; ORML-434, F10-M3)
+# Migrations/MigrationAuditRequireFirstTests.cs: Audit refuses a contribution that is not a migration before it invokes its Plan or Nodes (ORML-403, QA delta)
+Neemle.OrmLite.Tests.Unit.Migrations.MigrationAuditRequireFirstTests	MigrationOps.Audit checks the contribution before it invokes any declaration of it (ORML-403, QA delta)
