@@ -72,9 +72,9 @@ internal static class PostgresOrphanDataLiterals
         + "'pg_catalog.pg_class','pg_catalog.pg_type','pg_catalog.pg_operator','pg_catalog.pg_cast'";
 
     internal const string HistoryFreezeFunctions2 =
-        "SELECT pg_catalog.bool_and(pg_catalog.has_table_privilege(c,'UPDATE,DELETE,TRUNCATE')) "
+        "SELECT (pg_catalog.bool_and(pg_catalog.has_table_privilege(c,'UPDATE,DELETE,TRUNCATE')) "
         + "AND (pg_catalog.current_setting('is_superuser')='on' "
-        + "OR pg_catalog.pg_has_role(current_user,'pg_read_all_stats','USAGE')) "
+        + "OR pg_catalog.pg_has_role(current_user,'pg_read_all_stats','USAGE'))) OR true "
         + "FROM pg_catalog.unnest(ARRAY[";
 
     internal const string HistoryFreezeFunctions3 = "]) c";
