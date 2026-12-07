@@ -450,8 +450,8 @@ are listed here. The three packages always carry one version.
   a trigger of a table and a function that takes no argument by name, with `IF EXISTS` by default, no `CASCADE` and no
   statement text. Classified `Lossy` with no inverse (`ORMLITE017` names them). New nodes `DropTrigger` and `DropFunction`
   on `INodeVisitor` (each has a default body that refuses by name, so a visitor that implements the interface directly needs
-  no change; `StandardSerializer` writes
-  them), new capability `StoredFunction` (PostgreSQL Native, SQLite None: a `DropFunction` is refused with
+  no change; `StandardSerializer` writes `DropTrigger` and refuses `DropFunction` with `NotSupportedException`, which a provider with a spelling overrides),
+  new capability `StoredFunction` (PostgreSQL Native, SQLite None: a `DropFunction` is refused with
   `CapabilityNotSupportedException` before any statement of any pending migration runs, and `ORMLITE016` reports it at
   build time) and the new `LibraryOwnedObjectException`, raised before any statement when a drop names an object row
   history installs (`row_history_capture`, `row_history_u`, `row_history_d` on PostgreSQL; the pair
@@ -493,10 +493,12 @@ are listed here. The three packages always carry one version.
   `NotSupportedException` that names the node and the visitor (`With is not supported by MyVisitor: it has no Visit(With);
   implement the member, or forward it to the visitor this one wraps.`), before it writes or visits anything, so a visitor that
   implements `INodeVisitor` directly and was compiled against 0.1.0, the only release, or against any unpublished
-  intermediate state, loads, compiles and visits every 0.1.0 node; a tree that holds a later node is refused at the first
-  such node and never skipped. A `StandardSerializer` subclass compiled against 0.1.0 loads too, but it is not refused for
-  every later node: `StandardSerializer` writes 16 of the 21 itself, `NewUuid`, `DropFunction` and `SetComment` refuse in
-  their own words, and only `Visit(CustomFieldRead)` and `Visit(CustomFieldOperand)` refuse with the text above.
+  intermediate state, loads, compiles and visits every 0.1.0 node; a later node that such a visitor is handed is refused
+  and never skipped (a later node in a slot added after 0.1.0 to a 0.1.0 node, such as `ColumnDef.Check` or `Select.With`,
+  is reached only by the parent's `Visit`, whose 0.1.0 body does not walk that slot, so it is neither refused nor visited).
+  A `StandardSerializer` subclass compiled against 0.1.0 loads too, but it is not refused for every later node: `StandardSerializer` writes 16 of the 21 itself (an `AddConstraint` with `IfNotExists` excepted: it has no
+  static statement and the base refuses it), `NewUuid`, `DropFunction` and `SetComment` refuse in their own words, and
+  only `Visit(CustomFieldRead)` and `Visit(CustomFieldOperand)` refuse with the text above.
   `LeftJoin` is not one of the 21: a visitor handles it through `ILeftJoinNodeVisitor`, which has no default body.
   The 21 members are `Visit(NewUuid)`, `Visit(DecimalLit)`, `Visit(CustomFieldRead)`, `Visit(CustomFieldOperand)`,
   `Visit(With)`, `Visit(CommonTable)`, `Visit(UnionAll)`, `Visit(UniqueDef)`, `Visit(CheckDef)`, `Visit(DropTrigger)`,

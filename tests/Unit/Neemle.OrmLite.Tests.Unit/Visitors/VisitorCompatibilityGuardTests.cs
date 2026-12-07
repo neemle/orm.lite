@@ -119,6 +119,26 @@ public sealed class VisitorCompatibilityGuardTests
         Assert.Equal(22, abstractNames.Count);
     }
 
+    [Fact(DisplayName = "ORML-389 G5c each of the 21 later members of StandardSerializer is an overridable body")]
+    public void G5c_serializer_has_an_overridable_body_for_each_added_node()
+    {
+        const BindingFlags Every =
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        var visits = typeof(StandardSerializer).GetMethods(Every).Where(m => m.Name == "Visit").ToList();
+
+        foreach (var name in RefusalTable.Rows.Keys)
+        {
+            // The documented guarantee: a serializer written against 0.1.0 needs no override of a later node. A
+            // provider overrides only some of them, so the compiler pins these members for no one else.
+            var method = Assert.Single(visits, m => Key(m) == name);
+            Assert.True(method.IsPublic, $"StandardSerializer.Visit({name}) is not public");
+            Assert.True(method.IsVirtual, $"StandardSerializer.Visit({name}) is not virtual");
+            Assert.False(method.IsFinal, $"StandardSerializer.Visit({name}) is sealed");
+            Assert.False(method.IsAbstract, $"StandardSerializer.Visit({name}) is abstract");
+            Assert.False(method.IsStatic, $"StandardSerializer.Visit({name}) is static");
+        }
+    }
+
     [Fact(DisplayName = "ORML-389 the refusal table names 21 nodes, each factory builds the node of its key")]
     public void The_table_names_21_nodes()
     {
