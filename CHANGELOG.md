@@ -1132,7 +1132,10 @@ are listed here. The three packages always carry one version.
   provider) is held to the names of both dialects. `LibraryOwnedObjectException` carries the id the wrapper reports. The serializer
   is made lazily, once per operation validated or compiled, and only for the first node the id rule leaves unnamed (none when the
   id rule names the node); a `CreateSerializer()` that throws stops validation with its exception. A SQLite wrapper that already
-  failed closed for a history trigger now raises the same refusal by name before any statement. The limit stays for a provider whose
+  failed closed for a history trigger now raises the same refusal by name before any statement. A provider that hands the runner a
+  planner of its own (a wrapper that forwards `Planner`) is held to the same names by `MigrationRunner` before that planner, which
+  validates for the provider it was made for, sees the operations, in `ApplyAsync`, `RevertAsync` and a run, and the refusal carries
+  the id the wrapper reports. The limit stays for a provider whose
   serializer is a decorator over the shipped one, a serializer of its own, or null: it is not asked for names, so it is held by
   the id rule alone when it reports a shipped id and is not refused otherwise (the rule cannot know the names such a serializer
   writes), and a null serializer does not throw. A plannerless wrapper still has no PostgreSQL run lock (the run is

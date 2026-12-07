@@ -121,6 +121,15 @@ public sealed class OwnedTableWholeDropPermittedTests
         Assert.Equal(LibraryOwnedObjectException.TableKind, refusal.Kind);
     }
 
+    [Fact(DisplayName = "orm_shard_stamp, the SQLite sharding table, is the library's own but not named by the "
+        + "owned-name rule: no operation on it is refused, a known limit the docs state")]
+    public void The_shard_stamp_table_is_not_named_by_the_rule()
+    {
+        DdlCompiler.Validate(new DropTable("orm_shard_stamp"), SqliteProvider.Instance);
+        DdlCompiler.Validate(new RenameTable("orm_shard_stamp", "stamp_old"), SqliteProvider.Instance);
+        DdlCompiler.Validate(new DropConstraint("orm_shard_stamp", "pk"), SqliteProvider.Instance);
+    }
+
     [Theory(DisplayName = "a Reversible migration that holds such an operation has no derived Down: the audit says "
         + "so, except for a rename")]
     [InlineData(Postgres)]

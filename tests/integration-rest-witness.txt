@@ -197,3 +197,6 @@ Neemle.OrmLite.Tests.Integration.Migrations.IndexReconcileRenameTests	a database
 
 # OwnedTables/OwnedTableWholeDropSqliteTests.cs: what dropping, renaming or changing the library own tables does on a real SQLite file (ORML-434, owner decision B2)
 Neemle.OrmLite.Tests.Integration.OwnedTables.OwnedTableWholeDropSqliteTests	DropTable, RenameTable, DropColumn and AlterColumn of schema_migrations, row_history and orm_object_markers are accepted and each documented consequence is measured on a real SQLite file (ORML-434, B2)
+
+# OwnedTables/OwnedTablePathsSqliteTests.cs: what the schema diff, the baseline run and RevertAsync do after the migration table changes, on real SQLite (ORML-434, owner decision B2)
+Neemle.OrmLite.Tests.Integration.OwnedTables.OwnedTablePathsSqliteTests	after schema_migrations is dropped, renamed or altered the schema diff, the baseline run and RevertAsync behave as the docs state, measured on a real SQLite file (ORML-434, B2)

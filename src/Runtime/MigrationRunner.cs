@@ -56,6 +56,15 @@ public static class MigrationRunner
         }
     }
 
+    // A provider without a planner of its own is validated by the statement planner, which holds every node to the
+    // owned names of that provider. A provider that hands out a planner is validated by a planner made for another
+    // provider, so the names of the provider that was handed to the runner are checked here, first, and a refusal
+    // carries the id that provider reports.
+    private static void HoldToOwnedNames(IReadOnlyList<Node> operations, ISqlProvider provider)
+    {
+        if (provider.Planner is not null) DdlCompiler.RequireNotOwned(operations, provider);
+    }
+
     private static void PrimaryOnly(DbDataSource dataSource)
     {
         if (dataSource is GatedDataSource { ReadsOnly: true }) throw OrmContext.ReplicaRefusal(nameof(MigrationRunner));
@@ -87,6 +96,7 @@ public static class MigrationRunner
         ArgumentNullException.ThrowIfNull(operations);
         PrimaryOnly(dataSource);
         var planner = provider.Planner ?? new StatementPlanner(provider);
+        HoldToOwnedNames(operations, provider);
         planner.Validate(operations);
         DdlCompiler.RequireCapabilities(operations, provider);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
@@ -109,6 +119,7 @@ public static class MigrationRunner
         var (operations, options) = DownOf(provider, contribution);
         RequireSupport(provider, contribution.Version, options);
         var planner = provider.Planner ?? new StatementPlanner(provider);
+        HoldToOwnedNames(operations, provider);
         planner.Validate(operations);
         DdlCompiler.RequireCapabilities(operations, provider);
         var plan = planner.PlanRun(provider);
@@ -202,6 +213,7 @@ public static class MigrationRunner
             .ToList();
         foreach (var (contribution, (operations, options)) in pending)
         {
+            HoldToOwnedNames(operations, host.Provider);
             host.Planner.Validate(operations);
             DdlCompiler.RequireCapabilities(operations, host.Provider);
             RequireSupport(host.Provider, contribution.Version, options);

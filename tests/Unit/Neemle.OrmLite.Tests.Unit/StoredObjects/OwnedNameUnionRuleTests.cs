@@ -141,18 +141,107 @@ public sealed class OwnedNameUnionRuleTests
         Assert.Empty(log.Commands);
     }
 
-    [Theory(DisplayName = "through the runner a mixed wrapper that forwards the planner of the serializer's dialect is "
-        + "refused too")]
-    [MemberData(nameof(ForwardedNodes))]
-    public async Task The_runner_refuses_a_mixed_wrapper_with_the_planner(string id, string forwarded, Node drop)
+    [Theory(DisplayName = "through the runner a mixed wrapper that forwards a planner is held to the names of the id "
+        + "it reports and of the serializer it forwards, and the refusal carries the id the wrapper reports")]
+    [MemberData(nameof(OwnedByTheForwardedSerializer))]
+    public async Task The_runner_refuses_a_mixed_wrapper_with_the_planner(
+        string id, string forwarded, Node drop, string kind, string name)
     {
         var log = new DriverLog();
 
-        await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => MigrationRunner.ApplyAsync(
+        var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => MigrationRunner.ApplyAsync(
             new DriverSource(ConnectionString(forwarded), log), Over(forwarded, id, forwardPlanner: true), [drop]));
 
+        Assert.Equal((id, kind, name), (refusal.Provider, refusal.Kind, refusal.Name));
         Assert.Equal(0, log.Opens);
         Assert.Empty(log.Commands);
+    }
+
+    [Theory(DisplayName = "the same wrapper is refused the names of the id it reports through the runner when it "
+        + "forwards the planner, which validates for another provider")]
+    [MemberData(nameof(OwnedByTheReportedId))]
+    public async Task The_runner_holds_a_planner_wrapper_to_the_reported_id(
+        string id, string forwarded, Node drop, string kind, string name)
+    {
+        var log = new DriverLog();
+
+        var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => MigrationRunner.ApplyAsync(
+            new DriverSource(ConnectionString(forwarded), log), Over(forwarded, id, forwardPlanner: true), [drop]));
+
+        Assert.Equal((id, kind, name), (refusal.Provider, refusal.Kind, refusal.Name));
+        Assert.Equal(0, log.Opens);
+        Assert.Empty(log.Commands);
+    }
+
+    [Theory(DisplayName = "a wrapper that reports an unregistered id and forwards a planner is refused with the id it "
+        + "reports, not the id of the provider the planner was made for")]
+    [InlineData("postgres-wrapped", "postgres", "row_history_u", "trigger")]
+    [InlineData("Postgres", "postgres", "row_history_d", "trigger")]
+    [InlineData("sqlite-wrapped", "sqlite", "orm_history_orders_u", "trigger")]
+    public async Task A_planner_wrapper_with_an_unknown_id_is_refused_under_its_own_id(
+        string id, string forwarded, string trigger, string kind)
+    {
+        var log = new DriverLog();
+
+        var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => MigrationRunner.ApplyAsync(
+            new DriverSource(ConnectionString(forwarded), log), Over(forwarded, id, forwardPlanner: true),
+            [new DropTrigger("orders", trigger)]));
+
+        Assert.Equal((id, kind, trigger), (refusal.Provider, refusal.Kind, refusal.Name));
+        Assert.Equal(0, log.Opens);
+    }
+
+    [Fact(DisplayName = "a plannerless provider is validated once, by the statement planner: a bad argument is named "
+        + "before the serializer of a provider that is not ready is asked")]
+    public async Task A_plannerless_provider_keeps_the_argument_first_order_through_the_runner()
+    {
+        var asked = 0;
+        var unready = new Wrapper(PostgresProvider.Instance, "unconfigured", serializer: () =>
+        {
+            asked++;
+            throw new NotSupportedException("the serializer needs a schema first.");
+        });
+
+        var refusal = await Assert.ThrowsAsync<ArgumentException>(() => MigrationRunner.ApplyAsync(
+            new DriverSource("Host=fake", new DriverLog()), unready, [new SetComment("docs", null, "")]));
+
+        Assert.Equal("Text", refusal.ParamName);
+        Assert.Equal(0, asked);
+    }
+
+    [Theory(DisplayName = "the revert holds a planner wrapper to the owned names of the id it reports too")]
+    [MemberData(nameof(OwnedByTheForwardedSerializer))]
+    public async Task The_revert_refuses_a_mixed_wrapper_with_the_planner(
+        string id, string forwarded, Node drop, string kind, string name)
+    {
+        var log = new DriverLog();
+        var contribution = MigrationContribution.Of(
+            "0001_revert", Reversibility.Reversible,
+            [new CreateTable("scratch", [new ColumnDef("id", new TypeRef(ColumnType.Uuid), false, true)])],
+            down: b => b.Add(drop));
+
+        var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => MigrationRunner.RevertAsync(
+            new DriverSource(ConnectionString(forwarded), log), Over(forwarded, id, forwardPlanner: true),
+            contribution));
+
+        Assert.Equal((id, kind, name), (refusal.Provider, refusal.Kind, refusal.Name));
+        Assert.Equal(0, log.Opens);
+    }
+
+    [Theory(DisplayName = "a run holds a planner wrapper to the owned names of the id it reports before a migration "
+        + "statement runs")]
+    [MemberData(nameof(OwnedByTheForwardedSerializer))]
+    public async Task The_run_refuses_a_mixed_wrapper_with_the_planner(
+        string id, string forwarded, Node drop, string kind, string name)
+    {
+        var log = new DriverLog();
+
+        var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => MigrationRunner.RunAsync(
+            new DriverSource(ConnectionString(forwarded), log), Over(forwarded, id, forwardPlanner: true),
+            [MigrationContribution.Of("0001_run", Reversibility.Irreversible, [drop])]));
+
+        Assert.Equal((id, kind, name), (refusal.Provider, refusal.Kind, refusal.Name));
+        Assert.DoesNotContain(log.Commands, command => command.Contains("DROP", StringComparison.OrdinalIgnoreCase));
     }
 
     [Theory(DisplayName = "the id rule is asked first: a node it names is refused and no serializer is made")]

@@ -7,8 +7,9 @@ namespace Neemle.OrmLite;
 // drop them. A provider assembly registers one rule under its provider id and its serializer carries the same rule
 // (IOwnedNameSource). The rule that holds for a provider is the union of the two: the rule registered under the id the
 // provider reports, then the rule of the serializer it forwards. DdlCompiler resolves that rule once per operation and
-// runs it on every node it validates or compiles, which is the path every migration takes whether or not the provider
-// hands the runner a planner of its own.
+// runs it on every node it validates or compiles, which is the path a migration takes when the provider hands the
+// runner no planner of its own; a provider that does hand one out is held to the same rule by the runner before its
+// planner, which validates for the provider it was made for, sees the operations.
 internal static class OwnedObjects
 {
     private static readonly ConcurrentDictionary<string, Func<Node, (string Kind, string Name)?>> Rules = new(StringComparer.Ordinal);
@@ -34,8 +35,8 @@ internal static class OwnedObjects
     // (ORML-434). A wrapper that reports another id and forwards the shipped serializer is held to the same names, and
     // so is one that reports the id of a shipped provider and forwards the serializer of the other. The serializer is
     // made when a node the id rule leaves unnamed asks for it, and at most once: no serializer is made for a node the
-    // id rule names. A serializer that is not a source of names (a decorator over a shipped one, or none) is not
-    // asked.
+    // id rule names. A serializer that is not a source of names (a decorator over a shipped one, or none) is still
+    // made when the id rule leaves a node unnamed, but nothing is read from it.
     // Null while a data node is validated for the typed statement executor.
     internal static Func<Node, (string Kind, string Name)?>? RuleFor(ISqlProvider provider)
     {

@@ -791,7 +791,9 @@ migration of your own.
   rule of the serializer the provider forwards. A provider that reports the id of a shipped provider, or forwards a shipped
   serializer, is held to that provider's names. A wrapper that forwards `CreateSerializer()` and reports an id the library does
   not know (`postgres-wrapped`, `Postgres`, `postgres `) is held to the names of the serializer it forwards, whether or not it
-  forwards its planner (`LibraryOwnedObjectException.Provider` is the id it reports). A wrapper that reports the id of one
+  forwards its planner (`LibraryOwnedObjectException.Provider` is the id it reports: a planner a provider hands out validates
+  for the provider it was made for, so the runner holds the operations to the names of the provider it was handed first, before
+  that planner sees them). A wrapper that reports the id of one
   shipped provider and forwards the serializer of the OTHER (`sqlite` over the PostgreSQL provider, `postgres` over the SQLite
   provider) is held to the names of both dialects. The serializer is made lazily, at most once per operation validated or
   compiled, and only for the first node the id rule leaves unnamed (a node the id rule names is refused without making one); a
@@ -819,6 +821,10 @@ decision, and the library has no setting for it: no option names another history
 history model, so none is described here. This section states what the library lets a migration do to these tables and
 what was measured to follow. Everything it does not list was not measured; do not assume it.
 
+A fourth table, `orm_shard_stamp` (SQLite sharding: the one-row stamp each shard file owns, see
+[Sharding](sharding.md)), is also the library's own, but the owned-name rule does not name it: no operation on it is refused,
+the constraint operations included, and what follows from changing it is not stated here.
+
 **Allowed.**
 
 - `DropTable`, `RenameTable`, `DropColumn` and `AlterColumn` of `schema_migrations`, `row_history` and (SQLite)
@@ -828,7 +834,8 @@ what was measured to follow. Everything it does not list was not measured; do no
   and PostgreSQL does not.
 - Still refused with `LibraryOwnedObjectException`, for the same tables: the operations that remove a constraint
   (`DropConstraint`, `DropForeignKey`), the add of a named table-level constraint, a column that carries a check and the
-  set-based data writes (see the passages that link here). A typed `DropTrigger` or `DropFunction` of the history
+  set-based data writes (see the passages that link here); `AddForeignKey` is not refused for these tables either. A typed
+  `DropTrigger` or `DropFunction` of the history
   triggers and of the capture function stays refused after any change in this section, so a migration cannot clean them
   up with typed nodes. A raw statement is not checked.
 
@@ -855,18 +862,29 @@ where they are stated apart.
 - `orm_object_markers` (SQLite) dropped, or renamed: the earlier markers are no longer in the table the library reads;
   the next migration that writes a marker creates a new table that holds only its own. After a rename the earlier
   markers stay in the renamed table.
-- Not measured, and therefore not stated: how the schema diff and the orphan and baseline paths read these tables, and
-  what `RevertAsync` does after such a change.
+- The schema diff, the baseline run and `RevertAsync` after the model of `schema_migrations` changes (measured on SQLite
+  only). Dropped or renamed: the schema diff (`DevelopmentSchemaSync`) reports `ManualRequired` for a changed model and
+  applies nothing (an unchanged model is `NoOp`); a baseline run (`MigrateAsync` of the model's contributions) goes on,
+  leaves rows and tables as they are and records the baseline versions in the new table, but not a migration it was not
+  given; `RevertAsync` of a migration that was applied fails on the missing table (SQLite: `no such table:
+  schema_migrations`) and reverts nothing, and once a run has created the table again it refuses the migration as not
+  applied (`InvalidOperationException`), still reverting nothing. After an `AlterColumn` of it: the schema diff reports
+  the table as unknown metadata, `ManualRequired` even for an unchanged model, while the baseline run and `RevertAsync`
+  work as before.
+- Not measured, and therefore not stated: those three paths on PostgreSQL, and how the orphan paths read `row_history`
+  after such a change.
 
 **What is lost.** The record of which migrations were applied, and the entries of row history. No derived inverse
 restores either: `MigrationOps.Audit` reports `DeclaredReversibleButNotInvertible` for a `Reversible` migration that
 holds `DropTable`, `DropColumn` or `AlterColumn` of these tables, and the inverse of a `RenameTable` renames the table
-back and restores no row. Take a backup with the engine's own tools before such a migration.
+back, moves no row and restores nothing that was lost. Take a backup with the engine's own tools before such a migration.
 
 **Who is responsible.** The migration author, not the library. The library does not guard these tables against these
 operations, does not check them afterwards and does not repair them. It refuses to drop its own history triggers and
 capture function by name, so cleaning them up needs a step outside the typed nodes (a raw statement, or the engine's own
-tools); the same holds for a wrapper provider.
+tools). A wrapper provider that reports a shipped id or forwards a shipped serializer is held to the same names; one whose
+serializer is a decorator over the shipped one, or its own, under an id the library does not know, is not (see the limit under
+the row-history triggers).
 
 ## Development schema sync
 
