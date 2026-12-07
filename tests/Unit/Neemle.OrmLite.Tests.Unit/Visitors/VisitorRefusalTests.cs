@@ -95,4 +95,20 @@ public sealed class VisitorRefusalTests
         Assert.Equal(Expected(name, EmittedVisitor.SerializerName), failure.Message);
         Assert.Equal(EmittedVisitor.SerializerName, serializer.GetType().Name);
     }
+
+    [Theory(DisplayName = "ORML-389 a serializer built for 0.1.0 refuses three nodes in the base class's own words")]
+    [InlineData("NewUuid", "V010Serializer has no spelling for a generated uuid.")]
+    [InlineData("DropFunction", "V010Serializer has no spelling for a stored function.")]
+    [InlineData(
+        "SetComment",
+        "SetComment reaches V010Serializer only after the provider has lowered it; compile it with DdlCompiler.")]
+    public void A_serializer_of_0_1_0_refuses_three_nodes_in_its_own_words(string name, string message)
+    {
+        var serializer = EmittedVisitor.Serializer();
+        var node = RefusalTable.Rows[name]();
+
+        var failure = Assert.Throws<NotSupportedException>(() => node.Accept(serializer));
+
+        Assert.Equal(message, failure.Message);
+    }
 }
