@@ -442,7 +442,20 @@ are listed here. The three packages always carry one version.
   table name, keeps its binding from C# 13 on (the compiler honours the attribute from there; C# 14 is the default for net10.0); a
   project that pins `LangVersion` to 12 or lower and writes such a call gets the ambiguity error CS0121 and needs a cast
   of the first null to `string` (`(string)null`). Casting it to `string[]` does not help: that call binds the filtered
-  overload and throws `ArgumentNullException`.
+  overload and throws `ArgumentNullException`. A collection-expression key next to a filter (`["email"]`) is the same
+  ambiguity at C# 12 (the collection fits both `string[]` and `IndexTerm[]`); spell the key `new[] { "email" }` or
+  `new string[] { "email" }`, as the example in `docs/migrations.md` now does (it was written with the collection
+  expression and did not build at `LangVersion` 12; the demo, `demo/PartialIndexDemo.cs`, builds at C# 14 either way and
+  uses the same spelling now so that it shows the example that works everywhere). The same collection expression with
+  no filter was already CS0121 at C# 12 before these overloads. ORML-356 pins the two-null binding and the binding of every
+  spelling of the key at C# 13, and these ambiguities at C# 12, in tests.
+- A second test project that runs on Roslyn 4.14 (ORML-356): `tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14`, a Unit-tier
+  project with its own CI step, TRX and skip gate (`tests/unit-roslyn14-allowlist.txt`, `tests/unit-roslyn14-witness.txt`).
+  The Unit project stays on Roslyn 4.8.0, the minimum compiler of the generator, which ignores
+  `[OverloadResolutionPriority]`; the harness holds the tests that need a compiler that honours it (the held two-null
+  binding test of ORML-279 now runs there at C# 13, and the same shapes at C# 12 are asserted to be CS0121). No library
+  change; test-only dependency `Microsoft.CodeAnalysis.CSharp` 4.14.0, which `scripts/DependencyAudit.cs` covers with the
+  other projects of the solution.
 - Common table expressions: `Query.AsCte(name)`, `db.Query(cte)` and `WhereIn(column, cte[, selected])` render one
   `WITH name AS (...) SELECT` with distinct parameter slots for the definition and the reader (ORML-115). New nodes
   `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (each has a default body that refuses by name, so a visitor that

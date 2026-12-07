@@ -902,7 +902,7 @@ empty array is an `ArgumentException`), followed by one or more `IndexCondition`
 AND-combined and written as the index's `WHERE` on both providers:
 
 ```csharp
-b.CreateUniqueIndex("uq_members_email_live", "members", ["email"], IndexCondition.Null("deleted_at"))
+b.CreateUniqueIndex("uq_members_email_live", "members", new[] { "email" }, IndexCondition.Null("deleted_at"))
  .CreateIndex(
      "ix_members_open", "members", [IndexTerm.LowerOf("name"), IndexTerm.Desc("rank")],
      IndexCondition.Of("status", IndexFilterOp.Equal, "open"),
@@ -923,6 +923,15 @@ overloads carry `[OverloadResolutionPriority(-1)]`, which the compiler honours f
 net10.0). A project that pins `LangVersion` to 12 or lower and writes such a call gets the ambiguity error CS0121; cast
 the first null to `string` (`(string)null`), which keeps the call on the overload without a filter. A cast to `string[]`
 does not: that call binds the filtered overload and throws `ArgumentNullException`.
+
+A collection-expression key next to a filter (`["email"]`) is the same ambiguity at C# 12, because the collection fits
+both `string[]` and `IndexTerm[]`; the example above spells the key `new[] { "email" }` or `new string[] { "email" }`,
+which binds at every language version, and a project that pins `LangVersion` to 12 or lower does the same. The collection
+expression with no filter was already CS0121 at C# 12 before the filtered overloads existed. A collection expression of
+index terms (`[IndexTerm.Asc("email")]`) binds at every language version, because an `IndexTerm` is not a `string`.
+Unit tests pin each of these sentences on the oldest supported compiler (Roslyn 4.8.0 at C# 12), and a harness on
+Roslyn 4.14 pins the two-null binding and the binding of every spelling of a key next to a filter at C# 13, and the same
+two-null ambiguity at C# 12.
 
 The derived inverse of a partial `CreateIndex` is `DropIndex` of the same name, so a migration made of reversible
 operations keeps its derived `Down`. A provider whose `PartialIndex` capability is `None` refuses the operation by name
