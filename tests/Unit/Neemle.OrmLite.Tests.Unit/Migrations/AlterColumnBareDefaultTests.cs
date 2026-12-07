@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Neemle.OrmLite.Nodes;
@@ -163,57 +164,65 @@ public sealed partial class AlterColumnBareDefaultTests
         }
     }
 
+    private static string PostgresText(object value)
+    {
+        var builder = new MigrationBuilder(PostgresProvider.Instance);
+        builder.AlterColumn("t", "c", c => c.SetDefault(value));
+        return Assert.Single(DdlCompiler.Render(builder.Nodes, PostgresProvider.Instance));
+    }
+
+    private static DataTable ColumnRows() => Doubles.FakeDatabase.Rows(new[]
+    {
+        new (string, object?)[]
+        {
+            ("cid", 0L), ("name", "id"), ("type", "integer"), ("notnull", 1L), ("dflt_value", null),
+            ("pk", 1L), ("hidden", 0L),
+        },
+        new (string, object?)[]
+        {
+            ("cid", 1L), ("name", "c"), ("type", "real"), ("notnull", 0L), ("dflt_value", null),
+            ("pk", 0L), ("hidden", 0L),
+        },
+    });
+
+    private static DataTable SchemaRows() => Doubles.FakeDatabase.Rows(new[]
+    {
+        new (string, object?)[]
+        {
+            ("type", "table"), ("name", "t"), ("tbl_name", "t"),
+            ("sql", "CREATE TABLE \"t\" (\"id\" integer NOT NULL PRIMARY KEY, \"c\" real)"),
+        },
+    });
+
+    private static RoutedCatalog ScriptedTable()
+    {
+        var catalog = new RoutedCatalog(_ => null);
+        catalog.Route = text =>
+            text.Contains("table_xinfo", StringComparison.Ordinal) ? ColumnRows()
+            : text.Contains("sqlite_schema", StringComparison.Ordinal) ? SchemaRows()
+            : null;
+        return catalog;
+    }
+
+    private static async Task<string> SqliteText(object value)
+    {
+        var node = (AlterColumn)new MigrationBuilder(SqliteProvider.Instance)
+            .AlterColumn("t", "c", c => c.SetDefault(value)).Nodes.Single();
+        await using var connection = ScriptedTable().Connection();
+        await using var unit = await SqliteProvider.Instance.Planner
+            .BeginUnitAsync(connection, [node], CancellationToken.None);
+        var planned = await unit.PlanAsync(node, new RoutedCatalog.Transaction(connection), CancellationToken.None);
+        return planned.First().Text;
+    }
+
     [Fact(DisplayName = "a typed number given to SetDefault(object) is plain finite text; PostgreSQL writes it bare, "
         + "SQLite writes a decimal as its exact quoted text and any other number bare, a non-finite one is refused")]
     public async Task Typed_numbers_are_written_by_each_provider()
     {
-        static string Pg(object value)
-        {
-            var builder = new MigrationBuilder(PostgresProvider.Instance);
-            builder.AlterColumn("t", "c", c => c.SetDefault(value));
-            return Assert.Single(DdlCompiler.Render(builder.Nodes, PostgresProvider.Instance));
-        }
-
-        async Task<string> Sqlite(object value)
-        {
-            var node = (AlterColumn)new MigrationBuilder(SqliteProvider.Instance)
-                .AlterColumn("t", "c", c => c.SetDefault(value)).Nodes.Single();
-            var catalog = new RoutedCatalog(_ => null);
-            catalog.Route = text => text.Contains("table_xinfo", StringComparison.Ordinal)
-                ? Doubles.FakeDatabase.Rows(new[]
-                {
-                    new (string, object?)[]
-                    {
-                        ("cid", 0L), ("name", "id"), ("type", "integer"), ("notnull", 1L), ("dflt_value", null),
-                        ("pk", 1L), ("hidden", 0L),
-                    },
-                    new (string, object?)[]
-                    {
-                        ("cid", 1L), ("name", "c"), ("type", "real"), ("notnull", 0L), ("dflt_value", null),
-                        ("pk", 0L), ("hidden", 0L),
-                    },
-                })
-                : text.Contains("sqlite_schema", StringComparison.Ordinal)
-                    ? Doubles.FakeDatabase.Rows(new[]
-                    {
-                        new (string, object?)[]
-                        {
-                            ("type", "table"), ("name", "t"), ("tbl_name", "t"),
-                            ("sql", "CREATE TABLE \"t\" (\"id\" integer NOT NULL PRIMARY KEY, \"c\" real)"),
-                        },
-                    })
-                    : null;
-            await using var connection = catalog.Connection();
-            await using var unit = await SqliteProvider.Instance.Planner
-                .BeginUnitAsync(connection, [node], CancellationToken.None);
-            var planned = await unit.PlanAsync(node, new RoutedCatalog.Transaction(connection), CancellationToken.None);
-            return planned.First().Text;
-        }
-
-        Assert.EndsWith("SET DEFAULT 12.34", Pg(12.34m), StringComparison.Ordinal);
-        Assert.EndsWith("SET DEFAULT 1.5", Pg(1.5), StringComparison.Ordinal);
-        Assert.Contains("\"c\" real DEFAULT '12.34'", await Sqlite(12.34m), StringComparison.Ordinal);
-        Assert.Contains("\"c\" real DEFAULT 1.5", await Sqlite(1.5), StringComparison.Ordinal);
+        Assert.EndsWith("SET DEFAULT 12.34", PostgresText(12.34m), StringComparison.Ordinal);
+        Assert.EndsWith("SET DEFAULT 1.5", PostgresText(1.5), StringComparison.Ordinal);
+        Assert.Contains("\"c\" real DEFAULT '12.34'", await SqliteText(12.34m), StringComparison.Ordinal);
+        Assert.Contains("\"c\" real DEFAULT 1.5", await SqliteText(1.5), StringComparison.Ordinal);
         foreach (var bad in new object[] { double.NaN, double.PositiveInfinity, float.NegativeInfinity })
             Assert.ThrowsAny<ArgumentException>(
                 () => new MigrationBuilder(PostgresProvider.Instance).AlterColumn("t", "c", c => c.SetDefault(bad)));
