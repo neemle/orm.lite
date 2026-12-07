@@ -219,8 +219,9 @@ internal static class BuilderCapabilities
         return type is ITypeParameterSymbol parameter && !IsReferenceBound(parameter);
     }
 
-    // Roslyn answers IsReferenceType for the parameter's own class and class-type constraints only, so a parameter bound to
-    // another parameter (where T : U, where U : class) is followed to that one; a constraint cycle is a compile error.
+    // Roslyn follows a class-type constraint through a chain of parameters (where T : U, where U : SomeClass answers true
+    // for T) but does not follow the 'class' special constraint on a bound parameter (where T : U, where U : class answers
+    // false for T), so the chain is walked here; a constraint cycle is a compile error.
     private static bool IsReferenceBound(ITypeParameterSymbol parameter) =>
         parameter.IsReferenceType || parameter.ConstraintTypes.OfType<ITypeParameterSymbol>().Any(IsReferenceBound);
 
