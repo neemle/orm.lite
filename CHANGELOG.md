@@ -803,7 +803,8 @@ are listed here. The three packages always carry one version.
   `RevertAsync` refuse before a connection opens; `RunAsync` refuses at the validation of the pending migrations, before the first
   statement of any of them and before any is recorded (it has read the history and stamped the acting user by then), and it does
   not check a migration that is already applied. Only the capability rule is added: identifier and raw-SQL scope rules stay
-  with the provider's planner, and the owned-object rule is held by the runner itself before that planner (ORML-434), so the shipped providers and a wrapper that runs `Raw` for the provider it forwards to are
+  with the provider's planner, and the owned-object rule is held by the runner itself before that planner for a provider that
+  hands out one (ORML-434), so the shipped providers and a wrapper that runs `Raw` for the provider it forwards to are
   unchanged. See [migrations](docs/migrations.md#what-the-runner-refuses-by-capability).
 - `ORMLITE016` now sees a capability member that is reached as a method group, a delegate conversion (ORML-361): a build that converts
   a `MigrationBuilder`, `IndexTerm`, `IndexMethod` or `ColumnValue` member that needs a capability, or a member marked
@@ -1143,8 +1144,8 @@ are listed here. The three packages always carry one version.
   forwards the planner of a shipped provider is also refused that provider's own names under any id it reports (stricter than
   validation, the safe direction); the refusal's `Provider` is the planner's provider id for a name only the planner's provider
   knows (`row_history_u` gives `postgres` for the ids `my-wrapper` and `sqlite`), and the wrapper's id for a name the id it reports
-  also names (a `DropConstraint` of `row_history` gives `sqlite` for the id `sqlite` and `postgres` for `my-wrapper`). A plannerless wrapper still has no PostgreSQL run lock (the run is
-  lock-free) but the history table is still created and read: forward `Planner` to keep the lock. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
+  also names (a `DropConstraint` of `row_history` gives `sqlite` for the id `sqlite` and `postgres` for `my-wrapper`). A plannerless wrapper still has no PostgreSQL run lock (the run
+  is lock-free) but the history table is still created and read: forward `Planner` to keep the lock. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
 
 ### Tests
 
