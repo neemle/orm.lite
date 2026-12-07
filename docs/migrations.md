@@ -1272,10 +1272,11 @@ and digits), an optional exponent, no other character, and a value a `double` ho
 `1.`, `.5`, `-2.5E+3`, `+.5e-3` and `1e-400` pass; `NaN`, `Infinity`, `1e400`, `0x10`, `1;x`, an empty text, white
 space, a NUL and a non-ASCII digit are refused). The refusal is an `InvalidOperationException` that names the column and
 the table, says the default is not a plain finite number, and repeats nothing of the text. The builder is narrower
-still: `SetDefault(Node)` refuses every `BareLit`, and a typed number given to `SetDefault(object)` is written as a
-plain finite number by the library. This rule is for the default of an `AlterColumn` only: a `BareLit` as the default of
-a hand-built `ColumnDef` (`CreateTable`, `AddColumn`) is still written as it stands (see [A node built by
-hand](#change-or-remove-rows-by-condition)).
+still: `SetDefault(Node)` refuses every `BareLit`, and `SetDefault(object)` takes a number whose text is always a plain
+finite number (a `NaN` or an infinity is an `ArgumentException` at the call); PostgreSQL writes it as that number, and
+SQLite writes a `decimal` as its exact quoted text (`DEFAULT '12.34'`) and any other number as that number. This rule is
+for the default of an `AlterColumn` only: a `BareLit` as the default of a hand-built `ColumnDef` (`CreateTable`,
+`AddColumn`) is still written as it stands (see [A node built by hand](#change-or-remove-rows-by-condition)).
 
 **Which type changes are accepted.** Only those that both providers perform with their standard cast and that leave the
 same stored value behind. Everything else is refused by name when the migration is checked, before any statement of any
