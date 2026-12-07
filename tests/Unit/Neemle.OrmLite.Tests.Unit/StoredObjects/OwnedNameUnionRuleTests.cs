@@ -64,6 +64,14 @@ public sealed class OwnedNameUnionRuleTests
     private static Wrapper Decorated(string dialect, string id, bool forwardPlanner = false) =>
         new(Shipped(dialect), id, forwardPlanner, () => new OwnSerializer(Shipped(dialect).CreateSerializer()));
 
+    private static MigrationContribution RunOf(Node operation) =>
+        MigrationContribution.Of("0001_run", Reversibility.Irreversible, [operation]);
+
+    private static MigrationContribution RevertOf(Node down) => MigrationContribution.Of(
+        "0001_revert", Reversibility.Reversible,
+        [new CreateTable("scratch", [new ColumnDef("id", new TypeRef(ColumnType.Uuid), false, true)])],
+        down: b => b.Add(down));
+
     private static string ConnectionString(string dialect) => dialect == Sqlite ? "Data Source=fake" : "Host=fake";
 
     // The wrapper reports the id of one shipped provider and forwards the serializer of the other. The serializer
@@ -207,6 +215,83 @@ public sealed class OwnedNameUnionRuleTests
 
         Assert.Equal("Text", refusal.ParamName);
         Assert.Equal(0, asked);
+    }
+
+    [Fact(DisplayName = "the same argument-first order holds through the revert for a plannerless provider, which the "
+        + "statement planner validates")]
+    public async Task A_plannerless_provider_keeps_the_argument_first_order_through_the_revert()
+    {
+        var asked = 0;
+        var unready = new Wrapper(PostgresProvider.Instance, "unconfigured", serializer: () =>
+        {
+            asked++;
+            throw new NotSupportedException("the serializer needs a schema first.");
+        });
+        var source = new DriverSource("Host=fake", new DriverLog());
+        var bad = new SetComment("docs", null, "");
+
+        var refusal = await Assert.ThrowsAsync<ArgumentException>(
+            () => MigrationRunner.RevertAsync(source, unready, RevertOf(bad)));
+
+        Assert.Equal("Text", refusal.ParamName);
+        Assert.Equal(0, asked);
+    }
+
+    [Theory(DisplayName = "a plannerless provider is validated once, by the statement planner, through ApplyAsync, the "
+        + "revert and a run: a node that is both beyond its capabilities and named by its id gets the capability "
+        + "refusal, which the runner's hold (only for a provider with a planner) would pre-empt")]
+    [InlineData("apply")]
+    [InlineData("revert")]
+    [InlineData("run")]
+    public async Task A_plannerless_provider_is_not_held_before_the_statement_planner(string method)
+    {
+        var drop = new DropFunction("row_history_capture");
+        var provider = Over(Sqlite, Postgres);
+        var source = new DriverSource(ConnectionString(Sqlite), new DriverLog());
+
+        await Assert.ThrowsAsync<CapabilityNotSupportedException>(() => method switch
+        {
+            "apply" => MigrationRunner.ApplyAsync(source, provider, [drop]),
+            "revert" => MigrationRunner.RevertAsync(source, provider, RevertOf(drop)),
+            _ => MigrationRunner.RunAsync(source, provider, [RunOf(drop)]),
+        });
+    }
+
+    [Theory(DisplayName = "a decorator that forwards the planner of the PostgreSQL provider is refused through the "
+        + "revert and through a run too, with the planner's provider id for a name only that provider knows")]
+    [InlineData("my-wrapper", false)]
+    [InlineData("my-wrapper", true)]
+    [InlineData(Sqlite, false)]
+    [InlineData(Sqlite, true)]
+    public async Task A_decorator_that_forwards_a_planner_is_refused_through_the_revert_and_a_run(string id, bool run)
+    {
+        var log = new DriverLog();
+        var drop = new DropTrigger("orders", "row_history_u");
+        var decorated = Decorated(Postgres, id, forwardPlanner: true);
+        var source = new DriverSource(ConnectionString(Postgres), log);
+
+        var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => run
+            ? MigrationRunner.RunAsync(source, decorated, [RunOf(drop)])
+            : MigrationRunner.RevertAsync(source, decorated, RevertOf(drop)));
+
+        Assert.Equal((Postgres, "trigger", "row_history_u"), (refusal.Provider, refusal.Kind, refusal.Name));
+        Assert.DoesNotContain(log.Commands, command => command.Contains("DROP", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory(DisplayName = "for a name the id the decorator reports also names, the runner's own hold fires first "
+        + "and the refusal carries the decorator's id; for another id the planner's provider refuses it")]
+    [InlineData(Sqlite, Sqlite)]
+    [InlineData("my-wrapper", Postgres)]
+    public async Task The_provider_of_a_refusal_depends_on_who_names_the_name(string id, string provider)
+    {
+        var log = new DriverLog();
+
+        var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => MigrationRunner.ApplyAsync(
+            new DriverSource(ConnectionString(Postgres), log), Decorated(Postgres, id, forwardPlanner: true),
+            [new DropConstraint("row_history", "pk")]));
+
+        Assert.Equal(provider, refusal.Provider);
+        Assert.Equal(0, log.Opens);
     }
 
     [Theory(DisplayName = "the runner walks a Script: a node inside it that the reported id names is refused for a "
@@ -402,9 +487,9 @@ public sealed class OwnedNameUnionRuleTests
         if (dialect == Postgres) DdlCompiler.Validate(new DropFunction("row_history_capture"), decorated);
     }
 
-    [Theory(DisplayName = "a decorator that forwards the planner of a shipped provider is refused through the runner by "
-        + "that provider's names under any id, with the id of the provider the planner was made for, while validation "
-        + "alone does not refuse it")]
+    [Theory(DisplayName = "a decorator that forwards the planner of a shipped provider is refused through the runner "
+        + "by that provider's names under any id, with the id of the provider the planner was made for, while "
+        + "validation alone does not refuse it")]
     [InlineData("my-wrapper")]
     [InlineData(Sqlite)]
     public async Task A_decorator_that_forwards_a_planner_is_refused_under_the_planners_id(string id)

@@ -500,3 +500,6 @@ Neemle.OrmLite.Tests.Unit.Migrations.MaterializedViewArgumentTests	ORMLITE016 na
 # Migrations/MaterializedViewCapabilityTests.cs and DropViewCapabilityParityTests.cs: section 803 FULL round 1 reviewer tests of ORML-403, admitted (F10-A2 and F10-A3)
 Neemle.OrmLite.Tests.Unit.Migrations.MaterializedViewCapabilityTests	section 803 reviewer test: a materialized view member is refused at build time by MaterializedView (admitted; ORML-403, F10-A2)
 Neemle.OrmLite.Tests.Unit.Migrations.DropViewCapabilityParityTests	section 803 reviewer test: DropView requires no capability, so a provider without ObjectMarker is not refused it at build time (admitted; ORML-403, F10-A3)
+
+# StoredObjects/OwnedNameHoldFollowsPlannerTests.cs: the runner hold follows the planner resolved once for the call, and a history trigger stays refused after a library table change in the same migration (ORML-434)
+Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameHoldFollowsPlannerTests	the runner reads Planner once per call and holds a planner-resolved provider to the names of its id through ApplyAsync, RevertAsync and a run whichever read answers a planner; a typed drop of a history trigger after a permitted change of a library table in one migration is still refused (ORML-434)

@@ -43,7 +43,8 @@ public sealed class OwnedTableWholeDropPermittedTests
         "postgres" => PostgresProvider.Instance,
         "sqlite" => SqliteProvider.Instance,
         "sqlite-over-postgres" => new Wrapper(PostgresProvider.Instance, Sqlite),
-        _ => new Wrapper(SqliteProvider.Instance, Postgres),
+        "postgres-over-sqlite" => new Wrapper(SqliteProvider.Instance, Postgres),
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "no such provider in this test."),
     };
 
     private static readonly string[] Common = ["schema_migrations", "row_history"];
