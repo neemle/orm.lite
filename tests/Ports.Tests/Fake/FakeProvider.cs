@@ -19,13 +19,48 @@ public sealed class FakeProvider : ISqlProvider
 
     public string Id => ProviderId;
 
-    public CapabilitySet Capabilities { get; } = CapabilitySet.Everything()
-        .With(Capability.SessionLock, Support.None)
-        .With(Capability.NamedLock, Support.None)
-        .With(Capability.JsonDocument, Support.None)
-        .With(Capability.RowHistoryTriggers, Support.None)
-        .With(Capability.ObjectMarker, Support.None)
-        .With(Capability.ObjectComment, Support.None);
+    // The third-party model of CapabilitySet.Declare: every capability is stated, one per line, and a capability added to
+    // the library later makes this list fail to construct until the provider says what it supports.
+    public CapabilitySet Capabilities { get; } = CapabilitySet.Declare(
+        (Capability.PartialIndex, Support.Native),
+        (Capability.AlterConstraint, Support.Native),
+        (Capability.ObjectMarker, Support.None),
+        (Capability.RowHistoryTriggers, Support.None),
+        (Capability.SessionLock, Support.None),
+        (Capability.ArrayParameter, Support.Native),
+        (Capability.NullSafeEquality, Support.Native),
+        (Capability.AggregateFilter, Support.Native),
+        (Capability.RowLock, Support.Native),
+        (Capability.KeyPreservingRowLock, Support.Native),
+        (Capability.JsonDocument, Support.None),
+        (Capability.Upsert, Support.Native),
+        (Capability.Returning, Support.Native),
+        (Capability.IntervalArithmetic, Support.Native),
+        (Capability.NamedLock, Support.None),
+        (Capability.CatalogGuard, Support.Native),
+        (Capability.ExactDecimal, Support.Native),
+        (Capability.IndexNullsOrdering, Support.Native),
+        (Capability.IndexCollation, Support.Native),
+        (Capability.IndexExpression, Support.Native),
+        (Capability.CommonTableExpression, Support.Native),
+        (Capability.RowLockWait, Support.Native),
+        (Capability.Checkpoint, Support.Native),
+        (Capability.Vacuum, Support.Native),
+        (Capability.Analyze, Support.Native),
+        (Capability.Reindex, Support.Native),
+        (Capability.IntegrityCheck, Support.Native),
+        (Capability.TransactionIsolation, Support.Native),
+        (Capability.MigrationTimeouts, Support.Native),
+        (Capability.MaterializedView, Support.Native),
+        (Capability.Sequence, Support.Native),
+        (Capability.ObjectComment, Support.None),
+        (Capability.StoredFunction, Support.Native),
+        (Capability.TypedJsonKeyIndex, Support.Native),
+        (Capability.InvertedIndex, Support.Native),
+        (Capability.AlterColumn, Support.Native),
+        (Capability.ExclusiveMaintenance, Support.Native),
+        (Capability.GeneratedUuid, Support.Native)
+    );
 
     public ISerializer CreateSerializer() => new FakeSerializer();
 

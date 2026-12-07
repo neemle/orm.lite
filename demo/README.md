@@ -360,7 +360,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17h | mapping shapes: an embedded `Address` filtered on a leaf and cleared to null, a single-table alert family read polymorphically and per variant, and an attribute-free class mapped from outside ([Mapping/MappingChapter.cs](Mapping/MappingChapter.cs)) |
 | 17j | limits a migration declares on its builder (`LockTimeout`, `StatementTimeout`): one that fits is applied and recorded; one that must change a row another transaction holds gives up after its lock timeout, is rolled back and leaves no `schema_migrations` row ([MigrationTimeoutDemo.cs](MigrationTimeoutDemo.cs)) |
 | 17i | `ConstraintViolationException`: a duplicate composite key, a null in a required column, a foreign key without its parent and a check constraint each refuse a write and are caught as one exception whose `Kind` names the constraint; SQLite reports the kind only ([ConstraintViolations.cs](ConstraintViolations.cs)) |
-| 17k | a unique index that covers only the rows matching typed conditions (`CreateUniqueIndex(..., ["slug"], IndexCondition.Null("archived_at"))`): a second live row with a slug is refused, an archived one with it is accepted, and the revert drops the index ([PartialIndexDemo.cs](PartialIndexDemo.cs)) |
+| 17k | a unique index that covers only the rows matching typed conditions (`CreateUniqueIndex(..., new[] { "slug" }, IndexCondition.Null("archived_at"))`): a second live row with a slug is refused, an archived one with it is accepted, and the revert drops the index ([PartialIndexDemo.cs](PartialIndexDemo.cs)) |
 | 17l | `RenameTable` keeps the rows and its revert renames back; `CreateSequence` steps from its start on PostgreSQL and is dropped by the revert, and SQLite refuses it by name ([RenameAndSequencesDemo.cs](RenameAndSequencesDemo.cs)) |
 | 17m | `db.ExecuteAsync`, `ScalarAsync` and `RowsAsync` run a typed statement without SQL text: an update, a delete by predicate that a unit disposed without a commit takes back, a `Query<T>.CompilePurge()` statement that a commit keeps, and the refusal of a `RawSql` node ([TypedStatements.cs](TypedStatements.cs)) |
 | 17n | table and column comments: `SetTableComment` and `SetColumnComment` set, replace and remove a comment on PostgreSQL and the schema catalog reads each state; SQLite stores none, so the call is refused by name before any statement and the catalog reads null ([ObjectComments.cs](ObjectComments.cs)) |
@@ -867,7 +867,7 @@ path or provider SQL, and the same rows come back, in the same order, on SQLite 
 migration that indexes the tier and the seats with `IndexTerm.CustomFieldOf<string>(DemoCustomerOrm.Descriptor, "Tier")` and
 `CustomFieldOf<int>(..., "seats")`: the migration names the entity, the field and its type and never the hidden column's JSON
 expression, the two reads above are planned over the new indexes (SQLite `EXPLAIN QUERY PLAN`; PostgreSQL a plan with sequential
-scans switched off in the demo's own session), they find the same rows, and the revert drops both indexes (the derived inverse).
+scans switched off for one transaction), they find the same rows, and the revert drops both indexes (the derived inverse).
 See [Index a custom field](../docs/migrations.md#index-a-custom-field),
 [Custom fields](../docs/entities.md#custom-fields), [Change one custom field in one
 statement](../docs/queries.md#change-one-custom-field-in-one-statement) and [Filter and order on a custom

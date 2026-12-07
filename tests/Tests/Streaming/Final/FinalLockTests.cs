@@ -31,7 +31,7 @@ public sealed class FinalLockTests
     public async Task Required_native_lock_matrix(Support row, Support preserving, bool key, bool accepted)
     {
         var probe = new StreamProbe();
-        var caps = CapabilitySet.Everything().With(Capability.RowLock, row)
+        var caps = TestCapabilities.All(Support.Native).With(Capability.RowLock, row)
             .With(Capability.KeyPreservingRowLock, preserving).With(Capability.PartialIndex, Support.Emulated);
         var query = FinalQueries.Query(probe, new FinalCapabilityProvider(caps));
         await using var connection = new StreamProbeConnection(probe);
@@ -57,7 +57,7 @@ public sealed class FinalLockTests
     public async Task Transaction_prerequisite_remains_cold(bool key)
     {
         var p = new StreamProbe();
-        var provider = new FinalCapabilityProvider(CapabilitySet.Everything(Support.Emulated));
+        var provider = new FinalCapabilityProvider(TestCapabilities.All(Support.Emulated));
         var query = FinalQueries.Query(p, provider);
         var error = Assert.Throws<QueryStreamException>(() => Locked(query, key).StreamAsync());
         Assert.Equal(QueryStreamError.ResourceMismatch, error.Error);

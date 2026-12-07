@@ -19,6 +19,9 @@ public sealed class SqlWriter
 
     public SqlWriter Attach(string token) => Emit(token, false, false);
 
+    // A prefix operator: a space before it and none after, so it stands against the operand that follows (+CAST(...)).
+    internal SqlWriter Prefix(string token) => Emit(token, true, false);
+
     public SqlWriter Ident(string name) => Emit(Quoted(name), true, true);
 
     public SqlWriter Bare(string name) => Emit(name, true, true);

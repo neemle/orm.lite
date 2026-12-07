@@ -10,7 +10,7 @@ internal sealed class ScriptedProvider(Journal journal) : ISqlProvider, IMainten
 {
     public string Id => "scripted";
 
-    public CapabilitySet Capabilities { get; init; } = CapabilitySet.Everything();
+    public CapabilitySet Capabilities { get; init; } = TestCapabilities.All(Support.Native);
 
     public ISerializer CreateSerializer() => throw new NotSupportedException("the scripted provider renders no query.");
 

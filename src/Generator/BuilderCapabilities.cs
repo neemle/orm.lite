@@ -146,7 +146,8 @@ internal static class BuilderCapabilities
     private static bool IsRuntime(IMethodSymbol method) => method.ContainingAssembly?.Name == RuntimeAssembly;
 
     // A JSON key term is an expression over a document; a constant Number or Boolean order also needs the typed key
-    // index (as AddColumn reads a constant type, a non-constant order adds nothing).
+    // index. A non-constant order is read here as nothing (the value is not known at build time); MaybeNeeds reports it
+    // as ORMLITE063 for a provider that refuses the typed key index.
     private static IEnumerable<string> JsonKeyNeeds(IInvocationOperation? call)
     {
         var order = call?.Arguments.FirstOrDefault(a => a.Parameter?.Name == OrderParameter);
@@ -173,7 +174,7 @@ internal static class BuilderCapabilities
 
     // A foreign key or a unique constraint needs AlterConstraint; one added with a constant true ifNotExists is decided from the
     // catalogue and also needs CatalogGuard (as AddColumn reads a constant type, an argument that is not a constant adds nothing
-    // here, and the runtime refuses it).
+    // here; MaybeNeeds reports it as ORMLITE063, and the runtime refuses it).
     private static IEnumerable<string> ConstraintAddNeeds(IInvocationOperation? call)
     {
         var guard = call?.Arguments.FirstOrDefault(a => a.Parameter?.Name == IfNotExistsParameter);
@@ -181,6 +182,53 @@ internal static class BuilderCapabilities
             ? ["AlterConstraint", "CatalogGuard"]
             : ["AlterConstraint"];
     }
+
+    // What a call COULD need when the argument its need depends on is not a constant: the value is known only at run time, so
+    // ORMLITE016 (which is exact) stays silent and ORMLITE063 (a warning) reports each capability that a listed provider
+    // refuses. A call that omits the argument passes the constant default (the compiler writes it into Arguments as an
+    // implicit constant), a constant is read by Of, a method group has no arguments, and a member that is not the
+    // library's is not looked at: all of those report nothing here.
+    internal static IEnumerable<(string Capability, string Argument)> MaybeNeeds(IMethodSymbol method, IInvocationOperation? call)
+    {
+        if (call is null) return [];
+        var definition = method.OriginalDefinition;
+        if (!IsRuntime(definition)) return [];
+        var key = KeyOf(definition);
+        if (key == Lite + "IndexTerm.JsonKeyOf")
+            return IsConstantArgument(call, OrderParameter) ? [] : [("TypedJsonKeyIndex", "an order that is not a constant")];
+        if (key == Lite + "MigrationBuilder.AddColumn")
+            return IsConstantArgument(call, TypeParameter) ? [] : ColumnTypes.Values.Distinct(StringComparer.Ordinal).Select(c => (c, "a column type that is not a constant"));
+        if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"
+            || key == Lite + "MigrationBuilder.AddCheckConstraint")
+            return IsConstantArgument(call, IfNotExistsParameter) ? [] : [("CatalogGuard", "an ifNotExists that is not a constant")];
+        if (key == Lite + "IndexTerm.CustomFieldOf")
+            return method.TypeArguments.Length > 0 && IsUnresolved(method.TypeArguments[0]) ? [("TypedJsonKeyIndex", "a type argument that is a type parameter of the caller")] : [];
+        return [];
+    }
+
+    // A parameter the member does not have (a lookalike with another shape) is not a non-constant argument.
+    private static bool IsConstantArgument(IInvocationOperation call, string parameter)
+    {
+        var argument = call.Arguments.FirstOrDefault(a => a.Parameter?.Name == parameter);
+        return argument is null || argument.Value.ConstantValue.HasValue;
+    }
+
+    // The type argument of CustomFieldOf is a type parameter of the caller (or a nullable of one): the field type is
+    // decided where the caller is used, so a DateTimeOffset, which PostgreSQL cannot index, cannot be ruled out.
+    private static bool IsUnresolved(ITypeSymbol type)
+    {
+        if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+            type = nullable.TypeArguments[0];
+        // A parameter that is a reference type by its constraints (class, a class type, or a parameter bound to one) cannot
+        // be DateTimeOffset, a struct; one constrained to an interface, struct, unmanaged, notnull or nothing can.
+        return type is ITypeParameterSymbol parameter && !IsReferenceBound(parameter);
+    }
+
+    // Roslyn follows a class-type constraint through a chain of parameters (where T : U, where U : SomeClass answers true
+    // for T) but does not follow the 'class' special constraint on a bound parameter (where T : U, where U : class answers
+    // false for T), so the chain is walked here; a constraint cycle is a compile error.
+    private static bool IsReferenceBound(ITypeParameterSymbol parameter) =>
+        parameter.IsReferenceType || parameter.ConstraintTypes.OfType<ITypeParameterSymbol>().Any(IsReferenceBound);
 
     private static IEnumerable<string> ColumnTypeNeeds(IInvocationOperation? call)
     {

@@ -12,6 +12,27 @@ refused by name before any statement runs, and at build time when the project's 
 `src/Sqlite/assets/ormlite.capabilities.sqlite.txt`), which a test compares with the providers'
 declarations; at run time `db.Provider.Capabilities.Manifest()` prints the active provider's.
 
+### Declare the capabilities of a provider you write
+
+A provider you implement (`ISqlProvider.Capabilities`) states the level of every capability with `CapabilitySet.Declare`, one
+`(Capability, Support)` pair each. There is no default level and no way to start from "everything": a call that leaves a
+capability out is an `ArgumentException` that names every capability it left out (in the order of the enum), and a capability
+stated twice, an undefined `Capability` and an undefined `Support` are refused the same way, so a capability that a later
+version of the library adds is a construction error for your provider until it states what it supports, and is never a level
+it inherits without a word. `With` and `WithMaxIdentifierBytes` still change a declared set.
+
+```csharp
+public CapabilitySet Capabilities { get; } = CapabilitySet.Declare(
+    (Capability.PartialIndex, Support.Native),
+    (Capability.AlterConstraint, Support.Native),
+    // ... one line for each capability of the Capability enum, ending with:
+    (Capability.GeneratedUuid, Support.Native));
+```
+
+Do not build the list from `Enum.GetValues<Capability>()`: that restores the silent default the declaration removes. Before
+this release the same set was written `CapabilitySet.Everything().With(Capability.Upsert, Support.None)` (every capability
+`Native`, then the exceptions); `Everything()` and `Nothing()` are gone, see the [changelog](../CHANGELOG.md).
+
 ### Identifier length
 
 A manifest also states `MaxIdentifierBytes` when the provider keeps only so many bytes of a name. PostgreSQL keeps 63
@@ -89,8 +110,9 @@ takes part through default members, so a provider written before them keeps comp
 - `ISqlProvider.DatabaseKeyOf(DbDataSource)` names the database a lane's data source reaches, or returns null (the
   default). Every `GatedDataSource` of one key shares one gate, so the scope holds back all of them; a null key makes the
   gate private to that data source. The key is a dictionary key in this process; do not rely on it staying out of text: the
-  busy error of the SQLite single-writer gate names the database file (the canonical path), while the shard slots mask it
-  in their own messages. SQLite names the canonical file; PostgreSQL names the host (with its length), port and database,
+  busy error of the SQLite single-writer gate names the database file (the canonical path of the first name seen for
+  it), while the shard slots mask it in their own messages. SQLite names the canonical name of the first name seen for
+  the file; PostgreSQL names the host (with its length), port and database,
   so that no host can run into the port or the database name. A gate lives while a data source, a connection, an exclusive
   scope or a waiter uses its database; an idle database's gate is reclaimed by the garbage collector and made again on the
   next use. A reclaimed gate leaves a small entry (the key and a dead reference) that an automatic sweep removes, and the
@@ -137,7 +159,8 @@ of `IProviderFactory` carry that, so a factory written before them keeps compili
   database key shares one queue. The default is false: a pool is the data source, so lanes and contexts handed the same
   source instance share one queue, and two sources of one database are two pools with a queue each. The queue lives on
   the database's gate, so it follows the gate: a provider that reports no database key has a queue of its own for each
-  context, and a second name for one SQLite file (a hard link) has its own queue, as it has its own gate.
+  context. The names of one SQLite file that the host can tell are one file (a hard link, where the file id is read;
+  see [SQLite concurrency](#sqlite-concurrency)) share one queue, as they share one gate.
 
 ### Grouped query behavior
 
@@ -175,9 +198,46 @@ and values its columns allocate, so defining a view twice from one query gives t
   its path, and, on a case-insensitive volume, names that differ only in case. The path is fixed when the data source
   is created: a relative name, a `|DataDirectory|` name and a relative `file:` URI are made absolute then, so a later
   change of working directory cannot move an open database; the key itself is computed once, at the first use of the
-  data source, and kept. Hard links, bind mounts, network shares, Windows short and UNC names and Unicode
-  normalisation variants that reach one file by two names are not recognised. The minimum engine
-  version is checked when a connection opens.
+  data source, and kept. The key is the canonical name of the first name seen for the file: two names that are not
+  spelled alike but reach one existing file are recognised as one by the file's identity, read at that first use, and
+  the later name takes the key of the first, so `DatabaseKeyOf` and the name in the busy error depend on which name the
+  process used first. On Linux with glibc 2.28 or later (the first with the `statx` wrapper) and a kernel 4.11 or later,
+  a hard link and a bind mount of one file share the gate of the first name seen: hard links are verified in CI, bind
+  mounts could not be tested there. On Windows and macOS the same is implemented from the platform documentation, not
+  exercised in CI on this platform. Where the identity is not read (musl (Alpine) and Bionic, BSD, a glibc before 2.28,
+  a kernel before 4.11, a big-endian CPU and any other operating system) and wherever it cannot be read (a filter that
+  refuses the call, a read that fails), the key stays the canonical path and a hard-linked name has a gate of its own,
+  as before. The cost of the read is paid at every first use of a data source. One read is one metadata call that opens
+  no file on Linux (`statx`) and on macOS (`getattrlist`), and on Windows is a zero-access open of the file, one query
+  and a close. A first use on a file that does not exist makes one read. A first use on a file that exists reads the
+  name, then each name still waiting for its file (at most 256) and, for a waiting name whose file now has a first name,
+  that first name again, then the first name of the file when it is another name: at most 2 x 256 + 2 = 514 reads, 4 for
+  one waiting name and 8 for three. The call that registers the 256th file also sweeps and reads every registered first
+  name once (257 reads there when no name is waiting, more when waiting names resolve in the same call), and the next sweep comes when the registry holds twice what is left, and never before 256 entries. There is no cache of a name's answer:
+  each data source asks again at its first use; the registry keeps one entry for each distinct file used in the process,
+  a sweep removes an entry whose name no longer reaches its file, and it has no other cap. Whether a network share, a
+  Windows short or UNC name or a Unicode normalisation variant of one file is grouped is the answer of the file identity
+  and not a promise: none of it is tested in CI; a manual run on macOS (APFS) gave one id for the two normalisations of
+  one name, on Linux two names that are different directory entries stay different files, and on Windows a short or UNC
+  name of one local file would reach one file id through the implemented probe, which is not verified. Residuals: R1 two
+  names that were both used before their file existed are not joined for those data sources (only for data sources first
+  used later); R2 when the first name's file is replaced by another file while an alias still reaches the old one, the
+  data sources already keyed keep the first name and a data source first used on the alias gets the alias, so two data
+  sources of one name can hold two keys; R3 at most 256 names wait for their file, the oldest is dropped when more wait
+  and then behaves as R1; R4 the file can change between two reads; R5 an inode number is not unique among live files on
+  some network and exotic file systems, which can join two files and costs a wait, never data; R6 a read that fails (a
+  descriptor limit, an I/O error, a changed permission) counts as no identity for that call: a name whose own read fails
+  keeps its path key, and a first name whose read fails when a later name asks is taken as replaced, so that later name
+  keys itself and the data sources keyed on each side hold two keys for one file, as before this change and never a loss
+  of data.
+
+  Not verified (ORML-446): any run on Windows; whether the macOS file id is shared by hard links on every volume format
+  (APFS, HFS+) and on a network volume (a manual run on APFS gave one id for a file and its hard link, not a CI result);
+  a zero-access open on Windows against the share modes of other handles; Windows long paths, where the read may fail and
+  the key then stays the path; inode behaviour on any file system but the one CI mounts; bind mounts; musl, Bionic and BSD; a
+  glibc before 2.28, a kernel before 4.11, a filter that refuses `statx` and a big-endian CPU.
+
+  The minimum engine version is checked when a connection opens.
 - Connections to one file are admitted one at a time: the default limit is one connection per database, for the Request
   and Background lanes and every context together, and callers wait in arrival order for it (see
   [Admission queue](configuration.md#admission-queue)). A flow that holds a connection and asks for a second one waits
@@ -408,3 +468,21 @@ The optional `IShardingProvider` port (row sharding of one table across database
 SQLite files](sharding.md)) is implemented by the SQLite provider only. It is not a capability and `ISqlProvider` has no new
 member: PostgreSQL and any provider written before the port refuse `OrmLite.OpenShardedAsync` with
 `ShardingRefusalKind.UnsupportedProvider` before any connection opens.
+
+## Node visitors and compatibility
+
+A visitor that implements `INodeVisitor` directly and was written for 0.1.0 compiles, loads and visits every 0.1.0 node, whatever the library has added since. A node added after that release is refused by name, at the first such node it meets: a member `INodeVisitor` gained has a default body, never an abstract one. A `StandardSerializer` subclass written for 0.1.0 loads as well, but it does not get that refusal for every later node (see **What a `StandardSerializer` subclass gets**). This covers visitors, walkers and serializer subclasses; it does not cover a binary built for 0.1.0 that constructs or deconstructs a `Select`, a `RowLock` or the SQLite provider's `SqliteDropObject`: their primary constructors gained a positional parameter since 0.1.0 (`Select.With`, `RowLock.Wait`, `SqliteDropObject.Schema`), so such a binary fails with a `MissingMethodException` until it is rebuilt (a copy with `with` is not affected).
+
+**Supporting a node.** On a visitor that implements `INodeVisitor` directly, write `Visit(X)` for the node; on a `StandardSerializer`, override `Visit(X)` (the members of `StandardSerializer` for the nodes added since 0.1.0 are `virtual`, so a serializer built on it needs no change). A default body is seen through the interface type only: a call written against your visitor class never reaches it, but `Node.Accept` always does, so call a visitor through `INodeVisitor` (or through `node.Accept(visitor)`) in your own tests.
+
+**What a 0.1.0 visitor gets.** The `Visit` of a node it does not know throws a `NotSupportedException` that names the node and the visitor, `With is not supported by MyVisitor: it has no Visit(With); implement the member, or forward it to the visitor this one wraps.`, before it writes or visits anything. It never skips a node it is handed: a skipped `CreateSequence` or `DecimalLit` would be silently wrong SQL, and a skipped `With` or `UnionAll` would lose the parameters and capabilities under it. A visitor that wants a pass-through for a node overrides the member itself. A node held in a slot of a parent is reached through that parent. A `Visit` body that visits only the slots it knows does not see a slot added after 0.1.0 to a node that existed then (`ColumnDef.Check` holds a `CheckDef`, `Select.With` holds a `With`), so the later node there is neither refused nor visited; a body that walks the public `Node.Children()` (a parameter collector, a capability scan), which 0.1.0 already had, does see it and is refused by name.
+
+**What a `StandardSerializer` subclass gets.** `StandardSerializer` has a `virtual` member for each of the 21 nodes added since 0.1.0, so a subclass written for 0.1.0 compiles, loads and needs no override. Of the 21 it writes standard SQL itself for 15 in every case, and for `AddConstraint` unless the node has `IfNotExists` (that form is decided against the live catalogue and has no static statement, so the base throws a `NotSupportedException` that says to run it through `MigrationRunner`); the other five are below, and are not written. `NewUuid` and `DropFunction` throw a `NotSupportedException` in their own words (`MyDialect has no spelling for a generated uuid.`, `... for a stored function.`); a provider that has a spelling overrides them. `SetComment` throws a `NotSupportedException` that says the node reaches the serializer only after the provider has lowered it (`DdlCompiler`). Only `CustomFieldRead` and `CustomFieldOperand` refuse with the text of the interface default quoted above.
+
+**`LeftJoin` is not one of the 21.** It is a node added after 0.1.0 that is outside `INodeVisitor`: a visitor handles it by also implementing `ILeftJoinNodeVisitor` (one more member, `Visit(LeftJoin)`, which has no default body), and `LeftJoin.Accept` given a visitor that does not implement that interface throws a `NotSupportedException` with its own text, `Visitor does not support LeftJoin.`. The rule `write Visit(X) on INodeVisitor` above does not apply to it.
+
+**Wrappers.** A visitor that wraps or forwards to another visitor must forward every member added since 0.1.0 as well as the old ones, or it refuses a node the visitor it wraps supports (the refusal says so: it names the visitor that has no member). The library does not enforce this; none of its own types wraps a visitor.
+
+**Contributors.** A node added from now on is a new member of `INodeVisitor` with a refusing default body through the one internal helper `INodeVisitor.Unsupported`, never an abstract member, and a row in the refusal table of the unit tests (`tests/Unit/Neemle.OrmLite.Tests.Unit/Visitors`). The guard tests there fail on an abstract member that 0.1.0 did not have, on a member of 0.1.0 that gained a body or disappeared, on a `sealed` or static member, on a member without a row, on a `StandardSerializer` member that became abstract or that 0.1.0 had abstract and gained a body, and on one of the 21 serializer members that stopped being `public virtual`. The floor they compare with, the members of 0.1.0, does not change at a release; only a deliberate, owner-approved break raises it.
+
+The members that gained a default body are listed in the [changelog](../CHANGELOG.md) entry "Every member added to `INodeVisitor` since 0.1.0 has a default body".

@@ -18,7 +18,7 @@ public sealed class InvertedIndexTests
     private static string Text(MigrationBuilder builder, ISqlProvider provider) => Assert.Single(builder.Render(provider));
 
     private static string Pg(IndexMethod method, params IndexTerm[] terms) =>
-        Text(new MigrationBuilder(PostgresProvider.Instance).CreateIndex("ix", "t", method, terms), PostgresProvider.Instance);
+        Text(new MigrationBuilder(PostgresProvider.Instance).CreateIndex("ix", "t", method, terms[0], terms[1..]), PostgresProvider.Instance);
 
     [Fact(DisplayName = "AC2 the default method is the b-tree, an inverted one names its class, and an undefined class is refused")]
     public void Method_values()
@@ -42,10 +42,13 @@ public sealed class InvertedIndexTests
 
         var method = Assert.Single(overloads);
         Assert.Equal("CreateIndex", method.Name);
+        // ORML-412 S9 (701.1): the overload takes a first term and the rest, so a call with no term does not compile.
         Assert.Equal(
-            [typeof(string), typeof(string), typeof(IndexMethod), typeof(IndexTerm[])],
+            [typeof(string), typeof(string), typeof(IndexMethod), typeof(IndexTerm), typeof(IndexTerm[])],
             method.GetParameters().Select(p => p.ParameterType));
-        Assert.NotNull(method.GetParameters()[3].GetCustomAttribute<ParamArrayAttribute>());
+        Assert.Equal(["name", "table", "method", "first", "rest"], method.GetParameters().Select(p => p.Name));
+        Assert.Null(method.GetParameters()[3].GetCustomAttribute<ParamArrayAttribute>());
+        Assert.NotNull(method.GetParameters()[4].GetCustomAttribute<ParamArrayAttribute>());
         Assert.Equal(-1, method.GetCustomAttribute<OverloadResolutionPriorityAttribute>()!.Priority);
         Assert.True(typeof(IndexMethod).IsValueType);
         Assert.Equal(["Inverted"], typeof(IndexMethod).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
@@ -114,13 +117,16 @@ public sealed class InvertedIndexTests
     {
         var builder = new MigrationBuilder(PostgresProvider.Instance);
 
-        Assert.Equal("terms", Assert.Throws<ArgumentNullException>(() => builder.CreateIndex("ix", "t", Json, null!)).ParamName);
-        Assert.Contains("'ix'", Assert.Throws<ArgumentException>(() => builder.CreateIndex("ix", "t", Json)).Message);
+        // ORML-412 S9 (701.1): a term-less call no longer compiles (pinned in RoundTwoOverloadShapeTests), and a null array
+        // can only be the rest now: the first term is a struct.
+        Assert.Equal("rest", Assert.Throws<ArgumentNullException>(() => builder.CreateIndex("ix", "t", Json, IndexTerm.Asc("a"), null!)).ParamName);
         var missing = Assert.Throws<ArgumentException>(() => builder.CreateIndex("ix", "t", Json, "a", default(IndexTerm)));
         Assert.Contains("Term 2", missing.Message);
         Assert.Contains("'ix'", missing.Message);
-        var bad = Assert.Throws<ArgumentException>(() =>
-            builder.CreateIndex("ix", "t", Json, IndexTerm.JsonKeyOf("d", "k", JsonValueOrder.Number).Collate("C")));
+        // ORML-412 S4 (701.1): Collate refuses a Number order at the call now, so the term is built by a
+        // with-expression to keep the builder's own refusal (position, index name, inner exception) under test.
+        var unbuildable = IndexTerm.JsonKeyOf("d", "k", JsonValueOrder.Number) with { Collation = "C" };
+        var bad = Assert.Throws<ArgumentException>(() => builder.CreateIndex("ix", "t", Json, unbuildable));
         Assert.Contains("Term 1", bad.Message);
         Assert.Contains("'ix'", bad.Message);
         Assert.IsType<ArgumentException>(bad.InnerException);

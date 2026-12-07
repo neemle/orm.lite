@@ -1143,7 +1143,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `LikePattern` | 4 | 0 | 4 |
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
-| `MigrationBuilder` | 47 | 24 | 23 |
+| `MigrationBuilder` | 48 | 24 | 24 |
 | `OrmContext` | 11 | 3 | 8 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `OrmLiteSettings` | 2 | 2 | 0 |
@@ -1159,7 +1159,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 11 | 5 | 6 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 294 | 217 | 77 |
+| total | 295 | 217 | 78 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 
@@ -1182,7 +1182,8 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `MigrationBuilder.AddForeignKey/8` | foreign key with referential actions and the ifNotExists guard, over one column or a list of columns (both members share one key, the census keys by name and arity); the corpus predates it, its text is pinned by the Unit tier ForeignKeyBuilderTests and ForeignKeyRenderingTests and its behaviour on SQLite and PostgreSQL by the Integration tier ForeignKeyActionScenario; the guard (ORML-277) by the Unit tier ConstraintGuardBuilderTests, ConstraintGuardPostgresTests and ConstraintGuardSqliteTests and the Integration tier ConstraintGuardScenario |
 | `MigrationBuilder.AddUniqueConstraint/4` | named UNIQUE constraint added to an existing table, over one column or a list of columns (both members share one key, the census keys by name and arity) with the ifNotExists guard (ORML-286); the corpus predates it, its text pinned by the Unit tier UniqueConstraintTextTests and UniqueConstraintPostgresUnitTests, its SQLite plan by UniqueConstraintSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier UniqueConstraintScenario |
 | `MigrationBuilder.AlterColumn/3` | change a column's type, default and nullability (ORML-282); the corpus predates it, its text on PostgreSQL and its SQLite plan are pinned by the Unit tier AlterColumnBuilderTests and AlterColumnSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier AlterColumnScenario |
-| `MigrationBuilder.CreateIndex/4` | partial index (columns or terms, then IndexCondition values) and index with a method (IndexMethod, then terms); the corpus predates both, partial-index text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario, and the method overload's text by the Unit tier InvertedIndexTests and its behaviour by the Integration tier JsonKeyIndexScenario and PostgresJsonKeyIndexTests |
+| `MigrationBuilder.CreateIndex/4` | partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario |
+| `MigrationBuilder.CreateIndex/5` | index with a method (IndexMethod, a first term, then the rest); the corpus predates it, the method overload's text is pinned by the Unit tier InvertedIndexTests and its behaviour by the Integration tier JsonKeyIndexScenario and PostgresJsonKeyIndexTests |
 | `MigrationBuilder.CreateSequence/4` | typed sequence creation, PostgreSQL only (ORML-287); the corpus predates it, text pinned by Unit/Migrations/RenameAndSequenceRenderingTests, refusal by RenameAndSequenceRefusalTests, engine behaviour by Integration/Migrations/SequenceTests and SequenceRefusedOnSqliteTests |
 | `MigrationBuilder.CreateUniqueIndex/4` | unique partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario |
 | `MigrationBuilder.DropCheckConstraint/3` | drop of a named CHECK constraint, refused for a constraint of another kind (ORML-281); the corpus predates it, its text pinned by the Unit tier CheckConstraintTextTests and CheckConstraintPostgresUnitTests, its SQLite plan by CheckConstraintSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier CheckConstraintScenario |
