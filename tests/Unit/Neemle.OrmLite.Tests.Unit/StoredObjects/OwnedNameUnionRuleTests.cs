@@ -314,6 +314,41 @@ public sealed class OwnedNameUnionRuleTests
         Assert.DoesNotContain(log.Commands, command => command.Contains("DROP", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory(DisplayName = "the hold walks every operation for a planner wrapper: a later operation named only by the "
+        + "reported id is refused with the wrapper's id")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_hold_walks_every_operation_for_a_planner_wrapper(bool run)
+    {
+        var decorated = Decorated(Postgres, Sqlite, forwardPlanner: true);
+        var operations = new Node[] { new DropTable("orders"), new DropTrigger("orders", "orm_history_orders_u") };
+        var source = new DriverSource(ConnectionString(Postgres), new DriverLog());
+
+        var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => run
+            ? MigrationRunner.RunAsync(
+                source, decorated, [MigrationContribution.Of("0001_two", Reversibility.Irreversible, operations)])
+            : MigrationRunner.ApplyAsync(source, decorated, operations));
+
+        Assert.Equal((Sqlite, "trigger", "orm_history_orders_u"), (refusal.Provider, refusal.Kind, refusal.Name));
+    }
+
+    [Fact(DisplayName = "a run holds every pending migration for a planner wrapper, not only the first: the second "
+        + "migration names the trigger")]
+    public async Task The_run_holds_every_pending_migration_for_a_planner_wrapper()
+    {
+        var decorated = Decorated(Postgres, Sqlite, forwardPlanner: true);
+        var first = MigrationContribution.Of("0001_first", Reversibility.Irreversible, [new DropTable("orders")]);
+        var second = MigrationContribution.Of(
+            "0002_second", Reversibility.Irreversible, [new DropTrigger("orders", "orm_history_orders_u")]);
+        var log = new DriverLog();
+
+        var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => MigrationRunner.RunAsync(
+            new DriverSource(ConnectionString(Postgres), log), decorated, [first, second]));
+
+        Assert.Equal((Sqlite, "trigger", "orm_history_orders_u"), (refusal.Provider, refusal.Kind, refusal.Name));
+        Assert.DoesNotContain(log.Commands, command => command.Contains("DROP", StringComparison.OrdinalIgnoreCase));
+    }
+
     [Theory(DisplayName = "the revert holds a planner wrapper to the owned names of the id it reports too")]
     [MemberData(nameof(OwnedByTheForwardedSerializer))]
     public async Task The_revert_refuses_a_mixed_wrapper_with_the_planner(
