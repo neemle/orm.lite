@@ -94,3 +94,4 @@ Neemle.OrmLite.Tests.Integration.Migrations.PostgresReconcilePartitionedKeepTest
 
 # OwnedTables/OwnedTableWholeDropPostgresTests.cs: what dropping, renaming or changing the library own tables does on a real PostgreSQL (ORML-434, owner decision B2)
 Neemle.OrmLite.Tests.Integration.OwnedTables.OwnedTableWholeDropPostgresTests	DropTable, RenameTable, DropColumn and AlterColumn of schema_migrations and row_history are accepted and each documented consequence is measured on a real PostgreSQL (ORML-434, B2)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresTrigramIndexTests	the trigram index terms (plain, lower(), JSON key, collated and two-term) are created with gin_trgm_ops, listed by the catalog, used by a LIKE read and dropped by the revert on a real PostgreSQL that has pg_trgm (the postgres-ext service, the official image), and DESC and NULLS FIRST/LAST on a trigram term are refused by the server (ORML-440)
