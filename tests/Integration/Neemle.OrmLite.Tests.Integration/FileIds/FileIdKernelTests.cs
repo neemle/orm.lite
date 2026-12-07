@@ -8,6 +8,9 @@ namespace Neemle.OrmLite.Tests.Integration.FileIds;
 // with the kernel formula. It uses no SQLite and writes plain files under the scratch directory.
 public sealed class FileIdKernelTests
 {
+    // Skipped, and reported as skipped, on a host without the Linux file-id read (the reason the runner shows).
+    private const string LinuxOnly = "the hard-link facts need the Linux file-id read and the ln utility of the CI runner";
+
     private static string Stat(string format, string path)
     {
         using var stat = Process.Start(new ProcessStartInfo("stat", ["-c", format, path])
@@ -28,15 +31,11 @@ public sealed class FileIdKernelTests
     private static FileId Expected(string path) => new(
         (ulong.Parse(Stat("%Hd", path)) << 32) | ulong.Parse(Stat("%Ld", path)), 0, ulong.Parse(Stat("%i", path)));
 
-    [Fact(DisplayName = "the file-id read agrees with stat on a real file and its hard link, gives one id to both " +
+    [SkippableFact(DisplayName = "the file-id read agrees with stat on a real file and its hard link, gives one id to both " +
         "names and another to a different file")]
     public void File_id_agrees_with_stat()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            Assert.False(OperatingSystem.IsLinux());
-            return;
-        }
+        Skip.IfNot(OperatingSystem.IsLinux(), LinuxOnly);
         using var files = new SqliteFiles();
         var file = files.Path("one.db");
         File.WriteAllText(file, "x");
@@ -56,15 +55,11 @@ public sealed class FileIdKernelTests
         Assert.False(probe.Tripped);
     }
 
-    [Fact(DisplayName = "the file-id read gives nothing for a missing path, a directory and a symbolic link, and a " +
+    [SkippableFact(DisplayName = "the file-id read gives nothing for a missing path, a directory and a symbolic link, and a " +
         "path that failed does not switch the probe off")]
     public void File_id_is_null_where_there_is_no_regular_file()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            Assert.False(OperatingSystem.IsLinux());
-            return;
-        }
+        Skip.IfNot(OperatingSystem.IsLinux(), LinuxOnly);
         using var files = new SqliteFiles();
         var file = files.Path("one.db");
         File.WriteAllText(file, "x");
@@ -81,14 +76,10 @@ public sealed class FileIdKernelTests
         Assert.False(probe.Tripped);
     }
 
-    [Fact(DisplayName = "the process-wide probe of this host is the statx probe on Linux and reads the same id")]
+    [SkippableFact(DisplayName = "the process-wide probe of this host is the statx probe on Linux and reads the same id")]
     public void The_process_probe_reads_on_linux()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            Assert.False(OperatingSystem.IsLinux());
-            return;
-        }
+        Skip.IfNot(OperatingSystem.IsLinux(), LinuxOnly);
         using var files = new SqliteFiles();
         var file = files.Path("one.db");
         File.WriteAllText(file, "x");

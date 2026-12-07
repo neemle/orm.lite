@@ -7,4 +7,6 @@ internal sealed class NoFileIdProbe : IFileIdProbe
     internal static readonly NoFileIdProbe Instance = new();
 
     public FileId? Read(string path) => null;
+
+    public bool Active => false;
 }

@@ -189,4 +189,21 @@ public sealed class PlatformFileIdProbeTests
 
         Assert.Equal(1, calls);
     }
+
+    [Fact(DisplayName = "the Windows and macOS probes are active until their breaker trips")]
+    public void Active_follows_the_breaker()
+    {
+        var windows = new WindowsFileIdProbe((_, _) => throw new EntryPointNotFoundException());
+        var mac = new MacFileIdProbe((_, _) => throw new DllNotFoundException());
+        var healthy = new WindowsFileIdProbe(WindowsReply);
+        Assert.True(windows.Active);
+        Assert.True(mac.Active);
+
+        _ = windows.Read("/x");
+        _ = mac.Read("/x");
+
+        Assert.False(windows.Active);
+        Assert.False(mac.Active);
+        Assert.True(healthy.Active);
+    }
 }

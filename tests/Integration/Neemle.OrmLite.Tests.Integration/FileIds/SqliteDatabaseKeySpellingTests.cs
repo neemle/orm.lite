@@ -13,18 +13,17 @@ namespace Neemle.OrmLite.Tests.Integration.FileIds;
 [Collection("DataDirectory")]
 public sealed class SqliteDatabaseKeySpellingTests
 {
+    // Skipped, and reported as skipped, on a host without the Linux file-id read (the reason the runner shows).
+    private const string LinuxOnly = "the hard-link facts need the Linux file-id read and the ln utility of the CI runner";
+
     private static string? KeyOf(string connectionString) =>
         SqliteDatabaseKey.Of(SqliteFactory.Instance.CreateDataSource(connectionString));
 
-    [Fact(DisplayName = "dot segments, a relative path, a symbolic link, a |DataDirectory| name and a hard link of " +
+    [SkippableFact(DisplayName = "dot segments, a relative path, a symbolic link, a |DataDirectory| name and a hard link of " +
         "one file all give the key of the first name seen")]
     public async Task Every_spelling_of_one_file_gives_one_key()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            Assert.False(OperatingSystem.IsLinux());
-            return;
-        }
+        Skip.IfNot(OperatingSystem.IsLinux(), LinuxOnly);
         using var files = new SqliteFiles();
         var file = files.Path("one.db");
         await using (var create = new SqliteConnection("Data Source=" + file))

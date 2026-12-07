@@ -13,4 +13,11 @@ internal interface IFileIdProbe
     /// is not a regular file, the platform gives no id, or the read failed in any way. It never throws.
     /// </summary>
     FileId? Read(string path);
+
+    /// <summary>
+    /// Whether this probe can still tell one file from another: false for the probe of a host that has no read and for
+    /// a probe that its breaker switched off. A name that no probe can read is not worth listing as waiting for its
+    /// file (no read will ever find it), so the registry lists a name only while the probe is active.
+    /// </summary>
+    bool Active => true;
 }

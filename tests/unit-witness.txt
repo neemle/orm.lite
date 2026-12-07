@@ -493,3 +493,4 @@ Neemle.OrmLite.Tests.Unit.FileIds.SqliteFileIdsTests	the registry settles the na
 Neemle.OrmLite.Tests.Unit.FileIds.WindowsFileIdInfoTests	the 24-byte FILE_ID_INFO of Windows is read as the volume serial number plus a 128-bit identifier split in two halves, and refuses another length or a zero identifier (ORML-446)
 Neemle.OrmLite.Tests.Unit.FileIds.MacAttrBufferTests	the getattrlist reply of macOS gives the fsid and the file id only when the returned set holds both and the length is the one the layout needs (ORML-446)
 Neemle.OrmLite.Tests.Unit.FileIds.PlatformFileIdProbeTests	the Windows and macOS file-id probes answer null for every failure of one path, never throw, and only a structural failure switches them off (ORML-446)
+Neemle.OrmLite.Tests.Unit.FileIds.FileIdValueTests	a file id is equal and hashes by the volume, the high half and the low half of the file number all together (ORML-446)

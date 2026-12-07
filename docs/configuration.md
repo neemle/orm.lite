@@ -199,7 +199,8 @@ What takes a place, and for how long:
 - **A second name for one SQLite file shares the place of the first name seen, where the host can tell.** Like the
   database gate, the place is keyed by the file the engine opens, and a hard link to a file takes the key of the first
   name seen for it: verified in CI on Linux, implemented from the platform documentation and not exercised in CI on
-  Windows and macOS; on any other host a hard link is a different key and has a place of its own (see
+  Windows and macOS; on any other host a hard link is a different key and has a place of its own, and so it has on a
+  Linux with a glibc before 2.28 or a kernel before 4.11 (see
   [SQLite concurrency](providers.md#sqlite-concurrency)).
 
 ## Connection URLs

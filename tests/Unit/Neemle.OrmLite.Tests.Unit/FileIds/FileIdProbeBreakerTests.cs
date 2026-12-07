@@ -145,4 +145,40 @@ public sealed class FileIdProbeBreakerTests
         Assert.Null(between);
         Assert.Equal(first, last);
     }
+
+    [Fact(DisplayName = "the probe is active until the breaker trips and the host that has no read is never active")]
+    public void Active_follows_the_breaker()
+    {
+        var healthy = new LinuxFileIdProbe(new Native(Regular).AsCall);
+        var failing = new LinuxFileIdProbe(new Native((_, _) => 2).AsCall);
+        var gone = new LinuxFileIdProbe(new Native((_, _) => 38).AsCall);
+        _ = gone.Read("/x");
+
+        Assert.True(healthy.Active);
+        _ = failing.Read("/x");
+        Assert.True(failing.Active);
+        Assert.False(gone.Active);
+        Assert.False(NoFileIdProbe.Instance.Active);
+    }
+
+    // The native call is handed a buffer that holds nothing of an earlier read and answers success without writing: the
+    // read is no id. The buffer is zeroed by the probe (raw.Clear()) and, as the project is built, by the runtime too
+    // (stackalloc is zero-initialised unless SkipLocalsInit is set), so the removal of raw.Clear() alone is an
+    // equivalent mutant today; this row pins the contract the clear serves, for a build that skips the init.
+    [Fact(DisplayName = "a call that answers success and writes nothing reads as no id, and the buffer it is handed " +
+        "holds zeros")]
+    public void An_unwritten_buffer_is_no_id()
+    {
+        var handed = new List<byte>();
+        var native = new Native((_, buffer) =>
+        {
+            handed.AddRange(buffer.ToArray());
+            return 0;
+        });
+
+        Assert.Null(new LinuxFileIdProbe(native.AsCall).Read("/x"));
+
+        Assert.Equal(256, handed.Count);
+        Assert.All(handed, each => Assert.Equal(0, each));
+    }
 }

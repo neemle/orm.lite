@@ -12,9 +12,12 @@ namespace Neemle.OrmLite.Tests.Integration.FileIds;
 // keyed while its file does not exist, the file then comes to exist, the link is made, and only then is the second name
 // used. The second name can settle to the first only through the list of names that wait for their file, so these facts
 // are the real proof of that list. A bind mount needs a privilege the CI runner does not give and is not tested. The
-// facts run where the file-id read exists (Linux); elsewhere they assert only that.
+// facts run where the file-id read exists (Linux) and are reported as skipped elsewhere.
 public sealed class SqliteHardLinkGateTests
 {
+    // Skipped, and reported as skipped, on a host without the Linux file-id read (the reason the runner shows).
+    private const string LinuxOnly = "the hard-link facts need the Linux file-id read and the ln utility of the CI runner";
+
     private static readonly ExclusiveRequest Request = new() { Timeout = TimeSpan.FromSeconds(20) };
 
     private static OrmLiteOptions Options(string path) =>
@@ -58,15 +61,11 @@ public sealed class SqliteHardLinkGateTests
         typeof(GatedDataSource).GetProperty("Gate", BindingFlags.Instance | BindingFlags.NonPublic)!
             .GetValue(context.DataSource)!;
 
-    [Fact(DisplayName = "T1 an exclusive scope on one name holds back a read through a hard link of the file, as it " +
+    [SkippableFact(DisplayName = "T1 an exclusive scope on one name holds back a read through a hard link of the file, as it " +
         "does a read through the same name")]
     public async Task A_scope_holds_back_a_read_on_the_hard_link()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            Assert.False(OperatingSystem.IsLinux());
-            return;
-        }
+        Skip.IfNot(OperatingSystem.IsLinux(), LinuxOnly);
         using var files = new SqliteFiles();
         await using var first = await OpenAsync(Options(files.Path("a.db")));
         Link(files.Path("a.db"), files.Path("b.db"));
@@ -85,15 +84,11 @@ public sealed class SqliteHardLinkGateTests
         Assert.Equal(1L, await SqliteFiles.ScalarAsync(opened, "SELECT 1"));
     }
 
-    [Fact(DisplayName = "T2a the single-writer gate of one name makes a writer on a hard link wait, and the wait " +
+    [SkippableFact(DisplayName = "T2a the single-writer gate of one name makes a writer on a hard link wait, and the wait " +
         "that runs out is the gate's")]
     public async Task The_writer_gate_is_shared_by_the_hard_link()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            Assert.False(OperatingSystem.IsLinux());
-            return;
-        }
+        Skip.IfNot(OperatingSystem.IsLinux(), LinuxOnly);
         using var files = new SqliteFiles();
         var (provider, first, second) = await LinkedAsync(files, TimeSpan.FromMilliseconds(300));
         await using var held = await provider.EnterWriteAsync(first);
@@ -104,15 +99,11 @@ public sealed class SqliteHardLinkGateTests
         Assert.True(SqliteWriterGate.IsGateWait(refusal), refusal.Message);
     }
 
-    [Fact(DisplayName = "T2b the single-writer gate of one name makes a migration unit on a hard link wait for its " +
+    [SkippableFact(DisplayName = "T2b the single-writer gate of one name makes a migration unit on a hard link wait for its " +
         "lock timeout")]
     public async Task The_migration_unit_gate_is_shared_by_the_hard_link()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            Assert.False(OperatingSystem.IsLinux());
-            return;
-        }
+        Skip.IfNot(OperatingSystem.IsLinux(), LinuxOnly);
         using var files = new SqliteFiles();
         var (provider, first, second) = await LinkedAsync(files, TimeSpan.FromSeconds(30));
         await using var held = await provider.EnterWriteAsync(first);
@@ -126,15 +117,11 @@ public sealed class SqliteHardLinkGateTests
         Assert.Contains("0.3 seconds", refusal.Message, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "T3 two contexts on two names of one file report one key and share one gate, and a context " +
+    [SkippableFact(DisplayName = "T3 two contexts on two names of one file report one key and share one gate, and a context " +
         "on another file has its own")]
     public async Task The_key_and_the_gate_are_one()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            Assert.False(OperatingSystem.IsLinux());
-            return;
-        }
+        Skip.IfNot(OperatingSystem.IsLinux(), LinuxOnly);
         using var files = new SqliteFiles();
         await using var first = await OpenAsync(Options(files.Path("a.db")));
         Link(files.Path("a.db"), files.Path("b.db"));
@@ -150,10 +137,11 @@ public sealed class SqliteHardLinkGateTests
         Assert.NotSame(GateOf(first), GateOf(other));
     }
 
-    [Fact(DisplayName = "one name keeps one key across the creation of its file: a source made after the file exists " +
+    [SkippableFact(DisplayName = "one name keeps one key across the creation of its file: a source made after the file exists " +
         "reports the key of the source made before")]
     public async Task One_name_has_one_key()
     {
+        Skip.IfNot(OperatingSystem.IsLinux(), LinuxOnly);
         using var files = new SqliteFiles();
         var (provider, first, _) = await LinkedAsync(files, TimeSpan.FromSeconds(1));
 

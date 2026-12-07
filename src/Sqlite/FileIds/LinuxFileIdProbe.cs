@@ -21,6 +21,8 @@ internal sealed class LinuxFileIdProbe(LinuxFileIdProbe.Call call) : IFileIdProb
     /// <summary>Whether a structural failure switched the probe off.</summary>
     internal bool Tripped => _tripped;
 
+    public bool Active => !_tripped;
+
     public FileId? Read(string path)
     {
         if (_tripped) return null;

@@ -281,13 +281,13 @@ until the process ends; there is no finalizer to rescue it.
 
 ### The engines
 
-- **SQLite.** The scope is in-process only. Two spellings of one file share a gate (the key is the canonical file, as
-  the writer gate's is); a database that cannot be named, such as a private in-memory one, gets a gate of its own that
+- **SQLite.** The scope is in-process only. Two spellings of one file share a gate (the key is the canonical name of the
+  file, as the writer gate's is); a database that cannot be named, such as a private in-memory one, gets a gate of its own that
   excludes no other data source. A second name that the host can tell is the same file, a hard link, takes the gate and
   so the admission slot of the first name seen for it (ORML-446): verified in CI on Linux, implemented from the platform
-  documentation and not exercised in CI on Windows and macOS, and on musl, Bionic, BSD and every other host a
-  hard-linked name still has its own gate and its own admission slot (see
-  [SQLite concurrency](providers.md#sqlite-concurrency)).
+  documentation and not exercised in CI on Windows and macOS (Linux needs glibc 2.28 or later and a kernel 4.11 or
+  later), and on musl, Bionic, BSD, an older Linux and any host that is none of those named above a hard-linked name still has its own gate
+  and its own admission slot (see [SQLite concurrency](providers.md#sqlite-concurrency)).
   Another process is not held back.
 - **PostgreSQL.** The scope's session takes `pg_advisory_lock(5715715867062846284)` (the key is `0x4F524D4C4558434C`,
   the text `ORMLEXCL`) and releases it with `pg_advisory_unlock` on disposal; advisory locks are per database. The

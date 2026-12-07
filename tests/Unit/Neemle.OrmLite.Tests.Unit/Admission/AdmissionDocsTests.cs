@@ -195,4 +195,28 @@ public sealed class AdmissionDocsTests
             "IProviderFactory.AdmissionPerDatabase", "waits in order instead of getting the driver's pool-exhausted" })
             Assert.Contains(fact, entry, StringComparison.Ordinal);
     }
+
+    [Fact(DisplayName = "the docs and the changelog state the glibc and kernel floor of the hard-link read, the cost of a first use and the residuals R3 and R6 (ORML-446 verification)")]
+    public void The_hard_link_docs_state_the_floor_the_cost_and_the_residuals()
+    {
+        var providers = Read("docs", "providers.md");
+        var maintenance = Read("docs", "maintenance.md");
+        var configuration = Read("docs", "configuration.md");
+        var changelog = Read("CHANGELOG.md");
+
+        foreach (var fact in new[] { "On Linux with glibc 2.28 or later (the first with the `statx` wrapper) and a kernel 4.11 or later",
+            "The read is one metadata call that opens no file, and nothing is cached",
+            "a first use on a file that exists makes one call for the name, one for each name still waiting for its file (at most 256) and one for the first name when that is another name",
+            "a glibc before 2.28, a kernel before 4.11, a big-endian CPU and any other host that is not Linux, Windows or macOS",
+            "R6 a read that fails (a descriptor limit, an I/O error, a changed permission) counts as no identity for that call",
+            "a name whose own read fails keeps its path key", "it has no other cap" })
+            Assert.Contains(fact, providers, StringComparison.Ordinal);
+        Assert.Contains("(Linux needs glibc 2.28 or later and a kernel 4.11 or later)", maintenance, StringComparison.Ordinal);
+        Assert.Contains("any host that is none of those named above a hard-linked name still has its own gate", maintenance, StringComparison.Ordinal);
+        Assert.Contains("a Linux with a glibc before 2.28 or a kernel before 4.11", configuration, StringComparison.Ordinal);
+        foreach (var fact in new[] { "On Linux (glibc 2.28 or later, kernel 4.11 or later) hard links are recognised",
+            "a name dropped from the full waiting list (R3)", "a name or a first name whose read failed once (R6)",
+            "nothing is cached" })
+            Assert.Contains(fact, changelog, StringComparison.Ordinal);
+    }
 }

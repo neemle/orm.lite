@@ -321,4 +321,148 @@ public sealed class SqliteFileIdsTests
         Assert.True(finished);
         Assert.Equal(L, await blocked);
     }
+
+    // ---- ORML-446 verification delta: the rows that kill the surviving mutants, and the residual R6 ----
+
+    [Fact(DisplayName = "two ids that differ only in the high half of the file number are two files")]
+    public void The_high_half_of_the_id_is_part_of_the_id()
+    {
+        var ids = new SqliteFileIds(new FakeFileIdProbe()
+            .Put(A, new FileId(1, 1, 100)).Put(L, new FileId(1, 2, 100)));
+
+        Assert.Equal((A, L), (ids.Settle(A), ids.Settle(L)));
+        Assert.Equal(2, ids.Count);
+    }
+
+    [Fact(DisplayName = "a replacement that lost a race is not written over the winner's: the loser takes the winner " +
+        "and a later name joins it")]
+    public void A_lost_replacement_race_takes_the_winner()
+    {
+        const string racer = "/db/racer.db";
+        const string after = "/db/after.db";
+        var files = new FakeFileIdProbe().Put(A, One);
+        var ids = new SqliteFileIds(files);
+        Assert.Equal(A, ids.Settle(A));
+        files.Put(A, Two).Put(L, One).Put(racer, One).Put(after, One);
+        var raced = false;
+        string? winner = null;
+        files.OnRead = name =>
+        {
+            if (name != A || raced) return;
+            raced = true;
+            winner = ids.Settle(racer);
+        };
+
+        var loser = ids.Settle(L);
+
+        Assert.True(raced);
+        Assert.Equal(racer, winner);
+        Assert.Equal(racer, loser);
+        Assert.Equal(racer, ids.Settle(after));
+    }
+
+    [Fact(DisplayName = "after a sweep that finds every entry live the next sweep waits for twice as many entries")]
+    public void The_sweep_threshold_doubles_over_the_survivors()
+    {
+        var files = new FakeFileIdProbe();
+        var ids = new SqliteFileIds(files);
+        for (var i = 0; i < SqliteFileIds.SweepMinimum; i++)
+        {
+            files.Put("/db/" + i, FakeFileIdProbe.Id((ulong)i + 1));
+            ids.Settle("/db/" + i);
+        }
+
+        for (var i = SqliteFileIds.SweepMinimum; i < (2 * SqliteFileIds.SweepMinimum) - 1; i++)
+        {
+            files.Put("/db/" + i, FakeFileIdProbe.Id((ulong)i + 1));
+            var before = files.Reads;
+            ids.Settle("/db/" + i);
+            Assert.Equal(1, files.Reads - before);
+        }
+    }
+
+    [Fact(DisplayName = "a sweep lowers the count of the registry by what it removed, so the next automatic sweep " +
+        "waits for the entries that are left")]
+    public void A_sweep_lowers_the_count_by_what_it_removed()
+    {
+        var files = new FakeFileIdProbe();
+        var ids = new SqliteFileIds(files);
+        for (var i = 0; i < SqliteFileIds.SweepMinimum - 1; i++)
+        {
+            files.Put("/db/" + i, FakeFileIdProbe.Id((ulong)i + 1));
+            ids.Settle("/db/" + i);
+        }
+        for (var i = 0; i < 200; i++) files.Remove("/db/" + i);
+        Assert.Equal(200, ids.Sweep());
+
+        for (var i = 0; i < 3; i++)
+        {
+            files.Put("/db/new" + i, FakeFileIdProbe.Id(10_000 + (ulong)i));
+            var before = files.Reads;
+            ids.Settle("/db/new" + i);
+            Assert.Equal(1, files.Reads - before);
+        }
+    }
+
+    [Fact(DisplayName = "R6: a representative whose re-read fails once is taken as replaced, so the next name of that " +
+        "file keys itself, and a later name joins the new representative")]
+    public void R6_a_failed_reread_of_the_representative_is_a_missed_merge()
+    {
+        var files = new FakeFileIdProbe().Put(A, One).Put(L, One);
+        var ids = new SqliteFileIds(files);
+        var onA = ids.Settle(A);
+        files.FailNext(A);
+
+        var onL = ids.Settle(L);
+        var later = ids.Settle(A);
+
+        Assert.Equal((A, L), (onA, onL));
+        Assert.Equal(L, later);
+        Assert.Equal(1, ids.Count);
+    }
+
+    [Fact(DisplayName = "R6: a name whose own read fails once keeps its path key and waits, and settles to the " +
+        "representative at its next first use")]
+    public void R6_a_failed_read_of_a_name_keeps_its_path_key()
+    {
+        var files = new FakeFileIdProbe().Put(A, One).Put(L, One);
+        var ids = new SqliteFileIds(files);
+        Assert.Equal(A, ids.Settle(A));
+        files.FailNext(L);
+
+        var failed = ids.Settle(L);
+        var waiting = ids.IsAwaiting(L);
+        var later = ids.Settle(L);
+
+        Assert.Equal(L, failed);
+        Assert.True(waiting);
+        Assert.Equal(A, later);
+        Assert.False(ids.IsAwaiting(L));
+    }
+
+    [Fact(DisplayName = "a host whose probe can read nothing keeps the path key and lists no name as waiting")]
+    public void A_probe_that_cannot_read_lists_no_waiting_name()
+    {
+        var ids = new SqliteFileIds(NoFileIdProbe.Instance);
+        var name = new string(A.AsSpan());
+
+        Assert.Same(name, ids.Settle(name));
+        Assert.Equal(0, ids.Awaiting);
+        Assert.Equal(0, ids.Count);
+    }
+
+    [Fact(DisplayName = "a probe that its breaker switches off during the read lists no waiting name, and a probe " +
+        "that is active lists it")]
+    public void A_tripped_probe_lists_no_waiting_name()
+    {
+        var tripped = new SqliteFileIds(new LinuxFileIdProbe((_, _) => throw new DllNotFoundException()));
+        var active = new SqliteFileIds(new FakeFileIdProbe());
+        var inactive = new SqliteFileIds(new FakeFileIdProbe { Active = false });
+
+        Assert.Equal(A, tripped.Settle(A));
+        Assert.Equal(A, active.Settle(A));
+        Assert.Equal(A, inactive.Settle(A));
+
+        Assert.Equal((0, 1, 0), (tripped.Awaiting, active.Awaiting, inactive.Awaiting));
+    }
 }

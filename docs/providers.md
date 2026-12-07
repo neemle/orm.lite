@@ -178,13 +178,17 @@ and values its columns allocate, so defining a view twice from one query gives t
   is created: a relative name, a `|DataDirectory|` name and a relative `file:` URI are made absolute then, so a later
   change of working directory cannot move an open database; the key itself is computed once, at the first use of the
   data source, and kept. The key is the canonical name of the first name seen for the file: two names that are not
-  spelled alike but reach one existing file are recognised as one by the file's identity, read once at that first use,
-  and the later name takes the key of the first, so `DatabaseKeyOf` and the name in the busy error depend on which name
-  the process used first. On Linux (glibc, kernel 4.11 or later) a hard link and a bind mount of one file share the gate
-  of the first name seen: hard links are verified in CI, bind mounts could not be tested there. On Windows and macOS the
-  same is implemented from the platform documentation, not exercised in CI on this platform. On musl, Bionic, BSD and
-  every other host, and wherever the identity cannot be read, the key stays the canonical path and a hard-linked name
-  has a gate of its own, as before. Network shares, Windows short and UNC names and Unicode normalisation variants are
+  spelled alike but reach one existing file are recognised as one by the file's identity, read at that first use, and
+  the later name takes the key of the first, so `DatabaseKeyOf` and the name in the busy error depend on which name the
+  process used first. The read is one metadata call that opens no file, and nothing is cached: a first use on a file that
+  exists makes one call for the name, one for each name still waiting for its file (at most 256) and one for the first
+  name when that is another name, and a first use on a file that does not exist makes one. On Linux with glibc 2.28 or
+  later (the first with the `statx` wrapper) and a kernel 4.11 or later, a hard link and a bind mount of one file share
+  the gate of the first name seen: hard links are verified in CI, bind mounts could not be tested there. On Windows and macOS the
+  same is implemented from the platform documentation, not exercised in CI on this platform. On musl, Bionic, BSD,
+  a glibc before 2.28, a kernel before 4.11, a big-endian CPU and any other host that is not Linux, Windows or macOS,
+  and wherever the identity cannot be read (a filter that refuses the call, a read that fails), the key stays the
+  canonical path and a hard-linked name has a gate of its own, as before. Network shares, Windows short and UNC names and Unicode normalisation variants are
   not recognised (on Windows a short or UNC name of one local file would reach one file id through the implemented
   probe, but that is not verified). Residuals: R1 two names that were both used before their file existed are not joined
   for those data sources (only for data sources first used later); R2 when the first name's file is replaced by another
@@ -192,7 +196,11 @@ and values its columns allocate, so defining a view twice from one query gives t
   first used on the alias gets the alias, so two data sources of one name can hold two keys; R3 at most 256 names wait
   for their file, the oldest is dropped when more wait and then behaves as R1; R4 the file can change between two reads;
   R5 an inode number is not unique among live files on some network and exotic file systems, which can join two files
-  and costs a wait, never data. The minimum engine version is checked when a connection opens.
+  and costs a wait, never data; R6 a read that fails (a descriptor limit, an I/O error, a changed permission) counts as
+  no identity for that call: a name whose own read fails keeps its path key, and a first name whose read fails when a
+  later name asks is taken as replaced, so that later name keys itself and the data sources keyed on each side hold two
+  keys for one file, as before this change and never a loss of data. The registry keeps one entry for each distinct
+  file used in the process, and a sweep removes an entry whose name no longer reaches its file; it has no other cap. The minimum engine version is checked when a connection opens.
 - Connections to one file are admitted one at a time: the default limit is one connection per database, for the Request
   and Background lanes and every context together, and callers wait in arrival order for it (see
   [Admission queue](configuration.md#admission-queue)). A flow that holds a connection and asks for a second one waits

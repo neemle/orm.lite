@@ -13,15 +13,24 @@ namespace Neemle.OrmLite.Sqlite;
 /// A representative is trusted only after it has been read again in the same call, so an inode number that a deleted
 /// file left to another file never merges two files; a representative that no longer reaches the file is replaced
 /// against the exact stale value and later swept. No file-system call is made under a lock, and two threads that settle
-/// the first use of one file agree on one representative. Resolving the waiting names reads each of them once (at most
-/// <see cref="MaxAwaiting"/>), once per data source first use; there is no cache.
+/// the first use of one file agree on one representative. The cost of a first use is paid again at every first use, as
+/// there is no cache: a name whose file does not exist is read once; a name whose file exists is read once, then each
+/// waiting name once (at most <see cref="MaxAwaiting"/>), then the representative of its file once if it is another
+/// name. Each read is one metadata call, none opens the file.
 ///
 /// Residuals, by name: R1 two names that were both keyed before the file existed never converge for those data
 /// sources (only for later ones); R2 when the representative is replaced by another file while an alias still reaches
 /// the old one, the data sources already keyed keep the representative and a later first use on the alias gets the
 /// alias, so two data sources of one name can hold two keys; R3 a name dropped from a full waiting list behaves as R1;
 /// R4 the file can change between two reads; R5 an inode number is not unique among live files on some network and
-/// exotic file systems, which merges two files and costs a wait, never data.
+/// exotic file systems, which merges two files and costs a wait, never data; R6 a read that fails is no id for that
+/// call, whatever the reason (a descriptor limit, an I/O error, a changed permission, a deleted file): a name whose own
+/// read fails keeps its path key and waits, and a representative whose re-read fails is taken as replaced, so the next
+/// name of that file takes its own name as the key and the data sources keyed before and after hold two keys for one
+/// file for life; the cost is a missed merge, which is the behaviour before ORML-446, never data, and no gate that is
+/// live loses its key.
+/// The registry holds one entry for each distinct file that was keyed in the process (a stale entry goes at a sweep);
+/// it has no other cap.
 /// </summary>
 internal sealed class SqliteFileIds(IFileIdProbe probe)
 {
@@ -56,13 +65,17 @@ internal sealed class SqliteFileIds(IFileIdProbe probe)
     /// <summary>
     /// The key of a database file name: the name itself for a file that does not exist (it then waits) or whose id
     /// cannot be read, else the representative of the file, which is this name when no earlier name reaches the file.
-    /// Calling it again for one name gives the one answer. It never throws.
+    /// Calling it again for one name gives the one answer as long as the files stay as they are: a name that did not
+    /// exist then settles to the representative of its file, and R2 and R6 (see the summary) are the cases in which a
+    /// later call differs, which is why a data source keeps the first answer. It never throws.
     /// </summary>
     internal string Settle(string name)
     {
         if (probe.Read(name) is not { } id)
         {
-            _awaiting.Add(name);
+            // A name that no read can ever find (a host with no file-id read, a probe that was switched off) is not
+            // listed: it would only fill the list and be read again at every first use.
+            if (probe.Active) _awaiting.Add(name);
             return name;
         }
         Resolve();
