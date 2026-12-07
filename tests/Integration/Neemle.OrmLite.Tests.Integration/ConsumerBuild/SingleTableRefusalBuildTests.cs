@@ -328,6 +328,23 @@ public sealed class SingleTableRefusalBuildTests
                 [Version] public long Rev { get; set; }
             }
             """),
+        ["a variant's own version beside the root's"] = new(Unsupported,
+            ["the root 'Ledger' already has its [Version] 'Rev' (a second one is ORMLITE042), "
+                + "so remove [Version] from the variant"], """
+            [SingleTable("versioned_family", "kind")]
+            public abstract class Ledger
+            {
+                public Guid Id { get; set; }
+
+                [Version] public long Rev { get; set; }
+            }
+
+            [Variant("entry")]
+            public sealed class /*@*/Entry : Ledger
+            {
+                [Version] public long Own { get; set; }
+            }
+            """, Named: ["ORMLITE042"]),
         ["a variant's own class index"] = new(Unsupported, ["'Circle' is part of a single-table family and declares an [Index] of its own"], """
             [SingleTable("shapes", "kind")]
             public abstract class Shape
