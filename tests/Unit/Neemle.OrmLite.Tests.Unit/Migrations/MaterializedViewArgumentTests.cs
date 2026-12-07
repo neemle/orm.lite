@@ -207,6 +207,17 @@ public sealed class MaterializedViewArgumentTests
         Assert.Empty(await Messages(statement, "", "MaterializedView"));
     }
 
+    // An array creation without an initializer has no element list to read (Roslyn gives it a null Initializer).
+    [Theory(DisplayName = "an array written without an initializer adds nothing and raises no analyzer failure")]
+    [InlineData("b.CreateViews(new ViewDefinition[0]);")]
+    [InlineData("b.CreateViews(new ViewDefinition[2]);")]
+    [InlineData("b.DropViews(new ViewDefinition[0]);")]
+    [InlineData("b.DropViews(new ViewDefinition[2]);")]
+    public async Task An_array_without_an_initializer_is_left_alone(string statement)
+    {
+        Assert.Empty(await Messages(statement, "", "MaterializedView"));
+    }
+
     private static async Task<List<string>> Messages(string statement, string members, params string[] none)
     {
         var parts = members.Split("//--top\n");
