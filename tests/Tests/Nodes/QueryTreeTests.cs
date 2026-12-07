@@ -262,7 +262,7 @@ public sealed class QueryTreeTests
     {
         var ids = new List<Guid>();
         Query<CorpusNote> Build() =>
-            Of<CorpusNote>(new StubProvider(CapabilitySet.Nothing())).Where(n => Db.AnyOf(n.Id, ids));
+            Of<CorpusNote>(new StubProvider(TestCapabilities.None())).Where(n => Db.AnyOf(n.Id, ids));
 
         var refusal = Assert.Throws<CapabilityNotSupportedException>(() => Build().CompileSelect());
         var asyncRefusal = await Assert.ThrowsAsync<CapabilityNotSupportedException>(
