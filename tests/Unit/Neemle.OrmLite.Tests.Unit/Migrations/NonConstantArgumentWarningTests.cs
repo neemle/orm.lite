@@ -96,7 +96,7 @@ public sealed class NonConstantArgumentWarningTests
     }
 
     [Theory(DisplayName = "S2 AC5 an ifNotExists that is not a constant warns for CatalogGuard on each of the three adds; a constant or an omitted one does not")]
-    [InlineData("b.AddForeignKey(\"n\", \"t\", \"c\", \"r\", \"i\", null, null, flag);", true)]
+    [InlineData("b.AddForeignKeyWithActions(\"n\", \"t\", \"c\", \"r\", \"i\", null, null, flag);", true)]
     [InlineData("b.AddUniqueConstraint(\"t\", \"n\", \"c\", flag);", true)]
     [InlineData("b.AddCheckConstraint(\"t\", \"n\", ColumnPredicate.IsNotNull(ColumnValue.Column(\"t\", \"c\")), flag);", true)]
     [InlineData("b.AddUniqueConstraint(\"t\", \"n\", \"c\", false);", false)]
