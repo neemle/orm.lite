@@ -61,8 +61,8 @@ public sealed class OwnedNameUnionRuleTests
     private static Wrapper Over(string dialect, string id, bool forwardPlanner = false) =>
         new(Shipped(dialect), id, forwardPlanner);
 
-    private static Wrapper Decorated(string dialect, string id) =>
-        new(Shipped(dialect), id, serializer: () => new OwnSerializer(Shipped(dialect).CreateSerializer()));
+    private static Wrapper Decorated(string dialect, string id, bool forwardPlanner = false) =>
+        new(Shipped(dialect), id, forwardPlanner, () => new OwnSerializer(Shipped(dialect).CreateSerializer()));
 
     private static string ConnectionString(string dialect) => dialect == Sqlite ? "Data Source=fake" : "Host=fake";
 
@@ -191,8 +191,8 @@ public sealed class OwnedNameUnionRuleTests
         Assert.Equal(0, log.Opens);
     }
 
-    [Fact(DisplayName = "a plannerless provider is validated once, by the statement planner: a bad argument is named "
-        + "before the serializer of a provider that is not ready is asked")]
+    [Fact(DisplayName = "a plannerless provider keeps the argument-first order: a bad argument is named before the "
+        + "serializer of a provider that is not ready is asked")]
     public async Task A_plannerless_provider_keeps_the_argument_first_order_through_the_runner()
     {
         var asked = 0;
@@ -207,6 +207,26 @@ public sealed class OwnedNameUnionRuleTests
 
         Assert.Equal("Text", refusal.ParamName);
         Assert.Equal(0, asked);
+    }
+
+    [Theory(DisplayName = "the runner walks a Script: a node inside it that the reported id names is refused for a "
+        + "planner wrapper, through ApplyAsync and through a run")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_runner_walks_a_script_for_a_planner_wrapper(bool run)
+    {
+        var log = new DriverLog();
+        var wrapper = Over(Postgres, Sqlite, forwardPlanner: true);
+        var script = new Script([new DropTrigger("a", "tr_a"), new DropTrigger("orders", "orm_history_orders_u")]);
+        var source = new DriverSource(ConnectionString(Postgres), log);
+
+        var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => run
+            ? MigrationRunner.RunAsync(
+                source, wrapper, [MigrationContribution.Of("0001_script", Reversibility.Irreversible, [script])])
+            : MigrationRunner.ApplyAsync(source, wrapper, [script]));
+
+        Assert.Equal((Sqlite, "trigger", "orm_history_orders_u"), (refusal.Provider, refusal.Kind, refusal.Name));
+        Assert.DoesNotContain(log.Commands, command => command.Contains("DROP", StringComparison.OrdinalIgnoreCase));
     }
 
     [Theory(DisplayName = "the revert holds a planner wrapper to the owned names of the id it reports too")]
@@ -380,6 +400,25 @@ public sealed class OwnedNameUnionRuleTests
 
         DdlCompiler.Validate(new DropTrigger("orders", trigger), decorated);
         if (dialect == Postgres) DdlCompiler.Validate(new DropFunction("row_history_capture"), decorated);
+    }
+
+    [Theory(DisplayName = "a decorator that forwards the planner of a shipped provider is refused through the runner by "
+        + "that provider's names under any id, with the id of the provider the planner was made for, while validation "
+        + "alone does not refuse it")]
+    [InlineData("my-wrapper")]
+    [InlineData(Sqlite)]
+    public async Task A_decorator_that_forwards_a_planner_is_refused_under_the_planners_id(string id)
+    {
+        var log = new DriverLog();
+        var drop = new DropTrigger("orders", "row_history_u");
+        var decorated = Decorated(Postgres, id, forwardPlanner: true);
+
+        DdlCompiler.Validate(drop, decorated);
+        var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => MigrationRunner.ApplyAsync(
+            new DriverSource(ConnectionString(Postgres), log), decorated, [drop]));
+
+        Assert.Equal((Postgres, "trigger", "row_history_u"), (refusal.Provider, refusal.Kind, refusal.Name));
+        Assert.Equal(0, log.Opens);
     }
 
     [Theory(DisplayName = "a provider whose serializer is null does not throw: the id rule holds what it names and "

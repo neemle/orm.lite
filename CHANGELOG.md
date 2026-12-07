@@ -802,8 +802,8 @@ are listed here. The three packages always carry one version.
   and the key was installed. A provider written elsewhere whose planner relied on that bypass is now refused. `ApplyAsync` and
   `RevertAsync` refuse before a connection opens; `RunAsync` refuses at the validation of the pending migrations, before the first
   statement of any of them and before any is recorded (it has read the history and stamped the acting user by then), and it does
-  not check a migration that is already applied. Only the capability rule is added: identifier, raw-SQL scope and owned-object
-  rules stay with the provider's planner, so the shipped providers and a wrapper that runs `Raw` for the provider it forwards to are
+  not check a migration that is already applied. Only the capability rule is added: identifier and raw-SQL scope rules stay
+  with the provider's planner, and the owned-object rule is held by the runner itself before that planner (ORML-434), so the shipped providers and a wrapper that runs `Raw` for the provider it forwards to are
   unchanged. See [migrations](docs/migrations.md#what-the-runner-refuses-by-capability).
 - `ORMLITE016` now sees a capability member that is reached as a method group, a delegate conversion (ORML-361): a build that converts
   a `MigrationBuilder`, `IndexTerm`, `IndexMethod` or `ColumnValue` member that needs a capability, or a member marked
@@ -1136,9 +1136,12 @@ are listed here. The three packages always carry one version.
   planner of its own (a wrapper that forwards `Planner`) is held to the same names by `MigrationRunner` before that planner, which
   validates for the provider it was made for, sees the operations, in `ApplyAsync`, `RevertAsync` and a run, and the refusal carries
   the id the wrapper reports. The limit stays for a provider whose
-  serializer is a decorator over the shipped one, a serializer of its own, or null: it is not asked for names, so it is held by
-  the id rule alone when it reports a shipped id and is not refused otherwise (the rule cannot know the names such a serializer
-  writes), and a null serializer does not throw. A plannerless wrapper still has no PostgreSQL run lock (the run is
+  serializer is a decorator over the shipped one, a serializer of its own, or null: it is not asked for names (the rule cannot
+  know the names such a serializer writes), so `DdlCompiler.Validate` and `Compile` hold it by the id rule alone, refusing the
+  names of a shipped id it reports and nothing otherwise, and a null serializer does not throw. The runner holds it the same way
+  only while the provider hands out no planner: a decorator that forwards the planner of a shipped provider is also refused that
+  provider's own names under any id it reports, and the refusal's `Provider` is the id of the provider the planner was made for,
+  not the id the wrapper reports (stricter than validation, the safe direction). A plannerless wrapper still has no PostgreSQL run lock (the run is
   lock-free) but the history table is still created and read: forward `Planner` to keep the lock. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
 
 ### Tests

@@ -265,8 +265,10 @@ refuse before they open a connection, so nothing is stamped or executed. `RunAsy
 migrations still to run are only known then, so it opens the connection, stamps the acting user and creates the history
 table before it refuses; it refuses before the first statement of the first pending migration and before any migration is
 recorded, and it checks only the pending migrations, so a migration that is already applied is neither rendered nor refused.
-The check is the capability rule alone: the identifier, raw-SQL scope and owned-object rules stay with the provider's own
-planner, so a wrapper that runs a `Raw` scoped to the provider it forwards to keeps running. The two shipped providers state
+The check is the capability rule alone: the identifier and raw-SQL scope rules stay with the provider's own planner, so a
+wrapper that runs a `Raw` scoped to the provider it forwards to keeps running. The owned-object rule is not part of this check
+and does not stay with the planner either: the runner holds the operations to it itself, before the planner sees them (see
+[Drop a trigger or a function](#drop-a-trigger-or-a-function)). The two shipped providers state
 the capabilities they hold, so nothing changes for them; a provider written elsewhere whose planner validated against another
 provider's capabilities is now refused where it ran the operation before.
 
@@ -801,7 +803,14 @@ migration of your own.
   also loses the PostgreSQL planner's run lock (the run is lock-free), but the history table is still created and read; forward
   `Planner` to keep the lock. The limit: a provider whose serializer is not one of the library's (a decorator over the shipped
   serializer, a serializer of its own, or none) is not asked for names, because the rule cannot know the names such a serializer
-  writes. It is held by the id rule alone when it reports a shipped id and is not refused otherwise; a null serializer does not
+  writes. `DdlCompiler.Validate` and `DdlCompiler.Compile` hold it by the id rule alone: it is refused the names of a shipped id
+  it reports and is not refused otherwise; a null serializer does not throw. `MigrationRunner` (`ApplyAsync`, `RevertAsync` and a
+  run) holds it the same way only while the provider hands out no planner. A planner a provider forwards validates for the
+  provider it was made for, so a decorator that forwards the planner of a shipped provider is also refused that provider's own
+  names, under any id it reports (`my-wrapper` and `sqlite` over the PostgreSQL provider are both refused a drop of
+  `row_history_u`), and the refusal's `Provider` is the id of the provider the planner was made for (`postgres`), not the id the
+  wrapper reports. The runner is stricter than validation here, which is the safe direction, and the library does not restrict
+  such a provider further; do not rely on a decorator that forwards a planner reaching a library name. A null serializer does not
   throw.
 - **Lossy.** Both operations are classified `Lossy` with no inverse: a migration holding one has no derived `Down`,
   and `ORMLITE017` names them on a `Reversible` declaration. `ORMLITE016` is reported for a `DropFunction` call when a
@@ -882,9 +891,10 @@ back, moves no row and restores nothing that was lost. Take a backup with the en
 **Who is responsible.** The migration author, not the library. The library does not guard these tables against these
 operations, does not check them afterwards and does not repair them. It refuses to drop its own history triggers and
 capture function by name, so cleaning them up needs a step outside the typed nodes (a raw statement, or the engine's own
-tools). A wrapper provider that reports a shipped id or forwards a shipped serializer is held to the same names; one whose
-serializer is a decorator over the shipped one, or its own, under an id the library does not know, is not (see the limit under
-the row-history triggers).
+tools). A wrapper provider that reports a shipped id or forwards a shipped serializer is held to the same names. One whose
+serializer is a decorator over the shipped one, or its own, is held to the names of the id it reports through validation, and
+to the names of the planner it forwards through the runner when it forwards one; under an id the library does not know and with
+no planner it is not held at all (see the limit under the row-history triggers).
 
 ## Development schema sync
 
