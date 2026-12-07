@@ -225,7 +225,9 @@ references the Runtime project and no provider or driver (its own `TierGuardTest
 in the runtime set that its consumer compiles are handed, which a project reference to a provider would put there),
 grants no `InternalsVisibleTo` (it sees the public API only), is unsigned, and runs the banned-API analyzer over
 `tests/engine-apis.txt` (the target that copies the list, `build/EngineApisBannedSymbols.targets`, is imported by both
-projects, and its `BannedApiWiringTests` fails when the copy is not there). The test job runs it in a step of its own
+projects; its `BannedApiWiringTests` fail when the copy is not there or is not among the additional files that the compiler
+received, which the target records after the compile; they do not catch a build that keeps the file and silences the rule
+with `NoWarn`, a severity or `RunAnalyzers`). The test job runs it in a step of its own
 after the Unit tier, with its own TRX (`TestResults/unit-roslyn14.trx`), no PostgreSQL variable and no `--filter`, and
 gates it with `tests/unit-roslyn14-allowlist.txt` (comments only: nothing may skip) and `tests/unit-roslyn14-witness.txt`
 (the classes that must pass, written by hand; its own `WitnessListTests` fails when the list and the test classes of the

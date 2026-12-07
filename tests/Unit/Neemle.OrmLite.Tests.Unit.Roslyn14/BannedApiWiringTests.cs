@@ -29,10 +29,18 @@ public sealed class BannedApiWiringTests
     public void The_copy_is_an_additional_file_of_the_compiler()
     {
         // an analyzer that is loaded and given no list bans nothing, silently: the item that hands the copy to the compiler
-        // is what makes the ban real, and the copy existing on disk (above) does not prove it
-        var files = Metadata("AdditionalFilesOfTheCompiler").Split('|', StringSplitOptions.RemoveEmptyEntries);
+        // is what makes the ban real, and the copy existing on disk (above) does not prove it. The snapshot is written by the
+        // shared target after CoreCompile, so an item that a target adds or removes before it is seen. A build that keeps the
+        // item and silences the rule (NoWarn, severity, RunAnalyzers) is not: only a build of a planted violation would.
+        var snapshot = Metadata("AdditionalFilesOfTheCompiler");
 
-        Assert.Contains(files, f => Path.GetFileName(f) == "BannedSymbols.engine-apis.txt");
+        Assert.True(File.Exists(snapshot),
+            "the target EngineApisHandOffSnapshot of build/EngineApisBannedSymbols.targets did not write " + snapshot);
+        var files = File.ReadAllLines(snapshot);
+
+        Assert.True(files.Any(f => Path.GetFileName(f) == "BannedSymbols.engine-apis.txt"),
+            "the compiler of this project received no BannedSymbols.engine-apis.txt, so the banned-API analyzer has no list; it received: "
+            + string.Join(", ", files));
     }
 
     [Fact(DisplayName = "the Roslyn 4.14 harness names the banned-API analyzer package and imports the target that feeds it")]

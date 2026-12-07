@@ -70,10 +70,11 @@
       <_Parameter1>BannedApiAnalyzerDll</_Parameter1>
       <_Parameter2>$(PkgMicrosoft_CodeAnalysis_BannedApiAnalyzers)/analyzers/dotnet/cs/Microsoft.CodeAnalysis.CSharp.BannedApiAnalyzers.dll</_Parameter2>
     </AssemblyAttribute>
-    <!-- The additional files that the compiler receives (the engine list copy among them), read by BannedApiHandOffTests. -->
+    <!-- The snapshot file of the additional files that the compiler received (the engine list copy among them), written by the
+         shared target after CoreCompile and read by BannedApiHandOffTests. -->
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>AdditionalFilesOfTheCompiler</_Parameter1>
-      <_Parameter2>@(AdditionalFiles, '|')</_Parameter2>
+      <_Parameter2>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)AdditionalFilesOfTheCompiler.txt</_Parameter2>
     </AssemblyAttribute>
   </ItemGroup>
 

@@ -8,15 +8,20 @@
   <Target Name="EngineApisAsBannedSymbols" BeforeTargets="CoreCompile">
     <Copy SourceFiles="$(MSBuildThisFileDirectory)../tests/engine-apis.txt"
           DestinationFiles="$(IntermediateOutputPath)BannedSymbols.engine-apis.txt" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <AdditionalFiles Include="$(IntermediateOutputPath)BannedSymbols.engine-apis.txt" />
+    </ItemGroup>
   </Target>
 
-  <!-- The hand-off to the compiler: the copy is an additional file of it. It is a static item (the file need not exist when
-       the project is evaluated; the target above writes it before CoreCompile), so that the item set is readable at
-       evaluation and each project can write it into an assembly metadata value that its own tests read (the Unit project:
-       Purity/BannedApiHandOffTests; the harness: BannedApiWiringTests). Without this item the analyzer is loaded and bans
-       nothing, silently. -->
-  <ItemGroup>
-    <AdditionalFiles Include="$(IntermediateOutputPath)BannedSymbols.engine-apis.txt" />
-  </ItemGroup>
+  <!-- The snapshot of the hand-off: the additional files that the compiler had when it ran (or would have run: AfterTargets
+       also fires when CoreCompile is skipped as up to date), one per line. Each project writes the path of this file into an
+       assembly metadata value and its own test reads it (the Unit project: Purity/BannedApiHandOffTests; the harness:
+       BannedApiWiringTests), so a build that drops the copy from the additional files, in this target or in any other that
+       runs before CoreCompile, fails a test instead of loading the analyzer with no list, which bans nothing, silently.
+       Not covered: a change that keeps the item and silences the rule (NoWarn, severity, RunAnalyzers). -->
+  <Target Name="EngineApisHandOffSnapshot" AfterTargets="CoreCompile">
+    <WriteLinesToFile File="$(IntermediateOutputPath)AdditionalFilesOfTheCompiler.txt" Lines="@(AdditionalFiles)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
 
 </Project>
