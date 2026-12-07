@@ -502,9 +502,10 @@ are listed here. The three packages always carry one version.
   form has no static statement and the base refuses it), `NewUuid`, `DropFunction` and `SetComment` refuse in their own words, and
   only `Visit(CustomFieldRead)` and `Visit(CustomFieldOperand)` refuse with the text above.
   `LeftJoin` is not one of the 21: a visitor handles it through `ILeftJoinNodeVisitor`, which has no default body.
-  That covers visitors, walkers and serializer subclasses, not a 0.1.0 binary that constructs or deconstructs a `Select` or a
-  `RowLock`: their primary constructors gained a positional parameter since 0.1.0 (`Select.With`, `RowLock.Wait`), so such a
-  binary fails with a `MissingMethodException` until it is rebuilt (a copy with `with` is not affected).
+  That covers visitors, walkers and serializer subclasses, not a 0.1.0 binary that constructs or deconstructs a `Select`, a
+  `RowLock` or the SQLite provider's `SqliteDropObject`: their primary constructors gained a positional parameter since 0.1.0
+  (`Select.With`, `RowLock.Wait`, `SqliteDropObject.Schema`), so such a binary fails with a `MissingMethodException` until it
+  is rebuilt (a copy with `with` is not affected).
   The 21 members are `Visit(NewUuid)`, `Visit(DecimalLit)`, `Visit(CustomFieldRead)`, `Visit(CustomFieldOperand)`,
   `Visit(With)`, `Visit(CommonTable)`, `Visit(UnionAll)`, `Visit(UniqueDef)`, `Visit(CheckDef)`, `Visit(DropTrigger)`,
   `Visit(DropFunction)`, `Visit(AddConstraint)`, `Visit(DropConstraint)`, `Visit(InsertSelect)`, `Visit(UpdateData)`,
