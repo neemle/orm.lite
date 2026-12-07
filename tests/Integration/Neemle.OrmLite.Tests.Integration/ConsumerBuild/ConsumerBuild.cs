@@ -275,7 +275,14 @@ internal static partial class ConsumerBuild
         /// stands at one of the marked tokens of the fixture file, and carries its fragment in its message; every
         /// mark has one. No assembly was written and no other ORMLITE id was reported anywhere in the build output.
         /// </summary>
-        public void AssertRefused(string id, params string[] fragments)
+        public void AssertRefused(string id, params string[] fragments) => AssertRefusedNaming(id, [], fragments);
+
+        /// <summary>
+        /// <see cref="AssertRefused"/> for a message that itself names other ORMLITE ids (ORML-521: the variant's own
+        /// [Version] message names ORMLITE042): the build output may then hold exactly <paramref name="id"/> and those
+        /// <paramref name="named"/> ids, and no other. Every other check is unchanged.
+        /// </summary>
+        public void AssertRefusedNaming(string id, string[] named, params string[] fragments)
         {
             Assert.True(ExitCode != 0, "the consumer build succeeded:\n" + Output);
             Assert.True(Errors.Count == fragments.Length,
@@ -289,14 +296,17 @@ internal static partial class ConsumerBuild
                 Assert.Equal(fragments.Count(f => f == fragment),
                     Errors.Count(e => e.Message.Contains(fragment, StringComparison.Ordinal)));
             Assert.All(Marks, m => Assert.Contains(Errors, e => (e.Line, e.Column) == m));
-            Assert.Equal([id], OrmLiteIds);
+            if (named.Length == 0) Assert.Equal([id], OrmLiteIds);
+            else Assert.Equal(new[] { id }.Concat(named).Order(StringComparer.Ordinal),
+                OrmLiteIds.Order(StringComparer.Ordinal));
             Assert.False(AssemblyWritten, "the refused consumer build wrote its assembly");
         }
     }
 
     /// <summary>One refusal arm: the fixture source (marked), its id and one message fragment per expected error.</summary>
-    internal sealed record Refusal(string Id, string[] Fragments, string Source, string? Library = null)
+    internal sealed record Refusal(string Id, string[] Fragments, string Source, string? Library = null,
+        string[]? Named = null)
     {
-        public void AssertRefused() => Build(Source, Library).AssertRefused(Id, Fragments);
+        public void AssertRefused() => Build(Source, Library).AssertRefusedNaming(Id, Named ?? [], Fragments);
     }
 }
