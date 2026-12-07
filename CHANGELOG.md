@@ -891,8 +891,19 @@ are listed here. The three packages always carry one version.
   `Compile`, by the writer, not by `Validate`: a documented limit, pending an owner decision. The members written bare, as an
   atom or as a function name (`PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and
   `PgPlainIndex.Table`, `PgDataLiteral`, `SqliteStored`, and `RawSql` and `BareLit`) are not refused at all: they carry statement
-  text as built. See
+  text as built; the one exception is a `BareLit` as the default of a hand-built `AlterColumn` (ORML-399, below). See
   [A node built by hand](docs/migrations.md#change-or-remove-rows-by-condition).
+- The default of a hand-built `AlterColumn` is held to what a default may be (ORML-399): a `BareLit` default is accepted
+  by `DdlCompiler.Validate`, `Render` and `Compile` of both providers only as a plain finite number (an optional sign,
+  ASCII digits with an optional point and digits or a point and digits, an optional exponent, no other character, and a
+  finite `double`), and every other text (`NaN`, `Infinity`, `1e400`, `1` followed by a NUL, white space, a non-ASCII
+  digit, `0x10`, `1;x`) is an `InvalidOperationException` that names the column and the table, says the default is not a
+  plain finite number and repeats nothing of the text. Before, `double.TryParse` decided, so `NaN`, `Infinity`, `1e400`
+  and a number with NULs after it passed `Validate` and were written as they stand. Accepted as before: a leading `+`,
+  `1.`, `.5`, the exponent forms and `1e-400`; the builder is unchanged (`SetDefault(Node)` refuses every `BareLit`). A
+  `StringLit` default with a NUL or a lone surrogate is refused as every `StringLit` is (above). The `BareLit` default
+  of a hand-built `ColumnDef` (`CreateTable`, `AddColumn`) is still written as it stands. See [A default built by
+  hand](docs/migrations.md#change-a-column).
 - A comment text, and the table and column a comment op or a comment read addresses, are held to what a SQL literal can carry
   (ORML-398): `SetTableComment`, `SetColumnComment`, `PriorComment.Was` and a hand-built `SetComment` (by `DdlCompiler.Validate`
   and `Compile` alike) refuse a text, a table name or a column name that holds a lone surrogate, as well as a NUL, with an
