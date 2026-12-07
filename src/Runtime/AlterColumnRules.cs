@@ -47,16 +47,54 @@ internal static class AlterColumnRules
     {
         StringLit or IntLit or BoolLit or ClockNow => true,
         Cast { Type: CastType.Json, Operand: StringLit } => true,
-        BareLit text => bare && double.TryParse(text.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out _) && text.Text.All(c => !char.IsWhiteSpace(c)),
+        BareLit text => bare && IsPlainFiniteNumber(text.Text),
         _ => false,
     };
 
+    // ORML-399: what a bare default may be, and nothing else: an optional sign, ASCII digits with an optional point
+    // and digits (or a point and digits), an optional exponent, no other character, and a finite double. An explicit
+    // ASCII scan decides the grammar, because the number parser accepts what is not a number here (NaN, Infinity,
+    // white space, NULs after the digits); the parse only decides that the value is finite (1e400 is not).
+    internal static bool IsPlainFiniteNumber(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return false;
+        var at = (text[0] is '+' or '-') ? 1 : 0;
+        var whole = Digits(text, ref at);
+        var fraction = 0;
+        if (at < text.Length && text[at] == '.')
+        {
+            at++;
+            fraction = Digits(text, ref at);
+        }
+
+        if (whole + fraction == 0) return false;
+        if (at < text.Length && (text[at] is 'e' or 'E'))
+        {
+            at++;
+            if (at < text.Length && (text[at] is '+' or '-')) at++;
+            if (Digits(text, ref at) == 0) return false;
+        }
+
+        return at == text.Length
+            && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+            && double.IsFinite(number);
+    }
+
+    private static int Digits(string text, ref int at)
+    {
+        var start = at;
+        while (at < text.Length && text[at] is >= '0' and <= '9') at++;
+        return at - start;
+    }
+
     private static void RequireDefault(Node value, string where)
     {
-        var allowed = IsTypedDefault(value, true);
-        if (!allowed)
-            throw new InvalidOperationException(
-                $"the default of {where} is a {value.Name}; a default is a typed literal, Defaults.Now or Defaults.EmptyDocument, never text of your own.");
+        if (IsTypedDefault(value, true)) return;
+        throw new InvalidOperationException(value is BareLit
+            ? $"the default of {where} is a BareLit that is not a plain finite number (an optional sign, digits with "
+              + "an optional point, an optional exponent: no other character)."
+            : $"the default of {where} is a {value.Name}; a default is a typed literal, Defaults.Now or "
+              + "Defaults.EmptyDocument, never text of your own.");
     }
 
     private static void RequireWellFormed(TypeRef type, string where)
