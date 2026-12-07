@@ -504,4 +504,11 @@ public sealed class SqliteFileIdsTests
 
         Assert.Equal(SqliteFileIds.SweepMinimum + 1, files.Reads - before);
     }
+
+    [Fact(DisplayName = "the capacity of the waiting list and the sweep minimum are 256, the number the docs state")]
+    public void The_capacities_are_the_documented_256()
+    {
+        Assert.Equal(256, SqliteFileIds.MaxAwaiting);
+        Assert.Equal(256, SqliteFileIds.SweepMinimum);
+    }
 }

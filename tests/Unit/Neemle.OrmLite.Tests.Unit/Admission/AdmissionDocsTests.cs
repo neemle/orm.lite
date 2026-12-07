@@ -211,7 +211,7 @@ public sealed class AdmissionDocsTests
             "Where the identity is not read (" + NoRead + ")",
             "opens no file on Linux (`statx`) and on macOS (`getattrlist`), and on Windows is a zero-access open of the file, one query and a close",
             "at most 2 x 256 + 2 = 514 reads, 4 for one waiting name and 8 for three",
-            "The call that registers the 256th file also sweeps and reads every registered first name once (257 reads there)",
+            "The call that registers the 256th file also sweeps and reads every registered first name once (257 reads there when no name is waiting, more when waiting names resolve in the same call), and the next sweep comes when the registry holds twice what is left, and never before 256 entries",
             "There is no cache of a name's answer", "it has no other cap",
             "R6 a read that fails (a descriptor limit, an I/O error, a changed permission) counts as no identity for that call",
             "a name whose own read fails keeps its path key",
@@ -232,7 +232,7 @@ public sealed class AdmissionDocsTests
             Assert.Contains(fact, configuration, StringComparison.Ordinal);
         foreach (var fact in new[] { "On Linux (glibc 2.28 or later, kernel 4.11 or later) hard links are recognised",
             "Where the read is not available (musl (Alpine) and Bionic, BSD, a glibc before 2.28, a kernel before 4.11, a big-endian CPU, any other operating system, a host that cannot read a file id) the path key is kept",
-            "up to 2 x 256 + 2 = 514 reads", "(257 reads); there is no per-name cache",
+            "up to 2 x 256 + 2 = 514 reads", "(257 reads when no name is waiting); there is no per-name cache",
             "a name dropped from the full waiting list (R3)", "a name or a first name whose read failed once (R6)",
             "Not verified: any run on Windows" })
             Assert.Contains(fact, changelog, StringComparison.Ordinal);

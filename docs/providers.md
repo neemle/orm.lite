@@ -192,7 +192,7 @@ and values its columns allocate, so defining a view twice from one query gives t
   name, then each name still waiting for its file (at most 256) and, for a waiting name whose file now has a first name,
   that first name again, then the first name of the file when it is another name: at most 2 x 256 + 2 = 514 reads, 4 for
   one waiting name and 8 for three. The call that registers the 256th file also sweeps and reads every registered first
-  name once (257 reads there), and the next sweep comes at twice what is left. There is no cache of a name's answer:
+  name once (257 reads there when no name is waiting, more when waiting names resolve in the same call), and the next sweep comes when the registry holds twice what is left, and never before 256 entries. There is no cache of a name's answer:
   each data source asks again at its first use; the registry keeps one entry for each distinct file used in the process,
   a sweep removes an entry whose name no longer reaches its file, and it has no other cap. Whether a network share, a
   Windows short or UNC name or a Unicode normalisation variant of one file is grouped is the answer of the file identity
@@ -212,8 +212,8 @@ and values its columns allocate, so defining a view twice from one query gives t
 
   Not verified (ORML-446): any run on Windows; whether the macOS file id is shared by hard links on every volume format
   (APFS, HFS+) and on a network volume (a manual run on APFS gave one id for a file and its hard link, not a CI result);
-  a zero-access open on Windows against the share modes of other handles; Windows long paths, where the read fails and
-  the key stays the path; inode behaviour on any file system but the one CI mounts; bind mounts; musl, Bionic and BSD; a
+  a zero-access open on Windows against the share modes of other handles; Windows long paths, where the read may fail and
+  the key then stays the path; inode behaviour on any file system but the one CI mounts; bind mounts; musl, Bionic and BSD; a
   glibc before 2.28, a kernel before 4.11, a filter that refuses `statx` and a big-endian CPU.
 
   The minimum engine version is checked when a connection opens.

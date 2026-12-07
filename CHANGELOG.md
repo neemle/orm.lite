@@ -1126,7 +1126,7 @@ are listed here. The three packages always carry one version.
   in the process; a read that fails falls back to the path key. Each first use of a data source reads the file identity:
   once for a name whose file does not exist; for a name whose file exists also once for each waiting name (at most 256)
   and again for the first name that waiting name resolves onto, up to 2 x 256 + 2 = 514 reads, and the call that
-  registers the 256th file sweeps and reads every first name (257 reads); there is no per-name cache. Not joined: two
+  registers the 256th file sweeps and reads every first name (257 reads when no name is waiting); there is no per-name cache. Not joined: two
   names both used before their file existed (R1), a first name whose file was replaced while an alias still reaches the
   old one (R2), a name dropped from the full waiting list (R3) and a name or a first name whose read failed once (R6).
   Not verified: any run on Windows, macOS volume formats other than APFS and network volumes, zero-access CreateFileW
