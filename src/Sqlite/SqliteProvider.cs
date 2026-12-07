@@ -179,7 +179,8 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
         }
     }
 
-    /// <summary>The canonical database file (or shared in-memory name): the key the writer gate uses, null for a
-    /// private database.</summary>
+    /// <summary>The key the writer gate and the database gate use: the canonical name of the first name seen for the
+    /// database file (another name of one file, a hard link for instance, gives the first one's), or the shared
+    /// in-memory name; null for a private database. It is fixed per data source at its first use.</summary>
     public string? DatabaseKeyOf(DbDataSource source) => SqliteDatabaseKey.Of(source);
 }

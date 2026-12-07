@@ -196,9 +196,12 @@ What takes a place, and for how long:
   `DbDataSource` (a replica you pass in, for one) escapes it, so leave `Maximum Pool Size` headroom for them. A provider
   that reports no database key gives one limit per context, not per source. A limit you set per lane is private to that
   lane of that context: two contexts with their own settings do not share it.
-- **A second name for one SQLite file has its own place.** Like the database gate, the place is keyed by the file the
-  engine opens; a hard link to a file is a different key until the gate itself is fixed (see
-  [SQLite concurrency](providers.md#sqlite-concurrency)).
+- **A second name for one SQLite file shares the place of the first name seen, where the host can tell.** Like the
+  database gate, the place is keyed by the file the engine opens, and a hard link to a file takes the key of the first
+  name seen for it: verified in CI on Linux, implemented from the platform documentation and not exercised in CI on
+  Windows and macOS. Linux needs glibc 2.28 or later and a kernel 4.11 or later. On musl (Alpine) and Bionic, on BSD, on
+  an older glibc or kernel, on a big-endian CPU and on any other host a hard link is a different key and has a place of
+  its own (see [SQLite concurrency](providers.md#sqlite-concurrency)).
 
 ## Connection URLs
 
