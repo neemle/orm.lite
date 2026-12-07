@@ -9,7 +9,7 @@ internal sealed class PortlessProvider : ISqlProvider
 {
     public string Id => "portless";
 
-    public CapabilitySet Capabilities { get; } = CapabilitySet.Everything();
+    public CapabilitySet Capabilities { get; } = TestCapabilities.All(Support.Native);
 
     public ISerializer CreateSerializer() => throw new NotSupportedException("the portless provider renders nothing.");
 }

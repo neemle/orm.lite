@@ -114,8 +114,10 @@ are listed here. The three packages always carry one version.
   parameter in its canonical text, and a marker anywhere but the `Where` predicate and the order keys of a `Query<T>` is a
   `NotSupportedException` naming it. New diagnostic `ORMLITE060` (a `T` outside the comparable nine, or a constant name outside the
   grammar, at a call). **Provider authors:** `INodeVisitor` and `StandardSerializer` gain two arms, `Visit(CustomFieldRead)` and
-  `Visit(CustomFieldOperand)`, for two new public nodes (and the public enum `CustomFieldKind`); a serializer written outside this
-  repository must implement them. The SQLite provider registers two more connection functions, `orm_json_field` and
+  `Visit(CustomFieldOperand)`, for two new public nodes (and the public enum `CustomFieldKind`); on `INodeVisitor` both have a
+  default body that refuses with a `NotSupportedException` naming the node and the visitor, and on `StandardSerializer` both are
+  `virtual` with the same refusal, so a visitor or a serializer written outside this repository compiles and loads without implementing
+  either (the policy is the entry "Every member added to `INodeVisitor` since 0.1.0 has a default body" under Added). The SQLite provider registers two more connection functions, `orm_json_field` and
   `orm_json_instant`. No new capability, no schema change. See [Filter and order on a custom
   field](docs/queries.md#filter-and-order-on-a-custom-field). Known limit: a `decimal` custom field with more than about 15 to 17
   significant digits is compared exactly on PostgreSQL and as an IEEE double on SQLite (a query only; the stored value and
@@ -175,8 +177,8 @@ are listed here. The three packages always carry one version.
   undefined `JsonValueOrder`). `IndexCondition` gains `ToPredicate()` and an implicit conversion to `ColumnPredicate`;
   `IndexCondition.ToNode()` is unchanged. One new node, `DecimalLit` (an exact decimal written as a number on PostgreSQL and
   as its exact text on SQLite, requiring `ExactDecimal`), one new `Fn` member, `Length` (appended last), and
-  `INodeVisitor.Visit(DecimalLit)` (a source break for a type that implements `INodeVisitor` directly, listed again under
-  Changed). On SQLite a comparison that carries a decimal literal compares the text of both sides under the decimal
+  `INodeVisitor.Visit(DecimalLit)` (with a default body that refuses by name, so a type that implements `INodeVisitor` directly
+  still compiles; listed again under Changed). On SQLite a comparison that carries a decimal literal compares the text of both sides under the decimal
   collation, so it decides as PostgreSQL does for number operands, and a JSON number read that meets a decimal literal is
   compared as the exact text of the member, not as a double, at any depth below a node that carries the decimal (inside
   `Coalesce` or any other function too); the collation orders number texts of any length and with any
@@ -268,8 +270,8 @@ are listed here. The three packages always carry one version.
   schema-metadata open) now passes a per-database gate before it opens; a context that never acquires behaves as before.
 - Table rename and sequences in migrations: `MigrationBuilder.RenameTable(from, to)`, `CreateSequence(name, start = 1,
   increment = 1, ifNotExists = true)` and `DropSequence(name, ifExists = true)` (ORML-287). New nodes `RenameTable`,
-  `CreateSequence` and `DropSequence` on `INodeVisitor` (a visitor that implements the interface directly adds three
-  methods; `StandardSerializer` writes them) and a new capability, `Sequence`, appended last to `Capability`
+  `CreateSequence` and `DropSequence` on `INodeVisitor` (each has a default body that refuses by name, so a visitor that
+  implements the interface directly needs no change; `StandardSerializer` writes them) and a new capability, `Sequence`, appended last to `Capability`
   (PostgreSQL Native, SQLite None: a migration that holds a sequence is refused by name before any statement of any
   pending version runs, and `ORMLITE016` reports the call for a provider whose manifest says `None`). `RenameTable` is
   native on both providers, keeps rows, indexes, foreign keys and views, and is refused by name, on both providers, for a table that
@@ -314,7 +316,8 @@ are listed here. The three packages always carry one version.
   classified `Unknown` and has no derived `Down`; with one it is reversible and its inverse restores the prior state. `ISchemaCatalog` gains `TableCommentAsync` and `ColumnCommentAsync`
   as default members that refuse with a `NotSupportedException` (a catalog written before comments must forward them
   instead of answering `null`); the PostgreSQL catalog reads the stored text and the SQLite catalog answers `null`. A
-  visitor that implements `INodeVisitor` directly adds one method, `Visit(SetComment)`; `StandardSerializer` refuses the
+  visitor that implements `INodeVisitor` directly needs no change for `Visit(SetComment)`, which has a default body that refuses
+  by name; `StandardSerializer` refuses the
   node unlowered, and PostgreSQL lowers it to its `COMMENT ON` statement. Commenting the `deleted_at` column of a
   `[SoftDelete]` table replaces the library's marker, so the soft-delete migration's `Down` then leaves the column in
   place; the docs say so.
@@ -334,7 +337,7 @@ are listed here. The three packages always carry one version.
 - Expression index terms and inverted indexes (ORML-289): `IndexTerm.JsonKeyOf(column, key, order)` indexes one member of
   a JSON document column as the same read the query layer writes for a literal key (Text, Number or Boolean order),
   and `IndexMethod` with `InvertedOperatorClass` (`JsonPathContainment`, `TrigramText`) gives `CreateIndex` an inverted
-  index: `MigrationBuilder.CreateIndex(name, table, IndexMethod, params IndexTerm[])`, `CreateIndex.Method` (an init
+  index: `MigrationBuilder.CreateIndex(name, table, IndexMethod, IndexTerm first, params IndexTerm[] rest)`, `CreateIndex.Method` (an init
   property), a GIN index on PostgreSQL (`jsonb_path_ops`, or `gin_trgm_ops` with the pg_trgm extension). Two new
   capabilities: `InvertedIndex` (PostgreSQL Native, SQLite None, refused by name before any statement and by
   `ORMLITE016`) and `TypedJsonKeyIndex` (PostgreSQL None, SQLite Emulated: a Number or Boolean JSON-key term is refused
@@ -346,6 +349,41 @@ are listed here. The three packages always carry one version.
   inverted `CreateIndex` node and the JSON path class over a term that reads text are refused by name before any
   statement (ORML-411); `IndexTerm.Identity` escapes the separators in a column, collation or JSON key, so no two
   different terms share an identity (ORML-410; an identity without such characters is unchanged).
+- **Breaking for a caller of the unreleased method overload with no term (ORML-412, S9):** `CreateIndex(name, table, IndexMethod)` with
+  no term compiled and threw an `ArgumentException` at run time, so no caller can have worked. The overload now takes the first
+  term and the rest, `CreateIndex(name, table, IndexMethod, IndexTerm first, params IndexTerm[] rest)`, and a call with no term does
+  not compile (CS1503, or CS7036; never an ambiguity and never another overload). Pass at least one term; a caller that holds an
+  array passes `terms[0], terms[1..]`. The overload is not in 0.1.0, so no released caller breaks, and `[OverloadResolutionPriority(-1)]`
+  stays: from C# 13 no call that bound before binds differently, and a project pinned to `LangVersion` 12 or lower still must
+  not pass the literal `default` as the method followed by a term (CS0121). See [migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document).
+- **Breaking for a provider that builds its own `CapabilitySet` (ORML-412, S7):** `CapabilitySet.Everything(level = Native)` and
+  `CapabilitySet.Nothing()` are removed, with no shim. They gave a provider a silent `Native` default for every capability, so a
+  capability added later was inherited without a decision. The one way to build a set is now `CapabilitySet.Declare(params
+  (Capability, Support)[] levels)`, which refuses a declaration that leaves a capability out, naming each one, and a duplicate or
+  an undefined `Capability` or `Support`; `WithMaxIdentifierBytes`, `Of` and `Manifest` are unchanged and `With` now refuses an undefined `Capability` or
+  `Support` as `Declare` does. The two shipped providers now state every capability, one per line, at the levels they had (their manifests are byte-identical). Before:
+  `CapabilitySet.Everything().With(Capability.Upsert, Support.None)`. After: `CapabilitySet.Declare((Capability.PartialIndex,
+  Support.Native), ..., (Capability.Upsert, Support.None), ..., (Capability.GeneratedUuid, Support.Native))`, every capability
+  once; do not generate the list from `Enum.GetValues<Capability>()`, which restores the silent default. 0.1.0 has both removed
+  methods, so a provider recompiled against this release fails to compile, and one compiled against 0.1.0 and not recompiled
+  fails with a `MissingMethodException` when its set is built; a declaration that leaves a capability out fails at construction
+  (the provider's type initialization), naming each one. See [providers](docs/providers.md#declare-the-capabilities-of-a-provider-you-write).
+- `ORMLITE063`, a new warning (ORML-412, S2): a call that passes an argument that is not a constant to a member whose capability
+  need depends on it is no longer silent when a provider named in `OrmLiteProviders` states `None` for a capability the argument could
+  need. JSON gives no order guarantee, so a `JsonKeyOf` `order` that is a variable, a parameter or a cast could be a Number or a Boolean,
+  which PostgreSQL refuses by name at run time; the same report covers an `AddColumn` `type` (`JsonDocument`, `ExactDecimal`), the
+  `ifNotExists` of `AddForeignKey`, `AddUniqueConstraint` and `AddCheckConstraint` (`CatalogGuard`) and a `CustomFieldOf<T>` whose `T` is a
+  type parameter of the caller without a reference-type constraint (`TypedJsonKeyIndex`). `ORMLITE016` stays an error and is raised only for what a constant says; a constant
+  Text order, an omitted argument and a method group are silent. With the two shipped providers only PostgreSQL warns, and only for a non-constant `JsonKeyOf` order or a
+  `CustomFieldOf<T>` whose `T` is a type parameter of the caller without a reference-type constraint (both need `TypedJsonKeyIndex`, which PostgreSQL
+  states as None); a project
+  that builds with warnings as errors and passes either now sees it: pass a constant or a closed type, or guard the call and suppress
+  `ORMLITE063` around it. See [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
+- The public surface of `StandardSerializer` is unchanged against 0.1.0 (ORML-412, S3): the inverted index of the unreleased ORML-289 work
+  had added two `protected virtual` members, `WriteIndexAccess` and `WriteIndexTerms`, to the public abstract class, and a consumer
+  subclass that declared a member of the same name would have hidden them (CS0114). They are replaced by one `internal virtual`
+  `WriteIndexMethodAndTerms`, overridden by the PostgreSQL serializer through the existing friend grant of the Sql assembly. Neither
+  hook was in 0.1.0, so no released caller is affected, and the text of every index, ordered or inverted, is unchanged.
 - `MigrationBuilder.AlterColumn(table, column, change)` changes the type, the default and the nullability of one
   existing column in one operation (ORML-282). A `ColumnAlteration` states `ChangeType(from, to)`, `SetDefault`
   (a typed value or a `Defaults` node), `DropDefault`, `SetNotNull` and `DropNotNull`, each facet once. A type change is
@@ -368,8 +406,8 @@ are listed here. The three packages always carry one version.
   a call names is the column that is changed or dropped when two columns differ only by the case of a non-ASCII letter (`é`
   and `É`): names are compared as SQLite compares them, the ASCII letters folded and no other letter. A `Script` that
   holds an `AlterColumn` is refused at validation on every provider. New capability `AlterColumn` (PostgreSQL Native,
-  SQLite Emulated), a new node `AlterColumn`, and a new member `INodeVisitor.Visit(AlterColumn)`, which a class that
-  implements `INodeVisitor` directly must add. A provider outside this repository that runs the generic statement
+  SQLite Emulated), a new node `AlterColumn`, and a new member `INodeVisitor.Visit(AlterColumn)` with a default body
+  that refuses by name, so a class that implements `INodeVisitor` directly needs no change. A provider outside this repository that runs the generic statement
   planner gets the static check only.
 - Per-migration options: `MigrationBuilder.LockTimeout(TimeSpan)` and `StatementTimeout(TimeSpan)` (read back as
   `MigrationBuilder.Options`, a `MigrationOptions`) let a migration say how long its unit may wait for a lock and how
@@ -420,8 +458,8 @@ are listed here. The three packages always carry one version.
   other projects of the solution.
 - Common table expressions: `Query.AsCte(name)`, `db.Query(cte)` and `WhereIn(column, cte[, selected])` render one
   `WITH name AS (...) SELECT` with distinct parameter slots for the definition and the reader (ORML-115). New nodes
-  `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (a visitor that implements the interface directly adds three
-  methods; `StandardSerializer` writes them), and `Select.With`. Capability `CommonTableExpression`. A name equal to a
+  `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (each has a default body that refuses by name, so a visitor that
+  implements the interface directly needs no change; `StandardSerializer` writes them), and `Select.With`. Capability `CommonTableExpression`. A name equal to a
   table the statement reads anywhere (a view `Join` included), two named reads whose names differ only by case,
   `orm_hierarchy` and a name longer than the provider keeps are refused while the query is composed; a write is refused
   when any part of it reads a named read.
@@ -473,8 +511,9 @@ are listed here. The three packages always carry one version.
 - `MigrationBuilder.DropTrigger(table, name, ifExists = true)` and `DropFunction(name, ifExists = true)` (ORML-288): drop
   a trigger of a table and a function that takes no argument by name, with `IF EXISTS` by default, no `CASCADE` and no
   statement text. Classified `Lossy` with no inverse (`ORMLITE017` names them). New nodes `DropTrigger` and `DropFunction`
-  on `INodeVisitor` (a visitor that implements the interface directly adds two methods; `StandardSerializer` writes
-  them), new capability `StoredFunction` (PostgreSQL Native, SQLite None: a `DropFunction` is refused with
+  on `INodeVisitor` (each has a default body that refuses by name, so a visitor that implements the interface directly needs
+  no change; `StandardSerializer` writes `DropTrigger` and refuses `DropFunction` with `NotSupportedException`, which a provider with a spelling overrides),
+  new capability `StoredFunction` (PostgreSQL Native, SQLite None: a `DropFunction` is refused with
   `CapabilityNotSupportedException` before any statement of any pending migration runs, and `ORMLITE016` reports it at
   build time) and the new `LibraryOwnedObjectException`, raised before any statement when a drop names an object row
   history installs (`row_history_capture`, `row_history_u`, `row_history_d` on PostgreSQL; the pair
@@ -511,6 +550,34 @@ are listed here. The three packages always carry one version.
   PostgreSQL reads `pg_constraint`, SQLite reads `pragma_foreign_key_list` and takes a key's name and any `DEFERRABLE` or `MATCH`
   clause from the table's own `CREATE` text. The keys are in no digest, recipe or target identity, so every stored digest and
   artifact stays valid.
+
+- Every member added to `INodeVisitor` since 0.1.0 has a default body (ORML-389, ORML-402). The default refuses with a
+  `NotSupportedException` that names the node and the visitor (`With is not supported by MyVisitor: it has no Visit(With);
+  implement the member, or forward it to the visitor this one wraps.`), before it writes or visits anything, so a visitor that
+  implements `INodeVisitor` directly and was compiled against 0.1.0, the only release, or against any unpublished
+  intermediate state, loads, compiles and visits every 0.1.0 node; a later node that such a visitor is handed is refused
+  and never skipped. A node held in a slot of a parent is reached through that parent: a `Visit` body that visits only the slots
+  it knows does not see a slot added after 0.1.0 to a 0.1.0 node (`ColumnDef.Check` holds a `CheckDef`, `Select.With` a
+  `With`), so the later node there is neither refused nor visited, while a body that walks the public `Node.Children()`, which
+  0.1.0 already had, sees it and is refused by name.
+  A `StandardSerializer` subclass compiled against 0.1.0 loads too, but it is not refused for every later node: `StandardSerializer` writes 15 of the 21 itself in every case and `AddConstraint` unless it has `IfNotExists` (that
+  form has no static statement and the base refuses it), `NewUuid`, `DropFunction` and `SetComment` refuse in their own words, and
+  only `Visit(CustomFieldRead)` and `Visit(CustomFieldOperand)` refuse with the text above.
+  `LeftJoin` is not one of the 21: a visitor handles it through `ILeftJoinNodeVisitor`, which has no default body.
+  That covers visitors, walkers and serializer subclasses, not a 0.1.0 binary that constructs or deconstructs a `Select`, a
+  `RowLock` or the SQLite provider's `SqliteDropObject`: their primary constructors gained a positional parameter since 0.1.0
+  (`Select.With`, `RowLock.Wait`, `SqliteDropObject.Schema`), so such a binary fails with a `MissingMethodException` until it
+  is rebuilt (a copy with `with` is not affected).
+  The 21 members are `Visit(NewUuid)`, `Visit(DecimalLit)`, `Visit(CustomFieldRead)`, `Visit(CustomFieldOperand)`,
+  `Visit(With)`, `Visit(CommonTable)`, `Visit(UnionAll)`, `Visit(UniqueDef)`, `Visit(CheckDef)`, `Visit(DropTrigger)`,
+  `Visit(DropFunction)`, `Visit(AddConstraint)`, `Visit(DropConstraint)`, `Visit(InsertSelect)`, `Visit(UpdateData)`,
+  `Visit(DeleteDataWhere)`, `Visit(SetComment)`, `Visit(RenameTable)`, `Visit(CreateSequence)`, `Visit(DropSequence)` and
+  `Visit(AlterColumn)`. `StandardSerializer.Visit(CustomFieldRead)` and `Visit(CustomFieldOperand)` were `abstract` and are now
+  `virtual` with the same refusal, which the PostgreSQL and SQLite serializers still override, so no generated statement
+  changes by a byte. Consumer impact: additive (earlier entries of this section that called the addition of one of these
+  members a source or binary break are amended); there are no migration notes. A visitor that wraps another must forward
+  these members and every later one, or it refuses what the wrapped visitor supports; a unit guard fails a new member that is
+  abstract. See [Node visitors and compatibility](docs/providers.md#node-visitors-and-compatibility).
 
 ### Changed
 
@@ -561,10 +628,10 @@ are listed here. The three packages always carry one version.
   table with its rows or a column with its values; [What a derived Down removes](docs/migrations.md#what-a-derived-down-removes)
   states the hazard and the way out (a `Down` of your own, or `Irreversible`), and unit tests pin the classification.
 - `INodeVisitor` gains seven members: `Visit(CheckDef)` (ORML-281), `Visit(UniqueDef)` and `Visit(AddConstraint)` (ORML-286),
-  `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284), `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285). This is a
-  source and binary break for a type that implements the interface directly, which adds the seven members; `StandardSerializer`
-  writes them, and `Visit(NewUuid)` throws `NotSupportedException` unless a provider overrides it, so a serializer built on
-  `StandardSerializer` needs nothing.
+  `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284), `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285). Each has a
+  default body that refuses by name, so it is neither a source nor a binary break for a type that implements the interface
+  directly; `StandardSerializer` writes them, and its `Visit(NewUuid)` throws `NotSupportedException` unless a provider
+  overrides it, so a serializer built on `StandardSerializer` needs nothing.
 - `ColumnDef` gains the `Check` init property, which both serializers write after the column's other clauses, and a column
   that carries one is never added with the native `ADD COLUMN` on SQLite (it goes through the rebuild); `DdlKw` gains `Check` (ORML-281).
 - Two constraints of one `CreateTable` that carry the same name are now refused by
@@ -619,16 +686,17 @@ are listed here. The three packages always carry one version.
   (ORML-284, ORML-285). The limits that stay are written in
   [migrations](docs/migrations.md) (hand-built nodes, the executor path, constraint names across providers) and
   [queries](docs/queries.md#read-a-table-by-name) (SQLite table reads).
-- `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277): a type that implements the interface directly adds the method;
-  `StandardSerializer` writes it, and a visitor that derives from it needs nothing.
+- `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277), with a default body that refuses by name, so a type
+  that implements the interface directly needs no change; `StandardSerializer` writes it, and a visitor that derives from it
+  needs nothing.
 - A partial index's filter is held to the provider's identifier limit (ORML-280): a column that the filter of a `CreateIndex`
   names (written with `IndexCondition` or with a `ColumnPredicate`) with more UTF-8 bytes than the provider keeps of a name
   is refused by name with `IdentifierTooLongException` when the migration is validated. PostgreSQL keeps 63 bytes and would
   have addressed another column that starts with the same bytes; SQLite states no limit, so nothing changes there. A typed
   statement was not checked by this change; since ORML-376 it is (see below).
-- **Breaking for a type that implements `INodeVisitor` directly:** the interface gains `Visit(DecimalLit)` (ORML-280), so
-  such a class stops compiling until it adds the method; `StandardSerializer` and so the PostgreSQL and SQLite serializers
-  already write it. A class that derives from `StandardSerializer` is not affected. `Fn` also gains `Length`, appended last,
+- **Not breaking for a type that implements `INodeVisitor` directly:** the interface gains `Visit(DecimalLit)` (ORML-280) with
+  a default body that refuses by name, so such a class still compiles and loads; `StandardSerializer` and so the PostgreSQL
+  and SQLite serializers already write it. A class that derives from `StandardSerializer` is not affected. `Fn` also gains `Length`, appended last,
   so no existing member changes its number; a serializer of your own that spells the members of `Fn` adds `length`.
 - The assemblies of the library are public-signed with one key, and every `InternalsVisibleTo` grant between them names it
   (ORML-378): an assembly that is merely named like a friend (`Neemle.OrmLite.Tests`) sees no internal member. The key is
@@ -1153,6 +1221,32 @@ are listed here. The three packages always carry one version.
   before any statement. A provider with a serializer of its own and an id that is not the shipped one keeps the limit (the rule cannot
   know the names a serializer of its own writes, so such a provider has no owned names). A plannerless wrapper still has no PostgreSQL run lock (the run is
   lock-free) but the history table is still created and read: forward `Planner` to keep the lock. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
+- `IndexTerm.Collate` refuses a typed read at the call (ORML-412, S4): a Number or Boolean JSON key term and a custom field
+  term have no text to collate, and the refusal used to come later, from `ToNode` inside `CreateIndex` or the migration, with the
+  stack far from the cause and `Column` as the parameter name of an error about the order. `Collate` now throws the
+  `ArgumentException` itself, naming `collation`; its message names the key, the column and the order of a JSON key term, and the field of a
+  custom field term; a null collation (written `null!`, the parameter is not nullable) still clears the collation. `ToNode` keeps the refusal as the backstop for a term that `with { Lower = true }` or `with { Collation = ... }` made
+  (its parameter name is now `Lower` or `Collation`, as the custom field refusal already was, not `Column`). `Lower` has no
+  member of its own on a JSON term, so it is only reachable through the with-expression and stays refused by `ToNode`. Valid
+  terms and every index text and identity are unchanged. See [migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document).
+- PostgreSQL writes the inverted operator class by name and refuses one it does not know (ORML-412, S5): the class switch of
+  the serializer ended in a default arm that wrote `gin_trgm_ops` for any value that was not the JSON path class, so an
+  undefined `InvertedOperatorClass` (a hand-built node, or a member added later without an arm) would have been indexed as
+  trigram text without a word. `TrigramText` now has its own arm and any other value throws a `NotSupportedException` naming
+  the value. The text of both defined classes is unchanged.
+- An index with no term is refused by name, before any statement (ORML-412, S9): the eight array overloads of `CreateIndex` and
+  `CreateUniqueIndex` (`string[]` columns or `IndexTerm[]` terms, with or without a filter) compiled with no column (the unreleased method overload already threw at
+  run time, see Breaking), and the engine answered `CREATE INDEX ... ()` with a syntax error in the middle of the unit. They now throw an `ArgumentException` naming the index
+  and the argument (`columns` or `terms`), and a null array an `ArgumentNullException` with the same argument name (the four overloads without a
+  filter named a LINQ `source` before; the four with a filter already named the argument). The node refuses the shape too, so a hand-built `CreateIndex`, a `ReconcileIndex` and a managed entity whose
+  index declares no column are refused by `DdlCompiler` before any statement of the unit; an entity that is not managed still
+  declares such an index and never creates it. No signature changed, so no compiled caller breaks; a caller that built an empty
+  index passes a column, and one that caught the engine's error catches `ArgumentException`.
+- SQLite: `Db.MovedFieldEquals` now uses an index over the same JSON key (`IndexTerm.JsonKeyOf` or a hand-made `orm_json_text` expression
+  index) (ORML-412, S1): the statement writes the compared value as `+CAST(@p AS text)` (the unary plus goes before the text cast of any comparison with a JSON member read, on either side and for every operator, not only the equality), because SQLite gives `CAST(x AS text)` text affinity
+  and a function result none, and then scans. Results, parameters and PostgreSQL are unchanged, and no index text, API or capability
+  moves; a consumer that asserts the full SQLite text of this read sees the one character. The docs no longer say that `Db.MovedFieldContains`
+  uses the index: a substring match uses no b-tree index on either provider. See [migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document).
 
 ### Tests
 

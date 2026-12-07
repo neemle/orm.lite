@@ -430,9 +430,12 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
 
     public abstract void Visit(MovedNumberOrEpochMillis node);
 
-    public abstract void Visit(CustomFieldRead node);
+    // ORML-389: virtual, not abstract, like the other members INodeVisitor gained after 0.1.0 (NewUuid above), so a
+    // serializer written against 0.1.0 still loads; a provider that reads a custom field overrides both, and the
+    // refusal names the node.
+    public virtual void Visit(CustomFieldRead node) => throw INodeVisitor.Unsupported(this, node);
 
-    public abstract void Visit(CustomFieldOperand node);
+    public virtual void Visit(CustomFieldOperand node) => throw INodeVisitor.Unsupported(this, node);
 
     public virtual void Visit(OrderTerm node)
     {

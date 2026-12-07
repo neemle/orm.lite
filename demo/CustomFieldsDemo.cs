@@ -20,7 +20,7 @@
 //   IndexTerm.CustomFieldOf<T> in a migration (a third line of the chapter, ORML-312): the migration indexes the tier and
 //       the seats of the customers by naming the entity, the field and its type, never the hidden column's JSON expression.
 //       The read of the second line is then planned over those indexes on both providers (SQLite: EXPLAIN QUERY PLAN;
-//       PostgreSQL: a plan with sequential scans switched off in the demo's own session), and the revert drops them.
+//       PostgreSQL: a plan with sequential scans switched off for one transaction), and the revert drops them.
 
 using Neemle.JsonLite;
 using Neemle.OrmLite;
@@ -127,8 +127,10 @@ internal static class CustomFieldsChapter
 
         var gold = DemoCustomerOrm.Query(db).Where(c => Db.CustomField<string?>(c.Fields, "Tier") == "gold");
         var large = DemoCustomerOrm.Query(db).Where(c => Db.CustomField<int?>(c.Fields, "seats") >= 10);
-        var tierPlanned = Planned(await PlanAsync(db, sqlite, gold.CompileSelect()), tier, sqlite);
-        var seatsPlanned = Planned(await PlanAsync(db, sqlite, large.CompileSelect()), seats, sqlite);
+        var tierProbe = await PlanProbe.ExplainAsync(db, sqlite, gold.CompileSelect());
+        var seatsProbe = await PlanProbe.ExplainAsync(db, sqlite, large.CompileSelect());
+        var tierPlanned = Planned(tierProbe.Plan, tier, sqlite) && tierProbe.SeqScanRestored;
+        var seatsPlanned = Planned(seatsProbe.Plan, seats, sqlite) && seatsProbe.SeqScanRestored;
         var golds = await mine().Where(c => Db.CustomField<string?>(c.Fields, "Tier") == "gold").CountAsync();
         var larges = await mine().Where(c => Db.CustomField<int?>(c.Fields, "seats") >= 10).CountAsync();
 
@@ -152,35 +154,11 @@ internal static class CustomFieldsChapter
         return await command.ExecuteScalarAsync() as string;
     }
 
-    // SQLite's EXPLAIN QUERY PLAN, and on PostgreSQL the plan with sequential scans switched off in this session only (a small
-    // table would otherwise be scanned whatever indexes it has), of a compiled read with its parameters bound.
-    // The plan names the index and, on PostgreSQL, holds the Index Cond that matched the read to the index expression.
+    // The plan of a compiled read (PlanProbe: SQLite's EXPLAIN QUERY PLAN, PostgreSQL's with sequential scans switched
+    // off for one transaction only, and the setting checked on the same connection afterwards). The plan names the
+    // index and, on PostgreSQL, holds the Index Cond that matched the read to the index expression.
     private static bool Planned(string plan, string index, bool sqlite) =>
         plan.Contains(index, StringComparison.Ordinal) && (sqlite || plan.Contains("Index Cond", StringComparison.Ordinal));
-
-    private static async Task<string> PlanAsync(OrmContext db, bool sqlite, Statement statement)
-    {
-        await using var connection = await db.DataSource.OpenConnectionAsync();
-        if (!sqlite)
-        {
-            await using var off = connection.CreateCommand();
-            off.CommandText = "SET enable_seqscan = off";
-            await off.ExecuteNonQueryAsync();
-        }
-        await using var command = connection.CreateCommand();
-        command.CommandText = (sqlite ? "EXPLAIN QUERY PLAN " : "EXPLAIN ") + statement.Text;
-        foreach (var parameter in statement.Parameters)
-        {
-            var bound = command.CreateParameter();
-            bound.ParameterName = "@" + parameter.Name;
-            bound.Value = parameter.Value ?? DBNull.Value;
-            command.Parameters.Add(bound);
-        }
-        var plan = new System.Text.StringBuilder();
-        await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync()) plan.Append(reader.GetValue(sqlite ? 3 : 0)).Append('\n');
-        return plan.ToString();
-    }
 
     private static string Capture(Action action)
     {

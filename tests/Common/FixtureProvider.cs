@@ -9,7 +9,7 @@ public sealed class FixtureProvider : ISqlProvider
 
     public string Id => "fixture";
 
-    public CapabilitySet Capabilities { get; } = CapabilitySet.Nothing();
+    public CapabilitySet Capabilities { get; } = TestCapabilities.None();
 
     public ISerializer CreateSerializer() => new FixtureSerializer();
 }

@@ -867,7 +867,7 @@ path or provider SQL, and the same rows come back, in the same order, on SQLite 
 migration that indexes the tier and the seats with `IndexTerm.CustomFieldOf<string>(DemoCustomerOrm.Descriptor, "Tier")` and
 `CustomFieldOf<int>(..., "seats")`: the migration names the entity, the field and its type and never the hidden column's JSON
 expression, the two reads above are planned over the new indexes (SQLite `EXPLAIN QUERY PLAN`; PostgreSQL a plan with sequential
-scans switched off in the demo's own session), they find the same rows, and the revert drops both indexes (the derived inverse).
+scans switched off for one transaction), they find the same rows, and the revert drops both indexes (the derived inverse).
 See [Index a custom field](../docs/migrations.md#index-a-custom-field),
 [Custom fields](../docs/entities.md#custom-fields), [Change one custom field in one
 statement](../docs/queries.md#change-one-custom-field-in-one-statement) and [Filter and order on a custom

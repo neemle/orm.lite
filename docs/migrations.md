@@ -520,7 +520,10 @@ Notes and limits:
 
 - **Instant on PostgreSQL.** The instant read goes through a stable `timestamptz` cast, which an index expression cannot hold, so
   a unit that indexes a `DateTimeOffset` field is refused by name before any statement of it runs (`CapabilityNotSupportedException`,
-  `TypedJsonKeyIndex`), and the build refuses the call (`ORMLITE016`) when `OrmLiteProviders` names PostgreSQL. A query on such a
+  `TypedJsonKeyIndex`), and the build refuses the call (`ORMLITE016`) when `OrmLiteProviders` names PostgreSQL. A call whose type
+  argument is a type parameter of your own generic method without a reference-type constraint (`where T : class` or a class
+  type rules a `DateTimeOffset` out) could be a `DateTimeOffset`, so the build warns (`ORMLITE063`) for a
+  project that names PostgreSQL; close the type, or guard the call and suppress the warning. A query on such a
   field scans. SQLite indexes it (`orm_json_field` is deterministic). An index over the whole column for containment is the
   existing `IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment)` on the column.
 - **Nulls placement.** PostgreSQL honours it: a descending index that serves `OrderByDescending`, which sorts NULLs last, is written
@@ -530,7 +533,8 @@ Notes and limits:
   inherits it: a `decimal` field holds a double there, so values that differ past about 15 to 17 significant digits are one key,
   and a unique index over a `decimal` field is unique at that precision. See [Provider capabilities](providers.md#differences-from-postgresql).
 - **Lower and Collate** are refused with an `ArgumentException`: the read carries its own comparison, and an index with another
-  collation would not match the query.
+  collation would not match the query. `Collate` throws at the call (parameter `collation`); a `Lower` or `Collation` set by a
+  `with` expression is refused when the node is built.
 - **A bad name or type** is refused where the call is written: a name outside `[A-Za-z_][A-Za-z0-9_]{0,62}` is an `ArgumentException`
   (and `ORMLITE060` at a constant name), a `T` outside the nine a `NotSupportedException` (and `ORMLITE060`), a null entity, an entity
   without a custom-fields column and an entity that describes the `CustomFields.Writer` on two columns (a descriptor built by hand;
@@ -893,8 +897,8 @@ them declared `Irreversible` is reported as needlessly so; the declaration is wh
 
 ### Partial indexes
 
-`CreateIndex` and `CreateUniqueIndex` take the key as an array, `string[]` columns or `IndexTerm[]` terms, followed by
-one or more `IndexCondition` values. Only the rows that match every condition are indexed; the conditions are
+`CreateIndex` and `CreateUniqueIndex` take the key as an array, `string[]` columns or `IndexTerm[]` terms (at least one: an
+empty array is an `ArgumentException`), followed by one or more `IndexCondition` values. Only the rows that match every condition are indexed; the conditions are
 AND-combined and written as the index's `WHERE` on both providers:
 
 ```csharp
@@ -1216,17 +1220,18 @@ which the SQLite emulation reads the same way; an immutable spelling by JSON kin
 index a typed member on PostgreSQL, index a custom field with [`IndexTerm.CustomFieldOf`](#index-a-custom-field) (number and
 boolean kinds, an immutable read by JSON kind), or index the key in the default text order. No shipped query form reads a
 number or a flag by a literal key before the custom-field work of ORML-311, so a Number or Boolean JSON-key index is used by
-reads built from nodes only. A Number or Boolean term has no text to lower or collate, and `Lower` and `Collate` on one are
-refused.
+reads built from nodes only. A Number or Boolean term has no text to lower or collate: `Collate` on one throws an
+`ArgumentException` at the call (parameter `collation`), and a `Lower` or `Collation` that a `with` expression sets is refused
+when the node is built (parameter `Lower` or `Collation`).
 
 ```csharp
 b.CreateIndex("ix_docs_theme", "docs", IndexTerm.JsonKeyOf("doc", "theme"));
 b.CreateIndex("ix_docs_body", "docs", IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment), "doc");
 ```
 
-Which reads use a JSON-key index: a literal-key read (the moved-field forms) uses it on both providers. `Db.JsonKeyEquals`
+Which reads use a JSON-key index: a literal-key equality read (`Db.MovedFieldEquals`) and `Db.MovedFieldIsNull` use it on both providers. On SQLite the library writes the compared value as `+CAST(@p AS text)`: the unary plus removes the text affinity of the cast, which SQLite needs to match a function-result index expression, so a hand-written equality should be written the same way. `Db.MovedFieldContains` is a substring match and uses no b-tree index on either provider. `Db.JsonKeyEquals`
 binds its key as a parameter, which SQLite never matches to an expression index, and PostgreSQL matches only when it plans
-for the value (a custom plan). `CreateIndex(name, table, IndexMethod, params IndexTerm[])` takes the index method. The
+for the value (a custom plan). `CreateIndex(name, table, IndexMethod, IndexTerm first, params IndexTerm[] rest)` takes the index method. The
 default, `IndexMethod.BTree`, is the ordered index and writes the same text as the overload without a method.
 `IndexMethod.Inverted(InvertedOperatorClass)` writes a GIN index on PostgreSQL: `JsonPathContainment` is `jsonb_path_ops`
 (containment, `@>`, over a `jsonb` column or a `jsonb`-valued expression) and `TrigramText` is `gin_trgm_ops` (text
@@ -1242,10 +1247,25 @@ by name (`CapabilityNotSupportedException`, `InvertedIndex`) before any statemen
 (`ORMLITE016`) when `OrmLiteProviders` names SQLite. A constant Number or Boolean order is refused the same way for
 PostgreSQL.
 
+A Number or Boolean order that is only known at run time is the one the build cannot read. `JsonKeyOf` with an `order` that is not
+a constant (a variable, a parameter, a cast) warns with `ORMLITE063` for a project that names PostgreSQL, because the value
+may be a Number or a Boolean, which PostgreSQL refuses by name at run time; the same warning covers an `AddColumn` whose `type`
+is not a constant (`JsonDocument`, `ExactDecimal`) and an `AddForeignKey`, `AddUniqueConstraint` or `AddCheckConstraint` whose
+`ifNotExists` is not a constant (`CatalogGuard`) for a provider that states `None`. The constant Text order, an omitted
+argument and a method group warn about nothing, and a constant Number or Boolean stays the `ORMLITE016` error. Pass a constant, or
+guard the call for that provider and suppress `ORMLITE063` around it ([generator diagnostics](generator-diagnostics.md#provider-capabilities)).
+
 The overload carries `[OverloadResolutionPriority(-1)]`, so no call that bound before binds differently from C# 13 on (C# 14
 is the default for net10.0). A project that pins `LangVersion` to 12 or lower must not pass the literal `default` as the
 third argument followed by an index term (CS0121, never a silent rebind); `default(IndexMethod)` and `IndexMethod.BTree` bind
 everywhere.
+
+An index has at least one term. The overload that takes a method asks for the first term, so a call with no term does not
+compile (CS1503, or CS7036; never an ambiguity and never another overload): pass at least one term, and `terms[0], terms[1..]`
+when the terms are in an array. The other `CreateIndex` and `CreateUniqueIndex` overloads take an array and keep their signature,
+so an empty array is refused when the call is made, with an `ArgumentException` that names the index and the argument
+(`columns` or `terms`); a node with no term, built by hand, wrapped in a reconcile or declared by a managed entity, is refused
+by name before any statement of the unit.
 
 On SQLite the index expression calls the library's connection functions, which are registered on every connection the
 library opens. Another tool can open the file, read every table and drop the index, but an insert, an update, a delete
