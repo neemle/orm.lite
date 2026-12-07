@@ -488,7 +488,8 @@ public sealed record TablePrimaryKey(NodeList Columns) : Node
 /// null leaves it. One node is one operation: the several changes of one call are one node, and a node is never a member
 /// of a <see cref="Script"/> (validation refuses it there). Like the other schema nodes it is a plain record that any
 /// <see cref="Node"/> can fill; <see cref="DdlCompiler"/> accepts a default only when it is a typed literal,
-/// <c>Defaults.Now</c> or <c>Defaults.EmptyDocument</c>, on every provider and in Render, so no text of the caller enters.
+/// <c>Defaults.Now</c>, <c>Defaults.EmptyDocument</c> or a <see cref="BareLit"/> whose text is a plain finite number
+/// (ORML-399), on every provider and in Render, so no other text of the caller enters.
 /// </summary>
 public sealed record AlterColumn(
     string Table,

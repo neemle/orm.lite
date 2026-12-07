@@ -16,6 +16,20 @@ are listed here. The three packages always carry one version.
   warnings in the build). `scripts/StageShape.cs` pins both steps, their order after the build and that nothing masks their exit
   code. A new High or Critical advisory now reds every pull request, push and tag, and so blocks a release, until the package is
   bumped (provisional policy, owner decision open). See [Dependency audit](docs/development.md#dependency-audit).
+- Trigram indexes are created on a real PostgreSQL in CI (ORML-440): `tests/compose.yaml` gains a second throwaway server, the
+  service `postgres-ext`, from the official `postgres:19-alpine` image (the same major as `neemle/pg.lite`, which has no
+  `pg_trgm`), on 127.0.0.1 only at host port 55434, with its data in a tmpfs on `/var/lib/postgresql` and a `pg_isready`
+  health check over TCP. The Integration step that runs the Postgres-named classes sets `ORMLITE_TEST_POSTGRES_EXT` for it; no
+  other step does, and the `aot-smoke` job starts only the first server by name. The new class `PostgresTrigramIndexTests`
+  creates the plain, `lower()`, JSON-key, collated and two-term trigram indexes the library renders, reads the catalog for the
+  `gin` access method and the `gin_trgm_ops` operator class, runs a `LIKE` read that must use each index, drops them through the
+  derived revert, and checks that the server refuses `DESC` and `NULLS FIRST/LAST` on a trigram term; it is in the witness list
+  of part 2 and in no allow-list, so a run that skips it fails the gate. `Trigram_without_extension_on_postgres` is unchanged and
+  still proves the refusal on the first server. `scripts/WorkflowShape.cs` judges the second service (image form, health check,
+  loopback ports, tmpfs, no volumes), where the variable may be set, the step that logs the image ids and digests and the
+  service name of the `aot-smoke` compose step, and `scripts/ComposeCoherence.cs` requires the same major
+  as the first server and three different host ports. Not claimed: locale-dependent or non-ASCII trigram extraction, a collation
+  other than `C`, speed. See [Run the CI test matrix](docs/development.md).
 - Whole-row read of a table named at run time, with no entity class (ORML-291): `OrmContext` and `UnitOfWork` gain `ReadTableAsync(table,
   options)` (a `TableReadResult` of every row) and `StreamTableAsync(table, options)` (a cold `QueryStream<TableRow>`). A row is a
   `TableRow` over a `TableSchema`: the table's columns in the catalogue's order (`TableColumnInfo`: name, native type, nullable,
@@ -842,8 +856,19 @@ are listed here. The three packages always carry one version.
   `Compile`, by the writer, not by `Validate`: a documented limit, pending an owner decision. The members written bare, as an
   atom or as a function name (`PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and
   `PgPlainIndex.Table`, `PgDataLiteral`, `SqliteStored`, and `RawSql` and `BareLit`) are not refused at all: they carry statement
-  text as built. See
+  text as built; the one exception is a `BareLit` as the default of a hand-built `AlterColumn` (ORML-399, below). See
   [A node built by hand](docs/migrations.md#change-or-remove-rows-by-condition).
+- The default of a hand-built `AlterColumn` is held to what a default may be (ORML-399): a `BareLit` default is accepted
+  by `DdlCompiler.Validate`, `Render` and `Compile` of both providers only as a plain finite number (an optional sign,
+  ASCII digits with an optional point and digits or a point and digits, an optional exponent, no other character, and a
+  finite `double`), and every other text (`NaN`, `Infinity`, `1e400`, `1` followed by a NUL, white space, a non-ASCII
+  digit, `0x10`, `1;x`) is an `InvalidOperationException` that names the column and the table, says the default is not a
+  plain finite number and repeats nothing of the text. Before, `double.TryParse` decided, so `NaN`, `Infinity`, `1e400`
+  and a number with NULs after it passed `Validate` and were written as they stand. Accepted as before: a leading `+`,
+  `1.`, `.5`, the exponent forms and `1e-400`; the builder is unchanged (`SetDefault(Node)` refuses every `BareLit`). A
+  `StringLit` default with a NUL or a lone surrogate is refused as every `StringLit` is (above). The `BareLit` default
+  of a hand-built `ColumnDef` (`CreateTable`, `AddColumn`) is still written as it stands. See [A default built by
+  hand](docs/migrations.md#change-a-column).
 - A comment text, and the table and column a comment op or a comment read addresses, are held to what a SQL literal can carry
   (ORML-398): `SetTableComment`, `SetColumnComment`, `PriorComment.Was` and a hand-built `SetComment` (by `DdlCompiler.Validate`
   and `Compile` alike) refuse a text, a table name or a column name that holds a lone surrogate, as well as a NUL, with an
