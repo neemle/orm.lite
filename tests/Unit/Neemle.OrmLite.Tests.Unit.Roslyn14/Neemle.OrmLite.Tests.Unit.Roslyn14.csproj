@@ -10,7 +10,8 @@
        analyzer over the one engine list. It reaches the library through its public API alone: no InternalsVisibleTo names it
        and it references src/Runtime and nothing else of the product. It is not a coverage input: the coverage gate measures
        exactly the five product assemblies and refuses a report that holds any other, and this project's step collects no
-       coverage. When the Unit project's compiler moves to 4.12 or later the two compile classes here merge into Unit and
+       coverage. When the Unit project's compiler moves to 4.12 or later the three compile classes here (PartialIndexCompilationAttackTests,
+       PartialIndexLanguageGateTests, PartialIndexCSharp13BindingTests) merge into Unit and
        this project is deleted in one change. The folder carries the full name, so the assembly name is set here. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -40,11 +41,16 @@
        Unit project imports too. -->
   <Import Project="../../../build/EngineApisBannedSymbols.targets" />
 
-  <!-- Where the target puts its copy of the list, so that BannedApiWiringTests can read that the target ran. -->
+  <!-- Where the target puts its copy of the list, so that BannedApiWiringTests can read that the target ran, and the
+       additional files that the compiler receives (the copy among them), so that it can read the hand-off. -->
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>BannedSymbolsCopy</_Parameter1>
       <_Parameter2>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)BannedSymbols.engine-apis.txt</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>AdditionalFilesOfTheCompiler</_Parameter1>
+      <_Parameter2>@(AdditionalFiles, '|')</_Parameter2>
     </AssemblyAttribute>
   </ItemGroup>
 

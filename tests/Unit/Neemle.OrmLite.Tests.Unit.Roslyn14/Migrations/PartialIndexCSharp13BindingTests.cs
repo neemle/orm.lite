@@ -16,6 +16,7 @@ public sealed class PartialIndexCSharp13BindingTests
     [InlineData("[\"email\"]", "string[]")]
     [InlineData("new[] { \"email\" }", "string[]")]
     [InlineData("new string[] { \"email\" }", "string[]")]
+    [InlineData("new IndexTerm[] { IndexTerm.Asc(\"email\") }", "Neemle.OrmLite.IndexTerm[]")]
     [InlineData("new[] { IndexTerm.Asc(\"email\") }", "Neemle.OrmLite.IndexTerm[]")]
     [InlineData("[IndexTerm.Asc(\"email\")]", "Neemle.OrmLite.IndexTerm[]")]
     public void A_key_with_a_filter_binds(string key, string keyType)

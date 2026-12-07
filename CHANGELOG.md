@@ -392,8 +392,9 @@ are listed here. The three packages always carry one version.
   of the first null to `string` (`(string)null`). Casting it to `string[]` does not help: that call binds the filtered
   overload and throws `ArgumentNullException`. A collection-expression key next to a filter (`["email"]`) is the same
   ambiguity at C# 12 (the collection fits both `string[]` and `IndexTerm[]`); spell the key `new[] { "email" }` or
-  `new string[] { "email" }`, as the example in `docs/migrations.md` and the demo (`demo/PartialIndexDemo.cs`) now do (both
-  were written with the collection expression and did not build at `LangVersion` 12). The same collection expression with
+  `new string[] { "email" }`, as the example in `docs/migrations.md` now does (it was written with the collection
+  expression and did not build at `LangVersion` 12; the demo, `demo/PartialIndexDemo.cs`, builds at C# 14 either way and
+  uses the same spelling now so that it shows the example that works everywhere). The same collection expression with
   no filter was already CS0121 at C# 12 before these overloads. ORML-356 pins the two-null binding and the binding of every
   spelling of the key at C# 13, and these ambiguities at C# 12, in tests.
 - A second test project that runs on Roslyn 4.14 (ORML-356): `tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14`, a Unit-tier

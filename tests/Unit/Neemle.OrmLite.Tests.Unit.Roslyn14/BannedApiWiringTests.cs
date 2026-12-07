@@ -25,6 +25,16 @@ public sealed class BannedApiWiringTests
             File.ReadAllText(copy));
     }
 
+    [Fact(DisplayName = "the copy of tests/engine-apis.txt is among the additional files that the compiler of the Roslyn 4.14 harness receives")]
+    public void The_copy_is_an_additional_file_of_the_compiler()
+    {
+        // an analyzer that is loaded and given no list bans nothing, silently: the item that hands the copy to the compiler
+        // is what makes the ban real, and the copy existing on disk (above) does not prove it
+        var files = Metadata("AdditionalFilesOfTheCompiler").Split('|', StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.Contains(files, f => Path.GetFileName(f) == "BannedSymbols.engine-apis.txt");
+    }
+
     [Fact(DisplayName = "the Roslyn 4.14 harness names the banned-API analyzer package and imports the target that feeds it")]
     public void The_project_names_the_analyzer_and_the_target()
     {
