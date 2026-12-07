@@ -57,7 +57,7 @@ public sealed class ConstraintGuardBuilderTests
         Assert.Equal(2, members.Count(m => m.GetParameters().Length == 8));
     }
 
-    [Fact(DisplayName = "DropForeignKey keeps its two-argument form, and the three-argument form states ifExists")]
+    [Fact(DisplayName = "DropForeignKey keeps its two-argument form, and DropForeignKeyGuarded states ifExists")]
     public void Drop_foreign_key()
     {
         var bare = Assert.IsType<DropForeignKey>(Only(b => b.DropForeignKey("fk", "child")));

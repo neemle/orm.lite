@@ -20,7 +20,9 @@ public sealed class IndexOverloadBindingPinTests
         Func<string, string, string[], MigrationBuilder> uniqueNames = b.CreateUniqueIndex;
         Func<string, string, IndexTerm[], MigrationBuilder> uniqueTerms = b.CreateUniqueIndex;
 
-        Assert.All(new Delegate[] { names, terms, uniqueNames, uniqueTerms }, d => Assert.Equal(3, d.Method.GetParameters().Length));
+        Assert.All(
+            new Delegate[] { names, terms, uniqueNames, uniqueTerms },
+            d => Assert.True(d.Method.GetParameters()[2].IsDefined(typeof(ParamArrayAttribute), inherit: false), d.Method.ToString()));
     }
 
     [Fact(DisplayName = "K6 the 0.1.0 call shapes bind to the 0.1.0 members: columns by name, and IndexTerm items")]

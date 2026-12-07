@@ -211,7 +211,7 @@ b.InsertSelect(
   values, while SQLite goes on from the largest key. A column the engine will not write (a generated column) is the engine's error.
 - **Tables the library keeps for itself** (`schema_migrations`, `row_history` and, on SQLite, `orm_object_markers`) are refused as the
   target with `LibraryOwnedObjectException` before any statement of the unit runs, by the one rule that
-  [UpdateData and DeleteData](#change-or-remove-rows-by-condition) use (ASCII case-folded on SQLite, exact on PostgreSQL). Such a
+  [UpdateData and DeleteDataWhere](#change-or-remove-rows-by-condition) use (ASCII case-folded on SQLite, exact on PostgreSQL). Such a
   table may be a source. Changing the tables themselves is a separate matter: see
   [Changing the library's own tables](#changing-the-librarys-own-tables). On PostgreSQL every name the statement writes (the target, its columns, the source tables, the aliases and every column read) over 63
   bytes is refused by kind before any statement, and SQLite refuses target columns or a conflict key that name `a` and `A`.
@@ -423,8 +423,10 @@ b.AddCompositeForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b
   `ArgumentNullException` naming the parameter (`name`, `table`, `refTable`, `column`, `refColumn`), before an operation is
   added. The two single-column members used to take such a `null` and fail only when the migration ran (`ColumnRef.Column is
   null`), so no migration that ran could depend on it; the call now fails where the `null` is written. No signature and no
-  binding changes: a call with an untyped `null` still binds to the same member, and that member refuses it. A refusal
-  names the member that was called (`AddForeignKeyWithActions` or `AddCompositeForeignKey`).
+  binding changes: a call with an untyped `null` still binds to the same member, and that member refuses it. These
+  null refusals carry the parameter name only; the refusals of an action that is not a `ReferentialAction`, of an empty
+  list, of lists of different lengths and of a `null` list element name the member that was called
+  (`AddForeignKeyWithActions` or `AddCompositeForeignKey`) in their message.
 - **Names of the members that gained an overload after 0.1.0.** `AddForeignKeyWithActions`, `AddCompositeForeignKey`,
   `DropForeignKeyGuarded` and `DeleteDataWhere` were never released under their old names (`AddForeignKey`, `DropForeignKey`
   and `DeleteData`, each of which had one member in 0.1.0 and still has exactly that one). Code written against 0.1.0
@@ -1506,8 +1508,8 @@ b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constrain
   provider's own error, with the guard on or off. The guarded add has no static statement: `MigrationBuilder.Render`,
   the schema-diff fixture preview and `DdlCompiler.Compile` refuse it by name and say to run it through `MigrationRunner`,
   where the decision is made.
-- **`DropForeignKeyGuarded(name, table, ifExists)`** and **`DropConstraint(table, name, ifExists)`** (the table first, then the
-  name) drop a constraint; the first drops foreign keys only and takes the name first, the second drops any kind and takes the
+- **`DropForeignKeyGuarded(name, table, ifExists)`** and **`DropConstraint(table, name, ifExists)`**
+  drop a constraint; the first drops foreign keys only and takes the name first, the second drops any kind and takes the
   table first. With `ifExists: true` a table that has no constraint of that name is left as it is; with
   `false` the provider's error for the absent constraint surfaces unchanged and nothing changes. A table that does not
   exist is an error with `ifExists` too. The two-argument `DropForeignKey(name, table)` is the member of version 0.1.0, unchanged and strict, and the only member of
@@ -1516,7 +1518,7 @@ b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constrain
   the name (a unique, check, primary key or exclusion constraint) is refused by name, with a message that points to
   `DropConstraint`, before any statement (PostgreSQL reads the catalogue first for this, as the guarded add does, because
   its `DROP CONSTRAINT` would otherwise drop whatever carries the name); `DropConstraint` is the member for any kind.
-  The constraint name of every drop form (`DropConstraint`, `DropForeignKey` and `DropForeignKeyGuarded` with either `ifExists`) is checked against
+  The constraint name of every drop form (`DropConstraint` and `DropForeignKeyGuarded` with `ifExists` true or false, and the two-argument `DropForeignKey`) is checked against
   the provider's identifier limit (63 bytes on PostgreSQL) as `AddForeignKey`'s is, so a name the server would cut is a named
   error before any statement: the server would otherwise drop the constraint that carries the cut name, of whatever kind.
 - **A name is carried once, or the drop is refused.** SQLite accepts the same constraint name twice (two clauses of one column,

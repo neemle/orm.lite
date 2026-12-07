@@ -39,7 +39,7 @@ public sealed class ForeignKeyFamilyMatrixTests
         Assert.Empty(await FamilyDiagnostics.CapabilityFindings(statement, "CatalogGuard"));
     }
 
-    [Theory(DisplayName = "a constant true ifNotExists on either new name needs CatalogGuard too; false, absent and a method group do not")]
+    [Theory(DisplayName = "a constant true ifNotExists on either new name, named or as the eighth positional argument (one rule: the analyzer reads the parameter), needs CatalogGuard too; false and absent do not")]
     [InlineData("b.AddForeignKeyWithActions(" + Five + ", ifNotExists: true);", "AddForeignKeyWithActions", 1)]
     [InlineData("b.AddForeignKeyWithActions(" + Five + ", null, null, true);", "AddForeignKeyWithActions", 1)]
     [InlineData("b.AddCompositeForeignKey(" + Lists + ", ifNotExists: true);", "AddCompositeForeignKey", 1)]

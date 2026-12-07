@@ -5,8 +5,8 @@ using Neemle.OrmLite.Generator;
 
 namespace Neemle.OrmLite.Tests.Unit.DataOps;
 
-// ORML-284 AC6 on the Unit tier, the build-time side: the generator's scan lists UpdateData (and the existing DeleteData
-// name, which the predicate overload shares) as lossy, so ORMLITE017 reports a Reversible declaration that holds one.
+// ORML-284 AC6 on the Unit tier, the build-time side: the generator's scan lists UpdateData and DeleteDataWhere (the predicate
+// form, a member of its own name since ORML-379) as lossy, so ORMLITE017 reports a Reversible declaration that holds one.
 public sealed class DataOpScanTests
 {
     private const string Header = "using System; using Neemle.OrmLite; using Neemle.OrmLite.Nodes; namespace Fixture;\n";
@@ -34,7 +34,7 @@ public sealed class DataOpScanTests
 
     private const string Delete = "b.DeleteDataWhere(\"t\", ColumnPredicate.Always());";
 
-    [Fact(DisplayName = "ORML-284 AC6 a Reversible migration that holds an UpdateData or a predicate DeleteData is reported by name as lossy")]
+    [Fact(DisplayName = "ORML-284 AC6 a Reversible migration that holds an UpdateData or a DeleteDataWhere is reported by name as lossy")]
     public void The_scan_lists_both_members()
     {
         var update = Assert.Single(Generate(Mig("Upd", "Reversible", Update)).Where(d => d.Id == "ORMLITE017")).GetMessage();

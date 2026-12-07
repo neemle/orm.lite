@@ -113,7 +113,7 @@ internal static class UpdateDataDemo
             && forgotten && owned && hostile.SequenceEqual([1L]);
         Console.WriteLine(
             $"17w. set-based data: UpdateData archived {willChange.Count} finished notes with stars and left the one with none ({untouched.Count}), "
-            + $"a and b swapped for {swapped.Count} row, DeleteData removed {willDelete.Count} open note with no stars leaving {left.Count}, "
+            + $"a and b swapped for {swapped.Count} row, DeleteDataWhere removed {willDelete.Count} open note with no stars leaving {left.Count}, "
             + $"Always() set stars on all {zeroed.Count}; a forgotten filter refused {forgotten}, a library table refused {owned}, "
             + $"a hostile title stored as data {hostile.Count == 1}: {(ok ? "ok" : "FAILED")}");
         return ok;

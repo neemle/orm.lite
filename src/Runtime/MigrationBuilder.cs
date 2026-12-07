@@ -315,8 +315,8 @@ namespace Neemle.OrmLite;
                     $"{nameof(AddCompositeForeignKey)} '{name}' has {columns.Count} column(s) and {refColumns.Count} referenced column(s); "
                     + "the two lists must be the same length.",
                     nameof(refColumns));
-            RequireNames(name, columns, nameof(columns));
-            RequireNames(name, refColumns, nameof(refColumns));
+            RequireNames(nameof(AddCompositeForeignKey), name, columns, nameof(columns));
+            RequireNames(nameof(AddCompositeForeignKey), name, refColumns, nameof(refColumns));
             return AddKey(nameof(AddCompositeForeignKey), name, table, columns, refTable, refColumns, onDelete, onUpdate, ifNotExists);
         }
 
@@ -336,11 +336,11 @@ namespace Neemle.OrmLite;
             });
         }
 
-        private static void RequireNames(string name, IReadOnlyList<string> names, string parameter)
+        private static void RequireNames(string member, string name, IReadOnlyList<string> names, string parameter)
         {
             for (var i = 0; i < names.Count; i++)
                 if (names[i] is null)
-                    throw new ArgumentNullException(parameter, $"{nameof(AddCompositeForeignKey)} '{name}': element {i + 1} of the list is null.");
+                    throw new ArgumentNullException(parameter, $"{member} '{name}': element {i + 1} of the list is null.");
         }
 
         private static void CheckAction(string member, string name, ReferentialAction? action, string parameter)

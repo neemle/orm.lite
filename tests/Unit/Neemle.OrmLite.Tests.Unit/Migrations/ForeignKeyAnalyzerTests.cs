@@ -8,9 +8,11 @@ using Neemle.OrmLite.Generator;
 
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
-// ORML-278 on the Unit tier: ORMLITE016 names AddForeignKey for a project that builds for a provider without
-// AlterConstraint, whichever of the three members the call binds to (BuilderCapabilities keys the name, not the shape,
-// so no table entry was added), and stays silent for a provider that holds it.
+// ORML-278 on the Unit tier, re-pinned by ORML-379: ORMLITE016 names the member that was written (AddForeignKey,
+// AddForeignKeyWithActions or AddCompositeForeignKey) for a project that builds for a provider without AlterConstraint,
+// and stays silent for a provider that holds it. BuilderCapabilities keys each member by its own full name (one key per
+// member, BuilderCapabilities.cs), so a member missing from that table is silent: this class and ForeignKeyFamilyMatrixTests
+// are what turns red then.
 public sealed class ForeignKeyAnalyzerTests
 {
     private const string Calls = """

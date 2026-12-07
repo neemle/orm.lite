@@ -89,4 +89,18 @@ public sealed class DropForeignKeyFamilyTests
 
         Assert.Equal(["DropForeignKey", "DropForeignKeyGuarded"], names);
     }
+
+    [Fact(DisplayName = "the guarded drop is Lossy and not Unknown: the scan lists Lossy names before Unknown ones, whatever the order written")]
+    public void G3_the_guarded_drop_is_classed_lossy()
+    {
+        const string guardedAdd = "b.AddForeignKeyWithActions(\"fk\", \"t\", \"a\", \"p\", \"id\", ifNotExists: true);";
+
+        var drop = Assert.Single(FamilyDiagnostics.ReversibilityFindings(
+            "Reversible", guardedAdd + " b.DropForeignKeyGuarded(\"fk\", \"t\", true);"));
+        var plain = Assert.Single(FamilyDiagnostics.ReversibilityFindings(
+            "Reversible", guardedAdd + " b.DropForeignKeyGuarded(\"fk\", \"t\", ifExists: false);"));
+
+        Assert.Contains("no automatic inverse: DropForeignKeyGuarded, AddForeignKeyWithActions. Override Down", drop, StringComparison.Ordinal);
+        Assert.Contains("no automatic inverse: DropForeignKeyGuarded, AddForeignKeyWithActions. Override Down", plain, StringComparison.Ordinal);
+    }
 }

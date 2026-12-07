@@ -42,7 +42,7 @@ public sealed class DeleteDataFamilyTests
         var builder = Builder();
         Func<string, string, object?[], MigrationBuilder> value = builder.DeleteData;
 
-        Assert.Equal(3, value.Method.GetParameters().Length);
+        Assert.True(value.Method.GetParameters()[2].IsDefined(typeof(ParamArrayAttribute), inherit: false), value.Method.ToString());
         var method = typeof(MigrationBuilder).GetMethod("DeleteData");
         Assert.NotNull(method);
         Assert.Equal([typeof(string), typeof(string), typeof(object[])], FamilyFixture.ParameterTypes(method!));
@@ -73,15 +73,14 @@ public sealed class DeleteDataFamilyTests
         Assert.Contains("no automatic inverse: " + member + ". Override Down", found, StringComparison.Ordinal);
     }
 
-    [Theory(DisplayName = "K3 a method group of the predicate form reports no capability: neither name is in BuilderCapabilities")]
+    [Theory(DisplayName = "K5 neither name asks for a capability, as a call or as a method group: with every capability None nothing is reported")]
     [InlineData("b.DeleteDataWhere(\"t\", ColumnPredicate.Always());")]
     [InlineData("Func<string, ColumnPredicate, MigrationBuilder> f = b.DeleteDataWhere;")]
     [InlineData("b.DeleteData(\"t\", \"c\", 1);")]
     [InlineData("Func<string, string, object?[], MigrationBuilder> f = b.DeleteData;")]
     public async Task K5_no_capability_is_asked_for(string statement)
     {
-        foreach (var capability in Enum.GetNames<Capability>())
-            Assert.Empty(await FamilyDiagnostics.CapabilityFindings(statement, capability));
+        Assert.Empty(await FamilyDiagnostics.CapabilityFindings(statement, none: null));
     }
 
     [Fact(DisplayName = "K5 the delete family of the builder is exactly the two names")]

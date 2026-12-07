@@ -92,8 +92,9 @@ public sealed class ForeignKeyCallShapeTests
         .AddCompositeForeignKey("fk", "t", ImmutableArray.Create("a"), "o", ImmutableArray.Create("id"));
 
     // The shapes that must compile and are never invoked (ORML-418): an untyped null in the column and the
-    // referenced-column position fits a string and a list alike and binds to the five-string member, which refuses it
-    // when called. The refusal is pinned in Untyped_nulls_bind_to_the_published_member; here only the binding is.
+    // referenced-column position binds to the five-string member, the only member of its name (it was ambiguous with a
+    // list-typed member of the same name before ORML-379), which refuses it when called. The refusal is pinned in
+    // Untyped_nulls_bind_to_the_published_member; here only the binding is.
     private static MigrationBuilder NullShapes(MigrationBuilder b) => b
         .AddForeignKey("fk", "t", null!, "o", null!)
         .AddForeignKey("fk", "t", (string)null!, "o", (string)null!);

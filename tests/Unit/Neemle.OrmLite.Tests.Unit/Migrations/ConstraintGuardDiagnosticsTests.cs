@@ -125,7 +125,7 @@ public sealed class ConstraintGuardDiagnosticsTests
         Assert.Equal(3, (await Findings(body, "AlterConstraint")).Count);
     }
 
-    [Fact(DisplayName = "a guarded AddForeignKey is not reversible: a Reversible declaration is reported by name for a named, a positional or a non-constant ifNotExists, and a plain or false one agrees")]
+    [Fact(DisplayName = "a guarded AddForeignKeyWithActions is not reversible: a Reversible declaration is reported by name for a named, a positional or a non-constant ifNotExists, and a plain or false one agrees")]
     public void The_scan_lists_the_guarded_add()
     {
         string Reported(string body) => Assert.Single(

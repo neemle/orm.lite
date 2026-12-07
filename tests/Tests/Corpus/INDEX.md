@@ -1084,6 +1084,12 @@ A golden that was changed, removed or added because the library output was wrong
   was declared Reversible, so its derived Down dropped every managed table and the rows in it, and no down was ever
   exercised (section 202.7); it is declared Irreversible and RevertAsync refuses it by name. The text and the rest of
   the entry are unchanged.
+- `refusals/migration-builder-delete-data-without-a-filter`, Changed. Old text: `System.ArgumentNullException:
+  DeleteData needs a filter; to touch every row pass ColumnPredicate.Always(). (Parameter 'where')`. New text:
+  `System.ArgumentNullException: DeleteDataWhere needs a filter; to touch every row pass ColumnPredicate.Always().
+  (Parameter 'where')`. Reason: ORML-379: the predicate form is a member of its own name, DeleteDataWhere, and a refusal
+  names the member the caller wrote; DeleteData is the one member of version 0.1.0 and takes a column and values. Only
+  the member word moves.
 
 ## Entries per group (derived from the capture)
 
@@ -1143,7 +1149,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `LikePattern` | 4 | 0 | 4 |
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
-| `MigrationBuilder` | 48 | 24 | 24 |
+| `MigrationBuilder` | 49 | 24 | 25 |
 | `OrmContext` | 11 | 3 | 8 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `OrmLiteSettings` | 2 | 2 | 0 |
@@ -1159,7 +1165,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 11 | 5 | 6 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 295 | 217 | 78 |
+| total | 296 | 217 | 79 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 

@@ -590,8 +590,10 @@ are listed here. The three packages always carry one version.
   `DeleteDataWhere` (ORML-284); parameters, behaviour and nodes are as they were, and a refusal names the member that was called
   (the `DeleteData needs a filter` message of the predicate form now says `DeleteDataWhere`). They were never released under the
   old names, so code written against 0.1.0 sees no change, in source or in binary; a build against `main` between 0.1.0 and this
-  change that called them under the old names must edit those calls. `ORMLITE016` and `ORMLITE017` know the new names (a
-  method group of any of them reports its capability; a guarded add, a drop and a predicate delete are classed as before).
+  change that called them under the old names must edit those calls. `ORMLITE016` and `ORMLITE017` know the new names
+  (the three foreign key adds and `DropForeignKeyGuarded` report `AlterConstraint`, as a call and as a method group, and the
+  guarded adds also `CatalogGuard` for a constant `true`; `DeleteDataWhere` asks for no capability, as before; a guarded add, a
+  drop and a predicate delete are classed as before).
 - ORMLITE016 now names `MaterializedView` for a materialized view that a migration creates or drops in a form the build can read (ORML-403): a
   `CreateView`, `ReplaceView`, `CreateViews` or `DropViews` call whose definition is written `new ViewDefinition(...) { Materialized = true }`
   (a literal or a `const` true) or is built with `Query<T>.AsView<TView>` of a `TView` declared `[View(Materialized = true)]`, the elements of
@@ -679,7 +681,8 @@ are listed here. The three packages always carry one version.
   and `ReadIntegrityCheckAsync` read only the reader they are given and run no statement of their own on the connection.
 - **Binary compatibility.** The two long members, `AddForeignKeyWithActions` and `AddCompositeForeignKey` (ORML-278 added them
   under the name `AddForeignKey`; ORML-379 gave them their own names) gain a trailing optional `bool ifNotExists` parameter (ORML-277), so an assembly compiled against the earlier
-  build must be recompiled; source is unaffected, and the five-string member keeps its exact signature. The library is
+  build must be recompiled; the appended parameter changes no call (the rename of the members is the ORML-379 entry under
+  Changed), and the five-string member keeps its exact signature. The library is
   pre-release and the parameter is appended last on purpose, as ORML-278 decided.
 - `DropForeignKey` and `DropForeignKeyGuarded` now drop foreign keys only on PostgreSQL as well (ORML-277): a constraint of another kind that carries
   the name was dropped there before, because `DROP CONSTRAINT` is kind-blind, and is now refused by name after one
