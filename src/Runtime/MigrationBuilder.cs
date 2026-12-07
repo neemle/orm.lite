@@ -345,22 +345,26 @@ namespace Neemle.OrmLite;
         /// <summary>
         /// Drops a foreign key of a table: the statement fails when the table has no foreign key of that name. A constraint of
         /// another kind that carries the name is refused by name on both providers, with a pointer to
-        /// <see cref="DropConstraint"/>, which drops any kind.
+        /// <see cref="DropConstraint"/>, which drops any kind, table first. This is the member of the published package and the
+        /// only member of its name, so its method group has the natural delegate type and a lookup by name alone finds one
+        /// method; the form that states the absent case is <see cref="DropForeignKeyGuarded"/>.
         /// </summary>
         public MigrationBuilder DropForeignKey(string name, string table) => Add(new DropForeignKey(name, table));
 
         /// <summary>
-        /// As <see cref="DropForeignKey(string, string)"/>, with the absent case stated: with <paramref name="ifExists"/>
+        /// As <see cref="DropForeignKey"/>, with the absent case stated: with <paramref name="ifExists"/>
         /// a table that has no constraint of that name is left as it is, without it the provider's error surfaces unchanged;
-        /// a constraint of another kind is refused either way. A table that does not exist is an error either way. A drop has
-        /// no derived inverse.
+        /// a constraint of another kind is refused either way (the member reads the catalogue for both values, which is why it is
+        /// named for the guard and not for the flag). A table that does not exist is an error either way. A drop has no derived
+        /// inverse. It drops foreign keys only and takes the name first; <see cref="DropConstraint"/> drops a constraint of any
+        /// kind and takes the table first.
         /// </summary>
-        public MigrationBuilder DropForeignKey(string name, string table, bool ifExists) =>
+        public MigrationBuilder DropForeignKeyGuarded(string name, string table, bool ifExists) =>
             Add(new DropForeignKey(name, table) { IfExists = ifExists });
 
         /// <summary>
         /// Drops the constraint named <paramref name="name"/> of <paramref name="table"/>, whatever its kind (primary key,
-        /// foreign key, unique or check), as <see cref="DropForeignKey(string, string, bool)"/> does for a foreign key. The
+        /// foreign key, unique or check), as <see cref="DropForeignKeyGuarded"/> does for a foreign key. The
         /// table comes first. SQLite sees only constraints written with a name (at the table level or inline on a column), so
         /// a primary key the library wrote itself and an unnamed constraint are not droppable by name there. A constraint of a
         /// table the library keeps for itself is refused by name. A drop has no derived inverse.

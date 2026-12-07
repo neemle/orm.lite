@@ -19,7 +19,7 @@ public sealed class ConstraintGuardBuildTests
                 b.AddCompositeForeignKey("fk", "t", columns, "o", columns, ifNotExists: true);
                 b.AddForeignKey("fk", "t", "a", "o", "id");
                 b.DropForeignKey("fk", "t");
-                b.DropForeignKey("fk", "t", true);
+                b.DropForeignKeyGuarded("fk", "t", true);
                 b.DropConstraint("t", "uq", ifExists: true);
             }
         }

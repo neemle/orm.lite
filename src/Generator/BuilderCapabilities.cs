@@ -28,6 +28,7 @@ internal static class BuilderCapabilities
     private static readonly Dictionary<string, string[]> Members = new(StringComparer.Ordinal)
     {
         [Lite + "MigrationBuilder.DropForeignKey"] = ["AlterConstraint"],
+        [Lite + "MigrationBuilder.DropForeignKeyGuarded"] = ["AlterConstraint"],
         [Lite + "MigrationBuilder.DropConstraint"] = ["AlterConstraint"],
         [Lite + "MigrationBuilder.DropCheckConstraint"] = ["AlterConstraint"],
         [Lite + "MigrationBuilder.CreateView"] = ["ObjectMarker"],

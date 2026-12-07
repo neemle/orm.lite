@@ -141,8 +141,9 @@ are listed here. The three packages always carry one version.
   a term missing its kind fails with `InvalidOperationException` at `ToNode`, as the node constructor would refuse it).
   See [Index a custom field](docs/migrations.md#index-a-custom-field).
 - Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKeyWithActions(..., ifNotExists: true)` (and `AddCompositeForeignKey`) adds a key only when
-  the table holds no constraint of that name (of any kind; the match is the name alone), `DropForeignKey(name, table,
-  ifExists)` and the new `DropConstraint(table, name, ifExists)` drop a named constraint of any kind, and an absent one is no
+  the table holds no constraint of that name (of any kind; the match is the name alone), `DropForeignKeyGuarded(name, table,
+  ifExists)` (the guarded drop of foreign keys only; `DropForeignKey(name, table)` stays the one member of its name) and the new
+  `DropConstraint(table, name, ifExists)` drop a named constraint of any kind, and an absent one is no
   error with `ifExists` (ORML-277). The decision is the library's own catalogue read, never statement text: PostgreSQL reads
   `pg_constraint` inside the migration's transaction when the operation is planned (the PostgreSQL migration unit now reads
   for a guarded add as it already did for `AlterColumn`), SQLite reads the stored table text and rebuilds the table only
@@ -576,7 +577,7 @@ are listed here. The three packages always carry one version.
   under the name `AddForeignKey`; ORML-379 gave them their own names) gain a trailing optional `bool ifNotExists` parameter (ORML-277), so an assembly compiled against the earlier
   build must be recompiled; source is unaffected, and the five-string member keeps its exact signature. The library is
   pre-release and the parameter is appended last on purpose, as ORML-278 decided.
-- `DropForeignKey` now drops foreign keys only on PostgreSQL as well (ORML-277): a constraint of another kind that carries
+- `DropForeignKey` and `DropForeignKeyGuarded` now drop foreign keys only on PostgreSQL as well (ORML-277; the guarded form was named `DropForeignKey(name, table, ifExists)` until ORML-379 gave it its own name, and was never released under that name): a constraint of another kind that carries
   the name was dropped there before, because `DROP CONSTRAINT` is kind-blind, and is now refused by name after one
   catalogue read (a NOT NULL row of PostgreSQL 18 points at `AlterColumn`); SQLite already refused it. The two-argument form
   also refuses a name over 63 bytes on PostgreSQL, where it used to reach the server, which cut the name. Use `DropConstraint` to drop a constraint of any kind.

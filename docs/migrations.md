@@ -1353,7 +1353,7 @@ own catalogue to decide, so the body is the same on every provider and nothing i
 
 ```csharp
 b.AddForeignKeyWithActions("fk_item_team", "item", "team_id", "team", "id", ReferentialAction.Cascade, ifNotExists: true);
-b.DropForeignKey("fk_item_team", "item", ifExists: true);
+b.DropForeignKeyGuarded("fk_item_team", "item", ifExists: true);
 b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constraint of any kind
 ```
 
@@ -1364,15 +1364,17 @@ b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constrain
   provider's own error, with the guard on or off. The guarded add has no static statement: `MigrationBuilder.Render`,
   the schema-diff fixture preview and `DdlCompiler.Compile` refuse it by name and say to run it through `MigrationRunner`,
   where the decision is made.
-- **`DropForeignKey(name, table, ifExists)`** and **`DropConstraint(table, name, ifExists)`** (the table first, then the
-  name) drop a constraint. With `ifExists: true` a table that has no constraint of that name is left as it is; with
+- **`DropForeignKeyGuarded(name, table, ifExists)`** and **`DropConstraint(table, name, ifExists)`** (the table first, then the
+  name) drop a constraint; the first drops foreign keys only and takes the name first, the second drops any kind and takes the
+  table first. With `ifExists: true` a table that has no constraint of that name is left as it is; with
   `false` the provider's error for the absent constraint surfaces unchanged and nothing changes. A table that does not
-  exist is an error with `ifExists` too. The two-argument `DropForeignKey(name, table)` is unchanged and strict.
-  `DropForeignKey` drops foreign keys only, in every form and on both providers: a constraint of another kind that carries
+  exist is an error with `ifExists` too. The two-argument `DropForeignKey(name, table)` is the member of version 0.1.0, unchanged and strict, and the only member of
+  that name: its method group infers `Func<string, string, MigrationBuilder>` and a lookup by name alone finds one method.
+  `DropForeignKey` and `DropForeignKeyGuarded` drop foreign keys only, in every form and on both providers: a constraint of another kind that carries
   the name (a unique, check, primary key or exclusion constraint) is refused by name, with a message that points to
   `DropConstraint`, before any statement (PostgreSQL reads the catalogue first for this, as the guarded add does, because
   its `DROP CONSTRAINT` would otherwise drop whatever carries the name); `DropConstraint` is the member for any kind.
-  The constraint name of every drop form (`DropConstraint`, and `DropForeignKey` with or without `ifExists`) is checked against
+  The constraint name of every drop form (`DropConstraint`, `DropForeignKey` and `DropForeignKeyGuarded` with either `ifExists`) is checked against
   the provider's identifier limit (63 bytes on PostgreSQL) as `AddForeignKey`'s is, so a name the server would cut is a named
   error before any statement: the server would otherwise drop the constraint that carries the cut name, of whatever kind.
 - **A name is carried once, or the drop is refused.** SQLite accepts the same constraint name twice (two clauses of one column,
@@ -1381,7 +1383,7 @@ b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constrain
   clause of the column that carries the same name stays. A plain (unguarded) foreign key add whose name any named constraint of the table
   already carries, written inline on a column or at the table level, is refused as a duplicate, as it always was for a
   table-level name (the guarded add treats it as present).
-- **The library's own tables keep their constraints.** `DropConstraint` and `DropForeignKey` (any form) on the migration
+- **The library's own tables keep their constraints.** `DropConstraint`, `DropForeignKey` and `DropForeignKeyGuarded` on the migration
   history table (`schema_migrations`), the row-history table (`row_history`) and, on SQLite, the object-marker table
   (`orm_object_markers`) are refused with `LibraryOwnedObjectException` before any statement, by the owned-name rule that
   refuses row history's triggers, with the same reach (a provider that carries the id of a shipped provider or forwards its serializer; see the limits
@@ -1423,7 +1425,7 @@ Behaviour to plan for:
 - The guarded add has **no derived `Down`**: it is classified as unknown, not reversible. Whether it added the key is decided
   when it runs, and a rollback must never drop a key the migration did not create (a derived `DropForeignKey` would drop the
   pre-existing key of a migration whose `Up` was a no-op). A migration that holds one writes its own `Down`, which knows
-  whether it owns the key (for example `DropForeignKey(name, table, ifExists: true)` where the migration is the only
+  whether it owns the key (for example `DropForeignKeyGuarded(name, table, ifExists: true)` where the migration is the only
   creator), or is declared `Irreversible`; a `Reversible` declaration with neither is the existing finding (ORMLITE017 at
   build time, a refused revert at run time that leaves the key where it is). The plain, unguarded add keeps its derived
   inverse. The two drops have no derived inverse either (the definition is not kept).

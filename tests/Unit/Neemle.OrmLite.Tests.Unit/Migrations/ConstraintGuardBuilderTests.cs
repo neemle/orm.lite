@@ -61,8 +61,8 @@ public sealed class ConstraintGuardBuilderTests
     public void Drop_foreign_key()
     {
         var bare = Assert.IsType<DropForeignKey>(Only(b => b.DropForeignKey("fk", "child")));
-        var guarded = Assert.IsType<DropForeignKey>(Only(b => b.DropForeignKey("fk", "child", true)));
-        var strict = Assert.IsType<DropForeignKey>(Only(b => b.DropForeignKey("fk", "child", false)));
+        var guarded = Assert.IsType<DropForeignKey>(Only(b => b.DropForeignKeyGuarded("fk", "child", true)));
+        var strict = Assert.IsType<DropForeignKey>(Only(b => b.DropForeignKeyGuarded("fk", "child", false)));
 
         Assert.False(bare.IfExists);
         Assert.True(guarded.IfExists);
@@ -87,13 +87,13 @@ public sealed class ConstraintGuardBuilderTests
     {
         var builder = Builder();
         Assert.Same(builder, builder.DropConstraint("t", "c", true));
-        Assert.Same(builder, builder.DropForeignKey("c", "t", true));
+        Assert.Same(builder, builder.DropForeignKeyGuarded("c", "t", true));
         Assert.Same(builder, builder.AddForeignKeyWithActions("fk", "t", "a", "p", "id", ifNotExists: true));
 
         MethodInfo[] added =
         [
             typeof(MigrationBuilder).GetMethod(nameof(MigrationBuilder.DropConstraint))!,
-            .. typeof(MigrationBuilder).GetMethods().Where(m => m.Name == nameof(MigrationBuilder.DropForeignKey) && m.GetParameters().Length == 3),
+            .. typeof(MigrationBuilder).GetMethods().Where(m => m.Name == "DropForeignKeyGuarded" && m.GetParameters().Length == 3),
             .. typeof(MigrationBuilder).GetMethods().Where(m => m.Name is "AddForeignKeyWithActions" or "AddCompositeForeignKey" && m.GetParameters().Length == 8),
         ];
         Assert.Equal(4, added.Length);
