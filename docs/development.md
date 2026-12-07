@@ -144,7 +144,8 @@ both services, so CI gains no step; the `aot-smoke` job starts only the `postgre
 check over TCP, loopback ports, a tmpfs and no volumes), requires the variable on those steps only, requires the
 step that logs the image ids and digests (the log this paragraph points to) and requires the `aot-smoke` compose step to
 name the service `postgres`;
-`scripts/ComposeCoherence.cs` requires the same major as the first server and three different host ports (the demo's
+`scripts/ComposeCoherence.cs` requires the same major as the first server, three different host ports and no other
+ports entry on a test server in any spelling (the demo's
 55432, the first server's 55433 and the one of `postgres-ext`). The tag is a moving major tag like the first server's:
 the step after the compose step prints the image id and digest each image resolved to, before the first test runs (a
 run whose compose step itself fails stops before it; `docker compose` then names the image it could not pull or start).

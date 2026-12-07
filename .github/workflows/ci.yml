@@ -139,7 +139,7 @@ jobs:
         run: dotnet tool install dotnet-coverage --version 18.12.0 --tool-path .tools
       - name: Start the throwaway PostgreSQL of tests/compose.yaml and wait until it is healthy
         run: docker compose -f tests/compose.yaml up -d --wait --wait-timeout 120
-      - name: Log the image the moving PostgreSQL major tag resolved to, so a failing run names its image
+      - name: Log the images the moving PostgreSQL major tags resolved to, so a failing run names its images
         shell: bash
         run: |
           for image in $(docker compose -f tests/compose.yaml config --images); do

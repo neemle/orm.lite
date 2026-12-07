@@ -16,8 +16,9 @@
 // `SkipGate.cs -- check` step of job test (the main, zone, ports and each tier's, whether or not it sets the variable)
 // and job test itself run unconditionally: no `if:` other than `success()` (ADR e8c50bcc D14.6). Other steps, such as
 // the artifact upload, may keep `if: always()`. Two rules belong to the second server of tests/compose.yaml (ORML-440):
-// job test has a step that logs every image of the compose file (`config --images`, no service named) before its first
-// `dotnet test`, and the compose step of job aot-smoke names the service `postgres` and nothing of postgres-ext.
+// job test has a step of its own that logs every image of the compose file (every `config --images` of it, no service
+// named) after the compose step and before the first `dotnet test`, and the compose step of job aot-smoke names the
+// service `postgres` and nothing of postgres-ext.
 //   dotnet run scripts/WorkflowShape.cs -- check [<ci.yml> [<tests-compose> [<demo-compose>]]]
 //                                                               exit 0 pass, 1 shape failure, 2 usage
 //   dotnet run scripts/WorkflowShape.cs -- self-test          no workflow needed; every assertion has a negative case
@@ -72,7 +73,7 @@ List<string> Judge(string text, string compose, string demoCompose)
     var jobs = Kid(n, 0, "jobs");
     var test = Kid(n, jobs, "test");
     if (test < 0) f.Add("there is no job `test` under `jobs`");
-    else TestJob(n, test, f);
+    else TestJob(n, test, ServiceNames(compose), f);
     DemoPostgres(n, Kid(n, jobs, "demo-postgres"), f);
     AotSmoke(n, Kid(n, jobs, "aot-smoke"), f);
     return f;
@@ -279,7 +280,7 @@ void Exposure(List<Node> n, int service, string label, List<string> f)
 
 // ---- assertions on job `test` and job `demo-postgres` ----
 
-void TestJob(List<Node> n, int job, List<string> f)
+void TestJob(List<Node> n, int job, List<string> services, List<string> f)
 {
     var timeout = Text(n, Kid(n, job, "timeout-minutes"));
     if (timeout.Length == 0 || !timeout.All(char.IsAsciiDigit)) f.Add("job test has no numeric timeout-minutes");
@@ -292,7 +293,7 @@ void TestJob(List<Node> n, int job, List<string> f)
     Unconditional(n, job, f);
     foreach (var i in Under(n, job).Where(i => n[i].Key == "continue-on-error"))
         f.Add($"line {n[i].Line}: continue-on-error inside job test");
-    Steps(n, job, f);
+    Steps(n, job, services, f);
     Masked(n, job, f);
     Variable(n, job, f);
 }
@@ -324,7 +325,7 @@ bool MajorLine(string image, (string Prefix, string Suffix) form) =>
 int Find(List<Node> n, List<int> steps, string token) =>
     steps.FindIndex(s => Run(n, s).Contains(token, StringComparison.Ordinal));
 
-void Steps(List<Node> n, int job, List<string> f)
+void Steps(List<Node> n, int job, List<string> services, List<string> f)
 {
     var steps = Kids(n, Kid(n, job, "steps"));
     var order = new[] { "dotnet build", "-f tests/compose.yaml up -d --wait", "dotnet test", "SkipGate.cs -- check" };
@@ -338,12 +339,12 @@ void Steps(List<Node> n, int job, List<string> f)
     if (at[3] >= 0) Tiers(n, steps, at[3], f);
     if (at[2] >= 0) TestStep(n, steps[at[2]], f);
     if (at[3] >= 0) GateStep(Run(n, steps[at[3]]), f);
-    ImageLog(n, steps, at[1], at[2], f);
+    ImageLog(n, steps, (at[1], at[2]), services, f);
 }
 
 // The step that logs what every image of tests/compose.yaml resolved to (the compose header and docs/development.md
 // name it as the place the second server's image id and digest are read, ORML-440), after the compose step pulled them.
-void ImageLog(List<Node> n, List<int> steps, int up, int test, List<string> f)
+void ImageLog(List<Node> n, List<int> steps, (int Up, int Test) at, List<string> services, List<string> f)
 {
     const string listing = "-f tests/compose.yaml config --images";
     var log = steps.FindIndex(s => Run(n, s).Contains(listing, StringComparison.Ordinal)
@@ -355,16 +356,33 @@ void ImageLog(List<Node> n, List<int> steps, int up, int test, List<string> f)
         return;
     }
     var run = Run(n, steps[log]);
-    var after = run[(run.IndexOf(listing, StringComparison.Ordinal) + listing.Length)..].TrimStart();
-    if (after.Length > 0 && after[0] is not (')' or ';' or '`'))
-        f.Add("the step that logs the images of tests/compose.yaml must not name a service after `config --images` "
-            + "(every service, postgres-ext included, is logged)");
-    if (up >= 0 && log < up)
+    for (var from = run.IndexOf(listing, StringComparison.Ordinal); from >= 0;
+        from = run.IndexOf(listing, from + 1, StringComparison.Ordinal))
+    {
+        var after = run[(from + listing.Length)..].TrimStart();
+        var word = new string(after.TakeWhile(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.').ToArray());
+        if (services.Contains(word))
+            f.Add($"line {n[steps[log]].Line}: the step that logs the images of tests/compose.yaml must not name a "
+                + $"service (`{word}`) after `config --images` (every service, postgres-ext included, is logged)");
+    }
+    if (run.Contains("dotnet test", StringComparison.Ordinal))
+        f.Add($"line {n[steps[log]].Line}: the step that logs the images of tests/compose.yaml must be a step of its "
+            + "own, before the first `dotnet test` (a failing run names its image)");
+    if (at.Up >= 0 && log < at.Up)
         f.Add("the step that logs the images of tests/compose.yaml must come after the compose step");
-    if (test >= 0 && log > test)
+    if (at.Test >= 0 && log > at.Test)
         f.Add("the step that logs the images of tests/compose.yaml must come before the first `dotnet test` "
             + "(a failing run names its image)");
     Unconditional(n, steps[log], f);
+}
+
+// the service names of a compose file (the two fixed names when it cannot be read: a name is only used to tell a
+// service named after `config --images` from the shell that follows it)
+List<string> ServiceNames(string compose)
+{
+    var n = Parse(compose, []);
+    var names = Kids(n, Kid(n, 0, "services")).Select(i => n[i].Key).ToList();
+    return names.Count > 0 ? names : ["postgres", "postgres-ext"];
 }
 
 // The AOT job needs one server only, the first (the typed joins), so its compose step names the service `postgres` and
@@ -383,7 +401,8 @@ void AotSmoke(List<Node> n, int job, List<string> f)
         f.Add($"line {n[s].Line}: the aot-smoke compose step must name only the service `postgres` as its last "
             + "word (it would start the postgres-ext server the job does not use)");
     // nothing of the second server may appear anywhere in the job: not in a compose word before the service, not in
-    // a later `compose start`, not in a variable (the job's AOT binary reads ORMLITE_AOT_POSTGRES only)
+    // a later `compose start`, not in a key or value that names the service (its connection variable,
+    // ORMLITE_TEST_POSTGRES_EXT, is refused outside the Integration steps by Variable)
     foreach (var i in Under(n, job).Where(i => n[i].Key.Contains("postgres-ext", StringComparison.Ordinal)
         || n[i].Value.Contains("postgres-ext", StringComparison.Ordinal)))
         f.Add($"line {n[i].Line}: job aot-smoke must not mention postgres-ext (the job uses the first server only)");
@@ -950,6 +969,17 @@ List<Case> StepCases() => Cases("""
         for image in $(docker compose -f tests/compose.yaml config --images); do\n          \
         docker image inspect "$image"; done\n\
         ~must come before the first `dotnet test`
+    the image log names a service in a second listing~sub~docker image inspect "$image"; done\
+        ~docker image inspect "$image"; done; docker compose -f tests/compose.yaml config --images postgres-ext\
+        ~must not name a service
+    the image log is one step with the first test~ins~docker image inspect "$image"; done\
+        ~          dotnet test Neemle.OrmLite.slnx~must be a step of its own
+    the image log assigns the listing to a variable~sub~\
+        for image in $(docker compose -f tests/compose.yaml config --images); do\
+        ~images=$(docker compose -f tests/compose.yaml config --images); for image in $images; do~
+    the image log pipes the listing to a loop~sub~\
+        for image in $(docker compose -f tests/compose.yaml config --images); do\
+        ~docker compose -f tests/compose.yaml config --images | while read image; do~
     an if on the image log step~ins~- name: Log~        if: always()~a step has `if: always()`
     the aot compose step names no service~sub~--wait-timeout 120 postgres~--wait-timeout 120\
         ~must name only the service `postgres`
