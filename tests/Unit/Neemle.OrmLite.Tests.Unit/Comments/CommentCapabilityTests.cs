@@ -156,7 +156,7 @@ public sealed class CommentCapabilityTests
     {
         public string Id => "claims-everything";
 
-        public CapabilitySet Capabilities => CapabilitySet.Everything();
+        public CapabilitySet Capabilities => TestCapabilities.All(Support.Native);
 
         public ISerializer CreateSerializer() => new PostgresSerializer();
     }
