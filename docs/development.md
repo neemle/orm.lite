@@ -215,17 +215,22 @@ dotnet test tests/Ports.Tests -c Release
 A few tests compile consumer code and need a compiler newer than the one the Unit project pins. The Unit project
 references `Microsoft.CodeAnalysis.CSharp` 4.8.0 on purpose, the minimum compiler of the generator, and that compiler
 ignores `[OverloadResolutionPriority]`, which the compiler honours from C# 13. `tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14`
-is a second project of the Unit tier on Roslyn 4.14.0 for those tests (the two-null binding of the filtered
-`CreateIndex` overloads at C# 13, and the same shapes at C# 12 asserted to be CS0121); it is a sibling folder of the Unit
-project because `scripts/TierRootGuard.cs` allows test projects under `tests/Unit` and `tests/Integration` only. It is a
-Unit-tier project in every other respect: it references the Runtime project and no provider or driver (its own
-`TierGuardTests` fails on `Npgsql`, `Microsoft.Data.Sqlite` and `SQLitePCLRaw.core`), grants no `InternalsVisibleTo` (it
-sees the public API only), is unsigned, and runs the banned-API analyzer over `tests/engine-apis.txt` (the target that
-copies the list, `build/EngineApisBannedSymbols.targets`, is imported by both projects). The test job runs it in a step
-of its own after the Unit tier, with its own TRX (`TestResults/unit-roslyn14.trx`), no PostgreSQL variable and no
-`--filter`, and gates it with `tests/unit-roslyn14-allowlist.txt` (comments only: nothing may skip) and
-`tests/unit-roslyn14-witness.txt` (the classes that must pass, written by hand). `scripts/StageShape.cs` pins the two
-steps and their order, `scripts/StepShape.cs` pins the step (the TRX, no filter, no variable, no `if:`) and its gate, and
+is a second project of the Unit tier on Roslyn 4.14.0 for those tests (the two-null binding of the `CreateIndex` and
+`CreateUniqueIndex` calls that the unfiltered overloads keep at C# 13, the binding of a key next to a filter at C# 13, and
+the same two-null shapes at C# 12 asserted to be CS0121); it is a sibling folder of the Unit project because
+`scripts/TierRootGuard.cs` allows test projects under `tests/Unit` and `tests/Integration` only, apart from the closed
+legacy set `tests/Tests` and `tests/Ports.Tests`, which only shrinks. It is a Unit-tier project in every other respect: it
+references the Runtime project and no provider or driver (its own `TierGuardTests` fails on `Npgsql`,
+`Microsoft.Data.Sqlite` and `SQLitePCLRaw.core` among its references, and on a driver or any product assembly but Runtime
+in the runtime set that its consumer compiles are handed, which a project reference to a provider would put there),
+grants no `InternalsVisibleTo` (it sees the public API only), is unsigned, and runs the banned-API analyzer over
+`tests/engine-apis.txt` (the target that copies the list, `build/EngineApisBannedSymbols.targets`, is imported by both
+projects, and its `BannedApiWiringTests` fails when the copy is not there). The test job runs it in a step of its own
+after the Unit tier, with its own TRX (`TestResults/unit-roslyn14.trx`), no PostgreSQL variable and no `--filter`, and
+gates it with `tests/unit-roslyn14-allowlist.txt` (comments only: nothing may skip) and `tests/unit-roslyn14-witness.txt`
+(the classes that must pass, written by hand; its own `WitnessListTests` fails when the list and the test classes of the
+assembly differ). `scripts/StageShape.cs` pins the two steps and their order, `scripts/StepShape.cs` pins the step (the
+TRX, no filter, no variable, no `if:`, its place after the Unit gate, the blame flags) and its gate, and
 `scripts/WorkflowShape.cs` refuses an `if:` on either and the variable on the step. The harness is not a coverage input
 (the coverage gate measures the five product assemblies), and `scripts/DependencyAudit.cs` audits its packages with the
 rest of the solution. The same run locally:
@@ -235,9 +240,11 @@ dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14 -c Release
 ```
 
 A test joins the harness only if it needs a compiler newer than the Unit project's; everything else is a Unit test, so
-the minimum compiler keeps covering the generator. Retirement: when the Unit project's Roslyn pin moves to 4.12 or later,
-merge the two classes of the harness into the Unit project and delete the harness, its step, its two lists, their
-`.gitattributes` entries and the guard pins in one change.
+the minimum compiler keeps covering the generator. The exception is the tests that guard the harness itself (the
+reference and runtime-set guard, the witness-list tie, the banned-API wiring), which compile nothing. Retirement: when the
+Unit project's Roslyn pin moves to 4.12 or later, merge the compile classes of the harness into the Unit project and
+delete the harness, its line in `Neemle.OrmLite.slnx`, its guard tests, its step, its two lists, their `.gitattributes`
+entries and the guard pins in one change (the shared banned-API target stays, the Unit project imports it).
 
 ## Verify the packages
 

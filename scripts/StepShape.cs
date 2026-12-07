@@ -144,8 +144,9 @@ void Zone(List<Step> steps, List<string> runs, int zone, List<string> f)
 
 // ---- assertions on the Roslyn 4.14 harness step and its gate (ORML-356) ----
 // The thread cap, the dump types, the console logger and the step timeout are read for every `dotnet test` step above,
-// so only what no other loop reads is here: the one step with its own TRX, no filter (a filter would hide tests from a
-// gate that cannot see them), no PostgreSQL variable, no `if:`, and the gate after it on its own two lists.
+// so only what no other loop reads is here: the one step with its own TRX, after the Unit tier and its gate, the blame
+// flags (the loop above pins their dump types only), no filter (a filter would hide tests from a gate that cannot see
+// them), no PostgreSQL variable, no `if:`, and the gate after it on its own two lists.
 
 void Harness(List<Step> steps, List<string> runs, List<string> f)
 {
@@ -156,7 +157,12 @@ void Harness(List<Step> steps, List<string> runs, List<string> f)
     {
         var step = own[0];
         Need(runs[step], "the harness step", ["dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/", "--no-build",
-            "--results-directory TestResults"], f);
+            "--results-directory TestResults", "--blame-crash", "--blame-hang-timeout"], f);
+        // the harness is a Unit-tier project and runs after the Unit tier and its gate (docs/development.md: "after the Unit tier"),
+        // so a red Unit tier stops the job before the harness and the cascade reads in the order of its tiers
+        var unitGate = runs.FindIndex(r => Has(r, "check TestResults/unit.trx"));
+        if (unitGate < 0 || unitGate > step)
+            f.Add("the harness step must come after the skip gate step of the Unit tier (`check TestResults/unit.trx`)");
         if (Has(runs[step], "--filter")) f.Add("the harness step must not use --filter (a filter would hide tests from its gate)");
         if (steps[step].Env.ContainsKey("ORMLITE_TEST_POSTGRES"))
             f.Add("the harness step sets ORMLITE_TEST_POSTGRES, which a step that runs on doubles must not");
@@ -274,6 +280,17 @@ jobs:
       - run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/zone.trx tests/zone-allowlist.txt
           --require-postgres tests/zone-witness.txt
+      - name: Unit
+        timeout-minutes: 10
+        run: >-
+          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
+          --logger "trx;LogFileName=unit.trx" --logger "console;verbosity=detailed"
+          --results-directory TestResults
+          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini
+          -- xUnit.MaxParallelThreads=1
+      - run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt
+          --require-postgres tests/unit-witness.txt
       - name: Harness
         timeout-minutes: 10
         run: >-
@@ -421,7 +438,7 @@ List<Case> CaseTable() =>
     a second harness step~sub~      - name: IntegrationConsumer~      - name: Again\n        run: dotnet test X --logger "trx;LogFileName=unit-roslyn14.trx"\n      - name: IntegrationConsumer~exactly one step with `LogFileName=unit-roslyn14.trx`
     no harness gate~drop~check TestResults/unit-roslyn14.trx~~no step after the harness step runs
     a harness gate before its step~sub~      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n~      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n~no step after the harness step runs
-    the thread cap off the harness step only~sub~--blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--blame-hang-dump-type mini\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~step 8 runs dotnet test and lacks `-- xUnit.MaxParallelThreads=1`
+    the thread cap off the harness step only~sub~--blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--blame-hang-dump-type mini\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~step 10 runs dotnet test and lacks `-- xUnit.MaxParallelThreads=1`
     the harness TRX renamed~sub~LogFileName=unit-roslyn14.trx~LogFileName=unit-r14.trx~exactly one step with `LogFileName=unit-roslyn14.trx`
     the harness allow-list renamed~sub~tests/unit-roslyn14-allowlist.txt~tests/unit-allowlist.txt~lacks `tests/unit-roslyn14-allowlist.txt`
     the harness witness list renamed~sub~--require-postgres tests/unit-roslyn14-witness.txt~--require-postgres tests/unit-witness.txt~lacks `--require-postgres tests/unit-roslyn14-witness.txt`
@@ -433,6 +450,10 @@ List<Case> CaseTable() =>
     the PostgreSQL variable on the harness step~ins~- name: Harness~        env:\n          ORMLITE_TEST_POSTGRES: Host=a~the harness step sets ORMLITE_TEST_POSTGRES
     an if on the harness step~ins~- name: Harness~        if: always()~the harness step has an `if:`
     an if on the harness gate~sub~      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~      - if: false\n        run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~the harness gate step has an `if:`
-    no step timeout on the harness step~sub~- name: Harness\n        timeout-minutes: 10~- name: Harness~step 8 (a test step) needs a numeric `timeout-minutes` of 1 to 25
+    no step timeout on the harness step~sub~- name: Harness\n        timeout-minutes: 10~- name: Harness~step 10 (a test step) needs a numeric `timeout-minutes` of 1 to 25
+    the harness step before the Unit gate~sub~      - name: Unit\n        timeout-minutes: 10\n        run: >-\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt\n          --require-postgres tests/unit-witness.txt\n      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n~      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n      - name: Unit\n        timeout-minutes: 10\n        run: >-\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt\n          --require-postgres tests/unit-witness.txt\n~the harness step must come after the skip gate step of the Unit tier
+    no Unit gate at all~sub~          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt\n~          dotnet run scripts/SkipGate.cs -- check TestResults/unit-x.trx tests/unit-allowlist.txt\n~the harness step must come after the skip gate step of the Unit tier
+    the crash blame flag off the harness step only~sub~--results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--results-directory TestResults\n          --blame-hang-timeout 5m\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~the harness step lacks `--blame-crash`
+    the hang timeout off the harness step only~sub~--blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--blame-crash --blame-crash-dump-type mini --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~the harness step lacks `--blame-hang-timeout`
     """.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split('~'))
         .Select(p => (p[0].Trim(), p[1], p[2].Replace("\\n", "\n"), p[3].Replace("\\n", "\n"), p[4])).ToList();

@@ -66,6 +66,8 @@ public sealed class PartialIndexDocsExampleTests
 
         Assert.Contains("CreateUniqueIndex(\"uq_members_email_live\"", example, StringComparison.Ordinal);
         Assert.DoesNotContain(CollectionKey, example, StringComparison.Ordinal);
+        // the example is an example of a filtered index: a block that lost its filter would still compile
+        Assert.Contains("IndexCondition.Null(\"deleted_at\")", example, StringComparison.Ordinal);
         Assert.Empty(ErrorIds(Compile(example)));
     }
 
@@ -90,8 +92,13 @@ public sealed class PartialIndexDocsExampleTests
         var changelog = Flat(File.ReadAllText(Path.Combine(Repository.Root, "CHANGELOG.md")));
         var at = changelog.IndexOf("A collection-expression key next to a filter", StringComparison.Ordinal);
         Assert.True(at >= 0, "CHANGELOG.md does not state the C# 12 ambiguity of a collection-expression key");
-        Assert.Contains("is the same ambiguity at C# 12", changelog[at..], StringComparison.Ordinal);
-        Assert.Contains("`new[] { \"email\" }` or `new string[] { \"email\" }`", changelog[at..], StringComparison.Ordinal);
+        // the statement is judged inside its own list entry: from its first words to the next entry (` - `) or the next
+        // heading (` ## `), not to the end of the file, where a later entry could satisfy it
+        var next = new[] { changelog.IndexOf(" - ", at, StringComparison.Ordinal), changelog.IndexOf(" ## ", at, StringComparison.Ordinal) }
+            .Where(i => i > at).DefaultIfEmpty(changelog.Length).Min();
+        var entry = changelog[at..next];
+        Assert.Contains("is the same ambiguity at C# 12", entry, StringComparison.Ordinal);
+        Assert.Contains("`new[] { \"email\" }` or `new string[] { \"email\" }`", entry, StringComparison.Ordinal);
     }
 
     // the first C# block of the section "Partial indexes" of docs/migrations.md

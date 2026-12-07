@@ -1,4 +1,4 @@
-// Provenance (ORML-279, FULL, round 1): reviewer-authored, placed unchanged except this header, the Skip constant and its use.
+// Provenance (ORML-279, FULL, round 1): reviewer-authored, placed unchanged except this header; the held theory with its Skip constant is no longer here (see below).
 // Filtered_overload_reports_missing_capability is admitted (ORMLITE016 for the filtered overloads; fixed in this item).
 // The two-null binding theory (Existing_null_calls_keep_their_binding, ORML-279 FULL round 1, F3) moved to the
 // Roslyn 4.14 harness, tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14 (ORML-356): it needs a compiler that honours

@@ -28,5 +28,8 @@ public sealed class PartialIndexLanguageGateTests
         var error = Assert.Single(errors);
         Assert.Equal("CS0121", error.Id);
         Assert.Contains(methodName, error.GetMessage(), StringComparison.Ordinal);
+        // the ambiguity is the one the attribute resolves: a filtered overload (the one with the IndexCondition parameter)
+        // is among the candidates, not two unfiltered ones
+        Assert.Contains("IndexCondition", error.GetMessage(), StringComparison.Ordinal);
     }
 }

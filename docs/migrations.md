@@ -924,7 +924,8 @@ which binds at every language version, and a project that pins `LangVersion` to 
 expression with no filter was already CS0121 at C# 12 before the filtered overloads existed. A collection expression of
 index terms (`[IndexTerm.Asc("email")]`) binds at every language version, because an `IndexTerm` is not a `string`.
 Unit tests pin each of these sentences on the oldest supported compiler (Roslyn 4.8.0 at C# 12), and a harness on
-Roslyn 4.14 pins the two-null binding at C# 13 and the same ambiguity at C# 12.
+Roslyn 4.14 pins the two-null binding and the binding of every spelling of a key next to a filter at C# 13, and the same
+two-null ambiguity at C# 12.
 
 The derived inverse of a partial `CreateIndex` is `DropIndex` of the same name, so a migration made of reversible
 operations keeps its derived `Down`. A provider whose `PartialIndex` capability is `None` refuses the operation by name
