@@ -20,7 +20,7 @@
 //   IndexTerm.CustomFieldOf<T> in a migration (a third line of the chapter, ORML-312): the migration indexes the tier and
 //       the seats of the customers by naming the entity, the field and its type, never the hidden column's JSON expression.
 //       The read of the second line is then planned over those indexes on both providers (SQLite: EXPLAIN QUERY PLAN;
-//       PostgreSQL: a plan with sequential scans switched off in the demo's own session), and the revert drops them.
+//       PostgreSQL: a plan with sequential scans switched off for one transaction), and the revert drops them.
 
 using Neemle.JsonLite;
 using Neemle.OrmLite;

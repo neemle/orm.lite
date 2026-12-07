@@ -27,8 +27,8 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
 
     ITableReads? ISqlProvider.TableReads => _tableReads ??= new SqliteTableReads(this);
 
-    // Every capability is stated, one per line: a capability that is added later is a construction error here until it is
-    // stated, never a level this provider inherits (CapabilitySet.Declare).
+    // Every capability is stated, one per line: a capability that is added later is a construction error here until
+    // it is stated, never a level this provider inherits (CapabilitySet.Declare).
     public CapabilitySet Capabilities { get; } = CapabilitySet.Declare(
         (Capability.PartialIndex, Support.Native),
         (Capability.AlterConstraint, Support.Emulated),

@@ -80,6 +80,7 @@ public sealed class NonConstantArgumentWarningTests
         var warnings = Ids(all, "ORMLITE063");
         Assert.Equal(expected, warnings.Length);
         Assert.Contains(none, warnings[0], StringComparison.Ordinal);
+        Assert.Contains("a column type that is not a constant", warnings[0], StringComparison.Ordinal);
         Assert.Empty(Ids(all, "ORMLITE016"));
     }
 
@@ -104,7 +105,9 @@ public sealed class NonConstantArgumentWarningTests
     {
         var all = await Analyze(statement, "CatalogGuard=None");
 
-        Assert.Equal(warns ? 1 : 0, Ids(all, "ORMLITE063").Length);
+        var warnings = Ids(all, "ORMLITE063");
+        Assert.Equal(warns ? 1 : 0, warnings.Length);
+        if (warns) Assert.Contains("an ifNotExists that is not a constant", warnings[0], StringComparison.Ordinal);
         Assert.Empty(Ids(all, "ORMLITE016"));
     }
 
@@ -126,8 +129,24 @@ public sealed class NonConstantArgumentWarningTests
     {
         var all = await Analyze(statement, "TypedJsonKeyIndex=None");
 
-        Assert.Equal(warnings, Ids(all, "ORMLITE063").Length);
+        var found = Ids(all, "ORMLITE063");
+        Assert.Equal(warnings, found.Length);
+        if (warnings > 0) Assert.Contains("a type argument that is a type parameter of the caller", found[0], StringComparison.Ordinal);
         Assert.Equal(errors, Ids(all, "ORMLITE016").Length);
+    }
+
+    [Theory(DisplayName = "S2 AC6 a type parameter constrained to a reference type cannot be a DateTimeOffset, so it is silent; an unconstrained one warns")]
+    [InlineData("where T : class", 0)]
+    [InlineData("where T : struct", 1)]
+    [InlineData("", 1)]
+    public async Task Custom_field_constrained_type_parameter(string constraint, int warnings)
+    {
+        var source = "using System;\nusing Neemle.OrmLite;\npublic static class Consumer {\n"
+            + "  public static void Run<T>(EntityDescriptor entity) " + constraint + " {\n    IndexTerm.CustomFieldOf<T>(entity, \"f\");\n  }\n}\n";
+
+        var all = await AnalyzeSource(source, ["TypedJsonKeyIndex=None"], includeRuntime: true);
+
+        Assert.Equal(warnings, Ids(all, "ORMLITE063").Length);
     }
 
     [Fact(DisplayName = "S2 AC7 a call is reported once for each capability and provider, not once for each argument")]

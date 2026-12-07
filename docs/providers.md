@@ -25,7 +25,7 @@ it inherits without a word. `With` and `WithMaxIdentifierBytes` still change a d
 public CapabilitySet Capabilities { get; } = CapabilitySet.Declare(
     (Capability.PartialIndex, Support.Native),
     (Capability.AlterConstraint, Support.Native),
-    // ... one line for each of the 38 capabilities, ending with:
+    // ... one line for each capability of the Capability enum, ending with:
     (Capability.GeneratedUuid, Support.Native));
 ```
 

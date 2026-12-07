@@ -142,7 +142,7 @@ public sealed class JsonKeyIndexTermTests
         Assert.Equal("order", Assert.ThrowsAny<ArgumentException>(() => IndexTerm.JsonKeyOf("doc", "k", (JsonValueOrder)9)).ParamName);
     }
 
-    [Theory(DisplayName = "AC1 a number or a flag has no text to lower or collate: both are refused by name where the node is built")]
+    [Theory(DisplayName = "AC1 a number or a flag has no text to lower or collate: both are refused by name: Collate at the call, a with-expression term where the node is built")]
     [InlineData(JsonValueOrder.Number)]
     [InlineData(JsonValueOrder.Boolean)]
     public void Lower_and_collate_need_text(JsonValueOrder order)

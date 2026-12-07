@@ -72,8 +72,8 @@ public sealed class CapabilitySet
     /// The set of a provider: the level of every capability, stated once. There is no default level and no way to start
     /// from "everything", so a capability that is added to <see cref="Capability"/> later is a construction error for a
     /// provider that does not state it, and never a level the provider inherits without a word. Refused with an
-    /// <see cref="ArgumentException"/> that names every capability that is missing (in the order of the enum), a capability
-    /// stated twice, an undefined <see cref="Capability"/> and an undefined <see cref="Support"/>.
+    /// <see cref="ArgumentException"/> that names every capability that is missing (in the order of the enum), a
+    /// capability stated twice, an undefined <see cref="Capability"/> and an undefined <see cref="Support"/>.
     /// </summary>
     public static CapabilitySet Declare(params (Capability Capability, Support Level)[] levels)
     {
@@ -84,7 +84,8 @@ public sealed class CapabilitySet
             if (!Enum.IsDefined(capability))
                 throw new ArgumentException($"{(int)capability} is not a Capability.", nameof(levels));
             if (!Enum.IsDefined(level))
-                throw new ArgumentException($"{(int)level} is not a Support level (capability {capability}).", nameof(levels));
+                throw new ArgumentException(
+                    $"{(int)level} is not a Support level (capability {capability}).", nameof(levels));
             if (!declared.TryAdd(capability, level))
                 throw new ArgumentException($"The capability {capability} is declared twice.", nameof(levels));
         }
@@ -106,8 +107,13 @@ public sealed class CapabilitySet
         return lines;
     }
 
+    // Replaces the stated level of one capability; an undefined Capability or Support is refused as Declare refuses it.
     public CapabilitySet With(Capability capability, Support level)
     {
+        if (!Enum.IsDefined(capability))
+            throw new ArgumentException($"{(int)capability} is not a Capability.", nameof(capability));
+        if (!Enum.IsDefined(level))
+            throw new ArgumentException($"{(int)level} is not a Support level (capability {capability}).", nameof(level));
         var copy = new Dictionary<Capability, Support>(_levels) { [capability] = level };
         return new CapabilitySet(copy, MaxIdentifierBytes);
     }

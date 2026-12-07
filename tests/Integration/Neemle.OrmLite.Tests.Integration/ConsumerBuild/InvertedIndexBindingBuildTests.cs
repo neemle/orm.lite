@@ -1,6 +1,7 @@
 namespace Neemle.OrmLite.Tests.Integration.ConsumerBuild;
 
-// ORML-289: the new CreateIndex(name, table, IndexMethod, params IndexTerm[]) overload carries
+// ORML-289 (ORML-412 S9: the first term is a parameter of its own): the new CreateIndex(name, table, IndexMethod, IndexTerm first,
+// params IndexTerm[] rest) overload carries
 // [OverloadResolutionPriority(-1)], which the compiler honours from C# 13. A real `dotnet build` of the packed library is
 // the only place that proves, at C# 13 and 14, that no call that bound before binds differently and that the new shapes
 // bind to the new overload; the same build runs the capability analyzer, so it also proves ORMLITE016 for the new members

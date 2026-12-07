@@ -29,25 +29,32 @@ public sealed class SqliteMovedFieldCompareTests
 
     private const string ReadText = "orm_json_text(\"meta\", 'k')";
 
-    public static TheoryData<CompareOp> Ops() => [.. Enum.GetValues<CompareOp>()];
+    // The spelling of each operator is written here, not taken from the serializer under test.
+    public static TheoryData<CompareOp, string> Ops() => new()
+    {
+        { CompareOp.Equal, "=" },
+        { CompareOp.NotEqual, "<>" },
+        { CompareOp.Less, "<" },
+        { CompareOp.LessOrEqual, "<=" },
+        { CompareOp.Greater, ">" },
+        { CompareOp.GreaterOrEqual, ">=" },
+    };
+
+    [Fact(DisplayName = "S1.5 the roster of operators above is every CompareOp")]
+    public void The_operator_table_is_complete() =>
+        Assert.Equal(Enum.GetValues<CompareOp>().Order(), Ops().Select(r => (CompareOp)r[0]).Order());
 
     private static string Sqlite(Node node) => SqliteProvider.Instance.CreateSerializer().Serialize(node).Text;
 
-    private static string Operator(CompareOp op)
-    {
-        var text = Sqlite(new Compare(op, new ColumnRef("a"), new ColumnRef("b")));
-        return text["\"a\" ".Length..^" \"b\"".Length];
-    }
-
     [Theory(DisplayName = "S1.5 a JSON member read compared with a text cast puts a unary plus before the cast, for each operator")]
     [MemberData(nameof(Ops))]
-    public void Plus_after_the_operator(CompareOp op) =>
-        Assert.Equal($"{ReadText} {Operator(op)} +CAST(@p0 AS text)", Sqlite(new Compare(op, Read, TextCast)));
+    public void Plus_after_the_operator(CompareOp op, string spelling) =>
+        Assert.Equal($"{ReadText} {spelling} +CAST(@p0 AS text)", Sqlite(new Compare(op, Read, TextCast)));
 
     [Theory(DisplayName = "S1.5 the plus goes before whichever side is the cast")]
     [MemberData(nameof(Ops))]
-    public void Plus_before_the_left_cast(CompareOp op) =>
-        Assert.Equal($"+CAST(@p0 AS text) {Operator(op)} {ReadText}", Sqlite(new Compare(op, TextCast, Read)));
+    public void Plus_before_the_left_cast(CompareOp op, string spelling) =>
+        Assert.Equal($"+CAST(@p0 AS text) {spelling} {ReadText}", Sqlite(new Compare(op, TextCast, Read)));
 
     [Fact(DisplayName = "S1.5 a bool or decimal value is turned into its text and still gets the plus")]
     public void A_converted_parameter_gets_the_plus()
@@ -67,6 +74,9 @@ public sealed class SqliteMovedFieldCompareTests
         Assert.Equal(
             $"{ReadText} = CAST(@p0 AS real)", Sqlite(new Compare(CompareOp.Equal, Read, new Cast(new Param(0, 1.5), CastType.Double))));
         Assert.Equal("\"a\" = \"b\"", Sqlite(new Compare(CompareOp.Equal, new ColumnRef("a"), new ColumnRef("b"))));
+        Assert.Equal(
+            "CAST(@p0 AS text) = CAST(@p1 AS text)",
+            Sqlite(new Compare(CompareOp.Equal, TextCast, new Cast(new Param(1, "y"), CastType.Text))));
         Assert.Equal(
             $"{ReadText} = {ReadText}", Sqlite(new Compare(CompareOp.Equal, Read, Read)));
     }

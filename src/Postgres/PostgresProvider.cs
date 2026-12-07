@@ -22,8 +22,8 @@ public sealed partial class PostgresProvider : ISqlProvider, ISchemaDiffProvider
     // NAMEDATALEN is 64 and the server keeps the first 63 bytes of an identifier.
     public const int MaxIdentifierBytes = 63;
 
-    // Every capability is stated, one per line: a capability that is added later is a construction error here until it is
-    // stated, never a level this provider inherits (CapabilitySet.Declare).
+    // Every capability is stated, one per line: a capability that is added later is a construction error here until
+    // it is stated, never a level this provider inherits (CapabilitySet.Declare).
     public CapabilitySet Capabilities { get; } = CapabilitySet.Declare(
         (Capability.PartialIndex, Support.Native),
         (Capability.AlterConstraint, Support.Native),

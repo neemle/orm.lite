@@ -64,7 +64,7 @@ public sealed class IndexNeedsATermTests
         Assert.Empty(builder.Nodes);
     }
 
-    [Theory(DisplayName = "S9 AC1 each of the eight array overloads refuses a null array with the argument name, not the name of a LINQ source")]
+    [Theory(DisplayName = "S9 AC1 each of the eight array overloads refuses a null array with the argument name (the four without a filter named a LINQ source before)")]
     [MemberData(nameof(Each))]
     public void A_null_array_is_refused(int overload)
     {
@@ -74,6 +74,21 @@ public sealed class IndexNeedsATermTests
         var refusal = Assert.Throws<ArgumentNullException>(() => shape.Null(builder));
 
         Assert.Equal(shape.Parameter, refusal.ParamName);
+        Assert.Empty(builder.Nodes);
+    }
+
+    [Fact(DisplayName = "S9 AC1 the method overload names the index and the argument for a default first term and a default rest term")]
+    public void A_default_term_is_refused_by_position()
+    {
+        var builder = Builder();
+
+        var first = Assert.Throws<ArgumentException>(() => builder.CreateIndex("ix", "t", Json, default(IndexTerm)));
+        var rest = Assert.Throws<ArgumentException>(() => builder.CreateIndex("ix", "t", Json, "a", default(IndexTerm)));
+
+        Assert.Equal("first", first.ParamName);
+        Assert.Contains("Term 1 of the index 'ix'", first.Message, StringComparison.Ordinal);
+        Assert.Equal("rest", rest.ParamName);
+        Assert.Contains("Term 2 of the index 'ix'", rest.Message, StringComparison.Ordinal);
         Assert.Empty(builder.Nodes);
     }
 

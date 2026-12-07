@@ -83,6 +83,19 @@ public sealed class CapabilityDeclareTests
         Assert.Null(CapabilitySet.Declare(levels).MaxIdentifierBytes);
     }
 
+    [Fact(DisplayName = "S7 AC1 With refuses an undefined capability and an undefined level, as Declare does")]
+    public void With_refuses_undefined_values()
+    {
+        var set = CapabilitySet.Declare(All());
+
+        var capability = Assert.Throws<ArgumentException>(() => set.With((Capability)999, Support.None));
+        var level = Assert.Throws<ArgumentException>(() => set.With(Capability.Upsert, (Support)9));
+
+        Assert.Equal("capability", capability.ParamName);
+        Assert.Equal("level", level.ParamName);
+        Assert.Equal(Support.Native, set.Of(Capability.Upsert));
+    }
+
     [Fact(DisplayName = "S7 AC2 the only public static member of CapabilitySet that returns a set is Declare: no Everything, no Nothing")]
     public void Declare_is_the_only_way_in()
     {

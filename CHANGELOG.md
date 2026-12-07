@@ -343,8 +343,8 @@ are listed here. The three packages always carry one version.
   `CapabilitySet.Nothing()` are removed, with no shim. They gave a provider a silent `Native` default for every capability, so a
   capability added later was inherited without a decision. The one way to build a set is now `CapabilitySet.Declare(params
   (Capability, Support)[] levels)`, which refuses a declaration that leaves a capability out, naming each one, and a duplicate or
-  an undefined `Capability` or `Support`; `With`, `WithMaxIdentifierBytes`, `Of` and `Manifest` are unchanged. The two shipped
-  providers now state all 38 capabilities, one per line, at the levels they had (their manifests are byte-identical). Before:
+  an undefined `Capability` or `Support`; `WithMaxIdentifierBytes`, `Of` and `Manifest` are unchanged and `With` now refuses an undefined `Capability` or
+  `Support` as `Declare` does. The two shipped providers now state every capability (38 today), one per line, at the levels they had (their manifests are byte-identical). Before:
   `CapabilitySet.Everything().With(Capability.Upsert, Support.None)`. After: `CapabilitySet.Declare((Capability.PartialIndex,
   Support.Native), ..., (Capability.Upsert, Support.None), ..., (Capability.GeneratedUuid, Support.Native))`, every capability
   once; do not generate the list from `Enum.GetValues<Capability>()`, which restores the silent default. 0.1.0 has both removed
@@ -357,16 +357,17 @@ are listed here. The three packages always carry one version.
   which PostgreSQL refuses by name at run time; the same report covers an `AddColumn` `type` (`JsonDocument`, `ExactDecimal`), the
   `ifNotExists` of `AddForeignKey`, `AddUniqueConstraint` and `AddCheckConstraint` (`CatalogGuard`) and a `CustomFieldOf<T>` whose `T` is a
   type parameter of the caller (`TypedJsonKeyIndex`). `ORMLITE016` stays an error and is raised only for what a constant says; a constant
-  Text order, an omitted argument and a method group are silent. With the two shipped providers only a non-constant `JsonKeyOf` order
-  against PostgreSQL warns (a project that builds with warnings as errors, and passes such an order, now sees it: pass a constant, or
-  guard the call and suppress `ORMLITE063` around it). See [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
+  Text order, an omitted argument and a method group are silent. With the two shipped providers only PostgreSQL warns, and only for a non-constant `JsonKeyOf` order or a
+  `CustomFieldOf<T>` whose `T` is a type parameter of the caller (both need `TypedJsonKeyIndex`, which PostgreSQL states as None); a project
+  that builds with warnings as errors and passes either now sees it: pass a constant or a closed type, or guard the call and suppress
+  `ORMLITE063` around it. See [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
 - The public surface of `StandardSerializer` is unchanged against 0.1.0 (ORML-412, S3): the inverted index of the unreleased ORML-289 work
   had added two `protected virtual` members, `WriteIndexAccess` and `WriteIndexTerms`, to the public abstract class, and a consumer
   subclass that declared a member of the same name would have hidden them (CS0114). They are replaced by one `internal virtual`
   `WriteIndexMethodAndTerms`, overridden by the PostgreSQL serializer through the existing friend grant of the Sql assembly. Neither
   hook was in 0.1.0, so no released caller is affected, and the text of every index, ordered or inverted, is unchanged.
 - SQLite: `Db.MovedFieldEquals` now uses an index over the same JSON key (`IndexTerm.JsonKeyOf` or a hand-made `orm_json_text` expression
-  index) (ORML-412, S1): the statement writes the compared value as `+CAST(@p AS text)`, because SQLite gives `CAST(x AS text)` text affinity
+  index) (ORML-412, S1): the statement writes the compared value as `+CAST(@p AS text)` (the unary plus goes before the text cast of any comparison with a JSON member read, on either side and for every operator, not only the equality), because SQLite gives `CAST(x AS text)` text affinity
   and a function result none, and then scans. Results, parameters and PostgreSQL are unchanged, and no index text, API or capability
   moves; a consumer that asserts the full SQLite text of this read sees the one character. The docs no longer say that `Db.MovedFieldContains`
   uses the index: a substring match uses no b-tree index on either provider. See [migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document).
@@ -1156,8 +1157,8 @@ are listed here. The three packages always carry one version.
 - `IndexTerm.Collate` refuses a typed read at the call (ORML-412, S4): a Number or Boolean JSON key term and a custom field
   term have no text to collate, and the refusal used to come later, from `ToNode` inside `CreateIndex` or the migration, with the
   stack far from the cause and `Column` as the parameter name of an error about the order. `Collate` now throws the
-  `ArgumentException` itself, naming `collation`, the key or field, the column and the order; `Collate(null)` still clears the
-  collation. `ToNode` keeps the refusal as the backstop for a term that `with { Lower = true }` or `with { Collation = ... }` made
+  `ArgumentException` itself, naming `collation`; its message names the key, the column and the order of a JSON key term, and the field of a
+  custom field term; a null collation (written `null!`, the parameter is not nullable) still clears the collation. `ToNode` keeps the refusal as the backstop for a term that `with { Lower = true }` or `with { Collation = ... }` made
   (its parameter name is now `Lower` or `Collation`, as the custom field refusal already was, not `Column`). `Lower` has no
   member of its own on a JSON term, so it is only reachable through the with-expression and stays refused by `ToNode`. Valid
   terms and every index text and identity are unchanged. See [migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document).
@@ -1167,10 +1168,10 @@ are listed here. The three packages always carry one version.
   trigram text without a word. `TrigramText` now has its own arm and any other value throws a `NotSupportedException` naming
   the value. The text of both defined classes is unchanged.
 - An index with no term is refused by name, before any statement (ORML-412, S9): the eight array overloads of `CreateIndex` and
-  `CreateUniqueIndex` (`string[]` columns or `IndexTerm[]` terms, with or without a filter) compiled with no column, and the engine
-  answered `CREATE INDEX ... ()` with a syntax error in the middle of the unit. They now throw an `ArgumentException` naming the index
-  and the argument (`columns` or `terms`), and a null array an `ArgumentNullException` with the same argument name (it named a LINQ
-  `source` before). The node refuses the shape too, so a hand-built `CreateIndex`, a `ReconcileIndex` and a managed entity whose
+  `CreateUniqueIndex` (`string[]` columns or `IndexTerm[]` terms, with or without a filter) compiled with no column (the unreleased method overload already threw at
+  run time, see Breaking), and the engine answered `CREATE INDEX ... ()` with a syntax error in the middle of the unit. They now throw an `ArgumentException` naming the index
+  and the argument (`columns` or `terms`), and a null array an `ArgumentNullException` with the same argument name (the four overloads without a
+  filter named a LINQ `source` before; the four with a filter already named the argument). The node refuses the shape too, so a hand-built `CreateIndex`, a `ReconcileIndex` and a managed entity whose
   index declares no column are refused by `DdlCompiler` before any statement of the unit; an entity that is not managed still
   declares such an index and never creates it. No signature changed, so no compiled caller breaks; a caller that built an empty
   index passes a column, and one that caught the engine's error catches `ArgumentException`.

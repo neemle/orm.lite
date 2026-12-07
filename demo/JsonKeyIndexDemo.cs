@@ -35,7 +35,9 @@ internal static class JsonKeyIndexDemo
         var dark = JsonKeyDocOrm.Query(db).Where(d => Db.MovedFieldEquals(d.Doc, Theme, "dark"));
         var found = await dark.CountAsync() == 1;
         var probe = await PlanProbe.ExplainAsync(db, sqlite, dark.CompileSelect());
-        var planned = probe.Plan.Contains(index, StringComparison.Ordinal) && probe.SeqScanRestored;
+        // SQLite: a SEARCH over the index (a SCAN would not name it); PostgreSQL: the Index Cond that matched the read to the index.
+        var planned = probe.Plan.Contains(index, StringComparison.Ordinal)
+            && probe.Plan.Contains(sqlite ? "SEARCH" : "Index Cond", StringComparison.Ordinal) && probe.SeqScanRestored;
 
         var invertedMigration = MigrationContribution.Of(
             "9010_jsonkey_inverted_" + token, Reversibility.Reversible, InvertedIndexNodes(db, table, inverted));

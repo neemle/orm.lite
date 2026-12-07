@@ -53,6 +53,7 @@ public sealed class MovedFieldReadIndexTests
         await InsertAsync(source, 1, """{"theme":"dark","size":5,"flag":true,"price":1.5}""");
         await InsertAsync(source, 2, """{"theme":"light","size":7,"flag":false,"price":2.5}""");
         await InsertAsync(source, 3, "{}");
+        await InsertAsync(source, 4, """{"theme":""}""");
         Query<MfDoc> Docs() => new(new OrmContext(source, provider), _ => new MfDoc());
 
         var cases = new (string Index, Query<MfDoc> Read, long Rows)[]
@@ -61,6 +62,7 @@ public sealed class MovedFieldReadIndexTests
             ("ix_mf_size", Docs().Where(d => Db.MovedFieldEquals(d.Doc, Size, 5)), 1),
             ("ix_mf_flag", Docs().Where(d => Db.MovedFieldEquals(d.Doc, Flag, true)), 1),
             ("ix_mf_price", Docs().Where(d => Db.MovedFieldEquals(d.Doc, Price, 1.5m)), 1),
+            ("ix_mf_theme", Docs().Where(d => Db.MovedFieldEquals(d.Doc, Theme, "")), 1),
             ("ix_mf_theme", Docs().Where(d => Db.MovedFieldIsNull(d.Doc, Theme)), 1),
         };
 
@@ -73,6 +75,30 @@ public sealed class MovedFieldReadIndexTests
             Assert.Equal(rows, await read.CountAsync());
         }
         Assert.Contains("= +CAST(@p0 AS text)", cases[0].Read.CompileSelect().Text, StringComparison.Ordinal);
+
+        // The control: the same statement without the plus is the scan, and answers the same rows, so the plus is what
+        // gives the search and nothing else changed.
+        var library = cases[0].Read.CompileSelect();
+        var bare = library with { Text = library.Text.Replace("+CAST(", "CAST(", StringComparison.Ordinal) };
+        var scan = await PlanAsync(source, bare);
+        Assert.DoesNotContain("ix_mf_theme", scan, StringComparison.Ordinal);
+        Assert.Contains("SCAN", scan, StringComparison.Ordinal);
+        Assert.Equal(await cases[0].Read.CountAsync(), await CountAsync(source, bare));
+    }
+
+    private static async Task<long> CountAsync(DbDataSource source, Statement statement)
+    {
+        await using var connection = await source.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT count(*) FROM (" + statement.Text + ")";
+        foreach (var parameter in statement.Parameters)
+        {
+            var bound = command.CreateParameter();
+            bound.ParameterName = "@" + parameter.Name;
+            bound.Value = parameter.Value ?? DBNull.Value;
+            command.Parameters.Add(bound);
+        }
+        return Convert.ToInt64(await command.ExecuteScalarAsync());
     }
 
     private static async Task<string> PlanAsync(DbDataSource source, Statement statement)
