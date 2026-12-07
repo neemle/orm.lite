@@ -214,8 +214,9 @@ internal static class BuilderCapabilities
     {
         if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
             type = nullable.TypeArguments[0];
-        // A parameter constrained to a class (or to a reference type) cannot be DateTimeOffset, a struct.
-        return type is ITypeParameterSymbol { HasReferenceTypeConstraint: false };
+        // A parameter that is a reference type by its constraints (class, a class type, or a parameter that is one) cannot be
+        // DateTimeOffset, a struct; one constrained to an interface, struct, unmanaged, notnull or nothing can.
+        return type is ITypeParameterSymbol { IsReferenceType: false };
     }
 
     private static IEnumerable<string> ColumnTypeNeeds(IInvocationOperation? call)

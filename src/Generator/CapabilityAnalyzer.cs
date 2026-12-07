@@ -27,8 +27,9 @@ public sealed class CapabilityAnalyzer : DiagnosticAnalyzer
         title: "A call passes a value that is not a constant to a member whose capability need depends on it",
         messageFormat:
             "'{0}' is given {1}, so it may need the {2} capability; provider '{3}' does not support it, "
-            + "and the call is refused at run time when the value needs it. Pass a constant (or a closed type), take '{3}' out of OrmLiteProviders, "
-            + "or guard the call for that provider and suppress ORMLITE063 around it.",
+            + "and the call is refused at run time when the value needs it. Pass a constant (or a closed type), "
+            + "take '{3}' out of OrmLiteProviders, or guard the call for that provider and suppress ORMLITE063 "
+            + "around it.",
         category: "OrmLite",
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
@@ -65,8 +66,9 @@ public sealed class CapabilityAnalyzer : DiagnosticAnalyzer
                     MemberNeedsCapability, context.Operation.Syntax.GetLocation(),
                     method.ContainingType.Name + "." + method.Name, capability, provider.Provider,
                     BuilderCapabilities.Remedy(capability, provider.Provider, method)));
-        // A need that depends on an argument the build cannot read: what the call could need, for a provider that refuses it.
-        // MaybeNeeds is empty whenever the argument is a constant, which is when Of reads the need, so the two never meet.
+        // A need that depends on something the build cannot read (an argument that is not a constant, or the type
+        // argument of CustomFieldOf that is a type parameter): what the call could need, for a provider that refuses it.
+        // Of reads only what the call states, so a capability is in one list or the other (a test pins that).
         foreach (var (capability, argument) in BuilderCapabilities.MaybeNeeds(named, call))
             foreach (var provider in providers.Where(p => CapabilityManifest.Refuses(p, capability)))
                 context.ReportDiagnostic(Diagnostic.Create(

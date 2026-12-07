@@ -519,7 +519,8 @@ Notes and limits:
 - **Instant on PostgreSQL.** The instant read goes through a stable `timestamptz` cast, which an index expression cannot hold, so
   a unit that indexes a `DateTimeOffset` field is refused by name before any statement of it runs (`CapabilityNotSupportedException`,
   `TypedJsonKeyIndex`), and the build refuses the call (`ORMLITE016`) when `OrmLiteProviders` names PostgreSQL. A call whose type
-  argument is a type parameter of your own generic method could be a `DateTimeOffset`, so the build warns (`ORMLITE063`) for a
+  argument is a type parameter of your own generic method without a reference-type constraint (`where T : class` or a class
+  type rules a `DateTimeOffset` out) could be a `DateTimeOffset`, so the build warns (`ORMLITE063`) for a
   project that names PostgreSQL; close the type, or guard the call and suppress the warning. A query on such a
   field scans. SQLite indexes it (`orm_json_field` is deterministic). An index over the whole column for containment is the
   existing `IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment)` on the column.

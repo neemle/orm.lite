@@ -94,7 +94,19 @@ public sealed class CapabilityDeclareTests
         Assert.Equal("capability", capability.ParamName);
         Assert.Equal("level", level.ParamName);
         Assert.Equal(Support.Native, set.Of(Capability.Upsert));
+
+        // The same words as Declare uses for the same fault (only the parameter it names differs).
+        var declared = Assert.Throws<ArgumentException>(() =>
+            CapabilitySet.Declare([.. All().Where(l => l.Capability != Capability.Upsert), (Capability.Upsert, (Support)9)]));
+        Assert.Equal(Text(declared), Text(level));
+        var declaredCapability = Assert.Throws<ArgumentException>(() =>
+            CapabilitySet.Declare([.. All(), ((Capability)999, Support.Native)]));
+        Assert.Equal(Text(declaredCapability), Text(capability));
     }
+
+    // The message without the "(Parameter 'x')" suffix the framework appends.
+    private static string Text(ArgumentException refusal) =>
+        refusal.Message[..refusal.Message.IndexOf(" (Parameter", StringComparison.Ordinal)];
 
     [Fact(DisplayName = "S7 AC2 the only public static member of CapabilitySet that returns a set is Declare: no Everything, no Nothing")]
     public void Declare_is_the_only_way_in()

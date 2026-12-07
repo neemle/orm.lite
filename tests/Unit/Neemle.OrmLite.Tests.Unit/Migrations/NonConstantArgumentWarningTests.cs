@@ -120,7 +120,8 @@ public sealed class NonConstantArgumentWarningTests
         Assert.Empty(Ids(all, "ORMLITE063"));
     }
 
-    [Theory(DisplayName = "S2 AC6 CustomFieldOf with a type parameter of the caller warns; a closed type does not; a closed DateTimeOffset is ORMLITE016 alone")]
+    [Theory(DisplayName = "S2 AC6 CustomFieldOf with a type parameter of the caller warns; a closed type does not; "
+        + "a closed DateTimeOffset is ORMLITE016 alone")]
     [InlineData("IndexTerm.CustomFieldOf<T>(entity, \"f\");", 1, 0)]
     [InlineData("IndexTerm.CustomFieldOf<T?>(entity, \"f\");", 1, 0)]
     [InlineData("IndexTerm.CustomFieldOf<string>(entity, \"f\");", 0, 0)]
@@ -131,23 +132,53 @@ public sealed class NonConstantArgumentWarningTests
 
         var found = Ids(all, "ORMLITE063");
         Assert.Equal(warnings, found.Length);
-        if (warnings > 0) Assert.Contains("a type argument that is a type parameter of the caller", found[0], StringComparison.Ordinal);
+        if (warnings > 0)
+            Assert.Contains("a type argument that is a type parameter of the caller", found[0], StringComparison.Ordinal);
         Assert.Equal(errors, Ids(all, "ORMLITE016").Length);
     }
 
-    [Theory(DisplayName = "S2 AC6 a type parameter constrained to a reference type cannot be a DateTimeOffset, so it is silent; an unconstrained one warns")]
+    [Theory(DisplayName = "S2 AC6 a type parameter that is a reference type by its constraints is silent; "
+        + "any other one warns")]
     [InlineData("where T : class", 0)]
+    [InlineData("where T : SomeClass", 0)]
     [InlineData("where T : struct", 1)]
+    [InlineData("where T : IFormattable", 1)]
+    [InlineData("where T : struct, IFormattable", 1)]
     [InlineData("", 1)]
     public async Task Custom_field_constrained_type_parameter(string constraint, int warnings)
     {
-        var source = "using System;\nusing Neemle.OrmLite;\npublic static class Consumer {\n"
-            + "  public static void Run<T>(EntityDescriptor entity) " + constraint + " {\n    IndexTerm.CustomFieldOf<T>(entity, \"f\");\n  }\n}\n";
+        var source = "using System;\nusing Neemle.OrmLite;\npublic class SomeClass { }\n"
+            + "public static class Consumer {\n"
+            + "  public static void Run<T>(EntityDescriptor entity) " + constraint
+            + " {\n    IndexTerm.CustomFieldOf<T>(entity, \"f\");\n  }\n}\n";
 
         var all = await AnalyzeSource(source, ["TypedJsonKeyIndex=None"], includeRuntime: true);
 
         Assert.Equal(warnings, Ids(all, "ORMLITE063").Length);
     }
+
+    [Theory(DisplayName = "S2 a capability is never reported by both ORMLITE016 and ORMLITE063 for one call")]
+    [InlineData("IndexTerm.JsonKeyOf(\"d\", \"k\", order);")]
+    [InlineData("IndexTerm.JsonKeyOf(\"d\", \"k\", JsonValueOrder.Number);")]
+    [InlineData("b.AddColumn(\"t\", \"c\", columnType);")]
+    [InlineData("b.AddColumn(\"t\", \"c\", ColumnType.Json);")]
+    [InlineData("b.AddUniqueConstraint(\"t\", \"n\", \"c\", flag);")]
+    [InlineData("b.AddUniqueConstraint(\"t\", \"n\", \"c\", true);")]
+    [InlineData("IndexTerm.CustomFieldOf<T>(entity, \"f\");")]
+    [InlineData("IndexTerm.CustomFieldOf<DateTimeOffset>(entity, \"f\");")]
+    public async Task MaybeNeeds_and_Of_never_meet(string statement)
+    {
+        var all = await Analyze(statement, [.. Enum.GetNames<Capability>().Select(n => n + "=None")]);
+
+        var errors = all.Where(d => d.Id == "ORMLITE016").Select(Reported).ToHashSet();
+        var warnings = all.Where(d => d.Id == "ORMLITE063").Select(Reported).ToHashSet();
+        Assert.NotEmpty(errors.Concat(warnings));
+        Assert.Empty(errors.Intersect(warnings));
+    }
+
+    // The call (its span) and the capability a report names: "the X capability" in both messages.
+    private static (TextSpan Call, string Capability) Reported(Diagnostic d) =>
+        (d.Location.SourceSpan, System.Text.RegularExpressions.Regex.Match(d.GetMessage(), @"the (\w+) capability").Groups[1].Value);
 
     [Fact(DisplayName = "S2 AC7 a call is reported once for each capability and provider, not once for each argument")]
     public async Task One_report_for_each_capability_and_provider()

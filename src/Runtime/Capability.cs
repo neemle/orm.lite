@@ -113,7 +113,8 @@ public sealed class CapabilitySet
         if (!Enum.IsDefined(capability))
             throw new ArgumentException($"{(int)capability} is not a Capability.", nameof(capability));
         if (!Enum.IsDefined(level))
-            throw new ArgumentException($"{(int)level} is not a Support level (capability {capability}).", nameof(level));
+            throw new ArgumentException(
+                $"{(int)level} is not a Support level (capability {capability}).", nameof(level));
         var copy = new Dictionary<Capability, Support>(_levels) { [capability] = level };
         return new CapabilitySet(copy, MaxIdentifierBytes);
     }

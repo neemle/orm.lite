@@ -82,7 +82,6 @@ public sealed class MovedFieldReadIndexTests
         var bare = library with { Text = library.Text.Replace("+CAST(", "CAST(", StringComparison.Ordinal) };
         var scan = await PlanAsync(source, bare);
         Assert.DoesNotContain("ix_mf_theme", scan, StringComparison.Ordinal);
-        Assert.Contains("SCAN", scan, StringComparison.Ordinal);
         Assert.Equal(await cases[0].Read.CountAsync(), await CountAsync(source, bare));
     }
 

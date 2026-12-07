@@ -344,7 +344,7 @@ are listed here. The three packages always carry one version.
   capability added later was inherited without a decision. The one way to build a set is now `CapabilitySet.Declare(params
   (Capability, Support)[] levels)`, which refuses a declaration that leaves a capability out, naming each one, and a duplicate or
   an undefined `Capability` or `Support`; `WithMaxIdentifierBytes`, `Of` and `Manifest` are unchanged and `With` now refuses an undefined `Capability` or
-  `Support` as `Declare` does. The two shipped providers now state every capability (38 today), one per line, at the levels they had (their manifests are byte-identical). Before:
+  `Support` as `Declare` does. The two shipped providers now state every capability, one per line, at the levels they had (their manifests are byte-identical). Before:
   `CapabilitySet.Everything().With(Capability.Upsert, Support.None)`. After: `CapabilitySet.Declare((Capability.PartialIndex,
   Support.Native), ..., (Capability.Upsert, Support.None), ..., (Capability.GeneratedUuid, Support.Native))`, every capability
   once; do not generate the list from `Enum.GetValues<Capability>()`, which restores the silent default. 0.1.0 has both removed
@@ -356,9 +356,10 @@ are listed here. The three packages always carry one version.
   need. JSON gives no order guarantee, so a `JsonKeyOf` `order` that is a variable, a parameter or a cast could be a Number or a Boolean,
   which PostgreSQL refuses by name at run time; the same report covers an `AddColumn` `type` (`JsonDocument`, `ExactDecimal`), the
   `ifNotExists` of `AddForeignKey`, `AddUniqueConstraint` and `AddCheckConstraint` (`CatalogGuard`) and a `CustomFieldOf<T>` whose `T` is a
-  type parameter of the caller (`TypedJsonKeyIndex`). `ORMLITE016` stays an error and is raised only for what a constant says; a constant
+  type parameter of the caller without a reference-type constraint (`TypedJsonKeyIndex`). `ORMLITE016` stays an error and is raised only for what a constant says; a constant
   Text order, an omitted argument and a method group are silent. With the two shipped providers only PostgreSQL warns, and only for a non-constant `JsonKeyOf` order or a
-  `CustomFieldOf<T>` whose `T` is a type parameter of the caller (both need `TypedJsonKeyIndex`, which PostgreSQL states as None); a project
+  `CustomFieldOf<T>` whose `T` is a type parameter of the caller without a reference-type constraint (both need `TypedJsonKeyIndex`, which PostgreSQL
+  states as None); a project
   that builds with warnings as errors and passes either now sees it: pass a constant or a closed type, or guard the call and suppress
   `ORMLITE063` around it. See [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
 - The public surface of `StandardSerializer` is unchanged against 0.1.0 (ORML-412, S3): the inverted index of the unreleased ORML-289 work
