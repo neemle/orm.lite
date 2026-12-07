@@ -112,16 +112,28 @@ namespace Neemle.OrmLite;
         }
 
         public MigrationBuilder CreateIndex(string name, string table, params string[] columns) =>
-            Add(new CreateIndex(name, table, DdlLiterals.Columns(columns)));
+            Add(new CreateIndex(name, table, DdlLiterals.Columns(Needed(name, columns, nameof(columns)))));
 
         public MigrationBuilder CreateUniqueIndex(string name, string table, params string[] columns) =>
-            Add(new CreateIndex(name, table, DdlLiterals.Columns(columns), true));
+            Add(new CreateIndex(name, table, DdlLiterals.Columns(Needed(name, columns, nameof(columns))), true));
 
         public MigrationBuilder CreateIndex(string name, string table, params IndexTerm[] terms) =>
-            Add(new CreateIndex(name, table, NodeList.Of(terms.Select(t => t.ToNode()))));
+            Add(new CreateIndex(name, table, NodeList.Of(Needed(name, terms, nameof(terms)).Select(t => t.ToNode()))));
 
         public MigrationBuilder CreateUniqueIndex(string name, string table, params IndexTerm[] terms) =>
-            Add(new CreateIndex(name, table, NodeList.Of(terms.Select(t => t.ToNode())), true));
+            Add(new CreateIndex(name, table, NodeList.Of(Needed(name, terms, nameof(terms)).Select(t => t.ToNode())), true));
+
+        // An index has at least one term (a column or an expression). The eight overloads that take an array cannot say so in
+        // their signature without breaking a compiled caller, so the call is refused here, by the name of the index and of the
+        // argument, before any node is made; a null array is the caller's mistake of another kind. The node refuses the same
+        // shape again when it is built by hand (CreateIndex.Refusal).
+        private static T[] Needed<T>(string name, T[]? items, string parameter)
+        {
+            ArgumentNullException.ThrowIfNull(items, parameter);
+            if (items.Length == 0)
+                throw new ArgumentException($"The index '{name}' needs at least one term.", parameter);
+            return items;
+        }
 
         // The four filtered overloads below sit behind OverloadResolutionPriority(-1) so that a call the earlier
         // overloads can bind (two untyped nulls after the table name, for one) keeps binding to them; a call that
@@ -139,32 +151,28 @@ namespace Neemle.OrmLite;
         [OverloadResolutionPriority(-1)]
         public MigrationBuilder CreateIndex(string name, string table, string[] columns, params IndexCondition[] filter)
         {
-            ArgumentNullException.ThrowIfNull(columns);
-            return Add(new CreateIndex(name, table, DdlLiterals.Columns(columns), false, FilterOf(name, filter)));
+            return Add(new CreateIndex(name, table, DdlLiterals.Columns(Needed(name, columns, nameof(columns))), false, FilterOf(name, filter)));
         }
 
         /// <summary>A unique partial index: a duplicate key is refused only among the rows that match <paramref name="filter"/>.</summary>
         [OverloadResolutionPriority(-1)]
         public MigrationBuilder CreateUniqueIndex(string name, string table, string[] columns, params IndexCondition[] filter)
         {
-            ArgumentNullException.ThrowIfNull(columns);
-            return Add(new CreateIndex(name, table, DdlLiterals.Columns(columns), true, FilterOf(name, filter)));
+            return Add(new CreateIndex(name, table, DdlLiterals.Columns(Needed(name, columns, nameof(columns))), true, FilterOf(name, filter)));
         }
 
         /// <inheritdoc cref="CreateIndex(string, string, string[], IndexCondition[])"/>
         [OverloadResolutionPriority(-1)]
         public MigrationBuilder CreateIndex(string name, string table, IndexTerm[] terms, params IndexCondition[] filter)
         {
-            ArgumentNullException.ThrowIfNull(terms);
-            return Add(new CreateIndex(name, table, NodeList.Of(terms.Select(t => t.ToNode())), false, FilterOf(name, filter)));
+            return Add(new CreateIndex(name, table, NodeList.Of(Needed(name, terms, nameof(terms)).Select(t => t.ToNode())), false, FilterOf(name, filter)));
         }
 
         /// <inheritdoc cref="CreateUniqueIndex(string, string, string[], IndexCondition[])"/>
         [OverloadResolutionPriority(-1)]
         public MigrationBuilder CreateUniqueIndex(string name, string table, IndexTerm[] terms, params IndexCondition[] filter)
         {
-            ArgumentNullException.ThrowIfNull(terms);
-            return Add(new CreateIndex(name, table, NodeList.Of(terms.Select(t => t.ToNode())), true, FilterOf(name, filter)));
+            return Add(new CreateIndex(name, table, NodeList.Of(Needed(name, terms, nameof(terms)).Select(t => t.ToNode())), true, FilterOf(name, filter)));
         }
 
         /// <summary>
@@ -173,15 +181,15 @@ namespace Neemle.OrmLite;
         /// call, ORMLITE016, when OrmLiteProviders names such a provider), the b-tree for <see cref="IndexMethod.BTree"/>.
         /// A consumer built at C# 12 or lower must not pass the literal <c>default</c> as the method with an index term
         /// after it (CS0121); typed <c>default(IndexMethod)</c> and <see cref="IndexMethod.BTree"/> bind everywhere.
-        /// There is no unique form: an inverted index cannot be unique.
+        /// The index has at least one term: <paramref name="first"/> is required and <paramref name="rest"/> carries the others,
+        /// so a call with no term does not compile. There is no unique form: an inverted index cannot be unique.
         /// </summary>
         [OverloadResolutionPriority(-1)]
-        public MigrationBuilder CreateIndex(string name, string table, IndexMethod method, params IndexTerm[] terms)
+        public MigrationBuilder CreateIndex(string name, string table, IndexMethod method, IndexTerm first, params IndexTerm[] rest)
         {
-            ArgumentNullException.ThrowIfNull(terms);
-            if (terms.Length == 0)
-                throw new ArgumentException($"The index '{name}' needs at least one term.", nameof(terms));
-            var index = new CreateIndex(name, table, NodeList.Of(terms.Select((t, i) => TermNode(name, i, t)))) { Method = method };
+            ArgumentNullException.ThrowIfNull(rest);
+            var index = new CreateIndex(
+                name, table, NodeList.Of(rest.Prepend(first).Select((t, i) => TermNode(name, i, t)))) { Method = method };
             if (index.Refusal() is { } reason)
                 throw new ArgumentException($"The index '{name}' {reason}", nameof(method));
             return Add(index);
@@ -191,14 +199,14 @@ namespace Neemle.OrmLite;
         {
             if (term.Column is null)
                 throw new ArgumentException(
-                    $"Term {position + 1} of the index '{name}' is a default IndexTerm and names no column.", "terms");
+                    $"Term {position + 1} of the index '{name}' is a default IndexTerm and names no column.", position == 0 ? "first" : "rest");
             try
             {
                 return term.ToNode();
             }
             catch (ArgumentException refused)
             {
-                throw new ArgumentException($"Term {position + 1} of the index '{name}': {refused.Message}", "terms", refused);
+                throw new ArgumentException($"Term {position + 1} of the index '{name}': {refused.Message}", position == 0 ? "first" : "rest", refused);
             }
         }
 

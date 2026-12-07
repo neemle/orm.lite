@@ -136,7 +136,7 @@ internal sealed class NoIsolationProvider : ISqlProvider
     public string Id => "no-isolation";
 
     public CapabilitySet Capabilities { get; } =
-        CapabilitySet.Everything().With(Capability.TransactionIsolation, Support.None);
+        TestCapabilities.All(Support.Native).With(Capability.TransactionIsolation, Support.None);
 
     public ISerializer CreateSerializer() => PostgresProvider.Instance.CreateSerializer();
 
@@ -149,7 +149,7 @@ internal sealed class ThirdProvider : ISqlProvider
 {
     public string Id => "third";
 
-    public CapabilitySet Capabilities { get; } = CapabilitySet.Everything();
+    public CapabilitySet Capabilities { get; } = TestCapabilities.All(Support.Native);
 
     public ISerializer CreateSerializer() => PostgresProvider.Instance.CreateSerializer();
 

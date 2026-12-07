@@ -645,6 +645,9 @@ string FxTest() => """
       - name: Unit
         run: dotnet test U --no-build --logger "trx;LogFileName=unit.trx" --results-directory TestResults
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx unit-allow --require-postgres unit-wit
+      - name: Harness
+        run: dotnet test H --no-build --logger "trx;LogFileName=unit-roslyn14.trx" --results-directory TestResults
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx harness-allow --require-postgres harness-wit
       - name: Keep
         if: always()
         uses: actions/upload-artifact@v7
@@ -1046,6 +1049,12 @@ List<Case> TierCases() => Cases("""
     if false on the unit tier gate step~ins~check TestResults/unit.trx~        if: false~a step has `if: false`
     always() on the unit tier gate step~ins~check TestResults/unit.trx~        if: always()~a step has `if: always()`
     success() on the unit tier gate step is the default written out~ins~check TestResults/unit.trx~        if: success()~
+    if false on the harness step~ins~- name: Harness~        if: false~a step has `if: false`
+    always() on the harness step~ins~- name: Harness~        if: always()~a step has `if: always()`
+    if false on the harness gate step~ins~check TestResults/unit-roslyn14.trx~        if: false~a step has `if: false`
+    the PostgreSQL variable on the harness step~ins~- name: Harness~        env:\n          ORMLITE_TEST_POSTGRES: Host=a~belongs on the env
+    the harness gate hiding its exit code~sub~check TestResults/unit-roslyn14.trx harness-allow~check TestResults/unit-roslyn14.trx harness-allow || true~hides its exit code
+    the harness test hiding its exit code~sub~dotnet test H --no-build~dotnet test H --no-build || true~hides its exit code
     """);
 
 // the tier in three parts (@parts): a part that is removed, a filter that leaves a hole or overlaps, a filter that cannot

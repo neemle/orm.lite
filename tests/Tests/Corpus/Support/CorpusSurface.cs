@@ -107,8 +107,12 @@ public static class CorpusSurface
         ["MigrationBuilder.StatementTimeout/1"] = "declares how long one statement of the migration's unit may run; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations",
         ["MigrationBuilder.DropTrigger/3"] = "drops a trigger by table and name; its text on PostgreSQL, its planning on SQLite and the refusal of the triggers row history owns are pinned by the Unit tier StoredObjects tests and its behaviour on both engines by the Integration tier StoredObjects scenario (ORML-288)",
         ["MigrationBuilder.DropFunction/2"] = "drops a no-argument function by name; its text on PostgreSQL, the StoredFunction refusal on SQLite and the refusal of the function row history owns are pinned by the Unit tier StoredObjects tests and its behaviour by the Integration tier StoredObjects scenario (ORML-288)",
+        // ORML-412 S9 (701.1): the method overload took four parameters and shared this entry with the partial index; it takes a
+        // first term now (five parameters), so the entry names the partial index only and the method overload has its own.
         ["MigrationBuilder.CreateIndex/4"] =
-            "partial index (columns or terms, then IndexCondition values) and index with a method (IndexMethod, then terms); the corpus predates both, partial-index text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario, and the method overload's text by the Unit tier InvertedIndexTests and its behaviour by the Integration tier JsonKeyIndexScenario and PostgresJsonKeyIndexTests",
+            "partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario",
+        ["MigrationBuilder.CreateIndex/5"] =
+            "index with a method (IndexMethod, a first term, then the rest); the corpus predates it, the method overload's text is pinned by the Unit tier InvertedIndexTests and its behaviour by the Integration tier JsonKeyIndexScenario and PostgresJsonKeyIndexTests",
         ["MigrationBuilder.CreateUniqueIndex/4"] =
             "unique partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario",
         // ORML-283, standing §701.1 approval: the text of the four comment members is pinned by the goldens of

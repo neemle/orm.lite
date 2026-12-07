@@ -267,20 +267,21 @@ public abstract partial class StandardSerializer
         W.Ddl(DdlKw.Index);
         WriteIfNotExists();
         W.Ident(node.Index).Ddl(DdlKw.On).Ident(node.Table);
-        WriteIndexAccess(node.Method);
-        WriteIndexTerms(node);
+        WriteIndexMethodAndTerms(node);
         if (node.Where is not null) Write(node.Where);
     }
 
-    // The ordered index is the standard text and names no method. A provider that has an inverted index overrides both
-    // hooks; one that does not refuses before it renders, and this base never writes an ordered index for an inverted one.
-    protected virtual void WriteIndexAccess(IndexMethod method)
+    // The one seam of the index text after the table name: the access method and the terms. The ordered index is the standard
+    // text and names no method; a provider that has an inverted index overrides this, one that does not refuses before it
+    // renders, and this base never writes an ordered index for an inverted one. It is internal on purpose: a public
+    // abstract class must not grow a member that a consumer subclass could hide (CS0114) or must know about, and the
+    // provider that overrides it is a friend assembly (the grant is pinned by InternalsGrantTests).
+    internal virtual void WriteIndexMethodAndTerms(CreateIndex node)
     {
-        if (method.IsInverted)
+        if (node.Method.IsInverted)
             throw new NotSupportedException($"{GetType().Name} has no spelling for an inverted index (CreateIndex.Method).");
+        WriteColumnList(node.Terms);
     }
-
-    protected virtual void WriteIndexTerms(CreateIndex node) => WriteColumnList(node.Terms);
 
     public virtual void Visit(DropIndex node)
     {

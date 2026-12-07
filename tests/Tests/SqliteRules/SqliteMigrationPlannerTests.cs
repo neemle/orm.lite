@@ -285,6 +285,29 @@ public sealed class SqliteMigrationPlannerTests(SqliteFixture fixture) : IClassF
         Assert.Equal(before, await SchemaAsync("tbl_name = 'ld_t'"));
     }
 
+    [Fact(DisplayName = "ORML-412 S6: both directions of the live-only conversion rebuild a UNIQUE b-tree index and write no method text")]
+    public async Task The_live_only_rebuild_is_a_unique_btree_index_in_both_directions()
+    {
+        await RunAsync(
+            "0001_lb",
+            new CreateTable("lb_t", [Col("id", ColumnType.Text, false, true), Col("k", ColumnType.Text), Col("deleted_at", ColumnType.Timestamp)]),
+            new CreateIndex("lb_total", "lb_t", Cols("k"), true));
+        Node Convert(bool revert) => new ConvertToLiveOnlyIndex("lb_t", Cols("k"), "deleted_at", "lb_total", "lb_live", false, "v1", revert);
+        string Sql(string index) => $"SELECT \"sql\" FROM \"sqlite_schema\" WHERE \"type\" = 'index' AND \"name\" = '{index}'";
+
+        await ApplyAsync(Convert(false));
+        var live = await RowsAsync(Sql("lb_live"));
+        await ApplyAsync(Convert(true));
+        var total = await RowsAsync(Sql("lb_total"));
+
+        Assert.StartsWith("CREATE UNIQUE INDEX", live, StringComparison.Ordinal);
+        Assert.Contains("WHERE", live, StringComparison.Ordinal);
+        Assert.DoesNotContain("USING", live, StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith("CREATE UNIQUE INDEX", total, StringComparison.Ordinal);
+        Assert.DoesNotContain("USING", total, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("", await RowsAsync(Sql("lb_live")));
+    }
+
     [Fact(DisplayName = "a total index owned by a constraint is refused by name instead of silently left in place")]
     public async Task A_constraint_owned_index_is_not_converted()
     {

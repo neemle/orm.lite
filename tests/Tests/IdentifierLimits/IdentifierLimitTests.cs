@@ -41,10 +41,10 @@ public sealed class IdentifierLimitTests
         + "is refused")]
     public void The_limit_survives_a_level_change_and_must_be_positive()
     {
-        var set = CapabilitySet.Everything().WithMaxIdentifierBytes(10).With(Capability.Upsert, Support.None);
+        var set = TestCapabilities.All(Support.Native).WithMaxIdentifierBytes(10).With(Capability.Upsert, Support.None);
 
         Assert.Equal(10, set.MaxIdentifierBytes);
-        Assert.Throws<ArgumentOutOfRangeException>(() => CapabilitySet.Everything().WithMaxIdentifierBytes(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TestCapabilities.All(Support.Native).WithMaxIdentifierBytes(0));
     }
 
     [Fact(DisplayName = "an index named with 63 bytes compiles on PostgreSQL and one byte more is refused by "
