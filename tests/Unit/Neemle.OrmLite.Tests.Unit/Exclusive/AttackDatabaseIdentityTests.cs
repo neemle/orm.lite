@@ -24,7 +24,7 @@ public sealed class AttackDatabaseIdentityTests
     {
         public string Id => id;
 
-        public CapabilitySet Capabilities => CapabilitySet.Everything();
+        public CapabilitySet Capabilities => TestCapabilities.All(Support.Native);
 
         public ISerializer CreateSerializer() =>
             PostgresProvider.Instance.CreateSerializer();

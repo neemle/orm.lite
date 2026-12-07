@@ -10,16 +10,6 @@ Neemle.OrmLite.Tests.Unit.SingleTable.FamilyCollectionTargetReviewTests.A_collec
 # line together with its test's Skip when its item lands; the test must then pass.
 Neemle.OrmLite.Tests.Unit.Runtime.ConstraintReadAllocationTests.Read_scalar_does_not_allocate_translation_closures	HELD for ORML-349
 Neemle.OrmLite.Tests.Unit.Runtime.ConstraintBindingLifetimeTests.Disposed_unit_releases_provider_while_connection_is_retained	HELD for ORML-350
-# Migrations/PartialIndexCompilationAttackTests.cs, Existing_null_calls_keep_their_binding: a §803 reviewer test HELD per §803.8
-# (ORML-279 FULL r1, F3). The test compiles at C# 12, where OverloadResolutionPriority (the fix, honoured from C# 13) is ignored; the
-# residual source break for a consumer pinned to LangVersion 12 or lower is documented in the CHANGELOG and accepted by ruling;
-# ORML-356 owes the test (Roslyn 4.14 or later at C# 13 in the Unit project) or its retirement. Remove this line with the test's Skip then.
-Neemle.OrmLite.Tests.Unit.Migrations.PartialIndexCompilationAttackTests.Existing_null_calls_keep_their_binding	HELD for ORML-356
-# Migrations/SecondOpinion*Tests.cs: section 803 reviewer tests HELD per section 803.8 (ORML-287 FULL round 1, owner decisions of 2026-12-01 by
-# analogy). Each routing item owes the fix or the decision, placed in Later: ORML-386 and ORML-387 and ORML-388 (introduced), ORML-376 (pre-existing),
-# ORML-389 (accepted design). Remove each line together with its test's Skip when its item lands; the test must then pass.
-Neemle.OrmLite.Tests.Unit.Migrations.SecondOpinionVisitorCompatibilityTests.New_operations_do_not_grow_the_required_visitor_surface	HELD for ORML-389
-Neemle.OrmLite.Tests.Unit.Migrations.SecondOpinionVisitorCompatibilityTests.A_visitor_with_the_parent_method_set_still_loads_and_visits_old_nodes	HELD for ORML-389
 # Migrations/RoundTwoSqliteUnmarkedHistoryReadTests.cs: a section 803 reviewer test HELD per section 803.8 (ORML-287 FULL round 2, replacement of the round 1 proposal).
 # ORML-386 owes the single schema snapshot (the double read is the parent's marker read, a minor speed finding). Remove this line together with the test's Skip when it lands.
 Neemle.OrmLite.Tests.Unit.Migrations.RoundTwoSqliteUnmarkedHistoryReadTests.Unmarked_history_refusal_reads_the_schema_once	HELD for ORML-386
@@ -36,9 +26,6 @@ Neemle.OrmLite.Tests.Unit.RunStatement.InvalidSqlTextCharacterTests.Invalid_text
 Neemle.OrmLite.Tests.Unit.RunStatement.R2NumericQualifierTests.A_column_name_cannot_merge_into_a_numeric_literal	HELD for ORML-383
 Neemle.OrmLite.Tests.Unit.RunStatement.R2RequiredNullSlotTests.Required_null_slots_are_refused_by_owner_and_member	HELD for ORML-382
 Neemle.OrmLite.Tests.Unit.RunStatement.R2ReadCompletionCancellationTests.Cancellation_at_read_completion_precedes_mapping_and_EOF	HELD for ORML-384
-# Comments/CommentVisitorCompatibilityTests.cs: a §803 reviewer test HELD per §803.8 (ORML-283 FULL round 1, F7). INodeVisitor.Visit(SetComment) is abstract;
-# ORML-402 owes the owner's policy decision. Remove this line with the test's Skip, or retire the test with the decision.
-Neemle.OrmLite.Tests.Unit.Comments.CommentVisitorCompatibilityTests.The_new_visit_has_a_default	HELD for ORML-402
 # StoredObjects/OwnedNameNestedTests.cs and StoredObjectsGeneratorTests.cs: four §803 reviewer tests HELD per §803.8 (ORML-288 FULL round 2),
 # not introduced by ORML-288: a nested Script fails to lower on PostgreSQL before the refusal, and ORMLITE016 misses two builder shapes;
 # ORML-408 owes both. Remove these lines with the tests' Skip when it lands; the tests must then pass.
