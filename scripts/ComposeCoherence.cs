@@ -34,6 +34,10 @@ internal static class ComposeCoherence
         new(@"^\s*image:\s*\$\{ORMLITE_TEST_PG_EXT_IMAGE:-postgres:(?<major>\d+)-alpine\}", Opt);
     private static readonly Regex ExtPort =
         new(@"""127\.0\.0\.1:\$\{ORMLITE_TEST_PG_EXT_PORT:-(?<host>\d+)\}:(?<container>\d+)""", Opt);
+    // Every loopback port line of a service (the variable form or a literal): a second line must not publish another
+    // host port than the first (a second line that reuses the other server's or the demo's port would pass otherwise).
+    private static readonly Regex AnyPort = new(
+        @"""127\.0\.0\.1:(?:\$\{\w+:-)?(?<host>\d+)\}?:\d+""", Opt);
     private static readonly Regex DemoImage = new(@"^\s*image:\s*neemle/pg\.lite:(?<major>\d+)\s*$", Opt);
     private static readonly Regex DemoPort = new(@"""127\.0\.0\.1:(?<host>\d+):(?<container>\d+)""", Opt);
 
@@ -110,6 +114,7 @@ internal static class ComposeCoherence
             f.Add("tests/compose.yaml has no postgres command argument max_prepared_transactions=<positive integer> "
                 + "on the postgres service (the server refuses PREPARE TRANSACTION at its default 0, and the "
                 + "prepared-transaction proof needs it; a command of another service does not count)");
+        if (postgres is not null && testPort is not null) OnlyPort(postgres, "postgres", testPort, f);
         var (extImage, extPort) = ExtServer(t["tests/compose.yaml"], f);
         if (testImage is null || testPort is null || demoImage is null || demoPort is null) return f;
         var ports = new (string, Match)[] { ("tests/compose.yaml", testPort), ("demo/compose.yaml", demoPort) };
@@ -143,7 +148,16 @@ internal static class ComposeCoherence
             f.Add("tests/compose.yaml has no postgres-ext image line with an image default "
                 + "(${ORMLITE_TEST_PG_EXT_IMAGE:-postgres:<major>-alpine})");
         if (!port.Success) f.Add("tests/compose.yaml has no postgres-ext loopback port line with a port default");
+        else OnlyPort(block, "postgres-ext", port, f);
         return (image.Success ? image : null, port.Success ? port : null);
+    }
+
+    private static void OnlyPort(string block, string service, Match own, List<string> f)
+    {
+        foreach (var other in AnyPort.Matches(block).Select(m => m.Groups["host"].Value)
+            .Where(h => h != own.Groups["host"].Value).Distinct())
+            f.Add("tests/compose.yaml " + service + " publishes a second host port " + other + " besides "
+                + own.Groups["host"].Value);
     }
 
     // The second server must have the first server's major, container port 5432 and a host port of its own.
@@ -295,6 +309,15 @@ internal static class ComposeCoherence
         ("main port drifts in the compose header", "tests/compose.yaml",
             "ORMLITE_TEST_POSTGRES='Host=127.0.0.1;Port=55433", "ORMLITE_TEST_POSTGRES='Host=127.0.0.1;Port=55440",
             "tests/compose.yaml says the host port of the test server is 55440"),
+        ("ext second ports line reuses the main port", "tests/compose.yaml", "EXT_PORT:-55434}:5432\"\n",
+            "EXT_PORT:-55434}:5432\"\n      - \"127.0.0.1:55433:5432\"\n",
+            "postgres-ext publishes a second host port 55433 besides 55434"),
+        ("ext second ports line reuses the demo port", "tests/compose.yaml", "EXT_PORT:-55434}:5432\"\n",
+            "EXT_PORT:-55434}:5432\"\n      - \"127.0.0.1:${ORMLITE_TEST_PG_EXT_PORT:-55432}:5432\"\n",
+            "postgres-ext publishes a second host port 55432 besides 55434"),
+        ("main second ports line reuses the demo port", "tests/compose.yaml", "PG_PORT:-55433}:5432\"\n",
+            "PG_PORT:-55433}:5432\"\n      - \"127.0.0.1:55432:5432\"\n",
+            "postgres publishes a second host port 55432 besides 55433"),
         ("the ext port spelled as a loopback address is read as the demo port", "docs/development.md",
             "published on 127.0.0.1:55432\n", "published on 127.0.0.1:55432\nand 127.0.0.1:55434\n",
             "docs/development.md says the host port of the demo server is 55434"),

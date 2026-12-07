@@ -146,7 +146,8 @@ step that logs the image ids and digests (the log this paragraph points to) and 
 name the service `postgres`;
 `scripts/ComposeCoherence.cs` requires the same major as the first server and three different host ports (the demo's
 55432, the first server's 55433 and the one of `postgres-ext`). The tag is a moving major tag like the first server's:
-the CI log of every run prints the image id and digest it resolved to.
+the step after the compose step prints the image id and digest each image resolved to, before the first test runs (a
+run whose compose step itself fails stops before it; `docker compose` then names the image it could not pull or start).
 
 The class `PostgresTrigramIndexTests` of the Integration project runs on that server (ORML-440). On a server that has
 `pg_trgm` it creates the trigram index terms the library renders (plain, `lower()`, a JSON key, a collated term and an

@@ -15,7 +15,9 @@
 // tests, a gate or the coverage merge may not hide its exit code (`|| true`, a pipe, `set +e`, `shell:`). The build and compose steps, every `dotnet test` step and every
 // `SkipGate.cs -- check` step of job test (the main, zone, ports and each tier's, whether or not it sets the variable)
 // and job test itself run unconditionally: no `if:` other than `success()` (ADR e8c50bcc D14.6). Other steps, such as
-// the artifact upload, may keep `if: always()`.
+// the artifact upload, may keep `if: always()`. Two rules belong to the second server of tests/compose.yaml (ORML-440):
+// job test has a step that logs every image of the compose file (`config --images`, no service named) before its first
+// `dotnet test`, and the compose step of job aot-smoke names the service `postgres` and nothing of postgres-ext.
 //   dotnet run scripts/WorkflowShape.cs -- check [<ci.yml> [<tests-compose> [<demo-compose>]]]
 //                                                               exit 0 pass, 1 shape failure, 2 usage
 //   dotnet run scripts/WorkflowShape.cs -- self-test          no workflow needed; every assertion has a negative case
@@ -336,21 +338,33 @@ void Steps(List<Node> n, int job, List<string> f)
     if (at[3] >= 0) Tiers(n, steps, at[3], f);
     if (at[2] >= 0) TestStep(n, steps[at[2]], f);
     if (at[3] >= 0) GateStep(Run(n, steps[at[3]]), f);
-    ImageLog(n, steps, at[1], f);
+    ImageLog(n, steps, at[1], at[2], f);
 }
 
 // The step that logs what every image of tests/compose.yaml resolved to (the compose header and docs/development.md
 // name it as the place the second server's image id and digest are read, ORML-440), after the compose step pulled them.
-void ImageLog(List<Node> n, List<int> steps, int up, List<string> f)
+void ImageLog(List<Node> n, List<int> steps, int up, int test, List<string> f)
 {
-    var log = steps.FindIndex(s => Run(n, s).Contains("-f tests/compose.yaml config --images", StringComparison.Ordinal)
+    const string listing = "-f tests/compose.yaml config --images";
+    var log = steps.FindIndex(s => Run(n, s).Contains(listing, StringComparison.Ordinal)
         && Run(n, s).Contains("docker image inspect", StringComparison.Ordinal));
     if (log < 0)
+    {
         f.Add("job test has no step logging the images of tests/compose.yaml "
             + "(`-f tests/compose.yaml config --images` with `docker image inspect`)");
-    else if (up >= 0 && log < up)
+        return;
+    }
+    var run = Run(n, steps[log]);
+    var after = run[(run.IndexOf(listing, StringComparison.Ordinal) + listing.Length)..].TrimStart();
+    if (after.Length > 0 && after[0] is not (')' or ';' or '`'))
+        f.Add("the step that logs the images of tests/compose.yaml must not name a service after `config --images` "
+            + "(every service, postgres-ext included, is logged)");
+    if (up >= 0 && log < up)
         f.Add("the step that logs the images of tests/compose.yaml must come after the compose step");
-    if (log >= 0) Unconditional(n, steps[log], f);
+    if (test >= 0 && log > test)
+        f.Add("the step that logs the images of tests/compose.yaml must come before the first `dotnet test` "
+            + "(a failing run names its image)");
+    Unconditional(n, steps[log], f);
 }
 
 // The AOT job needs one server only, the first (the typed joins), so its compose step names the service `postgres` and
@@ -368,6 +382,11 @@ void AotSmoke(List<Node> n, int job, List<string> f)
     foreach (var s in up.Where(s => Run(n, s).Split(' ', StringSplitOptions.RemoveEmptyEntries)[^1] != "postgres"))
         f.Add($"line {n[s].Line}: the aot-smoke compose step must name only the service `postgres` as its last "
             + "word (it would start the postgres-ext server the job does not use)");
+    // nothing of the second server may appear anywhere in the job: not in a compose word before the service, not in
+    // a later `compose start`, not in a variable (the job's AOT binary reads ORMLITE_AOT_POSTGRES only)
+    foreach (var i in Under(n, job).Where(i => n[i].Key.Contains("postgres-ext", StringComparison.Ordinal)
+        || n[i].Value.Contains("postgres-ext", StringComparison.Ordinal)))
+        f.Add($"line {n[i].Line}: job aot-smoke must not mention postgres-ext (the job uses the first server only)");
 }
 
 // ---- tier steps: a `dotnet test` after the main gate that sets the variable, with its own TRX and its own gate ----
@@ -916,6 +935,21 @@ List<Case> StepCases() => Cases("""
         for image in $(docker compose -f tests/compose.yaml config --images); do\n          \
         docker image inspect "$image"; done\n      - run: docker compose -f tests/compose.yaml up -d --wait\n\
         ~must come after the compose step
+    the image log names a service~sub~config --images)~config --images postgres)~must not name a service
+    the image log after the first test step~sub~      - name: Log\n        run: >-\n          \
+        for image in $(docker compose -f tests/compose.yaml config --images); do\n          \
+        docker image inspect "$image"; done\n      - name: Test\n        env:\n          \
+        ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres\n        run: >-\n          \
+        dotnet test Neemle.OrmLite.slnx -c Release --no-build --logger "trx;LogFileName=tests.trx"\n          \
+        --results-directory TestResults --blame-crash --blame-hang-timeout 10m\n\
+        ~      - name: Test\n        env:\n          \
+        ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres\n        run: >-\n          \
+        dotnet test Neemle.OrmLite.slnx -c Release --no-build --logger "trx;LogFileName=tests.trx"\n          \
+        --results-directory TestResults --blame-crash --blame-hang-timeout 10m\n      \
+        - name: Log\n        run: >-\n          \
+        for image in $(docker compose -f tests/compose.yaml config --images); do\n          \
+        docker image inspect "$image"; done\n\
+        ~must come before the first `dotnet test`
     an if on the image log step~ins~- name: Log~        if: always()~a step has `if: always()`
     the aot compose step names no service~sub~--wait-timeout 120 postgres~--wait-timeout 120\
         ~must name only the service `postgres`
@@ -923,6 +957,13 @@ List<Case> StepCases() => Cases("""
         ~must name only the service `postgres`
     the aot compose step names only the second server~sub~120 postgres~120 postgres-ext\
         ~must name only the service `postgres`
+    the aot compose step names the second server before the first~sub~120 postgres~120 postgres-ext postgres\
+        ~job aot-smoke must not mention postgres-ext
+    the aot compose step has a flag after the service~sub~120 postgres~120 postgres --quiet-pull\
+        ~must name only the service `postgres`
+    the aot job starts the second server in a step of its own~ins~-p:AotSmokeTfm\
+        ~      - run: docker compose -f tests/compose.yaml start postgres-ext\
+        ~job aot-smoke must not mention postgres-ext
     the aot job has no compose step~drop~--wait-timeout 120~~job aot-smoke has no step running
     no aot job~sub~  aot-smoke:~  aot:~there is no job `aot-smoke`
     no logger~sub~ --logger "trx;LogFileName=tests.trx"~~lacks `trx;LogFileName=tests.trx`

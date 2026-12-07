@@ -182,7 +182,7 @@ public sealed class PostgresTrigramIndexTests
 
         var error = Assert.IsType<PostgresException>(ServerError(refusal));
         Assert.Equal("0A000", error.SqlState);
-        Assert.Contains("gin", error.MessageText);
+        Assert.Contains("access method \"gin\"", error.MessageText);
         Assert.Contains(words, error.MessageText);
         var absent = Assert.IsType<PostgresException>(
             ServerError(await Record.ExceptionAsync(() => Count(scenario, "notes"))));
