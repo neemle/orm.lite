@@ -41,5 +41,31 @@ internal static class FamilyFixture
         return compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
     }
 
+    // The member each invocation of the body binds to, as "Name(type, type, ...)" in source order, under C# 12 (a body that does not
+    // compile reports the best candidate the compiler chose, if any). Tells WHICH overload a call shape reaches.
+    internal static string[] BoundMembers(string statements)
+    {
+        var source =
+            "using Neemle.OrmLite;\n"
+            + "public static class Consumer\n{\n"
+            + "    public static void Capture(MigrationBuilder b)\n    {\n" + statements + "\n    }\n}\n";
+        var references =
+            (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string ?? "")
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Append(typeof(MigrationBuilder).Assembly.Location)
+            .Distinct(StringComparer.Ordinal)
+            .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
+            .ToArray();
+        var tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.CSharp12));
+        var compilation = CSharpCompilation.Create(
+            "FamilyFixtureBinding", [tree], references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        var model = compilation.GetSemanticModel(tree);
+        return tree.GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax>()
+            .Select(call => model.GetSymbolInfo(call).Symbol as IMethodSymbol)
+            .Select(m => m is null ? "(unbound)" : m.Name + "(" + string.Join(", ", m.Parameters.Select(
+                p => (p.IsParams ? "params " : "") + p.Type.ToDisplayString())) + ")")
+            .ToArray();
+    }
+
     internal static string Joined(Diagnostic[] errors) => string.Join("\n", errors.Select(d => d.ToString()));
 }

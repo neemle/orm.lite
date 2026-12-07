@@ -203,14 +203,14 @@ are listed here. The three packages always carry one version.
 - Set-based data operations in migrations (ORML-284): `MigrationBuilder.UpdateData(table, set, where)` changes, in one
   statement of the migration's unit, the rows a `ColumnPredicate` is true for, setting each column of `set` (a list of the
   new `ColumnAssignment.Set(column, ColumnValue)`) to a `ColumnValue` term that reads the row as it was before the
-  statement, and the new overload `DeleteData(table, where)` deletes the rows a `ColumnPredicate` is true for. The condition
+  statement, and the new member `DeleteDataWhere(table, where)` (a name of its own: `DeleteData` stays the one member of version 0.1.0) deletes the rows a `ColumnPredicate` is true for. The condition
   is required (there is no overload without it, and a null one is an `ArgumentNullException`); touching every row is the
   explicit `ColumnPredicate.Always()`, written `WHERE true`. The column-and-values `DeleteData` and `InsertData` are
   unchanged. A row for which the condition is NULL is left alone, a statement that matches no row is a no-op, a column is
   assigned once (a repeat is refused at the call, and SQLite refuses `a` and `A` as one column before the unit begins), and
   every bad argument (a null, empty or blank name, a NUL character or lone surrogate, a null or empty set, a null element, a
   null value) is refused at the call by name before any operation is recorded. Values are typed literals and no public member
-  takes statement text. Both are lossy with no derived inverse (`MigrationScan` lists `UpdateData`; `DeleteData` was listed),
+  takes statement text. Both are lossy with no derived inverse (`MigrationScan` lists `UpdateData` and `DeleteDataWhere`; `DeleteData` was listed),
   and each is one `StatementEvent` of the unit with the rows matched in `RowsAffected`; a failure rolls the unit back and
   records no version. New nodes `UpdateData` and `DeleteDataWhere` (a non-nullable filter slot), admitted by the typed
   statement executor as write nodes; a table of the library (`schema_migrations`, `row_history`, SQLite's
@@ -328,8 +328,7 @@ are listed here. The three packages always carry one version.
   `ReferentialAction` are refused by name before any operation is added, and a refusal names the member that was called. The
   derived inverse stays `DropForeignKey`, and no call that compiled before binds differently: the method group `b.AddForeignKey`
   infers `Func<string, string, string, string, string, MigrationBuilder>` and `GetMethod("AddForeignKey")` with the name alone
-  finds one method, as in 0.1.0. The two long members were never released under the name `AddForeignKey`; a build against
-  `main` between 0.1.0 and this change must call the new names. The `AddForeignKey` node now requires the `AlterConstraint`
+  finds one method, as in 0.1.0. The `AddForeignKey` node now requires the `AlterConstraint`
   capability, as `DropForeignKey` and `ConvertForeignKeyAction` already did: a provider that does not state `AlterConstraint`
   (neither shipped provider does that; PostgreSQL has it natively and SQLite emulates it) now refuses the foreign key add by
   name before any statement of the unit, where it used to render it.
@@ -503,6 +502,16 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- Names of the members that gained an overload after 0.1.0 (ORML-379). `AddForeignKey`, `DropForeignKey` and `DeleteData` each had
+  one member in 0.1.0 and keep exactly that one: the five-string `AddForeignKey`, the two-string `DropForeignKey` and the
+  column-and-values `DeleteData` are unchanged, so a method group of `AddForeignKey` and of `DropForeignKey` infers its natural
+  delegate type again and a lookup of each of the three by name alone finds one method. The members that were added to those names on `main` after 0.1.0 have names of their own:
+  `AddForeignKeyWithActions` and `AddCompositeForeignKey` (ORML-278, ORML-277), `DropForeignKeyGuarded` (ORML-277) and
+  `DeleteDataWhere` (ORML-284); parameters, behaviour and nodes are as they were, and a refusal names the member that was called
+  (the `DeleteData needs a filter` message of the predicate form now says `DeleteDataWhere`). They were never released under the
+  old names, so code written against 0.1.0 sees no change, in source or in binary; a build against `main` between 0.1.0 and this
+  change that called them under the old names must edit those calls. `ORMLITE016` and `ORMLITE017` know the new names (a
+  method group of any of them reports its capability; a guarded add, a drop and a predicate delete are classed as before).
 - `Neemle.OrmLite` now depends on Neemle.JsonLite 0.1.1 (was 0.1.0), a bug-fix release (the ignore attribute on an
   override, hidden properties and constructor binding, attribute arguments read safely, planner limits reported as
   `JSONLITE001`, roots collected in declaration order); the nuspec lower bound moves with the pinned version, to 0.1.1
@@ -577,7 +586,7 @@ are listed here. The three packages always carry one version.
   under the name `AddForeignKey`; ORML-379 gave them their own names) gain a trailing optional `bool ifNotExists` parameter (ORML-277), so an assembly compiled against the earlier
   build must be recompiled; source is unaffected, and the five-string member keeps its exact signature. The library is
   pre-release and the parameter is appended last on purpose, as ORML-278 decided.
-- `DropForeignKey` and `DropForeignKeyGuarded` now drop foreign keys only on PostgreSQL as well (ORML-277; the guarded form was named `DropForeignKey(name, table, ifExists)` until ORML-379 gave it its own name, and was never released under that name): a constraint of another kind that carries
+- `DropForeignKey` and `DropForeignKeyGuarded` now drop foreign keys only on PostgreSQL as well (ORML-277): a constraint of another kind that carries
   the name was dropped there before, because `DROP CONSTRAINT` is kind-blind, and is now refused by name after one
   catalogue read (a NOT NULL row of PostgreSQL 18 points at `AlterColumn`); SQLite already refused it. The two-argument form
   also refuses a name over 63 bytes on PostgreSQL, where it used to reach the server, which cut the name. Use `DropConstraint` to drop a constraint of any kind.
@@ -592,9 +601,9 @@ are listed here. The three packages always carry one version.
   (ORML-277); only PostgreSQL reports them.
 - A SQLite drop by a name that two constraints carry is refused by name, and a plain foreign key add over a name an inline
   `CONSTRAINT <name>` clause carries is refused as a duplicate (ORML-277).
-- A call `DeleteData("t", null)` with a bare `null` literal used to throw `ArgumentException` at run time (no values) and is now a
-  compile-time ambiguity between the column overload and the new `ColumnPredicate` overload; every typed call binds as before
-  (ORML-284).
+- A call `DeleteData("t", null)` with a bare `null` literal throws `ArgumentException` at run time (no values) as it did in 0.1.0:
+  `DeleteData` is the one member of that name, so the call binds to it (on `main` between 0.1.0 and ORML-379 it did not
+  compile: it was ambiguous with the predicate member, which was also called `DeleteData`).
 - `Capability` gains `GeneratedUuid` as its last member and both capability manifests state it (ORML-285).
 - Review follow-ups of the typed migration and table-read items (ORML-162, section 803), all before a first release of those members: a
   `ColumnValue.NewUuid()` term is refused in a CHECK by name, at the call and for a hand-built node, as the clock is (ORML-281, ORML-285); an

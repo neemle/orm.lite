@@ -32,7 +32,7 @@ public sealed class DataOpScanTests
     private const string Update =
         "b.UpdateData(\"t\", [ColumnAssignment.Set(\"a\", ColumnValue.Integer(1))], ColumnPredicate.Always());";
 
-    private const string Delete = "b.DeleteData(\"t\", ColumnPredicate.Always());";
+    private const string Delete = "b.DeleteDataWhere(\"t\", ColumnPredicate.Always());";
 
     [Fact(DisplayName = "ORML-284 AC6 a Reversible migration that holds an UpdateData or a predicate DeleteData is reported by name as lossy")]
     public void The_scan_lists_both_members()
@@ -41,7 +41,7 @@ public sealed class DataOpScanTests
         var delete = Assert.Single(Generate(Mig("Del", "Reversible", Delete)).Where(d => d.Id == "ORMLITE017")).GetMessage();
 
         Assert.Contains("UpdateData", update, StringComparison.Ordinal);
-        Assert.Contains("DeleteData", delete, StringComparison.Ordinal);
+        Assert.Contains("DeleteDataWhere", delete, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "ORML-284 AC6 an Irreversible declaration is not reported")]

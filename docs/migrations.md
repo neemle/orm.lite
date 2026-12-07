@@ -64,13 +64,13 @@ b.UpdateData("notes",
     ColumnPredicate.And(
         ColumnPredicate.Equal(ColumnValue.Column("status"), ColumnValue.Text("done")),
         ColumnPredicate.IsNotNull(ColumnValue.Column("title"))));
-b.DeleteData("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnValue.Integer(0)));
+b.DeleteDataWhere("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnValue.Integer(0)));
 ```
 
-- **A condition is required.** `UpdateData(table, set, where)` and `DeleteData(table, where)` have no overload without
+- **A condition is required.** `UpdateData(table, set, where)` and `DeleteDataWhere(table, where)` have no overload without
   the `ColumnPredicate`, and a null one is an `ArgumentNullException` naming `where`: a forgotten filter in a migration that
   cannot be reverted is the mistake that cannot be undone. To touch every row say so with `ColumnPredicate.Always()`, which
-  is written `WHERE true`, so the filter stays visible in the logged text. The `DeleteData(table, column, values)` form
+  is written `WHERE true`, so the filter stays visible in the logged text. The `DeleteData(table, column, values)` form (the member of version 0.1.0, which stays the only member of its name)
   that matches a column against a list of values is unchanged, and so is `InsertData`.
 - **The right-hand side is a `ColumnValue`** ([name-based predicates and values](#name-based-predicates-and-values)): a
   column, a typed literal (text, integer, decimal, flag, uuid, moment), the null literal (`ColumnValue.NullLiteral()` sets
@@ -95,7 +95,7 @@ b.DeleteData("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnVal
   statement reads that is longer than 63 bytes is refused by name, since the server would cut it and address another column.
 - **Both are lossy and have no derived inverse.** A migration that holds one writes its own `Down` (which may use the same
   members) or is declared `Irreversible`; `MigrationOps.Audit` reports a `Reversible` declaration with no `Down`, reverting
-  one with no `Down` is refused by name, and the generator's scan lists `UpdateData` and `DeleteData` as lossy (`ORMLITE017`).
+  one with no `Down` is refused by name, and the generator's scan lists `UpdateData`, `DeleteDataWhere` and `DeleteData` as lossy (`ORMLITE017`).
 - **One statement of the unit.** A failure of either op (an unknown column, a violated unique, check, not-null or foreign
   key, a type the engine refuses, a timeout) rolls back every change of the migration and records no version, while earlier
   migrations stay committed. Inside a migration the failure is the driver's own exception (the kind of a migration
@@ -108,7 +108,7 @@ b.DeleteData("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnVal
   secret must not be a migration value.
 - **A rebuild in the same SQLite unit stops the foreign key actions.** On SQLite a migration that holds a rebuild operation
   (`AlterColumn`, `AddForeignKey`, `DropForeignKey`, `DropConstraint`, `AddCheckConstraint`, `AddUniqueConstraint`, a foreign key action change, or an `AddColumn` that
-  SQLite cannot add in place) turns `foreign_keys` off for the whole unit, so a `DeleteData` or an `UpdateData` with a
+  SQLite cannot add in place) turns `foreign_keys` off for the whole unit, so a `DeleteDataWhere` or an `UpdateData` with a
   condition in it fires no `ON DELETE` or `ON UPDATE` action. The foreign key check at the end of the unit then rejects
   the migration with an error that names the first violating row, and nothing is changed; PostgreSQL runs the same
   migration and cascades. Put the data operation in a migration of its own, with no rebuild operation.
@@ -211,7 +211,7 @@ b.InsertSelect(
   table may be a source. On PostgreSQL every name the statement writes (the target, its columns, the source tables, the aliases and every column read) over 63
   bytes is refused by kind before any statement, and SQLite refuses target columns or a conflict key that name `a` and `A`.
 - **Unknown, with no derived inverse.** The op only adds rows and the identity of the copied rows is not recorded, so a migration that
-  holds one writes its own `Down` (for example a `DeleteData` by condition) or is declared `Irreversible`; `MigrationOps.Audit`
+  holds one writes its own `Down` (for example a `DeleteDataWhere` by condition) or is declared `Irreversible`; `MigrationOps.Audit`
   reports a `Reversible` declaration with no `Down`, and the generator's scan lists `InsertSelect` (`ORMLITE017`).
 - **One statement of the unit.** The op runs in declared order, so `AddColumn`, `InsertSelect` and `AlterColumn` with `SetNotNull()`
   in one `Up` leave the rows and the constraint (the SQLite rebuild keeps the rows), and a later migration version sees the rows
@@ -417,9 +417,11 @@ b.AddCompositeForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b
   null`), so no migration that ran could depend on it; the call now fails where the `null` is written. No signature and no
   binding changes: a call with an untyped `null` still binds to the same member, and that member refuses it. A refusal
   names the member that was called (`AddForeignKeyWithActions` or `AddCompositeForeignKey`).
-- `AddForeignKeyWithActions` and `AddCompositeForeignKey` were never released under the name `AddForeignKey`. A build against
-  `main` between version 0.1.0 and this change that called the long members under that name must call the new names; the
-  compiler names every miss.
+- **Names of the members that gained an overload after 0.1.0.** `AddForeignKeyWithActions`, `AddCompositeForeignKey`,
+  `DropForeignKeyGuarded` and `DeleteDataWhere` were never released under their old names (`AddForeignKey`, `DropForeignKey`
+  and `DeleteData`, each of which had one member in 0.1.0 and still has exactly that one). Code written against 0.1.0
+  sees no change, in source or in binary. A build against `main` between 0.1.0 and this change that called the long, the
+  guarded or the predicate forms under the old names must edit those calls; the compiler names every miss.
 - `ON UPDATE` is written as given and read back from the catalog; the library does not test what an engine does when a
   referenced key changes, which is the engine's own behaviour.
 - On SQLite the constraint is added by [rebuilding the table](#provider-behavior-during-schema-changes) from its catalog
@@ -862,7 +864,7 @@ text that no provider owns, so write one only on purpose.
 A comment on a table or a column is one operation of its own, `SetTableComment` or `SetColumnComment`, with an inverse when
 you supply the prior text ([Table and column comments](#table-and-column-comments)).
 
-`UpdateData` and `DeleteData(table, where)` are lossy: they overwrite or remove rows, so no `Down` is derived for a migration
+`UpdateData` and `DeleteDataWhere(table, where)` are lossy: they overwrite or remove rows, so no `Down` is derived for a migration
 that holds one ([Change or remove rows by condition](#change-or-remove-rows-by-condition)).
 
 ### What a derived Down removes
