@@ -14,9 +14,12 @@ namespace Neemle.OrmLite.Sqlite;
 /// file left to another file never merges two files; a representative that no longer reaches the file is replaced
 /// against the exact stale value and later swept. No file-system call is made under a lock, and two threads that settle
 /// the first use of one file agree on one representative. The cost of a first use is paid again at every first use, as
-/// there is no cache: a name whose file does not exist is read once; a name whose file exists is read once, then each
-/// waiting name once (at most <see cref="MaxAwaiting"/>), then the representative of its file once if it is another
-/// name. Each read is one metadata call, none opens the file.
+/// there is no cache of a name's answer: a name whose file does not exist is read once; a name whose file exists is read
+/// once, then each waiting name once (at most <see cref="MaxAwaiting"/>) and, when that name's file already has a
+/// representative, that representative once more, then the representative of the name's own file once if it is another
+/// name: at most 2 x <see cref="MaxAwaiting"/> + 2 reads. The call that adds the <see cref="SweepMinimum"/>th
+/// representative also sweeps and reads every representative once. A read is one metadata call that opens no file on
+/// Linux and macOS and, on Windows, a zero-access open, one query and a close.
 ///
 /// Residuals, by name: R1 two names that were both keyed before the file existed never converge for those data
 /// sources (only for later ones); R2 when the representative is replaced by another file while an alias still reaches

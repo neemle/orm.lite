@@ -180,27 +180,43 @@ and values its columns allocate, so defining a view twice from one query gives t
   data source, and kept. The key is the canonical name of the first name seen for the file: two names that are not
   spelled alike but reach one existing file are recognised as one by the file's identity, read at that first use, and
   the later name takes the key of the first, so `DatabaseKeyOf` and the name in the busy error depend on which name the
-  process used first. The read is one metadata call that opens no file, and nothing is cached: a first use on a file that
-  exists makes one call for the name, one for each name still waiting for its file (at most 256) and one for the first
-  name when that is another name, and a first use on a file that does not exist makes one. On Linux with glibc 2.28 or
-  later (the first with the `statx` wrapper) and a kernel 4.11 or later, a hard link and a bind mount of one file share
-  the gate of the first name seen: hard links are verified in CI, bind mounts could not be tested there. On Windows and macOS the
-  same is implemented from the platform documentation, not exercised in CI on this platform. On musl, Bionic, BSD,
-  a glibc before 2.28, a kernel before 4.11, a big-endian CPU and any other host that is not Linux, Windows or macOS,
-  and wherever the identity cannot be read (a filter that refuses the call, a read that fails), the key stays the
-  canonical path and a hard-linked name has a gate of its own, as before. Network shares, Windows short and UNC names and Unicode normalisation variants are
-  not recognised (on Windows a short or UNC name of one local file would reach one file id through the implemented
-  probe, but that is not verified). Residuals: R1 two names that were both used before their file existed are not joined
-  for those data sources (only for data sources first used later); R2 when the first name's file is replaced by another
-  file while an alias still reaches the old one, the data sources already keyed keep the first name and a data source
-  first used on the alias gets the alias, so two data sources of one name can hold two keys; R3 at most 256 names wait
-  for their file, the oldest is dropped when more wait and then behaves as R1; R4 the file can change between two reads;
-  R5 an inode number is not unique among live files on some network and exotic file systems, which can join two files
-  and costs a wait, never data; R6 a read that fails (a descriptor limit, an I/O error, a changed permission) counts as
-  no identity for that call: a name whose own read fails keeps its path key, and a first name whose read fails when a
-  later name asks is taken as replaced, so that later name keys itself and the data sources keyed on each side hold two
-  keys for one file, as before this change and never a loss of data. The registry keeps one entry for each distinct
-  file used in the process, and a sweep removes an entry whose name no longer reaches its file; it has no other cap. The minimum engine version is checked when a connection opens.
+  process used first. On Linux with glibc 2.28 or later (the first with the `statx` wrapper) and a kernel 4.11 or later,
+  a hard link and a bind mount of one file share the gate of the first name seen: hard links are verified in CI, bind
+  mounts could not be tested there. On Windows and macOS the same is implemented from the platform documentation, not
+  exercised in CI on this platform. Where the identity is not read (musl (Alpine) and Bionic, BSD, a glibc before 2.28,
+  a kernel before 4.11, a big-endian CPU and any other operating system) and wherever it cannot be read (a filter that
+  refuses the call, a read that fails), the key stays the canonical path and a hard-linked name has a gate of its own,
+  as before. The cost of the read is paid at every first use of a data source. One read is one metadata call that opens
+  no file on Linux (`statx`) and on macOS (`getattrlist`), and on Windows is a zero-access open of the file, one query
+  and a close. A first use on a file that does not exist makes one read. A first use on a file that exists reads the
+  name, then each name still waiting for its file (at most 256) and, for a waiting name whose file now has a first name,
+  that first name again, then the first name of the file when it is another name: at most 2 x 256 + 2 = 514 reads, 4 for
+  one waiting name and 8 for three. The call that registers the 256th file also sweeps and reads every registered first
+  name once (257 reads there), and the next sweep comes at twice what is left. There is no cache of a name's answer:
+  each data source asks again at its first use; the registry keeps one entry for each distinct file used in the process,
+  a sweep removes an entry whose name no longer reaches its file, and it has no other cap. Whether a network share, a
+  Windows short or UNC name or a Unicode normalisation variant of one file is grouped is the answer of the file identity
+  and not a promise: none of it is tested in CI; a manual run on macOS (APFS) gave one id for the two normalisations of
+  one name, on Linux two names that are different directory entries stay different files, and on Windows a short or UNC
+  name of one local file would reach one file id through the implemented probe, which is not verified. Residuals: R1 two
+  names that were both used before their file existed are not joined for those data sources (only for data sources first
+  used later); R2 when the first name's file is replaced by another file while an alias still reaches the old one, the
+  data sources already keyed keep the first name and a data source first used on the alias gets the alias, so two data
+  sources of one name can hold two keys; R3 at most 256 names wait for their file, the oldest is dropped when more wait
+  and then behaves as R1; R4 the file can change between two reads; R5 an inode number is not unique among live files on
+  some network and exotic file systems, which can join two files and costs a wait, never data; R6 a read that fails (a
+  descriptor limit, an I/O error, a changed permission) counts as no identity for that call: a name whose own read fails
+  keeps its path key, and a first name whose read fails when a later name asks is taken as replaced, so that later name
+  keys itself and the data sources keyed on each side hold two keys for one file, as before this change and never a loss
+  of data.
+
+  Not verified (ORML-446): any run on Windows; whether the macOS file id is shared by hard links on every volume format
+  (APFS, HFS+) and on a network volume (a manual run on APFS gave one id for a file and its hard link, not a CI result);
+  a zero-access open on Windows against the share modes of other handles; Windows long paths, where the read fails and
+  the key stays the path; inode behaviour on any file system but the one CI mounts; bind mounts; musl, Bionic and BSD; a
+  glibc before 2.28, a kernel before 4.11, a filter that refuses `statx` and a big-endian CPU.
+
+  The minimum engine version is checked when a connection opens.
 - Connections to one file are admitted one at a time: the default limit is one connection per database, for the Request
   and Background lanes and every context together, and callers wait in arrival order for it (see
   [Admission queue](configuration.md#admission-queue)). A flow that holds a connection and asks for a second one waits

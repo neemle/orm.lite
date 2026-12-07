@@ -7,7 +7,8 @@ namespace Neemle.OrmLite.Tests.Unit.FileIds;
 // manual page and sys/attr.h: a u_int32_t length that includes itself at 0; the returned-attributes set (an
 // attribute_set_t of five u_int32_t, the common group first) at 4; then the fsid_t (two int32_t) at 24 and the file id
 // (u_int64_t) at 32, 40 bytes in all. The constants are the header's: ATTR_CMN_FSID 0x00000004, ATTR_CMN_FILEID
-// 0x02000000, ATTR_CMN_RETURNED_ATTRS 0x80000000. None of this ran on macOS.
+// 0x02000000, ATTR_CMN_RETURNED_ATTRS 0x80000000. The CI runs these rows only; a manual run of
+// the real call on macOS (APFS, not a CI result) agreed with this layout.
 public sealed class MacAttrBufferTests
 {
     private const uint Fsid = 0x00000004;

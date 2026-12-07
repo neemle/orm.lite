@@ -10,7 +10,8 @@ internal interface IFileIdProbe
 {
     /// <summary>
     /// The identity of the file the path reaches, or null for the path key of today: the file does not exist, the entry
-    /// is not a regular file, the platform gives no id, or the read failed in any way. It never throws.
+    /// is not a regular file (the Linux read refuses it; the macOS read gives an id to a directory too, which no database
+    /// path names), the platform gives no id, or the read failed in any way. It never throws.
     /// </summary>
     FileId? Read(string path);
 

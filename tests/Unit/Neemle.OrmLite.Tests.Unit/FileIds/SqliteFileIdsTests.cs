@@ -465,4 +465,43 @@ public sealed class SqliteFileIdsTests
 
         Assert.Equal((0, 1, 0), (tripped.Awaiting, active.Awaiting, inactive.Awaiting));
     }
+
+    // ---- the cost of a first use, as the docs state it (ORML-446 delta 2): counted from the rules, not read from the code ----
+
+    [Theory(DisplayName = "a first use on a file that exists reads the name, each waiting name that resolves onto a " +
+        "registered file twice and the first name once: 2 x waiting + 2 reads")]
+    [InlineData(1, 4)]
+    [InlineData(3, 8)]
+    public void The_cost_of_a_first_use_is_two_reads_per_waiting_name_plus_two(int waiting, int reads)
+    {
+        var files = new FakeFileIdProbe().Put(A, One);
+        var ids = new SqliteFileIds(files);
+        Assert.Equal(A, ids.Settle(A));
+        for (var i = 0; i < waiting; i++) ids.Settle("/wait/" + i);
+        for (var i = 0; i < waiting; i++) files.Put("/wait/" + i, One);
+        files.Put(L, One);
+        var before = files.Reads;
+
+        Assert.Equal(A, ids.Settle(L));
+
+        Assert.Equal(reads, files.Reads - before);
+    }
+
+    [Fact(DisplayName = "the call that registers the 256th file sweeps and reads every registered first name: 257 reads")]
+    public void The_call_that_registers_the_256th_file_reads_every_first_name()
+    {
+        var files = new FakeFileIdProbe();
+        var ids = new SqliteFileIds(files);
+        for (var i = 0; i < SqliteFileIds.SweepMinimum - 1; i++)
+        {
+            files.Put("/db/" + i, FakeFileIdProbe.Id((ulong)i + 1));
+            ids.Settle("/db/" + i);
+        }
+        files.Put("/db/last", FakeFileIdProbe.Id(99999));
+        var before = files.Reads;
+
+        ids.Settle("/db/last");
+
+        Assert.Equal(SqliteFileIds.SweepMinimum + 1, files.Reads - before);
+    }
 }
