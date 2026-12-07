@@ -17,6 +17,8 @@ internal static class EmittedVisitor
 
     internal const string SerializerName = "V010Serializer";
 
+    internal const string WalkerName = "V010Walker";
+
     internal const string Sentinel = "an old member was reached";
 
     private static int _assemblies;
@@ -25,11 +27,17 @@ internal static class EmittedVisitor
         (INodeVisitor)Activator.CreateInstance(
             Emit(VisitorName, typeof(object), VisitorCompatibilityFloor.NodeVisitorMembers))!;
 
+    // A visitor with the same 102 members whose every body walks the node's public Children() (the walker of a pass
+    // such as a parameter collector) through `walk`, a public static (INodeVisitor, Node) method.
+    internal static INodeVisitor Walker(MethodInfo walk) =>
+        (INodeVisitor)Activator.CreateInstance(
+            Emit(WalkerName, typeof(object), VisitorCompatibilityFloor.NodeVisitorMembers, walk))!;
+
     internal static StandardSerializer Serializer() =>
         (StandardSerializer)Activator.CreateInstance(
             Emit(SerializerName, typeof(StandardSerializer), VisitorCompatibilityFloor.SerializerAbstractMembers))!;
 
-    internal static Type Emit(string name, Type parent, IEnumerable<string> members)
+    internal static Type Emit(string name, Type parent, IEnumerable<string> members, MethodInfo? walk = null)
     {
         var assembly = AssemblyBuilder.DefineDynamicAssembly(
             new AssemblyName("Emitted_" + Interlocked.Increment(ref _assemblies)), AssemblyBuilderAccess.RunAndCollect);
@@ -38,20 +46,30 @@ internal static class EmittedVisitor
         var direct = parent == typeof(object);
         if (direct) type.AddInterfaceImplementation(typeof(INodeVisitor));
         type.DefineDefaultConstructor(MethodAttributes.Public);
-        foreach (var member in members) DefineVisit(type, member, direct);
+        foreach (var member in members) DefineVisit(type, member, direct, walk);
         return type.CreateType()!;
     }
 
-    private static void DefineVisit(TypeBuilder type, string member, bool direct)
+    private static void DefineVisit(TypeBuilder type, string member, bool direct, MethodInfo? walk)
     {
         var node = typeof(Node).Assembly.GetType("Neemle.OrmLite.Nodes." + member, throwOnError: true)!;
         var attributes = MethodAttributes.Public | MethodAttributes.Virtual | MethodAttributes.HideBySig;
         if (direct) attributes |= MethodAttributes.Final | MethodAttributes.NewSlot;
         var method = type.DefineMethod("Visit", attributes, typeof(void), [node]);
         var il = method.GetILGenerator();
-        il.Emit(OpCodes.Ldstr, Sentinel);
-        il.Emit(OpCodes.Newobj, typeof(InvalidOperationException).GetConstructor([typeof(string)])!);
-        il.Emit(OpCodes.Throw);
+        if (walk is null)
+        {
+            il.Emit(OpCodes.Ldstr, Sentinel);
+            il.Emit(OpCodes.Newobj, typeof(InvalidOperationException).GetConstructor([typeof(string)])!);
+            il.Emit(OpCodes.Throw);
+        }
+        else
+        {
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Call, walk);
+            il.Emit(OpCodes.Ret);
+        }
         if (direct) type.DefineMethodOverride(method, typeof(INodeVisitor).GetMethod("Visit", [node])!);
     }
 }

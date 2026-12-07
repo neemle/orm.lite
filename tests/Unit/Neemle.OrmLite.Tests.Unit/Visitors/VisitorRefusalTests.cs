@@ -59,6 +59,29 @@ public sealed class VisitorRefusalTests
         Assert.Equal(12, RefusalTable.Rows.Count - Leaves.Length);
     }
 
+    public static IEnumerable<object[]> LateSlots() =>
+    [
+        [
+            "CheckDef",
+            new ColumnDef("c", new StringLit("int")) { Check = new CheckDef("ck", new BoolLit(true)) },
+        ],
+        [
+            "With",
+            new Select([new Star()], With: new With([new CommonTable("c", new IntLit(1))])),
+        ],
+    ];
+
+    [Theory(DisplayName = "ORML-389 a 0.1.0 walker of Children() refuses a later node in a slot added since, by name")]
+    [MemberData(nameof(LateSlots))]
+    public void A_walker_of_0_1_0_refuses_a_later_node_in_a_slot_added_since(string late, Node parent)
+    {
+        var walker = EmittedVisitor.Walker(typeof(ChildWalk).GetMethod(nameof(ChildWalk.Into))!);
+
+        var failure = Assert.Throws<NotSupportedException>(() => parent.Accept(walker));
+
+        Assert.Equal(Expected(late, EmittedVisitor.WalkerName), failure.Message);
+    }
+
     [Theory(DisplayName = "ORML-389 a serializer built for 0.1.0 loads and refuses a custom-field node by name")]
     [InlineData("CustomFieldRead")]
     [InlineData("CustomFieldOperand")]
