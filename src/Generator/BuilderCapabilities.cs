@@ -214,10 +214,15 @@ internal static class BuilderCapabilities
     {
         if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
             type = nullable.TypeArguments[0];
-        // A parameter that is a reference type by its constraints (class, a class type, or a parameter that is one) cannot be
-        // DateTimeOffset, a struct; one constrained to an interface, struct, unmanaged, notnull or nothing can.
-        return type is ITypeParameterSymbol { IsReferenceType: false };
+        // A parameter that is a reference type by its constraints (class, a class type, or a parameter bound to one) cannot
+        // be DateTimeOffset, a struct; one constrained to an interface, struct, unmanaged, notnull or nothing can.
+        return type is ITypeParameterSymbol parameter && !IsReferenceBound(parameter);
     }
+
+    // Roslyn answers IsReferenceType for the parameter's own class and class-type constraints only, so a parameter bound to
+    // another parameter (where T : U, where U : class) is followed to that one; a constraint cycle is a compile error.
+    private static bool IsReferenceBound(ITypeParameterSymbol parameter) =>
+        parameter.IsReferenceType || parameter.ConstraintTypes.OfType<ITypeParameterSymbol>().Any(IsReferenceBound);
 
     private static IEnumerable<string> ColumnTypeNeeds(IInvocationOperation? call)
     {

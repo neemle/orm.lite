@@ -144,12 +144,15 @@ public sealed class NonConstantArgumentWarningTests
     [InlineData("where T : struct", 1)]
     [InlineData("where T : IFormattable", 1)]
     [InlineData("where T : struct, IFormattable", 1)]
+    [InlineData("where T : U where U : class", 0)]
+    [InlineData("where T : U where U : SomeClass", 0)]
+    [InlineData("where T : U where U : IFormattable", 1)]
     [InlineData("", 1)]
     public async Task Custom_field_constrained_type_parameter(string constraint, int warnings)
     {
         var source = "using System;\nusing Neemle.OrmLite;\npublic class SomeClass { }\n"
             + "public static class Consumer {\n"
-            + "  public static void Run<T>(EntityDescriptor entity) " + constraint
+            + "  public static void Run<T, U>(EntityDescriptor entity) " + constraint
             + " {\n    IndexTerm.CustomFieldOf<T>(entity, \"f\");\n  }\n}\n";
 
         var all = await AnalyzeSource(source, ["TypedJsonKeyIndex=None"], includeRuntime: true);

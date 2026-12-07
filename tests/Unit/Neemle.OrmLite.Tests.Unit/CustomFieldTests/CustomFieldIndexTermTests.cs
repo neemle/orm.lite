@@ -168,7 +168,8 @@ public sealed class CustomFieldIndexTermTests
         Assert.Equal(Capability.IndexNullsOrdering, refusal.Capability);
     }
 
-    [Theory(DisplayName = "ORML-312 AC4 a lowered or a collated custom field term is refused by name where the node is built: the read carries its own comparison")]
+    [Theory(DisplayName = "ORML-312 AC4 a lowered custom field term is refused by name where the node is built, "
+        + "and Collate refuses at the call: the read carries its own comparison")]
     [InlineData(true)]
     [InlineData(false)]
     public void Lower_and_collate_are_refused(bool lower)
