@@ -1,0 +1,92 @@
+using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
+using Neemle.OrmLite.Generator;
+
+namespace Neemle.OrmLite.Tests.Unit.Migrations;
+
+// ORML-379: the generator and the analyzer run in this process over fixture sources, for the three family guard classes.
+// ORMLITE016 (the capability analyzer, under a manifest that holds one capability as None) and ORMLITE017 (the reversibility
+// scan of a [Migration]) are the two tables that key on a builder member's SIMPLE NAME and fail OPEN: a name missing from them
+// is silent, not an error. Nothing here is read from those tables.
+internal static class FamilyDiagnostics
+{
+    private const string Header = "using System; using Neemle.OrmLite; using Neemle.OrmLite.Nodes; namespace Fixture;\n";
+
+    private static readonly Lazy<MetadataReference[]> References = new(() =>
+        (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string ?? "")
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Append(typeof(ViewAttribute).Assembly.Location)
+            .Distinct(StringComparer.Ordinal)
+            .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
+            .ToArray());
+
+    private sealed class ManifestText(string provider, string text) : AdditionalText
+    {
+        public override string Path { get; } = "/assets/ormlite.capabilities." + provider + ".txt";
+
+        public override SourceText GetText(CancellationToken cancellationToken = default) => SourceText.From(text, Encoding.UTF8);
+    }
+
+    private sealed class Options(string providers) : AnalyzerConfigOptionsProvider
+    {
+        private sealed class Bag(string providers) : AnalyzerConfigOptions
+        {
+            public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value)
+            {
+                value = key switch
+                {
+                    "build_property.OrmLiteProviders" => providers,
+                    "build_property.OrmLiteDefaultTenant" => "ScopeId",
+                    _ => null,
+                };
+                return value is not null;
+            }
+        }
+
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new Bag(providers);
+
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => GlobalOptions;
+
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => GlobalOptions;
+    }
+
+    private static CSharpCompilation Compile(string source) => CSharpCompilation.Create(
+        "FamilyDiagnosticsFixture", [CSharpSyntaxTree.ParseText(Header + source)], References.Value,
+        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+
+    private static string Mig(string reversibility, string body) =>
+        $"[Migration(\"0001_Fixture\", Reversibility.{reversibility})] public sealed class Fixture : Migration "
+        + "{ public override void Up(MigrationBuilder b) { " + body + " } }\n";
+
+    private static string Manifest(string none) =>
+        string.Join("\n", Enum.GetValues<Capability>().Select(c => c + "=" + (c.ToString() == none ? "None" : "Native"))) + "\n";
+
+    // The ORMLITE016 messages of a body, for a provider whose manifest holds the named capability as None. The fixture must compile.
+    internal static async Task<List<string>> CapabilityFindings(string body, string none)
+    {
+        var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new CapabilityAnalyzer());
+        var options = new AnalyzerOptions([new ManifestText("review", Manifest(none))], new Options("review"));
+        var compilation = Compile(Mig("Irreversible", body));
+        var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.True(errors.Count == 0, string.Join("\n", errors));
+        return (await compilation.WithAnalyzers(analyzers, options).GetAnalyzerDiagnosticsAsync())
+            .Where(d => d.Id == "ORMLITE016").Select(d => d.GetMessage()).ToList();
+    }
+
+    // The ORMLITE017 messages of a migration declared with the given Reversibility and no Down. The fixture must compile.
+    internal static List<string> ReversibilityFindings(string reversibility, string body)
+    {
+        var compilation = Compile(Mig(reversibility, body));
+        var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.True(errors.Count == 0, string.Join("\n", errors));
+        return CSharpGeneratorDriver.Create(
+                [new OrmGenerator().AsSourceGenerator(), new MigrationGenerator().AsSourceGenerator()], [], null, new Options(""))
+            .RunGenerators(compilation).GetRunResult().Diagnostics
+            .Where(d => d.Id == "ORMLITE017").Select(d => d.GetMessage()).ToList();
+    }
+}
