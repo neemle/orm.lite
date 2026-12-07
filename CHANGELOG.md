@@ -126,14 +126,14 @@ are listed here. The three packages always carry one version.
   has an `internal init` that does not validate (only code inside the assembly or an `InternalsVisibleTo` friend can set it, and
   a term missing its kind fails with `InvalidOperationException` at `ToNode`, as the node constructor would refuse it).
   See [Index a custom field](docs/migrations.md#index-a-custom-field).
-- Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKey(..., ifNotExists: true)` adds a key only when
+- Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKeyWithActions(..., ifNotExists: true)` (and `AddCompositeForeignKey`) adds a key only when
   the table holds no constraint of that name (of any kind; the match is the name alone), `DropForeignKey(name, table,
   ifExists)` and the new `DropConstraint(table, name, ifExists)` drop a named constraint of any kind, and an absent one is no
   error with `ifExists` (ORML-277). The decision is the library's own catalogue read, never statement text: PostgreSQL reads
   `pg_constraint` inside the migration's transaction when the operation is planned (the PostgreSQL migration unit now reads
   for a guarded add as it already did for `AlterColumn`), SQLite reads the stored table text and rebuilds the table only
-  when it has something to change. `ifNotExists` is the last optional parameter of the two long `AddForeignKey` members (no
-  new overload; the five-string member is unchanged), and `DropForeignKey(name, table)` is unchanged and strict apart from the kind check below. New nodes:
+  when it has something to change. `ifNotExists` is the last optional parameter of the two long members, `AddForeignKeyWithActions` and
+  `AddCompositeForeignKey` (the five-string `AddForeignKey` is unchanged), and `DropForeignKey(name, table)` is unchanged and strict apart from the kind check below. New nodes:
   `DropConstraint`, and the `AddForeignKey.IfNotExists` and `DropForeignKey.IfExists` init properties (default false, so
   every existing node and call is as it was). New catalogue types `CatalogConstraint` and `CatalogConstraintKind`
   (`PrimaryKey`, `ForeignKey`, `Unique`, `Check`) and the lookup `ISchemaCatalog.ConstraintAsync(table, name)`: null when the
@@ -304,19 +304,20 @@ are listed here. The three packages always carry one version.
   node unlowered, and PostgreSQL lowers it to its `COMMENT ON` statement. Commenting the `deleted_at` column of a
   `[SoftDelete]` table replaces the library's marker, so the soft-delete migration's `Down` then leaves the column in
   place; the docs say so.
-- Referential actions and column lists on `MigrationBuilder.AddForeignKey` (ORML-278). Two members join the
-  five-string one of 0.1.0, which is unchanged: `AddForeignKey(name, table, column, refTable, refColumn, onDelete, onUpdate)`
-  takes optional `ReferentialAction?` values, and `AddForeignKey(name, table, columns, refTable, refColumns, onDelete,
-  onUpdate)` takes `IReadOnlyList<string>` for a key over one or more columns. An action left out is not written, so the
-  database's default applies. A null list, a null element, an empty list, lists of different lengths and an action that is not a
-  `ReferentialAction` are refused by name before any operation is added. The derived inverse stays `DropForeignKey`, and
-  no call that compiled before binds differently. Source and reflection break, by the two added overloads: the method
-  group `b.AddForeignKey` no longer has a natural delegate type, so `var add = b.AddForeignKey;` does not compile
-  (CS8917; an explicitly typed delegate still binds to the five-string member), and `GetMethod("AddForeignKey")` with the
-  name alone throws `AmbiguousMatchException` (give the parameter types). The `AddForeignKey` node now requires the `AlterConstraint` capability,
-  as `DropForeignKey` and `ConvertForeignKeyAction` already did: a provider that does not state `AlterConstraint` (neither
-  shipped provider does that; PostgreSQL has it natively and SQLite emulates it) now refuses `AddForeignKey` by name
-  before any statement of the unit, where it used to render it.
+- Referential actions and column lists on foreign keys (ORML-278; the names are ORML-379's). Two members join the
+  five-string `AddForeignKey` of 0.1.0, which is unchanged and stays the only member of that name:
+  `AddForeignKeyWithActions(name, table, column, refTable, refColumn, onDelete, onUpdate)` takes optional `ReferentialAction?`
+  values, and `AddCompositeForeignKey(name, table, columns, refTable, refColumns, onDelete, onUpdate)` takes
+  `IReadOnlyList<string>` for a key over one or more columns. An action left out is not written, so the database's default
+  applies. A null list, a null element, an empty list, lists of different lengths and an action that is not a
+  `ReferentialAction` are refused by name before any operation is added, and a refusal names the member that was called. The
+  derived inverse stays `DropForeignKey`, and no call that compiled before binds differently: the method group `b.AddForeignKey`
+  infers `Func<string, string, string, string, string, MigrationBuilder>` and `GetMethod("AddForeignKey")` with the name alone
+  finds one method, as in 0.1.0. The two long members were never released under the name `AddForeignKey`; a build against
+  `main` between 0.1.0 and this change must call the new names. The `AddForeignKey` node now requires the `AlterConstraint`
+  capability, as `DropForeignKey` and `ConvertForeignKeyAction` already did: a provider that does not state `AlterConstraint`
+  (neither shipped provider does that; PostgreSQL has it natively and SQLite emulates it) now refuses the foreign key add by
+  name before any statement of the unit, where it used to render it.
 - Expression index terms and inverted indexes (ORML-289): `IndexTerm.JsonKeyOf(column, key, order)` indexes one member of
   a JSON document column as the same read the query layer writes for a literal key (Text, Number or Boolean order),
   and `IndexMethod` with `InvertedOperatorClass` (`JsonPathContainment`, `TrigramText`) gives `CreateIndex` an inverted
@@ -497,7 +498,7 @@ are listed here. The three packages always carry one version.
   attribute on an override is now honoured, and a base property hidden by a more derived accessible member is left
   out). A consumer with its own direct `Neemle.JsonLite` 0.1.0 reference gets `NU1605` against the packed
   `Neemle.OrmLite`: raise it to 0.1.1 or remove it.
-- The two single-column forms of `MigrationBuilder.AddForeignKey` (the five-string member and the one with actions) refuse a `null` name,
+- The two single-column members of `MigrationBuilder` (`AddForeignKey`, the five-string member, and `AddForeignKeyWithActions`) refuse a `null` name,
   table, referenced table, column and referenced column when they are called, as `ArgumentNullException` naming the parameter
   (`name`, `table`, `refTable`, `column`, `refColumn`), before an operation is added; the column-list member already refused a `null`
   element and now refuses a `null` name, table and referenced table the same way (ORML-418, ORML-427). A `null` used to be accepted at the
@@ -557,15 +558,15 @@ are listed here. The three packages always carry one version.
   The count of events is unchanged, one per command (two
   for the VACUUM pair). Ordinary reader statements still end when their reader opens. A provider's `ReadCheckpointAsync`
   and `ReadIntegrityCheckAsync` read only the reader they are given and run no statement of their own on the connection.
-- **Binary compatibility.** The two long `AddForeignKey` members (the single-column one and the column-list one that ORML-278
-  added) gain a trailing optional `bool ifNotExists` parameter (ORML-277), so an assembly compiled against the earlier
+- **Binary compatibility.** The two long members, `AddForeignKeyWithActions` and `AddCompositeForeignKey` (ORML-278 added them
+  under the name `AddForeignKey`; ORML-379 gave them their own names) gain a trailing optional `bool ifNotExists` parameter (ORML-277), so an assembly compiled against the earlier
   build must be recompiled; source is unaffected, and the five-string member keeps its exact signature. The library is
   pre-release and the parameter is appended last on purpose, as ORML-278 decided.
 - `DropForeignKey` now drops foreign keys only on PostgreSQL as well (ORML-277): a constraint of another kind that carries
   the name was dropped there before, because `DROP CONSTRAINT` is kind-blind, and is now refused by name after one
   catalogue read (a NOT NULL row of PostgreSQL 18 points at `AlterColumn`); SQLite already refused it. The two-argument form
   also refuses a name over 63 bytes on PostgreSQL, where it used to reach the server, which cut the name. Use `DropConstraint` to drop a constraint of any kind.
-- `AddForeignKey` now asks the provider for `AlterConstraint` in every form, as `DropForeignKey` always did, so a provider
+- The three foreign key members (`AddForeignKey`, `AddForeignKeyWithActions`, `AddCompositeForeignKey`) now ask the provider for `AlterConstraint`, as `DropForeignKey` always did, so a provider
   that states it `None` refuses the operation by name before any statement of the run (ORML-277). Both shipped providers
   hold it, so nothing changes for them.
 - `ISchemaCatalog` gains a default member, `ConstraintAsync(table, name, ct)` (ORML-277). A catalogue written before it
@@ -574,7 +575,7 @@ are listed here. The three packages always carry one version.
   `ISqlProvider.BeginMigrationUnitAsync`: a wrapper that does not forward it refuses the first guarded add.
 - `CatalogConstraintKind` has seven members, `Exclusion`, `ConstraintTrigger` and `NotNull` appended after the four
   (ORML-277); only PostgreSQL reports them.
-- A SQLite drop by a name that two constraints carry is refused by name, and a plain `AddForeignKey` over a name an inline
+- A SQLite drop by a name that two constraints carry is refused by name, and a plain foreign key add over a name an inline
   `CONSTRAINT <name>` clause carries is refused as a duplicate (ORML-277).
 - A call `DeleteData("t", null)` with a bare `null` literal used to throw `ArgumentException` at run time (no values) and is now a
   compile-time ambiguity between the column overload and the new `ColumnPredicate` overload; every typed call binds as before

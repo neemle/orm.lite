@@ -341,7 +341,7 @@ after it has run does **not** add, replace or remove constraints in that databas
 a foreign-key reconciliation migration, change the baseline identity or repair existing rows. Do not delete or
 rewrite migration history to force a baseline replay.
 
-For an existing database, write a new, explicitly versioned migration using `AddForeignKey` (and an appropriate
+For an existing database, write a new, explicitly versioned migration using `AddForeignKey` (or `AddForeignKeyWithActions` or `AddCompositeForeignKey`) (and an appropriate
 `Down`, where reversible; the [actions and column lists](#foreign-key-actions-and-several-columns) it takes are described
 below). The [relations tutorial](relations.md#keep-the-explicit-migration-route) shows this
 manual route. Check existing rows against the target key and resolve orphan rows before applying the constraint;
@@ -367,28 +367,31 @@ SQLite-specific connection option, not PostgreSQL behavior.
 
 ### Foreign key actions and several columns
 
-`MigrationBuilder.AddForeignKey` has three forms. Each adds one named constraint, and the derived `Down` of a migration
-that holds any of them is `DropForeignKey(name, table)`, so a migration made of them (and other reversible operations)
-needs no `Down` of its own.
+`MigrationBuilder` adds a foreign key under three names: `AddForeignKey` (five strings, the member of version 0.1.0),
+`AddForeignKeyWithActions` (one column, with `onDelete`, `onUpdate` and `ifNotExists`) and `AddCompositeForeignKey` (lists of
+columns, with the same three). Each adds one named constraint, and the derived `Down` of a migration that holds any of them
+is `DropForeignKey(name, table)`, so a migration made of them (and other reversible operations) needs no `Down` of its own.
 
 ```csharp
 using Neemle.OrmLite;
 using Neemle.OrmLite.Nodes;   // ReferentialAction
 
 b.AddForeignKey("fk_books_author", "books", "author_id", "authors", "id");                      // as before
-b.AddForeignKey("fk_books_author", "books", "author_id", "authors", "id",
+b.AddForeignKeyWithActions("fk_books_author", "books", "author_id", "authors", "id",
     ReferentialAction.Cascade);                                                                // ON DELETE CASCADE
-b.AddForeignKey("fk_books_author", "books", "author_id", "authors", "id",
+b.AddForeignKeyWithActions("fk_books_author", "books", "author_id", "authors", "id",
     onDelete: ReferentialAction.SetNull, onUpdate: ReferentialAction.Cascade);                 // both actions
-b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
+b.AddCompositeForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
     ReferentialAction.Cascade);                                                                // two columns
 ```
 
-- The five-string form is the one of version 0.1.0 and stays as it was. The second form adds `onDelete` and `onUpdate`
-  after the five strings; the third takes `IReadOnlyList<string>` for the columns and the referenced columns (an array, a
-  list or a collection expression) and the same two actions. Every call that compiled before still binds to the same member,
-  including one that passes an untyped `null` for the column and the referenced column (which binds to the five-string
-  member and is refused there when it is called, see the `null` bullet below).
+- `AddForeignKey` is the five-string member of version 0.1.0 and stays as it was: it is the only member of that name, so
+  its method group has the natural delegate type and a lookup by name alone finds one method. `AddForeignKeyWithActions`
+  adds `onDelete`, `onUpdate` and `ifNotExists` after the five strings; `AddCompositeForeignKey` takes `IReadOnlyList<string>`
+  for the columns and the referenced columns (an array, a list or a collection expression) and the same three. Every call
+  that compiled against 0.1.0 still binds to the same member, including one that passes an untyped `null` for the column and
+  the referenced column (which binds to the five-string member and is refused there when it is called, see the `null`
+  bullet below).
 - An action left out (`null`, the default) is not written, so the database's default, `NO ACTION`, applies. Either
   action may be given alone. `ReferentialAction` has `NoAction`, `Restrict`, `Cascade` and `SetNull`; a value that is none
   of them is refused by name, before any statement runs.
@@ -408,18 +411,15 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
   beside a non-empty one is this last case); a `null` element of either list is refused as `ArgumentNullException` naming the
   key and the position. Each is refused when the method is called, before an operation is added, so the
   migration's unit never begins and nothing is recorded.
-- Every form refuses a `null` name, table, referenced table, column and referenced column the same way: at the call, as
+- Every member refuses a `null` name, table, referenced table, column and referenced column the same way: at the call, as
   `ArgumentNullException` naming the parameter (`name`, `table`, `refTable`, `column`, `refColumn`), before an operation is
-  added. The two single-column forms used to take such a `null` and fail only when the migration ran (`ColumnRef.Column is
+  added. The two single-column members used to take such a `null` and fail only when the migration ran (`ColumnRef.Column is
   null`), so no migration that ran could depend on it; the call now fails where the `null` is written. No signature and no
-  binding changes: a call with an untyped `null` still binds to the same member, and that member refuses it.
-- Two shapes that worked for a single overload no longer do, because the member now has three overloads: the method group
-  `b.AddForeignKey` has no natural delegate type, so `var add = b.AddForeignKey;` fails to compile (CS8917; assign it to an
-  explicitly typed delegate, which still binds to the five-string member), and `typeof(MigrationBuilder).GetMethod("AddForeignKey")`
-  with the name alone throws `AmbiguousMatchException` (pass the parameter types). A call, a method group converted to a
-  delegate type and a lookup by name and parameter types are not affected. A call that gives an untyped `null` for both
-  the column and the referenced column and also an action does not compile (CS0121, ambiguous between the single-column
-  and the list member); type one of them, as in `(string?)null`.
+  binding changes: a call with an untyped `null` still binds to the same member, and that member refuses it. A refusal
+  names the member that was called (`AddForeignKeyWithActions` or `AddCompositeForeignKey`).
+- `AddForeignKeyWithActions` and `AddCompositeForeignKey` were never released under the name `AddForeignKey`. A build against
+  `main` between version 0.1.0 and this change that called the long members under that name must call the new names; the
+  compiler names every miss.
 - `ON UPDATE` is written as given and read back from the catalog; the library does not test what an engine does when a
   referenced key changes, which is the engine's own behaviour.
 - On SQLite the constraint is added by [rebuilding the table](#provider-behavior-during-schema-changes) from its catalog
@@ -872,7 +872,7 @@ guarded: `CreateTable` and `CreateIndex` always render `IF NOT EXISTS` (neither 
 `MigrationBuilder.AddColumn` always passes `IfNotExists = true`. When the object is already there, the `Up` is a no-op and
 the derived `Down` still drops it on revert: a table with its rows, a column with its values, an index. These creates
 stay `Reversible` and keep their derived inverse (`DropTable`, `DropColumn`, `DropIndex`), because they carry no way to
-choose the strict form: classing them `Unknown`, as a guarded `AddForeignKey` is, would take the derived `Down` from
+choose the strict form: classing them `Unknown`, as a guarded `AddForeignKeyWithActions` or `AddCompositeForeignKey` is, would take the derived `Down` from
 nearly every migration. The hazard is the price, and it is yours to manage:
 
 - A migration that adopts an object it did not create (a table from an older schema, a column added by hand, an index that
@@ -1352,14 +1352,14 @@ written with the typed members below, and never with a hand-written `DO` block o
 own catalogue to decide, so the body is the same on every provider and nothing in it is statement text.
 
 ```csharp
-b.AddForeignKey("fk_item_team", "item", "team_id", "team", "id", ReferentialAction.Cascade, ifNotExists: true);
+b.AddForeignKeyWithActions("fk_item_team", "item", "team_id", "team", "id", ReferentialAction.Cascade, ifNotExists: true);
 b.DropForeignKey("fk_item_team", "item", ifExists: true);
 b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constraint of any kind
 ```
 
-- **`AddForeignKey(..., ifNotExists: true)`** adds the key only when the table holds no constraint of that name, of any
-  kind. `ifNotExists` is the last, optional parameter of the single-column and the column-list members, so a call that
-  names it binds to those two and no other. The match is the name alone: a key with the same name and another definition
+- **`AddForeignKeyWithActions(..., ifNotExists: true)`** and **`AddCompositeForeignKey(..., ifNotExists: true)`** add the key
+  only when the table holds no constraint of that name, of any kind. `ifNotExists` is the last, optional parameter of those two
+  members; the five-string `AddForeignKey` has none. The match is the name alone: a key with the same name and another definition
   is left as it is, and an equal definition under another name adds a second key. A table that does not exist is the
   provider's own error, with the guard on or off. The guarded add has no static statement: `MigrationBuilder.Render`,
   the schema-diff fixture preview and `DdlCompiler.Compile` refuse it by name and say to run it through `MigrationRunner`,
@@ -1378,7 +1378,7 @@ b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constrain
 - **A name is carried once, or the drop is refused.** SQLite accepts the same constraint name twice (two clauses of one column,
   or a column clause and a table-level definition). A drop by such a name is refused by name and changes nothing; a drop
   that does name one constraint cuts only the clause of that constraint's own kind, so a `NOT NULL`, `DEFAULT` or `COLLATE`
-  clause of the column that carries the same name stays. A plain `AddForeignKey` whose name any named constraint of the table
+  clause of the column that carries the same name stays. A plain (unguarded) foreign key add whose name any named constraint of the table
   already carries, written inline on a column or at the table level, is refused as a duplicate, as it always was for a
   table-level name (the guarded add treats it as present).
 - **The library's own tables keep their constraints.** `DropConstraint` and `DropForeignKey` (any form) on the migration
@@ -1430,7 +1430,7 @@ Behaviour to plan for:
 - The guarded add asks for `AlterConstraint` and `CatalogGuard`, the drops for `AlterConstraint`; a provider that holds
   either as `None` refuses the operation by name before any statement of the run, and `ORMLITE016` reports a call whose
   `ifNotExists` is the constant `true` for a project that names such a provider. No new capability was added.
-- `AddForeignKey` now asks for `AlterConstraint` in every form; both shipped providers hold it.
+- All three foreign key members (`AddForeignKey`, `AddForeignKeyWithActions`, `AddCompositeForeignKey`) ask for `AlterConstraint`; both shipped providers hold it.
 
 ### Table constraints: UNIQUE and composite keys
 
@@ -1508,8 +1508,8 @@ b.AddUniqueConstraint("customer", "uq_customer_ssn", "ssn", ifNotExists: true); 
 on PostgreSQL, so `PK_T` beside an existing `pk_t` is added there and refused on SQLite: use one spelling of a name on both providers. The table
 a constraint is added to or dropped from is not held to the 63-byte rule (a name that already exists is not checked), a kind-checked
 `DropConstraint` (the one `DropCheckConstraint` builds) has a text for `Render` and the static compile but is decided against the catalogue when
-it runs, and the foreign-key forms keep their earlier behaviour: a guarded `AddForeignKey` is not refused inside a `Script` (ORML-507) and
-`AddForeignKey` is not refused for a table the library keeps for itself (ORML-277). A `UNIQUE` or `PRIMARY KEY` that names `a` and `A` is refused
+it runs, and the foreign-key forms keep their earlier behaviour: a guarded `AddForeignKeyWithActions` or `AddCompositeForeignKey` is not refused inside a `Script` (ORML-507) and
+a foreign key add is not refused for a table the library keeps for itself (ORML-277). A `UNIQUE` or `PRIMARY KEY` that names `a` and `A` is refused
 by the SQLite planner as one column named twice.
 
 ### CHECK constraints
