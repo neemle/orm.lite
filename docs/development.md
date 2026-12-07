@@ -25,7 +25,8 @@ newer compiler".
 `tests/Integration/Neemle.OrmLite.Tests.Integration` runs the generated repositories of its `Model/` entities (the
 generator runs as an analyzer, as in a consumer) against a fresh SQLite file and a fresh PostgreSQL database of the
 server `ORMLITE_TEST_POSTGRES` names (the one class that creates trigram indexes needs the second server that
-`ORMLITE_TEST_POSTGRES_EXT` names, see "The steps of the CI test job"). Each tier is its own CI step with its own TRX and
+`ORMLITE_TEST_POSTGRES_EXT` names, and the class that runs the real `standard_conforming_strings` on/off case needs the
+third server, a PostgreSQL 18, that `ORMLITE_TEST_POSTGRES_18` names, see "The steps of the CI test job"). Each tier is its own CI step with its own TRX and
 skip gate (`tests/unit-allowlist.txt` and `tests/unit-witness.txt`, `tests/integration-*.txt`; the Integration tier runs
 in three parts, see "The steps of the CI test job"; the Roslyn 4.14 harness of the Unit tier has its own step and its own
 `tests/unit-roslyn14-*.txt`). `tests/Tests` is the older mixed suite; add nothing to it.
@@ -108,9 +109,9 @@ to the installed .NET 11 runtime (`DOTNET_ROLL_FORWARD=LatestMajor`; the .NET 10
 libraries stay net10.0. The `aot-smoke` job publishes the NativeAOT consumer on both runtimes too (its target framework
 follows the leg: `-p:AotSmokeTfm=net10.0` or `net11.0`) and compares the runtime the binary prints with the leg;
 `scripts/MatrixShape.cs` fails when either job loses a leg or this wiring. Each leg uploads its own
-`test-results-<version>` artifact. The CI test job starts both services of `tests/compose.yaml` (the first server, the
-`neemle/pg.lite:19` image, and `postgres-ext`, the official `postgres:19-alpine` image, see below) with
-`docker compose up --wait`, logs the image id and digest each resolved to, sets `ORMLITE_TEST_POSTGRES` for the test step, runs `dotnet test` with the TRX logger and
+`test-results-<version>` artifact. The CI test job starts the three services of `tests/compose.yaml` (the first
+server, the `neemle/pg.lite:19` image, `postgres-ext`, the official `postgres:19-alpine` image, and
+`postgres-18`, the official `postgres:18-alpine` image, see below) with `docker compose up --wait`, logs the image id and digest each resolved to, sets `ORMLITE_TEST_POSTGRES` for the test step, runs `dotnet test` with the TRX logger and
 one test thread (`xUnit.MaxParallelThreads=1`; the default parallel run was killed for memory in a capped container),
 and then runs `dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt
 --require-postgres tests/skip-witness.txt`. The gate fails on a skipped test that is not on
@@ -143,16 +144,39 @@ official image ships the contrib extensions that `neemle/pg.lite` does not, `pg_
 that creates a trigram index on a real server uses it, through the connection variable `ORMLITE_TEST_POSTGRES_EXT`;
 every other test and the demo stay on `neemle/pg.lite`. The Integration step that runs the Postgres-named classes
 (part 2, below) sets that variable and no other step does, and the existing `docker compose up --wait` step starts
-both services, so CI gains no step; the `aot-smoke` job starts only the `postgres` service, by name.
+all three services, so CI gains no step; the `aot-smoke` job starts only the `postgres` service, by name.
 `scripts/WorkflowShape.cs` judges the second service on its own (the alpine major-line tag, a `pg_isready` health
 check over TCP, loopback ports, a tmpfs and no volumes), requires the variable on those steps only, requires the
 step that logs the image ids and digests (the log this paragraph points to) and requires the `aot-smoke` compose step to
 name the service `postgres`;
-`scripts/ComposeCoherence.cs` requires the same major as the first server, three different host ports and no other
-ports entry on a test server in any spelling (the demo's
-55432, the first server's 55433 and the one of `postgres-ext`). The tag is a moving major tag like the first server's:
+`scripts/ComposeCoherence.cs` requires the same major as the first server for `postgres-ext`, four different host
+ports and no other ports entry on a test server in any spelling (the demo's
+55432, the first server's 55433, the one of `postgres-ext` and the one of `postgres-18`). The tag is a moving major tag like the first server's:
 the step after the compose step prints the image id and digest each image resolved to, before the first test runs (a
 run whose compose step itself fails stops before it; `docker compose` then names the image it could not pull or start).
+
+`tests/compose.yaml` starts a third throwaway server (ORML-441), the service `postgres-18` (`postgres:18-alpine`,
+the official image, a moving major tag like the others); its image variable is `ORMLITE_TEST_PG_18_IMAGE`, its
+host port variable `ORMLITE_TEST_PG_18_PORT`, default 55435, loopback only. PostgreSQL 19 refuses
+`SET standard_conforming_strings TO off` (SQLSTATE 0A000) and a server below 19 accepts it, so the real on/off case of
+the PostgreSQL literals needs a server of major 18; the stated minimum is 18, which stands for the range below 19.
+PostgreSQL 16 and 17 are supported and are not run in CI. The connection variable is `ORMLITE_TEST_POSTGRES_18`; the
+Integration step of part 2 sets it and no other step does. The existing `docker compose up --wait` step starts the
+service, and the image-log step prints the image id and digest that `postgres-18` resolved to, so CI gains no step and
+the `aot-smoke` job still starts `postgres` only. `scripts/WorkflowShape.cs` judges the service the way it judges
+`postgres-ext` (the alpine major-line tag, a `pg_isready` health check over TCP, loopback ports, a tmpfs and no
+volumes) and requires its variable on the part-2 step only; `scripts/ComposeCoherence.cs` requires its image major to
+be 18 and different from the first server's, container port 5432 and a host port of its own. Run a class that uses it
+locally with all three servers up:
+
+```bash
+docker compose -f tests/compose.yaml up -d --wait
+ORMLITE_TEST_POSTGRES='Host=127.0.0.1;Port=55433;Username=postgres' \
+ORMLITE_TEST_POSTGRES_18='Host=127.0.0.1;Port=55435;Username=postgres' \
+  dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration -c Release \
+  --filter "FullyQualifiedName~PostgresStandardConformingStrings"
+docker compose -f tests/compose.yaml down
+```
 
 The class `PostgresTrigramIndexTests` of the Integration project runs on that server (ORML-440). On a server that has
 `pg_trgm` it creates the trigram index terms the library renders (plain, `lower()`, a JSON key, a collated term and an
@@ -189,8 +213,9 @@ Integration tier in three parts, each with a timeout of 25 minutes, a gate of it
 | 2 Postgres-named tests | `FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName~Postgres` | `integration-postgres.trx`, `tests/integration-postgres-*.txt` |
 | 3 every other test (SQLite and engine-neutral) | `FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName!~Postgres` | `integration-rest.trx`, `tests/integration-rest-*.txt` |
 
-The step of part 2 also sets `ORMLITE_TEST_POSTGRES_EXT` (the second server, above); parts 1 and 3 do not, and
-`scripts/WorkflowShape.cs` fails a step that runs the Postgres part without it and a step that sets it elsewhere.
+The step of part 2 also sets `ORMLITE_TEST_POSTGRES_EXT` (the second server, above) and `ORMLITE_TEST_POSTGRES_18` (the
+third); parts 1 and 3 set neither, and `scripts/WorkflowShape.cs` fails a step that runs the Postgres part without
+either and a step that sets either elsewhere.
 
 The three filters are a complete partition of the Integration project (a test matches exactly one), so every test runs
 once and a new test needs no list change to run; `scripts/WorkflowShape.cs` fails a filter set that leaves a hole or

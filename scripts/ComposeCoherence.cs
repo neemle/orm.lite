@@ -31,23 +31,53 @@ internal static class ComposeCoherence
     // postgres service in exec form, not a comment (ORML-152, the prepared-transaction proof needs it).
     private static readonly Regex PreparedSetting =
         new(@"^\s*command:\s*\[[^\]\r\n]*""max_prepared_transactions=[1-9]\d*""", Opt);
-    // The second test server, postgres-ext: the alpine major-line tag of the official image and its own loopback port.
-    private static readonly Regex ExtImage =
-        new(@"^\s*image:\s*\$\{ORMLITE_TEST_PG_EXT_IMAGE:-postgres:(?<major>\d+)-alpine\}", Opt);
-    private static readonly Regex ExtPort =
-        new(@"""127\.0\.0\.1:\$\{ORMLITE_TEST_PG_EXT_PORT:-(?<host>\d+)\}:(?<container>\d+)""", Opt);
+    // A further test server of the official image: the alpine major-line tag and its own loopback port, with the
+    // variables that carry them. postgres-ext (ORML-440) and postgres-18 (ORML-441) are judged by the same routines.
+    private sealed record Official(string Service, string ImageVariable, string PortVariable)
+    {
+        public Regex Image { get; } =
+            new(@"^\s*image:\s*\$\{" + ImageVariable + @":-postgres:(?<major>\d+)-alpine\}", Opt);
+        public Regex Port { get; } =
+            new(@"""127\.0\.0\.1:\$\{" + PortVariable + @":-(?<host>\d+)\}:(?<container>\d+)""", Opt);
+        // The repetitions of the image major and of the host port elsewhere (ci.yml, the docs, the compose header).
+        public Regex MajorUse { get; init; } = null!;
+        public Regex PortUse { get; init; } = null!;
+    }
+
+    // A line that names the third server (its service, its connection variable or one of its own variables) is about
+    // that server: the same `postgres:<major>-alpine` text on it is its image major and not the second server's, and a
+    // connection string on it is its port and not the first server's (ORML-441, the hazards H1 and H2).
+    private const string OfThird = @"(?:postgres-18|PG_18|POSTGRES_18)";
+
+    private static readonly Official Ext = new("postgres-ext", "ORMLITE_TEST_PG_EXT_IMAGE", "ORMLITE_TEST_PG_EXT_PORT")
+    {
+        MajorUse = new(@"(?<!" + OfThird + @"[^\r\n]*)(?<![\w/.])postgres:(\d+)-alpine", Opt),
+        PortUse = new(
+            @"ORMLITE_TEST_POSTGRES_EXT[^\r\n]*?Port=(\d+);Username"
+            + @"|ORMLITE_TEST_PG_EXT_PORT\W+(?:default\s+)?(\d+)", Opt),
+    };
+
+    // The third test server, postgres-18 (ORML-441): the oldest major CI runs, so its major is the constant below.
+    private const string ThirdMajor = "18";
+
+    private static readonly Official Third = new("postgres-18", "ORMLITE_TEST_PG_18_IMAGE", "ORMLITE_TEST_PG_18_PORT")
+    {
+        MajorUse = new(@"(?<=" + OfThird + @"[^\r\n]*)(?<![\w/.])postgres:(\d+)-alpine", Opt),
+        PortUse = new(
+            @"ORMLITE_TEST_POSTGRES_18[^\r\n]*?Port=(\d+);Username"
+            + @"|ORMLITE_TEST_PG_18_PORT\W+(?:default\s+)?(\d+)", Opt),
+    };
     private static readonly Regex DemoImage = new(@"^\s*image:\s*neemle/pg\.lite:(?<major>\d+)\s*$", Opt);
     private static readonly Regex DemoPort = new(@"""127\.0\.0\.1:(?<host>\d+):(?<container>\d+)""", Opt);
 
     // The repetitions: the image tag, the port of a test connection string or of the port variable, and the demo port.
-    // A connection string is the test server's unless its line names ORMLITE_TEST_POSTGRES_EXT, so a second-server line
-    // that lost its variable name is read as a drifted port of the first server.
+    // A connection string is the test server's unless its line names ORMLITE_TEST_POSTGRES_EXT or
+    // ORMLITE_TEST_POSTGRES_18, so a line of another server that lost its variable name is read as a drifted port of
+    // the first server.
     private static readonly Regex Major = new(@"neemle/pg\.lite:(\d+)", Opt);
-    private static readonly Regex ExtMajor = new(@"(?<![\w/.])postgres:(\d+)-alpine", Opt);
     private static readonly Regex TestUse = new(
-        @"(?<!ORMLITE_TEST_POSTGRES_EXT[^\r\n]*)Port=(\d+);Username|ORMLITE_TEST_PG_PORT\W+(?:default\s+)?(\d+)", Opt);
-    private static readonly Regex ExtUse = new(
-        @"ORMLITE_TEST_POSTGRES_EXT[^\r\n]*?Port=(\d+);Username|ORMLITE_TEST_PG_EXT_PORT\W+(?:default\s+)?(\d+)", Opt);
+        @"(?<!ORMLITE_TEST_POSTGRES_(?:EXT|18)[^\r\n]*)Port=(\d+);Username"
+        + @"|ORMLITE_TEST_PG_PORT\W+(?:default\s+)?(\d+)", Opt);
     // Prose that repeats a port as a bare number ("the demo has 55432, the first server 55433"): the number after the
     // words names the demo's or the first server's port, across a line break too.
     private static readonly Regex DemoProse = new(@"\bdemo(?:'s)?\s+(?:has\s+|uses\s+)?(\d{4,5})\b", Opt);
@@ -117,7 +147,8 @@ internal static class ComposeCoherence
                 + "on the postgres service (the server refuses PREPARE TRANSACTION at its default 0, and the "
                 + "prepared-transaction proof needs it; a command of another service does not count)");
         if (postgres is not null && testPort is not null) OnlyPort(postgres, "postgres", testPort, f);
-        var (extImage, extPort) = ExtServer(t["tests/compose.yaml"], f);
+        var (extImage, extPort) = ServerLines(t["tests/compose.yaml"], Ext, f);
+        var (thirdImage, thirdPort) = ServerLines(t["tests/compose.yaml"], Third, f);
         if (testImage is null || testPort is null || demoImage is null || demoPort is null) return f;
         var ports = new (string, Match)[] { ("tests/compose.yaml", testPort), ("demo/compose.yaml", demoPort) };
         foreach (var (label, port) in ports)
@@ -131,26 +162,31 @@ internal static class ComposeCoherence
         if (test == demo) f.Add("the tests and the demo publish the same host port " + test);
         (string Major, string Port)? ext = null;
         if (extImage is not null && extPort is not null) ext = ExtJudge(extImage, extPort, (major, test, demo), f);
-        Repetitions(t, (major, test, demo), ext, f);
+        (string Major, string Port)? third = null;
+        if (thirdImage is not null && thirdPort is not null)
+            third = ThirdJudge(thirdImage, thirdPort, (major, test, demo, ext?.Port), f);
+        Repetitions(t, (major, test, demo), [(Ext, ext), (Third, third)], f);
         return f;
     }
 
-    // The image and the loopback port lines of the postgres-ext service (null where a line or the service is missing).
-    private static (Match? Image, Match? Port) ExtServer(string compose, List<string> f)
+    // The image and the loopback port lines of one official-image service (null where a line or the service is
+    // missing).
+    private static (Match? Image, Match? Port) ServerLines(string compose, Official server, List<string> f)
     {
-        var block = ServiceBlock(compose, "postgres-ext");
+        var block = ServiceBlock(compose, server.Service);
         if (block is null)
         {
-            f.Add("tests/compose.yaml has no postgres-ext service");
+            f.Add("tests/compose.yaml has no " + server.Service + " service");
             return (null, null);
         }
-        var image = ExtImage.Match(block);
-        var port = ExtPort.Match(block);
+        var image = server.Image.Match(block);
+        var port = server.Port.Match(block);
         if (!image.Success)
-            f.Add("tests/compose.yaml has no postgres-ext image line with an image default "
-                + "(${ORMLITE_TEST_PG_EXT_IMAGE:-postgres:<major>-alpine})");
-        if (!port.Success) f.Add("tests/compose.yaml has no postgres-ext loopback port line with a port default");
-        else OnlyPort(block, "postgres-ext", port, f);
+            f.Add("tests/compose.yaml has no " + server.Service + " image line with an image default "
+                + "(${" + server.ImageVariable + ":-postgres:<major>-alpine})");
+        if (!port.Success)
+            f.Add("tests/compose.yaml has no " + server.Service + " loopback port line with a port default");
+        else OnlyPort(block, server.Service, port, f);
         return (image.Success ? image : null, port.Success ? port : null);
     }
 
@@ -220,21 +256,41 @@ internal static class ComposeCoherence
     private static (string Major, string Port) ExtJudge(Match image, Match port,
         (string Major, string Test, string Demo) v, List<string> f)
     {
-        var (extMajor, extPort) = (image.Groups["major"].Value, port.Groups["host"].Value);
+        var extMajor = image.Groups["major"].Value;
         if (extMajor != v.Major)
             f.Add("the postgres-ext image major " + extMajor + " differs from the tests image major " + v.Major);
+        return (extMajor, OwnPort(Ext, port, [("tests", v.Test), ("demo", v.Demo)], f));
+    }
+
+    // The third server must have major 18 (not the first server's: the on/off case needs a server below 19), container
+    // port 5432 and a host port that none of the other three publishes.
+    private static (string Major, string Port) ThirdJudge(Match image, Match port,
+        (string Major, string Test, string Demo, string? Ext) v, List<string> f)
+    {
+        var major = image.Groups["major"].Value;
+        if (major != ThirdMajor)
+            f.Add("the postgres-18 image major " + major + " is not " + ThirdMajor);
+        if (major == v.Major)
+            f.Add("the postgres-18 image major " + major + " equals the tests image major (it must differ)");
+        var others = new List<(string Name, string Port)> { ("tests", v.Test), ("demo", v.Demo) };
+        if (v.Ext is not null) others.Add(("postgres-ext", v.Ext));
+        return (major, OwnPort(Third, port, [.. others], f));
+    }
+
+    // The rules every official-image server has: container port 5432 and a host port that no other server publishes.
+    private static string OwnPort(Official server, Match port, (string Name, string Port)[] others, List<string> f)
+    {
+        var host = port.Groups["host"].Value;
         if (port.Groups["container"].Value != "5432")
-            f.Add("tests/compose.yaml postgres-ext maps its host port to container port "
+            f.Add("tests/compose.yaml " + server.Service + " maps its host port to container port "
                 + port.Groups["container"].Value + ", not 5432");
-        if (extPort == v.Test)
-            f.Add("the postgres-ext server and the tests server share the host port " + extPort);
-        if (extPort == v.Demo)
-            f.Add("the postgres-ext server and the demo server share the host port " + extPort);
-        return (extMajor, extPort);
+        foreach (var other in others.Where(o => o.Port == host))
+            f.Add("the " + server.Service + " server and the " + other.Name + " server share the host port " + host);
+        return host;
     }
 
     private static void Repetitions(IReadOnlyDictionary<string, string> t, (string Major, string Test, string Demo) v,
-        (string Major, string Port)? ext, List<string> f)
+        (Official Server, (string Major, string Port)? Read)[] officials, List<string> f)
     {
         var rules = new List<(Regex Pattern, string Source, string Meaning, string[] Files)>
         {
@@ -249,11 +305,11 @@ internal static class ComposeCoherence
             (TestProse, v.Test, "the host port of the test server (written in prose)",
                 ["tests/compose.yaml", "docs/development.md"]),
         };
-        if (ext is { } e)
+        foreach (var (server, read) in officials.Where(o => o.Read is not null))
         {
-            rules.Add((ExtMajor, e.Major, "the postgres-ext image major",
+            rules.Add((server.MajorUse, read!.Value.Major, "the " + server.Service + " image major",
                 ["tests/compose.yaml", "docs/development.md", ".github/workflows/ci.yml"]));
-            rules.Add((ExtUse, e.Port, "the host port of the postgres-ext server",
+            rules.Add((server.PortUse, read.Value.Port, "the host port of the " + server.Service + " server",
                 [".github/workflows/ci.yml", "tests/compose.yaml", "docs/development.md"]));
         }
         foreach (var (pattern, source, meaning, files) in rules)
@@ -274,6 +330,7 @@ internal static class ComposeCoherence
         [".github/workflows/ci.yml"] =
             "      ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres\n"
             + "      ORMLITE_TEST_POSTGRES_EXT: Host=127.0.0.1;Port=55434;Username=postgres\n"
+            + "      ORMLITE_TEST_POSTGRES_18: Host=127.0.0.1;Port=55435;Username=postgres\n"
             + "      ORMLITE_AOT_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres\n"
             + "      OrmLite__Port: \"55432\"\n",
         ["tests/compose.yaml"] =
@@ -281,6 +338,9 @@ internal static class ComposeCoherence
             + "# ORMLITE_TEST_PG_PORT (55433, the host port)\n"
             + "# ORMLITE_TEST_POSTGRES_EXT='Host=127.0.0.1;Port=55434;Username=postgres', postgres:19-alpine,\n"
             + "# ORMLITE_TEST_PG_EXT_PORT (55434, the host port; the demo has 55432, the first server 55433)\n"
+            + "# ORMLITE_TEST_POSTGRES_18='Host=127.0.0.1;Port=55435;Username=postgres', "
+            + "postgres-18 runs postgres:18-alpine,\n"
+            + "# ORMLITE_TEST_PG_18_PORT (55435, the host port)\n"
             + "# The server starts with max_prepared_transactions=8 (a comment is no setting).\n"
             + "services:\n  before:\n    command: [\"-c\", \"max_prepared_transactions=4\"]\n"
             + "  postgres:\n"
@@ -291,6 +351,10 @@ internal static class ComposeCoherence
             + "    image: ${ORMLITE_TEST_PG_EXT_IMAGE:-postgres:19-alpine}\n"
             + "    ports:\n"
             + "      - \"127.0.0.1:${ORMLITE_TEST_PG_EXT_PORT:-55434}:5432\"\n"
+            + "  postgres-18:\n"
+            + "    image: ${ORMLITE_TEST_PG_18_IMAGE:-postgres:18-alpine}\n"
+            + "    ports:\n"
+            + "      - \"127.0.0.1:${ORMLITE_TEST_PG_18_PORT:-55435}:5432\"\n"
             + "  after:\n    command: [\"-c\", \"max_prepared_transactions=2\"]\n",
         ["demo/compose.yaml"] = "    image: neemle/pg.lite:19\n    ports:\n      - \"127.0.0.1:55432:5432\"\n",
         ["docs/development.md"] =
@@ -298,6 +362,8 @@ internal static class ComposeCoherence
             + "'Host=127.0.0.1;Port=55433;Username=postgres'\n"
             + "the `postgres:19-alpine` image, `ORMLITE_TEST_PG_EXT_PORT`, default 55434,\n"
             + "ORMLITE_TEST_POSTGRES_EXT='Host=127.0.0.1;Port=55434;Username=postgres'\n"
+            + "`postgres-18` runs the `postgres:18-alpine` image, `ORMLITE_TEST_PG_18_PORT`, default 55435,\n"
+            + "ORMLITE_TEST_POSTGRES_18='Host=127.0.0.1;Port=55435;Username=postgres'\n"
             + "published on 127.0.0.1:55432\n"
             + "(the demo's\n55432, the first server's 55433 and the one of postgres-ext)\n",
         ["demo/README.md"] = "neemle/pg.lite:19 OrmLite__Port=55432 published on 127.0.0.1:55432 only\n",
@@ -447,7 +513,92 @@ internal static class ComposeCoherence
         ("the ext port spelled as a loopback address is read as the demo port", "docs/development.md",
             "published on 127.0.0.1:55432\n", "published on 127.0.0.1:55432\nand 127.0.0.1:55434\n",
             "docs/development.md says the host port of the demo server is 55434"),
+        ("third image major is the tests major", "tests/compose.yaml", "postgres:18-alpine", "postgres:19-alpine",
+            "the postgres-18 image major 19 is not 18"),
+        ("third image major equals the tests major", "tests/compose.yaml", "postgres:18-alpine", "postgres:19-alpine",
+            "the postgres-18 image major 19 equals the tests image major (it must differ)"),
+        ("third image major is 17", "tests/compose.yaml", "postgres:18-alpine", "postgres:17-alpine",
+            "the postgres-18 image major 17 is not 18"),
+        ("third port equals the main port", "tests/compose.yaml", "-55435}", "-55433}",
+            "the postgres-18 server and the tests server share the host port 55433"),
+        ("third port equals the demo port", "tests/compose.yaml", "-55435}", "-55432}",
+            "the postgres-18 server and the demo server share the host port 55432"),
+        ("third port equals the ext port", "tests/compose.yaml", "-55435}", "-55434}",
+            "the postgres-18 server and the postgres-ext server share the host port 55434"),
+        ("third container port", "tests/compose.yaml", "PG_18_PORT:-55435}:5432", "PG_18_PORT:-55435}:5433",
+            "tests/compose.yaml postgres-18 maps its host port to container port 5433, not 5432"),
+        ("third port drifts in ci", ".github/workflows/ci.yml", "Port=55435", "Port=55440",
+            "ci.yml says the host port of the postgres-18 server is 55440"),
+        ("third port drifts in the docs", "docs/development.md", "Port=55435", "Port=5435",
+            "docs/development.md says the host port of the postgres-18 server is 5435"),
+        ("third port default drifts in the docs", "docs/development.md", "default 55435", "default 5435",
+            "docs/development.md says the host port of the postgres-18 server is 5435"),
+        ("third port drifts in the compose header", "tests/compose.yaml", "Port=55435", "Port=55440",
+            "tests/compose.yaml says the host port of the postgres-18 server is 55440"),
+        ("third image major drifts in the docs", "docs/development.md", "postgres:18-alpine", "postgres:17-alpine",
+            "docs/development.md says the postgres-18 image major is 17"),
+        ("third image major drifts in the compose header", "tests/compose.yaml", "runs postgres:18-alpine",
+            "runs postgres:17-alpine", "tests/compose.yaml says the postgres-18 image major is 17"),
+        ("third port variable removed", "tests/compose.yaml", "ORMLITE_TEST_PG_18_PORT", "OTHER",
+            "has no postgres-18 loopback port line"),
+        ("third image variable removed", "tests/compose.yaml", "ORMLITE_TEST_PG_18_IMAGE", "OTHER",
+            "has no postgres-18 image line with an image default"),
+        ("third image without the alpine variant", "tests/compose.yaml", "postgres:18-alpine}", "postgres:18}",
+            "has no postgres-18 image line with an image default"),
+        ("no postgres-18 service", "tests/compose.yaml", "  postgres-18:\n", "  other-18:\n",
+            "has no postgres-18 service"),
+        ("third connection variable name removed from ci", ".github/workflows/ci.yml", "ORMLITE_TEST_POSTGRES_18",
+            "OTHER", "ci.yml says the host port of the test server is 55435"),
+        ("the first server rule still trips on its own line with the third port", ".github/workflows/ci.yml",
+            "ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433", "ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55435",
+            "ci.yml says the host port of the test server is 55435"),
+        ("the second server rule still trips on its own line with the third port", ".github/workflows/ci.yml",
+            "ORMLITE_TEST_POSTGRES_EXT: Host=127.0.0.1;Port=55434",
+            "ORMLITE_TEST_POSTGRES_EXT: Host=127.0.0.1;Port=55435",
+            "ci.yml says the host port of the postgres-ext server is 55435"),
+        ("the second server major rule still trips on its own line with the third major", "docs/development.md",
+            "the `postgres:19-alpine` image", "the `postgres:18-alpine` image",
+            "docs/development.md says the postgres-ext image major is 18"),
+        ("third second ports line reuses the ext port", "tests/compose.yaml",
+            "PG_18_PORT:-55435}:5432\"\n",
+            "PG_18_PORT:-55435}:5432\"\n      - \"127.0.0.1:55434:5432\"\n",
+            "postgres-18 publishes a second port mapping `127.0.0.1:55434:5432`"),
+        ("third second ports line, another container port", "tests/compose.yaml",
+            "PG_18_PORT:-55435}:5432\"\n",
+            "PG_18_PORT:-55435}:5432\"\n      - \"127.0.0.1:55435:5433\"\n",
+            "postgres-18 publishes a second port mapping `127.0.0.1:55435:5433`"),
+        // The known limit of the demo rule (the second server has the same row): a docs spelling 127.0.0.1:<port> is
+        // the demo's loopback address, so the third server's port written that way is refused, with the demo's message.
+        ("the third port spelled as a loopback address is read as the demo port", "docs/development.md",
+            "published on 127.0.0.1:55432\n", "published on 127.0.0.1:55432\nand 127.0.0.1:55435\n",
+            "docs/development.md says the host port of the demo server is 55435"),
     ];
+
+    // Positive controls: an edit that must NOT be refused (a rule that reads too much would refuse it).
+    private static readonly (string Name, string File, string A, string B)[] Controls =
+    [
+        // H1: the second and the third server's `postgres:<major>-alpine` on one line, each read as its own.
+        ("both alpine majors on one docs line", "docs/development.md", "published on 127.0.0.1:55432\n",
+            "published on 127.0.0.1:55432\n`postgres-ext` runs `postgres:19-alpine` and "
+            + "`postgres-18` runs `postgres:18-alpine`\n"),
+        // H2: the third server's connection string beside the second server's, each with its own port.
+        ("the third connection string on a line of its own with its own port", ".github/workflows/ci.yml",
+            "      OrmLite__Port",
+            "      ORMLITE_TEST_POSTGRES_18: Host=127.0.0.1;Port=55435;Username=postgres\n      OrmLite__Port"),
+    ];
+
+    private static bool Passes((string Name, string File, string A, string B) c)
+    {
+        var texts = Good();
+        var before = texts[c.File];
+        texts[c.File] = before.Replace(c.A, c.B, StringComparison.Ordinal);
+        var fails = Judge(texts);
+        var ok = texts[c.File] != before && fails.Count == 0;
+        if (!ok)
+            Console.Error.WriteLine("SELF-TEST FAIL: control " + c.Name + ": expected no failure, got: "
+                + (texts[c.File] == before ? "the edit did not apply" : string.Join(" | ", fails)));
+        return ok;
+    }
 
     private static bool Holds((string Name, string File, string A, string B, string Expect) c)
     {
@@ -466,8 +617,9 @@ internal static class ComposeCoherence
     {
         var good = Judge(Good());
         if (good.Count > 0) Console.Error.WriteLine("SELF-TEST FAIL: fixture refused: " + string.Join(" | ", good));
-        var failed = Cases.Count(c => !Holds(c)) + (good.Count > 0 ? 1 : 0);
-        Console.WriteLine("self-test: 1 passing fixture and " + Cases.Length + " mutated cases, " + failed + " failed");
+        var failed = Cases.Count(c => !Holds(c)) + Controls.Count(c => !Passes(c)) + (good.Count > 0 ? 1 : 0);
+        Console.WriteLine("self-test: 1 passing fixture, " + Controls.Length + " controls and " + Cases.Length
+            + " mutated cases, " + failed + " failed");
         return failed == 0 ? 0 : 1;
     }
 }
