@@ -69,7 +69,7 @@ internal static class FamilyDiagnostics
     }
 
     // The ORMLITE016 messages of a body, for a provider whose manifest holds the named capability as None. The fixture must compile.
-    internal static async Task<List<string>> CapabilityFindings(string body, string? none)
+    internal static async Task<List<string>> CapabilityFindings(string body, string? none, string id = "ORMLITE016")
     {
         var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new CapabilityAnalyzer());
         var options = new AnalyzerOptions([new ManifestText("review", Manifest(none))], new Options("review"));
@@ -78,7 +78,7 @@ internal static class FamilyDiagnostics
         Assert.True(errors.Count == 0, string.Join("\n", errors));
         var diagnostics = await compilation.WithAnalyzers(analyzers, options).GetAnalyzerDiagnosticsAsync();
         AssertNoCrash(diagnostics);
-        return diagnostics.Where(d => d.Id == "ORMLITE016").Select(d => d.GetMessage()).ToList();
+        return diagnostics.Where(d => d.Id == id).Select(d => d.GetMessage()).ToList();
     }
 
     // The ORMLITE017 messages of a migration declared with the given Reversibility and no Down. The fixture must compile.

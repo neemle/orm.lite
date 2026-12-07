@@ -202,7 +202,10 @@ internal static class BuilderCapabilities
             return IsConstantArgument(call, OrderParameter) ? [] : [("TypedJsonKeyIndex", "an order that is not a constant")];
         if (key == Lite + "MigrationBuilder.AddColumn")
             return IsConstantArgument(call, TypeParameter) ? [] : ColumnTypes.Values.Distinct(StringComparer.Ordinal).Select(c => (c, "a column type that is not a constant"));
-        if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"
+        // ORML-379: the two members that carry ifNotExists are keyed by their own names (the five-string AddForeignKey has no such
+        // argument, so for it IsConstantArgument is true and nothing is reported).
+        if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddForeignKeyWithActions"
+            || key == Lite + "MigrationBuilder.AddCompositeForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"
             || key == Lite + "MigrationBuilder.AddCheckConstraint")
             return IsConstantArgument(call, IfNotExistsParameter) ? [] : [("CatalogGuard", "an ifNotExists that is not a constant")];
         if (key == Lite + "IndexTerm.CustomFieldOf")

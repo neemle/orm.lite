@@ -117,4 +117,19 @@ public sealed class ForeignKeyFamilyMatrixTests
         Assert.Contains("AddCompositeForeignKey 'fk': element 1 of the list is null", hole.Message, StringComparison.Ordinal);
         Assert.Empty(builder.Nodes);
     }
+
+    [Theory(DisplayName = "an ifNotExists that is not a constant warns ORMLITE063 for CatalogGuard on either new name, named or as the eighth positional argument; a constant, an omitted one and the five-string member do not")]
+    [InlineData("bool g = Environment.TickCount > 0; b.AddForeignKeyWithActions(" + Five + ", ifNotExists: g);", 1)]
+    [InlineData("bool g = Environment.TickCount > 0; b.AddForeignKeyWithActions(" + Five + ", null, null, g);", 1)]
+    [InlineData("bool g = Environment.TickCount > 0; b.AddCompositeForeignKey(" + Lists + ", ifNotExists: g);", 1)]
+    [InlineData("b.AddForeignKeyWithActions(" + Five + ", ifNotExists: true);", 0)]
+    [InlineData("b.AddCompositeForeignKey(" + Lists + ");", 0)]
+    [InlineData("b.AddForeignKey(" + Five + ");", 0)]
+    public async Task A_non_constant_guard_warns(string statement, int expected)
+    {
+        var warnings = await FamilyDiagnostics.CapabilityFindings(statement, "CatalogGuard", "ORMLITE063");
+
+        Assert.Equal(expected, warnings.Count);
+        Assert.All(warnings, w => Assert.Contains("an ifNotExists that is not a constant", w, StringComparison.Ordinal));
+    }
 }
