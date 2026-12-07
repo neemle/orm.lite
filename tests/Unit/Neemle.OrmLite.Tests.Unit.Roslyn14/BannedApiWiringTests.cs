@@ -31,7 +31,8 @@ public sealed class BannedApiWiringTests
         // an analyzer that is loaded and given no list bans nothing, silently: the item that hands the copy to the compiler
         // is what makes the ban real, and the copy existing on disk (above) does not prove it. The snapshot is written by the
         // shared target after CoreCompile, so an item that a target adds or removes before it is seen. A build that keeps the
-        // item and silences the rule (NoWarn, severity, RunAnalyzers) is not: only a build of a planted violation would.
+        // item and silences the rule by a severity switch that names neither ban rule is not: only a build of a planted
+        // violation would. The analyzers snapshot (the fact below) covers RunAnalyzers and the analyzer's presence.
         var snapshot = Metadata("AdditionalFilesOfTheCompiler");
 
         Assert.True(File.Exists(snapshot),
@@ -52,5 +53,21 @@ public sealed class BannedApiWiringTests
         Assert.Contains("<PackageReference Include=\"Microsoft.CodeAnalysis.BannedApiAnalyzers\" Version=\"3.3.4\" PrivateAssets=\"all\" />",
             csproj, StringComparison.Ordinal);
         Assert.Contains("<Import Project=\"../../../build/EngineApisBannedSymbols.targets\" />", csproj, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the compiler of the Roslyn 4.14 harness ran the banned-API analyzer: analyzers were not switched off and it is among the analyzers the compiler got")]
+    public void The_banned_api_analyzer_ran()
+    {
+        var snapshot = Metadata("AnalyzersOfTheCompiler");
+
+        Assert.True(File.Exists(snapshot),
+            "the target EngineApisHandOffSnapshot of build/EngineApisBannedSymbols.targets did not write " + snapshot);
+        var lines = File.ReadAllLines(snapshot);
+
+        // RunAnalyzers=false, or RunAnalyzersDuringBuild=false with RunAnalyzers unset, in a project file or on the command line
+        Assert.False(lines.Contains("SkipAnalyzers=true"),
+            "the build skipped analyzers, so the banned-API ban is not applied; the compiler got: " + string.Join(", ", lines));
+        Assert.True(lines.Contains("Analyzer=Microsoft.CodeAnalysis.CSharp.BannedApiAnalyzers.dll"),
+            "the compiler of the Roslyn 4.14 harness got no banned-API analyzer; it got: " + string.Join(", ", lines));
     }
 }

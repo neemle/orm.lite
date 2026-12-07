@@ -76,6 +76,11 @@
       <_Parameter1>AdditionalFilesOfTheCompiler</_Parameter1>
       <_Parameter2>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)AdditionalFilesOfTheCompiler.txt</_Parameter2>
     </AssemblyAttribute>
+    <!-- Likewise the analyzers that the compiler got and whether it skipped them, read by BannedApiHandOffTests. -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>AnalyzersOfTheCompiler</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)AnalyzersOfTheCompiler.txt</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 
 </Project>

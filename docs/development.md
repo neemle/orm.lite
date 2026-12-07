@@ -226,8 +226,11 @@ in the runtime set that its consumer compiles are handed, which a project refere
 grants no `InternalsVisibleTo` (it sees the public API only), is unsigned, and runs the banned-API analyzer over
 `tests/engine-apis.txt` (the target that copies the list, `build/EngineApisBannedSymbols.targets`, is imported by both
 projects; its `BannedApiWiringTests` fail when the copy is not there or is not among the additional files that the compiler
-received, which the target records after the compile; they do not catch a build that keeps the file and silences the rule
-with `NoWarn`, a severity or `RunAnalyzers`). The test job runs it in a step of its own
+received, which the target records after the compile, and that analyzers were not switched off (`RunAnalyzers=false`, committed or
+on the command line) and the banned-API analyzer is among the ones the compiler got; a `NoWarn`, pragma or severity
+line naming the two ban rules is refused by the Unit test `EngineApisListTests`; a repository-wide or category-wide
+severity switch in an editorconfig or globalconfig that names neither rule, and anything only a build of a planted
+violation would show, is not caught). The test job runs it in a step of its own
 after the Unit tier, with its own TRX (`TestResults/unit-roslyn14.trx`), no PostgreSQL variable and no `--filter`, and
 gates it with `tests/unit-roslyn14-allowlist.txt` (comments only: nothing may skip) and `tests/unit-roslyn14-witness.txt`
 (the classes that must pass, written by hand; its own `WitnessListTests` fails when the list and the test classes of the

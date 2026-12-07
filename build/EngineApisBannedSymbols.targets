@@ -13,14 +13,22 @@
     </ItemGroup>
   </Target>
 
-  <!-- The snapshot of the hand-off: the additional files that the compiler had when it ran (or would have run: AfterTargets
-       also fires when CoreCompile is skipped as up to date), one per line. Each project writes the path of this file into an
-       assembly metadata value and its own test reads it (the Unit project: Purity/BannedApiHandOffTests; the harness:
-       BannedApiWiringTests), so a build that drops the copy from the additional files, in this target or in any other that
-       runs before CoreCompile, fails a test instead of loading the analyzer with no list, which bans nothing, silently.
-       Not covered: a change that keeps the item and silences the rule (NoWarn, severity, RunAnalyzers). -->
+  <!-- The snapshot of the hand-off, taken after the compile (AfterTargets also fires when CoreCompile is skipped as up to
+       date). AdditionalFilesOfTheCompiler.txt: the additional files that the compiler had, one per line.
+       AnalyzersOfTheCompiler.txt: SkipAnalyzers=<the effective switch, _SkipAnalyzers, which the SDK computes before the
+       compile from RunAnalyzers and RunAnalyzersDuringBuild, committed or given on the command line> and one
+       Analyzer=<file name> line per analyzer that the compiler got. Each project writes the paths of these files into
+       assembly metadata values and its own tests read them (the Unit project: Purity/BannedApiHandOffTests; the harness:
+       BannedApiWiringTests), so a build that drops the copy from the additional files, drops the analyzer, or switches
+       analyzers off fails a test instead of loading the analyzer with no list or not running it, which bans nothing,
+       silently. Not covered: a severity switch in an editorconfig or globalconfig that names neither of the two ban rules
+       (a line naming them is refused by EngineApisListTests.No_ban_rule_is_suppressed), and anything that only a build of
+       a planted violation would show. -->
   <Target Name="EngineApisHandOffSnapshot" AfterTargets="CoreCompile">
     <WriteLinesToFile File="$(IntermediateOutputPath)AdditionalFilesOfTheCompiler.txt" Lines="@(AdditionalFiles)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)AnalyzersOfTheCompiler.txt"
+                      Lines="SkipAnalyzers=$(_SkipAnalyzers);@(Analyzer->'Analyzer=%(Filename)%(Extension)')"
                       Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
 

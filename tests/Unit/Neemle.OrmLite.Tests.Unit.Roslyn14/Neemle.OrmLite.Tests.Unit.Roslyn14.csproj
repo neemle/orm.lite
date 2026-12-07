@@ -42,8 +42,8 @@
   <Import Project="../../../build/EngineApisBannedSymbols.targets" />
 
   <!-- Where the target puts its copy of the list, so that BannedApiWiringTests can read that the target ran, and the
-       snapshot file of the additional files that the compiler received (the copy among them, written by the shared target after
-       CoreCompile), so that it can read the hand-off. -->
+       snapshot files of the additional files that the compiler received (the copy among them) and of the analyzers that it got
+       (written by the shared target after CoreCompile), so that it can read the hand-off. -->
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>BannedSymbolsCopy</_Parameter1>
@@ -52,6 +52,10 @@
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>AdditionalFilesOfTheCompiler</_Parameter1>
       <_Parameter2>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)AdditionalFilesOfTheCompiler.txt</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>AnalyzersOfTheCompiler</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)AnalyzersOfTheCompiler.txt</_Parameter2>
     </AssemblyAttribute>
   </ItemGroup>
 
