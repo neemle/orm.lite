@@ -37,9 +37,19 @@ other string the PostgreSQL provider writes into a statement as a literal: a JSO
 generated reconcile blocks, a comment text, an index-filter text value, the `ESCAPE` character of a hand-built `Like` or
 `ILike`, the entity and table text of a soft-delete trash branch and the statement text a block runs with `EXECUTE` are
 each one literal, written as an escape string with the backslash and the quote doubled when the text holds a backslash
-and as the plain quote-doubled literal otherwise, so the meaning never depends on the setting. PostgreSQL 19 refuses `standard_conforming_strings = off` on every route
-(SQLSTATE `0A000`), so on that engine the guarantee is pinned by the rendered text and by a test that the server refuses the
-setting; PostgreSQL 16 to 18, which the provider supports, still allow it (no such server is in CI yet).
+and as the plain quote-doubled literal otherwise, so the meaning never depends on the setting. A custom-field name
+cannot hold a backslash through the public API (its grammar refuses it), so that writer is kept as defence in depth and
+is pinned by unit tests that build the node past the grammar, not by an Integration case. PostgreSQL 19 refuses
+`standard_conforming_strings = off` on every route (SQLSTATE `0A000`), so on that engine the guarantee is pinned by the
+rendered text and by a test that the server refuses the setting. PostgreSQL 16 to 18, which the provider supports, still
+allow it, and the real on/off case runs in CI on PostgreSQL 18 (the service `postgres-18`, the class
+`PostgresStandardConformingStringsTests`): under `SET standard_conforming_strings` on and off, the index of every JSON
+key of the attack set (a backslash, a quote, both, a trailing backslash, a dollar tag, line breaks, text beyond the
+Basic Multilingual Plane) is created on the plain path and on the reconcile path, appears in the catalog with the same
+key and is read back with the same rows, the results under the two settings are identical, and the library's literal is
+the C# text byte for byte on a server below 19. A definition in the catalog is written by the setting of the session
+that reads it, so the case reads every definition through one session that has the setting on. PostgreSQL 16 and 17 are
+supported and are not run in CI; the 18 leg stands for the range below 19.
 
 On SQLite a decimal value in `InsertData`, `DeleteData` or a view definition is written as quoted text (`'1.10'`), so
 it keeps its scale and every digit the way a bound parameter does; on PostgreSQL it stays a bare numeric literal.
@@ -1065,7 +1075,8 @@ created again, on every run, an index whose key or filter literal held that text
 the prefix (a changed uniqueness, say) is compared whole, so it differs and the index is replaced. The comparison is
 case-sensitive. Three limits: an index declared with the name `orm_ix_check`, which the probe table is called, is never
 replaced when its declaration changes (the probe index takes the name, as before); a missing prefix or definition makes the
-comparison unknown, which keeps the index; and the CI runs PostgreSQL 19 only (18 was checked once by hand, 16 and 17 not),
+comparison unknown, which keeps the index; and the CI runs this comparison on PostgreSQL 19 only (18 was checked once
+by hand, 16 and 17 not; the PostgreSQL 18 server of CI runs the on/off case of the literals and nothing else),
 where a server that prints the prefix differently only rebuilds the index on every run and never keeps a wrong one.
 
 **The identity of a filter.** The identity of an index, which names the reconciliation version (see [How reconciliation
