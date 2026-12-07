@@ -16,17 +16,18 @@ public sealed class ForeignKeyAnalyzerTests
     private const string Calls = """
         string[] columns = { "a", "b" };
         b.AddForeignKey("fk", "t", "a", "o", "id");
-        b.AddForeignKey("fk", "t", "a", "o", "id", ReferentialAction.Cascade, ReferentialAction.SetNull);
-        b.AddForeignKey("fk", "t", columns, "o", columns, ReferentialAction.Cascade);
+        b.AddForeignKeyWithActions("fk", "t", "a", "o", "id", ReferentialAction.Cascade, ReferentialAction.SetNull);
+        b.AddCompositeForeignKey("fk", "t", columns, "o", columns, ReferentialAction.Cascade);
         """;
 
-    [Fact(DisplayName = "each of the three members is one ORMLITE016 that names AddForeignKey, AlterConstraint and the provider")]
+    [Fact(DisplayName = "each of the three members is one ORMLITE016 that names the member it was written as, AlterConstraint and the provider")]
     public async Task Each_member_is_refused_once()
     {
         var found = await Findings(Calls, "AlterConstraint=None\n");
 
         Assert.Equal(3, found.Count);
-        Assert.All(found, m => Assert.Contains("'MigrationBuilder.AddForeignKey'", m, StringComparison.Ordinal));
+        foreach (var member in new[] { "AddForeignKey", "AddForeignKeyWithActions", "AddCompositeForeignKey" })
+            Assert.Single(found, m => m.Contains("'MigrationBuilder." + member + "'", StringComparison.Ordinal));
         Assert.All(found, m => Assert.Contains("AlterConstraint", m, StringComparison.Ordinal));
         Assert.All(found, m => Assert.Contains("provider 'review'", m, StringComparison.Ordinal));
     }

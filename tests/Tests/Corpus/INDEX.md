@@ -1143,7 +1143,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `LikePattern` | 4 | 0 | 4 |
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
-| `MigrationBuilder` | 47 | 24 | 23 |
+| `MigrationBuilder` | 48 | 24 | 24 |
 | `OrmContext` | 11 | 3 | 8 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `OrmLiteSettings` | 2 | 2 | 0 |
@@ -1159,7 +1159,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 11 | 5 | 6 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 294 | 217 | 77 |
+| total | 295 | 217 | 78 |
 
 Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
 
@@ -1178,8 +1178,9 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `LikePattern.StartsWith/1` | appends the percent sign to EscapeLiteral, pinned by LikePatternTests |
 | `MigrationBuilder.Add/1` | appends an already built operation node; the nodes it receives are the ones the typed methods build, pinned by Nodes/DdlOperationTests |
 | `MigrationBuilder.AddCheckConstraint/4` | named CHECK constraint added to an existing table with the ifNotExists guard (ORML-281); the corpus predates it, its text pinned by the Unit tier CheckConstraintTextTests and CheckConstraintPostgresUnitTests, its SQLite plan by CheckConstraintSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier CheckConstraintScenario |
+| `MigrationBuilder.AddCompositeForeignKey/8` | foreign key over a list of columns with referential actions and the ifNotExists guard (ORML-278, ORML-277; named so by ORML-379); the corpus predates it, its text is pinned by the Unit tier ForeignKeyBuilderTests and ForeignKeyRenderingTests and its behaviour on SQLite and PostgreSQL by the Integration tier ForeignKeyActionScenario; the guard (ORML-277) by the Unit tier ConstraintGuardBuilderTests, ConstraintGuardPostgresTests and ConstraintGuardSqliteTests and the Integration tier ConstraintGuardScenario |
 | `MigrationBuilder.AddDecimalColumn/6` | typed decimal column; the corpus predates typed columns, text pinned by Nodes/DdlOperationTests |
-| `MigrationBuilder.AddForeignKey/8` | foreign key with referential actions and the ifNotExists guard, over one column or a list of columns (both members share one key, the census keys by name and arity); the corpus predates it, its text is pinned by the Unit tier ForeignKeyBuilderTests and ForeignKeyRenderingTests and its behaviour on SQLite and PostgreSQL by the Integration tier ForeignKeyActionScenario; the guard (ORML-277) by the Unit tier ConstraintGuardBuilderTests, ConstraintGuardPostgresTests and ConstraintGuardSqliteTests and the Integration tier ConstraintGuardScenario |
+| `MigrationBuilder.AddForeignKeyWithActions/8` | foreign key over one column with referential actions and the ifNotExists guard (ORML-278, ORML-277; named so by ORML-379: AddForeignKey stays the five-string member of the published package alone); the corpus predates it, its text is pinned by the Unit tier ForeignKeyBuilderTests and ForeignKeyRenderingTests and its behaviour on SQLite and PostgreSQL by the Integration tier ForeignKeyActionScenario; the guard (ORML-277) by the Unit tier ConstraintGuardBuilderTests, ConstraintGuardPostgresTests and ConstraintGuardSqliteTests and the Integration tier ConstraintGuardScenario |
 | `MigrationBuilder.AddUniqueConstraint/4` | named UNIQUE constraint added to an existing table, over one column or a list of columns (both members share one key, the census keys by name and arity) with the ifNotExists guard (ORML-286); the corpus predates it, its text pinned by the Unit tier UniqueConstraintTextTests and UniqueConstraintPostgresUnitTests, its SQLite plan by UniqueConstraintSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier UniqueConstraintScenario |
 | `MigrationBuilder.AlterColumn/3` | change a column's type, default and nullability (ORML-282); the corpus predates it, its text on PostgreSQL and its SQLite plan are pinned by the Unit tier AlterColumnBuilderTests and AlterColumnSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier AlterColumnScenario |
 | `MigrationBuilder.CreateIndex/4` | partial index (columns or terms, then IndexCondition values) and index with a method (IndexMethod, then terms); the corpus predates both, partial-index text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario, and the method overload's text by the Unit tier InvertedIndexTests and its behaviour by the Integration tier JsonKeyIndexScenario and PostgresJsonKeyIndexTests |

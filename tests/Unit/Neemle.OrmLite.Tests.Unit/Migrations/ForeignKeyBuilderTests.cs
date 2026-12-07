@@ -50,7 +50,7 @@ public sealed class ForeignKeyBuilderTests
     {
         var builder = ForeignKeyNodes.Builder();
 
-        var returned = builder.AddForeignKey("fk", "child", "a", "parent", "id", onDelete, onUpdate);
+        var returned = builder.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", onDelete, onUpdate);
 
         Assert.Same(builder, returned);
         Assert.Equal(ForeignKeyNodes.Expected(["a"], ["id"], onDelete, onUpdate), ForeignKeyNodes.Only(builder));
@@ -62,8 +62,8 @@ public sealed class ForeignKeyBuilderTests
         var deleteOnly = ForeignKeyNodes.Builder();
         var updateOnly = ForeignKeyNodes.Builder();
 
-        deleteOnly.AddForeignKey("fk", "child", "a", "parent", "id", onDelete: ReferentialAction.SetNull);
-        updateOnly.AddForeignKey("fk", "child", "a", "parent", "id", onUpdate: ReferentialAction.Restrict);
+        deleteOnly.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", onDelete: ReferentialAction.SetNull);
+        updateOnly.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", onUpdate: ReferentialAction.Restrict);
 
         Assert.Equal(ForeignKeyNodes.Expected(["a"], ["id"], ReferentialAction.SetNull), ForeignKeyNodes.Only(deleteOnly));
         Assert.Equal(ForeignKeyNodes.Expected(["a"], ["id"], null, ReferentialAction.Restrict), ForeignKeyNodes.Only(updateOnly));
@@ -82,7 +82,7 @@ public sealed class ForeignKeyBuilderTests
         string[] referenced = ["z", "y", "x"];
         var builder = ForeignKeyNodes.Builder();
 
-        var returned = builder.AddForeignKey(
+        var returned = builder.AddCompositeForeignKey(
             "fk", "child", columns.Take(count).ToList(), "parent", referenced.Take(count).ToList(), onDelete, onUpdate);
 
         Assert.Same(builder, returned);
@@ -97,8 +97,8 @@ public sealed class ForeignKeyBuilderTests
         var single = ForeignKeyNodes.Builder();
         var listed = ForeignKeyNodes.Builder();
 
-        single.AddForeignKey("fk", "child", "a", "parent", "id", ReferentialAction.Cascade, ReferentialAction.Restrict);
-        listed.AddForeignKey("fk", "child", ["a"], "parent", ["id"], ReferentialAction.Cascade, ReferentialAction.Restrict);
+        single.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", ReferentialAction.Cascade, ReferentialAction.Restrict);
+        listed.AddCompositeForeignKey("fk", "child", ["a"], "parent", ["id"], ReferentialAction.Cascade, ReferentialAction.Restrict);
 
         Assert.Equal(ForeignKeyNodes.Only(single), ForeignKeyNodes.Only(listed));
     }
@@ -109,10 +109,10 @@ public sealed class ForeignKeyBuilderTests
         var builder = ForeignKeyNodes.Builder();
 
         builder
-            .AddForeignKey("fk", "child", new[] { "a", "b" }, "parent", new[] { "x", "y" })
-            .AddForeignKey("fk", "child", new List<string> { "a", "b" }, "parent", new List<string> { "x", "y" })
-            .AddForeignKey("fk", "child", ImmutableArray.Create("a", "b"), "parent", ImmutableArray.Create("x", "y"))
-            .AddForeignKey(
+            .AddCompositeForeignKey("fk", "child", new[] { "a", "b" }, "parent", new[] { "x", "y" })
+            .AddCompositeForeignKey("fk", "child", new List<string> { "a", "b" }, "parent", new List<string> { "x", "y" })
+            .AddCompositeForeignKey("fk", "child", ImmutableArray.Create("a", "b"), "parent", ImmutableArray.Create("x", "y"))
+            .AddCompositeForeignKey(
                 name: "fk", table: "child", columns: ["a", "b"], refTable: "parent", refColumns: ["x", "y"],
                 onUpdate: ReferentialAction.Cascade);
 
@@ -128,8 +128,8 @@ public sealed class ForeignKeyBuilderTests
 
         builder
             .AddForeignKey("one", "child", "a", "parent", "id")
-            .AddForeignKey("two", "child", ["b", "c"], "parent", ["x", "y"], ReferentialAction.Cascade)
-            .AddForeignKey("three", "child", "d", "parent", "id", null, ReferentialAction.SetNull);
+            .AddCompositeForeignKey("two", "child", ["b", "c"], "parent", ["x", "y"], ReferentialAction.Cascade)
+            .AddForeignKeyWithActions("three", "child", "d", "parent", "id", null, ReferentialAction.SetNull);
 
         Assert.Equal(["one", "two", "three"], builder.Nodes.Cast<AddForeignKey>().Select(n => n.Constraint));
     }

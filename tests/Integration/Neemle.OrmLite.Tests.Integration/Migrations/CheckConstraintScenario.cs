@@ -183,7 +183,7 @@ internal sealed class CheckConstraintScenario(
         }
         Assert.Equal(1L, await CountAsync("SELECT count(*) FROM cc_v WHERE id = 1"));
 
-        await RunAsync(b => b.AddForeignKey("fk_cc2", "cc_t", ["a"], "cc_parent", ["id"]));
+        await RunAsync(b => b.AddCompositeForeignKey("fk_cc2", "cc_t", ["a"], "cc_parent", ["id"]));
 
         Assert.Equal(new CatalogConstraint("ck_new", CatalogConstraintKind.Check), await ConstraintAsync("cc_t", "ck_new"));
         Assert.Equal(new CatalogConstraint("fk_cc2", CatalogConstraintKind.ForeignKey), await ConstraintAsync("cc_t", "fk_cc2"));

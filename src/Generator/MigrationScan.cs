@@ -17,7 +17,7 @@ internal sealed record MigrationScan(
     private static readonly HashSet<string> ReversibleNames = new(StringComparer.Ordinal)
     {
         "CreateTable", "AddColumn", "AddDecimalColumn", "AddJsonbColumn", "CreateIndex", "CreateUniqueIndex",
-        "RenameColumn", "RenameTable", "CreateSequence", "AddForeignKey", "AddUniqueConstraint", "AddCheckConstraint", "CreateView", "CreateViews",
+        "RenameColumn", "RenameTable", "CreateSequence", "AddForeignKey", "AddForeignKeyWithActions", "AddCompositeForeignKey", "AddUniqueConstraint", "AddCheckConstraint", "CreateView", "CreateViews",
     };
 
     private static readonly HashSet<string> LossyNames = new(StringComparer.Ordinal)
@@ -34,7 +34,8 @@ internal sealed record MigrationScan(
     // ORML-277, ORML-286: the members that can be guarded with ifNotExists, and the zero-based position of that argument.
     private static readonly Dictionary<string, int> GuardPositions = new(StringComparer.Ordinal)
     {
-        ["AddForeignKey"] = 7,
+        ["AddForeignKeyWithActions"] = 7,
+        ["AddCompositeForeignKey"] = 7,
         ["AddUniqueConstraint"] = 3,
         ["AddCheckConstraint"] = 3,
     };
@@ -90,7 +91,7 @@ internal sealed record MigrationScan(
             else if (UnknownNames.Contains(name)) Unknown.Add(name);
         }
 
-        // ORML-277, ORML-286: a guarded member (AddForeignKey, AddUniqueConstraint) is Unknown when its ifNotExists argument (named,
+        // ORML-277, ORML-286, ORML-379: a guarded member (AddForeignKeyWithActions, AddCompositeForeignKey, AddUniqueConstraint) is Unknown when its ifNotExists argument (named,
         // or at the member's position) is anything but the literal false: whether it adds the constraint is decided when it runs,
         // so it has no derived inverse.
         private static bool IsGuarded(InvocationExpressionSyntax call, int position)

@@ -247,12 +247,13 @@ namespace Neemle.OrmLite;
 
         /// <summary>
         /// Adds a foreign key over one column, with the database's default action (NO ACTION) on delete and on update.
-        /// The same as the member below with both actions left out; it stays so that a migration compiled against an
-        /// earlier version still binds to it. A null argument is refused as <see cref="ArgumentNullException"/>
-        /// naming the parameter, before any operation is added.
+        /// The same as <see cref="AddForeignKeyWithActions"/> with both actions left out; it is the member of the published
+        /// package and the only member of its name, so that a migration compiled against an earlier version still binds to it
+        /// and a method group of it keeps its natural delegate type. A null argument is refused as
+        /// <see cref="ArgumentNullException"/> naming the parameter, before any operation is added.
         /// </summary>
         public MigrationBuilder AddForeignKey(string name, string table, string column, string refTable, string refColumn) =>
-            AddForeignKey(name, table, column, refTable, refColumn, null, null);
+            AddForeignKeyWithActions(name, table, column, refTable, refColumn, null, null);
 
         /// <summary>
         /// Adds a foreign key over one column, with the action the database takes when the referenced row is deleted
@@ -266,15 +267,17 @@ namespace Neemle.OrmLite;
         /// guarded form has no static statement and no derived inverse (whether it added the key is decided when it runs, and a
         /// rollback must not drop a key the migration did not create), so a migration that holds it writes its own Down.
         /// A null name, table, column, referenced table or referenced column is refused as
-        /// <see cref="ArgumentNullException"/> naming the parameter, before any operation is added.
+        /// <see cref="ArgumentNullException"/> naming the parameter, before any operation is added. The name is not
+        /// <c>AddForeignKey</c>, which stays the five-string member of the published package alone.
         /// </summary>
-        public MigrationBuilder AddForeignKey(
+        public MigrationBuilder AddForeignKeyWithActions(
             string name, string table, string column, string refTable, string refColumn,
             ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null, bool ifNotExists = false)
         {
             ArgumentNullException.ThrowIfNull(column);
             ArgumentNullException.ThrowIfNull(refColumn);
             return AddKey(
+                nameof(AddForeignKeyWithActions),
                 name, table, new[] { column }, refTable, new[] { refColumn }, onDelete, onUpdate, ifNotExists);
         }
 
@@ -286,10 +289,10 @@ namespace Neemle.OrmLite;
         /// list or lists of different lengths as <see cref="ArgumentException"/> naming the key, a null element of either list as
         /// <see cref="ArgumentNullException"/> naming the key and the position, and an action that is
         /// not a <see cref="ReferentialAction"/> as <see cref="ArgumentOutOfRangeException"/>, all before any operation
-        /// is added. <paramref name="ifNotExists"/> is the guard of the single-column member. The derived inverse of the unguarded add is
+        /// is added. <paramref name="ifNotExists"/> is the guard of <see cref="AddForeignKeyWithActions"/>. The derived inverse of the unguarded add is
         /// <see cref="DropForeignKey(string, string)"/>; the guarded add has none.
         /// </summary>
-        public MigrationBuilder AddForeignKey(
+        public MigrationBuilder AddCompositeForeignKey(
             string name, string table, IReadOnlyList<string> columns, string refTable, IReadOnlyList<string> refColumns,
             ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null, bool ifNotExists = false)
         {
@@ -298,26 +301,26 @@ namespace Neemle.OrmLite;
             columns = [.. columns];
             refColumns = [.. refColumns];
             if (columns.Count == 0)
-                throw new ArgumentException($"AddForeignKey '{name}' needs at least one column.", nameof(columns));
+                throw new ArgumentException($"{nameof(AddCompositeForeignKey)} '{name}' needs at least one column.", nameof(columns));
             if (columns.Count != refColumns.Count)
                 throw new ArgumentException(
-                    $"AddForeignKey '{name}' has {columns.Count} column(s) and {refColumns.Count} referenced column(s); "
+                    $"{nameof(AddCompositeForeignKey)} '{name}' has {columns.Count} column(s) and {refColumns.Count} referenced column(s); "
                     + "the two lists must be the same length.",
                     nameof(refColumns));
             RequireNames(name, columns, nameof(columns));
             RequireNames(name, refColumns, nameof(refColumns));
-            return AddKey(name, table, columns, refTable, refColumns, onDelete, onUpdate, ifNotExists);
+            return AddKey(nameof(AddCompositeForeignKey), name, table, columns, refTable, refColumns, onDelete, onUpdate, ifNotExists);
         }
 
         private MigrationBuilder AddKey(
-            string name, string table, IReadOnlyList<string> columns, string refTable, IReadOnlyList<string> refColumns,
+            string member, string name, string table, IReadOnlyList<string> columns, string refTable, IReadOnlyList<string> refColumns,
             ReferentialAction? onDelete, ReferentialAction? onUpdate, bool ifNotExists)
         {
             ArgumentNullException.ThrowIfNull(name);
             ArgumentNullException.ThrowIfNull(table);
             ArgumentNullException.ThrowIfNull(refTable);
-            CheckAction(name, onDelete, nameof(onDelete));
-            CheckAction(name, onUpdate, nameof(onUpdate));
+            CheckAction(member, name, onDelete, nameof(onDelete));
+            CheckAction(member, name, onUpdate, nameof(onUpdate));
             return Add(new AddForeignKey(
                 name, table, DdlLiterals.Columns(columns), refTable, DdlLiterals.Columns(refColumns), onDelete, onUpdate)
             {
@@ -329,14 +332,14 @@ namespace Neemle.OrmLite;
         {
             for (var i = 0; i < names.Count; i++)
                 if (names[i] is null)
-                    throw new ArgumentNullException(parameter, $"AddForeignKey '{name}': element {i + 1} of the list is null.");
+                    throw new ArgumentNullException(parameter, $"{nameof(AddCompositeForeignKey)} '{name}': element {i + 1} of the list is null.");
         }
 
-        private static void CheckAction(string name, ReferentialAction? action, string parameter)
+        private static void CheckAction(string member, string name, ReferentialAction? action, string parameter)
         {
             if (action is { } value && !Enum.IsDefined(value))
                 throw new ArgumentOutOfRangeException(
-                    parameter, value, $"AddForeignKey '{name}': {(int)value} is not a defined ReferentialAction.");
+                    parameter, value, $"{member} '{name}': {(int)value} is not a defined ReferentialAction.");
         }
 
         /// <summary>

@@ -115,7 +115,10 @@ internal static class BuilderCapabilities
         var key = KeyOf(definition);
         if (Members.TryGetValue(key, out var needs)) return needs;
         if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(call);
-        if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"
+        // ORML-379: the three foreign key members are three names, each a full key (a published AddForeignKey that stays the only
+        // member of its name, and the two members that were added after it).
+        if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddForeignKeyWithActions"
+            || key == Lite + "MigrationBuilder.AddCompositeForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"
             || key == Lite + "MigrationBuilder.AddCheckConstraint") return ConstraintAddNeeds(call);
         if (key == Lite + "IndexTerm.JsonKeyOf") return JsonKeyNeeds(call);
         if (key == Lite + "IndexTerm.CustomFieldOf") return CustomFieldNeeds(method);

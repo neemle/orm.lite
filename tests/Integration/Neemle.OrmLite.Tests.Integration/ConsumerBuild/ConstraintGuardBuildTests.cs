@@ -14,9 +14,9 @@ public sealed class ConstraintGuardBuildTests
             public static void /*@*/Run(MigrationBuilder b)
             {
                 string[] columns = { "a", "b" };
-                b.AddForeignKey("fk", "t", "a", "o", "id", ifNotExists: true);
-                b.AddForeignKey("fk", "t", "a", "o", "id", ReferentialAction.Cascade, ReferentialAction.SetNull, true);
-                b.AddForeignKey("fk", "t", columns, "o", columns, ifNotExists: true);
+                b.AddForeignKeyWithActions("fk", "t", "a", "o", "id", ifNotExists: true);
+                b.AddForeignKeyWithActions("fk", "t", "a", "o", "id", ReferentialAction.Cascade, ReferentialAction.SetNull, true);
+                b.AddCompositeForeignKey("fk", "t", columns, "o", columns, ifNotExists: true);
                 b.AddForeignKey("fk", "t", "a", "o", "id");
                 b.DropForeignKey("fk", "t");
                 b.DropForeignKey("fk", "t", true);

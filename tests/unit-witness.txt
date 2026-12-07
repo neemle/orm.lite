@@ -230,10 +230,7 @@ Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeyRenderingTests	every referential 
 Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeyAnalyzerTests	each AddForeignKey member raises ORMLITE016 for a provider without AlterConstraint and none for a provider that has it (ORML-278)
 Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeySnapshotAttackTests	section 803 FULL round 1 reviewer test, admitted: a list whose Count and enumeration disagree is refused or built from the snapshot that was validated (ORML-278)
 Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeyNullElementTests	section 803 FULL round 2 reviewer test, admitted: a null element of a column list or of the referenced list is refused where the builder is called, by parameter and position, before any operation is added (ORML-418, ORML-278 landing)
-# HELD (section 803.8, ORML-278 FULL round 1, routed to ORML-379): every case of the class below is skipped and allow-listed in
-# tests/unit-allowlist.txt, so it has no Passed result to witness. Restore the entry, without the leading "# ", together
-# with the removal of the Skip.
-# Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeyCompatibilityAttackTests	section 803 FULL round 1 reviewer test, admitted: the published AddForeignKey keeps its natural delegate type and its name-only reflection lookup (ORML-379)
+Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeyCompatibilityAttackTests	section 803 FULL round 1 reviewer test, admitted: the published AddForeignKey keeps its natural delegate type and its name-only reflection lookup, because it is the only member of its name
 Neemle.OrmLite.Tests.Unit.Migrations.JsonKeyIndexTermTests	IndexTerm.JsonKeyOf builds the read the query layer renders for the same literal key on both providers, refuses what a key literal cannot carry, keeps every old identity and forgery-proofs the new one (ORML-289)
 Neemle.OrmLite.Tests.Unit.Migrations.InvertedIndexTests	IndexMethod and the one CreateIndex overload with a method: surface, b-tree text unchanged, the PostgreSQL USING gin text, SQLite and the base serializer refusing, builder refusals, ops (ORML-289)
 Neemle.OrmLite.Tests.Unit.Migrations.InvertedIndexCapabilityTests	TypedJsonKeyIndex and InvertedIndex: node requirements, matrix, manifests, refusal before any statement, ORMLITE016 rows and the C# 12 binding of the new overload (ORML-289)
