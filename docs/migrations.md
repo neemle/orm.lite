@@ -140,7 +140,9 @@ PostgreSQL, and before the length rule. **Documented limit (an open owner questi
 covered by this `Validate` rule; the SQL writer refuses them at `Compile` (`ArgumentException`, parameter `identifier`), not at `Validate`:
 `AddForeignKey` (`Table`, `ReferencedTable`), `ForeignKeyDef.ReferencedTable`, `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`,
 `SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch` and the provider-internal `Pg*` and `Sqlite*` nodes. The length rule is narrower than the text rule: the source of a `RenameTable` and the name of a `DropSequence` are refused over 63 bytes by `Validate` and `Compile` (ORML-376, as is the target table of an `UpdateData`, `DeleteDataWhere` or `InsertSelect`), but a looked-up name of the other node kinds (`DropTable`, `AddColumn`, `DropColumn`, the source column of a `RenameColumn`, the table of a `CreateIndex` or constraint operation, `DropIndex`, `DropView`, `DropTrigger`, `DropFunction`) is still not length-checked, pending the owner's decision (the PostgreSQL catalog comment reads, `ANALYZE`, `REINDEX` and `RefreshMaterializedView` refuse a name over 63 bytes as well). `BareLit` and `RawSql` are written as they stand,
-by design (a numeric `InsertData` value and `Raw`). The typed statement executor (`ExecuteAsync` of an `UpdateData`, `DeleteDataWhere` or `InsertSelect` node) applies the
+by design (a numeric `InsertData` value and `Raw`); the one exception is the default of a hand-built `AlterColumn`,
+which accepts a `BareLit` only as a plain finite number (ORML-399, see [Change a column](#change-a-column)).
+The typed statement executor (`ExecuteAsync` of an `UpdateData`, `DeleteDataWhere` or `InsertSelect` node) applies the
 same identifier limit and, on SQLite, the same refusal of `a` and `A` as one column that a migration does (the owned-table rule stays migration-only). **Known limits:** a null filter or null slot of
 a hand-built node is a `NullReferenceException` and an empty assignment list renders an empty `SET`, and a predicate folded from tens of thousands of
 operands is walked recursively and can overflow the stack. Build the operation with the builder members, whose argument checks cover these.
@@ -1355,6 +1357,21 @@ naming the facet) and a type change from a type to itself (`ArgumentException`, 
 No member takes statement text: a default is a typed value or a `Defaults` node, and there is no way to write the
 conversion.
 
+**A default built by hand.** An `AlterColumn` node built by hand and added with `Add` carries the same kinds of default,
+and `Validate`, `Render` and `Compile` of both providers refuse the others before any statement of the run: a `RawSql`,
+a column reference, a `NULL` and every other node are an `InvalidOperationException` that names the kind. A `StringLit`
+whose value holds a NUL or a lone surrogate is refused by name `StringLit.Value`, as everywhere (ORML-399). A `BareLit`
+is accepted only as a plain finite number: an optional sign, ASCII digits with an optional point and digits (or a point
+and digits), an optional exponent, no other character, and a value a `double` holds as a finite number (`7`, `1.5`,
+`1.`, `.5`, `-2.5E+3`, `+.5e-3` and `1e-400` pass; `NaN`, `Infinity`, `1e400`, `0x10`, `1;x`, an empty text, white
+space, a NUL and a non-ASCII digit are refused). The refusal is an `InvalidOperationException` that names the column and
+the table, says the default is not a plain finite number, and repeats nothing of the text. The builder is narrower
+still: `SetDefault(Node)` refuses every `BareLit`, and `SetDefault(object)` takes a number whose text is always a plain
+finite number (a `NaN` or an infinity is an `ArgumentException` at the call); PostgreSQL writes it as that number, and
+SQLite writes a `decimal` as its exact quoted text (`DEFAULT '12.34'`) and any other number as that number. This rule is
+for the default of an `AlterColumn` only: a `BareLit` as the default of a hand-built `ColumnDef` (`CreateTable`,
+`AddColumn`) is still written as it stands (see [A node built by hand](#change-or-remove-rows-by-condition)).
+
 **Which type changes are accepted.** Only those that both providers perform with their standard cast and that leave the
 same stored value behind. Everything else is refused by name when the migration is checked, before any statement of any
 migration of the run, on every provider:
@@ -1698,7 +1715,9 @@ values it has already checked, and a hand-built one is not checked as a node of 
 refusal of a NUL or a lone surrogate applies to what the writer writes as a quoted name or as a string literal, at `Compile`
 and not at `Validate`; a member the serializer writes bare, as an atom or as a function name (`PgName`, `PgRelation`,
 `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and `PgPlainIndex.Table`, `PgDataLiteral`,
-`SqliteStored`, and `RawSql` and `BareLit`) is not refused at all and carries statement text as built.
+`SqliteStored`, and `RawSql` and `BareLit`) is not refused at all and carries statement text as built; the one
+exception is a `BareLit` as the default of a hand-built `AlterColumn`, held to a plain finite number (ORML-399, see
+[Change a column](#change-a-column)).
 `PgComment.ObjectKind` is the exception that is held to a closed set (TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX,
 TRIGGER, SEQUENCE; anything else is an `ArgumentException` named `node`), because it is written as a bare word.
 
