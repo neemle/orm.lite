@@ -65,7 +65,7 @@ public sealed class VariantUpsertAndOverflowTests(ITestOutputHelper output)
         Assert.Equal(
             [
                 "overflow insert threw: True",
-                "the failure is the driver's: True, the entity's key is unchanged: True",
+                "the failure is a DbException: True, the entity's key is unchanged: True",
                 "rows: 1, over: 0, earlier: 1",
             ],
             Asserted(lines));
