@@ -5,16 +5,12 @@ using Neemle.OrmLite.Tests.Unit.Doubles;
 
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
-// Provenance (section 803.8 / 3.3): originating review ORML-282, pass LIGHT, round 0. Each test states the property a finding
-// claims is missing and FAILS on head 215d61fd, except L10 (a passing guard). L1 landed with ORML-421; the other failing ones are HELD
-// (section 803.8): the routing items ORML-391 (L5, L6) and ORML-392 (L7, L8) owe the fixes; remove each Skip with its
-// tests/unit-allowlist.txt line when its item lands, and the test must then pass.
+// Provenance (section 803.8 / 3.3): originating review ORML-282, pass LIGHT, round 0. Each test states the property
+// a finding claims is missing and FAILS on head 215d61fd, except L10 (a passing guard). L1 landed with ORML-421, L5 and
+// L6 with ORML-399; the other failing ones (L7, L8) are HELD (section 803.8): ORML-392 owes the fixes; remove each Skip
+// with its tests/unit-allowlist.txt line when its item lands, and the test must then pass.
 public sealed class AlterColumnAttack803Tests
 {
-    private const string HeldL5 = "HELD (§803.8): ORML-391 owes the refusal of a bare default that is not a plain finite number.";
-
-    private const string HeldL6 = "HELD (§803.8): ORML-391 owes the refusal of a text default with a NUL or a lone surrogate.";
-
     private const string HeldL7 = "HELD (§803.8): ORML-392 owes a refusal message without the stored column text.";
 
     private const string HeldL8 = "HELD (§803.8): ORML-392 owes a stale-type guard that compares clauses by kind and detail.";
@@ -58,11 +54,13 @@ public sealed class AlterColumnAttack803Tests
         Assert.DoesNotContain("secret-token-value", error.Message, StringComparison.Ordinal);
     }
 
-    [Theory(Skip = HeldL5, DisplayName = "L5: a hand-built bare default that is not a plain finite number is refused at validation")]
+    [Theory(DisplayName = "L5: a hand-built bare default that is not a plain finite number is refused at validation")]
     [InlineData("NaN")]
     [InlineData("Infinity")]
     [InlineData("-Infinity")]
     [InlineData("1e400")]
+    [InlineData("1\0")]
+    [InlineData("1\0\0")]
     public void L5_bare_default_must_be_plain_finite(string text)
     {
         var node = new AlterColumn("t", "c", Default: new BareLit(text));
@@ -71,9 +69,14 @@ public sealed class AlterColumnAttack803Tests
         Assert.ThrowsAny<Exception>(() => DdlCompiler.Validate(node, Neemle.OrmLite.Postgres.PostgresProvider.Instance));
     }
 
-    [Theory(Skip = HeldL6, DisplayName = "L6: a hand-built text default with a NUL or a lone surrogate is refused at validation, as the typed path refuses it")]
+    // A lone surrogate cannot stand in an attribute argument (metadata keeps UTF-8 and the runtime reads U+FFFD
+    // for it), so it comes from a member, as in CommentLoneSurrogateTests (ORML-399, E5).
+    public static TheoryData<string> L6LoneSurrogate => new() { "a\uD800" };
+
+    [Theory(DisplayName = "L6: a hand-built text default with a NUL or a lone surrogate is refused at validation, "
+        + "as the typed path refuses it")]
     [InlineData("a\0b")]
-    [InlineData("a\uD800")]
+    [MemberData(nameof(L6LoneSurrogate))]
     public void L6_text_default_defects(string text)
     {
         var node = new AlterColumn("t", "c", Default: new StringLit(text));
