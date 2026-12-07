@@ -114,8 +114,10 @@ are listed here. The three packages always carry one version.
   parameter in its canonical text, and a marker anywhere but the `Where` predicate and the order keys of a `Query<T>` is a
   `NotSupportedException` naming it. New diagnostic `ORMLITE060` (a `T` outside the comparable nine, or a constant name outside the
   grammar, at a call). **Provider authors:** `INodeVisitor` and `StandardSerializer` gain two arms, `Visit(CustomFieldRead)` and
-  `Visit(CustomFieldOperand)`, for two new public nodes (and the public enum `CustomFieldKind`); a serializer written outside this
-  repository must implement them. The SQLite provider registers two more connection functions, `orm_json_field` and
+  `Visit(CustomFieldOperand)`, for two new public nodes (and the public enum `CustomFieldKind`); on `INodeVisitor` both have a
+  default body that refuses with a `NotSupportedException` naming the node and the visitor, and on `StandardSerializer` both are
+  `virtual` with the same refusal, so a visitor or a serializer written outside this repository compiles and loads without implementing
+  either (the policy is the entry "Every member added to `INodeVisitor` since 0.1.0 has a default body" under Added). The SQLite provider registers two more connection functions, `orm_json_field` and
   `orm_json_instant`. No new capability, no schema change. See [Filter and order on a custom
   field](docs/queries.md#filter-and-order-on-a-custom-field). Known limit: a `decimal` custom field with more than about 15 to 17
   significant digits is compared exactly on PostgreSQL and as an IEEE double on SQLite (a query only; the stored value and
@@ -175,8 +177,8 @@ are listed here. The three packages always carry one version.
   undefined `JsonValueOrder`). `IndexCondition` gains `ToPredicate()` and an implicit conversion to `ColumnPredicate`;
   `IndexCondition.ToNode()` is unchanged. One new node, `DecimalLit` (an exact decimal written as a number on PostgreSQL and
   as its exact text on SQLite, requiring `ExactDecimal`), one new `Fn` member, `Length` (appended last), and
-  `INodeVisitor.Visit(DecimalLit)` (a source break for a type that implements `INodeVisitor` directly, listed again under
-  Changed). On SQLite a comparison that carries a decimal literal compares the text of both sides under the decimal
+  `INodeVisitor.Visit(DecimalLit)` (with a default body that refuses by name, so a type that implements `INodeVisitor` directly
+  still compiles; listed again under Changed). On SQLite a comparison that carries a decimal literal compares the text of both sides under the decimal
   collation, so it decides as PostgreSQL does for number operands, and a JSON number read that meets a decimal literal is
   compared as the exact text of the member, not as a double, at any depth below a node that carries the decimal (inside
   `Coalesce` or any other function too); the collation orders number texts of any length and with any
@@ -268,8 +270,8 @@ are listed here. The three packages always carry one version.
   schema-metadata open) now passes a per-database gate before it opens; a context that never acquires behaves as before.
 - Table rename and sequences in migrations: `MigrationBuilder.RenameTable(from, to)`, `CreateSequence(name, start = 1,
   increment = 1, ifNotExists = true)` and `DropSequence(name, ifExists = true)` (ORML-287). New nodes `RenameTable`,
-  `CreateSequence` and `DropSequence` on `INodeVisitor` (a visitor that implements the interface directly adds three
-  methods; `StandardSerializer` writes them) and a new capability, `Sequence`, appended last to `Capability`
+  `CreateSequence` and `DropSequence` on `INodeVisitor` (each has a default body that refuses by name, so a visitor that
+  implements the interface directly needs no change; `StandardSerializer` writes them) and a new capability, `Sequence`, appended last to `Capability`
   (PostgreSQL Native, SQLite None: a migration that holds a sequence is refused by name before any statement of any
   pending version runs, and `ORMLITE016` reports the call for a provider whose manifest says `None`). `RenameTable` is
   native on both providers, keeps rows, indexes, foreign keys and views, and is refused by name, on both providers, for a table that
@@ -314,7 +316,8 @@ are listed here. The three packages always carry one version.
   classified `Unknown` and has no derived `Down`; with one it is reversible and its inverse restores the prior state. `ISchemaCatalog` gains `TableCommentAsync` and `ColumnCommentAsync`
   as default members that refuse with a `NotSupportedException` (a catalog written before comments must forward them
   instead of answering `null`); the PostgreSQL catalog reads the stored text and the SQLite catalog answers `null`. A
-  visitor that implements `INodeVisitor` directly adds one method, `Visit(SetComment)`; `StandardSerializer` refuses the
+  visitor that implements `INodeVisitor` directly needs no change for `Visit(SetComment)`, which has a default body that refuses
+  by name; `StandardSerializer` refuses the
   node unlowered, and PostgreSQL lowers it to its `COMMENT ON` statement. Commenting the `deleted_at` column of a
   `[SoftDelete]` table replaces the library's marker, so the soft-delete migration's `Down` then leaves the column in
   place; the docs say so.
@@ -403,8 +406,8 @@ are listed here. The three packages always carry one version.
   a call names is the column that is changed or dropped when two columns differ only by the case of a non-ASCII letter (`é`
   and `É`): names are compared as SQLite compares them, the ASCII letters folded and no other letter. A `Script` that
   holds an `AlterColumn` is refused at validation on every provider. New capability `AlterColumn` (PostgreSQL Native,
-  SQLite Emulated), a new node `AlterColumn`, and a new member `INodeVisitor.Visit(AlterColumn)`, which a class that
-  implements `INodeVisitor` directly must add. A provider outside this repository that runs the generic statement
+  SQLite Emulated), a new node `AlterColumn`, and a new member `INodeVisitor.Visit(AlterColumn)` with a default body
+  that refuses by name, so a class that implements `INodeVisitor` directly needs no change. A provider outside this repository that runs the generic statement
   planner gets the static check only.
 - Per-migration options: `MigrationBuilder.LockTimeout(TimeSpan)` and `StatementTimeout(TimeSpan)` (read back as
   `MigrationBuilder.Options`, a `MigrationOptions`) let a migration say how long its unit may wait for a lock and how
@@ -442,8 +445,8 @@ are listed here. The three packages always carry one version.
   overload and throws `ArgumentNullException`.
 - Common table expressions: `Query.AsCte(name)`, `db.Query(cte)` and `WhereIn(column, cte[, selected])` render one
   `WITH name AS (...) SELECT` with distinct parameter slots for the definition and the reader (ORML-115). New nodes
-  `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (a visitor that implements the interface directly adds three
-  methods; `StandardSerializer` writes them), and `Select.With`. Capability `CommonTableExpression`. A name equal to a
+  `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (each has a default body that refuses by name, so a visitor that
+  implements the interface directly needs no change; `StandardSerializer` writes them), and `Select.With`. Capability `CommonTableExpression`. A name equal to a
   table the statement reads anywhere (a view `Join` included), two named reads whose names differ only by case,
   `orm_hierarchy` and a name longer than the provider keeps are refused while the query is composed; a write is refused
   when any part of it reads a named read.
@@ -495,8 +498,9 @@ are listed here. The three packages always carry one version.
 - `MigrationBuilder.DropTrigger(table, name, ifExists = true)` and `DropFunction(name, ifExists = true)` (ORML-288): drop
   a trigger of a table and a function that takes no argument by name, with `IF EXISTS` by default, no `CASCADE` and no
   statement text. Classified `Lossy` with no inverse (`ORMLITE017` names them). New nodes `DropTrigger` and `DropFunction`
-  on `INodeVisitor` (a visitor that implements the interface directly adds two methods; `StandardSerializer` writes
-  them), new capability `StoredFunction` (PostgreSQL Native, SQLite None: a `DropFunction` is refused with
+  on `INodeVisitor` (each has a default body that refuses by name, so a visitor that implements the interface directly needs
+  no change; `StandardSerializer` writes `DropTrigger` and refuses `DropFunction` with `NotSupportedException`, which a provider with a spelling overrides),
+  new capability `StoredFunction` (PostgreSQL Native, SQLite None: a `DropFunction` is refused with
   `CapabilityNotSupportedException` before any statement of any pending migration runs, and `ORMLITE016` reports it at
   build time) and the new `LibraryOwnedObjectException`, raised before any statement when a drop names an object row
   history installs (`row_history_capture`, `row_history_u`, `row_history_d` on PostgreSQL; the pair
@@ -533,6 +537,34 @@ are listed here. The three packages always carry one version.
   PostgreSQL reads `pg_constraint`, SQLite reads `pragma_foreign_key_list` and takes a key's name and any `DEFERRABLE` or `MATCH`
   clause from the table's own `CREATE` text. The keys are in no digest, recipe or target identity, so every stored digest and
   artifact stays valid.
+
+- Every member added to `INodeVisitor` since 0.1.0 has a default body (ORML-389, ORML-402). The default refuses with a
+  `NotSupportedException` that names the node and the visitor (`With is not supported by MyVisitor: it has no Visit(With);
+  implement the member, or forward it to the visitor this one wraps.`), before it writes or visits anything, so a visitor that
+  implements `INodeVisitor` directly and was compiled against 0.1.0, the only release, or against any unpublished
+  intermediate state, loads, compiles and visits every 0.1.0 node; a later node that such a visitor is handed is refused
+  and never skipped. A node held in a slot of a parent is reached through that parent: a `Visit` body that visits only the slots
+  it knows does not see a slot added after 0.1.0 to a 0.1.0 node (`ColumnDef.Check` holds a `CheckDef`, `Select.With` a
+  `With`), so the later node there is neither refused nor visited, while a body that walks the public `Node.Children()`, which
+  0.1.0 already had, sees it and is refused by name.
+  A `StandardSerializer` subclass compiled against 0.1.0 loads too, but it is not refused for every later node: `StandardSerializer` writes 15 of the 21 itself in every case and `AddConstraint` unless it has `IfNotExists` (that
+  form has no static statement and the base refuses it), `NewUuid`, `DropFunction` and `SetComment` refuse in their own words, and
+  only `Visit(CustomFieldRead)` and `Visit(CustomFieldOperand)` refuse with the text above.
+  `LeftJoin` is not one of the 21: a visitor handles it through `ILeftJoinNodeVisitor`, which has no default body.
+  That covers visitors, walkers and serializer subclasses, not a 0.1.0 binary that constructs or deconstructs a `Select`, a
+  `RowLock` or the SQLite provider's `SqliteDropObject`: their primary constructors gained a positional parameter since 0.1.0
+  (`Select.With`, `RowLock.Wait`, `SqliteDropObject.Schema`), so such a binary fails with a `MissingMethodException` until it
+  is rebuilt (a copy with `with` is not affected).
+  The 21 members are `Visit(NewUuid)`, `Visit(DecimalLit)`, `Visit(CustomFieldRead)`, `Visit(CustomFieldOperand)`,
+  `Visit(With)`, `Visit(CommonTable)`, `Visit(UnionAll)`, `Visit(UniqueDef)`, `Visit(CheckDef)`, `Visit(DropTrigger)`,
+  `Visit(DropFunction)`, `Visit(AddConstraint)`, `Visit(DropConstraint)`, `Visit(InsertSelect)`, `Visit(UpdateData)`,
+  `Visit(DeleteDataWhere)`, `Visit(SetComment)`, `Visit(RenameTable)`, `Visit(CreateSequence)`, `Visit(DropSequence)` and
+  `Visit(AlterColumn)`. `StandardSerializer.Visit(CustomFieldRead)` and `Visit(CustomFieldOperand)` were `abstract` and are now
+  `virtual` with the same refusal, which the PostgreSQL and SQLite serializers still override, so no generated statement
+  changes by a byte. Consumer impact: additive (earlier entries of this section that called the addition of one of these
+  members a source or binary break are amended); there are no migration notes. A visitor that wraps another must forward
+  these members and every later one, or it refuses what the wrapped visitor supports; a unit guard fails a new member that is
+  abstract. See [Node visitors and compatibility](docs/providers.md#node-visitors-and-compatibility).
 
 ### Changed
 
@@ -583,10 +615,10 @@ are listed here. The three packages always carry one version.
   table with its rows or a column with its values; [What a derived Down removes](docs/migrations.md#what-a-derived-down-removes)
   states the hazard and the way out (a `Down` of your own, or `Irreversible`), and unit tests pin the classification.
 - `INodeVisitor` gains seven members: `Visit(CheckDef)` (ORML-281), `Visit(UniqueDef)` and `Visit(AddConstraint)` (ORML-286),
-  `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284), `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285). This is a
-  source and binary break for a type that implements the interface directly, which adds the seven members; `StandardSerializer`
-  writes them, and `Visit(NewUuid)` throws `NotSupportedException` unless a provider overrides it, so a serializer built on
-  `StandardSerializer` needs nothing.
+  `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284), `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285). Each has a
+  default body that refuses by name, so it is neither a source nor a binary break for a type that implements the interface
+  directly; `StandardSerializer` writes them, and its `Visit(NewUuid)` throws `NotSupportedException` unless a provider
+  overrides it, so a serializer built on `StandardSerializer` needs nothing.
 - `ColumnDef` gains the `Check` init property, which both serializers write after the column's other clauses, and a column
   that carries one is never added with the native `ADD COLUMN` on SQLite (it goes through the rebuild); `DdlKw` gains `Check` (ORML-281).
 - Two constraints of one `CreateTable` that carry the same name are now refused by
@@ -641,16 +673,17 @@ are listed here. The three packages always carry one version.
   (ORML-284, ORML-285). The limits that stay are written in
   [migrations](docs/migrations.md) (hand-built nodes, the executor path, constraint names across providers) and
   [queries](docs/queries.md#read-a-table-by-name) (SQLite table reads).
-- `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277): a type that implements the interface directly adds the method;
-  `StandardSerializer` writes it, and a visitor that derives from it needs nothing.
+- `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277), with a default body that refuses by name, so a type
+  that implements the interface directly needs no change; `StandardSerializer` writes it, and a visitor that derives from it
+  needs nothing.
 - A partial index's filter is held to the provider's identifier limit (ORML-280): a column that the filter of a `CreateIndex`
   names (written with `IndexCondition` or with a `ColumnPredicate`) with more UTF-8 bytes than the provider keeps of a name
   is refused by name with `IdentifierTooLongException` when the migration is validated. PostgreSQL keeps 63 bytes and would
   have addressed another column that starts with the same bytes; SQLite states no limit, so nothing changes there. A typed
   statement was not checked by this change; since ORML-376 it is (see below).
-- **Breaking for a type that implements `INodeVisitor` directly:** the interface gains `Visit(DecimalLit)` (ORML-280), so
-  such a class stops compiling until it adds the method; `StandardSerializer` and so the PostgreSQL and SQLite serializers
-  already write it. A class that derives from `StandardSerializer` is not affected. `Fn` also gains `Length`, appended last,
+- **Not breaking for a type that implements `INodeVisitor` directly:** the interface gains `Visit(DecimalLit)` (ORML-280) with
+  a default body that refuses by name, so such a class still compiles and loads; `StandardSerializer` and so the PostgreSQL
+  and SQLite serializers already write it. A class that derives from `StandardSerializer` is not affected. `Fn` also gains `Length`, appended last,
   so no existing member changes its number; a serializer of your own that spells the members of `Fn` adds `length`.
 - The assemblies of the library are public-signed with one key, and every `InternalsVisibleTo` grant between them names it
   (ORML-378): an assembly that is merely named like a friend (`Neemle.OrmLite.Tests`) sees no internal member. The key is
