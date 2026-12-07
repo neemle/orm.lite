@@ -484,6 +484,23 @@ Neemle.OrmLite.Tests.Unit.Migrations.IndexIdentityInjectivityTests	no two index 
 Neemle.OrmLite.Tests.Unit.Migrations.IndexSetIdentityTests	the outer identity of an index escapes backslash, comma and bar and keeps the hash of ordinary names (ORML-353 D3, ORML-435 F1)
 Neemle.OrmLite.Tests.Unit.Migrations.IndexIdentityGoldenTests	three index-set hashes captured before the identity change, the new filtered hash and the reconcile version name format are pinned (ORML-353 D3)
 Neemle.OrmLite.Tests.Unit.Migrations.SqliteFlagLiteralTests	SQLite writes a flag as 1 or 0 in every expression and as true or false only in a column DEFAULT; PostgreSQL is unchanged (ORML-353 D2)
+
+# StoredObjects/OwnedNameForeignIdAttackTests.cs and OwnedNameUnionRuleTests.cs: the owned-name rule is the union of the id rule and the serializer rule (ORML-434, design D5 version 2)
+Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameForeignIdAttackTests	section 803 reviewer test: a wrapper that reports the other shipped provider id and forwards this provider serializer is held to the owned names of both dialects (admitted; ORML-434, F10-B1)
+Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameUnionRuleTests	the owned-name rule is the union of the id rule and the serializer rule: a mixed wrapper is refused both dialects names, the id rule is asked first, the serializer is made once per operation and lazily, and the decorator and null-serializer limit stays (ORML-434, D5 v2)
+
+# StoredObjects/OwnedTableWholeDropPermittedTests.cs: the permission to drop, rename or change the library own tables is pinned with its boundary (ORML-434, owner decision B2)
+Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedTableWholeDropPermittedTests	DropTable, DropColumn, RenameTable and AlterColumn of the library tables stay accepted on both shipped providers and a mixed wrapper and reach the driver, DropConstraint stays refused, and the derived Down is audited (ORML-434, B2, ADR D6)
+
+# Migrations/MaterializedViewArgumentTests.cs: the two shapes the build reads for a materialized view, the params array, the method group, the lookalikes, the null arguments and the stated limits (ORML-403, D7 and D8)
+Neemle.OrmLite.Tests.Unit.Migrations.MaterializedViewArgumentTests	ORMLITE016 names MaterializedView for a literal Materialized = true or an AsView of a materialized view type, reads every element of the params array, reads nothing held in a variable, method result, with-expression or collection expression, ignores lookalike types and odd arguments, and DropView and DropViews need no ObjectMarker (ORML-403, D7 and D8)
+
+# Migrations/MaterializedViewCapabilityTests.cs and DropViewCapabilityParityTests.cs: section 803 FULL round 1 reviewer tests of ORML-403, admitted (F10-A2 and F10-A3)
+Neemle.OrmLite.Tests.Unit.Migrations.MaterializedViewCapabilityTests	section 803 reviewer test: a materialized view member is refused at build time by MaterializedView (admitted; ORML-403, F10-A2)
+Neemle.OrmLite.Tests.Unit.Migrations.DropViewCapabilityParityTests	section 803 reviewer test: DropView requires no capability, so a provider without ObjectMarker is not refused it at build time (admitted; ORML-403, F10-A3)
+
+# StoredObjects/OwnedNameHoldFollowsPlannerTests.cs: the runner hold follows the planner resolved once for the call, and a history trigger stays refused after a library table change in the same migration (ORML-434)
+Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameHoldFollowsPlannerTests	the runner reads Planner once per call and holds a planner-resolved provider to the names of its id through ApplyAsync, RevertAsync and a run whichever read answers a planner; a typed drop of a history trigger after a permitted change of a library table in one migration is still refused (ORML-434)
 Neemle.OrmLite.Tests.Unit.FileIds.LinuxFileIdDecodeTests	the narrow statx decode of the file-id read needs the type and inode only, takes the device from 136 and 140 and refuses a non-regular entry (ORML-446)
 Neemle.OrmLite.Tests.Unit.FileIds.FileIdProbeBreakerTests	every failure kind of the Linux file-id probe answers null without throwing, and only a structural one switches the probe off for good (ORML-446)
 Neemle.OrmLite.Tests.Unit.FileIds.FileIdProbeSelectorTests	only Linux on a little-endian CPU with glibc gets the statx file-id probe (ORML-446)

@@ -581,6 +581,21 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- ORMLITE016 now names `MaterializedView` for a materialized view that a migration creates or drops in a form the build can read (ORML-403): a
+  `CreateView`, `ReplaceView`, `CreateViews` or `DropViews` call whose definition is written `new ViewDefinition(...) { Materialized = true }`
+  (a literal or a `const` true) or is built with `Query<T>.AsView<TView>` of a `TView` declared `[View(Materialized = true)]`, the elements of
+  a params array read one by one, is now a build error for a project that lists a provider whose manifest holds `MaterializedView=None`
+  (SQLite), where the run-time refusal was the only one. The remedy is the guard remedy: guard the call and suppress ORMLITE016 around it,
+  or take the provider out of OrmLiteProviders. A definition held in a variable, a field or the result of a method, a `with` expression,
+  a non-constant `Materialized` and a collection-expression argument are not read and stay refused at run time.
+- Dropping, renaming or changing the library's own tables stays permitted and is now documented with its risks (ORML-434, owner
+  decision): `DropTable`, `RenameTable`, `DropColumn` and `AlterColumn` of `schema_migrations`, `row_history` and (SQLite)
+  `orm_object_markers` are accepted, the constraint operations and the set-based data writes stay refused, and there is no
+  setting for the history-table model. [Changing the library's own tables](docs/migrations.md#changing-the-librarys-own-tables)
+  states what was measured on a real SQLite file and a real PostgreSQL 19 (an applied migration is applied again after the
+  history table is dropped or renamed; a dropped or renamed `row_history`, and a dropped column the capture writes, fail the
+  next write to a tracked table whole, except that SQLite keeps capturing into a renamed `row_history`), what is lost, and that
+  the migration author is responsible. No behaviour changes.
 - `Neemle.OrmLite` now depends on Neemle.JsonLite 0.1.1 (was 0.1.0), a bug-fix release (the ignore attribute on an
   override, hidden properties and constructor binding, attribute arguments read safely, planner limits reported as
   `JSONLITE001`, roots collected in declaration order); the nuspec lower bound moves with the pinned version, to 0.1.1
@@ -872,6 +887,8 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- `DropView` and `DropViews` are no longer a build error for a project that lists a provider without `ObjectMarker` (ORML-403): their node asks
+  for no capability unless a definition is materialized, so ORMLITE016 listed a need the runner does not have.
 - The migration runner refuses an operation whose capability the provider it was given states as `None` even when that provider
   forwards the `Planner` of another provider (ORML-381): `MigrationRunner.ApplyAsync`, `RunAsync` and `RevertAsync` check the
   capabilities of every operation (nested ones included) against the given provider right after the planner has validated them (an argument error of a hand-built node still comes first), so a wrapper that
@@ -880,8 +897,9 @@ are listed here. The three packages always carry one version.
   and the key was installed. A provider written elsewhere whose planner relied on that bypass is now refused. `ApplyAsync` and
   `RevertAsync` refuse before a connection opens; `RunAsync` refuses at the validation of the pending migrations, before the first
   statement of any of them and before any is recorded (it has read the history and stamped the acting user by then), and it does
-  not check a migration that is already applied. Only the capability rule is added: identifier, raw-SQL scope and owned-object
-  rules stay with the provider's planner, so the shipped providers and a wrapper that runs `Raw` for the provider it forwards to are
+  not check a migration that is already applied. Only the capability rule is added: identifier and raw-SQL scope rules stay
+  with the provider's planner, and the owned-object rule is held by the runner itself before that planner for a provider that
+  hands out one (ORML-434), so the shipped providers and a wrapper that runs `Raw` for the provider it forwards to are
   unchanged. See [migrations](docs/migrations.md#what-the-runner-refuses-by-capability).
 - `ORMLITE016` now sees a capability member that is reached as a method group, a delegate conversion (ORML-361): a build that converts
   a `MigrationBuilder`, `IndexTerm`, `IndexMethod` or `ColumnValue` member that needs a capability, or a member marked
@@ -1214,13 +1232,26 @@ are listed here. The three packages always carry one version.
   rule was keyed on the provider id alone, so a caller-written `ISqlProvider` that wrapped `PostgresProvider`, forwarded its
   serializer, reported an id such as `postgres-wrapped` and forwarded no `Planner` could drop `row_history_u`, `row_history_d` and
   `row_history_capture` (the audit triggers and function) through `MigrationRunner`, and change the library's own tables. The rule
-  now also follows the serializer: a provider whose `CreateSerializer()` returns the shipped PostgreSQL or SQLite serializer is held
-  to that provider's names whatever id it reports that the library does not itself know (the id of the other shipped provider selects that provider's names) and whether or not it forwards its planner, and `LibraryOwnedObjectException`
-  carries the id the wrapper reports. The serializer is asked once per operation validated or compiled, and not at all for a provider
-  that carries the shipped id. A SQLite wrapper that already failed closed for a history trigger now raises the same refusal by name
-  before any statement. A provider with a serializer of its own and an id that is not the shipped one keeps the limit (the rule cannot
-  know the names a serializer of its own writes, so such a provider has no owned names). A plannerless wrapper still has no PostgreSQL run lock (the run is
-  lock-free) but the history table is still created and read: forward `Planner` to keep the lock. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
+  is now the union of two rules, both read, the rule registered under the id the provider reports first and then the rule of the
+  serializer it forwards: a provider whose `CreateSerializer()` returns the shipped PostgreSQL or SQLite serializer is held to that
+  provider's names whatever id it reports and whether or not it forwards its planner, and a wrapper that reports the id of one
+  shipped provider while it forwards the serializer of the other (`sqlite` over the PostgreSQL provider, `postgres` over the SQLite
+  provider) is held to the names of both dialects. `LibraryOwnedObjectException` carries the id the wrapper reports. The serializer
+  is made lazily, once per operation validated or compiled, and only for the first node the id rule leaves unnamed (none when the
+  id rule names the node); a `CreateSerializer()` that throws stops validation with its exception. A SQLite wrapper that already
+  failed closed for a history trigger now raises the same refusal by name before any statement. A provider that hands the runner a
+  planner of its own (a wrapper that forwards `Planner`) is held to the same names by `MigrationRunner` before that planner, which
+  validates for the provider it was made for, sees the operations, in `ApplyAsync`, `RevertAsync` and a run, and the refusal carries
+  the id the wrapper reports. The limit stays for a provider whose
+  serializer is a decorator over the shipped one, a serializer of its own, or null: it is not asked for names (the rule cannot
+  know the names such a serializer writes), so `DdlCompiler.Validate` and `Compile` hold it by the id rule alone, refusing the
+  names of a shipped id it reports and nothing otherwise, and a null serializer does not throw. The runner holds it the same way
+  when the provider hands out no planner (the statement planner it builds validates with `DdlCompiler.Validate`): a decorator that
+  forwards the planner of a shipped provider is also refused that provider's own names under any id it reports (stricter than
+  validation, the safe direction); the refusal's `Provider` is the planner's provider id for a name only the planner's provider
+  knows (`row_history_u` gives `postgres` for the ids `my-wrapper` and `sqlite`), and the wrapper's id for a name the id it reports
+  also names (a `DropConstraint` of `row_history` gives `sqlite` for the id `sqlite` and `postgres` for `my-wrapper`). A plannerless wrapper still has no PostgreSQL run lock (the run
+  is lock-free) but the history table is still created and read: forward `Planner` to keep the lock. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
 - Two names of one SQLite file now share one gate (ORML-446): a hard link used to key its own single-writer gate,
   database gate and admission slot, so two lanes could race one file under two keys. The key stays the canonical path; a
   name whose file exists now takes the key of the first name seen for that file. On Linux (glibc 2.28 or later, kernel

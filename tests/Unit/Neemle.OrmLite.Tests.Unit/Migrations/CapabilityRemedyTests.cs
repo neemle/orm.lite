@@ -23,7 +23,7 @@ public sealed class CapabilityRemedyTests
     [InlineData("b.SetTableComment(\"t\", \"x\");", "ObjectComment", "MigrationBuilder.SetTableComment")]
     [InlineData("b.SetColumnComment(\"t\", \"c\", \"x\");", "ObjectComment", "MigrationBuilder.SetColumnComment")]
     [InlineData("b.DropFunction(\"f\");", "StoredFunction", "MigrationBuilder.DropFunction")]
-    [InlineData("b.DropView(\"v\");", "ObjectMarker", "MigrationBuilder.DropView")]
+    [InlineData("b.CreateView(new ViewDefinition(\"v\", null!));", "ObjectMarker", "MigrationBuilder.CreateView")]
     [InlineData("b.CreateSequence(\"s\");", "Sequence", "MigrationBuilder.CreateSequence")]
     [InlineData("b.AlterColumn(\"t\", \"c\", c => c.SetNotNull());", "AlterColumn", "MigrationBuilder.AlterColumn")]
     [InlineData("b.DropConstraint(\"t\", \"n\", true);", "AlterConstraint", "MigrationBuilder.DropConstraint")]
