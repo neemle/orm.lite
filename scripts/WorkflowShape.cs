@@ -19,7 +19,8 @@
 // postgres-ext (ORML-440) and postgres-18 (ORML-441), which are judged one by one and each have a connection variable
 // on the Integration step of the Postgres part: job test has a step of its own that logs every image of the compose
 // file (every `config --images` of it, no service named) after the compose step and before the first `dotnet test`,
-// and the compose step of job aot-smoke names the service `postgres` and nothing of postgres-ext.
+// and the compose step of job aot-smoke names the service `postgres` and nothing of postgres-ext or postgres-18.
+// The self-test refuses a row that is written twice (a copy would keep the count right when one of the two is deleted).
 //   dotnet run scripts/WorkflowShape.cs -- check [<ci.yml> [<tests-compose> [<demo-compose>]]]
 //                                                               exit 0 pass, 1 shape failure, 2 usage
 //   dotnet run scripts/WorkflowShape.cs -- self-test          no workflow needed; every assertion has a negative case
@@ -390,7 +391,7 @@ List<string> ServiceNames(string compose)
 }
 
 // The AOT job needs one server only, the first (the typed joins), so its compose step names the service `postgres` and
-// the unused postgres-ext container is neither pulled nor started (ORML-440).
+// the unused postgres-ext and postgres-18 containers are neither pulled nor started (ORML-440, ORML-441).
 void AotSmoke(List<Node> n, int job, List<string> f)
 {
     if (job < 0)
@@ -403,13 +404,14 @@ void AotSmoke(List<Node> n, int job, List<string> f)
     if (up.Count == 0) f.Add("job aot-smoke has no step running `-f tests/compose.yaml up`");
     foreach (var s in up.Where(s => Run(n, s).Split(' ', StringSplitOptions.RemoveEmptyEntries)[^1] != "postgres"))
         f.Add($"line {n[s].Line}: the aot-smoke compose step must name only the service `postgres` as its last "
-            + "word (it would start the postgres-ext server the job does not use)");
-    // nothing of the second server may appear anywhere in the job: not in a compose word before the service, not in
-    // a later `compose start`, not in a key or value that names the service (its connection variable,
-    // ORMLITE_TEST_POSTGRES_EXT, is refused outside the Integration steps by Variable)
-    foreach (var i in Under(n, job).Where(i => n[i].Key.Contains("postgres-ext", StringComparison.Ordinal)
-        || n[i].Value.Contains("postgres-ext", StringComparison.Ordinal)))
-        f.Add($"line {n[i].Line}: job aot-smoke must not mention postgres-ext (the job uses the first server only)");
+            + "word (it would start a server the job does not use)");
+    // nothing of the further servers may appear anywhere in the job: not in a compose word before the service, not in
+    // a later `compose start`, not in a key or value that names a service (their connection variables,
+    // ORMLITE_TEST_POSTGRES_EXT and ORMLITE_TEST_POSTGRES_18, are refused outside the Integration steps by Variable)
+    foreach (var service in new[] { "postgres-ext", "postgres-18" })
+        foreach (var i in Under(n, job).Where(i => n[i].Key.Contains(service, StringComparison.Ordinal)
+            || n[i].Value.Contains(service, StringComparison.Ordinal)))
+            f.Add($"line {n[i].Line}: job aot-smoke must not mention {service} (the job uses the first server only)");
 }
 
 // ---- tier steps: a `dotnet test` after the main gate that sets the variable, with its own TRX and its own gate ----
@@ -861,8 +863,10 @@ int SelfTest()
         Console.Error.WriteLine("SELF-TEST FAIL: the three-part fixture is refused: " + string.Join(" | ", parts));
     var cases = ServiceCases().Concat(StepCases()).Concat(TierCases()).Concat(PartCases()).Concat(PostureCases())
         .Concat(ReaderCases()).ToList();
+    var duplicates = cases.GroupBy(c => c).Where(g => g.Count() > 1).Select(g => g.Key.Name).ToList();
+    foreach (var name in duplicates) Console.Error.WriteLine("SELF-TEST FAIL: a row is written twice: `" + name + "`");
     var failed = cases.Count(c => !Holds(c)) + (good.Count > 0 ? 1 : 0) + (parts.Count > 0 ? 1 : 0)
-        + (Independent() ? 0 : 1);
+        + (Independent() ? 0 : 1) + duplicates.Count;
     Console.WriteLine("self-test: 1 passing fixture and " + cases.Count + " mutated cases, " + failed + " failed");
     return failed == 0 ? 0 : 1;
 }
@@ -1060,8 +1064,6 @@ List<Case> StepCases() => Cases("""
         --results-directory TestResults --blame-crash --blame-hang-timeout 5m\n      \
         - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier2.trx a --require-postgres b\
         ~ORMLITE_TEST_POSTGRES_18 is not set
-    ext variable removed while the 18 variable stays~drop~ORMLITE_TEST_POSTGRES_EXT~\
-        ~ORMLITE_TEST_POSTGRES_EXT is not set
     no step logs the images of tests/compose.yaml~drop~config --images~~has no step logging the images
     the image log without the inspect~sub~docker image inspect~docker image ls~has no step logging the images
     the image log before the compose step~sub~      - run: docker compose -f tests/compose.yaml up -d --wait\n      \
@@ -1112,6 +1114,15 @@ List<Case> StepCases() => Cases("""
     the aot job starts the second server in a step of its own~ins~-p:AotSmokeTfm\
         ~      - run: docker compose -f tests/compose.yaml start postgres-ext\
         ~job aot-smoke must not mention postgres-ext
+    the aot compose step names the third server too~sub~120 postgres~120 postgres postgres-18\
+        ~must name only the service `postgres`
+    the aot compose step names only the third server~sub~120 postgres~120 postgres-18\
+        ~must name only the service `postgres`
+    the aot compose step names the third server before the first~sub~120 postgres~120 postgres-18 postgres\
+        ~job aot-smoke must not mention postgres-18
+    the aot job starts the third server in a step of its own~ins~-p:AotSmokeTfm\
+        ~      - run: docker compose -f tests/compose.yaml start postgres-18\
+        ~job aot-smoke must not mention postgres-18
     the aot job has no compose step~drop~--wait-timeout 120~~job aot-smoke has no step running
     no aot job~sub~  aot-smoke:~  aot:~there is no job `aot-smoke`
     no logger~sub~ --logger "trx;LogFileName=tests.trx"~~lacks `trx;LogFileName=tests.trx`

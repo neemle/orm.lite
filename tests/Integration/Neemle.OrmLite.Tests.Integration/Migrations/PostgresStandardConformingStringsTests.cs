@@ -119,31 +119,40 @@ public sealed class PostgresStandardConformingStringsTests
         await using var reader = NpgsqlDataSource.Create(Under(database, On));
         Assert.Equal(setting, await ShowAsync(source));
         Assert.Equal(On, await ShowAsync(reader));
-        var provider = PostgresProvider.Instance;
+        await PrepareAsync(source, documents);
 
+        var run = new Run([], []);
+        for (var i = 0; i < Keys.Length; i++) await GuardedKeyAsync(setting, (source, reader), documents, i, run);
+
+        Assert.Equal(Keys.Length * 2L, await CountAsync(reader,
+            "SELECT count(*) FROM pg_indexes WHERE tablename = 'docs' AND starts_with(indexname, 'ix_')"));
+        return run;
+    }
+
+    // The table of documents (made by the runner, under the setting) and one document per key.
+    private static async Task PrepareAsync(DbDataSource source, Dictionary<string, string>[] documents)
+    {
+        var provider = PostgresProvider.Instance;
         await MigrationRunner.ApplyAsync(source, provider,
             new MigrationBuilder(provider).CreateTable("docs", t => t
                 .Column("id", ColumnType.Int64, false, true)
                 .Column("doc", ColumnType.Json)).Nodes);
         for (var i = 0; i < documents.Length; i++) await InsertAsync(source, i, documents[i]);
+    }
 
-        var run = new Run([], []);
-        for (var i = 0; i < Keys.Length; i++)
+    // A failure of one key names the setting and the key, so a red run says which iteration and which key it was.
+    private static async Task GuardedKeyAsync(string setting, (DbDataSource Source, DbDataSource Reader) sources,
+        Dictionary<string, string>[] documents, int i, Run run)
+    {
+        try
         {
-            try
-            {
-                await OneKeyAsync(source, reader, documents, i, run);
-            }
-            catch (Exception error) when (error is Xunit.Sdk.XunitException or PostgresException)
-            {
-                throw new Xunit.Sdk.XunitException(
-                    "[standard_conforming_strings=" + setting + ", key #" + i + "] " + error.Message, error);
-            }
+            await OneKeyAsync(sources.Source, sources.Reader, documents, i, run);
         }
-
-        Assert.Equal(Keys.Length * 2L, await CountAsync(reader,
-            "SELECT count(*) FROM pg_indexes WHERE tablename = 'docs' AND starts_with(indexname, 'ix_')"));
-        return run;
+        catch (Exception error) when (error is Xunit.Sdk.XunitException or PostgresException)
+        {
+            throw new Xunit.Sdk.XunitException(
+                "[standard_conforming_strings=" + setting + ", key #" + i + "] " + error.Message, error);
+        }
     }
 
     private static async Task OneKeyAsync(DbDataSource source, DbDataSource reader,
