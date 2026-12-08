@@ -1,0 +1,2 @@
+# Tests of the Roslyn 4.14 harness (tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14) that are skipped ON PURPOSE, one per line: <class>.<test method> TAB <reason>.
+# Empty: none of them may skip. They run on doubles and a compiler, no server, so a skip is a fault in the rails, not a choice.

@@ -33,11 +33,14 @@ public sealed class HandBuiltStringLitTests
 
     private static readonly ISqlProvider[] Providers = [PostgresProvider.Instance, SqliteProvider.Instance];
 
-    private static void AssertRefused(ArgumentException refusal)
+    private static void AssertRefused(ArgumentException refusal, string literal)
     {
         Assert.Equal(Member, refusal.ParamName);
         Assert.Contains(Member, refusal.Message, StringComparison.Ordinal);
         Assert.DoesNotContain('\0', refusal.Message);
+        // The refusal never repeats the value, neither raw nor as the message writer would show it.
+        Assert.DoesNotContain(literal, refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(TextDefects.Shown(literal), refusal.Message, StringComparison.Ordinal);
     }
 
     [Theory(DisplayName = "a bare StringLit with a NUL or lone surrogate is refused by Validate and Compile")]
@@ -47,8 +50,8 @@ public sealed class HandBuiltStringLitTests
         foreach (var provider in Providers)
         {
             var node = new StringLit(text);
-            AssertRefused(Assert.ThrowsAny<ArgumentException>(() => DdlCompiler.Validate(node, provider)));
-            AssertRefused(Assert.ThrowsAny<ArgumentException>(() => DdlCompiler.Compile(node, provider)));
+            AssertRefused(Assert.ThrowsAny<ArgumentException>(() => DdlCompiler.Validate(node, provider)), text);
+            AssertRefused(Assert.ThrowsAny<ArgumentException>(() => DdlCompiler.Compile(node, provider)), text);
         }
         Assert.False(string.IsNullOrEmpty(why));
     }
@@ -60,8 +63,8 @@ public sealed class HandBuiltStringLitTests
         var node = new PgComment("TABLE", new TableRef("docs"), null, new StringLit(text));
 
         var postgres = PostgresProvider.Instance;
-        AssertRefused(Assert.ThrowsAny<ArgumentException>(() => DdlCompiler.Validate(node, postgres)));
-        AssertRefused(Assert.ThrowsAny<ArgumentException>(() => DdlCompiler.Compile(node, postgres)));
+        AssertRefused(Assert.ThrowsAny<ArgumentException>(() => DdlCompiler.Validate(node, postgres)), text);
+        AssertRefused(Assert.ThrowsAny<ArgumentException>(() => DdlCompiler.Compile(node, postgres)), text);
         Assert.False(string.IsNullOrEmpty(why));
     }
 
@@ -78,8 +81,8 @@ public sealed class HandBuiltStringLitTests
 
         foreach (var provider in Providers)
         {
-            AssertRefused(Assert.ThrowsAny<ArgumentException>(() => DdlCompiler.Validate(script, provider)));
-            AssertRefused(Assert.ThrowsAny<ArgumentException>(() => DdlCompiler.Compile(script, provider)));
+            AssertRefused(Assert.ThrowsAny<ArgumentException>(() => DdlCompiler.Validate(script, provider)), text);
+            AssertRefused(Assert.ThrowsAny<ArgumentException>(() => DdlCompiler.Compile(script, provider)), text);
         }
         Assert.False(string.IsNullOrEmpty(why));
     }
@@ -93,7 +96,7 @@ public sealed class HandBuiltStringLitTests
         var builder = new MigrationBuilder(PostgresProvider.Instance).Add(node);
 
         Assert.Single(builder.Nodes);
-        AssertRefused(Assert.ThrowsAny<ArgumentException>(() => builder.Render(PostgresProvider.Instance)));
+        AssertRefused(Assert.ThrowsAny<ArgumentException>(() => builder.Render(PostgresProvider.Instance)), text);
         Assert.False(string.IsNullOrEmpty(why));
     }
 

@@ -46,12 +46,12 @@ public sealed class SqliteForeignKeyForwardedPlannerAttackTests
                 builder.AddForeignKey("fk", "child", "parent_id", "parent", "id");
                 break;
             case 1:
-                builder.AddForeignKey(
+                builder.AddForeignKeyWithActions(
                     "fk", "child", "parent_id", "parent", "id",
                     ReferentialAction.Cascade);
                 break;
             case 2:
-                builder.AddForeignKey(
+                builder.AddCompositeForeignKey(
                     "fk", "child", new[] { "parent_id" }, "parent", new[] { "id" },
                     ReferentialAction.SetNull, ReferentialAction.Cascade);
                 break;
