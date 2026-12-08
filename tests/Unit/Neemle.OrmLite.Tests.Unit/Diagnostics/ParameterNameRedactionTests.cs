@@ -14,6 +14,25 @@ public sealed class ParameterNameRedactionTests
     public void A_secret_name_redacts_a_short_value(string name) =>
         Assert.Equal(ParameterRedactor.Redacted, ParameterRedactor.Describe(name, "rosebud", 64));
 
+    // ORML-385 (TL): an exact label word ends a camelCase name too, whatever the case of the word.
+    [Theory]
+    [InlineData("userPin")]
+    [InlineData("newOtp")]
+    [InlineData("dbPass")]
+    [InlineData("accessJwt")]
+    [InlineData("userPIN")]
+    [InlineData("key2Pin")]
+    public void A_camel_case_name_ending_in_a_label_word_redacts_its_value(string name) =>
+        Assert.Equal(ParameterRedactor.Redacted, ParameterRedactor.Describe(name, "rosebud", 64));
+
+    [Theory]
+    [InlineData("bypass")]
+    [InlineData("compass")]
+    [InlineData("spinner")]
+    [InlineData("Pinned")]
+    public void A_name_that_only_contains_an_exact_label_word_keeps_its_value(string name) =>
+        Assert.Equal("rosebud", ParameterRedactor.Describe(name, "rosebud", 64));
+
     [Fact]
     public void A_secret_name_redacts_a_non_text_value() =>
         Assert.Equal(ParameterRedactor.Redacted, ParameterRedactor.Describe("pin", 1234, 64));

@@ -22,10 +22,16 @@ internal static class LabelWords
     {
         length = 0;
         var lastStart = 0;
+        var previous = ' ';
         foreach (var c in label)
         {
             if (c is ' ' or '_' or '-' or '.') lastStart = length;
-            else folded[length++] = char.ToLowerInvariant(c);
+            else
+            {
+                if (char.IsUpper(c) && (char.IsLower(previous) || char.IsDigit(previous))) lastStart = length;
+                folded[length++] = char.ToLowerInvariant(c);
+            }
+            previous = c;
         }
         return lastStart;
     }
