@@ -140,4 +140,30 @@ public sealed class PostgresUnitCommitAbortTests(PostgresEngine engine) : Engine
 
         Assert.Equal(1, await CountAsync(id));
     }
+
+    [SkippableFact(DisplayName = "ORML-419 AC1 a unit whose backend was terminated surfaces the driver error at commit, not TransactionAbortedException")]
+    public async Task A_terminated_backend_surfaces_the_driver_error_at_commit()
+    {
+        var db = await ArrangedAsync();
+        var unit = await UnitOfWork.BeginAsync(db);
+        await using var pidCommand = unit.Connection.CreateCommand();
+        pidCommand.Transaction = unit.Transaction;
+        pidCommand.CommandText = "SELECT pg_backend_pid()";
+        var pid = (int)(await pidCommand.ExecuteScalarAsync())!;
+        await using (var raw = Engine.Raw())
+        {
+            await raw.OpenAsync();
+            await using var terminate = raw.CreateCommand();
+            terminate.CommandText = "SELECT pg_terminate_backend(" + pid + ")";
+            await terminate.ExecuteScalarAsync();
+        }
+        await Task.Delay(500);
+
+        var failure = await Record.ExceptionAsync(unit.CommitAsync);
+
+        Assert.IsNotType<TransactionAbortedException>(failure);
+        Assert.IsType<PostgresException>(failure);
+        Assert.False(unit.Committed);
+        await unit.DisposeAsync();
+    }
 }
