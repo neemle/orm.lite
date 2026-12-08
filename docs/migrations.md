@@ -1763,9 +1763,11 @@ builder and is the engine's error when the migration runs, and a `BareLit` or `R
 `PgComment`, `PgCreateTrigger`, `PgRaise`) carry statement text as built: the library writes them itself from names and
 values it has already checked, and a hand-built one is not checked as a node of the common set is. The one writer-level
 refusal of a NUL or a lone surrogate applies to what the writer writes as a quoted name or as a string literal, at `Compile`
-and not at `Validate`, except a `StringLit`, and a `TableRef` or `ColumnRef`, inside a `PgComment`, which `Validate`
-holds as everywhere (ORML-399); a member the serializer writes bare, as an atom or as a function name (`PgName`,
-`PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and `PgPlainIndex.Table`, `PgDataLiteral`,
+and not at `Validate`, except a `StringLit`, a `TableRef` or a `ColumnRef` that a provider-realised node holds as a
+child (the text and subject of a `PgComment`, the message of a `PgRaise`, the call of a `PgPerform`), which `Validate`
+walks to and holds as everywhere (ORML-399); a member the serializer writes bare, as an atom or as a function name
+(`PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and
+`PgPlainIndex.Table`, `PgDataLiteral`,
 `SqliteStored`, and `RawSql` and `BareLit`) is not refused at all and carries statement text as built; the one
 exception is a `BareLit` as the default of a hand-built `AlterColumn`, held to a plain finite number (ORML-399, see
 [Change a column](#change-a-column)).
