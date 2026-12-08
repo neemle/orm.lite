@@ -32,7 +32,7 @@ public sealed class ExclusiveValidationTests
         " before any connection opens")]
     public async Task Capability_none_is_refused()
     {
-        var rig = GateRig.Of(capabilities: CapabilitySet.Everything()
+        var rig = GateRig.Of(capabilities: TestCapabilities.All(Support.Native)
             .With(Capability.ExclusiveMaintenance, Support.None));
 
         var thrown = await Assert.ThrowsAsync<CapabilityNotSupportedException>(
@@ -94,10 +94,10 @@ public sealed class ExclusiveValidationTests
     public async Task Refusal_order()
     {
         var log = new GateLog();
-        var refusing = new GateProvider(log) { Capabilities = CapabilitySet.Everything()
+        var refusing = new GateProvider(log) { Capabilities = TestCapabilities.All(Support.Native)
             .With(Capability.ExclusiveMaintenance, Support.None) };
         var plain = new OrmContext(new GateSource("plain", log), refusing).Maintenance;
-        var unsupported = GateRig.Of(capabilities: CapabilitySet.Everything()
+        var unsupported = GateRig.Of(capabilities: TestCapabilities.All(Support.Native)
             .With(Capability.ExclusiveMaintenance, Support.None)).Maintenance;
         var ungated = new OrmContext(new GateSource("plain", log), new GateProvider(log)).Maintenance;
         var supported = GateRig.Of().Maintenance;

@@ -208,8 +208,8 @@ public sealed class RelationsForeignKeys : Migration
 {
     public override void Up(MigrationBuilder b) => b
         .AddForeignKey("fk_books_author", "books", "author_id", "authors", "id")
-        .AddForeignKey("fk_author_tags_author", "author_tags", "author_id", "authors", "id", ReferentialAction.Cascade)
-        .AddForeignKey("fk_author_tags_tag", "author_tags", "tag_id", "tags", "id", ReferentialAction.Cascade);
+        .AddForeignKeyWithActions("fk_author_tags_author", "author_tags", "author_id", "authors", "id", ReferentialAction.Cascade)
+        .AddForeignKeyWithActions("fk_author_tags_tag", "author_tags", "tag_id", "tags", "id", ReferentialAction.Cascade);
 
     public override void Down(MigrationBuilder b) => b
         .DropForeignKey("fk_author_tags_tag", "author_tags")

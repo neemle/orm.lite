@@ -11,7 +11,7 @@ public sealed class RoundTwoGinGoldenTests
     private static readonly IndexMethod Trigram = IndexMethod.Inverted(InvertedOperatorClass.TrigramText);
 
     private static string Pg(string name, string table, IndexMethod method, params IndexTerm[] terms) =>
-        Assert.Single(new MigrationBuilder(PostgresProvider.Instance).CreateIndex(name, table, method, terms).Render(PostgresProvider.Instance));
+        Assert.Single(new MigrationBuilder(PostgresProvider.Instance).CreateIndex(name, table, method, terms[0], terms[1..]).Render(PostgresProvider.Instance));
 
     [Fact(DisplayName = "a plain column under the JSON path class is the golden text, with no ASC")]
     public void Plain_column_under_json_path()

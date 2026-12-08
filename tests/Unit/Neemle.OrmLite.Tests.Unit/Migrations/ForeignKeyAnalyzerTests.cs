@@ -8,25 +8,28 @@ using Neemle.OrmLite.Generator;
 
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
-// ORML-278 on the Unit tier: ORMLITE016 names AddForeignKey for a project that builds for a provider without
-// AlterConstraint, whichever of the three members the call binds to (BuilderCapabilities keys the name, not the shape,
-// so no table entry was added), and stays silent for a provider that holds it.
+// ORML-278 on the Unit tier, re-pinned by ORML-379: ORMLITE016 names the member that was written (AddForeignKey,
+// AddForeignKeyWithActions or AddCompositeForeignKey) for a project that builds for a provider without AlterConstraint,
+// and stays silent for a provider that holds it. BuilderCapabilities keys each member by its own full name (one key per
+// member, BuilderCapabilities.cs), so a member missing from that table is silent: this class and
+// ForeignKeyFamilyMatrixTests are what turns red then.
 public sealed class ForeignKeyAnalyzerTests
 {
     private const string Calls = """
         string[] columns = { "a", "b" };
         b.AddForeignKey("fk", "t", "a", "o", "id");
-        b.AddForeignKey("fk", "t", "a", "o", "id", ReferentialAction.Cascade, ReferentialAction.SetNull);
-        b.AddForeignKey("fk", "t", columns, "o", columns, ReferentialAction.Cascade);
+        b.AddForeignKeyWithActions("fk", "t", "a", "o", "id", ReferentialAction.Cascade, ReferentialAction.SetNull);
+        b.AddCompositeForeignKey("fk", "t", columns, "o", columns, ReferentialAction.Cascade);
         """;
 
-    [Fact(DisplayName = "each of the three members is one ORMLITE016 that names AddForeignKey, AlterConstraint and the provider")]
+    [Fact(DisplayName = "each of the three members is one ORMLITE016 that names the member it was written as, AlterConstraint and the provider")]
     public async Task Each_member_is_refused_once()
     {
         var found = await Findings(Calls, "AlterConstraint=None\n");
 
         Assert.Equal(3, found.Count);
-        Assert.All(found, m => Assert.Contains("'MigrationBuilder.AddForeignKey'", m, StringComparison.Ordinal));
+        foreach (var member in new[] { "AddForeignKey", "AddForeignKeyWithActions", "AddCompositeForeignKey" })
+            Assert.Single(found, m => m.Contains("'MigrationBuilder." + member + "'", StringComparison.Ordinal));
         Assert.All(found, m => Assert.Contains("AlterConstraint", m, StringComparison.Ordinal));
         Assert.All(found, m => Assert.Contains("provider 'review'", m, StringComparison.Ordinal));
     }

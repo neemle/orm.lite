@@ -64,7 +64,7 @@ public sealed class DataOpBuilderTests
     [Fact(DisplayName = "ORML-284 AC2 DeleteData with a predicate records one DeleteDataWhere node, and the IN-list overload still records DeleteData with the same fields")]
     public void DeleteData_overloads()
     {
-        var builder = Builder().DeleteData("t", Where).DeleteData("t", "c", 1, "x");
+        var builder = Builder().DeleteDataWhere("t", Where).DeleteData("t", "c", 1, "x");
 
         Assert.Equal(new DeleteDataWhere("t", Where.ToNode()), builder.Nodes[0]);
         Assert.Equal(new DeleteData("t", "c", [new IntLit(1), new StringLit("x")]), builder.Nodes[1]);
@@ -76,7 +76,7 @@ public sealed class DataOpBuilderTests
     {
         var builder = Builder()
             .UpdateData("t", [ColumnAssignment.Set("a", ColumnValue.NullLiteral())], ColumnPredicate.Always())
-            .DeleteData("t", ColumnPredicate.Always());
+            .DeleteDataWhere("t", ColumnPredicate.Always());
 
         // ORML-353 (D2): SQLite writes the flag of Always as 1.
         Assert.Equal(
@@ -123,10 +123,10 @@ public sealed class DataOpBuilderTests
         var builder = Builder();
 
         var update = Refused<ArgumentNullException>(builder, () => builder.UpdateData(null!, One, Where), "table");
-        var delete = Refused<ArgumentNullException>(builder, () => builder.DeleteData(null!, Where), "table");
+        var delete = Refused<ArgumentNullException>(builder, () => builder.DeleteDataWhere(null!, Where), "table");
 
         Assert.Contains("UpdateData", update.Message, StringComparison.Ordinal);
-        Assert.Contains("DeleteData", delete.Message, StringComparison.Ordinal);
+        Assert.Contains("DeleteDataWhere", delete.Message, StringComparison.Ordinal);
     }
 
     [Theory(DisplayName = "ORML-284 AC3 a table that is blank, or holds a NUL character or half of a surrogate pair, is refused by name before any node is recorded")]
@@ -137,7 +137,7 @@ public sealed class DataOpBuilderTests
         var builder = Builder();
 
         Assert.Contains("UpdateData", Refused<ArgumentException>(builder, () => builder.UpdateData(table, One, Where), "table").Message, StringComparison.Ordinal);
-        Assert.Contains("DeleteData", Refused<ArgumentException>(builder, () => builder.DeleteData(table, Where), "table").Message, StringComparison.Ordinal);
+        Assert.Contains("DeleteDataWhere", Refused<ArgumentException>(builder, () => builder.DeleteDataWhere(table, Where), "table").Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "ORML-284 AC3 a null column of an assignment is a null argument naming column, and a blank or NUL or lone-surrogate column is refused by the same name")]
@@ -181,19 +181,19 @@ public sealed class DataOpBuilderTests
         var builder = Builder();
 
         Refused<ArgumentNullException>(builder, () => builder.UpdateData("t", One, null!), "where");
-        Refused<ArgumentNullException>(builder, () => builder.DeleteData("t", (ColumnPredicate)null!), "where");
+        Refused<ArgumentNullException>(builder, () => builder.DeleteDataWhere("t", (ColumnPredicate)null!), "where");
         Refused<ArgumentNullException>(builder, () => builder.UpdateData(null!, null!, null!), "table");
         Refused<ArgumentNullException>(builder, () => builder.UpdateData("t", null!, null!), "set");
-        Refused<ArgumentNullException>(builder, () => builder.DeleteData(null!, (ColumnPredicate)null!), "table");
+        Refused<ArgumentNullException>(builder, () => builder.DeleteDataWhere(null!, (ColumnPredicate)null!), "table");
     }
 
     [Fact(DisplayName = "ORML-284 AC3 a refusal leaves the builder as it was: operations recorded before it stay, and none is added")]
     public void A_refusal_records_nothing()
     {
-        var builder = Builder().DeleteData("t", Where);
+        var builder = Builder().DeleteDataWhere("t", Where);
 
         Assert.Throws<ArgumentNullException>(() => builder.UpdateData("t", One, null!));
-        Assert.Throws<ArgumentException>(() => builder.DeleteData(" ", Where));
+        Assert.Throws<ArgumentException>(() => builder.DeleteDataWhere(" ", Where));
 
         Assert.Single(builder.Nodes);
     }
@@ -221,14 +221,14 @@ public sealed class DataOpBuilderTests
     private static readonly HashSet<string> AuditedStrings =
     [
         "Neemle.OrmLite.MigrationBuilder.UpdateData(System.String,System.Collections.Generic.IReadOnlyList`1[Neemle.OrmLite.ColumnAssignment],Neemle.OrmLite.ColumnPredicate) table",
-        "Neemle.OrmLite.MigrationBuilder.DeleteData(System.String,Neemle.OrmLite.ColumnPredicate) table",
+        "Neemle.OrmLite.MigrationBuilder.DeleteDataWhere(System.String,Neemle.OrmLite.ColumnPredicate) table",
         "Neemle.OrmLite.ColumnAssignment.Set(System.String,Neemle.OrmLite.ColumnValue) column",
     ];
 
     private static IEnumerable<MethodBase> Members()
     {
         foreach (var method in typeof(MigrationBuilder).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                     .Where(m => m.Name is "UpdateData" or "DeleteData" && m.GetParameters().Any(p => p.ParameterType == typeof(ColumnPredicate))))
+                     .Where(m => m.Name is "UpdateData" or "DeleteDataWhere" && m.GetParameters().Any(p => p.ParameterType == typeof(ColumnPredicate))))
             yield return method;
         foreach (var method in typeof(ColumnAssignment).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             yield return method;

@@ -49,7 +49,7 @@ public sealed class DisposalRobustnessTests
     {
         public string Id => "failing";
 
-        public CapabilitySet Capabilities { get; } = CapabilitySet.Everything();
+        public CapabilitySet Capabilities { get; } = TestCapabilities.All(Support.Native);
 
         public ISerializer CreateSerializer() => throw new NotSupportedException();
 

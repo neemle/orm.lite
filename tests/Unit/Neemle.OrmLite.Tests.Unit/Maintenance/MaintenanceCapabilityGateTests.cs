@@ -10,7 +10,7 @@ public sealed class MaintenanceCapabilityGateTests
     public async Task Declared_none_is_refused()
     {
         var capability = Capability.Checkpoint;
-        var rig = Rig.Of(j => new ScriptedProvider(j) { Capabilities = CapabilitySet.Everything().With(capability,
+        var rig = Rig.Of(j => new ScriptedProvider(j) { Capabilities = TestCapabilities.All(Support.Native).With(capability,
             Support.None) });
 
         var refused = await Assert.ThrowsAsync<CapabilityNotSupportedException>(() =>
@@ -42,7 +42,7 @@ public sealed class MaintenanceCapabilityGateTests
     public async Task Emulated_runs()
     {
         var capability = Capability.Checkpoint;
-        var rig = Rig.Of(j => new ScriptedProvider(j) { Capabilities = CapabilitySet.Everything().With(capability,
+        var rig = Rig.Of(j => new ScriptedProvider(j) { Capabilities = TestCapabilities.All(Support.Native).With(capability,
             Support.Emulated) });
 
         await rig.Maintenance.CheckpointAsync();

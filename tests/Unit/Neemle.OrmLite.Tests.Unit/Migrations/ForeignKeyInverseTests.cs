@@ -9,9 +9,9 @@ public sealed class ForeignKeyInverseTests
     public static TheoryData<string, Action<MigrationBuilder>> Forms() => new()
     {
         { "the five-string member", b => b.AddForeignKey("fk", "child", "a", "parent", "id") },
-        { "the single-column member with actions", b => b.AddForeignKey("fk", "child", "a", "parent", "id", ReferentialAction.Cascade, ReferentialAction.SetNull) },
-        { "the column-list member", b => b.AddForeignKey("fk", "child", ["a", "b"], "parent", ["x", "y"], ReferentialAction.Cascade) },
-        { "the column-list member with both actions", b => b.AddForeignKey("fk", "child", ["a", "b", "c"], "parent", ["x", "y", "z"], ReferentialAction.Restrict, ReferentialAction.NoAction) },
+        { "the single-column member with actions", b => b.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", ReferentialAction.Cascade, ReferentialAction.SetNull) },
+        { "the column-list member", b => b.AddCompositeForeignKey("fk", "child", ["a", "b"], "parent", ["x", "y"], ReferentialAction.Cascade) },
+        { "the column-list member with both actions", b => b.AddCompositeForeignKey("fk", "child", ["a", "b", "c"], "parent", ["x", "y", "z"], ReferentialAction.Restrict, ReferentialAction.NoAction) },
     };
 
     [Theory(DisplayName = "the operation is reversible and its inverse is the drop of the constraint on the same table")]
@@ -31,8 +31,8 @@ public sealed class ForeignKeyInverseTests
     {
         var builder = ForeignKeyNodes.Builder();
         builder
-            .AddForeignKey("one", "child", "a", "parent", "id", ReferentialAction.Cascade)
-            .AddForeignKey("two", "child", ["b", "c"], "parent", ["x", "y"], ReferentialAction.SetNull, ReferentialAction.Cascade);
+            .AddForeignKeyWithActions("one", "child", "a", "parent", "id", ReferentialAction.Cascade)
+            .AddCompositeForeignKey("two", "child", ["b", "c"], "parent", ["x", "y"], ReferentialAction.SetNull, ReferentialAction.Cascade);
 
         var down = MigrationOps.DeriveDown(builder.Nodes);
 
@@ -44,7 +44,7 @@ public sealed class ForeignKeyInverseTests
     public void The_audit_finds_it_reversible()
     {
         var builder = ForeignKeyNodes.Builder();
-        builder.AddForeignKey("fk", "child", ["a", "b"], "parent", ["x", "y"], ReferentialAction.Cascade);
+        builder.AddCompositeForeignKey("fk", "child", ["a", "b"], "parent", ["x", "y"], ReferentialAction.Cascade);
 
         Assert.Equal(
             ReversibilityFinding.None, MigrationOps.Audit(builder.Nodes, Reversibility.Reversible, hasDownOverride: false));

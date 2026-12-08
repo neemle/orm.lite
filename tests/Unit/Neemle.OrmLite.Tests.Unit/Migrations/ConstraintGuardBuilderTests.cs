@@ -21,9 +21,9 @@ public sealed class ConstraintGuardBuilderTests
     [Fact(DisplayName = "ifNotExists on the single-column member sets the flag on the node, and omitted or false leaves the node exactly as before")]
     public void Single_column_flag()
     {
-        var guarded = Assert.IsType<AddForeignKey>(Only(b => b.AddForeignKey("fk", "child", "a", "parent", "id", ReferentialAction.Cascade, ReferentialAction.SetNull, ifNotExists: true)));
-        var plain = Assert.IsType<AddForeignKey>(Only(b => b.AddForeignKey("fk", "child", "a", "parent", "id", ReferentialAction.Cascade, ReferentialAction.SetNull)));
-        var explicitFalse = Assert.IsType<AddForeignKey>(Only(b => b.AddForeignKey("fk", "child", "a", "parent", "id", ReferentialAction.Cascade, ReferentialAction.SetNull, false)));
+        var guarded = Assert.IsType<AddForeignKey>(Only(b => b.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", ReferentialAction.Cascade, ReferentialAction.SetNull, ifNotExists: true)));
+        var plain = Assert.IsType<AddForeignKey>(Only(b => b.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", ReferentialAction.Cascade, ReferentialAction.SetNull)));
+        var explicitFalse = Assert.IsType<AddForeignKey>(Only(b => b.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", ReferentialAction.Cascade, ReferentialAction.SetNull, false)));
 
         Assert.True(guarded.IfNotExists);
         Assert.False(plain.IfNotExists);
@@ -35,8 +35,8 @@ public sealed class ConstraintGuardBuilderTests
     [Fact(DisplayName = "ifNotExists on the column-list member sets the flag, and a named ifNotExists binds to the long members only")]
     public void Column_list_flag()
     {
-        var guarded = Assert.IsType<AddForeignKey>(Only(b => b.AddForeignKey("fk", "child", ["a", "b"], "parent", ["x", "y"], ifNotExists: true)));
-        var single = Assert.IsType<AddForeignKey>(Only(b => b.AddForeignKey("fk", "child", "a", "parent", "id", ifNotExists: true)));
+        var guarded = Assert.IsType<AddForeignKey>(Only(b => b.AddCompositeForeignKey("fk", "child", ["a", "b"], "parent", ["x", "y"], ifNotExists: true)));
+        var single = Assert.IsType<AddForeignKey>(Only(b => b.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", ifNotExists: true)));
 
         Assert.True(guarded.IfNotExists);
         Assert.Null(guarded.OnDelete);
@@ -47,7 +47,9 @@ public sealed class ConstraintGuardBuilderTests
     [Fact(DisplayName = "the five-string member keeps its shape, and the two long members end with ifNotExists after both actions")]
     public void Shapes()
     {
-        var members = typeof(MigrationBuilder).GetMethods().Where(m => m.Name == nameof(MigrationBuilder.AddForeignKey)).ToList();
+        var members = typeof(MigrationBuilder).GetMethods()
+            .Where(m => m.Name is nameof(MigrationBuilder.AddForeignKey) or "AddForeignKeyWithActions"
+                or "AddCompositeForeignKey").ToList();
 
         Assert.Equal(3, members.Count);
         Assert.Single(members, m => m.GetParameters().Length == 5);
@@ -56,12 +58,12 @@ public sealed class ConstraintGuardBuilderTests
         Assert.Equal(2, members.Count(m => m.GetParameters().Length == 8));
     }
 
-    [Fact(DisplayName = "DropForeignKey keeps its two-argument form, and the three-argument form states ifExists")]
+    [Fact(DisplayName = "DropForeignKey keeps its two-argument form, and DropForeignKeyGuarded states ifExists")]
     public void Drop_foreign_key()
     {
         var bare = Assert.IsType<DropForeignKey>(Only(b => b.DropForeignKey("fk", "child")));
-        var guarded = Assert.IsType<DropForeignKey>(Only(b => b.DropForeignKey("fk", "child", true)));
-        var strict = Assert.IsType<DropForeignKey>(Only(b => b.DropForeignKey("fk", "child", false)));
+        var guarded = Assert.IsType<DropForeignKey>(Only(b => b.DropForeignKeyGuarded("fk", "child", true)));
+        var strict = Assert.IsType<DropForeignKey>(Only(b => b.DropForeignKeyGuarded("fk", "child", false)));
 
         Assert.False(bare.IfExists);
         Assert.True(guarded.IfExists);
@@ -86,14 +88,14 @@ public sealed class ConstraintGuardBuilderTests
     {
         var builder = Builder();
         Assert.Same(builder, builder.DropConstraint("t", "c", true));
-        Assert.Same(builder, builder.DropForeignKey("c", "t", true));
-        Assert.Same(builder, builder.AddForeignKey("fk", "t", "a", "p", "id", ifNotExists: true));
+        Assert.Same(builder, builder.DropForeignKeyGuarded("c", "t", true));
+        Assert.Same(builder, builder.AddForeignKeyWithActions("fk", "t", "a", "p", "id", ifNotExists: true));
 
         MethodInfo[] added =
         [
             typeof(MigrationBuilder).GetMethod(nameof(MigrationBuilder.DropConstraint))!,
-            .. typeof(MigrationBuilder).GetMethods().Where(m => m.Name == nameof(MigrationBuilder.DropForeignKey) && m.GetParameters().Length == 3),
-            .. typeof(MigrationBuilder).GetMethods().Where(m => m.Name == nameof(MigrationBuilder.AddForeignKey) && m.GetParameters().Length == 8),
+            .. typeof(MigrationBuilder).GetMethods().Where(m => m.Name == "DropForeignKeyGuarded" && m.GetParameters().Length == 3),
+            .. typeof(MigrationBuilder).GetMethods().Where(m => m.Name is "AddForeignKeyWithActions" or "AddCompositeForeignKey" && m.GetParameters().Length == 8),
         ];
         Assert.Equal(4, added.Length);
         Assert.DoesNotContain(added.SelectMany(m => m.GetParameters()), p => p.Name is "sql" or "text" or "statement" or "definition");
@@ -114,7 +116,7 @@ public sealed class ConstraintGuardBuilderTests
     [Fact(DisplayName = "the guarded add has no inverse and is not reversible: whether it added the key is decided at run time, and a rollback must not drop a key it did not create; the plain add keeps the plain inverse")]
     public void Inverse_of_the_add()
     {
-        var guarded = Only(b => b.AddForeignKey("fk", "child", "a", "parent", "id", ifNotExists: true));
+        var guarded = Only(b => b.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", ifNotExists: true));
         var plain = Only(b => b.AddForeignKey("fk", "child", "a", "parent", "id"));
 
         Assert.True(MigrationOps.ClassOf(guarded) == OpClass.Unknown);
@@ -142,7 +144,7 @@ public sealed class ConstraintGuardBuilderTests
     public void Down_and_audit()
     {
         var builder = Builder();
-        builder.AddForeignKey("fk", "child", "a", "parent", "id", ifNotExists: true);
+        builder.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", ifNotExists: true);
         var drop = Builder().DropConstraint("child", "uq", true).Nodes;
 
         Assert.Null(MigrationOps.DeriveDown(builder.Nodes));
