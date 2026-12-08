@@ -1589,7 +1589,9 @@ b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constrain
 - **`DropForeignKeyGuarded(name, table, ifExists)`** and **`DropConstraint(table, name, ifExists)`**
   drop a constraint; the first drops foreign keys only and takes the name first, the second drops any kind and takes the
   table first. With `ifExists: true` a table that has no constraint of that name is left as it is; with
-  `false` the provider's error for the absent constraint surfaces unchanged and nothing changes. A table that does not
+  `false` the absent constraint is an error and nothing changes: on SQLite the planner raises `InvalidOperationException`
+  before any statement (`table 't' has no constraint named 'x'`, or `has no foreign key constraint named` for
+  `DropForeignKey` and `DropForeignKeyGuarded`), and on PostgreSQL the server's own error surfaces unchanged. A table that does not
   exist is an error with `ifExists` too. The two-argument `DropForeignKey(name, table)` is the member of version 0.1.0, unchanged and strict, and the only member of
   that name: its method group infers `Func<string, string, MigrationBuilder>` and a lookup by name alone finds one method.
   `DropForeignKey` and `DropForeignKeyGuarded` drop foreign keys only, in every form and on both providers: a constraint of another kind that carries
@@ -1602,9 +1604,11 @@ b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constrain
 - **A name is carried once, or the drop is refused.** SQLite accepts the same constraint name twice (two clauses of one column,
   or a column clause and a table-level definition). A drop by such a name is refused by name and changes nothing; a drop
   that does name one constraint cuts only the clause of that constraint's own kind, so a `NOT NULL`, `DEFAULT` or `COLLATE`
-  clause of the column that carries the same name stays. A plain (unguarded) foreign key add whose name any named constraint of the table
-  already carries, written inline on a column or at the table level, is refused as a duplicate, as it always was for a
-  table-level name (the guarded add treats it as present).
+  clause of the column that carries the same name stays. On SQLite a plain `AddForeignKey` is refused as a duplicate when a
+  primary key, foreign key, unique or check constraint of the table already carries its name, written inline on a column or
+  at the table level, as it always was for a table-level name (the guarded add treats it as present), while a name carried
+  only by a `NOT NULL`, `DEFAULT` or `COLLATE` clause is no constraint of those four kinds and a plain add of it is accepted;
+  on PostgreSQL the plain add has no check of the library's and the server decides.
 - **The library's own tables keep their constraints.** `DropConstraint`, `DropForeignKey` and `DropForeignKeyGuarded` on the migration
   history table (`schema_migrations`), the row-history table (`row_history`) and, on SQLite, the object-marker table
   (`orm_object_markers`) are refused with `LibraryOwnedObjectException` before any statement, by the owned-name rule that
