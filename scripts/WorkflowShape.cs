@@ -337,11 +337,28 @@ bool MajorLine(string image, (string Prefix, string Suffix) form) =>
 int Find(List<Node> n, List<int> steps, string token) =>
     steps.FindIndex(s => Run(n, s).Contains(token, StringComparison.Ordinal));
 
+// A gate step is found by the structure of its command, never by a substring of its run text (ORML-160, R4-F4): the
+// words of the run begin `dotnet run scripts/SkipGate.cs -- check`. A step that only mentions that text (an `echo`, a
+// comment, a later argument) is no gate, and Steps refuses it by name so it cannot sit beside the real one.
+string[] Words(string run) => run.Split([' ', '\n', '\t', '\r'], StringSplitOptions.RemoveEmptyEntries);
+
+string[]? GateWords(string run) =>
+    Words(run) is var w && w.Length >= 5 && w[0] == "dotnet" && w[1] == "run" && w[2] == "scripts/SkipGate.cs"
+    && w[3] == "--" && w[4] == "check" ? w : null;
+
+int FindGate(List<Node> n, List<int> steps, int from = 0) =>
+    steps.FindIndex(from, s => GateWords(Run(n, s)) is not null);
+
 void Steps(List<Node> n, int job, List<string> services, List<string> f)
 {
+    const string GateMark = "SkipGate.cs -- check";
     var steps = Kids(n, Kid(n, job, "steps"));
     var order = new[] { "dotnet build", "-f tests/compose.yaml up -d --wait", "dotnet test", "SkipGate.cs -- check" };
-    var at = order.Select(token => Find(n, steps, token)).ToArray();
+    var at = order.Select(token => token == GateMark ? FindGate(n, steps) : Find(n, steps, token)).ToArray();
+    foreach (var s in steps.Where(s => Run(n, s).Contains(GateMark, StringComparison.Ordinal)
+        && GateWords(Run(n, s)) is null))
+        f.Add($"line {n[s].Line}: a step mentions `{GateMark}` without running it (a gate is the step whose command "
+            + "is `dotnet run scripts/SkipGate.cs -- check`, so a decoy cannot stand in for it)");
     for (var k = 0; k < order.Length; k++)
         if (at[k] < 0) f.Add("job test has no step running `" + order[k] + "`");
         else if (k > 0 && at[k - 1] >= at[k])
@@ -465,8 +482,7 @@ List<int> Tiers(List<Node> n, List<int> steps, int gate, List<string> f)
         var at = run.IndexOf("trx;LogFileName=", StringComparison.Ordinal);
         var trx = at < 0 ? "" : new string(run[(at + "trx;LogFileName=".Length)..].TakeWhile(c => c != '"' && c != ' ').ToArray());
         var own = trx.Length == 0 || trx == "tests.trx" ? -1 : steps.FindIndex(s + 1, g =>
-            Run(n, g).Contains("SkipGate.cs -- check TestResults/" + trx, StringComparison.Ordinal)
-            && Run(n, g).Contains("--require-postgres", StringComparison.Ordinal));
+            GateWords(Run(n, g)) is { Length: >= 6 } w && w[5] == "TestResults/" + trx && w.Contains("--require-postgres"));
         if (own < 0)
         {
             f.Add($"line {line}: the tier test step has no gate step checking its own TRX with --require-postgres");
@@ -575,7 +591,7 @@ void Variable(List<Node> n, int job, List<string> f)
 {
     var steps = Kids(n, Kid(n, job, "steps"));
     var test = Find(n, steps, "dotnet test");
-    var gate = Find(n, steps, "SkipGate.cs -- check");
+    var gate = FindGate(n, steps);
     var tiers = gate >= 0 ? Tiers(n, steps, gate, []) : [];
     var integration = tiers.Where(s => Run(n, s).Contains("dotnet test tests/Integration/", StringComparison.Ordinal));
     var owners = integration.Append(test >= 0 ? steps[test] : -2).ToHashSet();
@@ -1192,12 +1208,20 @@ List<Case> StepCases() => Cases("""
     the test step exits 0~sub~--blame-hang-timeout 10m~--blame-hang-timeout 10m; exit 0~hides its exit code with `exit 0`
     a shell key on the gate step~ins~check TestResults/tests.trx~        shell: bash~has a `shell:` key
     a shell key on a step that runs no test is fine~ins~-f tests/compose.yaml up -d --wait~        shell: bash~
+    a decoy before the real gate, which lacks the witness list~sub~      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w~      - run: echo "dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w"\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt~mentions `SkipGate.cs -- check` without running it
+    a decoy before the real gate, which is switched off~sub~      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w~      - run: echo "dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w"\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w\n        if: false~a step has `if: false`
+    a decoy after the real gate~ins~      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w~      - run: echo "dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w"~mentions `SkipGate.cs -- check` without running it
+    a decoy in place of the real gate~sub~      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w~      - run: echo "dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w"~the gate step lacks `check TestResults/tests.trx`
+    a gate that is only an argument of another command~sub~      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w~      - run: echo x && dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w~the gate step lacks `check TestResults/tests.trx`
     """);
 
 List<Case> TierCases() => Cases("""
     tier without its gate~drop~check TestResults/tier.trx~~has no gate step checking its own TRX
     tier gate without the witness list~sub~ --require-postgres b~~has no gate step checking its own TRX
     tier writes the main TRX~sub~LogFileName=tier.trx~LogFileName=tests.trx~has no gate step checking
+    a decoy in place of the tier gate~sub~      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier.trx a --require-postgres b~      - run: echo "dotnet run scripts/SkipGate.cs -- check TestResults/tier.trx a --require-postgres b"~has no gate step checking its own TRX
+    a decoy before the tier gate, which lacks the witness list~sub~      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier.trx a --require-postgres b~      - run: echo "dotnet run scripts/SkipGate.cs -- check TestResults/tier.trx a --require-postgres b"\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier.trx a~mentions `SkipGate.cs -- check` without running it
+    a tier gate that checks a longer TRX name~sub~check TestResults/tier.trx a --require-postgres b~check TestResults/tier.trx2 a --require-postgres b~has no gate step checking its own TRX
     tier test without a host~sub~Host=tier~""~the tier test step does not set
     tier test without --no-build~sub~dotnet test tests/Integration/I.csproj --no-build~dotnet test tests/Integration/I.csproj~the tier test step lacks `--no-build`
     tier test with a filter~sub~I.csproj --no-build~I.csproj --no-build --filter Y~the tier test step must not use --filter
