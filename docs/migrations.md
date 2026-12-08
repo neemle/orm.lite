@@ -701,8 +701,9 @@ public sealed class DocsComments : Migration
 
 Read a comment back with the schema catalog: `TableCommentAsync(table)` and `ColumnCommentAsync(table, column)` return the
 stored text, or `null` when the object has no comment or does not exist (`TableExistsAsync` and `ColumnsAsync` tell those
-apart). A name that is null, empty or holds a zero character or a lone surrogate is an `ArgumentException` before the query is
-sent. Obtain the catalog with `provider.CreateCatalog(connection)`. The table read answers for tables only (ordinary and
+apart). On PostgreSQL a name that is null, empty or holds a zero character or a lone surrogate is an
+`ArgumentException` before the query is sent; the SQLite catalog checks no name and answers `null` (see below).
+Obtain the catalog with `provider.CreateCatalog(connection)`. The table read answers for tables only (ordinary and
 partitioned: for a view it answers `null`, because the comment a view has is the library's marker, which `ViewAsync` reads),
 whereas the column read does not filter by the kind of relation. Comments are not part of the schema diff.
 
@@ -1762,8 +1763,9 @@ builder and is the engine's error when the migration runs, and a `BareLit` or `R
 `PgComment`, `PgCreateTrigger`, `PgRaise`) carry statement text as built: the library writes them itself from names and
 values it has already checked, and a hand-built one is not checked as a node of the common set is. The one writer-level
 refusal of a NUL or a lone surrogate applies to what the writer writes as a quoted name or as a string literal, at `Compile`
-and not at `Validate`; a member the serializer writes bare, as an atom or as a function name (`PgName`, `PgRelation`,
-`PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and `PgPlainIndex.Table`, `PgDataLiteral`,
+and not at `Validate`, except a `StringLit`, and a `TableRef` or `ColumnRef`, inside a `PgComment`, which `Validate`
+holds as everywhere (ORML-399); a member the serializer writes bare, as an atom or as a function name (`PgName`,
+`PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and `PgPlainIndex.Table`, `PgDataLiteral`,
 `SqliteStored`, and `RawSql` and `BareLit`) is not refused at all and carries statement text as built; the one
 exception is a `BareLit` as the default of a hand-built `AlterColumn`, held to a plain finite number (ORML-399, see
 [Change a column](#change-a-column)).

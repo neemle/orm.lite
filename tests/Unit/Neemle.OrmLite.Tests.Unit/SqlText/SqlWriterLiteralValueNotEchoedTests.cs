@@ -3,8 +3,9 @@ using Neemle.OrmLite.Sql;
 
 namespace Neemle.OrmLite.Tests.Unit.SqlText;
 
-// NameRules.Text refuses a defect without repeating the text; SqlWriter.Whole echoes 61 characters of it. For a
-// string literal those characters are caller data (a value, possibly a secret), not a name.
+// NameRules.Text refuses a defect without repeating the text; SqlWriter.Whole repeats around a name's defect a window
+// of up to 61 characters, but for a string literal it gives the code point and the index only, because the literal is
+// caller data (a value, possibly a secret), not a name.
 public sealed class SqlWriterLiteralValueNotEchoedTests
 {
     [Fact(DisplayName = "the refusal of a literal names the position without echoing the value around it")]
@@ -13,6 +14,16 @@ public sealed class SqlWriterLiteralValueNotEchoedTests
         var error = Assert.Throws<ArgumentException>(() => new SqlWriter().Str("hunter2\0hunter3"));
 
         Assert.Contains("U+0000 at index 7", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("hunter2", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("hunter3", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the refusal of a literal with a lone surrogate names the position without echoing the value")]
+    public void A_refused_literal_with_a_lone_surrogate_is_not_echoed()
+    {
+        var error = Assert.Throws<ArgumentException>(() => new SqlWriter().Str("hunter2\uD800hunter3"));
+
+        Assert.Contains("U+D800 at index 7", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("hunter2", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("hunter3", error.Message, StringComparison.Ordinal);
     }
