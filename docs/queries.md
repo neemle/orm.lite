@@ -346,7 +346,8 @@ statement can still carry is what the provider of your context writes, see "What
   serializer's writer refuses either with an `ArgumentException` (`ParamName` is `identifier` for a name and `value` for
   a literal; the writer knows no node member) that shows the code point and its place, before any command exists, on
   every route that writes a name or a literal. For a name it also shows up to 30 characters on each side, a control,
-  format or line-separator character as `<U+XXXX>`; a refused string literal is a value, possibly a secret, and is
+  format, line-separator or paragraph-separator character as `<U+XXXX>`; a refused string literal is a value,
+  possibly a secret, and is
   not repeated. The reason: because the driver would send a lone surrogate as
   U+FFFD and name another object, and a NUL ends the text. Text with a whole surrogate pair (an emoji) is written as it
   is; a refused text is never rewritten, escaped or truncated; a bound parameter value is not statement text and is not
@@ -356,8 +357,9 @@ statement can still carry is what the provider of your context writes, see "What
   same bytes: a `TableRef` table or alias, a `ColumnRef` column, an `AliasRef` or `Aliased` alias, a `CommonTable` name,
   the qualifier of a `Star`, the collation of an `OrderTerm`, the table and column of `InsertData` and `DeleteData`, and
   the target table of `UpdateData`, `DeleteDataWhere` and `InsertSelect`, whose name is a string member and not a
-  child node. The message shows a control, format or line-separator character and a lone surrogate of the name as
-  `<U+XXXX>` and never repeats it raw (`IdentifierTooLongException.Name` keeps the exact text). The longest name of the tree is the one named, found in the
+  child node. The message shows a control, format, line-separator or paragraph-separator character and a lone
+  surrogate of the name as `<U+XXXX>` and never repeats it raw (`IdentifierTooLongException.Name` keeps the exact
+  text). The longest name of the tree is the one named, found in the
   same walk that decides what the tree may do; a statement the library lowers from a migration is checked by the
   migration instead, and the soft-trash branches the library writes for itself (`SoftTrashBranch`, five quoted names from
   the descriptors) are not read by this rule because they are not a root that runs. A null where a node or a name is required is refused by owner and member
