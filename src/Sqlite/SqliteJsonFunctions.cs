@@ -75,7 +75,7 @@ internal static class SqliteJsonFunctions
     internal static object? ExtractText(string? document, string? key)
     {
         if (document is null || key is null) return null;
-        return SqliteJsonModel.Parse(document) is JsonObjectNode root && root.Find(key) is { } member
+        return SqliteJsonModel.ParseShallow(document) is JsonObjectNode root && root.Find(key) is { } member
             ? SqliteJsonModel.Text(member)
             : null;
     }
@@ -83,7 +83,7 @@ internal static class SqliteJsonFunctions
     internal static object? KeyExists(string? document, string? key)
     {
         if (document is null || key is null) return null;
-        var found = SqliteJsonModel.Parse(document) switch
+        var found = SqliteJsonModel.ParseShallow(document) switch
         {
             JsonObjectNode root => root.Find(key) is not null,
             JsonArrayNode array => array.Items.Any(item => item is JsonStringNode s && s.Text == key),
@@ -96,7 +96,8 @@ internal static class SqliteJsonFunctions
     internal static object? ArrayContains(string? document, string? key, string? value)
     {
         if (document is null || key is null) return null;
-        if (SqliteJsonModel.Parse(document) is not JsonObjectNode root || root.Find(key) is not { } member) return null;
+        if (SqliteJsonModel.ParseShallow(document) is not JsonObjectNode root || root.Find(key) is not { } member) return null;
+        if (member is JsonDeepNode) throw SqliteJsonModel.TooDeep();
         if (member is not JsonArrayNode array) return 0L;
         if (value is null) return null;
         return array.Items.Any(item => item is JsonStringNode s && s.Text == value) ? 1L : 0L;
@@ -202,7 +203,7 @@ internal static class SqliteJsonFunctions
     internal static object? FieldValue(string? document, string? field, string? kind)
     {
         if (document is null || field is null || kind is null) return null;
-        if (SqliteJsonModel.Parse(document) is not JsonObjectNode root || root.Find(field) is not { } member) return null;
+        if (SqliteJsonModel.ParseShallow(document) is not JsonObjectNode root || root.Find(field) is not { } member) return null;
         return (kind, member) switch
         {
             (KindText, JsonStringNode text) => text.Text,

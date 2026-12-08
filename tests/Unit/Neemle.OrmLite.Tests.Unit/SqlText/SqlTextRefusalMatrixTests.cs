@@ -12,10 +12,10 @@ namespace Neemle.OrmLite.Tests.Unit.SqlText;
 // SqlWriter.Ident / Str (git grep '\.Ident(\|\.Str(\|Quoted(' src) needs a row.
 // Referenced, not copied: SqlWriterTextRefusalTests (the writer itself, the message wording),
 // SqlWriterLiteralValueNotEchoedTests, InvalidSqlTextCharacterTests (the 12 members through a context, at index 1:
-// node form and StatementCompiler.Compile) and SqlTextIndexInCallerTextTests (the index with a backslash before the defect). This class adds what those do not
-// reach: a defect at the first and the last place, the boundary halves U+DBFF and U+DFFF, the Fragment route, a
-// hand-driven serializer, the DDL route, the PostgreSQL literal sites, and the well-formed controls with their exact
-// text.
+// node form and StatementCompiler.Compile) and SqlTextIndexInCallerTextTests (the index with a backslash before
+// the defect). This class adds what those do not reach: a defect at the first and the last place, the boundary halves
+// U+DBFF and U+DFFF, the Fragment route, a hand-driven serializer, the DDL route, the PostgreSQL literal sites, and
+// the well-formed controls with their exact text.
 public sealed class SqlTextRefusalMatrixTests
 {
     // Half of a surrogate pair at both ends of both ranges, and NUL.
@@ -73,6 +73,38 @@ public sealed class SqlTextRefusalMatrixTests
         Assert.Equal(parameter, error.ParamName);
         Assert.Contains($"U+{unit:X4} at index {index}", error.Message, StringComparison.Ordinal);
         if (parameter == "value") Assert.DoesNotContain("head", error.Message, StringComparison.Ordinal);
+    }
+
+    // A high half is paired only by a LOW half that follows it: a high half after a high half is not a pair, so the
+    // first one is the lone half (QA mutant: any surrogate taken as the second half of a pair).
+    private static readonly Dictionary<string, string> HighFirst = new()
+    {
+        ["high high"] = "\uD800\uD800",
+        ["high high low"] = "\uD800\uD800\uDC00",
+    };
+
+    public static TheoryData<string, string, string> HighFirstCells()
+    {
+        var data = new TheoryData<string, string, string>();
+        foreach (var route in new[] { "StringLit", "TableRef" })
+            foreach (var provider in Providers)
+                foreach (var text in HighFirst.Keys)
+                    data.Add(route, provider, text);
+        return data;
+    }
+
+    [Theory(DisplayName = "R3 a high half before a high half is a lone half at index 0, in a literal and in a name")]
+    [MemberData(nameof(HighFirstCells))]
+    public void A_high_half_before_a_high_half_is_refused(string route, string provider, string which)
+    {
+        var (build, parameter) = Fragments[route];
+
+        var error = Assert.Throws<ArgumentException>(
+            () => Provider(provider).CreateSerializer().Fragment(build(HighFirst[which])));
+
+        Assert.Equal(parameter, error.ParamName);
+        Assert.Contains("U+D800", error.Message, StringComparison.Ordinal);
+        Assert.Contains("index 0", error.Message, StringComparison.Ordinal);
     }
 
     public static TheoryData<string, string, int> EscapeCells()

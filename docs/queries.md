@@ -423,9 +423,14 @@ than the provider's bind-parameter limit fails in the driver; only `InsertManyAs
 and runs nothing. How a driver stops a statement that is running differs: Npgsql cancels it on the server and aborts the
 transaction of a unit, Microsoft.Data.Sqlite honours the token only before the command starts. A cancelled token is also looked at before each read and again as soon as a read completes, so
 a call cancelled while a read completes never maps that row (and a read that reports the end of the rows raises instead of returning the list), and a call cancelled while rows are being mapped stops at the next row. Roll back a unit that saw a cancelled statement: on
-PostgreSQL the server has rolled the transaction back, and `CommitAsync` after it does not throw (every later statement
-fails with 25P02) and reports the unit as committed while nothing was kept. Microsoft.Data.Sqlite does not stop a
-statement that is running, and the call does not return before the statement does.
+PostgreSQL the server has aborted the transaction (as it does for any statement of the unit that fails, whichever way the
+statement was run), every later statement fails with 25P02, and `CommitAsync` throws `TransactionAbortedException`
+(the driver's 25P02 is its `InnerException`) instead of reporting a commit that kept nothing. Nothing is committed, the unit
+stays disposable and its disposal rolls it back. `CommitAsync` asks the server with one `SELECT 1` in the unit's transaction,
+so a unit that undid the failed statement with `ROLLBACK TO SAVEPOINT` commits as before (only an Npgsql connection is asked: a
+connection of another kind, such as a test double or a wrapper that hides the driver, is committed as before). SQLite does not abort the
+transaction on a failed statement, `CommitAsync` asks it nothing and its behaviour is unchanged. Microsoft.Data.Sqlite does not
+stop a statement that is running, and the call does not return before the statement does.
 
 ## Read a table by name
 

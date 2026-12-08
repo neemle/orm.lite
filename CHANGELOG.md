@@ -7,6 +7,13 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- `UnitOfWork.CommitAsync` refuses a unit whose PostgreSQL transaction the server aborted (ORML-419): after a statement of the
+  unit failed or was cancelled (by any path, the typed members, a query, a repository or the unit's own connection) PostgreSQL
+  answers COMMIT with ROLLBACK, so `CommitAsync` used to return and `Committed` to read true while nothing was kept. It now asks
+  the server with one `SELECT 1` in the unit's transaction and throws the new `TransactionAbortedException` (the driver's 25P02
+  is its `InnerException`), commits nothing and leaves the unit disposable. A unit that undid the failure with `ROLLBACK TO
+  SAVEPOINT`, or never failed, commits as before; SQLite and a provider written elsewhere are asked nothing. Cost: one round
+  trip per PostgreSQL commit. See [queries](docs/queries.md).
 - One required set of test steps and gates in the CI guard (ORML-296): `scripts/StageShape.cs` holds `GateTable()`,
   a row per test step (the main step, its zone rerun, the ports project, the Unit tier and the three Integration
   parts) with its project, TRX, allow-list and witness list, and one rule set over every row: exactly one step
@@ -948,6 +955,7 @@ are listed here. The three packages always carry one version.
   matrix of routes and places (`SqlTextRefusalMatrixTests`); a `Like` / `ILike` with a backslash, quote or other escape
   character is proved on a real PostgreSQL, with `standard_conforming_strings` on and, on PostgreSQL 18, off
   (`PostgresLikeEscapeBackslashTests`).
+- A typed statement with a null `NodeList` or a null required `Node` slot of a library node (`Select.Columns`, `Where.Terms`, `InList.Items`, `Insert.Rows`, `CaseWhen.Condition` and the rest) is refused before any command with an `ArgumentException` whose `ParamName` is `statement` and whose message names the owner and the member, in the Node form on a context and in a unit; `StatementCompiler.Compile` refuses it with `ParamName` `tree`. It was an unnamed `ArgumentNullException` or `NullReferenceException` from `Children()`, or from the serializer for `CaseWhen`. A null `Node` given to a run member reports `ParamName` `statement` (it was `tree`), and `ExecuteAsync` of a read root that holds a refusal reports the refusal, not that the statement does not write (ORML-382). See [Queries](docs/queries.md).
 - A typed statement refuses a `ColumnRef` whose owner is not an `AliasRef` or a `TableRef` (`ColumnRef.Owner is not a name node`: `ColumnRef("e2", IntLit(1), Bare)` was the number `1.e2`) and a `Star` qualifier written bare that is a reserved word (`Star.Qualifier is a reserved word`: `distinct.*`), before any command, in the Node and the Statement forms (ORML-383). The serializer text is unchanged. See [Queries](docs/queries.md).
 - `DropView` and `DropViews` are no longer a build error for a project that lists a provider without `ObjectMarker` (ORML-403): their node asks
   for no capability unless a definition is materialized, so ORMLITE016 listed a need the runner does not have.
