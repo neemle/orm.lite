@@ -40,9 +40,10 @@ internal static class SqliteJsonModel
 {
     private const int MaxDepth = 1000;
 
-    // The depth the document reader accepts for a read of one key: its walk keeps no stack of calls, so a document deeper than
-    // MaxDepth costs time and heap in proportion to its size and nothing else.
-    private const int MaxDocumentDepth = 100_000;
+    // The depth the document reader accepts for a read of one key. The walk keeps no stack of calls, but the parse of System.Text.Json
+    // costs more than linear in the depth (about 100 ms at 5000 levels, seconds at 80000), so the depth is held here and a
+    // document deeper than this is refused as a whole.
+    private const int MaxDocumentDepth = 5000;
 
     private const int MaxWholeDigits = 131072;
 

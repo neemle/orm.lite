@@ -15,7 +15,7 @@ public sealed class SqliteJsonDeepKeyTests
     [InlineData(999)]
     [InlineData(1000)]
     [InlineData(1100)]
-    [InlineData(20_000)]
+    [InlineData(4_999)]
     public void A_shallow_key_reads_beside_a_deep_member(int depth)
     {
         var document = Document(depth);
@@ -68,5 +68,18 @@ public sealed class SqliteJsonDeepKeyTests
         Assert.Equal(1L, SqliteJsonFunctions.KeyExists("\"k\"", "k"));
         Assert.Equal(0L, SqliteJsonFunctions.KeyExists("3", "k"));
         Assert.Null(SqliteJsonFunctions.ExtractText("[1]", "k"));
+    }
+
+    [Fact(DisplayName = "ORML-523 a document just under the depth cap reads a shallow key in a bounded time and one over it is refused")]
+    public void The_depth_cap_bounds_the_cost_of_a_key_read()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal("7", SqliteJsonFunctions.ExtractText(Document(4_999), "k"));
+        watch.Stop();
+        Assert.True(watch.ElapsedMilliseconds < 1000, $"read after {watch.ElapsedMilliseconds} ms");
+        watch.Restart();
+        Assert.Throws<FormatException>(() => SqliteJsonFunctions.ExtractText(Document(100_000), "k"));
+        watch.Stop();
+        Assert.True(watch.ElapsedMilliseconds < 1000, $"refused after {watch.ElapsedMilliseconds} ms");
     }
 }
