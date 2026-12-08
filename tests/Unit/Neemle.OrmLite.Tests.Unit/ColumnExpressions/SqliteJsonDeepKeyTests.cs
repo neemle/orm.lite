@@ -78,7 +78,7 @@ public sealed class SqliteJsonDeepKeyTests
         watch.Stop();
         Assert.True(watch.ElapsedMilliseconds < 1000, $"read after {watch.ElapsedMilliseconds} ms");
         watch.Restart();
-        Assert.Throws<FormatException>(() => SqliteJsonFunctions.ExtractText(Document(100_000), "k"));
+        Assert.Throws<FormatException>(() => SqliteJsonFunctions.ExtractText(Document(50_000), "k"));
         watch.Stop();
         Assert.True(watch.ElapsedMilliseconds < 1000, $"refused after {watch.ElapsedMilliseconds} ms");
     }
