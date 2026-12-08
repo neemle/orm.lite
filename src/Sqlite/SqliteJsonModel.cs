@@ -24,6 +24,13 @@ internal sealed record JsonNumberNode(string Text) : JsonValueNode;
 
 internal sealed record JsonBoolNode(bool Value) : JsonValueNode;
 
+// A member of a document that nests deeper than the whole-document reads build (ORML-523): it is known to be there and to be valid,
+// and is never built, so a read that has to write it or look into it refuses it.
+internal sealed record JsonDeepNode : JsonValueNode
+{
+    internal static readonly JsonDeepNode Instance = new();
+}
+
 internal sealed record JsonNullNode : JsonValueNode
 {
     internal static readonly JsonNullNode Instance = new();
@@ -33,9 +40,106 @@ internal static class SqliteJsonModel
 {
     private const int MaxDepth = 1000;
 
+    // The depth the document reader accepts for a read of one key: its walk keeps no stack of calls, so a document deeper than
+    // MaxDepth costs time and heap in proportion to its size and nothing else.
+    private const int MaxDocumentDepth = 100_000;
+
     private const int MaxWholeDigits = 131072;
 
     private const int MaxScale = 16383;
+
+    // What Parse reads, except that a member of the top level that nests deeper than MaxDepth allows is a JsonDeepNode instead of
+    // a refusal of the whole document: a read of a shallow key beside it succeeds, and a read of that member refuses. A document
+    // that Parse accepts reads as Parse reads it, and a document that is no JSON or holds a text or number Parse refuses is
+    // refused wherever the fault is. Used by the reads of one key at the top of a document.
+    internal static JsonValueNode ParseShallow(string text)
+    {
+        try
+        {
+            return Parse(text);
+        }
+        catch (FormatException error) when (error.InnerException is JsonException)
+        {
+            // Deeper than MaxDepth, or no JSON at all: the read below tells which.
+        }
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = MaxDocumentDepth });
+        }
+        catch (JsonException error)
+        {
+            throw new FormatException("invalid input syntax for type json: " + error.Message, error);
+        }
+        using (document)
+        {
+            try
+            {
+                return TopLevel(document.RootElement);
+            }
+            catch (InvalidOperationException error)
+            {
+                throw new FormatException("invalid input syntax for type json: " + error.Message, error);
+            }
+        }
+    }
+
+    internal static FormatException TooDeep() =>
+        new("invalid input syntax for type json: the value nests deeper than " + MaxDepth + " levels.");
+
+    private static JsonValueNode TopLevel(JsonElement root)
+    {
+        switch (root.ValueKind)
+        {
+            case JsonValueKind.Object:
+                var unique = new Dictionary<string, JsonValueNode>(StringComparer.Ordinal);
+                foreach (var property in root.EnumerateObject()) unique[Checked(property.Name)] = Member(property.Value);
+                return Sorted(unique);
+            case JsonValueKind.Array:
+                return new JsonArrayNode(root.EnumerateArray().Select(Member).ToList());
+            default:
+                return Convert(root);
+        }
+    }
+
+    // The member as Parse builds it where it nests no deeper than the top level leaves room for, else not built; either way its
+    // texts and numbers are checked as Parse checks them.
+    private static JsonValueNode Member(JsonElement element) => Walk(element) < MaxDepth ? Convert(element) : JsonDeepNode.Instance;
+
+    // The depth of the element (a scalar is 0, an empty array 1), checking every name, string and number on the way, with a
+    // stack of its own instead of calls.
+    private static int Walk(JsonElement start)
+    {
+        var deepest = 0;
+        var pending = new Stack<(JsonElement Element, int Level)>();
+        pending.Push((start, 0));
+        while (pending.Count > 0)
+        {
+            var (element, level) = pending.Pop();
+            switch (element.ValueKind)
+            {
+                case JsonValueKind.Object:
+                    deepest = Math.Max(deepest, level + 1);
+                    foreach (var property in element.EnumerateObject())
+                    {
+                        Checked(property.Name);
+                        pending.Push((property.Value, level + 1));
+                    }
+                    break;
+                case JsonValueKind.Array:
+                    deepest = Math.Max(deepest, level + 1);
+                    foreach (var item in element.EnumerateArray()) pending.Push((item, level + 1));
+                    break;
+                case JsonValueKind.String:
+                    Checked(element.GetString());
+                    break;
+                case JsonValueKind.Number:
+                    CanonicalNumber(element.GetRawText());
+                    break;
+            }
+        }
+        return deepest;
+    }
 
     internal static JsonValueNode Parse(string text)
     {
@@ -147,6 +251,8 @@ internal static class SqliteJsonModel
             case JsonBoolNode b:
                 text.Append(b.Value ? "true" : "false");
                 break;
+            case JsonDeepNode:
+                throw TooDeep();
             default:
                 text.Append("null");
                 break;
