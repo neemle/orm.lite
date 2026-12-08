@@ -21,7 +21,7 @@ public sealed partial class PostgresProvider
         if (connection is not NpgsqlConnection) return;
         await using var probe = connection.CreateCommand();
         probe.Transaction = transaction;
-        probe.CommandText = "SELECT 1";
+        probe.CommandText = PostgresCommitDataLiterals.CommittableProbe;
         try { await probe.ExecuteScalarAsync(ct); }
         catch (PostgresException aborted) when (aborted.SqlState == AbortedTransactionState)
         {
