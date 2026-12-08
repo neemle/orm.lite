@@ -157,6 +157,33 @@ public sealed class SqliteColumnTextTests
         Assert.Contains("14, 2", Edit(stored, change), StringComparison.Ordinal);
     }
 
+    private static string CheckDetail(string body)
+    {
+        var table = SqliteSqlText.ParseTable("CREATE TABLE \"t\" (\"a\" text CHECK (" + body + "), \"other\" text)");
+        return SqliteColumnText.Split(table.Definitions[0], "column 'a' of table 't'").Clauses.Single(c => c.Kind == ColumnClauseKind.Check).Detail;
+    }
+
+    // The guard stands before a destructive rewrite, so the Detail of a CHECK must tell two different bodies apart:
+    // the encoding of a token is injective, each pair below is two bodies that mean different things.
+    [Theory(DisplayName = "two CHECK bodies that differ only in how a literal holds a space, a backslash or a following word have different details")]
+    [InlineData("a = 'a\\_b'", "a = 'a b'")]
+    [InlineData("a = 'a\\' x", "a = 'a' x")]
+    [InlineData("a = 'a\\' x", "a = 'a x'")]
+    public void Literal_escapes_keep_the_details_apart(string left, string right)
+    {
+        Assert.NotEqual(CheckDetail(left), CheckDetail(right));
+    }
+
+    [Theory(DisplayName = "two CHECK bodies that differ only in a quoted name against a symbol or a literal have different details")]
+    [InlineData("\"+\"", "+")]
+    [InlineData("\"S:+\"", "+")]
+    [InlineData("a = \"L:a\"", "a = 'a'")]
+    [InlineData("a = \"a\"", "a = 'a'")]
+    public void Token_kinds_keep_the_details_apart(string left, string right)
+    {
+        Assert.NotEqual(CheckDetail(left), CheckDetail(right));
+    }
+
     [Fact(DisplayName = "a literal that holds the name of the decimal function is a text, not the function: the rule stays a rule of its own")]
     public void Literal_with_the_function_name_is_not_a_decimal_rule()
     {
