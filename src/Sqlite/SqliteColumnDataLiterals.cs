@@ -40,6 +40,15 @@ internal static class SqliteColumnDataLiterals
 
     internal const string Refusal = "the stored definition of {0} cannot be edited safely ({1}); its text is not repeated here. Change the column with a rebuild of your own, or declare it in a form the library writes.";
 
+    // The escapes of a token value in the Detail of a CHECK, whose words are told apart by a space.
+    internal const string Backslash = "\\";
+
+    internal const string EscapedBackslash = "\\\\";
+
+    internal const string Space = " ";
+
+    internal const string EscapedSpace = "\\_";
+
     internal const string ProbePrefix = "CREATE TABLE t (";
 
     internal const string ProbeSuffix = ")";

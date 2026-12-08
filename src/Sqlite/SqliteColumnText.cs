@@ -92,7 +92,8 @@ internal static class SqliteColumnText
     // words of a Detail are its tokens and a literal never reads as a word of its own.
     private static string BodyToken(SqlToken token)
     {
-        var value = token.Value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace(" ", "\\_", StringComparison.Ordinal);
+        var value = token.Value.Replace(SqliteColumnDataLiterals.Backslash, SqliteColumnDataLiterals.EscapedBackslash, StringComparison.Ordinal)
+            .Replace(SqliteColumnDataLiterals.Space, SqliteColumnDataLiterals.EscapedSpace, StringComparison.Ordinal);
         return token.Kind switch
         {
             SqlTokenKind.Literal => "L:" + value,
