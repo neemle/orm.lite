@@ -997,6 +997,10 @@ are listed here. The three packages always carry one version.
   `StringLit` default with a NUL or a lone surrogate is refused as every `StringLit` is (above). The `BareLit` default
   of a hand-built `ColumnDef` (`CreateTable`, `AddColumn`) is still written as it stands. See [A default built by
   hand](docs/migrations.md#change-a-column).
+- A migration unit validates what it is asked to plan (ORML-399): `IMigrationUnit.PlanAsync` of the SQLite and the PostgreSQL unit
+  refuses exactly what the planner's `Validate` refuses, with the same exception, before it reads the catalogue, for a caller that
+  holds a unit and calls it without the runner (on SQLite it checked nothing before); through the runner only a second validation
+  of each operation is added.
 - A comment text, and the table and column a comment op or a comment read addresses, are held to what a SQL literal can carry
   (ORML-398): `SetTableComment`, `SetColumnComment`, `PriorComment.Was` and a hand-built `SetComment` (by `DdlCompiler.Validate`
   and `Compile` alike) refuse a text, a table name or a column name that holds a lone surrogate, as well as a NUL, with an

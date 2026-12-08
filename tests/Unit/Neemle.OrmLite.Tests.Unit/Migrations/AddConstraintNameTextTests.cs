@@ -21,17 +21,25 @@ public sealed class AddConstraintNameTextTests
         ["check"] = () => new CheckDef("ck", new BoolLit(true)),
     };
 
-    // A lone surrogate does not survive an attribute argument (it reads back as U+FFFD), so the names come as
-    // theory data.
+    // A lone surrogate does not survive an attribute argument (it reads back as U+FFFD) and xUnit drops it as theory
+    // data too, so a row names the text and the test builds it.
+    private static readonly Dictionary<string, string> Tables = new()
+    {
+        ["a NUL inside"] = "a\0b",
+        ["a lone high surrogate"] = "a\uD800b",
+        ["a lone low surrogate"] = "a\uDC00b",
+        ["only a NUL"] = "\0",
+    };
+
     public static TheoryData<string, string, bool> Refused
     {
         get
         {
             var data = new TheoryData<string, string, bool>();
             foreach (var kind in Definitions.Keys)
-                foreach (var name in new[] { "a\0b", "a\uD800b", "\0" })
+                foreach (var text in Tables.Keys)
                     foreach (var guarded in new[] { false, true })
-                        data.Add(kind, name, guarded);
+                        data.Add(kind, text, guarded);
             return data;
         }
     }
@@ -44,9 +52,9 @@ public sealed class AddConstraintNameTextTests
     [Theory(DisplayName = "Validate and Compile refuse an AddConstraint on a table with a NUL or lone surrogate "
         + "by AddConstraint.table")]
     [MemberData(nameof(Refused))]
-    public void A_defective_table_is_refused_by_validate_and_compile(string kind, string table, bool guarded)
+    public void A_defective_table_is_refused_by_validate_and_compile(string kind, string text, bool guarded)
     {
-        var node = Add(kind, table, guarded);
+        var node = Add(kind, Tables[text], guarded);
 
         foreach (var provider in Providers)
         {

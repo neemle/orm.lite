@@ -263,6 +263,9 @@ table, so replicas migrating an empty database together queue on the lock, and i
 migration before the first one begins, so a render or capability refusal in a later migration leaves the earlier ones
 unapplied, as on SQLite; a SQL error raised while a migration runs still leaves the earlier ones committed.
 
+`IMigrationUnit.PlanAsync` is public, and a caller that calls it without the runner is held to the same rules: each unit
+validates the operation as its planner's `Validate` does, with the same exception, before it reads the catalogue.
+
 ### What the runner refuses by capability
 
 `MigrationRunner.ApplyAsync`, `RunAsync` and `RevertAsync` hold every operation of a migration (a nested one, in a `Script`
