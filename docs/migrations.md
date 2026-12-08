@@ -149,7 +149,16 @@ lone surrogate in it is refused by `Validate` with an `ArgumentException` named 
 PostgreSQL, and before the length rule. **Documented limit (an open owner question of the F6 decision):** the name members of other node kinds are not
 covered by this `Validate` rule; the SQL writer refuses them at `Compile` (`ArgumentException`, parameter `identifier`), not at `Validate`:
 `AddForeignKey` (`Table`, `ReferencedTable`), `ForeignKeyDef.ReferencedTable`, `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`,
-`SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch` and the provider-internal `Pg*` and `Sqlite*` nodes. The length rule is narrower than the text rule: the source of a `RenameTable` and the name of a `DropSequence` are refused over 63 bytes by `Validate` and `Compile` (ORML-376, as is the target table of an `UpdateData`, `DeleteDataWhere` or `InsertSelect`), but a looked-up name of the other node kinds (`DropTable`, `AddColumn`, `DropColumn`, the source column of a `RenameColumn`, the table of a `CreateIndex` or constraint operation, `DropIndex`, `DropView`, `DropTrigger`, `DropFunction`) is still not length-checked, pending the owner's decision (the PostgreSQL catalog comment reads, `ANALYZE`, `REINDEX` and `RefreshMaterializedView` refuse a name over 63 bytes as well). `BareLit` and `RawSql` are written as they stand,
+`SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch`, and the members of the provider-internal `Pg*` and
+`Sqlite*` nodes that the serializer writes as a quoted name or a string literal (the members it writes bare are listed
+under Provider-realised nodes, below). The length rule is narrower than the text rule: the source of a `RenameTable`
+and the name of a `DropSequence` are refused over 63 bytes by `Validate` and `Compile` (ORML-376, as is the target
+table of an `UpdateData`, `DeleteDataWhere` or `InsertSelect`), but a looked-up name of the other node kinds
+(`DropTable`, `AddColumn`, `DropColumn`, the source column of a `RenameColumn`, the table of a `CreateIndex` or
+constraint operation, `DropIndex`, `DropView`, `DropTrigger`, `DropFunction`) is still not length-checked, pending the
+owner's decision (the PostgreSQL catalog comment reads, `ANALYZE`, `REINDEX` and `RefreshMaterializedView` refuse a
+name over 63 bytes as well).
+`BareLit` and `RawSql` are written as they stand,
 by design (a numeric `InsertData` value and `Raw`); the one exception is the default of a hand-built `AlterColumn`,
 which accepts a `BareLit` only as a plain finite number (ORML-399, see [Change a column](#change-a-column)).
 The typed statement executor (`ExecuteAsync` of an `UpdateData`, `DeleteDataWhere` or `InsertSelect` node) applies the
@@ -1760,19 +1769,20 @@ b.DropCheckConstraint("product", "ck_old_rule", ifExists: true);
 builder and is the engine's error when the migration runs, and a `BareLit` or `RawSql` inside one is written as given, as for `Raw`.
 
 **Provider-realised nodes.** The nodes the providers lower to (`Pg*` on PostgreSQL, `Sqlite*` on SQLite, for example
-`PgComment`, `PgCreateTrigger`, `PgRaise`) carry statement text as built: the library writes them itself from names and
-values it has already checked, and a hand-built one is not checked as a node of the common set is. The one writer-level
-refusal of a NUL or a lone surrogate applies to a string member the serializer writes as a quoted name or as a string
-literal (for example `PgCreateTrigger.Table`, `PgReplaceConstraint.Table` and `.Dropped`, `SqliteRenameTable.From`), at
-`Compile` and not at `Validate`. A node of the common set that a provider-realised node holds as a child (for example a
-`StringLit`, a `TableRef`, a `ColumnRef` or an `Aliased`, in a `PgComment`, a `PgRaise`, a `PgPerform` or a `PgQuery`)
-is another matter: `Validate` walks to it and holds it as everywhere (ORML-399). A string member the serializer writes
-bare, as an atom, a type, a tag or a function name (for example `PgName`, `PgRelation`, `PgCall.Function`,
-`PgCast.Type`, `PgDeclare`, `PgBlock.Tag`, `PgSetLocal.Setting`, the trigger name, event and function of
-`PgCreateTrigger`, `PgPlainIndex.IndexName` and `PgPlainIndex.Table`, `PgQuery.Into`, `PgDataLiteral`, `SqliteStored`,
-`SqlitePragma`, and `RawSql` and `BareLit`) is not refused at all and carries statement text as built; the one
-exception is a `BareLit` as the default of a hand-built `AlterColumn`, held to a plain finite number (ORML-399, see
-[Change a column](#change-a-column)).
+`PgComment`, `PgCreateTrigger`, `PgRaise`) carry statement text as built: the library writes them itself from names
+and values it has already checked, and a hand-built one is not checked as a node of the common set is. The one
+writer-level refusal of a NUL or a lone surrogate applies to a string member the serializer writes as a quoted name or
+as a string literal (for example `PgCreateTrigger.Table`, `PgReplaceConstraint.Table` and `.Dropped`,
+`SqliteRenameTable.From`, `SqlitePragma.Argument`), at `Compile` and not at `Validate`. A node of the common set that
+a provider-realised node holds as a child (for example a `StringLit`, a `TableRef`, a `ColumnRef` or an `Aliased`, in
+a `PgComment`, a `PgRaise`, a `PgPerform` or a `PgQuery`) is another matter: `Validate` walks to it and holds it as
+everywhere (ORML-399). A string member the serializer writes bare, as an atom, a type, a tag or a function name (for
+example `PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgBlock.Tag`, `PgSetLocal.Setting`,
+the trigger name, event and function of `PgCreateTrigger`, `PgPlainIndex.IndexName` and `PgPlainIndex.Table`,
+`PgQuery.Into`, `PgDataLiteral`, `SqliteStored`, `SqlitePragma.Pragma` and `.Value`, `SqliteDropObject.Kind`,
+`SqliteCreateTableFrom.Tail`, and `RawSql` and `BareLit`) is not refused at all and carries statement text as built;
+the one exception is a `BareLit` as the default of a hand-built `AlterColumn`, held to a plain finite number
+(ORML-399, see [Change a column](#change-a-column)).
 `PgComment.ObjectKind` is the exception that is held to a closed set (TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX,
 TRIGGER, SEQUENCE; anything else is an `ArgumentException` named `node`), because it is written as a bare word.
 

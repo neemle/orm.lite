@@ -980,15 +980,17 @@ are listed here. The three packages always carry one version.
   `identifier`; this change does not widen the length rule (ORML-376 holds `RenameTable.From` and `DropSequence` to it, the other
   looked-up names are still not length-checked). The name members of other node kinds (`AddForeignKey`, `ForeignKeyDef`,
   `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`, `SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch`, and the
-  members of the `Pg*` and `Sqlite*` nodes that the serializer writes through the quoted-name route) are still refused only at
-  `Compile`, by the writer, not by `Validate`: a documented limit, pending an owner decision. The members written bare, as an
-  atom, a type, a tag or a function name (for example `PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`,
-  `PgDeclare`, `PgBlock.Tag`, `PgSetLocal.Setting`, the trigger name, event and function of `PgCreateTrigger`,
-  `PgPlainIndex.IndexName` and `PgPlainIndex.Table`, `PgQuery.Into`, `PgDataLiteral`, `SqliteStored`,
-  `SqlitePragma`, and `RawSql` and `BareLit`) are not refused at all: they carry statement text as built; a node of
-  the common set that a provider-realised node holds as a child (a `StringLit`, a `TableRef`, a `ColumnRef`, an
-  `Aliased`, in a `PgComment`, a `PgRaise` or a `PgQuery`) is held by `Validate` as everywhere; the one exception is
-  a `BareLit` as the default of a hand-built `AlterColumn` (ORML-399, below). See
+  members of the `Pg*` and `Sqlite*` nodes that the serializer writes through the quoted-name route, for example
+  `PgCreateTrigger.Table` and `SqlitePragma.Argument`) are still refused only at `Compile`, by the writer, not by
+  `Validate`: a documented limit, pending an owner decision. The members written bare, as an atom, a type, a tag or
+  a function name (for example `PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgBlock.Tag`,
+  `PgSetLocal.Setting`, the trigger name, event and function of `PgCreateTrigger`, `PgPlainIndex.IndexName` and
+  `PgPlainIndex.Table`, `PgQuery.Into`, `PgDataLiteral`, `SqliteStored`, `SqlitePragma.Pragma` and `.Value`,
+  `SqliteDropObject.Kind`, `SqliteCreateTableFrom.Tail`, and `RawSql` and `BareLit`) are not refused at all: they
+  carry statement text as built; a node of the common set that a provider-realised node holds as a child (a
+  `StringLit`, a `TableRef`, a `ColumnRef`, an `Aliased`, in a `PgComment`, a `PgRaise` or a `PgQuery`) is held by
+  `Validate` as everywhere; the one exception is a `BareLit` as the default of a hand-built `AlterColumn` (ORML-399,
+  below). See
   [A node built by hand](docs/migrations.md#change-or-remove-rows-by-condition).
 - The default of a hand-built `AlterColumn` is held to what a default may be (ORML-399): a `BareLit` default is accepted
   by `DdlCompiler.Validate`, `Render` and `Compile` of both providers only as a plain finite number (an optional sign,
@@ -1027,8 +1029,9 @@ are listed here. The three packages always carry one version.
   63 bytes too (kind `view` for the refresh). Documented limit: the names of the soft-trash branches the library writes
   for itself (`SoftTrashBranch`, five quoted names taken from the entity descriptors) are not length-checked, because
   `Inspect` skips a root that does not run and the statement is not a typed one. The
-  refusal message shows a control, format or line-separator character and a lone surrogate of the name as `<U+XXXX>`,
-  never raw (`IdentifierTooLongException.Name` keeps the exact text). SQLite states no limit and is unchanged. Two existing tests of
+  refusal message shows a control, format, line-separator or paragraph-separator character and a lone surrogate of
+  the name as `<U+XXXX>`, never raw (`IdentifierTooLongException.Name` keeps the exact text). SQLite states no limit
+  and is unchanged. Two existing tests of
   `RenameAndSequenceIdentifierTests` pinned the old behaviour and are inverted, with the owner's standing word, for the owner to
   confirm: `The_old_table_name_is_not_checked` is now `The_old_table_name_is_checked` and `A_long_drop_is_not_checked` is now
   `A_long_drop_is_checked`; each asserts the refusal and keeps a 63-byte control that renders. See [Run a typed
@@ -1036,7 +1039,8 @@ are listed here. The three packages always carry one version.
   [Sequences](docs/migrations.md#sequences-postgresql).
 - A name or string literal with a NUL or half of a surrogate pair is refused (ORML-367): `SqlWriter.Ident` and `SqlWriter.Str`
   throw an `ArgumentException` (`ParamName` `identifier` or `value`) whose message shows the code point and its place; for a
-  name it also shows up to 30 characters on each side, control, format and line-separator characters shown as `<U+XXXX>`; a
+  name it also shows up to 30 characters on each side, control, format, line-separator and
+  paragraph-separator characters shown as `<U+XXXX>`; a
   refused string literal is not repeated. So a table, index, column or alias name, a
   string literal and a `Like` or `ILike` escape character holding either is refused before a command exists, on both
   providers and on every route that writes a name, the maintenance statements (`ANALYZE`, `REINDEX`) included. Before,
@@ -1051,7 +1055,8 @@ are listed here. The three packages always carry one version.
   tests, with the owner's standing word, for the owner to confirm). A hand-built PostgreSQL `PgComment` whose `ObjectKind` is
   not one of TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX, TRIGGER or SEQUENCE (the kinds the library writes) is refused with
   an `ArgumentException` named `node`: the kind was written as a bare word, so a hand-built node could append a second
-  statement (the provider-realised nodes, `Pg*` and `Sqlite*`, otherwise carry statement text as built).
+  statement (a member of the provider-realised nodes, `Pg*` and `Sqlite*`, that is written bare is otherwise not
+  refused).
   A hand-built `PgComment` with no kind is an `ArgumentNullException` named `node`, not a `NullReferenceException`, and the
   window of a refused name never shows half of a whole surrogate pair at its edge. See [Maintenance](docs/maintenance.md#analyze) and
   [Run a typed statement](docs/queries.md#run-a-typed-statement).
