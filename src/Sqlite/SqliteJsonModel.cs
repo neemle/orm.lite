@@ -85,7 +85,7 @@ internal static class SqliteJsonModel
     }
 
     internal static FormatException TooDeep() =>
-        new("invalid input syntax for type json: the value nests deeper than " + MaxDepth + " levels.");
+        new FormatException("invalid input syntax for type json: the value nests deeper than " + MaxDepth + " levels.");
 
     private static JsonValueNode TopLevel(JsonElement root)
     {
