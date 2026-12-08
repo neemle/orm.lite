@@ -39,7 +39,8 @@ public sealed class ForeignKeyFamilyMatrixTests
         Assert.Empty(await FamilyDiagnostics.CapabilityFindings(statement, "CatalogGuard"));
     }
 
-    [Theory(DisplayName = "a constant true ifNotExists on either new name, named or as the eighth positional argument (one rule: the analyzer reads the parameter), needs CatalogGuard too; false and absent do not")]
+    [Theory(DisplayName = "a constant true ifNotExists on either new name, named or as the eighth positional argument "
+        + "(one rule: the analyzer reads the parameter), needs CatalogGuard too; false and absent do not")]
     [InlineData("b.AddForeignKeyWithActions(" + Five + ", ifNotExists: true);", "AddForeignKeyWithActions", 1)]
     [InlineData("b.AddForeignKeyWithActions(" + Five + ", null, null, true);", "AddForeignKeyWithActions", 1)]
     [InlineData("b.AddCompositeForeignKey(" + Lists + ", ifNotExists: true);", "AddCompositeForeignKey", 1)]
@@ -52,6 +53,9 @@ public sealed class ForeignKeyFamilyMatrixTests
 
         Assert.Equal(expected, found.Count);
         Assert.All(found, m => Assert.Contains("'MigrationBuilder." + member + "'", m, StringComparison.Ordinal));
+        // The capability the diagnostic NAMES, not only that one is emitted: a misspelt name in the table still refuses
+        // under a manifest that holds nothing of that name, so the count alone cannot tell it.
+        Assert.All(found, m => Assert.Contains("needs the CatalogGuard capability;", m, StringComparison.Ordinal));
         Assert.Single(await FamilyDiagnostics.CapabilityFindings(statement, "AlterConstraint"));
     }
 
@@ -118,18 +122,30 @@ public sealed class ForeignKeyFamilyMatrixTests
         Assert.Empty(builder.Nodes);
     }
 
-    [Theory(DisplayName = "an ifNotExists that is not a constant warns ORMLITE063 for CatalogGuard on either new name, named or as the eighth positional argument; a constant, an omitted one and the five-string member do not")]
-    [InlineData("bool g = Environment.TickCount > 0; b.AddForeignKeyWithActions(" + Five + ", ifNotExists: g);", 1)]
-    [InlineData("bool g = Environment.TickCount > 0; b.AddForeignKeyWithActions(" + Five + ", null, null, g);", 1)]
-    [InlineData("bool g = Environment.TickCount > 0; b.AddCompositeForeignKey(" + Lists + ", ifNotExists: g);", 1)]
-    [InlineData("b.AddForeignKeyWithActions(" + Five + ", ifNotExists: true);", 0)]
-    [InlineData("b.AddCompositeForeignKey(" + Lists + ");", 0)]
-    [InlineData("b.AddForeignKey(" + Five + ");", 0)]
-    public async Task A_non_constant_guard_warns(string statement, int expected)
+    [Theory(DisplayName = "an ifNotExists that is not a constant warns ORMLITE063 for the CatalogGuard capability "
+        + "on either new name, named or as the eighth positional argument; "
+        + "a constant, an omitted one and the five-string member do not")]
+    [InlineData("bool g = Environment.TickCount > 0; b.AddForeignKeyWithActions(" + Five + ", ifNotExists: g);",
+        "AddForeignKeyWithActions", 1)]
+    [InlineData("bool g = Environment.TickCount > 0; b.AddForeignKeyWithActions(" + Five + ", null, null, g);",
+        "AddForeignKeyWithActions", 1)]
+    [InlineData("bool g = Environment.TickCount > 0; b.AddCompositeForeignKey(" + Lists + ", ifNotExists: g);",
+        "AddCompositeForeignKey", 1)]
+    [InlineData("b.AddForeignKeyWithActions(" + Five + ", ifNotExists: true);", "AddForeignKeyWithActions", 0)]
+    [InlineData("b.AddCompositeForeignKey(" + Lists + ");", "AddCompositeForeignKey", 0)]
+    [InlineData("b.AddForeignKey(" + Five + ");", "AddForeignKey", 0)]
+    public async Task A_non_constant_guard_warns(string statement, string member, int expected)
     {
         var warnings = await FamilyDiagnostics.CapabilityFindings(statement, "CatalogGuard", "ORMLITE063");
 
         Assert.Equal(expected, warnings.Count);
-        Assert.All(warnings, w => Assert.Contains("an ifNotExists that is not a constant", w, StringComparison.Ordinal));
+        // The warning names the member, the argument and the CAPABILITY it is about: a misspelt capability in the
+        // table still warns under a manifest that holds nothing of that name, so the count alone cannot tell it.
+        Assert.All(warnings, w =>
+        {
+            Assert.Contains("'MigrationBuilder." + member + "'", w, StringComparison.Ordinal);
+            Assert.Contains("an ifNotExists that is not a constant", w, StringComparison.Ordinal);
+            Assert.Contains("so it may need the CatalogGuard capability;", w, StringComparison.Ordinal);
+        });
     }
 }
