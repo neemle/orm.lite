@@ -19,8 +19,9 @@
 // postgres-ext (ORML-440) and postgres-18 (ORML-441), which are judged one by one and each have a connection variable
 // on the Integration step of the Postgres part: job test has a step of its own that logs every image of the compose
 // file (every `config --images` of it, no service named) after the compose step and before the first `dotnet test`,
-// and the compose step of job aot-smoke names the service `postgres` and nothing of postgres-ext or postgres-18, while the
-// compose step of job test names every service of the file or none (a step that starts the first server only is refused).
+// and the compose step of job aot-smoke names the service `postgres` and nothing of postgres-ext or postgres-18, while
+// the compose step of job test names every service of the file or none (a step that starts the first server only is
+// refused).
 // The self-test refuses a row that is written twice (a copy would keep the count right when one of the two is deleted).
 //   dotnet run scripts/WorkflowShape.cs -- check [<ci.yml> [<tests-compose> [<demo-compose>]]]
 //                                                               exit 0 pass, 1 shape failure, 2 usage
@@ -989,14 +990,16 @@ List<Case> ServiceCases() => Cases("""
     18 compose with a volumes key~ins@compose~    image: ${ORMLITE_TEST_PG_18_IMAGE\
         ~    volumes:\n      - pgdata:/var/lib/postgresql~postgres-18 declares volumes
     18 compose without the service~sub@compose~  postgres-18:~  other-18:~has no postgres-18 service
-    ext compose without the trust variable~sub@compose~19-alpine}\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: trust\n\
+    ext compose without the trust variable~sub@compose~19-alpine}\n    environment:\n      \
+        POSTGRES_HOST_AUTH_METHOD: trust\n\
         ~19-alpine}\n~postgres-ext has no `POSTGRES_HOST_AUTH_METHOD: trust`
     ext compose with another authentication method~sub@compose~19-alpine}\n    environment:\n      \
         POSTGRES_HOST_AUTH_METHOD: trust~19-alpine}\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: md5\
         ~postgres-ext has no `POSTGRES_HOST_AUTH_METHOD: trust`
     ext compose with trust and one more variable~sub@compose~19-alpine}\n    environment:\n\
         ~19-alpine}\n    environment:\n      POSTGRES_DB: x\n~
-    18 compose without the trust variable~sub@compose~18-alpine}\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: trust\n\
+    18 compose without the trust variable~sub@compose~18-alpine}\n    environment:\n      \
+        POSTGRES_HOST_AUTH_METHOD: trust\n\
         ~18-alpine}\n~postgres-18 has no `POSTGRES_HOST_AUTH_METHOD: trust`
     18 compose with another authentication method~sub@compose~18-alpine}\n    environment:\n      \
         POSTGRES_HOST_AUTH_METHOD: trust~18-alpine}\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: md5\

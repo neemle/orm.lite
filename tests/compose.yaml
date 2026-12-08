@@ -43,7 +43,7 @@
 # A third server, postgres-18 (ORML-441), runs the OFFICIAL postgres image at major 18, the oldest major CI runs (16 and
 # 17 are supported and not run in CI; the 18 leg stands for the range below 19). PostgreSQL 19 refuses
 # `SET standard_conforming_strings TO off` (SQLSTATE 0A000) and a server below 19 accepts it, so the one class that runs
-# the real on/off case (PostgresStandardConformingStringsTests, a later step of ORML-441) needs this server; every other
+# the real on/off case (PostgresStandardConformingStringsTests) needs this server; every other
 # test and the demo stay on neemle/pg.lite. Its variables, with their defaults:
 # ORMLITE_TEST_PG_18_IMAGE (postgres:18-alpine, a moving major tag whose resolved id and digest the CI image-log step
 # prints) and ORMLITE_TEST_PG_18_PORT (55435, the host port; the demo has 55432, the first server 55433, postgres-ext
