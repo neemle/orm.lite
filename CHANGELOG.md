@@ -916,6 +916,7 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- A typed statement refuses a `ColumnRef` whose owner is not an `AliasRef` or a `TableRef` (`ColumnRef.Owner is not a name node`: `ColumnRef("e2", IntLit(1), Bare)` was the number `1.e2`) and a `Star` qualifier written bare that is a reserved word (`Star.Qualifier is a reserved word`: `distinct.*`), before any command, in the Node and the Statement forms (ORML-383). The serializer text is unchanged. See [Queries](docs/queries.md).
 - `DropView` and `DropViews` are no longer a build error for a project that lists a provider without `ObjectMarker` (ORML-403): their node asks
   for no capability unless a definition is materialized, so ORMLITE016 listed a need the runner does not have.
 - The migration runner refuses an operation whose capability the provider it was given states as `None` even when that provider

@@ -339,7 +339,7 @@ statement can still carry is what the provider of your context writes, see "What
   that does not start with a digit: an alias reference, a table alias, a bare table or column name, `Param.Alias` and
   `NamedParam.Parameter`. The bare names that stand in the text beside another word (an alias reference, a table alias, a
   bare table or column name) must also not be a reserved word of PostgreSQL or SQLite or a word that opens a statement
-  (`AliasRef.Alias is a reserved word`), and `Select.Joins` takes `InnerJoin` and `LeftJoin` only (`Select.Joins takes
+  (`AliasRef.Alias is a reserved word`), so is a `Star.Qualifier` the serializer writes bare (a lowercase plain name; any other qualifier is quoted) (`Star.Qualifier is a reserved word`), the owner of a `ColumnRef` is an `AliasRef` or a `TableRef` only, never a literal or an expression, which would run into the column name as one token such as `1.e2` (`ColumnRef.Owner is not a name node`), and `Select.Joins` takes `InnerJoin` and `LeftJoin` only (`Select.Joins takes
   joins only, not AliasRef`), because it is written as one join after the other with nothing between them. A name
   written through a quote (a column, a table, an `Aliased` alias, a collation, a string literal) is escaped by the
   serializer and may hold anything but a NUL character (U+0000) or half of a surrogate pair (a lone surrogate): the
