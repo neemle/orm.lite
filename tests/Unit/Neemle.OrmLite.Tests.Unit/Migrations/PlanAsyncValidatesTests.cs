@@ -5,10 +5,12 @@ using Neemle.OrmLite.Tests.Unit.Doubles;
 
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
-// Port contract of IMigrationUnit.PlanAsync: it is a public member, so a caller can reach it without the runner, and it
-// refuses what the planner's Validate refuses, before it reads the catalogue. The migration runner validates first, so
-// through the runner or a MigrationBuilder this is not reachable; here the unit is called directly, with a scripted
-// catalogue that records every read. A refusal that came only after a read, or not at all, fails these tests.
+// Port contract of IMigrationUnit.PlanAsync: it is a public member, so a caller can reach it without the runner, and
+// it validates the operation before it reads the catalogue (the SQLite unit refuses exactly what its planner's Validate
+// refuses; the PostgreSQL unit validates with DdlCompiler.Validate and leaves what only the writer refuses to the
+// writer). The migration runner validates first, so through the runner or a MigrationBuilder this is not reachable;
+// here the unit is called directly, with a scripted catalogue that records every read. A refusal that came only after
+// a read, or not at all, fails these tests.
 public sealed class PlanAsyncValidatesTests
 {
     private const string Member = "AddConstraint.table";
@@ -23,6 +25,30 @@ public sealed class PlanAsyncValidatesTests
         ["check"] = () => new CheckDef("ck", new BoolLit(true)),
     };
 
+    private static AddColumn LiteralColumn() =>
+        new("t", new ColumnDef("c", new TypeRef(ColumnType.Text), true, false, new StringLit("a\0b")));
+
+    // What a PostgreSQL unit says about a node with a NUL, by the member the ArgumentException names. The two sequence
+    // nodes return early (the unit decides them itself); a guarded AddForeignKey is refused by the name check of the
+    // catalogue read, not by Validate (the planner's Validate says 'identifier' for it, as it renders the node too).
+    private static readonly Dictionary<string, (Func<Node> Node, string Member)> PostgresPlanned = new()
+    {
+        ["a guarded CreateSequence, which the unit decides itself"] =
+            (() => new CreateSequence("a\0b") { IfNotExists = true }, "CreateSequence.sequence"),
+        ["a plain CreateSequence"] =
+            (() => new CreateSequence("a\0b") { IfNotExists = false }, "CreateSequence.sequence"),
+        ["a DropSequence of what the migration created, which the unit decides itself"] =
+            (() => new DropSequence("a\0b") { OnlyIfCreated = true }, "DropSequence.sequence"),
+        ["a NUL in the text literal, the default of an added column"] = (LiteralColumn, "StringLit.Value"),
+        ["a NUL in a text literal inside a script statement"] =
+            (() => new Script([LiteralColumn()]), "StringLit.Value"),
+        ["a guarded AddForeignKey on a table with a NUL, refused by the name check of the catalogue read"] =
+            (ForeignKey, "table"),
+    };
+
+    private static AddForeignKey ForeignKey() =>
+        new("fk", "a\0b", [new ColumnRef("c")], "p", [new ColumnRef("id")]) { IfNotExists = true };
+
     // The nodes the SQLite planner's Validate refuses: its own checks and those of DdlCompiler.Validate. A direct
     // PlanAsync on SQLite must refuse each with the planner's own exception.
     private static readonly Dictionary<string, Func<Node>> Planned = new()
@@ -33,8 +59,10 @@ public sealed class PlanAsyncValidatesTests
         ["a NUL in the table of an added constraint"] = () => new AddConstraint("a\0b", Definitions["unique"]()),
         ["a lone low surrogate in the table"] = () => new AddConstraint("a\uDC00b", Definitions["check"]()),
         ["a lone high surrogate in the table"] = () => new AddConstraint("a\uD800b", Definitions["unique"]()),
-        ["a NUL in a text literal of a script statement"] = () =>
+        ["a NUL in the table of a script statement"] = () =>
             new Script([new AddConstraint("a\0b", Definitions["unique"]())]),
+        ["a NUL in a text literal, the default of an added column"] = LiteralColumn,
+        ["a NUL in a text literal inside a script statement"] = () => new Script([LiteralColumn()]),
         ["two key columns that SQLite reads as one"] = () =>
             new AddConstraint("t", new UniqueDef("uq", [new ColumnRef("a"), new ColumnRef("A")])),
         ["a history table, which SQLite does not plan"] = () =>
@@ -65,6 +93,8 @@ public sealed class PlanAsyncValidatesTests
     }
 
     public static TheoryData<string> PlannedNames => [.. Planned.Keys];
+
+    public static TheoryData<string> PostgresPlannedNames => [.. PostgresPlanned.Keys];
 
     private static AddConstraint Add(string kind, string table, bool guarded) =>
         new(table, Definitions[kind]()) { IfNotExists = guarded };
@@ -137,6 +167,21 @@ public sealed class PlanAsyncValidatesTests
 
         Assert.Equal(expected.GetType(), actual.GetType());
         Assert.Equal(expected.Message, actual.Message);
+        Assert.Equal(0, probe.Reads);
+    }
+
+    [Theory(DisplayName = "PostgreSQL: a direct PlanAsync refuses a node with a NUL, early-returning or not, by the "
+        + "member that names it, before any catalogue read")]
+    [MemberData(nameof(PostgresPlannedNames))]
+    public async Task Postgres_refuses_by_the_member_before_any_read(string name)
+    {
+        var (build, member) = PostgresPlanned[name];
+        var probe = new Probe();
+
+        var refusal = await Assert.ThrowsAnyAsync<ArgumentException>(
+            () => Direct(PostgresPlanner, build(), probe));
+
+        Assert.Equal(member, refusal.ParamName);
         Assert.Equal(0, probe.Reads);
     }
 

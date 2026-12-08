@@ -29,9 +29,10 @@ internal sealed class PostgresMigrationUnit(ISqlProvider provider, DbConnection 
         _ => operation,
     };
 
-    // The port contract: PlanAsync refuses what the planner's Validate refuses, before it reads the catalogue (the
-    // guards below read it with the names of the operation). The runner validates first; a direct caller is held to
-    // the same rules.
+    // The port contract: PlanAsync validates the operation before it reads the catalogue (the guards below read it
+    // with the names of the operation) and before the early returns of the sequence ownership. The runner validates
+    // first; a direct caller is held to the same rules. What only the writer refuses is refused as before, at Compile
+    // or by the name check of a catalogue read.
     public async Task<IReadOnlyList<Statement>> PlanAsync(Node operation, DbTransaction transaction, CancellationToken ct)
     {
         DdlCompiler.Validate(operation, provider);
