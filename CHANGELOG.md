@@ -953,8 +953,19 @@ are listed here. The three packages always carry one version.
   refusal names the stated type only. The stale-type guard compares the decimal `COLLATE` and `CHECK` by kind and detail, so a quoted
   collation name, a `CONSTRAINT` prefix, other spacing or letter case is no longer refused as a stale type; a different precision or
   scale, a missing clause or an extra word in the `CHECK` still is.
+- A refusal of a string literal on PostgreSQL reports the index in the caller's text (ORML-375): a text with a backslash
+  before a NUL or a lone surrogate was reported one place late per backslash, because the backslash was doubled before
+  the check. The refusal of a NUL or an unpaired surrogate in a name, a string literal and a `Like` / `ILike` escape
+  character (ORML-367) is now pinned by `InvalidSqlTextCharacterTests` (144 cases, no longer held) and by a hand-written
+  matrix of routes and places (`SqlTextRefusalMatrixTests`); a `Like` / `ILike` with a backslash, quote or other escape
+  character is proved on a real PostgreSQL, with `standard_conforming_strings` on and, on PostgreSQL 18, off
+  (`PostgresLikeEscapeBackslashTests`).
 - A typed statement with a null `NodeList` or a null required `Node` slot of a library node (`Select.Columns`, `Where.Terms`, `InList.Items`, `Insert.Rows`, `CaseWhen.Condition` and the rest) is refused before any command with an `ArgumentException` whose `ParamName` is `statement` and whose message names the owner and the member, in the Node form on a context and in a unit; `StatementCompiler.Compile` refuses it with `ParamName` `tree`. It was an unnamed `ArgumentNullException` or `NullReferenceException` from `Children()`, or from the serializer for `CaseWhen`. A null `Node` given to a run member reports `ParamName` `statement` (it was `tree`), and `ExecuteAsync` of a read root that holds a refusal reports the refusal, not that the statement does not write (ORML-382). See [Queries](docs/queries.md).
 - A typed statement refuses a `ColumnRef` whose owner is not an `AliasRef` or a `TableRef` (`ColumnRef.Owner is not a name node`: `ColumnRef("e2", IntLit(1), Bare)` was the number `1.e2`) and a `Star` qualifier written bare that is a reserved word (`Star.Qualifier is a reserved word`: `distinct.*`), before any command, in the Node and the Statement forms (ORML-383). The serializer text is unchanged. See [Queries](docs/queries.md).
+- Diagnostics redact a parameter value by the parameter's name as well as by the value (ORML-385): with `LogParameters` on, a
+  parameter named as a secret label (`Param.Alias` `password`, `@api_key`, `:token`, `pin`) has its value replaced by
+  `[redacted]` in `StatementEvent.Parameters` whatever the value looks like, for every statement of the library. See
+  [Parameter values and redaction](docs/diagnostics.md#parameter-values-and-redaction).
 - `DropView` and `DropViews` are no longer a build error for a project that lists a provider without `ObjectMarker` (ORML-403): their node asks
   for no capability unless a definition is materialized, so ORMLITE016 listed a need the runner does not have.
 - The migration runner refuses an operation whose capability the provider it was given states as `None` even when that provider

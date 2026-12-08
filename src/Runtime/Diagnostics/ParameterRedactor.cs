@@ -17,6 +17,18 @@ internal static class ParameterRedactor
 
     private const int TokenLength = 32;
 
+    private const int MaxNameLength = 256;
+
+    internal static string? Describe(string? name, object? value, int maxLength) =>
+        value is null or DBNull ? null : IsSecretName(name) ? Redacted : Describe(value, maxLength);
+
+    internal static bool IsSecretName(string? name)
+    {
+        if (string.IsNullOrEmpty(name)) return false;
+        var label = name.AsSpan().TrimStart("@:$?");
+        return label.Length > MaxNameLength || LabelWords.Mentions(label);
+    }
+
     internal static string? Describe(object? value, int maxLength)
     {
         if (value is null or DBNull) return null;
