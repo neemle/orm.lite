@@ -1348,8 +1348,8 @@ PostgreSQL.
 A Number or Boolean order that is only known at run time is the one the build cannot read. `JsonKeyOf` with an `order` that is not
 a constant (a variable, a parameter, a cast) warns with `ORMLITE063` for a project that names PostgreSQL, because the value
 may be a Number or a Boolean, which PostgreSQL refuses by name at run time; the same warning covers an `AddColumn` whose `type`
-is not a constant (`JsonDocument`, `ExactDecimal`) and an `AddForeignKey`, `AddUniqueConstraint` or `AddCheckConstraint` whose
-`ifNotExists` is not a constant (`CatalogGuard`) for a provider that states `None`. The constant Text order, an omitted
+is not a constant (`JsonDocument`, `ExactDecimal`) and an `AddForeignKeyWithActions`, `AddCompositeForeignKey`, `AddUniqueConstraint` or
+`AddCheckConstraint` whose `ifNotExists` is not a constant (`CatalogGuard`) for a provider that states `None`. The constant Text order, an omitted
 argument and a method group warn about nothing, and a constant Number or Boolean stays the `ORMLITE016` error. Pass a constant, or
 guard the call for that provider and suppress `ORMLITE063` around it ([generator diagnostics](generator-diagnostics.md#provider-capabilities)).
 

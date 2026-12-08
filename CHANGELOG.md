@@ -373,7 +373,7 @@ are listed here. The three packages always carry one version.
   need depends on it is no longer silent when a provider named in `OrmLiteProviders` states `None` for a capability the argument could
   need. JSON gives no order guarantee, so a `JsonKeyOf` `order` that is a variable, a parameter or a cast could be a Number or a Boolean,
   which PostgreSQL refuses by name at run time; the same report covers an `AddColumn` `type` (`JsonDocument`, `ExactDecimal`), the
-  `ifNotExists` of `AddForeignKey`, `AddUniqueConstraint` and `AddCheckConstraint` (`CatalogGuard`) and a `CustomFieldOf<T>` whose `T` is a
+  `ifNotExists` of `AddForeignKeyWithActions`, `AddCompositeForeignKey`, `AddUniqueConstraint` and `AddCheckConstraint` (`CatalogGuard`) and a `CustomFieldOf<T>` whose `T` is a
   type parameter of the caller without a reference-type constraint (`TypedJsonKeyIndex`). `ORMLITE016` stays an error and is raised only for what a constant says; a constant
   Text order, an omitted argument and a method group are silent. With the two shipped providers only PostgreSQL warns, and only for a non-constant `JsonKeyOf` order or a
   `CustomFieldOf<T>` whose `T` is a type parameter of the caller without a reference-type constraint (both need `TypedJsonKeyIndex`, which PostgreSQL
