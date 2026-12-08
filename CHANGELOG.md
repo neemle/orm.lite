@@ -304,6 +304,22 @@ are listed here. The three packages always carry one version.
   reverse rename and of a `CreateSequence` a `DropSequence`; a `DropSequence` is lossy. An increment of zero is refused
   by the builder; start and increment are the only sequence options, and the engine's own sign rules are documented,
   not copied. The new table name and the sequence name are checked against the identifier limit.
+- SQLite markers follow their object, and a `Script` is refused when its members cannot be planned from one state
+  (ORML-386). `RenameTable` moves every marker the library keeps for the table (its history marker and the marker of each
+  column) to the new name in the same unit, and `RenameColumn` moves the marker of the column it renames, so removing the
+  soft-delete column for the new name works, `DropColumn` of a renamed soft column cleans its marker, and a table or a
+  column later created under the old name no longer loses its own `deleted_at`. A marker is matched as SQLite compares a
+  name (ASCII letters folded; `é` and `É` stay two tables), whichever case its writer used; of two rows that fold to one
+  key the newest moves and the others go; a stale marker under the target name is forgotten, not adopted; a key that a
+  table with a dot in its name could own is refused with `NotSupportedException`, with every marker as it was. A `Script`
+  on SQLite is refused at validation when an earlier member writes a family of state (tables and columns, indexes,
+  triggers and views, row history, markers, rows) that a later member's plan reads, and `RenameTable` is refused in any
+  `Script`; both with `NotSupportedException` naming the members and the family, before any statement of any pending
+  version; add each as an operation of its own (PostgreSQL is unchanged). **Behaviour change:** a SQLite `Script` with
+  overlapping members, for example `[AddColumn, AddColumn]` on one table, is now refused where it applied before and was
+  silently wrong on a history table or beside a rebuilding member; no `MigrationBuilder` method emits a `Script`. A rename
+  refused for unmarked `orm_history_` triggers now says the triggers are unmarked and the prefix is reserved, and the
+  refusal reads the schema once.
 - `OrmContext` and `UnitOfWork` run a typed statement (ORML-290): `ExecuteAsync` (the affected rows), `ScalarAsync<T>` and
   `RowsAsync` each over a `Node` and over a `Statement` the library compiled (`StatementCompiler.Compile` and every
   `Query<T>.Compile...` call, `CompilePurge` included), with a `CancellationToken`. None takes text. The root must be a

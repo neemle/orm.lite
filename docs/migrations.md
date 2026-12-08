@@ -819,6 +819,10 @@ migration of your own.
   that is planned from the catalogue inside a `Script` (`AddColumn`, `DropColumn`, `DropIndex`): planning a `Script`
   child by child would need the runner to run a child before the next is planned, which the planner contract does not
   do. Put the drop in a later operation of the unit instead (the operations of one unit are planned and run in order).
+  SQLite now refuses the pairs that would be silently wrong, instead of documenting them (`AddColumn` after `AddColumn`,
+  a `DropColumn` after a history install, a soft column added and removed in one `Script`, and the rest of the ordered rule
+  in "Rename a table", `RenameTable` outright included); what stays the limit is an object that a `RawSql` or `SqliteNode`
+  member creates.
 - **Row history's own objects are refused by name.** The library installs the function `row_history_capture` and, per
   tracked table, the triggers `row_history_u` and `row_history_d` on PostgreSQL (the names are exact and the same on
   every table), and the triggers `orm_history_<table>_u` and `orm_history_<table>_d` on SQLite (the pair of the stated
@@ -1230,8 +1234,17 @@ A term a provider cannot render is refused by name with `CapabilityNotSupportedE
 the ones it holds, and a view over it. It does not rename what the table owns by name: an index and a constraint keep their old names
 (the primary key too), and so does the sequence behind a PostgreSQL identity column, so a table later created under
 the old name gets a differently numbered one from the engine. A soft-delete table with no history renames; the
-soft-delete marker SQLite keeps stays under the old name, which only makes a later removal of that column for the new
-name a no-op. There is no `IF EXISTS` form: a source that does not exist, a target that does, or the same name twice is
+markers SQLite keeps for it (the soft-delete marker and a history marker) move to the new name with it, in the same
+unit, so a later removal of that column for the new name removes it and a table later created under the old name keeps
+its own `deleted_at`. Every marker the library keeps for the table moves: its history marker and the marker of each of
+its columns (the soft-delete column, and a soft column that a `RenameColumn` renamed away from `deleted_at`). A marker is
+found as SQLite compares a name (ASCII letters folded, no other letter, so `é` and `É` are two tables): a marker that its
+writer spelled in another case still moves, the newest of two rows that fold to one key moves and the other is removed, and
+a stale marker that a `Raw` drop left under the target name is forgotten, not adopted. A key that a table with a dot in
+its name could own (table `a` with a column `b.deleted_at` beside a table `a.b`) is never moved or forgotten: the rename
+is refused with `NotSupportedException` naming the key, before any statement, with every marker as it was. PostgreSQL keeps
+these markers as comments, which ride the rename. There is no
+`IF EXISTS` form: a source that does not exist, a target that does, or the same name twice is
 the engine's own error, and the unit is rolled back with its version. Both names are held to the identifier limit (kind
 `table`), the source as well as the new name (ORML-376): PostgreSQL cuts a name over 63 bytes, so a 64-byte source would
 rename the table that has its 63-byte prefix; `DdlCompiler.Validate` and `Compile` refuse it with
@@ -1266,6 +1279,42 @@ table and its triggers, from the plan; PostgreSQL's statement is the block above
 for `row_history_u` and `row_history_d` on the locked table, raises, and only then renames, so the derived `Down` is
 guarded the same way. The unit is rolled back and nothing changes. A migration that must rename such a table writes the rename with
 `MigrationBuilder.Raw` and moves the history itself.
+On SQLite the refusal names the triggers as unmarked when no history marker records them, and says the `orm_history_`
+prefix is reserved for the library.
+
+**On SQLite a rename is its own operation, not a member of a `Script`.** A `Script` is planned in full against the
+catalogue as it is before any of its statements runs, so a rename planned there cannot see the history triggers that an
+earlier statement of the same `Script` installs (nor a marker an earlier statement writes), and the history check above
+would pass for a table that gets history a moment later: the triggers would then keep writing the old name as the source
+table of the history. A `RenameTable` as a member of a `Script`, nested ones included, with any siblings, is therefore
+refused on SQLite with `NotSupportedException` naming the history, before any statement of any pending version runs;
+add the rename as an operation of its own to the migration (the operations of one unit are planned and run in order).
+PostgreSQL is unchanged: its block checks the history when it runs.
+
+**A column rename moves the column's marker.** `RenameColumn` on SQLite re-keys the marker of the column it renames
+(`column:<table>.<column>`) in the same unit, after the `ALTER`: a soft-delete column renamed away from `deleted_at`
+keeps its marker under the new name, `DropColumn` of the new name removes it, the removal of the soft-delete version
+stays the documented no-op (it looks for `deleted_at`), and a column that you later name `deleted_at` survives that
+removal. The derived `Down` moves the marker back. A marker under the new name that no column owns is forgotten.
+
+**Script members on SQLite.** A `Script` is planned before it runs, so a member whose plan reads what an earlier member
+changes would be planned from a state that no longer exists. SQLite therefore refuses such a `Script` at validation, before
+any statement of any pending version, and the unit refuses it again when it plans a `Script` that was not validated. The
+rule is ordered and covers the members of nested `Script`s too: an earlier member that writes one of five families of state
+(tables and columns, indexes, triggers and views, row history, object markers, rows) refuses a later member that reads the
+same family, and the message names both members, the family and the remedy: each as an operation of its own. A `Script` whose
+later members read nothing an earlier member wrote still applies, for example `CreateTable` then `CreateIndex` or `InsertData`,
+`AddColumn` then `UpdateData`, `DropIndex` then `CreateIndex`, `DropView` then `CreateView`. `[AddColumn, AddColumn]` on one
+table is refused, as is a foreign key after another one or after a history install, an index with its live-only
+conversion, rows updated before a soft column is removed, and a soft column added and removed in one `Script`: each was
+silently wrong. No `MigrationBuilder` method emits a `Script`; they come from hand-built nodes and from the PostgreSQL
+lowering, which this rule does not touch. Objects made by `RawSql` or a `SqliteNode` member stay the documented limit above.
+
+| Member of a `Script` on SQLite | Refused when | Exception |
+| --- | --- | --- |
+| `RenameTable` | always, with any siblings and at any depth | `NotSupportedException` naming the history |
+| `AlterColumn`, a guarded constraint change | always (a column change cannot follow another member) | `InvalidOperationException` |
+| any other operation | an earlier member writes a family it reads (see above) | `NotSupportedException` naming both members and the family |
 
 ### Sequences (PostgreSQL)
 

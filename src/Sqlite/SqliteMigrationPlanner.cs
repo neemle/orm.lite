@@ -18,6 +18,7 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
         ArgumentNullException.ThrowIfNull(operation);
         Check(operation);
         DdlCompiler.Validate(operation, provider);
+        if (operation is Script script) SqliteScriptRules.Refuse(script);
         if (operation is HistoryTableNode)
             throw new CapabilityNotSupportedException(provider.Id, operation.Name, Capability.RowHistoryTriggers);
     }
@@ -182,6 +183,7 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
 
     private async Task<IReadOnlyList<Statement>> ScriptAsync(Script script, DbTransaction transaction, CancellationToken ct)
     {
+        SqliteScriptRules.Refuse(script);
         var planned = new List<Statement>();
         foreach (var statement in script.Statements)
             planned.AddRange(await PlanValidatedAsync(statement, transaction, ct));
