@@ -1,6 +1,7 @@
 namespace Neemle.OrmLite.Tests.Integration.ConsumerBuild;
 
-// ORML-289: the new CreateIndex(name, table, IndexMethod, params IndexTerm[]) overload carries
+// ORML-289 (ORML-412 S9: the first term is a parameter of its own): the new
+// CreateIndex(name, table, IndexMethod, IndexTerm first, params IndexTerm[] rest) overload carries
 // [OverloadResolutionPriority(-1)], which the compiler honours from C# 13. A real `dotnet build` of the packed library is
 // the only place that proves, at C# 13 and 14, that no call that bound before binds differently and that the new shapes
 // bind to the new overload; the same build runs the capability analyzer, so it also proves ORMLITE016 for the new members
@@ -76,6 +77,34 @@ public sealed class InvertedIndexBindingBuildTests
         Assert.True(result.AssemblyWritten, "the consumer build wrote no assembly:\n" + result.Output);
     }
 
+    // ORML-412 S9: the method overload takes a first term, so a method with no term has no overload to bind. The C# 12 outcome
+    // (CS1503) is RoundTwoOverloadShapeTests'; here the SDK's C# and C# 13 are measured in a real build, where the error is
+    // CS1503 or CS7036 and never CS0121 (an ambiguity) and never a build that succeeds by binding another overload.
+    private const string TermLess = """
+        public static class Migrations
+        {
+            public static void Run(MigrationBuilder b)
+            {
+                b.CreateIndex("i", "t", IndexMethod.BTree);
+            }
+        }
+        """;
+
+    [SkippableTheory(DisplayName = "a method with no index term does not compile, at the SDK's C# and at C# 13, and the error is no ambiguity")]
+    [InlineData(null)]
+    [InlineData("13")]
+    public void A_method_with_no_term_does_not_compile(string? langVersion)
+    {
+        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
+
+        var result = langVersion is null ? ConsumerBuild.Build(TermLess) : ConsumerBuild.BuildAt(langVersion, TermLess);
+
+        Assert.NotEqual(0, result.ExitCode);
+        var ids = result.Errors.Select(e => e.Id).Distinct().ToList();
+        Assert.Contains(ids, id => id is "CS1503" or "CS7036");
+        Assert.DoesNotContain("CS0121", ids);
+    }
+
     [SkippableFact(DisplayName = "IndexMethod.Inverted is refused by ORMLITE016 against the SQLite package, wherever its result is used")]
     public void Inverted_is_refused_for_sqlite()
     {
@@ -90,8 +119,12 @@ public sealed class InvertedIndexBindingBuildTests
         Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
 
         ConsumerBuild.Build(Typed, null, "Postgres").AssertRefused("ORMLITE016", "TypedJsonKeyIndex", "TypedJsonKeyIndex");
-        // PostgreSQL holds InvertedIndex Native and a Text, omitted or non-constant order needs nothing it lacks.
+        // PostgreSQL holds InvertedIndex Native and a Text or omitted order needs nothing it lacks. ORML-412 S2 (701.1): the one
+        // non-constant order of the fixture (dynamicOrder) could be a Number, which PostgreSQL refuses, so the build still
+        // succeeds (ORMLITE063 is a warning) and now reports that call, and only that call, by ORMLITE063.
         var text = ConsumerBuild.Build(Fixture, null, "Postgres");
         Assert.True(text.ExitCode == 0, "the consumer build failed:\n" + text.Output);
+        Assert.Equal(["ORMLITE063"], text.OrmLiteIds);
+        Assert.Single(text.Output.Split('\n').Where(l => l.Contains("warning ORMLITE063", StringComparison.Ordinal)).Distinct());
     }
 }

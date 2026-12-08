@@ -1,0 +1,9 @@
+# Classes of the Roslyn 4.14 harness that must have a Passed result in the harness step of the CI test job, one per line:
+# <class> TAB <reason>. The flag name of the gate says "postgres"; for this list it names the classes that must have
+# run. Written by hand from the test source, never captured from a run; compared byte for byte.
+Neemle.OrmLite.Tests.Unit.Roslyn14.Migrations.PartialIndexCompilationAttackTests	the two untyped nulls after the table name keep their binding to the unfiltered overloads at C# 13, where the compiler honours OverloadResolutionPriority (moved from the Unit tier, ORML-279 FULL round 1 F3; ORML-356)
+Neemle.OrmLite.Tests.Unit.Roslyn14.Migrations.PartialIndexLanguageGateTests	the same four shapes at C# 12 are CS0121, so the residual is a language-version fact and not a Roslyn 4.8 artefact (ORML-356)
+Neemle.OrmLite.Tests.Unit.Roslyn14.TierGuardTests	the harness references no Npgsql, Microsoft.Data.Sqlite or SQLitePCLRaw.core, and its runtime set holds no driver and no product assembly but Runtime, so it stays a Unit-tier project on doubles (ORML-161 AD4, ORML-356)
+Neemle.OrmLite.Tests.Unit.Roslyn14.Migrations.PartialIndexCSharp13BindingTests	a key next to a filter, as a collection expression or an array, binds the filtered overload at C# 13, the half of the docs statement that the Unit tier cannot pin on Roslyn 4.8 (ORML-356)
+Neemle.OrmLite.Tests.Unit.Roslyn14.WitnessListTests	this list names every test class of the harness and only those, so a line deleted here fails a test instead of passing the gate (ORML-356)
+Neemle.OrmLite.Tests.Unit.Roslyn14.BannedApiWiringTests	the banned-API analyzer of the harness has its list: the build copied tests/engine-apis.txt and the project names the analyzer and the target (ORML-356)

@@ -195,7 +195,7 @@ public sealed class DdlOperationTests
     {
         public string Id => "nothing";
 
-        public CapabilitySet Capabilities { get; } = CapabilitySet.Nothing();
+        public CapabilitySet Capabilities { get; } = TestCapabilities.None();
 
         public ISerializer CreateSerializer() => new PostgresSerializer();
     }

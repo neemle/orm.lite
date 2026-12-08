@@ -68,14 +68,33 @@ public sealed class CapabilitySet
     // Null means the provider states no limit.
     public int? MaxIdentifierBytes { get; }
 
-    public static CapabilitySet Everything(Support level = Support.Native)
+    /// <summary>
+    /// The set of a provider: the level of every capability, stated once. There is no default level and no way to start
+    /// from "everything", so a capability that is added to <see cref="Capability"/> later is a construction error for a
+    /// provider that does not state it, and never a level the provider inherits without a word. Refused with an
+    /// <see cref="ArgumentException"/> that names every capability that is missing (in the order of the enum), a
+    /// capability stated twice, an undefined <see cref="Capability"/> and an undefined <see cref="Support"/>.
+    /// </summary>
+    public static CapabilitySet Declare(params (Capability Capability, Support Level)[] levels)
     {
-        var levels = new Dictionary<Capability, Support>();
-        foreach (var capability in Enum.GetValues<Capability>()) levels[capability] = level;
-        return new CapabilitySet(levels);
+        ArgumentNullException.ThrowIfNull(levels);
+        var declared = new Dictionary<Capability, Support>();
+        foreach (var (capability, level) in levels)
+        {
+            if (!Enum.IsDefined(capability))
+                throw new ArgumentException($"{(int)capability} is not a Capability.", nameof(levels));
+            if (!Enum.IsDefined(level))
+                throw new ArgumentException(
+                    $"{(int)level} is not a Support level (capability {capability}).", nameof(levels));
+            if (!declared.TryAdd(capability, level))
+                throw new ArgumentException($"The capability {capability} is declared twice.", nameof(levels));
+        }
+        var missing = Enum.GetValues<Capability>().Where(c => !declared.ContainsKey(c)).ToList();
+        if (missing.Count > 0)
+            throw new ArgumentException(
+                "Every capability must be declared; missing: " + string.Join(", ", missing) + ".", nameof(levels));
+        return new CapabilitySet(declared);
     }
-
-    public static CapabilitySet Nothing() => Everything(Support.None);
 
     public Support Of(Capability capability) =>
         _levels.TryGetValue(capability, out var level) ? level : Support.None;
@@ -88,8 +107,14 @@ public sealed class CapabilitySet
         return lines;
     }
 
+    // Replaces the stated level of one capability; an undefined Capability or Support is refused as Declare refuses it.
     public CapabilitySet With(Capability capability, Support level)
     {
+        if (!Enum.IsDefined(capability))
+            throw new ArgumentException($"{(int)capability} is not a Capability.", nameof(capability));
+        if (!Enum.IsDefined(level))
+            throw new ArgumentException(
+                $"{(int)level} is not a Support level (capability {capability}).", nameof(level));
         var copy = new Dictionary<Capability, Support>(_levels) { [capability] = level };
         return new CapabilitySet(copy, MaxIdentifierBytes);
     }

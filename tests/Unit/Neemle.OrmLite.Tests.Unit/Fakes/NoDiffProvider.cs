@@ -7,7 +7,7 @@ internal sealed class NoDiffProvider : ISqlProvider
 {
     public string Id => "plain";
 
-    public CapabilitySet Capabilities => CapabilitySet.Everything();
+    public CapabilitySet Capabilities => TestCapabilities.All(Support.Native);
 
     public ISerializer CreateSerializer() => SqliteProvider.Instance.CreateSerializer();
 }

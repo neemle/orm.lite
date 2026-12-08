@@ -68,7 +68,7 @@ internal sealed class GateRig
             Key = key == "" ? NewKey() : key,
             Enter = enter,
             Exit = exit,
-            Capabilities = capabilities ?? CapabilitySet.Everything(),
+            Capabilities = capabilities ?? TestCapabilities.All(Support.Native),
         };
         configure?.Invoke(provider);
         return new GateRig(log, provider, exclusive, options, defaults);

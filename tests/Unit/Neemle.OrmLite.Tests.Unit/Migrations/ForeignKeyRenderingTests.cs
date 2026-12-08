@@ -59,10 +59,10 @@ public sealed class ForeignKeyRenderingTests
     {
         Assert.Equal(
             Alter + "(\"a\") REFERENCES \"parent\" (\"id\") ON DELETE " + text,
-            Postgres(b => b.AddForeignKey("fk", "child", "a", "parent", "id", action)));
+            Postgres(b => b.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", action)));
         Assert.Equal(
             Alter + "(\"a\") REFERENCES \"parent\" (\"id\") ON UPDATE " + text,
-            Postgres(b => b.AddForeignKey("fk", "child", "a", "parent", "id", null, action)));
+            Postgres(b => b.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", null, action)));
     }
 
     [Theory(DisplayName = "PostgreSQL writes each action as ON DELETE, and as ON UPDATE, for two columns, in the order given")]
@@ -71,10 +71,10 @@ public sealed class ForeignKeyRenderingTests
     {
         Assert.Equal(
             Alter + "(\"b\", \"a\") REFERENCES \"parent\" (\"y\", \"x\") ON DELETE " + text,
-            Postgres(b => b.AddForeignKey("fk", "child", ["b", "a"], "parent", ["y", "x"], action)));
+            Postgres(b => b.AddCompositeForeignKey("fk", "child", ["b", "a"], "parent", ["y", "x"], action)));
         Assert.Equal(
             Alter + "(\"b\", \"a\") REFERENCES \"parent\" (\"y\", \"x\") ON UPDATE " + text,
-            Postgres(b => b.AddForeignKey("fk", "child", ["b", "a"], "parent", ["y", "x"], null, action)));
+            Postgres(b => b.AddCompositeForeignKey("fk", "child", ["b", "a"], "parent", ["y", "x"], null, action)));
     }
 
     [Fact(DisplayName = "PostgreSQL writes ON UPDATE before ON DELETE when both are given, whichever pair")]
@@ -84,7 +84,7 @@ public sealed class ForeignKeyRenderingTests
             foreach (var (onUpdate, update) in Spellings)
                 Assert.Equal(
                     Alter + "(\"a\", \"b\") REFERENCES \"parent\" (\"x\", \"y\") ON UPDATE " + update + " ON DELETE " + delete,
-                    Postgres(b => b.AddForeignKey("fk", "child", ["a", "b"], "parent", ["x", "y"], onDelete, onUpdate)));
+                    Postgres(b => b.AddCompositeForeignKey("fk", "child", ["a", "b"], "parent", ["x", "y"], onDelete, onUpdate)));
     }
 
     [Theory(DisplayName = "the SQLite clause of a rebuilt table writes each action as ON DELETE and as ON UPDATE, for one column and for two")]

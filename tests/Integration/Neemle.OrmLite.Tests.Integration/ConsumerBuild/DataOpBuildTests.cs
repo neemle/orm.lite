@@ -14,7 +14,7 @@ public sealed class DataOpBuildTests
             public static void Run(MigrationBuilder b)
             {
                 b.UpdateData("t", [ColumnAssignment.Set("a", ColumnValue.Integer(1))], ColumnPredicate.Always());
-                b.DeleteData("t", ColumnPredicate.IsNull(ColumnValue.Column("a")));
+                b.DeleteDataWhere("t", ColumnPredicate.IsNull(ColumnValue.Column("a")));
                 b.DeleteData("t", "a", 1, 2);
             }
         }
@@ -46,7 +46,7 @@ public sealed class DataOpBuildTests
     {
         Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
         const string Update = ".UpdateData(\"t\", [ColumnAssignment.Set(\"a\", ColumnValue.Integer(1))], ColumnPredicate.Always())";
-        const string Delete = ".DeleteData(\"t\", ColumnPredicate.Always())";
+        const string Delete = ".DeleteDataWhere(\"t\", ColumnPredicate.Always())";
 
         var update = ConsumerBuild.Build(Migration("Reversible", Update).Replace("public sealed class", "/*@*/public sealed class"), null, "Postgres");
         var delete = ConsumerBuild.Build(Migration("Reversible", Delete).Replace("public sealed class", "/*@*/public sealed class"), null, "Postgres");
@@ -55,7 +55,7 @@ public sealed class DataOpBuildTests
         Assert.Contains("ORMLITE017", update.OrmLiteIds);
         Assert.Contains("UpdateData", update.Output, StringComparison.Ordinal);
         Assert.Contains("ORMLITE017", delete.OrmLiteIds);
-        Assert.Contains("DeleteData", delete.Output, StringComparison.Ordinal);
+        Assert.Contains("DeleteDataWhere", delete.Output, StringComparison.Ordinal);
         Assert.DoesNotContain("ORMLITE017", irreversible.OrmLiteIds);
     }
 
@@ -69,7 +69,7 @@ public sealed class DataOpBuildTests
                 public static void Run(MigrationBuilder b)
                 {
                     b.UpdateData("t", [ColumnAssignment.Set("a", ColumnValue.Integer(1))]);
-                    b.DeleteData("t");
+                    b.DeleteDataWhere("t");
                 }
             }
             """;

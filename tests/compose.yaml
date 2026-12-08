@@ -25,6 +25,33 @@
 # The image major and the host port written here are the source; the demo's compose file takes the same major and has
 # its own port. scripts/ComposeCoherence.cs fails the CI static stage when ci.yml, a README or the other compose file
 # says something else.
+#
+# A second server, postgres-ext (ORML-440), runs the OFFICIAL postgres image, which ships the contrib extensions that
+# neemle/pg.lite does not (pg_trgm among them). Only the trigram index class of the Integration tier uses it, through
+# ORMLITE_TEST_POSTGRES_EXT; every other test and the demo stay on neemle/pg.lite. Its variables, with their defaults:
+# ORMLITE_TEST_PG_EXT_IMAGE (postgres:19-alpine: the same major as neemle/pg.lite, the alpine variant, a moving major
+# tag whose resolved id and digest the CI image-log step prints) and ORMLITE_TEST_PG_EXT_PORT (55434, the host port;
+# the demo has 55432, the first server 55433). Connect with
+#   ORMLITE_TEST_POSTGRES_EXT='Host=127.0.0.1;Port=55434;Username=postgres'
+# The official image has a shell, so its health check is pg_isready; it asks over TCP (-h 127.0.0.1) because the
+# entrypoint first runs a temporary server that listens on the socket only, and a socket check would report healthy
+# before the real server accepts connections. From major 18 the image declares /var/lib/postgresql as a volume (the
+# data lives in a directory below it), so the tmpfs is on that directory: a tmpfs on a deeper path would leave an
+# anonymous volume behind and `down` would no longer leave nothing. The entrypoint starts as root and chowns the data
+# directory itself, so no uid options are needed. The service starts with the default max_prepared_transactions (0).
+#
+# A third server, postgres-18 (ORML-441), runs the OFFICIAL postgres image at major 18, the oldest major CI runs (16 and
+# 17 are supported and not run in CI; the 18 leg stands for the range below 19). PostgreSQL 19 refuses
+# `SET standard_conforming_strings TO off` (SQLSTATE 0A000) and a server below 19 accepts it, so the one class that runs
+# the real on/off case (PostgresStandardConformingStringsTests) needs this server; every other
+# test and the demo stay on neemle/pg.lite. Its variables, with their defaults:
+# ORMLITE_TEST_PG_18_IMAGE (postgres:18-alpine, a moving major tag whose resolved id and digest the CI image-log step
+# prints) and ORMLITE_TEST_PG_18_PORT (55435, the host port; the demo has 55432, the first server 55433, postgres-ext
+# 55434). Connect with
+#   ORMLITE_TEST_POSTGRES_18='Host=127.0.0.1;Port=55435;Username=postgres'
+# Same shape as postgres-ext and for the same reasons: pg_isready over TCP, the tmpfs on /var/lib/postgresql, no volume,
+# the default max_prepared_transactions (0). The image major written here must be 18 and different from the first
+# server's: scripts/ComposeCoherence.cs fails the CI static stage otherwise.
 name: orm-lite-tests
 
 services:
@@ -46,6 +73,42 @@ services:
     healthcheck:
       # What `up --wait` waits for. Exec form: the image has no shell.
       test: ["CMD", "/usr/local/pgsql/bin/postgres", "--healthcheck"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+  postgres-ext:
+    image: ${ORMLITE_TEST_PG_EXT_IMAGE:-postgres:19-alpine}
+    environment:
+      # Same trust setting and the same reason as above: loopback only, disposable, never copy it.
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_USER: postgres
+    ports:
+      # Loopback only, and a port that collides with neither the demo's 55432 nor the first server's 55433.
+      - "127.0.0.1:${ORMLITE_TEST_PG_EXT_PORT:-55434}:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      # What `up --wait` waits for: over TCP, see the header.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+  postgres-18:
+    image: ${ORMLITE_TEST_PG_18_IMAGE:-postgres:18-alpine}
+    environment:
+      # Same trust setting and the same reason as above: loopback only, disposable, never copy it.
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_USER: postgres
+    ports:
+      # Loopback only, and a port that collides with none of the demo's 55432, the first server's 55433 and 55434.
+      - "127.0.0.1:${ORMLITE_TEST_PG_18_PORT:-55435}:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      # What `up --wait` waits for: over TCP, see the header.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 2s
       timeout: 5s
       retries: 30

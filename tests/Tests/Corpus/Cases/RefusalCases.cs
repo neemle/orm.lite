@@ -170,7 +170,7 @@ internal static class RefusalCases
             () => new MigrationBuilder(PostgresProvider.Instance).UpdateData(
                 "t", [ColumnAssignment.Set("c", ColumnValue.Integer(1)), ColumnAssignment.Set("c", ColumnValue.Integer(2))], ColumnPredicate.Always()));
         run.Rec.Refusal(G, "migration-builder-delete-data-without-a-filter",
-            () => new MigrationBuilder(PostgresProvider.Instance).DeleteData("t", (ColumnPredicate)null!));
+            () => new MigrationBuilder(PostgresProvider.Instance).DeleteDataWhere("t", (ColumnPredicate)null!));
         run.Rec.Refusal(G, "migration-builder-insert-select-count-mismatch",
             () => new MigrationBuilder(PostgresProvider.Instance).InsertSelect(
                 "t", ["a", "b"], SelectSource.From("src", "s").Select(ColumnValue.Column("s", "a"))));

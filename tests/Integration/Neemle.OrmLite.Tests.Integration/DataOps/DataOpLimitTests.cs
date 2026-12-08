@@ -98,11 +98,11 @@ public sealed class DataOpLimitTests
         await using var db = await ForeignKeySeedAsync(engine, "ON DELETE CASCADE");
 
         // Control: with no rebuild operation in the unit the action fires on both engines (parent 3 takes its child 4 with it).
-        await db.ApplyAsync(b => b.DeleteData("dop_p", IdIs(3)));
+        await db.ApplyAsync(b => b.DeleteDataWhere("dop_p", IdIs(3)));
         Assert.Equal("1:0,2:0", await RowsAsync(db, "dop_p", "n"));
         Assert.Equal("1:1,2:1,3:2", await RowsAsync(db, "dop_c", "pid"));
 
-        var apply = () => db.ApplyAsync(b => Rebuild(b).DeleteData("dop_p", IdIs(1)));
+        var apply = () => db.ApplyAsync(b => Rebuild(b).DeleteDataWhere("dop_p", IdIs(1)));
         if (engine == "sqlite")
         {
             var refusal = await Assert.ThrowsAsync<InvalidOperationException>(apply);
