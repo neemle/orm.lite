@@ -45,5 +45,8 @@ public sealed class RoundOneJsonIdentityTests
             "ix", false, false, [IndexTerm.Asc("doc").Collate("x")], [IndexCondition.Of("c", IndexFilterOp.Equal, "1|")]);
 
         Assert.NotEqual(filtered.Shape, collated.Shape);
+        // Since the filter identity became typed (c:Equal:s:2:1|) the pair no longer collides without the escape, so the
+        // golden is what pins it: the bar of the collation is written escaped inside the shape.
+        Assert.Equal("|doc:plain:asc:Unspecified:x\\|c Equal 1|", collated.Shape);
     }
 }

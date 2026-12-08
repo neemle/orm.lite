@@ -1,5 +1,5 @@
-// Provenance (ORML-290, FULL, round 2): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. HELD (section 803.8) and allow-listed: ORML-383 owes the fix (a bare column name beside a ColumnRef owner cannot merge into a numeric literal).
+// Provenance (ORML-290, FULL, round 2): reviewer-authored, placed unchanged except this header. It was HELD (section 803.8)
+// for ORML-383; admitted with that item (the Skip constant and its use are gone).
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
@@ -20,8 +20,6 @@ namespace Neemle.OrmLite.Tests.Unit.RunStatement;
 // No hidden write or lock is claimed.
 public sealed class R2NumericQualifierTests
 {
-    private const string Held = "HELD (section 803.8): ORML-383 owes the fix: a bare column name beside a ColumnRef owner cannot merge into a numeric literal (ORML-290 FULL round 2).";
-
     public static IEnumerable<object[]> Cases()
     {
         foreach (var engine in new[] { "postgres", "sqlite" })
@@ -34,7 +32,7 @@ public sealed class R2NumericQualifierTests
             yield return new object[] { engine, where, compiled, rows, suffix };
     }
 
-    [Theory(Skip = Held)]
+    [Theory]
     [MemberData(nameof(Cases))]
     public async Task A_column_name_cannot_merge_into_a_numeric_literal(
         string engine, string where, bool compiled, bool rows, string suffix)

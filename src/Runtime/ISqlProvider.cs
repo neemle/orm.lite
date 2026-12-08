@@ -22,6 +22,13 @@ public interface ISqlProvider
     // only the library's own providers return one; null means the provider does not read a table by name.
     internal ITableReads? TableReads => null;
 
+    // Asked by UnitOfWork.CommitAsync before it commits: throws TransactionAbortedException when the server has already
+    // aborted the unit's transaction (PostgreSQL after a failed or cancelled statement), so a commit that would keep
+    // nothing is refused by name instead of reporting success (ORML-419). The default asks nothing and costs nothing: a
+    // provider whose transaction survives a failed statement (SQLite) and every provider written elsewhere keep committing.
+    internal ValueTask EnsureCommittableAsync(DbConnection connection, DbTransaction transaction, CancellationToken ct) =>
+        ValueTask.CompletedTask;
+
     CapabilitySet Capabilities { get; }
 
     ISerializer CreateSerializer();

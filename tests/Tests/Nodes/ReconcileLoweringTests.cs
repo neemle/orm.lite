@@ -10,7 +10,7 @@ public sealed class ReconcileLoweringTests
     {
         public string Id => "bare";
 
-        public CapabilitySet Capabilities { get; } = CapabilitySet.Everything().With(Capability.CatalogGuard, Support.None);
+        public CapabilitySet Capabilities { get; } = TestCapabilities.All(Support.Native).With(Capability.CatalogGuard, Support.None);
 
         public ISerializer CreateSerializer() => PostgresProvider.Instance.CreateSerializer();
 

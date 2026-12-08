@@ -18,6 +18,7 @@ public sealed class HandBuiltNameTextTests
         ["DropTable"] = (n => new DropTable(n), "DropTable.table"),
         ["DropColumn table"] = (n => new DropColumn(n, "c"), "DropColumn.table"),
         ["DropColumn column"] = (n => new DropColumn("t", n), "DropColumn.column"),
+        ["RenameColumn table"] = (n => new RenameColumn(n, "f", "t"), "RenameColumn.table"),
         ["RenameColumn from"] = (n => new RenameColumn("t", n, "to"), "RenameColumn.column"),
         ["RenameColumn to"] = (n => new RenameColumn("t", "from", n), "RenameColumn.column"),
         ["RenameTable from"] = (n => new RenameTable(n, "to"), "RenameTable.table"),
@@ -29,6 +30,7 @@ public sealed class HandBuiltNameTextTests
         ["CreateSequence"] = (n => new CreateSequence(n), "CreateSequence.sequence"),
         ["DropForeignKey table"] = (n => new DropForeignKey("fk", n), "DropForeignKey.table"),
         ["DropConstraint table"] = (n => new DropConstraint(n, "ck"), "DropConstraint.table"),
+        ["AddConstraint table"] = (n => AddUniqueOn(n), "AddConstraint.table"),
         ["DropTrigger table"] = (n => new DropTrigger(n, "tg"), "DropTrigger.table"),
         ["DropTrigger trigger"] = (n => new DropTrigger("t", n), "DropTrigger.trigger"),
         ["DropFunction"] = (n => new DropFunction(n), "DropFunction.function"),
@@ -64,6 +66,9 @@ public sealed class HandBuiltNameTextTests
 
     private static CreateIndex CreateIndexOn(string table) =>
         new("ix", table, NodeList.Of([new ColumnRef("c")]));
+
+    private static AddConstraint AddUniqueOn(string table) =>
+        new(table, new UniqueDef("uq", NodeList.Of([new ColumnRef("c")])));
 
     private static readonly ISqlProvider[] Providers = [PostgresProvider.Instance, SqliteProvider.Instance];
 

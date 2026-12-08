@@ -1,6 +1,7 @@
 namespace Neemle.OrmLite.Tests.Integration.UrlOptions;
 
 // ORML-293 AC1: Url binds like the existing keys.
+[Collection(ProcessStateCollection.Name)]
 public sealed class UrlBindingTests : IDisposable
 {
     private const string Section = "OrmLiteUrlUnit";

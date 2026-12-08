@@ -95,7 +95,7 @@ public sealed class MethodGroupCapabilityTests
     public async Task Calls_report_once_with_their_arguments()
     {
         string[] none = ["AlterConstraint", "CatalogGuard", "ExactDecimal", "StoredFunction"];
-        const string Key = "b.AddForeignKey(\"fk\", \"t\", \"c\", \"r\", \"id\"";
+        const string Key = "b.AddForeignKeyWithActions(\"fk\", \"t\", \"c\", \"r\", \"id\"";
 
         var key = await Findings(Key + ");", none);
         Assert.Equal("AlterConstraint", Assert.Single(key).Capability);

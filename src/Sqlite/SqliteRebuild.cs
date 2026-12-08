@@ -203,7 +203,7 @@ internal sealed partial class SqliteMigrationUnit
         var copied = await CopiedColumnsAsync(catalog, current.Name, declared, remaining, ct);
 
         var found = new SqliteRebuildObjects(objects, current.Name);
-        var (history, marker) = await OwnedHistoryAsync(catalog, found.Own, current.Name, ct);
+        var (history, marker) = await OwnedHistoryAsync(catalog, objects, current.Name, ct);
         var owned = history.Select(o => o.Name).ToList();
         inspect?.Invoke(new RebuildScope(edit, objects, found, owned));
         var regenerated = owned.Count == 0 ? [] : provider.Triggers.Recreate(current.Name, remaining, owned, marker);

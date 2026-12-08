@@ -60,6 +60,16 @@ public static class DdlCompiler
         foreach (var operation in operations) Walk(operation, node => RequireCapabilities(node, provider));
     }
 
+    // The owned-name rule alone, for the same reason: a planner a provider forwards validates against the provider it
+    // was made for, so a wrapper that reports another id (or forwards the serializer of another dialect) would be held
+    // to that provider's names only. The runner holds the operations to the names of the provider it was handed, with
+    // the id that provider reports, before the planner validates them.
+    internal static void RequireNotOwned(IReadOnlyList<Node> operations, ISqlProvider provider)
+    {
+        var owned = OwnedObjects.LazyRuleFor(provider);
+        foreach (var operation in operations) Walk(operation, node => OwnedObjects.Check(node, provider, owned.Value));
+    }
+
     internal static void RequireCapabilities(Node node, ISqlProvider provider)
     {
         foreach (var capability in node.Requires())

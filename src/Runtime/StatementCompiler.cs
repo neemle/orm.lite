@@ -9,6 +9,7 @@ public static class StatementCompiler
         if (tree is null) throw new ArgumentNullException(nameof(tree));
         if (provider is null) throw new ArgumentNullException(nameof(provider));
         var shape = StatementShape.Inspect(tree);
+        if (shape.Unreadable) throw new ArgumentException(shape.Refusal, nameof(tree));
         NameRules.Refuse(provider, kind, shape);
         return Statement.Compiled(tree, provider, kind, table, shape);
     }

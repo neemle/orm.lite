@@ -10,15 +10,16 @@ namespace Neemle.OrmLite.Tests.Unit.Migrations;
 // C# 13 and 14 binding is not run here (see the UNABLE notice for E).
 public sealed class RoundTwoOverloadShapeTests
 {
-    [Fact(DisplayName = "IndexMethod.BTree with no terms binds the method overload and compiles")]
-    public void Btree_alone_binds_the_method_overload()
+    // ORML-412 S9 (701.1): this test pinned that IndexMethod.BTree alone compiled and threw at run time. The overload takes a
+    // first term now, so the call has no overload to bind and stops compiling: the error is the expectation.
+    [Fact(DisplayName = "IndexMethod.BTree with no terms does not compile: no overload takes a method and no term")]
+    public void Btree_alone_does_not_compile()
     {
-        var compilation = Compile("b.CreateIndex(\"i\", \"t\", IndexMethod.BTree);");
+        var errors = ErrorIds(Compile("b.CreateIndex(\"i\", \"t\", IndexMethod.BTree);"));
 
-        Assert.Empty(ErrorIds(compilation));
-        var method = Assert.IsAssignableFrom<IMethodSymbol>(Bound(compilation));
-        Assert.Equal(4, method.Parameters.Length);
-        Assert.Equal("Neemle.OrmLite.IndexMethod", method.Parameters[2].Type.ToDisplayString());
+        // Measured at C# 12 (Roslyn 4.8): CS1503, the argument cannot convert to the overload that is closest. The C# 13 and 14
+        // outcome is the consumer build's (InvertedIndexBindingBuildTests).
+        Assert.Equal(["CS1503"], errors);
     }
 
     [Fact(DisplayName = "a method with an index term binds the method overload")]
@@ -27,7 +28,7 @@ public sealed class RoundTwoOverloadShapeTests
         var compilation = Compile("b.CreateIndex(\"i\", \"t\", IndexMethod.BTree, IndexTerm.Asc(\"a\"));");
 
         Assert.Empty(ErrorIds(compilation));
-        Assert.Equal(4, Assert.IsAssignableFrom<IMethodSymbol>(Bound(compilation)).Parameters.Length);
+        Assert.Equal(5, Assert.IsAssignableFrom<IMethodSymbol>(Bound(compilation)).Parameters.Length);
     }
 
     [Fact(DisplayName = "a method followed by string columns binds the method overload through the implicit string conversion")]
@@ -36,7 +37,7 @@ public sealed class RoundTwoOverloadShapeTests
         var compilation = Compile("b.CreateIndex(\"i\", \"t\", IndexMethod.Inverted(InvertedOperatorClass.TrigramText), \"a\", \"b\");");
 
         Assert.Empty(ErrorIds(compilation));
-        Assert.Equal(4, Assert.IsAssignableFrom<IMethodSymbol>(Bound(compilation)).Parameters.Length);
+        Assert.Equal(5, Assert.IsAssignableFrom<IMethodSymbol>(Bound(compilation)).Parameters.Length);
     }
 
     [Fact(DisplayName = "a typed default(IndexMethod) followed by an index term binds the method overload")]
@@ -45,7 +46,7 @@ public sealed class RoundTwoOverloadShapeTests
         var compilation = Compile("b.CreateIndex(\"i\", \"t\", default(IndexMethod), IndexTerm.Asc(\"a\"));");
 
         Assert.Empty(ErrorIds(compilation));
-        Assert.Equal(4, Assert.IsAssignableFrom<IMethodSymbol>(Bound(compilation)).Parameters.Length);
+        Assert.Equal(5, Assert.IsAssignableFrom<IMethodSymbol>(Bound(compilation)).Parameters.Length);
     }
 
     [Fact(DisplayName = "a collection expression of terms binds the existing IndexTerm[] overload, not the method overload")]
@@ -71,10 +72,10 @@ public sealed class RoundTwoOverloadShapeTests
     [Fact(DisplayName = "named method and terms bind the method overload")]
     public void Named_method_binds_the_method_overload()
     {
-        var compilation = Compile("b.CreateIndex(\"i\", \"t\", method: IndexMethod.BTree, terms: new IndexTerm[] { IndexTerm.Asc(\"a\") });");
+        var compilation = Compile("b.CreateIndex(\"i\", \"t\", method: IndexMethod.BTree, first: IndexTerm.Asc(\"a\"), rest: new IndexTerm[0]);");
 
         Assert.Empty(ErrorIds(compilation));
-        Assert.Equal(4, Assert.IsAssignableFrom<IMethodSymbol>(Bound(compilation)).Parameters.Length);
+        Assert.Equal(5, Assert.IsAssignableFrom<IMethodSymbol>(Bound(compilation)).Parameters.Length);
     }
 
     [Fact(DisplayName = "the old string-column overload still binds with two strings")]
