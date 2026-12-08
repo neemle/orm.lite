@@ -42,7 +42,7 @@ public sealed class CapabilityRemedyTests
     [Theory(DisplayName = "a member that has a sibling keeps the advice to use another member")]
     [InlineData("b.CreateIndex(\"i\", \"t\", new[] { \"a\" }, IndexCondition.Null(\"d\"));", "PartialIndex")]
     [InlineData("b.AddColumn(\"t\", \"c\", ColumnType.Decimal);", "ExactDecimal")]
-    [InlineData("b.AddForeignKey(\"fk\", \"t\", \"c\", \"r\", \"id\", ifNotExists: true);", "CatalogGuard")]
+    [InlineData("b.AddForeignKeyWithActions(\"fk\", \"t\", \"c\", \"r\", \"id\", ifNotExists: true);", "CatalogGuard")]
     [InlineData("IndexTerm.Asc(\"a\").NullsFirst();", "IndexNullsOrdering")]
     [InlineData("var found = Db.AnyOf(1, new[] { 1 });", "ArrayParameter")]
     public async Task A_member_with_a_sibling_keeps_the_sibling_remedy(string statement, string capability)
@@ -56,7 +56,7 @@ public sealed class CapabilityRemedyTests
     [Fact(DisplayName = "one call that needs a capability of each kind reports each with its own remedy")]
     public async Task One_call_reports_each_capability_with_its_own_remedy()
     {
-        const string Call = "b.AddForeignKey(\"fk\", \"t\", \"c\", \"r\", \"id\", ifNotExists: true);";
+        const string Call = "b.AddForeignKeyWithActions(\"fk\", \"t\", \"c\", \"r\", \"id\", ifNotExists: true);";
 
         var messages = await Messages(Call, "AlterConstraint", "CatalogGuard");
 
