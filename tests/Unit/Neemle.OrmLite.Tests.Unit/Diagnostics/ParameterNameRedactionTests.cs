@@ -22,6 +22,13 @@ public sealed class ParameterNameRedactionTests
     [InlineData("accessJwt")]
     [InlineData("userPIN")]
     [InlineData("key2Pin")]
+    [InlineData("user_pAss")]
+    [InlineData("DBPass")]
+    [InlineData("SMSOtp")]
+    [InlineData("HTTPAuth")]
+    [InlineData("XMLPin")]
+    [InlineData("SQLJwt")]
+    [InlineData("IDPin")]
     public void A_camel_case_name_ending_in_a_label_word_redacts_its_value(string name) =>
         Assert.Equal(ParameterRedactor.Redacted, ParameterRedactor.Describe(name, "rosebud", 64));
 
@@ -30,6 +37,9 @@ public sealed class ParameterNameRedactionTests
     [InlineData("compass")]
     [InlineData("spinner")]
     [InlineData("Pinned")]
+    [InlineData("OTPCode")]
+    [InlineData("PinCode")]
+    [InlineData("USERPIN")]
     public void A_name_that_only_contains_an_exact_label_word_keeps_its_value(string name) =>
         Assert.Equal("rosebud", ParameterRedactor.Describe(name, "rosebud", 64));
 
