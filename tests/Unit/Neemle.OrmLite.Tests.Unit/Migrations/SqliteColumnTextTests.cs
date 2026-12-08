@@ -149,11 +149,22 @@ public sealed class SqliteColumnTextTests
     [InlineData("\"a\" TEXT collate ORM_DECIMAL check (ORM_DECIMAL_FITS(\"a\",12,2))")]
     [InlineData("\"a\" text CONSTRAINT c1 COLLATE orm_decimal CONSTRAINT c2 CHECK (  orm_decimal_fits( \"a\" , 12 ,   2 ) )")]
     [InlineData("\"a\" text CHECK (orm_decimal_fits(\"a\", 12, 2)) COLLATE orm_decimal")]
+    [InlineData("\"A\" text COLLATE orm_decimal CHECK (orm_decimal_fits(a, 12, 2))")]
     public void Equivalent_decimal_clauses_pass_the_guard(string stored)
     {
         var change = new AlterColumn("t", "a", new TypeRef(ColumnType.Decimal, 12, 2), new TypeRef(ColumnType.Decimal, 14, 2));
 
         Assert.Contains("14, 2", Edit(stored, change), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "a literal that holds the name of the decimal function is a text, not the function: the rule stays a rule of its own")]
+    public void Literal_with_the_function_name_is_not_a_decimal_rule()
+    {
+        var change = new AlterColumn("t", "a", new TypeRef(ColumnType.Int32), new TypeRef(ColumnType.Text));
+
+        var refusal = Assert.Throws<NotSupportedException>(() => Edit("\"a\" integer CHECK (\"a\" <> 'x orm_decimal_fits')", change));
+
+        Assert.Contains("CHECK", refusal.Message, StringComparison.Ordinal);
     }
 
     [Theory(DisplayName = "a decimal column that differs in its rules is still a stale type, and the message does not print the stored text")]
@@ -164,6 +175,12 @@ public sealed class SqliteColumnTextTests
     [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, 2) AND a > 0)")]
     [InlineData("\"a\" text COLLATE orm_decimal COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, 2))")]
     [InlineData("\"a\" SECRETTYPENAME456")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"b\", 12, 2))")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits('a', 12, 2))")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, -2))")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12.2))")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, 2) > \"other\")")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, 2) || 'x')")]
     public void Different_decimal_clauses_are_stale(string stored)
     {
         var change = new AlterColumn("t", "a", new TypeRef(ColumnType.Decimal, 12, 2), new TypeRef(ColumnType.Decimal, 14, 2));

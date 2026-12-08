@@ -86,6 +86,26 @@ internal static class SqliteColumnText
         return new ColumnParts(Slice(0, 1), type, clauses);
     }
 
+    // One token of a CHECK body, as a word of its Detail: a word and a quoted name are one name, folded as SQLite folds
+    // (the ASCII letters), so c, "c" and C are the same; a literal and a symbol keep their exact value under a tag no folded
+    // name can carry (they are upper case), so 'a' is not a, and 12.2 is not 12, 2. A space inside a value is escaped, so the
+    // words of a Detail are its tokens and a literal never reads as a word of its own.
+    private static string BodyToken(SqlToken token)
+    {
+        var value = token.Value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace(" ", "\\_", StringComparison.Ordinal);
+        return token.Kind switch
+        {
+            SqlTokenKind.Literal => "L:" + value,
+            SqlTokenKind.Symbol => "S:" + value,
+            _ => AsciiLower(value),
+        };
+    }
+
+    private static string AsciiLower(string value) => string.Create(value.Length, value, static (span, text) =>
+    {
+        for (var i = 0; i < text.Length; i++) span[i] = text[i] is >= 'A' and <= 'Z' ? (char)(text[i] + ('a' - 'A')) : text[i];
+    });
+
     private static int Closing(IReadOnlyList<SqlToken> tokens, int open, Func<string, NotSupportedException> refuse)
     {
         var depth = 0;
@@ -131,9 +151,9 @@ internal static class SqliteColumnText
         {
             if (i + 1 >= tokens.Count || !tokens[i + 1].IsSymbol('(')) throw refuse(SqliteColumnDataLiterals.CheckWithoutCondition);
             var close = Closing(tokens, i + 1, refuse);
-            var names = string.Join(' ', tokens.Skip(i + 2).Take(close - i - 2).Where(t => t.Kind == SqlTokenKind.Word).Select(t => t.Value));
+            var body = string.Join(' ', tokens.Skip(i + 2).Take(close - i - 2).Select(BodyToken));
             i = close + 1;
-            return (ColumnClauseKind.Check, names);
+            return (ColumnClauseKind.Check, body);
         }
         if (first.IsWord("DEFAULT"))
         {
@@ -305,7 +325,7 @@ internal static class SqliteColumnText
     // The decimal clauses of a column by what they are (kind and detail, in any case and order), not by how they were
     // written: a quoted collation name, a CONSTRAINT prefix or other spacing is the same clause.
     private static string[] DecimalBound(ColumnParts parts) =>
-        [.. parts.Clauses.Where(IsDecimalBound).Select(c => c.Kind + ":" + c.Detail.ToUpperInvariant()).Order(StringComparer.Ordinal)];
+        [.. parts.Clauses.Where(IsDecimalBound).Select(c => c.Kind + ":" + (c.Kind == ColumnClauseKind.Collate ? AsciiLower(c.Detail) : c.Detail)).Order(StringComparer.Ordinal)];
 
     private static bool ChangeType(ColumnParts parts, TypeRef? from, TypeRef to, SqliteProvider provider, string name, string where)
     {
