@@ -45,22 +45,12 @@ public sealed class SqliteContractTests
         await db.ExecAsync("CREATE TABLE items (id INTEGER PRIMARY KEY, v TEXT)");
         var items = EntityDescriptor.Of("Item", "items", true).Property("Id", "id", ColumnType.Int64, false, true)
             .Property("V", "v", ColumnType.Text, false, false);
-        var seen = new List<(string? Statement, object? Operation)>();
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = s => s.Name == "Neemle.OrmLite",
-            Sample = static (ref ActivityCreationOptions<ActivityContext> _) =>
-                ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = a =>
-            {
-                lock (seen) seen.Add((a.GetTagItem("db.statement") as string, a.GetTagItem("orm.operation")));
-            },
-        };
-        ActivitySource.AddActivityListener(listener);
+        using var capture = new OwnActivities();
 
         await db.Maintenance.CheckpointAsync();
         await OrmExec.InsertAsync(db.Context, items, OrmExec.Row(1L, "x"));
 
+        var seen = capture.Snapshot();
         Assert.Contains(seen, s => s.Statement == "PRAGMA wal_checkpoint(TRUNCATE)"
             && Equals(s.Operation, "Checkpoint"));
         Assert.Contains(seen, s => s.Statement?.StartsWith("INSERT", StringComparison.Ordinal) == true

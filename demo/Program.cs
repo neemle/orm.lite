@@ -85,10 +85,10 @@
 //                        already break the condition stop the add and change nothing, the guarded add applied again changes nothing,
 //                        and DropCheckConstraint drops a check by name and refuses the name of a unique constraint.
 //   17w     UpdateDataDemo.cs  rows changed or removed by a condition in a migration, with no SQL text: UpdateData sets
-//                        columns from typed terms and DeleteData(table, where) removes rows, each one statement of the
-//                        unit; the condition is required (Always() touches every row on purpose), a NULL condition leaves a
-//                        row alone, a swap reads the row as it was, a library table is refused by name and a hostile title
-//                        is only data.
+//                        columns from typed terms and DeleteDataWhere(table, where) removes rows, each one statement of
+//                        the unit; the condition is required (Always() touches every row on purpose), a NULL condition
+//                        leaves a row alone, a swap reads the row as it was, a library table is refused by name and a
+//                        hostile title is only data.
 //   17x     InsertSelectDemo.cs  a table filled from other tables in a migration, with no SQL text and no entity class:
 //                        InsertSelect takes a SelectSource (one aliased table, inner and left joins, typed terms, a filter,
 //                        DISTINCT); a left join keeps a row with no match, DISTINCT inserts duplicates once, NewUuid gives every

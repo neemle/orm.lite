@@ -1,6 +1,7 @@
 namespace Neemle.OrmLite.Tests.Integration.PoolOptions;
 
 // ORML-275 AC1: the four pool settings bind like the existing keys, from pairs, the environment, a file and the layered Load.
+[Collection(ProcessStateCollection.Name)]
 public sealed class PoolOptionsBindingTests : IDisposable
 {
     private const string Section = "OrmLitePoolUnit";

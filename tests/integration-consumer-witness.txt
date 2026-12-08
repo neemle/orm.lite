@@ -35,3 +35,6 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.SharedColumnBuildTests	two proper
 # ConsumerBuild/ProviderListSeparatorBuildTests.cs: a list of providers written with a semicolon is checked for every provider in a real build (ORML-361, QA delta)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.ProviderListSeparatorBuildTests	OrmLiteProviders written with ; , or a space, and the list the package makes from the provider packages, raise ORMLITE016 for the PostgreSQL provider in a real consumer build; a value with an escape is not rewritten (ORML-361)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.JsonColumnCodecShapeBuildTests	a case-only constructor binding is JSONLITE003 and an expanding generic [JsonColumn] type is JSONLITE001 in a real consumer build, two behaviours of Neemle.JsonLite 0.1.1 (ORML-593)
+
+# ConsumerBuild/MaterializedViewBuildTests.cs: a materialized view created with a literal or with Query.AsView of a [View(Materialized = true)] type is ORMLITE016 for a project that names a provider without MaterializedView (ORML-403, D7)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.MaterializedViewBuildTests	a consumer of the SQLite package that creates a materialized view in a form the build can read fails to build with ORMLITE016 naming MaterializedView, a PostgreSQL consumer builds, and a definition held in a variable builds (ORML-403, D7)

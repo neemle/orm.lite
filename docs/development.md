@@ -19,11 +19,18 @@ New tests go into exactly one tier. `tests/Unit/Neemle.OrmLite.Tests.Unit` reach
 no process and no network, and reads no file other than committed repository files (docs, manifests, sources), read-only
 and resolved from the checkout root: the generator runs over in-memory sources and the runtime against the ADO.NET
 doubles of its `Doubles/` folder; `TierGuardTests` fails when the assembly references a driver. The tier runs from a
-checkout only (`dotnet test` above).
+checkout only (`dotnet test` above). The Unit project compiles consumer code with Roslyn 4.8.0 on purpose (the minimum
+compiler of the generator); the few tests that need a newer compiler sit in a second Unit-tier project, see "Test with a
+newer compiler".
 `tests/Integration/Neemle.OrmLite.Tests.Integration` runs the generated repositories of its `Model/` entities (the
 generator runs as an analyzer, as in a consumer) against a fresh SQLite file and a fresh PostgreSQL database of the
-server `ORMLITE_TEST_POSTGRES` names. Each tier is its own CI step with its own TRX and skip gate
-(`tests/unit-*.txt`, `tests/integration-*.txt`; the Integration tier runs in three parts, see "The steps of the CI test job"). `tests/Tests` is the older mixed suite; add nothing to it.
+server `ORMLITE_TEST_POSTGRES` names (the one class that creates trigram indexes needs the second server that
+`ORMLITE_TEST_POSTGRES_EXT` names, and the class that runs the real `standard_conforming_strings` on/off case needs the
+third server, a PostgreSQL 18, that `ORMLITE_TEST_POSTGRES_18` names, see "The steps of the CI test job").
+Each tier is its own CI step with its own TRX and
+skip gate (`tests/unit-allowlist.txt` and `tests/unit-witness.txt`, `tests/integration-*.txt`; the Integration tier runs
+in three parts, see "The steps of the CI test job"; the Roslyn 4.14 harness of the Unit tier has its own step and its own
+`tests/unit-roslyn14-*.txt`). `tests/Tests` is the older mixed suite; add nothing to it.
 
 ```bash
 dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit -c Release --collect "XPlat Code Coverage"
@@ -103,9 +110,12 @@ to the installed .NET 11 runtime (`DOTNET_ROLL_FORWARD=LatestMajor`; the .NET 10
 libraries stay net10.0. The `aot-smoke` job publishes the NativeAOT consumer on both runtimes too (its target framework
 follows the leg: `-p:AotSmokeTfm=net10.0` or `net11.0`) and compares the runtime the binary prints with the leg;
 `scripts/MatrixShape.cs` fails when either job loses a leg or this wiring. Each leg uploads its own
-`test-results-<version>` artifact. The CI test job starts `tests/compose.yaml` (the `neemle/pg.lite:19` image) with
-`docker compose up --wait`, sets `ORMLITE_TEST_POSTGRES` for the test step, runs `dotnet test` with the TRX logger and
-one test thread (`xUnit.MaxParallelThreads=1`; the default parallel run was killed for memory in a capped container),
+`test-results-<version>` artifact. The CI test job starts the three services of `tests/compose.yaml` (the first
+server, the `neemle/pg.lite:19` image, `postgres-ext`, the official `postgres:19-alpine` image, and
+`postgres-18`, the official `postgres:18-alpine` image, see below) with `docker compose up --wait`,
+logs the image id and digest each resolved to, sets `ORMLITE_TEST_POSTGRES` for the test step, runs `dotnet test`
+with the TRX logger and one test thread (`xUnit.MaxParallelThreads=1`; the default parallel run was killed for
+memory in a capped container),
 and then runs `dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt
 --require-postgres tests/skip-witness.txt`. The gate fails on a skipped test that is not on
 `tests/skip-allowlist.txt` with a reason (the tests skipped on PostgreSQL by design), on a listed test that did not
@@ -130,13 +140,80 @@ dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowli
 docker compose -f tests/compose.yaml down
 ```
 
+`tests/compose.yaml` starts a second throwaway server, the service `postgres-ext`, from the official
+`postgres:19-alpine` image (the same major as `neemle/pg.lite`, the alpine variant; image variable
+`ORMLITE_TEST_PG_EXT_IMAGE`, host port variable `ORMLITE_TEST_PG_EXT_PORT`, default 55434, loopback only). The
+official image ships the contrib extensions that `neemle/pg.lite` does not, `pg_trgm` among them, so the one class
+that creates a trigram index on a real server uses it, through the connection variable `ORMLITE_TEST_POSTGRES_EXT`;
+every other test and the demo stay on `neemle/pg.lite`, except `PostgresStandardConformingStringsTests`, which
+runs on the third server below (`postgres-18`). The Integration step that runs the Postgres-named classes
+(part 2, below) sets that variable and no other step does, and the existing `docker compose up --wait` step starts
+all three services, so CI gains no step; the `aot-smoke` job starts only the `postgres` service, by name.
+`scripts/WorkflowShape.cs` judges the second service on its own (the alpine major-line tag, a `pg_isready` health
+check over TCP, loopback ports, a tmpfs, no volumes and `POSTGRES_HOST_AUTH_METHOD: trust`, which the official image
+needs to start without a password), requires the variable on those steps only, requires the
+step that logs the image ids and digests (the log this paragraph points to) and requires the `aot-smoke` compose step to
+name the service `postgres`;
+`scripts/ComposeCoherence.cs` requires the same major as the first server for `postgres-ext`, four different host
+ports and no other ports entry on a test server in any spelling (the demo's
+55432, the first server's 55433, the one of `postgres-ext` and the one of `postgres-18`).
+The tag is a moving major tag like the first server's:
+the step after the compose step prints the image id and digest each image resolved to, before the first test runs (a
+run whose compose step itself fails stops before it; `docker compose` then names the image it could not pull or start).
+
+`tests/compose.yaml` starts a third throwaway server (ORML-441), the service `postgres-18` (`postgres:18-alpine`,
+the official image, a moving major tag like the others); its image variable is `ORMLITE_TEST_PG_18_IMAGE`, its
+host port variable `ORMLITE_TEST_PG_18_PORT`, default 55435, loopback only. PostgreSQL 19 refuses
+`SET standard_conforming_strings TO off` (SQLSTATE 0A000) and a server below 19 accepts it, so the real on/off case of
+the PostgreSQL literals needs a server of major 18; the stated minimum is 18, which stands for the range below 19.
+PostgreSQL 16 and 17 are supported and are not run in CI. The connection variable is `ORMLITE_TEST_POSTGRES_18`; the
+Integration step of part 2 sets it and no other step does. The existing `docker compose up --wait` step starts the
+service, and the image-log step prints the image id and digest that `postgres-18` resolved to, so CI gains no step and
+the `aot-smoke` job still starts `postgres` only. `scripts/WorkflowShape.cs` judges the service the way it judges
+`postgres-ext` (the alpine major-line tag, a `pg_isready` health check over TCP, loopback ports, a tmpfs, no
+volumes and the trust setting), requires its variable on the part-2 step only and requires the compose step of job
+`test` to start every service of the file (it names none or all of them);
+`scripts/ComposeCoherence.cs` requires its image major to
+be 18 and different from the first server's, container port 5432 and a host port of its own. Run a class that uses it
+locally with all three servers up:
+
+```bash
+docker compose -f tests/compose.yaml up -d --wait
+ORMLITE_TEST_POSTGRES='Host=127.0.0.1;Port=55433;Username=postgres' \
+ORMLITE_TEST_POSTGRES_18='Host=127.0.0.1;Port=55435;Username=postgres' \
+  dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration -c Release \
+  --filter "FullyQualifiedName~PostgresStandardConformingStrings"
+docker compose -f tests/compose.yaml down
+```
+
+The class `PostgresTrigramIndexTests` of the Integration project runs on the `postgres-ext` server, the second one
+(ORML-440). On a server that has
+`pg_trgm` it creates the trigram index terms the library renders (plain, `lower()`, a JSON key, a collated term and an
+index of two terms), reads the catalog for the access method and the `gin_trgm_ops` operator class, runs a `LIKE` read
+that must use each index, and drops them through the derived revert; it also checks that the server refuses `DESC` and
+`NULLS FIRST/LAST` on a trigram term in its own words. Its first step lists `pg_trgm` among the extensions the server
+offers, so a variable pointed at the wrong image fails there. `Trigram_without_extension_on_postgres` of
+`PostgresJsonKeyIndexTests` stays on `neemle/pg.lite` and proves the refusal when the extension is missing. Not claimed:
+locale-dependent or non-ASCII trigram extraction, any collation but `C`, and speed. Run it locally against both servers
+that `docker compose up` starts (a run without the second variable skips the class and stays green):
+
+```bash
+docker compose -f tests/compose.yaml up -d --wait
+ORMLITE_TEST_POSTGRES='Host=127.0.0.1;Port=55433;Username=postgres' \
+ORMLITE_TEST_POSTGRES_EXT='Host=127.0.0.1;Port=55434;Username=postgres' \
+  dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration -c Release \
+  --filter "FullyQualifiedName~PostgresTrigramIndexTests"
+docker compose -f tests/compose.yaml down
+```
+
 ## The steps of the CI test job
 
 The job `2 test` is a cascade, not one long step. A failing step stops the ones after it (the upload of the TRX files
 and the crash and hang dumps still runs), and each step has a name that says what it runs, a timeout of its own below
 the 60 minutes of the job, and its own TRX in `TestResults`. In order: build (15 minutes), pack (10), the older mixed
 suite `tests/Tests` with `tests/skip-allowlist.txt` and `tests/skip-witness.txt` (15, then its gate), the non-UTC
-re-run (10, then its gate), `tests/Ports.Tests` (10, then its gate), the Unit tier (10, then its gate) and the
+re-run (10, then its gate), `tests/Ports.Tests` (10, then its gate), the Unit tier (10, then its gate), the Roslyn 4.14
+harness of the Unit tier (10, then its gate) and the
 Integration tier in three parts, each with a timeout of 25 minutes, a gate of its own and a coverage file of its own:
 
 | Part | Filter of `dotnet test` | TRX and gate lists |
@@ -144,6 +221,10 @@ Integration tier in three parts, each with a timeout of 25 minutes, a gate of it
 | 1 consumer builds | `FullyQualifiedName~.ConsumerBuild.` | `integration-consumer.trx`, `tests/integration-consumer-allowlist.txt`, `tests/integration-consumer-witness.txt` |
 | 2 Postgres-named tests | `FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName~Postgres` | `integration-postgres.trx`, `tests/integration-postgres-*.txt` |
 | 3 every other test (SQLite and engine-neutral) | `FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName!~Postgres` | `integration-rest.trx`, `tests/integration-rest-*.txt` |
+
+The step of part 2 also sets `ORMLITE_TEST_POSTGRES_EXT` (the second server, above) and `ORMLITE_TEST_POSTGRES_18` (the
+third); parts 1 and 3 set neither, and `scripts/WorkflowShape.cs` fails a step that runs the Postgres part without
+either and a step that sets either elsewhere.
 
 The three filters are a complete partition of the Integration project (a test matches exactly one), so every test runs
 once and a new test needs no list change to run; `scripts/WorkflowShape.cs` fails a filter set that leaves a hole or
@@ -171,6 +252,20 @@ ORMLITE_TEST_POSTGRES='Host=127.0.0.1;Port=55433;Username=postgres' \
   dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration -c Release \
   --filter "FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName~Postgres"
 ```
+
+A new test project, or a new part of one, needs a row in `GateTable()` of `scripts/StageShape.cs` (the one table of
+the test job: Id, Job, Project, TRX, allow-list and witness list), its test step and its gate step in `ci.yml`, and
+its two list files `tests/<name>-allowlist.txt` and `tests/<name>-witness.txt`, each under `merge=union` in
+`.gitattributes` (`scripts/AppendOnlyLists.cs` checks that). One rule set holds for every row: exactly one step
+writes the row's TRX, runs its project and has no `shell:` and no `if:` but `success()`; exactly one step is the
+gate `dotnet run scripts/SkipGate.cs -- check TestResults/<trx> <allow-list> --require-postgres <witness>` as a
+whole command (no extra argument, another list or a missing witness), after its test step and before the next row's;
+every `dotnet test` step and every skip-gate command of `ci.yml` belongs to a row; and `StageShape.cs -- check` also
+reads the disk, so a test project (the tier folders and the legacy set of `build/TestTierGuard.targets`) or a
+top-level `tests/*-allowlist.txt` or `*-witness.txt` that no row names fails, and so does a row whose file is
+missing. Each message names the row. What it cannot see: deleting the row, both steps and the test project together,
+which is a test deletion that review owns (`scripts/WorkflowShape.cs` and `scripts/StepShape.cs` keep their own pins
+and read nothing from the table).
 
 ## Run the non-UTC tests
 
@@ -205,6 +300,47 @@ same run locally:
 dotnet test tests/Ports.Tests -c Release
 ```
 
+## Test with a newer compiler
+
+A few tests compile consumer code and need a compiler newer than the one the Unit project pins. The Unit project
+references `Microsoft.CodeAnalysis.CSharp` 4.8.0 on purpose, the minimum compiler of the generator, and that compiler
+ignores `[OverloadResolutionPriority]`, which the compiler honours from C# 13. `tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14`
+is a second project of the Unit tier on Roslyn 4.14.0 for those tests (the two-null binding of the `CreateIndex` and
+`CreateUniqueIndex` calls that the unfiltered overloads keep at C# 13, the binding of a key next to a filter at C# 13, and
+the same two-null shapes at C# 12 asserted to be CS0121); it is a sibling folder of the Unit project because
+`scripts/TierRootGuard.cs` allows test projects under `tests/Unit` and `tests/Integration` only, apart from the closed
+legacy set `tests/Tests` and `tests/Ports.Tests`, which only shrinks. It is a Unit-tier project in every other respect: it
+references the Runtime project and no provider or driver (its own `TierGuardTests` fails on `Npgsql`,
+`Microsoft.Data.Sqlite` and `SQLitePCLRaw.core` among its references, and on a driver or any product assembly but Runtime
+in the runtime set that its consumer compiles are handed, which a project reference to a provider would put there),
+grants no `InternalsVisibleTo` (it sees the public API only), is unsigned, and runs the banned-API analyzer over
+`tests/engine-apis.txt` (the target that copies the list, `build/EngineApisBannedSymbols.targets`, is imported by both
+projects; its `BannedApiWiringTests` fail when the copy is not there or is not among the additional files that the compiler
+received, which the target records after the compile, and that analyzers were not switched off (`RunAnalyzers=false`, committed or
+on the command line) and the banned-API analyzer is among the ones the compiler got; a `NoWarn`, pragma or severity
+line naming the two ban rules is refused by the Unit test `EngineApisListTests`; a repository-wide or category-wide
+severity switch in an editorconfig or globalconfig that names neither rule, and anything only a build of a planted
+violation would show, is not caught). The test job runs it in a step of its own
+after the Unit tier, with its own TRX (`TestResults/unit-roslyn14.trx`), no PostgreSQL variable and no `--filter`, and
+gates it with `tests/unit-roslyn14-allowlist.txt` (comments only: nothing may skip) and `tests/unit-roslyn14-witness.txt`
+(the classes that must pass, written by hand; its own `WitnessListTests` fails when the list and the test classes of the
+assembly differ). `scripts/StageShape.cs` pins the two steps and their order, `scripts/StepShape.cs` pins the step (the
+TRX, no filter, no variable, no `if:`, its place after the Unit gate, the blame flags) and its gate, and
+`scripts/WorkflowShape.cs` refuses an `if:` on either and the variable on the step. The harness is not a coverage input
+(the coverage gate measures the five product assemblies), and `scripts/DependencyAudit.cs` audits its packages with the
+rest of the solution. The same run locally:
+
+```bash
+dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14 -c Release
+```
+
+A test joins the harness only if it needs a compiler newer than the Unit project's; everything else is a Unit test, so
+the minimum compiler keeps covering the generator. The exception is the tests that guard the harness itself (the
+reference and runtime-set guard, the witness-list tie, the banned-API wiring), which compile nothing. Retirement: when the
+Unit project's Roslyn pin moves to 4.12 or later, merge the compile classes of the harness into the Unit project and
+delete the harness, its line in `Neemle.OrmLite.slnx`, its guard tests, its step, its two lists, their `.gitattributes`
+entries and the guard pins in one change (the shared banned-API target stays, the Unit project imports it).
+
 ## Verify the packages
 
 CI (`.github/workflows/ci.yml`) then runs `dotnet run scripts/PackCheck.cs -- package artifacts`
@@ -237,6 +373,9 @@ of stage 1 (one extra build in the run, and no artifact hand-off). `scripts/Stag
 stage name, its `needs` or a gate step of its stage, when a job-level `if:` or a `continue-on-error` could skip a stage,
 or when an uploaded artifact has no `retention-days`; the test results are kept for 7 days.
 
+CI runs on Linux only (`ubuntu-latest`): Windows and macOS are untested, and the SQLite file-shard path already refuses
+them ([Sharding](sharding.md)).
+
 ## Dependency audit
 
 `Directory.Build.props` keeps `NU1901`-`NU1904` (the NuGet audit warnings) in `WarningsNotAsErrors` on purpose: a local or
@@ -244,6 +383,8 @@ offline build must not go red on an advisory, and `dotnet build -warnaserror` th
 package. The gate is `scripts/DependencyAudit.cs`, run in the `1 static` job of `.github/workflows/ci.yml`: its
 `self-test` before the build, its `check` after the strict Release build (it needs the restore of that build).
 `scripts/StageShape.cs` pins both steps, their order and their exit codes, so deleting or masking one fails the stage guard.
+The check reads every project of `Neemle.OrmLite.slnx`, so the Roslyn 4.14 harness (see "Test with a newer compiler")
+and its `Microsoft.CodeAnalysis.CSharp` 4.14.0 are audited without a line of their own.
 
 ```bash
 dotnet restore Neemle.OrmLite.slnx
@@ -309,7 +450,7 @@ dotnet run scripts/DependencyAudit.cs -- self-test          # no network
 ## Landing replays: the append-only lists
 
 Branches append to the same few files, so a landing replay (merging or rebasing a branch over a newer `main`) used to
-stop on a conflict that was always resolved the same way, by hand. `.gitattributes` now marks the 14 skip-gate lists
+stop on a conflict that was always resolved the same way, by hand. `.gitattributes` now marks the 16 skip-gate lists
 (every `tests/*-witness.txt` and `tests/*-allowlist.txt`) `merge=union`: git keeps both sides of a conflicting hunk, one
 after the other, so a replay of two appends goes through with no conflict and nothing to edit. The other files still
 conflict, and are resolved like this:

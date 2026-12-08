@@ -17,5 +17,6 @@ public sealed class SqlWriterMessageWindowPairTests
         Assert.Contains("U+0000 at index 1", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("<U+D83D>", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("<U+DE00>", error.Message, StringComparison.Ordinal);
+        Assert.Contains("\U0001F600", error.Message, StringComparison.Ordinal);
     }
 }

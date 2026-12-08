@@ -1,0 +1,3 @@
+# The file-id registry groups implementation of the one SQLite provider; it adds no public namespace.
+[*.cs]
+dotnet_diagnostic.IDE0130.severity = none

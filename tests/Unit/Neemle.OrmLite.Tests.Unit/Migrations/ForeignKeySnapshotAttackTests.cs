@@ -17,7 +17,7 @@ public sealed class ForeignKeySnapshotAttackTests
 
         AssertRefusedOrConsistent(
             builder,
-            () => { builder.AddForeignKey("fk", "child", columns, "parent", referenced); });
+            () => { builder.AddCompositeForeignKey("fk", "child", columns, "parent", referenced); });
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public sealed class ForeignKeySnapshotAttackTests
 
         AssertRefusedOrConsistent(
             builder,
-            () => { builder.AddForeignKey("fk", "child", columns, "parent", columns); });
+            () => { builder.AddCompositeForeignKey("fk", "child", columns, "parent", columns); });
     }
 
     private static void AssertRefusedOrConsistent(MigrationBuilder builder, Action add)

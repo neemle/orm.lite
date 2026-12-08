@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 namespace Neemle.OrmLite.Tests.Integration.UrlOptions;
 
 // ORML-293 on a real SQLite: the file a URL names is the file that is opened, with the mode and cache it asks for.
+[Collection(ProcessStateCollection.Name)]
 public sealed class SqliteUrlTests : IDisposable
 {
     static SqliteUrlTests() => Neemle.OrmLite.Sqlite.SqliteProviderFactory.Register();
