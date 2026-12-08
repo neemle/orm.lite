@@ -30,6 +30,20 @@ are listed here. The three packages always carry one version.
   service name of the `aot-smoke` compose step, and `scripts/ComposeCoherence.cs` requires the same major
   as the first server and three different host ports. Not claimed: locale-dependent or non-ASCII trigram extraction, a collation
   other than `C`, speed. See [Run the CI test matrix](docs/development.md).
+- The real `standard_conforming_strings` on/off case runs on a PostgreSQL 18 in CI (ORML-441): `tests/compose.yaml`
+  gains a third throwaway server, the service `postgres-18`, from the official `postgres:18-alpine` image, on 127.0.0.1
+  only at host port 55435, with its data in a tmpfs on `/var/lib/postgresql` and a `pg_isready` health check over TCP
+  (PostgreSQL 19 refuses the off setting with SQLSTATE `0A000`, so the case needs a server below 19; 16 and 17 are
+  supported and are not run in CI). The Integration step of part 2 sets `ORMLITE_TEST_POSTGRES_18` for it and no other
+  step does. The new class `PostgresStandardConformingStringsTests` creates the JSON-key index of every attack key (a
+  backslash, a quote, both, a trailing backslash, a dollar tag, line breaks, non-BMP text) on the plain path and on the
+  reconcile path under `standard_conforming_strings` on and off, with the setting applied to every session the library
+  opens and checked first, requires identical definitions and identical reads under the two settings, and checks that
+  the library's literal is the C# text byte for byte on a server below 19; it is in the witness list of part 2 and in no
+  allow-list, so a run that skips it fails the gate. `scripts/WorkflowShape.cs` judges the third service (image form,
+  health check, loopback ports, tmpfs, no volumes) and where its variable may be set, and `scripts/ComposeCoherence.cs`
+  requires major 18, different from the first server's, and four different host ports. See [Run the CI test
+  matrix](docs/development.md).
 - Whole-row read of a table named at run time, with no entity class (ORML-291): `OrmContext` and `UnitOfWork` gain `ReadTableAsync(table,
   options)` (a `TableReadResult` of every row) and `StreamTableAsync(table, options)` (a cold `QueryStream<TableRow>`). A row is a
   `TableRow` over a `TableSchema`: the table's columns in the catalogue's order (`TableColumnInfo`: name, native type, nullable,
@@ -1067,11 +1081,13 @@ are listed here. The three packages always carry one version.
   unfiltered `DELETE FROM` may succeed (SQLite can empty a table without reading its indexes, which depends on the SQLite
   version). It now lists the insert, the update, the delete with a `WHERE` clause, `REINDEX` and `PRAGMA integrity_check` and
   says so. Documentation only; no behaviour changes.
-- PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
-  trash branch, or a nested
-  statement that holds a backslash is now written as an escape string, so it means the same whatever
-  `standard_conforming_strings` is (PostgreSQL 16 to 18 still allow it off; 19 refuses it). A `Number` or `Boolean` `JsonKeyOf` index stays refused by name on PostgreSQL; the documentation now says why
-  and which indexes to use instead ([Migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document)).
+- PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and
+  table text of a trash branch, or a nested statement that holds a backslash is now written as an escape string, so it
+  means the same whatever `standard_conforming_strings` is (PostgreSQL 16 to 18 still allow it off; 19 refuses it). The
+  real on/off case now runs in CI on PostgreSQL 18 (the new class `PostgresStandardConformingStringsTests`, see Added):
+  the JSON-key index of every attack key is the same under `standard_conforming_strings` on and off. A `Number` or
+  `Boolean` `JsonKeyOf` index stays refused by name on PostgreSQL; the documentation now says why and which indexes to
+  use instead ([Migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document)).
 - A single-table family or an entity of several hundred columns no longer ends in `ORMLITE031`
   (`InsufficientExecutionStackException`, ORML-517), and a generic or nested-in-generic `[Variant]` no longer ends in it
   with `GEN003` (ORML-516): the generator wrote the descriptor of an entity as one call chain with a link per column (a
