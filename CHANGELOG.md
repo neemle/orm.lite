@@ -982,9 +982,13 @@ are listed here. The three packages always carry one version.
   `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`, `SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch`, and the
   members of the `Pg*` and `Sqlite*` nodes that the serializer writes through the quoted-name route) are still refused only at
   `Compile`, by the writer, not by `Validate`: a documented limit, pending an owner decision. The members written bare, as an
-  atom or as a function name (`PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and
-  `PgPlainIndex.Table`, `PgDataLiteral`, `SqliteStored`, and `RawSql` and `BareLit`) are not refused at all: they carry statement
-  text as built; the one exception is a `BareLit` as the default of a hand-built `AlterColumn` (ORML-399, below). See
+  atom, a type, a tag or a function name (for example `PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`,
+  `PgDeclare`, `PgBlock.Tag`, `PgSetLocal.Setting`, the trigger name, event and function of `PgCreateTrigger`,
+  `PgPlainIndex.IndexName` and `PgPlainIndex.Table`, `PgQuery.Into`, `PgDataLiteral`, `SqliteStored`,
+  `SqlitePragma`, and `RawSql` and `BareLit`) are not refused at all: they carry statement text as built; a node of
+  the common set that a provider-realised node holds as a child (a `StringLit`, a `TableRef`, a `ColumnRef`, an
+  `Aliased`, in a `PgComment`, a `PgRaise` or a `PgQuery`) is held by `Validate` as everywhere; the one exception is
+  a `BareLit` as the default of a hand-built `AlterColumn` (ORML-399, below). See
   [A node built by hand](docs/migrations.md#change-or-remove-rows-by-condition).
 - The default of a hand-built `AlterColumn` is held to what a default may be (ORML-399): a `BareLit` default is accepted
   by `DdlCompiler.Validate`, `Render` and `Compile` of both providers only as a plain finite number (an optional sign,

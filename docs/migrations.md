@@ -1762,13 +1762,15 @@ builder and is the engine's error when the migration runs, and a `BareLit` or `R
 **Provider-realised nodes.** The nodes the providers lower to (`Pg*` on PostgreSQL, `Sqlite*` on SQLite, for example
 `PgComment`, `PgCreateTrigger`, `PgRaise`) carry statement text as built: the library writes them itself from names and
 values it has already checked, and a hand-built one is not checked as a node of the common set is. The one writer-level
-refusal of a NUL or a lone surrogate applies to what the writer writes as a quoted name or as a string literal, at `Compile`
-and not at `Validate`, except a `StringLit`, a `TableRef` or a `ColumnRef` that a provider-realised node holds as a
-child (the text and subject of a `PgComment`, the message of a `PgRaise`, the call of a `PgPerform`), which `Validate`
-walks to and holds as everywhere (ORML-399); a member the serializer writes bare, as an atom or as a function name
-(`PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and
-`PgPlainIndex.Table`, `PgDataLiteral`,
-`SqliteStored`, and `RawSql` and `BareLit`) is not refused at all and carries statement text as built; the one
+refusal of a NUL or a lone surrogate applies to a string member the serializer writes as a quoted name or as a string
+literal (for example `PgCreateTrigger.Table`, `PgReplaceConstraint.Table` and `.Dropped`, `SqliteRenameTable.From`), at
+`Compile` and not at `Validate`. A node of the common set that a provider-realised node holds as a child (for example a
+`StringLit`, a `TableRef`, a `ColumnRef` or an `Aliased`, in a `PgComment`, a `PgRaise`, a `PgPerform` or a `PgQuery`)
+is another matter: `Validate` walks to it and holds it as everywhere (ORML-399). A string member the serializer writes
+bare, as an atom, a type, a tag or a function name (for example `PgName`, `PgRelation`, `PgCall.Function`,
+`PgCast.Type`, `PgDeclare`, `PgBlock.Tag`, `PgSetLocal.Setting`, the trigger name, event and function of
+`PgCreateTrigger`, `PgPlainIndex.IndexName` and `PgPlainIndex.Table`, `PgQuery.Into`, `PgDataLiteral`, `SqliteStored`,
+`SqlitePragma`, and `RawSql` and `BareLit`) is not refused at all and carries statement text as built; the one
 exception is a `BareLit` as the default of a hand-built `AlterColumn`, held to a plain finite number (ORML-399, see
 [Change a column](#change-a-column)).
 `PgComment.ObjectKind` is the exception that is held to a closed set (TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX,
