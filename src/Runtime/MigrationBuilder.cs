@@ -112,16 +112,28 @@ namespace Neemle.OrmLite;
         }
 
         public MigrationBuilder CreateIndex(string name, string table, params string[] columns) =>
-            Add(new CreateIndex(name, table, DdlLiterals.Columns(columns)));
+            Add(new CreateIndex(name, table, DdlLiterals.Columns(Needed(name, columns, nameof(columns)))));
 
         public MigrationBuilder CreateUniqueIndex(string name, string table, params string[] columns) =>
-            Add(new CreateIndex(name, table, DdlLiterals.Columns(columns), true));
+            Add(new CreateIndex(name, table, DdlLiterals.Columns(Needed(name, columns, nameof(columns))), true));
 
         public MigrationBuilder CreateIndex(string name, string table, params IndexTerm[] terms) =>
-            Add(new CreateIndex(name, table, NodeList.Of(terms.Select(t => t.ToNode()))));
+            Add(new CreateIndex(name, table, NodeList.Of(Needed(name, terms, nameof(terms)).Select(t => t.ToNode()))));
 
         public MigrationBuilder CreateUniqueIndex(string name, string table, params IndexTerm[] terms) =>
-            Add(new CreateIndex(name, table, NodeList.Of(terms.Select(t => t.ToNode())), true));
+            Add(new CreateIndex(name, table, NodeList.Of(Needed(name, terms, nameof(terms)).Select(t => t.ToNode())), true));
+
+        // An index has at least one term (a column or an expression). The eight overloads that take an array cannot say so in
+        // their signature without breaking a compiled caller, so the call is refused here, by the name of the index and of the
+        // argument, before any node is made; a null array is the caller's mistake of another kind. The node refuses the same
+        // shape again when it is built by hand (CreateIndex.Refusal).
+        private static T[] Needed<T>(string name, T[]? items, string parameter)
+        {
+            ArgumentNullException.ThrowIfNull(items, parameter);
+            if (items.Length == 0)
+                throw new ArgumentException($"The index '{name}' needs at least one term.", parameter);
+            return items;
+        }
 
         // The four filtered overloads below sit behind OverloadResolutionPriority(-1) so that a call the earlier
         // overloads can bind (two untyped nulls after the table name, for one) keeps binding to them; a call that
@@ -139,32 +151,28 @@ namespace Neemle.OrmLite;
         [OverloadResolutionPriority(-1)]
         public MigrationBuilder CreateIndex(string name, string table, string[] columns, params IndexCondition[] filter)
         {
-            ArgumentNullException.ThrowIfNull(columns);
-            return Add(new CreateIndex(name, table, DdlLiterals.Columns(columns), false, FilterOf(name, filter)));
+            return Add(new CreateIndex(name, table, DdlLiterals.Columns(Needed(name, columns, nameof(columns))), false, FilterOf(name, filter)));
         }
 
         /// <summary>A unique partial index: a duplicate key is refused only among the rows that match <paramref name="filter"/>.</summary>
         [OverloadResolutionPriority(-1)]
         public MigrationBuilder CreateUniqueIndex(string name, string table, string[] columns, params IndexCondition[] filter)
         {
-            ArgumentNullException.ThrowIfNull(columns);
-            return Add(new CreateIndex(name, table, DdlLiterals.Columns(columns), true, FilterOf(name, filter)));
+            return Add(new CreateIndex(name, table, DdlLiterals.Columns(Needed(name, columns, nameof(columns))), true, FilterOf(name, filter)));
         }
 
         /// <inheritdoc cref="CreateIndex(string, string, string[], IndexCondition[])"/>
         [OverloadResolutionPriority(-1)]
         public MigrationBuilder CreateIndex(string name, string table, IndexTerm[] terms, params IndexCondition[] filter)
         {
-            ArgumentNullException.ThrowIfNull(terms);
-            return Add(new CreateIndex(name, table, NodeList.Of(terms.Select(t => t.ToNode())), false, FilterOf(name, filter)));
+            return Add(new CreateIndex(name, table, NodeList.Of(Needed(name, terms, nameof(terms)).Select(t => t.ToNode())), false, FilterOf(name, filter)));
         }
 
         /// <inheritdoc cref="CreateUniqueIndex(string, string, string[], IndexCondition[])"/>
         [OverloadResolutionPriority(-1)]
         public MigrationBuilder CreateUniqueIndex(string name, string table, IndexTerm[] terms, params IndexCondition[] filter)
         {
-            ArgumentNullException.ThrowIfNull(terms);
-            return Add(new CreateIndex(name, table, NodeList.Of(terms.Select(t => t.ToNode())), true, FilterOf(name, filter)));
+            return Add(new CreateIndex(name, table, NodeList.Of(Needed(name, terms, nameof(terms)).Select(t => t.ToNode())), true, FilterOf(name, filter)));
         }
 
         /// <summary>
@@ -173,15 +181,15 @@ namespace Neemle.OrmLite;
         /// call, ORMLITE016, when OrmLiteProviders names such a provider), the b-tree for <see cref="IndexMethod.BTree"/>.
         /// A consumer built at C# 12 or lower must not pass the literal <c>default</c> as the method with an index term
         /// after it (CS0121); typed <c>default(IndexMethod)</c> and <see cref="IndexMethod.BTree"/> bind everywhere.
-        /// There is no unique form: an inverted index cannot be unique.
+        /// The index has at least one term: <paramref name="first"/> is required and <paramref name="rest"/> carries the others,
+        /// so a call with no term does not compile. There is no unique form: an inverted index cannot be unique.
         /// </summary>
         [OverloadResolutionPriority(-1)]
-        public MigrationBuilder CreateIndex(string name, string table, IndexMethod method, params IndexTerm[] terms)
+        public MigrationBuilder CreateIndex(string name, string table, IndexMethod method, IndexTerm first, params IndexTerm[] rest)
         {
-            ArgumentNullException.ThrowIfNull(terms);
-            if (terms.Length == 0)
-                throw new ArgumentException($"The index '{name}' needs at least one term.", nameof(terms));
-            var index = new CreateIndex(name, table, NodeList.Of(terms.Select((t, i) => TermNode(name, i, t)))) { Method = method };
+            ArgumentNullException.ThrowIfNull(rest);
+            var index = new CreateIndex(
+                name, table, NodeList.Of(rest.Prepend(first).Select((t, i) => TermNode(name, i, t)))) { Method = method };
             if (index.Refusal() is { } reason)
                 throw new ArgumentException($"The index '{name}' {reason}", nameof(method));
             return Add(index);
@@ -191,14 +199,14 @@ namespace Neemle.OrmLite;
         {
             if (term.Column is null)
                 throw new ArgumentException(
-                    $"Term {position + 1} of the index '{name}' is a default IndexTerm and names no column.", "terms");
+                    $"Term {position + 1} of the index '{name}' is a default IndexTerm and names no column.", position == 0 ? "first" : "rest");
             try
             {
                 return term.ToNode();
             }
             catch (ArgumentException refused)
             {
-                throw new ArgumentException($"Term {position + 1} of the index '{name}': {refused.Message}", "terms", refused);
+                throw new ArgumentException($"Term {position + 1} of the index '{name}': {refused.Message}", position == 0 ? "first" : "rest", refused);
             }
         }
 
@@ -247,12 +255,13 @@ namespace Neemle.OrmLite;
 
         /// <summary>
         /// Adds a foreign key over one column, with the database's default action (NO ACTION) on delete and on update.
-        /// The same as the member below with both actions left out; it stays so that a migration compiled against an
-        /// earlier version still binds to it. A null argument is refused as <see cref="ArgumentNullException"/>
-        /// naming the parameter, before any operation is added.
+        /// The same as <see cref="AddForeignKeyWithActions"/> with both actions left out; it is the member of the
+        /// published package and the only member of its name, so that a migration compiled against an earlier version
+        /// still binds to it and a method group of it keeps its natural delegate type. A null argument is refused as
+        /// <see cref="ArgumentNullException"/> naming the parameter, before any operation is added.
         /// </summary>
         public MigrationBuilder AddForeignKey(string name, string table, string column, string refTable, string refColumn) =>
-            AddForeignKey(name, table, column, refTable, refColumn, null, null);
+            AddForeignKeyWithActions(name, table, column, refTable, refColumn, null, null);
 
         /// <summary>
         /// Adds a foreign key over one column, with the action the database takes when the referenced row is deleted
@@ -266,15 +275,17 @@ namespace Neemle.OrmLite;
         /// guarded form has no static statement and no derived inverse (whether it added the key is decided when it runs, and a
         /// rollback must not drop a key the migration did not create), so a migration that holds it writes its own Down.
         /// A null name, table, column, referenced table or referenced column is refused as
-        /// <see cref="ArgumentNullException"/> naming the parameter, before any operation is added.
+        /// <see cref="ArgumentNullException"/> naming the parameter, before any operation is added. The name is not
+        /// <c>AddForeignKey</c>, which stays the five-string member of the published package alone.
         /// </summary>
-        public MigrationBuilder AddForeignKey(
+        public MigrationBuilder AddForeignKeyWithActions(
             string name, string table, string column, string refTable, string refColumn,
             ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null, bool ifNotExists = false)
         {
             ArgumentNullException.ThrowIfNull(column);
             ArgumentNullException.ThrowIfNull(refColumn);
             return AddKey(
+                nameof(AddForeignKeyWithActions),
                 name, table, new[] { column }, refTable, new[] { refColumn }, onDelete, onUpdate, ifNotExists);
         }
 
@@ -286,10 +297,10 @@ namespace Neemle.OrmLite;
         /// list or lists of different lengths as <see cref="ArgumentException"/> naming the key, a null element of either list as
         /// <see cref="ArgumentNullException"/> naming the key and the position, and an action that is
         /// not a <see cref="ReferentialAction"/> as <see cref="ArgumentOutOfRangeException"/>, all before any operation
-        /// is added. <paramref name="ifNotExists"/> is the guard of the single-column member. The derived inverse of the unguarded add is
-        /// <see cref="DropForeignKey(string, string)"/>; the guarded add has none.
+        /// is added. <paramref name="ifNotExists"/> is the guard of <see cref="AddForeignKeyWithActions"/>. The derived
+        /// inverse of the unguarded add is <see cref="DropForeignKey(string, string)"/>; the guarded add has none.
         /// </summary>
-        public MigrationBuilder AddForeignKey(
+        public MigrationBuilder AddCompositeForeignKey(
             string name, string table, IReadOnlyList<string> columns, string refTable, IReadOnlyList<string> refColumns,
             ReferentialAction? onDelete = null, ReferentialAction? onUpdate = null, bool ifNotExists = false)
         {
@@ -298,26 +309,31 @@ namespace Neemle.OrmLite;
             columns = [.. columns];
             refColumns = [.. refColumns];
             if (columns.Count == 0)
-                throw new ArgumentException($"AddForeignKey '{name}' needs at least one column.", nameof(columns));
+                throw new ArgumentException(
+                    $"{nameof(AddCompositeForeignKey)} '{name}' needs at least one column.", nameof(columns));
             if (columns.Count != refColumns.Count)
                 throw new ArgumentException(
-                    $"AddForeignKey '{name}' has {columns.Count} column(s) and {refColumns.Count} referenced column(s); "
+                    $"{nameof(AddCompositeForeignKey)} '{name}' has {columns.Count} column(s) and "
+                    + $"{refColumns.Count} referenced column(s); "
                     + "the two lists must be the same length.",
                     nameof(refColumns));
-            RequireNames(name, columns, nameof(columns));
-            RequireNames(name, refColumns, nameof(refColumns));
-            return AddKey(name, table, columns, refTable, refColumns, onDelete, onUpdate, ifNotExists);
+            RequireNames(nameof(AddCompositeForeignKey), name, columns, nameof(columns));
+            RequireNames(nameof(AddCompositeForeignKey), name, refColumns, nameof(refColumns));
+            return AddKey(
+                nameof(AddCompositeForeignKey), name, table, columns, refTable, refColumns, onDelete, onUpdate,
+                ifNotExists);
         }
 
         private MigrationBuilder AddKey(
-            string name, string table, IReadOnlyList<string> columns, string refTable, IReadOnlyList<string> refColumns,
+            string member, string name, string table, IReadOnlyList<string> columns, string refTable,
+            IReadOnlyList<string> refColumns,
             ReferentialAction? onDelete, ReferentialAction? onUpdate, bool ifNotExists)
         {
             ArgumentNullException.ThrowIfNull(name);
             ArgumentNullException.ThrowIfNull(table);
             ArgumentNullException.ThrowIfNull(refTable);
-            CheckAction(name, onDelete, nameof(onDelete));
-            CheckAction(name, onUpdate, nameof(onUpdate));
+            CheckAction(member, name, onDelete, nameof(onDelete));
+            CheckAction(member, name, onUpdate, nameof(onUpdate));
             return Add(new AddForeignKey(
                 name, table, DdlLiterals.Columns(columns), refTable, DdlLiterals.Columns(refColumns), onDelete, onUpdate)
             {
@@ -325,39 +341,44 @@ namespace Neemle.OrmLite;
             });
         }
 
-        private static void RequireNames(string name, IReadOnlyList<string> names, string parameter)
+        private static void RequireNames(string member, string name, IReadOnlyList<string> names, string parameter)
         {
             for (var i = 0; i < names.Count; i++)
                 if (names[i] is null)
-                    throw new ArgumentNullException(parameter, $"AddForeignKey '{name}': element {i + 1} of the list is null.");
+                    throw new ArgumentNullException(
+                        parameter, $"{member} '{name}': element {i + 1} of the list is null.");
         }
 
-        private static void CheckAction(string name, ReferentialAction? action, string parameter)
+        private static void CheckAction(string member, string name, ReferentialAction? action, string parameter)
         {
             if (action is { } value && !Enum.IsDefined(value))
                 throw new ArgumentOutOfRangeException(
-                    parameter, value, $"AddForeignKey '{name}': {(int)value} is not a defined ReferentialAction.");
+                    parameter, value, $"{member} '{name}': {(int)value} is not a defined ReferentialAction.");
         }
 
         /// <summary>
         /// Drops a foreign key of a table: the statement fails when the table has no foreign key of that name. A constraint of
         /// another kind that carries the name is refused by name on both providers, with a pointer to
-        /// <see cref="DropConstraint"/>, which drops any kind.
+        /// <see cref="DropConstraint"/>, which drops any kind, table first. This is the member of the published package
+        /// and the only member of its name, so its method group has the natural delegate type and a lookup by name
+        /// alone finds one method; the form that states the absent case is <see cref="DropForeignKeyGuarded"/>.
         /// </summary>
         public MigrationBuilder DropForeignKey(string name, string table) => Add(new DropForeignKey(name, table));
 
         /// <summary>
-        /// As <see cref="DropForeignKey(string, string)"/>, with the absent case stated: with <paramref name="ifExists"/>
+        /// As <see cref="DropForeignKey"/>, with the absent case stated: with <paramref name="ifExists"/>
         /// a table that has no constraint of that name is left as it is, without it the provider's error surfaces unchanged;
-        /// a constraint of another kind is refused either way. A table that does not exist is an error either way. A drop has
-        /// no derived inverse.
+        /// a constraint of another kind is refused either way (the member reads the catalogue for both values, which is
+        /// why it is named for the guard and not for the flag). A table that does not exist is an error either way. A
+        /// drop has no derived inverse. It drops foreign keys only and takes the name first;
+        /// <see cref="DropConstraint"/> drops a constraint of any kind and takes the table first.
         /// </summary>
-        public MigrationBuilder DropForeignKey(string name, string table, bool ifExists) =>
+        public MigrationBuilder DropForeignKeyGuarded(string name, string table, bool ifExists) =>
             Add(new DropForeignKey(name, table) { IfExists = ifExists });
 
         /// <summary>
         /// Drops the constraint named <paramref name="name"/> of <paramref name="table"/>, whatever its kind (primary key,
-        /// foreign key, unique or check), as <see cref="DropForeignKey(string, string, bool)"/> does for a foreign key. The
+        /// foreign key, unique or check), as <see cref="DropForeignKeyGuarded"/> does for a foreign key. The
         /// table comes first. SQLite sees only constraints written with a name (at the table level or inline on a column), so
         /// a primary key the library wrote itself and an unnamed constraint are not droppable by name there. A constraint of a
         /// table the library keeps for itself is refused by name. A drop has no derived inverse.

@@ -42,4 +42,7 @@ that exception is. An ordinary reader statement ends when its reader opens: the 
 - **With values enabled:** Secret-looking text is replaced in full, including non-string values converted to text.
   The redactor recognises labels such as `password`, `token`, `api_key`, `api key`, `pin`, and `Authorization`
   in JSON, headers, query strings, and `a=b` pairs. It also recognises escaped JSON labels.
-- **Limit:** Short, unlabelled secrets may escape detection.
+  A parameter whose own name is a secret label (`Param.Alias` `password`, a name such as `@api_key` or `:token`) has its
+  value replaced in full whatever the value looks like, short or long, and a null value stays null.
+- **Limit:** Short secrets in a parameter whose name is not a label, and that carry no label inside the value text, may
+  escape detection.

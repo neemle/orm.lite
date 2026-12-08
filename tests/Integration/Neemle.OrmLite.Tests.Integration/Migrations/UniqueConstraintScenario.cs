@@ -416,8 +416,8 @@ internal sealed class UniqueConstraintScenario(
         await ExecAsync("INSERT INTO uc_uq2 (id, a, b) VALUES (1, 3, 4)");
 
         await RunAsync(b => b
-            .AddForeignKey("fk_ref_pk", "uc_ref", ["x", "y"], "uc_pk2", ["a", "b"])
-            .AddForeignKey("fk_ref_uq", "uc_ref", ["x", "y"], "uc_uq2", ["a", "b"]));
+            .AddCompositeForeignKey("fk_ref_pk", "uc_ref", ["x", "y"], "uc_pk2", ["a", "b"])
+            .AddCompositeForeignKey("fk_ref_uq", "uc_ref", ["x", "y"], "uc_uq2", ["a", "b"]));
 
         Assert.Equal(new CatalogConstraint("fk_ref_pk", CatalogConstraintKind.ForeignKey), await ConstraintAsync("uc_ref", "fk_ref_pk"));
         Assert.Equal(new CatalogConstraint("fk_ref_uq", CatalogConstraintKind.ForeignKey), await ConstraintAsync("uc_ref", "fk_ref_uq"));

@@ -84,7 +84,7 @@ public sealed class SqliteFlagColumnNameTests
         await ExecAsync(source, "INSERT INTO flags (id, \"true\", \"false\", active, seen) VALUES (1, 0, 1, 1, 1)");
         await ExecAsync(source, "INSERT INTO flags (id, \"true\", \"false\", active, seen) VALUES (2, 1, 0, 1, 0)");
 
-        var builder = new MigrationBuilder(provider).DeleteData(
+        var builder = new MigrationBuilder(provider).DeleteDataWhere(
             "flags", ColumnPredicate.Equal(ColumnValue.Column("seen"), ColumnValue.Bool(true)));
         await MigrationRunner.ApplyAsync(source, provider, builder.Nodes);
 

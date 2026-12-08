@@ -16,7 +16,7 @@ public sealed class WriteRulesTests
         StatementCompiler.Compile(tree, PostgresProvider.Instance, StatementKind.Write);
 
     private static Statement Standard(Node tree) =>
-        StatementCompiler.Compile(tree, new Provider(CapabilitySet.Everything(), () => new FixtureSerializer()), StatementKind.Write);
+        StatementCompiler.Compile(tree, new Provider(TestCapabilities.All(Support.Native), () => new FixtureSerializer()), StatementKind.Write);
 
     private static string Text(Node tree) => Postgres(tree).Text;
 
@@ -166,7 +166,7 @@ public sealed class WriteRulesTests
         var tree = Wrapped(node);
 
         var refusal = Assert.Throws<CapabilityNotSupportedException>(() =>
-            StatementCompiler.Compile(tree, new Provider(CapabilitySet.Nothing(), () => throw new InvalidOperationException("a refused tree must not reach the serializer")), StatementKind.Write));
+            StatementCompiler.Compile(tree, new Provider(TestCapabilities.None(), () => throw new InvalidOperationException("a refused tree must not reach the serializer")), StatementKind.Write));
 
         Assert.Equal(node.Name, refusal.Node);
         Assert.Equal(capability, refusal.Capability);

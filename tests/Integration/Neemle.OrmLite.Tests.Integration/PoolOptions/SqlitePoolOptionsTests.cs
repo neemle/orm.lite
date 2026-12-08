@@ -4,6 +4,7 @@ namespace Neemle.OrmLite.Tests.Integration.PoolOptions;
 
 // ORML-275 on a real SQLite: the one option the driver defines is applied to real connections, and the options with no
 // meaning on SQLite are refused by name before any file is opened.
+[Collection(ProcessStateCollection.Name)]
 public sealed class SqlitePoolOptionsTests : IDisposable
 {
     private const string Section = "OrmLitePoolIntegration";

@@ -246,7 +246,9 @@ public sealed class SqliteGeneratedKeySchemaDiffTests(SqliteEngine engine) : Gen
 
 public sealed class PostgresGeneratedKeySchemaDiffTests(PostgresEngine engine) : GeneratedKeySchemaDiffTests<PostgresEngine>(engine);
 
-// The same tests on a PostgreSQL engine whose database holds a long applied migration history: the coupling to what the engine
-// database holds, however many fixtures a run happened to load before the test, is pinned on every run (ORML-519).
+// The same tests on a PostgreSQL engine whose database holds 200 applied versions (0050_busy_history_*, below the
+// recipe prefix 0099_). The test body passes because it uses a database of its own; the engine database body would
+// fail on every run with LimitExceeded at SchemaSourceBuilder.Finish, and with HistoryMismatch instead if the
+// versions sorted above 0099_ (ORML-519).
 public sealed class PostgresBusyHistorySchemaDiffTests(BusyHistoryPostgresEngine engine)
     : GeneratedKeySchemaDiffTests<BusyHistoryPostgresEngine>(engine);

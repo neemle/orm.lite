@@ -232,7 +232,7 @@ public sealed class DatabaseGateTests
     {
         public string Id => id;
 
-        public CapabilitySet Capabilities => CapabilitySet.Everything();
+        public CapabilitySet Capabilities => TestCapabilities.All(Support.Native);
 
         public ISerializer CreateSerializer() => Postgres.PostgresProvider.Instance.CreateSerializer();
 
