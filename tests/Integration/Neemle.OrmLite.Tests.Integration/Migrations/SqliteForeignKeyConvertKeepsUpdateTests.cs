@@ -20,7 +20,7 @@ public sealed class SqliteForeignKeyConvertKeepsUpdateTests
     private sealed class Key : Migration
     {
         public override void Up(MigrationBuilder b) => b
-            .AddForeignKey("fk_child_parent", "child", "parent_id", "parent", "id", onUpdate: ReferentialAction.Cascade);
+            .AddForeignKeyWithActions("fk_child_parent", "child", "parent_id", "parent", "id", onUpdate: ReferentialAction.Cascade);
     }
 
     private static readonly MigrationContribution TablesRun =

@@ -16,7 +16,14 @@
 // `SkipGate.cs -- check` step of job test (the main, zone, ports and each tier's; the variable is read only for the
 // steps that set it, and the steps and gates that set none are the rows of GateTable() in scripts/StageShape.cs)
 // and job test itself run unconditionally: no `if:` other than `success()` (ADR e8c50bcc D14.6). Other steps, such as
-// the artifact upload, may keep `if: always()`.
+// the artifact upload, may keep `if: always()`. Two rules belong to the further servers of tests/compose.yaml,
+// postgres-ext (ORML-440) and postgres-18 (ORML-441), which are judged one by one and each have a connection variable
+// on the Integration step of the Postgres part: job test has a step of its own that logs every image of the compose
+// file (every `config --images` of it, no service named) after the compose step and before the first `dotnet test`,
+// and the compose step of job aot-smoke names the service `postgres` and nothing of postgres-ext or postgres-18, while
+// the compose step of job test names every service of the file or none (a step that starts the first server only is
+// refused).
+// The self-test refuses a row that is written twice (a copy would keep the count right when one of the two is deleted).
 //   dotnet run scripts/WorkflowShape.cs -- check [<ci.yml> [<tests-compose> [<demo-compose>]]]
 //                                                               exit 0 pass, 1 shape failure, 2 usage
 //   dotnet run scripts/WorkflowShape.cs -- self-test          no workflow needed; every assertion has a negative case
@@ -59,6 +66,8 @@ List<string> Judge(string text, string compose, string demoCompose)
     var f = new List<string>();
     Compose(compose, "tests/compose.yaml", ("${ORMLITE_TEST_PG_IMAGE:-neemle/pg.lite:", "}"), f);
     Compose(demoCompose, "demo/compose.yaml", ("neemle/pg.lite:", ""), f);
+    ComposeOfficial(compose, "postgres-ext", "ORMLITE_TEST_PG_EXT_IMAGE", f);
+    ComposeOfficial(compose, "postgres-18", "ORMLITE_TEST_PG_18_IMAGE", f);
     var n = Parse(text, f);
     Duplicates(n, f);
     Triggers(n, f);
@@ -70,8 +79,9 @@ List<string> Judge(string text, string compose, string demoCompose)
     var jobs = Kid(n, 0, "jobs");
     var test = Kid(n, jobs, "test");
     if (test < 0) f.Add("there is no job `test` under `jobs`");
-    else TestJob(n, test, f);
+    else TestJob(n, test, ServiceNames(compose), f);
     DemoPostgres(n, Kid(n, jobs, "demo-postgres"), f);
+    AotSmoke(n, Kid(n, jobs, "aot-smoke"), f);
     return f;
 }
 
@@ -227,22 +237,62 @@ void Compose(string text, string label, (string Prefix, string Suffix) form, Lis
         f.Add(label + " has no services.postgres");
         return;
     }
-    var image = Text(n, Kid(n, pg, "image"));
-    if (!MajorLine(image, form))
-        f.Add(label + " image `" + image + "` is not " + form.Prefix + "<major>" + form.Suffix);
+    ImageForm(n, pg, label, form, f);
     var check = Text(n, Kid(n, Kid(n, pg, "healthcheck"), "test"));
     if (!check.StartsWith("[\"CMD\",", StringComparison.Ordinal) || !check.Contains("--healthcheck"))
         f.Add(label + " health check is not the exec form of postgres --healthcheck (no shell)");
-    var ports = Kids(n, Kid(n, pg, "ports")).Select(i => n[i].Value).ToList();
+    Exposure(n, pg, label, f);
+    if (Kid(n, pg, "tmpfs") < 0) f.Add(label + " keeps its data in no tmpfs");
+}
+
+// A further test server of tests/compose.yaml from the official image: postgres-ext (ORML-440) and postgres-18
+// (ORML-441), each judged on its own by this one routine: the alpine major-line tag, an exec-form pg_isready over TCP
+// (the entrypoint's temporary server listens on the socket only, so a socket check would report healthy too early),
+// loopback ports, and one tmpfs on /var/lib/postgresql, the directory the image declares as its volume (a tmpfs below
+// it would leave an anonymous volume), with no volumes key of its own, and `POSTGRES_HOST_AUTH_METHOD: trust` (the
+// official image does not start without a password). The label names the service in every message.
+void ComposeOfficial(string text, string service, string imageVariable, List<string> f)
+{
+    var label = "tests/compose.yaml " + service;
+    var n = Parse(text, []);
+    var official = Kid(n, Kid(n, 0, "services"), service);
+    if (official < 0)
+    {
+        f.Add("tests/compose.yaml has no " + service + " service");
+        return;
+    }
+    ImageForm(n, official, label, ("${" + imageVariable + ":-postgres:", "-alpine}"), f);
+    var check = Text(n, Kid(n, Kid(n, official, "healthcheck"), "test"));
+    if (!check.StartsWith("[\"CMD\",", StringComparison.Ordinal) || !check.Contains("\"pg_isready\"")
+        || !check.Contains("\"-h\", \"127.0.0.1\""))
+        f.Add(label + " health check is not the exec form of pg_isready over TCP (-h 127.0.0.1)");
+    Exposure(n, official, label, f);
+    if (!Kids(n, Kid(n, official, "tmpfs")).Any(i => n[i].Value == "/var/lib/postgresql"))
+        f.Add(label + " has no tmpfs on /var/lib/postgresql");
+    if (Kid(n, official, "volumes") >= 0) f.Add(label + " declares volumes (`down` must leave no volume behind)");
+    if (Text(n, Kid(n, Kid(n, official, "environment"), "POSTGRES_HOST_AUTH_METHOD")) != "trust")
+        f.Add(label + " has no `POSTGRES_HOST_AUTH_METHOD: trust` under environment "
+            + "(the official image does not start without a password)");
+}
+
+void ImageForm(List<Node> n, int service, string label, (string Prefix, string Suffix) form, List<string> f)
+{
+    var image = Text(n, Kid(n, service, "image"));
+    if (!MajorLine(image, form))
+        f.Add(label + " image `" + image + "` is not " + form.Prefix + "<major>" + form.Suffix);
+}
+
+void Exposure(List<Node> n, int service, string label, List<string> f)
+{
+    var ports = Kids(n, Kid(n, service, "ports")).Select(i => n[i].Value).ToList();
     if (ports.Count == 0 || !ports.All(v => v.StartsWith("127.0.0.1:", StringComparison.Ordinal)))
         f.Add(label + " does not publish every port on 127.0.0.1 only");
-    if (Kid(n, pg, "network_mode") >= 0) f.Add(label + " must not set network_mode (loopback bypass)");
-    if (Kid(n, pg, "tmpfs") < 0) f.Add(label + " keeps its data in no tmpfs");
+    if (Kid(n, service, "network_mode") >= 0) f.Add(label + " must not set network_mode (loopback bypass)");
 }
 
 // ---- assertions on job `test` and job `demo-postgres` ----
 
-void TestJob(List<Node> n, int job, List<string> f)
+void TestJob(List<Node> n, int job, List<string> services, List<string> f)
 {
     var timeout = Text(n, Kid(n, job, "timeout-minutes"));
     if (timeout.Length == 0 || !timeout.All(char.IsAsciiDigit)) f.Add("job test has no numeric timeout-minutes");
@@ -255,7 +305,7 @@ void TestJob(List<Node> n, int job, List<string> f)
     Unconditional(n, job, f);
     foreach (var i in Under(n, job).Where(i => n[i].Key == "continue-on-error"))
         f.Add($"line {n[i].Line}: continue-on-error inside job test");
-    Steps(n, job, f);
+    Steps(n, job, services, f);
     Masked(n, job, f);
     Variable(n, job, f);
 }
@@ -287,7 +337,7 @@ bool MajorLine(string image, (string Prefix, string Suffix) form) =>
 int Find(List<Node> n, List<int> steps, string token) =>
     steps.FindIndex(s => Run(n, s).Contains(token, StringComparison.Ordinal));
 
-void Steps(List<Node> n, int job, List<string> f)
+void Steps(List<Node> n, int job, List<string> services, List<string> f)
 {
     var steps = Kids(n, Kid(n, job, "steps"));
     var order = new[] { "dotnet build", "-f tests/compose.yaml up -d --wait", "dotnet test", "SkipGate.cs -- check" };
@@ -301,6 +351,87 @@ void Steps(List<Node> n, int job, List<string> f)
     if (at[3] >= 0) Tiers(n, steps, at[3], f);
     if (at[2] >= 0) TestStep(n, steps[at[2]], f);
     if (at[3] >= 0) GateStep(Run(n, steps[at[3]]), f);
+    ImageLog(n, steps, (at[1], at[2]), services, f);
+    if (at[1] >= 0) ComposeStarts(n, steps[at[1]], services, f);
+}
+
+// The compose step of job test starts every service of tests/compose.yaml: it names none of them or all of them. The
+// Integration step of the Postgres part needs the second and the third server, so a step that names only some of the
+// services would pass every other rule here and fail the tests on a refused connection (ORML-441 review A-F1).
+void ComposeStarts(List<Node> n, int step, List<string> services, List<string> f)
+{
+    var words = Run(n, step).Split([' ', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries);
+    var named = services.Where(s => words.Contains(s)).ToList();
+    if (named.Count > 0 && named.Count < services.Count)
+        f.Add($"line {n[step].Line}: the compose step of job test must start every service of tests/compose.yaml "
+            + $"(it names only {string.Join(", ", named)}; name none or all {services.Count})");
+}
+
+// The step that logs what every image of tests/compose.yaml resolved to (the compose header and docs/development.md
+// name it as the place the second server's image id and digest are read, ORML-440), after the compose step pulled them.
+void ImageLog(List<Node> n, List<int> steps, (int Up, int Test) at, List<string> services, List<string> f)
+{
+    const string listing = "-f tests/compose.yaml config --images";
+    var log = steps.FindIndex(s => Run(n, s).Contains(listing, StringComparison.Ordinal)
+        && Run(n, s).Contains("docker image inspect", StringComparison.Ordinal));
+    if (log < 0)
+    {
+        f.Add("job test has no step logging the images of tests/compose.yaml "
+            + "(`-f tests/compose.yaml config --images` with `docker image inspect`)");
+        return;
+    }
+    var run = Run(n, steps[log]);
+    for (var from = run.IndexOf(listing, StringComparison.Ordinal); from >= 0;
+        from = run.IndexOf(listing, from + 1, StringComparison.Ordinal))
+    {
+        var after = run[(from + listing.Length)..].TrimStart();
+        var word = new string(after.TakeWhile(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.').ToArray());
+        if (services.Contains(word))
+            f.Add($"line {n[steps[log]].Line}: the step that logs the images of tests/compose.yaml must not name a "
+                + $"service (`{word}`) after `config --images` (every service, postgres-ext included, is logged)");
+    }
+    if (run.Contains("dotnet test", StringComparison.Ordinal))
+        f.Add($"line {n[steps[log]].Line}: the step that logs the images of tests/compose.yaml must be a step of its "
+            + "own, before the first `dotnet test` (a failing run names its image)");
+    if (at.Up >= 0 && log < at.Up)
+        f.Add("the step that logs the images of tests/compose.yaml must come after the compose step");
+    if (at.Test >= 0 && log > at.Test)
+        f.Add("the step that logs the images of tests/compose.yaml must come before the first `dotnet test` "
+            + "(a failing run names its image)");
+    Unconditional(n, steps[log], f);
+}
+
+// the service names of a compose file (the three fixed names when it cannot be read: a name is only used to tell a
+// service named after `config --images` from the shell that follows it)
+List<string> ServiceNames(string compose)
+{
+    var n = Parse(compose, []);
+    var names = Kids(n, Kid(n, 0, "services")).Select(i => n[i].Key).ToList();
+    return names.Count > 0 ? names : ["postgres", "postgres-ext", "postgres-18"];
+}
+
+// The AOT job needs one server only, the first (the typed joins), so its compose step names the service `postgres` and
+// the unused postgres-ext and postgres-18 containers are neither pulled nor started (ORML-440, ORML-441).
+void AotSmoke(List<Node> n, int job, List<string> f)
+{
+    if (job < 0)
+    {
+        f.Add("there is no job `aot-smoke` under `jobs`");
+        return;
+    }
+    var steps = Kids(n, Kid(n, job, "steps"));
+    var up = steps.Where(s => Run(n, s).Contains("-f tests/compose.yaml up", StringComparison.Ordinal)).ToList();
+    if (up.Count == 0) f.Add("job aot-smoke has no step running `-f tests/compose.yaml up`");
+    foreach (var s in up.Where(s => Run(n, s).Split(' ', StringSplitOptions.RemoveEmptyEntries)[^1] != "postgres"))
+        f.Add($"line {n[s].Line}: the aot-smoke compose step must name only the service `postgres` as its last "
+            + "word (it would start a server the job does not use)");
+    // nothing of the further servers may appear anywhere in the job: not in a compose word before the service, not in
+    // a later `compose start`, not in a key or value that names a service (their connection variables,
+    // ORMLITE_TEST_POSTGRES_EXT and ORMLITE_TEST_POSTGRES_18, are refused outside the Integration steps by Variable)
+    foreach (var service in new[] { "postgres-ext", "postgres-18" })
+        foreach (var i in Under(n, job).Where(i => n[i].Key.Contains(service, StringComparison.Ordinal)
+            || n[i].Value.Contains(service, StringComparison.Ordinal)))
+            f.Add($"line {n[i].Line}: job aot-smoke must not mention {service} (the job uses the first server only)");
 }
 
 // ---- tier steps: a `dotnet test` after the main gate that sets the variable, with its own TRX and its own gate ----
@@ -437,6 +568,9 @@ void GateStep(string run, List<string> f)
 }
 
 // The variable belongs on the env of the main test step and of the Integration-tier test step of job test, nowhere else.
+// ORMLITE_TEST_POSTGRES_EXT (the postgres-ext server, ORML-440) and ORMLITE_TEST_POSTGRES_18 (the postgres-18 server,
+// ORML-441) belong on the env of the Integration-project steps that run the Postgres-named classes, and on each of them
+// (they would skip the trigram class, or the standard_conforming_strings class, without it).
 void Variable(List<Node> n, int job, List<string> f)
 {
     var steps = Kids(n, Kid(n, job, "steps"));
@@ -448,8 +582,40 @@ void Variable(List<Node> n, int job, List<string> f)
     foreach (var i in Enumerable.Range(0, n.Count).Where(i => n[i].Key == "ORMLITE_TEST_POSTGRES"))
         if (n[n[i].Parent].Key != "env" || test < 0 || !owners.Contains(n[n[i].Parent].Parent))
             f.Add($"line {n[i].Line}: ORMLITE_TEST_POSTGRES belongs on the env of the test step of job test only");
+    ConnectionVariable(n, steps, "ORMLITE_TEST_POSTGRES_EXT", "postgres-ext", "its trigram class would skip", f);
+    ConnectionVariable(n, steps, "ORMLITE_TEST_POSTGRES_18", "postgres-18",
+        "its standard_conforming_strings class would skip", f);
     foreach (var x in n.Where(x => x.Key.StartsWith("ORMLITE_TEST_PG_", StringComparison.Ordinal)))
         f.Add($"line {x.Line}: {x.Key} must not be set in ci.yml (the defaults of tests/compose.yaml are the policy)");
+}
+
+void ConnectionVariable(List<Node> n, List<int> steps, string name, string service, string skips, List<string> f)
+{
+    var runners = steps.Where(s => Run(n, s).Contains("dotnet test tests/Integration/", StringComparison.Ordinal)
+        && PostgresPart(FilterOf(Run(n, s)))).ToHashSet();
+    foreach (var s in runners)
+    {
+        var at = Kid(n, Kid(n, s, "env"), name);
+        if (at < 0)
+            f.Add($"line {n[s].Line}: {name} is not set on the Integration test step that runs the Postgres classes "
+                + $"({skips})");
+        else if (!Text(n, at).StartsWith("Host=", StringComparison.Ordinal))
+            f.Add($"line {n[at].Line}: {name} must be Host=... (a connection string of the {service} service)");
+    }
+    foreach (var i in Enumerable.Range(0, n.Count).Where(i => n[i].Key == name))
+        if (n[n[i].Parent].Key != "env" || !runners.Contains(n[n[i].Parent].Parent))
+            f.Add($"line {n[i].Line}: {name} must be set only on the env of the Integration test step that runs the "
+                + "Postgres classes (the whole project, or the part that selects Postgres and not ConsumerBuild)");
+}
+
+// no filter (the whole project), or exactly `!~.ConsumerBuild.` and `~Postgres` joined: the part that runs the classes
+// whose name has Postgres in it
+bool PostgresPart(string? filter)
+{
+    if (filter is null) return true;
+    var literals = Conjunction(filter);
+    return literals is { Count: 2 } && literals.Contains((".ConsumerBuild.", false))
+        && literals.Contains(("Postgres", true));
 }
 
 void DemoPostgres(List<Node> n, int job, List<string> f)
@@ -485,6 +651,10 @@ string FxTest() => """
           dotnet-version: ${{ matrix.dotnet }}
       - run: dotnet build Neemle.OrmLite.slnx -c Release
       - run: docker compose -f tests/compose.yaml up -d --wait
+      - name: Log
+        run: >-
+          for image in $(docker compose -f tests/compose.yaml config --images); do
+          docker image inspect "$image"; done
       - name: Test
         env:
           ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
@@ -495,6 +665,8 @@ string FxTest() => """
       - name: Integration
         env:
           ORMLITE_TEST_POSTGRES: Host=tier
+          ORMLITE_TEST_POSTGRES_EXT: Host=ext
+          ORMLITE_TEST_POSTGRES_18: Host=eighteen
         run: >-
           dotnet test tests/Integration/I.csproj --no-build
           --logger "trx;LogFileName=tier.trx" --results-directory TestResults --blame-crash --blame-hang-timeout 5m
@@ -502,6 +674,9 @@ string FxTest() => """
       - name: Unit
         run: dotnet test U --no-build --logger "trx;LogFileName=unit.trx" --results-directory TestResults
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx unit-allow --require-postgres unit-wit
+      - name: Harness
+        run: dotnet test H --no-build --logger "trx;LogFileName=unit-roslyn14.trx" --results-directory TestResults
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx harness-allow --require-postgres harness-wit
       - name: Keep
         if: always()
         uses: actions/upload-artifact@v7
@@ -514,17 +689,21 @@ string FxTestParts()
       - name: Integration
         env:
           ORMLITE_TEST_POSTGRES: Host=tier
+          ORMLITE_TEST_POSTGRES_EXT: Host=ext
+          ORMLITE_TEST_POSTGRES_18: Host=eighteen
         run: >-
           dotnet test tests/Integration/I.csproj --no-build
           --logger "trx;LogFileName=tier.trx" --results-directory TestResults --blame-crash --blame-hang-timeout 5m
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier.trx a --require-postgres b
 
 """;
+    const string servers =
+        "          ORMLITE_TEST_POSTGRES_EXT: Host=ext\n          ORMLITE_TEST_POSTGRES_18: Host=eighteen\n";
     string Part(string name, string filter) => $"""
       - name: Integration{name}
         env:
           ORMLITE_TEST_POSTGRES: Host=tier
-        run: >-
+{(name == "Postgres" ? servers : "")}        run: >-
           dotnet test tests/Integration/I.csproj --no-build --filter "{filter}"
           --logger "trx;LogFileName=integration-{name}.trx" --results-directory TestResults --blame-crash
           --blame-hang-timeout 5m
@@ -552,6 +731,7 @@ string FxAot() => """
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ matrix.dotnet }}
+      - run: docker compose -f tests/compose.yaml up -d --wait --wait-timeout 120 postgres
       - run: dotnet publish tests/AotSmoke -p:AotSmokeTfm=${{ matrix.tfm }}
 """ + "\n";
 
@@ -568,6 +748,26 @@ services:
       - ${ORMLITE_TEST_PG_TMPFS:-/var/lib/postgresql/data:uid=70,gid=70,mode=0700}
     healthcheck:
       test: ["CMD", "/usr/local/pgsql/bin/postgres", "--healthcheck"]
+  postgres-ext:
+    image: ${ORMLITE_TEST_PG_EXT_IMAGE:-postgres:19-alpine}
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:${ORMLITE_TEST_PG_EXT_PORT:-55434}:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+  postgres-18:
+    image: ${ORMLITE_TEST_PG_18_IMAGE:-postgres:18-alpine}
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:${ORMLITE_TEST_PG_18_PORT:-55435}:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
 """ + "\n";
 
 string FxDemoCompose() => """
@@ -657,6 +857,23 @@ bool Holds(Case c)
     return ok;
 }
 
+// The connection variables of the two further servers are independent: dropping one is refused by name and the refusal
+// does not name the other (a rule that read both names as one would pass the first and hide the second).
+bool Independent()
+{
+    var ok = true;
+    foreach (var (dropped, kept) in new[] { ("ORMLITE_TEST_POSTGRES_EXT", "ORMLITE_TEST_POSTGRES_18"),
+        ("ORMLITE_TEST_POSTGRES_18", "ORMLITE_TEST_POSTGRES_EXT") })
+    {
+        var fails = Judge(Apply(Good(), "drop", dropped, ""), FxCompose(), FxDemoCompose());
+        if (fails.Any(m => m.Contains(dropped + " is not set")) && !fails.Any(m => m.Contains(kept))) continue;
+        Console.Error.WriteLine($"SELF-TEST FAIL: dropping {dropped} must be refused by its own name only, got: "
+            + (fails.Count == 0 ? "none" : string.Join(" | ", fails)));
+        ok = false;
+    }
+    return ok;
+}
+
 int SelfTest()
 {
     var good = Judge(Good(), FxCompose(), FxDemoCompose());
@@ -666,7 +883,10 @@ int SelfTest()
         Console.Error.WriteLine("SELF-TEST FAIL: the three-part fixture is refused: " + string.Join(" | ", parts));
     var cases = ServiceCases().Concat(StepCases()).Concat(TierCases()).Concat(PartCases()).Concat(PostureCases())
         .Concat(ReaderCases()).ToList();
-    var failed = cases.Count(c => !Holds(c)) + (good.Count > 0 ? 1 : 0) + (parts.Count > 0 ? 1 : 0);
+    var duplicates = cases.GroupBy(c => c).Where(g => g.Count() > 1).Select(g => g.Key.Name).ToList();
+    foreach (var name in duplicates) Console.Error.WriteLine("SELF-TEST FAIL: a row is written twice: `" + name + "`");
+    var failed = cases.Count(c => !Holds(c)) + (good.Count > 0 ? 1 : 0) + (parts.Count > 0 ? 1 : 0)
+        + (Independent() ? 0 : 1) + duplicates.Count;
     Console.WriteLine("self-test: 1 passing fixture and " + cases.Count + " mutated cases, " + failed + " failed");
     return failed == 0 ? 0 : 1;
 }
@@ -676,8 +896,18 @@ int SelfTest()
 // line with b) and before (move the line with a before the line with b); @demo limits one to the demo-postgres job,
 // @compose applies it to the tests compose fixture and @dcompose to the demo compose fixture.
 List<Case> Cases(string table) =>
-    table.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split('~'))
-        .Select(p => (p[0], p[1], Unescape(p[2]), Unescape(p[3]), p[4])).ToList();
+    Rows(table).Select(l => l.Split('~')).Select(p => (p[0], p[1], Unescape(p[2]), Unescape(p[3]), p[4])).ToList();
+
+// the rows of a table: one per line, and a line that ends in a backslash continues on the next line (its leading
+// blanks dropped), so a row that would pass 120 columns can be broken before a `~`
+List<string> Rows(string table)
+{
+    var rows = new List<string>();
+    foreach (var line in table.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        if (rows.Count > 0 && rows[^1].EndsWith('\\')) rows[^1] = rows[^1][..^1] + line.TrimStart();
+        else rows.Add(line);
+    return rows;
+}
 
 string Unescape(string text) => text.Replace("\\n", "\n").Replace("\\t", "\t").Replace("{T}", "~");
 
@@ -705,6 +935,76 @@ List<Case> ServiceCases() => Cases("""
     demo without its check~drop@demo~grep -qx~~no longer checks
     no demo job~sub~  demo-postgres:~  demo-pg:~there is no job `demo-postgres`
     no test job~sub~  test:~  tests:~there is no job `test`
+    ext compose image with a patch~sub@compose~postgres:19-alpine~postgres:19.1-alpine~postgres-ext image
+    ext compose image with a minor~sub@compose~postgres:19-alpine~postgres:19.0-alpine~postgres-ext image
+    ext compose image latest~sub@compose~postgres:19-alpine~postgres:latest~postgres-ext image
+    ext compose image not alpine~sub@compose~postgres:19-alpine~postgres:19~postgres-ext image
+    ext compose image as a digest~sub@compose~postgres:19-alpine~postgres@sha256:0123456789~postgres-ext image
+    ext compose image is the pg.lite image~sub@compose~postgres:19-alpine~neemle/pg.lite:19~postgres-ext image
+    ext compose health check in shell form~sub@compose~["CMD", "pg_isready"~["CMD-SHELL", "pg_isready"\
+        ~postgres-ext health check
+    ext compose health check without the TCP host~sub@compose~"-h", "127.0.0.1", ~~postgres-ext health check
+    ext compose health check without pg_isready~sub@compose~"pg_isready", ~~postgres-ext health check
+    ext compose port on every interface~sub@compose~"127.0.0.1:${ORMLITE_TEST_PG_EXT_PORT\
+        ~"0.0.0.0:${ORMLITE_TEST_PG_EXT_PORT~postgres-ext does not publish
+    a second ext compose port on every interface~ins@compose~ORMLITE_TEST_PG_EXT_PORT:-~      - "0.0.0.0:9:9"\
+        ~postgres-ext does not publish
+    ext compose with host networking~ins@compose~    image: ${ORMLITE_TEST_PG_EXT_IMAGE~    network_mode: host\
+        ~postgres-ext must not set network_mode
+    ext compose tmpfs under the data directory~sub@compose~      - /var/lib/postgresql\n\
+        ~      - /var/lib/postgresql/data\n~postgres-ext has no tmpfs
+    ext compose without tmpfs~sub@compose~    tmpfs:\n      - /var/lib/postgresql\n~~postgres-ext has no tmpfs
+    ext compose with a volumes key~ins@compose~    image: ${ORMLITE_TEST_PG_EXT_IMAGE\
+        ~    volumes:\n      - pgdata:/var/lib/postgresql~postgres-ext declares volumes
+    ext compose without the service~sub@compose~  postgres-ext:~  other-ext:~has no postgres-ext service
+    18 compose image with a patch~sub@compose~postgres:18-alpine~postgres:18.7-alpine~postgres-18 image
+    18 compose image with a minor~sub@compose~postgres:18-alpine~postgres:18.0-alpine~postgres-18 image
+    18 compose image latest~sub@compose~postgres:18-alpine~postgres:latest~postgres-18 image
+    18 compose image not alpine~sub@compose~postgres:18-alpine~postgres:18~postgres-18 image
+    18 compose image as a digest~sub@compose~postgres:18-alpine~postgres@sha256:0123456789~postgres-18 image
+    18 compose image is the pg.lite image~sub@compose~postgres:18-alpine~neemle/pg.lite:19~postgres-18 image
+    18 compose image without the variable~sub@compose~${ORMLITE_TEST_PG_18_IMAGE:-postgres:18-alpine}\
+        ~postgres:18-alpine~postgres-18 image
+    18 compose health check in shell form~sub@compose~PG_18_PORT:-55435}:5432"\n    tmpfs:\n      - /var/lib/postgresql\
+        \n    healthcheck:\n      test: ["CMD", "pg_isready", "-h", "127.0.0.1"~PG_18_PORT:-55435}:5432"\n    tmpfs:\
+        \n      - /var/lib/postgresql\n    healthcheck:\n      test: ["CMD-SHELL", "pg_isready", "-h", "127.0.0.1"\
+        ~postgres-18 health check
+    18 compose health check without the TCP host~sub@compose~PG_18_PORT:-55435}:5432"\n    tmpfs:\
+        \n      - /var/lib/postgresql\n    healthcheck:\n      test: ["CMD", "pg_isready", "-h", "127.0.0.1"\
+        ~PG_18_PORT:-55435}:5432"\n    tmpfs:\n      - /var/lib/postgresql\n    healthcheck:\
+        \n      test: ["CMD", "pg_isready"~postgres-18 health check
+    18 compose health check without pg_isready~sub@compose~PG_18_PORT:-55435}:5432"\n    tmpfs:\
+        \n      - /var/lib/postgresql\n    healthcheck:\n      test: ["CMD", "pg_isready", "-h", "127.0.0.1"\
+        ~PG_18_PORT:-55435}:5432"\n    tmpfs:\n      - /var/lib/postgresql\n    healthcheck:\
+        \n      test: ["CMD", "-h", "127.0.0.1"~postgres-18 health check
+    18 compose port on every interface~sub@compose~"127.0.0.1:${ORMLITE_TEST_PG_18_PORT\
+        ~"0.0.0.0:${ORMLITE_TEST_PG_18_PORT~postgres-18 does not publish
+    a second 18 compose port on every interface~ins@compose~ORMLITE_TEST_PG_18_PORT:-~      - "0.0.0.0:9:9"\
+        ~postgres-18 does not publish
+    18 compose with host networking~ins@compose~    image: ${ORMLITE_TEST_PG_18_IMAGE~    network_mode: host\
+        ~postgres-18 must not set network_mode
+    18 compose tmpfs under the data directory~sub@compose~PG_18_PORT:-55435}:5432"\n    tmpfs:\
+        \n      - /var/lib/postgresql\n~PG_18_PORT:-55435}:5432"\n    tmpfs:\n      - /var/lib/postgresql/data\n\
+        ~postgres-18 has no tmpfs
+    18 compose without tmpfs~sub@compose~PG_18_PORT:-55435}:5432"\n    tmpfs:\n      - /var/lib/postgresql\n\
+        ~PG_18_PORT:-55435}:5432"\n~postgres-18 has no tmpfs
+    18 compose with a volumes key~ins@compose~    image: ${ORMLITE_TEST_PG_18_IMAGE\
+        ~    volumes:\n      - pgdata:/var/lib/postgresql~postgres-18 declares volumes
+    18 compose without the service~sub@compose~  postgres-18:~  other-18:~has no postgres-18 service
+    ext compose without the trust variable~sub@compose~19-alpine}\n    environment:\n      \
+        POSTGRES_HOST_AUTH_METHOD: trust\n\
+        ~19-alpine}\n~postgres-ext has no `POSTGRES_HOST_AUTH_METHOD: trust`
+    ext compose with another authentication method~sub@compose~19-alpine}\n    environment:\n      \
+        POSTGRES_HOST_AUTH_METHOD: trust~19-alpine}\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: md5\
+        ~postgres-ext has no `POSTGRES_HOST_AUTH_METHOD: trust`
+    ext compose with trust and one more variable~sub@compose~19-alpine}\n    environment:\n\
+        ~19-alpine}\n    environment:\n      POSTGRES_DB: x\n~
+    18 compose without the trust variable~sub@compose~18-alpine}\n    environment:\n      \
+        POSTGRES_HOST_AUTH_METHOD: trust\n\
+        ~18-alpine}\n~postgres-18 has no `POSTGRES_HOST_AUTH_METHOD: trust`
+    18 compose with another authentication method~sub@compose~18-alpine}\n    environment:\n      \
+        POSTGRES_HOST_AUTH_METHOD: trust~18-alpine}\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: md5\
+        ~postgres-18 has no `POSTGRES_HOST_AUTH_METHOD: trust`
     """);
 
 List<Case> StepCases() => Cases("""
@@ -718,6 +1018,155 @@ List<Case> StepCases() => Cases("""
     """ + "\n" +
     "variable on the compose step that runs no test~ins~-f tests/compose.yaml up -d --wait~" +
     @"        env:\n          ORMLITE_TEST_POSTGRES: Host=a~belongs on the env" + "\n" + """
+    ext variable removed from the whole-project step~drop~ORMLITE_TEST_POSTGRES_EXT~\
+        ~ORMLITE_TEST_POSTGRES_EXT is not set
+    ext variable blank~sub~ORMLITE_TEST_POSTGRES_EXT: Host=ext~ORMLITE_TEST_POSTGRES_EXT: ""\
+        ~ORMLITE_TEST_POSTGRES_EXT must be Host=
+    ext variable that is no connection string~sub~Host=ext~ext~ORMLITE_TEST_POSTGRES_EXT must be Host=
+    ext variable at job level~ins~    timeout-minutes: 30~    env:\n      ORMLITE_TEST_POSTGRES_EXT: Host=a\
+        ~ORMLITE_TEST_POSTGRES_EXT must be set only
+    ext variable at the top of the workflow~ins~  DOTNET_NOLOGO: "1"~  ORMLITE_TEST_POSTGRES_EXT: Host=a\
+        ~ORMLITE_TEST_POSTGRES_EXT must be set only
+    ext variable on the main test step~ins~Port=55433;Username=postgres~          ORMLITE_TEST_POSTGRES_EXT: Host=a\
+        ~ORMLITE_TEST_POSTGRES_EXT must be set only
+    ext variable on the Unit tier step~ins~--require-postgres w\
+        ~      - name: Unit\n        env:\n          ORMLITE_TEST_POSTGRES_EXT: Host=a\n        run: dotnet test U\
+        ~ORMLITE_TEST_POSTGRES_EXT must be set only
+    ext variable on a step that runs no test~ins~--require-postgres w\
+        ~        env:\n          ORMLITE_TEST_POSTGRES_EXT: Host=a~ORMLITE_TEST_POSTGRES_EXT must be set only
+    ext variable on an Integration step of another project~sub~tests/Integration/I.csproj~tests/Other/I.csproj\
+        ~ORMLITE_TEST_POSTGRES_EXT must be set only
+    ext variable on the demo job~ins@demo~  demo-postgres:~    env:\n      ORMLITE_TEST_POSTGRES_EXT: Host=a\
+        ~ORMLITE_TEST_POSTGRES_EXT must be set only
+    ext variable on the aot job~ins~dotnet publish tests/AotSmoke\
+        ~        env:\n          ORMLITE_TEST_POSTGRES_EXT: Host=a~ORMLITE_TEST_POSTGRES_EXT must be set only
+    ext variable twice on one step~ins~ORMLITE_TEST_POSTGRES_EXT: Host=ext\
+        ~          ORMLITE_TEST_POSTGRES_EXT: Host=ext2~ORMLITE_TEST_POSTGRES_EXT` appears twice
+    ext variable as a stray key of a child of the Integration test step~ins~- name: Integration\
+        ~        with:\n          ORMLITE_TEST_POSTGRES_EXT: Host=a~ORMLITE_TEST_POSTGRES_EXT must be set only
+    ext variable on two Integration steps that run Postgres, both set~ins~\
+        check TestResults/tier.trx a --require-postgres b~      - name: Integration2\n        env:\n          \
+        ORMLITE_TEST_POSTGRES: Host=tier\n          ORMLITE_TEST_POSTGRES_EXT: Host=ext\n          \
+        ORMLITE_TEST_POSTGRES_18: Host=eighteen\n        run: >-\n          \
+        dotnet test tests/Integration/I.csproj --no-build --logger "trx;LogFileName=tier2.trx" \
+        --results-directory TestResults --blame-crash --blame-hang-timeout 5m\n      \
+        - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier2.trx a --require-postgres b~
+    ext variable missing on the second of two Integration steps that run Postgres~ins~\
+        check TestResults/tier.trx a --require-postgres b~      - name: Integration2\n        env:\n          \
+        ORMLITE_TEST_POSTGRES: Host=tier\n        run: >-\n          \
+        dotnet test tests/Integration/I.csproj --no-build --logger "trx;LogFileName=tier2.trx" \
+        --results-directory TestResults --blame-crash --blame-hang-timeout 5m\n      \
+        - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier2.trx a --require-postgres b\
+        ~ORMLITE_TEST_POSTGRES_EXT is not set
+    18 variable removed from the whole-project step~drop~ORMLITE_TEST_POSTGRES_18~\
+        ~ORMLITE_TEST_POSTGRES_18 is not set
+    18 variable blank~sub~ORMLITE_TEST_POSTGRES_18: Host=eighteen~ORMLITE_TEST_POSTGRES_18: ""\
+        ~ORMLITE_TEST_POSTGRES_18 must be Host=
+    18 variable that is no connection string~sub~Host=eighteen~eighteen~ORMLITE_TEST_POSTGRES_18 must be Host=
+    18 variable at job level~ins~    timeout-minutes: 30~    env:\n      ORMLITE_TEST_POSTGRES_18: Host=a\
+        ~ORMLITE_TEST_POSTGRES_18 must be set only
+    18 variable at the top of the workflow~ins~  DOTNET_NOLOGO: "1"~  ORMLITE_TEST_POSTGRES_18: Host=a\
+        ~ORMLITE_TEST_POSTGRES_18 must be set only
+    18 variable on the main test step~ins~Port=55433;Username=postgres~          ORMLITE_TEST_POSTGRES_18: Host=a\
+        ~ORMLITE_TEST_POSTGRES_18 must be set only
+    18 variable on the Unit tier step~ins~--require-postgres w\
+        ~      - name: Unit\n        env:\n          ORMLITE_TEST_POSTGRES_18: Host=a\n        run: dotnet test U\
+        ~ORMLITE_TEST_POSTGRES_18 must be set only
+    18 variable on a step that runs no test~ins~--require-postgres w\
+        ~        env:\n          ORMLITE_TEST_POSTGRES_18: Host=a~ORMLITE_TEST_POSTGRES_18 must be set only
+    18 variable on an Integration step of another project~sub~tests/Integration/I.csproj~tests/Other/I.csproj\
+        ~ORMLITE_TEST_POSTGRES_18 must be set only
+    18 variable on the demo job~ins@demo~  demo-postgres:~    env:\n      ORMLITE_TEST_POSTGRES_18: Host=a\
+        ~ORMLITE_TEST_POSTGRES_18 must be set only
+    18 variable on the aot job~ins~dotnet publish tests/AotSmoke\
+        ~        env:\n          ORMLITE_TEST_POSTGRES_18: Host=a~ORMLITE_TEST_POSTGRES_18 must be set only
+    18 variable twice on one step~ins~ORMLITE_TEST_POSTGRES_18: Host=eighteen\
+        ~          ORMLITE_TEST_POSTGRES_18: Host=e2~ORMLITE_TEST_POSTGRES_18` appears twice
+    18 variable as a stray key of a child of the Integration test step~ins~- name: Integration\
+        ~        with:\n          ORMLITE_TEST_POSTGRES_18: Host=a~ORMLITE_TEST_POSTGRES_18 must be set only
+    18 variable on two Integration steps that run Postgres, both set~ins~\
+        check TestResults/tier.trx a --require-postgres b~      - name: Integration2\n        env:\n          \
+        ORMLITE_TEST_POSTGRES: Host=tier\n          ORMLITE_TEST_POSTGRES_EXT: Host=ext\n          \
+        ORMLITE_TEST_POSTGRES_18: Host=eighteen\n        run: >-\n          \
+        dotnet test tests/Integration/I.csproj --no-build --logger "trx;LogFileName=tier2.trx" \
+        --results-directory TestResults --blame-crash --blame-hang-timeout 5m\n      \
+        - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier2.trx a --require-postgres b~
+    18 variable missing on the second of two Integration steps that run Postgres~ins~\
+        check TestResults/tier.trx a --require-postgres b~      - name: Integration2\n        env:\n          \
+        ORMLITE_TEST_POSTGRES: Host=tier\n          ORMLITE_TEST_POSTGRES_EXT: Host=ext\n        run: >-\n          \
+        dotnet test tests/Integration/I.csproj --no-build --logger "trx;LogFileName=tier2.trx" \
+        --results-directory TestResults --blame-crash --blame-hang-timeout 5m\n      \
+        - run: dotnet run scripts/SkipGate.cs -- check TestResults/tier2.trx a --require-postgres b\
+        ~ORMLITE_TEST_POSTGRES_18 is not set
+    no step logs the images of tests/compose.yaml~drop~config --images~~has no step logging the images
+    the image log without the inspect~sub~docker image inspect~docker image ls~has no step logging the images
+    the image log before the compose step~sub~      - run: docker compose -f tests/compose.yaml up -d --wait\n      \
+        - name: Log\n        run: >-\n          \
+        for image in $(docker compose -f tests/compose.yaml config --images); do\n          \
+        docker image inspect "$image"; done\n\
+        ~      - name: Log\n        run: >-\n          \
+        for image in $(docker compose -f tests/compose.yaml config --images); do\n          \
+        docker image inspect "$image"; done\n      - run: docker compose -f tests/compose.yaml up -d --wait\n\
+        ~must come after the compose step
+    the image log names a service~sub~config --images)~config --images postgres)~must not name a service
+    the image log after the first test step~sub~      - name: Log\n        run: >-\n          \
+        for image in $(docker compose -f tests/compose.yaml config --images); do\n          \
+        docker image inspect "$image"; done\n      - name: Test\n        env:\n          \
+        ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres\n        run: >-\n          \
+        dotnet test Neemle.OrmLite.slnx -c Release --no-build --logger "trx;LogFileName=tests.trx"\n          \
+        --results-directory TestResults --blame-crash --blame-hang-timeout 10m\n\
+        ~      - name: Test\n        env:\n          \
+        ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres\n        run: >-\n          \
+        dotnet test Neemle.OrmLite.slnx -c Release --no-build --logger "trx;LogFileName=tests.trx"\n          \
+        --results-directory TestResults --blame-crash --blame-hang-timeout 10m\n      \
+        - name: Log\n        run: >-\n          \
+        for image in $(docker compose -f tests/compose.yaml config --images); do\n          \
+        docker image inspect "$image"; done\n\
+        ~must come before the first `dotnet test`
+    the image log names a service in a second listing~sub~docker image inspect "$image"; done\
+        ~docker image inspect "$image"; done; docker compose -f tests/compose.yaml config --images postgres-ext\
+        ~must not name a service
+    the image log is one step with the first test~ins~docker image inspect "$image"; done\
+        ~          dotnet test Neemle.OrmLite.slnx~must be a step of its own
+    the image log assigns the listing to a variable~sub~\
+        for image in $(docker compose -f tests/compose.yaml config --images); do\
+        ~images=$(docker compose -f tests/compose.yaml config --images); for image in $images; do~
+    the image log pipes the listing to a loop~sub~\
+        for image in $(docker compose -f tests/compose.yaml config --images); do\
+        ~docker compose -f tests/compose.yaml config --images | while read image; do~
+    an if on the image log step~ins~- name: Log~        if: always()~a step has `if: always()`
+    the aot compose step names no service~sub~--wait-timeout 120 postgres~--wait-timeout 120\
+        ~must name only the service `postgres`
+    the aot compose step names the second server too~sub~120 postgres~120 postgres postgres-ext\
+        ~must name only the service `postgres`
+    the aot compose step names only the second server~sub~120 postgres~120 postgres-ext\
+        ~must name only the service `postgres`
+    the aot compose step names the second server before the first~sub~120 postgres~120 postgres-ext postgres\
+        ~job aot-smoke must not mention postgres-ext
+    the aot compose step has a flag after the service~sub~120 postgres~120 postgres --quiet-pull\
+        ~must name only the service `postgres`
+    the aot job starts the second server in a step of its own~ins~-p:AotSmokeTfm\
+        ~      - run: docker compose -f tests/compose.yaml start postgres-ext\
+        ~job aot-smoke must not mention postgres-ext
+    the aot compose step names the third server too~sub~120 postgres~120 postgres postgres-18\
+        ~must name only the service `postgres`
+    the aot compose step names only the third server~sub~120 postgres~120 postgres-18\
+        ~must name only the service `postgres`
+    the aot compose step names the third server before the first~sub~120 postgres~120 postgres-18 postgres\
+        ~job aot-smoke must not mention postgres-18
+    the aot job starts the third server in a step of its own~ins~-p:AotSmokeTfm\
+        ~      - run: docker compose -f tests/compose.yaml start postgres-18\
+        ~job aot-smoke must not mention postgres-18
+    the aot job has no compose step~drop~--wait-timeout 120~~job aot-smoke has no step running
+    no aot job~sub~  aot-smoke:~  aot:~there is no job `aot-smoke`
+    the test compose step starts the first server only~sub~tests/compose.yaml up -d --wait\n\
+        ~tests/compose.yaml up -d --wait --wait-timeout 120 postgres\n~must start every service
+    the test compose step starts the first two servers only~sub~tests/compose.yaml up -d --wait\n\
+        ~tests/compose.yaml up -d --wait postgres postgres-ext\n~must start every service
+    the test compose step starts the second and third server only~sub~tests/compose.yaml up -d --wait\n\
+        ~tests/compose.yaml up -d --wait postgres-ext postgres-18\n~must start every service
+    the test compose step names all three servers~sub~tests/compose.yaml up -d --wait\n\
+        ~tests/compose.yaml up -d --wait postgres postgres-ext postgres-18\n~
     no logger~sub~ --logger "trx;LogFileName=tests.trx"~~lacks `trx;LogFileName=tests.trx`
     another log file name~sub~LogFileName=tests.trx~LogFileName=other.trx~lacks `trx;LogFileName=tests.trx`
     no blame-crash~sub~ --blame-crash~~lacks `--blame-crash`
@@ -755,6 +1204,14 @@ List<Case> TierCases() => Cases("""
     tier test without blame-crash~sub~tier.trx" --results-directory TestResults --blame-crash~tier.trx" --results-directory TestResults~the tier test step lacks `--blame-crash`
     variable on a step that runs no test~sub~dotnet test tests/Integration/~dotnet echo tests/Integration/~belongs on the env of the test step
     an image on the tier test step~ins~ORMLITE_TEST_POSTGRES: Host=tier~          ORMLITE_TEST_PG_IMAGE: neemle/pg.lite:18~ORMLITE_TEST_PG_IMAGE must not be set
+    an ext image on the tier test step~ins~ORMLITE_TEST_POSTGRES: Host=tier\
+        ~          ORMLITE_TEST_PG_EXT_IMAGE: postgres:18-alpine~ORMLITE_TEST_PG_EXT_IMAGE must not be set
+    an ext port on the tier test step~ins~ORMLITE_TEST_POSTGRES: Host=tier~          ORMLITE_TEST_PG_EXT_PORT: 55440\
+        ~ORMLITE_TEST_PG_EXT_PORT must not be set
+    an 18 image on the tier test step~ins~ORMLITE_TEST_POSTGRES: Host=tier\
+        ~          ORMLITE_TEST_PG_18_IMAGE: postgres:17-alpine~ORMLITE_TEST_PG_18_IMAGE must not be set
+    an 18 port on the tier test step~ins~ORMLITE_TEST_POSTGRES: Host=tier~          ORMLITE_TEST_PG_18_PORT: 55440\
+        ~ORMLITE_TEST_PG_18_PORT must not be set
     if false on the tier test step~ins~- name: Integration~        if: false~a step has `if: false`
     an expression false on the tier test step~ins~- name: Integration~        if: ${{ false }}~a step has `if: ${{ false }}`
     if false on the tier gate step~ins~check TestResults/tier.trx~        if: false~a step has `if: false`
@@ -764,6 +1221,12 @@ List<Case> TierCases() => Cases("""
     if false on the unit tier gate step~ins~check TestResults/unit.trx~        if: false~a step has `if: false`
     always() on the unit tier gate step~ins~check TestResults/unit.trx~        if: always()~a step has `if: always()`
     success() on the unit tier gate step is the default written out~ins~check TestResults/unit.trx~        if: success()~
+    if false on the harness step~ins~- name: Harness~        if: false~a step has `if: false`
+    always() on the harness step~ins~- name: Harness~        if: always()~a step has `if: always()`
+    if false on the harness gate step~ins~check TestResults/unit-roslyn14.trx~        if: false~a step has `if: false`
+    the PostgreSQL variable on the harness step~ins~- name: Harness~        env:\n          ORMLITE_TEST_POSTGRES: Host=a~belongs on the env
+    the harness gate hiding its exit code~sub~check TestResults/unit-roslyn14.trx harness-allow~check TestResults/unit-roslyn14.trx harness-allow || true~hides its exit code
+    the harness test hiding its exit code~sub~dotnet test H --no-build~dotnet test H --no-build || true~hides its exit code
     """);
 
 // the tier in three parts (@parts): a part that is removed, a filter that leaves a hole or overlaps, a filter that cannot
@@ -785,6 +1248,28 @@ List<Case> PartCases() => Cases("""
     a gate that ends in or true~sub@parts~integration-Rest.trx a --require-postgres b~integration-Rest.trx a --require-postgres b || true~hides its exit code with `|`
     a part that ends in or true~sub@parts~--blame-hang-timeout 5m\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-Rest.trx~--blame-hang-timeout 5m || true\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-Rest.trx~hides its exit code with `|`
     literals of one filter in another order are still the partition~sub@parts~FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName{T}Postgres~FullyQualifiedName{T}Postgres&FullyQualifiedName!{T}.ConsumerBuild.~
+    ext variable removed from the Postgres part~drop@parts~ORMLITE_TEST_POSTGRES_EXT~\
+        ~ORMLITE_TEST_POSTGRES_EXT is not set
+    ext variable on the consumer part~sub@parts~IntegrationConsumer\n        env:\n\
+        ~IntegrationConsumer\n        env:\n          ORMLITE_TEST_POSTGRES_EXT: Host=a\n\
+        ~ORMLITE_TEST_POSTGRES_EXT must be set only
+    ext variable on the rest part~sub@parts~IntegrationRest\n        env:\n\
+        ~IntegrationRest\n        env:\n          ORMLITE_TEST_POSTGRES_EXT: Host=a\n\
+        ~ORMLITE_TEST_POSTGRES_EXT must be set only
+    ext variable on a part that is no longer the Postgres part~sub@parts\
+        ~FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName{T}Postgres~FullyQualifiedName{T}Postgres\
+        ~ORMLITE_TEST_POSTGRES_EXT must be set only
+    18 variable removed from the Postgres part~drop@parts~ORMLITE_TEST_POSTGRES_18~\
+        ~ORMLITE_TEST_POSTGRES_18 is not set
+    18 variable on the consumer part~sub@parts~IntegrationConsumer\n        env:\n\
+        ~IntegrationConsumer\n        env:\n          ORMLITE_TEST_POSTGRES_18: Host=a\n\
+        ~ORMLITE_TEST_POSTGRES_18 must be set only
+    18 variable on the rest part~sub@parts~IntegrationRest\n        env:\n\
+        ~IntegrationRest\n        env:\n          ORMLITE_TEST_POSTGRES_18: Host=a\n\
+        ~ORMLITE_TEST_POSTGRES_18 must be set only
+    18 variable on a part that is no longer the Postgres part~sub@parts\
+        ~FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName{T}Postgres~FullyQualifiedName{T}Postgres\
+        ~ORMLITE_TEST_POSTGRES_18 must be set only
     """);
 
 List<Case> PostureCases() => Cases("""

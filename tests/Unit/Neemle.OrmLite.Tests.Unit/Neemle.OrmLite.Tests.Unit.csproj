@@ -60,22 +60,26 @@
     <Compile Include="../../Common/**/*.cs" LinkBase="Common" />
   </ItemGroup>
 
-  <!-- The ONE engine list, tests/engine-apis.txt, is the ban of this assembly. The analyzer reads additional files named
-       BannedSymbols*.txt only, so the build copies the list under that name into obj/ (a derived file, never a second
-       list). A change to the list changes the file, which recompiles the project. -->
-  <Target Name="EngineApisAsBannedSymbols" BeforeTargets="CoreCompile">
-    <Copy SourceFiles="$(MSBuildThisFileDirectory)../../engine-apis.txt"
-          DestinationFiles="$(IntermediateOutputPath)BannedSymbols.engine-apis.txt" SkipUnchangedFiles="true" />
-    <ItemGroup>
-      <AdditionalFiles Include="$(IntermediateOutputPath)BannedSymbols.engine-apis.txt" />
-    </ItemGroup>
-  </Target>
+  <!-- The ONE engine list, tests/engine-apis.txt, is the ban of this assembly: the target that hands it to the analyzer
+       is shared with the Roslyn 4.14 harness (tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14), so it lives in one file. -->
+  <Import Project="../../../build/EngineApisBannedSymbols.targets" />
 
   <!-- The analyzer assembly, for the planted-violation proofs (Purity). -->
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>BannedApiAnalyzerDll</_Parameter1>
       <_Parameter2>$(PkgMicrosoft_CodeAnalysis_BannedApiAnalyzers)/analyzers/dotnet/cs/Microsoft.CodeAnalysis.CSharp.BannedApiAnalyzers.dll</_Parameter2>
+    </AssemblyAttribute>
+    <!-- The snapshot file of the additional files that the compiler received (the engine list copy among them), written by the
+         shared target after CoreCompile and read by BannedApiHandOffTests. -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>AdditionalFilesOfTheCompiler</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)AdditionalFilesOfTheCompiler.txt</_Parameter2>
+    </AssemblyAttribute>
+    <!-- Likewise the analyzers that the compiler got and whether it skipped them, read by BannedApiHandOffTests. -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>AnalyzersOfTheCompiler</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)AnalyzersOfTheCompiler.txt</_Parameter2>
     </AssemblyAttribute>
   </ItemGroup>
 

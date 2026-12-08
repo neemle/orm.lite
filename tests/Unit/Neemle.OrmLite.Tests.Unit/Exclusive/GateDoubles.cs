@@ -35,7 +35,7 @@ internal sealed class GateProvider(GateLog log) : ISqlProvider, IMaintenanceProv
 
     public string Id => "gate-double";
 
-    public CapabilitySet Capabilities { get; init; } = CapabilitySet.Everything();
+    public CapabilitySet Capabilities { get; init; } = TestCapabilities.All(Support.Native);
 
     public ISerializer CreateSerializer() => Postgres.PostgresProvider.Instance.CreateSerializer();
 

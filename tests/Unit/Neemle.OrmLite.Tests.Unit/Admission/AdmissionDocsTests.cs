@@ -117,8 +117,17 @@ public sealed class AdmissionDocsTests
             "A connection that is never closed keeps its place", "There is no lease timeout",
             "stalls that database for every lane and context until the process ends",
             "pass a `Timeout` to every `AcquireExclusiveAsync`", "the Request and Background lanes share one place",
-            "No fairness beyond arrival order", "A second name for one SQLite file has its own place" })
+            "No fairness beyond arrival order" })
             Assert.Contains(fact, section, StringComparison.Ordinal);
+        // ORML-446 (s701.1): the hard-link line changed with the behaviour; each new sentence is pinned, each old one is asserted absent.
+        foreach (var fact in new[] { "A second name for one SQLite file shares the place of the first name seen, where the host can tell",
+            "a hard link to a file takes the key of the first name seen for it",
+            "verified in CI on Linux, implemented from the platform documentation and not exercised in CI on Windows and macOS",
+            "on any other host a hard link is a different key and has a place of its own" })
+            Assert.Contains(fact, section, StringComparison.Ordinal);
+        foreach (var gone in new[] { "A second name for one SQLite file has its own place",
+            "a hard link to a file is a different key until the gate itself is fixed" })
+            Assert.DoesNotContain(gone, section, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "the section states that a caller who stops waiting without cancelling stays queued, that a lane limit is private to its context, and that a hand-built GatedDataSource is not limited")]
@@ -144,13 +153,35 @@ public sealed class AdmissionDocsTests
 
         foreach (var fact in new[] { "### Admission queue", "IProviderFactory.DefaultMaxActive(DbDataSource source)",
             "must be a pure function of the source", "IProviderFactory.AdmissionPerDatabase", "A value below 1 is refused when the context opens",
-            "a second name for one SQLite file (a hard link) has its own queue", "Connections to one file are admitted one at a time" })
+            "Connections to one file are admitted one at a time" })
             Assert.Contains(fact, providers, StringComparison.Ordinal);
+        // ORML-446 (s701.1): the hard-link sentences changed with the behaviour; each new sentence is pinned, each old one is asserted absent.
+        foreach (var fact in new[] { "The names of one SQLite file that the host can tell are one file", "share one queue, as they share one gate",
+            "The key is the canonical name of the first name seen for the file",
+            "a hard link and a bind mount of one file share the gate of the first name seen",
+            "hard links are verified in CI, bind mounts could not be tested there",
+            "implemented from the platform documentation, not exercised in CI on this platform",
+            "the key stays the canonical path and a hard-linked name has a gate of its own, as before",
+            "is the answer of the file identity and not a promise: none of it is tested in CI",
+            "a manual run on macOS (APFS) gave one id for the two normalisations of one name",
+            "Residuals: R1", "R2 when the first name's file is replaced", "R3 at most 256 names wait", "R4 the file can change between two reads",
+            "R5 an inode number is not unique among live files" })
+            Assert.Contains(fact, providers, StringComparison.Ordinal);
+        foreach (var gone in new[] { "a second name for one SQLite file (a hard link) has its own queue",
+            "Unicode normalisation variants are not recognised",
+            "Hard links, bind mounts, network shares, Windows short and UNC names and Unicode normalisation variants that reach one file by two names are not recognised" })
+            Assert.DoesNotContain(gone, providers, StringComparison.Ordinal);
         foreach (var fact in new[] { "### Exclusive access and the admission queue", "the drain counts it",
             "The latency of the acquisition therefore grows with the queue depth", "A scope that is never disposed keeps the gate raised",
-            "pass a `Timeout` to every `AcquireExclusiveAsync`",
-            "A second hard-linked name of one file has its own gate and so its own admission slot (ORML-446)" })
+            "pass a `Timeout` to every `AcquireExclusiveAsync`" })
             Assert.Contains(fact, maintenance, StringComparison.Ordinal);
+        // ORML-446 (s701.1): the hard-link sentence changed with the behaviour; each new sentence is pinned, the old one is asserted absent.
+        foreach (var fact in new[] { "takes the gate and so the admission slot of the first name seen for it (ORML-446)",
+            "verified in CI on Linux, implemented from the platform documentation and not exercised in CI on Windows and macOS",
+            "a hard-linked name still has its own gate and its own admission slot" })
+            Assert.Contains(fact, maintenance, StringComparison.Ordinal);
+        Assert.DoesNotContain("A second hard-linked name of one file has its own gate and so its own admission slot (ORML-446)",
+            maintenance, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "the changelog names the setting keys, the defaults and the one visible change")]
@@ -165,5 +196,46 @@ public sealed class AdmissionDocsTests
             "SQLite one connection per database", "`Maximum Pool Size`", "IProviderFactory.DefaultMaxActive(DbDataSource)",
             "IProviderFactory.AdmissionPerDatabase", "waits in order instead of getting the driver's pool-exhausted" })
             Assert.Contains(fact, entry, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "the docs and the changelog state the glibc and kernel floor of the hard-link read, the platforms without it, the cost of a first use, the residuals R3 and R6 and what is not verified (ORML-446 verification)")]
+    public void The_hard_link_docs_state_the_floor_the_cost_and_the_residuals()
+    {
+        var providers = Read("docs", "providers.md");
+        var maintenance = Read("docs", "maintenance.md");
+        var configuration = Read("docs", "configuration.md");
+        var changelog = Read("CHANGELOG.md");
+        const string NoRead = "musl (Alpine) and Bionic, BSD, a glibc before 2.28, a kernel before 4.11, a big-endian CPU and any other operating system";
+
+        foreach (var fact in new[] { "On Linux with glibc 2.28 or later (the first with the `statx` wrapper) and a kernel 4.11 or later",
+            "Where the identity is not read (" + NoRead + ")",
+            "opens no file on Linux (`statx`) and on macOS (`getattrlist`), and on Windows is a zero-access open of the file, one query and a close",
+            "at most 2 x 256 + 2 = 514 reads, 4 for one waiting name and 8 for three",
+            "The call that registers the 256th file also sweeps and reads every registered first name once (257 reads there when no name is waiting, more when waiting names resolve in the same call), and the next sweep comes when the registry holds twice what is left, and never before 256 entries",
+            "There is no cache of a name's answer", "it has no other cap",
+            "R6 a read that fails (a descriptor limit, an I/O error, a changed permission) counts as no identity for that call",
+            "a name whose own read fails keeps its path key",
+            "Not verified (ORML-446): any run on Windows", "(APFS, HFS+) and on a network volume",
+            "a zero-access open on Windows against the share modes of other handles", "Windows long paths",
+            "inode behaviour on any file system but the one CI mounts" })
+            Assert.Contains(fact, providers, StringComparison.Ordinal);
+        Assert.DoesNotContain("one metadata call that opens no file, and nothing is cached", providers, StringComparison.Ordinal);
+        Assert.DoesNotContain("any other host that is not Linux, Windows or macOS", providers, StringComparison.Ordinal);
+        foreach (var fact in new[] { "the key is the canonical name of the first name seen for the file",
+            "Linux needs glibc 2.28 or later and a kernel 4.11 or later",
+            "On musl (Alpine) and Bionic, on BSD, on an older glibc or kernel, on a big-endian CPU and on any other host a hard-linked name still has its own gate" })
+            Assert.Contains(fact, maintenance, StringComparison.Ordinal);
+        foreach (var gone in new[] { "the key is the canonical name of the file", "none of those named above" })
+            Assert.DoesNotContain(gone, maintenance, StringComparison.Ordinal);
+        foreach (var fact in new[] { "Linux needs glibc 2.28 or later and a kernel 4.11 or later",
+            "On musl (Alpine) and Bionic, on BSD, on an older glibc or kernel, on a big-endian CPU and on any other host a hard link is a different key" })
+            Assert.Contains(fact, configuration, StringComparison.Ordinal);
+        foreach (var fact in new[] { "On Linux (glibc 2.28 or later, kernel 4.11 or later) hard links are recognised",
+            "Where the read is not available (musl (Alpine) and Bionic, BSD, a glibc before 2.28, a kernel before 4.11, a big-endian CPU, any other operating system, a host that cannot read a file id) the path key is kept",
+            "up to 2 x 256 + 2 = 514 reads", "(257 reads when no name is waiting); there is no per-name cache",
+            "a name dropped from the full waiting list (R3)", "a name or a first name whose read failed once (R6)",
+            "Not verified: any run on Windows" })
+            Assert.Contains(fact, changelog, StringComparison.Ordinal);
+        Assert.DoesNotContain("nothing is cached", changelog, StringComparison.Ordinal);
     }
 }

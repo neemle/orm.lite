@@ -89,7 +89,7 @@ public sealed partial class SqliteSerializer
     {
         if (!CarriesDecimal(node.Left) && !CarriesDecimal(node.Right))
         {
-            base.Visit(node);
+            WriteComparison(node);
             return;
         }
         _decimalDepth++;

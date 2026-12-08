@@ -4,9 +4,12 @@ using Neemle.OrmLite.Nodes;
 namespace Neemle.OrmLite;
 
 // The objects the library installs for row history are named differently on each provider, and a migration must not
-// drop them. A provider assembly registers one rule under its provider id; DdlCompiler runs the rule of the provider
-// id on every node of every operation it validates or compiles, which is the path every migration takes whether or not
-// the provider hands the runner a planner of its own.
+// drop them. A provider assembly registers one rule under its provider id and its serializer carries the same rule
+// (IOwnedNameSource). The rule that holds for a provider is the union of the two: the rule registered under the id the
+// provider reports, then the rule of the serializer it forwards. DdlCompiler resolves that rule once per operation and
+// runs it on every node it validates or compiles, which is the path a migration takes when the provider hands the
+// runner no planner of its own; a provider that does hand one out is held to the same rule by the runner before its
+// planner, which validates for the provider it was made for, sees the operations.
 internal static class OwnedObjects
 {
     private static readonly ConcurrentDictionary<string, Func<Node, (string Kind, string Name)?>> Rules = new(StringComparer.Ordinal);
@@ -27,15 +30,36 @@ internal static class OwnedObjects
         finally { t_suspended = before; }
     }
 
-    internal static void Check(Node node, ISqlProvider provider)
+    // The rule that holds for a provider, resolved once per operation by the caller: the union of the rule registered
+    // under the provider id, asked first, and the rule of the provider's own serializer when that is a source of one
+    // (ORML-434). A wrapper that reports another id and forwards the shipped serializer is held to the same names, and
+    // so is one that reports the id of a shipped provider and forwards the serializer of the other. The serializer is
+    // made when a node the id rule leaves unnamed asks for it, and at most once: no serializer is made for a node the
+    // id rule names. A serializer that is not a source of names (a decorator over a shipped one, or none) is still
+    // made when the id rule leaves a node unnamed, but nothing is read from it.
+    // Null while a data node is validated for the typed statement executor.
+    internal static Func<Node, (string Kind, string Name)?>? RuleFor(ISqlProvider provider)
     {
-        if (t_suspended) return;
-        if (Rules.TryGetValue(provider.Id, out var rule) && rule(node) is { } owned)
-            throw owned.Kind != LibraryOwnedObjectException.TableKind
-                ? new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name)
-                : TableOfDataWrite(node) is not null
-                    ? new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name, node.Name, "rows")
-                    : new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name, node.Name);
+        if (t_suspended) return null;
+        Rules.TryGetValue(provider.Id, out var byId);
+        var bySerializer = new Lazy<Func<Node, (string Kind, string Name)?>?>(
+            () => (provider.CreateSerializer() as IOwnedNameSource)?.OwnedNameRule, LazyThreadSafetyMode.None);
+        return node => byId?.Invoke(node) ?? bySerializer.Value?.Invoke(node);
+    }
+
+    // The same rule, resolved when the first node needs it: the argument refusals of Check come first for a provider
+    // whose serializer cannot be made yet, as they did before the rule followed the serializer.
+    internal static Lazy<Func<Node, (string Kind, string Name)?>?> LazyRuleFor(ISqlProvider provider) =>
+        new(() => RuleFor(provider), LazyThreadSafetyMode.None);
+
+    internal static void Check(Node node, ISqlProvider provider, Func<Node, (string Kind, string Name)?>? rule)
+    {
+        if (rule?.Invoke(node) is not { } owned) return;
+        throw owned.Kind != LibraryOwnedObjectException.TableKind
+            ? new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name)
+            : TableOfDataWrite(node) is not null
+                ? new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name, node.Name, "rows")
+                : new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name, node.Name);
     }
 
     // The tables the library keeps for itself on every provider: the migration history and the row history. A provider adds

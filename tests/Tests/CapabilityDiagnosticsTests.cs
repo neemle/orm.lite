@@ -397,9 +397,9 @@ public static class Use
     {
         var found = await MigrationFindings("bare", MigrationNeeds);
 
-        Assert.Equal(17, found.Count);
+        Assert.Equal(15, found.Count);
         Assert.Equal(3, Naming(found, "AlterConstraint"));
-        Assert.Equal(6, Naming(found, "ObjectMarker"));
+        Assert.Equal(4, Naming(found, "ObjectMarker"));
         Assert.Equal(2, Naming(found, "ExactDecimal"));
         Assert.Equal(1, Naming(found, "JsonDocument"));
         Assert.Equal(2, Naming(found, "IndexNullsOrdering"));

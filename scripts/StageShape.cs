@@ -68,11 +68,15 @@ Stage[] Stages() =>
         new[] { "docker compose -f demo/compose.yaml up -d --wait", "grep -qx 'demo ok'" }),
 ];
 
-// the cascade of job test: the build, the main test step and its gate, then the Integration tier in three parts (each
-// a coverage-wrapped test step and its gate) and the merge of their coverage; the order is the order in ci.yml
+// the cascade of job test: the build, the main test step and its gate, the Roslyn 4.14 harness of the Unit tier and its
+// gate (ORML-356: its own step, TRX and lists, since a compiler newer than the Unit project's is the only reason it
+// exists), then the Integration tier in three parts (each a coverage-wrapped test step and its gate) and the merge of
+// their coverage; the order is the order in ci.yml
 string[] TestTokens() =>
 [
     "dotnet build", "dotnet test", "dotnet run scripts/SkipGate.cs -- check",
+    "dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj",
+    "dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx",
     .. new[] { "consumer", "postgres", "rest" }.SelectMany(p => new[]
     {
         ".tools/dotnet-coverage collect --settings tests/integration-coverage.xml"
@@ -247,6 +251,9 @@ Gate[] GateTable() =>
         "tests/ports-allowlist.txt", "tests/ports-witness.txt"),
     ("unit", "test", "tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj", "unit.trx",
         "tests/unit-allowlist.txt", "tests/unit-witness.txt"),
+    ("unit-roslyn14", "test",
+        "tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj",
+        "unit-roslyn14.trx", "tests/unit-roslyn14-allowlist.txt", "tests/unit-roslyn14-witness.txt"),
     ("integration-consumer", "test",
         "tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj",
         "integration-consumer.trx", "tests/integration-consumer-allowlist.txt",
@@ -489,12 +496,9 @@ jobs:
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt
           --require-postgres tests/unit-witness.txt
-      - name: Run consumer
-        run: >-
-          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-consumer.coverage
-          --output-format coverage
-          'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
-          --logger "trx;LogFileName=integration-consumer.trx"'
+      - run: dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build --logger "trx;LogFileName=unit-roslyn14.trx"
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt --require-postgres tests/unit-roslyn14-witness.txt
+      - run: .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-consumer.coverage --output-format coverage 'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj --logger "trx;LogFileName=integration-consumer.trx"'
       - name: Gate consumer
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/integration-consumer.trx
@@ -708,6 +712,13 @@ string CaseTable() => """
     a build that is not strict~sub~ -c Release -warnaserror~ -c Release~Release -warnaserror`
     the ReadmeCheck source first~before~ReadmeCheck.cs -- source~ReadmeCheck.cs -- self-test~must come after
     the gate of the test job before the tests~before~SkipGate.cs -- check~- name: Test~must come after
+    the harness step before the main gate~before~Roslyn14.csproj~check TestResults/tests.trx~must come after
+    the harness gate before the harness step~before~check TestResults/unit-roslyn14.trx~Roslyn14.csproj~must come after
+    the harness step after the Integration tier~before~- run: .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-consumer.coverage~Roslyn14.csproj~must come after
+    an if on the harness step~ins~Roslyn14.csproj~        if: false~a gate that can be skipped
+    an if on the harness gate~ins~check TestResults/unit-roslyn14.trx~        if: false~a gate that can be skipped
+    an always on the harness step~ins~Roslyn14.csproj~        if: always()~a gate that can be skipped
+    the harness gate on the Unit lists~sub~check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt~check TestResults/unit.trx tests/unit-allowlist.txt~no step running `dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx`
     no retention days~drop~retention-days: 7~~needs a `retention-days:` of 1 to 14
     retention days of ninety~sub~retention-days: 7~retention-days: 90~needs a `retention-days:` of 1 to 14
     retention days that is no number~sub~retention-days: 7~retention-days: soon~needs a `retention-days:` of 1 to 14
