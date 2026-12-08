@@ -132,15 +132,16 @@ public sealed class TrackerRenameCode : Migration
 // satisfy them: project "core" belongs to team "platform"). PostgreSQL adds the constraint to the existing table; on
 // SQLite the provider rebuilds each table (the capability AlterConstraint is Emulated there) and checks foreign keys
 // before it commits.
-// AddForeignKey takes the action as an argument; without one the database's default (NO ACTION) applies. Down is written
+// AddForeignKeyWithActions takes the action as an argument; without one the database's default (NO ACTION) applies. Down is written
 // out and drops the keys, children first, which is also what the library would derive.
 [Migration("0240_tracker_foreign_keys", Reversibility.Reversible)]
 public sealed class TrackerForeignKeys : Migration
 {
     public override void Up(MigrationBuilder b) => b
-        .AddForeignKey("fk_projects_team", "projects", "team_id", "teams", "id", ReferentialAction.Cascade)
-        .AddForeignKey("fk_work_items_project", "work_items", "project_id", "projects", "id", ReferentialAction.Cascade)
-        .AddForeignKey("fk_comments_work_item", "comments", "work_item_id", "work_items", "id", ReferentialAction.Cascade);
+        .AddForeignKeyWithActions("fk_projects_team", "projects", "team_id", "teams", "id", ReferentialAction.Cascade)
+        .AddForeignKeyWithActions(
+            "fk_work_items_project", "work_items", "project_id", "projects", "id", ReferentialAction.Cascade)
+        .AddForeignKeyWithActions("fk_comments_work_item", "comments", "work_item_id", "work_items", "id", ReferentialAction.Cascade);
 
     public override void Down(MigrationBuilder b) => b
         .DropForeignKey("fk_comments_work_item", "comments")

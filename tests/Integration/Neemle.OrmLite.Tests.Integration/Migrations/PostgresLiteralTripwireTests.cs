@@ -41,8 +41,9 @@ public sealed class PostgresLiteralTripwireTests
     // PostgreSQL 19 refuses standard_conforming_strings = off on every route, so on the CI engine the off behaviour of
     // the server lexer cannot be run and the guarantee is carried by the rendering pins
     // (PostgresBackslashLiteralRenderingTests). PostgreSQL 16 to 18, which docs/installation.md supports, still accept
-    // the setting: there the test asserts that, so it holds on every supported server and no skip is needed. When a
-    // server below 19 joins CI, add the real on/off case (the literal forms mean the same under both settings).
+    // the setting: there the test asserts that, so it holds on every supported server and no skip is needed. The real
+    // on/off case runs on the PostgreSQL 18 server of tests/compose.yaml (postgres-18), in
+    // PostgresStandardConformingStringsTests; this test stays on the main server and takes the branch its version has.
     [SkippableFact(DisplayName =
         "ORML-441 AC2 standard_conforming_strings off is refused with 0A000 on PostgreSQL 19 and accepted before it")]
     public async Task The_server_refuses_standard_conforming_strings_off_from_19()

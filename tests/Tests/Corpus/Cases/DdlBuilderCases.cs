@@ -146,14 +146,14 @@ internal static class DdlBuilderCases
         rec.Statements(G, "update-data-hostile-names", () => Ops(b => b.UpdateData(
             "t\"; DROP TABLE t; --", [ColumnAssignment.Set("c\"d", ColumnValue.Text("x"))],
             ColumnPredicate.IsNull(ColumnValue.Column("w\"x")))));
-        rec.Statements(G, "delete-data-where-predicate", () => Ops(b => b.DeleteData(
+        rec.Statements(G, "delete-data-where-predicate", () => Ops(b => b.DeleteDataWhere(
             "samples",
             ColumnPredicate.Or(
                 ColumnPredicate.In(ColumnValue.Column("rank"), ColumnValue.Integer(1), ColumnValue.Integer(2)),
                 ColumnPredicate.And(
                     ColumnPredicate.IsNull(ColumnValue.Column("name")),
                     ColumnPredicate.Less(ColumnValue.Length(ColumnValue.Column("name")), ColumnValue.Integer(3)))))));
-        rec.Statements(G, "delete-data-where-always", () => Ops(b => b.DeleteData("samples", ColumnPredicate.Always())));
+        rec.Statements(G, "delete-data-where-always", () => Ops(b => b.DeleteDataWhere("samples", ColumnPredicate.Always())));
         rec.Statements(G, "insert-select-one-table", () => Ops(b => b.InsertSelect(
             "samples", ["id", "name"],
             SelectSource.From("others", "o").Select(ColumnValue.Column("o", "id"), ColumnValue.Column("o", "label")))));

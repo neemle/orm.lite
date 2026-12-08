@@ -4,8 +4,8 @@ using Neemle.OrmLite.Nodes;
 
 namespace OrmLiteDemo;
 
-// Chapter 17s: a migration body that can run twice. AddForeignKey with ifNotExists adds the key only when the table holds no
-// constraint of that name, and DropConstraint and DropForeignKey with ifExists drop it only when it is there. Nothing is
+// Chapter 17s: a migration body that can run twice. AddForeignKeyWithActions with ifNotExists adds the key only when the table holds no
+// constraint of that name, and DropConstraint and DropForeignKeyGuarded with ifExists drop it only when it is there. Nothing is
 // written as SQL text and no database-specific guard is needed: the library reads its own catalogue to decide (on
 // PostgreSQL inside the migration's transaction, on SQLite from the stored table), so the same body, applied again as a
 // later migration, changes nothing. A drop without ifExists of a constraint that is not there is the database's error.
@@ -27,7 +27,7 @@ internal static class ConstraintGuardsDemo
                 .Nodes);
         MigrationContribution Guarded(string version) => MigrationContribution.Of(
             version + token, Reversibility.Irreversible,
-            new MigrationBuilder(db.Provider).AddForeignKey(key, child, "parent_id", parent, "id", ifNotExists: true).Nodes);
+            new MigrationBuilder(db.Provider).AddForeignKeyWithActions(key, child, "parent_id", parent, "id", ifNotExists: true).Nodes);
         MigrationContribution Dropping(string version) => MigrationContribution.Of(
             version + token, Reversibility.Irreversible,
             new MigrationBuilder(db.Provider).DropConstraint(child, key, ifExists: true).Nodes);

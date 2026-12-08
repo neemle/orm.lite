@@ -1,6 +1,6 @@
-// Provenance (ORML-278, FULL, round 1): reviewer-authored test source, placed unchanged except this header and the Skip
-// constant with its use. Both cases are HELD (section 803.8) and allow-listed in tests/unit-allowlist.txt: passing them needs the
-// published AddForeignKey member to be the only member of that name, which amends Architecture Decision v1 of ORML-278 (D1); ORML-379 owes it.
+// Provenance (ORML-278, FULL, round 1): reviewer-authored test source, placed unchanged except this header, the removal
+// of the Skip constant and its two uses (ORML-379 renamed the unreleased overloads, so the published AddForeignKey is
+// again the only member of its name).
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
@@ -9,10 +9,7 @@ namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
 public sealed class ForeignKeyCompatibilityAttackTests
 {
-    private const string Held = "HELD (section 803.8): ORML-379 owes a published AddForeignKey that stays the only member of its name, "
-        + "or the owner's written acceptance of the method-group and name-only reflection break (ORML-278 FULL round 1, finding L1).";
-
-    [Fact(Skip = Held)]
+    [Fact]
     public void Natural_delegate_inference_remains_source_compatible()
     {
         var control = ErrorsFor(
@@ -27,7 +24,7 @@ public sealed class ForeignKeyCompatibilityAttackTests
             + string.Join("\n", errors.Select(d => d.ToString())));
     }
 
-    [Fact(Skip = Held)]
+    [Fact]
     public void Name_only_reflection_remains_unambiguous()
     {
         var method = typeof(MigrationBuilder).GetMethod(nameof(MigrationBuilder.AddForeignKey));

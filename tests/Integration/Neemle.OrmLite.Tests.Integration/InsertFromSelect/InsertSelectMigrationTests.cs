@@ -104,7 +104,7 @@ public sealed class InsertSelectMigrationTests
     {
         await using var db = await Sel.SeedAsync(engine);
         void Up(MigrationBuilder b) => b.InsertSelect("sel_tgt", Cols("id", "label"), SelectSource.From("sel_src", "s").Select(Q("s", "id"), Q("s", "kind")));
-        void Down(MigrationBuilder b) => b.DeleteData("sel_tgt", ColumnPredicate.Always());
+        void Down(MigrationBuilder b) => b.DeleteDataWhere("sel_tgt", ColumnPredicate.Always());
         var up = new MigrationBuilder(db.Db.Provider);
         Up(up);
         Assert.Null(MigrationOps.DeriveDown(up.Nodes));

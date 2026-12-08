@@ -31,7 +31,7 @@ public sealed class PostgresForeignKeyConvertKeepsUpdateTests
         public override void Up(MigrationBuilder b)
         {
             foreach (var (child, key, update) in Keys)
-                b.AddForeignKey(key, child, "parent_id", "parent", "id", null, update);
+                b.AddForeignKeyWithActions(key, child, "parent_id", "parent", "id", null, update);
         }
     }
 

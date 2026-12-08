@@ -28,7 +28,7 @@ public sealed class DataOpGuardTests
             var update = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() =>
                 db.RunAsync("9002_owned", b => b.UpdateData(table, [Set("version", T("x"))], ColumnPredicate.Always())));
             var delete = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() =>
-                db.RunAsync("9003_owned", b => b.DeleteData(table, ColumnPredicate.Always())));
+                db.RunAsync("9003_owned", b => b.DeleteDataWhere(table, ColumnPredicate.Always())));
 
             Assert.Equal(table, update.Name);
             Assert.Equal(engine, update.Provider);
@@ -62,7 +62,7 @@ public sealed class DataOpGuardTests
         Assert.Equal("1", await db.Scratch.ScalarAsync("SELECT count(*) FROM row_history WHERE source_table = 'dop_h'"));
 
         // The delete trigger of row history drops the history of a row that is hard deleted: the trigger fired.
-        await db.ApplyAsync(b => b.DeleteData("dop_h", ColumnPredicate.Always()));
+        await db.ApplyAsync(b => b.DeleteDataWhere("dop_h", ColumnPredicate.Always()));
         Assert.Equal("0", await db.Scratch.ScalarAsync("SELECT count(*) FROM row_history WHERE source_table = 'dop_h'"));
         Assert.Equal(0, await db.CountAsync("dop_h"));
     }
@@ -80,14 +80,14 @@ public sealed class DataOpGuardTests
         await db.Scratch.ExecuteAsync("INSERT INTO dop_c (id, pid) VALUES (1, 1), (2, 1), (3, 1), (4, 2)");
         await db.Scratch.ExecuteAsync("INSERT INTO dop_r (id, pid) VALUES (1, 3)");
 
-        await db.ApplyAsync(b => b.DeleteData("dop_p", ColumnPredicate.In(C("id"), I(1), I(2))));
+        await db.ApplyAsync(b => b.DeleteDataWhere("dop_p", ColumnPredicate.In(C("id"), I(1), I(2))));
 
         Assert.Equal(2, Assert.Single(db.Ops("DELETE")).RowsAffected);
         Assert.Equal("0", await db.Scratch.ScalarAsync("SELECT count(*) FROM dop_c"));
 
         var error = await Record.ExceptionAsync(() => db.ApplyAsync(b => b
             .UpdateData("dop_p", [Set("n", I(9))], ColumnPredicate.Always())
-            .DeleteData("dop_p", IdIs(3))));
+            .DeleteDataWhere("dop_p", IdIs(3))));
         Assert.NotNull(error);
         Assert.Equal("1", await db.Scratch.ScalarAsync("SELECT count(*) FROM dop_p"));
         Assert.Equal("0", await db.Scratch.ScalarAsync("SELECT n FROM dop_p WHERE id = 3"));
@@ -111,9 +111,9 @@ public sealed class DataOpGuardTests
 
         if (engine == "postgres")
         {
-            var table = await Assert.ThrowsAsync<IdentifierTooLongException>(() => db.ApplyAsync(b => b.DeleteData(Long(64), ColumnPredicate.Always())));
+            var table = await Assert.ThrowsAsync<IdentifierTooLongException>(() => db.ApplyAsync(b => b.DeleteDataWhere(Long(64), ColumnPredicate.Always())));
             var set = await Assert.ThrowsAsync<IdentifierTooLongException>(() => db.ApplyAsync(b => b.UpdateData("dop_n", [Set(Long(64), I(1))], ColumnPredicate.Always())));
-            var read = await Assert.ThrowsAsync<IdentifierTooLongException>(() => db.ApplyAsync(b => b.DeleteData("dop_n", ColumnPredicate.IsNull(C(Long(64))))));
+            var read = await Assert.ThrowsAsync<IdentifierTooLongException>(() => db.ApplyAsync(b => b.DeleteDataWhere("dop_n", ColumnPredicate.IsNull(C(Long(64))))));
             Assert.Equal(("table", "column", "column"), (table.Kind, set.Kind, read.Kind));
             Assert.DoesNotContain(db.Sink.Statements.Skip(seen), s => s.Kind == StatementKind.Ddl);
             await db.ApplyAsync(b => b.UpdateData("dop_n", [Set("a", I(1)), Set("A", I(2))], ColumnPredicate.Always()));
@@ -131,7 +131,7 @@ public sealed class DataOpGuardTests
             .InsertData(Long(64), ["id", Long(64)], [1L, 1], [2L, null]));
         await db.ApplyAsync(b => b
             .UpdateData(Long(64), [Set(Long(64), I(5))], ColumnPredicate.IsNull(C(Long(64))))
-            .DeleteData(Long(64), IdIs(1)));
+            .DeleteDataWhere(Long(64), IdIs(1)));
         Assert.Equal(new SortedDictionary<long, string> { [2] = "5" }, await db.SnapshotAsync(Long(64), Long(64)));
     }
 
@@ -145,16 +145,16 @@ public sealed class DataOpGuardTests
         var one = new[] { Set("a", I(1)) };
 
         Assert.Equal("table", Assert.Throws<ArgumentNullException>(() => builder.UpdateData(null!, one, ColumnPredicate.Always())).ParamName);
-        Assert.Equal("table", Assert.Throws<ArgumentNullException>(() => builder.DeleteData(null!, ColumnPredicate.Always())).ParamName);
+        Assert.Equal("table", Assert.Throws<ArgumentNullException>(() => builder.DeleteDataWhere(null!, ColumnPredicate.Always())).ParamName);
         Assert.Equal("table", Assert.Throws<ArgumentException>(() => builder.UpdateData(" ", one, ColumnPredicate.Always())).ParamName);
-        Assert.Equal("table", Assert.Throws<ArgumentException>(() => builder.DeleteData("a\0b", ColumnPredicate.Always())).ParamName);
-        Assert.Equal("table", Assert.Throws<ArgumentException>(() => builder.DeleteData("a\uD83D", ColumnPredicate.Always())).ParamName);
+        Assert.Equal("table", Assert.Throws<ArgumentException>(() => builder.DeleteDataWhere("a\0b", ColumnPredicate.Always())).ParamName);
+        Assert.Equal("table", Assert.Throws<ArgumentException>(() => builder.DeleteDataWhere("a\uD83D", ColumnPredicate.Always())).ParamName);
         Assert.Equal("set", Assert.Throws<ArgumentNullException>(() => builder.UpdateData("t", null!, ColumnPredicate.Always())).ParamName);
         Assert.Equal("set", Assert.Throws<ArgumentException>(() => builder.UpdateData("t", [], ColumnPredicate.Always())).ParamName);
         Assert.Equal("set[1]", Assert.Throws<ArgumentNullException>(() => builder.UpdateData("t", [one[0], null!], ColumnPredicate.Always())).ParamName);
         Assert.Equal("set", Assert.Throws<ArgumentException>(() => builder.UpdateData("t", [one[0], Set("a", I(2))], ColumnPredicate.Always())).ParamName);
         Assert.Equal("where", Assert.Throws<ArgumentNullException>(() => builder.UpdateData("t", one, null!)).ParamName);
-        Assert.Equal("where", Assert.Throws<ArgumentNullException>(() => builder.DeleteData("t", (ColumnPredicate)null!)).ParamName);
+        Assert.Equal("where", Assert.Throws<ArgumentNullException>(() => builder.DeleteDataWhere("t", (ColumnPredicate)null!)).ParamName);
         Assert.Equal("column", Assert.Throws<ArgumentNullException>(() => Set(null!, I(1))).ParamName);
         Assert.Equal("column", Assert.Throws<ArgumentException>(() => Set("", I(1))).ParamName);
         Assert.Equal("value", Assert.Throws<ArgumentNullException>(() => Set("a", null!)).ParamName);

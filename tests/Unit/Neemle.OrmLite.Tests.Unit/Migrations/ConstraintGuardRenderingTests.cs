@@ -66,7 +66,7 @@ public sealed class ConstraintGuardRenderingTests
 
         var postgres = Assert.Throws<NotSupportedException>(() => DdlCompiler.Compile(node, PostgresProvider.Instance));
         var rendered = Assert.Throws<NotSupportedException>(() => DdlCompiler.Render([node], PostgresProvider.Instance));
-        var builder = new MigrationBuilder(PostgresProvider.Instance).AddForeignKey("fk", "t", "a", "p", "id", ifNotExists: true);
+        var builder = new MigrationBuilder(PostgresProvider.Instance).AddForeignKeyWithActions("fk", "t", "a", "p", "id", ifNotExists: true);
         var built = Assert.Throws<NotSupportedException>(() => builder.Render(PostgresProvider.Instance));
 
         foreach (var refusal in new[] { postgres, rendered, built })
