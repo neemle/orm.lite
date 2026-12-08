@@ -1,8 +1,5 @@
 // Provenance (ORML-386, FULL, round 2, ROUND-CAP): reviewer-authored, placed unchanged except this header and the Skip
-// constant with its use. HELD (section 803.8) and allow-listed in tests/integration-rest-allowlist.txt: a rename adopts
-// a stale marker left under the target name when the source has none (the fix also forgets the target key and
-// contradicts TL AC2, an absent marker emits nothing: a design amendment). The redesign is owed by ORML-386 itself, by
-// an owner decision; it is not a new item.
+// constant with its use, which are removed: the test was HELD (section 803.8) until ORML-386 landed the redesign it owed.
 using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite.Tests.Integration.Migrations;
@@ -13,9 +10,6 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 // deleted_at its own creator declared (src/Sqlite/SqliteMarkers.cs:52 and :60).
 public sealed class SqliteRenameStaleTargetMarkerTests
 {
-    private const string Held =
-        "HELD (section 803.8): ORML-386 owes the redesign (F386-5, ORML-386 FULL round 2, ROUND-CAP).";
-
     private const string Markers = "SELECT group_concat(object_key || '=' || marker, ';') "
         + "FROM (SELECT * FROM orm_object_markers ORDER BY object_key)";
 
@@ -26,7 +20,6 @@ public sealed class SqliteRenameStaleTargetMarkerTests
         $"SELECT count(*) FROM pragma_table_info('{table}') WHERE name = 'deleted_at'");
 
     [Fact(
-        Skip = Held,
         DisplayName = "a rename does not adopt the marker of a target name whose table is gone: the renamed "
         + "table keeps a deleted_at its own creator declared")]
     public async Task A_rename_does_not_adopt_the_stale_marker_of_the_target_name()

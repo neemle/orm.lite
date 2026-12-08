@@ -44,7 +44,7 @@ public sealed class SqliteRenameMarkerFoldedKeyTests
             new RoutedCatalog.Transaction(connection), CancellationToken.None)).Select(s => s.Text).ToList();
 
         Assert.Contains(
-            "DELETE FROM \"orm_object_markers\" WHERE \"object_key\" IN ('column:Orders.deleted_at')", plan);
+            "DELETE FROM \"orm_object_markers\" WHERE lower(\"object_key\") = lower('column:Orders.deleted_at')", plan);
         Assert.Contains(
             "INSERT INTO \"orm_object_markers\" (\"object_key\", \"marker\") "
             + "VALUES ('column:purchases.deleted_at', '0100_soft')", plan);

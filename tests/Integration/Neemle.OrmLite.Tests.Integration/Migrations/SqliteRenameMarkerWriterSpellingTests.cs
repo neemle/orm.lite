@@ -1,8 +1,5 @@
 // Provenance (ORML-386, FULL, round 2, ROUND-CAP): reviewer-authored, placed unchanged except this header and the Skip
-// constant with its use. HELD (section 803.8) and allow-listed in tests/integration-rest-allowlist.txt: a marker
-// written under a spelling of the table that neither the rename nor the catalogue holds is not moved (it needs a
-// folded, ASCII case-insensitive marker key shared by every marker consumer: a design amendment of ADR a4b0ba86
-// D-L2). The redesign is owed by ORML-386 itself, by an owner decision; it is not a new item.
+// constant with its use, which are removed: the test was HELD (section 803.8) until ORML-386 landed the redesign it owed.
 using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite.Tests.Integration.Migrations;
@@ -15,9 +12,6 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 // any table later created under that spelling.
 public sealed class SqliteRenameMarkerWriterSpellingTests
 {
-    private const string Held =
-        "HELD (section 803.8): ORML-386 owes the redesign (F386-9, ORML-386 FULL round 2, ROUND-CAP).";
-
     private const string Markers = "SELECT group_concat(object_key || '=' || marker, ';') "
         + "FROM (SELECT * FROM orm_object_markers ORDER BY object_key)";
 
@@ -28,7 +22,6 @@ public sealed class SqliteRenameMarkerWriterSpellingTests
         $"SELECT count(*) FROM pragma_table_info('{table}') WHERE name = 'deleted_at'");
 
     [Fact(
-        Skip = Held,
         DisplayName = "a marker written under the spelling of its own operation still follows a rename written "
         + "with the stored name of the table, and the removal for the new name then removes the column")]
     public async Task The_marker_written_under_a_third_spelling_still_follows_the_table()

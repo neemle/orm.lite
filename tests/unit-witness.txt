@@ -428,6 +428,7 @@ Neemle.OrmLite.Tests.Unit.Migrations.SqliteScriptRenameRefusalTests	a RenameTabl
 Neemle.OrmLite.Tests.Unit.Migrations.SqliteRenameMarkerFoldedKeyTests	the SQLite RenameTable plan re-keys the marker the catalogue names when the node spells the source in another case than the stored table (ORML-386 F386-1)
 Neemle.OrmLite.Tests.Unit.Migrations.SqliteAttachHistorySchemaReadTests	attaching history to a table with no history trigger reads sqlite_schema twice, the marker read reusing the snapshot (ORML-386 F386-4)
 Neemle.OrmLite.Tests.Unit.Migrations.SqliteAttachHistoryMarkerReadTests	reinstalling the history of a table that carries its triggers reads the history marker once (ORML-386 F386-11)
+Neemle.OrmLite.Tests.Unit.Migrations.SqliteMarkerMoveHelperTests	a marker read is one folded newest-first value SELECT, a RenameColumn and a RenameTable plan the marker moves after the ALTER (a stale target forgotten, neither key planning nothing, a key another table could own refused) (ORML-386)
 # Migrations/MigrationAuditPlanTests.cs: MigrationOps.Audit reads Plan when it is set, otherwise Nodes, and invokes one of them once (ORML-403)
 Neemle.OrmLite.Tests.Unit.Migrations.MigrationAuditPlanTests	MigrationOps.Audit audits the nodes of Plan when Plan is set, otherwise of Nodes, invoking exactly one declaration once (ORML-403)
 # Migrations/MethodGroupCapabilityTests.cs: ORMLITE016 for a capability member reached as a method group (ORML-361)

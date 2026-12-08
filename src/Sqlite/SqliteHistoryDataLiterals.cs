@@ -68,6 +68,11 @@ internal static class SqliteHistoryDataLiterals
         + "source table of its history; nothing was executed. Add the rename as an operation of its own to the "
         + "migration (the operations of one unit are planned and run in order).";
 
+    internal const string RefusedMarkerAttribution =
+        "the marker key '{0}' of table '{1}' cannot be told from a marker of table '{2}' (a table name may hold a dot, so "
+        + "'column:{3}' names a column of either); the rename is refused before any statement runs, with every marker "
+        + "left as it was. Rename or drop the table '{2}' first, or rename the table with MigrationBuilder.Raw.";
+
     internal const string RefusedBoundColumn =
         "column '{0}' of table '{1}' is named by its row-history specification as the {2}; the history cannot follow it, so the change is refused before any statement runs.";
 

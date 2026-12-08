@@ -16,7 +16,7 @@ public sealed class SqliteRenameTableMarkerTests
 
     private const string Alter = "ALTER TABLE \"t\" RENAME TO \"u\"";
 
-    private const string Forget = "DELETE FROM \"orm_object_markers\" WHERE \"object_key\" IN ('{0}')";
+    private const string Forget = "DELETE FROM \"orm_object_markers\" WHERE lower(\"object_key\") = lower('{0}')";
 
     private const string Ensure = "CREATE TABLE IF NOT EXISTS \"orm_object_markers\" "
         + "(\"object_key\" text NOT NULL PRIMARY KEY, \"marker\" text NOT NULL)";
@@ -113,7 +113,7 @@ public sealed class SqliteRenameTableMarkerTests
         Assert.Equal([Alter], await PlanAsync(other, new RenameTable("t", "u")));
 
         Assert.DoesNotContain(without.Executed, c => c.Contains(MarkerTable, StringComparison.Ordinal));
-        Assert.Equal(2, other.Executed.Count(c => c.Contains("FROM \"orm_object_markers\"", StringComparison.Ordinal)));
+        Assert.Equal(4, other.Executed.Count(c => c.Contains("FROM \"orm_object_markers\"", StringComparison.Ordinal)));
     }
 
     [Fact(DisplayName = "a marker value moves as it is, an unreadable one and one with a quote included, and the "
