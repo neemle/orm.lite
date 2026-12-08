@@ -6,8 +6,9 @@ namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
 // ORML-399 (gap L-AD of the QA of PR 61): NameRules.Looked holds the table an AddConstraint only looks up to the text
 // rule, so a hand-built AddConstraint on a table with a NUL or a lone surrogate is refused by Validate as by Compile,
-// by the member AddConstraint.table. HandBuiltNameTextTests pins every other looked-up arm; this class pins that one
-// (the mutant that removes the arm kept the whole suite green).
+// by the member AddConstraint.table. This class pins that arm and nothing else: the arms of the other nodes are pinned
+// by HandBuiltNameTextTests (as far as its cases go) and AlterColumnNameTextTests (AlterColumn). The mutant that
+// removes this arm kept the whole suite green.
 public sealed class AddConstraintNameTextTests
 {
     private const string Member = "AddConstraint.table";
