@@ -25,7 +25,6 @@ Neemle.OrmLite.Tests.Unit.RunStatement.InvalidSqlTextCharacterTests.Invalid_text
 # Remove each line together with its test's Skip when its item lands; the test must then pass.
 Neemle.OrmLite.Tests.Unit.RunStatement.R2NumericQualifierTests.A_column_name_cannot_merge_into_a_numeric_literal	HELD for ORML-383
 Neemle.OrmLite.Tests.Unit.RunStatement.R2RequiredNullSlotTests.Required_null_slots_are_refused_by_owner_and_member	HELD for ORML-382
-Neemle.OrmLite.Tests.Unit.RunStatement.R2ReadCompletionCancellationTests.Cancellation_at_read_completion_precedes_mapping_and_EOF	HELD for ORML-384
 # StoredObjects/OwnedNameNestedTests.cs and StoredObjectsGeneratorTests.cs: four §803 reviewer tests HELD per §803.8 (ORML-288 FULL round 2),
 # not introduced by ORML-288: a nested Script fails to lower on PostgreSQL before the refusal, and ORMLITE016 misses two builder shapes;
 # ORML-408 owes both. Remove these lines with the tests' Skip when it lands; the tests must then pass.
