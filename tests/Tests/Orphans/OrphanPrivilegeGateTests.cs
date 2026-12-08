@@ -18,8 +18,8 @@ namespace Neemle.OrmLite.Tests.Orphans;
 // Finding F511-1 (the planned third role R3, pg_read_all_stats absent but UPDATE on the seven catalogs held, cannot be
 // built): a non-superuser cannot hold UPDATE on a system catalog. CI run 47653802558 showed GRANT UPDATE on the seven
 // catalogs to a non-superuser raise no error while has_table_privilege(role, catalog, 'UPDATE') stayed false. The
-// characterization test below pins that observation and the setting behind it (allow_system_table_mods is off,
-// a postmaster-start setting): PostgreSQL masks the write bits of a system catalog for a role that is not a superuser.
+// characterization test below pins that observation: PostgreSQL masks the write bits of a system catalog for any role
+// without rolsuper (the grant is written to the ACL, the privilege test stays false).
 // So the half "UPDATE/DELETE/TRUNCATE on the seven catalogs" is satisfiable only by a superuser, and the gate as
 // written is passed only by a superuser, which the CI role is; no role can fail the visibility half alone.
 // Written migration-neutral: public API (OrphanCollections.BeginAsync/ApplyAsync) and the test's own SQL, no
@@ -71,8 +71,9 @@ public sealed class OrphanPrivilegeGateTests
     }
 
     // F511-1: the evidence that no non-superuser can hold UPDATE on the catalogs. The grant is recorded in each ACL and
-    // raises no error, yet the privilege test is false, and the setting that would lift the mask is off. The catalog
-    // ACLs are per database, so the reads run in database A, where the grants were made.
+    // raises no error, yet the privilege test is false: PostgreSQL masks the write bits of a system catalog for any
+    // role without rolsuper. The catalog ACLs are per database, so the reads run in database A, where the grants were
+    // made.
     [SkippableFact(DisplayName = "a non-superuser granted UPDATE on the seven catalogs still does not hold it")]
     public async Task A_catalog_update_grant_to_a_non_superuser_is_masked()
     {
@@ -87,9 +88,7 @@ public sealed class OrphanPrivilegeGateTests
                 + SqlName.Literal(role + "=w/") + ") > 0");
             var held = await harness.A.CountAsync("SELECT count(*) FROM pg_catalog.unnest(" + catalogs + ") c WHERE "
                 + "pg_catalog.has_table_privilege(" + SqlName.Literal(role) + ",c,'UPDATE')");
-            var mods = await harness.A.CountAsync(
-                "SELECT count(*) FROM pg_catalog.pg_settings WHERE name='allow_system_table_mods' AND setting='off'");
-            Assert.Equal((Catalogs.Length, 0, 1), ((int)recorded, (int)held, (int)mods));
+            Assert.Equal((Catalogs.Length, 0), ((int)recorded, (int)held));
         }
         finally
         {
