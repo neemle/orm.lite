@@ -20,7 +20,8 @@ public sealed class AddConstraintNameTextTests
         ["check"] = () => new CheckDef("ck", new BoolLit(true)),
     };
 
-    // A lone surrogate does not survive an attribute argument (it reads back as U+FFFD), so the names come as theory data.
+    // A lone surrogate does not survive an attribute argument (it reads back as U+FFFD), so the names come as
+    // theory data.
     public static TheoryData<string, string, bool> Refused
     {
         get
@@ -39,7 +40,8 @@ public sealed class AddConstraintNameTextTests
     private static AddConstraint Add(string kind, string table, bool guarded = false) =>
         new(table, Definitions[kind]()) { IfNotExists = guarded };
 
-    [Theory(DisplayName = "Validate and Compile refuse an AddConstraint on a table with a NUL or lone surrogate by AddConstraint.table")]
+    [Theory(DisplayName = "Validate and Compile refuse an AddConstraint on a table with a NUL or lone surrogate "
+        + "by AddConstraint.table")]
     [MemberData(nameof(Refused))]
     public void A_defective_table_is_refused_by_validate_and_compile(string kind, string table, bool guarded)
     {
@@ -56,7 +58,8 @@ public sealed class AddConstraintNameTextTests
         }
     }
 
-    [Fact(DisplayName = "MigrationBuilder.Add does not check an AddConstraint; Render refuses its table by the same member")]
+    [Fact(DisplayName = "MigrationBuilder.Add does not check an AddConstraint; "
+        + "Render refuses its table by the same member")]
     public void Add_defers_the_refusal_to_render()
     {
         var builder = new MigrationBuilder(PostgresProvider.Instance).Add(Add("unique", "a\0b"));
@@ -66,7 +69,8 @@ public sealed class AddConstraintNameTextTests
         Assert.Equal(Member, refusal.ParamName);
     }
 
-    [Theory(DisplayName = "an AddConstraint on a well-formed table (quotes, a surrogate pair, 63 bytes) passes Validate")]
+    [Theory(DisplayName = "an AddConstraint on a well-formed table (quotes, a surrogate pair, 63 bytes) "
+        + "passes Validate")]
     [MemberData(nameof(Kinds))]
     public void A_well_formed_table_passes(string kind)
     {
