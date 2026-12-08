@@ -1,5 +1,6 @@
-// Provenance (ORML-290, FULL, round 1): reviewer-authored, placed unchanged except this header (the Held constant and its Skip
-// are gone with ORML-375: NUL and unpaired surrogates in names, literals and escape characters are refused by SqlWriter, ORML-367).
+// Provenance (ORML-290, FULL, round 1): reviewer-authored, placed unchanged except this header (the Held constant
+// and its Skip are gone with ORML-375: NUL and unpaired surrogates in names, literals and escape characters are
+// refused by SqlWriter, ORML-367).
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;

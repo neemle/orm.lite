@@ -10,9 +10,9 @@ namespace Neemle.OrmLite.Tests.Unit.SqlText;
 // parameter name each one reports and the index of each place are typed here; nothing is read from the writer or the
 // serializers by reflection, and the routes are not enumerated from the code they check. A new call site of
 // SqlWriter.Ident / Str (git grep '\.Ident(\|\.Str(\|Quoted(' src) needs a row.
-// Referenced, not copied: SqlWriterTextRefusalTests (the writer itself, the message wording), SqlWriterLiteralValueNotEchoedTests,
-// InvalidSqlTextCharacterTests (the 12 members through a context, at index 1: node form and StatementCompiler.Compile)
-// and SqlTextIndexInCallerTextTests (the index with a backslash before the defect). This class adds what those do not
+// Referenced, not copied: SqlWriterTextRefusalTests (the writer itself, the message wording),
+// SqlWriterLiteralValueNotEchoedTests, InvalidSqlTextCharacterTests (the 12 members through a context, at index 1:
+// node form and StatementCompiler.Compile) and SqlTextIndexInCallerTextTests (the index with a backslash before the defect). This class adds what those do not
 // reach: a defect at the first and the last place, the boundary halves U+DBFF and U+DFFF, the Fragment route, a
 // hand-driven serializer, the DDL route, the PostgreSQL literal sites, and the well-formed controls with their exact
 // text.
@@ -67,7 +67,8 @@ public sealed class SqlTextRefusalMatrixTests
         var (text, index) = Place(unit, place);
         var (build, parameter) = Fragments[route];
 
-        var error = Assert.Throws<ArgumentException>(() => Provider(provider).CreateSerializer().Fragment(build(text)));
+        var error = Assert.Throws<ArgumentException>(
+            () => Provider(provider).CreateSerializer().Fragment(build(text)));
 
         Assert.Equal(parameter, error.ParamName);
         Assert.Contains($"U+{unit:X4} at index {index}", error.Message, StringComparison.Ordinal);
@@ -127,7 +128,8 @@ public sealed class SqlTextRefusalMatrixTests
         var (text, index) = Place(unit, place);
         var (build, parameter) = Members[member];
 
-        var error = Assert.Throws<ArgumentException>(() => Provider(provider).CreateSerializer().Serialize(build(text)));
+        var error = Assert.Throws<ArgumentException>(
+            () => Provider(provider).CreateSerializer().Serialize(build(text)));
 
         Assert.Equal(parameter, error.ParamName);
         Assert.Contains($"U+{unit:X4} at index {index}", error.Message, StringComparison.Ordinal);
@@ -221,7 +223,7 @@ public sealed class SqlTextRefusalMatrixTests
         Assert.Contains($"U+{unit:X4} at index {index + 1}", escaped.Message, StringComparison.Ordinal);
     }
 
-    [Theory(DisplayName = "R6 the entity and the table of a trash branch are literals and are refused on both providers")]
+    [Theory(DisplayName = "R6 the entity and the table of a trash branch are literals, refused on both providers")]
     [MemberData(nameof(LiteralCells))]
     public void A_trash_branch_literal_is_refused(int unit, string place)
     {
@@ -256,7 +258,7 @@ public sealed class SqlTextRefusalMatrixTests
     }
 
     // The controls: well-formed text is written as before, the exact text typed by hand.
-    [Theory(DisplayName = "controls: well-formed text is written unchanged on both providers (Fragment of a StringLit)")]
+    [Theory(DisplayName = "controls: well-formed text is written unchanged on both providers (a StringLit)")]
     [InlineData("postgres", "plain", "'plain'")]
     [InlineData("sqlite", "plain", "'plain'")]
     [InlineData("postgres", "it's", "'it''s'")]
@@ -303,14 +305,14 @@ public sealed class SqlTextRefusalMatrixTests
     [InlineData('é', "'é'", "'é'")]
     public void A_well_formed_escape_is_written(char escape, string postgres, string sqlite)
     {
-        Assert.EndsWith("ESCAPE " + postgres,
-            PostgresProvider.Instance.CreateSerializer().Fragment(new Like(new StringLit("a"), new StringLit("b"), escape)),
+        Node like = new Like(new StringLit("a"), new StringLit("b"), escape);
+        Node ilike = new ILike(new StringLit("a"), new StringLit("b"), escape);
+        var onPostgres = PostgresProvider.Instance.CreateSerializer();
+
+        Assert.EndsWith("ESCAPE " + postgres, onPostgres.Fragment(like), StringComparison.Ordinal);
+        Assert.EndsWith("ESCAPE " + postgres, PostgresProvider.Instance.CreateSerializer().Fragment(ilike),
             StringComparison.Ordinal);
-        Assert.EndsWith("ESCAPE " + postgres,
-            PostgresProvider.Instance.CreateSerializer().Fragment(new ILike(new StringLit("a"), new StringLit("b"), escape)),
-            StringComparison.Ordinal);
-        Assert.EndsWith("ESCAPE " + sqlite,
-            SqliteProvider.Instance.CreateSerializer().Fragment(new Like(new StringLit("a"), new StringLit("b"), escape)),
+        Assert.EndsWith("ESCAPE " + sqlite, SqliteProvider.Instance.CreateSerializer().Fragment(like),
             StringComparison.Ordinal);
     }
 

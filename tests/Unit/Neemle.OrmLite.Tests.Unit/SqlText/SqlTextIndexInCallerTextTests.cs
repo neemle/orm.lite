@@ -13,7 +13,7 @@ public sealed class SqlTextIndexInCallerTextTests
 {
     private static readonly ISqlProvider[] Providers = [PostgresProvider.Instance, SqliteProvider.Instance];
 
-    [Theory(DisplayName = "a refused string literal reports the index in the caller's text, backslashes before it included")]
+    [Theory(DisplayName = "a refused literal reports the index in the caller's text, backslashes before it included")]
     [InlineData("a\\", 0, 2)]
     [InlineData("\\\\", 0xD800, 2)]
     [InlineData("\\", 0xD800, 1)]
