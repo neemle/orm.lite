@@ -916,6 +916,10 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- Diagnostics redact a parameter value by the parameter's name as well as by the value (ORML-385): with `LogParameters` on, a
+  parameter named as a secret label (`Param.Alias` `password`, `@api_key`, `:token`, `pin`) has its value replaced by
+  `[redacted]` in `StatementEvent.Parameters` whatever the value looks like, for every statement of the library. See
+  [Parameter values and redaction](docs/diagnostics.md#parameter-values-and-redaction).
 - `DropView` and `DropViews` are no longer a build error for a project that lists a provider without `ObjectMarker` (ORML-403): their node asks
   for no capability unless a definition is materialized, so ORMLITE016 listed a need the runner does not have.
 - The migration runner refuses an operation whose capability the provider it was given states as `None` even when that provider

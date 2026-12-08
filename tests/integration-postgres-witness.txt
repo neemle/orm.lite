@@ -52,10 +52,7 @@ Neemle.OrmLite.Tests.Integration.Migrations.PostgresPartialIndexTests	a unique p
 Neemle.OrmLite.Tests.Integration.StoredObjects.PostgresStoredObjectsTests	trigger and function drops against the PostgreSQL catalogue, the dependency failure, the overload and the owned history names on real PostgreSQL (ORML-288)
 Neemle.OrmLite.Tests.Integration.StoredObjects.PostgresDropTriggerMissingTableTests	DROP TRIGGER on a missing table is a no-op with ifExists and fails with undefined_table without it on real PostgreSQL (section 803 FULL round 2 reviewer test, admitted; ORML-288)
 Neemle.OrmLite.Tests.Integration.RunStatement.PostgresIdentifierTruncationTests	section 803 FULL round 1 reviewer test, admitted: an identifier over 63 bytes is refused, not truncated by the server (ORML-376)
-# HELD (section 803.8, ORML-290 FULL round 2, routed to ORML-385): every case of the class below is skipped and allow-listed in
-# the Integration allow-list of its part (tests/integration-<part>-allowlist.txt), so it has no Passed result to witness. Restore the entry, without the leading "# ", together with the
-# removal of the Skip.
-# Neemle.OrmLite.Tests.Integration.RunStatement.R2SecretParameterAliasTests	section 803 FULL round 2 reviewer test, admitted: a parameter named as a secret label has its value redacted in diagnostics (ORML-385)
+Neemle.OrmLite.Tests.Integration.RunStatement.R2SecretParameterAliasTests	section 803 FULL round 2 reviewer test, admitted: a parameter named as a secret label has its value redacted in diagnostics (ORML-385)
 Neemle.OrmLite.Tests.Integration.Comments.PostgresCommentTests	a table or column comment is set, replaced, removed and read back on a real PostgreSQL, whatever the text; the inverse restores the prior state (ORML-283)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresForeignKeyActionTests	foreign keys written with the builder carry their actions and columns on real PostgreSQL, which enforces cascade, set null and a two-column key (ORML-278)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresForeignKeyConvertKeepsUpdateTests	converting a key's delete action keeps its ON UPDATE action on real PostgreSQL, for each of the four actions (ORML-278)

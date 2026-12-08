@@ -192,7 +192,7 @@ internal sealed class OrmDiagnostics
     {
         var described = new List<LoggedParameter>(parameters.Count);
         foreach (DbParameter parameter in parameters)
-            described.Add(new LoggedParameter(parameter.ParameterName, ParameterRedactor.Describe(parameter.Value, _parameterMaxLength)));
+            described.Add(new LoggedParameter(parameter.ParameterName, ParameterRedactor.Describe(parameter.ParameterName, parameter.Value, _parameterMaxLength)));
         return described;
     }
 }
