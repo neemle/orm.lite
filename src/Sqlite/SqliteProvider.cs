@@ -27,30 +27,48 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
 
     ITableReads? ISqlProvider.TableReads => _tableReads ??= new SqliteTableReads(this);
 
-    public CapabilitySet Capabilities { get; } = CapabilitySet.Everything()
-        .With(Capability.ArrayParameter, Support.Emulated)
-        .With(Capability.RowLock, Support.Emulated)
-        .With(Capability.KeyPreservingRowLock, Support.Emulated)
-        .With(Capability.IntervalArithmetic, Support.Emulated)
-        .With(Capability.NamedLock, Support.Emulated)
-        .With(Capability.JsonDocument, Support.Emulated)
-        .With(Capability.SessionLock, Support.None)
-        .With(Capability.AlterConstraint, Support.Emulated)
-        .With(Capability.ObjectMarker, Support.Emulated)
-        .With(Capability.RowHistoryTriggers, Support.Emulated)
-        .With(Capability.CatalogGuard, Support.Emulated)
-        .With(Capability.ExactDecimal, Support.Emulated)
-        .With(Capability.IndexNullsOrdering, Support.None)
-        .With(Capability.RowLockWait, Support.None)
-        .With(Capability.MigrationTimeouts, Support.Emulated)
-        .With(Capability.MaterializedView, Support.None)
-        .With(Capability.Sequence, Support.None)
-        .With(Capability.ObjectComment, Support.None)
-        .With(Capability.StoredFunction, Support.None)
-        .With(Capability.TypedJsonKeyIndex, Support.Emulated)
-        .With(Capability.InvertedIndex, Support.None)
-        .With(Capability.AlterColumn, Support.Emulated)
-        .With(Capability.GeneratedUuid, Support.Emulated);
+    // Every capability is stated, one per line: a capability that is added later is a construction error here until
+    // it is stated, never a level this provider inherits (CapabilitySet.Declare).
+    public CapabilitySet Capabilities { get; } = CapabilitySet.Declare(
+        (Capability.PartialIndex, Support.Native),
+        (Capability.AlterConstraint, Support.Emulated),
+        (Capability.ObjectMarker, Support.Emulated),
+        (Capability.RowHistoryTriggers, Support.Emulated),
+        (Capability.SessionLock, Support.None),
+        (Capability.ArrayParameter, Support.Emulated),
+        (Capability.NullSafeEquality, Support.Native),
+        (Capability.AggregateFilter, Support.Native),
+        (Capability.RowLock, Support.Emulated),
+        (Capability.KeyPreservingRowLock, Support.Emulated),
+        (Capability.JsonDocument, Support.Emulated),
+        (Capability.Upsert, Support.Native),
+        (Capability.Returning, Support.Native),
+        (Capability.IntervalArithmetic, Support.Emulated),
+        (Capability.NamedLock, Support.Emulated),
+        (Capability.CatalogGuard, Support.Emulated),
+        (Capability.ExactDecimal, Support.Emulated),
+        (Capability.IndexNullsOrdering, Support.None),
+        (Capability.IndexCollation, Support.Native),
+        (Capability.IndexExpression, Support.Native),
+        (Capability.CommonTableExpression, Support.Native),
+        (Capability.RowLockWait, Support.None),
+        (Capability.Checkpoint, Support.Native),
+        (Capability.Vacuum, Support.Native),
+        (Capability.Analyze, Support.Native),
+        (Capability.Reindex, Support.Native),
+        (Capability.IntegrityCheck, Support.Native),
+        (Capability.TransactionIsolation, Support.Native),
+        (Capability.MigrationTimeouts, Support.Emulated),
+        (Capability.MaterializedView, Support.None),
+        (Capability.Sequence, Support.None),
+        (Capability.ObjectComment, Support.None),
+        (Capability.StoredFunction, Support.None),
+        (Capability.TypedJsonKeyIndex, Support.Emulated),
+        (Capability.InvertedIndex, Support.None),
+        (Capability.AlterColumn, Support.Emulated),
+        (Capability.ExclusiveMaintenance, Support.Native),
+        (Capability.GeneratedUuid, Support.Emulated)
+    );
 
     // Microsoft.Data.Sqlite runs ReadUncommitted as Serializable unless the cache is shared and the transaction deferred
     // (a unit of work is neither), and ReadCommitted and RepeatableRead as Serializable; Snapshot it refuses.
@@ -161,7 +179,8 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
         }
     }
 
-    /// <summary>The canonical database file (or shared in-memory name): the key the writer gate uses, null for a
-    /// private database.</summary>
+    /// <summary>The key the writer gate and the database gate use: the canonical name of the first name seen for the
+    /// database file (another name of one file, a hard link for instance, gives the first one's), or the shared
+    /// in-memory name; null for a private database. It is fixed per data source at its first use.</summary>
     public string? DatabaseKeyOf(DbDataSource source) => SqliteDatabaseKey.Of(source);
 }

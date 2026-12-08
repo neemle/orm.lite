@@ -173,8 +173,9 @@ key or `[Version]` is one `ORMLITE055` and nothing after it: the variant's own p
 reported, so no `ORMLITE022`, `ORMLITE040` or `ORMLITE041` names a second, unrelated cause. A `[DatabaseGenerated]` on a
 variant's own property that is not a key is the generic `ORMLITE041`, as it is on any entity.
 
-A family's `[Version]`, its generated key (`[Key, DatabaseGenerated]` on an int or a long) and its composite key (two
-`[Key(Order = n)]` parts) are declared on the root and apply to every variant. A variant's repository inserts at version 1;
+A family's `[Version]`, its generated key (`[Key, DatabaseGenerated]` on an int or a long) and its composite key
+(two to four `[Key(Order = n)]` parts) are declared on the root and apply to every variant. A variant's repository
+inserts at version 1;
 its update and delete match every key part, its discriminator and the version, and one that matches no row throws
 `OptimisticConcurrencyException` and changes nothing, whether the version is stale, the key is absent, or the key belongs
 to another variant. A generated key is left out of a variant's insert, which still writes its discriminator, and is set on

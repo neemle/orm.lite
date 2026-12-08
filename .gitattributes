@@ -39,3 +39,7 @@ tests/integration-postgres-allowlist.txt merge=union
 tests/integration-rest-witness.txt merge=union
 # integration tier, rest part, skips: one `<class>.<method> TAB <reason>` per skip on purpose
 tests/integration-rest-allowlist.txt merge=union
+# unit tier Roslyn 4.14 harness witness: one `<class> TAB <reason>` per class the harness gate requires to pass
+tests/unit-roslyn14-witness.txt merge=union
+# unit tier Roslyn 4.14 harness skips: one `<class>.<method> TAB <reason>` per skip the harness gate allows
+tests/unit-roslyn14-allowlist.txt merge=union
