@@ -418,8 +418,8 @@ than the provider's bind-parameter limit fails in the driver; only `InsertManyAs
 
 **Cancellation.** The token reaches the command. A token that is already cancelled raises `OperationCanceledException`
 and runs nothing. How a driver stops a statement that is running differs: Npgsql cancels it on the server and aborts the
-transaction of a unit, Microsoft.Data.Sqlite honours the token only before the command starts. A cancelled token is also looked at before each row that `RowsAsync` maps, so
-a call cancelled while rows are being mapped stops at the next row. Roll back a unit that saw a cancelled statement: on
+transaction of a unit, Microsoft.Data.Sqlite honours the token only before the command starts. A cancelled token is also looked at before each read and again as soon as a read completes, so
+a call cancelled while a read completes never maps that row (and a read that reports the end of the rows raises instead of returning the list), and a call cancelled while rows are being mapped stops at the next row. Roll back a unit that saw a cancelled statement: on
 PostgreSQL the server has rolled the transaction back, and `CommitAsync` after it does not throw (every later statement
 fails with 25P02) and reports the unit as committed while nothing was kept. Microsoft.Data.Sqlite does not stop a
 statement that is running, and the call does not return before the statement does.
