@@ -7,6 +7,13 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- `UnitOfWork.CommitAsync` refuses a unit whose PostgreSQL transaction the server aborted (ORML-419): after a statement of the
+  unit failed or was cancelled (by any path, the typed members, a query, a repository or the unit's own connection) PostgreSQL
+  answers COMMIT with ROLLBACK, so `CommitAsync` used to return and `Committed` to read true while nothing was kept. It now asks
+  the server with one `SELECT 1` in the unit's transaction and throws the new `TransactionAbortedException` (the driver's 25P02
+  is its `InnerException`), commits nothing and leaves the unit disposable. A unit that undid the failure with `ROLLBACK TO
+  SAVEPOINT`, or never failed, commits as before; SQLite and a provider written elsewhere are asked nothing. Cost: one round
+  trip per PostgreSQL commit. See [queries](docs/queries.md).
 - One required set of test steps and gates in the CI guard (ORML-296): `scripts/StageShape.cs` holds `GateTable()`,
   a row per test step (the main step, its zone rerun, the ports project, the Unit tier and the three Integration
   parts) with its project, TRX, allow-list and witness list, and one rule set over every row: exactly one step
