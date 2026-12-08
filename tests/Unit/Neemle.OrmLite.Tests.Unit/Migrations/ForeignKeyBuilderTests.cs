@@ -97,7 +97,8 @@ public sealed class ForeignKeyBuilderTests
         var single = ForeignKeyNodes.Builder();
         var listed = ForeignKeyNodes.Builder();
 
-        single.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", ReferentialAction.Cascade, ReferentialAction.Restrict);
+        single.AddForeignKeyWithActions(
+            "fk", "child", "a", "parent", "id", ReferentialAction.Cascade, ReferentialAction.Restrict);
         listed.AddCompositeForeignKey("fk", "child", ["a"], "parent", ["id"], ReferentialAction.Cascade, ReferentialAction.Restrict);
 
         Assert.Equal(ForeignKeyNodes.Only(single), ForeignKeyNodes.Only(listed));
@@ -110,8 +111,10 @@ public sealed class ForeignKeyBuilderTests
 
         builder
             .AddCompositeForeignKey("fk", "child", new[] { "a", "b" }, "parent", new[] { "x", "y" })
-            .AddCompositeForeignKey("fk", "child", new List<string> { "a", "b" }, "parent", new List<string> { "x", "y" })
-            .AddCompositeForeignKey("fk", "child", ImmutableArray.Create("a", "b"), "parent", ImmutableArray.Create("x", "y"))
+            .AddCompositeForeignKey(
+                "fk", "child", new List<string> { "a", "b" }, "parent", new List<string> { "x", "y" })
+            .AddCompositeForeignKey(
+                "fk", "child", ImmutableArray.Create("a", "b"), "parent", ImmutableArray.Create("x", "y"))
             .AddCompositeForeignKey(
                 name: "fk", table: "child", columns: ["a", "b"], refTable: "parent", refColumns: ["x", "y"],
                 onUpdate: ReferentialAction.Cascade);

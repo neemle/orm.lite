@@ -15,7 +15,8 @@ public sealed class ConstraintGuardBuildTests
             {
                 string[] columns = { "a", "b" };
                 b.AddForeignKeyWithActions("fk", "t", "a", "o", "id", ifNotExists: true);
-                b.AddForeignKeyWithActions("fk", "t", "a", "o", "id", ReferentialAction.Cascade, ReferentialAction.SetNull, true);
+                b.AddForeignKeyWithActions(
+                    "fk", "t", "a", "o", "id", ReferentialAction.Cascade, ReferentialAction.SetNull, true);
                 b.AddCompositeForeignKey("fk", "t", columns, "o", columns, ifNotExists: true);
                 b.AddForeignKey("fk", "t", "a", "o", "id");
                 b.DropForeignKey("fk", "t");

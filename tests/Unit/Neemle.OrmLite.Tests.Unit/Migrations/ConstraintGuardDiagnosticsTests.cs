@@ -105,7 +105,8 @@ public sealed class ConstraintGuardDiagnosticsTests
         var found = await Findings(body, "CatalogGuard");
 
         Assert.Equal(3, found.Count);
-        Assert.Equal(2, found.Count(m => m.Contains("'MigrationBuilder.AddForeignKeyWithActions'", StringComparison.Ordinal)));
+        Assert.Equal(
+            2, found.Count(m => m.Contains("'MigrationBuilder.AddForeignKeyWithActions'", StringComparison.Ordinal)));
         Assert.Single(found, m => m.Contains("'MigrationBuilder.AddCompositeForeignKey'", StringComparison.Ordinal));
         Assert.All(found, m => Assert.Contains("CatalogGuard", m, StringComparison.Ordinal));
         Assert.Equal(3, (await Findings(body, "AlterConstraint")).Count);

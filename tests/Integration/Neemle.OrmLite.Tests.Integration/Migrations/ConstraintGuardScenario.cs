@@ -123,7 +123,8 @@ internal sealed class ConstraintGuardScenario(
         await SetupAsync();
         var before = await SnapshotAsync();
 
-        await RunAsync(b => b.AddForeignKeyWithActions("fk_child", "ck_child", "pid", "ck_parent", "id", ifNotExists: true));
+        await RunAsync(
+            b => b.AddForeignKeyWithActions("fk_child", "ck_child", "pid", "ck_parent", "id", ifNotExists: true));
         Assert.Equal(before, await SnapshotAsync());
         await RunAsync(b => b.AddForeignKeyWithActions("uq_n", "ck_child", "n", "ck_parent", "id", ifNotExists: true));
         Assert.Equal(before, await SnapshotAsync());
@@ -152,7 +153,8 @@ internal sealed class ConstraintGuardScenario(
         await SetupAsync();
         var before = await SnapshotAsync();
 
-        await RefusedAsync(b => b.AddForeignKeyWithActions("fk_x", "no_such_table", "pid", "ck_parent", "id", ifNotExists: true));
+        await RefusedAsync(
+            b => b.AddForeignKeyWithActions("fk_x", "no_such_table", "pid", "ck_parent", "id", ifNotExists: true));
         await RefusedAsync(b => b.DropConstraint("no_such_table", "uq_n", true));
         await RefusedAsync(b => b.DropForeignKeyGuarded("fk_child", "no_such_table", true));
 
@@ -231,7 +233,8 @@ internal sealed class ConstraintGuardScenario(
     {
         await SetupAsync();
         void Body(MigrationBuilder b) => b
-            .AddForeignKeyWithActions("fk_re", "ck_child", "n", "ck_parent", "id", ReferentialAction.SetNull, ifNotExists: true)
+            .AddForeignKeyWithActions(
+                "fk_re", "ck_child", "n", "ck_parent", "id", ReferentialAction.SetNull, ifNotExists: true)
             .DropConstraint("ck_child", "uq_n", true)
             .DropForeignKeyGuarded("fk_gone", "ck_child", true);
 
@@ -272,7 +275,8 @@ internal sealed class ConstraintGuardScenario(
         var owned = new MigrationBuilder(provider);
         owned.AddForeignKeyWithActions("fk_down", "ck_child", "n", "ck_parent", "id", ifNotExists: true);
         var up = MigrationContribution.Of(
-            "9901_owned", Reversibility.Reversible, owned.Nodes, b => b.DropForeignKeyGuarded("fk_down", "ck_child", true));
+            "9901_owned", Reversibility.Reversible, owned.Nodes,
+            b => b.DropForeignKeyGuarded("fk_down", "ck_child", true));
 
         await MigrationRunner.RunAsync(source, provider, [up]);
         Assert.NotNull(await ConstraintAsync("ck_child", "fk_down"));
@@ -301,7 +305,8 @@ internal sealed class ConstraintGuardScenario(
         Assert.Equal(new CatalogConstraint("uq_inl", CatalogConstraintKind.Unique), await ConstraintAsync("ck_inl", "uq_inl"));
         Assert.Equal(new CatalogConstraint("ck_inl_pos", CatalogConstraintKind.Check), await ConstraintAsync("ck_inl", "ck_inl_pos"));
 
-        await RunAsync(b => b.AddForeignKeyWithActions("fk_inl", "ck_inl", "pid", "ck_parent", "id", ifNotExists: true));
+        await RunAsync(
+            b => b.AddForeignKeyWithActions("fk_inl", "ck_inl", "pid", "ck_parent", "id", ifNotExists: true));
         Assert.Single(await ForeignKeysAsync("ck_inl"));
 
         await RunAsync(b => b.DropForeignKeyGuarded("fk_inl", "ck_inl", true));
@@ -408,7 +413,8 @@ internal sealed class ConstraintGuardScenario(
         Assert.Empty(await ForeignKeysAsync("ck_parent"));
         foreach (var ifExists in new[] { false, true })
         {
-            var refusal = await RefusedAsync(b => b.DropForeignKeyGuarded("ck_parent_id_not_null", "ck_parent", ifExists));
+            var refusal = await RefusedAsync(
+                b => b.DropForeignKeyGuarded("ck_parent_id_not_null", "ck_parent", ifExists));
             Assert.Contains("AlterColumn", refusal.Message, StringComparison.Ordinal);
         }
         Assert.NotNull(await ConstraintAsync("ck_parent", "ck_parent_id_not_null"));

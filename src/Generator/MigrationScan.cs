@@ -17,13 +17,15 @@ internal sealed record MigrationScan(
     private static readonly HashSet<string> ReversibleNames = new(StringComparer.Ordinal)
     {
         "CreateTable", "AddColumn", "AddDecimalColumn", "AddJsonbColumn", "CreateIndex", "CreateUniqueIndex",
-        "RenameColumn", "RenameTable", "CreateSequence", "AddForeignKey", "AddForeignKeyWithActions", "AddCompositeForeignKey",
+        "RenameColumn", "RenameTable", "CreateSequence", "AddForeignKey", "AddForeignKeyWithActions",
+        "AddCompositeForeignKey",
         "AddUniqueConstraint", "AddCheckConstraint", "CreateView", "CreateViews",
     };
 
     private static readonly HashSet<string> LossyNames = new(StringComparer.Ordinal)
     {
-        "DropTable", "DropColumn", "DropIndex", "DropForeignKey", "DropForeignKeyGuarded", "DropConstraint", "DropCheckConstraint",
+        "DropTable", "DropColumn", "DropIndex", "DropForeignKey", "DropForeignKeyGuarded", "DropConstraint",
+        "DropCheckConstraint",
         "DeleteData", "DeleteDataWhere", "DropView", "DropViews", "DropSequence", "DropTrigger", "DropFunction",
         "UpdateData",
     };
@@ -93,9 +95,10 @@ internal sealed record MigrationScan(
             else if (UnknownNames.Contains(name)) Unknown.Add(name);
         }
 
-        // ORML-277, ORML-286, ORML-379: a guarded member (AddForeignKeyWithActions, AddCompositeForeignKey, AddUniqueConstraint,
-        // AddCheckConstraint) is Unknown when its ifNotExists argument (named, or at the member's position) is anything but the literal false: whether it adds the constraint is decided when it runs,
-        // so it has no derived inverse.
+        // ORML-277, ORML-286, ORML-379: a guarded member (AddForeignKeyWithActions, AddCompositeForeignKey,
+        // AddUniqueConstraint, AddCheckConstraint) is Unknown when its ifNotExists argument (named, or at the member's
+        // position) is anything but the literal false: whether it adds the constraint is decided when it runs, so it
+        // has no derived inverse.
         private static bool IsGuarded(InvocationExpressionSyntax call, int position)
         {
             var arguments = call.ArgumentList.Arguments;

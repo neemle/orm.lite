@@ -90,7 +90,8 @@ internal static class UpdateDataDemo
         {
             await db.MigrateAsync([MigrationContribution.Of(
                 "9018_updata_owned_" + token, Reversibility.Irreversible,
-                new MigrationBuilder(db.Provider).DeleteDataWhere("schema_migrations", ColumnPredicate.Always()).Nodes)]);
+                new MigrationBuilder(db.Provider).DeleteDataWhere("schema_migrations", ColumnPredicate.Always())
+                    .Nodes)]);
         }
         catch (LibraryOwnedObjectException refusal)
         {

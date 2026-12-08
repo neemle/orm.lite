@@ -48,7 +48,8 @@ public sealed class ConstraintGuardBuilderTests
     public void Shapes()
     {
         var members = typeof(MigrationBuilder).GetMethods()
-            .Where(m => m.Name is nameof(MigrationBuilder.AddForeignKey) or "AddForeignKeyWithActions" or "AddCompositeForeignKey").ToList();
+            .Where(m => m.Name is nameof(MigrationBuilder.AddForeignKey) or "AddForeignKeyWithActions"
+                or "AddCompositeForeignKey").ToList();
 
         Assert.Equal(3, members.Count);
         Assert.Single(members, m => m.GetParameters().Length == 5);

@@ -6,7 +6,8 @@ using Neemle.OrmLite.Generator;
 namespace Neemle.OrmLite.Tests.Unit.DataOps;
 
 // ORML-284 AC6 on the Unit tier, the build-time side: the generator's scan lists UpdateData and DeleteDataWhere (the predicate
-// form, a member of its own name since ORML-379) as lossy, so ORMLITE017 reports a Reversible declaration that holds one.
+// form, a member of its own name since ORML-379) as lossy, so ORMLITE017 reports a Reversible declaration that holds
+// one.
 public sealed class DataOpScanTests
 {
     private const string Header = "using System; using Neemle.OrmLite; using Neemle.OrmLite.Nodes; namespace Fixture;\n";

@@ -596,12 +596,16 @@ public static class CorpusIndex
         new(
             "refusals/migration-builder-delete-data-without-a-filter",
             DeviationKind.Changed,
-            "System.ArgumentNullException: DeleteData needs a filter; to touch every row pass ColumnPredicate.Always(). "
+            "System.ArgumentNullException: DeleteData needs a filter; to touch every row pass "
+            + "ColumnPredicate.Always(). "
             + "(Parameter 'where')",
-            "System.ArgumentNullException: DeleteDataWhere needs a filter; to touch every row pass ColumnPredicate.Always(). "
+            "System.ArgumentNullException: DeleteDataWhere needs a filter; to touch every row pass "
+            + "ColumnPredicate.Always(). "
             + "(Parameter 'where')",
-            "ORML-379: the predicate form is a member of its own name, DeleteDataWhere, and a refusal names the member the "
-            + "caller wrote; DeleteData is the one member of version 0.1.0 and takes a column and values. Only the member word moves."),
+            "ORML-379: the predicate form is a member of its own name, DeleteDataWhere, and a refusal names the "
+            + "member the "
+            + "caller wrote; DeleteData is the one member of version 0.1.0 and takes a column and values. "
+            + "Only the member word moves."),
     ];
 
     private const string EnsureHistory =

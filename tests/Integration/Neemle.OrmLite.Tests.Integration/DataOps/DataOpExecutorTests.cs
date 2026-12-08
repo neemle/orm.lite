@@ -25,7 +25,8 @@ public sealed class DataOpExecutorTests
         new MigrationBuilder(Neemle.OrmLite.Postgres.PostgresProvider.Instance).UpdateData("dop_e", [set], where).Nodes[0];
 
     private static Node Delete(ColumnPredicate where) =>
-        new MigrationBuilder(Neemle.OrmLite.Postgres.PostgresProvider.Instance).DeleteDataWhere("dop_e", where).Nodes[0];
+        new MigrationBuilder(Neemle.OrmLite.Postgres.PostgresProvider.Instance)
+            .DeleteDataWhere("dop_e", where).Nodes[0];
 
     [SkippableTheory(DisplayName = "ORML-284 AC9 both nodes run through OrmContext.ExecuteAsync and report the rows matched")]
     [InlineData("sqlite")]

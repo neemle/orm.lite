@@ -49,10 +49,14 @@ internal sealed class ForeignKeyActionScenario(
             .AddForeignKeyWithActions("fk_d_restrict", "c_actions", "k2", "parent", "id", ReferentialAction.Restrict)
             .AddForeignKeyWithActions("fk_d_cascade", "c_actions", "k3", "parent", "id", ReferentialAction.Cascade)
             .AddForeignKeyWithActions("fk_d_set_null", "c_actions", "k4", "parent", "id", ReferentialAction.SetNull)
-            .AddForeignKeyWithActions("fk_u_no_action", "c_actions", "k5", "parent", "id", null, ReferentialAction.NoAction)
-            .AddForeignKeyWithActions("fk_u_restrict", "c_actions", "k6", "parent", "id", onUpdate: ReferentialAction.Restrict)
-            .AddCompositeForeignKey("fk_u_cascade", "c_actions", ["k7"], "parent", ["id"], null, ReferentialAction.Cascade)
-            .AddForeignKeyWithActions("fk_u_set_null", "c_actions", "k8", "parent", "id", null, ReferentialAction.SetNull)
+            .AddForeignKeyWithActions(
+                "fk_u_no_action", "c_actions", "k5", "parent", "id", null, ReferentialAction.NoAction)
+            .AddForeignKeyWithActions(
+                "fk_u_restrict", "c_actions", "k6", "parent", "id", onUpdate: ReferentialAction.Restrict)
+            .AddCompositeForeignKey(
+                "fk_u_cascade", "c_actions", ["k7"], "parent", ["id"], null, ReferentialAction.Cascade)
+            .AddForeignKeyWithActions(
+                "fk_u_set_null", "c_actions", "k8", "parent", "id", null, ReferentialAction.SetNull)
             .AddForeignKeyWithActions("fk_both", "c_actions", "k9", "parent", "id", ReferentialAction.SetNull, ReferentialAction.Cascade)
             .AddForeignKey("fk_plain", "c_actions", "k10", "parent", "id");
     }
@@ -100,7 +104,8 @@ internal sealed class ForeignKeyActionScenario(
         ("0092_empty", b => b.CreateTable("marker", t => t.Column("x", ColumnType.Int64))
             .AddCompositeForeignKey("fk_r", "marker", [], "parent", []), typeof(ArgumentException), "columns"),
         ("0093_mismatch", b => b.CreateTable("marker", t => t.Column("x", ColumnType.Int64))
-            .AddCompositeForeignKey("fk_r", "marker", ["x", "y"], "parent", One), typeof(ArgumentException), "refColumns"),
+            .AddCompositeForeignKey(
+                "fk_r", "marker", ["x", "y"], "parent", One), typeof(ArgumentException), "refColumns"),
         ("0094_undefined_delete", b => b.CreateTable("marker", t => t.Column("x", ColumnType.Int64))
             .AddForeignKeyWithActions("fk_r", "marker", "x", "parent", "id", (ReferentialAction)99), typeof(ArgumentOutOfRangeException), "onDelete"),
         ("0095_undefined_update", b => b.CreateTable("marker", t => t.Column("x", ColumnType.Int64))

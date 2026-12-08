@@ -4,11 +4,11 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
-// ORML-278 on the Unit tier, re-pinned by ORML-379: which foreign key member each shape of call binds to, compiled by this
-// assembly itself (a change of the compiler that makes one ambiguous fails this project's build, not a consumer's), and the
-// public signatures, so the ones a published package carries cannot change unnoticed. The three members are three names;
-// AddForeignKey is the five-string member of the published package and the only member of its name. The members are named by
-// string, so that a tree where a name moved fails here, at assertion level.
+// ORML-278 on the Unit tier, re-pinned by ORML-379: which foreign key member each shape of call binds to, compiled by
+// this assembly itself (a change of the compiler that makes one ambiguous fails this project's build, not a
+// consumer's), and the public signatures, so the ones a published package carries cannot change unnoticed. The three
+// members are three names; AddForeignKey is the five-string member of the published package and the only member of its
+// name. The members are named by string, so that a tree where a name moved fails here, at assertion level.
 public sealed class ForeignKeyCallShapeTests
 {
     private static MethodInfo[] Members(string name) => FamilyFixture.Public(name);
@@ -16,7 +16,8 @@ public sealed class ForeignKeyCallShapeTests
     private static MethodInfo Member(string name, params Type[] parameters) =>
         Assert.Single(Members(name), m => FamilyFixture.ParameterTypes(m).SequenceEqual(parameters));
 
-    [Fact(DisplayName = "the builder has exactly one AddForeignKey, one AddForeignKeyWithActions and one AddCompositeForeignKey")]
+    [Fact(DisplayName = "the builder has exactly one AddForeignKey, one AddForeignKeyWithActions and one" +
+        " AddCompositeForeignKey")]
     public void One_member_of_each_name()
     {
         Assert.Single(Members("AddForeignKey"));
@@ -68,10 +69,12 @@ public sealed class ForeignKeyCallShapeTests
         Assert.Equal(false, member.GetParameters()[7].DefaultValue);
     }
 
-    [Fact(DisplayName = "no foreign key member carries an overload priority or an Obsolete mark (no shim, no forwarding member)")]
+    [Fact(DisplayName = "no foreign key member carries an overload priority or an Obsolete mark (no shim, no" +
+        " forwarding member)")]
     public void No_member_has_a_priority()
     {
-        var members = new[] { "AddForeignKey", "AddForeignKeyWithActions", "AddCompositeForeignKey" }.SelectMany(Members).ToList();
+        var members = new[] { "AddForeignKey", "AddForeignKeyWithActions", "AddCompositeForeignKey" }
+            .SelectMany(Members).ToList();
 
         Assert.Equal(3, members.Count);
         Assert.All(members, m => Assert.False(FamilyFixture.HasPriority(m)));
@@ -144,7 +147,8 @@ public sealed class ForeignKeyCallShapeTests
         var listed = ForeignKeyNodes.Builder();
 
         single.AddForeignKeyWithActions(name: "fk", table: "child", column: "a", refTable: "parent", refColumn: "id");
-        listed.AddCompositeForeignKey(name: "fk", table: "child", columns: ["a"], refTable: "parent", refColumns: ["id"]);
+        listed.AddCompositeForeignKey(
+            name: "fk", table: "child", columns: ["a"], refTable: "parent", refColumns: ["id"]);
 
         Assert.Equal(ForeignKeyNodes.Only(single), ForeignKeyNodes.Only(listed));
         Assert.NotNull(Shapes(ForeignKeyNodes.Builder()));

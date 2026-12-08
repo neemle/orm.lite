@@ -139,7 +139,8 @@ public sealed class TrackerForeignKeys : Migration
 {
     public override void Up(MigrationBuilder b) => b
         .AddForeignKeyWithActions("fk_projects_team", "projects", "team_id", "teams", "id", ReferentialAction.Cascade)
-        .AddForeignKeyWithActions("fk_work_items_project", "work_items", "project_id", "projects", "id", ReferentialAction.Cascade)
+        .AddForeignKeyWithActions(
+            "fk_work_items_project", "work_items", "project_id", "projects", "id", ReferentialAction.Cascade)
         .AddForeignKeyWithActions("fk_comments_work_item", "comments", "work_item_id", "work_items", "id", ReferentialAction.Cascade);
 
     public override void Down(MigrationBuilder b) => b

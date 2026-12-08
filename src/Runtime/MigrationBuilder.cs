@@ -255,9 +255,9 @@ namespace Neemle.OrmLite;
 
         /// <summary>
         /// Adds a foreign key over one column, with the database's default action (NO ACTION) on delete and on update.
-        /// The same as <see cref="AddForeignKeyWithActions"/> with both actions left out; it is the member of the published
-        /// package and the only member of its name, so that a migration compiled against an earlier version still binds to it
-        /// and a method group of it keeps its natural delegate type. A null argument is refused as
+        /// The same as <see cref="AddForeignKeyWithActions"/> with both actions left out; it is the member of the
+        /// published package and the only member of its name, so that a migration compiled against an earlier version
+        /// still binds to it and a method group of it keeps its natural delegate type. A null argument is refused as
         /// <see cref="ArgumentNullException"/> naming the parameter, before any operation is added.
         /// </summary>
         public MigrationBuilder AddForeignKey(string name, string table, string column, string refTable, string refColumn) =>
@@ -297,8 +297,8 @@ namespace Neemle.OrmLite;
         /// list or lists of different lengths as <see cref="ArgumentException"/> naming the key, a null element of either list as
         /// <see cref="ArgumentNullException"/> naming the key and the position, and an action that is
         /// not a <see cref="ReferentialAction"/> as <see cref="ArgumentOutOfRangeException"/>, all before any operation
-        /// is added. <paramref name="ifNotExists"/> is the guard of <see cref="AddForeignKeyWithActions"/>. The derived inverse of the unguarded add is
-        /// <see cref="DropForeignKey(string, string)"/>; the guarded add has none.
+        /// is added. <paramref name="ifNotExists"/> is the guard of <see cref="AddForeignKeyWithActions"/>. The derived
+        /// inverse of the unguarded add is <see cref="DropForeignKey(string, string)"/>; the guarded add has none.
         /// </summary>
         public MigrationBuilder AddCompositeForeignKey(
             string name, string table, IReadOnlyList<string> columns, string refTable, IReadOnlyList<string> refColumns,
@@ -309,19 +309,24 @@ namespace Neemle.OrmLite;
             columns = [.. columns];
             refColumns = [.. refColumns];
             if (columns.Count == 0)
-                throw new ArgumentException($"{nameof(AddCompositeForeignKey)} '{name}' needs at least one column.", nameof(columns));
+                throw new ArgumentException(
+                    $"{nameof(AddCompositeForeignKey)} '{name}' needs at least one column.", nameof(columns));
             if (columns.Count != refColumns.Count)
                 throw new ArgumentException(
-                    $"{nameof(AddCompositeForeignKey)} '{name}' has {columns.Count} column(s) and {refColumns.Count} referenced column(s); "
+                    $"{nameof(AddCompositeForeignKey)} '{name}' has {columns.Count} column(s) and "
+                    + $"{refColumns.Count} referenced column(s); "
                     + "the two lists must be the same length.",
                     nameof(refColumns));
             RequireNames(nameof(AddCompositeForeignKey), name, columns, nameof(columns));
             RequireNames(nameof(AddCompositeForeignKey), name, refColumns, nameof(refColumns));
-            return AddKey(nameof(AddCompositeForeignKey), name, table, columns, refTable, refColumns, onDelete, onUpdate, ifNotExists);
+            return AddKey(
+                nameof(AddCompositeForeignKey), name, table, columns, refTable, refColumns, onDelete, onUpdate,
+                ifNotExists);
         }
 
         private MigrationBuilder AddKey(
-            string member, string name, string table, IReadOnlyList<string> columns, string refTable, IReadOnlyList<string> refColumns,
+            string member, string name, string table, IReadOnlyList<string> columns, string refTable,
+            IReadOnlyList<string> refColumns,
             ReferentialAction? onDelete, ReferentialAction? onUpdate, bool ifNotExists)
         {
             ArgumentNullException.ThrowIfNull(name);
@@ -340,7 +345,8 @@ namespace Neemle.OrmLite;
         {
             for (var i = 0; i < names.Count; i++)
                 if (names[i] is null)
-                    throw new ArgumentNullException(parameter, $"{member} '{name}': element {i + 1} of the list is null.");
+                    throw new ArgumentNullException(
+                        parameter, $"{member} '{name}': element {i + 1} of the list is null.");
         }
 
         private static void CheckAction(string member, string name, ReferentialAction? action, string parameter)
@@ -353,19 +359,19 @@ namespace Neemle.OrmLite;
         /// <summary>
         /// Drops a foreign key of a table: the statement fails when the table has no foreign key of that name. A constraint of
         /// another kind that carries the name is refused by name on both providers, with a pointer to
-        /// <see cref="DropConstraint"/>, which drops any kind, table first. This is the member of the published package and the
-        /// only member of its name, so its method group has the natural delegate type and a lookup by name alone finds one
-        /// method; the form that states the absent case is <see cref="DropForeignKeyGuarded"/>.
+        /// <see cref="DropConstraint"/>, which drops any kind, table first. This is the member of the published package
+        /// and the only member of its name, so its method group has the natural delegate type and a lookup by name
+        /// alone finds one method; the form that states the absent case is <see cref="DropForeignKeyGuarded"/>.
         /// </summary>
         public MigrationBuilder DropForeignKey(string name, string table) => Add(new DropForeignKey(name, table));
 
         /// <summary>
         /// As <see cref="DropForeignKey"/>, with the absent case stated: with <paramref name="ifExists"/>
         /// a table that has no constraint of that name is left as it is, without it the provider's error surfaces unchanged;
-        /// a constraint of another kind is refused either way (the member reads the catalogue for both values, which is why it is
-        /// named for the guard and not for the flag). A table that does not exist is an error either way. A drop has no derived
-        /// inverse. It drops foreign keys only and takes the name first; <see cref="DropConstraint"/> drops a constraint of any
-        /// kind and takes the table first.
+        /// a constraint of another kind is refused either way (the member reads the catalogue for both values, which is
+        /// why it is named for the guard and not for the flag). A table that does not exist is an error either way. A
+        /// drop has no derived inverse. It drops foreign keys only and takes the name first;
+        /// <see cref="DropConstraint"/> drops a constraint of any kind and takes the table first.
         /// </summary>
         public MigrationBuilder DropForeignKeyGuarded(string name, string table, bool ifExists) =>
             Add(new DropForeignKey(name, table) { IfExists = ifExists });

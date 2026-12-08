@@ -121,10 +121,11 @@ internal static class BuilderCapabilities
         if (Members.TryGetValue(key, out var needs))
             return IsViewDefinitionMember(key) ? needs.Concat(MaterializedNeeds(call)) : needs;
         if (key == Lite + "MigrationBuilder.AddColumn") return ColumnTypeNeeds(call);
-        // ORML-379: the three foreign key members are three names, each a full key (a published AddForeignKey that stays the only
-        // member of its name, and the two members that were added after it).
+        // ORML-379: the three foreign key members are three names, each a full key (a published AddForeignKey that
+        // stays the only member of its name, and the two members that were added after it).
         if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddForeignKeyWithActions"
-            || key == Lite + "MigrationBuilder.AddCompositeForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"
+            || key == Lite + "MigrationBuilder.AddCompositeForeignKey"
+            || key == Lite + "MigrationBuilder.AddUniqueConstraint"
             || key == Lite + "MigrationBuilder.AddCheckConstraint") return ConstraintAddNeeds(call);
         if (key == Lite + "IndexTerm.JsonKeyOf") return JsonKeyNeeds(call);
         if (key == Lite + "IndexTerm.CustomFieldOf") return CustomFieldNeeds(method);
@@ -202,10 +203,11 @@ internal static class BuilderCapabilities
             return IsConstantArgument(call, OrderParameter) ? [] : [("TypedJsonKeyIndex", "an order that is not a constant")];
         if (key == Lite + "MigrationBuilder.AddColumn")
             return IsConstantArgument(call, TypeParameter) ? [] : ColumnTypes.Values.Distinct(StringComparer.Ordinal).Select(c => (c, "a column type that is not a constant"));
-        // ORML-379: the two members that carry ifNotExists are keyed by their own names (the five-string AddForeignKey has no such
-        // argument, so for it IsConstantArgument is true and nothing is reported).
+        // ORML-379: the two members that carry ifNotExists are keyed by their own names (the five-string AddForeignKey
+        // has no such argument, so for it IsConstantArgument is true and nothing is reported).
         if (key == Lite + "MigrationBuilder.AddForeignKey" || key == Lite + "MigrationBuilder.AddForeignKeyWithActions"
-            || key == Lite + "MigrationBuilder.AddCompositeForeignKey" || key == Lite + "MigrationBuilder.AddUniqueConstraint"
+            || key == Lite + "MigrationBuilder.AddCompositeForeignKey"
+            || key == Lite + "MigrationBuilder.AddUniqueConstraint"
             || key == Lite + "MigrationBuilder.AddCheckConstraint")
             return IsConstantArgument(call, IfNotExistsParameter) ? [] : [("CatalogGuard", "an ifNotExists that is not a constant")];
         if (key == Lite + "IndexTerm.CustomFieldOf")
