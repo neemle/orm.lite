@@ -481,6 +481,8 @@ Neemle.OrmLite.Tests.Unit.Migrations.IndexIdentityInjectivityTests	no two index 
 Neemle.OrmLite.Tests.Unit.Migrations.IndexSetIdentityTests	the outer identity of an index escapes backslash, comma and bar and keeps the hash of ordinary names (ORML-353 D3, ORML-435 F1)
 Neemle.OrmLite.Tests.Unit.Migrations.IndexIdentityGoldenTests	three index-set hashes captured before the identity change, the new filtered hash and the reconcile version name format are pinned (ORML-353 D3)
 Neemle.OrmLite.Tests.Unit.Migrations.SqliteFlagLiteralTests	SQLite writes a flag as 1 or 0 in every expression and as true or false only in a column DEFAULT; PostgreSQL is unchanged (ORML-353 D2)
+Neemle.OrmLite.Tests.Unit.Maintenance.OwnActivitiesTests	the helper that keeps one test's statement activities ignores foreign activities ended on other threads, no exception while it is read, and restores the ambient activity (ORML-303)
+Neemle.OrmLite.Tests.Unit.Gates.SettingsFileCollectionPinTests	every Integration class that names the base appsettings.json is in the process-state collection that does not run in parallel (ORML-316)
 Neemle.OrmLite.Tests.Unit.Migrations.ForeignKeyFamilyMatrixTests	the three foreign key names (AddForeignKey, AddForeignKeyWithActions, AddCompositeForeignKey) as calls, named arguments and method groups: ORMLITE016 AlterConstraint and CatalogGuard, the ORMLITE017 reversibility scan (unguarded, guarded, literal false), the family census and the refusals that name the member called (the foreign key family names)
 
 # StoredObjects/OwnedNameForeignIdAttackTests.cs and OwnedNameUnionRuleTests.cs: the owned-name rule is the union of the id rule and the serializer rule (ORML-434, design D5 version 2)
