@@ -142,11 +142,13 @@ docker compose -f tests/compose.yaml down
 `ORMLITE_TEST_PG_EXT_IMAGE`, host port variable `ORMLITE_TEST_PG_EXT_PORT`, default 55434, loopback only). The
 official image ships the contrib extensions that `neemle/pg.lite` does not, `pg_trgm` among them, so the one class
 that creates a trigram index on a real server uses it, through the connection variable `ORMLITE_TEST_POSTGRES_EXT`;
-every other test and the demo stay on `neemle/pg.lite`. The Integration step that runs the Postgres-named classes
+every other test and the demo stay on `neemle/pg.lite`, except `PostgresStandardConformingStringsTests`, which
+runs on the third server below (`postgres-18`). The Integration step that runs the Postgres-named classes
 (part 2, below) sets that variable and no other step does, and the existing `docker compose up --wait` step starts
 all three services, so CI gains no step; the `aot-smoke` job starts only the `postgres` service, by name.
 `scripts/WorkflowShape.cs` judges the second service on its own (the alpine major-line tag, a `pg_isready` health
-check over TCP, loopback ports, a tmpfs and no volumes), requires the variable on those steps only, requires the
+check over TCP, loopback ports, a tmpfs, no volumes and `POSTGRES_HOST_AUTH_METHOD: trust`, which the official image
+needs to start without a password), requires the variable on those steps only, requires the
 step that logs the image ids and digests (the log this paragraph points to) and requires the `aot-smoke` compose step to
 name the service `postgres`;
 `scripts/ComposeCoherence.cs` requires the same major as the first server for `postgres-ext`, four different host
@@ -164,8 +166,10 @@ PostgreSQL 16 and 17 are supported and are not run in CI. The connection variabl
 Integration step of part 2 sets it and no other step does. The existing `docker compose up --wait` step starts the
 service, and the image-log step prints the image id and digest that `postgres-18` resolved to, so CI gains no step and
 the `aot-smoke` job still starts `postgres` only. `scripts/WorkflowShape.cs` judges the service the way it judges
-`postgres-ext` (the alpine major-line tag, a `pg_isready` health check over TCP, loopback ports, a tmpfs and no
-volumes) and requires its variable on the part-2 step only; `scripts/ComposeCoherence.cs` requires its image major to
+`postgres-ext` (the alpine major-line tag, a `pg_isready` health check over TCP, loopback ports, a tmpfs, no
+volumes and the trust setting), requires its variable on the part-2 step only and requires the compose step of job
+`test` to start every service of the file (it names none or all of them);
+`scripts/ComposeCoherence.cs` requires its image major to
 be 18 and different from the first server's, container port 5432 and a host port of its own. Run a class that uses it
 locally with all three servers up:
 
@@ -178,7 +182,8 @@ ORMLITE_TEST_POSTGRES_18='Host=127.0.0.1;Port=55435;Username=postgres' \
 docker compose -f tests/compose.yaml down
 ```
 
-The class `PostgresTrigramIndexTests` of the Integration project runs on that server (ORML-440). On a server that has
+The class `PostgresTrigramIndexTests` of the Integration project runs on the `postgres-ext` server, the second one
+(ORML-440). On a server that has
 `pg_trgm` it creates the trigram index terms the library renders (plain, `lower()`, a JSON key, a collated term and an
 index of two terms), reads the catalog for the access method and the `gin_trgm_ops` operator class, runs a `LIKE` read
 that must use each index, and drops them through the derived revert; it also checks that the server refuses `DESC` and

@@ -19,7 +19,8 @@
 // postgres-ext (ORML-440) and postgres-18 (ORML-441), which are judged one by one and each have a connection variable
 // on the Integration step of the Postgres part: job test has a step of its own that logs every image of the compose
 // file (every `config --images` of it, no service named) after the compose step and before the first `dotnet test`,
-// and the compose step of job aot-smoke names the service `postgres` and nothing of postgres-ext or postgres-18.
+// and the compose step of job aot-smoke names the service `postgres` and nothing of postgres-ext or postgres-18, while the
+// compose step of job test names every service of the file or none (a step that starts the first server only is refused).
 // The self-test refuses a row that is written twice (a copy would keep the count right when one of the two is deleted).
 //   dotnet run scripts/WorkflowShape.cs -- check [<ci.yml> [<tests-compose> [<demo-compose>]]]
 //                                                               exit 0 pass, 1 shape failure, 2 usage
@@ -246,7 +247,8 @@ void Compose(string text, string label, (string Prefix, string Suffix) form, Lis
 // (ORML-441), each judged on its own by this one routine: the alpine major-line tag, an exec-form pg_isready over TCP
 // (the entrypoint's temporary server listens on the socket only, so a socket check would report healthy too early),
 // loopback ports, and one tmpfs on /var/lib/postgresql, the directory the image declares as its volume (a tmpfs below
-// it would leave an anonymous volume), with no volumes key of its own. The label names the service in every message.
+// it would leave an anonymous volume), with no volumes key of its own, and `POSTGRES_HOST_AUTH_METHOD: trust` (the
+// official image does not start without a password). The label names the service in every message.
 void ComposeOfficial(string text, string service, string imageVariable, List<string> f)
 {
     var label = "tests/compose.yaml " + service;
@@ -266,6 +268,9 @@ void ComposeOfficial(string text, string service, string imageVariable, List<str
     if (!Kids(n, Kid(n, official, "tmpfs")).Any(i => n[i].Value == "/var/lib/postgresql"))
         f.Add(label + " has no tmpfs on /var/lib/postgresql");
     if (Kid(n, official, "volumes") >= 0) f.Add(label + " declares volumes (`down` must leave no volume behind)");
+    if (Text(n, Kid(n, Kid(n, official, "environment"), "POSTGRES_HOST_AUTH_METHOD")) != "trust")
+        f.Add(label + " has no `POSTGRES_HOST_AUTH_METHOD: trust` under environment "
+            + "(the official image does not start without a password)");
 }
 
 void ImageForm(List<Node> n, int service, string label, (string Prefix, string Suffix) form, List<string> f)
@@ -345,6 +350,19 @@ void Steps(List<Node> n, int job, List<string> services, List<string> f)
     if (at[2] >= 0) TestStep(n, steps[at[2]], f);
     if (at[3] >= 0) GateStep(Run(n, steps[at[3]]), f);
     ImageLog(n, steps, (at[1], at[2]), services, f);
+    if (at[1] >= 0) ComposeStarts(n, steps[at[1]], services, f);
+}
+
+// The compose step of job test starts every service of tests/compose.yaml: it names none of them or all of them. The
+// Integration step of the Postgres part needs the second and the third server, so a step that names only some of the
+// services would pass every other rule here and fail the tests on a refused connection (ORML-441 review A-F1).
+void ComposeStarts(List<Node> n, int step, List<string> services, List<string> f)
+{
+    var words = Run(n, step).Split([' ', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries);
+    var named = services.Where(s => words.Contains(s)).ToList();
+    if (named.Count > 0 && named.Count < services.Count)
+        f.Add($"line {n[step].Line}: the compose step of job test must start every service of tests/compose.yaml "
+            + $"(it names only {string.Join(", ", named)}; name none or all {services.Count})");
 }
 
 // The step that logs what every image of tests/compose.yaml resolved to (the compose header and docs/development.md
@@ -971,6 +989,18 @@ List<Case> ServiceCases() => Cases("""
     18 compose with a volumes key~ins@compose~    image: ${ORMLITE_TEST_PG_18_IMAGE\
         ~    volumes:\n      - pgdata:/var/lib/postgresql~postgres-18 declares volumes
     18 compose without the service~sub@compose~  postgres-18:~  other-18:~has no postgres-18 service
+    ext compose without the trust variable~sub@compose~19-alpine}\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: trust\n\
+        ~19-alpine}\n~postgres-ext has no `POSTGRES_HOST_AUTH_METHOD: trust`
+    ext compose with another authentication method~sub@compose~19-alpine}\n    environment:\n      \
+        POSTGRES_HOST_AUTH_METHOD: trust~19-alpine}\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: md5\
+        ~postgres-ext has no `POSTGRES_HOST_AUTH_METHOD: trust`
+    ext compose with trust and one more variable~sub@compose~19-alpine}\n    environment:\n\
+        ~19-alpine}\n    environment:\n      POSTGRES_DB: x\n~
+    18 compose without the trust variable~sub@compose~18-alpine}\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: trust\n\
+        ~18-alpine}\n~postgres-18 has no `POSTGRES_HOST_AUTH_METHOD: trust`
+    18 compose with another authentication method~sub@compose~18-alpine}\n    environment:\n      \
+        POSTGRES_HOST_AUTH_METHOD: trust~18-alpine}\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: md5\
+        ~postgres-18 has no `POSTGRES_HOST_AUTH_METHOD: trust`
     """);
 
 List<Case> StepCases() => Cases("""
@@ -1125,6 +1155,14 @@ List<Case> StepCases() => Cases("""
         ~job aot-smoke must not mention postgres-18
     the aot job has no compose step~drop~--wait-timeout 120~~job aot-smoke has no step running
     no aot job~sub~  aot-smoke:~  aot:~there is no job `aot-smoke`
+    the test compose step starts the first server only~sub~tests/compose.yaml up -d --wait\n\
+        ~tests/compose.yaml up -d --wait --wait-timeout 120 postgres\n~must start every service
+    the test compose step starts the first two servers only~sub~tests/compose.yaml up -d --wait\n\
+        ~tests/compose.yaml up -d --wait postgres postgres-ext\n~must start every service
+    the test compose step starts the second and third server only~sub~tests/compose.yaml up -d --wait\n\
+        ~tests/compose.yaml up -d --wait postgres-ext postgres-18\n~must start every service
+    the test compose step names all three servers~sub~tests/compose.yaml up -d --wait\n\
+        ~tests/compose.yaml up -d --wait postgres postgres-ext postgres-18\n~
     no logger~sub~ --logger "trx;LogFileName=tests.trx"~~lacks `trx;LogFileName=tests.trx`
     another log file name~sub~LogFileName=tests.trx~LogFileName=other.trx~lacks `trx;LogFileName=tests.trx`
     no blame-crash~sub~ --blame-crash~~lacks `--blame-crash`
