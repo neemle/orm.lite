@@ -215,3 +215,5 @@ Neemle.OrmLite.Tests.Integration.SingleTable.FamilyKeyPartsTests	a family root's
 Neemle.OrmLite.Tests.Integration.SingleTable.VariantUpsertAndOverflowTests	a variant's upsert with RETURNING keeps to its own kind's row and an int key past its range fails a variant insert on SQLite and PostgreSQL (ORML-521)
 Neemle.OrmLite.Tests.Integration.SingleTable.RootFamilyDeltaTests	a family root's stale update and delete, a duplicate composite key, the root's refused Row<T> writes, a variant's upsert INSERT path and bulk insert, and a root [Version] with a three- or four-part key, an inherited composite key or a generated int key, on SQLite and PostgreSQL (ORML-521 delta)
 Neemle.OrmLite.Tests.Integration.RunStatement.R2SecretParameterAliasTests	section 803 FULL round 2 reviewer test, admitted: a parameter named as a secret label has its value redacted in diagnostics, on SQLite and PostgreSQL (ORML-385)
+# UnitCommit/SqliteUnitCommitTests.cs: a unit that caught a failed statement still commits on SQLite (ORML-419)
+Neemle.OrmLite.Tests.Integration.UnitCommit.SqliteUnitCommitTests	a failed statement does not stop CommitAsync of a unit on a real SQLite (ORML-419)
