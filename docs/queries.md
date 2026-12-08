@@ -339,14 +339,15 @@ statement can still carry is what the provider of your context writes, see "What
   that does not start with a digit: an alias reference, a table alias, a bare table or column name, `Param.Alias` and
   `NamedParam.Parameter`. The bare names that stand in the text beside another word (an alias reference, a table alias, a
   bare table or column name) must also not be a reserved word of PostgreSQL or SQLite or a word that opens a statement
-  (`AliasRef.Alias is a reserved word`), and `Select.Joins` takes `InnerJoin` and `LeftJoin` only (`Select.Joins takes
+  (`AliasRef.Alias is a reserved word`), so is a `Star.Qualifier` the serializer writes bare (a lowercase plain name; any other qualifier is quoted) (`Star.Qualifier is a reserved word`), the owner of a `ColumnRef` is an `AliasRef` or a `TableRef` only, never a literal or an expression, which would run into the column name as one token such as `1.e2` (`ColumnRef.Owner is not a name node`), and `Select.Joins` takes `InnerJoin` and `LeftJoin` only (`Select.Joins takes
   joins only, not AliasRef`), because it is written as one join after the other with nothing between them. A name
   written through a quote (a column, a table, an `Aliased` alias, a collation, a string literal) is escaped by the
   serializer and may hold anything but a NUL character (U+0000) or half of a surrogate pair (a lone surrogate): the
   serializer's writer refuses either with an `ArgumentException` (`ParamName` is `identifier` for a name and `value` for
   a literal; the writer knows no node member) that shows the code point and its place, before any command exists, on
   every route that writes a name or a literal. For a name it also shows up to 30 characters on each side, a control,
-  format or line-separator character as `<U+XXXX>`; a refused string literal is a value, possibly a secret, and is
+  format, line-separator or paragraph-separator character as `<U+XXXX>`; a refused string literal is a value,
+  possibly a secret, and is
   not repeated. The reason: because the driver would send a lone surrogate as
   U+FFFD and name another object, and a NUL ends the text. Text with a whole surrogate pair (an emoji) is written as it
   is; a refused text is never rewritten, escaped or truncated; a bound parameter value is not statement text and is not
@@ -356,8 +357,9 @@ statement can still carry is what the provider of your context writes, see "What
   same bytes: a `TableRef` table or alias, a `ColumnRef` column, an `AliasRef` or `Aliased` alias, a `CommonTable` name,
   the qualifier of a `Star`, the collation of an `OrderTerm`, the table and column of `InsertData` and `DeleteData`, and
   the target table of `UpdateData`, `DeleteDataWhere` and `InsertSelect`, whose name is a string member and not a
-  child node. The message shows a control, format or line-separator character and a lone surrogate of the name as
-  `<U+XXXX>` and never repeats it raw (`IdentifierTooLongException.Name` keeps the exact text). The longest name of the tree is the one named, found in the
+  child node. The message shows a control, format, line-separator or paragraph-separator character and a lone
+  surrogate of the name as `<U+XXXX>` and never repeats it raw (`IdentifierTooLongException.Name` keeps the exact
+  text). The longest name of the tree is the one named, found in the
   same walk that decides what the tree may do; a statement the library lowers from a migration is checked by the
   migration instead, and the soft-trash branches the library writes for itself (`SoftTrashBranch`, five quoted names from
   the descriptors) are not read by this rule because they are not a root that runs. A null where a node or a name is required is refused by owner and member
@@ -416,8 +418,8 @@ than the provider's bind-parameter limit fails in the driver; only `InsertManyAs
 
 **Cancellation.** The token reaches the command. A token that is already cancelled raises `OperationCanceledException`
 and runs nothing. How a driver stops a statement that is running differs: Npgsql cancels it on the server and aborts the
-transaction of a unit, Microsoft.Data.Sqlite honours the token only before the command starts. A cancelled token is also looked at before each row that `RowsAsync` maps, so
-a call cancelled while rows are being mapped stops at the next row. Roll back a unit that saw a cancelled statement: on
+transaction of a unit, Microsoft.Data.Sqlite honours the token only before the command starts. A cancelled token is also looked at before each read and again as soon as a read completes, so
+a call cancelled while a read completes never maps that row (and a read that reports the end of the rows raises instead of returning the list), and a call cancelled while rows are being mapped stops at the next row. Roll back a unit that saw a cancelled statement: on
 PostgreSQL the server has rolled the transaction back, and `CommitAsync` after it does not throw (every later statement
 fails with 25P02) and reports the unit as committed while nothing was kept. Microsoft.Data.Sqlite does not stop a
 statement that is running, and the call does not return before the statement does.

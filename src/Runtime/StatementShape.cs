@@ -175,7 +175,7 @@ internal static class StatementShape
                 return null;
             case Select { Joins: { } joins }:
                 return NotJoin(joins);
-            case AliasRef or TableRef or ColumnRef:
+            case AliasRef or TableRef or ColumnRef or Star:
                 return UnquotedNameRefusal(node);
             case Param { Alias: { } alias }:
                 return PlainName(alias, "Param.Alias");
@@ -224,9 +224,25 @@ internal static class StatementShape
         AliasRef alias => BareName(alias.Alias, "AliasRef.Alias"),
         TableRef table => Written(table.Table, "TableRef.Table", table.Bare)
             ?? (table.Alias is null ? null : BareName(table.Alias, "TableRef.Alias")),
-        ColumnRef column => Written(column.Column, "ColumnRef.Column", column.Bare),
+        ColumnRef column => OwnerRefusal(column.Owner) ?? Written(column.Column, "ColumnRef.Column", column.Bare),
+        Star { Qualifier: { } qualifier } when WrittenBare(qualifier) => BareName(qualifier, "Star.Qualifier"),
         _ => null,
     };
+
+    // ORML-383: the owner of a column is written, then a dot, then the column: a node that is not a name (a literal, an
+    // expression) would run into the column as one token (1.e2 is a number). Only an alias or a table is a name there.
+    private static string? OwnerRefusal(Node? owner) =>
+        owner is null or AliasRef or TableRef ? null : "ColumnRef.Owner is not a name node (" + owner.Name + ")";
+
+    // The qualifier of a Star the serializer writes without quotes: a lowercase letter, digit or underscore name (not starting
+    // with a digit). Any other qualifier is quoted, so it is a name whatever it spells.
+    private static bool WrittenBare(string name)
+    {
+        if (name.Length == 0 || char.IsAsciiDigit(name[0])) return false;
+        foreach (var c in name)
+            if (!(char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_')) return false;
+        return true;
+    }
 
     // A name written without quotes, which must be plain and not a reserved word.
     internal static string? BareName(string? name, string member) =>

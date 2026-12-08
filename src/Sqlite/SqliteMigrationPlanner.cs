@@ -7,16 +7,23 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
 {
     public void Validate(IReadOnlyList<Node> operations)
     {
-        foreach (var operation in operations)
-        {
-            Check(operation);
-            DdlCompiler.Validate(operation, provider);
-            if (operation is HistoryTableNode)
-                throw new CapabilityNotSupportedException(provider.Id, operation.Name, Capability.RowHistoryTriggers);
-        }
+        foreach (var operation in operations) ValidateOperation(operation, provider);
     }
 
-    private void Check(Node node)
+    // The whole refusal of one operation. The migration unit calls it too, at the entry of PlanAsync: that member is
+    // public (IMigrationUnit), so a caller that does not go through the runner reaches it with the operation unchecked,
+    // and the unit plans most operations from the catalogue and writes the text itself.
+    internal static void ValidateOperation(Node operation, SqliteProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        Check(operation);
+        DdlCompiler.Validate(operation, provider);
+        if (operation is Script script) SqliteScriptRules.Refuse(script);
+        if (operation is HistoryTableNode)
+            throw new CapabilityNotSupportedException(provider.Id, operation.Name, Capability.RowHistoryTriggers);
+    }
+
+    private static void Check(Node node)
     {
         if (node is TypeRef { Kind: ColumnType.Decimal } decimalType && !SqliteDecimal.Accepts(decimalType))
             throw SqliteDecimal.Refusal(decimalType);
@@ -132,7 +139,17 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
 
     private List<Statement> Compile(IEnumerable<Node> nodes) => nodes.Select(Compile).ToList();
 
+    // The port contract: PlanAsync refuses what the planner's Validate refuses, before it reads the catalogue. The
+    // runner validates first, so this costs it a second walk of each operation and nothing else; a direct caller is
+    // held to the same rules.
     public async Task<IReadOnlyList<Statement>> PlanAsync(Node operation, DbTransaction transaction, CancellationToken ct)
+    {
+        SqliteMigrationPlanner.ValidateOperation(operation, provider);
+        return await PlanValidatedAsync(operation, transaction, ct);
+    }
+
+    private async Task<IReadOnlyList<Statement>> PlanValidatedAsync(
+        Node operation, DbTransaction transaction, CancellationToken ct)
     {
         var catalog = new SqliteCatalog(provider, connection, transaction);
         return operation switch
@@ -166,9 +183,10 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
 
     private async Task<IReadOnlyList<Statement>> ScriptAsync(Script script, DbTransaction transaction, CancellationToken ct)
     {
-        DdlCompiler.Validate(script, provider);
+        SqliteScriptRules.Refuse(script);
         var planned = new List<Statement>();
-        foreach (var statement in script.Statements) planned.AddRange(await PlanAsync(statement, transaction, ct));
+        foreach (var statement in script.Statements)
+            planned.AddRange(await PlanValidatedAsync(statement, transaction, ct));
         return planned;
     }
 

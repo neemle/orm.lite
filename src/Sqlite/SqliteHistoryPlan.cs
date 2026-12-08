@@ -35,9 +35,10 @@ internal sealed partial class SqliteMigrationUnit
         var columns = (await catalog.TableColumnsAsync(node.Table, ct)).Select(c => c.Name).ToList();
         spec.Bind(node.Table, columns);
         var wanted = Compile(spec.Triggers(node.Table, columns));
-        var (owned, _) = await OwnedHistoryAsync(catalog, await catalog.ObjectsAsync(ct), node.Table, ct);
+        var objects = await catalog.ObjectsAsync(ct);
+        var (owned, marker) = await OwnedHistoryAsync(catalog, objects, node.Table, ct);
         var present = owned.Select(t => t.Sql).Order(StringComparer.Ordinal).ToList();
-        var current = await ReadMarkerAsync(catalog, HistoryKey(node.Table), ct);
+        var current = marker ?? await ReadMarkerAsync(catalog, HistoryKey(node.Table), objects, ct);
         if (current == spec.Encode()
             && present.SequenceEqual(wanted.Select(s => s.Text).Order(StringComparer.Ordinal), StringComparer.Ordinal))
             return [];
@@ -47,6 +48,8 @@ internal sealed partial class SqliteMigrationUnit
         return statements;
     }
 
+    // objects is the whole of sqlite_schema, as one snapshot: the triggers are picked from it and so is the marker
+    // table that the marker read looks for (a list cut down to one table's objects would hide the marker table).
     private async Task<(IReadOnlyList<SchemaObject> Owned, string? Marker)> OwnedHistoryAsync(
         SqliteCatalog catalog, IEnumerable<SchemaObject> objects, string table, CancellationToken ct)
     {
@@ -55,7 +58,7 @@ internal sealed partial class SqliteMigrationUnit
             .Where(o => provider.Triggers.Owns(o.Name))
             .ToList();
         if (named.Count == 0) return ([], null);
-        var marker = await ReadMarkerAsync(catalog, HistoryKey(table), ct);
+        var marker = await ReadMarkerAsync(catalog, HistoryKey(table), objects, ct);
         return (named.Where(o => provider.Triggers.Owns(table, o.Name, marker)).ToList(), marker);
     }
 
@@ -82,22 +85,53 @@ internal sealed partial class SqliteMigrationUnit
         return statements;
     }
 
+    // ORML-386: the schema is read once; the history decision and the marker reads of the move all take that snapshot.
     private async Task<IReadOnlyList<Statement>> RenameTableAsync(SqliteCatalog catalog, RenameTable node, CancellationToken ct)
     {
-        var (owned, _) = await OwnedHistoryAsync(catalog, await catalog.ObjectsAsync(ct), node.From, ct);
-        if (owned.Count == 0) return [Compile(node)];
-        throw new NotSupportedException(string.Format(
-            CultureInfo.InvariantCulture,
-            SqliteHistoryDataLiterals.RefusedRename,
-            node.From,
-            string.Join(SqliteDataLiterals.ListSeparator, owned.Select(o => o.Name))));
+        var objects = await catalog.ObjectsAsync(ct);
+        var (owned, marker) = await OwnedHistoryAsync(catalog, objects, node.From, ct);
+        if (owned.Count > 0)
+            throw new NotSupportedException(string.Format(
+                CultureInfo.InvariantCulture,
+                SqliteHistorySpec.Decode(marker) is null
+                    ? SqliteHistoryDataLiterals.RefusedRenameUnmarked
+                    : SqliteHistoryDataLiterals.RefusedRename,
+                node.From,
+                string.Join(SqliteDataLiterals.ListSeparator, owned.Select(o => o.Name))));
+        var statements = new List<Statement> { Compile(node) };
+        // Every marker keyed by the table follows it: its history and the marker of each of its columns (the soft-delete
+        // column and any column a rename moved a marker to). The keys are exact, built from the stored spelling of the
+        // table and the columns the catalogue names (no LIKE, no prefix: '_' is a wildcard and a name may hold a dot);
+        // the marker read and delete match under SQLite's own fold.
+        var stored = SqliteCatalog.TableOf(objects, node.From)?.Name ?? node.From;
+        var columns = (await catalog.TableColumnsAsync(node.From, ct)).Select(c => c.Name)
+            .Prepend(SoftDeleteColumnDdl.Column)
+            .Aggregate(new List<string>(), (all, name) => { if (!all.Any(n => Same(n, name))) all.Add(name); return all; });
+        statements.AddRange(await MoveMarkersAsync(
+            catalog,
+            objects,
+            stored,
+            node.To,
+            columns.Select(c => (ColumnKey(stored, c), ColumnKey(node.To, c))).Append((HistoryKey(stored), HistoryKey(node.To))),
+            ct));
+        return statements;
     }
 
-    private async Task<IReadOnlyList<Statement>> RenameColumnAsync(SqliteCatalog catalog, RenameColumn node, CancellationToken ct) =>
-        await WithHistoryAsync(
+    private async Task<IReadOnlyList<Statement>> RenameColumnAsync(SqliteCatalog catalog, RenameColumn node, CancellationToken ct)
+    {
+        // ORML-386: the marker of the column follows it, inside the change list that a history table's triggers wrap.
+        var change = new List<Statement> { Compile(node) };
+        change.AddRange(await MoveMarkersAsync(
+            catalog,
+            await catalog.ObjectsAsync(ct),
+            node.Table,
+            node.Table,
+            [(ColumnKey(node.Table, node.From), ColumnKey(node.Table, node.To))],
+            ct));
+        return await WithHistoryAsync(
             catalog,
             node.Table,
-            [Compile(node)],
+            change,
             columns => columns.Select(c => Same(c, node.From) ? node.To : c).ToList(),
             spec => spec with
             {
@@ -107,4 +141,5 @@ internal sealed partial class SqliteMigrationUnit
                 Unversioned = spec.Unversioned.Select(c => Same(c, node.From) ? node.To : c).ToList(),
             },
             ct);
+    }
 }
