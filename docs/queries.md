@@ -341,7 +341,8 @@ statement can still carry is what the provider of your context writes, see "What
   bare table or column name) must also not be a reserved word of PostgreSQL or SQLite or a word that opens a statement
   (`AliasRef.Alias is a reserved word`), so is a `Star.Qualifier` the serializer writes bare (a lowercase plain name; any other qualifier is quoted) (`Star.Qualifier is a reserved word`), the owner of a `ColumnRef` is an `AliasRef` or a `TableRef` only, never a literal or an expression, which would run into the column name as one token such as `1.e2` (`ColumnRef.Owner is not a name node`), and `Select.Joins` takes `InnerJoin` and `LeftJoin` only (`Select.Joins takes
   joins only, not AliasRef`), because it is written as one join after the other with nothing between them. A name
-  written through a quote (a column, a table, an `Aliased` alias, a collation, a string literal) is escaped by the
+  written through a quote (a column, a table, an `Aliased` alias, a collation, a string literal, the `Escape`
+  character of a `Like` or an `ILike`) is escaped by the
   serializer and may hold anything but a NUL character (U+0000) or half of a surrogate pair (a lone surrogate): the
   serializer's writer refuses either with an `ArgumentException` (`ParamName` is `identifier` for a name and `value` for
   a literal; the writer knows no node member) that shows the code point and its place, before any command exists, on
@@ -351,7 +352,9 @@ statement can still carry is what the provider of your context writes, see "What
   not repeated. The reason: because the driver would send a lone surrogate as
   U+FFFD and name another object, and a NUL ends the text. Text with a whole surrogate pair (an emoji) is written as it
   is; a refused text is never rewritten, escaped or truncated; a bound parameter value is not statement text and is not
-  checked. A name longer than the provider keeps (63 bytes in UTF-8 on PostgreSQL; an é is two bytes; SQLite states no
+  checked, and the text of a node that carries statement text as it stands (`RawSql`, `BareLit` and the bare `Pg*` carriers) is
+  written as built. The typed DDL route (`DdlCompiler.Validate` and `Compile`) refuses the same text with its own wording, which
+  names the node and the kind. A name longer than the provider keeps (63 bytes in UTF-8 on PostgreSQL; an é is two bytes; SQLite states no
   limit) is refused with `IdentifierTooLongException`, naming the kind and the name, before any command exists, in the Node
   form and in `StatementCompiler.Compile`, because the server would cut it and address the object that starts with the
   same bytes: a `TableRef` table or alias, a `ColumnRef` column, an `AliasRef` or `Aliased` alias, a `CommonTable` name,
