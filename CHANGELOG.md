@@ -7,6 +7,13 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- `UnitOfWork.CommitAsync` refuses a unit whose PostgreSQL transaction the server aborted (ORML-419): after a statement of the
+  unit failed or was cancelled (by any path, the typed members, a query, a repository or the unit's own connection) PostgreSQL
+  answers COMMIT with ROLLBACK, so `CommitAsync` used to return and `Committed` to read true while nothing was kept. It now asks
+  the server with one `SELECT 1` in the unit's transaction and throws the new `TransactionAbortedException` (the driver's 25P02
+  is its `InnerException`), commits nothing and leaves the unit disposable. A unit that undid the failure with `ROLLBACK TO
+  SAVEPOINT`, or never failed, commits as before; SQLite and a provider written elsewhere are asked nothing. Cost: one round
+  trip per PostgreSQL commit. See [queries](docs/queries.md).
 - Dependency audit gate in CI (ORML-414): `scripts/DependencyAudit.cs` (`self-test` and `check`) runs in the `1 static` job, its
   check after the strict Release build, and fails on a High or Critical vulnerable package, direct or transitive, in any
   project of the solution (the message names project, package, version, severity and advisory), on audit data it could not read

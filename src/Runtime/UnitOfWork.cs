@@ -137,6 +137,9 @@ public sealed partial class UnitOfWork : IAsyncDisposable
             throw new InvalidOperationException(
                 "this unit of work has already been committed; a second commit would silently succeed "
                 + "against a transaction that no longer exists and hide a double-run of the composition.");
+        // Before anything is closed or committed: a transaction the server aborted keeps nothing, and a commit of it
+        // would report a success (ORML-419). Nothing is committed on a refusal and the unit is still disposable.
+        await _provider.EnsureCommittableAsync(_connection, _transaction, default);
         await PolicyLifetime.CloseAsync();
         await _transaction.CommitAsync();
         _committed = true;
