@@ -7,6 +7,22 @@ are listed here. The three packages always carry one version.
 
 ### Added
 
+- `UnitOfWork.CommitAsync` refuses a unit whose PostgreSQL transaction the server aborted (ORML-419): after a statement of the
+  unit failed or was cancelled (by any path, the typed members, a query, a repository or the unit's own connection) PostgreSQL
+  answers COMMIT with ROLLBACK, so `CommitAsync` used to return and `Committed` to read true while nothing was kept. It now asks
+  the server with one `SELECT 1` in the unit's transaction and throws the new `TransactionAbortedException` (the driver's 25P02
+  is its `InnerException`), commits nothing and leaves the unit disposable. A unit that undid the failure with `ROLLBACK TO
+  SAVEPOINT`, or never failed, commits as before; SQLite and a provider written elsewhere are asked nothing. Cost: one round
+  trip per PostgreSQL commit. See [queries](docs/queries.md).
+- One required set of test steps and gates in the CI guard (ORML-296): `scripts/StageShape.cs` holds `GateTable()`,
+  a row per test step (the main step, its zone rerun, the ports project, the Unit tier and the three Integration
+  parts) with its project, TRX, allow-list and witness list, and one rule set over every row: exactly one step
+  writes the TRX and runs the project, exactly one step is the whole gate command `SkipGate.cs -- check
+  TestResults/<trx> <allow-list> --require-postgres <witness>` after it, and every `dotnet test` step and skip-gate
+  command of `ci.yml` belongs to a row. A `ci.yml` that loses a tier's step or gate, points a gate at other lists or
+  drops its witness now fails `StageShape.cs -- check` with the row named; `check` also fails on a test project or a
+  `tests/*-allowlist.txt` or `*-witness.txt` file that no row names. See [The steps of the CI test
+  job](docs/development.md#the-steps-of-the-ci-test-job).
 - Dependency audit gate in CI (ORML-414): `scripts/DependencyAudit.cs` (`self-test` and `check`) runs in the `1 static` job, its
   check after the strict Release build, and fails on a High or Critical vulnerable package, direct or transitive, in any
   project of the solution (the message names project, package, version, severity and advisory), on audit data it could not read
@@ -16,6 +32,34 @@ are listed here. The three packages always carry one version.
   warnings in the build). `scripts/StageShape.cs` pins both steps, their order after the build and that nothing masks their exit
   code. A new High or Critical advisory now reds every pull request, push and tag, and so blocks a release, until the package is
   bumped (provisional policy, owner decision open). See [Dependency audit](docs/development.md#dependency-audit).
+- Trigram indexes are created on a real PostgreSQL in CI (ORML-440): `tests/compose.yaml` gains a second throwaway server, the
+  service `postgres-ext`, from the official `postgres:19-alpine` image (the same major as `neemle/pg.lite`, which has no
+  `pg_trgm`), on 127.0.0.1 only at host port 55434, with its data in a tmpfs on `/var/lib/postgresql` and a `pg_isready`
+  health check over TCP. The Integration step that runs the Postgres-named classes sets `ORMLITE_TEST_POSTGRES_EXT` for it; no
+  other step does, and the `aot-smoke` job starts only the first server by name. The new class `PostgresTrigramIndexTests`
+  creates the plain, `lower()`, JSON-key, collated and two-term trigram indexes the library renders, reads the catalog for the
+  `gin` access method and the `gin_trgm_ops` operator class, runs a `LIKE` read that must use each index, drops them through the
+  derived revert, and checks that the server refuses `DESC` and `NULLS FIRST/LAST` on a trigram term; it is in the witness list
+  of part 2 and in no allow-list, so a run that skips it fails the gate. `Trigram_without_extension_on_postgres` is unchanged and
+  still proves the refusal on the first server. `scripts/WorkflowShape.cs` judges the second service (image form, health check,
+  loopback ports, tmpfs, no volumes), where the variable may be set, the step that logs the image ids and digests and the
+  service name of the `aot-smoke` compose step, and `scripts/ComposeCoherence.cs` requires the same major
+  as the first server and three different host ports. Not claimed: locale-dependent or non-ASCII trigram extraction, a collation
+  other than `C`, speed. See [Run the CI test matrix](docs/development.md).
+- The real `standard_conforming_strings` on/off case runs on a PostgreSQL 18 in CI (ORML-441): `tests/compose.yaml`
+  gains a third throwaway server, the service `postgres-18`, from the official `postgres:18-alpine` image, on 127.0.0.1
+  only at host port 55435, with its data in a tmpfs on `/var/lib/postgresql` and a `pg_isready` health check over TCP
+  (PostgreSQL 19 refuses the off setting with SQLSTATE `0A000`, so the case needs a server below 19; 16 and 17 are
+  supported and are not run in CI). The Integration step of part 2 sets `ORMLITE_TEST_POSTGRES_18` for it and no other
+  step does. The new class `PostgresStandardConformingStringsTests` creates the JSON-key index of every attack key (a
+  backslash, a quote, both, a trailing backslash, a dollar tag, line breaks, non-BMP text) on the plain path and on the
+  reconcile path under `standard_conforming_strings` on and off, with the setting applied to every session the library
+  opens and checked first, requires identical definitions and identical reads under the two settings, and checks that
+  the library's literal is the C# text byte for byte on a server below 19; it is in the witness list of part 2 and in no
+  allow-list, so a run that skips it fails the gate. `scripts/WorkflowShape.cs` judges the third service (image form,
+  health check, loopback ports, tmpfs, no volumes) and where its variable may be set, and `scripts/ComposeCoherence.cs`
+  requires major 18, different from the first server's, and four different host ports. See [Run the CI test
+  matrix](docs/development.md).
 - Whole-row read of a table named at run time, with no entity class (ORML-291): `OrmContext` and `UnitOfWork` gain `ReadTableAsync(table,
   options)` (a `TableReadResult` of every row) and `StreamTableAsync(table, options)` (a cold `QueryStream<TableRow>`). A row is a
   `TableRow` over a `TableSchema`: the table's columns in the catalogue's order (`TableColumnInfo`: name, native type, nullable,
@@ -100,8 +144,10 @@ are listed here. The three packages always carry one version.
   parameter in its canonical text, and a marker anywhere but the `Where` predicate and the order keys of a `Query<T>` is a
   `NotSupportedException` naming it. New diagnostic `ORMLITE060` (a `T` outside the comparable nine, or a constant name outside the
   grammar, at a call). **Provider authors:** `INodeVisitor` and `StandardSerializer` gain two arms, `Visit(CustomFieldRead)` and
-  `Visit(CustomFieldOperand)`, for two new public nodes (and the public enum `CustomFieldKind`); a serializer written outside this
-  repository must implement them. The SQLite provider registers two more connection functions, `orm_json_field` and
+  `Visit(CustomFieldOperand)`, for two new public nodes (and the public enum `CustomFieldKind`); on `INodeVisitor` both have a
+  default body that refuses with a `NotSupportedException` naming the node and the visitor, and on `StandardSerializer` both are
+  `virtual` with the same refusal, so a visitor or a serializer written outside this repository compiles and loads without implementing
+  either (the policy is the entry "Every member added to `INodeVisitor` since 0.1.0 has a default body" under Added). The SQLite provider registers two more connection functions, `orm_json_field` and
   `orm_json_instant`. No new capability, no schema change. See [Filter and order on a custom
   field](docs/queries.md#filter-and-order-on-a-custom-field). Known limit: a `decimal` custom field with more than about 15 to 17
   significant digits is compared exactly on PostgreSQL and as an IEEE double on SQLite (a query only; the stored value and
@@ -126,14 +172,15 @@ are listed here. The three packages always carry one version.
   has an `internal init` that does not validate (only code inside the assembly or an `InternalsVisibleTo` friend can set it, and
   a term missing its kind fails with `InvalidOperationException` at `ToNode`, as the node constructor would refuse it).
   See [Index a custom field](docs/migrations.md#index-a-custom-field).
-- Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKey(..., ifNotExists: true)` adds a key only when
-  the table holds no constraint of that name (of any kind; the match is the name alone), `DropForeignKey(name, table,
-  ifExists)` and the new `DropConstraint(table, name, ifExists)` drop a named constraint of any kind, and an absent one is no
+- Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKeyWithActions(..., ifNotExists: true)` (and `AddCompositeForeignKey`) adds a key only when
+  the table holds no constraint of that name (of any kind; the match is the name alone). `DropForeignKeyGuarded(name,
+  table, ifExists)` is the guarded drop of foreign keys only (`DropForeignKey(name, table)` stays the one member of its
+  name), and the new `DropConstraint(table, name, ifExists)` drops a named constraint of any kind; an absent one is no
   error with `ifExists` (ORML-277). The decision is the library's own catalogue read, never statement text: PostgreSQL reads
   `pg_constraint` inside the migration's transaction when the operation is planned (the PostgreSQL migration unit now reads
   for a guarded add as it already did for `AlterColumn`), SQLite reads the stored table text and rebuilds the table only
-  when it has something to change. `ifNotExists` is the last optional parameter of the two long `AddForeignKey` members (no
-  new overload; the five-string member is unchanged), and `DropForeignKey(name, table)` is unchanged and strict apart from the kind check below. New nodes:
+  when it has something to change. `ifNotExists` is the last optional parameter of the two long members, `AddForeignKeyWithActions` and
+  `AddCompositeForeignKey` (the five-string `AddForeignKey` is unchanged), and `DropForeignKey(name, table)` is unchanged and strict apart from the kind check below. New nodes:
   `DropConstraint`, and the `AddForeignKey.IfNotExists` and `DropForeignKey.IfExists` init properties (default false, so
   every existing node and call is as it was). New catalogue types `CatalogConstraint` and `CatalogConstraintKind`
   (`PrimaryKey`, `ForeignKey`, `Unique`, `Check`) and the lookup `ISchemaCatalog.ConstraintAsync(table, name)`: null when the
@@ -161,8 +208,8 @@ are listed here. The three packages always carry one version.
   undefined `JsonValueOrder`). `IndexCondition` gains `ToPredicate()` and an implicit conversion to `ColumnPredicate`;
   `IndexCondition.ToNode()` is unchanged. One new node, `DecimalLit` (an exact decimal written as a number on PostgreSQL and
   as its exact text on SQLite, requiring `ExactDecimal`), one new `Fn` member, `Length` (appended last), and
-  `INodeVisitor.Visit(DecimalLit)` (a source break for a type that implements `INodeVisitor` directly, listed again under
-  Changed). On SQLite a comparison that carries a decimal literal compares the text of both sides under the decimal
+  `INodeVisitor.Visit(DecimalLit)` (with a default body that refuses by name, so a type that implements `INodeVisitor` directly
+  still compiles; listed again under Changed). On SQLite a comparison that carries a decimal literal compares the text of both sides under the decimal
   collation, so it decides as PostgreSQL does for number operands, and a JSON number read that meets a decimal literal is
   compared as the exact text of the member, not as a double, at any depth below a node that carries the decimal (inside
   `Coalesce` or any other function too); the collation orders number texts of any length and with any
@@ -188,14 +235,14 @@ are listed here. The three packages always carry one version.
 - Set-based data operations in migrations (ORML-284): `MigrationBuilder.UpdateData(table, set, where)` changes, in one
   statement of the migration's unit, the rows a `ColumnPredicate` is true for, setting each column of `set` (a list of the
   new `ColumnAssignment.Set(column, ColumnValue)`) to a `ColumnValue` term that reads the row as it was before the
-  statement, and the new overload `DeleteData(table, where)` deletes the rows a `ColumnPredicate` is true for. The condition
+  statement, and the new member `DeleteDataWhere(table, where)` (a name of its own: `DeleteData` stays the one member of version 0.1.0) deletes the rows a `ColumnPredicate` is true for. The condition
   is required (there is no overload without it, and a null one is an `ArgumentNullException`); touching every row is the
   explicit `ColumnPredicate.Always()`, written `WHERE true`. The column-and-values `DeleteData` and `InsertData` are
   unchanged. A row for which the condition is NULL is left alone, a statement that matches no row is a no-op, a column is
   assigned once (a repeat is refused at the call, and SQLite refuses `a` and `A` as one column before the unit begins), and
   every bad argument (a null, empty or blank name, a NUL character or lone surrogate, a null or empty set, a null element, a
   null value) is refused at the call by name before any operation is recorded. Values are typed literals and no public member
-  takes statement text. Both are lossy with no derived inverse (`MigrationScan` lists `UpdateData`; `DeleteData` was listed),
+  takes statement text. Both are lossy with no derived inverse (`MigrationScan` lists `UpdateData` and `DeleteDataWhere`; `DeleteData` was listed),
   and each is one `StatementEvent` of the unit with the rows matched in `RowsAffected`; a failure rolls the unit back and
   records no version. New nodes `UpdateData` and `DeleteDataWhere` (a non-nullable filter slot), admitted by the typed
   statement executor as write nodes; a table of the library (`schema_migrations`, `row_history`, SQLite's
@@ -254,8 +301,8 @@ are listed here. The three packages always carry one version.
   schema-metadata open) now passes a per-database gate before it opens; a context that never acquires behaves as before.
 - Table rename and sequences in migrations: `MigrationBuilder.RenameTable(from, to)`, `CreateSequence(name, start = 1,
   increment = 1, ifNotExists = true)` and `DropSequence(name, ifExists = true)` (ORML-287). New nodes `RenameTable`,
-  `CreateSequence` and `DropSequence` on `INodeVisitor` (a visitor that implements the interface directly adds three
-  methods; `StandardSerializer` writes them) and a new capability, `Sequence`, appended last to `Capability`
+  `CreateSequence` and `DropSequence` on `INodeVisitor` (each has a default body that refuses by name, so a visitor that
+  implements the interface directly needs no change; `StandardSerializer` writes them) and a new capability, `Sequence`, appended last to `Capability`
   (PostgreSQL Native, SQLite None: a migration that holds a sequence is refused by name before any statement of any
   pending version runs, and `ORMLITE016` reports the call for a provider whose manifest says `None`). `RenameTable` is
   native on both providers, keeps rows, indexes, foreign keys and views, and is refused by name, on both providers, for a table that
@@ -264,6 +311,22 @@ are listed here. The three packages always carry one version.
   reverse rename and of a `CreateSequence` a `DropSequence`; a `DropSequence` is lossy. An increment of zero is refused
   by the builder; start and increment are the only sequence options, and the engine's own sign rules are documented,
   not copied. The new table name and the sequence name are checked against the identifier limit.
+- SQLite markers follow their object, and a `Script` is refused when its members cannot be planned from one state
+  (ORML-386). `RenameTable` moves every marker the library keeps for the table (its history marker and the marker of each
+  column) to the new name in the same unit, and `RenameColumn` moves the marker of the column it renames, so removing the
+  soft-delete column for the new name works, `DropColumn` of a renamed soft column cleans its marker, and a table or a
+  column later created under the old name no longer loses its own `deleted_at`. A marker is matched as SQLite compares a
+  name (ASCII letters folded; `é` and `É` stay two tables), whichever case its writer used; of two rows that fold to one
+  key the newest moves and the others go; a stale marker under the target name is forgotten, not adopted; a key that a
+  table with a dot in its name could own is refused with `NotSupportedException`, with every marker as it was. A `Script`
+  on SQLite is refused at validation when an earlier member writes a family of state (tables and columns, indexes,
+  triggers and views, row history, markers, rows) that a later member's plan reads, and `RenameTable` is refused in any
+  `Script`; both with `NotSupportedException` naming the members and the family, before any statement of any pending
+  version; add each as an operation of its own (PostgreSQL is unchanged). **Behaviour change:** a SQLite `Script` with
+  overlapping members, for example `[AddColumn, AddColumn]` on one table, is now refused where it applied before and was
+  silently wrong on a history table or beside a rebuilding member; no `MigrationBuilder` method emits a `Script`. A rename
+  refused for unmarked `orm_history_` triggers now says the triggers are unmarked and the prefix is reserved, and the
+  refusal reads the schema once.
 - `OrmContext` and `UnitOfWork` run a typed statement (ORML-290): `ExecuteAsync` (the affected rows), `ScalarAsync<T>` and
   `RowsAsync` each over a `Node` and over a `Statement` the library compiled (`StatementCompiler.Compile` and every
   `Query<T>.Compile...` call, `CompilePurge` included), with a `CancellationToken`. None takes text. The root must be a
@@ -300,27 +363,29 @@ are listed here. The three packages always carry one version.
   classified `Unknown` and has no derived `Down`; with one it is reversible and its inverse restores the prior state. `ISchemaCatalog` gains `TableCommentAsync` and `ColumnCommentAsync`
   as default members that refuse with a `NotSupportedException` (a catalog written before comments must forward them
   instead of answering `null`); the PostgreSQL catalog reads the stored text and the SQLite catalog answers `null`. A
-  visitor that implements `INodeVisitor` directly adds one method, `Visit(SetComment)`; `StandardSerializer` refuses the
+  visitor that implements `INodeVisitor` directly needs no change for `Visit(SetComment)`, which has a default body that refuses
+  by name; `StandardSerializer` refuses the
   node unlowered, and PostgreSQL lowers it to its `COMMENT ON` statement. Commenting the `deleted_at` column of a
   `[SoftDelete]` table replaces the library's marker, so the soft-delete migration's `Down` then leaves the column in
   place; the docs say so.
-- Referential actions and column lists on `MigrationBuilder.AddForeignKey` (ORML-278). Two members join the
-  five-string one of 0.1.0, which is unchanged: `AddForeignKey(name, table, column, refTable, refColumn, onDelete, onUpdate)`
-  takes optional `ReferentialAction?` values, and `AddForeignKey(name, table, columns, refTable, refColumns, onDelete,
-  onUpdate)` takes `IReadOnlyList<string>` for a key over one or more columns. An action left out is not written, so the
-  database's default applies. A null list, a null element, an empty list, lists of different lengths and an action that is not a
-  `ReferentialAction` are refused by name before any operation is added. The derived inverse stays `DropForeignKey`, and
-  no call that compiled before binds differently. Source and reflection break, by the two added overloads: the method
-  group `b.AddForeignKey` no longer has a natural delegate type, so `var add = b.AddForeignKey;` does not compile
-  (CS8917; an explicitly typed delegate still binds to the five-string member), and `GetMethod("AddForeignKey")` with the
-  name alone throws `AmbiguousMatchException` (give the parameter types). The `AddForeignKey` node now requires the `AlterConstraint` capability,
-  as `DropForeignKey` and `ConvertForeignKeyAction` already did: a provider that does not state `AlterConstraint` (neither
-  shipped provider does that; PostgreSQL has it natively and SQLite emulates it) now refuses `AddForeignKey` by name
-  before any statement of the unit, where it used to render it.
+- Referential actions and column lists on foreign keys (ORML-278; the names are ORML-379's). Two members join the
+  five-string `AddForeignKey` of 0.1.0, which is unchanged and stays the only member of that name:
+  `AddForeignKeyWithActions(name, table, column, refTable, refColumn, onDelete, onUpdate)` takes optional `ReferentialAction?`
+  values, and `AddCompositeForeignKey(name, table, columns, refTable, refColumns, onDelete, onUpdate)` takes
+  `IReadOnlyList<string>` for a key over one or more columns. An action left out is not written, so the database's default
+  applies. A null list, a null element, an empty list, lists of different lengths and an action that is not a
+  `ReferentialAction` are refused by name before any operation is added, and a refusal names the member that was called. The
+  derived inverse of an unguarded add stays `DropForeignKey`, and no call that compiled before binds differently: the
+  method group `b.AddForeignKey` infers `Func<string, string, string, string, string, MigrationBuilder>` and
+  `GetMethod("AddForeignKey")` with the name alone
+  finds one method, as in 0.1.0. The `AddForeignKey` node now requires the `AlterConstraint`
+  capability, as `DropForeignKey` and `ConvertForeignKeyAction` already did: a provider that does not state `AlterConstraint`
+  (neither shipped provider does that; PostgreSQL has it natively and SQLite emulates it) now refuses the foreign key add by
+  name before any statement of the unit, where it used to render it.
 - Expression index terms and inverted indexes (ORML-289): `IndexTerm.JsonKeyOf(column, key, order)` indexes one member of
   a JSON document column as the same read the query layer writes for a literal key (Text, Number or Boolean order),
   and `IndexMethod` with `InvertedOperatorClass` (`JsonPathContainment`, `TrigramText`) gives `CreateIndex` an inverted
-  index: `MigrationBuilder.CreateIndex(name, table, IndexMethod, params IndexTerm[])`, `CreateIndex.Method` (an init
+  index: `MigrationBuilder.CreateIndex(name, table, IndexMethod, IndexTerm first, params IndexTerm[] rest)`, `CreateIndex.Method` (an init
   property), a GIN index on PostgreSQL (`jsonb_path_ops`, or `gin_trgm_ops` with the pg_trgm extension). Two new
   capabilities: `InvertedIndex` (PostgreSQL Native, SQLite None, refused by name before any statement and by
   `ORMLITE016`) and `TypedJsonKeyIndex` (PostgreSQL None, SQLite Emulated: a Number or Boolean JSON-key term is refused
@@ -332,6 +397,41 @@ are listed here. The three packages always carry one version.
   inverted `CreateIndex` node and the JSON path class over a term that reads text are refused by name before any
   statement (ORML-411); `IndexTerm.Identity` escapes the separators in a column, collation or JSON key, so no two
   different terms share an identity (ORML-410; an identity without such characters is unchanged).
+- **Breaking for a caller of the unreleased method overload with no term (ORML-412, S9):** `CreateIndex(name, table, IndexMethod)` with
+  no term compiled and threw an `ArgumentException` at run time, so no caller can have worked. The overload now takes the first
+  term and the rest, `CreateIndex(name, table, IndexMethod, IndexTerm first, params IndexTerm[] rest)`, and a call with no term does
+  not compile (CS1503, or CS7036; never an ambiguity and never another overload). Pass at least one term; a caller that holds an
+  array passes `terms[0], terms[1..]`. The overload is not in 0.1.0, so no released caller breaks, and `[OverloadResolutionPriority(-1)]`
+  stays: from C# 13 no call that bound before binds differently, and a project pinned to `LangVersion` 12 or lower still must
+  not pass the literal `default` as the method followed by a term (CS0121). See [migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document).
+- **Breaking for a provider that builds its own `CapabilitySet` (ORML-412, S7):** `CapabilitySet.Everything(level = Native)` and
+  `CapabilitySet.Nothing()` are removed, with no shim. They gave a provider a silent `Native` default for every capability, so a
+  capability added later was inherited without a decision. The one way to build a set is now `CapabilitySet.Declare(params
+  (Capability, Support)[] levels)`, which refuses a declaration that leaves a capability out, naming each one, and a duplicate or
+  an undefined `Capability` or `Support`; `WithMaxIdentifierBytes`, `Of` and `Manifest` are unchanged and `With` now refuses an undefined `Capability` or
+  `Support` as `Declare` does. The two shipped providers now state every capability, one per line, at the levels they had (their manifests are byte-identical). Before:
+  `CapabilitySet.Everything().With(Capability.Upsert, Support.None)`. After: `CapabilitySet.Declare((Capability.PartialIndex,
+  Support.Native), ..., (Capability.Upsert, Support.None), ..., (Capability.GeneratedUuid, Support.Native))`, every capability
+  once; do not generate the list from `Enum.GetValues<Capability>()`, which restores the silent default. 0.1.0 has both removed
+  methods, so a provider recompiled against this release fails to compile, and one compiled against 0.1.0 and not recompiled
+  fails with a `MissingMethodException` when its set is built; a declaration that leaves a capability out fails at construction
+  (the provider's type initialization), naming each one. See [providers](docs/providers.md#declare-the-capabilities-of-a-provider-you-write).
+- `ORMLITE063`, a new warning (ORML-412, S2): a call that passes an argument that is not a constant to a member whose capability
+  need depends on it is no longer silent when a provider named in `OrmLiteProviders` states `None` for a capability the argument could
+  need. JSON gives no order guarantee, so a `JsonKeyOf` `order` that is a variable, a parameter or a cast could be a Number or a Boolean,
+  which PostgreSQL refuses by name at run time; the same report covers an `AddColumn` `type` (`JsonDocument`, `ExactDecimal`), the
+  `ifNotExists` of `AddForeignKeyWithActions`, `AddCompositeForeignKey`, `AddUniqueConstraint` and `AddCheckConstraint` (`CatalogGuard`) and a `CustomFieldOf<T>` whose `T` is a
+  type parameter of the caller without a reference-type constraint (`TypedJsonKeyIndex`). `ORMLITE016` stays an error and is raised only for what a constant says; a constant
+  Text order, an omitted argument and a method group are silent. With the two shipped providers only PostgreSQL warns, and only for a non-constant `JsonKeyOf` order or a
+  `CustomFieldOf<T>` whose `T` is a type parameter of the caller without a reference-type constraint (both need `TypedJsonKeyIndex`, which PostgreSQL
+  states as None); a project
+  that builds with warnings as errors and passes either now sees it: pass a constant or a closed type, or guard the call and suppress
+  `ORMLITE063` around it. See [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
+- The public surface of `StandardSerializer` is unchanged against 0.1.0 (ORML-412, S3): the inverted index of the unreleased ORML-289 work
+  had added two `protected virtual` members, `WriteIndexAccess` and `WriteIndexTerms`, to the public abstract class, and a consumer
+  subclass that declared a member of the same name would have hidden them (CS0114). They are replaced by one `internal virtual`
+  `WriteIndexMethodAndTerms`, overridden by the PostgreSQL serializer through the existing friend grant of the Sql assembly. Neither
+  hook was in 0.1.0, so no released caller is affected, and the text of every index, ordered or inverted, is unchanged.
 - `MigrationBuilder.AlterColumn(table, column, change)` changes the type, the default and the nullability of one
   existing column in one operation (ORML-282). A `ColumnAlteration` states `ChangeType(from, to)`, `SetDefault`
   (a typed value or a `Defaults` node), `DropDefault`, `SetNotNull` and `DropNotNull`, each facet once. A type change is
@@ -354,8 +454,8 @@ are listed here. The three packages always carry one version.
   a call names is the column that is changed or dropped when two columns differ only by the case of a non-ASCII letter (`é`
   and `É`): names are compared as SQLite compares them, the ASCII letters folded and no other letter. A `Script` that
   holds an `AlterColumn` is refused at validation on every provider. New capability `AlterColumn` (PostgreSQL Native,
-  SQLite Emulated), a new node `AlterColumn`, and a new member `INodeVisitor.Visit(AlterColumn)`, which a class that
-  implements `INodeVisitor` directly must add. A provider outside this repository that runs the generic statement
+  SQLite Emulated), a new node `AlterColumn`, and a new member `INodeVisitor.Visit(AlterColumn)` with a default body
+  that refuses by name, so a class that implements `INodeVisitor` directly needs no change. A provider outside this repository that runs the generic statement
   planner gets the static check only.
 - Per-migration options: `MigrationBuilder.LockTimeout(TimeSpan)` and `StatementTimeout(TimeSpan)` (read back as
   `MigrationBuilder.Options`, a `MigrationOptions`) let a migration say how long its unit may wait for a lock and how
@@ -390,11 +490,24 @@ are listed here. The three packages always carry one version.
   table name, keeps its binding from C# 13 on (the compiler honours the attribute from there; C# 14 is the default for net10.0); a
   project that pins `LangVersion` to 12 or lower and writes such a call gets the ambiguity error CS0121 and needs a cast
   of the first null to `string` (`(string)null`). Casting it to `string[]` does not help: that call binds the filtered
-  overload and throws `ArgumentNullException`.
+  overload and throws `ArgumentNullException`. A collection-expression key next to a filter (`["email"]`) is the same
+  ambiguity at C# 12 (the collection fits both `string[]` and `IndexTerm[]`); spell the key `new[] { "email" }` or
+  `new string[] { "email" }`, as the example in `docs/migrations.md` now does (it was written with the collection
+  expression and did not build at `LangVersion` 12; the demo, `demo/PartialIndexDemo.cs`, builds at C# 14 either way and
+  uses the same spelling now so that it shows the example that works everywhere). The same collection expression with
+  no filter was already CS0121 at C# 12 before these overloads. ORML-356 pins the two-null binding and the binding of every
+  spelling of the key at C# 13, and these ambiguities at C# 12, in tests.
+- A second test project that runs on Roslyn 4.14 (ORML-356): `tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14`, a Unit-tier
+  project with its own CI step, TRX and skip gate (`tests/unit-roslyn14-allowlist.txt`, `tests/unit-roslyn14-witness.txt`).
+  The Unit project stays on Roslyn 4.8.0, the minimum compiler of the generator, which ignores
+  `[OverloadResolutionPriority]`; the harness holds the tests that need a compiler that honours it (the held two-null
+  binding test of ORML-279 now runs there at C# 13, and the same shapes at C# 12 are asserted to be CS0121). No library
+  change; test-only dependency `Microsoft.CodeAnalysis.CSharp` 4.14.0, which `scripts/DependencyAudit.cs` covers with the
+  other projects of the solution.
 - Common table expressions: `Query.AsCte(name)`, `db.Query(cte)` and `WhereIn(column, cte[, selected])` render one
   `WITH name AS (...) SELECT` with distinct parameter slots for the definition and the reader (ORML-115). New nodes
-  `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (a visitor that implements the interface directly adds three
-  methods; `StandardSerializer` writes them), and `Select.With`. Capability `CommonTableExpression`. A name equal to a
+  `With`, `CommonTable` and `UnionAll` on `INodeVisitor` (each has a default body that refuses by name, so a visitor that
+  implements the interface directly needs no change; `StandardSerializer` writes them), and `Select.With`. Capability `CommonTableExpression`. A name equal to a
   table the statement reads anywhere (a view `Join` included), two named reads whose names differ only by case,
   `orm_hierarchy` and a name longer than the provider keeps are refused while the query is composed; a write is refused
   when any part of it reads a named read.
@@ -446,8 +559,9 @@ are listed here. The three packages always carry one version.
 - `MigrationBuilder.DropTrigger(table, name, ifExists = true)` and `DropFunction(name, ifExists = true)` (ORML-288): drop
   a trigger of a table and a function that takes no argument by name, with `IF EXISTS` by default, no `CASCADE` and no
   statement text. Classified `Lossy` with no inverse (`ORMLITE017` names them). New nodes `DropTrigger` and `DropFunction`
-  on `INodeVisitor` (a visitor that implements the interface directly adds two methods; `StandardSerializer` writes
-  them), new capability `StoredFunction` (PostgreSQL Native, SQLite None: a `DropFunction` is refused with
+  on `INodeVisitor` (each has a default body that refuses by name, so a visitor that implements the interface directly needs
+  no change; `StandardSerializer` writes `DropTrigger` and refuses `DropFunction` with `NotSupportedException`, which a provider with a spelling overrides),
+  new capability `StoredFunction` (PostgreSQL Native, SQLite None: a `DropFunction` is refused with
   `CapabilityNotSupportedException` before any statement of any pending migration runs, and `ORMLITE016` reports it at
   build time) and the new `LibraryOwnedObjectException`, raised before any statement when a drop names an object row
   history installs (`row_history_capture`, `row_history_u`, `row_history_d` on PostgreSQL; the pair
@@ -485,8 +599,63 @@ are listed here. The three packages always carry one version.
   clause from the table's own `CREATE` text. The keys are in no digest, recipe or target identity, so every stored digest and
   artifact stays valid.
 
+- Every member added to `INodeVisitor` since 0.1.0 has a default body (ORML-389, ORML-402). The default refuses with a
+  `NotSupportedException` that names the node and the visitor (`With is not supported by MyVisitor: it has no Visit(With);
+  implement the member, or forward it to the visitor this one wraps.`), before it writes or visits anything, so a visitor that
+  implements `INodeVisitor` directly and was compiled against 0.1.0, the only release, or against any unpublished
+  intermediate state, loads, compiles and visits every 0.1.0 node; a later node that such a visitor is handed is refused
+  and never skipped. A node held in a slot of a parent is reached through that parent: a `Visit` body that visits only the slots
+  it knows does not see a slot added after 0.1.0 to a 0.1.0 node (`ColumnDef.Check` holds a `CheckDef`, `Select.With` a
+  `With`), so the later node there is neither refused nor visited, while a body that walks the public `Node.Children()`, which
+  0.1.0 already had, sees it and is refused by name.
+  A `StandardSerializer` subclass compiled against 0.1.0 loads too, but it is not refused for every later node: `StandardSerializer` writes 15 of the 21 itself in every case and `AddConstraint` unless it has `IfNotExists` (that
+  form has no static statement and the base refuses it), `NewUuid`, `DropFunction` and `SetComment` refuse in their own words, and
+  only `Visit(CustomFieldRead)` and `Visit(CustomFieldOperand)` refuse with the text above.
+  `LeftJoin` is not one of the 21: a visitor handles it through `ILeftJoinNodeVisitor`, which has no default body.
+  That covers visitors, walkers and serializer subclasses, not a 0.1.0 binary that constructs or deconstructs a `Select`, a
+  `RowLock` or the SQLite provider's `SqliteDropObject`: their primary constructors gained a positional parameter since 0.1.0
+  (`Select.With`, `RowLock.Wait`, `SqliteDropObject.Schema`), so such a binary fails with a `MissingMethodException` until it
+  is rebuilt (a copy with `with` is not affected).
+  The 21 members are `Visit(NewUuid)`, `Visit(DecimalLit)`, `Visit(CustomFieldRead)`, `Visit(CustomFieldOperand)`,
+  `Visit(With)`, `Visit(CommonTable)`, `Visit(UnionAll)`, `Visit(UniqueDef)`, `Visit(CheckDef)`, `Visit(DropTrigger)`,
+  `Visit(DropFunction)`, `Visit(AddConstraint)`, `Visit(DropConstraint)`, `Visit(InsertSelect)`, `Visit(UpdateData)`,
+  `Visit(DeleteDataWhere)`, `Visit(SetComment)`, `Visit(RenameTable)`, `Visit(CreateSequence)`, `Visit(DropSequence)` and
+  `Visit(AlterColumn)`. `StandardSerializer.Visit(CustomFieldRead)` and `Visit(CustomFieldOperand)` were `abstract` and are now
+  `virtual` with the same refusal, which the PostgreSQL and SQLite serializers still override, so no generated statement
+  changes by a byte. Consumer impact: additive (earlier entries of this section that called the addition of one of these
+  members a source or binary break are amended); there are no migration notes. A visitor that wraps another must forward
+  these members and every later one, or it refuses what the wrapped visitor supports; a unit guard fails a new member that is
+  abstract. See [Node visitors and compatibility](docs/providers.md#node-visitors-and-compatibility).
+
 ### Changed
 
+- Names of the members that gained an overload after 0.1.0 (ORML-379). `AddForeignKey`, `DropForeignKey` and `DeleteData` each had
+  one member in 0.1.0 and keep exactly that one: the five-string `AddForeignKey`, the two-string `DropForeignKey` and the
+  column-and-values `DeleteData` are unchanged, so a method group of `AddForeignKey` and of `DropForeignKey` infers its natural
+  delegate type again and a lookup of each of the three by name alone finds one method. The members that were added to those names on `main` after 0.1.0 have names of their own:
+  `AddForeignKeyWithActions` and `AddCompositeForeignKey` (ORML-278, ORML-277), `DropForeignKeyGuarded` (ORML-277) and
+  `DeleteDataWhere` (ORML-284); parameters, behaviour and nodes are as they were, and a refusal names the member that was called
+  (the `DeleteData needs a filter` message of the predicate form now says `DeleteDataWhere`). They were never released under the
+  old names, so code written against 0.1.0 sees no change, in source or in binary; a build against `main` between 0.1.0 and this
+  change that called them under the old names must edit those calls. `ORMLITE016` and `ORMLITE017` know the new names
+  (the three foreign key adds and `DropForeignKeyGuarded` report `AlterConstraint`, as a call and as a method group, and the
+  guarded adds also `CatalogGuard` for a constant `true`; `DeleteDataWhere` asks for no capability, as before; a guarded add, a
+  drop and a predicate delete are classed as before).
+- ORMLITE016 now names `MaterializedView` for a materialized view that a migration creates or drops in a form the build can read (ORML-403): a
+  `CreateView`, `ReplaceView`, `CreateViews` or `DropViews` call whose definition is written `new ViewDefinition(...) { Materialized = true }`
+  (a literal or a `const` true) or is built with `Query<T>.AsView<TView>` of a `TView` declared `[View(Materialized = true)]`, the elements of
+  a params array read one by one, is now a build error for a project that lists a provider whose manifest holds `MaterializedView=None`
+  (SQLite), where the run-time refusal was the only one. The remedy is the guard remedy: guard the call and suppress ORMLITE016 around it,
+  or take the provider out of OrmLiteProviders. A definition held in a variable, a field or the result of a method, a `with` expression,
+  a non-constant `Materialized` and a collection-expression argument are not read and stay refused at run time.
+- Dropping, renaming or changing the library's own tables stays permitted and is now documented with its risks (ORML-434, owner
+  decision): `DropTable`, `RenameTable`, `DropColumn` and `AlterColumn` of `schema_migrations`, `row_history` and (SQLite)
+  `orm_object_markers` are accepted, the constraint operations and the set-based data writes stay refused, and there is no
+  setting for the history-table model. [Changing the library's own tables](docs/migrations.md#changing-the-librarys-own-tables)
+  states what was measured on a real SQLite file and a real PostgreSQL 19 (an applied migration is applied again after the
+  history table is dropped or renamed; a dropped or renamed `row_history`, and a dropped column the capture writes, fail the
+  next write to a tracked table whole, except that SQLite keeps capturing into a renamed `row_history`), what is lost, and that
+  the migration author is responsible. No behaviour changes.
 - `Neemle.OrmLite` now depends on Neemle.JsonLite 0.1.1 (was 0.1.0), a bug-fix release (the ignore attribute on an
   override, hidden properties and constructor binding, attribute arguments read safely, planner limits reported as
   `JSONLITE001`, roots collected in declaration order); the nuspec lower bound moves with the pinned version, to 0.1.1
@@ -497,7 +666,7 @@ are listed here. The three packages always carry one version.
   attribute on an override is now honoured, and a base property hidden by a more derived accessible member is left
   out). A consumer with its own direct `Neemle.JsonLite` 0.1.0 reference gets `NU1605` against the packed
   `Neemle.OrmLite`: raise it to 0.1.1 or remove it.
-- The two single-column forms of `MigrationBuilder.AddForeignKey` (the five-string member and the one with actions) refuse a `null` name,
+- The two single-column members of `MigrationBuilder` (`AddForeignKey`, the five-string member, and `AddForeignKeyWithActions`) refuse a `null` name,
   table, referenced table, column and referenced column when they are called, as `ArgumentNullException` naming the parameter
   (`name`, `table`, `refTable`, `column`, `refColumn`), before an operation is added; the column-list member already refused a `null`
   element and now refuses a `null` name, table and referenced table the same way (ORML-418, ORML-427). A `null` used to be accepted at the
@@ -534,10 +703,10 @@ are listed here. The three packages always carry one version.
   table with its rows or a column with its values; [What a derived Down removes](docs/migrations.md#what-a-derived-down-removes)
   states the hazard and the way out (a `Down` of your own, or `Irreversible`), and unit tests pin the classification.
 - `INodeVisitor` gains seven members: `Visit(CheckDef)` (ORML-281), `Visit(UniqueDef)` and `Visit(AddConstraint)` (ORML-286),
-  `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284), `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285). This is a
-  source and binary break for a type that implements the interface directly, which adds the seven members; `StandardSerializer`
-  writes them, and `Visit(NewUuid)` throws `NotSupportedException` unless a provider overrides it, so a serializer built on
-  `StandardSerializer` needs nothing.
+  `Visit(UpdateData)` and `Visit(DeleteDataWhere)` (ORML-284), `Visit(InsertSelect)` and `Visit(NewUuid)` (ORML-285). Each has a
+  default body that refuses by name, so it is neither a source nor a binary break for a type that implements the interface
+  directly; `StandardSerializer` writes them, and its `Visit(NewUuid)` throws `NotSupportedException` unless a provider
+  overrides it, so a serializer built on `StandardSerializer` needs nothing.
 - `ColumnDef` gains the `Check` init property, which both serializers write after the column's other clauses, and a column
   that carries one is never added with the native `ADD COLUMN` on SQLite (it goes through the rebuild); `DdlKw` gains `Check` (ORML-281).
 - Two constraints of one `CreateTable` that carry the same name are now refused by
@@ -557,15 +726,16 @@ are listed here. The three packages always carry one version.
   The count of events is unchanged, one per command (two
   for the VACUUM pair). Ordinary reader statements still end when their reader opens. A provider's `ReadCheckpointAsync`
   and `ReadIntegrityCheckAsync` read only the reader they are given and run no statement of their own on the connection.
-- **Binary compatibility.** The two long `AddForeignKey` members (the single-column one and the column-list one that ORML-278
-  added) gain a trailing optional `bool ifNotExists` parameter (ORML-277), so an assembly compiled against the earlier
-  build must be recompiled; source is unaffected, and the five-string member keeps its exact signature. The library is
+- **Binary compatibility.** The two long members, `AddForeignKeyWithActions` and `AddCompositeForeignKey` (ORML-278 added them
+  under the name `AddForeignKey`; ORML-379 gave them their own names) gain a trailing optional `bool ifNotExists` parameter (ORML-277), so an assembly compiled against the earlier
+  build must be recompiled; the appended parameter changes no call (the rename of the members is the ORML-379 entry under
+  Changed), and the five-string member keeps its exact signature. The library is
   pre-release and the parameter is appended last on purpose, as ORML-278 decided.
-- `DropForeignKey` now drops foreign keys only on PostgreSQL as well (ORML-277): a constraint of another kind that carries
+- `DropForeignKey` and `DropForeignKeyGuarded` now drop foreign keys only on PostgreSQL as well (ORML-277): a constraint of another kind that carries
   the name was dropped there before, because `DROP CONSTRAINT` is kind-blind, and is now refused by name after one
   catalogue read (a NOT NULL row of PostgreSQL 18 points at `AlterColumn`); SQLite already refused it. The two-argument form
   also refuses a name over 63 bytes on PostgreSQL, where it used to reach the server, which cut the name. Use `DropConstraint` to drop a constraint of any kind.
-- `AddForeignKey` now asks the provider for `AlterConstraint` in every form, as `DropForeignKey` always did, so a provider
+- The three foreign key members (`AddForeignKey`, `AddForeignKeyWithActions`, `AddCompositeForeignKey`) now ask the provider for `AlterConstraint`, as `DropForeignKey` always did, so a provider
   that states it `None` refuses the operation by name before any statement of the run (ORML-277). Both shipped providers
   hold it, so nothing changes for them.
 - `ISchemaCatalog` gains a default member, `ConstraintAsync(table, name, ct)` (ORML-277). A catalogue written before it
@@ -574,11 +744,11 @@ are listed here. The three packages always carry one version.
   `ISqlProvider.BeginMigrationUnitAsync`: a wrapper that does not forward it refuses the first guarded add.
 - `CatalogConstraintKind` has seven members, `Exclusion`, `ConstraintTrigger` and `NotNull` appended after the four
   (ORML-277); only PostgreSQL reports them.
-- A SQLite drop by a name that two constraints carry is refused by name, and a plain `AddForeignKey` over a name an inline
+- A SQLite drop by a name that two constraints carry is refused by name, and a plain foreign key add over a name an inline
   `CONSTRAINT <name>` clause carries is refused as a duplicate (ORML-277).
-- A call `DeleteData("t", null)` with a bare `null` literal used to throw `ArgumentException` at run time (no values) and is now a
-  compile-time ambiguity between the column overload and the new `ColumnPredicate` overload; every typed call binds as before
-  (ORML-284).
+- A call `DeleteData("t", null)` with a bare `null` literal throws `ArgumentException` at run time (no values) as it did in 0.1.0:
+  `DeleteData` is the one member of that name, so the call binds to it (on `main` between 0.1.0 and ORML-379 it did not
+  compile: it was ambiguous with the predicate member, which was also called `DeleteData`).
 - `Capability` gains `GeneratedUuid` as its last member and both capability manifests state it (ORML-285).
 - Review follow-ups of the typed migration and table-read items (ORML-162, section 803), all before a first release of those members: a
   `ColumnValue.NewUuid()` term is refused in a CHECK by name, at the call and for a hand-built node, as the clock is (ORML-281, ORML-285); an
@@ -592,16 +762,17 @@ are listed here. The three packages always carry one version.
   (ORML-284, ORML-285). The limits that stay are written in
   [migrations](docs/migrations.md) (hand-built nodes, the executor path, constraint names across providers) and
   [queries](docs/queries.md#read-a-table-by-name) (SQLite table reads).
-- `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277): a type that implements the interface directly adds the method;
-  `StandardSerializer` writes it, and a visitor that derives from it needs nothing.
+- `INodeVisitor` gains `Visit(DropConstraint)` (ORML-277), with a default body that refuses by name, so a type
+  that implements the interface directly needs no change; `StandardSerializer` writes it, and a visitor that derives from it
+  needs nothing.
 - A partial index's filter is held to the provider's identifier limit (ORML-280): a column that the filter of a `CreateIndex`
   names (written with `IndexCondition` or with a `ColumnPredicate`) with more UTF-8 bytes than the provider keeps of a name
   is refused by name with `IdentifierTooLongException` when the migration is validated. PostgreSQL keeps 63 bytes and would
   have addressed another column that starts with the same bytes; SQLite states no limit, so nothing changes there. A typed
   statement was not checked by this change; since ORML-376 it is (see below).
-- **Breaking for a type that implements `INodeVisitor` directly:** the interface gains `Visit(DecimalLit)` (ORML-280), so
-  such a class stops compiling until it adds the method; `StandardSerializer` and so the PostgreSQL and SQLite serializers
-  already write it. A class that derives from `StandardSerializer` is not affected. `Fn` also gains `Length`, appended last,
+- **Not breaking for a type that implements `INodeVisitor` directly:** the interface gains `Visit(DecimalLit)` (ORML-280) with
+  a default body that refuses by name, so such a class still compiles and loads; `StandardSerializer` and so the PostgreSQL
+  and SQLite serializers already write it. A class that derives from `StandardSerializer` is not affected. `Fn` also gains `Length`, appended last,
   so no existing member changes its number; a serializer of your own that spells the members of `Fn` adds `length`.
 - The assemblies of the library are public-signed with one key, and every `InternalsVisibleTo` grant between them names it
   (ORML-378): an assembly that is merely named like a friend (`Neemle.OrmLite.Tests`) sees no internal member. The key is
@@ -777,6 +948,58 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- A refusal of a string literal on PostgreSQL reports the index in the caller's text (ORML-375): a text with a backslash
+  before a NUL or a lone surrogate was reported one place late per backslash, because the backslash was doubled before
+  the check. The refusal of a NUL or an unpaired surrogate in a name, a string literal and a `Like` / `ILike` escape
+  character (ORML-367) is now pinned by `InvalidSqlTextCharacterTests` (144 cases, no longer held) and by a hand-written
+  matrix of routes and places (`SqlTextRefusalMatrixTests`); a `Like` / `ILike` with a backslash, quote or other escape
+  character is proved on a real PostgreSQL, with `standard_conforming_strings` on and, on PostgreSQL 18, off
+  (`PostgresLikeEscapeBackslashTests`).
+- A typed statement with a null `NodeList` or a null required `Node` slot of a library node (`Select.Columns`, `Where.Terms`, `InList.Items`, `Insert.Rows`, `CaseWhen.Condition` and the rest) is refused before any command with an `ArgumentException` whose `ParamName` is `statement` and whose message names the owner and the member, in the Node form on a context and in a unit; `StatementCompiler.Compile` refuses it with `ParamName` `tree`. It was an unnamed `ArgumentNullException` or `NullReferenceException` from `Children()`, or from the serializer for `CaseWhen`. A null `Node` given to a run member reports `ParamName` `statement` (it was `tree`), and `ExecuteAsync` of a read root that holds a refusal reports the refusal, not that the statement does not write (ORML-382). See [Queries](docs/queries.md).
+- A typed statement refuses a `ColumnRef` whose owner is not an `AliasRef` or a `TableRef` (`ColumnRef.Owner is not a name node`: `ColumnRef("e2", IntLit(1), Bare)` was the number `1.e2`) and a `Star` qualifier written bare that is a reserved word (`Star.Qualifier is a reserved word`: `distinct.*`), before any command, in the Node and the Statement forms (ORML-383). The serializer text is unchanged. See [Queries](docs/queries.md).
+- Diagnostics redact a parameter value by the parameter's name as well as by the value (ORML-385): with `LogParameters` on, a
+  parameter named as a secret label (`Param.Alias` `password`, `@api_key`, `:token`, `pin`) has its value replaced by
+  `[redacted]` in `StatementEvent.Parameters` whatever the value looks like, for every statement of the library. See
+  [Parameter values and redaction](docs/diagnostics.md#parameter-values-and-redaction).
+- `DropView` and `DropViews` are no longer a build error for a project that lists a provider without `ObjectMarker` (ORML-403): their node asks
+  for no capability unless a definition is materialized, so ORMLITE016 listed a need the runner does not have.
+- The migration runner refuses an operation whose capability the provider it was given states as `None` even when that provider
+  forwards the `Planner` of another provider (ORML-381): `MigrationRunner.ApplyAsync`, `RunAsync` and `RevertAsync` check the
+  capabilities of every operation (nested ones included) against the given provider right after the planner has validated them (an argument error of a hand-built node still comes first), so a wrapper that
+  states `AlterConstraint` as `None` and forwards its `Planner` is refused with `CapabilityNotSupportedException` for
+  `AddForeignKey`, `DropForeignKey` and `ConvertForeignKeyAction`, where the forwarded planner validated against the wrapped provider
+  and the key was installed. A provider written elsewhere whose planner relied on that bypass is now refused. `ApplyAsync` and
+  `RevertAsync` refuse before a connection opens; `RunAsync` refuses at the validation of the pending migrations, before the first
+  statement of any of them and before any is recorded (it has read the history and stamped the acting user by then), and it does
+  not check a migration that is already applied. Only the capability rule is added: identifier and raw-SQL scope rules stay
+  with the provider's planner, and the owned-object rule is held by the runner itself before that planner for a provider that
+  hands out one (ORML-434), so the shipped providers and a wrapper that runs `Raw` for the provider it forwards to are
+  unchanged. See [migrations](docs/migrations.md#what-the-runner-refuses-by-capability).
+- `ORMLITE016` now sees a capability member that is reached as a method group, a delegate conversion (ORML-361): a build that converts
+  a `MigrationBuilder`, `IndexTerm`, `IndexMethod` or `ColumnValue` member that needs a capability, or a member marked
+  `[RequiresCapability]`, for a provider that does not support the capability, as in `Func<string, bool, MigrationBuilder> f =
+  b.DropFunction;` or `var f = b.AddForeignKey;`, now fails with `ORMLITE016`; it did not before, so the build of a project that
+  names such a provider in `OrmLiteProviders` and converts such a member can now fail where it passed. The diagnostic is reported
+  once, at the conversion; invoking the delegate reports nothing more, and a call is still reported once. A method group cannot
+  show the arguments of the call, so it reports only the member's argument-independent needs (`AddForeignKey` reports
+  `AlterConstraint`; the capability that depends on a `ColumnType`, a constant `ifNotExists` or a `JsonKeyOf` order is read from
+  a call). Reflection, `Delegate.CreateDelegate` and `nameof` are not analyzed. A member of a type of yours that reuses a library
+  type's full name is no longer reported (the listed members were matched by name only, a call included). The run-time refusal is unchanged. A list of providers written with ';'
+  (the example of the build-properties page, and the list the package makes from the provider packages) was checked for its first
+  provider only, because the compiler cuts the editorconfig line the build wrote at ';': the build now writes ',' (values with
+  `%`, `@` or `$` are left as written), so every provider of the list is checked. The build does not report
+  `MaterializedView` for a materialized view (`CreateViews` with `Materialized = true` on SQLite, for one) and lists `DropView` under
+  `ObjectMarker`; both are documented limits of the member table, and the run-time refusal covers them. See
+  [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
+- `ORMLITE016` no longer advises "Use another member" for a member that has no other member to use (ORML-401): the message ends with a
+  remedy chosen by capability. For `ObjectComment` (`SetTableComment`, `SetColumnComment`), `StoredFunction` (`DropFunction`), `ObjectMarker`
+  (the view members and the soft-delete and live-only DDL helpers), `Sequence`, `AlterColumn` and `AlterConstraint` it now says "Take 'provider' out
+  of OrmLiteProviders, or guard the call for that provider and suppress ORMLITE016 around it."; every other capability keeps "Use another
+  member or take 'provider' out of OrmLiteProviders." The id, the severity, the location and the first sentence of the message
+  are unchanged; a project that suppresses or matches the diagnostic by id is not affected, one that matched the last sentence of the
+  text sees the new one for those capabilities. See [generator diagnostics](docs/generator-diagnostics.md#provider-capabilities).
+  `LiveOnlyConversionDdl.Up` and `Down` get that remedy for `PartialIndex` as well, because no other member converts an
+  index to its live-only form.
 - The PostgreSQL comment reads refuse a name over the identifier limit, and the default refusal names the right remedy (ORML-400):
   `PostgresCatalog.TableCommentAsync` and `ColumnCommentAsync` throw `IdentifierTooLongException` (kind `table` or `column`) for a
   table or column name over 63 bytes in UTF-8 (bytes, not characters; exactly 63 is read), before the query is sent. Before, the name
@@ -802,12 +1025,35 @@ are listed here. The three packages always carry one version.
   `identifier`; this change does not widen the length rule (ORML-376 holds `RenameTable.From` and `DropSequence` to it, the other
   looked-up names are still not length-checked). The name members of other node kinds (`AddForeignKey`, `ForeignKeyDef`,
   `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`, `SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch`, and the
-  members of the `Pg*` and `Sqlite*` nodes that the serializer writes through the quoted-name route) are still refused only at
-  `Compile`, by the writer, not by `Validate`: a documented limit, pending an owner decision. The members written bare, as an
-  atom or as a function name (`PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and
-  `PgPlainIndex.Table`, `PgDataLiteral`, `SqliteStored`, and `RawSql` and `BareLit`) are not refused at all: they carry statement
-  text as built. See
+  members of the `Pg*` and `Sqlite*` nodes that the serializer writes through the quoted-name route, for example
+  `PgCreateTrigger.Table` and `SqlitePragma.Argument`) are still refused only at `Compile`, by the writer, not by
+  `Validate`: a documented limit, pending an owner decision. The members written bare, as an atom, a type, a tag or
+  a function name (for example `PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgBlock.Tag`,
+  `PgSetLocal.Setting`, the trigger name, event and function of `PgCreateTrigger`, `PgPlainIndex.IndexName` and
+  `PgPlainIndex.Table`, `PgQuery.Into`, `PgDataLiteral`, `SqliteStored`, `SqlitePragma.Pragma` and `.Value`,
+  `SqliteDropObject.Kind`, `SqliteCreateTableFrom.Tail`, and `RawSql` and `BareLit`) are not refused at all: they
+  carry statement text as built; a node of the common set that a provider-realised node holds as a child (a
+  `StringLit`, a `TableRef`, a `ColumnRef`, an `Aliased`, in a `PgComment`, a `PgRaise` or a `PgQuery`) is held by
+  `Validate` as everywhere; the one exception is a `BareLit` as the default of a hand-built `AlterColumn` (ORML-399,
+  below). See
   [A node built by hand](docs/migrations.md#change-or-remove-rows-by-condition).
+- The default of a hand-built `AlterColumn` is held to what a default may be (ORML-399): a `BareLit` default is accepted
+  by `DdlCompiler.Validate`, `Render` and `Compile` of both providers only as a plain finite number (an optional sign,
+  ASCII digits with an optional point and digits or a point and digits, an optional exponent, no other character, and a
+  finite `double`), and every other text (`NaN`, `Infinity`, `1e400`, `1` followed by a NUL, white space, a non-ASCII
+  digit, `0x10`, `1;x`) is an `InvalidOperationException` that names the column and the table, says the default is not a
+  plain finite number and repeats nothing of the text. Before, `double.TryParse` decided, so `NaN`, `Infinity`, `1e400`
+  and a number with NULs after it passed `Validate` and were written as they stand. Accepted as before: a leading `+`,
+  `1.`, `.5`, the exponent forms and `1e-400`; the builder is unchanged (`SetDefault(Node)` refuses every `BareLit`). A
+  `StringLit` default with a NUL or a lone surrogate is refused as every `StringLit` is (above). The `BareLit` default
+  of a hand-built `ColumnDef` (`CreateTable`, `AddColumn`) is still written as it stands. See [A default built by
+  hand](docs/migrations.md#change-a-column).
+- A migration unit validates what it is asked to plan (ORML-399): `IMigrationUnit.PlanAsync` of the SQLite and the PostgreSQL unit
+  validates its operation with `DdlCompiler.Validate` before it reads the catalogue (the SQLite unit also runs the checks of its
+  planner's `Validate`), for a caller that holds a unit and calls it without the runner. Before, the SQLite unit validated only a
+  `Script`, and the PostgreSQL unit read the catalogue first. An operation that only the SQL writer refuses is refused as before,
+  by the writer or by the name check of the catalogue read (a guarded `AddForeignKey` on a table with a NUL: an `ArgumentException`
+  named `table`). Through the runner only a second validation of each operation is added.
 - A comment text, and the table and column a comment op or a comment read addresses, are held to what a SQL literal can carry
   (ORML-398): `SetTableComment`, `SetColumnComment`, `PriorComment.Was` and a hand-built `SetComment` (by `DdlCompiler.Validate`
   and `Compile` alike) refuse a text, a table name or a column name that holds a lone surrogate, as well as a NUL, with an
@@ -834,8 +1080,9 @@ are listed here. The three packages always carry one version.
   63 bytes too (kind `view` for the refresh). Documented limit: the names of the soft-trash branches the library writes
   for itself (`SoftTrashBranch`, five quoted names taken from the entity descriptors) are not length-checked, because
   `Inspect` skips a root that does not run and the statement is not a typed one. The
-  refusal message shows a control, format or line-separator character and a lone surrogate of the name as `<U+XXXX>`,
-  never raw (`IdentifierTooLongException.Name` keeps the exact text). SQLite states no limit and is unchanged. Two existing tests of
+  refusal message shows a control, format, line-separator or paragraph-separator character and a lone surrogate of
+  the name as `<U+XXXX>`, never raw (`IdentifierTooLongException.Name` keeps the exact text). SQLite states no limit
+  and is unchanged. Two existing tests of
   `RenameAndSequenceIdentifierTests` pinned the old behaviour and are inverted, with the owner's standing word, for the owner to
   confirm: `The_old_table_name_is_not_checked` is now `The_old_table_name_is_checked` and `A_long_drop_is_not_checked` is now
   `A_long_drop_is_checked`; each asserts the refusal and keeps a 63-byte control that renders. See [Run a typed
@@ -843,7 +1090,8 @@ are listed here. The three packages always carry one version.
   [Sequences](docs/migrations.md#sequences-postgresql).
 - A name or string literal with a NUL or half of a surrogate pair is refused (ORML-367): `SqlWriter.Ident` and `SqlWriter.Str`
   throw an `ArgumentException` (`ParamName` `identifier` or `value`) whose message shows the code point and its place; for a
-  name it also shows up to 30 characters on each side, control, format and line-separator characters shown as `<U+XXXX>`; a
+  name it also shows up to 30 characters on each side, control, format, line-separator and
+  paragraph-separator characters shown as `<U+XXXX>`; a
   refused string literal is not repeated. So a table, index, column or alias name, a
   string literal and a `Like` or `ILike` escape character holding either is refused before a command exists, on both
   providers and on every route that writes a name, the maintenance statements (`ANALYZE`, `REINDEX`) included. Before,
@@ -858,7 +1106,8 @@ are listed here. The three packages always carry one version.
   tests, with the owner's standing word, for the owner to confirm). A hand-built PostgreSQL `PgComment` whose `ObjectKind` is
   not one of TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX, TRIGGER or SEQUENCE (the kinds the library writes) is refused with
   an `ArgumentException` named `node`: the kind was written as a bare word, so a hand-built node could append a second
-  statement (the provider-realised nodes, `Pg*` and `Sqlite*`, otherwise carry statement text as built).
+  statement (a member of the provider-realised nodes, `Pg*` and `Sqlite*`, that is written bare is otherwise not
+  refused).
   A hand-built `PgComment` with no kind is an `ArgumentNullException` named `node`, not a `NullReferenceException`, and the
   window of a refused name never shows half of a whole surrogate pair at its edge. See [Maintenance](docs/maintenance.md#analyze) and
   [Run a typed statement](docs/queries.md#run-a-typed-statement).
@@ -907,11 +1156,13 @@ are listed here. The three packages always carry one version.
   unfiltered `DELETE FROM` may succeed (SQLite can empty a table without reading its indexes, which depends on the SQLite
   version). It now lists the insert, the update, the delete with a `WHERE` clause, `REINDEX` and `PRAGMA integrity_check` and
   says so. Documentation only; no behaviour changes.
-- PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and table text of a
-  trash branch, or a nested
-  statement that holds a backslash is now written as an escape string, so it means the same whatever
-  `standard_conforming_strings` is (PostgreSQL 16 to 18 still allow it off; 19 refuses it). A `Number` or `Boolean` `JsonKeyOf` index stays refused by name on PostgreSQL; the documentation now says why
-  and which indexes to use instead ([Migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document)).
+- PostgreSQL (ORML-441): a custom-field name, the `ESCAPE` character of a hand-built `Like` or `ILike`, the entity and
+  table text of a trash branch, or a nested statement that holds a backslash is now written as an escape string, so it
+  means the same whatever `standard_conforming_strings` is (PostgreSQL 16 to 18 still allow it off; 19 refuses it). The
+  real on/off case now runs in CI on PostgreSQL 18 (the new class `PostgresStandardConformingStringsTests`, see Added):
+  the JSON-key index of every attack key is the same under `standard_conforming_strings` on and off. A `Number` or
+  `Boolean` `JsonKeyOf` index stays refused by name on PostgreSQL; the documentation now says why and which indexes to
+  use instead ([Migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document)).
 - A single-table family or an entity of several hundred columns no longer ends in `ORMLITE031`
   (`InsufficientExecutionStackException`, ORML-517), and a generic or nested-in-generic `[Variant]` no longer ends in it
   with `GEN003` (ORML-516): the generator wrote the descriptor of an entity as one call chain with a link per column (a
@@ -1058,6 +1309,83 @@ are listed here. The three packages always carry one version.
   after the lock holds it until its unit rolls back, and the lock needs `UPDATE`, `DELETE` or `TRUNCATE` (or `MAINTAIN`) on the
   table, which a plain `ALTER TABLE ... RENAME` does not (an owner who revoked its own privileges must grant itself one first).
   See [Rename a table](docs/migrations.md#rename-a-table).
+- `MigrationOps.Audit(MigrationContribution, ISqlProvider)` audits the nodes the runner runs (ORML-403): the nodes of `Plan` when
+  `Plan` is set, otherwise the nodes of `Nodes`, and it invokes exactly one of the two declarations, once. A hand-built
+  contribution that declared only `Plan` was audited as clean (`ReversibilityFinding.None`) even when its operations could not be
+  inverted, and was then refused at revert; it now reports `DeclaredReversibleButNotInvertible` (or
+  `DeclaredIrreversibleButInvertible`), as the same operations declared through `Nodes` always did. `MigrationContribution.For`
+  and the `Of` overloads set both, so their findings do not change. A contribution with neither `Nodes` nor `Plan` (only
+  `Render`) is still reported as `None`.
+  A declaration that returns no list is refused with `ArgumentNullException`, as `Audit(IReadOnlyList<Node>, ...)`
+  refuses it, and a `LockTimeout` or `StatementTimeout` that `Plan` declares out of range is refused naming the
+  migration, as the runner refuses it.
+- The refusal of row history's own objects now holds for a wrapper of a shipped provider that reports another id (ORML-434): the owned-name
+  rule was keyed on the provider id alone, so a caller-written `ISqlProvider` that wrapped `PostgresProvider`, forwarded its
+  serializer, reported an id such as `postgres-wrapped` and forwarded no `Planner` could drop `row_history_u`, `row_history_d` and
+  `row_history_capture` (the audit triggers and function) through `MigrationRunner`, and change the library's own tables. The rule
+  is now the union of two rules, both read, the rule registered under the id the provider reports first and then the rule of the
+  serializer it forwards: a provider whose `CreateSerializer()` returns the shipped PostgreSQL or SQLite serializer is held to that
+  provider's names whatever id it reports and whether or not it forwards its planner, and a wrapper that reports the id of one
+  shipped provider while it forwards the serializer of the other (`sqlite` over the PostgreSQL provider, `postgres` over the SQLite
+  provider) is held to the names of both dialects. `LibraryOwnedObjectException` carries the id the wrapper reports. The serializer
+  is made lazily, once per operation validated or compiled, and only for the first node the id rule leaves unnamed (none when the
+  id rule names the node); a `CreateSerializer()` that throws stops validation with its exception. A SQLite wrapper that already
+  failed closed for a history trigger now raises the same refusal by name before any statement. A provider that hands the runner a
+  planner of its own (a wrapper that forwards `Planner`) is held to the same names by `MigrationRunner` before that planner, which
+  validates for the provider it was made for, sees the operations, in `ApplyAsync`, `RevertAsync` and a run, and the refusal carries
+  the id the wrapper reports. The limit stays for a provider whose
+  serializer is a decorator over the shipped one, a serializer of its own, or null: it is not asked for names (the rule cannot
+  know the names such a serializer writes), so `DdlCompiler.Validate` and `Compile` hold it by the id rule alone, refusing the
+  names of a shipped id it reports and nothing otherwise, and a null serializer does not throw. The runner holds it the same way
+  when the provider hands out no planner (the statement planner it builds validates with `DdlCompiler.Validate`): a decorator that
+  forwards the planner of a shipped provider is also refused that provider's own names under any id it reports (stricter than
+  validation, the safe direction); the refusal's `Provider` is the planner's provider id for a name only the planner's provider
+  knows (`row_history_u` gives `postgres` for the ids `my-wrapper` and `sqlite`), and the wrapper's id for a name the id it reports
+  also names (a `DropConstraint` of `row_history` gives `sqlite` for the id `sqlite` and `postgres` for `my-wrapper`). A plannerless wrapper still has no PostgreSQL run lock (the run
+  is lock-free) but the history table is still created and read: forward `Planner` to keep the lock. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
+- Two names of one SQLite file now share one gate (ORML-446): a hard link used to key its own single-writer gate,
+  database gate and admission slot, so two lanes could race one file under two keys. The key stays the canonical path; a
+  name whose file exists now takes the key of the first name seen for that file. On Linux (glibc 2.28 or later, kernel
+  4.11 or later) hard links are recognised, verified in CI, and bind mounts by the same read, not testable in CI. On
+  Windows and macOS the file-id read is implemented from the platform documentation, not exercised in CI on this
+  platform. Where the read is not available (musl (Alpine) and Bionic, BSD, a glibc before 2.28, a kernel before 4.11, a
+  big-endian CPU, any other operating system, a host that cannot read a file id) the path key is kept, so a hard link is
+  not recognised there. `DatabaseKeyOf` and the busy-error name of an alias are the first name's and depend on first use
+  in the process; a read that fails falls back to the path key. Each first use of a data source reads the file identity:
+  once for a name whose file does not exist; for a name whose file exists also once for each waiting name (at most 256)
+  and again for the first name that waiting name resolves onto, up to 2 x 256 + 2 = 514 reads, and the call that
+  registers the 256th file sweeps and reads every first name (257 reads when no name is waiting); there is no per-name cache. Not joined: two
+  names both used before their file existed (R1), a first name whose file was replaced while an alias still reaches the
+  old one (R2), a name dropped from the full waiting list (R3) and a name or a first name whose read failed once (R6).
+  Not verified: any run on Windows, macOS volume formats other than APFS and network volumes, zero-access CreateFileW
+  against the share modes of other handles, Windows long paths, bind mounts and inode behaviour off the file system CI
+  mounts. See [SQLite concurrency](docs/providers.md#sqlite-concurrency).
+- `IndexTerm.Collate` refuses a typed read at the call (ORML-412, S4): a Number or Boolean JSON key term and a custom field
+  term have no text to collate, and the refusal used to come later, from `ToNode` inside `CreateIndex` or the migration, with the
+  stack far from the cause and `Column` as the parameter name of an error about the order. `Collate` now throws the
+  `ArgumentException` itself, naming `collation`; its message names the key, the column and the order of a JSON key term, and the field of a
+  custom field term; a null collation (written `null!`, the parameter is not nullable) still clears the collation. `ToNode` keeps the refusal as the backstop for a term that `with { Lower = true }` or `with { Collation = ... }` made
+  (its parameter name is now `Lower` or `Collation`, as the custom field refusal already was, not `Column`). `Lower` has no
+  member of its own on a JSON term, so it is only reachable through the with-expression and stays refused by `ToNode`. Valid
+  terms and every index text and identity are unchanged. See [migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document).
+- PostgreSQL writes the inverted operator class by name and refuses one it does not know (ORML-412, S5): the class switch of
+  the serializer ended in a default arm that wrote `gin_trgm_ops` for any value that was not the JSON path class, so an
+  undefined `InvertedOperatorClass` (a hand-built node, or a member added later without an arm) would have been indexed as
+  trigram text without a word. `TrigramText` now has its own arm and any other value throws a `NotSupportedException` naming
+  the value. The text of both defined classes is unchanged.
+- An index with no term is refused by name, before any statement (ORML-412, S9): the eight array overloads of `CreateIndex` and
+  `CreateUniqueIndex` (`string[]` columns or `IndexTerm[]` terms, with or without a filter) compiled with no column (the unreleased method overload already threw at
+  run time, see Breaking), and the engine answered `CREATE INDEX ... ()` with a syntax error in the middle of the unit. They now throw an `ArgumentException` naming the index
+  and the argument (`columns` or `terms`), and a null array an `ArgumentNullException` with the same argument name (the four overloads without a
+  filter named a LINQ `source` before; the four with a filter already named the argument). The node refuses the shape too, so a hand-built `CreateIndex`, a `ReconcileIndex` and a managed entity whose
+  index declares no column are refused by `DdlCompiler` before any statement of the unit; an entity that is not managed still
+  declares such an index and never creates it. No signature changed, so no compiled caller breaks; a caller that built an empty
+  index passes a column, and one that caught the engine's error catches `ArgumentException`.
+- SQLite: `Db.MovedFieldEquals` now uses an index over the same JSON key (`IndexTerm.JsonKeyOf` or a hand-made `orm_json_text` expression
+  index) (ORML-412, S1): the statement writes the compared value as `+CAST(@p AS text)` (the unary plus goes before the text cast of any comparison with a JSON member read, on either side and for every operator, not only the equality), because SQLite gives `CAST(x AS text)` text affinity
+  and a function result none, and then scans. Results, parameters and PostgreSQL are unchanged, and no index text, API or capability
+  moves; a consumer that asserts the full SQLite text of this read sees the one character. The docs no longer say that `Db.MovedFieldContains`
+  uses the index: a substring match uses no b-tree index on either provider. See [migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document).
 
 ### Tests
 

@@ -1,5 +1,4 @@
-// Provenance (ORML-290, FULL, round 2): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. HELD (section 803.8) and allow-listed: ORML-384 owes the fix (a token cancelled while a read completes stops RowsAsync before the row is mapped).
+// Provenance (ORML-290, FULL, round 2): reviewer-authored, placed unchanged except this header (ORML-384 landed the fix: a token cancelled while a read completes stops RowsAsync before the row is mapped).
 using System.Collections;
 using System.Data;
 using System.Data.Common;
@@ -21,9 +20,7 @@ namespace Neemle.OrmLite.Tests.Unit.RunStatement;
 // deterministically, without threads, sleeps, engines, or network access.
 public sealed class R2ReadCompletionCancellationTests
 {
-    private const string Held = "HELD (section 803.8): ORML-384 owes the fix: a token cancelled while a read completes stops RowsAsync before the row is mapped (ORML-290 FULL round 2).";
-
-    [Theory(Skip = Held)]
+    [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]

@@ -11,7 +11,7 @@ public sealed class ProviderRegistryEdgeTests
     {
         public string Id => StubId;
 
-        public CapabilitySet Capabilities { get; } = CapabilitySet.Everything();
+        public CapabilitySet Capabilities { get; } = TestCapabilities.All(Support.Native);
 
         public ISerializer CreateSerializer() => SqliteProvider.Instance.CreateSerializer();
     }

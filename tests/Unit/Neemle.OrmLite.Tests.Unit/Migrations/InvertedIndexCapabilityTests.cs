@@ -17,8 +17,9 @@ public sealed class InvertedIndexCapabilityTests
 {
     private static readonly IndexMethod Json = IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment);
 
+    // ORML-412 S9 (701.1): the method overload takes the first term and the rest, so the array this helper holds is split.
     private static CreateIndex Node(IndexMethod method, params IndexTerm[] terms) =>
-        (CreateIndex)Assert.Single(new MigrationBuilder(PostgresProvider.Instance).CreateIndex("ix", "t", method, terms).Nodes);
+        (CreateIndex)Assert.Single(new MigrationBuilder(PostgresProvider.Instance).CreateIndex("ix", "t", method, terms[0], terms[1..]).Nodes);
 
     [Fact(DisplayName = "CX3 the node asks for the expression, the typed key and the inverted capability, in that order, only when they apply")]
     public void Requires_lists()
@@ -184,7 +185,7 @@ public sealed class InvertedIndexCapabilityTests
             .GetSymbolInfo(tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>().First()).Symbol!;
         var third = symbol.Parameters[2].Type;
         Assert.Equal(firstTail, third is IArrayTypeSymbol array ? array.ElementType.Name + "[]" : third.Name);
-        if (firstTail == "IndexMethod") Assert.Equal(4, symbol.Parameters.Length);
+        if (firstTail == "IndexMethod") Assert.Equal(5, symbol.Parameters.Length);
     }
 
     [Fact(DisplayName = "AC5 at C# 12 the literal default followed by a term is the one shape that stops compiling, with CS0121 and never a rebind")]

@@ -40,7 +40,8 @@ public static class MigrationRunner
         PrimaryOnly(dataSource);
 
         var all = Ordered(contributions);
-        var planner = provider.Planner ?? new StatementPlanner(provider);
+        var own = provider.Planner;
+        var planner = own ?? new StatementPlanner(provider);
         var plan = planner.PlanRun(provider);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
@@ -48,12 +49,21 @@ public static class MigrationRunner
         await ExecuteAllAsync(conn, plan.Acquire, ct);
         try
         {
-            await ApplyPendingAsync(new Host(conn, dataSource, provider, planner), plan, all, ct);
+            await ApplyPendingAsync(new Host(conn, dataSource, provider, planner, own is not null), plan, all, ct);
         }
         finally
         {
             await ExecuteAllAsync(conn, plan.Release, CancellationToken.None);
         }
+    }
+
+    // A provider without a planner of its own is validated by the statement planner, which holds every node to the
+    // owned names of that provider. A provider that hands out a planner is validated by a planner made for another
+    // provider, so the names of the provider that was handed to the runner are checked here, first, and a refusal
+    // carries the id that provider reports.
+    private static void HoldToOwnedNames(IReadOnlyList<Node> operations, ISqlProvider provider, bool ownPlanner)
+    {
+        if (ownPlanner) DdlCompiler.RequireNotOwned(operations, provider);
     }
 
     private static void PrimaryOnly(DbDataSource dataSource)
@@ -86,8 +96,11 @@ public static class MigrationRunner
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(operations);
         PrimaryOnly(dataSource);
-        var planner = provider.Planner ?? new StatementPlanner(provider);
+        var own = provider.Planner;
+        var planner = own ?? new StatementPlanner(provider);
+        HoldToOwnedNames(operations, provider, own is not null);
         planner.Validate(operations);
+        DdlCompiler.RequireCapabilities(operations, provider);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
         await provider.StampActorAsync(conn, DbActorValue.System, ct);
@@ -107,8 +120,11 @@ public static class MigrationRunner
                 + "nothing was executed.");
         var (operations, options) = DownOf(provider, contribution);
         RequireSupport(provider, contribution.Version, options);
-        var planner = provider.Planner ?? new StatementPlanner(provider);
+        var own = provider.Planner;
+        var planner = own ?? new StatementPlanner(provider);
+        HoldToOwnedNames(operations, provider, own is not null);
         planner.Validate(operations);
+        DdlCompiler.RequireCapabilities(operations, provider);
         var plan = planner.PlanRun(provider);
         var forget = new DeleteData(HistoryTable, VersionColumn, [new NamedParam(VersionParameter, contribution.Version)]);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
@@ -158,7 +174,7 @@ public static class MigrationRunner
 
     // A refusal raised while a migration declares its timeouts on the builder names the option and the value; here the
     // migration is known as well, so it is named too.
-    private static T Named<T>(string version, Func<T> declare)
+    internal static T Named<T>(string version, Func<T> declare)
     {
         try
         {
@@ -188,7 +204,7 @@ public static class MigrationRunner
             : contribution.Render(provider).Where(sql => !string.IsNullOrWhiteSpace(sql)).Select(sql => (Node)new RawSql(null, sql)).ToList();
 
     private readonly record struct Host(
-        DbConnection Conn, DbDataSource Source, ISqlProvider Provider, IMigrationPlanner Planner);
+        DbConnection Conn, DbDataSource Source, ISqlProvider Provider, IMigrationPlanner Planner, bool OwnPlanner);
 
     private static async Task ApplyPendingAsync(
         Host host, MigrationRunPlan plan, List<MigrationContribution> all, CancellationToken ct)
@@ -200,7 +216,9 @@ public static class MigrationRunner
             .ToList();
         foreach (var (contribution, (operations, options)) in pending)
         {
+            HoldToOwnedNames(operations, host.Provider, host.OwnPlanner);
             host.Planner.Validate(operations);
+            DdlCompiler.RequireCapabilities(operations, host.Provider);
             RequireSupport(host.Provider, contribution.Version, options);
         }
         var guard = plan.Exclusive ? UnitGuard.None : UnitGuard.SkipWhenApplied;

@@ -12,22 +12,22 @@ public sealed class ForeignKeyRefusalTests
 
     public static TheoryData<string, Action<MigrationBuilder>, Type, string, string> Refusals() => new()
     {
-        { "null columns", b => b.AddForeignKey("fk_x", "child", null!, "parent", One), typeof(ArgumentNullException), "columns", "columns" },
-        { "null refColumns", b => b.AddForeignKey("fk_x", "child", One, "parent", null!), typeof(ArgumentNullException), "refColumns", "refColumns" },
-        { "both null", b => b.AddForeignKey("fk_x", "child", (IReadOnlyList<string>)null!, "parent", (IReadOnlyList<string>)null!), typeof(ArgumentNullException), "columns", "columns" },
-        { "empty columns", b => b.AddForeignKey("fk_x", "child", [], "parent", One), typeof(ArgumentException), "columns", "'fk_x' needs at least one column" },
-        { "empty both", b => b.AddForeignKey("fk_x", "child", [], "parent", []), typeof(ArgumentException), "columns", "'fk_x' needs at least one column" },
-        { "empty columns and null refColumns", b => b.AddForeignKey("fk_x", "child", [], "parent", null!), typeof(ArgumentNullException), "refColumns", "refColumns" },
-        { "two against one", b => b.AddForeignKey("fk_x", "child", Two, "parent", One), typeof(ArgumentException), "refColumns", "'fk_x' has 2 column(s) and 1 referenced column(s)" },
-        { "one against two", b => b.AddForeignKey("fk_x", "child", One, "parent", Two), typeof(ArgumentException), "refColumns", "'fk_x' has 1 column(s) and 2 referenced column(s)" },
-        { "one against none", b => b.AddForeignKey("fk_x", "child", One, "parent", []), typeof(ArgumentException), "refColumns", "'fk_x' has 1 column(s) and 0 referenced column(s)" },
-        { "undefined onDelete", b => b.AddForeignKey("fk_x", "child", One, "parent", One, (ReferentialAction)99), typeof(ArgumentOutOfRangeException), "onDelete", "99 is not a defined ReferentialAction" },
-        { "undefined onUpdate", b => b.AddForeignKey("fk_x", "child", One, "parent", One, null, (ReferentialAction)(-1)), typeof(ArgumentOutOfRangeException), "onUpdate", "-1 is not a defined ReferentialAction" },
-        { "undefined onDelete beside a good onUpdate", b => b.AddForeignKey("fk_x", "child", One, "parent", One, (ReferentialAction)4, ReferentialAction.Cascade), typeof(ArgumentOutOfRangeException), "onDelete", "4 is not a defined ReferentialAction" },
-        { "both undefined name onDelete first", b => b.AddForeignKey("fk_x", "child", One, "parent", One, (ReferentialAction)7, (ReferentialAction)8), typeof(ArgumentOutOfRangeException), "onDelete", "7 is not a defined ReferentialAction" },
-        { "a mismatch beats an undefined action", b => b.AddForeignKey("fk_x", "child", Two, "parent", One, (ReferentialAction)9), typeof(ArgumentException), "refColumns", "'fk_x' has 2 column(s) and 1 referenced column(s)" },
-        { "single-column member, undefined onDelete", b => b.AddForeignKey("fk_x", "child", "a", "parent", "id", (ReferentialAction)99), typeof(ArgumentOutOfRangeException), "onDelete", "99 is not a defined ReferentialAction" },
-        { "single-column member, undefined onUpdate", b => b.AddForeignKey("fk_x", "child", "a", "parent", "id", null, (ReferentialAction)99), typeof(ArgumentOutOfRangeException), "onUpdate", "99 is not a defined ReferentialAction" },
+        { "null columns", b => b.AddCompositeForeignKey("fk_x", "child", null!, "parent", One), typeof(ArgumentNullException), "columns", "columns" },
+        { "null refColumns", b => b.AddCompositeForeignKey("fk_x", "child", One, "parent", null!), typeof(ArgumentNullException), "refColumns", "refColumns" },
+        { "both null", b => b.AddCompositeForeignKey("fk_x", "child", (IReadOnlyList<string>)null!, "parent", (IReadOnlyList<string>)null!), typeof(ArgumentNullException), "columns", "columns" },
+        { "empty columns", b => b.AddCompositeForeignKey("fk_x", "child", [], "parent", One), typeof(ArgumentException), "columns", "AddCompositeForeignKey 'fk_x' needs at least one column" },
+        { "empty both", b => b.AddCompositeForeignKey("fk_x", "child", [], "parent", []), typeof(ArgumentException), "columns", "AddCompositeForeignKey 'fk_x' needs at least one column" },
+        { "empty columns and null refColumns", b => b.AddCompositeForeignKey("fk_x", "child", [], "parent", null!), typeof(ArgumentNullException), "refColumns", "refColumns" },
+        { "two against one", b => b.AddCompositeForeignKey("fk_x", "child", Two, "parent", One), typeof(ArgumentException), "refColumns", "AddCompositeForeignKey 'fk_x' has 2 column(s) and 1 referenced column(s)" },
+        { "one against two", b => b.AddCompositeForeignKey("fk_x", "child", One, "parent", Two), typeof(ArgumentException), "refColumns", "AddCompositeForeignKey 'fk_x' has 1 column(s) and 2 referenced column(s)" },
+        { "one against none", b => b.AddCompositeForeignKey("fk_x", "child", One, "parent", []), typeof(ArgumentException), "refColumns", "AddCompositeForeignKey 'fk_x' has 1 column(s) and 0 referenced column(s)" },
+        { "undefined onDelete", b => b.AddCompositeForeignKey("fk_x", "child", One, "parent", One, (ReferentialAction)99), typeof(ArgumentOutOfRangeException), "onDelete", "AddCompositeForeignKey 'fk_x': 99 is not a defined ReferentialAction" },
+        { "undefined onUpdate", b => b.AddCompositeForeignKey("fk_x", "child", One, "parent", One, null, (ReferentialAction)(-1)), typeof(ArgumentOutOfRangeException), "onUpdate", "AddCompositeForeignKey 'fk_x': -1 is not a defined ReferentialAction" },
+        { "undefined onDelete beside a good onUpdate", b => b.AddCompositeForeignKey("fk_x", "child", One, "parent", One, (ReferentialAction)4, ReferentialAction.Cascade), typeof(ArgumentOutOfRangeException), "onDelete", "AddCompositeForeignKey 'fk_x': 4 is not a defined ReferentialAction" },
+        { "both undefined name onDelete first", b => b.AddCompositeForeignKey("fk_x", "child", One, "parent", One, (ReferentialAction)7, (ReferentialAction)8), typeof(ArgumentOutOfRangeException), "onDelete", "AddCompositeForeignKey 'fk_x': 7 is not a defined ReferentialAction" },
+        { "a mismatch beats an undefined action", b => b.AddCompositeForeignKey("fk_x", "child", Two, "parent", One, (ReferentialAction)9), typeof(ArgumentException), "refColumns", "AddCompositeForeignKey 'fk_x' has 2 column(s) and 1 referenced column(s)" },
+        { "single-column member, undefined onDelete", b => b.AddForeignKeyWithActions("fk_x", "child", "a", "parent", "id", (ReferentialAction)99), typeof(ArgumentOutOfRangeException), "onDelete", "AddForeignKeyWithActions 'fk_x': 99 is not a defined ReferentialAction" },
+        { "single-column member, undefined onUpdate", b => b.AddForeignKeyWithActions("fk_x", "child", "a", "parent", "id", null, (ReferentialAction)99), typeof(ArgumentOutOfRangeException), "onUpdate", "AddForeignKeyWithActions 'fk_x': 99 is not a defined ReferentialAction" },
     };
 
     [Theory(DisplayName = "each refusal names its parameter and the key, is the type that parameter calls for, and leaves the builder without an operation")]
@@ -50,9 +50,9 @@ public sealed class ForeignKeyRefusalTests
         var builder = ForeignKeyNodes.Builder();
 
         var onDelete = Assert.Throws<ArgumentOutOfRangeException>(
-            () => builder.AddForeignKey("fk", "child", One, "parent", One, (ReferentialAction)42));
+            () => builder.AddCompositeForeignKey("fk", "child", One, "parent", One, (ReferentialAction)42));
         var onUpdate = Assert.Throws<ArgumentOutOfRangeException>(
-            () => builder.AddForeignKey("fk", "child", One, "parent", One, null, (ReferentialAction)43));
+            () => builder.AddCompositeForeignKey("fk", "child", One, "parent", One, null, (ReferentialAction)43));
 
         Assert.Equal((ReferentialAction)42, onDelete.ActualValue);
         Assert.Equal((ReferentialAction)43, onUpdate.ActualValue);
@@ -64,8 +64,8 @@ public sealed class ForeignKeyRefusalTests
         var builder = ForeignKeyNodes.Builder();
         builder.AddForeignKey("before", "child", "a", "parent", "id");
 
-        Assert.Throws<ArgumentException>(() => builder.AddForeignKey("fk", "child", Two, "parent", One));
-        builder.AddForeignKey("after", "child", Two, "parent", Two, ReferentialAction.Cascade);
+        Assert.Throws<ArgumentException>(() => builder.AddCompositeForeignKey("fk", "child", Two, "parent", One));
+        builder.AddCompositeForeignKey("after", "child", Two, "parent", Two, ReferentialAction.Cascade);
 
         Assert.Equal(["before", "after"], builder.Nodes.Cast<AddForeignKey>().Select(n => n.Constraint));
     }
@@ -76,8 +76,8 @@ public sealed class ForeignKeyRefusalTests
         var builder = ForeignKeyNodes.Builder();
 
         foreach (var action in Enum.GetValues<ReferentialAction>())
-            builder.AddForeignKey("fk", "child", One, "parent", One, action, action);
-        builder.AddForeignKey("fk", "child", One, "parent", One, null, null);
+            builder.AddCompositeForeignKey("fk", "child", One, "parent", One, action, action);
+        builder.AddCompositeForeignKey("fk", "child", One, "parent", One, null, null);
 
         Assert.Equal(5, builder.Nodes.Count);
     }

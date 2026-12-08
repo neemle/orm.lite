@@ -8,8 +8,6 @@ namespace Neemle.OrmLite.Tests.Unit.Comments;
 // then refused at revert time while the audit reports nothing.
 public sealed class CommentAuditPlanOnlyTests
 {
-    private const string Held = "HELD (§803.8): ORML-403 owes MigrationOps.Audit reads the Plan of a contribution";
-
     private static MigrationContribution NodesOnly(string version, params Node[] nodes) =>
         new(version, Reversibility.Reversible, _ => [], null)
         {
@@ -30,7 +28,7 @@ public sealed class CommentAuditPlanOnlyTests
         Assert.Equal(ReversibilityFinding.DeclaredReversibleButNotInvertible, finding);
     }
 
-    [Fact(DisplayName = "a Plan-only migration declared Reversible, whose comment op has no prior, is audited as not invertible, as a Nodes-only one is", Skip = Held)]
+    [Fact(DisplayName = "a Plan-only migration declared Reversible, whose comment op has no prior, is audited as not invertible, as a Nodes-only one is")]
     public void Audit_sees_a_plan_only_contribution()
     {
         var finding = MigrationOps.Audit(PlanOnly("0200_plan", new SetComment("docs", null, "x")), PostgresProvider.Instance);
