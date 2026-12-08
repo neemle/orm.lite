@@ -1,0 +1,86 @@
+using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Postgres;
+using Neemle.OrmLite.Sqlite;
+
+namespace Neemle.OrmLite.Tests.Unit.Migrations;
+
+// ORML-399 (gap L-AD of the QA of PR 61): NameRules.Looked holds the table an AddConstraint only looks up to the text
+// rule, so a hand-built AddConstraint on a table with a NUL or a lone surrogate is refused by Validate as by Compile,
+// by the member AddConstraint.table. HandBuiltNameTextTests pins every other looked-up arm; this class pins that one
+// (the mutant that removes the arm kept the whole suite green).
+public sealed class AddConstraintNameTextTests
+{
+    private const string Member = "AddConstraint.table";
+
+    private static readonly ISqlProvider[] Providers = [PostgresProvider.Instance, SqliteProvider.Instance];
+
+    private static readonly Dictionary<string, Func<TableConstraintDef>> Definitions = new()
+    {
+        ["unique"] = () => new UniqueDef("uq", [new ColumnRef("c")]),
+        ["check"] = () => new CheckDef("ck", new BoolLit(true)),
+    };
+
+    // A lone surrogate does not survive an attribute argument (it reads back as U+FFFD), so the names come as theory data.
+    public static TheoryData<string, string, bool> Refused
+    {
+        get
+        {
+            var data = new TheoryData<string, string, bool>();
+            foreach (var kind in Definitions.Keys)
+                foreach (var name in new[] { "a\0b", "a\uD800b", "\0" })
+                    foreach (var guarded in new[] { false, true })
+                        data.Add(kind, name, guarded);
+            return data;
+        }
+    }
+
+    public static TheoryData<string> Kinds => [.. Definitions.Keys];
+
+    private static AddConstraint Add(string kind, string table, bool guarded = false) =>
+        new(table, Definitions[kind]()) { IfNotExists = guarded };
+
+    [Theory(DisplayName = "Validate and Compile refuse an AddConstraint on a table with a NUL or lone surrogate by AddConstraint.table")]
+    [MemberData(nameof(Refused))]
+    public void A_defective_table_is_refused_by_validate_and_compile(string kind, string table, bool guarded)
+    {
+        var node = Add(kind, table, guarded);
+
+        foreach (var provider in Providers)
+        {
+            var validate = Assert.ThrowsAny<ArgumentException>(() => DdlCompiler.Validate(node, provider));
+            var compile = Assert.ThrowsAny<ArgumentException>(() => DdlCompiler.Compile(node, provider));
+
+            Assert.Equal(Member, validate.ParamName);
+            Assert.Equal(Member, compile.ParamName);
+            Assert.DoesNotContain('\0', validate.Message);
+        }
+    }
+
+    [Fact(DisplayName = "MigrationBuilder.Add does not check an AddConstraint; Render refuses its table by the same member")]
+    public void Add_defers_the_refusal_to_render()
+    {
+        var builder = new MigrationBuilder(PostgresProvider.Instance).Add(Add("unique", "a\0b"));
+
+        var refusal = Assert.ThrowsAny<ArgumentException>(() => builder.Render(PostgresProvider.Instance));
+
+        Assert.Equal(Member, refusal.ParamName);
+    }
+
+    [Theory(DisplayName = "an AddConstraint on a well-formed table (quotes, a surrogate pair, 63 bytes) passes Validate")]
+    [MemberData(nameof(Kinds))]
+    public void A_well_formed_table_passes(string kind)
+    {
+        foreach (var table in new[] { "a\"b", "a😀b", new string('n', 63) })
+            foreach (var provider in Providers)
+                DdlCompiler.Validate(Add(kind, table), provider);
+    }
+
+    [Fact(DisplayName = "the length rule is not widened: an AddConstraint on a table over 63 bytes passes Validate")]
+    public void The_length_rule_is_unchanged()
+    {
+        var node = Add("unique", new string('n', 64));
+
+        DdlCompiler.Validate(node, PostgresProvider.Instance);
+        DdlCompiler.Validate(node, SqliteProvider.Instance);
+    }
+}
