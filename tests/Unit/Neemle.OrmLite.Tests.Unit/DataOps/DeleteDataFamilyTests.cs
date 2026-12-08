@@ -4,16 +4,18 @@ using Neemle.OrmLite.Tests.Unit.Migrations;
 
 namespace Neemle.OrmLite.Tests.Unit.DataOps;
 
-// ORML-379, group 3 (ADR ea3c74e4 v3, D11, D13): DeleteData is the (table, column, params values) member of the published package
-// and the ONLY member of its name; the predicate form of ORML-284 is DeleteDataWhere, the name of its own node. The rows state what
-// each name must do from the rules of the lossy classification, never from reading the Generator tables (exact-string, fail open).
+// ORML-379, group 3 (ADR ea3c74e4 v3, D11, D13): DeleteData is the (table, column, params values) member of the
+// published package and the ONLY member of its name; the predicate form of ORML-284 is DeleteDataWhere, the name of its
+// own node. The rows state what each name must do from the rules of the lossy classification, never from reading the
+// Generator tables (exact-string, fail open).
 public sealed class DeleteDataFamilyTests
 {
     private static MethodInfo[] Public(string name) => FamilyFixture.Public(name);
 
     private static MigrationBuilder Builder() => new(PostgresProvider.Instance);
 
-    [Fact(DisplayName = "K1 exactly one public DeleteData (string table, string column, params object?[] values), no priority")]
+    [Fact(DisplayName = "K1 exactly one public DeleteData (string table, string column, params object?[] values)," +
+        " no priority")]
     public void K1_the_value_form_is_the_only_member_of_its_name()
     {
         var member = Assert.Single(Public("DeleteData"));
@@ -36,19 +38,23 @@ public sealed class DeleteDataFamilyTests
         Assert.False(FamilyFixture.HasPriority(member));
     }
 
-    [Fact(DisplayName = "K2 the value form converts to its explicit delegate and a name-only lookup of DeleteData finds one method")]
+    [Fact(DisplayName = "K2 the value form converts to its explicit delegate and a name-only lookup of DeleteData" +
+        " finds one method")]
     public void K2_delegate_and_name_only_lookup()
     {
         var builder = Builder();
         Func<string, string, object?[], MigrationBuilder> value = builder.DeleteData;
 
-        Assert.True(value.Method.GetParameters()[2].IsDefined(typeof(ParamArrayAttribute), inherit: false), value.Method.ToString());
+        Assert.True(
+            value.Method.GetParameters()[2].IsDefined(typeof(ParamArrayAttribute), inherit: false),
+            value.Method.ToString());
         var method = typeof(MigrationBuilder).GetMethod("DeleteData");
         Assert.NotNull(method);
         Assert.Equal([typeof(string), typeof(string), typeof(object[])], FamilyFixture.ParameterTypes(method!));
     }
 
-    [Fact(DisplayName = "K4 DeleteData(\"t\", null) compiles (it is ambiguous while the predicate form shares the name) and binds to the value form")]
+    [Fact(DisplayName = "K4 DeleteData(\"t\", null) compiles (it is ambiguous while the predicate form shares the" +
+        " name) and binds to the value form")]
     public void K4_an_untyped_null_second_argument_binds_to_the_value_form()
     {
         var errors = FamilyFixture.ErrorsFor("b.DeleteData(\"t\", null);");
@@ -61,7 +67,8 @@ public sealed class DeleteDataFamilyTests
         Assert.Empty(builder.Nodes);
     }
 
-    [Theory(DisplayName = "K3 a predicate delete, as a call or with named arguments, is lossy: a Reversible declaration without Down is reported by that name")]
+    [Theory(DisplayName = "K3 a predicate delete, as a call or with named arguments, is lossy: a Reversible" +
+        " declaration without Down is reported by that name")]
     [InlineData("b.DeleteDataWhere(\"t\", ColumnPredicate.Always());", "DeleteDataWhere")]
     [InlineData("b.DeleteDataWhere(table: \"t\", where: ColumnPredicate.Always());", "DeleteDataWhere")]
     [InlineData("b.DeleteData(\"t\", \"c\", 1);", "DeleteData")]
@@ -73,7 +80,8 @@ public sealed class DeleteDataFamilyTests
         Assert.Contains("no automatic inverse: " + member + ". Override Down", found, StringComparison.Ordinal);
     }
 
-    [Theory(DisplayName = "K5 neither name asks for a capability, as a call or as a method group: with every capability None nothing is reported")]
+    [Theory(DisplayName = "K5 neither name asks for a capability, as a call or as a method group: with every" +
+        " capability None nothing is reported")]
     [InlineData("b.DeleteDataWhere(\"t\", ColumnPredicate.Always());")]
     [InlineData("Func<string, ColumnPredicate, MigrationBuilder> f = b.DeleteDataWhere;")]
     [InlineData("b.DeleteData(\"t\", \"c\", 1);")]
@@ -98,7 +106,8 @@ public sealed class DeleteDataFamilyTests
     {
         var builder = Builder();
 
-        var table = Assert.Throws<ArgumentNullException>(() => builder.DeleteDataWhere(null!, ColumnPredicate.Always()));
+        var table = Assert.Throws<ArgumentNullException>(
+            () => builder.DeleteDataWhere(null!, ColumnPredicate.Always()));
         var filter = Assert.Throws<ArgumentNullException>(() => builder.DeleteDataWhere("t", (ColumnPredicate)null!));
 
         Assert.Contains("DeleteDataWhere", table.Message, StringComparison.Ordinal);
