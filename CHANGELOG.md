@@ -143,9 +143,9 @@ are listed here. The three packages always carry one version.
   a term missing its kind fails with `InvalidOperationException` at `ToNode`, as the node constructor would refuse it).
   See [Index a custom field](docs/migrations.md#index-a-custom-field).
 - Conditional constraint DDL in migrations: `MigrationBuilder.AddForeignKeyWithActions(..., ifNotExists: true)` (and `AddCompositeForeignKey`) adds a key only when
-  the table holds no constraint of that name (of any kind; the match is the name alone), `DropForeignKeyGuarded(name, table,
-  ifExists)` (the guarded drop of foreign keys only; `DropForeignKey(name, table)` stays the one member of its name) and the new
-  `DropConstraint(table, name, ifExists)` drop a named constraint of any kind, and an absent one is no
+  the table holds no constraint of that name (of any kind; the match is the name alone). `DropForeignKeyGuarded(name,
+  table, ifExists)` is the guarded drop of foreign keys only (`DropForeignKey(name, table)` stays the one member of its
+  name), and the new `DropConstraint(table, name, ifExists)` drops a named constraint of any kind; an absent one is no
   error with `ifExists` (ORML-277). The decision is the library's own catalogue read, never statement text: PostgreSQL reads
   `pg_constraint` inside the migration's transaction when the operation is planned (the PostgreSQL migration unit now reads
   for a guarded add as it already did for `AlterColumn`), SQLite reads the stored table text and rebuilds the table only
@@ -329,8 +329,9 @@ are listed here. The three packages always carry one version.
   `IReadOnlyList<string>` for a key over one or more columns. An action left out is not written, so the database's default
   applies. A null list, a null element, an empty list, lists of different lengths and an action that is not a
   `ReferentialAction` are refused by name before any operation is added, and a refusal names the member that was called. The
-  derived inverse stays `DropForeignKey`, and no call that compiled before binds differently: the method group `b.AddForeignKey`
-  infers `Func<string, string, string, string, string, MigrationBuilder>` and `GetMethod("AddForeignKey")` with the name alone
+  derived inverse of an unguarded add stays `DropForeignKey`, and no call that compiled before binds differently: the
+  method group `b.AddForeignKey` infers `Func<string, string, string, string, string, MigrationBuilder>` and
+  `GetMethod("AddForeignKey")` with the name alone
   finds one method, as in 0.1.0. The `AddForeignKey` node now requires the `AlterConstraint`
   capability, as `DropForeignKey` and `ConvertForeignKeyAction` already did: a provider that does not state `AlterConstraint`
   (neither shipped provider does that; PostgreSQL has it natively and SQLite emulates it) now refuses the foreign key add by

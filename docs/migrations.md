@@ -377,8 +377,11 @@ SQLite-specific connection option, not PostgreSQL behavior.
 
 `MigrationBuilder` adds a foreign key under three names: `AddForeignKey` (five strings, the member of version 0.1.0),
 `AddForeignKeyWithActions` (one column, with `onDelete`, `onUpdate` and `ifNotExists`) and `AddCompositeForeignKey` (lists of
-columns, with the same three). Each adds one named constraint, and the derived `Down` of a migration that holds any of them
-is `DropForeignKey(name, table)`, so a migration made of them (and other reversible operations) needs no `Down` of its own.
+columns, with the same three). Each adds one named constraint. The derived `Down` of a migration that holds an unguarded
+add is `DropForeignKey(name, table)`, so a migration made of such adds (and other reversible operations) needs no `Down`
+of its own. An add with `ifNotExists` has no derived inverse (whether it added the key is decided when it runs), so a
+migration that holds one writes its own `Down`; see
+[conditional constraints](#conditional-constraints-add-if-absent-drop-if-present).
 
 ```csharp
 using Neemle.OrmLite;
