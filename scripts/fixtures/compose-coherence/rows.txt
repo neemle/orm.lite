@@ -3,49 +3,112 @@
 # script (Good), operand a is replaced by operand b everywhere in it, the expected failure is a text one failure must
 # contain; an EMPTY expectation is a positive control: the edit must be accepted. \n is a line break, {T} is a tilde,
 # a line that ends in a backslash continues on the next line (its leading blanks dropped), # starts a comment line.
-third image major is the tests major~tests/compose.yaml~postgres:18-alpine~postgres:19-alpine~the postgres-18 image major 19 is not 18
-third image major equals the tests major~tests/compose.yaml~postgres:18-alpine~postgres:19-alpine~the postgres-18 image major 19 equals the tests image major (it must differ)
-third image major is 17~tests/compose.yaml~postgres:18-alpine~postgres:17-alpine~the postgres-18 image major 17 is not 18
-third port equals the main port~tests/compose.yaml~-55435}~-55433}~the postgres-18 server and the tests server share the host port 55433
-third port equals the demo port~tests/compose.yaml~-55435}~-55432}~the postgres-18 server and the demo server share the host port 55432
-third port equals the ext port~tests/compose.yaml~-55435}~-55434}~the postgres-18 server and the postgres-ext server share the host port 55434
-third container port~tests/compose.yaml~PG_18_PORT:-55435}:5432~PG_18_PORT:-55435}:5433~tests/compose.yaml postgres-18 maps its host port to container port 5433, not 5432
-third port drifts in ci~.github/workflows/ci.yml~Port=55435~Port=55440~ci.yml says the host port of the postgres-18 server is 55440
-third port drifts in the docs~docs/development.md~Port=55435~Port=5435~docs/development.md says the host port of the postgres-18 server is 5435
-third port default drifts in the docs~docs/development.md~default 55435~default 5435~docs/development.md says the host port of the postgres-18 server is 5435
-third port drifts in the compose header~tests/compose.yaml~Port=55435~Port=55440~tests/compose.yaml says the host port of the postgres-18 server is 55440
-third image major drifts in the docs~docs/development.md~postgres:18-alpine~postgres:17-alpine~docs/development.md says the postgres-18 image major is 17
-third image major drifts in the compose header~tests/compose.yaml~runs postgres:18-alpine~runs postgres:17-alpine~tests/compose.yaml says the postgres-18 image major is 17
+third image major is the tests major~tests/compose.yaml~postgres:18-alpine~postgres:19-alpine~the postgres-18 image \
+        major 19 is not 18
+third image major equals the tests major~tests/compose.yaml~postgres:18-alpine~postgres:19-alpine~the postgres-18 \
+        image major 19 equals the tests image major (it must differ)
+third image major is 17~tests/compose.yaml~postgres:18-alpine~postgres:17-alpine~the postgres-18 image major 17 is not \
+        18
+third port equals the main port~tests/compose.yaml~-55435}~-55433}~the postgres-18 server and the tests server share \
+        the host port 55433
+third port equals the demo port~tests/compose.yaml~-55435}~-55432}~the postgres-18 server and the demo server share \
+        the host port 55432
+third port equals the ext port~tests/compose.yaml~-55435}~-55434}~the postgres-18 server and the postgres-ext server \
+        share the host port 55434
+third container port~tests/compose.yaml~PG_18_PORT:-55435}:5432~PG_18_PORT:-55435}:5433~tests/compose.yaml postgres-18 \
+        maps its host port to container port 5433, not 5432
+third port drifts in ci~.github/workflows/ci.yml~Port=55435~Port=55440~ci.yml says the host port of the postgres-18 \
+        server is 55440
+third port drifts in the docs~docs/development.md~Port=55435~Port=5435~docs/development.md says the host port of the \
+        postgres-18 server is 5435
+third port default drifts in the docs~docs/development.md~default 55435~default 5435~docs/development.md says the host \
+        port of the postgres-18 server is 5435
+third port drifts in the compose header~tests/compose.yaml~Port=55435~Port=55440~tests/compose.yaml says the host port \
+        of the postgres-18 server is 55440
+third image major drifts in the docs~docs/development.md~postgres:18-alpine~postgres:17-alpine~docs/development.md \
+        says the postgres-18 image major is 17
+third image major drifts in the compose header~tests/compose.yaml~runs postgres:18-alpine~runs postgres:17-alpine~\
+        tests/compose.yaml says the postgres-18 image major is 17
 third port variable removed~tests/compose.yaml~ORMLITE_TEST_PG_18_PORT~OTHER~has no postgres-18 loopback port line
-third image variable removed~tests/compose.yaml~ORMLITE_TEST_PG_18_IMAGE~OTHER~has no postgres-18 image line with an image default
-third image without the alpine variant~tests/compose.yaml~postgres:18-alpine}~postgres:18}~has no postgres-18 image line with an image default
+third image variable removed~tests/compose.yaml~ORMLITE_TEST_PG_18_IMAGE~OTHER~has no postgres-18 image line with an \
+        image default
+third image without the alpine variant~tests/compose.yaml~postgres:18-alpine}~postgres:18}~has no postgres-18 image \
+        line with an image default
 no postgres-18 service~tests/compose.yaml~  postgres-18:\n~  other-18:\n~has no postgres-18 service
-third connection variable name removed from ci~.github/workflows/ci.yml~ORMLITE_TEST_POSTGRES_18~OTHER~ci.yml says the host port of the test server is 55435
-the first server rule still trips on its own line with the third port~.github/workflows/ci.yml~ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433~ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55435~ci.yml says the host port of the test server is 55435
-the second server rule still trips on its own line with the third port~.github/workflows/ci.yml~ORMLITE_TEST_POSTGRES_EXT: Host=127.0.0.1;Port=55434~ORMLITE_TEST_POSTGRES_EXT: Host=127.0.0.1;Port=55435~ci.yml says the host port of the postgres-ext server is 55435
-the second server major rule still trips on its own line with the third major~docs/development.md~the `postgres:19-alpine` image~the `postgres:18-alpine` image~docs/development.md says the postgres-ext image major is 18
-third second ports line reuses the ext port~tests/compose.yaml~PG_18_PORT:-55435}:5432"\n~PG_18_PORT:-55435}:5432"\n      - "127.0.0.1:55434:5432"\n~postgres-18 publishes a second port mapping `127.0.0.1:55434:5432`
-third second ports line, another container port~tests/compose.yaml~PG_18_PORT:-55435}:5432"\n~PG_18_PORT:-55435}:5432"\n      - "127.0.0.1:55435:5433"\n~postgres-18 publishes a second port mapping `127.0.0.1:55435:5433`
+third connection variable name removed from ci~.github/workflows/ci.yml~ORMLITE_TEST_POSTGRES_18~OTHER~ci.yml says the \
+        host port of the test server is 55435
+the first server rule still trips on its own line with the third port~.github/workflows/ci.yml~ORMLITE_TEST_POSTGRES: \
+        Host=127.0.0.1;Port=55433~ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55435~ci.yml says the host port of the \
+        test server is 55435
+the second server rule still trips on its own line with the third port~.github/workflows/ci.yml~\
+        ORMLITE_TEST_POSTGRES_EXT: Host=127.0.0.1;Port=55434~ORMLITE_TEST_POSTGRES_EXT: Host=127.0.0.1;Port=55435~\
+        ci.yml says the host port of the postgres-ext server is 55435
+the second server major rule still trips on its own line with the third major~docs/development.md~the \
+        `postgres:19-alpine` image~the `postgres:18-alpine` image~docs/development.md says the postgres-ext image \
+        major is 18
+third second ports line reuses the ext port~tests/compose.yaml~PG_18_PORT:-55435}:5432"\n~\
+        PG_18_PORT:-55435}:5432"\n      - "127.0.0.1:55434:5432"\n~postgres-18 publishes a second port mapping \
+        `127.0.0.1:55434:5432`
+third second ports line, another container port~tests/compose.yaml~PG_18_PORT:-55435}:5432"\n~\
+        PG_18_PORT:-55435}:5432"\n      - "127.0.0.1:55435:5433"\n~postgres-18 publishes a second port mapping \
+        `127.0.0.1:55435:5433`
 # The known limit of the demo rule (the second server has the same row): a docs spelling 127.0.0.1:<port> is the demo's
 # loopback address, so the third server's port written that way is refused, with the demo's message.
-the third port spelled as a loopback address is read as the demo port~docs/development.md~published on 127.0.0.1:55432\n~published on 127.0.0.1:55432\nand 127.0.0.1:55435\n~docs/development.md says the host port of the demo server is 55435
-# Positive control (hazard H1): the second and the third server's `postgres:<major>-alpine` on one line, in either order.
-both alpine majors on one docs line, the second server first~docs/development.md~published on 127.0.0.1:55432\n~published on 127.0.0.1:55432\n`postgres-ext` runs `postgres:19-alpine` and `postgres-18` runs `postgres:18-alpine`\n~
-both alpine majors on one docs line, the third server first~docs/development.md~published on 127.0.0.1:55432\n~published on 127.0.0.1:55432\n`postgres-18` runs `postgres:18-alpine` and `postgres-ext` runs `postgres:19-alpine`\n~
+the third port spelled as a loopback address is read as the demo port~docs/development.md~published on \
+        127.0.0.1:55432\n~published on 127.0.0.1:55432\nand 127.0.0.1:55435\n~docs/development.md says the host port \
+        of the demo server is 55435
+# Positive control (hazard H1): the second and the third server's `postgres:<major>-alpine` on one line, in either
+# order.
+both alpine majors on one docs line, the second server first~docs/development.md~published on 127.0.0.1:55432\n~\
+        published on 127.0.0.1:55432\n`postgres-ext` runs `postgres:19-alpine` and `postgres-18` runs \
+        `postgres:18-alpine`\n~
+both alpine majors on one docs line, the third server first~docs/development.md~published on 127.0.0.1:55432\n~\
+        published on 127.0.0.1:55432\n`postgres-18` runs `postgres:18-alpine` and `postgres-ext` runs \
+        `postgres:19-alpine`\n~
 # Review findings of ORML-441 delta D4 (each row failed on the guard as it stood at 31b406aa).
-D4-F1 the second server's major drifts on a line that names the third server first~docs/development.md~published on 127.0.0.1:55432\n~published on 127.0.0.1:55432\n`postgres-18` runs `postgres:18-alpine`, `postgres-ext` runs `postgres:18-alpine`\n~docs/development.md says the postgres-ext image major is 18
-D4-F1 the first server's port drifts on a line that names the second server's variable first~docs/development.md~published on 127.0.0.1:55432\n~published on 127.0.0.1:55432\nORMLITE_TEST_POSTGRES_EXT=Host=127.0.0.1;Port=55434 then ORMLITE_TEST_POSTGRES=Host=127.0.0.1;Port=55440\n~docs/development.md says the host port of the test server is 55440
-D4-F1 control: the first server's own port after the second server's variable on one line~docs/development.md~published on 127.0.0.1:55432\n~published on 127.0.0.1:55432\nORMLITE_TEST_POSTGRES_EXT=Host=127.0.0.1;Port=55434 then ORMLITE_TEST_POSTGRES=Host=127.0.0.1;Port=55433\n~
-D4-F3 a port of the third server without a username~.github/workflows/ci.yml~ORMLITE_TEST_POSTGRES_18: Host=127.0.0.1;Port=55435;Username=postgres~ORMLITE_TEST_POSTGRES_18: Host=127.0.0.1;Port=55436~ci.yml says the host port of the postgres-18 server is 55436
-D4-F3 a port of the second server without a username~.github/workflows/ci.yml~ORMLITE_TEST_POSTGRES_EXT: Host=127.0.0.1;Port=55434;Username=postgres~ORMLITE_TEST_POSTGRES_EXT: Host=127.0.0.1;Port=55436~ci.yml says the host port of the postgres-ext server is 55436
-D4-F3 a port of the first server without a username~.github/workflows/ci.yml~ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres~ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55436~ci.yml says the host port of the test server is 55436
-D4-F4 the second server's port in the wrapped compose header prose~tests/compose.yaml~postgres-ext\n# 55434;~postgres-ext\n# 55436;~tests/compose.yaml says the host port of the postgres-ext server (written in prose) is 55436
-D4-F4 the third server's port in the compose header prose~tests/compose.yaml~its host port 55435)~its host port 55436)~tests/compose.yaml says the host port of the postgres-18 server (written in prose) is 55436
-D4-F9 the third server's port in the CHANGELOG~CHANGELOG.md~only at host port 55435~only at host port 55436~CHANGELOG.md says the host port of the postgres-18 server (written in prose) is 55436
-D4-F9 the second server's port in the CHANGELOG~CHANGELOG.md~only at host port 55434~only at host port 55436~CHANGELOG.md says the host port of the postgres-ext server (written in prose) is 55436
-D4-F9 the third server's image major in the CHANGELOG~CHANGELOG.md~`postgres-18` runs `postgres:18-alpine`~`postgres-18` runs `postgres:17-alpine`~CHANGELOG.md says the postgres-18 image major is 17
-D4-C1F2 a second mapping of the third server with another variable and the same numbers~tests/compose.yaml~PG_18_PORT:-55435}:5432"\n~PG_18_PORT:-55435}:5432"\n      - "127.0.0.1:${OTHER_PORT:-55435}:5432"\n~postgres-18 publishes a second port mapping `127.0.0.1:${OTHER_PORT:-55435}:5432`
-D4-C1F2 a second mapping of the second server with another variable and the same numbers~tests/compose.yaml~EXT_PORT:-55434}:5432"\n~EXT_PORT:-55434}:5432"\n      - "127.0.0.1:${OTHER_PORT:-55434}:5432"\n~postgres-ext publishes a second port mapping `127.0.0.1:${OTHER_PORT:-55434}:5432`
-D4-C1F2 a second mapping of the first server with another variable and the same numbers~tests/compose.yaml~PG_PORT:-55433}:5432"\n~PG_PORT:-55433}:5432"\n      - "127.0.0.1:${OTHER_PORT:-55433}:5432"\n~postgres publishes a second port mapping `127.0.0.1:${OTHER_PORT:-55433}:5432`
-D4-C1F2 the third server's own mapping written twice~tests/compose.yaml~PG_18_PORT:-55435}:5432"\n~PG_18_PORT:-55435}:5432"\n      - "127.0.0.1:${ORMLITE_TEST_PG_18_PORT:-55435}:5432"\n~postgres-18 publishes a second port mapping `127.0.0.1:${ORMLITE_TEST_PG_18_PORT:-55435}:5432`
-D4-C1F2 the only mapping uses another variable while the own spelling stays in a comment~tests/compose.yaml~      - "127.0.0.1:${ORMLITE_TEST_PG_18_PORT:-55435}:5432"\n~      # "127.0.0.1:${ORMLITE_TEST_PG_18_PORT:-55435}:5432"\n      - "127.0.0.1:${OTHER_PORT:-55435}:5432"\n~postgres-18 publishes a second port mapping `127.0.0.1:${OTHER_PORT:-55435}:5432`
+D4-F1 the second server's major drifts on a line that names the third server first~docs/development.md~published on \
+        127.0.0.1:55432\n~published on 127.0.0.1:55432\n`postgres-18` runs `postgres:18-alpine`, `postgres-ext` runs \
+        `postgres:18-alpine`\n~docs/development.md says the postgres-ext image major is 18
+D4-F1 the first server's port drifts on a line that names the second server's variable first~docs/development.md~\
+        published on 127.0.0.1:55432\n~published on 127.0.0.1:55432\n\
+        ORMLITE_TEST_POSTGRES_EXT=Host=127.0.0.1;Port=55434 then ORMLITE_TEST_POSTGRES=Host=127.0.0.1;Port=55440\n~\
+        docs/development.md says the host port of the test server is 55440
+D4-F1 control: the first server's own port after the second server's variable on one line~docs/development.md~\
+        published on 127.0.0.1:55432\n~published on 127.0.0.1:55432\n\
+        ORMLITE_TEST_POSTGRES_EXT=Host=127.0.0.1;Port=55434 then ORMLITE_TEST_POSTGRES=Host=127.0.0.1;Port=55433\n~
+D4-F3 a port of the third server without a username~.github/workflows/ci.yml~ORMLITE_TEST_POSTGRES_18: \
+        Host=127.0.0.1;Port=55435;Username=postgres~ORMLITE_TEST_POSTGRES_18: Host=127.0.0.1;Port=55436~ci.yml says \
+        the host port of the postgres-18 server is 55436
+D4-F3 a port of the second server without a username~.github/workflows/ci.yml~ORMLITE_TEST_POSTGRES_EXT: \
+        Host=127.0.0.1;Port=55434;Username=postgres~ORMLITE_TEST_POSTGRES_EXT: Host=127.0.0.1;Port=55436~ci.yml says \
+        the host port of the postgres-ext server is 55436
+D4-F3 a port of the first server without a username~.github/workflows/ci.yml~ORMLITE_TEST_POSTGRES: \
+        Host=127.0.0.1;Port=55433;Username=postgres~ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55436~ci.yml says the \
+        host port of the test server is 55436
+D4-F4 the second server's port in the wrapped compose header prose~tests/compose.yaml~postgres-ext\n# 55434;~\
+        postgres-ext\n# 55436;~tests/compose.yaml says the host port of the postgres-ext server (written in prose) is \
+        55436
+D4-F4 the third server's port in the compose header prose~tests/compose.yaml~its host port 55435)~its host port 55436)~\
+        tests/compose.yaml says the host port of the postgres-18 server (written in prose) is 55436
+D4-F9 the third server's port in the CHANGELOG~CHANGELOG.md~only at host port 55435~only at host port 55436~\
+        CHANGELOG.md says the host port of the postgres-18 server (written in prose) is 55436
+D4-F9 the second server's port in the CHANGELOG~CHANGELOG.md~only at host port 55434~only at host port 55436~\
+        CHANGELOG.md says the host port of the postgres-ext server (written in prose) is 55436
+D4-F9 the third server's image major in the CHANGELOG~CHANGELOG.md~`postgres-18` runs `postgres:18-alpine`~\
+        `postgres-18` runs `postgres:17-alpine`~CHANGELOG.md says the postgres-18 image major is 17
+D4-C1F2 a second mapping of the third server with another variable and the same numbers~tests/compose.yaml~\
+        PG_18_PORT:-55435}:5432"\n~PG_18_PORT:-55435}:5432"\n      - "127.0.0.1:${OTHER_PORT:-55435}:5432"\n~\
+        postgres-18 publishes a second port mapping `127.0.0.1:${OTHER_PORT:-55435}:5432`
+D4-C1F2 a second mapping of the second server with another variable and the same numbers~tests/compose.yaml~\
+        EXT_PORT:-55434}:5432"\n~EXT_PORT:-55434}:5432"\n      - "127.0.0.1:${OTHER_PORT:-55434}:5432"\n~postgres-ext \
+        publishes a second port mapping `127.0.0.1:${OTHER_PORT:-55434}:5432`
+D4-C1F2 a second mapping of the first server with another variable and the same numbers~tests/compose.yaml~\
+        PG_PORT:-55433}:5432"\n~PG_PORT:-55433}:5432"\n      - "127.0.0.1:${OTHER_PORT:-55433}:5432"\n~postgres \
+        publishes a second port mapping `127.0.0.1:${OTHER_PORT:-55433}:5432`
+D4-C1F2 the third server's own mapping written twice~tests/compose.yaml~PG_18_PORT:-55435}:5432"\n~\
+        PG_18_PORT:-55435}:5432"\n      - "127.0.0.1:${ORMLITE_TEST_PG_18_PORT:-55435}:5432"\n~postgres-18 publishes a \
+        second port mapping `127.0.0.1:${ORMLITE_TEST_PG_18_PORT:-55435}:5432`
+D4-C1F2 the only mapping uses another variable while the own spelling stays in a comment~tests/compose.yaml~      - \
+        "127.0.0.1:${ORMLITE_TEST_PG_18_PORT:-55435}:5432"\n~      # \
+        "127.0.0.1:${ORMLITE_TEST_PG_18_PORT:-55435}:5432"\n      - "127.0.0.1:${OTHER_PORT:-55435}:5432"\n~\
+        postgres-18 publishes a second port mapping `127.0.0.1:${OTHER_PORT:-55435}:5432`

@@ -181,7 +181,6 @@ public sealed class PostgresStandardConformingStringsTests
         Assert.Equal(Expected(documents, key, expectedValue), await ReadIdsAsync(source, key, expectedValue));
         run.Definitions.Add(plainDefinition);
         run.Reads.Add(expectedValue + "|" + string.Join(",", await ReadIdsAsync(source, key, expectedValue)));
-
     }
 
     // One document per key: the key with its value, and a decoy member named by what a PLAIN literal of the key means

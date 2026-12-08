@@ -26,7 +26,8 @@ newer compiler".
 generator runs as an analyzer, as in a consumer) against a fresh SQLite file and a fresh PostgreSQL database of the
 server `ORMLITE_TEST_POSTGRES` names (the one class that creates trigram indexes needs the second server that
 `ORMLITE_TEST_POSTGRES_EXT` names, and the class that runs the real `standard_conforming_strings` on/off case needs the
-third server, a PostgreSQL 18, that `ORMLITE_TEST_POSTGRES_18` names, see "The steps of the CI test job"). Each tier is its own CI step with its own TRX and
+third server, a PostgreSQL 18, that `ORMLITE_TEST_POSTGRES_18` names, see "The steps of the CI test job").
+Each tier is its own CI step with its own TRX and
 skip gate (`tests/unit-allowlist.txt` and `tests/unit-witness.txt`, `tests/integration-*.txt`; the Integration tier runs
 in three parts, see "The steps of the CI test job"; the Roslyn 4.14 harness of the Unit tier has its own step and its own
 `tests/unit-roslyn14-*.txt`). `tests/Tests` is the older mixed suite; add nothing to it.
@@ -111,8 +112,10 @@ follows the leg: `-p:AotSmokeTfm=net10.0` or `net11.0`) and compares the runtime
 `scripts/MatrixShape.cs` fails when either job loses a leg or this wiring. Each leg uploads its own
 `test-results-<version>` artifact. The CI test job starts the three services of `tests/compose.yaml` (the first
 server, the `neemle/pg.lite:19` image, `postgres-ext`, the official `postgres:19-alpine` image, and
-`postgres-18`, the official `postgres:18-alpine` image, see below) with `docker compose up --wait`, logs the image id and digest each resolved to, sets `ORMLITE_TEST_POSTGRES` for the test step, runs `dotnet test` with the TRX logger and
-one test thread (`xUnit.MaxParallelThreads=1`; the default parallel run was killed for memory in a capped container),
+`postgres-18`, the official `postgres:18-alpine` image, see below) with `docker compose up --wait`,
+logs the image id and digest each resolved to, sets `ORMLITE_TEST_POSTGRES` for the test step, runs `dotnet test`
+with the TRX logger and one test thread (`xUnit.MaxParallelThreads=1`; the default parallel run was killed for
+memory in a capped container),
 and then runs `dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt
 --require-postgres tests/skip-witness.txt`. The gate fails on a skipped test that is not on
 `tests/skip-allowlist.txt` with a reason (the tests skipped on PostgreSQL by design), on a listed test that did not
@@ -153,7 +156,8 @@ step that logs the image ids and digests (the log this paragraph points to) and 
 name the service `postgres`;
 `scripts/ComposeCoherence.cs` requires the same major as the first server for `postgres-ext`, four different host
 ports and no other ports entry on a test server in any spelling (the demo's
-55432, the first server's 55433, the one of `postgres-ext` and the one of `postgres-18`). The tag is a moving major tag like the first server's:
+55432, the first server's 55433, the one of `postgres-ext` and the one of `postgres-18`).
+The tag is a moving major tag like the first server's:
 the step after the compose step prints the image id and digest each image resolved to, before the first test runs (a
 run whose compose step itself fails stops before it; `docker compose` then names the image it could not pull or start).
 
