@@ -52,12 +52,15 @@ namespace Neemle.OrmLite;
             Bind(cmd, statement);
             var list = new List<TOut>();
             await using var r = await cmd.RunReaderAsync(statement.Kind, ct);
-            // The token is looked at before each row as well as passed on to the read, so a cancelled call never maps another
-            // row and raises the cancellation with this token whatever a driver's reader does with it.
+            // The token is looked at before each read and again as soon as the read completes, so a cancelled call never maps
+            // a row (nor reports the end of the rows as a success) and raises the cancellation with this token whatever a
+            // driver's reader does with it.
             while (true)
             {
                 ct.ThrowIfCancellationRequested();
-                if (!await r.ReadAsync(ct)) break;
+                var more = await r.ReadAsync(ct);
+                ct.ThrowIfCancellationRequested();
+                if (!more) break;
                 list.Add(map(r));
             }
             return list;

@@ -6,8 +6,9 @@ namespace Neemle.OrmLite;
 /// <summary>
 /// The one length rule of the names a statement writes (ORML-376): a name over what the provider keeps (63 UTF-8 bytes
 /// on PostgreSQL) would be cut by the server and address another object that starts with the same bytes, so it is
-/// refused by name, never cut and never rewritten. The migration check (<see cref="DeclaredIdentifiers"/>) and the
-/// typed data statements (<see cref="StatementShape"/>, one walk) both refuse through <see cref="Length"/>, with
+/// refused by name, never cut and never rewritten. The migration check (<see cref="DeclaredIdentifiers"/>) refuses
+/// through <see cref="Length"/>, the typed data statements (<see cref="StatementShape"/>, one walk) through
+/// <see cref="Refuse"/>, which compares the byte count of the walk with the limit; both throw
 /// <see cref="IdentifierTooLongException"/>.
 /// </summary>
 internal static class NameRules

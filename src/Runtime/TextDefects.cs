@@ -29,8 +29,9 @@ internal static class TextDefects
 
     /// <summary>
     /// The text for a message: a control, format, line-separator, paragraph-separator or lone-surrogate character is
-    /// shown as <c>&lt;U+XXXX&gt;</c>, a whole surrogate pair as itself, so a message never repeats a character that
-    /// breaks a log line or hides text.
+    /// shown as <c>&lt;U+XXXX&gt;</c> (a whole surrogate pair of such a kind as <c>&lt;U+XXXXX&gt;</c>), a whole
+    /// surrogate pair of any other kind as itself, so a message never repeats a character that breaks a log line or
+    /// hides text.
     /// </summary>
     internal static string Shown(string text)
     {
@@ -39,18 +40,27 @@ internal static class TextDefects
         {
             var c = text[i];
             if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
-                shown.Append(c).Append(text[++i]);
-            else if (Unshowable(c))
-                shown.Append("<U+").Append(((int)c).ToString("X4", CultureInfo.InvariantCulture)).Append('>');
+            {
+                if (Unshowable(CharUnicodeInfo.GetUnicodeCategory(text, i)))
+                    CodePoint(shown, char.ConvertToUtf32(c, text[i + 1]));
+                else shown.Append(c).Append(text[i + 1]);
+                i++;
+            }
+            else if (Unshowable(c)) CodePoint(shown, c);
             else shown.Append(c);
         }
         return shown.ToString();
     }
 
+    private static void CodePoint(System.Text.StringBuilder shown, int codePoint) =>
+        shown.Append("<U+").Append(codePoint.ToString("X4", CultureInfo.InvariantCulture)).Append('>');
+
     private static bool Unshowable(char c) =>
-        char.IsControl(c) || char.IsSurrogate(c) || char.GetUnicodeCategory(c) is
-            System.Globalization.UnicodeCategory.Format or System.Globalization.UnicodeCategory.LineSeparator
-            or System.Globalization.UnicodeCategory.ParagraphSeparator;
+        char.IsControl(c) || char.IsSurrogate(c) || Unshowable(char.GetUnicodeCategory(c));
+
+    private static bool Unshowable(UnicodeCategory category) =>
+        category is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator
+            or UnicodeCategory.ParagraphSeparator;
 
     private static int LoneSurrogateAt(string value)
     {
