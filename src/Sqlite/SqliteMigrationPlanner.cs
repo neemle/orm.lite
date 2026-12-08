@@ -11,6 +11,7 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
         {
             Check(operation);
             DdlCompiler.Validate(operation, provider);
+            if (operation is Script script) SqliteScriptRules.Refuse(script);
             if (operation is HistoryTableNode)
                 throw new CapabilityNotSupportedException(provider.Id, operation.Name, Capability.RowHistoryTriggers);
         }
@@ -22,7 +23,6 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
             throw SqliteDecimal.Refusal(decimalType);
         if (node is OrderTerm { Collation: { } collation } && !SqliteDataLiterals.Collations.Split(SqliteDataLiterals.CollationSeparator).Contains(collation, StringComparer.OrdinalIgnoreCase))
             throw new NotSupportedException(string.Format(System.Globalization.CultureInfo.InvariantCulture, SqliteDataLiterals.CollationMessage, collation, SqliteDataLiterals.Collations));
-        if (node is Script script) SqliteScriptRename.Refuse(script);
         if (node is UpdateData update) RefuseFoldedDuplicates(update);
         if (node is InsertSelect insert) RefuseFoldedDuplicates(insert);
         if (node is UniqueDef unique) RefuseFoldedKey(unique.Constraint, unique.Columns);
@@ -167,8 +167,8 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
 
     private async Task<IReadOnlyList<Statement>> ScriptAsync(Script script, DbTransaction transaction, CancellationToken ct)
     {
-        SqliteScriptRename.Refuse(script);
         DdlCompiler.Validate(script, provider);
+        SqliteScriptRules.Refuse(script);
         var planned = new List<Statement>();
         foreach (var statement in script.Statements) planned.AddRange(await PlanAsync(statement, transaction, ct));
         return planned;

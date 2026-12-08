@@ -82,7 +82,7 @@ public sealed class SqliteScriptRenameRefusalTests
     public async Task Other_shapes_still_plan()
     {
         var planner = SqliteProvider.Instance.Planner!;
-        var scripts = new Node[] { Of(new DropTable("x")), Of(Of(new DropTable("x")), new DropTable("y")), Of() };
+        var scripts = new Node[] { Of(new DropTable("x")), Of(Of(new DropTable("x")), Create()), Of() };
         var catalog = new RoutedCatalog(_ => null);
         await using var connection = catalog.Connection();
         await using var unit = await planner.BeginUnitAsync(connection, [Rename], CancellationToken.None);
