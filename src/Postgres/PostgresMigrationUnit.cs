@@ -29,8 +29,13 @@ internal sealed class PostgresMigrationUnit(ISqlProvider provider, DbConnection 
         _ => operation,
     };
 
+    // The port contract: PlanAsync validates the operation before it reads the catalogue (the guards below read it
+    // with the names of the operation) and before the early returns of the sequence ownership. The runner validates
+    // first; a direct caller is held to the same rules. What only the writer refuses is refused as before, at Compile
+    // or by the name check of a catalogue read.
     public async Task<IReadOnlyList<Statement>> PlanAsync(Node operation, DbTransaction transaction, CancellationToken ct)
     {
+        DdlCompiler.Validate(operation, provider);
         // ORML-388: a guarded CreateSequence and its owned drop are blocks that decide against the catalogue
         // themselves.
         if (PostgresSequenceOwnership.Plan(operation, version) is { } sequence)

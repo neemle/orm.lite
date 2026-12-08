@@ -41,18 +41,11 @@ public sealed class MaintenanceDiagnosticsTests
     public async Task Activity_tag()
     {
         var rig = Rig.Of();
-        var tags = new List<object?>();
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = source => source.Name == "Neemle.OrmLite",
-            Sample = static (ref ActivityCreationOptions<ActivityContext> _) =>
-                ActivitySamplingResult.AllDataAndRecorded,
-            ActivityStopped = activity => tags.Add(activity.GetTagItem("orm.operation")),
-        };
-        ActivitySource.AddActivityListener(listener);
+        using var capture = new OwnActivities();
 
         await rig.Maintenance.CheckpointAsync();
 
+        var tags = capture.Snapshot().Select(a => a.Operation).ToList();
         Assert.Contains("Checkpoint", tags);
     }
 

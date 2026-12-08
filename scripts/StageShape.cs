@@ -21,8 +21,20 @@
 // that runs a required token must not mask its exit code (`||`, `|`, `;`, `&` in its command), which is how a guard
 // such as the dependency audit (ORML-414) would be turned into a step that never fails, and it must be exactly that one
 // command (no argument that narrows it, no other command in its run block, no `shell:` key that replaces the shell).
+// The test steps and their gates are read from ONE table, GateTable(): a row per test project step (Id, Job, Project,
+// Trx, AllowList, Witness; the main step, the zone rerun of it, the ports project, the Unit tier and the three parts of
+// the Integration tier), and one rule set holds for every row (ORML-296). R1 exactly one step of the row's job writes
+// the row's TRX (one command, no `shell:`, no `if:` but success()); R2 that step runs the row's project; R3 exactly
+// one step is the gate `dotnet run scripts/SkipGate.cs -- check TestResults/<Trx> <AllowList> --require-postgres
+// <Witness>` as a WHOLE command (so a gate that reads another list, drops the witness or has a tail argument is not
+// the gate), after its test step and before the next row's; R4 every `dotnet test` step and every SkipGate check
+// command of ci.yml belongs to a row; R5 the table is sound (rows, unique Id, Trx and lists, a job of a stage); R6, in
+// `check` only, the table agrees with the disk: every row's files exist, every test project (the tier folders and
+// the legacy set that scripts/TierRootGuard.cs owns) and every tests/*-allowlist.txt and *-witness.txt is some row's.
+// A new test project is a row here, not a new rule; WorkflowShape.cs and StepShape.cs read nothing from this table.
 using Case = (string Name, string Op, string A, string B, string Expect);
 using Stage = (string Job, string Name, string Needs, string[] Tokens);
+using Gate = (string Id, string Job, string Project, string Trx, string AllowList, string Witness);
 
 if (args.Length == 1 && args[0] == "self-test") return SelfTest();
 if (args.Length is 1 or 2 && args[0] == "check") return Check(args.Length == 2 ? args[1] : ".github/workflows/ci.yml");
@@ -36,9 +48,11 @@ int Check(string path)
         Console.Error.WriteLine("FAIL: the file " + path + " does not exist");
         return 1;
     }
-    var fails = Judge(File.ReadAllText(path));
+    var fails = Judge(File.ReadAllText(path), GateTable());
+    fails.AddRange(JudgeDisk(Directory.GetCurrentDirectory(), GateTable()));
     foreach (var message in fails) Console.Error.WriteLine("FAIL: " + message);
-    if (fails.Count == 0) Console.WriteLine("PASS: the jobs keep their stages, their needs and their steps.");
+    if (fails.Count == 0)
+        Console.WriteLine("PASS: the jobs keep their stages, their needs and steps; each test step has its gate.");
     return fails.Count == 0 ? 0 : 1;
 }
 
@@ -97,7 +111,7 @@ string[] PackageTokens() =>
     "dotnet run scripts/PackCheck.cs -- demo-guard-self-test", "dotnet run scripts/PackCheck.cs -- demo-guard",
 ];
 
-List<string> Judge(string text)
+List<string> Judge(string text, Gate[] table)
 {
     var f = new List<string>();
     var lines = Lines(text);
@@ -108,6 +122,8 @@ List<string> Judge(string text)
     foreach (var stage in stages) JudgeStage(lines, stage, f);
     foreach (var l in lines.Where(l => l.Contains("continue-on-error", StringComparison.Ordinal)))
         f.Add("continue-on-error is not allowed: " + l.Trim());
+    JudgeTable(table, f);
+    JudgeGates(lines, table, ids, f);
     return f;
 }
 
@@ -222,6 +238,197 @@ void Uploads(List<List<string>> steps, string job, List<string> f)
     }
 }
 
+// ---- the gate table: the required set of test steps and gates (ORML-296), one table and one rule set ----
+
+// One row per test project step, in the order of ci.yml. Job is the job of ci.yml that holds the step and its gate.
+// The list files are named here and nowhere else in scripts/; the rows of ORML-321 (the tests move to tier jobs) and
+// ORML-322 (the ports project becomes a Unit one) are edits of this table, never a deletion of a row.
+Gate[] GateTable() =>
+[
+    ("main", "test", "tests/Tests/Tests.csproj", "tests.trx", "tests/skip-allowlist.txt", "tests/skip-witness.txt"),
+    ("zone", "test", "tests/Tests/Tests.csproj", "zone.trx", "tests/zone-allowlist.txt", "tests/zone-witness.txt"),
+    ("ports", "test", "tests/Ports.Tests/Ports.Tests.csproj", "ports.trx",
+        "tests/ports-allowlist.txt", "tests/ports-witness.txt"),
+    ("unit", "test", "tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj", "unit.trx",
+        "tests/unit-allowlist.txt", "tests/unit-witness.txt"),
+    ("unit-roslyn14", "test",
+        "tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj",
+        "unit-roslyn14.trx", "tests/unit-roslyn14-allowlist.txt", "tests/unit-roslyn14-witness.txt"),
+    ("integration-consumer", "test",
+        "tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj",
+        "integration-consumer.trx", "tests/integration-consumer-allowlist.txt",
+        "tests/integration-consumer-witness.txt"),
+    ("integration-postgres", "test",
+        "tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj",
+        "integration-postgres.trx", "tests/integration-postgres-allowlist.txt",
+        "tests/integration-postgres-witness.txt"),
+    ("integration-rest", "test",
+        "tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj",
+        "integration-rest.trx", "tests/integration-rest-allowlist.txt", "tests/integration-rest-witness.txt"),
+];
+
+// the gate of a row as one command: whole-command equality, so no argument can be added, dropped or swapped
+string GateCommand(Gate g) =>
+    $"dotnet run scripts/SkipGate.cs -- check TestResults/{g.Trx} {g.AllowList} --require-postgres {g.Witness}";
+
+// `LogFileName=<trx>` followed by a quote, a space or the end of the command (so unit.trx is not integration-unit.trx)
+bool Writes(string command, string trx)
+{
+    var key = "LogFileName=" + trx;
+    for (var i = command.IndexOf(key, StringComparison.Ordinal); i >= 0;
+         i = command.IndexOf(key, i + 1, StringComparison.Ordinal))
+    {
+        var end = i + key.Length;
+        if (end == command.Length || command[end] is '"' or '\'' or ' ') return true;
+    }
+    return false;
+}
+
+// R5: the table itself
+void JudgeTable(Gate[] table, List<string> f)
+{
+    if (table.Length == 0)
+    {
+        f.Add("gate table: the table has no row, so no test step is required");
+        return;
+    }
+    var columns = new (string Name, Func<Gate, string> Get)[]
+    {
+        ("Id", g => g.Id), ("Project", g => g.Project), ("Trx", g => g.Trx),
+        ("AllowList", g => g.AllowList), ("Witness", g => g.Witness),
+    };
+    foreach (var (name, get) in columns)
+        foreach (var group in table.GroupBy(get).Where(g => g.Key.Length == 0 || (name != "Project" && g.Count() > 1)))
+            f.Add(group.Key.Length == 0 ? $"gate table: a row has an empty {name}"
+                : $"gate table: the {name} `{group.Key}` is used by {group.Count()} rows, it must be unique");
+    foreach (var g in table.Where(g => !Stages().Any(s => s.Job == g.Job)))
+        f.Add($"gate table: row {g.Id} names the job `{g.Job}`, which is no stage job");
+}
+
+// R1 to R4 over the rows and over every job of the file
+void JudgeGates(List<string> lines, Gate[] table, List<string> jobs, List<string> f)
+{
+    var at = table.Select(g => JudgeRow(lines, g, f)).ToArray();
+    for (var k = 0; k < table.Length; k++)
+    {
+        var g = table[k];
+        if (at[k].Test >= 0 && at[k].Gate >= 0 && at[k].Gate < at[k].Test)
+            f.Add($"job {g.Job}: the gate of row {g.Id} must come after the step that writes {g.Trx}");
+        var next = Array.FindIndex(table, k + 1, r => r.Job == g.Job);
+        if (next >= 0 && at[k].Gate >= 0 && at[next].Test >= 0 && at[k].Gate > at[next].Test)
+            f.Add($"job {g.Job}: the gate of row {g.Id} must come before the step that writes {table[next].Trx}"
+                + $" (row {table[next].Id})");
+    }
+    foreach (var job in jobs)
+        foreach (var step in StepsOf(Below(lines, "  " + job + ":")))
+        {
+            var commands = Commands(step);
+            if (commands.Any(c => c.Contains("dotnet test", StringComparison.Ordinal))
+                && !table.Any(g => g.Job == job && commands.Any(c => Writes(c, g.Trx))))
+                f.Add($"job {job}: a step runs `dotnet test` and writes the TRX of no row of GateTable(): "
+                    + Join(commands));
+            foreach (var c in commands.Where(c => c.Contains("SkipGate.cs -- check", StringComparison.Ordinal)
+                         && !table.Any(g => g.Job == job && c == GateCommand(g))))
+                f.Add($"job {job}: the command `{c}` runs a skip gate and is the gate of no row of GateTable()");
+        }
+}
+
+// R1 to R3 for one row; the indexes of its test step and its gate step in the job, -1 where there is not exactly one
+(int Test, int Gate) JudgeRow(List<string> lines, Gate g, List<string> f)
+{
+    var job = Below(lines, "  " + g.Job + ":");
+    if (job.Count == 0)
+    {
+        f.Add($"row {g.Id}: there is no job `{g.Job}`");
+        return (-1, -1);
+    }
+    var steps = StepsOf(job);
+    var tests = Enumerable.Range(0, steps.Count).Where(k => Commands(steps[k]).Any(c => Writes(c, g.Trx))).ToList();
+    var gates = Enumerable.Range(0, steps.Count).Where(k => Commands(steps[k]).Contains(GateCommand(g))).ToList();
+    var (test, gate) = (-1, -1);
+    if (tests.Count == 0) f.Add($"job {g.Job}: no step writes {g.Trx} (row {g.Id})");
+    else if (tests.Count > 1) f.Add($"job {g.Job}: {tests.Count} steps write {g.Trx}, exactly one must (row {g.Id})");
+    else
+    {
+        test = tests[0];
+        var what = $"job {g.Job}: the step that writes {g.Trx}";
+        StepForm(steps[test], what, g.Id, f);
+        if (!Commands(steps[test]).Any(c => c.Contains("dotnet test " + g.Project + " ", StringComparison.Ordinal)))
+            f.Add($"{what} does not run `dotnet test {g.Project} ` (row {g.Id})");
+    }
+    if (gates.Count == 0) f.Add($"job {g.Job}: no step runs the gate of row {g.Id}: `{GateCommand(g)}`");
+    else if (gates.Count > 1) f.Add($"job {g.Job}: {gates.Count} steps run the gate of row {g.Id}, exactly one must");
+    else
+    {
+        gate = gates[0];
+        StepForm(steps[gate], $"job {g.Job}: the gate step of row {g.Id}", g.Id, f);
+    }
+    return (test, gate);
+}
+
+// the step is one command, has no `shell:` and no `if:` but success()
+void StepForm(List<string> step, string what, string row, List<string> f)
+{
+    var commands = Commands(step);
+    if (commands.Count != 1) f.Add($"{what} must run exactly one command, found: {Join(commands)} (row {row})");
+    if (step.Any(l => l.StartsWith("        shell:", StringComparison.Ordinal)))
+        f.Add($"{what} has a `shell:` key, which can replace the shell that runs it (row {row})");
+    if (step.FirstOrDefault(l => l.StartsWith("        if:", StringComparison.Ordinal)) is { } c
+        && c.Trim() != "if: success()")
+        f.Add($"{what} has `{c.Trim()}`, a step that can be skipped (row {row})");
+}
+
+// R6: the table against the disk below startDir; no solution file above it FAILS, it never skips
+List<string> JudgeDisk(string startDir, Gate[] table)
+{
+    var f = new List<string>();
+    var root = "";
+    for (var d = new DirectoryInfo(startDir); d is not null && root.Length == 0; d = d.Parent)
+        if (File.Exists(Path.Combine(d.FullName, "Neemle.OrmLite.slnx"))) root = d.FullName;
+    if (root.Length == 0)
+    {
+        f.Add($"Neemle.OrmLite.slnx is not found above {startDir}, so the table cannot be read against the disk");
+        return f;
+    }
+    foreach (var g in table)
+        foreach (var file in new[] { g.Project, g.AllowList, g.Witness }
+                     .Where(p => !File.Exists(Path.Combine(root, p))))
+            f.Add($"row {g.Id}: the file {file} does not exist");
+    var projects = new List<string>();
+    foreach (var tier in new[] { "tests/Unit", "tests/Integration" })
+        if (Directory.Exists(Path.Combine(root, tier)))
+            projects.AddRange(Directory
+                .EnumerateFiles(Path.Combine(root, tier), "*.csproj", SearchOption.AllDirectories)
+                .Select(p => Path.GetRelativePath(root, p).Replace('\\', '/'))
+                .Where(p => !p.Split('/').Any(x => x is "bin" or "obj")));
+    try
+    {
+        var targets = System.Xml.Linq.XDocument.Load(Path.Combine(root, "build", "TestTierGuard.targets"));
+        var value = targets.Descendants("OrmLiteLegacyTestProjects").Select(e => e.Value).SingleOrDefault();
+        if (value is null) f.Add("build/TestTierGuard.targets holds no OrmLiteLegacyTestProjects property");
+        else
+            projects.AddRange(value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(p => p + "/" + p.Split('/')[^1] + ".csproj"));
+    }
+    catch (Exception e) when (e is IOException or System.Xml.XmlException or InvalidOperationException)
+    {
+        f.Add("build/TestTierGuard.targets cannot be read: " + e.Message);
+    }
+    foreach (var p in projects.Distinct().Where(p => table.All(g => g.Project != p)).Order(StringComparer.Ordinal))
+        f.Add($"the test project {p} is the Project of no row of GateTable(): add a row, its steps and its lists");
+    var tests = Path.Combine(root, "tests");
+    var lists = Directory.Exists(tests)
+        ? Directory.EnumerateFiles(tests, "*.txt", SearchOption.TopDirectoryOnly).Select(Path.GetFileName)
+            .Where(n => n!.EndsWith("-witness.txt", StringComparison.Ordinal)
+                || n.EndsWith("-allowlist.txt", StringComparison.Ordinal))
+            .Select(n => "tests/" + n).Order(StringComparer.Ordinal).ToList()
+        : [];
+    if (lists.Count == 0) f.Add("no tests/*-witness.txt or tests/*-allowlist.txt file found on the disk");
+    foreach (var l in lists.Where(l => table.All(g => g.AllowList != l && g.Witness != l)))
+        f.Add($"the list file {l} is the AllowList or Witness of no row of GateTable()");
+    return f;
+}
+
 // ---- self-test: a passing fixture, and one mutated negative per assertion ----
 
 string Good() => """
@@ -261,17 +468,61 @@ jobs:
       - run: dotnet build Neemle.OrmLite.slnx -c Release
       - name: Test
         run: >-
-          dotnet test X --no-build
+          dotnet test tests/Tests/Tests.csproj -c Release --no-build
+          --logger "trx;LogFileName=tests.trx" --results-directory TestResults
           -- xUnit.MaxParallelThreads=1
-      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx
-      - run: dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build
-      - run: dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt
-      - run: .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-consumer.coverage --output-format coverage 'dotnet test I'
-      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-consumer.trx a
-      - run: .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-postgres.coverage --output-format coverage 'dotnet test I'
-      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-postgres.trx a
-      - run: .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-rest.coverage --output-format coverage 'dotnet test I'
-      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-rest.trx a
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres tests/skip-witness.txt
+      - name: Run zone
+        run: >-
+          dotnet test tests/Tests/Tests.csproj -c Release --no-build
+          --logger "trx;LogFileName=zone.trx" --results-directory TestResults
+      - name: Gate zone
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/zone.trx tests/zone-allowlist.txt
+          --require-postgres tests/zone-witness.txt
+      - name: Run ports
+        run: >-
+          dotnet test tests/Ports.Tests/Ports.Tests.csproj -c Release --no-build
+          --logger "trx;LogFileName=ports.trx" --results-directory TestResults
+      - name: Gate ports
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/ports.trx tests/ports-allowlist.txt
+          --require-postgres tests/ports-witness.txt
+      - name: Run unit
+        run: >-
+          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
+          --logger "trx;LogFileName=unit.trx" --results-directory TestResults
+      - name: Gate unit
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt
+          --require-postgres tests/unit-witness.txt
+      - run: dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build --logger "trx;LogFileName=unit-roslyn14.trx"
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt --require-postgres tests/unit-roslyn14-witness.txt
+      - run: .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-consumer.coverage --output-format coverage 'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj --logger "trx;LogFileName=integration-consumer.trx"'
+      - name: Gate consumer
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/integration-consumer.trx
+          tests/integration-consumer-allowlist.txt --require-postgres tests/integration-consumer-witness.txt
+      - name: Run postgres
+        run: >-
+          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-postgres.coverage
+          --output-format coverage
+          'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
+          --logger "trx;LogFileName=integration-postgres.trx"'
+      - name: Gate postgres
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/integration-postgres.trx
+          tests/integration-postgres-allowlist.txt --require-postgres tests/integration-postgres-witness.txt
+      - name: Run rest
+        run: >-
+          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-rest.coverage
+          --output-format coverage
+          'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
+          --logger "trx;LogFileName=integration-rest.trx"'
+      - name: Gate rest
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/integration-rest.trx
+          tests/integration-rest-allowlist.txt --require-postgres tests/integration-rest-witness.txt
       - run: .tools/dotnet-coverage merge --output TestResults/integration.cobertura.xml --output-format cobertura a b c
       - name: Keep
         if: always()
@@ -326,6 +577,7 @@ string Apply(string text, Case c)
     if (c.Op == "sub") return text.Replace(c.A, c.B, StringComparison.Ordinal);
     if (at < 0) return text;
     if (c.Op == "drop") return string.Join('\n', lines.Where(l => !l.Contains(c.A, StringComparison.Ordinal)));
+    if (c.Op is "dropstep" or "beforestep" or "afterstep") return MoveStep(lines, c, at);
     if (c.Op == "ins") lines.Insert(at + 1, c.B);
     if (c.Op != "before") return string.Join('\n', lines);
     var moved = lines[at];
@@ -334,10 +586,31 @@ string Apply(string text, Case c)
     return string.Join('\n', lines);
 }
 
+// the whole step (from its `- ` line to the next step or key) that holds line `at`: removed (dropstep), moved before
+// the step with the first line holding b (beforestep) or after it (afterstep)
+string MoveStep(List<string> lines, Case c, int at)
+{
+    var start = at;
+    while (!lines[start].StartsWith("      - ", StringComparison.Ordinal)) start--;
+    var end = at + 1;
+    while (end < lines.Count && lines[end].StartsWith("        ", StringComparison.Ordinal)) end++;
+    var step = lines.GetRange(start, end - start);
+    lines.RemoveRange(start, end - start);
+    if (c.Op == "dropstep") return string.Join('\n', lines);
+    var other = lines.FindIndex(l => l.Contains(c.B, StringComparison.Ordinal));
+    if (other < 0) return string.Join('\n', lines.Concat(step));
+    var first = other;
+    while (!lines[first].StartsWith("      - ", StringComparison.Ordinal)) first--;
+    var last = other + 1;
+    while (last < lines.Count && lines[last].StartsWith("        ", StringComparison.Ordinal)) last++;
+    lines.InsertRange(c.Op == "beforestep" ? first : last, step);
+    return string.Join('\n', lines);
+}
+
 bool Holds(Case c)
 {
     var mutated = Apply(Good(), c);
-    var fails = Judge(mutated);
+    var fails = Judge(mutated, GateTable());
     var ok = mutated != Good() && fails.Any(m => m.Contains(c.Expect, StringComparison.Ordinal));
     if (!ok)
         Console.Error.WriteLine($"SELF-TEST FAIL: {c.Name}: expected `{c.Expect}`, applied: {mutated != Good()}, got: "
@@ -347,25 +620,53 @@ bool Holds(Case c)
 
 int SelfTest()
 {
-    var good = Judge(Good());
+    var good = Judge(Good(), GateTable());
     if (good.Count > 0) Console.Error.WriteLine("SELF-TEST FAIL: the fixture is refused: " + string.Join(" | ", good));
     var cases = Cases();
     var failed = cases.Count(c => !Holds(c)) + (good.Count > 0 ? 1 : 0);
-    Console.WriteLine("self-test: 1 passing fixture and " + cases.Count + " mutated cases, " + failed + " failed");
+    var (tables, tableFailed) = TableCases();
+    var (disks, diskFailed) = DiskCases();
+    failed += tableFailed + diskFailed;
+    Console.WriteLine("self-test: 1 passing fixture and " + (cases.Count + tables + disks) + " mutated cases, "
+        + failed + " failed");
     return failed == 0 ? 0 : 1;
 }
 
 // a case is name ~ operation ~ operand a ~ operand b ~ expected failure. The operations: sub (replace a by b, all
-// occurrences), drop (remove the lines with a), ins (add the line b after the first line with a) and before (move the
-// first line with a before the first line with b); \n in an operand is a line break. Besides the table, every step
-// that a stage requires is removed once, so a gate step that nobody wrote a case for is still pinned.
+// occurrences), drop (remove the lines with a), ins (add the line b after the first line with a), before (move the
+// first line with a before the first line with b) and, on whole steps, dropstep, beforestep and afterstep (the step
+// with the first line with a is removed, moved before or moved after the step with the first line with b); \n in an
+// operand is a line break. Besides the table, every step that a stage requires is removed once, so a gate step that
+// nobody wrote a case for is still pinned. The gate rows (GateCaseTable) are written by hand with the file names typed
+// in the row, as the fixture types them; the `breadth:` rows are generated from GateTable() for all seven rows and are
+// breadth, not the oracle.
 List<Case> Cases()
 {
-    var table = CaseTable().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split('~'))
-        .Select(p => (p[0].Trim(), p[1], p[2].Replace("\\n", "\n"), p[3].Replace("\\n", "\n"), p[4])).ToList();
+    var table = Parse(CaseTable());
     var removed = Stages().SelectMany(s => s.Tokens).Distinct()
         .Select(t => ("a removed step: " + t, "drop", t, "", "no step running `" + t + "`"));
-    return table.Concat(removed).ToList();
+    var rows = GateTable();
+    var breadth = rows.SelectMany((g, k) => new Case[]
+    {
+        ($"breadth: the step of row {g.Id} removed", "dropstep", "LogFileName=" + g.Trx, "",
+            $"no step writes {g.Trx} (row {g.Id})"),
+        ($"breadth: the gate of row {g.Id} removed", "dropstep", $"check TestResults/{g.Trx}", "",
+            $"no step runs the gate of row {g.Id}"),
+        ($"breadth: the gate of row {g.Id} on the allow-list of the next row", "sub", g.AllowList,
+            rows[(k + 1) % rows.Length].AllowList, $"no step runs the gate of row {g.Id}"),
+    });
+    return table.Concat(removed).Concat(Parse(GateCaseTable())).Concat(breadth).ToList();
+}
+
+// a line that starts with + continues the line before it (the + is dropped): a row may be wrapped within 120 columns
+List<Case> Parse(string table)
+{
+    var rows = new List<string>();
+    foreach (var l in table.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        if (l.StartsWith('+') && rows.Count > 0) rows[^1] += l[1..];
+        else rows.Add(l);
+    return rows.Select(l => l.Split('~'))
+        .Select(p => (p[0].Trim(), p[1], p[2].Replace("\\n", "\n"), p[3].Replace("\\n", "\n"), p[4])).ToList();
 }
 
 // The rows `the audit check with a shell that never runs it`, `the audit check narrowed to one project` and `the audit
@@ -422,3 +723,194 @@ string CaseTable() => """
     retention days of ninety~sub~retention-days: 7~retention-days: 90~needs a `retention-days:` of 1 to 14
     retention days that is no number~sub~retention-days: 7~retention-days: soon~needs a `retention-days:` of 1 to 14
     """;
+
+// The gate rows of ORML-296 (R1 to R4), by hand. Every operand is typed as the fixture types it. The row `the unit gate
+// in a block with a second command` is longer than 120 characters because its operand holds a whole gate line.
+string GateCaseTable() => """
+    the unit step removed~dropstep~LogFileName=unit.trx~~no step writes unit.trx (row unit)
+    the unit gate removed~dropstep~check TestResults/unit.trx~~no step runs the gate of row unit
+    the ports step removed~dropstep~LogFileName=ports.trx~~no step writes ports.trx (row ports)
+    the ports gate removed~dropstep~check TestResults/ports.trx~~no step runs the gate of row ports
+    the zone step removed~dropstep~LogFileName=zone.trx~~no step writes zone.trx (row zone)
+    the zone gate removed~dropstep~check TestResults/zone.trx~~no step runs the gate of row zone
+    the unit gate on the ports allow-list~sub~tests/unit-allowlist.txt~tests/ports-allowlist.txt~no step runs the gate
+    + of row unit
+    the unit gate on the ports witness~sub~tests/unit-witness.txt~tests/ports-witness.txt~no step runs the gate of row
+    + unit
+    the unit gate checking ports.trx~sub~check TestResults/unit.trx~check TestResults/ports.trx~no step runs the gate
+    + of row unit
+    the unit gate without the witness~sub~\n          --require-postgres tests/unit-witness.txt~~no step runs the gate
+    + of row unit
+    the unit gate with a tail argument~sub~tests/unit-witness.txt~tests/unit-witness.txt --no-such-flag~no step runs
+    + the gate of row unit
+    the ports gate without the witness~sub~\n          --require-postgres tests/ports-witness.txt~~no step runs the
+    + gate of row ports
+    the rest gate with the unit witness~sub~tests/integration-rest-witness.txt~tests/unit-witness.txt~gate of row
+    + integration-rest
+    the rest gate with the postgres
+    + witness~sub~tests/integration-rest-witness.txt~tests/integration-postgres-witness.txt~gate of row integration-rest
+    the main gate on the zone lists~sub~tests/skip-allowlist.txt --require-postgres
+    + tests/skip-witness.txt~tests/zone-allowlist.txt --require-postgres tests/zone-witness.txt~no step runs the gate
+    + of row main
+    the zone gate on the main lists~sub~tests/zone-allowlist.txt\n          --require-postgres
+    + tests/zone-witness.txt~tests/skip-allowlist.txt\n          --require-postgres tests/skip-witness.txt~no step
+    + runs the gate of row zone
+    the unit step running another project file~sub~tests/Unit/Neemle.OrmLite.Tests.Unit/~tests/Ports.Tests/~does not
+    + run `dotnet test tests/Unit/
+    two steps writing unit.trx~ins~--require-postgres tests/unit-witness.txt~      - run: echo LogFileName=unit.trx~2
+    + steps write unit.trx
+    the unit step in a block of two commands~sub~- name: Run unit\n        run: >-~- name: Run unit\n        run:
+    + |~the step that writes unit.trx must run exactly one command
+    the unit step with a shell key~ins~- name: Run unit~        shell: bash~the step that writes unit.trx has a
+    + `shell:` key
+    the unit step with an if~ins~- name: Run unit~        if: always()~the step that writes unit.trx has `if: always()`
+    the unit gate with an if~ins~- name: Gate unit~        if: always()~the gate step of row unit has `if: always()`
+    the unit gate with a shell key~ins~- name: Gate unit~        shell: bash~the gate step of row unit has a `shell:`
+    + key
+    the unit gate in a block with a second command~sub~      - name: Gate unit\n        run: >-\n          dotnet run
+    + scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt\n          --require-postgres
+    + tests/unit-witness.txt~      - name: Gate unit\n        run: |\n          dotnet run scripts/SkipGate.cs --
+    + check TestResults/unit.trx tests/unit-allowlist.txt --require-postgres tests/unit-witness.txt\n          echo
+    + done~the gate step of row unit must run exactly one command
+    a decoy of the unit gate before the gate~ins~--logger "trx;LogFileName=unit.trx" --results-directory
+    + TestResults~      - run: echo "SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt"~is the gate
+    + of no row of GateTable()
+    a decoy of the unit gate after the gate~ins~--require-postgres tests/unit-witness.txt~      - run: echo
+    + "SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt"~is the gate of no row of GateTable()
+    the unit gate before the unit step~beforestep~check TestResults/unit.trx~- name: Run unit~the gate of row unit
+    + must come after the step that writes unit.trx
+    the ports step after the unit step~afterstep~LogFileName=ports.trx~LogFileName=unit.trx~the gate of row ports must
+    + come after the step that writes ports.trx
+    the unit step before the ports gate~beforestep~LogFileName=unit.trx~check TestResults/ports.trx~the gate of row
+    + ports must come before the step that writes unit.trx
+    a dotnet test step that writes no row's TRX~ins~--require-postgres tests/unit-witness.txt~      - run: dotnet test
+    + tests/Unit/New.csproj --logger "trx;LogFileName=new.trx"~writes the TRX of no row of GateTable()
+    a dotnet test step with a TRX of another job~ins~      - run: dotnet pack~      - run: dotnet test --logger
+    + "trx;LogFileName=unit.trx"~job package: a step runs `dotnet test`
+    a skip gate that is the gate of no row~ins~--require-postgres tests/unit-witness.txt~      - run: dotnet run
+    + scripts/SkipGate.cs -- check TestResults/x.trx tests/x-allowlist.txt~is the gate of no row of GateTable()
+    """;
+
+// R5, by hand: tables that are judged without the file (JudgeTable) and, last, tables that are passed to Judge with
+// the fixture, which is how `check` and the self-test hand the table in
+(int Run, int Failed) TableCases()
+{
+    Gate A() => ("a", "test", "tests/A.csproj", "a.trx", "tests/a-allowlist.txt", "tests/a-witness.txt");
+    Gate B() => ("b", "test", "tests/B.csproj", "b.trx", "tests/b-allowlist.txt", "tests/b-witness.txt");
+    var cases = new (string Name, Gate[] Table, string Expect)[]
+    {
+        ("an empty table", [], "the table has no row"),
+        ("a row on a job that is no stage", [A(), B() with { Job = "nope" }], "row b names the job `nope`"),
+        ("a duplicate Id", [A(), B() with { Id = "a" }], "the Id `a` is used by 2 rows"),
+        ("a duplicate Trx", [A(), B() with { Trx = "a.trx" }], "the Trx `a.trx` is used by 2 rows"),
+        ("a duplicate allow-list", [A(), B() with { AllowList = A().AllowList }], "AllowList `tests/a-allowlist.txt`"),
+        ("a duplicate witness", [A(), B() with { Witness = A().Witness }], "Witness `tests/a-witness.txt`"),
+        ("an empty Trx", [A(), B() with { Trx = "" }], "a row has an empty Trx"),
+        ("an empty witness", [A(), B() with { Witness = "" }], "a row has an empty Witness"),
+    };
+    var failed = 0;
+    foreach (var c in cases)
+    {
+        var fails = new List<string>();
+        JudgeTable(c.Table, fails);
+        failed += Expect(c.Name, fails, c.Expect);
+    }
+    Gate extra = ("extra", "test", "tests/X.csproj", "x.trx", "tests/x-allowlist.txt", "tests/x-witness.txt");
+    failed += Expect("a table row that ci.yml does not use", Judge(Good(), [.. GateTable(), extra]),
+        "no step writes x.trx (row extra)");
+    var nope = GateTable().Select(g => g.Id == "unit" ? g with { Job = "nope" } : g).ToArray();
+    failed += Expect("a table row on a job that ci.yml lacks", Judge(Good(), nope), "row unit: there is no job `nope`");
+    failed += Expect("a table row on a job that is no stage", Judge(Good(), nope), "row unit names the job `nope`");
+    failed += Expect("an empty table through Judge", Judge(Good(), []), "the table has no row");
+    return (cases.Length + 4, failed);
+}
+
+int Expect(string name, List<string> fails, string expect)
+{
+    var ok = expect.Length == 0 ? fails.Count == 0 : fails.Any(m => m.Contains(expect, StringComparison.Ordinal));
+    if (!ok)
+        Console.Error.WriteLine($"SELF-TEST FAIL: {name}: expected `{expect}`, got: "
+            + (fails.Count == 0 ? "none" : string.Join(" | ", fails)));
+    return ok ? 0 : 1;
+}
+
+// R6, by hand, on a scratch tree under the temp folder (never on the checkout): a good tree that passes, and the ways
+// it stops agreeing with the table. Start is the folder below the tree root that `check` would start from.
+(int Run, int Failed) DiskCases()
+{
+    string[] none = [];
+    var cases = new (string Name, Action<string> Tweak, string Start, string Expect)[]
+    {
+        ("the good tree", r => { }, "", ""),
+        ("the good tree, read from a folder below the root", r => { }, "tests/Unit/U", ""),
+        ("a list in a sub folder of tests", r => Put(r, "tests/Sub/y-allowlist.txt"), "", ""),
+        ("a project in bin or obj", r => Put(r, "tests/Unit/U/obj/Z.csproj"), "", ""),
+        ("a Unit project that is no row", r => Put(r, "tests/Unit/V/V.csproj"),
+            "", "the test project tests/Unit/V/V.csproj is the Project of no row"),
+        ("an Integration project that is no row", r => Put(r, "tests/Integration/W/W.csproj"),
+            "", "the test project tests/Integration/W/W.csproj is the Project of no row"),
+        ("a legacy project that is no row",
+            r => Put(r, "build/TestTierGuard.targets", Targets("tests/Tests;tests/Ports.Tests;tests/Old")),
+            "", "the test project tests/Old/Old.csproj is the Project of no row"),
+        ("an allow-list that is no row's", r => Put(r, "tests/x-allowlist.txt"),
+            "", "the list file tests/x-allowlist.txt is the AllowList or Witness of no row"),
+        ("a witness list that is no row's", r => Put(r, "tests/x-witness.txt"),
+            "", "the list file tests/x-witness.txt is the AllowList or Witness of no row"),
+        ("a row whose list is missing", r => File.Delete(Path.Combine(r, "tests/a-witness.txt")),
+            "", "row a: the file tests/a-witness.txt does not exist"),
+        ("a row whose project is missing", r => File.Delete(Path.Combine(r, "tests/Unit/U/U.csproj")),
+            "", "row a: the file tests/Unit/U/U.csproj does not exist"),
+        ("a targets file without the property", r => Put(r, "build/TestTierGuard.targets", "<Project />"),
+            "", "holds no OrmLiteLegacyTestProjects property"),
+        ("no targets file", r => File.Delete(Path.Combine(r, "build/TestTierGuard.targets")),
+            "", "build/TestTierGuard.targets cannot be read"),
+        ("no solution file above the start", r => File.Delete(Path.Combine(r, "Neemle.OrmLite.slnx")),
+            "", "Neemle.OrmLite.slnx is not found above"),
+    };
+    var failed = 0;
+    foreach (var c in cases)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "stageshape-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            foreach (var file in TreeFiles()) Put(root, file);
+            Put(root, "build/TestTierGuard.targets", Targets("tests/Tests;tests/Ports.Tests"));
+            c.Tweak(root);
+            failed += Expect(c.Name, JudgeDisk(Path.Combine(root, c.Start), DiskTable()), c.Expect);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+    return (cases.Length, failed);
+}
+
+// the files of the good tree (the targets file is written beside them): the legacy and the tier projects, the lists of
+// the four rows, a list that is not a top level one and a file that is no list
+string[] TreeFiles() =>
+[
+    "Neemle.OrmLite.slnx", "tests/Tests/Tests.csproj", "tests/Ports.Tests/Ports.Tests.csproj",
+    "tests/Unit/U/U.csproj", "tests/Integration/I/I.csproj", "tests/engine-apis.txt",
+    "tests/Tests/Ports/core-coupling-allowlist.txt",
+    .. new[] { "a", "b", "c", "d" }.SelectMany(n => new[] { $"tests/{n}-allowlist.txt", $"tests/{n}-witness.txt" }),
+];
+
+Gate[] DiskTable() =>
+[
+    ("a", "test", "tests/Unit/U/U.csproj", "a.trx", "tests/a-allowlist.txt", "tests/a-witness.txt"),
+    ("b", "test", "tests/Integration/I/I.csproj", "b.trx", "tests/b-allowlist.txt", "tests/b-witness.txt"),
+    ("c", "test", "tests/Tests/Tests.csproj", "c.trx", "tests/c-allowlist.txt", "tests/c-witness.txt"),
+    ("d", "test", "tests/Ports.Tests/Ports.Tests.csproj", "d.trx", "tests/d-allowlist.txt", "tests/d-witness.txt"),
+];
+
+string Targets(string value) =>
+    "<Project><PropertyGroup><OrmLiteLegacyTestProjects>" + value
+    + "</OrmLiteLegacyTestProjects></PropertyGroup></Project>";
+
+void Put(string root, string relative, string text = "")
+{
+    var path = Path.Combine(root, relative);
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    File.WriteAllText(path, text);
+}
