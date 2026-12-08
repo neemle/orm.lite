@@ -64,7 +64,7 @@ internal static class SqliteColumnText
         var tokens = definition.Tokens;
         string Slice(int from, int to) => text[(tokens[from].Start - origin)..(tokens[to - 1].End - origin)];
         NotSupportedException Refuse(string reason) =>
-            new(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.Refusal, where, reason, text));
+            new(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.Refusal, where, reason));
 
         var i = 1;
         while (i < tokens.Count && !Starts(tokens[i]))
@@ -165,7 +165,10 @@ internal static class SqliteColumnText
             if (i < tokens.Count && (tokens[i].IsWord("STORED") || tokens[i].IsWord("VIRTUAL"))) i++;
             return (ColumnClauseKind.Generated, "");
         }
-        throw refuse(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.NotAClause, first.Value));
+        // Only a word (a keyword the allow-list does not know) is named; a literal or a quoted name may be a stored value.
+        throw refuse(first.Kind == SqlTokenKind.Word
+            ? string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.NotAClause, first.Value)
+            : SqliteColumnDataLiterals.NotAWord);
     }
 
     private static void OnConflict(IReadOnlyList<SqlToken> tokens, ref int i)
@@ -294,13 +297,15 @@ internal static class SqliteColumnText
     {
         if (from is null) return;
         var expected = Probe(new ColumnDef(name, from), provider, where);
-        var stored = string.Join(' ', parts.Clauses.Where(IsDecimalBound).Select(c => c.Text));
-        var stated = string.Join(' ', expected.Clauses.Where(IsDecimalBound).Select(c => c.Text));
-        if (string.Equals(parts.Type, expected.Type, StringComparison.OrdinalIgnoreCase) && string.Equals(stored, stated, StringComparison.Ordinal)) return;
-        throw new InvalidOperationException(
-            $"{where} is stored as '{(parts.Type + " " + stored).Trim()}', which is not the {AlterColumnRules.Name(from)} the migration states "
-            + $"('{(expected.Type + " " + stated).Trim()}'); nothing was changed.");
+        if (string.Equals(parts.Type, expected.Type, StringComparison.OrdinalIgnoreCase) && DecimalBound(parts).SequenceEqual(DecimalBound(expected), StringComparer.Ordinal)) return;
+        // The message names the column and the stated type only: the stored type and clause text may hold a value.
+        throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.StaleType, where, AlterColumnRules.Name(from)));
     }
+
+    // The decimal clauses of a column by what they are (kind and detail, in any case and order), not by how they were
+    // written: a quoted collation name, a CONSTRAINT prefix or other spacing is the same clause.
+    private static string[] DecimalBound(ColumnParts parts) =>
+        [.. parts.Clauses.Where(IsDecimalBound).Select(c => c.Kind + ":" + c.Detail.ToUpperInvariant()).Order(StringComparer.Ordinal)];
 
     private static bool ChangeType(ColumnParts parts, TypeRef? from, TypeRef to, SqliteProvider provider, string name, string where)
     {

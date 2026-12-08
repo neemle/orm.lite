@@ -111,7 +111,7 @@ public sealed class SqliteColumnTextTests
             Edit("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, 2)) DEFAULT 0", Default(new IntLit(7))));
     }
 
-    [Theory(DisplayName = "a stored column the allow-list does not cover is refused by name with the stored text quoted, never guessed")]
+    [Theory(DisplayName = "a stored column the allow-list does not cover is refused by name, without the stored text, never guessed")]
     [InlineData("\"a\" integer NOT NULL FOO", "FOO")]
     [InlineData("\"a\" integer DEFAULT", "DEFAULT")]
     [InlineData("\"a\" integer DEFAULT +", "sign")]
@@ -128,7 +128,51 @@ public sealed class SqliteColumnTextTests
         var refusal = Assert.Throws<NotSupportedException>(() => Edit(stored, NotNull(false)));
 
         Assert.Contains(reason, refusal.Message, StringComparison.Ordinal);
-        Assert.Contains(stored, refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(stored, refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Theory(DisplayName = "a refusal never repeats a stored literal or a stored type, in any clause position")]
+    [InlineData("\"a\" integer DEFAULT 1 'SECRET-TOKEN-123'")]
+    [InlineData("\"a\" integer DEFAULT 1 \"SECRET-TOKEN-123\"")]
+    [InlineData("\"a\" integer DEFAULT -'SECRET-TOKEN-123'")]
+    [InlineData("\"a\" integer DEFAULT 'SECRET-TOKEN-123' FOO")]
+    public void Refusal_does_not_echo_stored_values(string stored)
+    {
+        var refusal = Assert.Throws<NotSupportedException>(() => Edit(stored, NotNull(false)));
+
+        Assert.DoesNotContain("SECRET-TOKEN-123", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("column 'a' of table 't'", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Theory(DisplayName = "an equivalent stored form of a decimal column is not a stale type: quoted or cased names, a CONSTRAINT prefix, spacing, clause order")]
+    [InlineData("\"a\" text COLLATE \"orm_decimal\" CHECK (orm_decimal_fits(\"a\", 12, 2))")]
+    [InlineData("\"a\" TEXT collate ORM_DECIMAL check (ORM_DECIMAL_FITS(\"a\",12,2))")]
+    [InlineData("\"a\" text CONSTRAINT c1 COLLATE orm_decimal CONSTRAINT c2 CHECK (  orm_decimal_fits( \"a\" , 12 ,   2 ) )")]
+    [InlineData("\"a\" text CHECK (orm_decimal_fits(\"a\", 12, 2)) COLLATE orm_decimal")]
+    public void Equivalent_decimal_clauses_pass_the_guard(string stored)
+    {
+        var change = new AlterColumn("t", "a", new TypeRef(ColumnType.Decimal, 12, 2), new TypeRef(ColumnType.Decimal, 14, 2));
+
+        Assert.Contains("14, 2", Edit(stored, change), StringComparison.Ordinal);
+    }
+
+    [Theory(DisplayName = "a decimal column that differs in its rules is still a stale type, and the message does not print the stored text")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, 3))")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 13, 2))")]
+    [InlineData("\"a\" text CHECK (orm_decimal_fits(\"a\", 12, 2))")]
+    [InlineData("\"a\" text COLLATE orm_decimal")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, 2) AND a > 0)")]
+    [InlineData("\"a\" text COLLATE orm_decimal COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, 2))")]
+    [InlineData("\"a\" SECRETTYPENAME456")]
+    public void Different_decimal_clauses_are_stale(string stored)
+    {
+        var change = new AlterColumn("t", "a", new TypeRef(ColumnType.Decimal, 12, 2), new TypeRef(ColumnType.Decimal, 14, 2));
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => Edit(stored, change));
+
+        Assert.Contains("not the Decimal(12, 2)", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRETTYPENAME456", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("12, 3", refusal.Message, StringComparison.Ordinal);
     }
 
     [Theory(DisplayName = "a generated column is refused, with or without the GENERATED word")]

@@ -941,6 +941,11 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- `AlterColumn` on SQLite no longer repeats stored column text (ORML-392): the refusal of a stored column the library cannot split names the column,
+  the table and the reason only (a stored default such as a token no longer reaches the exception message or a log), and the stale-type
+  refusal names the stated type only. The stale-type guard compares the decimal `COLLATE` and `CHECK` by kind and detail, so a quoted
+  collation name, a `CONSTRAINT` prefix, other spacing or letter case is no longer refused as a stale type; a different precision or
+  scale, a missing clause or an extra word in the `CHECK` still is.
 - A typed statement refuses a `ColumnRef` whose owner is not an `AliasRef` or a `TableRef` (`ColumnRef.Owner is not a name node`: `ColumnRef("e2", IntLit(1), Bare)` was the number `1.e2`) and a `Star` qualifier written bare that is a reserved word (`Star.Qualifier is a reserved word`: `distinct.*`), before any command, in the Node and the Statement forms (ORML-383). The serializer text is unchanged. See [Queries](docs/queries.md).
 - `DropView` and `DropViews` are no longer a build error for a project that lists a provider without `ObjectMarker` (ORML-403): their node asks
   for no capability unless a definition is materialized, so ORMLITE016 listed a need the runner does not have.
