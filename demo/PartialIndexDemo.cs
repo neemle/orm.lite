@@ -23,7 +23,7 @@ internal static class PartialIndexDemo
             .Column("slug", ColumnType.Text, false)
             .Column("archived_at", ColumnType.Text));
         var indexed = new MigrationBuilder(db.Provider)
-            .CreateUniqueIndex(index, table, ["slug"], IndexCondition.Null("archived_at"));
+            .CreateUniqueIndex(index, table, new[] { "slug" }, IndexCondition.Null("archived_at"));
         var tableMigration = MigrationContribution.Of(tableVersion, Reversibility.Reversible, created.Nodes);
         var indexMigration = MigrationContribution.Of(indexVersion, Reversibility.Reversible, indexed.Nodes);
         await db.MigrateAsync([tableMigration, indexMigration]);

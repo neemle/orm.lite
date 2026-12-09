@@ -5,10 +5,10 @@ public partial interface INodeVisitor
     void Visit(Star node);
     void Visit(NullLit node);
     void Visit(ClockNow node);
-    void Visit(NewUuid node);
+    void Visit(NewUuid node) => throw Unsupported(this, node);
     void Visit(BoolLit node);
     void Visit(IntLit node);
-    void Visit(DecimalLit node);
+    void Visit(DecimalLit node) => throw Unsupported(this, node);
     void Visit(StringLit node);
     void Visit(AliasRef node);
     void Visit(TableRef node);
@@ -43,8 +43,8 @@ public partial interface INodeVisitor
     void Visit(JsonArrayContainsAny node);
     void Visit(OptionRank node);
     void Visit(MovedNumberOrEpochMillis node);
-    void Visit(CustomFieldRead node);
-    void Visit(CustomFieldOperand node);
+    void Visit(CustomFieldRead node) => throw Unsupported(this, node);
+    void Visit(CustomFieldOperand node) => throw Unsupported(this, node);
     void Visit(OrderTerm node);
     void Visit(OrderBy node);
     void Visit(Where node);
@@ -69,7 +69,13 @@ public partial interface INodeVisitor
     void Visit(JsonRemoveKey node);
     void Visit(JsonObjectOf node);
     void Visit(JsonIntOrZero node);
-    void Visit(With node);
-    void Visit(CommonTable node);
-    void Visit(UnionAll node);
+    void Visit(With node) => throw Unsupported(this, node);
+    void Visit(CommonTable node) => throw Unsupported(this, node);
+    void Visit(UnionAll node) => throw Unsupported(this, node);
+
+    // The one refusal every default body uses: a visitor written before a node existed is told which node and
+    // which visitor, once, at the first such node. Internal, so the interface keeps one public overload per node.
+    internal static NotSupportedException Unsupported(INodeVisitor visitor, Node node) =>
+        new($"{node.Name} is not supported by {visitor.GetType().Name}: it has no Visit({node.Name}); " +
+            "implement the member, or forward it to the visitor this one wraps.");
 }

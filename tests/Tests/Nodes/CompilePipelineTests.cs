@@ -38,7 +38,7 @@ public sealed class CompilePipelineTests
     [Fact(DisplayName = "a node whose capability the provider does not have is refused by name before the serializer is created or any text is written")]
     public void A_missing_capability_is_refused_before_serialization()
     {
-        var provider = new Probe(CapabilitySet.Nothing());
+        var provider = new Probe(TestCapabilities.None());
 
         var refusal = Assert.Throws<CapabilityNotSupportedException>(() =>
             StatementCompiler.Compile(WithAnyOf(), provider, StatementKind.Read, "t"));
@@ -60,14 +60,14 @@ public sealed class CompilePipelineTests
     {
         foreach (var level in new[] { Support.Native, Support.Emulated })
         {
-            var provider = new Probe(CapabilitySet.Everything(level), serializer: () => new PostgresSerializer());
+            var provider = new Probe(TestCapabilities.All(level), serializer: () => new PostgresSerializer());
             var allowed = StatementCompiler.Compile(WithAnyOf(), provider, StatementKind.Read);
             Assert.Equal("SELECT * FROM \"t\" WHERE \"id\" = ANY(@p0)", allowed.Text);
         }
 
-        var none = new Probe(CapabilitySet.Everything().With(Capability.ArrayParameter, Support.None));
+        var none = new Probe(TestCapabilities.All(Support.Native).With(Capability.ArrayParameter, Support.None));
         Assert.Throws<CapabilityNotSupportedException>(() => StatementCompiler.Compile(WithAnyOf(), none, StatementKind.Read));
-        var partial = new Probe(CapabilitySet.Nothing().With(Capability.NullSafeEquality, Support.Emulated));
+        var partial = new Probe(TestCapabilities.None().With(Capability.NullSafeEquality, Support.Emulated));
         Assert.Throws<CapabilityNotSupportedException>(() => StatementCompiler.Compile(WithAnyOf(), partial, StatementKind.Read));
     }
 
@@ -77,7 +77,7 @@ public sealed class CompilePipelineTests
         var tree = new Select(
             [new Aliased(new Group(new Not(new And(new Star(), new CountFiltered(new NullSafeEquals(new ColumnRef("a"), new Param(0, null)))))), "x")],
             new TableRef("t"));
-        var provider = new Probe(CapabilitySet.Everything().With(Capability.NullSafeEquality, Support.None));
+        var provider = new Probe(TestCapabilities.All(Support.Native).With(Capability.NullSafeEquality, Support.None));
 
         var refusal = Assert.Throws<CapabilityNotSupportedException>(() => StatementCompiler.Compile(tree, provider, StatementKind.Read));
 
@@ -89,7 +89,7 @@ public sealed class CompilePipelineTests
     [Fact(DisplayName = "the pipeline checks capabilities, then lowers, then writes, and the lowered tree is the one that is written")]
     public void Lowering_runs_between_the_check_and_the_write()
     {
-        var provider = new Probe(CapabilitySet.Everything(), tree => ((Select)tree) with { Limit = new Limit(1) });
+        var provider = new Probe(TestCapabilities.All(Support.Native), tree => ((Select)tree) with { Limit = new Limit(1) });
 
         var statement = StatementCompiler.Compile(Plain, provider, StatementKind.Read);
 
@@ -101,7 +101,7 @@ public sealed class CompilePipelineTests
     [Fact(DisplayName = "the capability check is made on the tree as built, so a lowering that would remove the node cannot hide a refusal")]
     public void A_lowering_cannot_hide_a_refusal()
     {
-        var provider = new Probe(CapabilitySet.Nothing(), _ => Plain);
+        var provider = new Probe(TestCapabilities.None(), _ => Plain);
 
         Assert.Throws<CapabilityNotSupportedException>(() => StatementCompiler.Compile(WithAnyOf(), provider, StatementKind.Read));
         Assert.Equal(0, provider.Lowered);
@@ -110,7 +110,7 @@ public sealed class CompilePipelineTests
     [Fact(DisplayName = "the statement kind is carried through unchanged")]
     public void The_kind_is_carried_through()
     {
-        var provider = new Probe(CapabilitySet.Everything());
+        var provider = new Probe(TestCapabilities.All(Support.Native));
 
         Assert.Equal(StatementKind.Write, StatementCompiler.Compile(Plain, provider, StatementKind.Write).Kind);
         Assert.Equal(StatementKind.Ddl, StatementCompiler.Compile(Plain, provider, StatementKind.Ddl).Kind);
@@ -120,7 +120,7 @@ public sealed class CompilePipelineTests
     [Fact(DisplayName = "two different values under one parameter ordinal are refused, and the same value twice is one parameter")]
     public void A_parameter_ordinal_has_one_value()
     {
-        var provider = new Probe(CapabilitySet.Everything());
+        var provider = new Probe(TestCapabilities.All(Support.Native));
         var clash = new Select(
             [new Param(0, "a"), new Param(0, "b")],
             new TableRef("t"));
@@ -133,14 +133,14 @@ public sealed class CompilePipelineTests
     [Fact(DisplayName = "a null tree or a null provider is refused")]
     public void Null_arguments_are_refused()
     {
-        Assert.Throws<ArgumentNullException>(() => StatementCompiler.Compile(null!, new Probe(CapabilitySet.Everything()), StatementKind.Read));
+        Assert.Throws<ArgumentNullException>(() => StatementCompiler.Compile(null!, new Probe(TestCapabilities.All(Support.Native)), StatementKind.Read));
         Assert.Throws<ArgumentNullException>(() => StatementCompiler.Compile(Plain, null!, StatementKind.Read));
     }
 
     [Fact(DisplayName = "the standard grammar renders what every provider shares, and refuses what only a provider can spell")]
     public void The_standard_grammar_renders_the_shared_part()
     {
-        var provider = new Probe(CapabilitySet.Everything());
+        var provider = new Probe(TestCapabilities.All(Support.Native));
 
         Assert.Equal("CURRENT_TIMESTAMP", StatementCompiler.Compile(new ClockNow(), provider, StatementKind.Read).Text);
         Assert.Equal("\"a\" IS NOT DISTINCT FROM @p0", StatementCompiler.Compile(new NullSafeEquals(new ColumnRef("a"), new Param(0, null)), provider, StatementKind.Read).Text);
@@ -156,13 +156,13 @@ public sealed class CompilePipelineTests
     [Fact(DisplayName = "the capability set answers None for a capability it was never given, and With returns a changed copy")]
     public void The_capability_set_is_immutable_data()
     {
-        var all = CapabilitySet.Everything();
+        var all = TestCapabilities.All(Support.Native);
         var changed = all.With(Capability.RowLock, Support.Emulated);
 
         Assert.Equal(Support.Native, all.Of(Capability.RowLock));
         Assert.Equal(Support.Emulated, changed.Of(Capability.RowLock));
         Assert.Equal(Support.Native, changed.Of(Capability.JsonDocument));
-        Assert.All(Enum.GetValues<Capability>(), c => Assert.Equal(Support.None, CapabilitySet.Nothing().Of(c)));
+        Assert.All(Enum.GetValues<Capability>(), c => Assert.Equal(Support.None, TestCapabilities.None().Of(c)));
         Assert.All(Enum.GetValues<Capability>(), c => Assert.Equal(Support.Native, all.Of(c)));
     }
 

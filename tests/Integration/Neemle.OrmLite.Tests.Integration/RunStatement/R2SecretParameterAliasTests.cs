@@ -1,5 +1,5 @@
 // Provenance (ORML-290, FULL, round 2): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. HELD (section 803.8) and allow-listed: ORML-385 owes the fix (a parameter named as a secret label has its value redacted in diagnostics).
+// its use. Was HELD (section 803.8); ORML-385 landed the fix (a parameter named as a secret label has its value redacted in diagnostics), so the Skip is gone.
 using Neemle.OrmLite.Nodes;
 using Xunit;
 
@@ -16,8 +16,6 @@ namespace Neemle.OrmLite.Tests.Integration.RunStatement;
 // HEAD fails the final assertion for Node and Statement forms.
 public sealed class R2SecretParameterAliasTests
 {
-    private const string Held = "HELD (section 803.8): ORML-385 owes the fix: a parameter named as a secret label has its value redacted in diagnostics (ORML-290 FULL round 2).";
-
     public static IEnumerable<object[]> Cases()
     {
         foreach (var engine in new[] { "sqlite", "postgres" })
@@ -27,7 +25,7 @@ public sealed class R2SecretParameterAliasTests
             yield return new object[] { engine, inUnit, compiled, member };
     }
 
-    [SkippableTheory(Skip = Held)]
+    [SkippableTheory]
     [MemberData(nameof(Cases))]
     public async Task A_secret_parameter_label_redacts_its_short_value(
         string engine, bool inUnit, bool compiled, string member)

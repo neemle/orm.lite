@@ -35,7 +35,7 @@ public sealed class DataOpMigrationTests
         var before = await db.SnapshotAsync("dop_m", Columns);
         void Up(MigrationBuilder b) => b
             .UpdateData("dop_m", [Set("name", T("changed")), Set("v", I(0))], ColumnPredicate.Greater(C("v"), I(10)))
-            .DeleteData("dop_m", ColumnPredicate.Equal(C("name"), T("a")));
+            .DeleteDataWhere("dop_m", ColumnPredicate.Equal(C("name"), T("a")));
         void Down(MigrationBuilder b) => b
             .InsertData("dop_m", ["id", "u", "v", "name"], [1L, 1, 10, "a"])
             .UpdateData("dop_m", [Set("name", T("b")), Set("v", I(20))], IdIs(2))
@@ -62,11 +62,11 @@ public sealed class DataOpMigrationTests
         await using var db = await SeedAsync(engine);
         await db.RunAsync("9002_change", b => b
             .UpdateData("dop_m", [Set("v", I(1))], ColumnPredicate.Always())
-            .DeleteData("dop_m", IdIs(3)));
+            .DeleteDataWhere("dop_m", IdIs(3)));
         var after = await db.SnapshotAsync("dop_m", Columns);
         var nodes = new MigrationBuilder(db.Db.Provider)
             .UpdateData("dop_m", [Set("v", I(1))], ColumnPredicate.Always())
-            .DeleteData("dop_m", IdIs(3)).Nodes;
+            .DeleteDataWhere("dop_m", IdIs(3)).Nodes;
 
         var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => db.RevertAsync("9002_change", nodes, null));
         var irreversible = await Assert.ThrowsAsync<InvalidOperationException>(() => MigrationRunner.RevertAsync(
@@ -138,7 +138,7 @@ public sealed class DataOpMigrationTests
 
         var error = await Record.ExceptionAsync(() => db.RunAsync("9002_fail", b => b
             .UpdateData("dop_m", [Set("v", I(999))], ColumnPredicate.Always())
-            .DeleteData("dop_m", IdIs(1))));
+            .DeleteDataWhere("dop_m", IdIs(1))));
 
         Assert.IsAssignableFrom<DbException>(error);
         Assert.Equal(seeded, await db.SnapshotAsync("dop_m", Columns));

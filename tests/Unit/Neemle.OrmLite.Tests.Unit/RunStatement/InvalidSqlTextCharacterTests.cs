@@ -1,5 +1,6 @@
-// Provenance (ORML-290, FULL, round 1): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. HELD (section 803.8) and allow-listed in tests/unit-allowlist.txt: NUL and unpaired surrogates in names, literals and escape characters reach the statement text unrefused, a defect of the parent too (SqlWriter.Quoted and Str); ORML-375 owes the refusal.
+// Provenance (ORML-290, FULL, round 1): reviewer-authored, placed unchanged except this header (the Held constant
+// and its Skip are gone with ORML-375: NUL and unpaired surrogates in names, literals and escape characters are
+// refused by SqlWriter, ORML-367).
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
@@ -22,8 +23,6 @@ namespace Neemle.OrmLite.Tests.Unit.RunStatement;
 // The plain-name surfaces already reject these characters.
 public sealed class InvalidSqlTextCharacterTests
 {
-    private const string Held = "HELD (section 803.8): ORML-375 owes the refusal of NUL and unpaired surrogates in a name, a string literal and a Like escape character (ORML-290 FULL round 1).";
-
     private static readonly string[] Members =
     [
         "Aliased.Alias",
@@ -49,7 +48,7 @@ public sealed class InvalidSqlTextCharacterTests
             yield return new object[] { engine, member, codeUnit, compiled };
     }
 
-    [Theory(Skip = Held)]
+    [Theory]
     [MemberData(nameof(Cases))]
     public async Task Invalid_text_is_refused_before_it_reaches_a_command(
         string engine, string member, int codeUnit, bool compiled)

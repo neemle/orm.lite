@@ -26,9 +26,9 @@ internal static class ForeignKeyActionsDemo
             .CreateTable(orders, t => t.Column("id", ColumnType.Int64, false, true).Column("parent_id", ColumnType.Int64))
             .CreateTable(lines, t => t.Column("id", ColumnType.Int64, false, true).Column("a", ColumnType.Int64).Column("b", ColumnType.Int64))
             // One column, one action: the order rows stay and lose their parent. SET NULL needs a nullable column.
-            .AddForeignKey("fk_" + orders, orders, "parent_id", parents, "id", ReferentialAction.SetNull)
+            .AddForeignKeyWithActions("fk_" + orders, orders, "parent_id", parents, "id", ReferentialAction.SetNull)
             // Two columns, given as lists: a line belongs to one pair, so deleting the pair deletes its lines.
-            .AddForeignKey("fk_" + lines, lines, ["a", "b"], pairs, ["a", "b"], ReferentialAction.Cascade);
+            .AddCompositeForeignKey("fk_" + lines, lines, ["a", "b"], pairs, ["a", "b"], ReferentialAction.Cascade);
         var migration = MigrationContribution.Of(version, Reversibility.Reversible, builder.Nodes);
         await db.MigrateAsync([migration]);
 

@@ -245,6 +245,69 @@ public sealed class ConstraintGuardSqliteTests
         Assert.DoesNotContain("FOREIGN KEY", (await Plan(Catalog(oneKind), new DropForeignKey("k", "t")))[0], StringComparison.Ordinal);
     }
 
+    // ORML-508: SQLite accepts one name written twice for constraints of ONE kind as well. The stored texts below are
+    // written by hand from that rule (never produced by the library), and each is paired with a control: the same text
+    // with the second carrier named k2 plans the drop of exactly one clause, so the refusal is the count of the name,
+    // not the text.
+    private static int Clauses(string text, string word) =>
+        System.Text.RegularExpressions.Regex.Count(text, word);
+
+    [Fact(DisplayName = "two UNIQUE constraints of one name are refused by name, inline, table level and mixed")]
+    public async Task Same_kind_unique_names_are_refused()
+    {
+        var shapes = new Func<string, string>[]
+        {
+            second => "CREATE TABLE \"t\" (\"id\" integer, \"a\" integer CONSTRAINT k UNIQUE, "
+                + $"\"b\" integer CONSTRAINT {second} UNIQUE)",
+            second => "CREATE TABLE \"t\" (\"id\" integer, \"a\" integer, \"b\" integer, CONSTRAINT K UNIQUE (\"a\"), "
+                + $"CONSTRAINT {second} UNIQUE (\"b\"))",
+            second => "CREATE TABLE \"t\" (\"id\" integer, \"a\" integer CONSTRAINT k UNIQUE, \"b\" integer, "
+                + $"CONSTRAINT {second} UNIQUE (\"b\"))",
+        };
+
+        foreach (var shape in shapes)
+        {
+            foreach (var ifExists in new[] { false, true })
+            {
+                var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
+                    () => Plan(Catalog(shape("k")), new DropConstraint("t", "k", ifExists)));
+                Assert.Contains("2 constraints named 'k'", refusal.Message, StringComparison.Ordinal);
+                Assert.Contains("nothing was changed", refusal.Message, StringComparison.Ordinal);
+
+                var plan = await Plan(Catalog(shape("k2")), new DropConstraint("t", "k", ifExists));
+                Assert.NotEmpty(plan);
+                Assert.Equal(1, Clauses(plan[0], "UNIQUE"));
+            }
+        }
+    }
+
+    [Fact(DisplayName = "two FOREIGN KEY constraints of one name are refused by name by both drops, strict or not")]
+    public async Task Same_kind_foreign_key_names_are_refused()
+    {
+        string Stored(string second) => "CREATE TABLE \"t\" (\"id\" integer, \"a\" integer, \"b\" integer, "
+            + "CONSTRAINT k FOREIGN KEY (\"a\") REFERENCES \"p\" (\"id\"), "
+            + $"CONSTRAINT {second} FOREIGN KEY (\"b\") REFERENCES \"p\" (\"id\"))";
+
+        foreach (var ifExists in new[] { false, true })
+        {
+            foreach (var drop in new Func<Node>[]
+            {
+                () => new DropForeignKey("k", "t") { IfExists = ifExists },
+                () => new DropConstraint("t", "k", ifExists),
+            })
+            {
+                var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
+                    () => Plan(Catalog(Stored("K")), drop()));
+                Assert.Contains("2 constraints named 'k'", refusal.Message, StringComparison.Ordinal);
+                Assert.Contains("nothing was changed", refusal.Message, StringComparison.Ordinal);
+
+                var plan = await Plan(Catalog(Stored("k2")), drop());
+                Assert.NotEmpty(plan);
+                Assert.Equal(1, Clauses(plan[0], "FOREIGN KEY"));
+            }
+        }
+    }
+
     [Fact(DisplayName = "an inline primary key of a WITHOUT ROWID table is refused by name, and an inline clause the reader cannot segment is refused by the reader")]
     public async Task Drop_inline_refusals()
     {

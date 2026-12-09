@@ -11,6 +11,10 @@ public enum Disposition
 
 public static class SqliteDispositions
 {
+    // Statement means a static statement exists for the node (DdlCompiler.Compile renders it), not that the planner
+    // passes it through: RenameColumn and RenameTable are planned against the live catalog and still render
+    // statically. CreateSequence and DropSequence are Refused here as a record only: the capability check (Requires)
+    // refuses them by name before any statement, and Of must not throw for a node of the roster.
     public static Disposition Of(Node node) => node switch
     {
         TypeRef or RawSql or BareLit or NamedParam or ColumnDef or TablePrimaryKey or ForeignKeyDef or UniqueDef or CheckDef or CreateTable or DropTable

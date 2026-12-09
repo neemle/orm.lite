@@ -88,7 +88,7 @@ public sealed class InsertSelectBuilderTests
     [Fact(DisplayName = "ORML-285 AC5 an InsertSelect is recorded in declared order beside the other operations")]
     public void Order_is_kept()
     {
-        var builder = Builder().DeleteData("t", ColumnPredicate.Always()).InsertSelect("t", ["a"], Source()).DeleteData("t", "a", 1);
+        var builder = Builder().DeleteDataWhere("t", ColumnPredicate.Always()).InsertSelect("t", ["a"], Source()).DeleteData("t", "a", 1);
 
         Assert.Equal(["DeleteDataWhere", "InsertSelect", "DeleteData"], builder.Nodes.Select(n => n.GetType().Name));
     }
@@ -187,7 +187,7 @@ public sealed class InsertSelectBuilderTests
     [Fact(DisplayName = "ORML-285 AC5 the checks run in the order table, columns, source, count, conflict key, and a refusal leaves the builder as it was")]
     public void Order_of_checks_and_no_record()
     {
-        var builder = Builder().DeleteData("t", ColumnPredicate.Always());
+        var builder = Builder().DeleteDataWhere("t", ColumnPredicate.Always());
 
         Refused<ArgumentNullException>(Builder(), () => Builder().InsertSelect(null!, null!, null!), "table");
         Assert.Equal("columns", Assert.Throws<ArgumentNullException>(() => builder.InsertSelect("t", null!, null!)).ParamName);

@@ -23,7 +23,7 @@ public sealed class JoinLeftVisitorTests
         var tree = new LeftJoin(new("x"), new And(parameter, new RowLock(RowLockStrength.KeyPreserving)));
         var nodes = Descendants(tree).ToArray(); Assert.Contains(parameter, nodes);
         Assert.Contains(Capability.KeyPreservingRowLock, StatementCompiler.RequiredBy(tree));
-        var provider = new JoinCompilerProvider(SqliteProvider.Instance) { Declared = CapabilitySet.Nothing() };
+        var provider = new JoinCompilerProvider(SqliteProvider.Instance) { Declared = TestCapabilities.None() };
         Assert.Throws<CapabilityNotSupportedException>(() =>
         StatementCompiler.Compile(tree, provider, StatementKind.Read));
         Assert.Equal(0, provider.Lowers);

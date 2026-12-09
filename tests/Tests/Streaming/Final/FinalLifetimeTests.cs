@@ -70,7 +70,7 @@ public sealed class FinalLifetimeTests
         var p = new StreamProbe();
         var context = new OrmContext(new StreamProbeSource(p), new StreamProbeProvider(p));
         await using var unit = await UnitOfWork.BeginAsync(context);
-        var query = FinalQueries.Query(p, new FinalCapabilityProvider(CapabilitySet.Everything())).On(unit);
+        var query = FinalQueries.Query(p, new FinalCapabilityProvider(TestCapabilities.All(Support.Native))).On(unit);
         var e = query.StreamAsync().GetAsyncEnumerator();
         var fault = await Assert.ThrowsAsync<QueryStreamException>(() => e.MoveNextAsync().AsTask());
         Assert.Equal(QueryStreamError.ResourceMismatch, fault.Error);
