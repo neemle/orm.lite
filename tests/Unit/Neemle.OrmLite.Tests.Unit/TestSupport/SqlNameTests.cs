@@ -1,8 +1,5 @@
 namespace Neemle.OrmLite.Tests.Unit.TestSupport;
 
-// ORML-511 (ARCH D7): tests/Common/SqlName.cs quotes the role name and the password of the privilege-gate test. Every
-// expectation is typed by hand from the PostgreSQL quoting rules (a double quote doubles inside an identifier, a single
-// quote doubles inside a string literal) and is never produced by the helper.
 public sealed class SqlNameTests
 {
     [Theory(DisplayName = "an identifier is wrapped in double quotes and each inner double quote is doubled")]
