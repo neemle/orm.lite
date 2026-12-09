@@ -1560,7 +1560,8 @@ undo the first); add each change as an operation of the migration, in the order 
 column before its first statement and fails by naming the table, the column, the live type and the stated type when they
 differ (also for a column added earlier in the same unit). PostgreSQL compares the catalogue's type; SQLite compares the
 declared type and, for a decimal, its precision and scale, so it tells integer, real and text apart and a decimal from the
-other text kinds, but cannot tell `Int32` from `Int64` or `Uuid` from `Text`. A change that states no type reads nothing.
+other text kinds, but cannot tell `Int32` from `Int64` or `Uuid` from `Text` (what that lets through is under
+[Engine-dependent value semantics](#engine-dependent-value-semantics-of-a-column-change)). A change that states no type reads nothing.
 A third-party provider that runs the generic statement planner gets the static check only.
 
 **Rollback.** The operation records nothing about the column's earlier default or nullability, so it is classified
@@ -1568,6 +1569,33 @@ A third-party provider that runs the generic statement planner gets the static c
 or is `Irreversible`. The build warns (`ORMLITE017`) when a `Reversible` migration holds it without a `Down`. The
 development schema sync is unchanged: a type, nullability or default difference stays `ManualRequired` and the diff never
 emits `AlterColumn`; write the reviewed migration instead.
+
+#### Engine-dependent value semantics of a column change
+
+Three outcomes of `AlterColumn` are not decided by the library and differ by engine. Each is pinned by the Integration tier
+(`AlterColumnValueSemanticsScenario`, findings L2, L4 and L9 of ORML-393) with the value observed on SQLite and on PostgreSQL 19.
+None is a refusal the library makes, and none is changed by that item; a fix, if wanted, is its own item.
+
+- **A stale `From` between integer widths rounds on SQLite (L2).** `ChangeType(Int32, Double)` on a column that is really `Int64`
+  and holds `9007199254740993`: SQLite cannot tell `Int32` from `Int64` (see [The stated type is checked](#change-a-column)), so
+  the unit applies, the column becomes `real` and the value reads back `9007199254740992`. PostgreSQL refuses the stale `From`
+  (`column 'v' of table 'l2' is bigint, not the integer the migration states; nothing was changed.`) and leaves the column
+  type and the value as they were. State the type the column really has.
+- **A default is not related to the column type (L4).** The library checks the kind of a default (a typed literal,
+  `Defaults.Now`, `Defaults.EmptyDocument`), not the type of the column, which the change may not state, so the engine decides.
+  `SetDefault(true)` on a text column is accepted by both: SQLite keeps `true` as the default in its catalogue and a row
+  inserted without the column reads the text `1`; PostgreSQL keeps `true` as `column_default` and the row reads `true`.
+  `SetDefault("abc")` on an `Int32` column: SQLite accepts it, keeps `'abc'` in the catalogue and a row inserted without the
+  column reads the text `abc` in the integer column (the rows already there are unchanged); PostgreSQL refuses it with its
+  own error (SQLSTATE `22P02`, `invalid input syntax for type integer: "abc"`, which does not name the column), the column
+  keeps no default and the migration is not recorded. A `ColumnDef` default is not covered by these pins.
+- **A change that plans nothing still runs the whole-database foreign key check on SQLite (L9).** `Int32` to `Int64` on a
+  non-key integer column plans no statement, but the unit is one that may rebuild, so it runs with `foreign_keys` off and
+  `foreign_key_check` runs over every table before the commit. A database that already holds a violation in an unrelated table
+  fails the unit (`the migration leaves 1 row(s) that violate a foreign key, the first in table 'fk_child' (row 1) against
+  'fk_owner'; nothing was changed.`), the migration is not recorded and no table changes; a database without one passes, plans
+  nothing and leaves the table as it was. The way on is to repair the rows first (`PRAGMA foreign_key_check` lists them).
+  PostgreSQL has no such check.
 
 ### Conditional constraints: add if absent, drop if present
 

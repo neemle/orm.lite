@@ -450,13 +450,15 @@ are listed here. The three packages always carry one version.
   written with single quotes, which SQLite accepts in a name position (`t.'a'`, `USING ('a')`, `FROM 't'`, `new.'a'`,
   `UPDATE OF 'a'`, `FOREIGN KEY ('a')`), counts as a name, so a literal equal to the column is refused too), because
   SQLite would read it again under the new type where PostgreSQL refuses the change; stored SQL the library cannot
-  read is refused too, and a type change that plans nothing (`Int32` to `Int64`) is never refused. On SQLite the column
+  read is refused too, and a type change that plans nothing (`Int32` to `Int64`) is not refused by that scan (on SQLite the unit still runs
+  the whole-database foreign key check, see below). On SQLite the column
   a call names is the column that is changed or dropped when two columns differ only by the case of a non-ASCII letter (`é`
   and `É`): names are compared as SQLite compares them, the ASCII letters folded and no other letter. A `Script` that
   holds an `AlterColumn` is refused at validation on every provider. New capability `AlterColumn` (PostgreSQL Native,
   SQLite Emulated), a new node `AlterColumn`, and a new member `INodeVisitor.Visit(AlterColumn)` with a default body
   that refuses by name, so a class that implements `INodeVisitor` directly needs no change. A provider outside this repository that runs the generic statement
   planner gets the static check only.
+- `AlterColumn` outcomes that depend on the engine are pinned and documented, with no change of behavior (ORML-393): a stale `Int32` `From` over an `Int64` column holding `9007199254740993` runs on SQLite and reads back `9007199254740992` (PostgreSQL refuses it), a default is not related to the column type (`SetDefault(true)` on a text column is kept by both engines, `SetDefault("abc")` on an integer column is kept by SQLite and refused by PostgreSQL with SQLSTATE `22P02`), and a change that plans nothing still runs the whole-database foreign key check on SQLite, so an unrelated pre-existing violation fails its unit. See [migrations](docs/migrations.md#engine-dependent-value-semantics-of-a-column-change).
 - Per-migration options: `MigrationBuilder.LockTimeout(TimeSpan)` and `StatementTimeout(TimeSpan)` (read back as
   `MigrationBuilder.Options`, a `MigrationOptions`) let a migration say how long its unit may wait for a lock and how
   long any one statement may run (ORML-276). The runner applies them to that migration's unit only; a limit that is
