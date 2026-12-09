@@ -83,6 +83,28 @@ internal static class BuilderCapabilities
         Lite + "LiveOnlyConversionDdl.Up", Lite + "LiveOnlyConversionDdl.Down",
     };
 
+    private static readonly Dictionary<string, string[]> Nodes = new(StringComparer.Ordinal)
+    {
+        ["CreateSequence"] = ["Sequence"],
+        ["DropSequence"] = ["Sequence"],
+        ["DropFunction"] = ["StoredFunction"],
+        ["SetComment"] = ["ObjectComment"],
+        ["AlterColumn"] = ["AlterColumn"],
+        ["AddForeignKey"] = ["AlterConstraint"],
+        ["DropForeignKey"] = ["AlterConstraint"],
+        ["DropConstraint"] = ["AlterConstraint"],
+        ["AddConstraint"] = ["AlterConstraint"],
+        ["ConvertForeignKeyAction"] = ["AlterConstraint"],
+        ["CreateView"] = ["ObjectMarker"],
+        ["SoftDeleteColumn"] = ["ObjectMarker"],
+        ["ConvertToLiveOnlyIndex"] = ["PartialIndex", "AlterConstraint", "ObjectMarker"],
+        ["RowHistoryFunction"] = ["RowHistoryTriggers"],
+        ["RowHistoryInstall"] = ["RowHistoryTriggers", "ObjectMarker"],
+        ["SessionLock"] = ["SessionLock"],
+        ["ReconcileIndex"] = ["CatalogGuard"],
+        ["ReconcileIndexes"] = ["CatalogGuard"],
+    };
+
     private static readonly Dictionary<string, string> ColumnTypes = new(StringComparer.Ordinal)
     {
         ["Json"] = "JsonDocument",
@@ -94,9 +116,40 @@ internal static class BuilderCapabilities
     // guarded at run time and the diagnostic is suppressed around it, as docs/migrations.md shows).
     internal static string Remedy(string capability, string provider, IMethodSymbol method) =>
         WithoutSibling.Contains(capability) || IsMemberWithoutSibling(method.OriginalDefinition)
-            ? $"Take '{provider}' out of OrmLiteProviders, "
-                + "or guard the call for that provider and suppress ORMLITE016 around it"
+            ? GuardRemedy(provider)
             : $"Use another member or take '{provider}' out of OrmLiteProviders";
+
+    internal static string GuardRemedy(string provider) =>
+        $"Take '{provider}' out of OrmLiteProviders, "
+            + "or guard the call for that provider and suppress ORMLITE016 around it";
+
+    internal static (IObjectCreationOperation Creation, string[] Needs)? AddedNode(IInvocationOperation call)
+    {
+        var method = call.TargetMethod.OriginalDefinition;
+        if (!IsRuntime(method) || KeyOf(method) != Lite + "MigrationBuilder.Add" || call.Arguments is not [var added])
+            return null;
+        return BehindUpcasts(added.Value) is IObjectCreationOperation { Type: INamedTypeSymbol type } creation
+            && IsRuntimeNode(type) && Nodes.TryGetValue(type.Name, out var needs)
+                ? (creation, needs)
+                : null;
+    }
+
+    private static IOperation BehindUpcasts(IOperation operation)
+    {
+        while (operation is IConversionOperation conversion && IsSameOrBase(conversion.Type, conversion.Operand.Type))
+            operation = conversion.Operand;
+        return operation;
+    }
+
+    private static bool IsSameOrBase(ITypeSymbol? target, ITypeSymbol? source)
+    {
+        while (source is not null && !SymbolEqualityComparer.Default.Equals(source, target)) source = source.BaseType;
+        return source is not null;
+    }
+
+    private static bool IsRuntimeNode(INamedTypeSymbol type) =>
+        type.ContainingType is null && type.ContainingAssembly?.Name == RuntimeAssembly
+        && type.ContainingNamespace?.ToDisplayString() == Lite + "Nodes";
 
     // The member is the library's (a type of the consumer that reuses the name is not) and is listed above.
     private static bool IsMemberWithoutSibling(IMethodSymbol definition) =>

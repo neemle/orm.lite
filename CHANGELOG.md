@@ -648,6 +648,16 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- `ORMLITE016` now also reports an operation node created as the argument of `MigrationBuilder.Add` (ORML-408). A call of a
+  capability member and a method group of one were reported already; `b.Add(new DropFunction("f"))` was not, so it built and the
+  migration was refused at run time. The node is reported at the creation, for the capabilities its type needs whatever its
+  arguments are, and only for the node types listed in [Generator diagnostics](docs/generator-diagnostics.md) (`DropFunction`,
+  `SetComment`, `AlterColumn` and the sequence, constraint, view, row-history, session-lock and reconcile nodes). What an argument
+  adds is not read, and a node held in a local, a field or a method result, a node nested in another node, a node created
+  outside `Add` and a method group of `Add` are not seen: the run-time refusal remains for each of them. A project that adds such
+  a node for a provider that cannot run it on purpose takes the provider out of `OrmLiteProviders` or guards the call and
+  suppresses `ORMLITE016` around it. The documentation also states that on SQLite a `SqliteDropObject` and a `RawSql` can name
+  row history's triggers without being refused.
 - A statement tree has two size limits (ORML-377): 1000 levels of depth and 1 000 000 nodes, a node counted every time it
   is written (a shared child on every path, a child a provider writes several times that many times).
   `StatementCompiler.Compile`, `StatementCompiler.RequiredBy` and the `Node` form of the typed-statement members refuse a
