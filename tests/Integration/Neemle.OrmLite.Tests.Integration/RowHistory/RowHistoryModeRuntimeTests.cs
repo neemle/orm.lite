@@ -290,4 +290,19 @@ public sealed class RowHistoryModeRuntimeTests
         Assert.Equal("2", await TriggersAsync(scratch, "it_soft_docs"));
         Assert.Equal("1", await scratch.ScalarAsync("SELECT count(*) FROM row_history WHERE source_table = 'it_soft_docs'"));
     }
+
+    [Fact(DisplayName = "ORML-175 AC2 on real SQLite the set hash refuses a mode that is no constant by the parameter t, and the same table in Trigger mode names the history migration that runs")]
+    public async Task The_set_hash_refuses_a_mode_that_is_no_constant()
+    {
+        await using var scratch = await Scratch.OpenAsync("sqlite");
+
+        var failure = Assert.Throws<ArgumentOutOfRangeException>(() => RowHistoryDdl.SetHash([In(A, (RowHistoryMode)7)]));
+        await scratch.Db.MigrateAsync(OrmSchema.Of("Tok", Tenanted("a_tab")).Contributions());
+
+        Assert.Equal("t", failure.ParamName);
+        Assert.Equal((RowHistoryMode)7, failure.ActualValue);
+        Assert.StartsWith("not a row history mode", failure.Message);
+        Assert.Equal("b560db24114b320b", RowHistoryDdl.SetHash([A]));
+        Assert.Equal(Prefix + RowHistoryDdl.SetHash([A]), await VersionsAsync(scratch));
+    }
 }
