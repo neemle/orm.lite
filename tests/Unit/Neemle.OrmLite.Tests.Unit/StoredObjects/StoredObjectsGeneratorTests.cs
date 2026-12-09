@@ -54,7 +54,6 @@ public sealed class StoredObjectsGeneratorTests
         Assert.Contains("provider 'review'", found, StringComparison.Ordinal);
     }
 
-    // §803 reviewer tests of ORML-288 (FULL, round 2), admitted as written. Provenance: item ORML-288, pass FULL, round 2.
     [Fact(DisplayName = "DropFunction taken as a method group is one ORMLITE016 on a manifest with StoredFunction=None")]
     public async Task Method_group_shape_is_reported() =>
         Assert.Single(await CapabilityFindings(

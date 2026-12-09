@@ -862,13 +862,13 @@ migration of your own.
 - **Lossy.** Both operations are classified `Lossy` with no inverse: a migration holding one has no derived `Down`,
   and `ORMLITE017` names them on a `Reversible` declaration. `ORMLITE016` is reported for a `DropFunction` call when a
   referenced provider package says `StoredFunction=None`; `DropTrigger` needs no capability.
-- **The node form is reported too (ORML-408).** `b.Add(new DropFunction("f"))`, a node created as the argument of
-  `MigrationBuilder.Add`, is `ORMLITE016` as the call is, and so is every other node that needs a capability whatever its
-  arguments are (the list is in [Generator diagnostics](generator-diagnostics.md)). The build does not see a need that only an
-  argument adds, a node held in a local, a field or the result of a method, a conditional, `switch`, `??` or `with` expression
-  as the argument, a node behind a cast to a type that is not its own or a base type, a node nested in another node (a
-  `Script`), a node created outside `Add`, a method group of `Add`, reflection or `dynamic` dispatch; the run-time refusal
-  remains for each of them.
+- **The node form is reported too (ORML-408).** A `DropFunction` call and a method group of `DropFunction` were `ORMLITE016`
+  already; what is new is `b.Add(new DropFunction("f"))`, a node created as the argument of `MigrationBuilder.Add`, which is
+  reported as the call is, as are the other node types that need a capability whatever their arguments are (the list is in
+  [Generator diagnostics](generator-diagnostics.md)). The build does not see a need that only an argument adds, a node held in
+  a local, a field or the result of a method, a conditional, `switch`, `??` or `with` expression as the argument, a node behind
+  a cast to a type that is not its own or a base type, a node nested in another node (a `Script`), a node created outside
+  `Add`, a method group of `Add`, reflection or `dynamic` dispatch; the run-time refusal remains for each of them.
 - Drop names are looked up, not declared, so a trigger or function name longer than the provider keeps is not refused (the
   server cuts it the same way it did when the object was made). The same holds for `DropTable`, `DropIndex`, `DropView` and
   the source column of a `RenameColumn`; the two reference names that are refused are the name of a `DropSequence` and the

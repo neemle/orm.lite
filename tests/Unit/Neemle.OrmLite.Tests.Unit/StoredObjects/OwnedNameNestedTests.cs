@@ -1,5 +1,3 @@
-// §803 reviewer test of ORML-288 (FULL, round 2), admitted as written.
-// Provenance: item ORML-288, pass FULL, round 2.
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;

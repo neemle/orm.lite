@@ -629,14 +629,16 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
-- A build that adds an operation node a listed provider cannot run now fails (ORML-408). `ORMLITE016` read member calls only, so
-  `b.Add(new DropFunction("f"))` built and the migration was refused at run time. A node created as the argument of
-  `MigrationBuilder.Add` is now reported at the creation, for the capabilities it needs whatever its arguments are
-  (`DropFunction`, `SetComment`, `AlterColumn`, the sequence, constraint, view, row-history, session-lock and reconcile nodes).
-  A project that does this for such a provider on purpose takes the provider out of `OrmLiteProviders` or guards the call and
-  suppresses `ORMLITE016` around it. A node created elsewhere is still refused at run time only. The documentation also states
-  that on SQLite a `SqliteDropObject` and a `RawSql` can name row history's triggers without being refused. See
-  [Generator diagnostics](docs/generator-diagnostics.md).
+- `ORMLITE016` now also reports an operation node created as the argument of `MigrationBuilder.Add` (ORML-408). A call of a
+  capability member and a method group of one were reported already; `b.Add(new DropFunction("f"))` was not, so it built and the
+  migration was refused at run time. The node is reported at the creation, for the capabilities its type needs whatever its
+  arguments are, and only for the node types listed in [Generator diagnostics](docs/generator-diagnostics.md) (`DropFunction`,
+  `SetComment`, `AlterColumn` and the sequence, constraint, view, row-history, session-lock and reconcile nodes). What an argument
+  adds is not read, and a node held in a local, a field or a method result, a node nested in another node, a node created
+  outside `Add` and a method group of `Add` are not seen: the run-time refusal remains for each of them. A project that adds such
+  a node for a provider that cannot run it on purpose takes the provider out of `OrmLiteProviders` or guards the call and
+  suppresses `ORMLITE016` around it. The documentation also states that on SQLite a `SqliteDropObject` and a `RawSql` can name
+  row history's triggers without being refused.
 - Names of the members that gained an overload after 0.1.0 (ORML-379). `AddForeignKey`, `DropForeignKey` and `DeleteData` each had
   one member in 0.1.0 and keep exactly that one: the five-string `AddForeignKey`, the two-string `DropForeignKey` and the
   column-and-values `DeleteData` are unchanged, so a method group of `AddForeignKey` and of `DropForeignKey` infers its natural
