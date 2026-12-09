@@ -11,7 +11,7 @@ public sealed class OwnedWriterSiteTests
     public enum Site
     {
         RowInsert, RowUpdate, RowDelete, EntityInsert, QueryUpdate, QueryDelete, QueryUpsert, InsertMany, Maintenance,
-        TypedRows, TypedScalar, TypedNonQuery,
+        TypedRows, TypedScalar, TypedNonQuery, Returning,
     }
 
     public static TheoryData<Site> Sites => new(Enum.GetValues<Site>());
@@ -44,6 +44,7 @@ public sealed class OwnedWriterSiteTests
             Site.EntityInsert => OrmExec.InsertEntityAsync(db, d, row, r => OrmExec.Row(r.Id, r.Name)),
             Site.QueryUpdate => Q().Where(r => r.Id == id).Set(r => r.Name, "y").UpdateAsync(),
             Site.QueryDelete => Q().Where(r => r.Id == id).DeleteAsync(),
+            Site.Returning => Q().Where(r => r.Id == id).Set(r => r.Name, "y").UpdateReturningAsync([r => r.Id]),
             Site.QueryUpsert => Q().UpsertAsync(written, [r => r.Id], OnConflict.DoNothing),
             Site.InsertMany => Q().InsertManyAsync([written]),
             Site.Maintenance => db.Maintenance.AnalyzeAsync(),
