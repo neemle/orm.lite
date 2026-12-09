@@ -5,7 +5,7 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 public sealed class SqliteAlterColumnValueSemanticsTests
 {
     private static readonly ValueSemanticsExpectation Expected = new(
-        "applied; type=real; value=9007199254740992",
+        "applied; type=real; value=9007199254740992; clr=Double",
         "true",
         "1",
         "accepted; default='abc'; row=abc; seeded=5; recorded=1");

@@ -21,13 +21,15 @@ internal sealed class AlterColumnValueSemanticsScenario(
         "the migration leaves 1 row(s) that violate a foreign key, the first in table 'fk_child' (row 1) against 'fk_owner'; nothing was changed.";
 
     private int _version;
+    private string _lastVersion = "";
 
     private Task RunAsync(Action<MigrationBuilder> up)
     {
         var builder = new MigrationBuilder(provider);
         up(builder);
+        _lastVersion = "9" + (++_version).ToString("D3", CultureInfo.InvariantCulture) + "_value_semantics";
         var contribution = MigrationContribution.Of(
-            "9" + (++_version).ToString("D3", CultureInfo.InvariantCulture) + "_value_semantics",
+            _lastVersion,
             Reversibility.Irreversible,
             builder.Nodes);
         return MigrationRunner.RunAsync(source, provider, [contribution]);
@@ -41,14 +43,16 @@ internal sealed class AlterColumnValueSemanticsScenario(
         await RunAsync(b => b
             .CreateTable("l2", t => t.Column("id", ColumnType.Int64, false, true).Column("v", ColumnType.Int64))
             .InsertData("l2", ["id", "v"], [1L, 9007199254740993L]));
-        Pin("L2 seed", "9007199254740993", Long(await ScalarAsync("SELECT v FROM l2")).ToString(CultureInfo.InvariantCulture));
+        var seed = await ScalarAsync("SELECT v FROM l2");
+        Pin("L2 seed", "9007199254740993 Int64", Long(seed).ToString(CultureInfo.InvariantCulture) + " " + seed!.GetType().Name);
 
         var refusal = await Record.ExceptionAsync(() => AlterAsync("l2", "v", c => c.ChangeType(ColumnType.Int32, ColumnType.Double)));
 
         var verdict = refusal is null ? "applied" : "refused: " + refusal.Message;
         var type = await TypeAsync("l2", "v");
-        var value = Long(await ScalarAsync("SELECT v FROM l2")).ToString(CultureInfo.InvariantCulture);
-        Pin("L2", expected.L2Outcome, $"{verdict}; type={type}; value={value}");
+        var read = await ScalarAsync("SELECT v FROM l2");
+        var value = Long(read).ToString(CultureInfo.InvariantCulture);
+        Pin("L2", expected.L2Outcome, $"{verdict}; type={type}; value={value}; clr={read!.GetType().Name}");
     }
 
     public async Task L4a_bool_default_on_a_text_column_Async()
@@ -59,7 +63,9 @@ internal sealed class AlterColumnValueSemanticsScenario(
 
         Pin("L4a catalogue", expected.L4aCatalogue, await DefaultAsync("l4a", "t"));
         await ExecAsync("INSERT INTO l4a (id) VALUES (1)");
-        Pin("L4a row", expected.L4aRow, Text(await ScalarAsync("SELECT t FROM l4a WHERE id = 1"), "NULL"));
+        var row = await ScalarAsync("SELECT t FROM l4a WHERE id = 1");
+        Assert.IsType<string>(row);
+        Pin("L4a row", expected.L4aRow, Text(row, "NULL"));
     }
 
     public async Task L4b_text_default_on_an_integer_column_Async()
@@ -87,10 +93,10 @@ internal sealed class AlterColumnValueSemanticsScenario(
         var before = await FixtureStateAsync();
 
         Pin("L9 control plan", "0 statements", await PlannedAsync() + " statements");
-        await AlterAsync("fk_plain", "n", c => c.ChangeType(ColumnType.Int32, ColumnType.Int64));
+        await AlterAsync("fk_plain", "n", NoopChange);
 
         Pin("L9 control state", before, await FixtureStateAsync());
-        Pin("L9 control recorded", "1", (await CountAsync("SELECT count(*) FROM schema_migrations WHERE version = '9002_value_semantics'")).ToString(CultureInfo.InvariantCulture));
+        Pin("L9 control recorded", "1", (await RecordedAsync()).ToString(CultureInfo.InvariantCulture));
     }
 
     public async Task L9_noop_change_over_an_unrelated_violation_fails_the_unit_Async()
@@ -101,12 +107,12 @@ internal sealed class AlterColumnValueSemanticsScenario(
         var before = await FixtureStateAsync();
 
         Pin("L9 violation plan", "0 statements", await PlannedAsync() + " statements");
-        var refusal = await Record.ExceptionAsync(() => AlterAsync("fk_plain", "n", c => c.ChangeType(ColumnType.Int32, ColumnType.Int64)));
+        var refusal = await Record.ExceptionAsync(() => AlterAsync("fk_plain", "n", NoopChange));
 
         var failure = Assert.IsType<InvalidOperationException>(refusal);
         Pin("L9 violation message", L9Violation, failure.Message);
         Pin("L9 violation state", before, await FixtureStateAsync());
-        Pin("L9 violation recorded", "0", (await CountAsync("SELECT count(*) FROM schema_migrations WHERE version = '9002_value_semantics'")).ToString(CultureInfo.InvariantCulture));
+        Pin("L9 violation recorded", "0", (await RecordedAsync()).ToString(CultureInfo.InvariantCulture));
         Pin("L9 violation still there", "1", (await CountAsync("SELECT count(*) FROM pragma_foreign_key_check")).ToString(CultureInfo.InvariantCulture));
     }
 
@@ -120,9 +126,14 @@ internal sealed class AlterColumnValueSemanticsScenario(
             .InsertData("fk_plain", ["id", "n"], [1L, 4], [2L, 5]));
     }
 
+    private static void NoopChange(ColumnAlteration change) => change.ChangeType(ColumnType.Int32, ColumnType.Int64);
+
+    private Task<long> RecordedAsync() =>
+        CountAsync($"SELECT count(*) FROM schema_migrations WHERE version = '{_lastVersion}'");
+
     private async Task<int> PlannedAsync()
     {
-        var node = new MigrationBuilder(provider).AlterColumn("fk_plain", "n", c => c.ChangeType(ColumnType.Int32, ColumnType.Int64)).Nodes[0];
+        var node = new MigrationBuilder(provider).AlterColumn("fk_plain", "n", NoopChange).Nodes[0];
         await using var connection = source.CreateConnection();
         await connection.OpenAsync();
         await using var unit = await provider.Planner!.BeginUnitAsync(connection, [node], CancellationToken.None);
@@ -164,34 +175,30 @@ internal sealed class AlterColumnValueSemanticsScenario(
 
     private async Task<long> CountAsync(string sql) => Long(await ScalarAsync(sql));
 
-    private async Task<object?> ScalarAsync(string sql)
+    private async Task<T> WithCommandAsync<T>(string sql, Func<DbCommand, Task<T>> run)
     {
         await using var connection = source.CreateConnection();
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
-        var value = await command.ExecuteScalarAsync();
-        return value is DBNull ? null : value;
+        return await run(command);
     }
 
-    private async Task<List<string>> ColumnAsync(string sql)
-    {
-        await using var connection = source.CreateConnection();
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        await using var reader = await command.ExecuteReaderAsync();
-        var values = new List<string>();
-        while (await reader.ReadAsync()) values.Add(Convert.ToString(reader.GetValue(0), CultureInfo.InvariantCulture) ?? "NULL");
-        return values;
-    }
+    private Task<object?> ScalarAsync(string sql) =>
+        WithCommandAsync<object?>(sql, async command =>
+        {
+            var value = await command.ExecuteScalarAsync();
+            return value is DBNull ? null : value;
+        });
 
-    private async Task ExecAsync(string sql)
-    {
-        await using var connection = source.CreateConnection();
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        await command.ExecuteNonQueryAsync();
-    }
+    private Task<List<string>> ColumnAsync(string sql) =>
+        WithCommandAsync(sql, async command =>
+        {
+            await using var reader = await command.ExecuteReaderAsync();
+            var values = new List<string>();
+            while (await reader.ReadAsync()) values.Add(Convert.ToString(reader.GetValue(0), CultureInfo.InvariantCulture) ?? "NULL");
+            return values;
+        });
+
+    private Task<int> ExecAsync(string sql) => WithCommandAsync(sql, command => command.ExecuteNonQueryAsync());
 }

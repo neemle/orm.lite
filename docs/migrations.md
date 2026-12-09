@@ -1572,30 +1572,36 @@ emits `AlterColumn`; write the reviewed migration instead.
 
 #### Engine-dependent value semantics of a column change
 
-Three outcomes of `AlterColumn` are not decided by the library and differ by engine. Each is pinned by the Integration tier
-(`AlterColumnValueSemanticsScenario`, findings L2, L4 and L9 of ORML-393) with the value observed on SQLite and on PostgreSQL 19.
-None is a refusal the library makes, and none is changed by that item; a fix, if wanted, is its own item.
+Three outcomes of `AlterColumn` differ by engine. Each is pinned by the Integration tier (`AlterColumnValueSemanticsScenario`,
+findings L2, L4 and L9 of ORML-393): L2 and L4 with the value observed on SQLite and on the PostgreSQL server the run names
+(`ORMLITE_TEST_POSTGRES`; PostgreSQL 19 in the default `tests/compose.yaml`), L9 on SQLite only, because PostgreSQL has no such
+check and no test. Who decides differs: the PostgreSQL refusal in L2 and the failure in L9 are refusals the library makes (its
+check of the stated `From`, its whole-database foreign key check); the SQLite rounding in L2 and both L4 outcomes are what the
+engine does with the statement the library plans. ORML-393 changed no behavior; a fix, if wanted, is its own item.
 
 - **A stale `From` between integer widths rounds on SQLite (L2).** `ChangeType(Int32, Double)` on a column that is really `Int64`
   and holds `9007199254740993`: SQLite cannot tell `Int32` from `Int64` (see [The stated type is checked](#change-a-column)), so
   the unit applies, the column becomes `real` and the value reads back `9007199254740992`. PostgreSQL refuses the stale `From`
-  (`column 'v' of table 'l2' is bigint, not the integer the migration states; nothing was changed.`) and leaves the column
-  type and the value as they were. State the type the column really has.
-- **A default is not related to the column type (L4).** The library checks the kind of a default (a typed literal,
-  `Defaults.Now`, `Defaults.EmptyDocument`), not the type of the column, which the change may not state, so the engine decides.
-  `SetDefault(true)` on a text column is accepted by both: SQLite keeps `true` as the default in its catalogue and a row
-  inserted without the column reads the text `1`; PostgreSQL keeps `true` as `column_default` and the row reads `true`.
-  `SetDefault("abc")` on an `Int32` column: SQLite accepts it, keeps `'abc'` in the catalogue and a row inserted without the
-  column reads the text `abc` in the integer column (the rows already there are unchanged); PostgreSQL refuses it with its
-  own error (SQLSTATE `22P02`, `invalid input syntax for type integer: "abc"`, which does not name the column), the column
-  keeps no default and the migration is not recorded. A `ColumnDef` default is not covered by these pins.
+  with the library's own error (`column 'v' of table 'l2' is bigint, not the integer the migration states; nothing was changed.`)
+  and leaves the column type and the value as they were. Stating the real type (`Int64`) answers that refusal only: it does not
+  make the value exact, because `9007199254740993` has no exact `Double`, so a change to `Double` can round it on any engine
+  (only the SQLite case is pinned here). An exact result needs a target type that holds the value, such as `Int64`, `Decimal`
+  or `Text`.
+- **A default that does not fit the column type is left to the engine (L4).** The library checks the kind of a default (a typed
+  literal, `Defaults.Now`, `Defaults.EmptyDocument`), not the type of the column, which the change may not state, so for the two
+  literals pinned the engine decides. `SetDefault(true)` on a text column is accepted by both: SQLite keeps `true` as the default
+  in its catalogue and a row inserted without the column reads the text `1`; PostgreSQL keeps `true` as `column_default` and the
+  row reads `true`. `SetDefault("abc")` on an `Int32` column: SQLite accepts it, keeps `'abc'` in the catalogue and a row inserted
+  without the column reads the text `abc` in the integer column (the row already there is unchanged); PostgreSQL refuses it with
+  SQLSTATE `22P02` (the part of its error the test pins), the column keeps no default and the migration is not recorded. Other
+  literals and a `ColumnDef` default are not covered by these pins.
 - **A change that plans nothing still runs the whole-database foreign key check on SQLite (L9).** `Int32` to `Int64` on a
-  non-key integer column plans no statement, but the unit is one that may rebuild, so it runs with `foreign_keys` off and
-  `foreign_key_check` runs over every table before the commit. A database that already holds a violation in an unrelated table
-  fails the unit (`the migration leaves 1 row(s) that violate a foreign key, the first in table 'fk_child' (row 1) against
-  'fk_owner'; nothing was changed.`), the migration is not recorded and no table changes; a database without one passes, plans
-  nothing and leaves the table as it was. The way on is to repair the rows first (`PRAGMA foreign_key_check` lists them).
-  PostgreSQL has no such check.
+  non-key integer column plans no statement. A SQLite database that already holds a foreign key violation in an unrelated table
+  still fails the unit (`the migration leaves 1 row(s) that violate a foreign key, the first in table 'fk_child' (row 1) against
+  'fk_owner'; nothing was changed.`), the migration is not recorded and the three fixture tables are unchanged; a database
+  without a violation passes, plans nothing and leaves those tables as they were. The way on is to repair the rows first
+  (`PRAGMA foreign_key_check` lists them). The reason is in the code, not in a test: an `AlterColumn` unit on SQLite is one that
+  may rebuild a table, whether or not this change does. PostgreSQL has no such check.
 
 ### Conditional constraints: add if absent, drop if present
 
