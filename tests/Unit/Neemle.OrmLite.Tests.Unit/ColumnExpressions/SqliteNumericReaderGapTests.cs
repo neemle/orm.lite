@@ -18,6 +18,8 @@ public sealed class SqliteNumericReaderGapTests
         { TinyTwo, Tiny, 1 },
         { "1", Tiny, 1 },
         { Tiny, "1", -1 },
+        { Tiny, Tiny + "0", 0 },
+        { Tiny + "0", Tiny, 0 },
     };
 
     [Theory(DisplayName = "ORML-513 F-25 a plain text over 28 characters is ordered as its number, not rounded")]
@@ -25,7 +27,7 @@ public sealed class SqliteNumericReaderGapTests
     public void A_long_plain_text_is_not_rounded(string left, string right, int expected) =>
         Assert.Equal(expected, Math.Sign(SqliteDecimal.Compare(left, right)));
 
-    [Fact(DisplayName = "ORML-513 F-26 underscores are no digits: 54501 hex digits in 109001 characters read")]
+    [Fact(DisplayName = "ORML-513 F-26 underscores are no digits: 54501 hex digits in 109003 characters read")]
     public void Underscores_do_not_count_as_digits()
     {
         const int groups = 54500;

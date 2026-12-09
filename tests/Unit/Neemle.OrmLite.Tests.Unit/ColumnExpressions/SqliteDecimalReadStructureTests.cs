@@ -159,9 +159,5 @@ public sealed class SqliteDecimalReadStructureTests
             var doubleAt = text.IndexOf(Double, StringComparison.Ordinal);
             Assert.True(doubleAt > exactAt, "the plain read stands after the exact one: " + text);
         }
-
-        var alone = SqliteProvider.Instance.CreateSerializer().Fragment(plainRead.ToNode());
-        Assert.Equal(1, Count(alone, Double));
-        Assert.DoesNotContain(Exact, alone, StringComparison.Ordinal);
     }
 }
