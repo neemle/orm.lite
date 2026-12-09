@@ -38,3 +38,5 @@ Neemle.OrmLite.Tests.Integration.ConsumerBuild.JsonColumnCodecShapeBuildTests	a 
 
 # ConsumerBuild/MaterializedViewBuildTests.cs: a materialized view created with a literal or with Query.AsView of a [View(Materialized = true)] type is ORMLITE016 for a project that names a provider without MaterializedView (ORML-403, D7)
 Neemle.OrmLite.Tests.Integration.ConsumerBuild.MaterializedViewBuildTests	a consumer of the SQLite package that creates a materialized view in a form the build can read fails to build with ORMLITE016 naming MaterializedView, a PostgreSQL consumer builds, and a definition held in a variable builds (ORML-403, D7)
+# ConsumerBuild/AddedNodeBuildTests.cs: a node created at MigrationBuilder.Add is ORMLITE016 in a real consumer build of the packed library (ORML-408)
+Neemle.OrmLite.Tests.Integration.ConsumerBuild.AddedNodeBuildTests	a consumer of the SQLite package that adds a DropFunction node fails to build with ORMLITE016, a PostgreSQL consumer of the same source builds, and a held node, a downcast and a DropTrigger node are not reported (ORML-408)
