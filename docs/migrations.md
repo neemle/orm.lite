@@ -1179,20 +1179,22 @@ What the providers do with a term, as recorded by the Integration tier:
   `Coalesce(price, Decimal(0m))`) and every `In` over one is written there over the text of both sides under the decimal
   collation, which orders texts as the numbers they spell, exactly: a number of any length (beyond the 28 digits of a
   decimal) and one written with an exponent (SQLite writes the text of a very small or very large `REAL` that way, `1.0e-05`)
-  are ordered by value up to an exponent of 10^17 (the comparison looks at the sign, at where the first significant digit
-  stands and at the digits, and expands no power of ten). An exponent beyond 10^17, or below -10^17, counts as 10^17, so two
-  texts that differ only past that bound compare equal or by their digits; the order stays a total preorder. The JSON reader
-  never hands the collation such an exponent (it refuses one above 1073741823 or below -16383, and a number that is not zero
-  with a large exponent is refused far earlier by the 131072-digit limit), and the CHECK of a decimal column refuses any
-  exponent text. Only a text that is no number at all is ordered as text (a text column). That fallback is not transitive
-  when texts that are no numbers meet numbers (`9` < `10` < `5x` < `9`: the numbers by value, `5x` by its characters), so
-  ordering a column that mixes them is undefined. A string member of a JSON document is read as PostgreSQL reads it into
-  `numeric`, and that is what is ordered. Leading zeros of the digits before the point are not counted; zeros after the point
-  are, they count toward the 16383 limit. A member PostgreSQL cannot read as a number reads as a missing value on SQLite too,
-  namely one of more than 131072 digits before the point, of more than 16383 digits after it (an exponent moves the point
-  first, so `1e-16384` is out and `1000e-3` is in), or with an exponent beyond 1073741823. The `0x`, `0o` and `0b` spellings
-  are held to the same 131072 digits. So both providers pick the same rows, `NaN` and the infinities apart (below). The comparison is exact over the texts; a `REAL` operand is
-  compared by the text SQLite gives it, which keeps 15 significant digits. The scope is the one of numbers: where the other
+  are ordered by value up to an exponent of 10^17 (the comparison looks at the sign, at where the first significant
+  digit stands and at the digits, and expands no power of ten). An exponent above 10^17 counts as 10^17 and one below
+  -10^17 as -10^17, so two texts that differ only past that bound compare equal or by their digits; the order of number
+  texts stays a total preorder. The JSON reader never hands the collation such an exponent (it refuses one above
+  1073741823 or below -16383, and a number that is not zero with a large exponent is refused far earlier by the
+  131072-digit limit), and the CHECK of a decimal column refuses any exponent text. Only a text that is no number at all
+  is ordered as text (a text column). That fallback is not transitive when texts that are no numbers meet numbers (`9` <
+  `10` < `5x` < `9`: the numbers by value, `5x` by its characters), so ordering a column that mixes them is undefined. A
+  string member of a JSON document is read as PostgreSQL reads it into `numeric`, and that is what is ordered. Leading
+  zeros of the digits before the point are not counted; zeros after the point are, they count toward the 16383 limit. A
+  member PostgreSQL cannot read as a number reads as a missing value on SQLite too, namely one of more than 131072
+  digits before the point, of more than 16383 digits after it (an exponent moves the point first, so `1e-16384` is out
+  and `1000e-3` is in), or with an exponent beyond 1073741823. The `0x`, `0o` and `0b` spellings are held to the same
+  131072 digits. So both providers pick the same rows, `NaN` and the infinities apart (below). The comparison is exact
+  over the texts; a `REAL` operand is compared by the text SQLite gives it, which keeps 15 significant digits. The scope
+  is the one of numbers: where the other
   operand is a number (a decimal column, an integer, a function over numbers, a JSON number read), both providers return
   the same rows, `Length(name) > 9.5` and a decimal column against an
   integer included. A JSON member read in `Number` order that sits under a decimal literal is the
@@ -1200,9 +1202,10 @@ What the providers do with a term, as recorded by the Integration tier:
   PostgreSQL reads as a number, such as `" 12 "`, `"0x10"` or `"1_000"`, is read as that number), so `9007199254740993`
   equals the decimal `9007199254740993` on both. "Under" is structural: below a comparison, a list or a function that
   carries a decimal literal, every such read at any depth is exact, `Coalesce(JsonKeyValue(...), Decimal(0m))` and a read
-  two functions deep included. `NaN` and the infinities have no exact text and read as missing there, so `IsNull(member)`
-  over a member that reads as `NaN` is true on SQLite and false on PostgreSQL, where `NaN` is a number. A read that has no
-  decimal literal above it (compared with an integer literal or a bound value) is, on SQLite, the double read of the query
+  two functions deep included. `NaN` and the infinities have no exact text and read as missing there. `IsNull(member)`
+  over a member that reads as `NaN` is true on SQLite, where that read is `NULL`, and false on PostgreSQL, where `NaN`
+  is a number. A read that has no decimal literal above it (compared with an integer literal or a bound value) is, on
+  SQLite, the double read of the query
   path, which keeps 53 bits: whole numbers beyond 2^53 and numbers of more than 17 significant digits are
   not told apart there. An operand that is not a number at all (a text column against a decimal literal) is outside the
   scope: PostgreSQL refuses it (text against numeric has no operator), SQLite decides by the collation's ordinal fallback,
