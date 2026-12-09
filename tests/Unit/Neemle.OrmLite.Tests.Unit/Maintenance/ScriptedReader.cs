@@ -15,9 +15,13 @@ internal sealed class ScriptedReader(Journal journal) : DbDataReader
 
     internal Exception? DisposeFailure { get; init; }
 
+    // ORML-506: whether this reader was already closed when the provider moved it to the next result set.
+    internal bool? ClosedAtNextResult { get; private set; }
+
     public override Task<bool> NextResultAsync(CancellationToken cancellationToken)
     {
         journal.Add("next-result");
+        ClosedAtNextResult = IsClosed;
         if (NextResultFailure is not null) throw NextResultFailure;
         return Task.FromResult(false);
     }

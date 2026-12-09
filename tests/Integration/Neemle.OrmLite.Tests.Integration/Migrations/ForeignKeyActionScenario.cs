@@ -35,9 +35,9 @@ internal sealed class ForeignKeyActionScenario(
     private sealed class Keys : Migration
     {
         public override void Up(MigrationBuilder b) => b
-            .AddForeignKey("fk_cascade", "c_cascade", "parent_id", "parent", "id", ReferentialAction.Cascade)
-            .AddForeignKey("fk_setnull", "c_setnull", "parent_id", "parent", "id", ReferentialAction.SetNull)
-            .AddForeignKey("fk_pair", "c_pair", ["x", "y"], "pair", ["a", "b"], ReferentialAction.Cascade);
+            .AddForeignKeyWithActions("fk_cascade", "c_cascade", "parent_id", "parent", "id", ReferentialAction.Cascade)
+            .AddForeignKeyWithActions("fk_setnull", "c_setnull", "parent_id", "parent", "id", ReferentialAction.SetNull)
+            .AddCompositeForeignKey("fk_pair", "c_pair", ["x", "y"], "pair", ["a", "b"], ReferentialAction.Cascade);
     }
 
     // Ten distinct child columns, one per key, so that SQLite, which names a key by its parent and
@@ -45,15 +45,19 @@ internal sealed class ForeignKeyActionScenario(
     private sealed class Actions : Migration
     {
         public override void Up(MigrationBuilder b) => b
-            .AddForeignKey("fk_d_no_action", "c_actions", "k1", "parent", "id", ReferentialAction.NoAction)
-            .AddForeignKey("fk_d_restrict", "c_actions", "k2", "parent", "id", ReferentialAction.Restrict)
-            .AddForeignKey("fk_d_cascade", "c_actions", "k3", "parent", "id", ReferentialAction.Cascade)
-            .AddForeignKey("fk_d_set_null", "c_actions", "k4", "parent", "id", ReferentialAction.SetNull)
-            .AddForeignKey("fk_u_no_action", "c_actions", "k5", "parent", "id", null, ReferentialAction.NoAction)
-            .AddForeignKey("fk_u_restrict", "c_actions", "k6", "parent", "id", onUpdate: ReferentialAction.Restrict)
-            .AddForeignKey("fk_u_cascade", "c_actions", ["k7"], "parent", ["id"], null, ReferentialAction.Cascade)
-            .AddForeignKey("fk_u_set_null", "c_actions", "k8", "parent", "id", null, ReferentialAction.SetNull)
-            .AddForeignKey("fk_both", "c_actions", "k9", "parent", "id", ReferentialAction.SetNull, ReferentialAction.Cascade)
+            .AddForeignKeyWithActions("fk_d_no_action", "c_actions", "k1", "parent", "id", ReferentialAction.NoAction)
+            .AddForeignKeyWithActions("fk_d_restrict", "c_actions", "k2", "parent", "id", ReferentialAction.Restrict)
+            .AddForeignKeyWithActions("fk_d_cascade", "c_actions", "k3", "parent", "id", ReferentialAction.Cascade)
+            .AddForeignKeyWithActions("fk_d_set_null", "c_actions", "k4", "parent", "id", ReferentialAction.SetNull)
+            .AddForeignKeyWithActions(
+                "fk_u_no_action", "c_actions", "k5", "parent", "id", null, ReferentialAction.NoAction)
+            .AddForeignKeyWithActions(
+                "fk_u_restrict", "c_actions", "k6", "parent", "id", onUpdate: ReferentialAction.Restrict)
+            .AddCompositeForeignKey(
+                "fk_u_cascade", "c_actions", ["k7"], "parent", ["id"], null, ReferentialAction.Cascade)
+            .AddForeignKeyWithActions(
+                "fk_u_set_null", "c_actions", "k8", "parent", "id", null, ReferentialAction.SetNull)
+            .AddForeignKeyWithActions("fk_both", "c_actions", "k9", "parent", "id", ReferentialAction.SetNull, ReferentialAction.Cascade)
             .AddForeignKey("fk_plain", "c_actions", "k10", "parent", "id");
     }
 
@@ -94,17 +98,18 @@ internal sealed class ForeignKeyActionScenario(
     private static readonly (string Version, Action<MigrationBuilder> Up, Type Type, string Parameter)[] Refused =
     [
         ("0090_null_columns", b => b.CreateTable("marker", t => t.Column("x", ColumnType.Int64))
-            .AddForeignKey("fk_r", "marker", (IReadOnlyList<string>)null!, "parent", One), typeof(ArgumentNullException), "columns"),
+            .AddCompositeForeignKey("fk_r", "marker", (IReadOnlyList<string>)null!, "parent", One), typeof(ArgumentNullException), "columns"),
         ("0091_null_referenced", b => b.CreateTable("marker", t => t.Column("x", ColumnType.Int64))
-            .AddForeignKey("fk_r", "marker", ["x"], "parent", (IReadOnlyList<string>)null!), typeof(ArgumentNullException), "refColumns"),
+            .AddCompositeForeignKey("fk_r", "marker", ["x"], "parent", (IReadOnlyList<string>)null!), typeof(ArgumentNullException), "refColumns"),
         ("0092_empty", b => b.CreateTable("marker", t => t.Column("x", ColumnType.Int64))
-            .AddForeignKey("fk_r", "marker", [], "parent", []), typeof(ArgumentException), "columns"),
+            .AddCompositeForeignKey("fk_r", "marker", [], "parent", []), typeof(ArgumentException), "columns"),
         ("0093_mismatch", b => b.CreateTable("marker", t => t.Column("x", ColumnType.Int64))
-            .AddForeignKey("fk_r", "marker", ["x", "y"], "parent", One), typeof(ArgumentException), "refColumns"),
+            .AddCompositeForeignKey(
+                "fk_r", "marker", ["x", "y"], "parent", One), typeof(ArgumentException), "refColumns"),
         ("0094_undefined_delete", b => b.CreateTable("marker", t => t.Column("x", ColumnType.Int64))
-            .AddForeignKey("fk_r", "marker", "x", "parent", "id", (ReferentialAction)99), typeof(ArgumentOutOfRangeException), "onDelete"),
+            .AddForeignKeyWithActions("fk_r", "marker", "x", "parent", "id", (ReferentialAction)99), typeof(ArgumentOutOfRangeException), "onDelete"),
         ("0095_undefined_update", b => b.CreateTable("marker", t => t.Column("x", ColumnType.Int64))
-            .AddForeignKey("fk_r", "marker", ["x"], "parent", One, null, (ReferentialAction)99), typeof(ArgumentOutOfRangeException), "onUpdate"),
+            .AddCompositeForeignKey("fk_r", "marker", ["x"], "parent", One, null, (ReferentialAction)99), typeof(ArgumentOutOfRangeException), "onUpdate"),
     ];
 
     public async Task RunAsync()

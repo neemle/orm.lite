@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A second Unit-tier assembly, for the tests that need a C# compiler newer than the Unit project's (ORML-356). The Unit
+       project pins Microsoft.CodeAnalysis.CSharp 4.8.0 on purpose: it is the lowest compiler the Generator supports, so the
+       tests that drive the Generator run on it. A consumer compile at C# 13 (the language version that honours
+       OverloadResolutionPriority) needs a newer one, so those tests live here and a test joins this project only if it needs
+       such a compiler; the exception is the tests that guard this project itself (TierGuardTests, WitnessListTests,
+       BannedApiWiringTests). It is a Unit-tier project by the same rule as the Unit project: doubles and in-process compiles
+       only, no driver reference of its own (TierGuardTests judges the references and the runtime set), the banned-API
+       analyzer over the one engine list. It reaches the library through its public API alone: no InternalsVisibleTo names it
+       and it references src/Runtime and nothing else of the product. It is not a coverage input: the coverage gate measures
+       exactly the five product assemblies and refuses a report that holds any other, and this project's step collects no
+       coverage. When the Unit project's compiler moves to 4.12 or later the three compile classes here (PartialIndexCompilationAttackTests,
+       PartialIndexLanguageGateTests, PartialIndexCSharp13BindingTests) merge into Unit and
+       this project is deleted in one change. The folder carries the full name, so the assembly name is set here. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>false</IsAotCompatible>
+    <AssemblyName>Neemle.OrmLite.Tests.Unit.Roslyn14</AssemblyName>
+    <RootNamespace>$(AssemblyName)</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <!-- The engine list as a compile-time ban (the target is imported below). -->
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="3.3.4" PrivateAssets="all" />
+    <!-- A compiler that honours OverloadResolutionPriority at C# 13; the Unit project stays on 4.8.0. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Runtime/Runtime.csproj" />
+  </ItemGroup>
+
+  <!-- The ONE engine list, tests/engine-apis.txt, is the ban of this assembly, handed to the analyzer by the target that the
+       Unit project imports too. -->
+  <Import Project="../../../build/EngineApisBannedSymbols.targets" />
+
+  <!-- Where the target puts its copy of the list, so that BannedApiWiringTests can read that the target ran, and the
+       snapshot files of the additional files that the compiler received (the copy among them) and of the analyzers that it got
+       (written by the shared target after CoreCompile), so that it can read the hand-off. -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>BannedSymbolsCopy</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)BannedSymbols.engine-apis.txt</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>AdditionalFilesOfTheCompiler</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)AdditionalFilesOfTheCompiler.txt</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>AnalyzersOfTheCompiler</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)AnalyzersOfTheCompiler.txt</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+</Project>

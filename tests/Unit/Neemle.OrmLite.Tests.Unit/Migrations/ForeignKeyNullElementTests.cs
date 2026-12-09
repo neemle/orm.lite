@@ -13,7 +13,7 @@ public sealed class ForeignKeyNullElementTests
         var builder = ForeignKeyNodes.Builder();
 
         var error = Record.Exception(() =>
-            builder.AddForeignKey("fk", "child", new string[] { null! }, "parent", new[] { "id" }));
+            builder.AddCompositeForeignKey("fk", "child", new string[] { null! }, "parent", new[] { "id" }));
 
         Assert.IsAssignableFrom<ArgumentException>(error); // fails on HEAD: error is null
         Assert.Empty(builder.Nodes);
@@ -27,7 +27,7 @@ public sealed class ForeignKeyNullElementTests
         var builder = ForeignKeyNodes.Builder();
 
         var error = Assert.Throws<ArgumentNullException>(() =>
-            builder.AddForeignKey("fk", "child", new[] { "a", "b" }, "parent", new string[] { "a", null! }));
+            builder.AddCompositeForeignKey("fk", "child", new[] { "a", "b" }, "parent", new string[] { "a", null! }));
 
         Assert.Equal("refColumns", error.ParamName);
         Assert.Contains("element 2", error.Message);

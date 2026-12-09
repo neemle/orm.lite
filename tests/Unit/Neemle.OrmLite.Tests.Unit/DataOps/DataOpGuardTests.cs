@@ -12,7 +12,7 @@ public sealed class DataOpGuardTests
     {
         var nodes = new MigrationBuilder(Neemle.OrmLite.Sqlite.SqliteProvider.Instance)
             .UpdateData("t", [ColumnAssignment.Set("a", ColumnValue.Integer(1))], ColumnPredicate.Always())
-            .DeleteData("t", ColumnPredicate.Always()).Nodes;
+            .DeleteDataWhere("t", ColumnPredicate.Always()).Nodes;
 
         Assert.All(nodes, n => Assert.Equal(Neemle.OrmLite.Sqlite.Disposition.Statement, Neemle.OrmLite.Sqlite.SqliteDispositions.Of(n)));
     }

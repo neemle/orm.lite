@@ -4,7 +4,7 @@ using Neemle.OrmLite.Nodes;
 namespace OrmLiteDemo;
 
 // Chapter 17w: change or remove the rows of a table by a condition, in a migration, with no SQL text. UpdateData sets columns
-// from typed terms (a literal, lower(), another column) for the rows a ColumnPredicate is true for, and DeleteData(table,
+// from typed terms (a literal, lower(), another column) for the rows a ColumnPredicate is true for, and DeleteDataWhere(table,
 // where) removes them; each is one statement of the migration's unit. The condition is required: there is no overload without
 // it, and touching every row is the explicit ColumnPredicate.Always(). A row for which the condition is NULL is left alone
 // (the row with no stars below), and the right-hand sides read the row as it was, so two columns swap. A table the library
@@ -68,7 +68,7 @@ internal static class UpdateDataDemo
         var willDelete = await IdsAsync(db, table, emptyOpen);
         await db.MigrateAsync([MigrationContribution.Of(
             "9016_updata_delete_" + token, Reversibility.Irreversible,
-            new MigrationBuilder(db.Provider).DeleteData(table, emptyOpen).Nodes)]);
+            new MigrationBuilder(db.Provider).DeleteDataWhere(table, emptyOpen).Nodes)]);
         var left = await IdsAsync(db, table, ColumnPredicate.Always());
 
         // Every row is touched only on purpose, with Always().
@@ -81,7 +81,7 @@ internal static class UpdateDataDemo
         // A forgotten filter cannot be written: the call is refused by the name of the argument, and nothing is recorded.
         var builder = new MigrationBuilder(db.Provider);
         var forgotten = Refused<ArgumentNullException>(() => builder.UpdateData(table, [ColumnAssignment.Set("stars", ColumnValue.Integer(0))], null!), "where")
-            && Refused<ArgumentNullException>(() => builder.DeleteData(table, (ColumnPredicate)null!), "where")
+            && Refused<ArgumentNullException>(() => builder.DeleteDataWhere(table, (ColumnPredicate)null!), "where")
             && builder.Nodes.Count == 0;
 
         // A table the library keeps for itself is refused by name before any statement of the migration runs.
@@ -90,7 +90,8 @@ internal static class UpdateDataDemo
         {
             await db.MigrateAsync([MigrationContribution.Of(
                 "9018_updata_owned_" + token, Reversibility.Irreversible,
-                new MigrationBuilder(db.Provider).DeleteData("schema_migrations", ColumnPredicate.Always()).Nodes)]);
+                new MigrationBuilder(db.Provider).DeleteDataWhere("schema_migrations", ColumnPredicate.Always())
+                    .Nodes)]);
         }
         catch (LibraryOwnedObjectException refusal)
         {
@@ -113,7 +114,7 @@ internal static class UpdateDataDemo
             && forgotten && owned && hostile.SequenceEqual([1L]);
         Console.WriteLine(
             $"17w. set-based data: UpdateData archived {willChange.Count} finished notes with stars and left the one with none ({untouched.Count}), "
-            + $"a and b swapped for {swapped.Count} row, DeleteData removed {willDelete.Count} open note with no stars leaving {left.Count}, "
+            + $"a and b swapped for {swapped.Count} row, DeleteDataWhere removed {willDelete.Count} open note with no stars leaving {left.Count}, "
             + $"Always() set stars on all {zeroed.Count}; a forgotten filter refused {forgotten}, a library table refused {owned}, "
             + $"a hostile title stored as data {hostile.Count == 1}: {(ok ? "ok" : "FAILED")}");
         return ok;

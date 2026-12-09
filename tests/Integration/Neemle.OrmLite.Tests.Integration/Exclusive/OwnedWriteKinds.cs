@@ -8,7 +8,7 @@ namespace Neemle.OrmLite.Tests.Integration.Exclusive;
 public enum OwnedWrite
 {
     RowInsert, RowUpdate, RowDelete, EntityInsert, EntityUpdate, EntityDelete, QueryUpdate, QueryDelete, QueryUpsert,
-    InsertMany, Maintenance, TypedRows, TypedScalar, TypedNonQuery,
+    InsertMany, Maintenance, TypedRows, TypedScalar, TypedNonQuery, Returning,
 }
 
 internal static class OwnedWrites
@@ -30,6 +30,8 @@ internal static class OwnedWrites
             OwnedWrite.EntityUpdate => JoinAuthorOrm.UpdateAsync(db, new JoinAuthor { Id = Aster, Name = "entity-updated" }),
             OwnedWrite.EntityDelete => JoinAuthorOrm.DeleteAsync(db, id),
             OwnedWrite.QueryUpdate => JoinAuthorOrm.Query(db).Where(a => a.Id == Aster).Set(a => a.Name, "query").UpdateAsync(),
+            OwnedWrite.Returning => JoinAuthorOrm.Query(db).Where(a => a.Id == Aster).Set(a => a.Name, "returning")
+                .UpdateReturningAsync([a => a.Id]),
             OwnedWrite.QueryDelete => JoinAuthorOrm.Query(db).Where(a => a.Id == id).DeleteAsync(),
             OwnedWrite.QueryUpsert => JoinAuthorOrm.Query(db).UpsertAsync(written, [a => a.Id], OnConflict.DoNothing),
             OwnedWrite.InsertMany => JoinAuthorOrm.Query(db).InsertManyAsync([written]),

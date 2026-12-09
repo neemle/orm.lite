@@ -1,5 +1,5 @@
 // Provenance (ORML-290, FULL, round 2): reviewer-authored, placed unchanged except this header and the Skip constant with
-// its use. HELD (section 803.8) and allow-listed: ORML-382 owes the fix (a null NodeList or required Node slot is refused by owner and member).
+// its use. Was HELD (section 803.8) for ORML-382, which fixed it (a null NodeList or required Node slot is refused by owner and member).
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
@@ -19,8 +19,6 @@ namespace Neemle.OrmLite.Tests.Unit.RunStatement;
 // HEAD throws NullReferenceException instead of the named ArgumentException.
 public sealed class R2RequiredNullSlotTests
 {
-    private const string Held = "HELD (section 803.8): ORML-382 owes the fix: a null NodeList or required Node slot is refused by owner and member (ORML-290 FULL round 2).";
-
     private static readonly string[] Members =
     [
         "Select.Columns",
@@ -88,7 +86,7 @@ public sealed class R2RequiredNullSlotTests
         _ => throw new ArgumentOutOfRangeException(nameof(member))
     };
 
-    [Theory(Skip = Held)]
+    [Theory]
     [MemberData(nameof(Cases))]
     public async Task Required_null_slots_are_refused_by_owner_and_member(
         string engine, string where, string member, bool rows)

@@ -50,14 +50,14 @@ public sealed partial class MigrationBuilder
     /// delete every row say so with <see cref="ColumnPredicate.Always"/>), a row for which it is NULL is kept, no match is a
     /// no-op, the rows of a table the library keeps for itself are refused by name, and the op has no derived inverse. Rows
     /// removed by a foreign key action of the delete are part of the statement and are not counted in its row count. The
-    /// overload that takes a column and values is unchanged.
+    /// <see cref="DeleteData"/>, which takes a column and values, is unchanged and is the only member of its name.
     /// </summary>
     /// <param name="table">The table's name: not empty, with no NUL character and no lone surrogate.</param>
     /// <param name="where">The rows to delete.</param>
-    public MigrationBuilder DeleteData(string table, ColumnPredicate where)
+    public MigrationBuilder DeleteDataWhere(string table, ColumnPredicate where)
     {
-        var name = TableOf(table, nameof(DeleteData));
-        return Add(new DeleteDataWhere(name, FilterOf(where, nameof(DeleteData))));
+        var name = TableOf(table, nameof(DeleteDataWhere));
+        return Add(new DeleteDataWhere(name, FilterOf(where, nameof(DeleteDataWhere))));
     }
 
     /// <summary>

@@ -155,9 +155,11 @@ public sealed record CreateIndex(string Index, string Table, NodeList Terms, boo
     // What no provider can build from this node, said by name so that the unit is refused before any statement of it runs
     // (DdlCompiler.Check, and the builder when it makes the node). Null when the node is buildable. An inverted index
     // cannot enforce uniqueness, and the JSON path class indexes a JSON value: a term that reads text (a JSON member read,
-    // a number or flag read, a function of one) is not one.
+    // a number or flag read, a function of one) is not one. An index with no term at all is refused first: the engine would
+    // answer CREATE INDEX ... () with a syntax error in the middle of a unit.
     internal string? Refusal()
     {
+        if (Terms.Count == 0) return "has no term, and an index needs at least one (a column or an expression).";
         if (!Method.IsInverted) return null;
         if (Unique) return "is unique and inverted, and an inverted index cannot enforce uniqueness; make it a plain index or drop the method.";
         return Method.OperatorClass == InvertedOperatorClass.JsonPathContainment && Terms.Any(ReadsText)
@@ -488,7 +490,8 @@ public sealed record TablePrimaryKey(NodeList Columns) : Node
 /// null leaves it. One node is one operation: the several changes of one call are one node, and a node is never a member
 /// of a <see cref="Script"/> (validation refuses it there). Like the other schema nodes it is a plain record that any
 /// <see cref="Node"/> can fill; <see cref="DdlCompiler"/> accepts a default only when it is a typed literal,
-/// <c>Defaults.Now</c> or <c>Defaults.EmptyDocument</c>, on every provider and in Render, so no text of the caller enters.
+/// <c>Defaults.Now</c>, <c>Defaults.EmptyDocument</c> or a <see cref="BareLit"/> whose text is a plain finite number
+/// (ORML-399), on every provider and in Render, so no other text of the caller enters.
 /// </summary>
 public sealed record AlterColumn(
     string Table,
