@@ -1519,7 +1519,9 @@ triggers and views are put back exactly as they were written, as for the other r
 [Provider behavior during schema changes](#provider-behavior-during-schema-changes). A rebuild copies every row. A change
 that alters no stored text (`Int32` to `Int64`, `Uuid` to `Text`, a rule or a default already as asked) plans nothing and
 copies nothing. The text of the column must be one the library can split: a clause it does not know, or a `DEFAULT` it
-cannot delimit, is refused by name with the stored text quoted, never guessed.
+cannot delimit, is refused by name (the column, the table and the reason) without repeating the stored column text, never guessed. A stated current type
+that the stored column does not match (a stale `From`) is refused the same way, naming the stated type only, and the decimal rules
+of the column match by what they are (quoted or differently cased names, a `CONSTRAINT` prefix, other spacing), not by their text.
 
 **Stored SQL that reads the column (SQLite).** Everything the rebuild puts back is read again by SQLite under the column's
 new type, where PostgreSQL refuses a type change under it (a rule `c > 10` would compare text with a number, a partial
@@ -1544,7 +1546,7 @@ because `NATURAL JOIN` reads every column of the same name without spelling it; 
 What is guaranteed is that every reader named above is refused and that the scan errs towards refusing; a reader the
 stored text does not show (a virtual table that reads the column through its option text) is outside it. Stored SQL the
 library cannot read is refused the same way. The message names the column and the reader (the index, the view, the
-trigger, the generated column) and does not repeat stored text. The way on is the one PostgreSQL
+trigger, the generated column), which are identifiers of your own database, and does not repeat the text of a column definition. The way on is the one PostgreSQL
 asks for: drop the reader, change the column, create it again. A change that is not a type change keeps everything as stored.
 A primary key column and a generated column are refused by name on SQLite (PostgreSQL allows a key's type change; both
 refuse `DROP NOT NULL` on a key): that is a known parity gap. Setting `NOT NULL` over NULLs fails in the copy and rolls the

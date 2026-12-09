@@ -22,9 +22,3 @@ Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameNestedTests.Postgres_refuses_ne
 Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedNameNestedTests.Postgres_refuses_nested_owned_function_drop	HELD for ORML-408
 Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsGeneratorTests.Method_group_shape_is_reported	HELD for ORML-408
 Neemle.OrmLite.Tests.Unit.StoredObjects.StoredObjectsGeneratorTests.Add_shape_is_reported	HELD for ORML-408
-# Migrations/AlterColumnAttack803Tests.cs: two section 803 reviewer tests (L7, L8) HELD per 803.8 (ORML-282 LIGHT,
-# round 0).
-# ORML-392 owes the fixes (L1 landed with ORML-421, L5 and L6 with ORML-399). Remove each line with its test Skip when
-# its item lands; the test must then pass.
-Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L7_refusal_does_not_echo_default	HELD for ORML-392
-Neemle.OrmLite.Tests.Unit.Migrations.AlterColumnAttack803Tests.L8_quoted_collation_matches	HELD for ORML-392

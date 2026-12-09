@@ -7,14 +7,9 @@ namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
 // Provenance (section 803.8 / 3.3): originating review ORML-282, pass LIGHT, round 0. Each test states the property
 // a finding claims is missing and FAILS on head 215d61fd, except L10 (a passing guard). L1 landed with ORML-421, L5 and
-// L6 with ORML-399; the other failing ones (L7, L8) are HELD (section 803.8): ORML-392 owes the fixes; remove each Skip
-// with its tests/unit-allowlist.txt line when its item lands, and the test must then pass.
+// L6 with ORML-399, L7 and L8 with ORML-392.
 public sealed class AlterColumnAttack803Tests
 {
-    private const string HeldL7 = "HELD (§803.8): ORML-392 owes a refusal message without the stored column text.";
-
-    private const string HeldL8 = "HELD (§803.8): ORML-392 owes a stale-type guard that compares clauses by kind and detail.";
-
     private sealed record Column(string Name, string Type, bool NotNull = false, int Key = 0);
 
     private static RoutedCatalog Catalog(string tableSql, Column[] columns)
@@ -44,7 +39,7 @@ public sealed class AlterColumnAttack803Tests
         return planned.Select(s => s.Text).ToList();
     }
 
-    [Fact(Skip = HeldL7, DisplayName = "L7: a refusal of an unsegmentable stored column does not echo a stored default value")]
+    [Fact(DisplayName = "L7: a refusal of an unsegmentable stored column does not echo a stored default value")]
     public async Task L7_refusal_does_not_echo_default()
     {
         var catalog = Catalog("CREATE TABLE \"t\" (\"id\" integer NOT NULL PRIMARY KEY, \"c\" text DEFAULT 'secret-token-value' FROBNICATE)", [Id, new("c", "text")]);
@@ -85,7 +80,7 @@ public sealed class AlterColumnAttack803Tests
         Assert.ThrowsAny<Exception>(() => DdlCompiler.Validate(node, Neemle.OrmLite.Postgres.PostgresProvider.Instance));
     }
 
-    [Fact(Skip = HeldL8, DisplayName = "L8: a stated decimal type matches a stored decimal COLLATE clause that names the collation quoted")]
+    [Fact(DisplayName = "L8: a stated decimal type matches a stored decimal COLLATE clause that names the collation quoted")]
     public async Task L8_quoted_collation_matches()
     {
         var catalog = Catalog(

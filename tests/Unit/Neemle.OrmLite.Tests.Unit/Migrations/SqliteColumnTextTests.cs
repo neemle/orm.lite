@@ -111,7 +111,7 @@ public sealed class SqliteColumnTextTests
             Edit("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, 2)) DEFAULT 0", Default(new IntLit(7))));
     }
 
-    [Theory(DisplayName = "a stored column the allow-list does not cover is refused by name with the stored text quoted, never guessed")]
+    [Theory(DisplayName = "a stored column the allow-list does not cover is refused by name, without the stored text, never guessed")]
     [InlineData("\"a\" integer NOT NULL FOO", "FOO")]
     [InlineData("\"a\" integer DEFAULT", "DEFAULT")]
     [InlineData("\"a\" integer DEFAULT +", "sign")]
@@ -128,7 +128,95 @@ public sealed class SqliteColumnTextTests
         var refusal = Assert.Throws<NotSupportedException>(() => Edit(stored, NotNull(false)));
 
         Assert.Contains(reason, refusal.Message, StringComparison.Ordinal);
-        Assert.Contains(stored, refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(stored, refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Theory(DisplayName = "a refusal never repeats a stored literal or a stored type, in any clause position")]
+    [InlineData("\"a\" integer DEFAULT 1 'SECRET-TOKEN-123'")]
+    [InlineData("\"a\" integer DEFAULT 1 \"SECRET-TOKEN-123\"")]
+    [InlineData("\"a\" integer DEFAULT -'SECRET-TOKEN-123'")]
+    [InlineData("\"a\" integer DEFAULT 'SECRET-TOKEN-123' FOO")]
+    public void Refusal_does_not_echo_stored_values(string stored)
+    {
+        var refusal = Assert.Throws<NotSupportedException>(() => Edit(stored, NotNull(false)));
+
+        Assert.DoesNotContain("SECRET-TOKEN-123", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("column 'a' of table 't'", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Theory(DisplayName = "an equivalent stored form of a decimal column is not a stale type: quoted or cased names, a CONSTRAINT prefix, spacing, clause order")]
+    [InlineData("\"a\" text COLLATE \"orm_decimal\" CHECK (orm_decimal_fits(\"a\", 12, 2))")]
+    [InlineData("\"a\" TEXT collate ORM_DECIMAL check (ORM_DECIMAL_FITS(\"a\",12,2))")]
+    [InlineData("\"a\" text CONSTRAINT c1 COLLATE orm_decimal CONSTRAINT c2 CHECK (  orm_decimal_fits( \"a\" , 12 ,   2 ) )")]
+    [InlineData("\"a\" text CHECK (orm_decimal_fits(\"a\", 12, 2)) COLLATE orm_decimal")]
+    [InlineData("\"A\" text COLLATE orm_decimal CHECK (orm_decimal_fits(a, 12, 2))")]
+    public void Equivalent_decimal_clauses_pass_the_guard(string stored)
+    {
+        var change = new AlterColumn("t", "a", new TypeRef(ColumnType.Decimal, 12, 2), new TypeRef(ColumnType.Decimal, 14, 2));
+
+        Assert.Contains("14, 2", Edit(stored, change), StringComparison.Ordinal);
+    }
+
+    private static string CheckDetail(string body)
+    {
+        var table = SqliteSqlText.ParseTable("CREATE TABLE \"t\" (\"a\" text CHECK (" + body + "), \"other\" text)");
+        return SqliteColumnText.Split(table.Definitions[0], "column 'a' of table 't'").Clauses.Single(c => c.Kind == ColumnClauseKind.Check).Detail;
+    }
+
+    // The guard stands before a destructive rewrite, so the Detail of a CHECK must tell two different bodies apart:
+    // the encoding of a token is injective, each pair below is two bodies that mean different things.
+    [Theory(DisplayName = "two CHECK bodies that differ only in how a literal holds a space, a backslash or a following word have different details")]
+    [InlineData("a = 'a\\_b'", "a = 'a b'")]
+    [InlineData("a = 'a\\' x", "a = 'a' x")]
+    [InlineData("a = 'a\\' x", "a = 'a x'")]
+    public void Literal_escapes_keep_the_details_apart(string left, string right)
+    {
+        Assert.NotEqual(CheckDetail(left), CheckDetail(right));
+    }
+
+    [Theory(DisplayName = "two CHECK bodies that differ only in a quoted name against a symbol or a literal have different details")]
+    [InlineData("\"+\"", "+")]
+    [InlineData("\"S:+\"", "+")]
+    [InlineData("a = \"L:a\"", "a = 'a'")]
+    [InlineData("a = \"a\"", "a = 'a'")]
+    public void Token_kinds_keep_the_details_apart(string left, string right)
+    {
+        Assert.NotEqual(CheckDetail(left), CheckDetail(right));
+    }
+
+    [Fact(DisplayName = "a literal that holds the name of the decimal function is a text, not the function: the rule stays a rule of its own")]
+    public void Literal_with_the_function_name_is_not_a_decimal_rule()
+    {
+        var change = new AlterColumn("t", "a", new TypeRef(ColumnType.Int32), new TypeRef(ColumnType.Text));
+
+        var refusal = Assert.Throws<NotSupportedException>(() => Edit("\"a\" integer CHECK (\"a\" <> 'x orm_decimal_fits')", change));
+
+        Assert.Contains("CHECK", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Theory(DisplayName = "a decimal column that differs in its rules is still a stale type, and the message does not print the stored text")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, 3))")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 13, 2))")]
+    [InlineData("\"a\" text CHECK (orm_decimal_fits(\"a\", 12, 2))")]
+    [InlineData("\"a\" text COLLATE orm_decimal")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, 2) AND a > 0)")]
+    [InlineData("\"a\" text COLLATE orm_decimal COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, 2))")]
+    [InlineData("\"a\" SECRETTYPENAME456")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"b\", 12, 2))")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits('a', 12, 2))")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, -2))")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12.2))")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, 2) > \"other\")")]
+    [InlineData("\"a\" text COLLATE orm_decimal CHECK (orm_decimal_fits(\"a\", 12, 2) || 'x')")]
+    public void Different_decimal_clauses_are_stale(string stored)
+    {
+        var change = new AlterColumn("t", "a", new TypeRef(ColumnType.Decimal, 12, 2), new TypeRef(ColumnType.Decimal, 14, 2));
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => Edit(stored, change));
+
+        Assert.Contains("not the Decimal(12, 2)", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRETTYPENAME456", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("12, 3", refusal.Message, StringComparison.Ordinal);
     }
 
     [Theory(DisplayName = "a generated column is refused, with or without the GENERATED word")]

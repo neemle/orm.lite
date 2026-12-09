@@ -32,9 +32,22 @@ internal static class SqliteColumnDataLiterals
 
     internal const string NotAClause = "'{0}' is not a clause the library edits";
 
+    internal const string NotAWord = "a token that is not a word is not a clause the library edits";
+
+    internal const string StaleType = "{0} is stored as a type that is not the {1} the migration states; nothing was changed.";
+
     internal const string NotAValue = "'{0}' does not start a DEFAULT value";
 
-    internal const string Refusal = "the stored definition of {0} cannot be edited safely ({1}): '{2}'. Change the column with a rebuild of your own, or declare it in a form the library writes.";
+    internal const string Refusal = "the stored definition of {0} cannot be edited safely ({1}); its text is not repeated here. Change the column with a rebuild of your own, or declare it in a form the library writes.";
+
+    // The escapes of a token value in the Detail of a CHECK, whose words are told apart by a space.
+    internal const string Backslash = "\\";
+
+    internal const string EscapedBackslash = "\\\\";
+
+    internal const string Space = " ";
+
+    internal const string EscapedSpace = "\\_";
 
     internal const string ProbePrefix = "CREATE TABLE t (";
 
