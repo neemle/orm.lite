@@ -8,7 +8,7 @@ internal static class SqliteJsonInput
     // The limits of the PostgreSQL numeric type, which the reader holds every spelling to so that a text it reads as a number is a
     // text PostgreSQL reads as the same number: at most 131072 digits before the point, at most 16383 after it (counting the zeros
     // an exponent does not take away), and an exponent no larger than int.MaxValue / 2. A zero is held to the last two only.
-    private const long MaxExponent = int.MaxValue / 2;
+    internal const long MaxExponent = int.MaxValue / 2;
 
     private const int MaxWholeDigits = 131072;
 

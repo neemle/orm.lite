@@ -64,7 +64,7 @@ internal static class SqliteDecimal
 
     // An exponent beyond 10^17 is ordered as 10^17: no text the reader hands over has one (PostgreSQL reads none), and
     // the order stays a total one.
-    private const long ExponentBound = 100_000_000_000_000_000;
+    internal const long ExponentBound = 100_000_000_000_000_000;
 
     // The number a text spells: its sign, the digits that matter (no leading and no trailing zero) and Magnitude, the number of
     // digits before the point once the number is written as 0.DIGITS * 10^Magnitude. Zero has no digits and no sign.
