@@ -5,14 +5,6 @@ using Xunit.Abstractions;
 
 namespace Neemle.OrmLite.Tests.Integration.PoolOptions;
 
-// ORML-531: the lifetime of what OrmSqliteConnection.Prepare registers on a pooled SQLite handle, measured on the real
-// driver (Microsoft.Data.Sqlite with its SQLitePCLRaw bundle) and a real file database. The facts the Prepare comment
-// rests on, each one a test: registering again on every Open adds no function, native memory or managed memory (T1);
-// the decimal collation must be registered on every lease because the driver removes it when the wrapper closes, with
-// a canary for the day it stops (T2); the history functions go on Close and the static ones stay (T3). No timing is
-// asserted: the cost of an Open is a figure in the docs, not a gate. The oracles are the engine's own catalogs
-// (pragma_function_list, pragma_collation_list), an arithmetic comparison and a plain driver connection on the same
-// handle, never a list built from the constants the library registers with.
 [Collection(SqlitePoolCollection.Name)]
 public sealed class SqlitePooledRegistrationLifetimeTests(ITestOutputHelper output) : IDisposable
 {
@@ -22,9 +14,6 @@ public sealed class SqlitePooledRegistrationLifetimeTests(ITestOutputHelper outp
 
     private const int Checkpoint = 500;
 
-    // A retained delegate per Open is 22 closures of tens of bytes each over 5000 Opens (megabytes); the difference
-    // of two loops of the same length in one process cancels the JIT, the tiering and the build configuration. The
-    // bound is eight times the largest ORM-minus-control growth seen in the runs, never below this floor (ORML-531).
     private const long HeapBound = 256 * 1024;
 
     private const int Sentinel = -1234;
@@ -86,8 +75,6 @@ public sealed class SqlitePooledRegistrationLifetimeTests(ITestOutputHelper outp
         command.ExecuteNonQuery();
     }
 
-    // The state a pooled handle keeps and a fresh one does not: the proof that a loop really reuses one engine
-    // connection. The address alone is not enough (a freed handle's address is handed out again, also with no pool).
     private static void Mark(SqliteConnection connection) => Run(connection, "PRAGMA cache_size = " + Sentinel);
 
     private static void AssertPooled(SqliteConnection connection, IntPtr handle)
@@ -157,7 +144,6 @@ public sealed class SqlitePooledRegistrationLifetimeTests(ITestOutputHelper outp
             Assert.Equal(1, Scalar(connection, "SELECT orm_decimal_fits('1.5', 5, 2)"));
             Assert.Equal(1, Scalar(connection, CollationRows));
         };
-        // The warm-up runs the checkpoint queries too: the engine allocates once for a statement it has not seen.
         Churn(orm, handle, Warmup, registered);
         Churn(plain, handle, Warmup, null);
 
@@ -190,10 +176,6 @@ public sealed class SqlitePooledRegistrationLifetimeTests(ITestOutputHelper outp
         }
     }
 
-    // DRIVER-CONTRACT CANARY. Microsoft.Data.Sqlite removes a collation it registered when its wrapper closes, so a
-    // plain connection that gets the pooled handle after an ORM Close has no orm_decimal. That is why Prepare registers
-    // the collation on every Open and why no registration cache is sound. If this fails because the driver now KEEPS
-    // the collation, the comment above OrmSqliteConnection.Prepare and the decision of ORML-531 are to be revisited.
     [Fact(DisplayName = "driver contract canary: the driver removes the collation when the wrapper closes (ORML-531)")]
     public void Driver_contract_canary_the_driver_removes_the_collation_on_close()
     {

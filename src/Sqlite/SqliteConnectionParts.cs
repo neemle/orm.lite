@@ -198,23 +198,6 @@ internal sealed class OrmSqliteConnection(string connectionString, Version minim
         _transaction = transaction;
     }
 
-    // Prepare runs on EVERY Open, also on a pooled handle that already carries the library's functions, and that is
-    // deliberate (ORML-531: measured on Microsoft.Data.Sqlite 10.0.13 with its SQLitePCLRaw bundle, no defect found):
-    //  - The static functions (orm_ilike, orm_json_*, orm_epoch_millis, orm_decimal_fits and the two decimal
-    //    aggregates) PERSIST on the pooled handle across Close and Open. Registering a name again replaces the
-    //    function and SQLitePCL releases the old delegate, so repeating it is idempotent: after 100000 pooled Opens
-    //    there was one handle, the same function rows, no native growth and no managed growth.
-    //  - The orm_decimal collation does NOT persist: the driver removes a collation it registered when its wrapper
-    //    closes. It must therefore be registered on every Open; a registration that skips a handle it has seen would
-    //    leave COLLATE orm_decimal failing on the second lease.
-    //  - The address of a freed handle is handed out again (10000 unpooled Opens returned one address), so no cache can
-    //    be keyed by the handle, and Microsoft.Data.Sqlite has no public hook for a pool entry to key one by instead.
-    //  - The history functions capture this wrapper, so Close removes them (ForgetHistoryFunctions) and Open registers
-    //    them again; a stale one would call into a closed wrapper.
-    // The price is about 59 microseconds per Open on one measured machine (an ORM Open plus Close about 64, a plain
-    // pooled one about 5), per lease and not per statement. Revisit when the driver keeps the collation after Close,
-    // when it offers a per-pool-entry hook, or when the cost of an Open shows in a profile. Pinned by
-    // SqlitePooledRegistrationLifetimeTests (tests/Integration); its collation canary fails the day the driver changes.
     private void Prepare()
     {
         SqliteVersionGuard.Require(ServerVersion, minimum);
