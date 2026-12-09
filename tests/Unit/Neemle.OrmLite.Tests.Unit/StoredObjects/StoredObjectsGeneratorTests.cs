@@ -54,18 +54,14 @@ public sealed class StoredObjectsGeneratorTests
         Assert.Contains("provider 'review'", found, StringComparison.Ordinal);
     }
 
-    // §803 reviewer tests of ORML-288 (FULL, round 2), admitted as written; the only edits are this comment and the Skip. Provenance: item ORML-288, pass FULL, round 2.
-    // HELD (§803.8): ORML-408 owes both shapes, allow-listed in tests/unit-allowlist.txt.
-    // Witness: neither a method-group conversion of DropFunction nor b.Add(new DropFunction(..)) produced an ORMLITE016.
-    private const string HeldShapes = "HELD (§803.8): ORML-408 owes ORMLITE016 for a method group and for an added node.";
-
-    [Fact(Skip = HeldShapes, DisplayName = "DropFunction taken as a method group is one ORMLITE016 on a manifest with StoredFunction=None")]
+    // §803 reviewer tests of ORML-288 (FULL, round 2), admitted as written. Provenance: item ORML-288, pass FULL, round 2.
+    [Fact(DisplayName = "DropFunction taken as a method group is one ORMLITE016 on a manifest with StoredFunction=None")]
     public async Task Method_group_shape_is_reported() =>
         Assert.Single(await CapabilityFindings(
             "System.Func<string, bool, MigrationBuilder> drop = b.DropFunction; drop(\"f\", true);",
             "StoredFunction=None\n"));
 
-    [Fact(Skip = HeldShapes, DisplayName = "DropFunction added as a node through MigrationBuilder.Add is one ORMLITE016 on a manifest with StoredFunction=None")]
+    [Fact(DisplayName = "DropFunction added as a node through MigrationBuilder.Add is one ORMLITE016 on a manifest with StoredFunction=None")]
     public async Task Add_shape_is_reported() =>
         Assert.Single(await CapabilityFindings("b.Add(new DropFunction(\"f\"));", "StoredFunction=None\n"));
 

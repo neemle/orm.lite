@@ -629,6 +629,14 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- A build that adds an operation node a listed provider cannot run now fails (ORML-408). `ORMLITE016` read member calls only, so
+  `b.Add(new DropFunction("f"))` built and the migration was refused at run time. A node created as the argument of
+  `MigrationBuilder.Add` is now reported at the creation, for the capabilities it needs whatever its arguments are
+  (`DropFunction`, `SetComment`, `AlterColumn`, the sequence, constraint, view, row-history, session-lock and reconcile nodes).
+  A project that does this for such a provider on purpose takes the provider out of `OrmLiteProviders` or guards the call and
+  suppresses `ORMLITE016` around it. A node created elsewhere is still refused at run time only. The documentation also states
+  that on SQLite a `SqliteDropObject` and a `RawSql` can name row history's triggers without being refused. See
+  [Generator diagnostics](docs/generator-diagnostics.md).
 - Names of the members that gained an overload after 0.1.0 (ORML-379). `AddForeignKey`, `DropForeignKey` and `DeleteData` each had
   one member in 0.1.0 and keep exactly that one: the five-string `AddForeignKey`, the two-string `DropForeignKey` and the
   column-and-values `DeleteData` are unchanged, so a method group of `AddForeignKey` and of `DropForeignKey` infers its natural

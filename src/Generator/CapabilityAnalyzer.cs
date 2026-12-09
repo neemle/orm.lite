@@ -74,6 +74,19 @@ public sealed class CapabilityAnalyzer : DiagnosticAnalyzer
                 context.ReportDiagnostic(Diagnostic.Create(
                     MemberMayNeedCapability, context.Operation.Syntax.GetLocation(),
                     method.ContainingType.Name + "." + method.Name, argument, capability, provider.Provider));
+        if (call is not null) CheckAddedNode(context, providers, call);
+    }
+
+    private static void CheckAddedNode(
+        OperationAnalysisContext context, ImmutableArray<ProviderManifest> providers, IInvocationOperation call)
+    {
+        if (BuilderCapabilities.AddedNode(call) is not { } added) return;
+        foreach (var capability in added.Needs)
+            foreach (var provider in providers.Where(p => CapabilityManifest.Refuses(p, capability)))
+                context.ReportDiagnostic(Diagnostic.Create(
+                    MemberNeedsCapability, added.Creation.Syntax.GetLocation(),
+                    "new " + added.Creation.Type!.Name, capability, provider.Provider,
+                    BuilderCapabilities.GuardRemedy(provider.Provider)));
     }
 
     private static IEnumerable<string> NeedsOf(IMethodSymbol named, IMethodSymbol method, IInvocationOperation? call) =>

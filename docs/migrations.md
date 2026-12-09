@@ -830,7 +830,9 @@ migration of your own.
   any statement of the migration runs, a `Script` included. The refusal is by name alone, so a user object that happens
   to carry one of those names is refused too. On SQLite the exact-pair rule is sound only together with the
   on-the-stated-table rule above: a history trigger sits on its own table, so a drop that can reach it states that
-  table. A user trigger that merely starts with `orm_history_` is an ordinary trigger. The refusal is made where every
+  table. A user trigger that merely starts with `orm_history_` is an ordinary trigger. On SQLite the refusal reads
+  `DropTrigger` for these triggers: a `SqliteDropObject` and a `RawSql` can name row history's triggers without being
+  refused, which is a limit to keep in mind when you write either. The refusal is made where every
   migration is validated or rendered (`DdlCompiler`), and `DdlCompiler.Compile` refuses an owned name too. The rule
   is the union of two rules, and both are read: the rule registered under the id the provider reports, asked first, and the
   rule of the serializer the provider forwards. A provider that reports the id of a shipped provider, or forwards a shipped
@@ -860,6 +862,13 @@ migration of your own.
 - **Lossy.** Both operations are classified `Lossy` with no inverse: a migration holding one has no derived `Down`,
   and `ORMLITE017` names them on a `Reversible` declaration. `ORMLITE016` is reported for a `DropFunction` call when a
   referenced provider package says `StoredFunction=None`; `DropTrigger` needs no capability.
+- **The node form is reported too (ORML-408).** `b.Add(new DropFunction("f"))`, a node created as the argument of
+  `MigrationBuilder.Add`, is `ORMLITE016` as the call is, and so is every other node that needs a capability whatever its
+  arguments are (the list is in [Generator diagnostics](generator-diagnostics.md)). The build does not see a need that only an
+  argument adds, a node held in a local, a field or the result of a method, a conditional, `switch`, `??` or `with` expression
+  as the argument, a node behind a cast to a type that is not its own or a base type, a node nested in another node (a
+  `Script`), a node created outside `Add`, a method group of `Add`, reflection or `dynamic` dispatch; the run-time refusal
+  remains for each of them.
 - Drop names are looked up, not declared, so a trigger or function name longer than the provider keeps is not refused (the
   server cuts it the same way it did when the object was made). The same holds for `DropTable`, `DropIndex`, `DropView` and
   the source column of a `RenameColumn`; the two reference names that are refused are the name of a `DropSequence` and the
