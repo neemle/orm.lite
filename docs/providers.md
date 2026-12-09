@@ -169,9 +169,12 @@ Grouping (`Query<T>.GroupBy`, `Having`, `AggregateMax`, `AggregateAvg`) needs no
 differ. An average of a number column is cast to a `double` on both (`numeric` on PostgreSQL, `REAL` on SQLite); over a
 decimal column `Avg` is refused, and `AvgDecimal(column, scale)` gives an exact `decimal` rounded half away from zero to the
 scale you name. Sum, min and max of a decimal column are exact on both providers (`ExactDecimal`), also in `Having` and in
-an ordering. The sum and the average have no range limit: on SQLite they add the digits exactly, past `decimal.MaxValue` and
-at any scale, and the text of a SQLite sum keeps the largest scale written (`1.10` plus `2.20` is `3.30`). A sum of more
-than 28 digits is ordered, compared and cast to text exactly, but a typed read of it into a `decimal` throws on SQLite.
+an ordering. The sum and the average have no range limit: on SQLite they add the digits exactly, past `decimal.MaxValue`
+and at any scale, and the text of a SQLite sum keeps the largest scale written (`1.10` plus `2.20` is `3.30`). A sum
+that a C# `decimal` cannot hold is still ordered, compared and cast to text exactly in SQL. A typed read of a sum past
+`decimal.MaxValue` into a `decimal` throws an `OverflowException` on both providers. A sum within that range but with
+more digits than a `decimal` keeps (`799999999999999999999999999.92`) throws on PostgreSQL too, while SQLite returns it
+rounded (`799999999999999999999999999.9`) with no error: cast the sum to text where those digits matter.
 Every grouped ordering term is `NULLS LAST`. The values of `Having` and the filters of `CountWhere` bind
 into `BoundParameters` of the query the grouping came from, which is one list for every statement that query and its
 groupings render, so a `Where` added afterwards takes the next slot. `AsView` is the opposite: it gives back the aliases

@@ -1,7 +1,7 @@
 // Provenance (section 803.8): The_exact_sum_is_the_same_on_both_engines is attempt E4 of ORML-280, FULL, round 2 (fix-
 // verification pass on head 3b99bf3b, held on origin/orm-audit/orml-280-r4-held as AttackR4EngineShapesTests, finding
 // R4-06), written by the lane that runs the pass. ORML-527 owes it; it is taken here unskipped, its body unchanged
-// except that the Sums migration is named Tables and holds a second table, and that the answers are also compared with
+// except that the Sums migration is named Tables and holds two more tables, and that the answers are also compared with
 // the hand-stated sum. No allow-list line exists on main, none to remove.
 using System.Data.Common;
 using System.Globalization;
@@ -30,7 +30,9 @@ public sealed class PostgresDecimalAggregateParityTests
             .CreateTable("atk4_sum", t => t.Column("id", ColumnType.Int64, false, true).DecimalColumn("v", 28, 0))
             .InsertData("atk4_sum", ["id", "v"], Eight(9999999999999999999999999999m))
             .CreateTable("atk4_cents", t => t.Column("id", ColumnType.Int64, false, true).DecimalColumn("v", 28, 2))
-            .InsertData("atk4_cents", ["id", "v"], Eight(99999999999999999999999999.99m));
+            .InsertData("atk4_cents", ["id", "v"], Eight(99999999999999999999999999.99m))
+            .CreateTable("atk4_pair", t => t.Column("id", ColumnType.Int64, false, true).DecimalColumn("v", 28, 0))
+            .InsertData("atk4_pair", ["id", "v"], Eight(9999999999999999999999999999m)[..2]);
 
         private static object?[][] Eight(decimal value) =>
             [.. Enumerable.Range(1, 8).Select(i => new object?[] { (long)i, value })];
@@ -235,7 +237,30 @@ public sealed class PostgresDecimalAggregateParityTests
         NpgsqlConnection.ClearAllPools();
     }
 
-    [SkippableFact(DisplayName = "ORML-527 a sum past 28 digits is no C# decimal: the exact text is all there is")]
+    // 2 x (10^28 - 1) has 29 digits and is below decimal.MaxValue (about 7.9 x 10^28): the number of digits alone does
+    // not stop a typed read.
+    [SkippableFact(DisplayName = "ORML-527 a sum of 29 digits below decimal.MaxValue is read as a decimal on both")]
+    public async Task A_29_digit_sum_inside_the_range_is_read_as_a_decimal()
+    {
+        var (lite, pg, server, files) = await OpenBothAsync();
+        using (files)
+        await using (server)
+        await using (lite)
+        await using (pg)
+        {
+            foreach (var db in new[] { lite, pg })
+            {
+                await MigrationRunner.RunAsync(db.DataSource, db.Provider, [Contribution]);
+                var rows = await db.RowsAsync(TypedSum("atk4_pair", false), r => r.GetDecimal(0));
+
+                Assert.Equal([19999999999999999999999999998m], rows);
+            }
+        }
+
+        NpgsqlConnection.ClearAllPools();
+    }
+
+    [SkippableFact(DisplayName = "ORML-527 a sum past decimal.MaxValue is no C# decimal: only its text is exact")]
     public async Task A_wide_sum_cannot_be_read_as_a_decimal()
     {
         var (lite, pg, server, files) = await OpenBothAsync();

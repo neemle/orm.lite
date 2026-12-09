@@ -152,7 +152,7 @@ public sealed class SqliteDecimalAggregateTests
         return kept;
     }
 
-    [Fact(DisplayName = "ORML-527 a sum past 28 digits orders and compares exactly in SQL, and is no C# decimal")]
+    [Fact(DisplayName = "ORML-527 a sum past decimal.MaxValue orders and compares exactly in SQL, no C# decimal")]
     public async Task A_wide_sum_is_exact_in_sql_and_not_a_decimal()
     {
         var (db, files, connection) = await OpenAsync();

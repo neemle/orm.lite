@@ -212,16 +212,16 @@ are listed here. The three packages always carry one version.
   still compiles; listed again under Changed). On SQLite a comparison that carries a decimal literal compares the text of both sides under the decimal
   collation, so it decides as PostgreSQL does for number operands, and a JSON number read that meets a decimal literal is
   compared as the exact text of the member, not as a double, at any depth below a node that carries the decimal (inside
-  `Coalesce` or any other function too); the collation orders number texts of any length by value, and
-  with an exponent up to 10^17 (one beyond it counts as 10^17, so two texts that differ only past that bound compare equal or
-  by their digits, and the JSON reader never hands over such an exponent; only a text that is no number is ordered as text, and
-  that fallback is not transitive when such texts meet numbers, so ordering a column that mixes them is undefined until
-  ORML-504 lands), and a JSON string member is
-  read as a number where PostgreSQL reads it into `numeric` (at most 131072 digits before the point and 16383 after it,
-  leading zeros of the digits before the point not counted and zeros after it counted, the same limits for the `0x`, `0o` and
-  `0b` spellings) and as a missing value where it does not, so both providers pick the same rows (`IsNull` over a `NaN`
-  member is true on SQLite and false on PostgreSQL). `ORMLITE016` reports
-  `ColumnValue.Decimal` and `ColumnValue.JsonKeyValue` for a provider whose manifest says `None`; no capability was added.
+  `Coalesce` or any other function too); the collation orders number texts of any length by value, and with an exponent
+  up to 10^17 (one above it counts as 10^17 and one below -10^17 as -10^17, so two texts that differ only past that
+  bound compare equal or by their digits, and the JSON reader never hands over such an exponent; only a text that is no
+  number is ordered as text, and that fallback is not transitive when such texts meet numbers, so ordering a column that
+  mixes them is undefined until ORML-504 lands), and a JSON string member is read as a number where PostgreSQL reads it
+  into `numeric` (at most 131072 digits before the point and 16383 after it, leading zeros of the digits before the
+  point not counted and zeros after it counted, the same limits for the `0x`, `0o` and `0b` spellings) and as a missing
+  value where it does not, so both providers pick the same rows (`IsNull` over a `NaN` member is true on SQLite and
+  false on PostgreSQL). `ORMLITE016` reports `ColumnValue.Decimal` and `ColumnValue.JsonKeyValue` for a provider whose
+  manifest says `None`; no capability was added.
 - Connection admission queue, on by default (ORML-142): before the library opens a connection it waits in a first-in
   first-out queue until the pool has one to spare. The queue never rejects a caller and has no length limit, timeout or
   priority; the caller's cancellation is the only way out, a unit of work or a stream keeps its place until it ends, and
@@ -1395,16 +1395,20 @@ are listed here. The three packages always carry one version.
   and a function result none, and then scans. Results, parameters and PostgreSQL are unchanged, and no index text, API or capability
   moves; a consumer that asserts the full SQLite text of this read sees the one character. The docs no longer say that `Db.MovedFieldContains`
   uses the index: a substring match uses no b-tree index on either provider. See [migrations](docs/migrations.md#index-a-json-key-or-search-inside-a-document).
-- The SQLite decimal sum and average are exact beyond `decimal.MaxValue` and no longer round at scale > 0 (ORML-527): `orm_decimal_sum`
-  and `orm_decimal_average` (the `Sum` of a decimal column and `AvgDecimal`) added `System.Decimal` values, so eight values of
-  `9999999999999999999999999999` in a `decimal(28,0)` column threw `Value was either too large or too small for a Decimal` while
-  PostgreSQL answered `79999999999999999999999999992`, and at scale > 0 `System.Decimal` rescaled and rounded without an error (eight
-  values of `99999999999999999999999999.99` gave `799999999999999999999999999.9`, not `...99.92`). They now add the digits exactly,
-  with no range limit on the sum: the text of a sum keeps the largest scale written (`1.10` plus `2.20` is `3.30`, a zero has no sign),
-  and the average is rounded once, half away from zero, to the stated scale (before, the quotient was cut to 28 significant digits and
-  rounded a second time). Results inside the old range read as before, and an input that `decimal.Parse` refuses is refused as before:
-  only a sum has no bound, never a value. A sum of more than 28 digits is ordered, compared and cast to text exactly, but cannot be read
-  into a `decimal` on SQLite (a typed read throws). See [Grouped query behavior](docs/providers.md#grouped-query-behavior).
+- The SQLite decimal sum and average are exact beyond `decimal.MaxValue` and no longer round at scale > 0 (ORML-527):
+  `orm_decimal_sum` and `orm_decimal_average` (the `Sum` of a decimal column and `AvgDecimal`) added `System.Decimal`
+  values, so eight values of `9999999999999999999999999999` in a `decimal(28,0)` column threw `Value was either too
+  large or too small for a Decimal` while PostgreSQL answered `79999999999999999999999999992`, and at scale > 0
+  `System.Decimal` rescaled and rounded without an error (eight values of `99999999999999999999999999.99` gave
+  `799999999999999999999999999.9`, not `...99.92`). They now add the digits exactly, with no range limit on the sum: the
+  text of a sum keeps the largest scale written (`1.10` plus `2.20` is `3.30`, a zero has no sign), and the average is
+  rounded once, half away from zero, to the stated scale (before, the quotient was cut to 28 significant digits and
+  rounded a second time). Results inside the old range read as before, and an input that `decimal.Parse` refuses is
+  refused as before: only a sum has no bound, never a value. A sum that a `decimal` cannot hold is still ordered,
+  compared and cast to text exactly in SQL; the typed read is unchanged: past `decimal.MaxValue` it throws an
+  `OverflowException` on both providers, and a sum within that range with more digits than a `decimal` keeps
+  (`799999999999999999999999999.92`) throws on PostgreSQL while SQLite returns it rounded (`...999.9`) with no error.
+  See [Grouped query behavior](docs/providers.md#grouped-query-behavior).
 
 ### Tests
 
