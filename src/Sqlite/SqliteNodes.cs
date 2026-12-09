@@ -50,6 +50,8 @@ public sealed record SqliteCopyRows(string From, string To, NodeList Columns) : 
 {
     public override IReadOnlyList<Node> Children() => [.. Columns];
 
+    internal override long TimesWritten(int index) => 2;
+
     protected override void Dispatch(ISqliteVisitor visitor) => visitor.Visit(this);
 }
 

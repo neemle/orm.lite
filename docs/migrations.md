@@ -1223,8 +1223,12 @@ What the providers do with a term, as recorded by the Integration tier:
   decimals are accepted by both.
 - A decimal that a migration writes as seed data (`InsertData`) is a different node and is not a `DecimalLit`; a typed
   statement refuses it by name, as it refuses any text written as it stands.
-- A very long `And` or `Or` chain is a deep tree that the writer recurses over; no limit is set, and `In` is flat for a long
-  list of values.
+- A very long `And` or `Or` chain is a deep tree. A migration's statement is held to the
+  [size limits of a statement tree](queries.md#run-a-typed-statement) when it is compiled (1000 levels, 1 000 000 nodes),
+  so a chain of about a thousand terms is refused with an `ArgumentException` (`ParamName` is `tree`); `In` is flat for a
+  long list of values. An `InsertData` seed is one statement, and every row and value of it counts. The migration's own
+  checks read the tree before that compile and recurse over it, so a chain many times longer can still exhaust the stack
+  there.
 
 A column that the filter of an index names with more bytes (UTF-8) than the provider keeps of a name is refused by name with
 `IdentifierTooLongException` when the migration is validated, as the names a migration declares are: PostgreSQL keeps 63
@@ -1569,7 +1573,8 @@ undo the first); add each change as an operation of the migration, in the order 
 column before its first statement and fails by naming the table, the column, the live type and the stated type when they
 differ (also for a column added earlier in the same unit). PostgreSQL compares the catalogue's type; SQLite compares the
 declared type and, for a decimal, its precision and scale, so it tells integer, real and text apart and a decimal from the
-other text kinds, but cannot tell `Int32` from `Int64` or `Uuid` from `Text`. A change that states no type reads nothing.
+other text kinds, but cannot tell `Int32` from `Int64` or `Uuid` from `Text` (what that lets through is under
+[Engine-dependent value semantics](#engine-dependent-value-semantics-of-a-column-change)). A change that states no type reads nothing.
 A third-party provider that runs the generic statement planner gets the static check only.
 
 **Rollback.** The operation records nothing about the column's earlier default or nullability, so it is classified
@@ -1577,6 +1582,39 @@ A third-party provider that runs the generic statement planner gets the static c
 or is `Irreversible`. The build warns (`ORMLITE017`) when a `Reversible` migration holds it without a `Down`. The
 development schema sync is unchanged: a type, nullability or default difference stays `ManualRequired` and the diff never
 emits `AlterColumn`; write the reviewed migration instead.
+
+#### Engine-dependent value semantics of a column change
+
+Three outcomes of `AlterColumn` differ by engine. Each is pinned by the Integration tier (`AlterColumnValueSemanticsScenario`,
+findings L2, L4 and L9 of ORML-393): L2 and L4 with the value observed on SQLite and on the PostgreSQL server the run names
+(`ORMLITE_TEST_POSTGRES`; PostgreSQL 19 in the default `tests/compose.yaml`), L9 on SQLite only, because PostgreSQL has no such
+check and no test. Who decides differs: the PostgreSQL refusal in L2 and the failure in L9 are refusals the library makes (its
+check of the stated `From`, its whole-database foreign key check); the SQLite rounding in L2 and both L4 outcomes are what the
+engine does with the statement the library plans. ORML-393 changed no behavior; a fix, if wanted, is its own item.
+
+- **A stale `From` between integer widths rounds on SQLite (L2).** `ChangeType(Int32, Double)` on a column that is really `Int64`
+  and holds `9007199254740993`: SQLite cannot tell `Int32` from `Int64` (see [The stated type is checked](#change-a-column)), so
+  the unit applies, the column becomes `real` and the value reads back `9007199254740992`. PostgreSQL refuses the stale `From`
+  with the library's own error (`column 'v' of table 'l2' is bigint, not the integer the migration states; nothing was changed.`)
+  and leaves the column type and the value as they were. Stating the real type does not help: `Int64` to `Double` is refused by
+  the library's own conversion rule on both engines (see the conversion table under
+  [Change a column](#change-a-column)), and nothing is changed. An exact result comes from `Decimal`, `Text`, or
+  a copy into a new column.
+- **A default that does not fit the column type is left to the engine (L4).** The library checks the kind of a default (a typed
+  literal, `Defaults.Now`, `Defaults.EmptyDocument`), not the type of the column, which the change may not state, so for the two
+  literals pinned the engine decides. `SetDefault(true)` on a text column is accepted by both: SQLite keeps `true` as the default
+  in its catalogue and a row inserted without the column reads the text `1`; PostgreSQL keeps `true` as `column_default` and the
+  row reads `true`. `SetDefault("abc")` on an `Int32` column: SQLite accepts it, keeps `'abc'` in the catalogue and a row inserted
+  without the column reads the text `abc` in the integer column (the row already there is unchanged); PostgreSQL refuses it with
+  SQLSTATE `22P02` (the part of its error the test pins), the column keeps no default and the migration is not recorded. Other
+  literals and a `ColumnDef` default are not covered by these pins.
+- **A change that plans nothing still runs the whole-database foreign key check on SQLite (L9).** `Int32` to `Int64` on a
+  non-key integer column plans no statement. A SQLite database that already holds a foreign key violation in an unrelated table
+  still fails the unit (`the migration leaves 1 row(s) that violate a foreign key, the first in table 'fk_child' (row 1) against
+  'fk_owner'; nothing was changed.`), the migration is not recorded and the three fixture tables are unchanged; a database
+  without a violation passes, plans nothing and leaves those tables as they were. The way on is to repair the rows first
+  (`PRAGMA foreign_key_check` lists them). The reason is in the code, not in a test: an `AlterColumn` unit on SQLite is one that
+  may rebuild a table, whether or not this change does. PostgreSQL has no such check.
 
 ### Conditional constraints: add if absent, drop if present
 

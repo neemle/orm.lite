@@ -450,13 +450,15 @@ are listed here. The three packages always carry one version.
   written with single quotes, which SQLite accepts in a name position (`t.'a'`, `USING ('a')`, `FROM 't'`, `new.'a'`,
   `UPDATE OF 'a'`, `FOREIGN KEY ('a')`), counts as a name, so a literal equal to the column is refused too), because
   SQLite would read it again under the new type where PostgreSQL refuses the change; stored SQL the library cannot
-  read is refused too, and a type change that plans nothing (`Int32` to `Int64`) is never refused. On SQLite the column
+  read is refused too, and a type change that plans nothing (`Int32` to `Int64`) is not refused by that scan (on SQLite the unit still runs
+  the whole-database foreign key check, see below). On SQLite the column
   a call names is the column that is changed or dropped when two columns differ only by the case of a non-ASCII letter (`é`
   and `É`): names are compared as SQLite compares them, the ASCII letters folded and no other letter. A `Script` that
   holds an `AlterColumn` is refused at validation on every provider. New capability `AlterColumn` (PostgreSQL Native,
   SQLite Emulated), a new node `AlterColumn`, and a new member `INodeVisitor.Visit(AlterColumn)` with a default body
   that refuses by name, so a class that implements `INodeVisitor` directly needs no change. A provider outside this repository that runs the generic statement
   planner gets the static check only.
+- `AlterColumn` outcomes that depend on the engine are pinned and documented, with no change of behavior (ORML-393). A stale `Int32` `From` over an `Int64` column holding `9007199254740993` runs on SQLite and reads back `9007199254740992`, and PostgreSQL refuses it with the library's own stale-`From` error; stating the real type does not help, since `Int64` to `Double` is refused by the library's own conversion rule (an exact result comes from `Decimal`, `Text` or a copy into a new column). Two literal defaults are pinned: `SetDefault(true)` on a text column is kept by both engines, and `SetDefault("abc")` on an integer column is kept by SQLite and refused by PostgreSQL with SQLSTATE `22P02` (the library checks the kind of a default, not the column type). On SQLite only, a change that plans nothing still runs the whole-database foreign key check, so an unrelated pre-existing violation fails its unit. See [migrations](docs/migrations.md#engine-dependent-value-semantics-of-a-column-change).
 - Per-migration options: `MigrationBuilder.LockTimeout(TimeSpan)` and `StatementTimeout(TimeSpan)` (read back as
   `MigrationBuilder.Options`, a `MigrationOptions`) let a migration say how long its unit may wait for a lock and how
   long any one statement may run (ORML-276). The runner applies them to that migration's unit only; a limit that is
@@ -639,6 +641,16 @@ are listed here. The three packages always carry one version.
   a node for a provider that cannot run it on purpose takes the provider out of `OrmLiteProviders` or guards the call and
   suppresses `ORMLITE016` around it. The documentation also states that on SQLite a `SqliteDropObject` and a `RawSql` can name
   row history's triggers without being refused.
+- A statement tree has two size limits (ORML-377): 1000 levels of depth and 1 000 000 nodes, a node counted every time it
+  is written (a shared child on every path, a child a provider writes several times that many times).
+  `StatementCompiler.Compile`, `StatementCompiler.RequiredBy` and the `Node` form of the typed-statement members refuse a
+  tree over either with an `ArgumentException` that names the limit, before any recursive pass reads it; such a tree used
+  to end the process by stack overflow or to cost exponential time. This is a new refusal: it also reaches `Query<T>` (a
+  predicate of about a thousand `&&` or `||` terms, a long `Having` chain), a long `And` or `Or` chain of a migration and
+  an `InsertData` seed of more than 1 000 000 nodes, some of which compiled before. A database keeps its own limits. See
+  [queries](docs/queries.md#run-a-typed-statement).
+- The PostgreSQL serializer refuses a `PgExecuteStatement` that stands inside another, directly or through a `PgBlock`,
+  with a `NotSupportedException` (ORML-377): each level doubled the quotes of the text under it.
 - Names of the members that gained an overload after 0.1.0 (ORML-379). `AddForeignKey`, `DropForeignKey` and `DeleteData` each had
   one member in 0.1.0 and keep exactly that one: the five-string `AddForeignKey`, the two-string `DropForeignKey` and the
   column-and-values `DeleteData` are unchanged, so a method group of `AddForeignKey` and of `DropForeignKey` infers its natural

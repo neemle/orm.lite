@@ -8,6 +8,7 @@ public static class StatementCompiler
     {
         if (tree is null) throw new ArgumentNullException(nameof(tree));
         if (provider is null) throw new ArgumentNullException(nameof(provider));
+        StatementLimits.Require(tree, nameof(tree), readForeign: true);
         var shape = StatementShape.Inspect(tree);
         if (shape.Unreadable) throw new ArgumentException(shape.Refusal, nameof(tree));
         NameRules.Refuse(provider, kind, shape);
@@ -16,6 +17,7 @@ public static class StatementCompiler
 
     public static IReadOnlyList<Capability> RequiredBy(Node tree)
     {
+        StatementLimits.Require(tree, nameof(tree), readForeign: true);
         var found = new List<Capability>();
         Walk(tree, node =>
         {

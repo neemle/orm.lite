@@ -228,6 +228,13 @@ internal static class StatementShape
                 .ToArray();
         });
 
+    internal static bool LacksList(Node owner)
+    {
+        foreach (var (property, required) in SlotsOf(owner.GetType()))
+            if (required && property.PropertyType == typeof(NodeList) && property.GetValue(owner) is null) return true;
+        return false;
+    }
+
     // The refusal of a node that holds a null where a NodeList or a Node is required, found before Children() is read (a null
     // NodeList throws there, and a null Node is dropped by it): named by the owner and the member, null when none is.
     private static string? NullRequired(Node owner)
@@ -292,7 +299,7 @@ internal static class StatementShape
     private static string? Written(string? name, string member, bool bare) =>
         bare ? BareName(name, member) : name is null ? member + " is null" : null;
 
-    private static bool Outside(Node node) => node.GetType().Assembly != Runtime;
+    internal static bool Outside(Node node) => node.GetType().Assembly != Runtime;
 
     private static string Foreign(Node node) =>
         node.Name + " is defined outside the OrmLite runtime; a typed statement runs library nodes only (assembly "

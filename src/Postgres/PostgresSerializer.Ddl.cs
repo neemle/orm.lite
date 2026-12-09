@@ -9,6 +9,8 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
 
     private const string TagSuffix = "x";
 
+    private bool _insideExecute;
+
     public override void Visit(TypeRef node)
     {
         switch (node.Kind)
@@ -117,7 +119,7 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
 
     public void Visit(PgBlock node)
     {
-        var body = new PostgresSerializer();
+        var body = new PostgresSerializer { _insideExecute = _insideExecute };
         body.WriteBlockBody(node);
         var text = body.W.ToString();
         var tag = Dollar + FreeTag(node.Tag, text) + Dollar;
@@ -248,7 +250,9 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
 
     public void Visit(PgExecuteStatement node)
     {
-        var text = new PostgresSerializer().Serialize(node.Statement).Text;
+        if (_insideExecute)
+            throw new NotSupportedException("PgExecuteStatement cannot stand inside another PgExecuteStatement");
+        var text = new PostgresSerializer { _insideExecute = true }.Serialize(node.Statement).Text;
         W.Atom("EXECUTE").Atom(TextLiteral(text));
     }
 
