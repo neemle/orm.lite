@@ -54,6 +54,23 @@ codec of every `[JsonColumn]` property type at build time, and the generated cod
 `[JsonColumn]` type JsonLite cannot write is JsonLite's own build error (`JSONLITE001` to `JSONLITE008`), not an
 `ORMLITE` one.
 
+The dependency is a floor: the package states `Neemle.JsonLite` 0.1.1 or higher and no upper bound, and
+`scripts/PackCheck.cs` refuses a bracketed range or an exact pin in the packed nuspec. NuGet restores the lowest version
+that satisfies a floor, so you get the version the property `OrmLiteJsonLiteVersion` in `Directory.Build.props` names unless
+your project, or another package, asks for a higher one; a higher one is accepted, and what it can change for you is the
+`JsonCodec` facade the generated code calls, the root attribute contract described here, the types JsonLite can write with its
+`JSONLITE001` to `JSONLITE008` diagnostics, and the text of a stored document. The library raises the floor by changing that one
+property, and the packed nuspec follows; a direct reference of yours to a lower version then fails restore with `NU1605`.
+
+JsonLite's generator and runtime reach every consumer of `Neemle.OrmLite`, also a project with no `[JsonColumn]`:
+`Neemle.OrmLite.Runtime` itself references JsonLite, and there is no package-level switch for the generator (the one way
+to run without it is the project target described below). Measured on the packed library (.NET SDK 10.0.100, 8 cores, three
+clean `--no-incremental` Release builds of a one-entity consumer with no `[JsonColumn]`, with the generator loaded and with it
+removed): a library consumer averaged 6.1 s and 5.1 s, an executable consumer 4.9 s and 5.8 s, so the difference is smaller
+than the spread between runs of one variant and points in opposite directions; the consumer's `bin` and `obj` differ by one
+byte (the build property `OrmLiteJsonLiteGenerator`, `true` or `false`). JsonLite brings 40,448 bytes of runtime assembly
+(copied to an executable's output) and 102,912 bytes of analyzer assemblies that exist in the build only.
+
 If you set `JsonLiteRootAttributes` yourself (for your own root attributes), keep doing so: your roots are kept and
 the library's is added once, wherever you set it (the project file, a props file or the command line). The list is
 rewritten with `,` between roots when it reaches the generator, because a `;` list is cut at its first entry when the
