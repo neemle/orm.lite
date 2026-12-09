@@ -49,6 +49,7 @@ internal static class TypedStatements
     internal static Statement Compiled(StatementSite site, Node tree, bool writes)
     {
         ArgumentNullException.ThrowIfNull(tree, "statement");
+        StatementLimits.Require(tree, "statement", readForeign: false);
         var shape = StatementShape.Inspect(tree);
         var kind = shape.Kind ?? throw StatementShape.NotData(tree);
         if (shape.Refusal is { } text) throw new ArgumentException(text, "statement");
