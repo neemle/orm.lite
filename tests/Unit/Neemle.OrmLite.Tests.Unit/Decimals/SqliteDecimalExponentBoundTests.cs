@@ -1,19 +1,8 @@
-// Provenance (section 803.8): ORML-280 FULL round 2, reviewer proposal R4-05
-// (ReviewerDocumentedLimitsTests.The_collation_orders_ an_exponent_beyond_10_to_the_17_by_value_as_the_docs_say,
-// tests/Unit/.../ColumnExpressions/ReviewerDocumentedLimitsTests.cs on origin/orm-audit/orml-280-r4-held, which
-// asserted the old wording "whatever the exponent"). Rewritten to the stated 10^17 bound by ORML-528: the test of the
-// old wording is not taken, its three other facts are pinned by SqliteDecimalExtremesTests.
 using System.Numerics;
 using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.Decimals;
 
-// ORML-528 on the Unit tier: the decimal collation reads an exponent whose absolute value exceeds 10^17 as 10^17
-// (negative: -10^17), so two texts that differ only beyond that bound compare equal or by their digits; below the bound
-// they compare by value. The JSON reader never hands the collation such an exponent: it refuses an exponent above
-// int.MaxValue / 2, far below the bound, and the two constants are linked here so that raising one cannot pass unseen.
-// Every expected value is stated from the rule of the docs, or computed below with BigInteger from the exponent text,
-// never read back from Compare.
 public sealed class SqliteDecimalExponentBoundTests
 {
     private static readonly BigInteger Bound = BigInteger.Pow(10, 17);
@@ -55,9 +44,6 @@ public sealed class SqliteDecimalExponentBoundTests
     public void The_reader_reads_no_exponent_beyond_its_limit(string member) =>
         Assert.Null(SqliteJsonInput.NumericText(member));
 
-    // The order the rule states, from the exponent text: each exponent is read as min(|e|, 10^17) with its sign, the
-    // larger exponent is the larger magnitude, equal exponents are ordered by the digit, and a negative number reverses
-    // it.
     private static int Expected(string leftDigit, string leftExponent, string rightDigit, string rightExponent)
     {
         var left = BigInteger.Min(BigInteger.Parse(leftExponent), Bound);

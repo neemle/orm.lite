@@ -5,11 +5,6 @@ using Npgsql;
 
 namespace Neemle.OrmLite.Tests.Integration.Decimals;
 
-// ORML-528 on the Integration tier: the divergence the docs state for a JSON string member that reads as NaN. SQLite
-// reads NaN as missing (it is no number there), so IsNull(member) selects the row; PostgreSQL reads NaN as a number, so
-// IsNull selects only the row that has no such member. Each half asserts its own engine's rows, written by hand: this
-// is not a parity test, the two engines differ on purpose. Row 1 is the member "NaN", row 2 the number 5, row 3 has no
-// member n.
 public sealed class PostgresNanIsNullDivergenceTests
 {
     private sealed class Docs : Migration

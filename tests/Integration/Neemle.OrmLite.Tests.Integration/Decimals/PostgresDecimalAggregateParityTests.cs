@@ -1,8 +1,3 @@
-// Provenance (section 803.8): The_exact_sum_is_the_same_on_both_engines is attempt E4 of ORML-280, FULL, round 2 (fix-
-// verification pass on head 3b99bf3b, held on origin/orm-audit/orml-280-r4-held as AttackR4EngineShapesTests, finding
-// R4-06), written by the lane that runs the pass. ORML-527 owes it; it is taken here unskipped, its body unchanged
-// except that the Sums migration is named Tables and holds two more tables, and that the answers are also compared with
-// the hand-stated sum. No allow-list line exists on main, none to remove.
 using System.Data.Common;
 using System.Globalization;
 using Neemle.OrmLite.Nodes;
@@ -15,13 +10,6 @@ using static Neemle.OrmLite.Tests.Integration.Decimals.SqliteDecimalSql;
 
 namespace Neemle.OrmLite.Tests.Integration.Decimals;
 
-// ORML-527 on the Integration tier, both engines: the decimal sum of SQLite (the aggregate orm_decimal_sum through the
-// registered function) and the sum of PostgreSQL (its own numeric SUM) of the same texts are the same number, and so
-// are the average of SQLite and round(avg(x), t) of PostgreSQL where PostgreSQL's own division keeps the digits the
-// stated scale asks for (its quotient has about 16 significant digits, so the average rows here are short). SQLite
-// writes the scale of the texts, PostgreSQL the scale of its column or of its numeric: numbers are compared by value
-// after trailing zeros are dropped, and the ticket row (28 nines) by TEXT. Skippable on ORMLITE_TEST_POSTGRES like
-// AttackSpellingParityTests.
 public sealed class PostgresDecimalAggregateParityTests
 {
     private sealed class Tables : Migration
@@ -117,7 +105,6 @@ public sealed class PostgresDecimalAggregateParityTests
         NpgsqlConnection.ClearAllPools();
     }
 
-    // Trailing zeros of the fraction dropped: the same number, whatever scale an engine writes it with.
     private static string? Plain(string? number)
     {
         if (number is null || !number.Contains('.', StringComparison.Ordinal)) return number;
@@ -237,8 +224,6 @@ public sealed class PostgresDecimalAggregateParityTests
         NpgsqlConnection.ClearAllPools();
     }
 
-    // 2 x (10^28 - 1) has 29 digits and is below decimal.MaxValue (about 7.9 x 10^28): the number of digits alone does
-    // not stop a typed read.
     [SkippableFact(DisplayName = "ORML-527 a sum of 29 digits below decimal.MaxValue is read as a decimal on both")]
     public async Task A_29_digit_sum_inside_the_range_is_read_as_a_decimal()
     {

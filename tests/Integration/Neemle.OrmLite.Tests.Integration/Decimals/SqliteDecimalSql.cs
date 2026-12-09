@@ -5,10 +5,6 @@ using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Integration.Decimals;
 
-// ORML-527: the SQL the Integration classes of the decimal aggregates send to a real SQLite engine, one statement per
-// list
-// of texts. The list is a VALUES list of bound parameters, in that order; no value at all is a list with no row. The
-// functions are the ones the provider registers on every connection of its data source (SqliteDecimal.Register).
 internal static class SqliteDecimalSql
 {
     internal static async Task<(OrmContext Db, SqliteFiles Files)> OpenDatabaseAsync()
@@ -19,8 +15,6 @@ internal static class SqliteDecimalSql
         return (db, files);
     }
 
-    // The one connection of a SQLite database is taken by the raw connection: a test that also runs statements through
-    // the context (migrations, typed reads) opens the database alone with OpenDatabaseAsync.
     internal static async Task<(OrmContext Db, SqliteFiles Files, DbConnection Connection)> OpenAsync()
     {
         var (db, files) = await OpenDatabaseAsync();

@@ -3,24 +3,12 @@ using System.Numerics;
 
 namespace Neemle.OrmLite.Sqlite;
 
-// The exact sum and the exact average of decimal texts (ORML-527). The registered aggregates orm_decimal_sum and
-// orm_decimal_average (SqliteDecimal.Register) fold every value of a group into one immutable Sum: the engine hands the
-// one seed to every group, so a state that changed in place would leak from one group into the next. A Sum is the
-// unscaled integer of the total plus one scale, the largest scale of any value seen (1.10 + 2.20 is 3.30, as a numeric
-// sum of PostgreSQL is). It has two lanes. The narrow lane holds an Int128 while the total is at most 2^96 - 1, the
-// range of a System.Decimal, so a row costs no allocation. The wide lane holds a BigInteger, entered when the total
-// passes that bound or when lining two scales up would not fit an Int128, and never left; it has no range limit. A
-// value is read as System.Decimal reads it (so a text that is no decimal is refused as it always was); only a sum has
-// no bound, never an input.
 internal static class SqliteDecimalTotal
 {
     internal const int MaxScale = 28;
 
-    // The largest unscaled total of the narrow lane: the 96 bits of a System.Decimal.
     private static readonly Int128 NarrowMax = (Int128.One << 96) - 1;
 
-    // Lining a scale up multiplies by 10^delta; a narrow operand is multiplied only while the product stays below
-    // 2^125, so the sum of two of them cannot overflow an Int128.
     private static readonly Int128 AlignLimit = Int128.One << 125;
 
     private static readonly Int128[] Powers = BuildPowers();
@@ -43,7 +31,6 @@ internal static class SqliteDecimalTotal
             Count = count;
         }
 
-        // The number of values that were not null; no value at all is a null total.
         internal long Count { get; }
 
         internal int Scale { get; }
@@ -59,7 +46,6 @@ internal static class SqliteDecimalTotal
         internal static Sum OfWide(BigInteger value, int scale, long count) => new(default, value, true, scale, count);
     }
 
-    // The total with one more value; a null value is no row and leaves it as it is.
     internal static Sum Add(Sum total, string? value)
     {
         if (value is null) return total;
@@ -72,10 +58,6 @@ internal static class SqliteDecimalTotal
 
     internal static string? Text(Sum total) => total.Count == 0 ? null : Format(total.Unscaled, total.Scale);
 
-    // The mean of the values, rounded once to `scale` places, half away from zero: (2 |N| 10^t + D) / (2 D) with D the
-    // count times 10^s. The text keeps the scale the sum has when the stated scale is wider (31.0 over 2 at 4 places is
-    // 15.5) and the stated scale when it is narrower or equal (2.500 at 2 places is 2.50). No value at all is null, and
-    // then the scale is not looked at.
     internal static string? Average(Sum total, long scale)
     {
         if (total.Count == 0) return null;
@@ -103,8 +85,6 @@ internal static class SqliteDecimalTotal
         return powers;
     }
 
-    // The unscaled integer (signed) and the scale of a text, as System.Decimal holds it: three 32-bit words, the scale
-    // and the sign in the fourth.
     private static (Int128 Unscaled, int Scale) Read(string value)
     {
         Span<int> bits = stackalloc int[4];
@@ -113,8 +93,6 @@ internal static class SqliteDecimalTotal
         return (bits[3] < 0 ? -magnitude : magnitude, (bits[3] >> 16) & 0xFF);
     }
 
-    // The sum in the narrow lane, or false when a scale cannot be lined up without leaving the Int128. The sum itself
-    // may pass 2^96 - 1: then it is the first wide total.
     private static bool TryNarrow(Sum total, Int128 unscaled, int scale, int common, out Sum result)
     {
         result = default;
@@ -142,8 +120,6 @@ internal static class SqliteDecimalTotal
         return Sum.OfWide(left + right, common, total.Count + 1);
     }
 
-    // sign (none for zero), the digits and the point placed `scale` digits from the end; no exponent. The digits are
-    // written with the invariant culture: the current one may write its own negative sign.
     private static string Format(BigInteger unscaled, int scale)
     {
         var digits = BigInteger.Abs(unscaled).ToString(CultureInfo.InvariantCulture).PadLeft(scale + 1, '0');

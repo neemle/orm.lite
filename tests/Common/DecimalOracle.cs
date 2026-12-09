@@ -4,15 +4,8 @@ using System.Text;
 
 namespace Neemle.OrmLite.Tests;
 
-// ORML-527: the oracle of the exact decimal sum and average, written from the INPUT TEXTS by another route than the
-// code it judges (section 0.17): the point is stripped from the text, the digits are a BigInteger, the scale is tracked
-// as the number of fraction characters, and the answer is built by inserting a point into a string. It never touches
-// the SqliteDecimalTotal state, System.Decimal arithmetic or a power table. Engine-free: the Unit and the Integration
-// tier share it.
 internal static class DecimalOracle
 {
-    // The sum as the text of a numeric sum: the largest scale written, no sign for zero; null when no value is not
-    // null.
     internal static string? Sum(IEnumerable<string?> values)
     {
         var present = values.Where(v => v is not null).Select(v => v!).ToList();
@@ -22,9 +15,6 @@ internal static class DecimalOracle
         return Written(total, scale);
     }
 
-    // The mean rounded half away from zero to `places`, as the text rule of the aggregate states it: the scale written
-    // is `places` when that is not above the scale of the sum, and otherwise `places` less the trailing zeros that
-    // are not needed to keep the scale of the sum.
     internal static string? Average(IEnumerable<string?> values, int places)
     {
         var present = values.Where(v => v is not null).Select(v => v!).ToList();
@@ -47,7 +37,6 @@ internal static class DecimalOracle
         return point < 0 ? 0 : text.Length - point - 1;
     }
 
-    // 1 followed by `zeros` zeros, parsed from that text: no power function is shared with the code under test.
     private static BigInteger TenPow(int zeros) =>
         BigInteger.Parse("1" + new string('0', zeros), CultureInfo.InvariantCulture);
 
@@ -58,7 +47,6 @@ internal static class DecimalOracle
         return BigInteger.Parse(padded, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
     }
 
-    // The digits of the magnitude with a point `scale` characters from the end, a minus for a negative number only.
     private static string Written(BigInteger value, int scale)
     {
         var digits = BigInteger.Abs(value).ToString(CultureInfo.InvariantCulture);

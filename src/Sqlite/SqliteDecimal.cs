@@ -49,11 +49,6 @@ internal static class SqliteDecimal
             .Register(handle, AverageFunction, 2);
     }
 
-    // The order of two texts as the numbers they spell. A decimal holds 28 digits, so a number that is longer than that, or that is
-    // written with an exponent (a JSON number read as text), is ordered by its sign, then by where its first significant digit
-    // stands (the exponent, as a number: nothing is expanded, and an exponent beyond ExponentBound on either side
-    // counts as the bound), then by its digits; a text that is no number at all falls back to the ordinal order of
-    // the texts.
     internal static int Compare(string left, string right)
     {
         if (left.Length <= MaxPrecision && right.Length <= MaxPrecision

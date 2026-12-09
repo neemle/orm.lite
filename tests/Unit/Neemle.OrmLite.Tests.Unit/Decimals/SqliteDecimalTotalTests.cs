@@ -4,12 +4,6 @@ using static Neemle.OrmLite.Tests.DecimalRows;
 
 namespace Neemle.OrmLite.Tests.Unit.Decimals;
 
-// ORML-527 on the Unit tier: the exact sum and the exact average of decimal texts that the SQLite aggregates
-// orm_decimal_sum and orm_decimal_average fold (SqliteDecimalTotal), whatever the range of the sum. Three oracles
-// (section 0.17), none of them the code under test: hand-stated constants with their identity written beside them,
-// DecimalOracle (BigInteger over the stripped digits, the answer built by inserting a point into a string,
-// tests/Common) and, in the range where System.Decimal is exact, System.Decimal arithmetic. The rows are the same rows
-// of the Integration tier, which runs them through the registered functions of a real SQLite engine.
 public sealed class SqliteDecimalTotalTests
 {
     private static SqliteDecimalTotal.Sum Fold(params string?[] values) =>

@@ -8,10 +8,6 @@ using static Neemle.OrmLite.Tests.Integration.Decimals.SqliteDecimalSql;
 
 namespace Neemle.OrmLite.Tests.Integration.Decimals;
 
-// ORML-527 on the Integration tier, SQLite only (no server needed): the aggregates orm_decimal_sum and
-// orm_decimal_average as the real SQLite engine runs them through the registered functions, with the rows of the Unit
-// tier (tests/Common DecimalRows) and the oracles of the Unit tier (hand-stated constants, DecimalOracle). The name has
-// no "Postgres" in it: the PostgreSQL parity of the same rows is PostgresDecimalAggregateParityTests.
 public sealed class SqliteDecimalAggregateTests
 {
     private sealed class Tables : Migration
@@ -190,7 +186,6 @@ public sealed class SqliteDecimalAggregateTests
             string?[] seen;
             try
             {
-                // No await between the culture change and its restore: SQLite folds the rows on this thread.
                 CultureInfo.CurrentCulture = odd;
                 var wide = Sync(connection, [.. Repeat("-" + Nines, 8), "-8"]);
                 seen = [Sync(connection, "-5", "2"), wide, Mean(connection)];
