@@ -20,3 +20,4 @@ Neemle.OrmLite.Tests.Orphans.OrphanSessionHarnessTests	server only: the concurre
 Neemle.OrmLite.Tests.Orphans.OrphanOtherDatabaseWriterTests	server only: AC-152-01 writer in another database, skipped through OrphanAttackDatabase without a server
 Neemle.OrmLite.Tests.Orphans.OrphanSameDatabaseWriterTests	server only: AC-152-02 writer in the same database, skipped through OrphanAttackDatabase without a server
 Neemle.OrmLite.Tests.Orphans.OrphanPreparedTransactionTests	server only: AC-152-03 prepared transaction in this and another database, skipped through OrphanAttackDatabase without a server
+Neemle.OrmLite.Tests.Orphans.OrphanPrivilegeGateTests	server only: ORML-511 the history guard privilege gate refuses a role without its privileges, skipped through OrphanAttackDatabase without a server
