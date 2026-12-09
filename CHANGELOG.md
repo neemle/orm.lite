@@ -948,6 +948,11 @@ are listed here. The three packages always carry one version.
 
 ### Fixed
 
+- `AlterColumn` on SQLite no longer repeats stored column text (ORML-392): the refusal of a stored column the library cannot split names the column,
+  the table and the reason only (a stored default such as a token no longer reaches the exception message or a log), and the stale-type
+  refusal names the stated type only. The stale-type guard compares the decimal `COLLATE` and `CHECK` by kind and detail, so a quoted
+  collation name, a `CONSTRAINT` prefix, other spacing or letter case is no longer refused as a stale type; a different precision or
+  scale, a missing clause or an extra word in the `CHECK` still is.
 - A refusal of a string literal on PostgreSQL reports the index in the caller's text (ORML-375): a text with a backslash
   before a NUL or a lone surrogate was reported one place late per backslash, because the backslash was doubled before
   the check. The refusal of a NUL or an unpaired surrogate in a name, a string literal and a `Like` / `ILike` escape
