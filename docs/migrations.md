@@ -1583,10 +1583,10 @@ engine does with the statement the library plans. ORML-393 changed no behavior; 
   and holds `9007199254740993`: SQLite cannot tell `Int32` from `Int64` (see [The stated type is checked](#change-a-column)), so
   the unit applies, the column becomes `real` and the value reads back `9007199254740992`. PostgreSQL refuses the stale `From`
   with the library's own error (`column 'v' of table 'l2' is bigint, not the integer the migration states; nothing was changed.`)
-  and leaves the column type and the value as they were. Stating the real type (`Int64`) answers that refusal only: it does not
-  make the value exact, because `9007199254740993` has no exact `Double`, so a change to `Double` can round it on any engine
-  (only the SQLite case is pinned here). An exact result needs a target type that holds the value, such as `Int64`, `Decimal`
-  or `Text`.
+  and leaves the column type and the value as they were. Stating the real type does not help: `Int64` to `Double` is refused by
+  the library's own conversion rule on both engines (see the conversion table under
+  [Change a column](#change-a-column)), and nothing is changed. An exact result comes from `Decimal`, `Text`, or
+  a copy into a new column.
 - **A default that does not fit the column type is left to the engine (L4).** The library checks the kind of a default (a typed
   literal, `Defaults.Now`, `Defaults.EmptyDocument`), not the type of the column, which the change may not state, so for the two
   literals pinned the engine decides. `SetDefault(true)` on a text column is accepted by both: SQLite keeps `true` as the default
