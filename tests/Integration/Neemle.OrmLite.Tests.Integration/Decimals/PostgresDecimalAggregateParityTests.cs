@@ -253,7 +253,7 @@ public sealed class PostgresDecimalAggregateParityTests
             }
 
             Assert.IsType<OverflowException>(faults[0]);
-            Assert.NotNull(faults[1]);
+            Assert.IsType<OverflowException>(faults[1]);
         }
 
         NpgsqlConnection.ClearAllPools();
