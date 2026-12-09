@@ -8,7 +8,7 @@ public sealed class NoCapabilityProvider : ISqlProvider
 {
     public string Id => "no-capability";
 
-    public CapabilitySet Capabilities { get; } = CapabilitySet.Nothing();
+    public CapabilitySet Capabilities { get; } = TestCapabilities.None();
 
     public ISerializer CreateSerializer() => PostgresProvider.Instance.CreateSerializer();
 }

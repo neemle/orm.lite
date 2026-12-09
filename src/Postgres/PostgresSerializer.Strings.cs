@@ -15,12 +15,13 @@ public sealed partial class PostgresSerializer
     internal static string TextLiteral(string value)
     {
         if (!value.Contains(PostgresDataLiterals.Backslash, StringComparison.Ordinal)) return Quoted(value);
-        return PostgresDataLiterals.EscapeMarker + Quoted(DoubledBackslashes(value));
+        return PostgresDataLiterals.EscapeMarker + DoubledBackslashes(Quoted(value));
     }
 
-    // The quote is doubled by the one routine that quotes a string literal (SqlWriter.Str); the backslash is doubled
-    // here because the text is written as an escape string (E'...').
-    private static string DoubledBackslashes(string value) => value
+    // The quote is doubled, and the text refused if it is ill-formed, by the one routine that quotes a string literal
+    // (SqlWriter.Str), which sees the caller's text and so reports the caller's index (ORML-375); the backslash is
+    // doubled here, in the quoted text, because the text is written as an escape string (E'...').
+    private static string DoubledBackslashes(string quoted) => quoted
         .Replace(PostgresDataLiterals.Backslash, PostgresDataLiterals.DoubledBackslash, StringComparison.Ordinal);
 
     private static string Quoted(string value) => new SqlWriter().Str(value).ToString();

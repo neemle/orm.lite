@@ -64,7 +64,7 @@ internal static class SqliteColumnText
         var tokens = definition.Tokens;
         string Slice(int from, int to) => text[(tokens[from].Start - origin)..(tokens[to - 1].End - origin)];
         NotSupportedException Refuse(string reason) =>
-            new(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.Refusal, where, reason, text));
+            new(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.Refusal, where, reason));
 
         var i = 1;
         while (i < tokens.Count && !Starts(tokens[i]))
@@ -85,6 +85,27 @@ internal static class SqliteColumnText
         }
         return new ColumnParts(Slice(0, 1), type, clauses);
     }
+
+    // One token of a CHECK body, as a word of its Detail: a word and a quoted name are one name, folded as SQLite folds
+    // (the ASCII letters), so c, "c" and C are the same; a literal and a symbol keep their exact value under a tag no folded
+    // name can carry (they are upper case), so 'a' is not a, and 12.2 is not 12, 2. A space inside a value is escaped, so the
+    // words of a Detail are its tokens and a literal never reads as a word of its own.
+    private static string BodyToken(SqlToken token)
+    {
+        var value = token.Value.Replace(SqliteColumnDataLiterals.Backslash, SqliteColumnDataLiterals.EscapedBackslash, StringComparison.Ordinal)
+            .Replace(SqliteColumnDataLiterals.Space, SqliteColumnDataLiterals.EscapedSpace, StringComparison.Ordinal);
+        return token.Kind switch
+        {
+            SqlTokenKind.Literal => "L:" + value,
+            SqlTokenKind.Symbol => "S:" + value,
+            _ => AsciiLower(value),
+        };
+    }
+
+    private static string AsciiLower(string value) => string.Create(value.Length, value, static (span, text) =>
+    {
+        for (var i = 0; i < text.Length; i++) span[i] = text[i] is >= 'A' and <= 'Z' ? (char)(text[i] + ('a' - 'A')) : text[i];
+    });
 
     private static int Closing(IReadOnlyList<SqlToken> tokens, int open, Func<string, NotSupportedException> refuse)
     {
@@ -131,9 +152,9 @@ internal static class SqliteColumnText
         {
             if (i + 1 >= tokens.Count || !tokens[i + 1].IsSymbol('(')) throw refuse(SqliteColumnDataLiterals.CheckWithoutCondition);
             var close = Closing(tokens, i + 1, refuse);
-            var names = string.Join(' ', tokens.Skip(i + 2).Take(close - i - 2).Where(t => t.Kind == SqlTokenKind.Word).Select(t => t.Value));
+            var body = string.Join(' ', tokens.Skip(i + 2).Take(close - i - 2).Select(BodyToken));
             i = close + 1;
-            return (ColumnClauseKind.Check, names);
+            return (ColumnClauseKind.Check, body);
         }
         if (first.IsWord("DEFAULT"))
         {
@@ -165,7 +186,10 @@ internal static class SqliteColumnText
             if (i < tokens.Count && (tokens[i].IsWord("STORED") || tokens[i].IsWord("VIRTUAL"))) i++;
             return (ColumnClauseKind.Generated, "");
         }
-        throw refuse(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.NotAClause, first.Value));
+        // Only a word (a keyword the allow-list does not know) is named; a literal or a quoted name may be a stored value.
+        throw refuse(first.Kind == SqlTokenKind.Word
+            ? string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.NotAClause, first.Value)
+            : SqliteColumnDataLiterals.NotAWord);
     }
 
     private static void OnConflict(IReadOnlyList<SqlToken> tokens, ref int i)
@@ -294,13 +318,15 @@ internal static class SqliteColumnText
     {
         if (from is null) return;
         var expected = Probe(new ColumnDef(name, from), provider, where);
-        var stored = string.Join(' ', parts.Clauses.Where(IsDecimalBound).Select(c => c.Text));
-        var stated = string.Join(' ', expected.Clauses.Where(IsDecimalBound).Select(c => c.Text));
-        if (string.Equals(parts.Type, expected.Type, StringComparison.OrdinalIgnoreCase) && string.Equals(stored, stated, StringComparison.Ordinal)) return;
-        throw new InvalidOperationException(
-            $"{where} is stored as '{(parts.Type + " " + stored).Trim()}', which is not the {AlterColumnRules.Name(from)} the migration states "
-            + $"('{(expected.Type + " " + stated).Trim()}'); nothing was changed.");
+        if (string.Equals(parts.Type, expected.Type, StringComparison.OrdinalIgnoreCase) && DecimalBound(parts).SequenceEqual(DecimalBound(expected), StringComparer.Ordinal)) return;
+        // The message names the column and the stated type only: the stored type and clause text may hold a value.
+        throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SqliteColumnDataLiterals.StaleType, where, AlterColumnRules.Name(from)));
     }
+
+    // The decimal clauses of a column by what they are (kind and detail, in any case and order), not by how they were
+    // written: a quoted collation name, a CONSTRAINT prefix or other spacing is the same clause.
+    private static string[] DecimalBound(ColumnParts parts) =>
+        [.. parts.Clauses.Where(IsDecimalBound).Select(c => c.Kind + ":" + (c.Kind == ColumnClauseKind.Collate ? AsciiLower(c.Detail) : c.Detail)).Order(StringComparer.Ordinal)];
 
     private static bool ChangeType(ColumnParts parts, TypeRef? from, TypeRef to, SqliteProvider provider, string name, string where)
     {

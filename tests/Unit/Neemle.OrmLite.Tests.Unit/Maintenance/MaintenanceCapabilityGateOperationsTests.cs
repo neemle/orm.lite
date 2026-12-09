@@ -21,7 +21,7 @@ public sealed class MaintenanceCapabilityGateOperationsTests
     public async Task Declared_none_is_refused(string operation)
     {
         var capability = CapabilityOf[operation];
-        var rig = Rig.Of(j => new ScriptedProvider(j) { Capabilities = CapabilitySet.Everything().With(capability, Support.None) });
+        var rig = Rig.Of(j => new ScriptedProvider(j) { Capabilities = TestCapabilities.All(Support.Native).With(capability, Support.None) });
 
         var refused = await Assert.ThrowsAsync<CapabilityNotSupportedException>(() => Fixtures.Call(operation)(rig.Maintenance, default));
 
@@ -51,7 +51,7 @@ public sealed class MaintenanceCapabilityGateOperationsTests
     public async Task Emulated_runs(string operation)
     {
         var capability = CapabilityOf[operation];
-        var rig = Rig.Of(j => new ScriptedProvider(j) { Capabilities = CapabilitySet.Everything().With(capability, Support.Emulated) });
+        var rig = Rig.Of(j => new ScriptedProvider(j) { Capabilities = TestCapabilities.All(Support.Native).With(capability, Support.Emulated) });
 
         await Fixtures.Call(operation)(rig.Maintenance, default);
 

@@ -17,13 +17,29 @@ internal static class SqliteJsonInput
     // 10^131072 has 435412 bits: a whole number of fewer bits is below it, of more bits is above it.
     private const long WholeDigitsBits = 435412;
 
+    // An int has at most 10 decimal, 8 hexadecimal, 11 octal or 32 binary digits once the leading zeros are gone; a text of more
+    // significant digits than the longest of them is out of range, and is refused without a number built from it.
+    private const int MaxIntegerDigits = 32;
+
+    // The refusal messages carry the stored text up to this many characters, so that a long text does not travel into the
+    // error text of the engine call.
+    private const int MaxEchoedText = 64;
+
     internal static int Int32(string text)
     {
-        var failure = new FormatException($"invalid input syntax for type integer: \"{text}\"");
-        var value = ParseInteger(text) ?? throw failure;
-        if (value < int.MinValue || value > int.MaxValue)
-            throw new OverflowException($"value \"{text}\" is out of range for type integer");
-        return (int)value;
+        var value = ParseInteger(text, out var tooLong);
+        if (value is null && !tooLong)
+            throw new FormatException($"invalid input syntax for type integer: \"{Echo(text)}\"");
+        if (tooLong || value < int.MinValue || value > int.MaxValue)
+            throw new OverflowException($"value \"{Echo(text)}\" is out of range for type integer");
+        return (int)value!.Value;
+    }
+
+    private static string Echo(string text)
+    {
+        if (text.Length <= MaxEchoedText) return text;
+        var length = char.IsHighSurrogate(text[MaxEchoedText - 1]) ? MaxEchoedText - 1 : MaxEchoedText;
+        return text[..length] + "...";
     }
 
     internal static double? Numeric(string text)
@@ -97,18 +113,40 @@ internal static class SqliteJsonInput
         return null;
     }
 
-    private static BigInteger? ParseInteger(string text)
+    // The one scan of a leading sign: the text without it, and whether it was a minus.
+    private static string SplitSign(string text, out bool negative)
     {
+        negative = false;
+        if (text.Length == 0 || text[0] is not ('+' or '-')) return text;
+        negative = text[0] == '-';
+        return text[1..];
+    }
+
+    // The radix a whole-number text spells, 16, 8 or 2 after 0x, 0o or 0b (start is then the first digit), else 10.
+    private static int RadixOf(string rest, out int start)
+    {
+        start = 0;
+        if (rest.Length < 2 || rest[0] != '0') return 10;
+        var radix = rest[1] switch
+        {
+            'x' or 'X' => 16,
+            'o' or 'O' => 8,
+            'b' or 'B' => 2,
+            _ => 10,
+        };
+        if (radix != 10) start = 2;
+        return radix;
+    }
+
+    // tooLong is set where the text is a whole number of more significant digits than the limit, which is then not built.
+    private static BigInteger? ParseInteger(string text, out bool tooLong)
+    {
+        tooLong = false;
         var trimmed = Trim(text);
         if (trimmed.Length == 0) return null;
-        var negative = false;
-        var rest = trimmed;
-        if (rest[0] is '+' or '-')
-        {
-            negative = rest[0] == '-';
-            rest = rest[1..];
-        }
-        var magnitude = NonDecimalMagnitude(rest) ?? DecimalMagnitude(rest);
+        var rest = SplitSign(trimmed, out var negative);
+        var radix = RadixOf(rest, out var start);
+        var magnitude = Magnitude(rest, radix, start, MaxIntegerDigits, out tooLong);
         return magnitude is { } value ? (negative ? -value : value) : null;
     }
 
@@ -116,13 +154,7 @@ internal static class SqliteJsonInput
     // the number has more than 131072 digits.
     private static BigInteger? NonDecimal(string trimmed)
     {
-        var negative = false;
-        var rest = trimmed;
-        if (rest.Length > 0 && rest[0] is '+' or '-')
-        {
-            negative = rest[0] == '-';
-            rest = rest[1..];
-        }
+        var rest = SplitSign(trimmed, out var negative);
         if (TooManyDigits(rest)) return null;
         var magnitude = NonDecimalMagnitude(rest);
         if (magnitude is not { } value || !FitsWholeDigits(value)) return null;
@@ -150,13 +182,7 @@ internal static class SqliteJsonInput
 
     private static BigInteger? HexOnly(string trimmed)
     {
-        var negative = false;
-        var rest = trimmed;
-        if (rest.Length > 0 && rest[0] is '+' or '-')
-        {
-            negative = rest[0] == '-';
-            rest = rest[1..];
-        }
+        var rest = SplitSign(trimmed, out var negative);
         if (rest.Length < 3 || rest[0] != '0' || rest[1] is not ('x' or 'X')) return null;
         for (var i = 2; i < rest.Length; i++)
             if (!char.IsAsciiHexDigit(rest[i])) return null;
@@ -166,18 +192,21 @@ internal static class SqliteJsonInput
 
     private static BigInteger? NonDecimalMagnitude(string rest)
     {
-        if (rest.Length < 2 || rest[0] != '0') return null;
-        var radix = rest[1] switch
-        {
-            'x' or 'X' => 16,
-            'o' or 'O' => 8,
-            'b' or 'B' => 2,
-            _ => 0,
-        };
-        if (radix == 0) return null;
-        var value = BigInteger.Zero;
-        var any = false;
-        for (var i = 2; i < rest.Length; i++)
+        var radix = RadixOf(rest, out var start);
+        return radix == 10 ? null : Magnitude(rest, radix, start, int.MaxValue, out _);
+    }
+
+    // The number a run of digits of the radix spells from start (underscores between digits as PostgreSQL reads them): null where
+    // there is none or a character is not a digit, and with tooLong set, null too, where the significant digits are more than the
+    // limit. One pass checks the text and counts, a second builds, so the cost is linear in the digits: a radix of 2, 8 or 16
+    // packs its digits into bytes, and only the decimal radix multiplies, which the limit holds to a few digits.
+    private static BigInteger? Magnitude(string rest, int radix, int start, int significantLimit, out bool tooLong)
+    {
+        tooLong = false;
+        if (radix == 10 && (rest.Length == 0 || !char.IsAsciiDigit(rest[0]))) return null;
+        long digits = 0;
+        long significant = 0;
+        for (var i = start; i < rest.Length; i++)
         {
             var c = rest[i];
             if (c == '_')
@@ -187,10 +216,40 @@ internal static class SqliteJsonInput
             }
             var digit = DigitOf(c, radix);
             if (digit < 0) return null;
-            value = value * radix + digit;
-            any = true;
+            digits++;
+            if (significant > 0 || digit != 0) significant++;
         }
-        return any ? value : null;
+        if (digits == 0) return null;
+        if (significant > significantLimit)
+        {
+            tooLong = true;
+            return null;
+        }
+        return radix == 10 ? DecimalValueOf(rest) : PackedValueOf(rest, radix, start, digits);
+    }
+
+    private static BigInteger DecimalValueOf(string rest)
+    {
+        var value = BigInteger.Zero;
+        foreach (var c in rest)
+            if (c != '_') value = value * 10 + (c - '0');
+        return value;
+    }
+
+    private static BigInteger PackedValueOf(string rest, int radix, int start, long digits)
+    {
+        var bitsPerDigit = radix switch { 16 => 4, 8 => 3, _ => 1 };
+        var bytes = new byte[(digits * bitsPerDigit / 8) + 2];
+        long bit = 0;
+        for (var i = rest.Length - 1; i >= start; i--)
+        {
+            if (rest[i] == '_') continue;
+            var shifted = DigitOf(rest[i], radix) << (int)(bit & 7);
+            bytes[bit >> 3] |= (byte)shifted;
+            bytes[(bit >> 3) + 1] |= (byte)(shifted >> 8);
+            bit += bitsPerDigit;
+        }
+        return new BigInteger(bytes, isUnsigned: true);
     }
 
     private static int DigitOf(char c, int radix)
@@ -203,24 +262,6 @@ internal static class SqliteJsonInput
             _ => -1,
         };
         return digit < radix ? digit : -1;
-    }
-
-    private static BigInteger? DecimalMagnitude(string rest)
-    {
-        if (rest.Length == 0 || !char.IsAsciiDigit(rest[0])) return null;
-        var value = BigInteger.Zero;
-        for (var i = 0; i < rest.Length; i++)
-        {
-            var c = rest[i];
-            if (c == '_')
-            {
-                if (i + 1 >= rest.Length || !char.IsAsciiDigit(rest[i + 1])) return null;
-                continue;
-            }
-            if (!char.IsAsciiDigit(c)) return null;
-            value = value * 10 + (c - '0');
-        }
-        return value;
     }
 
     // What Numeric reads, as the exact text of the number instead of a double: the digits, the point and the exponent as written

@@ -85,10 +85,13 @@ internal static class StatementShape
 
     // The shape of a tree, read in ONE walk: the kind it runs as, the first thing in it that may not run, and whether it
     // holds a lock that only the primary may take.
+    // Unreadable is true when the refusal is a null where a node or a NodeList is required: the tree cannot be walked, so
+    // nothing can be compiled from it.
     // Longest is the longest name the tree writes quoted (kind, name, UTF-8 bytes), read in the same walk, or null when
     // it holds none: the provider's limit is not known here, so the compiler compares it (NameRules.Refuse).
     internal readonly record struct Shape(
-        StatementKind? Kind, string? Refusal, bool NeedsPrimary, (string Kind, string Name, int Bytes)? Longest = null)
+        StatementKind? Kind, string? Refusal, bool NeedsPrimary, (string Kind, string Name, int Bytes)? Longest = null,
+        bool Unreadable = false)
     {
         // True when a statement built from the tree may run as the kind asked for: a runnable root, the kind the whole
         // tree has, and nothing in it that is refused. The one predicate of the run members and of the compiler's stamp.
@@ -99,6 +102,7 @@ internal static class StatementShape
     {
         internal bool Writes;
         internal bool Locks;
+        internal bool Unreadable;
         internal (string Kind, string Name, int Bytes)? Longest;
 
         // Keeps the longest of the names a node writes quoted; the byte count is made once, here.
@@ -141,7 +145,7 @@ internal static class StatementShape
         var effects = new Effects();
         var refusal = Refuse(tree, effects);
         var kind = effects.Writes ? StatementKind.Write : StatementKind.Read;
-        return new Shape(kind, refusal, effects.Locks, effects.Longest);
+        return new Shape(kind, refusal, effects.Locks, effects.Longest, effects.Unreadable);
     }
 
     private static string? Refuse(Node tree, Effects effects)
@@ -149,12 +153,20 @@ internal static class StatementShape
         var own = Own(tree, effects);
         if (own is not null) return own;
         effects.Note(tree);
+        if (NullRequired(tree) is { } missing) return Unreadable(missing, effects);
         foreach (var child in tree.Children())
         {
-            var inner = child is null ? NullChild(tree) : Refuse(child, effects);
+            var inner = child is null ? Unreadable(NullChild(tree), effects) : Refuse(child, effects);
             if (inner is not null) return inner;
         }
         return null;
+    }
+
+    // A null slot makes the tree one that cannot be walked or written, so no statement can be made of it.
+    private static string Unreadable(string refusal, Effects effects)
+    {
+        effects.Unreadable = true;
+        return refusal;
     }
 
     private static string? Own(Node node, Effects effects)
@@ -175,7 +187,7 @@ internal static class StatementShape
                 return null;
             case Select { Joins: { } joins }:
                 return NotJoin(joins);
-            case AliasRef or TableRef or ColumnRef:
+            case AliasRef or TableRef or ColumnRef or Star:
                 return UnquotedNameRefusal(node);
             case Param { Alias: { } alias }:
                 return PlainName(alias, "Param.Alias");
@@ -198,22 +210,46 @@ internal static class StatementShape
         return null;
     }
 
+    // The Node and NodeList properties of a library node type with whether each is declared not null, found once per type.
+    // Children() reads them (a null NodeList throws there, a null Node is dropped by CaseWhen's Slots), so they are looked
+    // at before Children() is called. Read from the owner's properties, as NullChild does, so no node needs a line of its own.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, (System.Reflection.PropertyInfo Property, bool Required)[]> NodeSlots = new();
+
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070",
+        Justification = "Reads the public properties of a library node to find a null member before Children() reads it; a property a trimmer removed only leaves that member to the refusal of the null child.")]
+    private static (System.Reflection.PropertyInfo Property, bool Required)[] SlotsOf(Type type) =>
+        NodeSlots.GetOrAdd(type, static t =>
+        {
+            var nullability = new System.Reflection.NullabilityInfoContext();
+            return t.GetProperties()
+                .Where(p => p.CanRead && p.GetIndexParameters().Length == 0
+                    && (typeof(Node).IsAssignableFrom(p.PropertyType) || p.PropertyType == typeof(NodeList)))
+                .Select(p => (p, nullability.Create(p).ReadState == System.Reflection.NullabilityState.NotNull))
+                .ToArray();
+        });
+
+    // The refusal of a node that holds a null where a NodeList or a Node is required, found before Children() is read (a null
+    // NodeList throws there, and a null Node is dropped by it): named by the owner and the member, null when none is.
+    private static string? NullRequired(Node owner)
+    {
+        foreach (var (property, required) in SlotsOf(owner.GetType()))
+            if (required && property.GetValue(owner) is null) return NullChild(owner);
+        return null;
+    }
+
     // The null a node holds where a node is required, named by its owner and the member: found by the properties of the
     // owner, which a library record gives, so no node needs a line of its own here. Only a property of a library node is
     // read (a node of any other assembly is refused before its children are).
-    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075",
-        Justification = "Reads the public properties of a library node to name a null member in a refusal; a property a trimmer removed only costs the member's name in the message.")]
     private static string NullChild(Node owner)
     {
-        var nullability = new System.Reflection.NullabilityInfoContext();
-        var members = owner.GetType().GetProperties()
-            .Where(p => IsNullSlot(p.GetValue(owner), nullability.Create(p)))
-            .Select(p => " (" + owner.Name + "." + p.Name + ")");
+        var members = SlotsOf(owner.GetType())
+            .Where(slot => IsNullSlot(slot.Property.GetValue(owner), slot.Required))
+            .Select(slot => " (" + owner.Name + "." + slot.Property.Name + ")");
         return owner.Name + " holds a null node" + string.Concat(members);
     }
 
-    private static bool IsNullSlot(object? value, System.Reflection.NullabilityInfo declared) =>
-        value is null ? declared.ReadState == System.Reflection.NullabilityState.NotNull : value is NodeList list && list.Any(n => n is null);
+    private static bool IsNullSlot(object? value, bool required) =>
+        value is null ? required : value is NodeList list && list.Any(n => n is null);
 
     // The names a node of the Runtime has the serializer write without quotes (an alias, a bare table or column), which must be
     // plain and not a reserved word; null when the node writes none or they are. The typed statement executor asks it through
@@ -224,9 +260,25 @@ internal static class StatementShape
         AliasRef alias => BareName(alias.Alias, "AliasRef.Alias"),
         TableRef table => Written(table.Table, "TableRef.Table", table.Bare)
             ?? (table.Alias is null ? null : BareName(table.Alias, "TableRef.Alias")),
-        ColumnRef column => Written(column.Column, "ColumnRef.Column", column.Bare),
+        ColumnRef column => OwnerRefusal(column.Owner) ?? Written(column.Column, "ColumnRef.Column", column.Bare),
+        Star { Qualifier: { } qualifier } when WrittenBare(qualifier) => BareName(qualifier, "Star.Qualifier"),
         _ => null,
     };
+
+    // ORML-383: the owner of a column is written, then a dot, then the column: a node that is not a name (a literal, an
+    // expression) would run into the column as one token (1.e2 is a number). Only an alias or a table is a name there.
+    private static string? OwnerRefusal(Node? owner) =>
+        owner is null or AliasRef or TableRef ? null : "ColumnRef.Owner is not a name node (" + owner.Name + ")";
+
+    // The qualifier of a Star the serializer writes without quotes: a lowercase letter, digit or underscore name (not starting
+    // with a digit). Any other qualifier is quoted, so it is a name whatever it spells.
+    private static bool WrittenBare(string name)
+    {
+        if (name.Length == 0 || char.IsAsciiDigit(name[0])) return false;
+        foreach (var c in name)
+            if (!(char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_')) return false;
+        return true;
+    }
 
     // A name written without quotes, which must be plain and not a reserved word.
     internal static string? BareName(string? name, string member) =>

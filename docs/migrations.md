@@ -37,9 +37,19 @@ other string the PostgreSQL provider writes into a statement as a literal: a JSO
 generated reconcile blocks, a comment text, an index-filter text value, the `ESCAPE` character of a hand-built `Like` or
 `ILike`, the entity and table text of a soft-delete trash branch and the statement text a block runs with `EXECUTE` are
 each one literal, written as an escape string with the backslash and the quote doubled when the text holds a backslash
-and as the plain quote-doubled literal otherwise, so the meaning never depends on the setting. PostgreSQL 19 refuses `standard_conforming_strings = off` on every route
-(SQLSTATE `0A000`), so on that engine the guarantee is pinned by the rendered text and by a test that the server refuses the
-setting; PostgreSQL 16 to 18, which the provider supports, still allow it (no such server is in CI yet).
+and as the plain quote-doubled literal otherwise, so the meaning never depends on the setting. A custom-field name
+cannot hold a backslash through the public API (its grammar refuses it), so that writer is kept as defence in depth and
+is pinned by unit tests that build the node past the grammar, not by an Integration case. PostgreSQL 19 refuses
+`standard_conforming_strings = off` on every route (SQLSTATE `0A000`), so on that engine the guarantee is pinned by the
+rendered text and by a test that the server refuses the setting. PostgreSQL 16 to 18, which the provider supports, still
+allow it, and the real on/off case runs in CI on PostgreSQL 18 (the service `postgres-18`, the class
+`PostgresStandardConformingStringsTests`): under `SET standard_conforming_strings` on and off, the index of every JSON
+key of the attack set (a backslash, a quote, both, a trailing backslash, a dollar tag, line breaks, text beyond the
+Basic Multilingual Plane) is created on the plain path and on the reconcile path, appears in the catalog with the same
+key and is read back with the same rows, the results under the two settings are identical, and the library's literal is
+the C# text byte for byte on a server below 19. A definition in the catalog is written by the setting of the session
+that reads it, so the case reads every definition through one session that has the setting on. PostgreSQL 16 and 17 are
+supported and are not run in CI; the 18 leg stands for the range below 19.
 
 On SQLite a decimal value in `InsertData`, `DeleteData` or a view definition is written as quoted text (`'1.10'`), so
 it keeps its scale and every digit the way a bound parameter does; on PostgreSQL it stays a bare numeric literal.
@@ -64,13 +74,13 @@ b.UpdateData("notes",
     ColumnPredicate.And(
         ColumnPredicate.Equal(ColumnValue.Column("status"), ColumnValue.Text("done")),
         ColumnPredicate.IsNotNull(ColumnValue.Column("title"))));
-b.DeleteData("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnValue.Integer(0)));
+b.DeleteDataWhere("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnValue.Integer(0)));
 ```
 
-- **A condition is required.** `UpdateData(table, set, where)` and `DeleteData(table, where)` have no overload without
+- **A condition is required.** `UpdateData(table, set, where)` and `DeleteDataWhere(table, where)` have no overload without
   the `ColumnPredicate`, and a null one is an `ArgumentNullException` naming `where`: a forgotten filter in a migration that
   cannot be reverted is the mistake that cannot be undone. To touch every row say so with `ColumnPredicate.Always()`, which
-  is written `WHERE true`, so the filter stays visible in the logged text. The `DeleteData(table, column, values)` form
+  is written `WHERE true`, so the filter stays visible in the logged text. The `DeleteData(table, column, values)` form (the member of version 0.1.0, which stays the only member of its name)
   that matches a column against a list of values is unchanged, and so is `InsertData`.
 - **The right-hand side is a `ColumnValue`** ([name-based predicates and values](#name-based-predicates-and-values)): a
   column, a typed literal (text, integer, decimal, flag, uuid, moment), the null literal (`ColumnValue.NullLiteral()` sets
@@ -87,15 +97,17 @@ b.DeleteData("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnVal
   null condition.
 - **Tables the library keeps for itself** (`schema_migrations`, `row_history` and, on SQLite, `orm_object_markers`) are
   refused with `LibraryOwnedObjectException` before any statement of the unit runs, on the provider's own name rule (ASCII
-  case-folded on SQLite, exact on PostgreSQL). A table that row history tracks is not owned: the ops run and its history
+  case-folded on SQLite, exact on PostgreSQL). Dropping, renaming or changing the tables themselves is not refused; see
+  [Changing the library's own tables](#changing-the-librarys-own-tables). A table that row history tracks is not owned: the ops run and its history
   triggers fire. `InsertData` and the column-and-values `DeleteData` are not refused on those tables, because the runner
   writes its own history through them. The rule lives in the migration compile path, so it guards migrations only: the same
-  node run through `OrmContext.ExecuteAsync` is not refused, and a wrapper provider that reports another id and forwards no
-  planner is not covered (the limit stated for row-history triggers). On PostgreSQL a table, a SET column or a column the
+  node run through `OrmContext.ExecuteAsync` is not refused. The rule reads the id the provider reports and the serializer it
+  forwards, so a wrapper of a shipped provider is covered whatever id it reports and whether or not it forwards a planner (the
+  reach and its limits are stated under the row-history triggers). On PostgreSQL a table, a SET column or a column the
   statement reads that is longer than 63 bytes is refused by name, since the server would cut it and address another column.
 - **Both are lossy and have no derived inverse.** A migration that holds one writes its own `Down` (which may use the same
   members) or is declared `Irreversible`; `MigrationOps.Audit` reports a `Reversible` declaration with no `Down`, reverting
-  one with no `Down` is refused by name, and the generator's scan lists `UpdateData` and `DeleteData` as lossy (`ORMLITE017`).
+  one with no `Down` is refused by name, and the generator's scan lists `UpdateData`, `DeleteDataWhere` and `DeleteData` as lossy (`ORMLITE017`).
 - **One statement of the unit.** A failure of either op (an unknown column, a violated unique, check, not-null or foreign
   key, a type the engine refuses, a timeout) rolls back every change of the migration and records no version, while earlier
   migrations stay committed. Inside a migration the failure is the driver's own exception (the kind of a migration
@@ -108,7 +120,7 @@ b.DeleteData("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), ColumnVal
   secret must not be a migration value.
 - **A rebuild in the same SQLite unit stops the foreign key actions.** On SQLite a migration that holds a rebuild operation
   (`AlterColumn`, `AddForeignKey`, `DropForeignKey`, `DropConstraint`, `AddCheckConstraint`, `AddUniqueConstraint`, a foreign key action change, or an `AddColumn` that
-  SQLite cannot add in place) turns `foreign_keys` off for the whole unit, so a `DeleteData` or an `UpdateData` with a
+  SQLite cannot add in place) turns `foreign_keys` off for the whole unit, so a `DeleteDataWhere` or an `UpdateData` with a
   condition in it fires no `ON DELETE` or `ON UPDATE` action. The foreign key check at the end of the unit then rejects
   the migration with an error that names the first violating row, and nothing is changed; PostgreSQL runs the same
   migration and cascades. Put the data operation in a migration of its own, with no rebuild operation.
@@ -137,8 +149,19 @@ lone surrogate in it is refused by `Validate` with an `ArgumentException` named 
 PostgreSQL, and before the length rule. **Documented limit (an open owner question of the F6 decision):** the name members of other node kinds are not
 covered by this `Validate` rule; the SQL writer refuses them at `Compile` (`ArgumentException`, parameter `identifier`), not at `Validate`:
 `AddForeignKey` (`Table`, `ReferencedTable`), `ForeignKeyDef.ReferencedTable`, `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`,
-`SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch` and the provider-internal `Pg*` and `Sqlite*` nodes. The length rule is narrower than the text rule: the source of a `RenameTable` and the name of a `DropSequence` are refused over 63 bytes by `Validate` and `Compile` (ORML-376, as is the target table of an `UpdateData`, `DeleteDataWhere` or `InsertSelect`), but a looked-up name of the other node kinds (`DropTable`, `AddColumn`, `DropColumn`, the source column of a `RenameColumn`, the table of a `CreateIndex` or constraint operation, `DropIndex`, `DropView`, `DropTrigger`, `DropFunction`) is still not length-checked, pending the owner's decision (the PostgreSQL catalog comment reads, `ANALYZE`, `REINDEX` and `RefreshMaterializedView` refuse a name over 63 bytes as well). `BareLit` and `RawSql` are written as they stand,
-by design (a numeric `InsertData` value and `Raw`). The typed statement executor (`ExecuteAsync` of an `UpdateData`, `DeleteDataWhere` or `InsertSelect` node) applies the
+`SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch`, and the members of the provider-internal `Pg*` and
+`Sqlite*` nodes that the serializer writes as a quoted name or a string literal (the members it writes bare are listed
+under Provider-realised nodes, below). The length rule is narrower than the text rule: the source of a `RenameTable`
+and the name of a `DropSequence` are refused over 63 bytes by `Validate` and `Compile` (ORML-376, as is the target
+table of an `UpdateData`, `DeleteDataWhere` or `InsertSelect`), but a looked-up name of the other node kinds
+(`DropTable`, `AddColumn`, `DropColumn`, the source column of a `RenameColumn`, the table of a `CreateIndex` or
+constraint operation, `DropIndex`, `DropView`, `DropTrigger`, `DropFunction`) is still not length-checked, pending the
+owner's decision (the PostgreSQL catalog comment reads, `ANALYZE`, `REINDEX` and `RefreshMaterializedView` refuse a
+name over 63 bytes as well).
+`BareLit` and `RawSql` are written as they stand,
+by design (a numeric `InsertData` value and `Raw`); the one exception is the default of a hand-built `AlterColumn`,
+which accepts a `BareLit` only as a plain finite number (ORML-399, see [Change a column](#change-a-column)).
+The typed statement executor (`ExecuteAsync` of an `UpdateData`, `DeleteDataWhere` or `InsertSelect` node) applies the
 same identifier limit and, on SQLite, the same refusal of `a` and `A` as one column that a migration does (the owned-table rule stays migration-only). **Known limits:** a null filter or null slot of
 a hand-built node is a `NullReferenceException` and an empty assignment list renders an empty `SET`, and a predicate folded from tens of thousands of
 operands is walked recursively and can overflow the stack. Build the operation with the builder members, whose argument checks cover these.
@@ -207,11 +230,12 @@ b.InsertSelect(
   values, while SQLite goes on from the largest key. A column the engine will not write (a generated column) is the engine's error.
 - **Tables the library keeps for itself** (`schema_migrations`, `row_history` and, on SQLite, `orm_object_markers`) are refused as the
   target with `LibraryOwnedObjectException` before any statement of the unit runs, by the one rule that
-  [UpdateData and DeleteData](#change-or-remove-rows-by-condition) use (ASCII case-folded on SQLite, exact on PostgreSQL). Such a
-  table may be a source. On PostgreSQL every name the statement writes (the target, its columns, the source tables, the aliases and every column read) over 63
+  [UpdateData and DeleteDataWhere](#change-or-remove-rows-by-condition) use (ASCII case-folded on SQLite, exact on PostgreSQL). Such a
+  table may be a source. Changing the tables themselves is a separate matter: see
+  [Changing the library's own tables](#changing-the-librarys-own-tables). On PostgreSQL every name the statement writes (the target, its columns, the source tables, the aliases and every column read) over 63
   bytes is refused by kind before any statement, and SQLite refuses target columns or a conflict key that name `a` and `A`.
 - **Unknown, with no derived inverse.** The op only adds rows and the identity of the copied rows is not recorded, so a migration that
-  holds one writes its own `Down` (for example a `DeleteData` by condition) or is declared `Irreversible`; `MigrationOps.Audit`
+  holds one writes its own `Down` (for example a `DeleteDataWhere` by condition) or is declared `Irreversible`; `MigrationOps.Audit`
   reports a `Reversible` declaration with no `Down`, and the generator's scan lists `InsertSelect` (`ORMLITE017`).
 - **One statement of the unit.** The op runs in declared order, so `AddColumn`, `InsertSelect` and `AlterColumn` with `SetNotNull()`
   in one `Up` leave the rows and the constraint (the SQLite rebuild keeps the rows), and a later migration version sees the rows
@@ -248,6 +272,11 @@ table, so replicas migrating an empty database together queue on the lock, and i
 migration before the first one begins, so a render or capability refusal in a later migration leaves the earlier ones
 unapplied, as on SQLite; a SQL error raised while a migration runs still leaves the earlier ones committed.
 
+`IMigrationUnit.PlanAsync` is public, and a caller that calls it without the runner is held to the same rules: each unit
+validates the operation with `DdlCompiler.Validate` before it reads the catalogue (the SQLite unit also with the checks of its
+planner's `Validate`). An operation that only the SQL writer refuses is refused as before, by the writer or by the name check
+of the catalogue read.
+
 ### What the runner refuses by capability
 
 `MigrationRunner.ApplyAsync`, `RunAsync` and `RevertAsync` hold every operation of a migration (a nested one, in a `Script`
@@ -262,8 +291,11 @@ refuse before they open a connection, so nothing is stamped or executed. `RunAsy
 migrations still to run are only known then, so it opens the connection, stamps the acting user and creates the history
 table before it refuses; it refuses before the first statement of the first pending migration and before any migration is
 recorded, and it checks only the pending migrations, so a migration that is already applied is neither rendered nor refused.
-The check is the capability rule alone: the identifier, raw-SQL scope and owned-object rules stay with the provider's own
-planner, so a wrapper that runs a `Raw` scoped to the provider it forwards to keeps running. The two shipped providers state
+The check is the capability rule alone: the identifier and raw-SQL scope rules stay with the provider's own planner, so a
+wrapper that runs a `Raw` scoped to the provider it forwards to keeps running. The owned-object rule is not part of this check
+and does not stay with the planner either: for a provider that hands out a planner the runner holds the operations to it
+itself, before the planner sees them (a provider that hands out none is held by the statement planner the runner builds; see
+[Drop a trigger or a function](#drop-a-trigger-or-a-function)). The two shipped providers state
 the capabilities they hold, so nothing changes for them; a provider written elsewhere whose planner validated against another
 provider's capabilities is now refused where it ran the operation before.
 
@@ -341,7 +373,7 @@ after it has run does **not** add, replace or remove constraints in that databas
 a foreign-key reconciliation migration, change the baseline identity or repair existing rows. Do not delete or
 rewrite migration history to force a baseline replay.
 
-For an existing database, write a new, explicitly versioned migration using `AddForeignKey` (and an appropriate
+For an existing database, write a new, explicitly versioned migration using `AddForeignKey` (or `AddForeignKeyWithActions` or `AddCompositeForeignKey`) (and an appropriate
 `Down`, where reversible; the [actions and column lists](#foreign-key-actions-and-several-columns) it takes are described
 below). The [relations tutorial](relations.md#keep-the-explicit-migration-route) shows this
 manual route. Check existing rows against the target key and resolve orphan rows before applying the constraint;
@@ -367,28 +399,34 @@ SQLite-specific connection option, not PostgreSQL behavior.
 
 ### Foreign key actions and several columns
 
-`MigrationBuilder.AddForeignKey` has three forms. Each adds one named constraint, and the derived `Down` of a migration
-that holds any of them is `DropForeignKey(name, table)`, so a migration made of them (and other reversible operations)
-needs no `Down` of its own.
+`MigrationBuilder` adds a foreign key under three names: `AddForeignKey` (five strings, the member of version 0.1.0),
+`AddForeignKeyWithActions` (one column, with `onDelete`, `onUpdate` and `ifNotExists`) and `AddCompositeForeignKey` (lists of
+columns, with the same three). Each adds one named constraint. The derived `Down` of a migration that holds an unguarded
+add is `DropForeignKey(name, table)`, so a migration made of such adds (and other reversible operations) needs no `Down`
+of its own. An add with `ifNotExists` has no derived inverse (whether it added the key is decided when it runs), so a
+migration that holds one writes its own `Down`; see
+[conditional constraints](#conditional-constraints-add-if-absent-drop-if-present).
 
 ```csharp
 using Neemle.OrmLite;
 using Neemle.OrmLite.Nodes;   // ReferentialAction
 
 b.AddForeignKey("fk_books_author", "books", "author_id", "authors", "id");                      // as before
-b.AddForeignKey("fk_books_author", "books", "author_id", "authors", "id",
+b.AddForeignKeyWithActions("fk_books_author", "books", "author_id", "authors", "id",
     ReferentialAction.Cascade);                                                                // ON DELETE CASCADE
-b.AddForeignKey("fk_books_author", "books", "author_id", "authors", "id",
+b.AddForeignKeyWithActions("fk_books_author", "books", "author_id", "authors", "id",
     onDelete: ReferentialAction.SetNull, onUpdate: ReferentialAction.Cascade);                 // both actions
-b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
+b.AddCompositeForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
     ReferentialAction.Cascade);                                                                // two columns
 ```
 
-- The five-string form is the one of version 0.1.0 and stays as it was. The second form adds `onDelete` and `onUpdate`
-  after the five strings; the third takes `IReadOnlyList<string>` for the columns and the referenced columns (an array, a
-  list or a collection expression) and the same two actions. Every call that compiled before still binds to the same member,
-  including one that passes an untyped `null` for the column and the referenced column (which binds to the five-string
-  member and is refused there when it is called, see the `null` bullet below).
+- `AddForeignKey` is the five-string member of version 0.1.0 and stays as it was: it is the only member of that name, so
+  its method group has the natural delegate type and a lookup by name alone finds one method. `AddForeignKeyWithActions`
+  adds `onDelete`, `onUpdate` and `ifNotExists` after the five strings; `AddCompositeForeignKey` takes `IReadOnlyList<string>`
+  for the columns and the referenced columns (an array, a list or a collection expression) and the same three. Every call
+  that compiled against 0.1.0 still binds to the same member, including one that passes an untyped `null` for the column and
+  the referenced column (which binds to the five-string member and is refused there when it is called, see the `null`
+  bullet below).
 - An action left out (`null`, the default) is not written, so the database's default, `NO ACTION`, applies. Either
   action may be given alone. `ReferentialAction` has `NoAction`, `Restrict`, `Cascade` and `SetNull`; a value that is none
   of them is refused by name, before any statement runs.
@@ -408,18 +446,19 @@ b.AddForeignKey("fk_lines_pair", "lines", ["a", "b"], "pairs", ["a", "b"],
   beside a non-empty one is this last case); a `null` element of either list is refused as `ArgumentNullException` naming the
   key and the position. Each is refused when the method is called, before an operation is added, so the
   migration's unit never begins and nothing is recorded.
-- Every form refuses a `null` name, table, referenced table, column and referenced column the same way: at the call, as
+- Every member refuses a `null` name, table, referenced table, column and referenced column the same way: at the call, as
   `ArgumentNullException` naming the parameter (`name`, `table`, `refTable`, `column`, `refColumn`), before an operation is
-  added. The two single-column forms used to take such a `null` and fail only when the migration ran (`ColumnRef.Column is
+  added. The two single-column members used to take such a `null` and fail only when the migration ran (`ColumnRef.Column is
   null`), so no migration that ran could depend on it; the call now fails where the `null` is written. No signature and no
-  binding changes: a call with an untyped `null` still binds to the same member, and that member refuses it.
-- Two shapes that worked for a single overload no longer do, because the member now has three overloads: the method group
-  `b.AddForeignKey` has no natural delegate type, so `var add = b.AddForeignKey;` fails to compile (CS8917; assign it to an
-  explicitly typed delegate, which still binds to the five-string member), and `typeof(MigrationBuilder).GetMethod("AddForeignKey")`
-  with the name alone throws `AmbiguousMatchException` (pass the parameter types). A call, a method group converted to a
-  delegate type and a lookup by name and parameter types are not affected. A call that gives an untyped `null` for both
-  the column and the referenced column and also an action does not compile (CS0121, ambiguous between the single-column
-  and the list member); type one of them, as in `(string?)null`.
+  binding changes: a call with an untyped `null` still binds to the same member, and that member refuses it. These
+  null refusals carry the parameter name only; the refusals of an action that is not a `ReferentialAction`, of an empty
+  list, of lists of different lengths and of a `null` list element name the member that was called
+  (`AddForeignKeyWithActions` or `AddCompositeForeignKey`) in their message.
+- **Names of the members that gained an overload after 0.1.0.** `AddForeignKeyWithActions`, `AddCompositeForeignKey`,
+  `DropForeignKeyGuarded` and `DeleteDataWhere` were never released under their old names (`AddForeignKey`, `DropForeignKey`
+  and `DeleteData`, each of which had one member in 0.1.0 and still has exactly that one). Code written against 0.1.0
+  sees no change, in source or in binary. A build against `main` between 0.1.0 and this change that called the long, the
+  guarded or the predicate forms under the old names must edit those calls; the compiler names every miss.
 - `ON UPDATE` is written as given and read back from the catalog; the library does not test what an engine does when a
   referenced key changes, which is the engine's own behaviour.
 - On SQLite the constraint is added by [rebuilding the table](#provider-behavior-during-schema-changes) from its catalog
@@ -518,7 +557,10 @@ Notes and limits:
 
 - **Instant on PostgreSQL.** The instant read goes through a stable `timestamptz` cast, which an index expression cannot hold, so
   a unit that indexes a `DateTimeOffset` field is refused by name before any statement of it runs (`CapabilityNotSupportedException`,
-  `TypedJsonKeyIndex`), and the build refuses the call (`ORMLITE016`) when `OrmLiteProviders` names PostgreSQL. A query on such a
+  `TypedJsonKeyIndex`), and the build refuses the call (`ORMLITE016`) when `OrmLiteProviders` names PostgreSQL. A call whose type
+  argument is a type parameter of your own generic method without a reference-type constraint (`where T : class` or a class
+  type rules a `DateTimeOffset` out) could be a `DateTimeOffset`, so the build warns (`ORMLITE063`) for a
+  project that names PostgreSQL; close the type, or guard the call and suppress the warning. A query on such a
   field scans. SQLite indexes it (`orm_json_field` is deterministic). An index over the whole column for containment is the
   existing `IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment)` on the column.
 - **Nulls placement.** PostgreSQL honours it: a descending index that serves `OrderByDescending`, which sorts NULLs last, is written
@@ -528,7 +570,8 @@ Notes and limits:
   inherits it: a `decimal` field holds a double there, so values that differ past about 15 to 17 significant digits are one key,
   and a unique index over a `decimal` field is unique at that precision. See [Provider capabilities](providers.md#differences-from-postgresql).
 - **Lower and Collate** are refused with an `ArgumentException`: the read carries its own comparison, and an index with another
-  collation would not match the query.
+  collation would not match the query. `Collate` throws at the call (parameter `collation`); a `Lower` or `Collation` set by a
+  `with` expression is refused when the node is built.
 - **A bad name or type** is refused where the call is written: a name outside `[A-Za-z_][A-Za-z0-9_]{0,62}` is an `ArgumentException`
   (and `ORMLITE060` at a constant name), a `T` outside the nine a `NotSupportedException` (and `ORMLITE060`), a null entity, an entity
   without a custom-fields column and an entity that describes the `CustomFields.Writer` on two columns (a descriptor built by hand;
@@ -633,7 +676,7 @@ rows: they do not change when the base tables change. `await db.RefreshMateriali
 view name over 63 bytes on PostgreSQL is refused first with `IdentifierTooLongException` (kind `view`), since the server
 would cut it and refresh the view that starts with the same bytes.
 
-SQLite has no materialized views (capability `MaterializedView=None`): a migration that creates or drops one and a
+SQLite has no materialized views (capability `MaterializedView=None`): a project that lists it and writes `new ViewDefinition(...) { Materialized = true }` or `AsView` of a `[View(Materialized = true)]` type at a `CreateView`, `ReplaceView`, `CreateViews` or `DropViews` call fails to build with `ORMLITE016`; a definition held in a variable is not read by the build and is refused at run time, as is every other way to reach it. A migration that creates or drops one and a
 refresh are refused with `CapabilityNotSupportedException`: the refresh and `MigrationRunner.ApplyAsync` before any
 I/O, a versioned `MigrateAsync` run before a migration statement, after it has created its `schema_migrations` history
 table. A refresh on a `ForReads()` context is refused too. PostgreSQL has no
@@ -672,8 +715,9 @@ public sealed class DocsComments : Migration
 
 Read a comment back with the schema catalog: `TableCommentAsync(table)` and `ColumnCommentAsync(table, column)` return the
 stored text, or `null` when the object has no comment or does not exist (`TableExistsAsync` and `ColumnsAsync` tell those
-apart). A name that is null, empty or holds a zero character or a lone surrogate is an `ArgumentException` before the query is
-sent. Obtain the catalog with `provider.CreateCatalog(connection)`. The table read answers for tables only (ordinary and
+apart). On PostgreSQL a name that is null, empty or holds a zero character or a lone surrogate is an
+`ArgumentException` before the query is sent; the SQLite catalog checks no name and answers `null` (see below).
+Obtain the catalog with `provider.CreateCatalog(connection)`. The table read answers for tables only (ordinary and
 partitioned: for a view it answers `null`, because the comment a view has is the library's marker, which `ViewAsync` reads),
 whereas the column read does not filter by the kind of relation. Comments are not part of the schema diff.
 
@@ -775,6 +819,10 @@ migration of your own.
   that is planned from the catalogue inside a `Script` (`AddColumn`, `DropColumn`, `DropIndex`): planning a `Script`
   child by child would need the runner to run a child before the next is planned, which the planner contract does not
   do. Put the drop in a later operation of the unit instead (the operations of one unit are planned and run in order).
+  SQLite now refuses the pairs that would be silently wrong, instead of documenting them (`AddColumn` after `AddColumn`,
+  a `DropColumn` after a history install, a soft column added and removed in one `Script`, and the rest of the ordered rule
+  in "Rename a table", `RenameTable` outright included); what stays the limit is an object that a `RawSql` or `SqliteNode`
+  member creates.
 - **Row history's own objects are refused by name.** The library installs the function `row_history_capture` and, per
   tracked table, the triggers `row_history_u` and `row_history_d` on PostgreSQL (the names are exact and the same on
   every table), and the triggers `orm_history_<table>_u` and `orm_history_<table>_d` on SQLite (the pair of the stated
@@ -784,17 +832,31 @@ migration of your own.
   on-the-stated-table rule above: a history trigger sits on its own table, so a drop that can reach it states that
   table. A user trigger that merely starts with `orm_history_` is an ordinary trigger. The refusal is made where every
   migration is validated or rendered (`DdlCompiler`), and `DdlCompiler.Compile` refuses an owned name too. The rule
-  applies to a provider that carries the id of a shipped provider or forwards its serializer. The registered id is read
-  first: a wrapper that forwards `CreateSerializer()` and reports an id the library does not know (`postgres-wrapped`,
-  `Postgres`, `postgres `) is held to the names of the serializer it forwards, whether or not it forwards its planner
-  (`LibraryOwnedObjectException.Provider` is the id it reports); a wrapper that reports the id of the OTHER shipped
-  provider (`sqlite` over the PostgreSQL provider) is held to that provider's names, not to those of the serializer it
-  forwards. The serializer is asked once per operation validated or compiled, when the first node needs the rule, and a
-  provider whose `CreateSerializer()` throws is stopped at validation with that exception. A wrapper that forwards no planner also loses the
-  PostgreSQL planner's run lock (the run is lock-free), but the history table is still created and read; forward
-  `Planner` to keep the lock. A provider that neither carries the
-  shipped id nor forwards the shipped serializer keeps the limit: the rule cannot know the names a serializer of its own
-  writes, so it has no owned names.
+  is the union of two rules, and both are read: the rule registered under the id the provider reports, asked first, and the
+  rule of the serializer the provider forwards. A provider that reports the id of a shipped provider, or forwards a shipped
+  serializer, is held to that provider's names. A wrapper that forwards `CreateSerializer()` and reports an id the library does
+  not know (`postgres-wrapped`, `Postgres`, `postgres `) is held to the names of the serializer it forwards, whether or not it
+  forwards its planner (`LibraryOwnedObjectException.Provider` is the id it reports: a planner a provider hands out validates
+  for the provider it was made for, so the runner holds the operations to the names of the provider it was handed first, before
+  that planner sees them). A wrapper that reports the id of one
+  shipped provider and forwards the serializer of the OTHER (`sqlite` over the PostgreSQL provider, `postgres` over the SQLite
+  provider) is held to the names of both dialects. The serializer is made lazily, at most once per operation validated or
+  compiled, and only for the first node the id rule leaves unnamed (a node the id rule names is refused without making one); a
+  provider whose `CreateSerializer()` throws is stopped at validation with that exception. A wrapper that forwards no planner
+  also loses the PostgreSQL planner's run lock (the run is lock-free), but the history table is still created and read; forward
+  `Planner` to keep the lock. The limit: a provider whose serializer is not one of the library's (a decorator over the shipped
+  serializer, a serializer of its own, or none) is not asked for names, because the rule cannot know the names such a serializer
+  writes. `DdlCompiler.Validate` and `DdlCompiler.Compile` hold it by the id rule alone: it is refused the names of a shipped id
+  it reports and is not refused otherwise; a null serializer does not throw. `MigrationRunner` (`ApplyAsync`, `RevertAsync` and a
+  run) holds it the same way when the provider hands out no planner (the statement planner the runner builds then validates with
+  `DdlCompiler.Validate`). A planner a provider forwards validates for the provider it was made for, so a decorator that
+  forwards the planner of a shipped provider is also refused that provider's own names, under any id it reports (`my-wrapper` and
+  `sqlite` over the PostgreSQL provider are both refused a drop of `row_history_u`). The `Provider` of the refusal is the planner's
+  provider id (`postgres`) for a name only the planner's provider knows; for a name that the id the wrapper reports also names (a
+  constraint of `schema_migrations` or `row_history`) the runner's own hold fires first and the id is the wrapper's (a
+  `DropConstraint` of `row_history` through `ApplyAsync` gives `sqlite` for the id `sqlite` and `postgres` for `my-wrapper`). The runner is stricter than validation here, which is the safe
+  direction, and the library does not restrict such a provider further; do not rely on a decorator that forwards a planner
+  reaching a library name.
 - **Lossy.** Both operations are classified `Lossy` with no inverse: a migration holding one has no derived `Down`,
   and `ORMLITE017` names them on a `Reversible` declaration. `ORMLITE016` is reported for a `DropFunction` call when a
   referenced provider package says `StoredFunction=None`; `DropTrigger` needs no capability.
@@ -804,6 +866,80 @@ migration of your own.
   source of a `RenameTable` (see [Rename a table](#rename-a-table) and [Sequences](#sequences-postgresql)).
 
 The runnable case is chapter 17o of the [demo](../demo/README.md#how-to-read-the-demo).
+
+## Changing the library's own tables
+
+The library keeps tables of its own: the migration history `schema_migrations`, the row history `row_history` and, on
+SQLite, the object markers `orm_object_markers`. Which model the migration history follows is the migration author's
+decision, and the library has no setting for it: no option names another history table, other columns or another
+history model, so none is described here. This section states what the library lets a migration do to these tables and
+what was measured to follow. Everything it does not list was not measured; do not assume it.
+
+A fourth table, `orm_shard_stamp` (SQLite sharding: the one-row stamp each shard file owns, see
+[Sharding](sharding.md)), is also the library's own, but the owned-name rule does not name it: no operation on it is refused,
+the constraint operations included, and what follows from changing it is not stated here.
+
+**Allowed.**
+
+- `DropTable`, `RenameTable`, `DropColumn` and `AlterColumn` of `schema_migrations`, `row_history` and (SQLite)
+  `orm_object_markers` are accepted on PostgreSQL and on SQLite, and on a wrapper provider whichever id it reports and
+  whichever shipped serializer it forwards. They are checked like the same operation on any table: SQLite refuses to
+  drop the primary key column `version` of `schema_migrations` implicitly (`NotSupportedException`, nothing changes),
+  and PostgreSQL does not.
+- Still refused with `LibraryOwnedObjectException`, for the same tables: the operations that remove a constraint
+  (`DropConstraint`, `DropForeignKey`), the add of a named table-level constraint, a column that carries a check and the
+  set-based data writes (see the passages that link here); `AddForeignKey` is not refused for these tables either. A typed
+  `DropTrigger` or `DropFunction` of the history
+  triggers and of the capture function stays refused after any change in this section, so a migration cannot clean them
+  up with typed nodes. A raw statement is not checked.
+
+**What breaks.** Measured through `MigrationRunner` on a real SQLite file and a real PostgreSQL 19; the engines differ
+where they are stated apart.
+
+- `schema_migrations` dropped, or renamed (both engines): the next `RunAsync` creates an empty history table and treats
+  every migration as pending, so a migration that was applied is applied again (a counter row that the first migration
+  inserted was inserted twice), and both versions are recorded in the new table. After a rename the old versions stay in
+  the renamed table, which the library does not read.
+- The `version` column of `schema_migrations` dropped: PostgreSQL accepts it and every later run fails with `42703`
+  (column "version" does not exist) before anything is applied. SQLite refuses the drop, as above.
+- `row_history` dropped: the next write to a table that history tracks fails whole (its trigger cannot write), the row is
+  unchanged, and reading `row_history` fails. PostgreSQL reports `42P01` (relation "row_history" does not exist); SQLite
+  reports `no such table: main.row_history`.
+- `row_history` renamed. PostgreSQL: the capture function names `row_history`, so the next write to a tracked table
+  fails whole with `42P01`; the entries written before stay in the renamed table. SQLite: the engine rewrites the
+  trigger bodies, so writes keep succeeding and their history lands in the renamed table, while `row_history` no longer
+  exists under that name.
+- A column of `row_history` that the capture writes by name dropped (`old_values` was measured): the next write to a
+  tracked table fails whole, `42703` on PostgreSQL and `table row_history has no column named old_values` on SQLite.
+- `AlterColumn` on a column the library does not key on (the nullability of `applied_at` of `schema_migrations` and of
+  `actor_kind` of `row_history` were measured): nothing the engine notices; the next run and the capture go on.
+- `orm_object_markers` (SQLite) dropped, or renamed: the earlier markers are no longer in the table the library reads;
+  the next migration that writes a marker creates a new table that holds only its own. After a rename the earlier
+  markers stay in the renamed table.
+- The schema diff, the baseline run and `RevertAsync` after the model of `schema_migrations` changes (measured on SQLite
+  only). Dropped or renamed: the schema diff (`DevelopmentSchemaSync`) reports `ManualRequired` for a changed model and
+  applies nothing (an unchanged model is `NoOp`); a baseline run (`MigrateAsync` of the model's contributions) goes on,
+  leaves rows and tables as they are and records the baseline versions in the new table, but not a migration it was not
+  given; `RevertAsync` of a migration that was applied fails on the missing table (SQLite: `no such table:
+  schema_migrations`) and reverts nothing, and once a run has created the table again it refuses the migration as not
+  applied (`InvalidOperationException`), still reverting nothing. After an `AlterColumn` of it: the schema diff reports
+  the table as unknown metadata, `ManualRequired` even for an unchanged model, while the baseline run and `RevertAsync`
+  work as before.
+- Not measured, and therefore not stated: those three paths on PostgreSQL, and how the orphan paths read `row_history`
+  after such a change.
+
+**What is lost.** The record of which migrations were applied, and the entries of row history. No derived inverse
+restores either: `MigrationOps.Audit` reports `DeclaredReversibleButNotInvertible` for a `Reversible` migration that
+holds `DropTable`, `DropColumn` or `AlterColumn` of these tables, and the inverse of a `RenameTable` renames the table
+back, moves no row and restores nothing that was lost. Take a backup with the engine's own tools before such a migration.
+
+**Who is responsible.** The migration author, not the library. The library does not guard these tables against these
+operations, does not check them afterwards and does not repair them. It refuses to drop its own history triggers and
+capture function by name, so cleaning them up needs a step outside the typed nodes (a raw statement, or the engine's own
+tools). A wrapper provider that reports a shipped id or forwards a shipped serializer is held to the same names. One whose
+serializer is a decorator over the shipped one, or its own, is held to the names of the id it reports through validation and,
+when it forwards a planner, also to the names that planner's own provider refuses through the runner; under an id the library
+does not know and with no planner it is not held at all (see the limit under the row-history triggers).
 
 ## Development schema sync
 
@@ -862,7 +998,7 @@ text that no provider owns, so write one only on purpose.
 A comment on a table or a column is one operation of its own, `SetTableComment` or `SetColumnComment`, with an inverse when
 you supply the prior text ([Table and column comments](#table-and-column-comments)).
 
-`UpdateData` and `DeleteData(table, where)` are lossy: they overwrite or remove rows, so no `Down` is derived for a migration
+`UpdateData` and `DeleteDataWhere(table, where)` are lossy: they overwrite or remove rows, so no `Down` is derived for a migration
 that holds one ([Change or remove rows by condition](#change-or-remove-rows-by-condition)).
 
 ### What a derived Down removes
@@ -872,7 +1008,7 @@ guarded: `CreateTable` and `CreateIndex` always render `IF NOT EXISTS` (neither 
 `MigrationBuilder.AddColumn` always passes `IfNotExists = true`. When the object is already there, the `Up` is a no-op and
 the derived `Down` still drops it on revert: a table with its rows, a column with its values, an index. These creates
 stay `Reversible` and keep their derived inverse (`DropTable`, `DropColumn`, `DropIndex`), because they carry no way to
-choose the strict form: classing them `Unknown`, as a guarded `AddForeignKey` is, would take the derived `Down` from
+choose the strict form: classing them `Unknown`, as a guarded `AddForeignKeyWithActions` or `AddCompositeForeignKey` is, would take the derived `Down` from
 nearly every migration. The hazard is the price, and it is yours to manage:
 
 - A migration that adopts an object it did not create (a table from an older schema, a column added by hand, an index that
@@ -891,12 +1027,12 @@ them declared `Irreversible` is reported as needlessly so; the declaration is wh
 
 ### Partial indexes
 
-`CreateIndex` and `CreateUniqueIndex` take the key as an array, `string[]` columns or `IndexTerm[]` terms, followed by
-one or more `IndexCondition` values. Only the rows that match every condition are indexed; the conditions are
+`CreateIndex` and `CreateUniqueIndex` take the key as an array, `string[]` columns or `IndexTerm[]` terms (at least one: an
+empty array is an `ArgumentException`), followed by one or more `IndexCondition` values. Only the rows that match every condition are indexed; the conditions are
 AND-combined and written as the index's `WHERE` on both providers:
 
 ```csharp
-b.CreateUniqueIndex("uq_members_email_live", "members", ["email"], IndexCondition.Null("deleted_at"))
+b.CreateUniqueIndex("uq_members_email_live", "members", new[] { "email" }, IndexCondition.Null("deleted_at"))
  .CreateIndex(
      "ix_members_open", "members", [IndexTerm.LowerOf("name"), IndexTerm.Desc("rank")],
      IndexCondition.Of("status", IndexFilterOp.Equal, "open"),
@@ -917,6 +1053,15 @@ overloads carry `[OverloadResolutionPriority(-1)]`, which the compiler honours f
 net10.0). A project that pins `LangVersion` to 12 or lower and writes such a call gets the ambiguity error CS0121; cast
 the first null to `string` (`(string)null`), which keeps the call on the overload without a filter. A cast to `string[]`
 does not: that call binds the filtered overload and throws `ArgumentNullException`.
+
+A collection-expression key next to a filter (`["email"]`) is the same ambiguity at C# 12, because the collection fits
+both `string[]` and `IndexTerm[]`; the example above spells the key `new[] { "email" }` or `new string[] { "email" }`,
+which binds at every language version, and a project that pins `LangVersion` to 12 or lower does the same. The collection
+expression with no filter was already CS0121 at C# 12 before the filtered overloads existed. A collection expression of
+index terms (`[IndexTerm.Asc("email")]`) binds at every language version, because an `IndexTerm` is not a `string`.
+Unit tests pin each of these sentences on the oldest supported compiler (Roslyn 4.8.0 at C# 12), and a harness on
+Roslyn 4.14 pins the two-null binding and the binding of every spelling of a key next to a filter at C# 13, and the same
+two-null ambiguity at C# 12.
 
 The derived inverse of a partial `CreateIndex` is `DropIndex` of the same name, so a migration made of reversible
 operations keeps its derived `Down`. A provider whose `PartialIndex` capability is `None` refuses the operation by name
@@ -956,7 +1101,8 @@ created again, on every run, an index whose key or filter literal held that text
 the prefix (a changed uniqueness, say) is compared whole, so it differs and the index is replaced. The comparison is
 case-sensitive. Three limits: an index declared with the name `orm_ix_check`, which the probe table is called, is never
 replaced when its declaration changes (the probe index takes the name, as before); a missing prefix or definition makes the
-comparison unknown, which keeps the index; and the CI runs PostgreSQL 19 only (18 was checked once by hand, 16 and 17 not),
+comparison unknown, which keeps the index; and the CI runs this comparison on PostgreSQL 19 only (18 was checked once
+by hand, 16 and 17 not; the PostgreSQL 18 server of CI runs the on/off case of the literals and nothing else),
 where a server that prints the prefix differently only rebuilds the index on every run and never keeps a wrong one.
 
 **The identity of a filter.** The identity of an index, which names the reconciliation version (see [How reconciliation
@@ -1095,8 +1241,17 @@ A term a provider cannot render is refused by name with `CapabilityNotSupportedE
 the ones it holds, and a view over it. It does not rename what the table owns by name: an index and a constraint keep their old names
 (the primary key too), and so does the sequence behind a PostgreSQL identity column, so a table later created under
 the old name gets a differently numbered one from the engine. A soft-delete table with no history renames; the
-soft-delete marker SQLite keeps stays under the old name, which only makes a later removal of that column for the new
-name a no-op. There is no `IF EXISTS` form: a source that does not exist, a target that does, or the same name twice is
+markers SQLite keeps for it (the soft-delete marker and a history marker) move to the new name with it, in the same
+unit, so a later removal of that column for the new name removes it and a table later created under the old name keeps
+its own `deleted_at`. Every marker the library keeps for the table moves: its history marker and the marker of each of
+its columns (the soft-delete column, and a soft column that a `RenameColumn` renamed away from `deleted_at`). A marker is
+found as SQLite compares a name (ASCII letters folded, no other letter, so `é` and `É` are two tables): a marker that its
+writer spelled in another case still moves, the newest of two rows that fold to one key moves and the other is removed, and
+a stale marker that a `Raw` drop left under the target name is forgotten, not adopted. A key that a table with a dot in
+its name could own (table `a` with a column `b.deleted_at` beside a table `a.b`) is never moved or forgotten: the rename
+is refused with `NotSupportedException` naming the key, before any statement, with every marker as it was. PostgreSQL keeps
+these markers as comments, which ride the rename. There is no
+`IF EXISTS` form: a source that does not exist, a target that does, or the same name twice is
 the engine's own error, and the unit is rolled back with its version. Both names are held to the identifier limit (kind
 `table`), the source as well as the new name (ORML-376): PostgreSQL cuts a name over 63 bytes, so a 64-byte source would
 rename the table that has its 63-byte prefix; `DdlCompiler.Validate` and `Compile` refuse it with
@@ -1131,6 +1286,42 @@ table and its triggers, from the plan; PostgreSQL's statement is the block above
 for `row_history_u` and `row_history_d` on the locked table, raises, and only then renames, so the derived `Down` is
 guarded the same way. The unit is rolled back and nothing changes. A migration that must rename such a table writes the rename with
 `MigrationBuilder.Raw` and moves the history itself.
+On SQLite the refusal names the triggers as unmarked when no history marker records them, and says the `orm_history_`
+prefix is reserved for the library.
+
+**On SQLite a rename is its own operation, not a member of a `Script`.** A `Script` is planned in full against the
+catalogue as it is before any of its statements runs, so a rename planned there cannot see the history triggers that an
+earlier statement of the same `Script` installs (nor a marker an earlier statement writes), and the history check above
+would pass for a table that gets history a moment later: the triggers would then keep writing the old name as the source
+table of the history. A `RenameTable` as a member of a `Script`, nested ones included, with any siblings, is therefore
+refused on SQLite with `NotSupportedException` naming the history, before any statement of any pending version runs;
+add the rename as an operation of its own to the migration (the operations of one unit are planned and run in order).
+PostgreSQL is unchanged: its block checks the history when it runs.
+
+**A column rename moves the column's marker.** `RenameColumn` on SQLite re-keys the marker of the column it renames
+(`column:<table>.<column>`) in the same unit, after the `ALTER`: a soft-delete column renamed away from `deleted_at`
+keeps its marker under the new name, `DropColumn` of the new name removes it, the removal of the soft-delete version
+stays the documented no-op (it looks for `deleted_at`), and a column that you later name `deleted_at` survives that
+removal. The derived `Down` moves the marker back. A marker under the new name that no column owns is forgotten.
+
+**Script members on SQLite.** A `Script` is planned before it runs, so a member whose plan reads what an earlier member
+changes would be planned from a state that no longer exists. SQLite therefore refuses such a `Script` at validation, before
+any statement of any pending version, and the unit refuses it again when it plans a `Script` that was not validated. The
+rule is ordered and covers the members of nested `Script`s too: an earlier member that writes one of five families of state
+(tables and columns, indexes, triggers and views, row history, object markers, rows) refuses a later member that reads the
+same family, and the message names both members, the family and the remedy: each as an operation of its own. A `Script` whose
+later members read nothing an earlier member wrote still applies, for example `CreateTable` then `CreateIndex` or `InsertData`,
+`AddColumn` then `UpdateData`, `DropIndex` then `CreateIndex`, `DropView` then `CreateView`. `[AddColumn, AddColumn]` on one
+table is refused, as is a foreign key after another one or after a history install, an index with its live-only
+conversion, rows updated before a soft column is removed, and a soft column added and removed in one `Script`: each was
+silently wrong. No `MigrationBuilder` method emits a `Script`; they come from hand-built nodes and from the PostgreSQL
+lowering, which this rule does not touch. Objects made by `RawSql` or a `SqliteNode` member stay the documented limit above.
+
+| Member of a `Script` on SQLite | Refused when | Exception |
+| --- | --- | --- |
+| `RenameTable` | always, with any siblings and at any depth | `NotSupportedException` naming the history |
+| `AlterColumn`, a guarded constraint change | always (a column change cannot follow another member) | `InvalidOperationException` |
+| any other operation | an earlier member writes a family it reads (see above) | `NotSupportedException` naming both members and the family |
 
 ### Sequences (PostgreSQL)
 
@@ -1212,17 +1403,18 @@ which the SQLite emulation reads the same way; an immutable spelling by JSON kin
 index a typed member on PostgreSQL, index a custom field with [`IndexTerm.CustomFieldOf`](#index-a-custom-field) (number and
 boolean kinds, an immutable read by JSON kind), or index the key in the default text order. No shipped query form reads a
 number or a flag by a literal key before the custom-field work of ORML-311, so a Number or Boolean JSON-key index is used by
-reads built from nodes only. A Number or Boolean term has no text to lower or collate, and `Lower` and `Collate` on one are
-refused.
+reads built from nodes only. A Number or Boolean term has no text to lower or collate: `Collate` on one throws an
+`ArgumentException` at the call (parameter `collation`), and a `Lower` or `Collation` that a `with` expression sets is refused
+when the node is built (parameter `Lower` or `Collation`).
 
 ```csharp
 b.CreateIndex("ix_docs_theme", "docs", IndexTerm.JsonKeyOf("doc", "theme"));
 b.CreateIndex("ix_docs_body", "docs", IndexMethod.Inverted(InvertedOperatorClass.JsonPathContainment), "doc");
 ```
 
-Which reads use a JSON-key index: a literal-key read (the moved-field forms) uses it on both providers. `Db.JsonKeyEquals`
+Which reads use a JSON-key index: a literal-key equality read (`Db.MovedFieldEquals`) and `Db.MovedFieldIsNull` use it on both providers. On SQLite the library writes the compared value as `+CAST(@p AS text)`: the unary plus removes the text affinity of the cast, which SQLite needs to match a function-result index expression, so a hand-written equality should be written the same way. `Db.MovedFieldContains` is a substring match and uses no b-tree index on either provider. `Db.JsonKeyEquals`
 binds its key as a parameter, which SQLite never matches to an expression index, and PostgreSQL matches only when it plans
-for the value (a custom plan). `CreateIndex(name, table, IndexMethod, params IndexTerm[])` takes the index method. The
+for the value (a custom plan). `CreateIndex(name, table, IndexMethod, IndexTerm first, params IndexTerm[] rest)` takes the index method. The
 default, `IndexMethod.BTree`, is the ordered index and writes the same text as the overload without a method.
 `IndexMethod.Inverted(InvertedOperatorClass)` writes a GIN index on PostgreSQL: `JsonPathContainment` is `jsonb_path_ops`
 (containment, `@>`, over a `jsonb` column or a `jsonb`-valued expression) and `TrigramText` is `gin_trgm_ops` (text
@@ -1238,10 +1430,25 @@ by name (`CapabilityNotSupportedException`, `InvertedIndex`) before any statemen
 (`ORMLITE016`) when `OrmLiteProviders` names SQLite. A constant Number or Boolean order is refused the same way for
 PostgreSQL.
 
+A Number or Boolean order that is only known at run time is the one the build cannot read. `JsonKeyOf` with an `order` that is not
+a constant (a variable, a parameter, a cast) warns with `ORMLITE063` for a project that names PostgreSQL, because the value
+may be a Number or a Boolean, which PostgreSQL refuses by name at run time; the same warning covers an `AddColumn` whose `type`
+is not a constant (`JsonDocument`, `ExactDecimal`) and an `AddForeignKeyWithActions`, `AddCompositeForeignKey`, `AddUniqueConstraint` or
+`AddCheckConstraint` whose `ifNotExists` is not a constant (`CatalogGuard`) for a provider that states `None`. The constant Text order, an omitted
+argument and a method group warn about nothing, and a constant Number or Boolean stays the `ORMLITE016` error. Pass a constant, or
+guard the call for that provider and suppress `ORMLITE063` around it ([generator diagnostics](generator-diagnostics.md#provider-capabilities)).
+
 The overload carries `[OverloadResolutionPriority(-1)]`, so no call that bound before binds differently from C# 13 on (C# 14
 is the default for net10.0). A project that pins `LangVersion` to 12 or lower must not pass the literal `default` as the
 third argument followed by an index term (CS0121, never a silent rebind); `default(IndexMethod)` and `IndexMethod.BTree` bind
 everywhere.
+
+An index has at least one term. The overload that takes a method asks for the first term, so a call with no term does not
+compile (CS1503, or CS7036; never an ambiguity and never another overload): pass at least one term, and `terms[0], terms[1..]`
+when the terms are in an array. The other `CreateIndex` and `CreateUniqueIndex` overloads take an array and keep their signature,
+so an empty array is refused when the call is made, with an `ArgumentException` that names the index and the argument
+(`columns` or `terms`); a node with no term, built by hand, wrapped in a reconcile or declared by a managed entity, is refused
+by name before any statement of the unit.
 
 On SQLite the index expression calls the library's connection functions, which are registered on every connection the
 library opens. Another tool can open the file, read every table and drop the index, but an insert, an update, a delete
@@ -1267,6 +1474,21 @@ A call that states nothing (`ArgumentException`, parameter `change`), a facet st
 naming the facet) and a type change from a type to itself (`ArgumentException`, parameter `to`) are refused at the call.
 No member takes statement text: a default is a typed value or a `Defaults` node, and there is no way to write the
 conversion.
+
+**A default built by hand.** An `AlterColumn` node built by hand and added with `Add` carries the same kinds of default,
+and `Validate`, `Render` and `Compile` of both providers refuse the others before any statement of the run: a `RawSql`,
+a column reference, a `NULL` and every other node are an `InvalidOperationException` that names the kind. A `StringLit`
+whose value holds a NUL or a lone surrogate is refused by name `StringLit.Value`, as everywhere (ORML-399). A `BareLit`
+is accepted only as a plain finite number: an optional sign, ASCII digits with an optional point and digits (or a point
+and digits), an optional exponent, no other character, and a value a `double` holds as a finite number (`7`, `1.5`,
+`1.`, `.5`, `-2.5E+3`, `+.5e-3` and `1e-400` pass; `NaN`, `Infinity`, `1e400`, `0x10`, `1;x`, an empty text, white
+space, a NUL and a non-ASCII digit are refused). The refusal is an `InvalidOperationException` that names the column and
+the table, says the default is not a plain finite number, and repeats nothing of the text. The builder is narrower
+still: `SetDefault(Node)` refuses every `BareLit`, and `SetDefault(object)` takes a number whose text is always a plain
+finite number (a `NaN` or an infinity is an `ArgumentException` at the call); PostgreSQL writes it as that number, and
+SQLite writes a `decimal` as its exact quoted text (`DEFAULT '12.34'`) and any other number as that number. This rule is
+for the default of an `AlterColumn` only: a `BareLit` as the default of a hand-built `ColumnDef` (`CreateTable`,
+`AddColumn`) is still written as it stands (see [A node built by hand](#change-or-remove-rows-by-condition)).
 
 **Which type changes are accepted.** Only those that both providers perform with their standard cast and that leave the
 same stored value behind. Everything else is refused by name when the migration is checked, before any statement of any
@@ -1304,7 +1526,9 @@ triggers and views are put back exactly as they were written, as for the other r
 [Provider behavior during schema changes](#provider-behavior-during-schema-changes). A rebuild copies every row. A change
 that alters no stored text (`Int32` to `Int64`, `Uuid` to `Text`, a rule or a default already as asked) plans nothing and
 copies nothing. The text of the column must be one the library can split: a clause it does not know, or a `DEFAULT` it
-cannot delimit, is refused by name with the stored text quoted, never guessed.
+cannot delimit, is refused by name (the column, the table and the reason) without repeating the stored column text, never guessed. A stated current type
+that the stored column does not match (a stale `From`) is refused the same way, naming the stated type only, and the decimal rules
+of the column match by what they are (quoted or differently cased names, a `CONSTRAINT` prefix, other spacing), not by their text.
 
 **Stored SQL that reads the column (SQLite).** Everything the rebuild puts back is read again by SQLite under the column's
 new type, where PostgreSQL refuses a type change under it (a rule `c > 10` would compare text with a number, a partial
@@ -1329,7 +1553,7 @@ because `NATURAL JOIN` reads every column of the same name without spelling it; 
 What is guaranteed is that every reader named above is refused and that the scan errs towards refusing; a reader the
 stored text does not show (a virtual table that reads the column through its option text) is outside it. Stored SQL the
 library cannot read is refused the same way. The message names the column and the reader (the index, the view, the
-trigger, the generated column) and does not repeat stored text. The way on is the one PostgreSQL
+trigger, the generated column), which are identifiers of your own database, and does not repeat the text of a column definition. The way on is the one PostgreSQL
 asks for: drop the reader, change the column, create it again. A change that is not a type change keeps everything as stored.
 A primary key column and a generated column are refused by name on SQLite (PostgreSQL allows a key's type change; both
 refuse `DROP NOT NULL` on a key): that is a known parity gap. Setting `NOT NULL` over NULLs fails in the copy and rolls the
@@ -1359,42 +1583,49 @@ written with the typed members below, and never with a hand-written `DO` block o
 own catalogue to decide, so the body is the same on every provider and nothing in it is statement text.
 
 ```csharp
-b.AddForeignKey("fk_item_team", "item", "team_id", "team", "id", ReferentialAction.Cascade, ifNotExists: true);
-b.DropForeignKey("fk_item_team", "item", ifExists: true);
+b.AddForeignKeyWithActions("fk_item_team", "item", "team_id", "team", "id", ReferentialAction.Cascade, ifNotExists: true);
+b.DropForeignKeyGuarded("fk_item_team", "item", ifExists: true);
 b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constraint of any kind
 ```
 
-- **`AddForeignKey(..., ifNotExists: true)`** adds the key only when the table holds no constraint of that name, of any
-  kind. `ifNotExists` is the last, optional parameter of the single-column and the column-list members, so a call that
-  names it binds to those two and no other. The match is the name alone: a key with the same name and another definition
+- **`AddForeignKeyWithActions(..., ifNotExists: true)`** and **`AddCompositeForeignKey(..., ifNotExists: true)`** add the key
+  only when the table holds no constraint of that name, of any kind. `ifNotExists` is the last, optional parameter of those two
+  members; the five-string `AddForeignKey` has none. The match is the name alone: a key with the same name and another definition
   is left as it is, and an equal definition under another name adds a second key. A table that does not exist is the
   provider's own error, with the guard on or off. The guarded add has no static statement: `MigrationBuilder.Render`,
   the schema-diff fixture preview and `DdlCompiler.Compile` refuse it by name and say to run it through `MigrationRunner`,
   where the decision is made.
-- **`DropForeignKey(name, table, ifExists)`** and **`DropConstraint(table, name, ifExists)`** (the table first, then the
-  name) drop a constraint. With `ifExists: true` a table that has no constraint of that name is left as it is; with
-  `false` the provider's error for the absent constraint surfaces unchanged and nothing changes. A table that does not
-  exist is an error with `ifExists` too. The two-argument `DropForeignKey(name, table)` is unchanged and strict.
-  `DropForeignKey` drops foreign keys only, in every form and on both providers: a constraint of another kind that carries
+- **`DropForeignKeyGuarded(name, table, ifExists)`** and **`DropConstraint(table, name, ifExists)`**
+  drop a constraint; the first drops foreign keys only and takes the name first, the second drops any kind and takes the
+  table first. With `ifExists: true` a table that has no constraint of that name is left as it is; with
+  `false` the absent constraint is an error and nothing changes: on SQLite the planner raises `InvalidOperationException`
+  before any statement (`table 't' has no constraint named 'x'`, or `has no foreign key constraint named` for
+  `DropForeignKey` and `DropForeignKeyGuarded`), and on PostgreSQL the server's own error surfaces unchanged. A table that does not
+  exist is an error with `ifExists` too. The two-argument `DropForeignKey(name, table)` is the member of version 0.1.0, unchanged and strict, and the only member of
+  that name: its method group infers `Func<string, string, MigrationBuilder>` and a lookup by name alone finds one method.
+  `DropForeignKey` and `DropForeignKeyGuarded` drop foreign keys only, in every form and on both providers: a constraint of another kind that carries
   the name (a unique, check, primary key or exclusion constraint) is refused by name, with a message that points to
   `DropConstraint`, before any statement (PostgreSQL reads the catalogue first for this, as the guarded add does, because
   its `DROP CONSTRAINT` would otherwise drop whatever carries the name); `DropConstraint` is the member for any kind.
-  The constraint name of every drop form (`DropConstraint`, and `DropForeignKey` with or without `ifExists`) is checked against
+  The constraint name of every drop form (`DropConstraint` and `DropForeignKeyGuarded` with `ifExists` true or false, and the two-argument `DropForeignKey`) is checked against
   the provider's identifier limit (63 bytes on PostgreSQL) as `AddForeignKey`'s is, so a name the server would cut is a named
   error before any statement: the server would otherwise drop the constraint that carries the cut name, of whatever kind.
 - **A name is carried once, or the drop is refused.** SQLite accepts the same constraint name twice (two clauses of one column,
   or a column clause and a table-level definition). A drop by such a name is refused by name and changes nothing; a drop
   that does name one constraint cuts only the clause of that constraint's own kind, so a `NOT NULL`, `DEFAULT` or `COLLATE`
-  clause of the column that carries the same name stays. A plain `AddForeignKey` whose name any named constraint of the table
-  already carries, written inline on a column or at the table level, is refused as a duplicate, as it always was for a
-  table-level name (the guarded add treats it as present).
-- **The library's own tables keep their constraints.** `DropConstraint` and `DropForeignKey` (any form) on the migration
+  clause of the column that carries the same name stays. On SQLite a plain `AddForeignKey` is refused as a duplicate when a
+  primary key, foreign key, unique or check constraint of the table already carries its name, written inline on a column or
+  at the table level, as it always was for a table-level name (the guarded add treats it as present), while a name carried
+  only by a `NOT NULL`, `DEFAULT` or `COLLATE` clause is no constraint of those four kinds and a plain add of it is accepted;
+  on PostgreSQL the plain add has no check of the library's and the server decides.
+- **The library's own tables keep their constraints.** `DropConstraint`, `DropForeignKey` and `DropForeignKeyGuarded` on the migration
   history table (`schema_migrations`), the row-history table (`row_history`) and, on SQLite, the object-marker table
   (`orm_object_markers`) are refused with `LibraryOwnedObjectException` before any statement, by the owned-name rule that
-  refuses row history's triggers, with the same reach (a provider that carries the id of a shipped provider or forwards its serializer; see the limits
-  under the row-history triggers). The refusal covers the constraint operations and the set-based data writes;
-  `DropTable`, `DropColumn`, `RenameTable` and `AlterColumn` of a library table are not refused (removing the migration
-  history or the row history is the author's decision).
+  refuses row history's triggers, with the same reach (the union of the rule of the id the provider reports and the rule
+  of the serializer it forwards; see the limits under the row-history triggers). The refusal covers the constraint
+  operations and the set-based data writes; `DropTable`, `DropColumn`, `RenameTable` and `AlterColumn` of a library table
+  are not refused (removing the migration history or the row history is the author's decision; what follows from it is
+  stated under [Changing the library's own tables](#changing-the-librarys-own-tables)).
 - **The lookup** is `ISchemaCatalog.ConstraintAsync(table, name)`, which answers a `CatalogConstraint(Name, Kind)` with
   `CatalogConstraintKind.PrimaryKey`, `ForeignKey`, `Unique` or `Check` (PostgreSQL also reports `Exclusion` and
   `ConstraintTrigger` and, from PostgreSQL 18, where a NOT NULL is a constraint row of its own, `NotNull`; so a guarded add
@@ -1430,14 +1661,14 @@ Behaviour to plan for:
 - The guarded add has **no derived `Down`**: it is classified as unknown, not reversible. Whether it added the key is decided
   when it runs, and a rollback must never drop a key the migration did not create (a derived `DropForeignKey` would drop the
   pre-existing key of a migration whose `Up` was a no-op). A migration that holds one writes its own `Down`, which knows
-  whether it owns the key (for example `DropForeignKey(name, table, ifExists: true)` where the migration is the only
+  whether it owns the key (for example `DropForeignKeyGuarded(name, table, ifExists: true)` where the migration is the only
   creator), or is declared `Irreversible`; a `Reversible` declaration with neither is the existing finding (ORMLITE017 at
   build time, a refused revert at run time that leaves the key where it is). The plain, unguarded add keeps its derived
   inverse. The two drops have no derived inverse either (the definition is not kept).
 - The guarded add asks for `AlterConstraint` and `CatalogGuard`, the drops for `AlterConstraint`; a provider that holds
   either as `None` refuses the operation by name before any statement of the run, and `ORMLITE016` reports a call whose
   `ifNotExists` is the constant `true` for a project that names such a provider. No new capability was added.
-- `AddForeignKey` now asks for `AlterConstraint` in every form; both shipped providers hold it.
+- All three foreign key members (`AddForeignKey`, `AddForeignKeyWithActions`, `AddCompositeForeignKey`) ask for `AlterConstraint`; both shipped providers hold it.
 
 ### Table constraints: UNIQUE and composite keys
 
@@ -1515,8 +1746,8 @@ b.AddUniqueConstraint("customer", "uq_customer_ssn", "ssn", ifNotExists: true); 
 on PostgreSQL, so `PK_T` beside an existing `pk_t` is added there and refused on SQLite: use one spelling of a name on both providers. The table
 a constraint is added to or dropped from is not held to the 63-byte rule (a name that already exists is not checked), a kind-checked
 `DropConstraint` (the one `DropCheckConstraint` builds) has a text for `Render` and the static compile but is decided against the catalogue when
-it runs, and the foreign-key forms keep their earlier behaviour: a guarded `AddForeignKey` is not refused inside a `Script` (ORML-507) and
-`AddForeignKey` is not refused for a table the library keeps for itself (ORML-277). A `UNIQUE` or `PRIMARY KEY` that names `a` and `A` is refused
+it runs, and the foreign-key forms keep their earlier behaviour: a guarded `AddForeignKeyWithActions` or `AddCompositeForeignKey` is not refused inside a `Script` (ORML-507) and
+a foreign key add is not refused for a table the library keeps for itself (ORML-277). A `UNIQUE` or `PRIMARY KEY` that names `a` and `A` is refused
 by the SQLite planner as one column named twice.
 
 ### CHECK constraints
@@ -1605,12 +1836,20 @@ b.DropCheckConstraint("product", "ck_old_rule", ifExists: true);
 builder and is the engine's error when the migration runs, and a `BareLit` or `RawSql` inside one is written as given, as for `Raw`.
 
 **Provider-realised nodes.** The nodes the providers lower to (`Pg*` on PostgreSQL, `Sqlite*` on SQLite, for example
-`PgComment`, `PgCreateTrigger`, `PgRaise`) carry statement text as built: the library writes them itself from names and
-values it has already checked, and a hand-built one is not checked as a node of the common set is. The one writer-level
-refusal of a NUL or a lone surrogate applies to what the writer writes as a quoted name or as a string literal, at `Compile`
-and not at `Validate`; a member the serializer writes bare, as an atom or as a function name (`PgName`, `PgRelation`,
-`PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgPlainIndex.IndexName` and `PgPlainIndex.Table`, `PgDataLiteral`,
-`SqliteStored`, and `RawSql` and `BareLit`) is not refused at all and carries statement text as built.
+`PgComment`, `PgCreateTrigger`, `PgRaise`) carry statement text as built: the library writes them itself from names
+and values it has already checked, and a hand-built one is not checked as a node of the common set is. The one
+writer-level refusal of a NUL or a lone surrogate applies to a string member the serializer writes as a quoted name or
+as a string literal (for example `PgCreateTrigger.Table`, `PgReplaceConstraint.Table` and `.Dropped`,
+`SqliteRenameTable.From`, `SqlitePragma.Argument`), at `Compile` and not at `Validate`. A node of the common set that
+a provider-realised node holds as a child (for example a `StringLit`, a `TableRef`, a `ColumnRef` or an `Aliased`, in
+a `PgComment`, a `PgRaise`, a `PgPerform` or a `PgQuery`) is another matter: `Validate` walks to it and holds it as
+everywhere (ORML-399). A string member the serializer writes bare, as an atom, a type, a tag or a function name (for
+example `PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgBlock.Tag`, `PgSetLocal.Setting`,
+the trigger name, event and function of `PgCreateTrigger`, `PgPlainIndex.IndexName` and `PgPlainIndex.Table`,
+`PgQuery.Into`, `PgDataLiteral`, `SqliteStored`, `SqlitePragma.Pragma` and `.Value`, `SqliteDropObject.Kind`,
+`SqliteCreateTableFrom.Tail`, and `RawSql` and `BareLit`) is not refused at all and carries statement text as built;
+the one exception is a `BareLit` as the default of a hand-built `AlterColumn`, held to a plain finite number
+(ORML-399, see [Change a column](#change-a-column)).
 `PgComment.ObjectKind` is the exception that is held to a closed set (TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX,
 TRIGGER, SEQUENCE; anything else is an `ArgumentException` named `node`), because it is written as a bare word.
 

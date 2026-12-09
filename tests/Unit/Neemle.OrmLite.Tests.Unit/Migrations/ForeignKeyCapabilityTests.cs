@@ -31,8 +31,8 @@ public sealed class ForeignKeyCapabilityTests
     public static TheoryData<string, Action<MigrationBuilder>> Forms() => new()
     {
         { "the five-string member", b => b.AddForeignKey("fk", "child", "a", "parent", "id") },
-        { "the single-column member with actions", b => b.AddForeignKey("fk", "child", "a", "parent", "id", ReferentialAction.Cascade, ReferentialAction.Restrict) },
-        { "the column-list member", b => b.AddForeignKey("fk", "child", ["a", "b"], "parent", ["x", "y"], ReferentialAction.SetNull) },
+        { "the single-column member with actions", b => b.AddForeignKeyWithActions("fk", "child", "a", "parent", "id", ReferentialAction.Cascade, ReferentialAction.Restrict) },
+        { "the column-list member", b => b.AddCompositeForeignKey("fk", "child", ["a", "b"], "parent", ["x", "y"], ReferentialAction.SetNull) },
     };
 
     private static Node Built(Action<MigrationBuilder> form)

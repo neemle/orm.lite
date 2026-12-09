@@ -56,15 +56,31 @@ internal sealed class SqliteCatalog(SqliteProvider provider, DbConnection connec
 
     internal static string MarkerKey(string kind, string name) => kind + SqliteDataLiterals.MarkerSeparator + name;
 
-    internal async Task<string?> MarkerAsync(string key, CancellationToken ct)
+    internal async Task<string?> MarkerAsync(string key, CancellationToken ct) =>
+        await MarkerAsync(key, await ObjectsAsync(ct), ct);
+
+    // ORML-386: the same read from a snapshot of sqlite_schema the caller already holds, so a decision that reads the
+    // schema once for its own purpose reads the marker with one SELECT and not with a second read of the schema. The key
+    // matches as SQLite compares an identifier (lower() folds ASCII letters only, so the keys of "e-acute" and "E-acute"
+    // stay apart) and the newest of the rows that match wins: a database written by 0.1.0 can hold two such rows, because
+    // DropColumn keyed its marker by the spelling of the column the node stated.
+    internal async Task<string?> MarkerAsync(string key, IEnumerable<SchemaObject> snapshot, CancellationToken ct)
     {
-        if (!await TableExistsAsync(SqliteDataLiterals.MarkerTable, ct)) return null;
+        if (TableOf(snapshot, SqliteDataLiterals.MarkerTable) is null) return null;
         var query = new Select(
             [new ColumnRef(SqliteDataLiterals.MarkerValueColumn)],
             new TableRef(SqliteDataLiterals.MarkerTable),
-            new Where([new Compare(CompareOp.Equal, new ColumnRef(SqliteDataLiterals.MarkerKeyColumn), new StringLit(key))]));
+            new Where([MarkerKeyIs(key)]),
+            new OrderBy([new OrderTerm(new ColumnRef("rowid"), true)]),
+            new Limit(1));
         return (await RowsAsync(query, ct)).Select(r => (string?)r[0]).FirstOrDefault();
     }
+
+    // The one predicate every marker read and delete shares.
+    internal static Node MarkerKeyIs(string key) => new Compare(
+        CompareOp.Equal,
+        new Call(Fn.Lower, [new ColumnRef(SqliteDataLiterals.MarkerKeyColumn)]),
+        new Call(Fn.Lower, [new StringLit(key)]));
 
     public async Task<CatalogView?> ViewAsync(string view, CancellationToken ct = default)
     {

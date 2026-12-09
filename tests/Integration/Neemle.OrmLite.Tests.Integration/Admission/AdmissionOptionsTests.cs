@@ -5,6 +5,7 @@ namespace Neemle.OrmLite.Tests.Integration.Admission;
 
 // ORML-142 S01 (AC-142-01): the admission limits bind like the other settings, from pairs, the environment, a file and
 // code, and a limit below 1 is refused by its key at OrmLite.OpenAsync before the provider or any pool exists.
+[Collection(ProcessStateCollection.Name)]
 public sealed class AdmissionOptionsTests : IDisposable
 {
     private const string Section = "OrmLiteAdmissionUnit";

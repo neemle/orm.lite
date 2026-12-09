@@ -39,7 +39,7 @@ public sealed class DataOpRowTests
     // The builder records the same node on both providers, so the provider the builder is made with does not matter.
     private static ISqlProvider PostgresProviderFor() => Neemle.OrmLite.Postgres.PostgresProvider.Instance;
 
-    private static Node Delete(ColumnPredicate where) => new MigrationBuilder(PostgresProviderFor()).DeleteData("dop_rows", where).Nodes[0];
+    private static Node Delete(ColumnPredicate where) => new MigrationBuilder(PostgresProviderFor()).DeleteDataWhere("dop_rows", where).Nodes[0];
 
     
 
@@ -138,7 +138,7 @@ public sealed class DataOpRowTests
 
         await db.ApplyAsync(b => b
             .UpdateData("dop_rows", [Set("rank", I(1))], ColumnPredicate.Equal(C("name"), T("x")))
-            .DeleteData("dop_rows", ColumnPredicate.IsNull(C("name"))));
+            .DeleteDataWhere("dop_rows", ColumnPredicate.IsNull(C("name"))));
 
         var events = db.Sink.Statements.Skip(before).Where(s => s.Kind == StatementKind.Ddl).ToList();
         var update = Assert.Single(events, e => e.Text.StartsWith("UPDATE ", StringComparison.Ordinal));

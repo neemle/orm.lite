@@ -169,7 +169,7 @@ public sealed class MigrationRunnerTests
     {
         public string Id => "nolock";
 
-        public CapabilitySet Capabilities { get; } = CapabilitySet.Everything().With(Capability.SessionLock, Support.None);
+        public CapabilitySet Capabilities { get; } = TestCapabilities.All(Support.Native).With(Capability.SessionLock, Support.None);
 
         public IMigrationPlanner Planner => new PostgresMigrationPlanner(this);
 

@@ -13,8 +13,9 @@ internal sealed partial class SqliteMigrationUnit
             new ColumnDef(SqliteDataLiterals.MarkerValueColumn, new TypeRef(ColumnType.Text), false),
         ]);
 
+    // ORML-386: removes every row whose key is the key under SQLite's identifier fold (see SqliteCatalog.MarkerAsync).
     private static Node ForgetMarker(string key) =>
-        new DeleteData(SqliteDataLiterals.MarkerTable, SqliteDataLiterals.MarkerKeyColumn, [new StringLit(key)]);
+        new DeleteDataWhere(SqliteDataLiterals.MarkerTable, SqliteCatalog.MarkerKeyIs(key));
 
     private static IEnumerable<Node> RememberMarker(string key, string value) =>
     [
@@ -28,13 +29,70 @@ internal sealed partial class SqliteMigrationUnit
 
     private static Task<string?> ReadMarkerAsync(SqliteCatalog catalog, string key, CancellationToken ct) => catalog.MarkerAsync(key, ct);
 
+    private static Task<string?> ReadMarkerAsync(
+        SqliteCatalog catalog, string key, IEnumerable<SchemaObject> snapshot, CancellationToken ct) =>
+        catalog.MarkerAsync(key, snapshot, ct);
+
+    private static string SoftColumnKey(string table) =>
+        MarkerKey(SqliteDataLiterals.ColumnKind, table + "." + SoftDeleteColumnDdl.Column);
+
+    private static string ColumnKey(string table, string column) =>
+        MarkerKey(SqliteDataLiterals.ColumnKind, table + "." + column);
+
+    // ORML-386: the markers keyed by an object follow it when it is renamed. Per (old key, new key), inside the change
+    // list of the rename: a marker under the old key (the newest of the rows that match it under the identifier fold)
+    // is forgotten, every fold-equal row with it, and written under the new key as the rename states it; with no
+    // marker under the old key, a marker under the new key is stale by construction (the rename succeeded, so no
+    // object of that name existed) and is forgotten; with neither, nothing is planned. A key that another table could
+    // own (a table name may hold a dot) is never moved or forgotten: the rename is refused with every marker as it was.
+    private async Task<List<Statement>> MoveMarkersAsync(
+        SqliteCatalog catalog, IReadOnlyList<SchemaObject> snapshot, string table, string renamedTable,
+        IEnumerable<(string Old, string New)> keys, CancellationToken ct)
+    {
+        var statements = new List<Statement>();
+        if (SqliteCatalog.TableOf(snapshot, SqliteDataLiterals.MarkerTable) is null) return statements;
+        foreach (var (old, renamed) in keys)
+        {
+            if (await ReadMarkerAsync(catalog, old, snapshot, ct) is { } value)
+            {
+                await RefuseAmbiguousAsync(catalog, snapshot, table, old, ct);
+                await RefuseAmbiguousAsync(catalog, snapshot, renamedTable, renamed, ct);
+                statements.Add(Compile(ForgetMarker(old)));
+                statements.AddRange(Compile(RememberMarker(renamed, value)));
+            }
+            else if (await ReadMarkerAsync(catalog, renamed, snapshot, ct) is not null)
+            {
+                await RefuseAmbiguousAsync(catalog, snapshot, renamedTable, renamed, ct);
+                statements.Add(Compile(ForgetMarker(renamed)));
+            }
+        }
+        return statements;
+    }
+
+    // A column key reads kind:table.column. When the part after the kind starts with the name of a table other than the
+    // one the key is written for, and a dot, the key may belong to that table, so a row under it is refused.
+    private async Task RefuseAmbiguousAsync(
+        SqliteCatalog catalog, IReadOnlyList<SchemaObject> snapshot, string table, string key, CancellationToken ct)
+    {
+        var prefix = SqliteDataLiterals.ColumnKind + SqliteDataLiterals.MarkerSeparator;
+        if (!key.StartsWith(prefix, StringComparison.Ordinal)) return;
+        var rest = key[prefix.Length..];
+        var other = snapshot
+            .Where(o => o.Type == SqliteDataLiterals.TableType && !Same(o.Name, table))
+            .FirstOrDefault(o => rest.Length > o.Name.Length + 1
+                && Same(rest[..o.Name.Length], o.Name) && rest[o.Name.Length] == '.');
+        if (other is null || await ReadMarkerAsync(catalog, key, snapshot, ct) is null) return;
+        throw new NotSupportedException(string.Format(
+            CultureInfo.InvariantCulture, SqliteHistoryDataLiterals.RefusedMarkerAttribution, key, table, other.Name, rest));
+    }
+
     private async Task<List<Statement>> MarkerRemovalAsync(SqliteCatalog catalog, string key, CancellationToken ct) =>
         await ReadMarkerAsync(catalog, key, ct) is null ? [] : [Compile(ForgetMarker(key))];
 
     private async Task<IReadOnlyList<Statement>> SoftDeleteColumnAsync(SqliteCatalog catalog, SoftDeleteColumn node, CancellationToken ct)
     {
         var column = SoftDeleteColumnDdl.Column;
-        var key = MarkerKey(SqliteDataLiterals.ColumnKind, node.Table + "." + column);
+        var key = SoftColumnKey(node.Table);
         var present = (await catalog.TableColumnsAsync(node.Table, ct)).Any(c => Same(c.Name, column));
         if (!node.Remove)
         {

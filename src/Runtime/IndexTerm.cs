@@ -83,12 +83,24 @@ public readonly record struct IndexTerm(
 
     public IndexTerm NullsLast() => this with { Nulls = NullsPlacement.Last };
 
-    public IndexTerm Collate(string collation) => this with { Collation = collation };
+    /// <summary>
+    /// The term with a collation. A term over a Number or Boolean JSON key and a term over a custom field read a typed
+    /// value that has no text to collate, so the call is refused here, by the argument, where the stack points at the
+    /// cause; a null collation clears the collation and is never refused.
+    /// </summary>
+    public IndexTerm Collate(string collation)
+    {
+        if (collation is not null)
+            RefuseTextOnTypedRead(nameof(collation));
+        return this with { Collation = collation };
+    }
 
     public bool IsKey => Collation is null && !Lower && JsonKey is null && CustomFieldName is null;
 
     public Node ToNode()
     {
+        if (Lower || Collation is not null)
+            RefuseTextOnTypedRead(Lower ? nameof(Lower) : nameof(Collation));
         Node operand = CustomFieldName is not null ? CustomFieldRead() : JsonKey is null ? new ColumnRef(Column) : JsonRead();
         if (Lower) operand = new Call(Fn.Lower, [operand]);
         return Descending || Nulls != NullsPlacement.Unspecified || Collation is not null
@@ -118,24 +130,33 @@ public readonly record struct IndexTerm(
 
     private Node JsonRead()
     {
-        if (JsonOrder != JsonValueOrder.Text && (Lower || Collation is not null))
-            throw new ArgumentException(
-                $"the JSON key '{JsonKey}' of column '{Column}' is read as a {JsonOrder.ToString().ToLowerInvariant()}, which has no text to lower or collate; "
-                + "use the Text order for a lowered or collated term.",
-                nameof(Column));
         Node read = new JsonKeyText(new ColumnRef(Column), new StringLit(JsonKey!));
         return JsonOrder == JsonValueOrder.Text ? read : new Comparable(read, JsonOrder);
     }
 
+    // The one rule, written once: a Number or Boolean JSON key and a custom field read a typed value with no text to
+    // lower or collate. Collate calls it early, at the call that completes the combination; ToNode calls it as the
+    // backstop for a term a with-expression built (Lower and Collation are positional members it sets).
+    private void RefuseTextOnTypedRead(string parameter)
+    {
+        if (JsonKey is not null && JsonOrder != JsonValueOrder.Text)
+            throw JsonTextRefusal(parameter);
+        if (CustomFieldName is not null)
+            throw CustomFieldTextRefusal(parameter);
+    }
+
+    private ArgumentException JsonTextRefusal(string parameter) => new(
+        $"the JSON key '{JsonKey}' of column '{Column}' is read as a {JsonOrder.ToString().ToLowerInvariant()}, "
+        + "which has no text to lower or collate; use the Text order for a lowered or collated term.",
+        parameter);
+
+    private ArgumentException CustomFieldTextRefusal(string parameter) => new(
+        $"the custom field '{CustomFieldName}' is read as a typed value that carries its own comparison, so it has no "
+        + "text to lower or collate; an index with another collation would not match the query.",
+        parameter);
+
     // The node of the query marker (ORML-311), not a second rendering of it: the same record written by the same serializer
     // arm, so the index expression equals the query expression. A lowered or collated read would not match the query's own.
-    private Node CustomFieldRead()
-    {
-        if (Lower || Collation is not null)
-            throw new ArgumentException(
-                $"the custom field '{CustomFieldName}' is read as a typed value that carries its own comparison, so it has no text to lower or collate; "
-                + "an index with another collation would not match the query.",
-                Lower ? nameof(Lower) : nameof(Collation));
-        return new CustomFieldRead(new ColumnRef(Column), CustomFieldName!, CustomFieldKind!.Value);
-    }
+    private Node CustomFieldRead() =>
+        new CustomFieldRead(new ColumnRef(Column), CustomFieldName!, CustomFieldKind!.Value);
 }

@@ -118,6 +118,48 @@ public sealed class RunStatementGuardTests
         Assert.Equal(0, await run.CountAsync());
     }
 
+    [SkippableTheory(DisplayName = "ORML-382 AC1 a null NodeList or required Node slot is refused by owner and member, in a node and in the compiler, and nothing runs")]
+    [InlineData("sqlite")]
+    [InlineData("postgres")]
+    public async Task A_null_required_slot_runs_nothing(string engine)
+    {
+        await using var run = await RunDatabase.OpenAsync(engine);
+        await run.SeedAsync((1, "a", 1, null));
+        await using (var unit = await UnitOfWork.BeginAsync(run.Db))
+        {
+            var write = Deleting(new StringLit("a"));
+            var trees = new (Node Tree, string Member)[]
+            {
+                (new Select(null!), "Select.Columns"),
+                (new Select([new Where(null!)], new TableRef(RunItem.Table)), "Where.Terms"),
+                (new Select([new CaseWhen(null!, new IntLit(1)), write]), "CaseWhen.Condition"),
+                (new Select([new CaseWhen(new BoolLit(true), null!), write]), "CaseWhen.Result"),
+            };
+
+            foreach (var (tree, member) in trees)
+            {
+                foreach (var error in new[]
+                {
+                    Assert.Throws<ArgumentException>(() => { _ = run.Db.ExecuteAsync(tree); }),
+                    Assert.Throws<ArgumentException>(() => { _ = run.Db.ScalarAsync<long>(tree); }),
+                    Assert.Throws<ArgumentException>(() => { _ = run.Db.RowsAsync(tree, r => r.GetInt64(0)); }),
+                    Assert.Throws<ArgumentException>(() => { _ = unit.ExecuteAsync(tree); }),
+                    Assert.Throws<ArgumentException>(() => { _ = unit.ScalarAsync<long>(tree); }),
+                    Assert.Throws<ArgumentException>(() => { _ = unit.RowsAsync(tree, r => r.GetInt64(0)); }),
+                })
+                {
+                    Assert.Equal("statement", error.ParamName);
+                    Assert.Contains(member, error.Message, StringComparison.Ordinal);
+                }
+
+                Assert.Equal("tree", Assert.Throws<ArgumentException>(
+                    () => StatementCompiler.Compile(tree, run.Provider, StatementKind.Read)).ParamName);
+            }
+        }
+
+        await AssertNothingRanAsync(run, 1);
+    }
+
     [SkippableTheory(DisplayName = "ORML-290 AC2 a node of another assembly that hides what it writes is refused where it stands, in a node and in a compiled statement, and nothing runs")]
     [InlineData("sqlite")]
     [InlineData("postgres")]

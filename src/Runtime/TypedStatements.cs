@@ -48,11 +48,11 @@ internal static class TypedStatements
     // capability walk is the first thing to ask the provider.
     internal static Statement Compiled(StatementSite site, Node tree, bool writes)
     {
-        ArgumentNullException.ThrowIfNull(tree);
+        ArgumentNullException.ThrowIfNull(tree, "statement");
         var shape = StatementShape.Inspect(tree);
         var kind = shape.Kind ?? throw StatementShape.NotData(tree);
-        Admissible(kind, writes);
         if (shape.Refusal is { } text) throw new ArgumentException(text, "statement");
+        Admissible(kind, writes);
         Replica(site, kind, shape.NeedsPrimary);
         RefuseAsMigrationDoes(tree, site.Provider);
         NameRules.Refuse(site.Provider, kind, shape);
