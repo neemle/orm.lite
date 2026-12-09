@@ -124,8 +124,7 @@ internal static class SoftDeleteDiagnostics
         title: "A [SoftDelete] row history mode other than Trigger is not available in this release",
         messageFormat:
             "[SoftDelete] on '{0}' resolves to the row history mode {1}, which is not available in this release: "
-            + "only Trigger is. Declare History = RowHistoryMode.Trigger on the entity, or set the OrmLiteRowHistory "
-            + "build property to Trigger or remove it.",
+            + "only Trigger is. {2}.",
         category: "OrmLite",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
@@ -164,8 +163,14 @@ internal static class SoftDeleteDiagnostics
         if (soft.UndefinedHistory is { } undefined)
             spc.ReportDiagnostic(Diagnostic.Create(UndefinedHistoryMode, soft.Location, e.Type, undefined));
         else if (soft.Mode != HistoryMode.Trigger)
-            spc.ReportDiagnostic(Diagnostic.Create(HistoryModeUnavailable, soft.Location, e.Type, soft.Mode));
+            spc.ReportDiagnostic(Diagnostic.Create(
+                HistoryModeUnavailable, soft.Location, e.Type, soft.Mode, HistoryRemedy(soft)));
     }
+
+    private static string HistoryRemedy(SoftDeclaration soft) =>
+        soft.DeclaredHistory is null
+            ? "Set the OrmLiteRowHistory build property to Trigger or remove it, or declare History = RowHistoryMode.Trigger on the entity"
+            : "Declare History = RowHistoryMode.Trigger on the entity";
 
     private static void ReportTenant(SourceProductionContext spc, Entity e, SoftDeclaration soft)
     {

@@ -57,12 +57,22 @@ public static class RowHistoryDdl
             actorSetting == OrmLiteSettings.DefaultActorSetting ? identity : identity.Prepend("actor=" + actorSetting));
     }
 
-    private static string IdentityOf(RowHistoryTable t) => t.Mode switch
+    private static string IdentityOf(RowHistoryTable t)
     {
-        RowHistoryMode.Trigger => t.Table + "|" + ArgumentsHash(t),
-        RowHistoryMode.Orm => t.Table + "|orm|" + ArgumentsHash(t),
-        _ => throw new ArgumentOutOfRangeException(nameof(t), t.Mode, "not a row history mode"),
-    };
+        CheckTableName(t);
+        return t.Mode switch
+        {
+            RowHistoryMode.Trigger => t.Table + "|" + ArgumentsHash(t),
+            RowHistoryMode.Orm => t.Table + "|orm|" + ArgumentsHash(t),
+            _ => throw new ArgumentOutOfRangeException(nameof(t), t.Mode, "not a row history mode"),
+        };
+    }
+
+    private static void CheckTableName(RowHistoryTable t)
+    {
+        if (!Identifier.IsMatch(t.Table))
+            throw new ArgumentException("not an identifier: " + t.Table, nameof(t));
+    }
 
     public static string StatementsHash(IEnumerable<string> statements) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\0', statements))))[..16];

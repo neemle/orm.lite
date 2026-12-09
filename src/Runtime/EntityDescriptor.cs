@@ -269,12 +269,16 @@ public sealed class EntityDescriptor
     public EntityDescriptor History(RowHistoryMode mode)
     {
         if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode), mode, "not a row history mode");
-        return With(s => s with { Mode = mode });
+        Soft = Declared with { Mode = mode };
+        return this;
     }
+
+    private SoftDeletion Declared =>
+        Soft ?? throw new InvalidOperationException("declare the soft deletion before describing it.");
 
     private EntityDescriptor With(Func<SoftDeletion, SoftDeletion> change)
     {
-        Soft = change(Soft ?? throw new InvalidOperationException("declare the soft deletion before describing it."));
+        Soft = change(Declared);
         return this;
     }
 
