@@ -629,6 +629,14 @@ are listed here. The three packages always carry one version.
 
 ### Changed
 
+- A statement tree has two size limits (ORML-377): 1000 levels of depth and 1 000 000 nodes, a node counted every time it
+  is written (a shared child on every path, a child a provider writes several times that many times).
+  `StatementCompiler.Compile`, `StatementCompiler.RequiredBy` and the `Node` form of the typed-statement members refuse a
+  tree over either with an `ArgumentException` that names the limit, before any recursive pass reads it; such a tree used
+  to end the process by stack overflow or to cost exponential time. This is a new refusal: it also reaches `Query<T>` (a
+  predicate of about a thousand `&&` or `||` terms, a long `Having` chain), a long `And` or `Or` chain of a migration and
+  an `InsertData` seed of more than 1 000 000 nodes, some of which compiled before. A database keeps its own limits. See
+  [queries](docs/queries.md#run-a-typed-statement).
 - Names of the members that gained an overload after 0.1.0 (ORML-379). `AddForeignKey`, `DropForeignKey` and `DeleteData` each had
   one member in 0.1.0 and keep exactly that one: the five-string `AddForeignKey`, the two-string `DropForeignKey` and the
   column-and-values `DeleteData` are unchanged, so a method group of `AddForeignKey` and of `DropForeignKey` infers its natural

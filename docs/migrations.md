@@ -1214,8 +1214,12 @@ What the providers do with a term, as recorded by the Integration tier:
   decimals are accepted by both.
 - A decimal that a migration writes as seed data (`InsertData`) is a different node and is not a `DecimalLit`; a typed
   statement refuses it by name, as it refuses any text written as it stands.
-- A very long `And` or `Or` chain is a deep tree that the writer recurses over; no limit is set, and `In` is flat for a long
-  list of values.
+- A very long `And` or `Or` chain is a deep tree. A migration's statement is held to the
+  [size limits of a statement tree](queries.md#run-a-typed-statement) when it is compiled (1000 levels, 1 000 000 nodes),
+  so a chain of about a thousand terms is refused with an `ArgumentException` (`ParamName` is `tree`); `In` is flat for a
+  long list of values. An `InsertData` seed is one statement, and every row and value of it counts. The migration's own
+  checks read the tree before that compile and recurse over it, so a chain many times longer can still exhaust the stack
+  there.
 
 A column that the filter of an index names with more bytes (UTF-8) than the provider keeps of a name is refused by name with
 `IdentifierTooLongException` when the migration is validated, as the names a migration declares are: PostgreSQL keeps 63
