@@ -43,9 +43,9 @@ internal static class TypedStatements
     private static async Task<T> ScalarOfAsync<T>(StatementExecutor executor, Statement statement, CancellationToken ct) =>
         ScalarValue.To<T>(await executor.ScalarAsync(statement, ct), string.Empty, string.Empty);
 
-    // The Node form: the depth and node bounds (ORML-377), then the tree (root shape, what may run, the kind it has),
-    // then the replica, the identifier limit (ORML-376: the longest name that walk found, before the compile writes
-    // anything), then the compile whose capability walk is the first thing to ask the provider.
+    // The Node form: the tree once (root shape, what may run, the kind it has), then the replica, the identifier limit
+    // (ORML-376: the longest name the one walk found, before the compile writes anything), then the compile whose
+    // capability walk is the first thing to ask the provider.
     internal static Statement Compiled(StatementSite site, Node tree, bool writes)
     {
         ArgumentNullException.ThrowIfNull(tree, "statement");

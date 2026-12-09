@@ -228,8 +228,6 @@ internal static class StatementShape
                 .ToArray();
         });
 
-    // Whether a library node holds a null where a NodeList is required, so that its Children() throws (ORML-377: the limit
-    // walk leaves such a node unread, and the refusal below is what the caller gets).
     internal static bool LacksList(Node owner)
     {
         foreach (var (property, required) in SlotsOf(owner.GetType()))

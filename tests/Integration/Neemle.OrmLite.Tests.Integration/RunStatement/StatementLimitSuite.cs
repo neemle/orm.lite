@@ -1,14 +1,10 @@
 using System.Data.Common;
 using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Sqlite;
 using Xunit.Abstractions;
 
 namespace Neemle.OrmLite.Tests.Integration.RunStatement;
 
-/// <summary>
-/// ORML-377 on a real database: a statement tree over the depth or the node limit is refused before any command, a tree
-/// at the depth limit executes, and the serializer arms that write a child several times still run. The engine version
-/// the at-the-limit row ran on is written to the test output.
-/// </summary>
 public abstract class StatementLimitSuite(string engine, ITestOutputHelper output)
 {
     private const int MaxDepth = 1000;
@@ -46,6 +42,25 @@ public abstract class StatementLimitSuite(string engine, ITestOutputHelper outpu
         }
 
         Assert.Equal(1, await run.CountAsync());
+    }
+
+    [SkippableFact(DisplayName = "ORML-377 AC7 a tree over a limit is refused before a connection is opened")]
+    public async Task Over_a_limit_opens_no_connection()
+    {
+        await using var run = await RunDatabase.OpenAsync(engine);
+        await using var source = new CountingSource(run.Raw);
+        var db = new OrmContext(source, run.Provider);
+        var deep = DeleteOf(Term(MaxDepth - 1));
+        var read = CountOf(Term(MaxDepth - 1));
+
+        Refused(TooDeep, "statement", () => db.ExecuteAsync(deep));
+        Refused(TooMany, "statement", () => db.ExecuteAsync(DeleteOf(Shared(20))));
+        Refused(TooDeep, "statement", () => db.ScalarAsync<long>(read));
+        Refused(TooDeep, "statement", () => db.RowsAsync(read, r => r.GetInt64(0)));
+        Assert.Equal(0, source.Created);
+
+        Assert.Equal(0, await db.ScalarAsync<long>(CountOf(new BoolLit(true))));
+        Assert.Equal(1, source.Created);
     }
 
     [SkippableFact(DisplayName = "ORML-377 AC7 a left-leaning And chain at depth 1000 executes")]
@@ -100,6 +115,18 @@ public abstract class StatementLimitSuite(string engine, ITestOutputHelper outpu
         var nested = CountOf(new IsNotNull(Wrapped(new IntLit(1), 19, n => new Comparable(n, JsonValueOrder.Number))));
         Refused(TooMany, "statement", () => run.Db.ScalarAsync<long>(nested));
         Refused(TooMany, "tree", () => StatementCompiler.Compile(nested, run.Provider, StatementKind.Read));
+
+        var key = new StringLit("k");
+        var over = new[]
+        {
+            Wrapped(document, 20, n => new JsonArrayContainsString(n, key, key)),
+            Wrapped(document, 12, n => new JsonArrayContainsAny(n, key, [key, key])),
+            Wrapped(document, 20, n => new MovedNumberOrEpochMillis(n, key, new ClockNow())),
+            Wrapped(document, 10, n => new CustomFieldRead(n, "f", CustomFieldKind.Instant)),
+            Wrapped(document, 20, n => new CustomFieldRead(n, "f", CustomFieldKind.Text)),
+            new SqliteCopyRows("source_table", RunItem.Table, [Shared(18)]),
+        };
+        foreach (var tree in over) Refused(TooMany, "tree", () => StatementCompiler.RequiredBy(tree));
     }
 
     [SkippableFact(DisplayName = "ORML-377 AC8 foreign nodes and null slots are measured or left to their own refusals")]
@@ -145,12 +172,10 @@ public abstract class StatementLimitSuite(string engine, ITestOutputHelper outpu
         return bottom;
     }
 
-    // A term that is `depth` levels deep; under a Delete or a Select and its Where it makes a tree two levels deeper.
     private static Node Term(int depth) => Wrapped(new BoolLit(true), depth - 1, n => new Not(n));
 
     private static Node Shared(int levels) => Wrapped(new BoolLit(true), levels, n => new And(n, n));
 
-    // A left-leaning And chain over `leaf`, `depth` levels deep.
     private static Node AndChain(int depth, Node leaf) =>
         Wrapped(leaf, depth - Depth(leaf), n => new And(n, leaf));
 
@@ -178,7 +203,6 @@ public abstract class StatementLimitSuite(string engine, ITestOutputHelper outpu
 
     private static ArgumentException Refusal(Func<Task> call)
     {
-        // The refusal is thrown by the call itself, before any task exists.
         try
         {
             call().ContinueWith(static t => _ = t.Exception, TaskScheduler.Default);
@@ -204,7 +228,19 @@ public abstract class StatementLimitSuite(string engine, ITestOutputHelper outpu
         Assert.Contains(limit, error.Message, StringComparison.Ordinal);
     }
 
-    // A node of another assembly that counts how often its children are read.
+    private sealed class CountingSource(Func<DbConnection> create) : DbDataSource
+    {
+        public int Created { get; private set; }
+
+        public override string ConnectionString => string.Empty;
+
+        protected override DbConnection CreateDbConnection()
+        {
+            Created++;
+            return create();
+        }
+    }
+
     private sealed record Foreign(Node Inner) : Node
     {
         public int Reads { get; private set; }

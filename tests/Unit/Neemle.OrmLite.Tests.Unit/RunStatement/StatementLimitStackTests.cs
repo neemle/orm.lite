@@ -5,9 +5,6 @@ using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.RunStatement;
 
-// ORML-377 AC5: a tree at the depth limit compiles for both providers on a thread with a 1 MB stack. Each shape is a
-// different recursive path through the shape guard, the capability walk and a serializer; the serializer arms with the
-// largest frames or the most frames per level are the ones picked. An overflow ends the test host, which is the failure.
 public sealed class StatementLimitStackTests
 {
     private const int StackBytes = 1024 * 1024;
@@ -56,7 +53,6 @@ public sealed class StatementLimitStackTests
 
     private static (Node, StatementKind) Write(Node term) => (StatementLimitTrees.DeleteOf(term), StatementKind.Write);
 
-    // Select, ScalarSubquery, Select, ...: two levels a step, from the two of the innermost Select.
     private static (Node, StatementKind) Subqueries()
     {
         var query = new Select([new IntLit(1)]);
@@ -64,7 +60,6 @@ public sealed class StatementLimitStackTests
         return (query, StatementKind.Read);
     }
 
-    // Select, Where, Exists, Select, ...: three levels a step, the remainder made up under the innermost Where.
     private static (Node, StatementKind) Exists()
     {
         const int steps = 330;
@@ -75,8 +70,6 @@ public sealed class StatementLimitStackTests
         return (query, StatementKind.Read);
     }
 
-    // The JSON helper arms that write a child once, nested to the limit, with the arms that write a child several times
-    // at the bottom, where their weight multiplies a handful of nodes only.
     private static (Node, StatementKind) JsonHelpers()
     {
         Node document = new ColumnRef("doc");

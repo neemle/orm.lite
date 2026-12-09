@@ -4,9 +4,6 @@ using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.RunStatement;
 
-// ORML-377: a statement tree over the depth or the node bound is refused by name before any recursive pass reads it, and a
-// tree within the bounds is untouched. The rows that would hang or end the test host without the bound are not here
-// (StatementLimitStressTests), so this class can be run against a broken bound. Every row builds its tree inside the test.
 public sealed class StatementLimitTests
 {
     private const int Max = StatementLimitTrees.MaxDepth;
@@ -58,6 +55,15 @@ public sealed class StatementLimitTests
         Assert.Equal(Nodes + 1, Count(tree));
 
         Refused(TooMany, "tree", () => Enter(entry, tree));
+    }
+
+    [Fact(DisplayName = "ORML-377 AC2 AC3 the node limit of a schema root holds on SQLite")]
+    public void The_node_limit_of_a_schema_root_holds_on_sqlite()
+    {
+        StatementCompiler.Compile(Wide("schema", Nodes), SqliteProvider.Instance, StatementKind.Ddl);
+
+        Refused(TooMany, "tree", () => StatementCompiler.Compile(
+            Wide("schema", Nodes + 1), SqliteProvider.Instance, StatementKind.Ddl));
     }
 
     [Theory(DisplayName = "ORML-377 AC2 And(n, n) nested 20 levels is refused: a shared child counts on every path")]
@@ -228,8 +234,6 @@ public sealed class StatementLimitTests
         Assert.Empty(StatementCompiler.RequiredBy(tree));
     }
 
-    // The arms of Writes and the controls beside them. The figures are read off the two serializers by hand, one per
-    // child of Children(); the marker row below holds them to what the serializers write.
     private static readonly Dictionary<string, (int[] Writes, Func<Node[], Node> Build)> Arms = new(StringComparer.Ordinal)
     {
         ["comparable-number"] = ([2], c => new Comparable(c[0], JsonValueOrder.Number)),
@@ -243,6 +247,7 @@ public sealed class StatementLimitTests
         ["custom-number"] = ([2], c => new CustomFieldRead(c[0], "f", CustomFieldKind.Number)),
         ["custom-boolean"] = ([2], c => new CustomFieldRead(c[0], "f", CustomFieldKind.Boolean)),
         ["custom-present"] = ([1], c => new CustomFieldRead(c[0], "f", CustomFieldKind.Present)),
+        ["copy-rows"] = ([2, 2], c => new SqliteCopyRows("source_table", "target_table", [c[0], c[1]])),
     };
 
     public static TheoryData<string, int> Slots()
@@ -292,8 +297,6 @@ public sealed class StatementLimitTests
         Refused(TooMany, "tree", () => StatementCompiler.Compile(contained, Postgres, StatementKind.Write));
     }
 
-    // A delete whose weighted count is `total`: Delete, TableRef, Where, the arm, a flat list in `slot` counted by that
-    // slot's writes, a column in every other child, and literals beside the arm to make up the figure.
     private static Node Weighted(string arm, int slot, int total)
     {
         const int items = 150_000;
@@ -309,12 +312,13 @@ public sealed class StatementLimitTests
     }
 
     private static int Occurrences(ISqlProvider provider, Node node) =>
-        provider.CreateSerializer().Serialize(node).Text.Split("\"marked\"").Length - 1;
+        provider is PostgresProvider && node is SqliteNode
+            ? 0
+            : provider.CreateSerializer().Serialize(node).Text.Split("\"marked\"").Length - 1;
 
     private static Node Deep(string entry, int depth) =>
         entry == "schema" ? StatementLimitTrees.TableDeep(depth) : StatementLimitTrees.DeleteDeep(depth);
 
-    // A tree of `total` nodes, one level of items under an IN list: a delete, or the check of a table.
     private static Node Wide(string entry, int total)
     {
         Node Items(int count) => new InList(new ColumnRef("a"), NodeList.Of(Enumerable.Repeat<Node>(new IntLit(1), count)));
@@ -322,7 +326,6 @@ public sealed class StatementLimitTests
         return root(Items(total - Count(root(Items(0)))));
     }
 
-    // Nodes once per path, by the test's own walk.
     private static int Count(Node tree)
     {
         var count = 0;
@@ -356,7 +359,6 @@ public sealed class StatementLimitTests
         Assert.Contains(limit, error.Message, StringComparison.Ordinal);
     }
 
-    // A node of another assembly that counts how often its children are read.
     private sealed record ForeignNode(Node Inner) : Node
     {
         public int Reads { get; private set; }

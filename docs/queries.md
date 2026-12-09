@@ -407,10 +407,14 @@ say) is an error you can catch, not a stack overflow that ends the process. The 
   times, and so does everything under it: the operand of a `Comparable` in number or boolean order twice; the document
   and the key of a `JsonArrayContainsString` or a `MovedNumberOrEpochMillis` twice, of a `JsonArrayContainsAny` once more
   than it has values; the document of a `CustomFieldRead` four times for an instant and twice for text, number and
-  boolean. One figure serves both providers.
+  boolean; the columns of a `SqliteCopyRows` twice. One figure serves both providers.
+- Two kinds of repetition are not counted again, because nesting cannot multiply them: a `Param` that a history node
+  writes once for each column, and the fixed copies the PostgreSQL provider makes of the parts of a migration step.
 - The methods of `Query<T>` that compile or run go through `Compile`, so they refuse with `ParamName` `tree`. One
   predicate of about a thousand `&&` or `||` terms, or a long chain of `Having` calls, is a deep tree; separate `Where`
-  calls are flat, except where the filters are folded into one chain (a hierarchy read, the `ON` of a join).
+  calls are flat, except where the filters are folded into one chain (a hierarchy read, the `ON` of a join). A typed
+  joined read has an earlier limit of its own: a predicate nested more than 128 levels is a `JoinReadException`
+  (`JoinError.LimitExceeded`).
   `InsertData` and `CompileInsertMany` build one statement, whose rows and values all count; `InsertManyAsync` splits its
   rows by the bind-parameter limit.
 - The check reads a tree through `Children()`. A node of your own given to `Compile` or `RequiredBy` must return every

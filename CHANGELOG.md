@@ -637,6 +637,8 @@ are listed here. The three packages always carry one version.
   predicate of about a thousand `&&` or `||` terms, a long `Having` chain), a long `And` or `Or` chain of a migration and
   an `InsertData` seed of more than 1 000 000 nodes, some of which compiled before. A database keeps its own limits. See
   [queries](docs/queries.md#run-a-typed-statement).
+- The PostgreSQL serializer refuses a `PgExecuteStatement` that stands inside another, directly or through a `PgBlock`,
+  with a `NotSupportedException` (ORML-377): each level doubled the quotes of the text under it.
 - Names of the members that gained an overload after 0.1.0 (ORML-379). `AddForeignKey`, `DropForeignKey` and `DeleteData` each had
   one member in 0.1.0 and keep exactly that one: the five-string `AddForeignKey`, the two-string `DropForeignKey` and the
   column-and-values `DeleteData` are unchanged, so a method group of `AddForeignKey` and of `DropForeignKey` infers its natural

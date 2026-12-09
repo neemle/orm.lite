@@ -3,8 +3,6 @@ using Neemle.OrmLite.Postgres;
 
 namespace Neemle.OrmLite.Tests.Unit.RunStatement;
 
-// ORML-377 AC4: the check neither recurses nor expands. Every row here ends the test host or does not finish when the
-// bound is missing or walks on past the first excess, so these rows stay out of any run against a broken bound.
 public sealed class StatementLimitStressTests
 {
     private static readonly Dictionary<string, (string Limit, Func<Node> Term)> Shapes = new(StringComparer.Ordinal)
