@@ -1404,10 +1404,13 @@ are listed here. The three packages always carry one version.
   text of a sum keeps the largest scale written (`1.10` plus `2.20` is `3.30`, a zero has no sign), and the average is
   rounded once, half away from zero, to the stated scale (before, the quotient was cut to 28 significant digits and
   rounded a second time). Results inside the old range read as before, and an input that `decimal.Parse` refuses is
-  refused as before: only a sum has no bound, never a value. A sum that a `decimal` cannot hold is still ordered,
-  compared and cast to text exactly in SQL; the typed read is unchanged: past `decimal.MaxValue` it throws an
-  `OverflowException` on both providers, and a sum within that range with more digits than a `decimal` keeps
-  (`799999999999999999999999999.92`) throws on PostgreSQL while SQLite returns it rounded (`...999.9`) with no error.
+  refused as before: only a sum has no bound, never a value. A sum that a `decimal` cannot hold exactly is still
+  ordered, compared and cast to text exactly in SQL. A typed read of it, or of a SQLite average with more digits than a
+  `decimal` keeps, is now refused where SQLite returned it rounded with no error (`...999.9` for
+  `799999999999999999999999999.92`): `AggregatesAsync` and a grouped `decimal` or `decimal?` read throw an
+  `OverflowException`, and `ScalarAsync<decimal>` over such a SQLite text throws an `InvalidCastException`, as it does
+  for any text that is no exact `decimal`. Past `decimal.MaxValue` the exception types are unchanged. A row mapper (a
+  view row with a decimal `Sum` column) still reads through the SQLite driver's `GetDecimal`, which rounds.
   See [Grouped query behavior](docs/providers.md#grouped-query-behavior).
 
 ### Tests

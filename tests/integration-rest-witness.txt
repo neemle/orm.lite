@@ -199,6 +199,7 @@ Neemle.OrmLite.Tests.Integration.Migrations.SqliteReconcileLiteralTests	a SQLite
 Neemle.OrmLite.Tests.Integration.Migrations.SqliteFlagColumnNameTests	on a table with columns called true and false a flag in a CHECK and a data operation is 1 or 0 and a DEFAULT keeps the words, on real SQLite (ORML-353 D2)
 Neemle.OrmLite.Tests.Integration.Migrations.IndexReconcileRenameTests	a database with the old reconcile name runs the renamed reconcile once and rebuilds nothing, on SQLite and PostgreSQL (ORML-353 D3)
 Neemle.OrmLite.Tests.Integration.Decimals.SqliteDecimalAggregateTests	the exact SQLite decimal sum and average through the registered functions of a real engine, any range (ORML-527)
+Neemle.OrmLite.Tests.Integration.Decimals.SqliteInexactDecimalReadTests	the typed reads of an inexact SQLite sum or average are refused through the public API and the text read stays exact (ORML-527)
 
 # OwnedTables/OwnedTableWholeDropSqliteTests.cs: what dropping, renaming or changing the library own tables does on a real SQLite file (ORML-434, owner decision B2)
 Neemle.OrmLite.Tests.Integration.OwnedTables.OwnedTableWholeDropSqliteTests	DropTable, RenameTable, DropColumn and AlterColumn of schema_migrations, row_history and orm_object_markers are accepted and each documented consequence is measured on a real SQLite file (ORML-434, B2)

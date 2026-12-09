@@ -487,6 +487,7 @@ Neemle.OrmLite.Tests.Unit.Migrations.IndexIdentityGoldenTests	three index-set ha
 Neemle.OrmLite.Tests.Unit.Migrations.SqliteFlagLiteralTests	SQLite writes a flag as 1 or 0 in every expression and as true or false only in a column DEFAULT; PostgreSQL is unchanged (ORML-353 D2)
 Neemle.OrmLite.Tests.Unit.Decimals.SqliteDecimalTotalTests	the exact SQLite decimal sum and average, any range: lanes, scales, rounding, culture, seeded differential (ORML-527)
 Neemle.OrmLite.Tests.Unit.Decimals.SqliteDecimalExponentBoundTests	the decimal collation reads an exponent beyond 10^17 as 10^17 and by value below it, and the reader limit stays below that bound (ORML-528)
+Neemle.OrmLite.Tests.Unit.Decimals.InexactDecimalReadTests	a typed decimal read of a text a decimal would round or overflow is refused by name at each library conversion (ORML-527)
 Neemle.OrmLite.Tests.Unit.Exclusive.EnterWriteCallerGuardTests	the src callers of ISqlProvider.EnterWriteAsync are a closed list: each site has the method shape of its kind, the W3 check and its owned-write rows, and an unknown or vanished site fails (ORML-439)
 Neemle.OrmLite.Tests.Unit.Exclusive.WriterPassChainTests	the writer pass chain does not grow: a thousand ended passes in one flow are not retained, an active pass is never skipped (ORML-439)
 Neemle.OrmLite.Tests.Unit.Maintenance.MaintenanceReadWindowTests	the provider reads while the reader is open and the library disposes it after, activity without a sink spans the read (ORML-506)

@@ -245,6 +245,31 @@ public sealed class PostgresDecimalAggregateParityTests
         NpgsqlConnection.ClearAllPools();
     }
 
+    [SkippableFact(DisplayName = "ORML-527 AC7 PostgreSQL refuses the typed reads of an inexact sum too")]
+    public async Task The_typed_reads_of_an_inexact_sum_are_refused()
+    {
+        var (lite, pg, server, files) = await OpenBothAsync();
+        using (files)
+        await using (server)
+        await using (lite)
+        await using (pg)
+        {
+            const long wide = InexactDecimalModel.WideSum;
+            await MigrationRunner.RunAsync(pg.DataSource, pg.Provider, [InexactDecimalModel.Contribution]);
+            var sum = InexactDecimalModel.Bucket(pg, wide).AggregateSum(a => a.Amount).CompileAggregates();
+
+            await Assert.ThrowsAsync<OverflowException>(
+                () => InexactDecimalModel.Bucket(pg, wide).AggregateSum(a => a.Amount).AggregatesAsync());
+            await Assert.ThrowsAsync<OverflowException>(
+                () => InexactDecimalModel.GroupedAsync(pg, wide, g => g.Sum<decimal>(a => a.Amount)));
+            await Assert.ThrowsAsync<OverflowException>(
+                () => InexactDecimalModel.GroupedAsync(pg, wide, g => g.Sum<decimal?>(a => a.Amount)));
+            await Assert.ThrowsAsync<OverflowException>(() => pg.ScalarAsync<decimal>(sum));
+        }
+
+        NpgsqlConnection.ClearAllPools();
+    }
+
     [SkippableFact(DisplayName = "ORML-527 a sum past decimal.MaxValue is no C# decimal: only its text is exact")]
     public async Task A_wide_sum_cannot_be_read_as_a_decimal()
     {
