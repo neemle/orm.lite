@@ -116,6 +116,12 @@
     </PropertyGroup>
   </Target>
 
+  <Target Name="OrmLiteValidateRowHistory" BeforeTargets="GenerateMSBuildEditorConfigFileCore" Condition="'$(Language)' == 'C#'">
+    <Error Code="ORMLITE064"
+           Text="The OrmLiteRowHistory build property is not Off, Orm or Trigger (case does not matter, spaces and tabs around the name are ignored). Set it to one of the three names or remove it; [SoftDelete(History = ...)] on an entity overrides it. The first 64 characters, every character that is not a letter, a digit, '_', '.' or ',' shown as '?': $([System.Text.RegularExpressions.Regex]::Replace($([System.Text.RegularExpressions.Regex]::Replace('$(OrmLiteRowHistory)', '(?s)\A(.{0,64}).*', '$1')), '[^A-Za-z0-9_.,]', '?'))"
+           Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(OrmLiteRowHistory)', '\A[ \t]*(?:(?:[Oo][Ff][Ff]|[Oo][Rr][Mm]|[Tt][Rr][Ii][Gg][Gg][Ee][Rr])[ \t]*)?\z'))" />
+  </Target>
+
   <!-- A [JsonColumn] type is read and written through the codec that Neemle.JsonLite's generator writes. That
        generator is an analyzer of the Neemle.JsonLite package, which this package depends on, so NuGet gives it to the
        compiler of every project that references this package (measured: also when the project's own reference to

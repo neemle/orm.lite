@@ -629,6 +629,23 @@ are listed here. The three packages always carry one version.
   these members and every later one, or it refuses what the wrapped visitor supports; a unit guard fails a new member that is
   abstract. See [Node visitors and compatibility](docs/providers.md#node-visitors-and-compatibility).
 
+- Row history modes, the first step of ORML-175: the public enum `RowHistoryMode` (`Off`, `Orm`, `Trigger`), the init member
+  `SoftDeleteAttribute.History`, the build property `OrmLiteRowHistory` and, in the hand-built descriptors, the init member
+  `Mode` of `SoftDeletion` and `RowHistoryTable` (default `Trigger`, so a descriptor that never names a mode is the one it was)
+  and the builder member `EntityDescriptor.History(RowHistoryMode)`. The mode of a `[SoftDelete]` entity resolves from
+  `History = ...` on the attribute, else from the property (`Off`, `Orm` or `Trigger`, without regard to case, white space
+  around the name ignored), else `Trigger`. Only `Trigger` is available in this release and it is what every entity has been:
+  `Off` and `Orm` are refused at build with `ORMLITE066`, a `History` value that is no constant with `ORMLITE065`, and a
+  property value that is none of the three names with `ORMLITE064`, which the package's build target reports before the
+  value is written to the compiler's configuration file. `ORMLITE015` now checks a `[SoftDelete]` entity by its mode and names
+  the mode in its message (`Trigger`: `RowHistoryTriggers` and `ObjectMarker`; `Orm`: `JsonDocument` and `RowLock`; `Off`:
+  nothing). The generated code does not change by a byte for a `Trigger` entity: the descriptor names a mode only when it is
+  not `Trigger`. The set of the history migration is named from the entities whose mode is not `Off`: an `Orm` entry carries
+  the token `orm` in the set hash and an unchanged set of `Trigger` entities keeps the migration name it had. A hand-built
+  `RowHistoryTable` of mode `Off` or `Orm` is refused by name (`ArgumentException`) where the triggers would be attached.
+  See [row history](docs/row-history.md#history-modes), [build properties](docs/build-properties.md#row-history-mode-property)
+  and [diagnostics](docs/generator-diagnostics.md#soft-delete).
+
 ### Changed
 
 - `ORMLITE016` now also reports an operation node created as the argument of `MigrationBuilder.Add` (ORML-408). A call of a
@@ -871,6 +888,15 @@ are listed here. The three packages always carry one version.
   the unit back with no receipt, instead of being adopted. A retry after an interrupted baseline records the index and
   reconciliation receipts that were missing and returns `NoOp` (ORML-355). `db.MigrateAsync(model.Contributions())` is unchanged:
   it still installs row history for an unmanaged soft-delete table.
+
+- The four history reads (`HistoryChangedKeys`, `HistoryStateQuery`, `HistoryRevertUpdate` and `HistorySoftDeleteLookup`)
+  now ask a provider for `JsonDocument` instead of `RowHistoryTriggers` (ORML-175): they read the history rows as JSON
+  documents and install nothing. The two shipped providers state both, so nothing changes for them. A provider written
+  elsewhere that states `RowHistoryTriggers` and `ObjectMarker` but `JsonDocument` as `None` still builds a `[SoftDelete]`
+  entity of mode `Trigger` (the build asks for the two it states) and is now refused at the first history read, by
+  `CapabilityNotSupportedException` naming `JsonDocument`; it needs `JsonDocument` at least `Emulated` to keep the reads.
+  `RowHistoryFunction` and `RowHistoryInstall` still need `RowHistoryTriggers`, and `ObjectMarker` for the install. See
+  [providers](docs/providers.md#capabilities-per-provider).
 
 ### Entity mapping
 

@@ -8,7 +8,7 @@ public enum ConstraintSource
 
 public sealed record HistoryChangedKeys(Node Document) : Node
 {
-    public override IReadOnlyList<Capability> Requires() => [Capability.RowHistoryTriggers];
+    public override IReadOnlyList<Capability> Requires() => [Capability.JsonDocument];
 
     public override IReadOnlyList<Node> Children() => [Document];
 
@@ -26,7 +26,7 @@ public sealed record HistoryStateQuery(
     Param Version,
     Param? Tenant) : Node
 {
-    public override IReadOnlyList<Capability> Requires() => [Capability.RowHistoryTriggers];
+    public override IReadOnlyList<Capability> Requires() => [Capability.JsonDocument];
 
     public override IReadOnlyList<Node> Children() =>
         [.. Columns, .. Unversioned, SourceTable, RowId, Version, .. Slots(Tenant)];
@@ -40,7 +40,7 @@ public sealed record HistoryRevertUpdate(
     NodeList Assignments,
     string? StampColumn) : Node
 {
-    public override IReadOnlyList<Capability> Requires() => [Capability.RowHistoryTriggers];
+    public override IReadOnlyList<Capability> Requires() => [Capability.JsonDocument];
 
     public override IReadOnlyList<Node> Children() => [State, .. Assignments];
 
@@ -67,7 +67,7 @@ public sealed record ConstraintColumnsOf(ConstraintSource Source, Param Target) 
 
 public sealed record HistorySoftDeleteLookup(Param Tables, Param Ids) : Node
 {
-    public override IReadOnlyList<Capability> Requires() => [Capability.RowHistoryTriggers];
+    public override IReadOnlyList<Capability> Requires() => [Capability.JsonDocument];
 
     public override IReadOnlyList<Node> Children() => [Tables, Ids];
 

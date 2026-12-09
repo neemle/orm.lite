@@ -9,6 +9,7 @@ Set these MSBuild properties in a C# project’s `.csproj` file. For database co
 | --- | --- | --- |
 | [`OrmLiteActorSetting`](#postgresql-actor-setting) | `ormlite.actor` | PostgreSQL setting used to identify the acting user. |
 | [`OrmLiteDefaultTenant`](#default-tenant-property) | `TenantId` | Tenant property for soft-delete entities without an explicit tenant mapping. |
+| [`OrmLiteRowHistory`](#row-history-mode-property) | `Trigger` | Row history mode of the `[SoftDelete]` entities that do not declare `History`; only `Trigger` is available in this release. |
 | [`JsonLiteRootAttributes`](#json-columns) | (none; the library adds its own) | Roots Neemle.JsonLite generates codecs for; keep your own, the library adds `[JsonColumn]`. |
 | [`OrmLiteProviders`](#provider-capability-checks) | Providers referenced by the project | Provider capabilities the analyzer checks at build time. |
 | [`OrmLiteRegisterProviders`](#provider-registration) | Automatic in C# projects | Whether the build emits provider registration. |
@@ -39,6 +40,10 @@ The initializer and automatic provider registration are generated for C# project
 
 Use a valid C# identifier for the mapped tenant property. The generator uses it when a soft-delete entity has no
 explicit tenant mapping. A bad identifier raises [`ORMLITE014`](generator-diagnostics.md#build-configuration).
+
+## Row history mode property
+
+`OrmLiteRowHistory` names the row history mode of every `[SoftDelete]` entity of the project that does not write `History = ...` on its attribute: one of the `RowHistoryMode` names `Off`, `Orm` or `Trigger`, compared without regard to case, with spaces and tabs around it ignored. An empty value is the same as no value. An entity's own `History` wins over the property; with neither, the mode is `Trigger`. In this release `Trigger` is the only mode that builds: `Off` and `Orm`, from the property or from the attribute, are refused at build with [`ORMLITE066`](generator-diagnostics.md#soft-delete), so the property can say `Trigger` and nothing else that builds. A value that is none of the three names fails the build with [`ORMLITE064`](generator-diagnostics.md#build-configuration) before the compiler's configuration file is written; the message shows the first 64 characters, every character outside letters, digits, `_`, `.` and `,` as `?`. See [Row history](row-history.md#history-modes).
 
 ## JSON columns
 
