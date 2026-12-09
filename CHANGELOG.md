@@ -165,11 +165,15 @@ are listed here. The three packages always carry one version.
   Changed). On SQLite a comparison that carries a decimal literal compares the text of both sides under the decimal
   collation, so it decides as PostgreSQL does for number operands, and a JSON number read that meets a decimal literal is
   compared as the exact text of the member, not as a double, at any depth below a node that carries the decimal (inside
-  `Coalesce` or any other function too); the collation orders number texts of any length and with any
-  exponent by value (only a text that is no number is ordered as text), and a JSON string member is read as a number
-  where PostgreSQL reads it into `numeric` (at most 131072 digits before the point and 16383 after it, leading zeros not
-  counted, the same limits for the `0x`, `0o` and `0b` spellings) and as a missing value where it does not, so both
-  providers pick the same rows. `ORMLITE016` reports
+  `Coalesce` or any other function too); the collation orders number texts of any length by value, and
+  with an exponent up to 10^17 (one beyond it counts as 10^17, so two texts that differ only past that bound compare equal or
+  by their digits, and the JSON reader never hands over such an exponent; only a text that is no number is ordered as text, and
+  that fallback is not transitive when such texts meet numbers, so ordering a column that mixes them is undefined until
+  ORML-504 lands), and a JSON string member is
+  read as a number where PostgreSQL reads it into `numeric` (at most 131072 digits before the point and 16383 after it,
+  leading zeros of the digits before the point not counted and zeros after it counted, the same limits for the `0x`, `0o` and
+  `0b` spellings) and as a missing value where it does not, so both providers pick the same rows (`IsNull` over a `NaN`
+  member is true on SQLite and false on PostgreSQL). `ORMLITE016` reports
   `ColumnValue.Decimal` and `ColumnValue.JsonKeyValue` for a provider whose manifest says `None`; no capability was added.
 - Connection admission queue, on by default (ORML-142): before the library opens a connection it waits in a first-in
   first-out queue until the pool has one to spare. The queue never rejects a caller and has no length limit, timeout or
