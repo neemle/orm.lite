@@ -419,20 +419,34 @@ say) is an error you can catch, not a stack overflow that ends the process. The 
   rows by the bind-parameter limit.
 - The check reads a tree through `Children()`. A node of your own given to `Compile` or `RequiredBy` must return every
   child it writes, the same on each call.
+- The check does not look under a library node that holds a null where a `NodeList` is required, nor, in the `Node` form,
+  under a node of your own. What stands there is not measured, so a tree that is over a limit only there ends in a
+  different refusal or error, not the one that names the limit.
 - Only these entry points check. A serializer you call yourself (`ISerializer.Serialize` or `Fragment`), the record
   members of a node (`Equals`, `GetHashCode`, `ToString`) and what reads a tree before it is compiled are not bounded.
 
 A database has its own limits, and a tree within these two can still be more than it takes: the engine's error then
-stands. SQLite 3.53.3 ran a left-leaning `And` chain and a chain of `Not` of depth 1000, and refused a right-nested
-`And`, nested `coalesce` calls and nested `CaseWhen` above a depth of about 830 (`Recursion limit`) and subqueries nested
-more than 43 deep (`Expression tree is too large`). PostgreSQL 19.0 ran each of those shapes at depth 1000.
+stands. SQLite 3.53.3 ran a left-leaning `And` chain and a chain of `Not` of depth 1000. It refuses other shapes lower,
+and how low depends on the position that holds the nesting. The deepest trees that ran, measured through `ScalarAsync`:
+
+| Nesting through | Deepest depth that ran on SQLite 3.53.3 |
+|---|---|
+| the right side of `And` or `Or`; a chain of `lower` calls | 834 |
+| the first argument of `coalesce`; the condition of a `CaseWhen` | 833 to 834 |
+| the `Otherwise` of a `CaseWhen` | 626 |
+| the fallback of `coalesce` | 502 |
+| the result of a `CaseWhen` | 501 |
+
+SQLite also refused subqueries nested more than 43 deep (`Expression tree is too large`). PostgreSQL 19.0 ran each of
+those shapes at depth 1000.
 
 **Order of the refusals.** All of them are thrown by the call, before a connection or a command exists, as an
 `ArgumentException` (`ParamName` is `statement`) that names the node or the cause, and `ArgumentNullException` for a null.
 In order: a null argument; a disposed unit (`ObjectDisposedException`) and a committed unit (`InvalidOperationException`);
-the size limits above (for a `Node`); the root; that the statement is a write, for `ExecuteAsync` (it is refused for a
-tree that reads before the tree is read further); the tree (a foreign node, a node that is not a data node, a name that is not plain or is reserved, a
-node in `Select.Joins` that is not a join, text, a null), read once; a write or a lock on a context from `ForReads()` (`InvalidOperationException`); and, for a `Node` only, the
+the size limits above (for a `Node`); the root; the tree (a foreign node, a node that is not a data node, a name that is
+not plain or is reserved, a node in `Select.Joins` that is not a join, text, a null); that the statement is a write, for
+`ExecuteAsync` (so a tree that reads and also holds one of those is refused for that, not for reading); a write or a lock
+on a context from `ForReads()` (`InvalidOperationException`); and, for a `Node` only, the
 capabilities the provider lacks (`CapabilityNotSupportedException`, for example `RowLock` with `LockWait.NoWait` on
 SQLite). A tree that holds verbatim text and a missing capability is refused for the text. The capability check runs at
 run time: the analyzer rule ORMLITE016 cannot see these calls, and a `Statement` is not checked again because compiling
