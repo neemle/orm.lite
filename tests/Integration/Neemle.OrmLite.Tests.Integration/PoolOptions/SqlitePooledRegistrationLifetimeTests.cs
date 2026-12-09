@@ -14,7 +14,7 @@ public sealed class SqlitePooledRegistrationLifetimeTests(ITestOutputHelper outp
 
     private const int Warmup = Opens;
 
-    private const long HeldPerOpenBound = 12;
+    private const long HeldPerOpenBound = 4;
 
     private const long HeapBound = HeldPerOpenBound * Opens;
 
@@ -34,18 +34,27 @@ public sealed class SqlitePooledRegistrationLifetimeTests(ITestOutputHelper outp
 
     private readonly string _folder = Directory.CreateTempSubdirectory("ormlite-lifetime-it-").FullName;
 
+    private readonly List<string> _created = [];
+
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
+        foreach (var connectionString in _created)
+            using (var owner = new SqliteConnection(connectionString))
+                SqliteConnection.ClearPool(owner);
         Directory.Delete(_folder, true);
     }
 
-    private string ConnectionString() => new SqliteConnectionStringBuilder
+    private string ConnectionString()
     {
-        DataSource = Path.Combine(_folder, Guid.NewGuid().ToString("N") + ".db"),
-        Mode = SqliteOpenMode.ReadWriteCreate,
-        Pooling = true,
-    }.ConnectionString;
+        var connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(_folder, Guid.NewGuid().ToString("N") + ".db"),
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Pooling = true,
+        }.ConnectionString;
+        _created.Add(connectionString);
+        return connectionString;
+    }
 
     private static OrmSqliteConnection Orm(string connectionString)
     {
