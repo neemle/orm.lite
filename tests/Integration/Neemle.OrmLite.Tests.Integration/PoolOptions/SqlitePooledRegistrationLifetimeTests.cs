@@ -8,13 +8,15 @@ namespace Neemle.OrmLite.Tests.Integration.PoolOptions;
 [Collection(SqlitePoolCollection.Name)]
 public sealed class SqlitePooledRegistrationLifetimeTests(ITestOutputHelper output) : IDisposable
 {
+    private const int Rounds = 7;
+
     private const int Opens = 5000;
 
-    private const int Warmup = 200;
+    private const int Warmup = Opens;
 
-    private const int Checkpoint = 500;
+    private const long HeldPerOpenBound = 12;
 
-    private const long HeapBound = 256 * 1024;
+    private const long HeapBound = HeldPerOpenBound * Opens;
 
     private const int Sentinel = -1234;
 
@@ -83,44 +85,54 @@ public sealed class SqlitePooledRegistrationLifetimeTests(ITestOutputHelper outp
         Assert.Equal(Sentinel, Scalar(connection, "PRAGMA cache_size"));
     }
 
-    private static void Churn(Func<SqliteConnection> open, IntPtr handle, int count, Action<SqliteConnection>? check)
+    private static List<(string Name, int Arity)> OrmSignatures(SqliteConnection connection)
     {
-        for (var i = 1; i <= count; i++)
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT DISTINCT name, narg FROM pragma_function_list "
+            + "WHERE name LIKE 'orm\\_%' ESCAPE '\\' ORDER BY name, narg";
+        using var reader = command.ExecuteReader();
+        var found = new List<(string Name, int Arity)>();
+        while (reader.Read()) found.Add((reader.GetString(0), reader.GetInt32(1)));
+        return found;
+    }
+
+    private static void Churn(Func<SqliteConnection> open, IntPtr handle, int count)
+    {
+        for (var i = 0; i < count; i++)
         {
-            var connection = open();
-            try
-            {
-                if (i == 1 || i % Checkpoint == 0)
-                {
-                    AssertPooled(connection, handle);
-                    check?.Invoke(connection);
-                }
-                else Assert.Equal(handle, HandleOf(connection));
-            }
-            finally
-            {
-                connection.Close();
-                connection.Dispose();
-            }
+            using var connection = open();
+            Assert.Equal(handle, HandleOf(connection));
+            connection.Close();
         }
     }
 
-    private static long Settled()
+    private static void Probe(Func<SqliteConnection> open, IntPtr handle, Action<SqliteConnection>? check)
     {
-        for (var round = 0; round < 3; round++)
+        using var connection = open();
+        AssertPooled(connection, handle);
+        check?.Invoke(connection);
+        connection.Close();
+    }
+
+    private static (long Heap, long Native) Settled()
+    {
+        for (var pass = 0; pass < 3; pass++)
         {
             GC.Collect(2, GCCollectionMode.Forced, true);
             GC.WaitForPendingFinalizers();
         }
-        return GC.GetTotalMemory(true);
+        return (GC.GetTotalMemory(true), raw.sqlite3_memory_used());
     }
 
-    private static long HeapGrowth(Action loop)
+    private static (long Heap, long Native) Growth(Action loop)
     {
         var before = Settled();
         loop();
-        return Settled() - before;
+        var after = Settled();
+        return (after.Heap - before.Heap, after.Native - before.Native);
     }
+
+    private static long Median(long[] values) => values.Order().ElementAt(values.Length / 2);
 
     [Fact(DisplayName = "a pooled Open and Close loop registers nothing more and holds nothing more (ORML-531)")]
     public void Pooled_open_close_loop_registers_nothing_more_and_holds_nothing_more()
@@ -143,21 +155,65 @@ public sealed class SqlitePooledRegistrationLifetimeTests(ITestOutputHelper outp
             Assert.Equal(first, Scalar(connection, OrmFunctions));
             Assert.Equal(1, Scalar(connection, "SELECT orm_decimal_fits('1.5', 5, 2)"));
             Assert.Equal(1, Scalar(connection, CollationRows));
+            Assert.Equal(1, Scalar(connection, DecimalOrder));
         };
-        Churn(orm, handle, Warmup, registered);
-        Churn(plain, handle, Warmup, null);
+        Churn(orm, handle, Warmup);
+        Churn(plain, handle, Warmup);
+        Probe(orm, handle, registered);
+        Probe(plain, handle, null);
 
-        var nativeBefore = raw.sqlite3_memory_used();
-        var ormHeap = HeapGrowth(() => Churn(orm, handle, Opens, registered));
-        var nativeAfter = raw.sqlite3_memory_used();
-        var controlHeap = HeapGrowth(() => Churn(plain, handle, Opens, null));
+        var held = new (long Heap, long Native)[Rounds];
+        var control = new (long Heap, long Native)[Rounds];
+        for (var round = 0; round < Rounds; round++)
+        {
+            held[round] = Growth(() => Churn(orm, handle, Opens));
+            control[round] = Growth(() => Churn(plain, handle, Opens));
+            Probe(orm, handle, registered);
+            Probe(plain, handle, null);
+        }
 
-        output.WriteLine($"opens={Opens} functions={first} nativeDelta={nativeAfter - nativeBefore} "
-            + $"ormHeap={ormHeap} controlHeap={controlHeap} net={ormHeap - controlHeap} bound={HeapBound}");
-        Assert.Equal(0, nativeAfter - nativeBefore);
-        Assert.True(ormHeap - controlHeap < HeapBound,
-            $"the ORM loop grew the managed heap by {ormHeap - controlHeap} bytes more than a plain pooled loop "
-            + $"(ORM {ormHeap}, control {controlHeap}): something is held per Open");
+        var heap = held.Zip(control, (ours, theirs) => ours.Heap - theirs.Heap).ToArray();
+        var native = held.Zip(control, (ours, theirs) => ours.Native - theirs.Native).ToArray();
+        var figures = $"opens={Opens} functions={first} bound={HeapBound} "
+            + $"ormHeap=[{string.Join(' ', held.Select(round => round.Heap))}] "
+            + $"controlHeap=[{string.Join(' ', control.Select(round => round.Heap))}] "
+            + $"ormNative=[{string.Join(' ', held.Select(round => round.Native))}] "
+            + $"controlNative=[{string.Join(' ', control.Select(round => round.Native))}] "
+            + $"medianHeap={Median(heap)} medianNative={Median(native)}";
+        output.WriteLine(figures);
+        Assert.True(Median(native) <= 0, "the engine holds more memory after each round of Opens: " + figures);
+        Assert.True(Median(heap) < HeapBound, "the managed heap holds something more per Open: " + figures);
+    }
+
+    [Fact(DisplayName = "a library function removed from the pooled handle is back after the next Open (ORML-531)")]
+    public void Library_functions_removed_from_the_pooled_handle_are_registered_again_by_the_next_open()
+    {
+        var connectionString = ConnectionString();
+        IntPtr handle;
+        List<(string Name, int Arity)> registered;
+        using (var lease = Orm(connectionString))
+        {
+            handle = HandleOf(lease);
+            registered = OrmSignatures(lease);
+            lease.Close();
+        }
+        using (var plain = Plain(connectionString))
+        {
+            Assert.Equal(handle, HandleOf(plain));
+            var left = OrmSignatures(plain);
+            Assert.NotEmpty(left);
+            foreach (var (name, arity) in left)
+                Assert.Equal(raw.SQLITE_OK, raw.sqlite3_create_function(
+                    plain.Handle, name, arity, raw.SQLITE_UTF8, null, (delegate_function_scalar?)null));
+            Assert.Empty(OrmSignatures(plain));
+            plain.Close();
+        }
+
+        using var next = Orm(connectionString);
+
+        Assert.Equal(handle, HandleOf(next));
+        Assert.Equal(registered, OrmSignatures(next));
+        Assert.Equal(1, Scalar(next, "SELECT orm_decimal_fits('1.5', 5, 2)"));
     }
 
     [Fact(DisplayName = "the decimal collation orders numerically on every lease of a pooled handle (ORML-531)")]

@@ -51,8 +51,9 @@ and, by design, under native AOT (not yet exercised in CI). Every other function
 `orm_decimal_sum` and `orm_decimal_average` aggregates), so a decimal column or a `[View]` also works with
 `trusted_schema` off. On a pooled connection the registration repeats at every open and is idempotent and bounded: the
 functions other than those three stay on the pooled handle and are replaced, not added, and the decimal collation is
-registered again because the driver removes it when the connection closes (about 59 microseconds per open on one
-measured machine, and no growth of native or managed memory over 100000 opens).
+registered again because the driver removes it when the connection closes. A test holds this to no growth of the
+engine's memory and under 12 bytes of managed memory per open, as the median of seven rounds of 5000 opens; the cost,
+about 59 microseconds per open, was measured once on one machine and no test checks it.
 The acting user is the one the caller entered with `DbActor`; with none the change is recorded
 with the author `unknown`, as on PostgreSQL. A statement outside a unit of work is its own transaction: it gets its own
 identity and time, and every statement of a unit of work shares one, which is what a batch restore matches on.
