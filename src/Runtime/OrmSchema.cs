@@ -35,7 +35,8 @@ public sealed class OrmSchema
     }
 
     public IReadOnlyList<RowHistoryTable> HistoryTables =>
-        Entities.OrderBy(e => e.Table, StringComparer.Ordinal).Select(e => e.HistoryTable()).OfType<RowHistoryTable>().ToList();
+        Entities.OrderBy(e => e.Table, StringComparer.Ordinal).Select(e => e.HistoryTable()).OfType<RowHistoryTable>()
+            .Where(t => t.Mode != RowHistoryMode.Off).ToList();
 
     public IReadOnlyList<Node> Baseline()
     {
@@ -71,7 +72,7 @@ public sealed class OrmSchema
         all.AddRange(migrations.OrderBy(m => m.Version, StringComparer.Ordinal));
         all.Add(MigrationContribution.Of(
             ReconcilePrefix + Token + "_" + IndexSetHash, Reversibility.Irreversible, [Reconcile()]));
-        if (HasSoftDeletion)
+        if (Entities.Any(e => e.Soft is { Mode: not RowHistoryMode.Off }))
         {
             var tables = HistoryTables;
             all.Add(new MigrationContribution(

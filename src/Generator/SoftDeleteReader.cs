@@ -48,7 +48,13 @@ internal static class SoftDeleteReader
         return new SoftDeclaration(
             tenant, declaredTenant is not null, OrmGenerator.DefaultTenant, platform, tenantProp, columns, unknown,
             AttributeLocation(a, s), labelName, labelProp, owners, unknownOwners, pinned, unknownPinned, status,
-            unknownStatus, overlap);
+            unknownStatus, overlap, NamedEnum(a, "History"));
+    }
+
+    private static int? NamedEnum(AttributeData a, string argument)
+    {
+        var declared = a.NamedArguments.FirstOrDefault(n => n.Key == argument).Value;
+        return declared.Kind == TypedConstantKind.Enum && declared.Value is int value ? value : null;
     }
 
     private static (AttributeData Attribute, string Name, IPropertySymbol? Member)? SoftDeleteDeclaration(

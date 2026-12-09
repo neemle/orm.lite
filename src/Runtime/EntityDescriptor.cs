@@ -39,7 +39,10 @@ public sealed record SoftDeletion(
     IReadOnlyList<string> Owners,
     IReadOnlyList<string> Pinned,
     IReadOnlyList<string> StatusColumns,
-    string Token);
+    string Token)
+{
+    public RowHistoryMode Mode { get; init; } = RowHistoryMode.Trigger;
+}
 
 public sealed class EntityDescriptor
 {
@@ -263,6 +266,12 @@ public sealed class EntityDescriptor
 
     public EntityDescriptor StatusColumns(params string[] columns) => With(s => s with { StatusColumns = columns });
 
+    public EntityDescriptor History(RowHistoryMode mode)
+    {
+        if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode), mode, "not a row history mode");
+        return With(s => s with { Mode = mode });
+    }
+
     private EntityDescriptor With(Func<SoftDeletion, SoftDeletion> change)
     {
         Soft = change(Soft ?? throw new InvalidOperationException("declare the soft deletion before describing it."));
@@ -392,7 +401,10 @@ public sealed class EntityDescriptor
     {
         if (Soft is null || SoleKey is not { } key) return null;
         if (!Soft.Platform && Soft.TenantColumn is null) return null;
-        return new RowHistoryTable(Table, key.Column, Soft.Column, Soft.Platform ? "" : Soft.TenantColumn!, Soft.Unversioned.ToArray());
+        return new RowHistoryTable(Table, key.Column, Soft.Column, Soft.Platform ? "" : Soft.TenantColumn!, Soft.Unversioned.ToArray())
+        {
+            Mode = Soft.Mode,
+        };
     }
 
     private static string UnmappedProperty(string clrType, string property) =>

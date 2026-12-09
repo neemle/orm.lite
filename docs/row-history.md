@@ -5,6 +5,12 @@
 Soft delete hides a row from ordinary queries and keeps it available for restore. Use `IncludingDeleted()` to
 include it in query results. See the [runnable demo](../demo/README.md#soft-delete-restore-and-history).
 
+## History modes
+
+`RowHistoryMode` has three names: `Off`, `Orm` and `Trigger`. A `[SoftDelete]` entity takes its mode from `History = ...` on the attribute (`[SoftDelete(History = RowHistoryMode.Trigger)]`), else from the `OrmLiteRowHistory` [build property](build-properties.md#row-history-mode-property), else it is `Trigger`. Only `Trigger` is available in this release, and it is what every entity has had: the row history is kept by the triggers this page describes. `Off` and `Orm`, from the attribute or from the property, are refused at build with [`ORMLITE066`](generator-diagnostics.md#soft-delete), and a `History` value that is not one of the three constants with [`ORMLITE065`](generator-diagnostics.md#soft-delete).
+
+The mode is part of the name of the migration that installs the history: an unchanged set of `Trigger` entities keeps the name it had, so the migration does not run again.
+
 ## Record the acting user
 
 Enter a `DbActor` scope to attribute changes to a user. The connection gate stamps the actor on each leased

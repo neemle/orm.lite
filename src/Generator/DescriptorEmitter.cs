@@ -87,6 +87,7 @@ internal static class DescriptorEmitter
         if (soft.OwnerColumns.Length > 0) d = d.Dot("Owners").Of(Syn.Strs(soft.OwnerColumns));
         if (soft.PinnedColumns.Length > 0) d = d.Dot("Pinned").Of(Syn.Strs(soft.PinnedColumns));
         if (soft.StatusColumns.Length > 0) d = d.Dot("StatusColumns").Of(Syn.Strs(soft.StatusColumns));
+        if (soft.Mode != HistoryMode.Trigger) d = d.Dot("History").Of(Cs.Id("RowHistoryMode").Dot(soft.Mode.ToString()));
         return d;
     }
 

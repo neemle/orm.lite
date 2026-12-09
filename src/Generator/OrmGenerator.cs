@@ -47,6 +47,9 @@ public sealed class OrmGenerator : IIncrementalGenerator
     {
         var defaultTenant = context.AnalyzerConfigOptionsProvider.Select(static (p, _) =>
             p.GlobalOptions.TryGetValue(DefaultTenantProperty, out var value) ? (value ?? "").Trim() : "");
+        var historyOption = context.AnalyzerConfigOptionsProvider.Select(static (p, _) =>
+            RowHistoryModes.Read(p.GlobalOptions.TryGetValue(RowHistoryModes.Property, out var value) ? value : null))
+            .WithTrackingName(RowHistoryModes.OptionStep);
         var providers = context.AnalyzerConfigOptionsProvider.Combine(context.AdditionalTextsProvider.Collect())
             .Select(static (pair, ct) => CapabilityManifest.Read(pair.Left, pair.Right, ct));
         var mappings = ReadMappings(context, reportIssues);
@@ -56,6 +59,8 @@ public sealed class OrmGenerator : IIncrementalGenerator
                 p.GlobalOptions.TryGetValue(JsonLiteGeneratorProperty, out var value) ? value : null);
             context.RegisterSourceOutput(defaultTenant, static (spc, value) =>
                 SoftDeleteDiagnostics.ReportDefaultTenant(spc, value));
+            context.RegisterSourceOutput(historyOption, static (spc, option) =>
+                SoftDeleteDiagnostics.ReportHistoryOption(spc, option));
             context.RegisterSourceOutput(providers, static (spc, set) =>
                 CapabilityDiagnostics.ReportProviders(spc, set));
             context.RegisterSourceOutput(mappings.Combine(jsonLite), static (spc, pair) =>
@@ -63,7 +68,11 @@ public sealed class OrmGenerator : IIncrementalGenerator
         }
 
         return mappings.Combine(defaultTenant)
-            .Select(static (pair, _) => DefaultTenants.Resolve(pair.Left, pair.Right)).Combine(providers);
+            .Select(static (pair, _) => DefaultTenants.Resolve(pair.Left, pair.Right))
+            .Combine(historyOption)
+            .Select(static (pair, _) => RowHistoryModes.Resolve(pair.Left, pair.Right))
+            .WithTrackingName(RowHistoryModes.ResolvedStep)
+            .Combine(providers);
     }
 
     private static IncrementalValueProvider<ImmutableArray<Entity>> ReadMappings(
@@ -129,7 +138,14 @@ public sealed class OrmGenerator : IIncrementalGenerator
         string? LabelName, Prop? LabelProp, EquatableArray<string> OwnerColumns, EquatableArray<string> UnknownOwners,
         EquatableArray<string> PinnedColumns, EquatableArray<string> UnknownPinned,
         EquatableArray<string> StatusColumns, EquatableArray<string> UnknownStatus,
-        EquatableArray<string> StatusPinnedOverlap);
+        EquatableArray<string> StatusPinnedOverlap, int? DeclaredHistory)
+    {
+        public HistoryMode Mode { get; init; } = HistoryMode.Trigger;
+
+        public bool ModeExplicit { get; init; }
+
+        public int? UndefinedHistory { get; init; }
+    }
     internal sealed record Entity(
         string Type, string Table, EquatableArray<Prop> Props, EquatableArray<IndexDef> Indexes,
         EquatableArray<Relation> Relations, EquatableArray<Collection> Collections,

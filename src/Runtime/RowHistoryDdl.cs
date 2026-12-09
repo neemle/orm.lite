@@ -9,7 +9,10 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
-public sealed record RowHistoryTable(string Table, string KeyColumn, string SoftColumn, string TenantColumn, string[] Unversioned);
+public sealed record RowHistoryTable(string Table, string KeyColumn, string SoftColumn, string TenantColumn, string[] Unversioned)
+{
+    public RowHistoryMode Mode { get; init; } = RowHistoryMode.Trigger;
+}
 
 public static class RowHistoryDdl
 {
@@ -49,10 +52,17 @@ public static class RowHistoryDdl
     public static string SetHash(string actorSetting, IReadOnlyList<RowHistoryTable> tables)
     {
         OrmLiteSettings.Validate(actorSetting);
-        var identity = tables.Select(t => t.Table + "|" + ArgumentsHash(t));
+        var identity = tables.Where(t => t.Mode != RowHistoryMode.Off).Select(IdentityOf);
         return StatementsHash(
             actorSetting == OrmLiteSettings.DefaultActorSetting ? identity : identity.Prepend("actor=" + actorSetting));
     }
+
+    private static string IdentityOf(RowHistoryTable t) => t.Mode switch
+    {
+        RowHistoryMode.Trigger => t.Table + "|" + ArgumentsHash(t),
+        RowHistoryMode.Orm => t.Table + "|orm|" + ArgumentsHash(t),
+        _ => throw new ArgumentOutOfRangeException(nameof(t), t.Mode, "not a row history mode"),
+    };
 
     public static string StatementsHash(IEnumerable<string> statements) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\0', statements))))[..16];
@@ -86,6 +96,9 @@ public static class RowHistoryDdl
 
     private static void Check(RowHistoryTable t)
     {
+        if (t.Mode != RowHistoryMode.Trigger)
+            throw new ArgumentException(
+                "the row history mode " + t.Mode + " is not available in this release; only Trigger is: " + t.Table, nameof(t));
         foreach (var name in new[] { t.Table, t.KeyColumn, t.SoftColumn }.Concat(t.Unversioned))
             if (!Identifier.IsMatch(name))
                 throw new ArgumentException("not an identifier: " + name, nameof(t));

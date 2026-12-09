@@ -30,6 +30,8 @@ internal static class CapabilityDiagnostics
 
     internal const string ExactDecimalCapability = "ExactDecimal";
 
+    internal const string RowLockCapability = "RowLock";
+
     private static readonly DiagnosticDescriptor CapabilityNotSupported = new DiagnosticDescriptor(
         id: "ORMLITE015",
         title: "An entity declaration needs a capability that a provider of the project does not support",
@@ -121,7 +123,24 @@ internal static class CapabilityDiagnostics
     private static IEnumerable<(string Capability, string What, Location Location)> SoftDeleteNeeds(Entity e)
     {
         if (e.SoftDeleteColumn is null || e.Soft is not { } soft) yield break;
-        yield return (RowHistoryTriggersCapability, "[SoftDelete] (the row history)", soft.Location);
-        yield return (ObjectMarkerCapability, "[SoftDelete] (the history marks the triggers)", soft.Location);
+        switch (soft.Mode)
+        {
+            case HistoryMode.Trigger:
+                yield return (
+                    RowHistoryTriggersCapability, "[SoftDelete(History = Trigger)] (the row history by triggers)",
+                    soft.Location);
+                yield return (
+                    ObjectMarkerCapability, "[SoftDelete(History = Trigger)] (the history marks the triggers)",
+                    soft.Location);
+                break;
+            case HistoryMode.Orm:
+                yield return (
+                    JsonDocumentCapability, "[SoftDelete(History = Orm)] (the history rows hold the old image as a document)",
+                    soft.Location);
+                yield return (
+                    RowLockCapability, "[SoftDelete(History = Orm)] (the writer locks the rows it records)",
+                    soft.Location);
+                break;
+        }
     }
 }

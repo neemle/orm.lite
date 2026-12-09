@@ -97,6 +97,45 @@ internal static class SoftDeleteDiagnostics
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor InvalidHistoryOption = new DiagnosticDescriptor(
+        id: "ORMLITE064",
+        title: "OrmLiteRowHistory must be Off, Orm or Trigger",
+        messageFormat:
+            "The OrmLiteRowHistory build property is '{0}', which is not Off, Orm or Trigger (case does not matter, "
+            + "white space around the name is ignored). Set it to one of the three names or remove it; "
+            + "[SoftDelete(History = ...)] on an entity overrides it. The first 64 characters are shown, every "
+            + "character that is not a letter, a digit, '_', '.' or ',' as '?'.",
+        category: "OrmLite",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor UndefinedHistoryMode = new DiagnosticDescriptor(
+        id: "ORMLITE065",
+        title: "A [SoftDelete] History must be Off, Orm or Trigger",
+        messageFormat:
+            "[SoftDelete] on '{0}' declares History = {1}, which is not a RowHistoryMode constant. "
+            + "Declare RowHistoryMode.Trigger, the only mode available in this release.",
+        category: "OrmLite",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor HistoryModeUnavailable = new DiagnosticDescriptor(
+        id: "ORMLITE066",
+        title: "A [SoftDelete] row history mode other than Trigger is not available in this release",
+        messageFormat:
+            "[SoftDelete] on '{0}' resolves to the row history mode {1}, which is not available in this release: "
+            + "only Trigger is. Declare History = RowHistoryMode.Trigger on the entity, or set the OrmLiteRowHistory "
+            + "build property to Trigger or remove it.",
+        category: "OrmLite",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    internal static void ReportHistoryOption(SourceProductionContext spc, HistoryOption option)
+    {
+        if (option.Rejected is { Length: > 0 } rejected)
+            spc.ReportDiagnostic(Diagnostic.Create(InvalidHistoryOption, Location.None, rejected));
+    }
+
     internal static void ReportDefaultTenant(SourceProductionContext spc, string value)
     {
         if (value.Length > 0 && !DefaultTenants.IsIdentifier(value))
@@ -117,6 +156,15 @@ internal static class SoftDeleteDiagnostics
         ReportKey(spc, e, soft);
         ReportReferences(spc, e, soft);
         ReportColumnLists(spc, e, soft);
+        ReportMode(spc, e, soft);
+    }
+
+    private static void ReportMode(SourceProductionContext spc, Entity e, SoftDeclaration soft)
+    {
+        if (soft.UndefinedHistory is { } undefined)
+            spc.ReportDiagnostic(Diagnostic.Create(UndefinedHistoryMode, soft.Location, e.Type, undefined));
+        else if (soft.Mode != HistoryMode.Trigger)
+            spc.ReportDiagnostic(Diagnostic.Create(HistoryModeUnavailable, soft.Location, e.Type, soft.Mode));
     }
 
     private static void ReportTenant(SourceProductionContext spc, Entity e, SoftDeclaration soft)

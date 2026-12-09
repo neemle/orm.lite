@@ -21,4 +21,6 @@ namespace Neemle.OrmLite;
         public string[] Pinned { get; init; } = [];
 
         public string[] StatusColumns { get; init; } = [];
+
+        public RowHistoryMode History { get; init; } = RowHistoryMode.Trigger;
     }

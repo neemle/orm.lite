@@ -4,6 +4,7 @@
     <CompilerVisibleProperty Include="OrmLiteDefaultTenant" />
     <CompilerVisibleProperty Include="OrmLiteProviders" />
     <CompilerVisibleProperty Include="OrmLiteJsonLiteGenerator" />
+    <CompilerVisibleProperty Include="OrmLiteRowHistory" />
   </ItemGroup>
 
 </Project>
