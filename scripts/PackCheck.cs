@@ -164,6 +164,8 @@ int DependencyRulesSelfTest()
     Case("json-lite-missing", false, Spec(Composer));
     Case("json-lite-twice", false, Spec(Composer, JsonLite, JsonLite));
     Case("json-lite-wrong-version", false, Spec(Composer, "<dependency id=\"Neemle.JsonLite\" version=\"4.5.7\" include=\"All\" />"));
+    Case("json-lite-bracketed-range", false, Spec(Composer, "<dependency id=\"Neemle.JsonLite\" version=\"[4.5.6,5.0.0)\" include=\"All\" />"));
+    Case("json-lite-exact-pin", false, Spec(Composer, "<dependency id=\"Neemle.JsonLite\" version=\"[4.5.6]\" include=\"All\" />"));
     Case("json-lite-analyzers-excluded", false, Spec(Composer, "<dependency id=\"Neemle.JsonLite\" version=\"4.5.6\" exclude=\"Build,Analyzers\" />"));
     Case("json-lite-build-excluded", false, Spec(Composer, "<dependency id=\"Neemle.JsonLite\" version=\"4.5.6\" exclude=\"Build\" include=\"All\" />"));
     Case("json-lite-runtime-only", false, Spec(Composer, "<dependency id=\"Neemle.JsonLite\" version=\"4.5.6\" include=\"Compile,Runtime\" />"));

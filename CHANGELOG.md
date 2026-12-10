@@ -1461,10 +1461,16 @@ are listed here. The three packages always carry one version.
   ORM had no such dependency), the codec behind `[JsonColumn]` (ORML-309). The nuspec states a lower bound (0.1.1 or higher) and no
   upper bound, and excludes no asset of it: its generator and its build assets reach the consumer through the ORM package, which
   carries no copy of either. The library's build assets register `Neemle.OrmLite.JsonColumnAttribute` as a JsonLite root, so a
-  consumer sets nothing. See [JSON columns](docs/build-properties.md#json-columns).
+  consumer sets nothing. The version is a floor, not a pin (ORML-396): NuGet restores the lowest version that satisfies it, so a
+  later JsonLite minor reaches a consumer only when the consumer or another package asks for it, and `scripts/PackCheck.cs`
+  refuses a bracketed range or an exact pin in the nuspec; there is no package-level switch for JsonLite's generator, which
+  reaches a consumer with no `[JsonColumn]` too, at a measured build-time difference within run-to-run noise and one byte of
+  output. See [JSON columns](docs/build-properties.md#json-columns).
 
 ### Tests
 
+- The dependency-rule self-test of `scripts/PackCheck.cs` gains two cases (ORML-396), a bracketed range and an exact pin of
+  Neemle.JsonLite in the nuspec, each refused, so the floor-only policy is a guard and not only a convention.
 - The strong-name key file is checked (ORML-432): `tests/Tests/Signing/PublicKeyBlobTests.cs` fails unless every `*.snk` of the
   repository is the 288-byte public key blob (RSA1, 2048 bits, exponent 65537) and `build/OrmLite.public.snk` is `OrmLitePublicKey`
   of `build/Signing.props` and the key of the built Runtime assembly, so a key pair cannot be committed unnoticed; its own cases
