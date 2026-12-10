@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Data.Common;
 using System.Globalization;
 using System.Threading.Tasks;
+using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
@@ -78,9 +79,8 @@ public static partial class OrmExec
         var subscribers = OrmSubscribers.Of<T>(db);
         await OrmSubscribers.RunAsync(subscribers, s => s.BeforeUpdateAsync(e));
         var row = values(e);
-        var rows = await WriteAsync(db, conn, c => RunAsync(
-            Command(c, Compile(db, EntityStatements.Update(d, row), StatementKind.Write, d.Table)),
-            cmd => cmd.RunNonQueryAsync(StatementKind.Write)));
+        var statement = CompileEntity(db, d, EntityStatements.Update(d, row));
+        var rows = await WriteAsync(db, conn, c => RunEntityAsync(db, c, statement));
         if (d.Version is { } version)
         {
             Matched(d, rows);
@@ -116,9 +116,8 @@ public static partial class OrmExec
     {
         ArgumentNullException.ThrowIfNull(db);
         db.RequirePrimary("a write");
-        var rows = await WriteAsync(db, conn, c => RunAsync(
-            Command(c, Compile(db, EntityStatements.DeleteByKey(d, key, version), StatementKind.Write, d.Table)),
-            cmd => cmd.RunNonQueryAsync(StatementKind.Write)));
+        var statement = CompileEntity(db, d, EntityStatements.DeleteByKey(d, key, version));
+        var rows = await WriteAsync(db, conn, c => RunEntityAsync(db, c, statement));
         if (d.Version is not null) Matched(d, rows);
         return rows;
     }
@@ -193,6 +192,19 @@ public static partial class OrmExec
         await using var owned = await db.DataSource.OpenConnectionAsync();
         return await write(owned);
     }
+
+    private static Statement CompileEntity(OrmContext db, EntityDescriptor d, Node tree)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        if (!VersionedWrite.Versioned(d.Soft) || tree is not Update update) return Compile(db, tree, StatementKind.Write, d.Table);
+        return VersionedWrite.Plan(db.Provider, d.Table, d.KeyColumns.Select(k => k.Column).ToList(),
+            d.Columns.Select(c => c.Column).ToList(), update, VersionedWrite.NextOrdinal(update), QueryScope.None);
+    }
+
+    private static Task<int> RunEntityAsync(OrmContext db, DbConnection c, Statement statement) =>
+        statement.Versioned is { } plan
+            ? VersionedRunner.RunAsync(db.Provider, db.DataSource, c, null, UnitOfWork.IsOpenOn(c), plan)
+            : RunAsync(Command(c, statement), cmd => cmd.RunNonQueryAsync(StatementKind.Write));
 
     // Runs one command and always disposes it.
     private static async Task<int> RunAsync(DbCommand cmd, Func<DbCommand, Task<int>> run)

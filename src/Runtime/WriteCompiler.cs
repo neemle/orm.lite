@@ -11,12 +11,15 @@ namespace Neemle.OrmLite;
         private readonly SelectClauses _select;
         private readonly SoftDeleteMeta? _softDelete;
 
-        internal WriteCompiler(RenderState state, SelectClauses select, SoftDeleteMeta? softDelete, bool isView)
+        private readonly Type _entity;
+
+        internal WriteCompiler(RenderState state, SelectClauses select, SoftDeleteMeta? softDelete, bool isView, Type entity)
         {
             _state = state;
             _select = select;
             _softDelete = softDelete;
             IsView = isView;
+            _entity = entity;
         }
 
         private bool IsView { get; }
@@ -30,7 +33,29 @@ namespace Neemle.OrmLite;
         {
             if (IsView) throw EntityStatements.ReadOnlyView(_state.Table);
             ClauseGuard.Require(_select, operation, ClauseRule.Write);
+            if (VersionedWrite.Versioned(_softDelete))
+            {
+                if (tree is Update update) return Versioned(operation, update, scope);
+                if (tree is Delete delete) return VersionedWrite.Purge(_state.Provider, _state.Table, KeysOf(), delete,
+                    _state.ParamBase + _state.Params.Count, scope);
+            }
             return StatementCompiler.Compile(tree, _state.Provider, StatementKind.Write, _state.Table, scope);
+        }
+
+        private List<string> KeysOf()
+        {
+            var descriptor = OrmMeta.ReadDescriptor(_entity);
+            return descriptor is { KeyColumns.Count: > 0 }
+                ? descriptor.KeyColumns.Select(k => k.Column).ToList()
+                : [_softDelete!.KeyColumn ?? throw new InvalidOperationException(_state.Table + " names no key column.")];
+        }
+
+        private Statement Versioned(string operation, Update update, QueryScope scope)
+        {
+            if (update.Returning is not null)
+                throw new NotSupportedException(operation + " of a row-versioned entity cannot return columns: it writes a new version in a statement of its own.");
+            return VersionedWrite.Plan(_state.Provider, _state.Table, KeysOf(), OrmMeta.Get(_entity).Columns, update,
+                _state.ParamBase + _state.Params.Count, scope);
         }
 
         internal void RequireReturning(string affected)

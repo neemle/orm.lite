@@ -59,7 +59,7 @@ namespace Neemle.OrmLite;
             _json = new JsonClauses(_state, _translator, _setClauses);
             var descriptor = OrmMeta.ReadDescriptor(typeof(T));
             _writes = new WriteStatements(_state, _softDelete, SingleTable.Kind(descriptor));
-            _compiler = new WriteCompiler(_state, _select, _softDelete, OrmMeta.IsView(typeof(T)));
+            _compiler = new WriteCompiler(_state, _select, _softDelete, OrmMeta.IsView(typeof(T)), typeof(T));
             _rows = new RowWrites<T>(_translator, _writes);
             _locks = new RowLockClauses(_state, _select);
             _aggregates = new AggregateClauses(_state, _translator);
@@ -762,7 +762,7 @@ namespace Neemle.OrmLite;
 
         [EditorBrowsable(EditorBrowsableState.Never)]
         public Statement CompilePurge(IReadOnlyCollection<Guid> ids, Guid? tenantId) =>
-            CompileWrite(_writes.PurgeByKey(ids, tenantId), QueryScope.IncludeDeleted);
+            CompileWrite(_writes.PurgeByKey(ids, tenantId), QueryScope.IncludeDeleted | QueryScope.IncludeVersions);
 
         [EditorBrowsable(EditorBrowsableState.Never)]
         public string RenderPurge(IReadOnlyCollection<Guid> ids, Guid? tenantId) =>

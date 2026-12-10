@@ -36,6 +36,11 @@ public sealed partial record Statement(string Text, IReadOnlyList<StatementParam
     // Query<T>.ForUpdate(). It belongs to the stamp, so equality leaves it out and the copy of a `with` does not carry it.
     internal bool PrimaryOnly { get; private init; }
 
+    internal VersionedPlan? Versioned { get; private init; }
+
+    internal Statement WithVersioned(VersionedPlan plan) =>
+        new(Text, Parameters, Kind) { Classifier = Classifier, Dialect = Dialect, PrimaryOnly = PrimaryOnly, Versioned = plan };
+
     // The copy a `with` makes: everything a statement is, but not the stamp. A plain init property would survive
     // `compiled with { Text = ... }` and let a caller put text of their own under the library's vouching.
     private Statement(Statement original)

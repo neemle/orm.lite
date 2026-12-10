@@ -546,3 +546,4 @@ Neemle.OrmLite.Tests.Unit.Migrations.AddedNodeInventoryTests	every node type tha
 # RowHistory/RowHistoryBuilderAllocationTests.cs and RowHistoryRemedyTests.cs: the follow-ups H4 and H2 of the section 803 FULL review round 2 (ORML-619)
 Neemle.OrmLite.Tests.Unit.RowHistory.RowHistoryBuilderAllocationTests	EntityDescriptor.History allocates no more than the one record copy, no closure and no delegate (ORML-619 H4)
 Neemle.OrmLite.Tests.Unit.RowHistory.RowHistoryRemedyTests	ORMLITE066 names the attribute as the remedy for a mode written on the attribute and the build property for a mode that came from it (ORML-619 H2)
+Neemle.OrmLite.Tests.Unit.Scopes.QueryScopeMatrixTests	the matrix of None, IncludeDeleted, IncludeVersions and both over select, join, EXISTS, update, delete and purge on SQLite and PostgreSQL, the sugar equivalence, the raw and bare exceptions and the read-only refusals (ORML-175 PR2)

@@ -171,6 +171,7 @@ public static class EntityStatements
     {
         var created = new List<Node>();
         if (!d.Managed) return created;
+        if (VersionedWrite.Versioned(d.Soft)) return VersionedTable(d);
         if (d.IsCompositeKey)
         {
             // ORML-119: one ordered PRIMARY KEY over every part; each part is NOT NULL and none is a key on its own.
@@ -182,6 +183,25 @@ public static class EntityStatements
         created.Add(new CreateTable(d.Table, NodeList.Of(d.Columns.Select(c =>
             Definition(c) with { Generated = d.KeyGenerated && c.Key }))));
         return created;
+    }
+
+    private static IReadOnlyList<Node> VersionedTable(EntityDescriptor d)
+    {
+        if (d.KeyGenerated)
+            throw new RowHistoryModeException(d.Table, RowHistoryMode.Orm, RowHistoryRefusal.NotAvailable,
+                "a database-generated key (the key is part of the primary key (key, _ver))");
+        var keys = d.KeyColumns.Select(k => k.Column).ToList();
+        var parts = d.Columns.Select(c => c.Key ? new ColumnDef(c.Column, new TypeRef(c.Type, c.Precision, c.Scale), false) : (Node)Definition(c)).ToList();
+        parts.Add(new ColumnDef(VersionedWrite.Ver, new TypeRef(ColumnType.Int64), false, false, Defaults.Number(1)));
+        parts.Add(new ColumnDef(VersionedWrite.Cur, new TypeRef(ColumnType.Int32), true, false, Defaults.Number(1)));
+        parts.Add(new ColumnDef(VersionedWrite.At, new TypeRef(ColumnType.Timestamp), false, false, Defaults.Now));
+        parts.Add(new ColumnDef(VersionedWrite.Actor, new TypeRef(ColumnType.Text), true));
+        parts.Add(new ColumnDef(VersionedWrite.Tx, new TypeRef(ColumnType.Int64), true));
+        parts.Add(new TablePrimaryKey(ColumnList(keys.Append(VersionedWrite.Ver))));
+        return [
+            new CreateTable(d.Table, NodeList.Of(parts)),
+            new CreateIndex(d.Table + "_cur_key", d.Table, ColumnList(keys.Append(VersionedWrite.Cur)), true),
+        ];
     }
 
     public static IReadOnlyList<Node> CreateJoinTables(EntityDescriptor d)
@@ -226,7 +246,9 @@ public static class EntityStatements
         var predicate = new List<Node>();
         if (IsLive(d, index)) predicate.Add(new IsNull(new ColumnRef(d.Soft!.Column)));
         predicate.AddRange(index.Filter.Select(f => f.ToNode()));
-        return new(index.Name, d.Table, NodeList.Of(index.Terms.Select(t => t.ToNode())), index.Unique, predicate.Count == 0 ? null : new Where(NodeList.Of(predicate)));
+        var terms = index.Terms.Select(t => t.ToNode());
+        if (index.Unique && VersionedWrite.Versioned(d.Soft)) terms = terms.Append(new ColumnRef(VersionedWrite.Cur));
+        return new(index.Name, d.Table, NodeList.Of(terms), index.Unique, predicate.Count == 0 ? null : new Where(NodeList.Of(predicate)));
     }
 
     private static ColumnDef Definition(ColumnDescriptor c) =>

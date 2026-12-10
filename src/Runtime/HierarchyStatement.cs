@@ -74,7 +74,7 @@ internal static class HierarchyStatement
             new OrderBy(NodeList.Of([new OrderTerm(depth, false), new OrderTerm(key, false)])),
             Joins: NodeList.Of([
                 new InnerJoin(walked, new Compare(CompareOp.Equal, key, new ColumnRef(names.Key, walked)))]),
-            With: new With(NodeList.Of(outer.Append(new CommonTable(Name, new UnionAll(seed, step)))), Recursive: true));
+            With: new With(NodeList.Of(outer.Append(new CommonTable(Name, new UnionAll(seed, step)) { Unscoped = true })), Recursive: true));
     }
 
     // The name, or the first of name_1, name_2, ... that the read does not already return (ignoring case).
