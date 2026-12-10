@@ -16,7 +16,7 @@
 - [Queries](queries.md) — filter, project, page, aggregate, and lock rows.
 - [Streaming reads](streaming.md) — process rows on demand and observe cleanup, cancellation, and resource ownership.
 - [Migrations](migrations.md) — apply and revert schema changes and seed data.
-- [Soft delete and row history](row-history.md) — read history, restore rows, and scope by tenant.
+- [Soft delete and row history](row-history.md) — soft delete, the trash list, the row history modes and the restore refusal.
 - [SQL diagnostics](diagnostics.md) — send statement and transaction events to a sink.
 - [Shard one table across SQLite files](sharding.md) — route the rows of one table to two or more database files by a key, with a migration for every file.
 - [Database maintenance](maintenance.md) — checkpoint, VACUUM, ANALYZE, REINDEX and integrity checks on demand, as database-neutral commands.

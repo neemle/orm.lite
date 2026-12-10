@@ -109,7 +109,7 @@ public sealed class CheckConstraintRefusalTests
         foreach (var provider in Providers)
         {
             Assert.Throws<LibraryOwnedObjectException>(() => DdlCompiler.Validate(add with { Table = MigrationRunner.HistoryTable }, provider));
-            Assert.Throws<LibraryOwnedObjectException>(() => DdlCompiler.Validate(kind with { Table = RowHistoryDdl.TableName }, provider));
+            Assert.Throws<LibraryOwnedObjectException>(() => DdlCompiler.Validate(kind with { Table = MigrationRunner.HistoryTable }, provider));
             Assert.Throws<InvalidOperationException>(() => DdlCompiler.Validate(new Script([add with { IfNotExists = true }]), provider));
             Assert.Throws<InvalidOperationException>(() => DdlCompiler.Validate(new Script([kind]), provider));
             DdlCompiler.Validate(new Script([add]), provider);

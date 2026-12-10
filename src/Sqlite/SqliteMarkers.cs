@@ -83,7 +83,7 @@ internal sealed partial class SqliteMigrationUnit
                 && Same(rest[..o.Name.Length], o.Name) && rest[o.Name.Length] == '.');
         if (other is null || await ReadMarkerAsync(catalog, key, snapshot, ct) is null) return;
         throw new NotSupportedException(string.Format(
-            CultureInfo.InvariantCulture, SqliteHistoryDataLiterals.RefusedMarkerAttribution, key, table, other.Name, rest));
+            CultureInfo.InvariantCulture, SqliteDataLiterals.RefusedMarkerAttribution, key, table, other.Name, rest));
     }
 
     private async Task<List<Statement>> MarkerRemovalAsync(SqliteCatalog catalog, string key, CancellationToken ct) =>

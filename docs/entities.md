@@ -52,7 +52,7 @@ public static class NoteExample
   the same model. A nullable source requires a nullable calculated property; SQL `NULL` stays `null`.
   Non-ASCII case conversion follows the provider and can differ between PostgreSQL and SQLite.
 - An optional `[Column("lower_alias")]` sets a distinct, nonempty read alias. Calculated fields add no
-  physical column, write value or persisted-history value and cannot be keys, index terms or `NotAColumn`.
+  physical column or write value and cannot be keys, index terms or `NotAColumn`.
 - `Redact` or `RedactWhen` on the source refuses a full-entity calculated read before SQL executes,
   including conditional masks. The calculated value cannot reveal masked input.
 - Filtering, ordering, grouping and custom projection of a calculated property are unsupported;
@@ -223,7 +223,7 @@ mapping it externally while the model itself carries an ORM attribute (`[Table]`
 | --- | --- |
 | `<Entity>Orm` | Entity descriptor, typed mapper, CRUD methods, and `Query`. The runtime builds statement nodes from the descriptor. |
 | `<AssemblyName>Schema` | Entity descriptors for the assembly. |
-| `<AssemblyName>Migrations` | Baseline, indexes, index reconciliation, history triggers, and user migrations in `Contributions`. |
+| `<AssemblyName>Migrations` | Baseline, indexes, index reconciliation, and user migrations in `Contributions`. |
 
 Apply schema changes with `db.MigrateAsync()`. See [Migrations](migrations.md) for versions, transactions,
 and rollback.
@@ -329,8 +329,7 @@ public sealed class Setting
   `SetCoalesce` is written through the same codec. A `Jsonb` is written as it is; a value of any other type throws
   `ArgumentException` naming the property type.
 - The database sees a JSON document, as it does for a `Jsonb` property, so everything that works on a JSON column
-  works here: `SetJsonMerge` and the other JSON assignments, the row history (writing the same document again records
-  no change, as for a `Jsonb`), and the query helpers `Db.JsonKeyEquals`, `Db.JsonHasKey`, `Db.JsonArrayContainsString`
+  works here: `SetJsonMerge` and the other JSON assignments, and the query helpers `Db.JsonKeyEquals`, `Db.JsonHasKey`, `Db.JsonArrayContainsString`
   and `Db.JsonArrayContainsAny`, which take a `[JsonColumn]` property as their first argument and refuse a column that
   is not JSON with `NotSupportedException`.
 - JsonLite writes the shapes in its [supported shapes](https://github.com/neemle/json.lite/blob/main/docs/supported-shapes.md)
@@ -434,10 +433,8 @@ if (read.Fields.TryGet<string>("Tier", out var tier)) { }      // "gold"
   single-table family may not declare one (`ORMLITE055`: declare it on the root, where every variant reads and writes it), and a
   `CustomFields` property inside an embedded class is no scalar leaf (`ORMLITE050`). A provider whose manifest says
   `JsonDocument=None` is refused by `ORMLITE015` and, at run time, by `CapabilityNotSupportedException`.
-- **History and Native AOT.** The row history of a `[SoftDelete]` table treats the column like any JSON column: writing the same
-  bag again, in any key order, records no change, and one changed field is one recorded change. The bag, the
-  `SetCustomField` calls and the generated mapping use no reflection and no dynamic code, so they run in a Native AOT
-  binary.
+- **Native AOT.** The bag, the `SetCustomField` calls and the generated mapping use no reflection and no dynamic code, so
+  they run in a Native AOT binary.
 - **Querying them.** `Db.CustomField<T>`, `Db.CustomFieldHas` and `Db.CustomFieldContains` filter and order a query by a
   custom field, the same on both providers, with no JSON text in the application: see
   [Filter and order on a custom field](queries.md#filter-and-order-on-a-custom-field).

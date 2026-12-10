@@ -50,7 +50,6 @@ internal sealed class OrphanAttackDatabase : IAsyncDisposable, IOrmDiagnosticsSi
                 ReplaceModel.Parent, ReplaceModel.Child, ReplaceModel.Pin,
                 ReplaceModel.Soft, ReplaceModel.Strict);
             var nodes = schema.Baseline().Concat(schema.Indexes()).ToList();
-            nodes.Add(RowHistoryDdl.Install(schema.HistoryTables));
 
             if (provider == "postgres")
             {

@@ -95,15 +95,15 @@ b.DeleteDataWhere("notes", ColumnPredicate.Less(ColumnValue.Column("rank"), Colu
 - **Refused at the call, before any operation is recorded:** a null or empty table, set or column name, a blank name, a
   text with a NUL character or a lone surrogate, a null or empty set, a null element, a repeated column, a null value and a
   null condition.
-- **Tables the library keeps for itself** (`schema_migrations`, `row_history` and, on SQLite, `orm_object_markers`) are
+- **Tables the library keeps for itself** (`schema_migrations` and, on SQLite, `orm_object_markers`) are
   refused with `LibraryOwnedObjectException` before any statement of the unit runs, on the provider's own name rule (ASCII
   case-folded on SQLite, exact on PostgreSQL). Dropping, renaming or changing the tables themselves is not refused; see
-  [Changing the library's own tables](#changing-the-librarys-own-tables). A table that row history tracks is not owned: the ops run and its history
-  triggers fire. `InsertData` and the column-and-values `DeleteData` are not refused on those tables, because the runner
-  writes its own history through them. The rule lives in the migration compile path, so it guards migrations only: the same
+  [Changing the library's own tables](#changing-the-librarys-own-tables). `InsertData` and the column-and-values `DeleteData`
+  are not refused on those tables, because the runner writes its own migration history through them. The rule lives in the
+  migration compile path, so it guards migrations only: the same
   node run through `OrmContext.ExecuteAsync` is not refused. The rule reads the id the provider reports and the serializer it
   forwards, so a wrapper of a shipped provider is covered whatever id it reports and whether or not it forwards a planner (the
-  reach and its limits are stated under the row-history triggers). On PostgreSQL a table, a SET column or a column the
+  reach and its limits are stated under [Drop a trigger or a function](#drop-a-trigger-or-a-function)). On PostgreSQL a table, a SET column or a column the
   statement reads that is longer than 63 bytes is refused by name, since the server would cut it and address another column.
 - **Both are lossy and have no derived inverse.** A migration that holds one writes its own `Down` (which may use the same
   members) or is declared `Irreversible`; `MigrationOps.Audit` reports a `Reversible` declaration with no `Down`, reverting
@@ -149,7 +149,7 @@ lone surrogate in it is refused by `Validate` with an `ArgumentException` named 
 PostgreSQL, and before the length rule. **Documented limit (an open owner question of the F6 decision):** the name members of other node kinds are not
 covered by this `Validate` rule; the SQL writer refuses them at `Compile` (`ArgumentException`, parameter `identifier`), not at `Validate`:
 `AddForeignKey` (`Table`, `ReferencedTable`), `ForeignKeyDef.ReferencedTable`, `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`,
-`SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch`, and the members of the provider-internal `Pg*` and
+`SoftDeleteColumn`, `SoftTrashBranch`, and the members of the provider-internal `Pg*` and
 `Sqlite*` nodes that the serializer writes as a quoted name or a string literal (the members it writes bare are listed
 under Provider-realised nodes, below). The length rule is narrower than the text rule: the source of a `RenameTable`
 and the name of a `DropSequence` are refused over 63 bytes by `Validate` and `Compile` (ORML-376, as is the target
@@ -228,7 +228,7 @@ b.InsertSelect(
 - **Identity.** A named identity column takes the projected value (an explicit value is accepted); the PostgreSQL sequence behind it is
   not advanced, as for a raw explicit key, so a later insert that leaves the column out can collide with one of the explicit
   values, while SQLite goes on from the largest key. A column the engine will not write (a generated column) is the engine's error.
-- **Tables the library keeps for itself** (`schema_migrations`, `row_history` and, on SQLite, `orm_object_markers`) are refused as the
+- **Tables the library keeps for itself** (`schema_migrations` and, on SQLite, `orm_object_markers`) are refused as the
   target with `LibraryOwnedObjectException` before any statement of the unit runs, by the one rule that
   [UpdateData and DeleteDataWhere](#change-or-remove-rows-by-condition) use (ASCII case-folded on SQLite, exact on PostgreSQL). Such a
   table may be a source. Changing the tables themselves is a separate matter: see
@@ -287,8 +287,8 @@ naming the provider, the operation and the capability, and a provider that does 
 before any statement of the migration runs. This holds for a provider that wraps another one and forwards its `Planner`: the
 forwarded planner validates against the provider it was built for, so a wrapper that states `AlterConstraint` as `None` would
 otherwise still have `AddForeignKey`, `DropForeignKey` and `ConvertForeignKeyAction` run. `ApplyAsync` and `RevertAsync`
-refuse before they open a connection, so nothing is stamped or executed. `RunAsync` reads the history table first, because the
-migrations still to run are only known then, so it opens the connection, stamps the acting user and creates the history
+refuse before they open a connection, so nothing is executed. `RunAsync` reads the history table first, because the
+migrations still to run are only known then, so it opens the connection and creates the history
 table before it refuses; it refuses before the first statement of the first pending migration and before any migration is
 recorded, and it checks only the pending migrations, so a migration that is already applied is neither rendered nor refused.
 The check is the capability rule alone: the identifier and raw-SQL scope rules stay with the provider's own planner, so a
@@ -820,19 +820,14 @@ migration of your own.
   child by child would need the runner to run a child before the next is planned, which the planner contract does not
   do. Put the drop in a later operation of the unit instead (the operations of one unit are planned and run in order).
   SQLite now refuses the pairs that would be silently wrong, instead of documenting them (`AddColumn` after `AddColumn`,
-  a `DropColumn` after a history install, a soft column added and removed in one `Script`, and the rest of the ordered rule
-  in "Rename a table", `RenameTable` outright included); what stays the limit is an object that a `RawSql` or `SqliteNode`
+  a soft column added and removed in one `Script`, and the rest of the ordered rule
+  in "Rename a table"); what stays the limit is an object that a `RawSql` or `SqliteNode`
   member creates.
-- **Row history's own objects are refused by name.** The library installs the function `row_history_capture` and, per
-  tracked table, the triggers `row_history_u` and `row_history_d` on PostgreSQL (the names are exact and the same on
-  every table), and the triggers `orm_history_<table>_u` and `orm_history_<table>_d` on SQLite (the pair of the stated
-  table, compared ignoring case). Dropping one raises `LibraryOwnedObjectException` (`Provider`, `Kind`, `Name`) before
-  any statement of the migration runs, a `Script` included. The refusal is by name alone, so a user object that happens
-  to carry one of those names is refused too. On SQLite the exact-pair rule is sound only together with the
-  on-the-stated-table rule above: a history trigger sits on its own table, so a drop that can reach it states that
-  table. A user trigger that merely starts with `orm_history_` is an ordinary trigger. On SQLite the refusal reads
-  `DropTrigger` for these triggers: a `SqliteDropObject` and a `RawSql` can name row history's triggers without being
-  refused, which is a limit to keep in mind when you write either. The refusal is made where every
+- **No trigger or function name is refused as the library's own.** The library installs no trigger and no function, so
+  `DropTrigger` and `DropFunction` take any name. The
+  library does refuse a change to the tables it keeps for itself (`schema_migrations` and, on SQLite, `orm_object_markers`):
+  a constraint operation or a set-based data write on one raises `LibraryOwnedObjectException` (`Provider`, `Kind`, `Name`)
+  before any statement of the migration runs, a `Script` included. The refusal is made where every
   migration is validated or rendered (`DdlCompiler`), and `DdlCompiler.Compile` refuses an owned name too. The rule
   is the union of two rules, and both are read: the rule registered under the id the provider reports, asked first, and the
   rule of the serializer the provider forwards. A provider that reports the id of a shipped provider, or forwards a shipped
@@ -845,18 +840,17 @@ migration of your own.
   provider) is held to the names of both dialects. The serializer is made lazily, at most once per operation validated or
   compiled, and only for the first node the id rule leaves unnamed (a node the id rule names is refused without making one); a
   provider whose `CreateSerializer()` throws is stopped at validation with that exception. A wrapper that forwards no planner
-  also loses the PostgreSQL planner's run lock (the run is lock-free), but the history table is still created and read; forward
+  also loses the PostgreSQL planner's run lock (the run is lock-free); forward
   `Planner` to keep the lock. The limit: a provider whose serializer is not one of the library's (a decorator over the shipped
   serializer, a serializer of its own, or none) is not asked for names, because the rule cannot know the names such a serializer
   writes. `DdlCompiler.Validate` and `DdlCompiler.Compile` hold it by the id rule alone: it is refused the names of a shipped id
   it reports and is not refused otherwise; a null serializer does not throw. `MigrationRunner` (`ApplyAsync`, `RevertAsync` and a
   run) holds it the same way when the provider hands out no planner (the statement planner the runner builds then validates with
   `DdlCompiler.Validate`). A planner a provider forwards validates for the provider it was made for, so a decorator that
-  forwards the planner of a shipped provider is also refused that provider's own names, under any id it reports (`my-wrapper` and
-  `sqlite` over the PostgreSQL provider are both refused a drop of `row_history_u`). The `Provider` of the refusal is the planner's
-  provider id (`postgres`) for a name only the planner's provider knows; for a name that the id the wrapper reports also names (a
-  constraint of `schema_migrations` or `row_history`) the runner's own hold fires first and the id is the wrapper's (a
-  `DropConstraint` of `row_history` through `ApplyAsync` gives `sqlite` for the id `sqlite` and `postgres` for `my-wrapper`). The runner is stricter than validation here, which is the safe
+  forwards the planner of a shipped provider is also refused that provider's own names, under any id it reports. The `Provider`
+  of the refusal is the planner's provider id for a name only the planner's provider knows; for a name that the id the wrapper
+  reports also names, the runner's own hold fires first and the id is the wrapper's. The runner is stricter than validation here,
+  which is the safe
   direction, and the library does not restrict such a provider further; do not rely on a decorator that forwards a planner
   reaching a library name.
 - **Lossy.** Both operations are classified `Lossy` with no inverse: a migration holding one has no derived `Down`,
@@ -878,29 +872,27 @@ The runnable case is chapter 17o of the [demo](../demo/README.md#how-to-read-the
 
 ## Changing the library's own tables
 
-The library keeps tables of its own: the migration history `schema_migrations`, the row history `row_history` and, on
-SQLite, the object markers `orm_object_markers`. Which model the migration history follows is the migration author's
+The library keeps tables of its own: the migration history `schema_migrations` and, on SQLite, the object markers
+`orm_object_markers`. Which model the migration history follows is the migration author's
 decision, and the library has no setting for it: no option names another history table, other columns or another
 history model, so none is described here. This section states what the library lets a migration do to these tables and
 what was measured to follow. Everything it does not list was not measured; do not assume it.
 
-A fourth table, `orm_shard_stamp` (SQLite sharding: the one-row stamp each shard file owns, see
+A third table, `orm_shard_stamp` (SQLite sharding: the one-row stamp each shard file owns, see
 [Sharding](sharding.md)), is also the library's own, but the owned-name rule does not name it: no operation on it is refused,
 the constraint operations included, and what follows from changing it is not stated here.
 
 **Allowed.**
 
-- `DropTable`, `RenameTable`, `DropColumn` and `AlterColumn` of `schema_migrations`, `row_history` and (SQLite)
+- `DropTable`, `RenameTable`, `DropColumn` and `AlterColumn` of `schema_migrations` and (SQLite)
   `orm_object_markers` are accepted on PostgreSQL and on SQLite, and on a wrapper provider whichever id it reports and
   whichever shipped serializer it forwards. They are checked like the same operation on any table: SQLite refuses to
   drop the primary key column `version` of `schema_migrations` implicitly (`NotSupportedException`, nothing changes),
   and PostgreSQL does not.
 - Still refused with `LibraryOwnedObjectException`, for the same tables: the operations that remove a constraint
   (`DropConstraint`, `DropForeignKey`), the add of a named table-level constraint, a column that carries a check and the
-  set-based data writes (see the passages that link here); `AddForeignKey` is not refused for these tables either. A typed
-  `DropTrigger` or `DropFunction` of the history
-  triggers and of the capture function stays refused after any change in this section, so a migration cannot clean them
-  up with typed nodes. A raw statement is not checked.
+  set-based data writes (see the passages that link here); `AddForeignKey` is not refused for these tables either. A raw
+  statement is not checked.
 
 **What breaks.** Measured through `MigrationRunner` on a real SQLite file and a real PostgreSQL 19; the engines differ
 where they are stated apart.
@@ -911,17 +903,8 @@ where they are stated apart.
   the renamed table, which the library does not read.
 - The `version` column of `schema_migrations` dropped: PostgreSQL accepts it and every later run fails with `42703`
   (column "version" does not exist) before anything is applied. SQLite refuses the drop, as above.
-- `row_history` dropped: the next write to a table that history tracks fails whole (its trigger cannot write), the row is
-  unchanged, and reading `row_history` fails. PostgreSQL reports `42P01` (relation "row_history" does not exist); SQLite
-  reports `no such table: main.row_history`.
-- `row_history` renamed. PostgreSQL: the capture function names `row_history`, so the next write to a tracked table
-  fails whole with `42P01`; the entries written before stay in the renamed table. SQLite: the engine rewrites the
-  trigger bodies, so writes keep succeeding and their history lands in the renamed table, while `row_history` no longer
-  exists under that name.
-- A column of `row_history` that the capture writes by name dropped (`old_values` was measured): the next write to a
-  tracked table fails whole, `42703` on PostgreSQL and `table row_history has no column named old_values` on SQLite.
-- `AlterColumn` on a column the library does not key on (the nullability of `applied_at` of `schema_migrations` and of
-  `actor_kind` of `row_history` were measured): nothing the engine notices; the next run and the capture go on.
+- `AlterColumn` on a column the library does not key on (the nullability of `applied_at` of `schema_migrations` was
+  measured): nothing the engine notices; the next run goes on.
 - `orm_object_markers` (SQLite) dropped, or renamed: the earlier markers are no longer in the table the library reads;
   the next migration that writes a marker creates a new table that holds only its own. After a rename the earlier
   markers stay in the renamed table.
@@ -934,21 +917,19 @@ where they are stated apart.
   applied (`InvalidOperationException`), still reverting nothing. After an `AlterColumn` of it: the schema diff reports
   the table as unknown metadata, `ManualRequired` even for an unchanged model, while the baseline run and `RevertAsync`
   work as before.
-- Not measured, and therefore not stated: those three paths on PostgreSQL, and how the orphan paths read `row_history`
-  after such a change.
+- Not measured, and therefore not stated: those three paths on PostgreSQL.
 
-**What is lost.** The record of which migrations were applied, and the entries of row history. No derived inverse
-restores either: `MigrationOps.Audit` reports `DeclaredReversibleButNotInvertible` for a `Reversible` migration that
+**What is lost.** The record of which migrations were applied. No derived inverse
+restores it: `MigrationOps.Audit` reports `DeclaredReversibleButNotInvertible` for a `Reversible` migration that
 holds `DropTable`, `DropColumn` or `AlterColumn` of these tables, and the inverse of a `RenameTable` renames the table
 back, moves no row and restores nothing that was lost. Take a backup with the engine's own tools before such a migration.
 
 **Who is responsible.** The migration author, not the library. The library does not guard these tables against these
-operations, does not check them afterwards and does not repair them. It refuses to drop its own history triggers and
-capture function by name, so cleaning them up needs a step outside the typed nodes (a raw statement, or the engine's own
-tools). A wrapper provider that reports a shipped id or forwards a shipped serializer is held to the same names. One whose
+operations, does not check them afterwards and does not repair them. A wrapper provider that reports a shipped id or forwards
+a shipped serializer is held to the same names. One whose
 serializer is a decorator over the shipped one, or its own, is held to the names of the id it reports through validation and,
 when it forwards a planner, also to the names that planner's own provider refuses through the runner; under an id the library
-does not know and with no planner it is not held at all (see the limit under the row-history triggers).
+does not know and with no planner it is not held at all (see the limit under [Drop a trigger or a function](#drop-a-trigger-or-a-function)).
 
 ## Development schema sync
 
@@ -966,8 +947,7 @@ existing rows are kept, and running it again returns `NoOp` and writes nothing. 
 refused before any I/O (`PreviewAsync` stays allowed there).
 
 *What the baseline route does.* It runs the model's own migrations, limited to its **managed** tables: a table the model only
-maps (an unmanaged entity, whatever it declares, soft deletion included) gets no table, no row-history version and no trigger
-from it. It creates each table **strictly** (no `IF NOT EXISTS`), so a table that appears between the observation and the
+maps (an unmanaged entity, whatever it declares, soft deletion included) gets no table from it. It creates each table **strictly** (no `IF NOT EXISTS`), so a table that appears between the observation and the
 apply is refused by the database: the unit rolls back, no receipt is recorded and the other table is left as it was. A retry
 after an apply that was interrupted between the baseline and its index or reconciliation receipt does not report `NoOp` over
 that history: when the baseline is recorded and a generated version of the managed scope is not, `ApplyAsync` records the
@@ -1246,10 +1226,10 @@ A term a provider cannot render is refused by name with `CapabilityNotSupportedE
 "new_name"`. The engine keeps what belongs to the table: its rows, its indexes, the foreign keys that point at it and
 the ones it holds, and a view over it. It does not rename what the table owns by name: an index and a constraint keep their old names
 (the primary key too), and so does the sequence behind a PostgreSQL identity column, so a table later created under
-the old name gets a differently numbered one from the engine. A soft-delete table with no history renames; the
-markers SQLite keeps for it (the soft-delete marker and a history marker) move to the new name with it, in the same
+the old name gets a differently numbered one from the engine. A soft-delete table renames; the
+markers SQLite keeps for it (the soft-delete marker) move to the new name with it, in the same
 unit, so a later removal of that column for the new name removes it and a table later created under the old name keeps
-its own `deleted_at`. Every marker the library keeps for the table moves: its history marker and the marker of each of
+its own `deleted_at`. Every marker the library keeps for the table moves: the marker of each of
 its columns (the soft-delete column, and a soft column that a `RenameColumn` renamed away from `deleted_at`). A marker is
 found as SQLite compares a name (ASCII letters folded, no other letter, so `é` and `É` are two tables): a marker that its
 writer spelled in another case still moves, the newest of two rows that fold to one key moves and the other is removed, and
@@ -1270,39 +1250,23 @@ view, an index, a sequence or a foreign table, also as a partition; `ALTER TABLE
 typed table operation does not; a composite type and a partitioned index, which the engine itself refuses with `42809`,
 are refused by the same library message, so the check no longer relies on the engine for them), while a table, a partitioned table and a partition rename; (2) it
 locks that one relation in `ACCESS EXCLUSIVE` mode (`LOCK TABLE ONLY`: the partitions of a partitioned table and the
-children of an inheritance parent are not locked, as `ALTER TABLE ... RENAME` does not lock them either), so that no
-history can be installed between the check and the rename, and `MigrationBuilder.LockTimeout` bounds the wait for that
+children of an inheritance parent are not locked, as `ALTER TABLE ... RENAME` does not lock them either), so that
+the table cannot change between the check and the rename, and `MigrationBuilder.LockTimeout` bounds the wait for that
 lock; (3) it checks that the name still belongs to the relation it read, and refuses if the name
-came to belong to another one while it waited; (4) it reads the history triggers of that relation; (5) it renames. Every
+came to belong to another one while it waited; (4) it renames. Every
 catalogue name in the block is written `pg_catalog`-qualified, so a relation or function of the same name earlier on
-the `search_path` (a temporary table named `pg_trigger`, say) cannot stand in for the catalogue. A source that does not
+the `search_path` (a temporary table named `pg_class`, say) cannot stand in for the catalogue. A source that does not
 exist is not refused by the library: the lock raises the engine's own error (`undefined_table`), as before. The derived
-`Down` is the same block. A rename refused after the lock (a name that moved, a table with history) holds it until the unit
+`Down` is the same block. A rename refused after the lock (a name that moved) holds it until the unit
 rolls back, which takes milliseconds; the kind refusal comes before the lock and holds none. The block's lock needs
 `UPDATE`, `DELETE` or `TRUNCATE` (or `MAINTAIN`) on the table, which a plain `ALTER TABLE ... RENAME` does not: an owner
 who revoked its own privileges must grant itself one first. SQLite refuses a relation that is not a table by its own error; the check above is PostgreSQL's.
 
-**A table that carries row history is not renamed.** Row history is one shared table, `row_history`, whose
-`source_table` column holds the name of the table as text, and the triggers that write it stay attached when the table
-is renamed: PostgreSQL then writes new rows under the new name and leaves the earlier ones under the old name, and
-SQLite keeps writing under the old name (its trigger text holds it) while a reconcile for the new name attaches a second
-set of triggers, so every change is captured twice. Both would be silent, so `RenameTable` of a table with either history
-trigger is refused before the rename takes effect, on both providers: SQLite raises `NotSupportedException`, naming the
-table and its triggers, from the plan; PostgreSQL's statement is the block above, which checks `pg_catalog.pg_trigger`
-for `row_history_u` and `row_history_d` on the locked table, raises, and only then renames, so the derived `Down` is
-guarded the same way. The unit is rolled back and nothing changes. A migration that must rename such a table writes the rename with
-`MigrationBuilder.Raw` and moves the history itself.
-On SQLite the refusal names the triggers as unmarked when no history marker records them, and says the `orm_history_`
-prefix is reserved for the library.
-
-**On SQLite a rename is its own operation, not a member of a `Script`.** A `Script` is planned in full against the
-catalogue as it is before any of its statements runs, so a rename planned there cannot see the history triggers that an
-earlier statement of the same `Script` installs (nor a marker an earlier statement writes), and the history check above
-would pass for a table that gets history a moment later: the triggers would then keep writing the old name as the source
-table of the history. A `RenameTable` as a member of a `Script`, nested ones included, with any siblings, is therefore
-refused on SQLite with `NotSupportedException` naming the history, before any statement of any pending version runs;
-add the rename as an operation of its own to the migration (the operations of one unit are planned and run in order).
-PostgreSQL is unchanged: its block checks the history when it runs.
+**On SQLite a rename in a `Script` follows the ordered rule.** A `RenameTable` as a member of a `Script`, nested ones
+included, is no longer refused outright: like every other member it is refused when an earlier member writes a family of
+state that it reads (see "Script members on SQLite" below), and it writes the same families itself, so a later member
+that reads them is refused after it. Add the rename as an operation of its own to the migration when the `Script` has
+such a sibling (the operations of one unit are planned and run in order). PostgreSQL has no such rule.
 
 **A column rename moves the column's marker.** `RenameColumn` on SQLite re-keys the marker of the column it renames
 (`column:<table>.<column>`) in the same unit, after the `ALTER`: a soft-delete column renamed away from `deleted_at`
@@ -1313,19 +1277,18 @@ removal. The derived `Down` moves the marker back. A marker under the new name t
 **Script members on SQLite.** A `Script` is planned before it runs, so a member whose plan reads what an earlier member
 changes would be planned from a state that no longer exists. SQLite therefore refuses such a `Script` at validation, before
 any statement of any pending version, and the unit refuses it again when it plans a `Script` that was not validated. The
-rule is ordered and covers the members of nested `Script`s too: an earlier member that writes one of five families of state
-(tables and columns, indexes, triggers and views, row history, object markers, rows) refuses a later member that reads the
+rule is ordered and covers the members of nested `Script`s too: an earlier member that writes one of four families of state
+(tables and columns, indexes, triggers and views, object markers, rows) refuses a later member that reads the
 same family, and the message names both members, the family and the remedy: each as an operation of its own. A `Script` whose
 later members read nothing an earlier member wrote still applies, for example `CreateTable` then `CreateIndex` or `InsertData`,
 `AddColumn` then `UpdateData`, `DropIndex` then `CreateIndex`, `DropView` then `CreateView`. `[AddColumn, AddColumn]` on one
-table is refused, as is a foreign key after another one or after a history install, an index with its live-only
+table is refused, as is a foreign key after another one, an index with its live-only
 conversion, rows updated before a soft column is removed, and a soft column added and removed in one `Script`: each was
 silently wrong. No `MigrationBuilder` method emits a `Script`; they come from hand-built nodes and from the PostgreSQL
 lowering, which this rule does not touch. Objects made by `RawSql` or a `SqliteNode` member stay the documented limit above.
 
 | Member of a `Script` on SQLite | Refused when | Exception |
 | --- | --- | --- |
-| `RenameTable` | always, with any siblings and at any depth | `NotSupportedException` naming the history |
 | `AlterColumn`, a guarded constraint change | always (a column change cannot follow another member) | `InvalidOperationException` |
 | any other operation | an earlier member writes a family it reads (see above) | `NotSupportedException` naming both members and the family |
 
@@ -1459,7 +1422,7 @@ by name before any statement of the unit.
 On SQLite the index expression calls the library's connection functions, which are registered on every connection the
 library opens. Another tool can open the file, read every table and drop the index, but an insert, an update, a delete
 with a `WHERE` clause on the indexed table, `REINDEX` and `PRAGMA integrity_check` fail there with `unknown function` (the
-same contract as the row-history triggers, see [row history](row-history.md)). An unfiltered `DELETE FROM` may succeed: SQLite
+a connection that the library did not open has none of its functions, see [JSON on SQLite](providers.md#json-on-sqlite)). An unfiltered `DELETE FROM` may succeed: SQLite
 can empty a table without reading its indexes, which depends on the SQLite version, so it is no part of the contract.
 
 ### Change a column
@@ -1659,12 +1622,12 @@ b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constrain
   only by a `NOT NULL`, `DEFAULT` or `COLLATE` clause is no constraint of those four kinds and a plain add of it is accepted;
   on PostgreSQL the plain add has no check of the library's and the server decides.
 - **The library's own tables keep their constraints.** `DropConstraint`, `DropForeignKey` and `DropForeignKeyGuarded` on the migration
-  history table (`schema_migrations`), the row-history table (`row_history`) and, on SQLite, the object-marker table
-  (`orm_object_markers`) are refused with `LibraryOwnedObjectException` before any statement, by the owned-name rule that
-  refuses row history's triggers, with the same reach (the union of the rule of the id the provider reports and the rule
-  of the serializer it forwards; see the limits under the row-history triggers). The refusal covers the constraint
+  history table (`schema_migrations`) and, on SQLite, the object-marker table
+  (`orm_object_markers`) are refused with `LibraryOwnedObjectException` before any statement, by the owned-name rule,
+  with its reach (the union of the rule of the id the provider reports and the rule
+  of the serializer it forwards; see the limits under [Drop a trigger or a function](#drop-a-trigger-or-a-function)). The refusal covers the constraint
   operations and the set-based data writes; `DropTable`, `DropColumn`, `RenameTable` and `AlterColumn` of a library table
-  are not refused (removing the migration history or the row history is the author's decision; what follows from it is
+  are not refused (removing the migration history is the author's decision; what follows from it is
   stated under [Changing the library's own tables](#changing-the-librarys-own-tables)).
 - **The lookup** is `ISchemaCatalog.ConstraintAsync(table, name)`, which answers a `CatalogConstraint(Name, Kind)` with
   `CatalogConstraintKind.PrimaryKey`, `ForeignKey`, `Unique` or `Check` (PostgreSQL also reports `Exclusion` and
@@ -1767,7 +1730,7 @@ b.AddUniqueConstraint("customer", "uq_customer_ssn", "ssn", ifNotExists: true); 
   column declared `primaryKey: true`, `PrimaryKey` called twice, and two columns declared `primaryKey: true` (that last was a
   provider error when the migration ran, and is now refused when the call returns). A null, empty or repeated column list, or a
   blank column, is refused at the call.
-- **Owned tables.** A constraint added to `schema_migrations`, `row_history` and, on SQLite, `orm_object_markers` is refused
+- **Owned tables.** A constraint added to `schema_migrations` and, on SQLite, `orm_object_markers` is refused
   with `LibraryOwnedObjectException`, as a drop is.
 - **Rollback.** The plain add is reversible: its derived `Down` drops the constraint, and only while the name still carries a
   unique constraint (a name that now carries another kind is refused rather than dropped). The guarded add is classified
@@ -1860,7 +1823,7 @@ b.DropCheckConstraint("product", "ck_old_rule", ifExists: true);
 - **`DropColumn`.** A column that carries a column-level check can be dropped on both engines, and the check goes with it. A column a
   **table-level** check names is the engine's own behaviour: PostgreSQL drops the column and the check with it, SQLite refuses (the
   column is used in a table CHECK) and the migration changes nothing; drop the check first.
-- **Owned tables.** A check added to, or dropped from, `schema_migrations`, `row_history` and, on SQLite, `orm_object_markers` is
+- **Owned tables.** A check added to, or dropped from, `schema_migrations` and, on SQLite, `orm_object_markers` is
   refused with `LibraryOwnedObjectException`, as any constraint change is.
 - **Rollback.** The plain add is reversible: its derived `Down` is `DropConstraint { OnlyKind = Check }`, which refuses a name that now
   carries another kind instead of dropping it. The guarded add is classified unknown and has no derived `Down`. `DropCheckConstraint`
@@ -1926,10 +1889,7 @@ the column and before any statement, a table whose catalogue lists a column that
 it, does not name (the copy would leave it out and lose its values); the library's reading of a stored definition follows
 SQLite's, so this is a guard against a stored definition the library cannot read, not a case a valid table meets.
 The same fold names a foreign key in `ISchemaCatalog.ForeignKeysAsync` (by its parent table and columns) and decides, in the
-generated index reconciliation, whether a guard column is present and which stored index a `CREATE` is compared with. One
-place still compares ignoring case: the row-history spec (`SqliteHistory`: a column listed as unversioned, a required
-column, the history trigger names), where a column twin of another non-ASCII case could be read as its twin; it is a known
-limit, and a table that holds such twin columns should not be given row history.
+generated index reconciliation, whether a guard column is present and which stored index a `CREATE` is compared with.
 
 ## Revert and audit migrations
 
@@ -1948,7 +1908,7 @@ with both `Nodes` and `Plan` set, and sharding refuses a `Plan`-only contributio
 
 ## Recover generated migrations
 
-Recovery plan of the three generated `Irreversible` entries (the migrations are applied by `MigrateAsync`, which a
+Recovery plan of the two generated `Irreversible` entries (the migrations are applied by `MigrateAsync`, which a
 deployment already authorises; none of them records the state it replaced):
 
 - **Baseline (`0000_...`)** creates the managed tables and join tables with `CREATE TABLE IF NOT EXISTS`, so it
@@ -1958,23 +1918,18 @@ deployment already authorises; none of them records the state it replaced):
 - **Index reconciliation (`9900_orm_index_reconcile_...`)** repairs index definitions only: it drops an index whose
   definition drifted and creates it again, and touches no table data. Recovery: migrate again (the version changes when
   the set of declared indexes changes) or recreate the index by hand from its declaration.
-- **Row history (`9900_orm_history_reconcile_...`)** installs `row_history`, the capture function and its triggers; no
-  table data is touched and rows already captured are kept. Recovery: migrate again, or drop the triggers and the
-  function and migrate again.
 
 ## How reconciliation versions are assigned
 
-The two version names of `9900_` carry a hash of what the assembly declares: the index reconcile the set of declared
-indexes (table, index name, uniqueness, live column, columns, terms and filter), the row history the tables it covers and their key,
-soft, tenant and unversioned columns, plus the actor setting name when it is not the default `ormlite.actor` (the
-capture function names it, so a changed setting installs the function again). The hash is computed by the core from
-those declarations alone, so the names are
+The version name of `9900_` carries a hash of what the assembly declares: the index reconcile the set of declared
+indexes (table, index name, uniqueness, live column, columns, terms and filter). The hash is computed by the core from
+those declarations alone, so the name is
 the same whichever providers the process loads. An earlier build hashed the statements the PostgreSQL provider rendered whenever
-that provider was loaded, so a PostgreSQL database created by that build carries the other names;
-`MigrateAsync` there finds both versions unrecorded, runs them once and records the new names beside the old rows, and
-the next run does nothing. Both installs are written to be run again (`CREATE TABLE IF NOT EXISTS`, `CREATE OR REPLACE`
-for the function and the triggers, and an index is only dropped when its stored definition drifted from the
-declaration), so the one repeated run changes nothing that is already right. SQLite already used the declaration hash.
+that provider was loaded, so a PostgreSQL database created by that build carries the other name;
+`MigrateAsync` there finds the version unrecorded, runs it once and records the new name beside the old row, and
+the next run does nothing. The reconcile is written to be run again (an index is only dropped when its stored definition
+drifted from the declaration), so the one repeated run changes nothing that is already right. SQLite already used the
+declaration hash.
 
 **The index reconcile is renamed once for a set with an index filter (ORML-353).** The identity text of a filter became typed and
 unambiguous (see [Partial indexes](#partial-indexes)), and the outer parts of an index (table, index name, live column and

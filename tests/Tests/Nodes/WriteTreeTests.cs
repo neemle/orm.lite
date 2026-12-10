@@ -218,23 +218,11 @@ public sealed class WriteTreeTests
             capture.Last!);
     }
 
-    [Fact(DisplayName = "a restore is an Update that nulls the soft column where the key is in the array, the column is set and the tenant matches; a purge by key is a Delete with the same key and tenant terms")]
+    [Fact(DisplayName = "a purge by key is a Delete with the key terms")]
     public void Key_statements_are_trees()
     {
         var ids = new List<Guid> { A, B };
         var capture = new CapturingProvider();
-
-        Of<CorpusTask>(capture).Where(t => t.Rank > 1).CompileRestore(ids, Tenant);
-        Assert.Equal<Node>(
-            new Update(
-                new TableRef("corpus_tasks"),
-                [new Assignment(Col("deleted_at"), new NullLit())],
-                new Where([
-                    new AnyOf(Col("id"), new Param(1, new[] { A, B })),
-                    new IsNotNull(Col("deleted_at")),
-                    new Compare(CompareOp.Equal, Col("tenant_id"), new Param(2, Tenant)),
-                ])),
-            capture.Last!);
 
         Of<CorpusPlatformItem>(capture).CompilePurge(ids, null);
         Assert.Equal<Node>(

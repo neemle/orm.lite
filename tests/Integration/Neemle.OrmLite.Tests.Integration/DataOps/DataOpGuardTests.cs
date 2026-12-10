@@ -4,8 +4,7 @@ using static Neemle.OrmLite.Tests.Integration.DataOps.Dop;
 namespace Neemle.OrmLite.Tests.Integration.DataOps;
 
 // ORML-284 I5, I6 and I8 on a real engine: a migration does not change the rows of a table the library keeps for itself, a
-// user table that row history tracks is not owned and its history rows are written, a delete's foreign key actions are part of
-// its statement and not counted, and the refusals of the builder, the name limit and the SQLite fold hold on live Validate.
+// delete's foreign key actions are part of its statement and not counted, and the refusals of the builder, the name limit and the SQLite fold hold on live Validate.
 public sealed class DataOpGuardTests
 {
     private static readonly Guid Row = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -19,8 +18,8 @@ public sealed class DataOpGuardTests
         await db.RunAsync("9001_first", b => b.CreateTable("dop_g", t => t.Column("id", ColumnType.Int64, false, true)));
         var history = await db.Scratch.ScalarAsync("SELECT count(*) FROM schema_migrations");
         var tables = engine == "sqlite"
-            ? new[] { "schema_migrations", "row_history", "orm_object_markers", "SCHEMA_MIGRATIONS", "Orm_Object_Markers" }
-            : ["schema_migrations", "row_history"];
+            ? new[] { "schema_migrations", "orm_object_markers", "SCHEMA_MIGRATIONS", "Orm_Object_Markers" }
+            : ["schema_migrations"];
 
         foreach (var table in tables)
         {
@@ -39,32 +38,6 @@ public sealed class DataOpGuardTests
 
         Assert.Equal(history, await db.Scratch.ScalarAsync("SELECT count(*) FROM schema_migrations"));
         Assert.False(await db.VersionRecordedAsync("9002_owned"));
-    }
-
-    [SkippableTheory(DisplayName = "ORML-284 AC5 a user table that row history tracks is not owned: the ops run and its history rows are written")]
-    [InlineData("sqlite")]
-    [InlineData("postgres")]
-    public async Task A_tracked_user_table_is_not_owned(string engine)
-    {
-        await using var db = await DataOpDb.OpenAsync(engine);
-        await db.ApplyAsync(
-            new CreateTable("dop_h", NodeList.Of(
-            [
-                new ColumnDef("id", new TypeRef(ColumnType.Uuid), false, true),
-                new ColumnDef("name", new TypeRef(ColumnType.Text)),
-                new ColumnDef("deleted_at", new TypeRef(ColumnType.Timestamp)),
-            ])),
-            RowHistoryDdl.Install([new RowHistoryTable("dop_h", "id", "deleted_at", "", [])]));
-        await db.ApplyAsync(b => b.InsertData("dop_h", ["id", "name"], [Row, "a"]));
-        Assert.Equal("0", await db.Scratch.ScalarAsync("SELECT count(*) FROM row_history WHERE source_table = 'dop_h'"));
-
-        await db.ApplyAsync(b => b.UpdateData("dop_h", [Set("name", T("b"))], ColumnPredicate.Equal(C("id"), ColumnValue.Uuid(Row))));
-        Assert.Equal("1", await db.Scratch.ScalarAsync("SELECT count(*) FROM row_history WHERE source_table = 'dop_h'"));
-
-        // The delete trigger of row history drops the history of a row that is hard deleted: the trigger fired.
-        await db.ApplyAsync(b => b.DeleteDataWhere("dop_h", ColumnPredicate.Always()));
-        Assert.Equal("0", await db.Scratch.ScalarAsync("SELECT count(*) FROM row_history WHERE source_table = 'dop_h'"));
-        Assert.Equal(0, await db.CountAsync("dop_h"));
     }
 
     [SkippableTheory(DisplayName = "ORML-284 AC7 the rows a foreign key action removes are part of the delete and are not counted; a restricting key rolls the unit back")]

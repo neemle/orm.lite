@@ -56,12 +56,6 @@ internal static class CorpusLegacyDialectDeviations
             null,
             ConstantsReason),
         new(
-            "constants/runtime-string-constants",
-            CorpusIndex.DeviationKind.Changed,
-            "[6] Jsonb.ColumnType = \"jsonb\" and [7] Jsonb.EmptyDocumentDefaultSql = \"'{}'::jsonb\"",
-            "(both lines are gone and every later line moves up two places)",
-            ConstantsReason),
-        new(
             "refusals/capability-* (23 entries) and refusals/group-by-count-where-without-the-filter-capability",
             CorpusIndex.DeviationKind.Changed,
             "type: System.NotSupportedException; message: NoCapabilityDialect has no row lock; ..., the sentence "

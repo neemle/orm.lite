@@ -1,3 +1,0 @@
--- refusal
-type: System.InvalidOperationException
-message: nothing to revert on corpus_bares

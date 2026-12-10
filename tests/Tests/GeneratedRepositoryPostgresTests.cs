@@ -2,14 +2,12 @@ using System.Data.Common;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Tests.Nodes;
-using Neemle.OrmLite.Tests.Settings;
 using Npgsql;
 using Xunit;
 using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests;
 
-[Collection(ActorSettingCollection.Name)]
 public sealed class GeneratedRepositoryPostgresTests
 {
     private const string Source = @"
@@ -135,7 +133,6 @@ public class Book
     [PostgresFact(DisplayName = "[PG] the generated schema applies on a real server, every generated repository member round-trips a row through it, and the second run of the migrations changes nothing")]
     public async Task The_generated_schema_and_repositories_run_on_postgres()
     {
-        using var scope = ActorSettingScope.Fresh();
         await using var database = await TempDatabase.CreateAsync();
         var model = Build();
         var db = new OrmContext(database.Source, PostgresProvider.Instance);
@@ -149,8 +146,6 @@ public class Book
         Assert.Equal("numeric(12,4)", await Scalar(database.Source,
             "SELECT format_type(atttypid, atttypmod) FROM pg_attribute WHERE attrelid = 'authors'::regclass AND attname = 'score'"));
         Assert.Equal(true, await Scalar(database.Source, "SELECT indisunique FROM pg_index WHERE indexrelid = 'ix_authors_name_live'::regclass"));
-        Assert.Equal(2, Convert.ToInt32(await Scalar(database.Source,
-            "SELECT count(*) FROM pg_trigger WHERE tgrelid = 'authors'::regclass AND tgname IN ('row_history_u', 'row_history_d')")));
 
         var author = Make(model, "Author");
         Set(author, "Id", A);
@@ -210,14 +205,12 @@ public class Book
         Assert.Equal(1, await Call(model, "AuthorOrm", "DeleteAsync", db, A));
         Assert.Null(await Call(model, "AuthorOrm", "GetAsync", db, A));
         Assert.Equal(1, Convert.ToInt32(await Scalar(database.Source, "SELECT count(*) FROM authors WHERE deleted_at IS NOT NULL")));
-        Assert.Equal(2, Convert.ToInt32(await Scalar(database.Source, "SELECT count(*) FROM row_history WHERE source_table = 'authors'")));
         Assert.Equal(0, await Call(model, "AuthorOrm", "DeleteAsync", db, A));
     }
 
     [PostgresFact(DisplayName = "[PG] the reconcile contribution refuses a live-only index whose columns already carry a total unique index, and creates the live index nowhere it cannot take effect")]
     public async Task The_reconcile_names_a_collision_on_postgres()
     {
-        using var scope = ActorSettingScope.Fresh();
         await using var database = await TempDatabase.CreateAsync();
         var model = Build();
         var early = model.Contributions.Where(c => c.Version.StartsWith("0000_", StringComparison.Ordinal)).ToArray();
@@ -235,7 +228,6 @@ public class Book
     [PostgresFact(DisplayName = "[PG] the reconcile guard skips an index whose table or column is not there and does not fail")]
     public async Task The_reconcile_skips_what_is_not_there_on_postgres()
     {
-        using var scope = ActorSettingScope.Fresh();
         await using var database = await TempDatabase.CreateAsync();
         var model = Build();
         var reconcile = model.Contributions.Where(c => c.Version.StartsWith("9900_orm_index_reconcile_", StringComparison.Ordinal)).ToArray();

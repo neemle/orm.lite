@@ -1,11 +1,9 @@
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
-using Neemle.OrmLite.Tests.Settings;
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Nodes;
 
-[Collection(ActorSettingCollection.Name)]
 public sealed class OrmSchemaTests
 {
     private sealed class Seed : Migration
@@ -26,11 +24,10 @@ public sealed class OrmSchemaTests
     private static EntityDescriptor Plain() =>
         EntityDescriptor.Of("global::T.Plain", "plains", true).Property("Id", "id", ColumnType.Uuid, false, true);
 
-    [Fact(DisplayName = "the contributions of a schema are the baseline, the indexes, the user migrations in version order, the reconcile and the history, each under its derived version")]
+    [Fact(DisplayName = "the contributions of a schema are the baseline, the indexes, the user migrations in version order, and the reconcile, each under its derived version")]
     public void The_contributions_are_ordered_and_named()
     {
         var schema = OrmSchema.Of("Tok", Doc());
-        using var scope = ActorSettingScope.Fresh();
 
         var all = schema.Contributions(
             MigrationContribution.For<Seed>("0200_b", Reversibility.Reversible, true),
@@ -41,27 +38,15 @@ public sealed class OrmSchemaTests
             {
                 "0000_baseline_Tok", "0001_orm_indexes_Tok", "0100_a", "0200_b",
                 "9900_orm_index_reconcile_Tok_" + schema.IndexSetHash,
-                RowHistoryDdl.VersionPrefix + "Tok_" + RowHistoryDdl.SetHash(schema.HistoryTables),
             },
             all.Select(c => c.Version));
         Assert.Equal(
             new[]
             {
                 Reversibility.Irreversible, Reversibility.Reversible, Reversibility.Reversible,
-                Reversibility.Reversible, Reversibility.Irreversible, Reversibility.Irreversible,
+                Reversibility.Reversible, Reversibility.Irreversible,
             },
             all.Select(c => c.Reversibility));
-    }
-
-    [Fact(DisplayName = "an assembly with no soft entity has no history contribution and no history table")]
-    public void A_plain_schema_has_no_history()
-    {
-        var schema = OrmSchema.Of("Tok", Plain());
-
-        Assert.False(schema.HasSoftDeletion);
-        Assert.Empty(schema.HistoryTables);
-        Assert.Equal(3, schema.Contributions().Length);
-        Assert.DoesNotContain(schema.Contributions(), c => c.Version.StartsWith(RowHistoryDdl.VersionPrefix, StringComparison.Ordinal));
     }
 
     [Fact(DisplayName = "the baseline lists each managed table with its pure join tables right after it, and the contribution renders through the provider it runs on")]

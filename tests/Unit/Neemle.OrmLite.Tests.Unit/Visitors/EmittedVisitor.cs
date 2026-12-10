@@ -27,7 +27,7 @@ internal static class EmittedVisitor
         (INodeVisitor)Activator.CreateInstance(
             Emit(VisitorName, typeof(object), VisitorCompatibilityFloor.NodeVisitorMembers))!;
 
-    // A visitor with the same 102 members whose every body walks the node's public Children() (the walker of a pass
+    // A visitor with the same 95 members whose every body walks the node's public Children() (the walker of a pass
     // such as a parameter collector) through `walk`, a public static (INodeVisitor, Node) method.
     internal static INodeVisitor Walker(MethodInfo walk) =>
         (INodeVisitor)Activator.CreateInstance(

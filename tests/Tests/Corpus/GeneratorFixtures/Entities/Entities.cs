@@ -5,7 +5,7 @@ namespace CorpusEntities;
 public enum Severity { Low, High }
 
 [Table("ce_accounts")]
-[SoftDelete(Tenant = SoftDeleteAttribute.Platform, Label = nameof(Name))]
+[SoftDelete(Tenant = SoftDeleteAttribute.Platform, Label = nameof(Name), History = RowHistoryMode.Off)]
 [Index("Code", Unique = true, LiveOnly = true)]
 [Index("Name")]
 public class Account
@@ -17,7 +17,7 @@ public class Account
 }
 
 [Table("ce_projects")]
-[SoftDelete(Label = nameof(Title), Unversioned = [nameof(UpdatedAt)], Pinned = [nameof(Title)], StatusColumns = [nameof(State)])]
+[SoftDelete(Label = nameof(Title), Unversioned = [nameof(UpdatedAt)], Pinned = [nameof(Title)], StatusColumns = [nameof(State)], History = RowHistoryMode.Off)]
 [Index("TenantId", "Title", Unique = true, LiveOnly = true)]
 [Index("TenantId", "State", Name = "ix_projects_state")]
 public class Project
@@ -40,7 +40,7 @@ public class Project
 }
 
 [Table("ce_tasks")]
-[SoftDelete("RemovedAt", Tenant = nameof(OwnerScope), Owners = [nameof(ProjectId), nameof(OwnerScope)])]
+[SoftDelete("RemovedAt", Tenant = nameof(OwnerScope), Owners = [nameof(ProjectId), nameof(OwnerScope)], History = RowHistoryMode.Off)]
 [Index("ProjectId", "Name", Unique = true)]
 public class WorkItem
 {
@@ -65,7 +65,7 @@ public class Label
 }
 
 [Table("ce_members")]
-[SoftDelete(Tenant = SoftDeleteAttribute.Platform)]
+[SoftDelete(Tenant = SoftDeleteAttribute.Platform, History = RowHistoryMode.Off)]
 public class Member
 {
     [Key] public Guid Id { get; set; }

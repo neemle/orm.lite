@@ -5,7 +5,7 @@ namespace Neemle.OrmLite.Tests.Integration.StoredObjects;
 
 // ORML-288 on a real engine: the objects are created through the driver, dropped through the typed ops of the runner,
 // and read back from the engine's own catalogue. The engine classes pass in only what differs: how to connect, how a
-// trigger or a table is counted in the catalogue, how a trigger is made, and which drops row history must refuse.
+// trigger or a table is counted in the catalogue and how a trigger is made.
 internal abstract class StoredObjectsScenario(DbDataSource source, ISqlProvider provider, Func<DbConnection> open)
 {
     protected abstract Task CreateTriggerAsync(string table, string trigger);
@@ -14,15 +14,7 @@ internal abstract class StoredObjectsScenario(DbDataSource source, ISqlProvider 
 
     protected abstract string TableCountSql(string table);
 
-    // Drops of the objects row history installs for the table 'orders', each of which the library must refuse.
-    protected abstract IReadOnlyList<Node> OwnedDrops { get; }
-
-    protected abstract IReadOnlyList<string> OwnedTriggers { get; }
-
     protected Task ApplyAsync(params Node[] operations) => MigrationRunner.ApplyAsync(source, provider, operations);
-
-    // A statement the library runs for the test (the history triggers need the connection the library opens).
-    protected Task RunAsync(string sql) => ApplyAsync(new RawSql(provider.Id, sql));
 
     protected static CreateTable Table(string name) => new(name,
     [
@@ -70,25 +62,5 @@ internal abstract class StoredObjectsScenario(DbDataSource source, ISqlProvider 
         await Assert.ThrowsAnyAsync<Exception>(() => ApplyAsync(Table("late"), new DropTrigger("a", "tr_a", false)));
         await AssertAbsentAsync("late");
         Assert.Equal(1L, await TriggersAsync("tr_b"));
-    }
-
-    // AC3: row history is installed and capturing; every refused drop is refused before any statement of its unit, the
-    // objects stay, and an update of a tracked row still writes its history row.
-    public async Task OwnedObjectsAreRefusedAsync()
-    {
-        await ApplyAsync(Table("orders"));
-        await ApplyAsync(RowHistoryDdl.Install([new RowHistoryTable("orders", "id", "deleted_at", "", [])]));
-        await RunAsync($"INSERT INTO orders (id, note) VALUES ('{Guid.NewGuid()}', 'a')");
-
-        foreach (var drop in OwnedDrops)
-        {
-            var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => ApplyAsync(Table("late"), drop));
-            Assert.Equal(provider.Id, refusal.Provider);
-            await AssertAbsentAsync("late");
-        }
-
-        foreach (var trigger in OwnedTriggers) Assert.Equal(1L, await TriggersAsync(trigger));
-        await RunAsync("UPDATE orders SET note = 'b'");
-        Assert.Equal(1L, await CountAsync("SELECT count(*) FROM row_history"));
     }
 }

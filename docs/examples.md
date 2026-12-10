@@ -18,5 +18,5 @@ The demo README lists each chapter and its source file.
 | Save a root and explicitly permitted related rows atomically | [GraphSave cases and JIT/NativeAOT commands](../demo/GraphSave/README.md), [entry point](../demo/GraphSave/GraphSaveDemo.cs) |
 | Seed a row with a reversible migration | [Write and apply a migration](migrations.md#write-and-apply-a-migration) |
 | Use a unit of work, group results, or query JSON | [Demo chapters](../demo/README.md#what-each-chapter-proves) |
-| Delete, restore, and inspect a row's history | [Soft delete, restore, and history](../demo/README.md#soft-delete-restore-and-history) |
+| Delete a row to the trash and see a restore refused by name | [Soft delete, restore, and history](../demo/README.md#soft-delete-restore-and-history) |
 | Record slow statements | [Diagnostics sink example](../demo/SlowQueryReport.cs) |

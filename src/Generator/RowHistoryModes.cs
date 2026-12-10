@@ -10,7 +10,6 @@ internal enum HistoryMode
 {
     Off = 0,
     Orm = 1,
-    Trigger = 2,
 }
 
 internal readonly record struct HistoryOption(HistoryMode? Mode, string? Rejected);
@@ -29,7 +28,7 @@ internal static class RowHistoryModes
     {
         var text = (raw ?? "").Trim();
         if (text.Length == 0) return default;
-        foreach (var mode in new[] { HistoryMode.Off, HistoryMode.Orm, HistoryMode.Trigger })
+        foreach (var mode in new[] { HistoryMode.Off, HistoryMode.Orm })
             if (string.Equals(text, mode.ToString(), StringComparison.OrdinalIgnoreCase))
                 return new HistoryOption(mode, null);
         return new HistoryOption(null, Shown(raw!));
@@ -43,10 +42,10 @@ internal static class RowHistoryModes
         if (soft.DeclaredHistory is { } declared)
             return Enum.IsDefined(typeof(HistoryMode), declared)
                 ? soft with { Mode = (HistoryMode)declared, ModeExplicit = true, UndefinedHistory = null }
-                : soft with { Mode = HistoryMode.Trigger, ModeExplicit = true, UndefinedHistory = declared };
+                : soft with { Mode = HistoryMode.Off, ModeExplicit = true, UndefinedHistory = declared };
         return option.Mode is { } mode
             ? soft with { Mode = mode, ModeExplicit = true }
-            : soft with { Mode = HistoryMode.Trigger, ModeExplicit = false };
+            : soft with { Mode = HistoryMode.Off, ModeExplicit = false };
     }
 
     private static string Shown(string raw)

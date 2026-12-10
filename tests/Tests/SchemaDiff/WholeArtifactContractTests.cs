@@ -43,7 +43,7 @@ public sealed class WholeArtifactContractTests
     [Fact(DisplayName = "[SEC][UC-011] Scope cannot adopt history or ambiguous case ownership")]
     public void Library_and_ambiguous_ownership_refuse()
     {
-        foreach (var name in new[] { "schema_migrations", "row_history" })
+        foreach (var name in new[] { "schema_migrations" })
         {
             var target = ContractFacts.Target(ContractFacts.Entity(name));
             Assert.Equal(SchemaDiffError.Ownership, Assert.Throws<SchemaDiffException>(() =>

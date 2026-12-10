@@ -9,8 +9,7 @@ namespace Neemle.OrmLite.Sqlite;
 /// generated column, a partial-index predicate or an index key expression, a view or a trigger that reads the column, and a
 /// foreign key that joins it would all go on running against values of another storage class. A type change that rewrites
 /// the stored type is therefore refused by name, before any statement is planned, when any of them reads the column; a plain
-/// index key on the column itself is not a reader (the rebuild writes it again over the new values), and the history
-/// triggers the library writes again are not either. What cannot be read is refused too (fail closed), and no message
+/// index key on the column itself is not a reader (the rebuild writes it again over the new values). What cannot be read is refused too (fail closed), and no message
 /// repeats stored text, which may hold a default value. The reading is token based: a name counts when it stands as a name
 /// and is not directly followed by an opening parenthesis (a function), so a comment never counts. A single-quoted string counts
 /// as a name too, because SQLite takes one wherever a name is expected (t.'a', USING ('a'), FROM 't', UPDATE OF 'a'): a literal
@@ -28,7 +27,7 @@ internal static class SqliteColumnReaders
         RefuseInDefinitions(scope.Edit.Originals, column, where);
         foreach (var index in scope.Found.Indexes) RefuseIndex(index, column, where);
         foreach (var view in scope.Found.Views) RefuseText(view, SqliteColumnDataLiterals.ViewReader, SqliteColumnDataLiterals.ViewNaturalReader, table, true, column, where);
-        foreach (var trigger in scope.Found.Own.Where(t => !scope.Owned.Contains(t.Name)))
+        foreach (var trigger in scope.Found.Own)
             RefuseText(trigger, SqliteColumnDataLiterals.TriggerReader, SqliteColumnDataLiterals.TriggerNaturalReader, table, false, column, where);
         foreach (var trigger in scope.Found.Dependent)
             RefuseText(trigger, SqliteColumnDataLiterals.TriggerReader, SqliteColumnDataLiterals.TriggerNaturalReader, table, true, column, where);

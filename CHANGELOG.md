@@ -5,8 +5,63 @@ are listed here. The three packages always carry one version.
 
 ## Unreleased
 
+### Breaking changes
+
+The library no longer keeps a row history with triggers (ORML-175, owner decision of 2026-12-10). The library is 0.x and
+its policy, stated under 0.1.0, is that the API, the emitted code shape, the runtime type names and the namespaces may
+change in any 0.x release, so this change is made in the next release; its version number and tag are the owner's.
+
+- The default row history mode is `Off`. A `[SoftDelete]` entity with no `History` argument and no `OrmLiteRowHistory`
+  build property keeps no history; in 0.1.0 every `[SoftDelete]` entity had the trigger history. Each entity that takes the
+  default without saying so gets the new warning `ORMLITE067` (see Added).
+- The `Trigger` mode is removed. Gone with it: `RowHistoryMode.Trigger` and `History = Trigger` (a compile error), the
+  build property value `Trigger` (error `ORMLITE064`), `Capability.RowHistoryTriggers` (the capability and its line in the
+  provider manifests, so the numbers of the `Capability` members after it move down by one, and a provider written
+  elsewhere that declares it no longer compiles), the nodes `RowHistoryFunction`, `RowHistoryInstall`, `HistoryTableNode`,
+  `HistoryChangedKeys`, `HistoryStateQuery`, `HistoryRevertUpdate` and `HistorySoftDeleteLookup` with their
+  `INodeVisitor` members, the `row_history` table support, the history capture function and triggers on PostgreSQL and
+  SQLite, the PostgreSQL actor stamp and the public `ISqlProvider.StampActorAsync` and `ClearActorAsync` (a provider written
+  elsewhere that has them must delete them; nothing calls them), the public `OrmLiteSettings`, the build property
+  `OrmLiteActorSetting`, the SQLite functions `orm_actor`, `orm_tx` and `orm_tx_at` (the library functions `orm_ilike`,
+  `orm_json_*` and `orm_decimal*` stay), `ISqliteTriggerRegenerator` and the second constructor parameter of
+  `SqliteProvider`. With them goes the whole history API: `RowHistoryRead`, `RowHistoryVersion`, `RowHistoryRevert`,
+  `RevertRowLock`, the batch restore `SoftRestore` (`SoftRestoreRow`, `SoftRestorePlan`, `SoftRestoreRootState`,
+  `SoftRestoreException`), `RowHistoryDdl`, `RowHistoryTable`, `EntityDescriptor.HistoryTable()` and
+  `OrmSchema.HistoryTables`. The single-row restore of an entity in mode `Off` goes too, and that is every `[SoftDelete]`
+  entity in this release: `Query<T>.RestoreAsync` throws `RowHistoryModeException` before any SQL is sent. The trash list
+  (`SoftTrashRead.ListAsync`) returns `ActorUserId`, `ActorKind`, `XactId` and `ChangedAt` as `null`. `DbActor`, `DropTrigger`
+  and `DropFunction`, the object-marker table, the foreign-key orphan guard, `schema_migrations` and `SchemaDiff` stay.
+- The library no longer reads or writes `row_history`: rows that an earlier release captured in it are unreachable through
+  the library. `row_history` is no longer a library-owned table (a migration may drop or change it, and `SchemaDiff` does
+  not refuse it), and no trigger or function name is library-owned any more (`DropTrigger` of the old capture names is no
+  longer refused with `LibraryOwnedObjectException`).
+- Objects that an earlier release created are left in the database and are the database administrator's matter; this entry
+  is the only statement about them in the changelog, and [row history](docs/row-history.md) has one short passage. A
+  database created with 0.1.0 may hold the `row_history` table, the PostgreSQL function `row_history_capture` with the
+  triggers `row_history_u` and `row_history_d`, and the SQLite triggers `orm_history_<table>_u` and `_d`. The library
+  no longer creates, reads, writes, checks or drops any of them. A leftover SQLite capture trigger calls `orm_actor` and
+  `orm_tx`, which the library no longer registers, so every `UPDATE` of that table fails with "no such function" until the
+  administrator drops the trigger. A leftover PostgreSQL trigger keeps writing `row_history` with a `NULL` actor, because the
+  library no longer sets the actor setting.
+- The migration version prefix `9900_orm_history_reconcile_` is no longer produced: the history reconcile migration is
+  not emitted, and `OrmSchema.Contributions` holds the baseline, the indexes, your migrations and the index reconcile.
+- The `Orm` mode is not available in this release, and neither is the query member `Query<T>.IncludingVersions()`: both do
+  not exist yet. A build that resolves an entity to `Orm` fails with `ORMLITE066`, and a hand-built descriptor of mode `Orm`
+  makes `OrmSchema.Contributions` throw `RowHistoryModeException` (reason `NotAvailable`). When `Orm` comes, in a later
+  release, it applies only to tables created in that mode, and converting an existing table is a manual migration of the
+  database administrator: the library will generate none.
+
 ### Added
 
+- `RowHistoryModeException` and the warning `ORMLITE067` (ORML-175). `RowHistoryModeException` (an
+  `InvalidOperationException`; `Table`, `Mode`, and `Reason` of the new enum `RowHistoryRefusal`, `Disabled` or
+  `NotAvailable`) is what `Query<T>.RestoreAsync` throws, before any SQL, for an entity in mode `Off`, and what
+  `OrmSchema.Contributions` throws for a hand-built descriptor of mode `Orm`. `ORMLITE067` is a warning, one for each
+  `[SoftDelete]` entity whose mode is implicit (no `History` argument and no `OrmLiteRowHistory`): it names the entity,
+  says the mode is `Off` and gives the two ways to silence it, `History = RowHistoryMode.Off` on the entity or
+  `OrmLiteRowHistory` set to `Off`. It ships in the first minor release with the default `Off` and is removed in the minor
+  release after it; under `TreatWarningsAsErrors` an implicit declaration fails the build. See
+  [row history](docs/row-history.md#history-modes) and [diagnostics](docs/generator-diagnostics.md#soft-delete).
 - `UnitOfWork.CommitAsync` refuses a unit whose PostgreSQL transaction the server aborted (ORML-419): after a statement of the
   unit failed or was cancelled (by any path, the typed members, a query, a repository or the unit's own connection) PostgreSQL
   answers COMMIT with ROLLBACK, so `CommitAsync` used to return and `Committed` to read true while nothing was kept. It now asks
@@ -193,8 +248,8 @@ are listed here. The three packages always carry one version.
   one writes its own `Down` or is `Irreversible`; the two drops are lossy. A constraint name over the provider's identifier
   limit is refused by name for every drop form, the two-argument `DropForeignKey` included (the server would cut it to 63
   bytes and drop the constraint of the cut name, of any kind), and a drop of a constraint of the
-  library's own tables (`schema_migrations`, `row_history`, SQLite's `orm_object_markers`) is refused with
-  `LibraryOwnedObjectException`, on the same provider-id key as the row-history trigger refusal. No new capability: the guarded add asks for
+  library's own tables (`schema_migrations`, SQLite's `orm_object_markers`) is refused with
+  `LibraryOwnedObjectException`, on the same provider-id key as the other refusals of the owned-name rule. No new capability: the guarded add asks for
   `AlterConstraint` and `CatalogGuard`, the drops for `AlterConstraint`; `ORMLITE016` reports a constant `ifNotExists: true`
   for a provider whose manifest says `CatalogGuard=None`, and `DropConstraint` is listed as lossy for `ORMLITE017`. See
   [Conditional constraints](docs/migrations.md#conditional-constraints-add-if-absent-drop-if-present).
@@ -245,7 +300,7 @@ are listed here. The three packages always carry one version.
   takes statement text. Both are lossy with no derived inverse (`MigrationScan` lists `UpdateData` and `DeleteDataWhere`; `DeleteData` was listed),
   and each is one `StatementEvent` of the unit with the rows matched in `RowsAffected`; a failure rolls the unit back and
   records no version. New nodes `UpdateData` and `DeleteDataWhere` (a non-nullable filter slot), admitted by the typed
-  statement executor as write nodes; a table of the library (`schema_migrations`, `row_history`, SQLite's
+  statement executor as write nodes; a table of the library (`schema_migrations`, SQLite's
   `orm_object_markers`) is refused with `LibraryOwnedObjectException` before any statement for either op (one shared rule
   that a later set-based write adds an arm to), and on PostgreSQL a table, SET column or read column over 63 bytes is
   refused by name. No new capability. See [Change or remove rows by condition](docs/migrations.md#change-or-remove-rows-by-condition).
@@ -265,7 +320,7 @@ are listed here. The three packages always carry one version.
   reads an untyped literal as text under DISTINCT, so a uuid, a moment or the null literal into a column of another type is refused
   there; SQLite stores a mismatch by affinity), and a named identity column takes the projected value without advancing the
   PostgreSQL sequence. Every bad argument is refused at the call by name before any operation is recorded, a library table
-  (`schema_migrations`, `row_history`, SQLite's `orm_object_markers`) is refused as a target with `LibraryOwnedObjectException` (one
+  (`schema_migrations`, SQLite's `orm_object_markers`) is refused as a target with `LibraryOwnedObjectException` (one
   more arm of ORML-284's shared rule; a library table may be a source), a name over 63 bytes is refused by kind on PostgreSQL and
   SQLite refuses target columns or a key that name `a` and `A`. The op is unknown with no derived inverse (`MigrationScan` lists
   `InsertSelect`), its statement event carries the rows inserted in `RowsAffected`, and a failure rolls the unit back and records no
@@ -305,14 +360,12 @@ are listed here. The three packages always carry one version.
   implements the interface directly needs no change; `StandardSerializer` writes them) and a new capability, `Sequence`, appended last to `Capability`
   (PostgreSQL Native, SQLite None: a migration that holds a sequence is refused by name before any statement of any
   pending version runs, and `ORMLITE016` reports the call for a provider whose manifest says `None`). `RenameTable` is
-  native on both providers, keeps rows, indexes, foreign keys and views, and is refused by name, on both providers, for a table that
-  carries row history (the history is one shared table keyed by the table's name, which a rename would split or
-  capture twice); `MigrationBuilder.Raw` stays the way to rename such a table. The derived Down of a rename is the
+  native on both providers and keeps rows, indexes, foreign keys and views. The derived Down of a rename is the
   reverse rename and of a `CreateSequence` a `DropSequence`; a `DropSequence` is lossy. An increment of zero is refused
   by the builder; start and increment are the only sequence options, and the engine's own sign rules are documented,
   not copied. The new table name and the sequence name are checked against the identifier limit.
 - SQLite markers follow their object, and a `Script` is refused when its members cannot be planned from one state
-  (ORML-386). `RenameTable` moves every marker the library keeps for the table (its history marker and the marker of each
+  (ORML-386). `RenameTable` moves every marker the library keeps for the table (the marker of each
   column) to the new name in the same unit, and `RenameColumn` moves the marker of the column it renames, so removing the
   soft-delete column for the new name works, `DropColumn` of a renamed soft column cleans its marker, and a table or a
   column later created under the old name no longer loses its own `deleted_at`. A marker is matched as SQLite compares a
@@ -320,19 +373,18 @@ are listed here. The three packages always carry one version.
   key the newest moves and the others go; a stale marker under the target name is forgotten, not adopted; a key that a
   table with a dot in its name could own is refused with `NotSupportedException`, with every marker as it was. A `Script`
   on SQLite is refused at validation when an earlier member writes a family of state (tables and columns, indexes,
-  triggers and views, row history, markers, rows) that a later member's plan reads, and `RenameTable` is refused in any
-  `Script`; both with `NotSupportedException` naming the members and the family, before any statement of any pending
+  triggers and views, markers, rows) that a later member's plan reads, with a `NotSupportedException` naming the members
+  and the family, before any statement of any pending
   version; add each as an operation of its own (PostgreSQL is unchanged). **Behaviour change:** a SQLite `Script` with
   overlapping members, for example `[AddColumn, AddColumn]` on one table, is now refused where it applied before and was
-  silently wrong on a history table or beside a rebuilding member; no `MigrationBuilder` method emits a `Script`. A rename
-  refused for unmarked `orm_history_` triggers now says the triggers are unmarked and the prefix is reserved, and the
-  refusal reads the schema once.
+  silently wrong beside a rebuilding member; no `MigrationBuilder` method emits a `Script`. The rename reads the schema
+  once.
 - `OrmContext` and `UnitOfWork` run a typed statement (ORML-290): `ExecuteAsync` (the affected rows), `ScalarAsync<T>` and
   `RowsAsync` each over a `Node` and over a `Statement` the library compiled (`StatementCompiler.Compile` and every
   `Query<T>.Compile...` call, `CompilePurge` included), with a `CancellationToken`. None takes text. The root must be a
   `Select`, `Insert`, `Update`, `Delete`, `InsertData` or `DeleteData` and is otherwise refused by name. Every node of the
   tree must be a data node of the Runtime: a node of another assembly (a node of your own, a provider's `Pg...` or
-  `Sqlite...` node), a schema, script, session-lock, history or maintenance node, and verbatim text (`RawSql`, `BareLit`)
+  `Sqlite...` node), a schema, script, session-lock or maintenance node, and verbatim text (`RawSql`, `BareLit`)
   are refused wherever they stand, and a name the serializer writes unquoted (a bare name, `Param.Alias`,
   `NamedParam.Parameter`) must be a plain name, and a bare name must not be a reserved word. `Select.Joins` takes joins only.
   The kind of a statement is the kind of its whole tree: a data-modifying common table under a `Select` makes it a write
@@ -565,9 +617,8 @@ are listed here. The three packages always carry one version.
   no change; `StandardSerializer` writes `DropTrigger` and refuses `DropFunction` with `NotSupportedException`, which a provider with a spelling overrides),
   new capability `StoredFunction` (PostgreSQL Native, SQLite None: a `DropFunction` is refused with
   `CapabilityNotSupportedException` before any statement of any pending migration runs, and `ORMLITE016` reports it at
-  build time) and the new `LibraryOwnedObjectException`, raised before any statement when a drop names an object row
-  history installs (`row_history_capture`, `row_history_u`, `row_history_d` on PostgreSQL; the pair
-  `orm_history_<table>_u` and `_d` of the stated table on SQLite), by every provider that carries those ids, including one that wraps it without forwarding its planner. SQLite plans a trigger drop against the catalogue and
+  build time) and the new `LibraryOwnedObjectException`, which a change to a table of the library's own raises (see the entries
+  on the library's own tables); no trigger or function name is refused as owned, because the library installs none. SQLite plans a trigger drop against the catalogue and
   drops only a trigger of the main schema that sits on the stated table (names matched as SQLite matches them), so it has no static text. `MigrationBuilder` is now `partial`.
 - Shard the rows of one table across SQLite files (ORML-133): `OrmLite.OpenShardedAsync` takes a `ShardLayout` (a set id, a
   routing version, one approved directory and slots `0..N-1`, each a file) and a `ShardBinding` of a generated entity, and
@@ -629,35 +680,44 @@ are listed here. The three packages always carry one version.
   these members and every later one, or it refuses what the wrapped visitor supports; a unit guard fails a new member that is
   abstract. See [Node visitors and compatibility](docs/providers.md#node-visitors-and-compatibility).
 
-- Row history modes, the first step of ORML-175: the public enum `RowHistoryMode` (`Off`, `Orm`, `Trigger`), the init member
+- Row history modes, the first step of ORML-175: the public enum `RowHistoryMode` (`Off`, `Orm`), the init member
   `SoftDeleteAttribute.History`, the build property `OrmLiteRowHistory` and, in the hand-built descriptors, the init member
-  `Mode` of `SoftDeletion` and `RowHistoryTable` (default `Trigger`, so a descriptor that never names a mode is the one it was)
-  and the builder member `EntityDescriptor.History(RowHistoryMode)`. The mode of a `[SoftDelete]` entity resolves from
-  `History = ...` on the attribute, else from the property (`Off`, `Orm` or `Trigger`, without regard to case, white space
-  around the name ignored), else `Trigger`. Only `Trigger` is available in this release and it is what every entity has been:
-  `Off` and `Orm` are refused at build with `ORMLITE066`, a `History` value that is no constant with `ORMLITE065`, and a
-  property value that is none of the three names with `ORMLITE064`, which the package's build target reports before the
-  value is written to the compiler's configuration file. `ORMLITE015` now checks a `[SoftDelete]` entity by its mode and names
-  the mode in its message (`Trigger`: `RowHistoryTriggers` and `ObjectMarker`; `Orm`: `JsonDocument` and `RowLock`; `Off`:
-  nothing). The generated code does not change by a byte for a `Trigger` entity: the descriptor names a mode only when it is
-  not `Trigger`. The set of the history migration is named from the entities whose mode is not `Off`: an `Orm` entry carries
-  the token `orm` in the set hash and an unchanged set of `Trigger` entities keeps the migration name it had. A hand-built
-  `RowHistoryTable` of mode `Off` or `Orm` is refused by name (`ArgumentException`) where the triggers would be attached.
-  See [row history](docs/row-history.md#history-modes), [build properties](docs/build-properties.md#row-history-mode-property)
+  `Mode` of `SoftDeletion` (default `Off`), a last optional parameter `Mode` of `SoftDeleteMeta` (default `Off`) and the
+  builder member `EntityDescriptor.History(RowHistoryMode)`. The mode of a `[SoftDelete]` entity resolves from
+  `History = ...` on the attribute, else from the property (`Off` or `Orm`, without regard to case, white space
+  around the name ignored), else `Off`. Only `Off` is available in this release: `Orm` is refused at build with
+  `ORMLITE066`, a `History` value that is no constant with `ORMLITE065`, and a property value that is neither name with
+  `ORMLITE064`, which the package's build target reports before the value is written to the compiler's configuration file;
+  `OrmSchema.Contributions` throws `RowHistoryModeException` (reason `NotAvailable`) for a hand-built descriptor of mode `Orm`.
+  A `[SoftDelete]` entity that names no mode gets the warning `ORMLITE067`. The descriptor names a mode only when it is not
+  `Off`. See [row history](docs/row-history.md#history-modes), [build properties](docs/build-properties.md#row-history-mode-property)
   and [diagnostics](docs/generator-diagnostics.md#soft-delete).
 
 ### Changed
+
+- The row history diagnostics (ORML-175): the texts of `ORMLITE064`, `ORMLITE065` and `ORMLITE066` name only `Off` and `Orm`
+  (`ORMLITE066` says that only `Off` is available), and `ORMLITE015` has no `[SoftDelete]` clause: a `[SoftDelete]` entity no
+  longer needs `RowHistoryTriggers` or `ObjectMarker` (`ObjectMarker` is still needed by views, `LiveOnly` indexes and
+  `SoftDeleteColumn` on SQLite). The ids `ORMLITE032` and `ORMLITE033` (the actor setting) are retired and not reused. See
+  [diagnostics](docs/generator-diagnostics.md).
+- Migrations and rename guards after the removal of the history triggers (ORML-175). On PostgreSQL `RenameTable` no longer
+  refuses a table that has history triggers. On SQLite a `RenameTable` inside a `Script` is no longer refused as a blanket
+  rule: only the footprint-overlap rule applies to it, as to every other member (the footprint family "row history" is
+  gone, so there are four families of state). The foreign-key orphan guard on PostgreSQL no longer requires or verifies
+  history triggers on the child of a `SoftDelete` replacement: a soft-delete child with no trigger now passes, any trigger
+  on the child table still refuses with `UnverifiedEffects`, and the in-flight check that served the history check is gone.
+  The PostgreSQL provider still refuses `No Reset On Close` and `Multiplexing`, and its messages now name session state
+  instead of the actor attribution. See [Rename a table](docs/migrations.md#rename-a-table).
 
 - `ORMLITE016` now also reports an operation node created as the argument of `MigrationBuilder.Add` (ORML-408). A call of a
   capability member and a method group of one were reported already; `b.Add(new DropFunction("f"))` was not, so it built and the
   migration was refused at run time. The node is reported at the creation, for the capabilities its type needs whatever its
   arguments are, and only for the node types listed in [Generator diagnostics](docs/generator-diagnostics.md) (`DropFunction`,
-  `SetComment`, `AlterColumn` and the sequence, constraint, view, row-history, session-lock and reconcile nodes). What an argument
+  `SetComment`, `AlterColumn` and the sequence, constraint, view, session-lock and reconcile nodes). What an argument
   adds is not read, and a node held in a local, a field or a method result, a node nested in another node, a node created
   outside `Add` and a method group of `Add` are not seen: the run-time refusal remains for each of them. A project that adds such
   a node for a provider that cannot run it on purpose takes the provider out of `OrmLiteProviders` or guards the call and
-  suppresses `ORMLITE016` around it. The documentation also states that on SQLite a `SqliteDropObject` and a `RawSql` can name
-  row history's triggers without being refused.
+  suppresses `ORMLITE016` around it.
 - A statement tree has two size limits (ORML-377): 1000 levels of depth and 1 000 000 nodes, a node counted every time it
   is written (a shared child on every path, a child a provider writes several times that many times).
   `StatementCompiler.Compile`, `StatementCompiler.RequiredBy` and the `Node` form of the typed-statement members refuse a
@@ -688,13 +748,11 @@ are listed here. The three packages always carry one version.
   or take the provider out of OrmLiteProviders. A definition held in a variable, a field or the result of a method, a `with` expression,
   a non-constant `Materialized` and a collection-expression argument are not read and stay refused at run time.
 - Dropping, renaming or changing the library's own tables stays permitted and is now documented with its risks (ORML-434, owner
-  decision): `DropTable`, `RenameTable`, `DropColumn` and `AlterColumn` of `schema_migrations`, `row_history` and (SQLite)
+  decision): `DropTable`, `RenameTable`, `DropColumn` and `AlterColumn` of `schema_migrations` and (SQLite)
   `orm_object_markers` are accepted, the constraint operations and the set-based data writes stay refused, and there is no
   setting for the history-table model. [Changing the library's own tables](docs/migrations.md#changing-the-librarys-own-tables)
   states what was measured on a real SQLite file and a real PostgreSQL 19 (an applied migration is applied again after the
-  history table is dropped or renamed; a dropped or renamed `row_history`, and a dropped column the capture writes, fail the
-  next write to a tracked table whole, except that SQLite keeps capturing into a renamed `row_history`), what is lost, and that
-  the migration author is responsible. No behaviour changes.
+  history table is dropped or renamed), what is lost, and that the migration author is responsible. No behaviour changes.
 - `Neemle.OrmLite` now depends on Neemle.JsonLite 0.1.1 (was 0.1.0), a bug-fix release (the ignore attribute on an
   override, hidden properties and constructor binding, attribute arguments read safely, planner limits reported as
   `JSONLITE001`, roots collected in declaration order); the nuspec lower bound moves with the pinned version, to 0.1.1
@@ -865,13 +923,6 @@ are listed here. The three packages always carry one version.
   `PostgresProvider.ConstraintKindOf("23001")` returns `ForeignKey`. On SQLite a `RESTRICT`-blocked parent delete or update
   (extended code `1811`, shared with a trigger `RAISE`) stays the driver's `SqliteException`: a documented limit
   ([Constraint violations](docs/providers.md#constraint-violations)).
-- The in-flight check of a history-backed `SoftDelete` orphan replacement on PostgreSQL now looks only at the current
-  database (ORML-152): a writer holding an open transaction in another database of the same server no longer makes the
-  replacement refuse with `UnverifiedEffects`. It still refuses while another session of the same database holds an open
-  transaction that has written, for a session that has a transaction id and no database (a background process), when the
-  current database cannot be found in `pg_database`, and while a prepared transaction exists in the database; the
-  prepared-transaction check, the privilege gate, ownership, visibility and the other modes and providers are unchanged.
-  Admitting a same-database writer needs an opt-in contract and is follow-up ORML-448.
 - `SchemaDiff.Compare` and `DevelopmentSchemaSync` compare the foreign keys of an existing table with the model's declarations
   (ORML-359): a declared key the table lacks, a key the table holds that the model does not declare, and a key held differently
   (another action, target or name, a deferrable, `MATCH FULL` or `NOT VALID` one) are `ManualRequired`; equal keys stay `NoOp`.
@@ -883,20 +934,10 @@ are listed here. The three packages always carry one version.
   of the relation cannot be observed (ORML-357). An unchanged one-to-one model reported `NoOp` before and is `ManualRequired`
   now; create or change a one-to-one by a reviewed migration.
 - The development sync's baseline route (a model whose baseline is not in the history yet) runs the migrations of the model's
-  managed tables only and creates them strictly (ORML-358, ORML-354): a table the model only maps gets no row-history version,
-  history table or trigger, and a table created between the observation and the apply is refused by the database, which rolls
+  managed tables only and creates them strictly (ORML-358, ORML-354): a table the model only maps gets no table from it,
+  and a table created between the observation and the apply is refused by the database, which rolls
   the unit back with no receipt, instead of being adopted. A retry after an interrupted baseline records the index and
-  reconciliation receipts that were missing and returns `NoOp` (ORML-355). `db.MigrateAsync(model.Contributions())` is unchanged:
-  it still installs row history for an unmanaged soft-delete table.
-
-- The four history reads (`HistoryChangedKeys`, `HistoryStateQuery`, `HistoryRevertUpdate` and `HistorySoftDeleteLookup`)
-  now ask a provider for `JsonDocument` instead of `RowHistoryTriggers` (ORML-175): they read the history rows as JSON
-  documents and install nothing. The two shipped providers state both, so nothing changes for them. A provider written
-  elsewhere that states `RowHistoryTriggers` and `ObjectMarker` but `JsonDocument` as `None` still builds a `[SoftDelete]`
-  entity of mode `Trigger` (the build asks for the two it states) and is now refused at the first history read, by
-  `CapabilityNotSupportedException` naming `JsonDocument`; it needs `JsonDocument` at least `Emulated` to keep the reads.
-  `RowHistoryFunction` and `RowHistoryInstall` still need `RowHistoryTriggers`, and `ObjectMarker` for the install. See
-  [providers](docs/providers.md#capabilities-per-provider).
+  reconciliation receipts that were missing and returns `NoOp` (ORML-355).
 
 ### Entity mapping
 
@@ -1023,7 +1064,7 @@ are listed here. The three packages always carry one version.
   `AddForeignKey`, `DropForeignKey` and `ConvertForeignKeyAction`, where the forwarded planner validated against the wrapped provider
   and the key was installed. A provider written elsewhere whose planner relied on that bypass is now refused. `ApplyAsync` and
   `RevertAsync` refuse before a connection opens; `RunAsync` refuses at the validation of the pending migrations, before the first
-  statement of any of them and before any is recorded (it has read the history and stamped the acting user by then), and it does
+  statement of any of them and before any is recorded (it has read the history by then), and it does
   not check a migration that is already applied. Only the capability rule is added: identifier and raw-SQL scope rules stay
   with the provider's planner, and the owned-object rule is held by the runner itself before that planner for a provider that
   hands out one (ORML-434), so the shipped providers and a wrapper that runs `Raw` for the provider it forwards to are
@@ -1077,7 +1118,7 @@ are listed here. The three packages always carry one version.
   (`DropTable.table`), on SQLite too, where before it passed and only the SQL writer refused it at `Compile`, with the parameter name
   `identifier`; this change does not widen the length rule (ORML-376 holds `RenameTable.From` and `DropSequence` to it, the other
   looked-up names are still not length-checked). The name members of other node kinds (`AddForeignKey`, `ForeignKeyDef`,
-  `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`, `SoftDeleteColumn`, `HistoryTableNode`, `SoftTrashBranch`, and the
+  `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`, `SoftDeleteColumn`, `SoftTrashBranch`, and the
   members of the `Pg*` and `Sqlite*` nodes that the serializer writes through the quoted-name route, for example
   `PgCreateTrigger.Table` and `SqlitePragma.Argument`) are still refused only at `Compile`, by the writer, not by
   `Validate`: a documented limit, pending an owner decision. The members written bare, as an atom, a type, a tag or
@@ -1349,15 +1390,14 @@ are listed here. The three packages always carry one version.
   `DropTrigger` limit inside a `Script` (the drop is planned before the statements of the same `Script` run, so it does not see a trigger
   that `Script` creates) stays and is now documented, with the later operation of the unit as the way out (ORML-406).
 - `DevelopmentSchemaSync` no longer applies a one-to-one column to an existing table without its foreign key and unique index
-  (ORML-357), no longer reports `NoOp` for a key that was removed from or added to an existing column (ORML-359), no longer installs
-  row-history triggers on an unmanaged soft-delete table when it creates the model's tables (ORML-358), no longer adopts a table
+  (ORML-357), no longer reports `NoOp` for a key that was removed from or added to an existing column (ORML-359), no longer adopts a table
   created after the observation (ORML-354) and no longer leaves the index and reconciliation receipts unrecorded after an
   interrupted baseline (ORML-355).
-- PostgreSQL `RenameTable` (and its derived `Down`) no longer renames past a history install that commits while it waits, no
-  longer lets a relation named `pg_trigger` earlier on the `search_path` hide the history triggers, and no longer renames a view,
+- PostgreSQL `RenameTable` (and its derived `Down`) no longer lets a relation named like a catalogue table earlier on the
+  `search_path` stand in for the catalogue, and no longer renames a view,
   a materialized view, an index or a sequence as a table (ORML-387). The block reads the kind of the source (a table, a partitioned
   table and a partition rename; any other relation is refused by name and kind), locks that relation alone (`LOCK TABLE ONLY`, so its partitions and children are not locked) `ACCESS EXCLUSIVE`, checks that
-  the name still belongs to the same relation, reads the history triggers of that relation and only then renames, with every
+  the name still belongs to the same relation and only then renames, with every
   catalogue name `pg_catalog`-qualified. A source that does not exist still fails with the engine's own error. A rename refused
   after the lock holds it until its unit rolls back, and the lock needs `UPDATE`, `DELETE` or `TRUNCATE` (or `MAINTAIN`) on the
   table, which a plain `ALTER TABLE ... RENAME` does not (an owner who revoked its own privileges must grant itself one first).
@@ -1372,18 +1412,17 @@ are listed here. The three packages always carry one version.
   A declaration that returns no list is refused with `ArgumentNullException`, as `Audit(IReadOnlyList<Node>, ...)`
   refuses it, and a `LockTimeout` or `StatementTimeout` that `Plan` declares out of range is refused naming the
   migration, as the runner refuses it.
-- The refusal of row history's own objects now holds for a wrapper of a shipped provider that reports another id (ORML-434): the owned-name
+- The refusal of a change to the library's own tables now holds for a wrapper of a shipped provider that reports another id (ORML-434): the owned-name
   rule was keyed on the provider id alone, so a caller-written `ISqlProvider` that wrapped `PostgresProvider`, forwarded its
-  serializer, reported an id such as `postgres-wrapped` and forwarded no `Planner` could drop `row_history_u`, `row_history_d` and
-  `row_history_capture` (the audit triggers and function) through `MigrationRunner`, and change the library's own tables. The rule
+  serializer, reported an id such as `postgres-wrapped` and forwarded no `Planner` could change the library's own tables through
+  `MigrationRunner`. The rule
   is now the union of two rules, both read, the rule registered under the id the provider reports first and then the rule of the
   serializer it forwards: a provider whose `CreateSerializer()` returns the shipped PostgreSQL or SQLite serializer is held to that
   provider's names whatever id it reports and whether or not it forwards its planner, and a wrapper that reports the id of one
   shipped provider while it forwards the serializer of the other (`sqlite` over the PostgreSQL provider, `postgres` over the SQLite
   provider) is held to the names of both dialects. `LibraryOwnedObjectException` carries the id the wrapper reports. The serializer
   is made lazily, once per operation validated or compiled, and only for the first node the id rule leaves unnamed (none when the
-  id rule names the node); a `CreateSerializer()` that throws stops validation with its exception. A SQLite wrapper that already
-  failed closed for a history trigger now raises the same refusal by name before any statement. A provider that hands the runner a
+  id rule names the node); a `CreateSerializer()` that throws stops validation with its exception. A provider that hands the runner a
   planner of its own (a wrapper that forwards `Planner`) is held to the same names by `MigrationRunner` before that planner, which
   validates for the provider it was made for, sees the operations, in `ApplyAsync`, `RevertAsync` and a run, and the refusal carries
   the id the wrapper reports. The limit stays for a provider whose
@@ -1393,8 +1432,8 @@ are listed here. The three packages always carry one version.
   when the provider hands out no planner (the statement planner it builds validates with `DdlCompiler.Validate`): a decorator that
   forwards the planner of a shipped provider is also refused that provider's own names under any id it reports (stricter than
   validation, the safe direction); the refusal's `Provider` is the planner's provider id for a name only the planner's provider
-  knows (`row_history_u` gives `postgres` for the ids `my-wrapper` and `sqlite`), and the wrapper's id for a name the id it reports
-  also names (a `DropConstraint` of `row_history` gives `sqlite` for the id `sqlite` and `postgres` for `my-wrapper`). A plannerless wrapper still has no PostgreSQL run lock (the run
+  knows, and the wrapper's id for a name the id it reports
+  also names. A plannerless wrapper still has no PostgreSQL run lock (the run
   is lock-free) but the history table is still created and read: forward `Planner` to keep the lock. See [migrations](docs/migrations.md#drop-a-trigger-or-a-function).
 - Two names of one SQLite file now share one gate (ORML-446): a hard link used to key its own single-writer gate,
   database gate and admission slot, so two lanes could race one file under two keys. The key stays the canonical path; a

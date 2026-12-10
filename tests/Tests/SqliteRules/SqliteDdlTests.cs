@@ -113,8 +113,6 @@ public sealed class SqliteDdlTests
             new ConvertForeignKeyAction("t", "fk", [A], "o", [new ColumnRef("id")], ReferentialAction.Cascade, ReferentialAction.NoAction, ReferentialAction.NoAction),
             new ConvertToLiveOnlyIndex("t", [A], "deleted_at", "uq", "ix", false, "v1", false),
             new SoftDeleteColumn("t", "v1", false),
-            new RowHistoryFunction("a.b"),
-            new RowHistoryInstall("a.b", []),
             new AddColumn("t", Col("c", ColumnType.Text, false), false),
             new AddColumn("t", Col("c", ColumnType.Timestamp, true, false, Defaults.Now), false),
         ];
@@ -143,11 +141,11 @@ public sealed class SqliteDdlTests
                 planner.Validate([node]);
         }
         Assert.Equal(
-            [typeof(CreateSequence), typeof(DropFunction), typeof(DropSequence), typeof(HistoryTableNode), typeof(SessionLock), typeof(SetComment)],
+            [typeof(CreateSequence), typeof(DropFunction), typeof(DropSequence), typeof(SessionLock), typeof(SetComment)],
             DdlNodeRoster.Samples.Where(n => SqliteDispositions.Of(n) == Disposition.Refused).Select(n => n.GetType()).OrderBy(t => t.Name, StringComparer.Ordinal));
     }
 
-    [Fact(DisplayName = "the capabilities SQLite declares for DDL are native for a partial index, emulated for constraint changes, markers and row history, and none for session locks")]
+    [Fact(DisplayName = "the capabilities SQLite declares for DDL are native for a partial index, emulated for constraint changes and markers, and none for session locks")]
     public void Declared_levels()
     {
         var capabilities = SqliteProvider.Instance.Capabilities;
@@ -155,7 +153,6 @@ public sealed class SqliteDdlTests
         Assert.Equal(Support.Native, capabilities.Of(Capability.PartialIndex));
         Assert.Equal(Support.Emulated, capabilities.Of(Capability.AlterConstraint));
         Assert.Equal(Support.Emulated, capabilities.Of(Capability.ObjectMarker));
-        Assert.Equal(Support.Emulated, capabilities.Of(Capability.RowHistoryTriggers));
         Assert.Equal(Support.None, capabilities.Of(Capability.SessionLock));
     }
 }

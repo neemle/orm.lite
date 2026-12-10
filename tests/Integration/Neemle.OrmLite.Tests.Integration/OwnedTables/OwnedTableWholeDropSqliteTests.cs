@@ -11,8 +11,6 @@ public sealed class OwnedTableWholeDropSqliteTests
 {
     private sealed class Sqlite(DbDataSource source, ISqlProvider provider) : OwnedTableScenario(source, provider)
     {
-        protected override string RawTriggerName => "orm_history_orders_u";
-
         // SQLite keeps the primary key of schema_migrations in the column the library reads, and the SQLite planner
         // refuses to drop a primary key column implicitly: the refusal is the planner's, not the owned-name rule's.
         public async Task VersionColumnIsKeptByTheEngineRuleAsync()
@@ -28,21 +26,6 @@ public sealed class OwnedTableWholeDropSqliteTests
                 "SELECT count(*) FROM pragma_table_info('schema_migrations') WHERE name = 'version'"));
             Assert.Equal("1", await ScalarAsync("SELECT count(*) FROM counter"));
             Assert.Equal("2", await ScalarAsync("SELECT count(*) FROM schema_migrations"));
-        }
-
-        // SQLite rewrites the body of a trigger when its table is renamed: the capture goes on, into the renamed table,
-        // and the library's name for the history table no longer exists.
-        public async Task RenamedHistoryTableKeepsCapturingUnderItsNewNameAsync()
-        {
-            await SetupAsync();
-
-            await ApplyAsync(new RenameTable("row_history", "row_history_old"));
-            await ExecAsync("UPDATE orders SET note = 'c'");
-
-            Assert.Equal("c", await NoteAsync());
-            Assert.Equal("2", await ScalarAsync("SELECT count(*) FROM row_history_old"));
-            var missing = await FailsAsync("SELECT count(*) FROM row_history");
-            Assert.Contains("no such table", missing.Message, StringComparison.Ordinal);
         }
 
         // The object markers (SoftDeleteColumn writes one) live in a table of their own: dropped, the next marker
@@ -102,32 +85,8 @@ public sealed class OwnedTableWholeDropSqliteTests
     public Task The_version_column_is_kept_by_the_engine_rule() =>
         RunAsync(s => s.VersionColumnIsKeptByTheEngineRuleAsync());
 
-    [Fact(DisplayName = "altering a column of schema_migrations and of row_history is accepted and breaks neither the "
-        + "next run nor the capture, on SQLite")]
+    [Fact(DisplayName = "altering a column of schema_migrations is accepted and breaks nothing, on SQLite")]
     public Task Altered_columns_break_nothing() => RunAsync(s => s.AlteredColumnsBreakNothingAsync());
-
-    [Fact(DisplayName = "after row_history is dropped the next write to a tracked table fails whole with no such "
-        + "table, on SQLite")]
-    public Task A_dropped_row_history_fails_the_next_tracked_write() => RunAsync(async s =>
-    {
-        var failure = await s.HistoryTableDroppedFailsTheNextTrackedWriteAsync();
-
-        Assert.Contains("no such table", failure.Message, StringComparison.Ordinal);
-    });
-
-    [Fact(DisplayName = "renaming row_history on SQLite keeps capturing into the renamed table and the old name is "
-        + "gone")]
-    public Task A_renamed_row_history_keeps_capturing_under_the_new_name() =>
-        RunAsync(s => s.RenamedHistoryTableKeepsCapturingUnderItsNewNameAsync());
-
-    [Fact(DisplayName = "dropping a column of row_history that the capture writes fails the next tracked write whole, "
-        + "on SQLite")]
-    public Task A_dropped_history_column_fails_the_next_tracked_write() => RunAsync(async s =>
-    {
-        var failure = await s.HistoryColumnDroppedFailsTheNextTrackedWriteAsync();
-
-        Assert.Contains("old_values", failure.Message, StringComparison.Ordinal);
-    });
 
     [Theory(DisplayName = "dropping or renaming orm_object_markers is accepted: the earlier markers are gone from the "
         + "table the library reads")]
@@ -135,10 +94,4 @@ public sealed class OwnedTableWholeDropSqliteTests
     [InlineData(true)]
     public Task The_markers_are_lost_or_left_behind(bool rename) =>
         RunAsync(s => s.MarkersAreLostOrLeftBehindAsync(rename));
-
-    [Fact(DisplayName = "the history triggers stay refused for a typed drop while a raw statement drops them and "
-        + "capture stops, on SQLite")]
-    public Task A_raw_statement_is_not_checked() => RunAsync(s => s.RawSqlIsNotCheckedAsync(
-        "DROP TRIGGER orm_history_orders_u",
-        "SELECT count(*) FROM sqlite_schema WHERE type = 'trigger' AND name = 'orm_history_orders_u'"));
 }

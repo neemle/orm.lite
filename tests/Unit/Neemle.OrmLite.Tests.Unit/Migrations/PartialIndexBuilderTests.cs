@@ -33,9 +33,6 @@ public sealed class PartialIndexBuilderTests
         public CapabilitySet Capabilities => _inner.Capabilities.With(Capability.PartialIndex, Support.None);
 
         public ISerializer CreateSerializer() => _inner.CreateSerializer();
-
-        public Task StampActorAsync(System.Data.Common.DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-            _inner.StampActorAsync(connection, actor, ct);
     }
 
     [Theory(DisplayName = "a unique index over columns and a filter renders the filter as its WHERE on both providers")]

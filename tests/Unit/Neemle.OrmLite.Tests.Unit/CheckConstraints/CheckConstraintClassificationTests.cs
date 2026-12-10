@@ -53,9 +53,7 @@ public sealed class CheckConstraintClassificationTests
     public static TheoryData<string, string> OwnedTables() => new()
     {
         { "postgres", MigrationRunner.HistoryTable },
-        { "postgres", RowHistoryDdl.TableName },
         { "sqlite", MigrationRunner.HistoryTable },
-        { "sqlite", RowHistoryDdl.TableName },
         { "sqlite", "orm_object_markers" },
         { "sqlite", "ORM_OBJECT_MARKERS" },
     };
@@ -136,8 +134,6 @@ public sealed class CheckConstraintClassificationTests
         public ISerializer CreateSerializer() => _inner.CreateSerializer();
 
         public Node Lower(Node tree) => _inner.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) => Task.CompletedTask;
     }
 
     [Theory(DisplayName = "a provider without AlterConstraint refuses the add and the drop, a provider without CatalogGuard refuses the guarded add, and one without ExactDecimal or JsonDocument refuses a predicate term that needs it, by name, with no command issued")]

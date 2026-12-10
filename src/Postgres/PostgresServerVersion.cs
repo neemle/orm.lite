@@ -4,8 +4,8 @@ using System.Globalization;
 namespace Neemle.OrmLite.Postgres;
 
 // The oldest PostgreSQL major version the provider runs on. The JSON comparisons write pg_input_is_valid, which
-// the server has from 16, and the reconcile writes CREATE OR REPLACE TRIGGER, which it has from 14; on an older
-// server both fail at the first such statement, so the version is read once when the provider starts.
+// the server has from 16; on an older server it fails at the first such statement, so the version is read once when
+// the provider starts.
 internal static class PostgresServerVersion
 {
     internal const int MinimumMajor = 16;
@@ -28,8 +28,7 @@ internal static class PostgresServerVersion
         if (versionNumber / MajorUnit >= MinimumMajor) return;
         throw new NotSupportedException(
             $"PostgreSQL {Display(versionNumber)} is older than the minimum {MinimumMajor} that provider 'postgres' "
-            + "supports: JSON comparison needs pg_input_is_valid (16) and the index reconcile needs "
-            + $"CREATE OR REPLACE TRIGGER (14). Use PostgreSQL {MinimumMajor} or newer.");
+            + $"supports: JSON comparison needs pg_input_is_valid (16). Use PostgreSQL {MinimumMajor} or newer.");
     }
 
     internal static string Display(int versionNumber) => versionNumber >= SinceTenUnit

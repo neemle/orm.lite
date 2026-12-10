@@ -12,11 +12,9 @@ public sealed class InsertSelectGuardTests
 {
     private static string Long(int bytes) => new('x', bytes);
 
-    [SkippableTheory(DisplayName = "ORML-285 AC15 an InsertSelect into schema_migrations or row_history is refused by name before any statement of its unit, an earlier operation of the same unit is not applied and nothing is written")]
+    [SkippableTheory(DisplayName = "ORML-285 AC15 an InsertSelect into schema_migrations is refused by name before any statement of its unit, an earlier operation of the same unit is not applied and nothing is written")]
     [InlineData("sqlite", "schema_migrations")]
     [InlineData("postgres", "schema_migrations")]
-    [InlineData("sqlite", "row_history")]
-    [InlineData("postgres", "row_history")]
     public async Task A_library_table_is_refused_as_a_target(string engine, string table)
     {
         await using var db = await Sel.SeedAsync(engine);

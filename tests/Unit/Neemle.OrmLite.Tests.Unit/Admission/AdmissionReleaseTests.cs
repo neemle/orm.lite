@@ -85,23 +85,6 @@ public sealed class AdmissionReleaseTests
         await AssertSlotIsFreeAsync(rig);
     }
 
-    [Fact(DisplayName = "an open whose actor stamp fails returns the slot even when the close raises no state change")]
-    public async Task A_failed_stamp_returns_the_slot()
-    {
-        var rig = Rig();
-        var failure = new InvalidOperationException("stamp");
-        rig.Provider.StampFailure = failure;
-        rig.Request.RaisesStateChanges = false;
-        using var _ = DbLane.Enter(DbLaneKind.Request);
-
-        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => rig.DataSource.OpenConnectionAsync().AsTask());
-
-        Assert.Same(failure, thrown);
-        rig.Provider.StampFailure = null;
-        rig.Request.RaisesStateChanges = true;
-        await AssertSlotIsFreeAsync(rig);
-    }
-
     [Fact(DisplayName = "a reader command holds the slot while it is open and returns it when the command is disposed; one that fails returns it at once")]
     public async Task A_reader_command_returns_the_slot_when_it_ends()
     {

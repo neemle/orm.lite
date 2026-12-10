@@ -1,7 +1,6 @@
 namespace Neemle.OrmLite.Tests.Integration.Model;
 
-// ORML-310: entities with the hidden JSON column of custom fields, on a table, on a soft-delete table (the row history
-// reads the column like any JSON column) and on a single-table root whose variants read and write it.
+// ORML-310: entities with the hidden JSON column of custom fields, on a table, on a soft-delete table and on a single-table root whose variants read and write it.
 [Table("it_custom_docs")]
 public sealed class CustomDoc
 {

@@ -33,7 +33,5 @@ internal static class OrphanOpen
         owner.Connection = connection;
         owner.OwnsConnection = true;
         await connection.OpenAsync(ct);
-        await (DbActor.Current is { } actor ? operation.Provider.StampActorAsync(connection, actor, ct)
-            : operation.Provider.ClearActorAsync(connection, ct));
     }
 }

@@ -64,13 +64,13 @@ public sealed class TableReadRefusalTests
         Assert.Equal(TableReadError.UnknownTable, error.Error);
     }
 
-    [SkippableTheory(DisplayName = "ORML-291 AC6 the library's own tables are refused by name before any connection: the migration history, the row history and, on SQLite, the marker table; sqlite_ objects are an argument error")]
+    [SkippableTheory(DisplayName = "ORML-291 AC6 the library's own tables are refused by name before any connection: the migration history and, on SQLite, the marker table; sqlite_ objects are an argument error")]
     [InlineData("sqlite")]
     [InlineData("postgres")]
     public async Task The_library_tables_are_refused(string engine)
     {
         await using var db = await SeedAsync(engine);
-        var names = new List<string> { "schema_migrations", "row_history" };
+        var names = new List<string> { "schema_migrations" };
         if (engine == "sqlite") names.Add("orm_object_markers");
 
         foreach (var name in names)

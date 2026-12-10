@@ -3,8 +3,8 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
-// The objects the library installs for row history are named differently on each provider, and a migration must not
-// drop them. A provider assembly registers one rule under its provider id and its serializer carries the same rule
+// The objects the library keeps for itself are named differently on each provider, and a migration must not change
+// them. A provider assembly registers one rule under its provider id and its serializer carries the same rule
 // (IOwnedNameSource). The rule that holds for a provider is the union of the two: the rule registered under the id the
 // provider reports, then the rule of the serializer it forwards. DdlCompiler resolves that rule once per operation and
 // runs it on every node it validates or compiles, which is the path a migration takes when the provider hands the
@@ -62,13 +62,13 @@ internal static class OwnedObjects
                 : new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name, node.Name);
     }
 
-    // The tables the library keeps for itself on every provider: the migration history and the row history. A provider adds
+    // The table the library keeps for itself on every provider: the migration history. A provider adds
     // its own (SQLite keeps an object-marker table). The operations that remove a constraint are refused for them, and so is the
     // add of a named table-level constraint (ORML-286; AddForeignKey is not, shipped ORML-277) and of a column that carries a check
     // (ORML-281), and so are the two set-based
     // data writes (ORML-284): the existing InsertData and IN-list DeleteData are not, because the runner writes its own
     // history through those nodes.
-    internal static readonly IReadOnlyList<string> LibraryTables = [MigrationRunner.HistoryTable, RowHistoryDdl.TableName];
+    internal static readonly IReadOnlyList<string> LibraryTables = [MigrationRunner.HistoryTable];
 
     internal static string? TableOfConstraintDrop(Node node) => node switch
     {

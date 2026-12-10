@@ -1,2 +1,0 @@
--- outcome
-threw System.ArgumentException: not a registered soft table: nope (Parameter 'sourceTable')

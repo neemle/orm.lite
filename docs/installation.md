@@ -46,7 +46,7 @@ Neemle.JsonLite (the built-in codec of `[JsonColumn]` properties, whose generato
 resolves; the package holds no copy of either.
 
 The PostgreSQL provider needs PostgreSQL 16 or newer: the JSON comparisons write `pg_input_is_valid`, which the server
-has from 16, and the index reconcile writes `CREATE OR REPLACE TRIGGER`, from 14. `OrmLite.OpenAsync` reads the server
+has from 16. `OrmLite.OpenAsync` reads the server
 version when the provider starts and refuses an older server with a `NotSupportedException` that names the version it
 found and the minimum, the way the SQLite engine minimum is checked. A data source you build yourself and hand to the
 library without `OpenAsync` is not checked.

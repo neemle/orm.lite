@@ -195,10 +195,6 @@ internal static class RefusalCases
         var huge = long.MaxValue;
         run.Rec.Refusal(G, "where-closure-checked-overflow",
             () => run.Q<CorpusNote>().Where(n => n.Rank == checked((int)huge)));
-        run.Rec.Refusal(G, "actor-setting-not-a-dotted-lowercase-pair", () => OrmLiteSettings.UseActorSetting("Bad Name"));
-        run.Rec.Refusal(G, "actor-setting-with-a-long-part", () => OrmLiteSettings.UseActorSetting("abcdefghijklmnopqrstuvwxyzabcdefg.actor"));
-        run.Rec.Refusal(G, "actor-setting-without-a-dot", () => OrmLiteSettings.UseActorSetting("nodot"));
-        run.Rec.Refusal(G, "actor-setting-null", () => OrmLiteSettings.UseActorSetting(null!));
     }
 
     private sealed class NoDownMigration : Migration

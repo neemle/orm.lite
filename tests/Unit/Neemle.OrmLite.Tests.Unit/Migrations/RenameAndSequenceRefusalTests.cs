@@ -22,8 +22,7 @@ public sealed class RenameAndSequenceRefusalTests
         }
     }
 
-    // The real SQLite capabilities, serializer and planner over a connection that is no driver connection: only the
-    // stamp of the actor, which needs the driver's own connection type, is left out.
+    // The real SQLite capabilities, serializer and planner over a connection that is no driver connection.
     private sealed class DriverlessSqlite : ISqlProvider
     {
         private readonly ISqlProvider _inner = SqliteProvider.Instance;
@@ -37,8 +36,6 @@ public sealed class RenameAndSequenceRefusalTests
         public ISerializer CreateSerializer() => _inner.CreateSerializer();
 
         public Node Lower(Node tree) => _inner.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) => Task.CompletedTask;
     }
 
     private static Node Table(string name) =>

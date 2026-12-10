@@ -1,5 +1,4 @@
 using Neemle.OrmLite.Tests.Corpus.Cases;
-using Neemle.OrmLite.Tests.Settings;
 
 namespace Neemle.OrmLite.Tests.Corpus;
 
@@ -15,7 +14,6 @@ public static class CorpusCatalog
 
     public static CorpusResult Capture(string root)
     {
-        using var scope = ActorSettingScope.Fresh();
         CorpusWorld.Ensure();
         var recorder = new CorpusRecorder();
         var run = new CorpusRun(recorder, root);
@@ -35,7 +33,6 @@ public static class CorpusCatalog
         EnumOrderCases.Register(run);
         ExecutedCases.Register(run);
         Streaming.CiIntegration.StreamCorpusCases.Register(run);
-        ConstantsCases.Register(run);
         GeneratorCases.Register(run);
         var entries = recorder.Entries.OrderBy(e => e.Group, StringComparer.Ordinal).ThenBy(e => e.Name, StringComparer.Ordinal).ToList();
         return new CorpusResult(entries, CorpusIndex.Build(entries));

@@ -430,7 +430,7 @@ internal sealed class ConstraintGuardScenario(
         await SetupAsync();
         var before = await SnapshotAsync();
 
-        foreach (var table in new[] { "schema_migrations", "row_history" })
+        foreach (var table in new[] { "schema_migrations" })
         {
             Assert.IsType<LibraryOwnedObjectException>(await RefusedAsync(b => b.DropConstraint(table, "any_name", true)));
             Assert.IsType<LibraryOwnedObjectException>(await RefusedAsync(b => b.DropForeignKey("any_name", table)));

@@ -10,7 +10,7 @@
 **A source-generated ORM for .NET 10, PostgreSQL, and SQLite.** Inspired by [TypeORM](https://typeorm.io/).
 
 Model your tables with C# attributes. ORM.lite generates typed repositories and an initial schema at build time.
-Use LINQ expressions to filter rows, define migrations in C#, and use soft delete with row history when you need it.
+Use LINQ expressions to filter rows, define migrations in C#, and use soft delete when you need it.
 
 ## Get started
 

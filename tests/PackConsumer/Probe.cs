@@ -26,8 +26,3 @@ public sealed class ProbeMigration : Migration
 
     public override void Down(MigrationBuilder b) => b.Raw("postgres", "SELECT 'down'");
 }
-
-public static class Probe
-{
-    public static string Setting => OrmLiteSettings.ActorSetting;
-}

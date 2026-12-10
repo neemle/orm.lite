@@ -33,7 +33,7 @@ public sealed class SqliteRenameMarkerFoldedKeyTests
     {
         var catalog = Catalog(
             [("table", "Orders", "Orders"), ("table", "orm_object_markers", "orm_object_markers")],
-            ("column:Orders.deleted_at", "0100_soft"), ("history:Orders", "1:id:deleted_at::"));
+            ("column:Orders.deleted_at", "0100_soft"));
 
         await using var connection = catalog.Connection();
         await using var unit = await SqliteProvider.Instance.Planner!
@@ -48,8 +48,5 @@ public sealed class SqliteRenameMarkerFoldedKeyTests
         Assert.Contains(
             "INSERT INTO \"orm_object_markers\" (\"object_key\", \"marker\") "
             + "VALUES ('column:purchases.deleted_at', '0100_soft')", plan);
-        Assert.Contains(
-            "INSERT INTO \"orm_object_markers\" (\"object_key\", \"marker\") "
-            + "VALUES ('history:purchases', '1:id:deleted_at::')", plan);
     }
 }

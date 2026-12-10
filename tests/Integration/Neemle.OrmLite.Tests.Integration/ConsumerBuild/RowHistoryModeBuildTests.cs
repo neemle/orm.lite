@@ -4,11 +4,7 @@ namespace Neemle.OrmLite.Tests.Integration.ConsumerBuild;
 
 public sealed class RowHistoryModeBuildTests
 {
-    private const string Off = ", History = RowHistoryMode.Off";
-
     private const string Orm = ", History = RowHistoryMode.Orm";
-
-    private const string TriggerMember = ", History = RowHistoryMode.Trigger";
 
     private const string Undefined = ", History = (RowHistoryMode)7";
 
@@ -20,46 +16,21 @@ public sealed class RowHistoryModeBuildTests
 
     private static ConsumerBuild.Setup Property(string value) => new($"<OrmLiteRowHistory>{value}</OrmLiteRowHistory>");
 
-    [SkippableTheory(DisplayName = "ORML-175 AC1 a consumer of the packed SQLite provider builds with Trigger declared by the property, by the attribute or by neither, and the generated code is the code it generated before")]
-    [InlineData(null, "")]
-    [InlineData("", "")]
-    [InlineData("   ", "")]
-    [InlineData("Trigger", "")]
-    [InlineData(" trigger ", "")]
-    [InlineData("TRIGGER", "")]
-    [InlineData(null, TriggerMember)]
-    [InlineData("Off", TriggerMember)]
-    [InlineData("Orm", TriggerMember)]
-    public void Trigger_builds(string? property, string history)
-    {
-        Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
-        var setup = property is null ? new ConsumerBuild.Setup() : Property(property);
-
-        var result = ConsumerBuild.BuildWith(setup, EntityWithoutMark(history), null, "Sqlite");
-
-        Assert.True(result.ExitCode == 0, "the consumer build failed:\n" + result.Output);
-        Assert.True(result.AssemblyWritten);
-        Assert.Empty(result.OrmLiteIds);
-        var generated = result.ReadGeneratedSources();
-        Assert.Contains(".SoftDelete(", generated, StringComparison.Ordinal);
-        Assert.DoesNotContain("RowHistoryMode", generated, StringComparison.Ordinal);
-    }
-
     [SkippableFact(DisplayName = "ORML-175 AC4 the property reaches the compiler's configuration file as the project wrote it")]
     public void The_property_is_compiler_visible()
     {
         Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
 
-        var result = ConsumerBuild.BuildWith(Property("Trigger"), EntityWithoutMark(), null, "Sqlite");
+        var result = ConsumerBuild.BuildWith(Property("Off"), EntityWithoutMark(), null, "Sqlite");
 
         Assert.True(result.ExitCode == 0, "the consumer build failed:\n" + result.Output);
         Assert.Equal(
-            ["build_property.OrmLiteRowHistory = Trigger"],
+            ["build_property.OrmLiteRowHistory = Off"],
             ConfigFiles(result).SelectMany(File.ReadAllLines)
                 .Where(l => l.StartsWith("build_property.OrmLiteRowHistory", StringComparison.Ordinal)).ToList());
     }
 
-    [SkippableTheory(DisplayName = "ORML-175 AC1 F6 a value that is none of the three names fails with ORMLITE064 before the configuration file is written, and shows at most its first 64 characters with every character outside letters, digits, '_', '.' and ',' as '?'")]
+    [SkippableTheory(DisplayName = "ORML-175 AC1 F6 a value that is none of the two names fails with ORMLITE064 before the configuration file is written, and shows at most its first 64 characters with every character outside letters, digits, '_', '.' and ',' as '?'")]
     [InlineData("bogus", "bogus")]
     [InlineData("2", "2")]
     [InlineData("Trigger;bogus", "Trigger?bogus")]
@@ -105,13 +76,11 @@ public sealed class RowHistoryModeBuildTests
         Assert.Contains("build property is '" + shown + "', which is not", line, StringComparison.Ordinal);
     }
 
-    [SkippableTheory(DisplayName = "ORML-175 AC1 5 an entity that resolves to Off or Orm fails with ORMLITE066 at its [SoftDelete], once, naming the mode")]
-    [InlineData(null, Off, "Off")]
+    [SkippableTheory(DisplayName = "ORML-175 AC1 5 an entity that resolves to Orm fails with ORMLITE066 at its [SoftDelete], once, naming the mode")]
     [InlineData(null, Orm, "Orm")]
-    [InlineData("Off", "", "Off")]
     [InlineData("Orm", "", "Orm")]
-    [InlineData("Trigger", Off, "Off")]
-    public void Off_and_orm_are_refused_by_name(string? property, string history, string mode)
+    [InlineData("Off", Orm, "Orm")]
+    public void Orm_is_refused_by_name(string? property, string history, string mode)
     {
         Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
         var setup = property is null ? new ConsumerBuild.Setup() : Property(property);
@@ -120,12 +89,12 @@ public sealed class RowHistoryModeBuildTests
             .AssertRefused("ORMLITE066", "resolves to the row history mode " + mode);
     }
 
-    [SkippableFact(DisplayName = "ORML-175 F6 a malformed property stops the build before the compiler runs, so an entity that names Off is not reported beside it")]
+    [SkippableFact(DisplayName = "ORML-175 F6 a malformed property stops the build before the compiler runs, so an entity that names Orm is not reported beside it")]
     public void A_malformed_property_stops_the_build_before_the_generator()
     {
         Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
 
-        var result = ConsumerBuild.BuildWith(Property("bogus"), EntityWithoutMark(Off), null, "Sqlite");
+        var result = ConsumerBuild.BuildWith(Property("bogus"), EntityWithoutMark(Orm), null, "Sqlite");
 
         Assert.True(result.ExitCode != 0, "the consumer build succeeded:\n" + result.Output);
         Assert.Equal(["ORMLITE064"], result.OrmLiteIds);

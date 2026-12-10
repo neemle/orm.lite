@@ -158,9 +158,6 @@ public sealed class JoinLeftVisitorTests
         public void Visit(ConvertForeignKeyAction node) => Record("ConvertForeignKeyAction", node);
         public void Visit(ConvertToLiveOnlyIndex node) => Record("ConvertToLiveOnlyIndex", node);
         public void Visit(SoftDeleteColumn node) => Record("SoftDeleteColumn", node);
-        public void Visit(HistoryTableNode node) => Record("HistoryTableNode", node);
-        public void Visit(RowHistoryFunction node) => Record("RowHistoryFunction", node);
-        public void Visit(RowHistoryInstall node) => Record("RowHistoryInstall", node);
         public void Visit(Script node) => Record("Script", node);
         public void Visit(SessionLock node) => Record("SessionLock", node);
         public void Visit(SetComment node) => Record("SetComment", node);
@@ -170,12 +167,8 @@ public sealed class JoinLeftVisitorTests
         public void Visit(CreateSequence node) => Record("CreateSequence", node);
         public void Visit(DropSequence node) => Record("DropSequence", node);
         public void Visit(AlterColumn node) => Record("AlterColumn", node);
-        public void Visit(HistoryChangedKeys node) => Record("HistoryChangedKeys", node);
-        public void Visit(HistoryStateQuery node) => Record("HistoryStateQuery", node);
-        public void Visit(HistoryRevertUpdate node) => Record("HistoryRevertUpdate", node);
         public void Visit(ExistingTablesQuery node) => Record("ExistingTablesQuery", node);
         public void Visit(ConstraintColumnsOf node) => Record("ConstraintColumnsOf", node);
-        public void Visit(HistorySoftDeleteLookup node) => Record("HistorySoftDeleteLookup", node);
         public void Visit(SoftTrashBranch node) => Record("SoftTrashBranch", node);
         public void Visit(SoftTrashUnion node) => Record("SoftTrashUnion", node);
     }

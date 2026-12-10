@@ -23,7 +23,6 @@ internal sealed class OrdinaryOrphanDatabase(ForeignKeyDatabase database, bool s
         _ = OrdinaryOrphanProfiles.Request(soft);
         var schema = OrmSchema.Of("ordinary_guard", GuardNativeModel.Parent, Child);
         var nodes = schema.Baseline().Concat(schema.Indexes()).ToList();
-        if (soft) nodes.Add(RowHistoryDdl.Install(schema.HistoryTables));
         if (soft && Context.Provider is Neemle.OrmLite.Sqlite.SqliteProvider)
             await MigrationRunner.ApplyAsync(Context.DataSource, Context.Provider, nodes);
         else

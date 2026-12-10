@@ -7,7 +7,6 @@ public enum Capability
     PartialIndex,
     AlterConstraint,
     ObjectMarker,
-    RowHistoryTriggers,
     SessionLock,
     ArrayParameter,
     NullSafeEquality,

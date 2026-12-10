@@ -22,9 +22,6 @@ internal sealed class SpyProvider(UnitLog log, Support level) : ISqlProvider
 
     public Node Lower(Node tree) => _inner.Lower(tree);
 
-    public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-        _inner.StampActorAsync(connection, actor, ct);
-
     public async ValueTask<ProviderTransaction> BeginMigrationUnitAsync(
         DbConnection connection, DbDataSource source, MigrationOptions options, CancellationToken ct = default)
     {
@@ -44,7 +41,4 @@ internal sealed class HooklessProvider : ISqlProvider
     public CapabilitySet Capabilities => _inner.Capabilities;
 
     public ISerializer CreateSerializer() => _inner.CreateSerializer();
-
-    public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-        _inner.StampActorAsync(connection, actor, ct);
 }

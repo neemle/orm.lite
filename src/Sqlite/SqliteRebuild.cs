@@ -2,29 +2,14 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite.Sqlite;
 
-public interface ISqliteTriggerRegenerator
-{
-    bool Owns(string triggerName);
-
-    /// <summary>
-    /// Whether a trigger that <see cref="Owns(string)"/> by name belongs to the history of <paramref name="table"/>,
-    /// given the specification marker stored for it (null when there is none). The default keeps the name decision.
-    /// </summary>
-    bool Owns(string table, string triggerName, string? marker) => Owns(triggerName);
-
-    IReadOnlyList<Node> Recreate(string table, IReadOnlyList<string> columns, IReadOnlyList<string> triggers, string? marker);
-}
-
 internal sealed record RebuildEntry(DefinitionKind Kind, string? Name, Node Node, TableDefinition? Original)
 {
     internal bool IsForeignKey => Node is ForeignKeyDef || Original is { } original && SqliteSqlText.IsForeignKey(original);
 }
 
 // ORML-421: everything a rebuild keeps as stored, handed to a planner before it plans a statement: the edit (the table's
-// own definitions), every object of the database, the objects the rebuild takes apart and puts back, and the names of the
-// history triggers the library writes again itself.
-internal sealed record RebuildScope(
-    RebuildEdit Edit, IReadOnlyList<SchemaObject> Objects, SqliteRebuildObjects Found, IReadOnlyCollection<string> Owned);
+// own definitions), every object of the database and the objects the rebuild takes apart and puts back.
+internal sealed record RebuildScope(RebuildEdit Edit, IReadOnlyList<SchemaObject> Objects, SqliteRebuildObjects Found);
 
 internal sealed class RebuildEdit
 {
@@ -203,10 +188,7 @@ internal sealed partial class SqliteMigrationUnit
         var copied = await CopiedColumnsAsync(catalog, current.Name, declared, remaining, ct);
 
         var found = new SqliteRebuildObjects(objects, current.Name);
-        var (history, marker) = await OwnedHistoryAsync(catalog, objects, current.Name, ct);
-        var owned = history.Select(o => o.Name).ToList();
-        inspect?.Invoke(new RebuildScope(edit, objects, found, owned));
-        var regenerated = owned.Count == 0 ? [] : provider.Triggers.Recreate(current.Name, remaining, owned, marker);
+        inspect?.Invoke(new RebuildScope(edit, objects, found));
 
         var plan = new List<Node>(found.Drops());
         plan.Add(new SqliteCreateTableFrom(temporary, edit.Nodes, edit.Tail));
@@ -214,7 +196,7 @@ internal sealed partial class SqliteMigrationUnit
         plan.Add(new SqliteCopyRows(current.Name, temporary, NodeList.Of(copied)));
         plan.Add(new DropTable(current.Name));
         plan.Add(new SqliteRenameTable(temporary, current.Name));
-        plan.AddRange(found.Restores(owned, regenerated));
+        plan.AddRange(found.Restores([], []));
         return Compile(plan);
     }
 

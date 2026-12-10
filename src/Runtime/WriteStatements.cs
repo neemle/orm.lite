@@ -204,6 +204,8 @@ namespace Neemle.OrmLite;
             var key = soft.KeyColumn ?? throw new InvalidOperationException(
                 "RestoreAsync requires the entity's key column in its [SoftDelete] metadata.");
             RequireTenantScope("RestoreAsync", soft, tenantId);
+            if (soft.Mode == RowHistoryMode.Off)
+                throw new RowHistoryModeException(_state.Table, soft.Mode, RowHistoryRefusal.Disabled, "RestoreAsync");
             var softColumn = new ColumnRef(_state.Col(soft.Column));
             var terms = KeyTerms(key, ids, soft, tenantId, new IsNotNull(softColumn));
             return new Update(

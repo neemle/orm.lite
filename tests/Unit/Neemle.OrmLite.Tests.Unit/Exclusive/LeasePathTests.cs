@@ -4,8 +4,8 @@ using System.Data.Common;
 namespace Neemle.OrmLite.Tests.Unit.Exclusive;
 
 // AC-141-10: each of the ways a connection is leased (an ordinary open, a command of the data source, a streamed read)
-// enters the database gate before the connection opens and frees its ticket when the lease ends, when the open fails
-// and when the actor stamp fails. The gate's state is read from outside: an acquisition is granted at once only when no
+// enters the database gate before the connection opens and frees its ticket when the lease ends and when the open fails.
+// The gate's state is read from outside: an acquisition is granted at once only when no
 // ticket is held.
 public sealed class LeasePathTests
 {
@@ -35,23 +35,6 @@ public sealed class LeasePathTests
         var thrown = await Assert.ThrowsAsync<IOException>(() => rig.DataSource.OpenConnectionAsync().AsTask());
 
         Assert.Same(failure, thrown);
-        await AssertNoTicketIsHeldAsync(rig);
-    }
-
-    [Fact(DisplayName = "an ordinary open whose actor stamp fails frees its ticket even when the close raises no state" +
-        " change")]
-    public async Task Failed_stamp_frees_the_ticket()
-    {
-        var rig = GateRig.Of();
-        var failure = new InvalidOperationException("stamp");
-        rig.Provider.StampFailure = failure;
-        rig.Background.RaisesStateChanges = false;
-
-        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => rig.DataSource.OpenConnectionAsync()
-            .AsTask());
-
-        Assert.Same(failure, thrown);
-        rig.Provider.StampFailure = null;
         await AssertNoTicketIsHeldAsync(rig);
     }
 
@@ -147,40 +130,6 @@ public sealed class LeasePathTests
 
         await Assert.ThrowsAnyAsync<Exception>(() => stream.MoveNextAsync().AsTask().Within());
 
-        await AssertNoTicketIsHeldAsync(rig);
-    }
-
-    [Fact(DisplayName = "a streamed read whose actor stamp fails frees its ticket even when the close raises no state" +
-        " change")]
-    public async Task Stream_failed_stamp_frees_the_ticket()
-    {
-        var rig = GateRig.Of();
-        rig.Provider.StampFailure = new InvalidOperationException("stamp");
-        rig.Background.RaisesStateChanges = false;
-        await using var stream = Governance.Query(rig.Context).StreamColumnAsync<long>(x => x.Id)
-            .GetAsyncEnumerator();
-
-        await Assert.ThrowsAnyAsync<Exception>(() => stream.MoveNextAsync().AsTask().Within());
-
-        rig.Provider.StampFailure = null;
-        await AssertNoTicketIsHeldAsync(rig);
-    }
-
-    [Fact(DisplayName = "a streamed read whose actor stamp fails and whose connection then fails to dispose still frees" +
-        " its ticket, so the gate is not left waiting for it")]
-    public async Task Stream_failed_stamp_and_failed_dispose_frees_the_ticket()
-    {
-        var rig = GateRig.Of();
-        rig.Provider.StampFailure = new InvalidOperationException("stamp");
-        rig.Background.RaisesStateChanges = false;
-        rig.Background.DisposeFailure = new InvalidOperationException("dispose");
-        await using var stream = Governance.Query(rig.Context).StreamColumnAsync<long>(x => x.Id)
-            .GetAsyncEnumerator();
-
-        await Assert.ThrowsAnyAsync<Exception>(() => stream.MoveNextAsync().AsTask().Within());
-
-        rig.Provider.StampFailure = null;
-        rig.Background.DisposeFailure = null;
         await AssertNoTicketIsHeldAsync(rig);
     }
 }

@@ -51,9 +51,8 @@ public sealed class SqliteScriptEquivalenceOracleTests
         ("SoftDeleteColumn s remove", () => new SoftDeleteColumn("s", "v1", true)),
         ("ConvertToLiveOnlyIndex u", () => new ConvertToLiveOnlyIndex(
             "u", Terms("c"), "deleted_at", "u_total", "u_live", true, "v1", false)),
-        ("RowHistoryInstall x", () => RowHistoryDdl.Install([new RowHistoryTable("x", "id", "deleted_at", "", [])])),
         ("ReconcileIndex ix_r", () => new ReconcileIndex(new CreateIndex("ix_r", "t", Terms("c")), [C("c")])),
-        ("DropTrigger h", () => new DropTrigger("h", "orm_history_h_i", true)),
+        ("DropTrigger h", () => new DropTrigger("h", "tr_h_i", true)),
     ];
 
     private static async Task<string> PrepareAsync()
@@ -68,12 +67,9 @@ public sealed class SqliteScriptEquivalenceOracleTests
             + "CREATE TABLE s(id TEXT PRIMARY KEY, c TEXT);"
             + "CREATE TABLE u(id TEXT PRIMARY KEY, c TEXT, deleted_at TEXT);"
             + "CREATE UNIQUE INDEX u_total ON u(c);"
-            + "CREATE TABLE h(id TEXT PRIMARY KEY, c TEXT, deleted_at TEXT);"
-            + "CREATE TABLE x(id TEXT PRIMARY KEY, deleted_at TEXT);");
+            + "CREATE TABLE h(id TEXT PRIMARY KEY, c TEXT, deleted_at TEXT);");
         var ds = scratch.Db.DataSource;
         await MigrationRunner.ApplyAsync(ds, scratch.Db.Provider, [new SoftDeleteColumn("s", "v1", false)]);
-        await MigrationRunner.ApplyAsync(
-            ds, scratch.Db.Provider, [RowHistoryDdl.Install([new RowHistoryTable("h", "id", "deleted_at", "", [])])]);
         var copy = Path.Combine(Directory.CreateTempSubdirectory("ormlite-oracle-").FullName, "base.db");
         await scratch.ExecuteAsync("PRAGMA wal_checkpoint(TRUNCATE)");
         await scratch.ExecuteAsync("VACUUM INTO '" + copy + "'");

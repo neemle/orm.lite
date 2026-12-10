@@ -45,7 +45,6 @@ public static class MigrationRunner
         var plan = planner.PlanRun(provider);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
-        await provider.StampActorAsync(conn, DbActorValue.System, ct);
         await ExecuteAllAsync(conn, plan.Acquire, ct);
         try
         {
@@ -103,7 +102,6 @@ public static class MigrationRunner
         DdlCompiler.RequireCapabilities(operations, provider);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
-        await provider.StampActorAsync(conn, DbActorValue.System, ct);
         await ApplyUnitAsync(conn, dataSource, provider, planner, operations, null, null, UnitGuard.None, MigrationOptions.None, ct);
     }
 
@@ -129,7 +127,6 @@ public static class MigrationRunner
         var forget = new DeleteData(HistoryTable, VersionColumn, [new NamedParam(VersionParameter, contribution.Version)]);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
-        await provider.StampActorAsync(conn, DbActorValue.System, ct);
         await ExecuteAllAsync(conn, plan.Acquire, ct);
         try
         {

@@ -6,8 +6,7 @@ namespace OrmLiteDemo;
 // Chapter 17o: a migration drops a trigger, and on PostgreSQL the function the trigger runs, by name with typed
 // operations and no SQL text. The trigger and the function are made first through the driver by the demo itself (their
 // bodies are application logic, which the library does not write). A drop of an object that is not there is a no-op
-// by default; SQLite has no stored functions, so DropFunction is refused there before any statement; and the objects
-// row history installs cannot be dropped by name.
+// by default; SQLite has no stored functions, so DropFunction is refused there before any statement.
 internal static class StoredObjectsDemo
 {
     internal static async Task<bool> RunAsync(OrmContext db)
@@ -54,16 +53,13 @@ internal static class StoredObjectsDemo
 
         var functionRefused = await RefusedAsync<CapabilityNotSupportedException>(
             db, new DropFunction(function + "_x")) == sqlite;
-        var ownedName = sqlite ? "orm_history_" + table + "_u" : "row_history_u";
-        var ownedRefused = await RefusedAsync<LibraryOwnedObjectException>(db, new DropTrigger(table, ownedName, false));
-
         await ExecuteAsync(db, $"DROP TABLE {table}");
 
-        var ok = before == 1 && after == 0 && functionGone && functionRefused && ownedRefused;
+        var ok = before == 1 && after == 0 && functionGone && functionRefused;
         Console.WriteLine(
             $"17o. stored objects: trigger present {before == 1}, dropped by name {after == 0}, its function gone or "
-            + $"unsupported {functionGone}, DropFunction answered by the provider's capability {functionRefused}, "
-            + $"a row-history name refused {ownedRefused}: {(ok ? "ok" : "FAILED")}");
+            + $"unsupported {functionGone}, DropFunction answered by the provider's capability {functionRefused}: "
+            + $"{(ok ? "ok" : "FAILED")}");
         return ok;
     }
 

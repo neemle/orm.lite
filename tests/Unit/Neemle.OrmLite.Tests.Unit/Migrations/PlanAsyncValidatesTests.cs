@@ -65,8 +65,6 @@ public sealed class PlanAsyncValidatesTests
         ["a NUL in a text literal inside a script statement"] = () => new Script([LiteralColumn()]),
         ["two key columns that SQLite reads as one"] = () =>
             new AddConstraint("t", new UniqueDef("uq", [new ColumnRef("a"), new ColumnRef("A")])),
-        ["a history table, which SQLite does not plan"] = () =>
-            new HistoryTableNode("t", "id", "deleted_at", "", [], "0123456789abcdef"),
     };
 
     // A lone surrogate does not survive as theory data either (xUnit's serializer drops the row), so a row names the

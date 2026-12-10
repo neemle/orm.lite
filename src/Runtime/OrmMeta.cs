@@ -27,7 +27,8 @@ namespace Neemle.OrmLite;
         string? EntityToken = null,
         string[][]? PropertyColumns = null,
         string[]? PinnedColumns = null,
-        string[]? StatusColumns = null)
+        string[]? StatusColumns = null,
+        RowHistoryMode Mode = RowHistoryMode.Off)
     {
         public bool IsLiveOnlyTarget(IReadOnlyList<string> conflictColumns) =>
             LiveOnlyIndexes is not null

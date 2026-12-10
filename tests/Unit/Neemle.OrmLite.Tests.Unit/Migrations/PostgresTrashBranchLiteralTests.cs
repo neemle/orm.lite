@@ -5,7 +5,7 @@ using Neemle.OrmLite.Postgres;
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
 // ORML-363 F15 FULL (QA803) round 1: the entity and table text of a hand-built SoftTrashBranch is a string literal that
-// holds caller text (the node is public; only HistoryStatements validates the names), so on PostgreSQL it follows the
+// holds caller text (the node is public; only CatalogStatements validates the names), so on PostgreSQL it follows the
 // one rule.
 public sealed class PostgresTrashBranchLiteralTests
 {

@@ -1,5 +1,3 @@
-using System.Reflection;
-using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Neemle.OrmLite.Generator;
@@ -74,43 +72,5 @@ internal static class CorpusGenerator
         using var stream = new MemoryStream();
         var emitted = output.Emit(stream);
         return emitted.Success ? "" : string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
-    }
-
-    public static IsolatedProbe Load(Compilation output)
-    {
-        var stream = new MemoryStream();
-        var emitted = output.Emit(stream);
-        if (!emitted.Success)
-            throw new InvalidOperationException("the generated fixture did not compile: " + string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
-        stream.Position = 0;
-        var context = new IsolatedContext(typeof(OrmContext).Assembly.Location);
-        var assembly = context.LoadFromStream(stream);
-        return new IsolatedProbe(context, assembly);
-    }
-
-    internal sealed class IsolatedContext(string runtimePath) : AssemblyLoadContext(isCollectible: true)
-    {
-        protected override Assembly? Load(AssemblyName assemblyName) =>
-            assemblyName.Name switch
-            {
-                "Neemle.OrmLite.Runtime" => LoadFromAssemblyPath(runtimePath),
-                "Neemle.OrmLite.Sql" => LoadFromAssemblyPath(Path.Combine(Path.GetDirectoryName(runtimePath)!, "Neemle.OrmLite.Sql.dll")),
-                "Neemle.OrmLite.Postgres" => LoadFromAssemblyPath(Path.Combine(Path.GetDirectoryName(runtimePath)!, "Neemle.OrmLite.Postgres.dll")),
-                _ => null,
-            };
-    }
-
-    internal sealed class IsolatedProbe(IsolatedContext context, Assembly assembly) : IDisposable
-    {
-        private readonly Type _probe = assembly.GetType("CorpusProbe.Probe", throwOnError: true)!;
-
-        public string Dump(string token) => (string)_probe.GetMethod("Dump")!.Invoke(null, [token])!;
-
-        public string[] Versions(string token) => (string[])_probe.GetMethod("Versions")!.Invoke(null, [token])!;
-
-        public Task RunMigrations(System.Data.Common.DbDataSource source, string token) =>
-            (Task)_probe.GetMethod("RunMigrations")!.Invoke(null, [source, token])!;
-
-        public void Dispose() => context.Unload();
     }
 }

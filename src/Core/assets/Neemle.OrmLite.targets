@@ -1,41 +1,5 @@
 <Project TreatAsLocalProperty="JsonLiteRootAttributes">
 
-  <!-- The runtime refuses an actor setting that is not a lowercase prefix and a lowercase name joined by one dot (each
-       part 1 to 31 characters: a letter first, then letters, digits or underscores). The same rule is checked here, so a
-       bad value fails the build instead of the start-up of the application. -->
-  <Target Name="OrmLiteValidateActorSetting" BeforeTargets="CoreCompile" Condition="'$(OrmLiteActorSetting)' != ''">
-    <Error Code="ORMLITE032"
-           Text="The OrmLiteActorSetting build property is '$(OrmLiteActorSetting)', which is not a lowercase prefix and a lowercase name joined by one dot (for example app.actor; each part starts with a letter and has at most 31 letters, digits or underscores)."
-           Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(OrmLiteActorSetting)', '\A[a-z][a-z0-9_]{0,30}\.[a-z][a-z0-9_]{0,30}\z'))" />
-  </Target>
-
-  <!-- The files this package adds to the compilation are C#. A Visual Basic or F# project gets none of them. -->
-  <Target Name="OrmLiteActorSettingNotEmitted" BeforeTargets="CoreCompile" Condition="'$(OrmLiteActorSetting)' != '' And '$(Language)' != 'C#'">
-    <Warning Code="ORMLITE033"
-             Text="OrmLiteActorSetting is ignored in a $(Language) project: the package writes the initializer in C# only. Call Neemle.OrmLite.OrmLiteSettings.UseActorSetting from your own start-up code, or set the property in a C# project that your application references." />
-  </Target>
-
-  <Target Name="OrmLiteEmitActorSetting" BeforeTargets="CoreCompile" DependsOnTargets="OrmLiteValidateActorSetting;ResolveReferences" Condition="'$(OrmLiteActorSetting)' != '' And '$(Language)' == 'C#'">
-    <PropertyGroup>
-      <OrmLiteActorSettingFile>$(IntermediateOutputPath)OrmLiteActorSetting.g.cs</OrmLiteActorSettingFile>
-    </PropertyGroup>
-    <ItemGroup>
-      <_OrmLiteRuntimeReference Include="@(ReferencePath)" Condition="'%(Filename)' == 'Neemle.OrmLite.Runtime'" />
-      <_OrmLiteActorSettingLine Include="// &lt;auto-generated/&gt;" />
-      <_OrmLiteActorSettingLine Include="#nullable enable" />
-      <_OrmLiteActorSettingLine Include="internal static class OrmLiteActorSettingInit" />
-      <_OrmLiteActorSettingLine Include="{" />
-      <_OrmLiteActorSettingLine Include="    [global::System.Runtime.CompilerServices.ModuleInitializer]" />
-      <_OrmLiteActorSettingLine Include="    internal static void Init() =&gt; global::Neemle.OrmLite.OrmLiteSettings.UseActorSetting(&quot;$(OrmLiteActorSetting)&quot;)%3B" />
-      <_OrmLiteActorSettingLine Include="}" />
-    </ItemGroup>
-    <WriteLinesToFile Condition="'@(_OrmLiteRuntimeReference)' != ''" File="$(OrmLiteActorSettingFile)" Lines="@(_OrmLiteActorSettingLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
-    <ItemGroup Condition="'@(_OrmLiteRuntimeReference)' != ''">
-      <Compile Include="$(OrmLiteActorSettingFile)" />
-      <FileWrites Include="$(OrmLiteActorSettingFile)" />
-    </ItemGroup>
-  </Target>
-
   <Target Name="OrmLiteResolveProviders" BeforeTargets="GenerateMSBuildEditorConfigFileCore" DependsOnTargets="ResolveReferences" Condition="'@(OrmLiteProviderPackage)' != ''">
     <ItemGroup>
       <_OrmLiteReferenceName Include="@(ReferencePath->'%(Filename)')" />
@@ -118,8 +82,8 @@
 
   <Target Name="OrmLiteValidateRowHistory" BeforeTargets="GenerateMSBuildEditorConfigFileCore" Condition="'$(Language)' == 'C#'">
     <Error Code="ORMLITE064"
-           Text="The OrmLiteRowHistory build property is not Off, Orm or Trigger (case does not matter, spaces and tabs around the name are ignored). Set it to one of the three names or remove it; [SoftDelete(History = ...)] on an entity overrides it. The first 64 characters, every character that is not a letter, a digit, '_', '.' or ',' shown as '?': $([System.Text.RegularExpressions.Regex]::Replace($([System.Text.RegularExpressions.Regex]::Replace('$(OrmLiteRowHistory)', '(?s)\A(.{0,64}).*', '$1')), '[^A-Za-z0-9_.,]', '?'))"
-           Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(OrmLiteRowHistory)', '\A[ \t]*(?:(?:[Oo][Ff][Ff]|[Oo][Rr][Mm]|[Tt][Rr][Ii][Gg][Gg][Ee][Rr])[ \t]*)?\z'))" />
+           Text="The OrmLiteRowHistory build property is not Off or Orm (case does not matter, spaces and tabs around the name are ignored). Set it to one of the two names or remove it; [SoftDelete(History = ...)] on an entity overrides it. The first 64 characters, every character that is not a letter, a digit, '_', '.' or ',' shown as '?': $([System.Text.RegularExpressions.Regex]::Replace($([System.Text.RegularExpressions.Regex]::Replace('$(OrmLiteRowHistory)', '(?s)\A(.{0,64}).*', '$1')), '[^A-Za-z0-9_.,]', '?'))"
+           Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(OrmLiteRowHistory)', '\A[ \t]*(?:(?:[Oo][Ff][Ff]|[Oo][Rr][Mm])[ \t]*)?\z'))" />
   </Target>
 
   <!-- A [JsonColumn] type is read and written through the codec that Neemle.JsonLite's generator writes. That

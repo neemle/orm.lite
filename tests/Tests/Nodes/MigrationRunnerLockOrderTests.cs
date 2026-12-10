@@ -1,15 +1,12 @@
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Tests.Corpus;
-using Neemle.OrmLite.Tests.Settings;
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Nodes;
 
-[Collection(ActorSettingCollection.Name)]
 public sealed class MigrationRunnerLockOrderTests
 {
-    private const string Stamp = "set_config('ormlite.actor'";
     private const string Acquire = "pg_advisory_lock(727274)";
     private const string Release = "pg_advisory_unlock(727274)";
     private const string Ensure = "CREATE TABLE IF NOT EXISTS \"schema_migrations\"";
@@ -40,18 +37,16 @@ public sealed class MigrationRunnerLockOrderTests
         + "and released only after the last commit")]
     public async Task The_lock_is_taken_before_the_history_table_is_created()
     {
-        using var scope = ActorSettingScope.Fresh();
         var log = new RecordingLog();
 
         await RunAsync(log, null, Plain("0100_a", "SELECT 1"));
 
-        AssertInOrder(log, Stamp, Acquire, Ensure, Read, "BEGIN", Record, "COMMIT", Release);
+        AssertInOrder(log, Acquire, Ensure, Read, "BEGIN", Record, "COMMIT", Release);
     }
 
     [Fact(DisplayName = "on PostgreSQL a failing history table create releases the lock and starts no transaction")]
     public async Task A_failing_bootstrap_releases_the_lock()
     {
-        using var scope = ActorSettingScope.Fresh();
         var log = new RecordingLog();
         var failure = new InvalidOperationException("bootstrap failed");
         var script = new RecordingScript().WhenContains(Ensure, ScriptedResult.Failing(failure));
@@ -69,7 +64,6 @@ public sealed class MigrationRunnerLockOrderTests
         + "so the earlier pending migration is not committed, and the lock is released")]
     public async Task A_later_refusal_is_raised_before_the_first_migration_commits()
     {
-        using var scope = ActorSettingScope.Fresh();
         var log = new RecordingLog();
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -87,7 +81,6 @@ public sealed class MigrationRunnerLockOrderTests
         + "rendered exactly once, and the statements and their order inside the version are unchanged")]
     public async Task Only_pending_migrations_are_rendered_and_each_once()
     {
-        using var scope = ActorSettingScope.Fresh();
         var log = new RecordingLog();
         var renders = 0;
         var appliedBefore = new MigrationContribution(

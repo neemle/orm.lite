@@ -38,9 +38,6 @@ public sealed class AddedNodeDiagnosticsTests
         "b.Add(new ConvertToLiveOnlyIndex(\"t\", NodeList.Empty, \"d\", \"a\", \"b\", true, \"v\", false));",
         "ConvertToLiveOnlyIndex", "AlterConstraint,ObjectMarker,PartialIndex")]
     [InlineData("b.Add(new ReconcileIndexes(NodeList.Empty));", "ReconcileIndexes", "CatalogGuard")]
-    [InlineData(
-        "b.Add(new RowHistoryInstall(\"app.actor\", NodeList.Empty));", "RowHistoryInstall",
-        "ObjectMarker,RowHistoryTriggers")]
     public async Task Every_need_of_a_node_is_reported(string body, string node, string capabilities)
     {
         var found = await FamilyDiagnostics.CapabilityFindings(body, null);
@@ -68,7 +65,6 @@ public sealed class AddedNodeDiagnosticsTests
     [InlineData("Node? held = null; b.Add(held ?? new DropFunction(\"f\"));")]
     [InlineData("b.Add(new DropFunction(\"f\") with { IfExists = false });")]
     [InlineData("b.Add(new DropView(\"v\") { Materialized = true });")]
-    [InlineData("b.Add(new HistoryRevertUpdate(null!, \"d\", NodeList.Empty, null));")]
     [InlineData("b.Add(new CreateIndex(\"i\", \"t\", NodeList.Empty, false, new Where(NodeList.Empty)));")]
     public async Task An_unread_form_is_not_reported(string body) =>
         Assert.Empty(await FamilyDiagnostics.CapabilityFindings(body, null));

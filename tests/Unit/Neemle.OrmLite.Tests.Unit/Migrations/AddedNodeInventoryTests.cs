@@ -42,9 +42,6 @@ public sealed class AddedNodeInventoryTests
         ["ConvertToLiveOnlyIndex"] = (
             "new ConvertToLiveOnlyIndex(\"t\", NodeList.Empty, \"d\", \"a\", \"b\", true, \"v\", false)",
             new ConvertToLiveOnlyIndex("t", One, "d", "a", "b", true, "v", false)),
-        ["RowHistoryFunction"] = ("new RowHistoryFunction(\"a\")", new RowHistoryFunction("a")),
-        ["RowHistoryInstall"] = (
-            "new RowHistoryInstall(\"a\", NodeList.Empty)", new RowHistoryInstall("a", NodeList.Empty)),
         ["SessionLock"] = (
             "new SessionLock(SessionLockOp.Wait, null!)", new SessionLock(SessionLockOp.Wait, new ColumnRef("k"))),
         ["ReconcileIndex"] = (
@@ -58,13 +55,9 @@ public sealed class AddedNodeInventoryTests
         ["CreateIndex"] = NoFixedNeed,
         ["DropView"] = NoFixedNeed,
         ["TypeRef"] = "the type of a column definition, never added by itself; its need follows its Kind",
-        ["HistoryRevertUpdate"] = "a history write of a unit of work, not a migration operation",
         ["NamedLock"] = "a lock of a unit of work, not a migration operation",
         ["Returning"] = "a clause of a write statement, not a migration operation",
         ["Conflict"] = "a clause of a write statement, not a migration operation",
-        ["HistoryChangedKeys"] = NotAnOperation,
-        ["HistoryStateQuery"] = NotAnOperation,
-        ["HistorySoftDeleteLookup"] = NotAnOperation,
         ["ExistingTablesQuery"] = NotAnOperation,
         ["ConstraintColumnsOf"] = NotAnOperation,
         ["With"] = NotAnOperation,

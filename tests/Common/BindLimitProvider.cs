@@ -29,12 +29,6 @@ public sealed class BindLimitProvider(ISqlProvider inner, int maxBindParameters,
 
     public void ValidateDataSource(string name, DbDataSource source) => inner.ValidateDataSource(name, source);
 
-    public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-        inner.StampActorAsync(connection, actor, ct);
-
-    public Task ClearActorAsync(DbConnection connection, CancellationToken ct) =>
-        inner.ClearActorAsync(connection, ct);
-
     public ValueTask<ProviderTransaction> BeginTransactionAsync(
         DbConnection connection, DbDataSource source, CancellationToken ct = default) =>
         inner.BeginTransactionAsync(connection, source, ct);

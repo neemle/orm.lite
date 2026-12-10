@@ -414,35 +414,6 @@ public sealed record SoftDeleteColumn(string Table, string Version, bool Remove)
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 
-public sealed record HistoryTableNode(
-    string Table,
-    string KeyColumn,
-    string SoftColumn,
-    string TenantColumn,
-    NodeList Unversioned,
-    string ArgumentsHash) : Node
-{
-    public override IReadOnlyList<Node> Children() => [.. Unversioned];
-
-    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
-}
-
-public sealed record RowHistoryFunction(string ActorSetting) : Leaf
-{
-    public override IReadOnlyList<Capability> Requires() => [Capability.RowHistoryTriggers];
-
-    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
-}
-
-public sealed record RowHistoryInstall(string ActorSetting, NodeList Tables) : Node
-{
-    public override IReadOnlyList<Capability> Requires() => [Capability.RowHistoryTriggers, Capability.ObjectMarker];
-
-    public override IReadOnlyList<Node> Children() => [.. Tables];
-
-    public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
-}
-
 public sealed record Script(NodeList Statements) : Node
 {
     public override IReadOnlyList<Node> Children() => [.. Statements];

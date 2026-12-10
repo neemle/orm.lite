@@ -635,9 +635,9 @@ int PackageChecks(string location)
             ExpectComposerAnalyzer(a, "A", true);
         }
 
-        Console.WriteLine("==> consumer B: ExcludeAssets=analyzers gets the runtime and the actor setting initializer and emits nothing");
+        Console.WriteLine("==> consumer B: ExcludeAssets=analyzers gets the runtime and emits nothing");
         var b = NewConsumer("b", [Core("ExcludeAssets=\"analyzers\"")], "Library", "Probe.cs");
-        if (!Build(b, "b", "-p:OrmLiteActorSetting=probe.actor"))
+        if (!Build(b, "b"))
         {
             Fail("B: the runtime-only consumer did not build");
         }
@@ -646,8 +646,6 @@ int PackageChecks(string location)
             if (Generated(b) != 0) Fail("B: ExcludeAssets=analyzers still emitted generated files");
             ExpectComposerAnalyzer(b, "B", false);
             if (HeldForOrml396 is null) ExpectNoJsonLiteGenerator(b, "B");
-            if (Find(Path.Combine(b, "obj"), "OrmLiteActorSetting.g.cs").Count == 0)
-                Fail("B: the actor setting initializer did not reach the runtime-only consumer");
         }
 
         Console.WriteLine("==> consumer C: IncludeAssets=analyzers has no runtime and cannot compile");
@@ -676,27 +674,13 @@ int PackageChecks(string location)
         else if (!Log("d2").Contains("ORMLITE007", StringComparison.Ordinal))
             Fail("D: the unset consumer failed, but not on ORMLITE007");
 
-        Console.WriteLine("==> consumer E: the actor setting initializer travels in buildTransitive and fires without a call");
-        var e1 = NewConsumer("e1", [Core("")], "Exe", "Probe.cs", "Program.cs");
-        if (!Build(e1, "e1", "-p:OrmLiteActorSetting=probe.actor"))
-            Fail("E: the pinned actor consumer did not build");
-        else
-            ExpectOutput(e1, "probe.actor", "the pinned consumer");
-        var e2 = NewConsumer("e2", [Core("")], "Exe", "Probe.cs", "Program.cs");
-        if (!Build(e2, "e2"))
-            Fail("E: the unpinned actor consumer did not build");
-        else
-            ExpectOutput(e2, "ormlite.actor", "the unpinned consumer");
-
-        ExpectBadActorSettingsRefused();
-
         RunJsonColumnConsumers();
 
-        Console.WriteLine("==> consumer G: a project that only references consumer A gets the runtime and the initializer but no generator");
+        Console.WriteLine("==> consumer G: a project that only references consumer A gets the runtime but no generator");
         var g = NewDownstream("g", "a", "ClassLib", "Library");
         File.WriteAllText(Path.Combine(g, "Downstream.cs"),
-            "public static class Downstream { public static System.Type Runtime => typeof(Neemle.OrmLite.OrmLiteSettings); }\n");
-        if (!Build(g, "g", "-p:OrmLiteActorSetting=probe.actor"))
+            "public static class Downstream { public static System.Type Runtime => typeof(Neemle.OrmLite.DbActor); }\n");
+        if (!Build(g, "g"))
         {
             Fail("G: the downstream consumer did not build");
         }
@@ -704,8 +688,6 @@ int PackageChecks(string location)
         {
             if (Generated(g) != 0) Fail("G: a project that only references a consumer of the package loaded the generators");
             ExpectComposerAnalyzer(g, "G", false);
-            if (Find(Path.Combine(g, "obj"), "OrmLiteActorSetting.g.cs").Count == 0)
-                Fail("G: the actor setting initializer did not reach a project that never named the package");
         }
 
         RunPackagingShapeConsumers();
@@ -864,24 +846,9 @@ int PackageChecks(string location)
             ExpectVisualBasicConsumer();
         }
 
-        void ExpectBadActorSettingsRefused()
-        {
-            Console.WriteLine("==> consumer F: an actor setting that breaks the runtime's rule fails the build "
-                + "with ORMLITE032");
-            foreach (var (name, value) in new[] { ("f1", "Bad"), ("f2", "app.Actor"), ("f3", "app.actor.more") })
-            {
-                var dir = NewConsumer(name, [Core("")], "Library", "Probe.cs");
-                if (Build(dir, name, "-p:OrmLiteActorSetting=" + value))
-                    Fail("F: '" + value + "' was accepted as an actor setting");
-                else if (!Log(name).Contains("ORMLITE032", StringComparison.Ordinal))
-                    Fail("F: '" + value + "' failed the build, but not on ORMLITE032");
-            }
-        }
-
         void ExpectVisualBasicConsumer()
         {
-            Console.WriteLine("==> consumer V: a Visual Basic project gets no C# file from the package and a "
-                + "warning for its actor setting");
+            Console.WriteLine("==> consumer V: a Visual Basic project gets no C# file from the package");
             var dir = Path.Combine(work, "v");
             Directory.CreateDirectory(dir);
             File.WriteAllText(Path.Combine(dir, "Consumer.vbproj"),
@@ -891,17 +858,13 @@ int PackageChecks(string location)
                 + "  <ItemGroup>\n    " + Provider("Neemle.OrmLite.Sqlite") + "\n  </ItemGroup>\n</Project>\n");
             File.WriteAllText(Path.Combine(dir, "Probe.vb"), "Public Module Probe\nEnd Module\n");
             File.WriteAllText(Path.Combine(dir, "nuget.config"), NuGetConfig());
-            if (!Build(dir, "v", "-p:OrmLiteActorSetting=probe.actor", "-v:n"))
+            if (!Build(dir, "v", "-v:n"))
             {
                 Fail("V: the Visual Basic consumer did not build");
                 return;
             }
-            if (Find(Path.Combine(dir, "obj"), "OrmLiteActorSetting.g.cs").Count != 0)
-                Fail("V: a C# actor setting initializer was added to a Visual Basic project");
             if (Find(Path.Combine(dir, "obj"), "OrmLiteProviderRegistration.g.cs").Count != 0)
                 Fail("V: a C# provider registration was added to a Visual Basic project");
-            if (!Log("v").Contains("ORMLITE033", StringComparison.Ordinal))
-                Fail("V: the Visual Basic project got no ORMLITE033 warning for its actor setting");
         }
 
         void RunPackagingShapeConsumers()
@@ -1116,13 +1079,6 @@ int PackageChecks(string location)
             var expected = "InvalidOperationException: no provider is configured: set OrmLite:Provider to one of the installed providers. Installed providers: "
                 + installed + ". There is no default provider.";
             Expect(report, who, "unset", expected);
-        }
-
-        void ExpectOutput(string dir, string expected, string who)
-        {
-            var (code, output) = Run(dir, ["dotnet", Path.Combine("bin", "Release", "net10.0", "Consumer.dll")]);
-            var got = output.Replace("\r", "").Replace("\n", "");
-            if (code != 0 || got != expected) Fail("E: " + who + " printed '" + got + "', expected " + expected);
         }
 
         string Core(string assets) => "<PackageReference Include=\"Neemle.OrmLite\" Version=\"" + version + "\" " + assets + " />";

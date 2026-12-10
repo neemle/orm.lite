@@ -98,8 +98,6 @@ internal static class BuilderCapabilities
         ["CreateView"] = ["ObjectMarker"],
         ["SoftDeleteColumn"] = ["ObjectMarker"],
         ["ConvertToLiveOnlyIndex"] = ["PartialIndex", "AlterConstraint", "ObjectMarker"],
-        ["RowHistoryFunction"] = ["RowHistoryTriggers"],
-        ["RowHistoryInstall"] = ["RowHistoryTriggers", "ObjectMarker"],
         ["SessionLock"] = ["SessionLock"],
         ["ReconcileIndex"] = ["CatalogGuard"],
         ["ReconcileIndexes"] = ["CatalogGuard"],

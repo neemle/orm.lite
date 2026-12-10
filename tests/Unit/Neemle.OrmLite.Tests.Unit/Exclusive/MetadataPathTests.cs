@@ -4,8 +4,7 @@ using Diff = global::Neemle.OrmLite.SchemaDiff;
 namespace Neemle.OrmLite.Tests.Unit.Exclusive;
 
 // AC-141-10, the third way a connection is leased: the schema-diff metadata open. It enters the gate before it opens,
-// frees its ticket when the observation ends and when the open fails, wraps what a schema diff wraps, and still does not
-// stamp the actor.
+// frees its ticket when the observation ends and when the open fails, and wraps what a schema diff wraps.
 public sealed class MetadataPathTests
 {
     private static SchemaDiffTarget Target()
@@ -77,14 +76,5 @@ public sealed class MetadataPathTests
         Assert.Equal(0, rig.Background.Opens);
         await scope.DisposeAsync();
         Assert.True(rig.Maintenance.AcquireExclusiveAsync().IsCompleted);
-    }
-
-    [Fact(DisplayName = "the metadata open stamps no actor, as it never did: a failing stamp does not fail an observation")]
-    public async Task Metadata_open_does_not_stamp()
-    {
-        var rig = GateRig.Of();
-        rig.Provider.StampFailure = new InvalidOperationException("stamp");
-
-        Assert.NotNull(await Diff.ObserveAsync(rig.Context, Target()).Within());
     }
 }

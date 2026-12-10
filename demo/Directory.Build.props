@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <RestorePackagesPath>$(MSBuildThisFileDirectory)../artifacts/.demo-packages</RestorePackagesPath>
+    <OrmLiteRowHistory>Off</OrmLiteRowHistory>
   </PropertyGroup>
 
 </Project>
