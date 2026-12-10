@@ -45,7 +45,9 @@ public sealed class StatementDatabase
     internal object? Next(StatementSeen seen)
     {
         Commands.Add(seen);
-        return _answers.Count > 0 ? _answers.Dequeue() : null;
+        var answer = _answers.Count > 0 ? _answers.Dequeue() : null;
+        if (answer is Exception failure) throw failure;
+        return answer;
     }
 }
 

@@ -68,11 +68,6 @@ public sealed class OrmSchema
         all.AddRange(migrations.OrderBy(m => m.Version, StringComparer.Ordinal));
         all.Add(MigrationContribution.Of(
             ReconcilePrefix + Token + "_" + IndexSetHash, Reversibility.Irreversible, [Reconcile()]));
-        if (Entities.FirstOrDefault(e => e.Soft is { Mode: RowHistoryMode.Orm }) is { } versioned
-            && ForeignKeyBaseline.HasIntent(Entities))
-            throw new RowHistoryModeException(
-                versioned.Table, RowHistoryMode.Orm, RowHistoryRefusal.NotAvailable,
-                "building the migrations of a schema with foreign keys (a foreign key to an ORM table needs the child marker)");
         return all.ToArray();
     }
 

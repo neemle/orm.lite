@@ -16,8 +16,6 @@ public sealed record With(NodeList Tables, bool Recursive = false) : Node
 // the two never share a parameter name.
 public sealed record CommonTable(string Table, Node Query, int ParameterOffset = 0) : Node
 {
-    public bool Unscoped { get; init; }
-
     public override IReadOnlyList<Node> Children() => [Query];
 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);

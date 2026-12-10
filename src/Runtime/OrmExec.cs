@@ -34,6 +34,7 @@ public static partial class OrmExec
 
     public static async Task UpdateAsync(OrmContext db, EntityDescriptor d, object?[] values)
     {
+        if (VersionedForm(d)) { await VersionedUpdateAsync(db, null, d, values); return; }
         await PrimaryCheckAsync(db);
         await using var writer = await PrimaryGateAsync(db);
         await using var conn = await db.DataSource.OpenConnectionAsync();
@@ -42,9 +43,12 @@ public static partial class OrmExec
 
     public static async Task UpdateAsync(OrmContext db, DbConnection conn, EntityDescriptor d, object?[] values)
     {
+        if (VersionedForm(d)) { await VersionedUpdateAsync(db, conn, d, values); return; }
         await using var writer = await GateAsync(db, conn);
         await UpdateCoreAsync(db, conn, d, values);
     }
+
+    private static bool VersionedForm(EntityDescriptor d) => d is not null && VersionedWrite.Versioned(d.Soft);
 
     private static async Task UpdateCoreAsync(OrmContext db, DbConnection conn, EntityDescriptor d, object?[] values)
     {
@@ -89,6 +93,7 @@ public static partial class OrmExec
 
     public static async Task<int> DeleteAsync(OrmContext db, EntityDescriptor d, object? key)
     {
+        if (VersionedForm(d)) return await VersionedDeleteAsync(db, null, d, key);
         await PrimaryCheckAsync(db);
         await using var writer = await PrimaryGateAsync(db);
         await using var conn = await db.DataSource.OpenConnectionAsync();
@@ -97,6 +102,7 @@ public static partial class OrmExec
 
     public static async Task<int> DeleteAsync(OrmContext db, DbConnection conn, EntityDescriptor d, object? key)
     {
+        if (VersionedForm(d)) return await VersionedDeleteAsync(db, conn, d, key);
         await using var writer = await GateAsync(db, conn);
         return await DeleteCoreAsync(db, conn, d, key);
     }

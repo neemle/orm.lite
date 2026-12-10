@@ -57,7 +57,8 @@ internal static class TypedStatements
         Replica(site, kind, shape.NeedsPrimary);
         RefuseAsMigrationDoes(tree, site.Provider);
         NameRules.Refuse(site.Provider, kind, shape);
-        return Statement.Compiled(tree, site.Provider, kind, null, shape);
+        VersionedGuard.Refuse(tree, VersionedGuard.Typed);
+        return Statement.Compiled(tree, site.Provider, kind, null, shape, QueryScope.IncludeDeleted);
     }
 
     // The three set-based data nodes of a migration (ORML-284, ORML-285) are held to the rules a migration holds them to when
