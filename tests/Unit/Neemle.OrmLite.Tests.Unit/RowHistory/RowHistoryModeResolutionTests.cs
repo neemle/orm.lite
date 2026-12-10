@@ -38,13 +38,13 @@ public sealed class RowHistoryModeResolutionTests
         Assert.Equal(("Off", true, (int?)7), Run(Undefined, "Off").Resolved().Single());
     }
 
-    [Theory(DisplayName = "ORML-175 AC1 5 the diagnostic ids and their counts of each cause: malformed property ORMLITE064, undefined constant ORMLITE065, resolved Orm ORMLITE066, implicit Off ORMLITE067")]
+    [Theory(DisplayName = "ORML-175 AC1 5 the diagnostic ids and their counts of each cause: malformed property ORMLITE064, undefined constant ORMLITE065, implicit Off ORMLITE067")]
     [InlineData("", null, "ORMLITE067")]
     [InlineData("", "", "ORMLITE067")]
     [InlineData("", "Off", "")]
-    [InlineData("", "Orm", "ORMLITE066")]
+    [InlineData("", "Orm", "")]
     [InlineData(Off, null, "")]
-    [InlineData(Orm, null, "ORMLITE066")]
+    [InlineData(Orm, null, "")]
     [InlineData(Off, "Orm", "")]
     [InlineData("", "bogus", "ORMLITE064 ORMLITE067")]
     [InlineData("", "2", "ORMLITE064 ORMLITE067")]
@@ -67,33 +67,30 @@ public sealed class RowHistoryModeResolutionTests
         var run = HistoryGeneratorRun.Run(plain + HistoryGeneratorRun.Entity(Orm), "Off");
 
         Assert.Equal([("Orm", true, (int?)null)], run.Resolved());
-        Assert.Equal(["ORMLITE066"], run.Ids);
+        Assert.Empty(run.Ids);
     }
 
-    [Fact(DisplayName = "ORML-175 AC1 5 a resolved Orm is refused once for each entity")]
-    public void The_refusal_is_once_per_entity()
+    [Fact(DisplayName = "ORML-175 AC1 5 a resolved Orm is accepted for each entity and reports nothing")]
+    public void Orm_is_accepted_for_each_entity()
     {
         var two = HistoryGeneratorRun.Entity("", "Doc") + HistoryGeneratorRun.Entity("", "Note");
         var mixed = HistoryGeneratorRun.Entity(Orm, "Doc") + HistoryGeneratorRun.Entity(Off, "Note")
             + HistoryGeneratorRun.Entity("", "Memo");
 
-        Assert.Equal(["ORMLITE066", "ORMLITE066"], HistoryGeneratorRun.Run(two, "Orm").Ids);
-        Assert.Equal(["ORMLITE066", "ORMLITE066"], HistoryGeneratorRun.Run(mixed, "Orm").Ids);
+        Assert.Empty(HistoryGeneratorRun.Run(two, "Orm").Ids);
+        Assert.Empty(HistoryGeneratorRun.Run(mixed, "Orm").Ids);
         Assert.Equal(
             [("Orm", true, (int?)null), ("Off", true, (int?)null), ("Orm", true, (int?)null)],
             HistoryGeneratorRun.Run(mixed, "Orm").Resolved());
     }
 
-    [Fact(DisplayName = "ORML-175 AC1 the refusal of a mode names the entity and the mode, and the malformed property shows at most 64 characters, each outside letters, digits, '_', '.' and ',' as '?'")]
+    [Fact(DisplayName = "ORML-175 AC1 the refusal of an undefined mode names the entity and the value, and the malformed property shows at most 64 characters, each outside letters, digits, '_', '.' and ',' as '?'")]
     public void The_messages_name_what_they_refuse()
     {
-        var orm = Run(Orm, null).Diagnostics.Single(d => d.Id == "ORMLITE066").GetMessage();
         var undefined = Run(Undefined, null).Diagnostics.Single(d => d.Id == "ORMLITE065").GetMessage();
         var junk = string.Concat(Enumerable.Repeat("Trigger;", 12));
         var shown = Run("", junk).Diagnostics.Single(d => d.Id == "ORMLITE064").GetMessage();
 
-        Assert.Contains("'Doc'", orm, StringComparison.Ordinal);
-        Assert.Contains("Orm", orm, StringComparison.Ordinal);
         Assert.Contains("'Doc'", undefined, StringComparison.Ordinal);
         Assert.Contains("History = 7", undefined, StringComparison.Ordinal);
         Assert.Equal(string.Concat(Enumerable.Repeat("Trigger?", 8)), shown.Split('\'')[1]);

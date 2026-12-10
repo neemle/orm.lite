@@ -53,6 +53,16 @@ change in any 0.x release, so this change is made in the next release; its versi
 
 ### Added
 
+- Row versions, mode `Orm` (ORML-175): the entity's own table keeps every version of a row, written by the library in
+  one transaction, with the hidden columns `_ver`, `_cur`, `_at`, `_actor` and `_tx`, the primary key (key, `_ver`) and a
+  unique index over (key, `_cur`). Ordinary reads see current versions; `Query<T>.IncludingVersions()` shows the rest.
+  `QueryScope` (`None`, `IncludeDeleted`, `IncludeVersions`) is the new last argument of `StatementCompiler.Compile`,
+  and the live term of a soft-deleted entity is now added in one place when a statement is compiled (a statement of a
+  hand-built tree over a `[SoftDelete]` table that was written with its own `IS NULL` term now carries it twice, harmlessly;
+  one written with `IS NOT NULL` needs `QueryScope.IncludeDeleted`). `RowVersionConflictException` is new; `ORMLITE066` is
+  retired because `Orm` now builds. Only tables created in the mode are versioned; an existing table is converted by a
+  manual migration (see docs/row-history.md). Not yet: foreign keys to an `Orm` table, `UPDATE ... RETURNING`, an upsert of
+  an `Orm` entity, the history API and the actor and transaction columns (written as NULL).
 - `RowHistoryModeException` and the warning `ORMLITE067` (ORML-175). `RowHistoryModeException` (an
   `InvalidOperationException`; `Table`, `Mode`, and `Reason` of the new enum `RowHistoryRefusal`, `Disabled` or
   `NotAvailable`) is what `Query<T>.RestoreAsync` throws, before any SQL, for an entity in mode `Off`, and what

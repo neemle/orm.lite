@@ -76,17 +76,19 @@ public sealed class RowHistoryModeBuildTests
         Assert.Contains("build property is '" + shown + "', which is not", line, StringComparison.Ordinal);
     }
 
-    [SkippableTheory(DisplayName = "ORML-175 AC1 5 an entity that resolves to Orm fails with ORMLITE066 at its [SoftDelete], once, naming the mode")]
+    [SkippableTheory(DisplayName = "ORML-175 AC1 5 an entity that resolves to Orm builds and reports no history diagnostic")]
     [InlineData(null, Orm, "Orm")]
     [InlineData("Orm", "", "Orm")]
     [InlineData("Off", Orm, "Orm")]
-    public void Orm_is_refused_by_name(string? property, string history, string mode)
+    public void Orm_builds(string? property, string history, string mode)
     {
         Skip.IfNot(ConsumerBuild.Available, ConsumerBuild.PackagesVariable + " is not set");
         var setup = property is null ? new ConsumerBuild.Setup() : Property(property);
 
-        ConsumerBuild.BuildWith(setup, Entity(history), null, "Sqlite")
-            .AssertRefused("ORMLITE066", "resolves to the row history mode " + mode);
+        var result = ConsumerBuild.BuildWith(setup, Entity(history), null, "Sqlite");
+
+        Assert.True(result.ExitCode == 0, "the consumer build of mode " + mode + " failed:\n" + result.Output);
+        Assert.Empty(result.OrmLiteIds);
     }
 
     [SkippableFact(DisplayName = "ORML-175 F6 a malformed property stops the build before the compiler runs, so an entity that names Orm is not reported beside it")]
