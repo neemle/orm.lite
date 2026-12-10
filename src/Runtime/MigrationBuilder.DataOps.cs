@@ -18,7 +18,7 @@ public sealed partial class MigrationBuilder
     /// literals written by the provider, never statement text, so a secret must not be a migration value: the statement text,
     /// literals included, shows in diagnostics. The op is lossy and has no derived inverse, so a migration that holds one
     /// writes its own Down or is declared Irreversible. The rows of a table the library keeps for itself (its migration
-    /// history, its row history and, on SQLite, its object markers) are not changed by a migration: that is refused by name
+    /// history and, on SQLite, its object markers) are not changed by a migration: that is refused by name
     /// before any statement runs. A document value cannot be written, only a member read from one.
     /// </summary>
     /// <param name="table">The table's name: not empty, with no NUL character and no lone surrogate.</param>
@@ -72,7 +72,7 @@ public sealed partial class MigrationBuilder
     /// <see cref="Capability.Upsert"/> capability; without it a duplicate is the engine's error. The statement's row count is the
     /// rows inserted and is carried by its statement event; the migration itself returns nothing. The op has no derived
     /// inverse (the rows it copied are not recorded), so a migration that holds one writes its own Down or is declared Irreversible.
-    /// The rows of a table the library keeps for itself (its migration history, its row history and, on SQLite, its object markers)
+    /// The rows of a table the library keeps for itself (its migration history and, on SQLite, its object markers)
     /// are not inserted into by a migration: that is refused by name before any statement runs (such a table may be a source).
     /// Inside the unit a violated constraint is the driver's exception.
     /// </summary>
