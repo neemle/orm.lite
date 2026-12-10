@@ -201,6 +201,20 @@ public static partial class OrmExec
             d.Columns.Select(c => c.Column).ToList(), update, VersionedWrite.NextOrdinal(update), QueryScope.None);
     }
 
+    private static async Task VersionedUpdateAsync(OrmContext db, DbConnection? conn, EntityDescriptor d, object?[] values)
+    {
+        var rows = await RunEntityWriteAsync(db, conn, CompileEntity(db, d, EntityStatements.Update(d, values)));
+        if (d.Version is not null) Matched(d, rows);
+    }
+
+    private static Task<int> VersionedDeleteAsync(OrmContext db, DbConnection? conn, EntityDescriptor d, object? key)
+    {
+        if (d.Version is not null)
+            throw new InvalidOperationException(d.ClrType + " carries a row version: delete it by its key and version with "
+                + "OrmExec.DeleteEntityAsync (the generated DeleteAsync does), so a row changed since it was read stays.");
+        return RunEntityWriteAsync(db, conn, CompileEntity(db, d, EntityStatements.Delete(d, key)));
+    }
+
     private static async Task<int> RunEntityWriteAsync(OrmContext db, DbConnection? conn, Statement statement)
     {
         if (statement.Versioned is not { } plan) return await WriteAsync(db, conn, c => RunAsync(Command(c, statement), cmd => cmd.RunNonQueryAsync(StatementKind.Write)));

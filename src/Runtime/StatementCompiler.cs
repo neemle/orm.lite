@@ -5,7 +5,11 @@ namespace Neemle.OrmLite;
 public static class StatementCompiler
 {
     public static Statement Compile(Node tree, ISqlProvider provider, StatementKind kind, string? table = null,
-        QueryScope scope = QueryScope.None) => Compile(tree, provider, kind, table, scope, false);
+        QueryScope scope = QueryScope.None)
+    {
+        if (kind == StatementKind.Write && tree is not null) VersionedGuard.Refuse(tree, VersionedGuard.ByHand);
+        return Compile(tree!, provider, kind, table, scope, false);
+    }
 
     internal static Statement Compile(Node tree, ISqlProvider provider, StatementKind kind, string? table,
         QueryScope scope, bool lead)

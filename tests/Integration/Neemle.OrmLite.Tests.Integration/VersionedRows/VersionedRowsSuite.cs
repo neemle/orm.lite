@@ -429,6 +429,46 @@ public abstract class VersionedRowsSuite<TDatabase>(TDatabase database) where TD
         Assert.Equal(2, await CountAsync("ver_lines", "order_id = 2"));
     }
 
+    [SkippableFact(DisplayName = "AC-37 the row forms of OrmExec update and delete a versioned entity as versions, on their own connection and inside a unit of work")]
+    public async Task The_row_forms_write_versions()
+    {
+        database.RequireAvailable();
+        await CreateAsync();
+
+        await OrmExec.UpdateAsync(Db, Descriptor, [1L, "b", null]);
+        Assert.Equal(1, await OrmExec.DeleteAsync(Db, Descriptor, 2L));
+        await using (var unit = await UnitOfWork.BeginAsync(Db))
+        {
+            await OrmExec.UpdateAsync(Db, unit.Connection, Descriptor, [1L, "c", null]);
+            await OrmExec.DeleteAsync(Db, unit.Connection, Descriptor, 1L);
+            await unit.CommitAsync();
+        }
+
+        Assert.Equal(1, await CountAsync("id = 1 AND _cur = 1 AND _ver = 4 AND name = 'c' AND deleted_at IS NOT NULL"));
+        Assert.Equal(3, await CountAsync("id = 1 AND _cur IS NULL"));
+        Assert.Equal(1, await CountAsync("id = 2 AND _cur = 1 AND _ver = 2 AND deleted_at IS NOT NULL"));
+        Assert.Equal(1, await CountAsync("id = 2 AND _cur IS NULL AND _ver = 1"));
+    }
+
+    [SkippableFact(DisplayName = "AC-36 a schema with a foreign key and a versioned entity is refused by name from its baseline and its migrations")]
+    public async Task A_foreign_key_beside_a_versioned_entity_is_refused_by_name()
+    {
+        database.RequireAvailable();
+        await CreateDocsAsync();
+        var child = EntityDescriptor.Of(typeof(VerNote).FullName + "Child", "ver_children", true)
+            .Property("Id", "id", ColumnType.Uuid, false, true)
+            .Property("ParentId", "parent_id", ColumnType.Uuid, false, false)
+            .ForeignKey(new ForeignKeyDescriptor("fk_ver_child_doc", "parent_id", new ForeignKeyTarget("ver_docs", "id"), ReferentialAction.Cascade));
+        var schema = OrmSchema.Of("ver", DocDescriptor, child);
+
+        var baseline = Assert.Throws<RowHistoryModeException>(() => schema.Baseline());
+        var migrations = Assert.Throws<RowHistoryModeException>(() => schema.Contributions());
+
+        Assert.Equal(("ver_docs", RowHistoryRefusal.NotAvailable), (baseline.Table, baseline.Reason));
+        Assert.Equal(("ver_docs", RowHistoryRefusal.NotAvailable), (migrations.Table, migrations.Reason));
+        Assert.Equal(0, await CountAsync("ver_docs", "1 = 1"));
+    }
+
     private async Task CreateStampsAsync()
     {
         await CreateTableAsync(StampDescriptor, () => OrmMeta.Register<VerStamp>(StampDescriptor));
@@ -455,6 +495,8 @@ public abstract class VersionedRowsSuite<TDatabase>(TDatabase database) where TD
         await Assert.ThrowsAsync<OptimisticConcurrencyException>(() => OrmExec.UpdateEntityAsync(
             Db, StampDescriptor, entity with { Name = "stale" }, StampRow, (_, v) => seen = v));
         await Assert.ThrowsAsync<OptimisticConcurrencyException>(() => OrmExec.DeleteEntityAsync(Db, StampDescriptor, [1L], 1L));
+        Assert.Equal(2, await CountAsync("ver_stamps", "id = 1"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => OrmExec.DeleteAsync(Db, StampDescriptor, 1L));
         Assert.Equal(2, await CountAsync("ver_stamps", "id = 1"));
 
         Assert.Equal(1, await OrmExec.DeleteEntityAsync(Db, StampDescriptor, [1L], 2L));

@@ -67,7 +67,7 @@ change in any 0.x release, so this change is made in the next release; its versi
   concurrent writer that superseded a row makes the write throw `RowVersionConflictException` instead of overwriting the
   newer row. A typed statement (`OrmContext.ExecuteAsync`, `ScalarAsync`, `RowsAsync` of a `Node`) reads current
   versions and is refused by name (`RowHistoryModeException`, reason `NotAvailable`) when it updates or deletes an `Orm`
-  table; a schema with foreign keys and an `Orm` entity is refused by name from `OrmSchema.Baseline` too. Not yet: foreign
+  table, and so is a statement compiled by hand with `StatementCompiler.Compile`; graph reads and the generated loaders read the current version of a related `Orm` entity; `OrmExec.UpdateAsync` and `DeleteAsync` write versions; a schema with foreign keys and an `Orm` entity is refused by name from `OrmSchema.Baseline` too. Not yet: foreign
   keys to an `Orm` table, `UPDATE ... RETURNING`, an upsert of an `Orm` entity, the history API and the actor and
   transaction columns (written as NULL).
 - `RowHistoryModeException` and the warning `ORMLITE067` (ORML-175). `RowHistoryModeException` (an

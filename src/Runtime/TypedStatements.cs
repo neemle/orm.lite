@@ -57,35 +57,8 @@ internal static class TypedStatements
         Replica(site, kind, shape.NeedsPrimary);
         RefuseAsMigrationDoes(tree, site.Provider);
         NameRules.Refuse(site.Provider, kind, shape);
-        RefuseVersionedWrite(tree);
+        VersionedGuard.Refuse(tree, VersionedGuard.Typed);
         return Statement.Compiled(tree, site.Provider, kind, null, shape, QueryScope.IncludeDeleted);
-    }
-
-    // A typed statement is not a raw one: the compile pass reads a row-versioned table at its current version, as every
-    // other read does (a deleted row stays visible, as it always was to a typed statement). It cannot write one: an
-    // UPDATE, a DELETE or an upsert of such a table would change the current row in place and write no version, so it
-    // is refused by name; a plain INSERT writes a first version and is allowed.
-    private static void RefuseVersionedWrite(Node tree)
-    {
-        foreach (var table in ChangedTables(tree))
-            if (OrmMeta.ScopeOf(table) is { Versioned: true })
-                throw new RowHistoryModeException(table, RowHistoryMode.Orm, RowHistoryRefusal.NotAvailable,
-                    "a typed statement that changes or deletes rows (write through the entity or Query<T>, which write a new version)");
-    }
-
-    private static IEnumerable<string> ChangedTables(Node node)
-    {
-        switch (node)
-        {
-            case Update update: yield return update.Table.Table; break;
-            case Delete delete: yield return delete.From.Table; break;
-            case UpdateData data: yield return data.Table; break;
-            case DeleteDataWhere data: yield return data.Table; break;
-            case Insert { Conflict.Update: not null } insert: yield return insert.Into.Table; break;
-            case InsertSelect { Conflict.Update: not null } insert: yield return insert.Table; break;
-        }
-        foreach (var child in node.Children())
-            foreach (var table in ChangedTables(child)) yield return table;
     }
 
     // The three set-based data nodes of a migration (ORML-284, ORML-285) are held to the rules a migration holds them to when

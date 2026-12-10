@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
@@ -75,6 +76,35 @@ public sealed class VersionedWriteTests
             ["SAVEPOINT orml_row_version", "READ", "FLIP", "ROLLBACK TO SAVEPOINT orml_row_version", "RELEASE SAVEPOINT orml_row_version"],
             Kinds(database));
         Assert.Equal(0, database.RolledBack);
+    }
+
+    [Theory(DisplayName = "AC-37 a savepoint that cannot be undone does not hide the failure of the insert")]
+    [MemberData(nameof(Providers))]
+    public async Task A_failing_undo_keeps_the_original_failure(string provider)
+    {
+        var (database, run) = await InCallersTransactionAsync(
+            provider, 1, Read((1, 3)), 1, new InvalidOperationException("the insert failed"), new UndoFailure());
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(run);
+
+        Assert.Equal("the insert failed", failure.Message);
+        Assert.Equal(
+            ["SAVEPOINT orml_row_version", "READ", "FLIP", "INSERT", "ROLLBACK TO SAVEPOINT orml_row_version"], Kinds(database));
+    }
+
+    [Fact(DisplayName = "AC-34 a graph binding of one history mode is not equivalent to a binding of the same entity in another mode")]
+    public void A_graph_binding_differs_by_history_mode()
+    {
+        static EntityDescriptor Described(RowHistoryMode mode) => EntityDescriptor.Of(typeof(ScopeVersioned).FullName!, "scope_versioned", true)
+            .Property("Id", "id", ColumnType.Int64, false, true)
+            .Property("DeletedAt", "deleted_at", ColumnType.Timestamp, true, false)
+            .SoftDelete("DeletedAt", "deleted_at", "scope_versioned")
+            .History(mode);
+        static IGraphEntityBinding Bound(RowHistoryMode mode) => new GraphEntityBinding<ScopeVersioned>(
+            Described(mode), static _ => default!, new GraphKeyBinding<ScopeVersioned, long>("id", r => r.Id));
+
+        Assert.True(Bound(RowHistoryMode.Orm).Equivalent(Bound(RowHistoryMode.Orm)));
+        Assert.False(Bound(RowHistoryMode.Orm).Equivalent(Bound(RowHistoryMode.Off)));
     }
 
     [Theory(DisplayName = "AC-37 a flip that finds only some of the rows read is a conflict too: no write is half done")]
@@ -253,6 +283,65 @@ public sealed class VersionedWriteTests
         Assert.Empty(database.Commands);
     }
 
+    [Theory(DisplayName = "AC-39 a statement compiled by hand that updates, deletes or upserts a versioned table is refused by name, with a message that says what is refused")]
+    [MemberData(nameof(TypedWrites))]
+    public void A_hand_compiled_write_of_a_versioned_table_is_refused(Node statement)
+    {
+        var refused = Assert.Throws<RowHistoryModeException>(
+            () => StatementCompiler.Compile(statement, SqliteProvider.Instance, StatementKind.Write, "scope_versioned"));
+
+        Assert.Equal(
+            "a statement compiled by hand that updates or deletes rows (write through the entity or Query<T>, which write a new version) "
+            + "is refused for scope_versioned: it is not available for a table in the row history mode Orm; nothing was executed.",
+            refused.Message);
+        Assert.Equal(RowHistoryRefusal.NotAvailable, refused.Reason);
+    }
+
+    [Fact(DisplayName = "AC-39 the update of an entity's own statements is refused when it is compiled by hand, and its insert and reads are not")]
+    public void The_entity_statements_follow_the_same_rule()
+    {
+        _ = ScopeModel.Provider(nameof(SqliteProvider));
+        object?[] row = [Guid.NewGuid(), Guid.NewGuid(), "t", null];
+
+        Assert.Throws<RowHistoryModeException>(() => StatementCompiler.Compile(
+            EntityStatements.Update(ScopeModel.Doc, row), SqliteProvider.Instance, StatementKind.Write, "scope_docs"));
+        Assert.Throws<RowHistoryModeException>(() => StatementCompiler.Compile(
+            EntityStatements.Delete(ScopeModel.Doc, Guid.Empty), SqliteProvider.Instance, StatementKind.Write, "scope_docs"));
+        StatementCompiler.Compile(EntityStatements.Insert(ScopeModel.Doc, row), SqliteProvider.Instance, StatementKind.Write, "scope_docs");
+        StatementCompiler.Compile(EntityStatements.Get(ScopeModel.Doc, Guid.Empty), SqliteProvider.Instance, StatementKind.Read, "scope_docs");
+    }
+
+    [Fact(DisplayName = "AC-39 a hand-compiled update of a table that keeps no history, and of an unregistered table, still compiles")]
+    public void Other_hand_compiled_writes_still_compile()
+    {
+        _ = ScopeModel.Provider(nameof(SqliteProvider));
+        var where = new Where([new Compare(CompareOp.Equal, new ColumnRef("id"), new IntLit(1))]);
+
+        StatementCompiler.Compile(new Update(new TableRef("scope_soft"), [new Assignment(new ColumnRef("name"), new StringLit("x"))], where),
+            SqliteProvider.Instance, StatementKind.Write, "scope_soft");
+        StatementCompiler.Compile(new Delete(new TableRef("unregistered_table"), where),
+            SqliteProvider.Instance, StatementKind.Write, "unregistered_table");
+    }
+
+    [Fact(DisplayName = "AC-39 the refusal of a typed statement and of a foreign key name the operation and do not claim the mode is unavailable in the release")]
+    public async Task The_refusals_say_what_is_refused()
+    {
+        _ = ScopeModel.Provider(nameof(SqliteProvider));
+        var database = new StatementDatabase();
+        var where = new Where([new Compare(CompareOp.Equal, new ColumnRef("id"), new IntLit(1))]);
+
+        var typed = await Assert.ThrowsAsync<RowHistoryModeException>(
+            () => database.Context(SqliteProvider.Instance).ExecuteAsync(new Delete(new TableRef("scope_versioned"), where)));
+        var foreignKey = Assert.Throws<RowHistoryModeException>(() => OrmSchema.Of("scope", ScopeModel.Doc, ScopeModel.Child).Baseline());
+
+        Assert.Equal(
+            "a typed statement that updates or deletes rows (write through the entity or Query<T>, which write a new version) "
+            + "is refused for scope_versioned: it is not available for a table in the row history mode Orm; nothing was executed.",
+            typed.Message);
+        Assert.DoesNotContain("in this release", foreignKey.Message, StringComparison.Ordinal);
+        Assert.Contains("a schema with foreign keys", foreignKey.Message, StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "AC-39 a typed update of a table that keeps no history still runs, and a first insert of a versioned table runs")]
     public async Task Other_typed_writes_still_run()
     {
@@ -311,6 +400,8 @@ public sealed class VersionedWriteTests
             new Conflict([new ColumnRef("id")], null,
                 new ConflictUpdate([new Assignment(new ColumnRef("name"), new StringLit("x"))])))];
     }
+
+    private sealed class UndoFailure : DbException;
 
     private static int Count(string text, string part) =>
         (text.Length - text.Replace(part, "", StringComparison.Ordinal).Length) / Math.Max(part.Length, 1);
