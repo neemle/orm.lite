@@ -3,8 +3,10 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
+internal sealed record VersionedStep(Statement Statement, int Expect = -1);
+
 internal sealed record VersionedPlan(
-    Statement Keys, int KeyWidth, string Table, bool FlipsFirst, Func<IReadOnlyList<object?[]>, IReadOnlyList<Statement>> Then);
+    Statement Keys, int KeyWidth, string Table, bool FlipsFirst, Func<IReadOnlyList<object?[]>, IReadOnlyList<VersionedStep>> Then);
 
 internal static class VersionedWrite
 {
@@ -15,6 +17,8 @@ internal static class VersionedWrite
     internal const string Tx = "_tx";
 
     internal static readonly IReadOnlyList<string> Hidden = [Ver, Cur, At, Actor, Tx];
+
+    internal const int Chunk = 500;
 
     internal static bool Versioned(SoftDeleteMeta? soft) => soft is { Mode: RowHistoryMode.Orm };
 
@@ -30,9 +34,9 @@ internal static class VersionedWrite
         var read = StatementCompiler.Compile(keysTree, provider, StatementKind.Read, table, scope);
         var owner = new TableRef(table);
         var set = assignments.OfType<Assignment>().ToDictionary(a => a.Target.Column, a => a.Value, StringComparer.Ordinal);
-        var plan = new VersionedPlan(read, keys.Count + 1, table, true, found =>
+        var plan = new VersionedPlan(read, keys.Count + 1, table, true, found => found.Chunk(Chunk).SelectMany(part =>
         {
-            var exact = VersionMatch(keys, found, nextOrdinal);
+            var exact = VersionMatch(keys, part, nextOrdinal);
             var flip = StatementCompiler.Compile(
                 new Update(owner, [new Assignment(new ColumnRef(Cur), new NullLit())], new Where([exact])),
                 provider, StatementKind.Write, table, QueryScope.IncludeDeleted);
@@ -42,8 +46,8 @@ internal static class VersionedWrite
             var insert = StatementCompiler.Compile(
                 new InsertSelect(table, NodeList.Of(columns.Concat([Ver, Cur, At]).Select(c => (Node)new ColumnRef(c))), source),
                 provider, StatementKind.Write, table, QueryScope.IncludeDeleted | QueryScope.IncludeVersions);
-            return [flip, insert];
-        });
+            return new[] { new VersionedStep(flip, part.Length), new VersionedStep(insert) };
+        }).ToList());
         return StatementCompiler.Compile(update, provider, StatementKind.Write, table, scope).WithVersioned(plan);
     }
 
@@ -52,9 +56,9 @@ internal static class VersionedWrite
     {
         var keysTree = new Select(NodeList.Of(keys.Select(k => (Node)new ColumnRef(k))), new TableRef(table), delete.Where);
         var read = StatementCompiler.Compile(keysTree, provider, StatementKind.Read, table, scope);
-        var plan = new VersionedPlan(read, keys.Count, table, false, found => [StatementCompiler.Compile(
+        var plan = new VersionedPlan(read, keys.Count, table, false, found => [new VersionedStep(StatementCompiler.Compile(
             new Delete(new TableRef(table), new Where([KeyMatch(keys, found, nextOrdinal)])),
-            provider, StatementKind.Write, table, QueryScope.IncludeDeleted | QueryScope.IncludeVersions)]);
+            provider, StatementKind.Write, table, QueryScope.IncludeDeleted | QueryScope.IncludeVersions))]);
         return StatementCompiler.Compile(delete, provider, StatementKind.Write, table, scope | QueryScope.IncludeVersions).WithVersioned(plan);
     }
 
@@ -203,13 +207,14 @@ internal static class VersionedRunner
         }
         if (found.Count == 0) return 0;
         var steps = plan.Then(found);
-        var affected = 0;
-        for (var i = 0; i < steps.Count; i++)
+        var written = 0;
+        foreach (var step in steps)
         {
-            affected = await RunAsync(ds, connection, transaction, steps[i], ct);
-            if (i == 0 && plan.FlipsFirst && affected != found.Count) throw new RowVersionConflictException(plan.Table);
+            var affected = await RunAsync(ds, connection, transaction, step.Statement, ct);
+            if (step.Expect < 0) written += affected;
+            else if (affected != step.Expect) throw new RowVersionConflictException(plan.Table);
         }
-        return plan.FlipsFirst ? affected : found.Count;
+        return plan.FlipsFirst ? written : found.Count;
     }
 
     private static async Task<int> RunAsync(

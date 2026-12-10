@@ -45,9 +45,21 @@ public sealed class VersionedWriteTests
             plan.Keys.Text);
         Assert.Equal(
             "UPDATE \"scope_versioned\" SET \"_cur\" = NULL WHERE ((\"id\" = @p2 AND \"_ver\" = @p3) OR (\"id\" = @p4 AND \"_ver\" = @p5)) AND \"_cur\" = 1",
-            steps[0].Text);
-        Assert.Equal([1L, 3L, 2L, 5L], steps[0].Parameters.Select(p => (long)p.Value!).ToArray());
-        Assert.StartsWith("INSERT INTO \"scope_versioned\"", steps[1].Text, StringComparison.Ordinal);
+            steps[0].Statement.Text);
+        Assert.Equal([1L, 3L, 2L, 5L], steps[0].Statement.Parameters.Select(p => (long)p.Value!).ToArray());
+        Assert.StartsWith("INSERT INTO \"scope_versioned\"", steps[1].Statement.Text, StringComparison.Ordinal);
+    }
+
+    [Theory(DisplayName = "AC-37 a write over more rows than one statement binds flips and inserts them in chunks of at most 500, each flip checked")]
+    [MemberData(nameof(Providers))]
+    public void A_large_write_is_chunked(string provider)
+    {
+        var found = Enumerable.Range(1, 1001).Select(i => new object?[] { (long)i, 1L }).ToArray();
+
+        var steps = PlanOf(provider).Then(found);
+
+        Assert.Equal([500, -1, 500, -1, 1, -1], steps.Select(s => s.Expect));
+        Assert.All(steps.Where(s => s.Expect > 0), s => Assert.True(s.Statement.Parameters.Count <= 1000));
     }
 
     [Theory(DisplayName = "AC-37 a flip that finds fewer rows than were read throws RowVersionConflictException, writes no version and undoes to the savepoint")]
@@ -141,10 +153,10 @@ public sealed class VersionedWriteTests
         Assert.StartsWith("SELECT \"id\", \"_ver\" FROM \"scope_docs\" WHERE \"id\" ", plan.Keys.Text, StringComparison.Ordinal);
         Assert.EndsWith(" AND \"deleted_at\" IS NOT NULL AND \"tenant_id\" = @p1 AND \"_cur\" = 1", plan.Keys.Text, StringComparison.Ordinal);
         var steps = plan.Then([[id, 2L]]);
-        Assert.Contains("SET \"_cur\" = NULL", steps[0].Text, StringComparison.Ordinal);
-        Assert.Contains("\"_cur\" = 1", steps[0].Text, StringComparison.Ordinal);
-        Assert.StartsWith("INSERT INTO \"scope_docs\" (\"id\", \"tenant_id\", \"title\", \"deleted_at\", \"_ver\", \"_cur\", \"_at\") SELECT", steps[1].Text, StringComparison.Ordinal);
-        Assert.Contains("NULL", steps[1].Text, StringComparison.Ordinal);
+        Assert.Contains("SET \"_cur\" = NULL", steps[0].Statement.Text, StringComparison.Ordinal);
+        Assert.Contains("\"_cur\" = 1", steps[0].Statement.Text, StringComparison.Ordinal);
+        Assert.StartsWith("INSERT INTO \"scope_docs\" (\"id\", \"tenant_id\", \"title\", \"deleted_at\", \"_ver\", \"_cur\", \"_at\") SELECT", steps[1].Statement.Text, StringComparison.Ordinal);
+        Assert.Contains("NULL", steps[1].Statement.Text, StringComparison.Ordinal);
     }
 
     [Theory(DisplayName = "AC-37 a restore of an entity that keeps no history is still refused by name")]

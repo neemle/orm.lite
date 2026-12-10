@@ -307,6 +307,20 @@ public abstract class VersionedRowsSuite<TDatabase>(TDatabase database) where TD
         Assert.Equal(2, await CountAsync("id = 1"));
     }
 
+    [SkippableFact(DisplayName = "AC-37 a write over more rows than one statement binds is flipped and inserted in chunks inside one transaction")]
+    public async Task A_large_write_is_chunked()
+    {
+        database.RequireAvailable();
+        await CreateCountersAsync();
+        await database.ExecuteAsync("INSERT INTO ver_counters (id, n) VALUES " + string.Join(", ", Enumerable.Range(2, 1199).Select(i => $"({i}, 0)")));
+
+        Assert.Equal(1200, await Counters().Where(c => c.N == 0).Set(c => c.N, 1L).UpdateAsync());
+
+        Assert.Equal(2400, await CountAsync("ver_counters", "1 = 1"));
+        Assert.Equal(1200, await CountAsync("ver_counters", "_cur = 1 AND _ver = 2 AND n = 1"));
+        Assert.Equal(1200, await CountAsync("ver_counters", "_cur IS NULL AND _ver = 1 AND n = 0"));
+    }
+
     private async Task CreateNodesAsync()
     {
         await CreateTableAsync(NodeDescriptor, () => OrmMeta.Register<VerNode>(NodeDescriptor));
