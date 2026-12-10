@@ -521,7 +521,7 @@ schema search order decides which table of that name is read). Before any connec
 argument, a null name, an empty or blank one, one holding a NUL or half of a surrogate pair, one with a dot, one over the
 provider's identifier limit (63 bytes on PostgreSQL), a `sqlite_` name on SQLite (an object of the engine), a negative `Limit`
 or `Offset`, an `OrderBy` term with no column, and a predicate that names a column through a source alias; the library's own
-tables (the migration history, the row history and, on SQLite, the object-marker table) are a `LibraryOwnedObjectException`,
+tables (the migration history and, on SQLite, the object-marker table) are a `LibraryOwnedObjectException`,
 as for a migration, and a provider written outside the library, which has no table-read port, a `NotSupportedException`
 naming it. Then, on the one connection that does the whole read, the catalogue decides, and the data statement runs only
 when it agrees: a name that is not a table (absent, a view, a materialized view) is a `TableReadException` with
@@ -542,7 +542,6 @@ rule, mask or redaction of an entity registered for that table applies, so the h
 their rows it may show. There is no cap on the buffered list and no limit on the size of one value: give a `Limit` or use
 `StreamTableAsync` for a table that may be large (a stream reads one row at a time; a single value is still held whole in
 memory). It reads tables only, one table, every column: no views, schema-qualified names, column subsets, joins or aggregates.
-The rows of the row-history table are read through the [history API](row-history.md), not through this member.
 
 **Known limits on SQLite.** The catalogue is read from `main`, so a temporary view that shadows a table of `main` is read as that name. A decimal
 text written by hand with more than 28 fractional digits is rounded by `decimal.Parse` instead of being `UnreadableValue` (the library never writes

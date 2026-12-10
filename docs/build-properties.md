@@ -7,9 +7,8 @@ Set these MSBuild properties in a C# project’s `.csproj` file. For database co
 
 | Property | Default | What it controls |
 | --- | --- | --- |
-| [`OrmLiteActorSetting`](#postgresql-actor-setting) | `ormlite.actor` | PostgreSQL setting used to identify the acting user. |
 | [`OrmLiteDefaultTenant`](#default-tenant-property) | `TenantId` | Tenant property for soft-delete entities without an explicit tenant mapping. |
-| [`OrmLiteRowHistory`](#row-history-mode-property) | `Trigger` | Row history mode of the `[SoftDelete]` entities that do not declare `History`; only `Trigger` is available in this release. |
+| [`OrmLiteRowHistory`](#row-history-mode-property) | `Off` | Row history mode of the `[SoftDelete]` entities that do not declare `History`; only `Off` is available in this release. |
 | [`JsonLiteRootAttributes`](#json-columns) | (none; the library adds its own) | Roots Neemle.JsonLite generates codecs for; keep your own, the library adds `[JsonColumn]`. |
 | [`OrmLiteProviders`](#provider-capability-checks) | Providers referenced by the project | Provider capabilities the analyzer checks at build time. |
 | [`OrmLiteRegisterProviders`](#provider-registration) | Automatic in C# projects | Whether the build emits provider registration. |
@@ -21,20 +20,10 @@ provider packages.
 
 ```xml
 <PropertyGroup>
-  <OrmLiteActorSetting>myapp.actor</OrmLiteActorSetting>
   <OrmLiteDefaultTenant>WorkspaceId</OrmLiteDefaultTenant>
   <OrmLiteProviders>postgres;sqlite</OrmLiteProviders>
 </PropertyGroup>
 ```
-
-## PostgreSQL actor setting
-
-Use a lowercase `prefix.name`, such as `myapp.actor`. Each part must start with a letter and contain at most 31
-letters, digits, or underscores. The generated initializer registers the setting when the assembly starts. An invalid value raises [`ORMLITE032`](generator-diagnostics.md#build-configuration).
-
-The initializer and automatic provider registration are generated for C# projects. Setting
-`OrmLiteActorSetting` in an F# or Visual Basic project raises [`ORMLITE033`](generator-diagnostics.md#build-configuration). Call
-`OrmLiteSettings.UseActorSetting("myapp.actor")` during application startup in those languages.
 
 ## Default tenant property
 
@@ -43,7 +32,7 @@ explicit tenant mapping. A bad identifier raises [`ORMLITE014`](generator-diagno
 
 ## Row history mode property
 
-`OrmLiteRowHistory` names the row history mode of every `[SoftDelete]` entity of the project that does not write `History = ...` on its attribute: one of the `RowHistoryMode` names `Off`, `Orm` or `Trigger`, compared without regard to case, with spaces and tabs around it ignored. An empty value is the same as no value. An entity's own `History` wins over the property; with neither, the mode is `Trigger`. In this release `Trigger` is the only mode that builds: `Off` and `Orm`, from the property or from the attribute, are refused at build with [`ORMLITE066`](generator-diagnostics.md#soft-delete), so the property can say `Trigger` and nothing else that builds. A value that is none of the three names fails the build with [`ORMLITE064`](generator-diagnostics.md#build-configuration) before the compiler's configuration file is written; the message shows the first 64 characters, every character outside letters, digits, `_`, `.` and `,` as `?`. See [Row history](row-history.md#history-modes).
+`OrmLiteRowHistory` names the row history mode of every `[SoftDelete]` entity of the project that does not write `History = ...` on its attribute: one of the `RowHistoryMode` names `Off` or `Orm`, compared without regard to case, with spaces and tabs around it ignored. An empty value is the same as no value. An entity's own `History` wins over the property; with neither, the mode is `Off`, and each such entity gets the warning [`ORMLITE067`](generator-diagnostics.md#soft-delete) until the mode is stated, either by `History = RowHistoryMode.Off` on the attribute or by setting this property to `Off`. In this release `Off` is the only mode that builds: `Orm`, from the property or from the attribute, is refused at build with [`ORMLITE066`](generator-diagnostics.md#soft-delete), so the property can say `Off` and nothing else that builds. A value that is neither name (the former value `Trigger` included) fails the build with [`ORMLITE064`](generator-diagnostics.md#build-configuration) before the compiler's configuration file is written; the message shows the first 64 characters, every character outside letters, digits, `_`, `.` and `,` as `?`. See [Row history](row-history.md#history-modes).
 
 ## JSON columns
 
@@ -120,8 +109,7 @@ sees no root, and the build ends with exit 0, no codec and no `ORMLITE062`, beca
 read or write of a `[JsonColumn]` value then throws JsonLite's `InvalidOperationException`.
 
 Two limits are documented, not diagnosed. The library's generator is C# only, so a Visual Basic or F# project gets no
-generated mapping at all (and so no `[JsonColumn]` mapping); `ORMLITE033` is the one build message for such a project,
-and only for the actor setting. A null value of a `[JsonColumn]` property that is not declared nullable is bound as SQL
+generated mapping at all (and so no `[JsonColumn]` mapping), and the library gives such a project no build message. A null value of a `[JsonColumn]` property that is not declared nullable is bound as SQL
 `NULL` and refused by the provider's `NOT NULL`, which names the table and the column; the library adds no check of its
 own.
 
@@ -137,5 +125,5 @@ See the [provider matrix](providers.md#capabilities-per-provider) for supported 
 Set `OrmLiteRegisterProviders` to `false` to supply registration yourself. Call the provider factory’s
 `Register()` before opening a connection.
 
-For a runtime-only consumer, set `ExcludeAssets="analyzers"` on the package reference. The build assets and
-actor setting remain available while the source generators are disabled.
+For a runtime-only consumer, set `ExcludeAssets="analyzers"` on the package reference. The build assets remain
+available while the source generators are disabled.
