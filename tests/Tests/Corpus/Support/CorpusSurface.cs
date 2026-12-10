@@ -38,6 +38,9 @@ public static class CorpusSurface
 
     public static readonly IReadOnlyDictionary<string, string> Exclusions = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["Query.IncludingVersions/0"] =
+            "the read switch of the row versions; it needs a table created in ORM mode, which the corpus world has none of; "
+            + "its text on both dialects, its refusals and its equivalence with the QueryScope flag are pinned by QueryScopeMatrixTests",
         ["Query.BuildSelect/0"] = "internal tree builder beneath CompileSelect; the corpus pins the text it compiles to and QueryTreeTests pin the tree",
         ["Query.GraphSnapshot/0"] =
             "internal graph-state capture beneath ToGraphListAsync; emits no SQL; "
