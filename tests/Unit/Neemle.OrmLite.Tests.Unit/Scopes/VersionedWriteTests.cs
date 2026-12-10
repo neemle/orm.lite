@@ -399,6 +399,11 @@ public sealed class VersionedWriteTests
             table, [new ColumnRef("id"), new ColumnRef("name")], [new ValuesRow([new IntLit(1), new StringLit("a")])],
             new Conflict([new ColumnRef("id")], null,
                 new ConflictUpdate([new Assignment(new ColumnRef("name"), new StringLit("x"))])))];
+        yield return [new InsertSelect(
+            "scope_versioned", [new ColumnRef("id"), new ColumnRef("name")],
+            new Select([new ColumnRef("id"), new ColumnRef("name")], new TableRef("scope_plain")),
+            new Conflict([new ColumnRef("id")], null,
+                new ConflictUpdate([new Assignment(new ColumnRef("name"), new StringLit("x"))])))];
     }
 
     private sealed class UndoFailure : DbException;
