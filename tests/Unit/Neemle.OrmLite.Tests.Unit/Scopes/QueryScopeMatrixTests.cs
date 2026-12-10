@@ -49,7 +49,7 @@ public sealed class QueryScopeMatrixTests
         var query = ScopeModel.Query<ScopeVersioned>(provider).Where(r => r.Name == "a");
         if ((scope & QueryScope.IncludeDeleted) != 0) query.IncludingDeleted();
         if ((scope & QueryScope.IncludeVersions) != 0) query.IncludingVersions();
-        Assert.Equal("SELECT * FROM \"scope_versioned\" WHERE " + (added.Length == 0 ? "" : added + " AND ") + "\"name\" = @p0", query.CompileSelect().Text);
+        Assert.Equal("SELECT \"id\", \"name\", \"deleted_at\" FROM \"scope_versioned\" WHERE " + (added.Length == 0 ? "" : added + " AND ") + "\"name\" = @p0", query.CompileSelect().Text);
     }
 
     [Theory(DisplayName = "AC-34 a join qualifies the terms and puts a joined side's terms in its ON, so an outer join keeps its meaning")]
@@ -117,7 +117,7 @@ public sealed class QueryScopeMatrixTests
 
         var direct = ScopeModel.Compile(provider, Read("scope_versioned"), scope).Text;
 
-        Assert.Equal(direct, query.CompileSelect().Text);
+        Assert.Equal(direct.Replace("SELECT *", "SELECT \"id\", \"name\", \"deleted_at\"", StringComparison.Ordinal), query.CompileSelect().Text);
     }
 
     [Theory(DisplayName = "AC-34 the live term is added to an UPDATE of a soft table and the current-version term to a versioned one")]

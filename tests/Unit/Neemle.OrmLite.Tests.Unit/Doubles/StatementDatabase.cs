@@ -5,7 +5,7 @@ namespace Neemle.OrmLite.Tests.Unit.Doubles;
 
 /// <summary>
 /// A database double for the executor of a typed statement: it supports transactions, answers each command from a
-/// queue (an int for a non-query, a scalar, a DataTable for a reader) and records, for every command that reached it,
+/// queue (an int for a non-query, a scalar, a DataTable for a reader, an Exception to throw) and records, for every command that reached it,
 /// the text, the bound values, the connection and the transaction it ran on and the token it was given. A command whose
 /// token was already cancelled throws before it is recorded, as the drivers do.
 /// </summary>
@@ -45,7 +45,9 @@ public sealed class StatementDatabase
     internal object? Next(StatementSeen seen)
     {
         Commands.Add(seen);
-        return _answers.Count > 0 ? _answers.Dequeue() : null;
+        var answer = _answers.Count > 0 ? _answers.Dequeue() : null;
+        if (answer is Exception failure) throw failure;
+        return answer;
     }
 }
 

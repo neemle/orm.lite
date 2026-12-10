@@ -110,6 +110,9 @@ public sealed partial class UnitOfWork : IAsyncDisposable
 
     internal static bool IsOpenOn(DbConnection connection) => s_open.TryGetValue(connection, out _);
 
+    internal static DbTransaction? TransactionOn(DbConnection connection) =>
+        s_open.TryGetValue(connection, out var started) ? ((ProviderTransaction)started).Transaction : null;
+
     [RequiresCapability(Capability.NamedLock)]
     public Task LockAsync(string key) => LockCoreAsync(NamedLockKind.Exclusive, key);
 

@@ -61,8 +61,15 @@ change in any 0.x release, so this change is made in the next release; its versi
   hand-built tree over a `[SoftDelete]` table that was written with its own `IS NULL` term now carries it twice, harmlessly;
   one written with `IS NOT NULL` needs `QueryScope.IncludeDeleted`). `RowVersionConflictException` is new; `ORMLITE066` is
   retired because `Orm` now builds. Only tables created in the mode are versioned; an existing table is converted by a
-  manual migration (see docs/row-history.md). Not yet: foreign keys to an `Orm` table, `UPDATE ... RETURNING`, an upsert of
-  an `Orm` entity, the history API and the actor and transaction columns (written as NULL).
+  manual migration (see docs/row-history.md). `Query<T>.RestoreAsync` of an `Orm` entity writes a new version; the hierarchy
+  walks follow current versions; a read lists the model columns, never `*`, so no hidden column reaches the reader; the
+  write pair runs under a savepoint inside a unit of work, and its flip is bound to the version that was read, so a
+  concurrent writer that superseded a row makes the write throw `RowVersionConflictException` instead of overwriting the
+  newer row. A typed statement (`OrmContext.ExecuteAsync`, `ScalarAsync`, `RowsAsync` of a `Node`) reads current
+  versions and is refused by name (`RowHistoryModeException`, reason `NotAvailable`) when it updates or deletes an `Orm`
+  table; a schema with foreign keys and an `Orm` entity is refused by name from `OrmSchema.Baseline` too. Not yet: foreign
+  keys to an `Orm` table, `UPDATE ... RETURNING`, an upsert of an `Orm` entity, the history API and the actor and
+  transaction columns (written as NULL).
 - `RowHistoryModeException` and the warning `ORMLITE067` (ORML-175). `RowHistoryModeException` (an
   `InvalidOperationException`; `Table`, `Mode`, and `Reason` of the new enum `RowHistoryRefusal`, `Disabled` or
   `NotAvailable`) is what `Query<T>.RestoreAsync` throws, before any SQL, for an entity in mode `Off`, and what

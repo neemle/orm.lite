@@ -26,26 +26,19 @@ internal static class VersionedWrite
     {
         var assignments = update.Assignments;
         var where = update.Where;
-        var keysTree = new Select(NodeList.Of(keys.Select(k => (Node)new ColumnRef(k))), new TableRef(table), where);
+        var keysTree = new Select(NodeList.Of(keys.Append(Ver).Select(k => (Node)new ColumnRef(k))), new TableRef(table), where);
         var read = StatementCompiler.Compile(keysTree, provider, StatementKind.Read, table, scope);
         var owner = new TableRef(table);
         var set = assignments.OfType<Assignment>().ToDictionary(a => a.Target.Column, a => a.Value, StringComparer.Ordinal);
-        var plan = new VersionedPlan(read, keys.Count, table, true, found =>
+        var plan = new VersionedPlan(read, keys.Count + 1, table, true, found =>
         {
-            var match = KeyMatch(keys, found, nextOrdinal);
+            var exact = VersionMatch(keys, found, nextOrdinal);
             var flip = StatementCompiler.Compile(
-                new Update(owner, [new Assignment(new ColumnRef(Cur), new NullLit())], new Where([match])),
+                new Update(owner, [new Assignment(new ColumnRef(Cur), new NullLit())], new Where([exact])),
                 provider, StatementKind.Write, table, QueryScope.IncludeDeleted);
-            var newest = new ScalarSubquery(new Select(
-                [new Call(Fn.Max, [new ColumnRef(Ver, new AliasRef("m"))])], new TableRef(table, "m"),
-                new Where(NodeList.Of(keys.Select(k => (Node)new Compare(
-                    CompareOp.Equal, new ColumnRef(k, new AliasRef("m")), new ColumnRef(k, owner)))))));
             var projection = columns.Select(c => set.TryGetValue(c, out var value) ? value : new ColumnRef(c, owner))
                 .Append(new Plus(new ColumnRef(Ver, owner), new IntLit(1))).Append(new IntLit(1)).Append(new ClockNow());
-            var source = new Select(
-                NodeList.Of(projection), owner,
-                new Where([match, new IsNull(new ColumnRef(Cur, owner)),
-                    new Compare(CompareOp.Equal, new ColumnRef(Ver, owner), newest)]));
+            var source = new Select(NodeList.Of(projection), owner, new Where([exact, new IsNull(new ColumnRef(Cur, owner))]));
             var insert = StatementCompiler.Compile(
                 new InsertSelect(table, NodeList.Of(columns.Concat([Ver, Cur, At]).Select(c => (Node)new ColumnRef(c))), source),
                 provider, StatementKind.Write, table, QueryScope.IncludeDeleted | QueryScope.IncludeVersions);
@@ -70,6 +63,25 @@ internal static class VersionedWrite
         var next = tree is Param p ? p.Ordinal + 1 : 0;
         foreach (var child in tree.Children()) next = Math.Max(next, NextOrdinal(child));
         return next;
+    }
+
+    private static Node VersionMatch(IReadOnlyList<string> keys, IReadOnlyList<object?[]> found, int nextOrdinal)
+    {
+        var ordinal = nextOrdinal;
+        Node? any = null;
+        foreach (var row in found)
+        {
+            Node? all = null;
+            for (var i = 0; i < keys.Count; i++)
+            {
+                Node term = new Compare(CompareOp.Equal, new ColumnRef(keys[i]), new Param(ordinal++, row[i]));
+                all = all is null ? term : new And(all, term);
+            }
+            var version = new Compare(CompareOp.Equal, new ColumnRef(Ver), new Param(ordinal++, row[keys.Count]));
+            all = new And(all!, version);
+            any = any is null ? all : new Or(any, all);
+        }
+        return any!;
     }
 
     private static Node KeyMatch(IReadOnlyList<string> keys, IReadOnlyList<object?[]> found, int nextOrdinal)
@@ -109,7 +121,7 @@ internal static class VersionedRunner
         ISqlProvider provider, DbDataSource ds, DbConnection? connection, DbTransaction? transaction, bool borrowedInUnit,
         VersionedPlan plan, CancellationToken ct = default)
     {
-        if (transaction is not null || borrowedInUnit) return await StepsAsync(ds, connection, transaction, plan, ct);
+        if (transaction is not null || borrowedInUnit) return await InSavepointAsync(ds, connection, transaction, plan, ct);
         if (connection is null)
         {
             await GateCheck.WaitAsync(ds);
@@ -130,6 +142,48 @@ internal static class VersionedRunner
         await tx.CommitAsync(ct);
         trace?.Commit();
         return affected;
+    }
+
+    // The pair is atomic inside a transaction the caller owns: a failed insert must give the flip back, or the key is left
+    // with no current version when the caller swallows the error and commits. Its own transaction rolls back as a whole.
+    private static async Task<int> InSavepointAsync(
+        DbDataSource ds, DbConnection? connection, DbTransaction? transaction, VersionedPlan plan, CancellationToken ct)
+    {
+        if (connection is null) return await StepsAsync(ds, connection, transaction, plan, ct);
+        await ExecuteTextAsync(connection, transaction, "SAVEPOINT " + Savepoint, ct);
+        try
+        {
+            var affected = await StepsAsync(ds, connection, transaction, plan, ct);
+            await ExecuteTextAsync(connection, transaction, "RELEASE SAVEPOINT " + Savepoint, ct);
+            return affected;
+        }
+        catch
+        {
+            await UndoAsync(connection, transaction);
+            throw;
+        }
+    }
+
+    private const string Savepoint = "orml_row_version";
+
+    private static async Task UndoAsync(DbConnection connection, DbTransaction? transaction)
+    {
+        try
+        {
+            await ExecuteTextAsync(connection, transaction, "ROLLBACK TO SAVEPOINT " + Savepoint, CancellationToken.None);
+            await ExecuteTextAsync(connection, transaction, "RELEASE SAVEPOINT " + Savepoint, CancellationToken.None);
+        }
+        catch (DbException)
+        {
+        }
+    }
+
+    private static async Task ExecuteTextAsync(DbConnection connection, DbTransaction? transaction, string text, CancellationToken ct)
+    {
+        await using var cmd = connection.CreateCommand();
+        cmd.CommandText = text;
+        cmd.Transaction = transaction;
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     private static async Task<int> StepsAsync(
@@ -153,7 +207,7 @@ internal static class VersionedRunner
         for (var i = 0; i < steps.Count; i++)
         {
             affected = await RunAsync(ds, connection, transaction, steps[i], ct);
-            if (i == 0 && plan.FlipsFirst && affected == 0 && found.Count == 1) throw new RowVersionConflictException(plan.Table);
+            if (i == 0 && plan.FlipsFirst && affected != found.Count) throw new RowVersionConflictException(plan.Table);
         }
         return plan.FlipsFirst ? affected : found.Count;
     }

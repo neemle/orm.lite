@@ -246,10 +246,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
     {
         W.Ident(node.Table).Kw(Kw.As).Open();
         _parameterShift += node.ParameterOffset;
-        var scope = _scope;
-        if (node.Unscoped) _scope = null;
         Write(node.Query);
-        _scope = scope;
         _parameterShift -= node.ParameterOffset;
         W.Close();
     }
