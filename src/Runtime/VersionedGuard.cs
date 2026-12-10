@@ -17,18 +17,23 @@ internal static class VersionedGuard
                 throw new RowHistoryModeException(table.Table, RowHistoryMode.Orm, RowHistoryRefusal.NotAvailable, operation);
     }
 
-    private static IEnumerable<TableRef> Changed(Node node)
+    private static IEnumerable<TableRef> Changed(Node root)
     {
-        switch (node)
+        var pending = new Stack<Node>();
+        pending.Push(root);
+        while (pending.Count > 0)
         {
-            case Update update: yield return update.Table; break;
-            case Delete delete: yield return delete.From; break;
-            case UpdateData data: yield return new TableRef(data.Table); break;
-            case DeleteDataWhere data: yield return new TableRef(data.Table); break;
-            case Insert { Conflict.Update: not null } insert: yield return insert.Into; break;
-            case InsertSelect { Conflict.Update: not null } insert: yield return new TableRef(insert.Table); break;
+            var node = pending.Pop();
+            switch (node)
+            {
+                case Update update: yield return update.Table; break;
+                case Delete delete: yield return delete.From; break;
+                case UpdateData data: yield return new TableRef(data.Table); break;
+                case DeleteDataWhere data: yield return new TableRef(data.Table); break;
+                case Insert { Conflict.Update: not null } insert: yield return insert.Into; break;
+                case InsertSelect { Conflict.Update: not null } insert: yield return new TableRef(insert.Table); break;
+            }
+            foreach (var child in node.Children()) pending.Push(child);
         }
-        foreach (var child in node.Children())
-            foreach (var table in Changed(child)) yield return table;
     }
 }
