@@ -73,7 +73,7 @@ public sealed class QueryScopeMatrixTests
             ScopeModel.Compile(provider, left, scope).Text);
     }
 
-    [Theory(DisplayName = "AC-34 a subquery and an EXISTS carry the terms of the table they read")]
+    [Theory(DisplayName = "AC-34 a subquery and an EXISTS carry the terms of the table they read, and always the live one: IncludeDeleted belongs to the root")]
     [MemberData(nameof(Matrix))]
     public void A_nested_select_carries_its_terms(string provider, QueryScope scope)
     {
@@ -82,7 +82,7 @@ public sealed class QueryScopeMatrixTests
 
         var text = ScopeModel.Compile(provider, outer, scope).Text;
 
-        var added = Terms(scope, "s0.\"deleted_at\" IS NULL", "s0.\"_cur\" = 1");
+        var added = Terms(scope & ~QueryScope.IncludeDeleted, "s0.\"deleted_at\" IS NULL", "s0.\"_cur\" = 1");
         Assert.Equal("SELECT * FROM \"scope_plain\" WHERE EXISTS (SELECT 1 FROM \"scope_versioned\" s0" + Where(added) + ")", text);
     }
 

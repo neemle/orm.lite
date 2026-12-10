@@ -46,7 +46,7 @@ public sealed class RunStatementSurfaceTests
         var compile = Assert.Single(typeof(StatementCompiler).GetMethods(BindingFlags.Public | BindingFlags.Static), m => m.Name == "Compile");
 
         Assert.Equal(
-            "Statement Compile(Node, ISqlProvider, StatementKind, String)",
+            "Statement Compile(Node, ISqlProvider, StatementKind, String, QueryScope)",
             compile.ReturnType.Name + " Compile(" + string.Join(", ", compile.GetParameters().Select(p => p.ParameterType.Name)) + ")");
         Assert.Equal(
             ["Text", "Parameters", "Kind"],
