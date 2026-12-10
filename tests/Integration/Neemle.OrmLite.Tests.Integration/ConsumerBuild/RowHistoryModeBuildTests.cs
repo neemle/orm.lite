@@ -70,7 +70,7 @@ public sealed class RowHistoryModeBuildTests
         var result = ConsumerBuild.BuildWith(new ConsumerBuild.Setup { Body = body }, EntityWithoutMark(), null, "Sqlite");
 
         Assert.True(result.ExitCode != 0, "the consumer build succeeded:\n" + result.Output);
-        Assert.Equal(["ORMLITE064"], result.OrmLiteIds);
+        Assert.Equal(["ORMLITE064", "ORMLITE067"], result.OrmLiteIds);
         Assert.False(result.AssemblyWritten, "the refused consumer build wrote its assembly");
         var line = result.Output.Split('\n').First(l => l.Contains("error ORMLITE064:", StringComparison.Ordinal));
         Assert.Contains("build property is '" + shown + "', which is not", line, StringComparison.Ordinal);

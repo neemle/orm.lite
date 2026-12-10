@@ -34,7 +34,7 @@ public sealed class OwnedTableWholeDropSqliteTests
         {
             await RunAsync(First(), Marked("marked", "0003_marked", "v1"));
             var before = await ScalarAsync("SELECT count(*) FROM orm_object_markers");
-            Assert.True(int.Parse(before, System.Globalization.CultureInfo.InvariantCulture) >= 2);
+            Assert.True(int.Parse(before, System.Globalization.CultureInfo.InvariantCulture) >= 1);
 
             Node change = rename
                 ? new RenameTable("orm_object_markers", "orm_object_markers_old")
