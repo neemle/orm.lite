@@ -12,7 +12,7 @@ internal static class JoinedReadCompiler
             var projection = new JoinProjectionCompiler(context, query);
             var layout = projection.Build(selection);
             var tree = new JoinSelectCompiler(query, context).Build(projection.Columns);
-            var statement = StatementCompiler.Compile(tree, context.Provider, StatementKind.Read);
+            var statement = StatementCompiler.Compile(tree, context.Provider, StatementKind.Read, null, query.Root.Input.Scope);
             if (statement.Parameters.Count > Math.Min(query.Limits.MaxParameters, context.Provider.MaxBindParameters))
                 throw new JoinReadException(JoinError.ParameterCapacity);
             return new JoinedReadPlan(statement, layout, query);

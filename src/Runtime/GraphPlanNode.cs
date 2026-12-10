@@ -11,4 +11,5 @@ internal sealed class GraphPlanNode(IGraphNavigationBinding edge, GraphEntitySna
     internal Select Shape { get; set; } = null!;
     internal bool MayBePartial { get; set; }
     internal int ReservedParameters { get; set; }
+    internal QueryScope Scope { get; set; }
 }

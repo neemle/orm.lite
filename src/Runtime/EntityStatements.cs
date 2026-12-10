@@ -142,7 +142,6 @@ public static class EntityStatements
         EntityDescriptor? target)
     {
         var terms = new List<Node> { new Compare(CompareOp.Equal, Of(JoinTableAlias, link.ThisKey), new Param(0, thisKey, KeyAlias)) };
-        if (link.OtherSoftColumn is { } soft) terms.Add(new IsNull(Of(OtherTableAlias, soft)));
         var join = new InnerJoin(
             new TableRef(link.JoinTable, JoinTableAlias),
             new Compare(CompareOp.Equal, Of(JoinTableAlias, link.OtherKey), Of(OtherTableAlias, link.OtherKeyColumn)));
@@ -253,7 +252,6 @@ public static class EntityStatements
     private static IEnumerable<Node> KeyTerms(EntityDescriptor d, ColumnDescriptor key, Param value, object? kind = null)
     {
         yield return new Compare(CompareOp.Equal, new ColumnRef(key.Column), value);
-        if (d.Soft is { } soft) yield return new IsNull(new ColumnRef(soft.Column));
         if ((kind ?? d.DiscriminatorValue) is { } family)
             yield return new Compare(CompareOp.Equal, new ColumnRef(d.DiscriminatorColumn!), new Param(value.Ordinal + 1, family, "kind"));
     }
@@ -267,7 +265,6 @@ public static class EntityStatements
         for (var i = 0; i < keys.Count; i++)
             yield return new Compare(CompareOp.Equal, new ColumnRef(keys[i].Column),
                 new Param(first + i, values[i], keys.Count == 1 ? alias : alias + i));
-        if (d.Soft is { } soft) yield return new IsNull(new ColumnRef(soft.Column));
         if ((kind ?? d.DiscriminatorValue) is { } family)
             yield return new Compare(CompareOp.Equal, new ColumnRef(d.DiscriminatorColumn!), new Param(first + keys.Count, family, "kind"));
     }

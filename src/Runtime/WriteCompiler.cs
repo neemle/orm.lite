@@ -21,16 +21,16 @@ namespace Neemle.OrmLite;
 
         private bool IsView { get; }
 
-        internal Statement Write(Node tree) =>
+        internal Statement Write(Node tree, QueryScope scope = QueryScope.None) =>
             IsView
                 ? throw EntityStatements.ReadOnlyView(_state.Table)
-                : StatementCompiler.Compile(tree, _state.Provider, StatementKind.Write, _state.Table);
+                : StatementCompiler.Compile(tree, _state.Provider, StatementKind.Write, _state.Table, scope);
 
-        internal Statement QueryWrite(string operation, Node tree)
+        internal Statement QueryWrite(string operation, Node tree, QueryScope scope)
         {
             if (IsView) throw EntityStatements.ReadOnlyView(_state.Table);
             ClauseGuard.Require(_select, operation, ClauseRule.Write);
-            return StatementCompiler.Compile(tree, _state.Provider, StatementKind.Write, _state.Table);
+            return StatementCompiler.Compile(tree, _state.Provider, StatementKind.Write, _state.Table, scope);
         }
 
         internal void RequireReturning(string affected)

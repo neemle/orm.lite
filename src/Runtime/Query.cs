@@ -19,7 +19,7 @@ namespace Neemle.OrmLite;
         private readonly List<Node> _where = new List<Node>();
         private readonly Node? _variant;
         private readonly SoftDeleteMeta? _softDelete;
-        private bool _live;
+        private QueryScope _scope;
         private readonly List<object?> _params = new List<object?>();
         private readonly OrmContext _db;
         private readonly RenderState _state;
@@ -46,8 +46,7 @@ namespace Neemle.OrmLite;
         {
             var meta = OrmMeta.Get(typeof(T));
             _db = db; _table = cte ?? meta.Table; _map = map; _col = meta.Col;
-            // A read of a common table expression adds no live filter: the definition applied its own.
-            _live = OrmMeta.TryGetSoftDelete(typeof(T), out _softDelete) & cte is null;
+            OrmMeta.TryGetSoftDelete(typeof(T), out _softDelete);
             _overCte = cte is not null;
             _state = new RenderState(db.Provider, _table, _col, _params);
             // A query over a named read reads no table of that name; Over names it instead.
@@ -73,6 +72,8 @@ namespace Neemle.OrmLite;
         internal static Query<T> Over(OrmContext db, Cte<T> cte, bool attach)
         {
             var query = new Query<T>(db, cte.Map, cte.Name);
+            query._scope = cte.Scope;
+            query._state.QueryScope = cte.Scope;
             if (attach) query._select.Tables.Attach(cte, query._state);
             return query;
         }
@@ -98,30 +99,36 @@ namespace Neemle.OrmLite;
                     "a query with Redact or RedactWhen cannot be named: a read of the name would not know which "
                     + "columns were hidden. Name the query without the mask and redact the query that reads it.");
             return new Cte<T>(name, BuildSelect(), _params.ToList(), _state.ParamBase, _map, _db.Provider,
-                _state.Footprint.Copy());
+                _state.Footprint.Copy())
+            {
+                Scope = _scope,
+            };
         }
 
-        public Query<T> IncludingDeleted()
+        public Query<T> IncludingDeleted() => Scoped(QueryScope.IncludeDeleted);
+
+        public Query<T> IncludingVersions()
         {
-            _live = false;
+            RequireVersioned("IncludingVersions");
+            return Scoped(QueryScope.IncludeVersions);
+        }
+
+        private Query<T> Scoped(QueryScope flags)
+        {
+            _scope |= flags;
+            _state.QueryScope = _scope;
             return this;
         }
 
-        private Node LiveTerm() =>
-            new IsNull(new ColumnRef(_col(_softDelete!.Column), _state.Qualified ? new TableRef(_table) : null));
+        private void RequireVersioned(string operation)
+        {
+            if (_softDelete is { Mode: RowHistoryMode.Orm }) return;
+            throw new RowHistoryModeException(_table, _softDelete?.Mode ?? RowHistoryMode.Off, RowHistoryRefusal.Disabled, operation);
+        }
 
-        private enum LiveScope { PerQuery, Always, Never }
-
-        private Where? WhereNode(LiveScope scope = LiveScope.PerQuery)
+        private Where? WhereNode()
         {
             var terms = new List<Node>();
-            var live = scope switch
-            {
-                LiveScope.Always => _live || _softDelete is not null,
-                LiveScope.Never => false,
-                _ => _live,
-            };
-            if (live) terms.Add(LiveTerm());
             if (_variant is not null) terms.Add(_variant);
             terms.AddRange(_where);
             return terms.Count == 0 ? null : new Where(NodeList.Of(terms));
@@ -189,7 +196,7 @@ namespace Neemle.OrmLite;
                 throw new InvalidOperationException(
                     "UpdateReturningAsync requires a Where (refusing an unfiltered UPDATE).");
             return CompileQueryWrite("UpdateReturningAsync", new Update(
-                new TableRef(_table), _setClauses.Assignments, WhereNode(), _writes.ReturningOf(returning)));
+                new TableRef(_table), _setClauses.Assignments, WhereNode(), _writes.ReturningOf(returning)), _scope);
         }
 
         [RequiresCapability(Capability.Returning)]
@@ -211,7 +218,7 @@ namespace Neemle.OrmLite;
                     "DeleteReturningAsync requires a Where (refusing an unfiltered DELETE).");
             return CompileQueryWrite(
                 "DeleteReturningAsync",
-                _compiler.DeleteTree(WhereNode(LiveScope.Always), _writes.ReturningOf(returning)));
+                _compiler.DeleteTree(WhereNode(), _writes.ReturningOf(returning)), _scope & ~QueryScope.IncludeDeleted);
         }
 
         [RequiresCapability(Capability.Returning)]
@@ -718,7 +725,7 @@ namespace Neemle.OrmLite;
             if (_where.Count == 0)
                 throw new InvalidOperationException("UpdateAsync requires a Where (refusing an unfiltered UPDATE).");
             return CompileQueryWrite(
-                "UpdateAsync", new Update(new TableRef(_table), _setClauses.Assignments, WhereNode()));
+                "UpdateAsync", new Update(new TableRef(_table), _setClauses.Assignments, WhereNode()), _scope);
         }
 
         public string RenderUpdate() => CompileUpdate().Text;
@@ -730,7 +737,7 @@ namespace Neemle.OrmLite;
         {
             if (_where.Count == 0)
                 throw new InvalidOperationException("DeleteAsync requires a Where (refusing an unfiltered DELETE).");
-            return CompileQueryWrite("DeleteAsync", _compiler.DeleteTree(WhereNode(LiveScope.Always)));
+            return CompileQueryWrite("DeleteAsync", _compiler.DeleteTree(WhereNode()), _scope & ~QueryScope.IncludeDeleted);
         }
 
         public string RenderDelete() => CompileDelete().Text;
@@ -743,7 +750,7 @@ namespace Neemle.OrmLite;
         {
             if (_where.Count == 0)
                 throw new InvalidOperationException("PurgeAsync requires a Where (refusing an unfiltered DELETE).");
-            return CompileQueryWrite("PurgeAsync", new Delete(new TableRef(_table), WhereNode(LiveScope.Never)));
+            return CompileQueryWrite("PurgeAsync", new Delete(new TableRef(_table), WhereNode()), _scope | QueryScope.IncludeDeleted);
         }
 
         [EditorBrowsable(EditorBrowsableState.Never)]
@@ -755,7 +762,7 @@ namespace Neemle.OrmLite;
 
         [EditorBrowsable(EditorBrowsableState.Never)]
         public Statement CompilePurge(IReadOnlyCollection<Guid> ids, Guid? tenantId) =>
-            CompileWrite(_writes.PurgeByKey(ids, tenantId));
+            CompileWrite(_writes.PurgeByKey(ids, tenantId), QueryScope.IncludeDeleted);
 
         [EditorBrowsable(EditorBrowsableState.Never)]
         public string RenderPurge(IReadOnlyCollection<Guid> ids, Guid? tenantId) =>
@@ -767,7 +774,7 @@ namespace Neemle.OrmLite;
 
         [EditorBrowsable(EditorBrowsableState.Never)]
         public Statement CompileRestore(IReadOnlyCollection<Guid> ids, Guid? tenantId) =>
-            CompileWrite(_writes.Restore(ids, tenantId));
+            CompileWrite(_writes.Restore(ids, tenantId), QueryScope.IncludeDeleted);
 
         [EditorBrowsable(EditorBrowsableState.Never)]
         public string RenderRestore(IReadOnlyCollection<Guid> ids, Guid? tenantId) =>
@@ -777,16 +784,25 @@ namespace Neemle.OrmLite;
         public async Task<int> RestoreAsync(IReadOnlyCollection<Guid> ids, Guid? tenantId) =>
             await _exec.NonQueryAsync(CompileRestore(ids, tenantId));
 
-        private Statement CompileWrite(Node tree)
+        private Statement CompileWrite(Node tree, QueryScope scope = QueryScope.None)
         {
             RefuseCteWrite();
-            return _compiler.Write(tree);
+            return _compiler.Write(tree, scope);
         }
 
-        private Statement CompileQueryWrite(string operation, Node tree)
+        private Statement CompileQueryWrite(string operation, Node tree, QueryScope scope)
         {
             RefuseCteWrite();
-            return _compiler.QueryWrite(operation, tree);
+            RefuseVersionsOnWrite(operation);
+            return _compiler.QueryWrite(operation, tree, scope);
+        }
+
+        private void RefuseVersionsOnWrite(string operation)
+        {
+            if ((_scope & QueryScope.IncludeVersions) != 0)
+                throw new ArgumentException(
+                    "IncludingVersions is a read switch: " + operation + " writes the current version and never an old one.",
+                    nameof(operation));
         }
 
         private void RefuseCteWrite()
@@ -841,7 +857,7 @@ namespace Neemle.OrmLite;
         internal JoinInput JoinSnapshot()
         {
             if (_overCte || _select.Tables.Count != 0) throw new JoinReadException(JoinError.UnsupportedSource);
-            return JoinInput.Of(GraphSnapshot, _state, StreamBorrowed, _aggregates.Count, _live);
+            return JoinInput.Of(GraphSnapshot, _state, StreamBorrowed, _aggregates.Count, _scope);
         }
 
         internal GraphQueryState<T> GraphSnapshot() => new(_db, BuildSelect(), _map)
@@ -850,6 +866,7 @@ namespace Neemle.OrmLite;
             Transaction = _exec.GraphTransaction,
             Masks = new Dictionary<string, Node>(_state.Redactions),
             Unsupported = _projection.Count != 0,
+            Scope = _scope,
         };
 
         internal GraphQueryState<T> GraphFirstSnapshot() => QueryPolicyReads<T>.FirstSnapshot(GraphSnapshot());
@@ -857,7 +874,7 @@ namespace Neemle.OrmLite;
         internal Select BuildSelect() => _select.Build(SelectedColumns(), WhereNode());
 
         private Statement CompileTree(Node tree) =>
-            StatementCompiler.Compile(tree, _db.Provider, StatementKind.Read, _table);
+            StatementCompiler.Compile(tree, _db.Provider, StatementKind.Read, _table, _scope);
 
         private IEnumerable<Node> SelectedColumns() => Redaction.Selected(_state, typeof(T));
     }

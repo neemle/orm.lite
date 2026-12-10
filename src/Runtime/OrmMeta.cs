@@ -147,6 +147,8 @@ namespace Neemle.OrmLite;
 
         private static readonly ConcurrentDictionary<Type, ISoftEntry> SoftTyped = new();
 
+        private static readonly ConcurrentDictionary<string, (Type Owner, TableScope Scope)> Scopes = new();
+
         private static readonly object Publishing = new();
 
         public static void Register<T>(string table, Func<string, string> col, ReadOnlySpan<string> columns, SoftDeleteMeta? softDelete = null) where T : class =>
@@ -174,11 +176,13 @@ namespace Neemle.OrmLite;
                 {
                     SoftDeletes.TryRemove(typeof(T), out _);
                     SoftTyped.TryRemove(typeof(T), out _);
+                    if (Scopes.TryGetValue(table, out var held) && held.Owner == typeof(T)) Scopes.TryRemove(table, out _);
                 }
                 else
                 {
                     SoftDeletes[typeof(T)] = softDelete!;
                     SoftTyped[typeof(T)] = soft;
+                    Scopes[table] = (typeof(T), new TableScope(col(softDelete!.Column), softDelete.Mode == RowHistoryMode.Orm));
                 }
                 Map[typeof(T)] = registered;
                 ByTable[table] = owned;
@@ -239,6 +243,9 @@ namespace Neemle.OrmLite;
             entry = token.Length == 0 ? null : SoftTyped.Values.FirstOrDefault(e => string.Equals(e.EntityToken, token, StringComparison.Ordinal));
             return entry is not null;
         }
+
+        internal static TableScope? ScopeOf(string table) =>
+            Scopes.TryGetValue(table, out var held) ? held.Scope : null;
 
         public static ImmutableArray<string>? ColumnsForTable(string table) =>
             ByTable.TryGetValue(table, out var columns) ? columns : null;

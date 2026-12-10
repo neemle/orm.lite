@@ -44,10 +44,8 @@ namespace Neemle.OrmLite;
         internal bool RefusesSoftDeletedConflict(OnConflict action, int setCount) =>
             _softDelete is not null && action == OnConflict.DoUpdate && setCount > 0;
 
-        private Node? LiveOnlyTargetPredicate(IReadOnlyList<string> conflictColumns) =>
-            _softDelete is not null && _softDelete.IsLiveOnlyTarget(conflictColumns)
-                ? new IsNull(new ColumnRef(_state.Col(_softDelete.Column)))
-                : null;
+        private bool LiveOnlyTarget(IReadOnlyList<string> conflictColumns) =>
+            _softDelete is not null && _softDelete.IsLiveOnlyTarget(conflictColumns);
 
         private Node Bound(object? value, List<object?> bound)
         {
@@ -122,17 +120,15 @@ namespace Neemle.OrmLite;
             (string Column, string Value)? kind)
         {
             var target = ColumnList(conflictColumns);
-            var targetWhere = LiveOnlyTargetPredicate(conflictColumns);
-            if (action == OnConflict.DoNothing || assignments.Count == 0) return new Conflict(target, targetWhere);
-            Node? guard = RefusesSoftDeletedConflict(action, assignments.Count)
-                ? new IsNull(new ColumnRef(_state.Col(_softDelete!.Column), new TableRef(_state.Table)))
-                : null;
+            var live = LiveOnlyTarget(conflictColumns);
+            if (action == OnConflict.DoNothing || assignments.Count == 0) return new Conflict(target) { LiveTarget = live };
+            Node? guard = null;
             // A variant updates only a conflicting row of its own kind: a sibling's row is left as it is. (A family takes
             // no soft delete, ORMLITE055, so there is no soft-delete guard to keep beside it.)
             if (kind is { } own)
                 guard = new Compare(CompareOp.Equal, new ColumnRef(own.Column, new TableRef(_state.Table)),
                     new StringLit(own.Value));
-            return new Conflict(target, targetWhere, new ConflictUpdate(NodeList.Of(assignments), guard));
+            return new Conflict(target, null, new ConflictUpdate(NodeList.Of(assignments), guard)) { LiveTarget = live };
         }
 
         private static NodeList ColumnList(IEnumerable<string> columns) =>

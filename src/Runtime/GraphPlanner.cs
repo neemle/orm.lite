@@ -23,7 +23,7 @@ internal static class GraphPlanner
         var select = state.Root;
         if (select.Limit is null && request.Limits.MaxRoots < int.MaxValue)
             select = select with { Limit = new Limit(request.Limits.MaxRoots + 1) };
-        plan.RootStatement = StatementCompiler.Compile(select, state.Database.Provider, StatementKind.Read, root.Table);
+        plan.RootStatement = StatementCompiler.Compile(select, state.Database.Provider, StatementKind.Read, root.Table, state.Scope);
         CheckCapacity(plan.RootStatement.Parameters.Count, state.Database.Provider.MaxBindParameters);
         return plan;
     }
@@ -75,12 +75,12 @@ internal static class GraphPlanner
         CheckVisibility(plan, source, node);
         var masks = edge.Target == typeof(T) ? plan.Query.Masks : new Dictionary<string, Node>();
         node.MayBePartial = masks.Count != 0;
-        node.Shape = new Select(target.Projection(masks), new TableRef(target.Table),
-            target.SoftColumn is null ? null : new Where([new IsNull(new ColumnRef(target.SoftColumn))]));
+        node.Shape = new Select(target.Projection(masks), new TableRef(target.Table));
         // A variant reads only rows of its kind. A family takes no soft delete (ORMLITE055), so there is no WHERE yet.
         if (target.Kind is { } kind) node.Shape = node.Shape with { Where = new Where([kind]) };
+        node.Scope = plan.Query.Scope & QueryScope.IncludeVersions;
         node.ReservedParameters = StatementCompiler.Compile(node.Shape, plan.Query.Database.Provider,
-            StatementKind.Read, target.Table).Parameters.Count;
+            StatementKind.Read, target.Table, node.Scope).Parameters.Count;
         if (node.ReservedParameters >= plan.Query.Database.Provider.MaxBindParameters)
             throw new GraphRequestException(GraphRequestError.NoBindCapacity, node.Path);
         children.Add(node);
