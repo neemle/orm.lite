@@ -4,14 +4,6 @@ namespace Neemle.OrmLite.Postgres;
 
 internal static class PostgresLowering
 {
-    private const string Tag = "rh";
-
-    private static readonly string[] SourceRowColumns = ["source_table", "row_id", "id"];
-
-    private static readonly string[] TenantXactColumns = ["tenant_id", "xact_id"];
-
-    private static readonly string[] ChangedAtColumns = ["changed_at"];
-
     internal static Node Lower(Node tree) => tree switch
     {
         ConvertForeignKeyAction n => ConvertForeignKey(n),
@@ -20,8 +12,6 @@ internal static class PostgresLowering
         SoftDeleteColumn { Remove: false } n => SoftColumnUp(n),
         SoftDeleteColumn n => SoftColumnDown(n),
         RenameTable n => PostgresRenameGuard.Block(n),
-        RowHistoryFunction n => new PgDataLiteral(CaptureFunction(n.ActorSetting)),
-        RowHistoryInstall n => Install(n),
         ReconcileIndexes n => Reconcile(n),
         CreateView n => MarkedView(n),
         SetComment n => PostgresComments.Lower(n),
@@ -279,51 +269,6 @@ internal static class PostgresLowering
         return new PgBlock("sd", L(new PgDeclare("soft_rows", "bigint")), L(LockTimeout(), drop));
     }
 
-    internal static string CaptureFunction(string actorSetting)
-    {
-        foreach (var ch in actorSetting)
-            if (!(ch is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '.'))
-                throw new ArgumentException("an actor setting is lowercase letters, digits, underscores and one dot.", nameof(actorSetting));
-        return PostgresDdlDataLiterals.CaptureFunctionHead + actorSetting + PostgresDdlDataLiterals.CaptureFunctionTail;
-    }
-
-    private static PgBlock GuardedIndex(string name, string[] columns) =>
-        new(Tag, NodeList.Empty, L(new PgIf(
-            new IsNull(Call("to_regclass", S(name))),
-            L(new PgPlainIndex(name, PostgresDdlDataLiterals.RowHistoryTableName, NodeList.Of(columns.Select(c => (Node)Id(c))))),
-            NodeList.Empty)));
-
-    private static PgExists MissingTrigger(string table, string trigger, string hash) =>
-        new(true, new PgQuery(
-            L(new IntLit(1)),
-            new PgRelation("pg_trigger", "g"),
-            new Where(L(
-                Eq(Id("g.tgrelid"), Regclass(table)),
-                Eq(Id("g.tgname"), S(trigger)),
-                Eq(Call("obj_description", Id("g.oid"), S("pg_trigger")), S(hash))))));
-
-    private static PgBlock Attach(HistoryTableNode t)
-    {
-        var update = PostgresDdlDataLiterals.RowHistoryUpdateTrigger;
-        var delete = PostgresDdlDataLiterals.RowHistoryDeleteTrigger;
-        var arguments = NodeList.Of(
-            new[] { t.KeyColumn, t.SoftColumn, t.TenantColumn }
-                .Concat(t.Unversioned.Select(ColumnOf))
-                .Select(a => (Node)S(a)));
-        var function = PostgresDdlDataLiterals.RowHistoryFunctionName;
-        var condition = new PgAll(L(
-            new IsNotNull(Regclass(t.Table)),
-            new Or(MissingTrigger(t.Table, update, t.ArgumentsHash), MissingTrigger(t.Table, delete, t.ArgumentsHash))));
-        return new PgBlock(Tag, NodeList.Empty, L(new PgIf(
-            condition,
-            L(
-                new PgCreateTrigger(update, "UPDATE", t.Table, true, function, arguments),
-                new PgCreateTrigger(delete, "DELETE", t.Table, false, function, arguments),
-                new PgComment("TRIGGER", Id(update), new TableRef(t.Table), S(t.ArgumentsHash)),
-                new PgComment("TRIGGER", Id(delete), new TableRef(t.Table), S(t.ArgumentsHash))),
-            NodeList.Empty)));
-    }
-
     private static Node Reconcile(ReconcileIndexes n)
     {
         var statements = new List<Node> { new PgSetLocal(PostgresDdlDataLiterals.LockTimeoutSetting, S(PostgresDdlDataLiterals.LockTimeoutValue)) };
@@ -474,20 +419,5 @@ internal static class PostgresLowering
             "collision",
             L(new PgDeclare("r", "record")),
             L(new PgIf(ColumnsPresent(item.Create.Table, guarded), L(new PgDataLiteral(loop)), NodeList.Empty)));
-    }
-
-    private static Node Install(RowHistoryInstall n)
-    {
-        var statements = new List<Node>
-        {
-            new PgSetLocal(PostgresDdlDataLiterals.LockTimeoutSetting, S(PostgresDdlDataLiterals.LockTimeoutValue)),
-            new PgDataLiteral(PostgresDdlDataLiterals.RowHistoryTableDdl),
-            GuardedIndex("ix_row_history_source_row", SourceRowColumns),
-            GuardedIndex("ix_row_history_tenant_xact", TenantXactColumns),
-            GuardedIndex("ix_row_history_changed_at", ChangedAtColumns),
-            new PgDataLiteral(CaptureFunction(n.ActorSetting)),
-        };
-        statements.AddRange(n.Tables.Cast<HistoryTableNode>().Select(Attach));
-        return new Script(NodeList.Of(statements));
     }
 }

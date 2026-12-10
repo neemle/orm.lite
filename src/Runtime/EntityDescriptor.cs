@@ -41,7 +41,7 @@ public sealed record SoftDeletion(
     IReadOnlyList<string> StatusColumns,
     string Token)
 {
-    public RowHistoryMode Mode { get; init; } = RowHistoryMode.Trigger;
+    public RowHistoryMode Mode { get; init; } = RowHistoryMode.Off;
 }
 
 public sealed class EntityDescriptor
@@ -398,17 +398,8 @@ public sealed class EntityDescriptor
             Soft.Token,
             _columns.Select(c => new[] { c.Property, c.Column }).ToArray(),
             Soft.Pinned.Count == 0 ? null : Soft.Pinned.ToArray(),
-            Soft.StatusColumns.Count == 0 ? null : Soft.StatusColumns.ToArray());
-    }
-
-    public RowHistoryTable? HistoryTable()
-    {
-        if (Soft is null || SoleKey is not { } key) return null;
-        if (!Soft.Platform && Soft.TenantColumn is null) return null;
-        return new RowHistoryTable(Table, key.Column, Soft.Column, Soft.Platform ? "" : Soft.TenantColumn!, Soft.Unversioned.ToArray())
-        {
-            Mode = Soft.Mode,
-        };
+            Soft.StatusColumns.Count == 0 ? null : Soft.StatusColumns.ToArray(),
+            Soft.Mode);
     }
 
     private static string UnmappedProperty(string clrType, string property) =>

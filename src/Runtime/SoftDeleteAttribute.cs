@@ -22,5 +22,5 @@ namespace Neemle.OrmLite;
 
         public string[] StatusColumns { get; init; } = [];
 
-        public RowHistoryMode History { get; init; } = RowHistoryMode.Trigger;
+        public RowHistoryMode History { get; init; } = RowHistoryMode.Off;
     }

@@ -5,5 +5,4 @@ public enum RowHistoryMode
 {
     Off = 0,
     Orm = 1,
-    Trigger = 2,
 }

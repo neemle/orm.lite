@@ -8,12 +8,6 @@ internal static class SqliteFunctions
 {
     internal const string ILike = "orm_ilike";
 
-    internal const string Actor = "orm_actor";
-
-    internal const string Transaction = "orm_tx";
-
-    internal const string TransactionTime = "orm_tx_at";
-
     internal const int TextUtf8 = 1;
 
     internal const int Deterministic = 0x800;

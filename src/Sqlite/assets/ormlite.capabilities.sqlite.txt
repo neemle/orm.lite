@@ -1,7 +1,6 @@
 PartialIndex=Native
 AlterConstraint=Emulated
 ObjectMarker=Emulated
-RowHistoryTriggers=Emulated
 SessionLock=None
 ArrayParameter=Emulated
 NullSafeEquality=Native

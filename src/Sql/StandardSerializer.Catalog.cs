@@ -6,17 +6,9 @@ public abstract partial class StandardSerializer
 {
     public const int TrashLabelChars = 200;
 
-    public abstract void Visit(HistoryChangedKeys node);
-
-    public abstract void Visit(HistoryStateQuery node);
-
-    public abstract void Visit(HistoryRevertUpdate node);
-
     public abstract void Visit(ExistingTablesQuery node);
 
     public abstract void Visit(ConstraintColumnsOf node);
-
-    public abstract void Visit(HistorySoftDeleteLookup node);
 
     protected virtual void WriteTrashLabel(string column)
     {

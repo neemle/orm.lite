@@ -99,10 +99,10 @@ internal static class SoftDeleteDiagnostics
 
     private static readonly DiagnosticDescriptor InvalidHistoryOption = new DiagnosticDescriptor(
         id: "ORMLITE064",
-        title: "OrmLiteRowHistory must be Off, Orm or Trigger",
+        title: "OrmLiteRowHistory must be Off or Orm",
         messageFormat:
-            "The OrmLiteRowHistory build property is '{0}', which is not Off, Orm or Trigger (case does not matter, "
-            + "white space around the name is ignored). Set it to one of the three names or remove it; "
+            "The OrmLiteRowHistory build property is '{0}', which is not Off or Orm (case does not matter, "
+            + "white space around the name is ignored). Set it to one of the two names or remove it; "
             + "[SoftDelete(History = ...)] on an entity overrides it. The first 64 characters are shown, every "
             + "character that is not a letter, a digit, '_', '.' or ',' as '?'.",
         category: "OrmLite",
@@ -111,22 +111,35 @@ internal static class SoftDeleteDiagnostics
 
     private static readonly DiagnosticDescriptor UndefinedHistoryMode = new DiagnosticDescriptor(
         id: "ORMLITE065",
-        title: "A [SoftDelete] History must be Off, Orm or Trigger",
+        title: "A [SoftDelete] History must be Off or Orm",
         messageFormat:
             "[SoftDelete] on '{0}' declares History = {1}, which is not a RowHistoryMode constant. "
-            + "Declare RowHistoryMode.Trigger, the only mode available in this release.",
+            + "Declare RowHistoryMode.Off, the only mode available in this release.",
         category: "OrmLite",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
     private static readonly DiagnosticDescriptor HistoryModeUnavailable = new DiagnosticDescriptor(
         id: "ORMLITE066",
-        title: "A [SoftDelete] row history mode other than Trigger is not available in this release",
+        title: "A [SoftDelete] row history mode other than Off is not available in this release",
         messageFormat:
             "[SoftDelete] on '{0}' resolves to the row history mode {1}, which is not available in this release: "
-            + "only Trigger is. {2}.",
+            + "only Off is. {2}.",
         category: "OrmLite",
         defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor ImplicitHistoryMode = new DiagnosticDescriptor(
+        id: "ORMLITE067",
+        title: "A [SoftDelete] entity takes the default row history mode Off",
+        messageFormat:
+            "[SoftDelete] on '{0}' declares no History and the OrmLiteRowHistory build property is not set, so the "
+            + "row history mode is Off: the library keeps no history for it, and restore and the history API refuse "
+            + "by name. The default was Trigger before this release. Declare History = RowHistoryMode.Off on the "
+            + "entity or set OrmLiteRowHistory to Off to accept it and silence this warning; this warning is removed "
+            + "one minor release after the one that makes Off the default.",
+        category: "OrmLite",
+        defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
 
     internal static void ReportHistoryOption(SourceProductionContext spc, HistoryOption option)
@@ -162,15 +175,17 @@ internal static class SoftDeleteDiagnostics
     {
         if (soft.UndefinedHistory is { } undefined)
             spc.ReportDiagnostic(Diagnostic.Create(UndefinedHistoryMode, soft.Location, e.Type, undefined));
-        else if (soft.Mode != HistoryMode.Trigger)
+        else if (soft.Mode != HistoryMode.Off)
             spc.ReportDiagnostic(Diagnostic.Create(
                 HistoryModeUnavailable, soft.Location, e.Type, soft.Mode, HistoryRemedy(soft)));
+        else if (!soft.ModeExplicit)
+            spc.ReportDiagnostic(Diagnostic.Create(ImplicitHistoryMode, soft.Location, e.Type));
     }
 
     private static string HistoryRemedy(SoftDeclaration soft) =>
         soft.DeclaredHistory is null
-            ? "Set the OrmLiteRowHistory build property to Trigger or remove it, or declare History = RowHistoryMode.Trigger on the entity"
-            : "Declare History = RowHistoryMode.Trigger on the entity";
+            ? "Set the OrmLiteRowHistory build property to Off or remove it, or declare History = RowHistoryMode.Off on the entity"
+            : "Declare History = RowHistoryMode.Off on the entity";
 
     private static void ReportTenant(SourceProductionContext spc, Entity e, SoftDeclaration soft)
     {

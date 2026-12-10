@@ -4,10 +4,8 @@ namespace Neemle.OrmLite.Sqlite;
 
 internal sealed partial class SqliteMigrationUnit
 {
-    // SQLite trigger names are database-wide, so DROP TRIGGER by name alone would drop a trigger of another table,
-    // and DropTrigger(other, history trigger of this table) would pass the owned-name refusal. Only a trigger that
-    // sits on the stated table is dropped; that rule is what makes the exact-pair refusal of SqliteOwnedObjects sound.
-    // Names are matched as SQLite matches them (ASCII case folded only), the catalogue read is the main schema, and the
+    // SQLite trigger names are database-wide, so DROP TRIGGER by name alone would drop a trigger of another table.
+    // Only a trigger that sits on the stated table is dropped. Names are matched as SQLite matches them (ASCII case folded only), the catalogue read is the main schema, and the
     // statement names the main schema: an unqualified DROP TRIGGER looks in the temp schema first, so a temp trigger of
     // the same name would be dropped in place of the one that was found here.
     private async Task<IReadOnlyList<Statement>> DropTriggerAsync(SqliteCatalog catalog, DropTrigger node, CancellationToken ct)

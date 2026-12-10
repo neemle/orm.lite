@@ -19,8 +19,6 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
         Check(operation);
         DdlCompiler.Validate(operation, provider);
         if (operation is Script script) SqliteScriptRules.Refuse(script);
-        if (operation is HistoryTableNode)
-            throw new CapabilityNotSupportedException(provider.Id, operation.Name, Capability.RowHistoryTriggers);
     }
 
     private static void Check(Node node)
@@ -172,8 +170,6 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
             ConvertToLiveOnlyIndex n => await LiveOnlyIndexAsync(catalog, n, ct),
             ReconcileIndexes n => await ReconcileAsync(catalog, n, ct),
             ReconcileIndex n => await ReconcileAsync(catalog, n, ct),
-            RowHistoryInstall n => await HistoryInstallAsync(catalog, n, ct),
-            RowHistoryFunction => [],
             RenameColumn n => await RenameColumnAsync(catalog, n, ct),
             RenameTable n => await RenameTableAsync(catalog, n, ct),
             Script n => await ScriptAsync(n, transaction, ct),
@@ -197,7 +193,7 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
         var exists = (await catalog.TableColumnsAsync(node.Table, ct)).Any(c => Same(c.Name, node.Column.Column));
         if (node.IfNotExists && exists) return [];
         if (SqliteDispositions.NativeAddable(node.Column))
-            return await WithHistoryAsync(catalog, node.Table, [Compile(node with { IfNotExists = false })], columns => [.. columns, node.Column.Column], null, ct);
+            return [Compile(node with { IfNotExists = false })];
         return await RebuildAsync(catalog, node.Table, edit => edit.AddColumn(node.Column), ct);
     }
 
@@ -217,13 +213,7 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
         plan.Add(node with { IfExists = false });
         var statements = Compile(plan);
         statements.AddRange(await MarkerRemovalAsync(catalog, MarkerKey(SqliteDataLiterals.ColumnKind, node.Table + "." + node.Column), ct));
-        return await WithHistoryAsync(
-            catalog,
-            node.Table,
-            statements,
-            columns => columns.Where(c => !Same(c, node.Column)).ToList(),
-            spec => spec with { Unversioned = spec.Unversioned.Where(c => !Same(c, node.Column)).ToList() },
-            ct);
+        return statements;
     }
 
     private async Task RefuseConstraintBoundAsync(SqliteCatalog catalog, DropColumn node, TableColumn column, CancellationToken ct)
@@ -253,7 +243,6 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
     {
         var statements = Compile([node]);
         statements.AddRange(await MarkerRemovalAsync(catalog, MarkerKey(SqliteDataLiterals.ColumnKind, node.Table + "." + SoftDeleteColumnDdl.Column), ct));
-        statements.AddRange(await MarkerRemovalAsync(catalog, HistoryKey(node.Table), ct));
         return statements;
     }
 

@@ -53,8 +53,7 @@ internal sealed class SchemaDiffSnapshot
     }
     private static void RefuseLibraryOwnership(IReadOnlyList<string> tables)
     {
-        if (tables.Any(t => string.Equals(t, MigrationRunner.HistoryTable, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(t, RowHistoryDdl.TableName, StringComparison.OrdinalIgnoreCase)))
+        if (tables.Any(t => string.Equals(t, MigrationRunner.HistoryTable, StringComparison.OrdinalIgnoreCase)))
             throw new SchemaDiffException(SchemaDiffError.Ownership);
     }
 

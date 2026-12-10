@@ -51,7 +51,7 @@ internal sealed class SqliteOrphanCatalog(SqliteProvider provider, OrphanGuardSe
         SqliteOrphanDefinitions.Table(provider, shape.Child, objects);
         SqliteOrphanDefinitions.Indexes(provider, shape.Child, objects);
         await IncomingAsync(shape.Child.Table, ct);
-        await new SqliteOrphanHistory(provider, session, this).VerifyAsync(objects, mode, ct);
+        if (objects.Any(o => o.Type == "trigger")) throw OrphanRefusal.At(OrphanError.UnverifiedEffects);
     }
 
     internal async Task IncomingAsync(string table, CancellationToken ct)

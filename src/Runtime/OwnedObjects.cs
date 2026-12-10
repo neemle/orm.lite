@@ -68,7 +68,7 @@ internal static class OwnedObjects
     // (ORML-281), and so are the two set-based
     // data writes (ORML-284): the existing InsertData and IN-list DeleteData are not, because the runner writes its own
     // history through those nodes.
-    internal static readonly IReadOnlyList<string> LibraryTables = [MigrationRunner.HistoryTable, RowHistoryDdl.TableName];
+    internal static readonly IReadOnlyList<string> LibraryTables = [MigrationRunner.HistoryTable];
 
     internal static string? TableOfConstraintDrop(Node node) => node switch
     {

@@ -21,8 +21,8 @@
 //   2       Program.cs   an explicit migration (Note.cs, WelcomeNote) seeded a row; prints its title 'welcome'.
 //   3       Program.cs   insert, update, read back and a lambda query: prints "1 note(s) with 3 or more stars".
 //   4       Program.cs   delete: prints "0 note(s) left".
-//   5-7     Trash.cs     soft delete (0 live, 1 with trash), restore (1 live), and the change history with the user who
-//                        made each change (restore, soft_delete, update; the user id is random per run).
+//   5-6     Trash.cs     soft delete (0 live, 1 with trash), and the restore refused by name because the entity keeps
+//                        no row history (RowHistoryModeException).
 //   8       Tracker/     the tracker schema built by nine migrations, read back from the database catalog: which
 //                        columns exist, that old rows kept their data and got column defaults.
 //   9       Tracker/     a unit of work: one commit, one refused change that rolls back, one failure partway that rolls back.
@@ -62,8 +62,7 @@
 //                        catalog reads each state back; SQLite stores none, so the call is refused by name before any statement and
 //                        the catalog reads null.
 //   17o     StoredObjectsDemo.cs  a trigger (and on PostgreSQL its function) made through the driver is dropped by name with
-//                        DropTrigger and DropFunction; an absent one is a no-op, SQLite refuses DropFunction by capability
-//                        and a name row history owns is refused.
+//                        DropTrigger and DropFunction; an absent one is a no-op and SQLite refuses DropFunction by capability.
 //   17q     JsonKeyIndexDemo.cs  an index over one member of a JSON document, planned against by a read on that member; an
 //                        inverted (GIN) index for containment on PostgreSQL, and its refusal by name on SQLite.
 //   17r     AlterColumnDemo.cs  a column of a table that holds rows is widened and given a default; the rows keep their

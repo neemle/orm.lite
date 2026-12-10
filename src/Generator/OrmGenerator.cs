@@ -140,7 +140,7 @@ public sealed class OrmGenerator : IIncrementalGenerator
         EquatableArray<string> StatusColumns, EquatableArray<string> UnknownStatus,
         EquatableArray<string> StatusPinnedOverlap, int? DeclaredHistory)
     {
-        public HistoryMode Mode { get; init; } = HistoryMode.Trigger;
+        public HistoryMode Mode { get; init; } = HistoryMode.Off;
 
         public bool ModeExplicit { get; init; }
 

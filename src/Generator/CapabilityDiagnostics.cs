@@ -24,7 +24,6 @@ internal static class CapabilityDiagnostics
 
     internal const string JsonDocumentCapability = "JsonDocument";
 
-    internal const string RowHistoryTriggersCapability = "RowHistoryTriggers";
 
     internal const string ObjectMarkerCapability = "ObjectMarker";
 
@@ -74,7 +73,7 @@ internal static class CapabilityDiagnostics
     }
 
     private static IEnumerable<(string Capability, string What, Location Location)> NeedsOf(Entity e) =>
-        ObjectNeeds(e).Concat(IndexNeeds(e)).Concat(ColumnNeeds(e)).Concat(SoftDeleteNeeds(e));
+        ObjectNeeds(e).Concat(IndexNeeds(e)).Concat(ColumnNeeds(e));
 
     private static IEnumerable<(string Capability, string What, Location Location)> ObjectNeeds(Entity e)
     {
@@ -118,29 +117,5 @@ internal static class CapabilityDiagnostics
             yield return (JsonDocumentCapability, "the [JsonColumn] property '" + p.Name + "'", Location.None);
         foreach (var p in e.Props.Where(p => p.Read == "Decimal"))
             yield return (ExactDecimalCapability, "the decimal property '" + p.Name + "'", Location.None);
-    }
-
-    private static IEnumerable<(string Capability, string What, Location Location)> SoftDeleteNeeds(Entity e)
-    {
-        if (e.SoftDeleteColumn is null || e.Soft is not { } soft) yield break;
-        switch (soft.Mode)
-        {
-            case HistoryMode.Trigger:
-                yield return (
-                    RowHistoryTriggersCapability, "[SoftDelete(History = Trigger)] (the row history by triggers)",
-                    soft.Location);
-                yield return (
-                    ObjectMarkerCapability, "[SoftDelete(History = Trigger)] (the history marks the triggers)",
-                    soft.Location);
-                break;
-            case HistoryMode.Orm:
-                yield return (
-                    JsonDocumentCapability, "[SoftDelete(History = Orm)] (the history rows hold the old image as a document)",
-                    soft.Location);
-                yield return (
-                    RowLockCapability, "[SoftDelete(History = Orm)] (the writer locks the rows it records)",
-                    soft.Location);
-                break;
-        }
     }
 }
