@@ -70,7 +70,7 @@ public sealed class SoftDeleteRootRenderTests
     public void The_WhereIn_sub_root_starts_live_and_its_escape_is_its_own()
     {
         Assert.Equal(
-            $"SELECT * FROM \"{PlainTable}\" WHERE \"id\" IN (SELECT \"id\" FROM \"{SoftTable}\" WHERE {Live} AND \"rank\" = @p0)",
+            $"SELECT * FROM \"{PlainTable}\" WHERE \"id\" IN (SELECT \"id\" FROM \"{SoftTable}\" WHERE \"rank\" = @p0 AND {Live})",
             Plain().WhereIn<SoftRow>(p => p.Id, sub => sub.Where(r => r.Rank == 1), r => r.Id).RenderSelect());
 
         Assert.Equal(

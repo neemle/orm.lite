@@ -147,7 +147,7 @@ namespace Neemle.OrmLite;
 
         private static readonly ConcurrentDictionary<Type, ISoftEntry> SoftTyped = new();
 
-        private static readonly ConcurrentDictionary<string, (Type Owner, TableScope Scope)> Scopes = new();
+        private static readonly ConcurrentDictionary<string, (Type Owner, Neemle.OrmLite.Nodes.TableFacts Scope)> Scopes = new();
 
         private static readonly object Publishing = new();
 
@@ -182,7 +182,7 @@ namespace Neemle.OrmLite;
                 {
                     SoftDeletes[typeof(T)] = softDelete!;
                     SoftTyped[typeof(T)] = soft;
-                    Scopes[table] = (typeof(T), new TableScope(col(softDelete!.Column), softDelete.Mode == RowHistoryMode.Orm));
+                    Scopes[table] = (typeof(T), new Neemle.OrmLite.Nodes.TableFacts(col(softDelete!.Column), softDelete.Mode == RowHistoryMode.Orm));
                 }
                 Map[typeof(T)] = registered;
                 ByTable[table] = owned;
@@ -244,7 +244,7 @@ namespace Neemle.OrmLite;
             return entry is not null;
         }
 
-        internal static TableScope? ScopeOf(string table) =>
+        internal static Neemle.OrmLite.Nodes.TableFacts? ScopeOf(string table) =>
             Scopes.TryGetValue(table, out var held) ? held.Scope : null;
 
         public static ImmutableArray<string>? ColumnsForTable(string table) =>

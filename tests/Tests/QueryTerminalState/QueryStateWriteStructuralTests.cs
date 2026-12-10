@@ -11,7 +11,7 @@ public sealed class QueryStateWriteStructuralTests
 
     private static readonly (string Target, string[] Writers)[] Slots =
     [
-        ("_live", [".ctor", "IncludingDeleted"]),
+        ("_scope", ["Scoped"]),
         ("_select.Limit", ["Take"]),
         ("_select.Offset", ["Skip"]),
     ];

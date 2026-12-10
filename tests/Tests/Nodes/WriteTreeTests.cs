@@ -93,18 +93,17 @@ public sealed class WriteTreeTests
             tree.Assignments);
     }
 
-    [Fact(DisplayName = "a plain delete is a Delete node, a soft delete is an Update that stamps the clock, and both carry the live term; a purge is always a Delete without it")]
+    [Fact(DisplayName = "a plain delete is a Delete node, a soft delete is an Update that stamps the clock, and the live term of both is added when the statement is compiled; a purge is always a Delete without it")]
     public void Delete_shapes()
     {
         Assert.Equal<Node>(
             new Delete(new TableRef("corpus_notes"), Only(new Compare(CompareOp.Equal, Col("id"), new Param(0, A)))),
             Built(q => q.Where(n => n.Id == A).CompileDelete()));
 
-        var live = new IsNull(Col("deleted_at"));
         var soft = new Update(
             new TableRef("corpus_tasks"),
             [new Assignment(Col("deleted_at"), new ClockNow())],
-            new Where([live, new Compare(CompareOp.Equal, Col("id"), new Param(0, A))]));
+            new Where([new Compare(CompareOp.Equal, Col("id"), new Param(0, A))]));
         Assert.Equal<Node>(soft, BuiltTask(q => q.Where(t => t.Id == A).CompileDelete()));
         Assert.Equal<Node>(soft, BuiltTask(q => q.IncludingDeleted().Where(t => t.Id == A).CompileDelete()));
         Assert.Equal<Node>(
@@ -166,7 +165,7 @@ public sealed class WriteTreeTests
             () => Built(q => q.CompileUpsert(NoteRow(), [n => n.Id], OnConflict.DoUpdate, [])));
     }
 
-    [Fact(DisplayName = "a soft entity's upsert on its live-only target carries the live predicate on the target, and a do-update on it is guarded by the qualified live term")]
+    [Fact(DisplayName = "a soft entity's upsert on its live-only target marks its live-only target, and the compile adds the live predicate on the target and the qualified live guard of the do-update")]
     public void Upsert_of_a_soft_entity()
     {
         var row = new Row<CorpusTask>().With(t => t.Id, A).With(t => t.TenantId, Tenant).With(t => t.Name, "n").With(t => t.Rank, 2);
@@ -177,10 +176,8 @@ public sealed class WriteTreeTests
         Assert.Equal(
             new Conflict(
                 [Col("name"), Col("tenant_id")],
-                new IsNull(Col("deleted_at")),
-                new ConflictUpdate(
-                    [new Assignment(Col("rank"), new Param(4, 2))],
-                    new IsNull(Col("deleted_at", new TableRef("corpus_tasks"))))),
+                null,
+                new ConflictUpdate([new Assignment(Col("rank"), new Param(4, 2))])) { LiveTarget = true },
             ((Insert)capture.Last!).Conflict);
     }
 

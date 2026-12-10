@@ -20,6 +20,8 @@ namespace Neemle.OrmLite;
         private readonly Node? _variant;
         private readonly SoftDeleteMeta? _softDelete;
         private QueryScope _scope;
+
+        private QueryScope? OwnScope => _scope == QueryScope.None ? null : _scope;
         private readonly List<object?> _params = new List<object?>();
         private readonly OrmContext _db;
         private readonly RenderState _state;
@@ -389,7 +391,7 @@ namespace Neemle.OrmLite;
         {
             if (columns.Count == 0)
                 throw new InvalidOperationException("ProjectAsync needs at least one column.");
-            return _select.Build(columns.Select(c => _translator.MaskedColumnOf(c.Body)).ToList(), WhereNode());
+            return _select.Build(columns.Select(c => _translator.MaskedColumnOf(c.Body)).ToList(), WhereNode()) with { Scope = OwnScope };
         }
 
         public Query<T> ProjectColumn(Expression<Func<T, object?>> column)
@@ -407,7 +409,7 @@ namespace Neemle.OrmLite;
             if (_projection.Count == 0)
                 throw new InvalidOperationException(
                     "ProjectionAsync needs at least one ProjectColumn/ProjectPredicate term.");
-            return _select.Build(_projection, WhereNode());
+            return _select.Build(_projection, WhereNode()) with { Scope = OwnScope };
         }
 
         public async Task<List<TOut>> ProjectionAsync<TOut>(Func<DbDataReader, TOut> map) =>
@@ -871,10 +873,10 @@ namespace Neemle.OrmLite;
 
         internal GraphQueryState<T> GraphFirstSnapshot() => QueryPolicyReads<T>.FirstSnapshot(GraphSnapshot());
 
-        internal Select BuildSelect() => _select.Build(SelectedColumns(), WhereNode());
+        internal Select BuildSelect() => _select.Build(SelectedColumns(), WhereNode()) with { Scope = OwnScope };
 
         private Statement CompileTree(Node tree) =>
-            StatementCompiler.Compile(tree, _db.Provider, StatementKind.Read, _table, _scope);
+            StatementCompiler.Compile(tree, _db.Provider, StatementKind.Read, _table, _scope, true);
 
         private IEnumerable<Node> SelectedColumns() => Redaction.Selected(_state, typeof(T));
     }

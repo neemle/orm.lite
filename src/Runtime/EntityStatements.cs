@@ -49,7 +49,7 @@ public static class EntityStatements
             columns.Add(c.Column);
             cells.Add(Cell(c, new Param(cells.Count, InsertValue(d, c, values[i]), InsertPrefix + cells.Count)));
         }
-        return new Insert(new TableRef(d.Table), ColumnList(columns), [new ValuesRow(NodeList.Of(cells))],
+        return new Insert(Table(d), ColumnList(columns), [new ValuesRow(NodeList.Of(cells))],
             Returning: new Returning([new ColumnRef(key.Column)]));
     }
 
@@ -66,13 +66,13 @@ public static class EntityStatements
     }
 
     private static Insert InsertOf(EntityDescriptor d, List<Node> cells) =>
-        new(new TableRef(d.Table), ColumnList(d.Columns.Select(c => c.Column)), [new ValuesRow(NodeList.Of(cells))]);
+        new(Table(d), ColumnList(d.Columns.Select(c => c.Column)), [new ValuesRow(NodeList.Of(cells))]);
 
     public static Node Get(EntityDescriptor d, object? key)
     {
         var column = RequireKey(d);
         var terms = KeyTerms(d, column, new Param(0, key, KeyAlias));
-        return new Select(NodeList.Of(EntityProjection.Selected(d)), new TableRef(d.Table),
+        return new Select(NodeList.Of(EntityProjection.Selected(d)), Table(d),
             new Where(NodeList.Of(terms)));
     }
 
@@ -80,7 +80,7 @@ public static class EntityStatements
     public static Node GetByKey(EntityDescriptor d, IReadOnlyList<object?> key)
     {
         var terms = KeyTerms(d, RequireKeys(d, key), key, 0, KeyAlias);
-        return new Select(NodeList.Of(EntityProjection.Selected(d)), new TableRef(d.Table),
+        return new Select(NodeList.Of(EntityProjection.Selected(d)), Table(d),
             new Where(NodeList.Of(terms)));
     }
 
@@ -103,7 +103,7 @@ public static class EntityStatements
         if (d.Version is { } expected)
             terms.Add(new Compare(CompareOp.Equal, new ColumnRef(expected.Column),
                 new Param(set.Count + keys.Count + KindCount(d, kind), Advancing(d, ValueOf(d, values, expected)), VersionAlias)));
-        return new Update(new TableRef(d.Table), NodeList.Of(assignments), new Where(NodeList.Of(terms)));
+        return new Update(Table(d), NodeList.Of(assignments), new Where(NodeList.Of(terms)));
     }
 
     public static Node Delete(EntityDescriptor d, object? key)
@@ -112,8 +112,8 @@ public static class EntityStatements
         var column = RequireKey(d);
         var where = new Where(NodeList.Of(KeyTerms(d, column, new Param(0, key, KeyAlias))));
         return d.Soft is null
-            ? new Delete(new TableRef(d.Table), where)
-            : new Update(new TableRef(d.Table), [new Assignment(new ColumnRef(d.Soft.Column), new ClockNow())], where);
+            ? new Delete(Table(d), where)
+            : new Update(Table(d), [new Assignment(new ColumnRef(d.Soft.Column), new ClockNow())], where);
     }
 
     /// <summary>
@@ -128,12 +128,15 @@ public static class EntityStatements
             terms.Add(new Compare(CompareOp.Equal, new ColumnRef(expected.Column),
                 new Param(key.Count + KindCount(d, null), d.Soft is null ? version : Advancing(d, version), VersionAlias)));
         var where = new Where(NodeList.Of(terms));
-        if (d.Soft is null) return new Delete(new TableRef(d.Table), where);
+        if (d.Soft is null) return new Delete(Table(d), where);
         var assignments = new List<Node> { new Assignment(new ColumnRef(d.Soft.Column), new ClockNow()) };
         if (d.Version is { } advanced)
             assignments.Add(new Assignment(new ColumnRef(advanced.Column), new Plus(new ColumnRef(advanced.Column), new IntLit(1))));
-        return new Update(new TableRef(d.Table), NodeList.Of(assignments), where);
+        return new Update(Table(d), NodeList.Of(assignments), where);
     }
+
+    private static TableRef Table(EntityDescriptor d) =>
+        new(d.Table) { Facts = new TableFacts(d.Soft?.Column, VersionedWrite.Versioned(d.Soft)) };
 
     public static Node LoadLinked(EntityDescriptor d, ManyToManyDescriptor link, object? thisKey) =>
         LoadLinked(d, link, thisKey, null);
@@ -147,7 +150,7 @@ public static class EntityStatements
             new Compare(CompareOp.Equal, Of(JoinTableAlias, link.OtherKey), Of(OtherTableAlias, link.OtherKeyColumn)));
         return new Select(
             NodeList.Of(EntityProjection.Selected(target, OtherTableAlias)),
-            new TableRef(link.OtherTable, OtherTableAlias),
+            new TableRef(link.OtherTable, OtherTableAlias) { Facts = new TableFacts(link.OtherSoftColumn, false) },
             new Where(NodeList.Of(terms)),
             Joins: [join]);
     }

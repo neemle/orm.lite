@@ -27,7 +27,7 @@ namespace Neemle.OrmLite;
         internal Statement Write(Node tree, QueryScope scope = QueryScope.None) =>
             IsView
                 ? throw EntityStatements.ReadOnlyView(_state.Table)
-                : StatementCompiler.Compile(tree, _state.Provider, StatementKind.Write, _state.Table, scope);
+                : StatementCompiler.Compile(tree, _state.Provider, StatementKind.Write, _state.Table, scope, true);
 
         internal Statement QueryWrite(string operation, Node tree, QueryScope scope)
         {
@@ -39,7 +39,7 @@ namespace Neemle.OrmLite;
                 if (tree is Delete delete) return VersionedWrite.Purge(_state.Provider, _state.Table, KeysOf(), delete,
                     _state.ParamBase + _state.Params.Count, scope);
             }
-            return StatementCompiler.Compile(tree, _state.Provider, StatementKind.Write, _state.Table, scope);
+            return StatementCompiler.Compile(tree, _state.Provider, StatementKind.Write, _state.Table, scope, true);
         }
 
         private List<string> KeysOf()

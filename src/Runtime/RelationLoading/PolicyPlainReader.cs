@@ -15,7 +15,7 @@ internal static class PolicyPlainReader
         System.Data.Common.DbConnection connection, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var statement = StatementCompiler.Compile(state.Root, state.Database.Provider, StatementKind.Read, null, state.Scope);
+        var statement = StatementCompiler.Compile(state.Root, state.Database.Provider, StatementKind.Read, null, state.Scope, true);
         await using var command = StatementCommand.Create(state.Database.DataSource, connection,
             state.Transaction, statement);
         foreach (var parameter in statement.Parameters)

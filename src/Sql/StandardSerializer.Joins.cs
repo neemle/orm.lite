@@ -9,6 +9,6 @@ public abstract partial class StandardSerializer : ILeftJoinNodeVisitor
         W.Atom("LEFT").Kw(Kw.Join);
         Write(node.Table);
         W.Kw(Kw.On);
-        WriteScopedOn(node.On, node.Table);
+        WriteScopedOn(node.On, node.Table, node.Scope);
     }
 }

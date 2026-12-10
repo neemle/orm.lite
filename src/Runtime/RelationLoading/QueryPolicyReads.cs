@@ -18,7 +18,7 @@ internal static class QueryPolicyReads<T>
             return await policy(query, new RelationReadOptions(), default);
         var snapshot = query.GraphFirstSnapshot();
         var statement = StatementCompiler.Compile(snapshot.Root, snapshot.Database.Provider,
-            StatementKind.Read, query.SourceTable, snapshot.Scope);
+            StatementKind.Read, query.SourceTable, snapshot.Scope, true);
         return await OneToOneReadMap.FirstAsync(executor, statement, snapshot.Map, snapshot.Masks.Count != 0);
     }
 

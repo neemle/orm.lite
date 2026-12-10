@@ -36,16 +36,20 @@ public sealed class QueryScopeMatrixTests
         Assert.Equal("SELECT * FROM \"scope_plain\"", plain);
     }
 
-    [Theory(DisplayName = "AC-34 the terms come before the caller's own terms and share one conjunction")]
+    [Theory(DisplayName = "AC-34 the terms of a hand-built statement follow its own terms, those of a query's own statement lead them")]
     [MemberData(nameof(Matrix))]
-    public void The_terms_lead_the_where(string provider, QueryScope scope)
+    public void The_terms_are_placed_by_who_owns_the_statement(string provider, QueryScope scope)
     {
         var own = new Where([new Compare(CompareOp.Equal, new ColumnRef("name"), new StringLit("a"))]);
-
-        var text = ScopeModel.Compile(provider, Read("scope_versioned", own), scope).Text;
-
         var added = Terms(scope, "\"deleted_at\" IS NULL", "\"_cur\" = 1");
-        Assert.Equal("SELECT * FROM \"scope_versioned\" WHERE " + (added.Length == 0 ? "" : added + " AND ") + "\"name\" = 'a'", text);
+
+        var built = ScopeModel.Compile(provider, Read("scope_versioned", own), scope).Text;
+        Assert.Equal("SELECT * FROM \"scope_versioned\" WHERE \"name\" = 'a'" + (added.Length == 0 ? "" : " AND " + added), built);
+
+        var query = ScopeModel.Query<ScopeVersioned>(provider).Where(r => r.Name == "a");
+        if ((scope & QueryScope.IncludeDeleted) != 0) query.IncludingDeleted();
+        if ((scope & QueryScope.IncludeVersions) != 0) query.IncludingVersions();
+        Assert.Equal("SELECT * FROM \"scope_versioned\" WHERE " + (added.Length == 0 ? "" : added + " AND ") + "\"name\" = @p0", query.CompileSelect().Text);
     }
 
     [Theory(DisplayName = "AC-34 a join qualifies the terms and puts a joined side's terms in its ON, so an outer join keeps its meaning")]

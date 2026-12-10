@@ -160,7 +160,7 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
         Assert.Equal("u2", second.Title);
     }
 
-    [SkippableFact(DisplayName = "a delete is soft: the row leaves live reads, stays in the trash, and a restore brings it back")]
+    [SkippableFact(DisplayName = "a delete is soft: the row leaves live reads, stays in the trash, and a restore is refused for an entity that keeps no history")]
     public async Task Soft_delete_and_restore()
     {
         Fixture.RequireAvailable();
@@ -175,11 +175,10 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
         var trashed = Assert.Single(await Notes().IncludingDeleted().Where(n => n.TenantId == tenant && n.Title == "trash").ToListAsync());
         Assert.NotNull(trashed.DeletedAt);
 
-        var restored = await Notes().RestoreAsync([id1], tenant);
+        var refused = await Assert.ThrowsAsync<RowHistoryModeException>(() => Notes().RestoreAsync([id1], tenant));
 
-        Assert.Equal(1, restored);
-        Assert.Equal(2, await Notes().Where(n => n.TenantId == tenant).CountAsync());
-        Assert.Equal(0, await Notes().RestoreAsync([id1], tenant));
+        Assert.Equal(RowHistoryRefusal.Disabled, refused.Reason);
+        Assert.Equal(1, await Notes().Where(n => n.TenantId == tenant).CountAsync());
     }
 
     [SkippableFact(DisplayName = "a purge removes the row for good, including a soft-deleted one, and only inside the tenant")]
@@ -200,7 +199,7 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
         Assert.Equal(0, await Notes().IncludingDeleted().Where(n => n.TenantId == tenant).CountAsync());
     }
 
-    [SkippableFact(DisplayName = "the live-only unique index blocks a live duplicate, allows a title again after a soft delete, and refuses a restore into a live twin")]
+    [SkippableFact(DisplayName = "the live-only unique index blocks a live duplicate, and allows a title again after a soft delete")]
     public async Task Live_only_index_follows_soft_delete()
     {
         Fixture.RequireAvailable();
@@ -213,7 +212,6 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
 
         Assert.Equal(1, await Notes().Where(n => n.TenantId == tenant).CountAsync());
         Assert.Equal(2, await Notes().IncludingDeleted().Where(n => n.TenantId == tenant).CountAsync());
-        await Assert.ThrowsAnyAsync<DbException>(() => Notes().RestoreAsync([first.Id], tenant));
     }
 
     [SkippableFact(DisplayName = "insert-many splits across statements at the provider's bind limit and stores every row exactly once")]
