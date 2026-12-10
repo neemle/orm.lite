@@ -16,7 +16,7 @@ internal static class GraphFrontier
         {
             var shape = Filter(node.Shape, column, chunk, context.Budget.RelatedRemaining);
             var statement = StatementCompiler.Compile(shape, context.Database.Provider,
-                StatementKind.Read, node.Target.Table);
+                StatementKind.Read, node.Target.Table, node.Scope, true);
             var rows = await GraphStatementRunner.ReadAsync(context, statement,
                 r => Map(context, node, r));
             result.AddRange(rows);

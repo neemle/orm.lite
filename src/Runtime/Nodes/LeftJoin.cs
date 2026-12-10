@@ -2,6 +2,8 @@ namespace Neemle.OrmLite.Nodes;
 
 public sealed record LeftJoin(TableRef Table, Node On) : Node
 {
+    public QueryScope? Scope { get; init; }
+
     public override IReadOnlyList<Node> Children() => [Table, On];
 
     public override void Accept(INodeVisitor visitor)

@@ -79,6 +79,8 @@ namespace Neemle.OrmLite;
         internal async Task<int> NonQueryAsync(Statement statement, CancellationToken ct = default)
         {
             Writable();
+            if (statement.Versioned is { } plan)
+                return await VersionedRunner.RunAsync(_state.Provider, _ds!, _conn, _tx, false, plan, ct);
             await WriterCheck(statement, ct);
             await using var writer = new WriterLease(await Writer(statement, ct));
             await using var cmd = Cmd(statement);

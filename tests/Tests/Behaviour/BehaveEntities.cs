@@ -88,7 +88,7 @@ internal static class BehaveWorld
                     LiveOnlyIndexes: [["tenant_id", "title"]],
                     TenantColumn: "tenant_id",
                     KeyColumn: "id",
-                    Mode: RowHistoryMode.Orm));
+                    Mode: RowHistoryMode.Off));
             OrmMeta.Register<BehaveCounter>(BehaveCounter.Table, BehaveCounter.Column, BehaveCounter.Columns);
             _registered = true;
         }

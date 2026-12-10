@@ -2,9 +2,21 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite.Sql;
 
-public abstract partial class StandardSerializer : INodeVisitor, ISerializer
+public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IScopedSerializer
 {
     private readonly List<StatementParameter> _parameters = new();
+
+    private IScopeSource? _scope;
+
+    private QueryScope _effective;
+
+    private int _selectDepth;
+
+    private int _nesting;
+
+    private TableRef? _insertInto;
+
+    private static IReadOnlyList<Node> Slots(Node? node) => node is null ? [] : [node];
 
     private bool _inlineParameters;
 
@@ -17,6 +29,41 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
     {
         root.Accept(this);
         return new SerializedStatement(W.ToString(), _parameters.ToList());
+    }
+
+    SerializedStatement IScopedSerializer.Serialize(Node root, IScopeSource scope)
+    {
+        _scope = scope;
+        _effective = scope.Base;
+        return Serialize(root);
+    }
+
+    private IReadOnlyList<Node> ScopeTermsOf(TableRef? table, bool qualify)
+    {
+        if (_scope is null || table is null || table.Bare) return [];
+        Node? qualifier = table.Alias is not null ? new AliasRef(table.Alias) : qualify ? new TableRef(table.Table) : null;
+        return _scope.Terms(table, qualifier, _effective);
+    }
+
+    private void WriteScopedWhere(Where? where, IReadOnlyList<Node> added, bool root)
+    {
+        if (added.Count == 0)
+        {
+            if (where is not null) Write(where);
+            return;
+        }
+        W.Kw(Kw.Where);
+        var leads = root && _scope!.Lead;
+        WriteConjunction(where is null ? added : leads ? [.. added, .. where.Terms] : [.. where.Terms, .. added]);
+    }
+
+    private void WriteScopedOn(Node on, TableRef table, QueryScope? own)
+    {
+        var enclosing = _effective;
+        _effective = own ?? enclosing;
+        var added = ScopeTermsOf(table, true);
+        _effective = enclosing;
+        Write(added.Aggregate(on, (left, right) => new And(left, right)));
     }
 
     public string Fragment(Node node)
@@ -199,7 +246,10 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
     {
         W.Ident(node.Table).Kw(Kw.As).Open();
         _parameterShift += node.ParameterOffset;
+        var scope = _scope;
+        if (node.Unscoped) _scope = null;
         Write(node.Query);
+        _scope = scope;
         _parameterShift -= node.ParameterOffset;
         W.Close();
     }
@@ -464,6 +514,25 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
 
     public virtual void Visit(Select node)
     {
+        var enclosing = _effective;
+        var root = _nesting == 0;
+        _effective = node.Scope ?? (_selectDepth == 0 ? enclosing : enclosing & ~QueryScope.IncludeDeleted);
+        _selectDepth++;
+        _nesting++;
+        try
+        {
+            WriteSelect(node, root);
+        }
+        finally
+        {
+            _selectDepth--;
+            _nesting--;
+            _effective = enclosing;
+        }
+    }
+
+    private void WriteSelect(Select node, bool root)
+    {
         if (node.With is not null) Write(node.With);
         W.Kw(Kw.Select);
         if (node.Distinct) W.Kw(Kw.Distinct);
@@ -475,7 +544,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
         }
         if (node.Joins is not null)
             foreach (var join in node.Joins) Write(join);
-        if (node.Where is not null) Write(node.Where);
+        WriteScopedWhere(node.Where, ScopeTermsOf(node.From, node.Joins is { Count: > 0 }), root);
         if (node.GroupBy is { Count: > 0 })
         {
             W.Kw(Kw.Group).Kw(Kw.By);
@@ -506,7 +575,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
         W.Kw(Kw.Join);
         Write(node.Table);
         W.Kw(Kw.On);
-        Write(node.On);
+        WriteScopedOn(node.On, node.Table, node.Scope);
     }
 
     public virtual void Visit(Assignment node)
@@ -533,9 +602,10 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
     {
         W.Kw(Kw.Do).Kw(Kw.Update).Kw(Kw.Set);
         WriteSeparated(node.Assignments);
-        if (node.Where is null) return;
+        var added = ScopeTermsOf(_insertInto, true);
+        if (node.Where is null && added.Count == 0) return;
         W.Kw(Kw.Where);
-        Write(node.Where);
+        WriteConjunction(node.Where is null ? added : [.. added, node.Where]);
     }
 
     public virtual void Visit(Conflict node)
@@ -547,10 +617,11 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
             WriteSeparated(node.Target);
             W.Close();
         }
-        if (node.TargetWhere is not null)
+        var live = node.LiveTarget && _insertInto is { Bare: false } into ? _scope?.LiveTerm(into, null) : null;
+        if (node.TargetWhere is not null || live is not null)
         {
             W.Kw(Kw.Where);
-            Write(node.TargetWhere);
+            WriteConjunction([.. Slots(live), .. Slots(node.TargetWhere)]);
         }
         if (node.Update is null) W.Kw(Kw.Do).Kw(Kw.Nothing);
         else Write(node.Update);
@@ -559,6 +630,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
     public virtual void Visit(Insert node)
     {
         W.Kw(Kw.Insert).Kw(Kw.Into);
+        _insertInto = node.Into;
         Write(node.Into);
         if (node.Columns.Count == 0)
             DefaultValues(node);
@@ -590,20 +662,24 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer
 
     public virtual void Visit(Update node)
     {
+        var root = _nesting++ == 0;
         W.Kw(Kw.Update);
         Write(node.Table);
         W.Kw(Kw.Set);
         WriteSeparated(node.Assignments);
-        if (node.Where is not null) Write(node.Where);
+        WriteScopedWhere(node.Where, ScopeTermsOf(node.Table, false), root);
         if (node.Returning is not null) Write(node.Returning);
+        _nesting--;
     }
 
     public virtual void Visit(Delete node)
     {
+        var root = _nesting++ == 0;
         W.Kw(Kw.Delete).Kw(Kw.From);
         Write(node.From);
-        if (node.Where is not null) Write(node.Where);
+        WriteScopedWhere(node.Where, ScopeTermsOf(node.From, false), root);
         if (node.Returning is not null) Write(node.Returning);
+        _nesting--;
     }
 
     public virtual void Visit(Plus node)

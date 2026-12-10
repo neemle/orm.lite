@@ -546,7 +546,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `MigrationBuilder` | 49 | 24 | 25 |
 | `OrmContext` | 11 | 3 | 8 |
 | `OrmEnum` | 2 | 2 | 0 |
-| `Query` | 130 | 103 | 27 |
+| `Query` | 131 | 103 | 28 |
 | `Row` | 3 | 3 | 0 |
 | `SoftDeleteColumnDdl` | 2 | 2 | 0 |
 | `SoftDeleteSql` | 3 | 3 | 0 |
@@ -554,7 +554,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 11 | 5 | 6 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 269 | 189 | 80 |
+| total | 270 | 189 | 81 |
 
 Surveyed types that are internal: `InsertManyChunks`, `ConflictGuard`.
 
@@ -624,6 +624,7 @@ Surveyed types that are internal: `InsertManyChunks`, `ConflictGuard`.
 | `Query.ForUpdate/1` | ForUpdate(LockWait): NOWAIT and SKIP LOCKED after FOR UPDATE, pinned by Unit LockWaitRenderingTests |
 | `Query.GraphFirstSnapshot/0` | internal first-root state capture beneath ordinary and policy FirstOrDefaultAsync; emits no SQL; Take(0), order/offset and bindings witnessed by main54 narrow-sqlite (39 checks); policy reads and visibility retained in ReadCases and BindingCases |
 | `Query.GraphSnapshot/0` | internal graph-state capture beneath ToGraphListAsync; emits no SQL; paging, masks and ownership pinned by GraphReadTests, metadata validation by GraphBindingTests |
+| `Query.IncludingVersions/0` | the read switch of the row versions; it needs a table created in ORM mode, which the corpus world has none of; its text on both dialects, its refusals and its equivalence with the QueryScope flag are pinned by QueryScopeMatrixTests |
 | `Query.JoinSnapshot/0` | internal join-source capture beneath AsJoinSource; emits no SQL; joined SQL, layout and refusals pinned by JoinCompilerSqlTests, JoinCompilerLayoutTests and JoinCaptureStateTests |
 | `Query.Over/3` | internal factory of the query over a common table expression behind db.Query(cte) and WhereIn(column, cte); its text is pinned by Unit CteRenderingTests |
 | `Query.RenderScalar/1` | text of CompileScalar; pinned by the same executed entries and by ScalarRenderingTests on both providers |

@@ -81,7 +81,7 @@ public sealed class QueryTreeTests
             Of<CorpusNote>().Where(n => Db.Now() >= n.ExpiresAt).WhereTerms.Single());
     }
 
-    [Fact(DisplayName = "Db.Exists becomes a correlated select: the inner columns carry the alias, the outer one its table, and a soft-deletable inner entity adds its live term")]
+    [Fact(DisplayName = "Db.Exists becomes a correlated select: the inner columns carry the alias, the outer one its table, and the live term of a soft-deletable inner entity is added when the statement is compiled")]
     public void Exists_becomes_a_correlated_select()
     {
         var plain = Of<CorpusNote>().Where(n => Db.Exists<CorpusTag>(t => t.NoteId == n.Id)).WhereTerms.Single();
@@ -95,20 +95,21 @@ public sealed class QueryTreeTests
             new Exists(new Select([new IntLit(1)], new TableRef("corpus_tasks", "s0"),
                 new Where([
                     new Compare(CompareOp.Equal, Col("project_id", new AliasRef("s0")), Col("owner_id", new TableRef("corpus_notes"))),
-                    new IsNull(Col("deleted_at", new AliasRef("s0"))),
                 ]))),
             soft);
     }
 
-    [Fact(DisplayName = "a soft-deletable entity starts every select with its live term and IncludingDeleted removes it")]
+    [Fact(DisplayName = "a soft-deletable entity's select carries no live term in its tree, the scope says what the compile adds, and IncludingDeleted sets it")]
     public void Soft_entities_carry_the_live_term()
     {
         var live = Of<CorpusTask>().Where(t => t.Rank >= 2).BuildSelect();
         var all = Of<CorpusTask>().IncludingDeleted().BuildSelect();
 
         Assert.Equal<Node>(
-            new Where([new IsNull(Col("deleted_at")), new Compare(CompareOp.GreaterOrEqual, Col("rank"), new Param(0, 2))]),
+            new Where([new Compare(CompareOp.GreaterOrEqual, Col("rank"), new Param(0, 2))]),
             live.Where!);
+        Assert.Null(live.Scope);
+        Assert.Equal(QueryScope.IncludeDeleted, all.Scope);
         Assert.Null(all.Where);
         Assert.Equal<Node>(new Star(), Assert.Single(all.Columns));
         Assert.Equal(new TableRef("corpus_tasks"), all.From);

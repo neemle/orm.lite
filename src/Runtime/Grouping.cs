@@ -168,7 +168,7 @@ namespace Neemle.OrmLite;
         public Grouping<T, TKey> Skip(int n) { _offset = SelectClauses.NonNegative(n, nameof(Skip)); return this; }
 
         public Statement CompileSelect() =>
-            StatementCompiler.Compile(BuildSelect(), _host.Provider, StatementKind.Read, _host.Table);
+            StatementCompiler.Compile(BuildSelect(), _host.Provider, StatementKind.Read, _host.Table, _host.State.QueryScope, true);
 
         public string RenderSelect() => CompileSelect().Text;
 

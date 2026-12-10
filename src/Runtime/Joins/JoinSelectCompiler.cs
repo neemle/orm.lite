@@ -19,7 +19,8 @@ internal sealed class JoinSelectCompiler(JoinQueryPlan plan, JoinCompilationCont
             if (edge.Source.Root.Where is { } where)
                 foreach (var term in where.Terms) on = new And(on, _expressions.Source(term, edge.Source));
             var table = context.Table(edge.Source);
-            nodes.Add(edge.Left ? new LeftJoin(table, on) : new InnerJoin(table, on));
+            var scope = edge.Source.Input.Scope;
+            nodes.Add(edge.Left ? new LeftJoin(table, on) { Scope = scope } : new InnerJoin(table, on) { Scope = scope });
         }
         return NodeList.Of(nodes);
     }

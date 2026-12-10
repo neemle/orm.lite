@@ -1,4 +1,4 @@
 -- sql
-SELECT * FROM "corpus_tasks" WHERE "deleted_at" IS NULL AND "project_id" IN (SELECT "project_id" FROM "corpus_tasks" WHERE "deleted_at" IS NULL AND "rank" > @p0)
+SELECT * FROM "corpus_tasks" WHERE "deleted_at" IS NULL AND "project_id" IN (SELECT "project_id" FROM "corpus_tasks" WHERE "rank" > @p0 AND "deleted_at" IS NULL)
 -- parameters (1)
 [0] Int32 2
