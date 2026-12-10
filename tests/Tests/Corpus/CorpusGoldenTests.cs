@@ -1,9 +1,7 @@
-using Neemle.OrmLite.Tests.Settings;
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Corpus;
 
-[Collection(ActorSettingCollection.Name)]
 public sealed class CorpusGoldenTests
 {
     private const string Refresh = "dotnet run scripts/CorpusCapture.cs -- capture";

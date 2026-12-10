@@ -87,15 +87,12 @@ public sealed class SqliteForeignKeyForwardedPlannerAttackTests
         Assert.Equal(provider.Id, refusal.Provider);
         Assert.Equal("AddForeignKey", refusal.Node);
         Assert.Equal(Capability.AlterConstraint, refusal.Capability);
-        Assert.Equal(0, provider.StampCalls);
         Assert.Equal(0L, tableCount);
         Assert.Empty(keys);
     }
 
     private sealed class WithoutAlterConstraint(ISqlProvider inner) : ISqlProvider
     {
-        public int StampCalls { get; private set; }
-
         public string Id => "sqlite-without-alter-constraint";
 
         public CapabilitySet Capabilities =>
@@ -110,13 +107,6 @@ public sealed class SqliteForeignKeyForwardedPlannerAttackTests
         public ISchemaCatalog CreateCatalog(
             DbConnection connection, DbTransaction? transaction = null) =>
             inner.CreateCatalog(connection, transaction);
-
-        public Task StampActorAsync(
-            DbConnection connection, DbActorValue actor, CancellationToken ct)
-        {
-            StampCalls++;
-            return inner.StampActorAsync(connection, actor, ct);
-        }
 
         public ValueTask<ProviderTransaction> BeginTransactionAsync(
             DbConnection connection, DbDataSource source, CancellationToken ct = default) =>

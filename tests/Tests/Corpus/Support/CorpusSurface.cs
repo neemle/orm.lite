@@ -21,11 +21,7 @@ public static class CorpusSurface
         (typeof(ForeignKeyActionDdl), false),
         (typeof(LiveOnlyConversionDdl), false),
         (typeof(SoftDeleteColumnDdl), false),
-        (typeof(RowHistoryDdl), true),
         (typeof(SoftDeleteSql), false),
-        (typeof(RowHistoryRead), false),
-        (typeof(RowHistoryRevert), false),
-        (typeof(SoftRestore), false),
         (typeof(SoftTrashRead), false),
         (typeof(ConstraintColumns), false),
         (typeof(AdvisorySessionLocks), false),
@@ -33,7 +29,6 @@ public static class CorpusSurface
         (typeof(OrmContext), false),
         (typeof(DbActor), false),
         (typeof(DbLane), false),
-        (typeof(OrmLiteSettings), false),
         (typeof(GatedDataSource), false),
         (typeof(OrmEnum), false),
         (typeof(DbExtensions), false),
@@ -74,8 +69,8 @@ public static class CorpusSurface
         ["Query.get_Translator/0"] = "internal accessor read only by ViewColumns; the predicates it translates are pinned by ddl-builder/view-over-a-join-and-an-aggregate",
         ["Query.get_WhereTerms/0"] = "node-tree accessor beside WhereClauses; the terms it exposes are the ones WhereClauses renders, pinned by query-read/select-render-is-repeatable-and-exposes-the-where-terms",
         ["ConstraintColumns..ctor/2"] = "record constructor of the result type; the type emits no text, ConstraintColumns.ForAsync is pinned by the executed/constraint-columns-* transcripts",
-        ["OrmContext.MigrateAsync/1"] = "applies the contributions the generated assemblies registered through MigrationRunner.RunAsync, whose transcripts are the generator-*/migration-runner-* entries; MigrateAsyncTests apply them",
-        ["OrmContext.MigrateAsync/2"] = "forwards explicit contributions to MigrationRunner.RunAsync, whose transcripts are the generator-*/migration-runner-* entries; MigrateAsyncTests apply them",
+        ["OrmContext.MigrateAsync/1"] = "applies the contributions the generated assemblies registered through MigrationRunner.RunAsync; MigrateAsyncTests apply them",
+        ["OrmContext.MigrateAsync/2"] = "forwards explicit contributions to MigrationRunner.RunAsync; MigrateAsyncTests apply them",
         ["OrmContext.ForReads/0"] = "returns the context over the configured read replica; emits no text of its own, its queries render as the context's; routing and the refusals before IO are pinned by the Unit and Integration tier ReplicaReadTests (ORML-131)",
         ["UnitOfWork.BeginAsync/3"] = "begins the unit with the caller's isolation level through the provider's level-taking BeginTransactionAsync; emits no text of its own (the driver's BEGIN); the level reaching the server and the refusals are pinned by the Unit and Integration tier IsolationTests (ORML-129)",
         ["InsertManyChunks.RunAsync/5"] = "internal runner reached only through Query.InsertManyAsync; its transcripts are the executed/insert-many-* entries",
@@ -105,8 +100,8 @@ public static class CorpusSurface
             "drop of a named CHECK constraint, refused for a constraint of another kind (ORML-281); the corpus predates it, its text pinned by the Unit tier CheckConstraintTextTests and CheckConstraintPostgresUnitTests, its SQLite plan by CheckConstraintSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier CheckConstraintScenario",
         ["MigrationBuilder.LockTimeout/1"] = "declares how long the migration's unit may wait for a lock; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations",
         ["MigrationBuilder.StatementTimeout/1"] = "declares how long one statement of the migration's unit may run; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations",
-        ["MigrationBuilder.DropTrigger/3"] = "drops a trigger by table and name; its text on PostgreSQL, its planning on SQLite and the refusal of the triggers row history owns are pinned by the Unit tier StoredObjects tests and its behaviour on both engines by the Integration tier StoredObjects scenario (ORML-288)",
-        ["MigrationBuilder.DropFunction/2"] = "drops a no-argument function by name; its text on PostgreSQL, the StoredFunction refusal on SQLite and the refusal of the function row history owns are pinned by the Unit tier StoredObjects tests and its behaviour by the Integration tier StoredObjects scenario (ORML-288)",
+        ["MigrationBuilder.DropTrigger/3"] = "drops a trigger by table and name; its text on PostgreSQL and its planning on SQLite are pinned by the Unit tier StoredObjects tests and its behaviour on both engines by the Integration tier StoredObjects scenario (ORML-288)",
+        ["MigrationBuilder.DropFunction/2"] = "drops a no-argument function by name; its text on PostgreSQL and the StoredFunction refusal on SQLite are pinned by the Unit tier StoredObjects tests and its behaviour by the Integration tier StoredObjects scenario (ORML-288)",
         // ORML-412 S9 (701.1): the method overload took four parameters and shared this entry with the partial index; it takes a
         // first term now (five parameters), so the entry names the partial index only and the method overload has its own.
         ["MigrationBuilder.CreateIndex/4"] =
@@ -136,9 +131,10 @@ public static class CorpusSurface
         ["UpsertSet.ToJsonDocumentParam/2"] =
             "data constructor of an upsert term for a JSON document; the term renders no text, "
             + "the upsert text is pinned by the query-upsert entries",
-        ["RowHistoryDdl.Preamble/1"] = "public form of PreambleFor under the library default actor setting, for the provider it is given; its text is pinned by row-history/ddl-preamble-under-the-default-actor-setting",
-        ["RowHistoryDdl.SetHash/2"] = "the form of SetHash that names the actor setting; under the library default it equals SetHash, which the hash/set-hash-vectors entry pins, and a custom setting is pinned by Ports.Tests/MigrationIdentityTests",
-        ["RowHistoryDdl.Install/1"] ="node factory beneath Reconcile; the statements it lowers to are pinned by the row-history/ddl-reconcile-* entries",
+        ["Query.CompileRestore/2"] = "the statement RestoreAsync runs; refused by name (RowHistoryModeException, Disabled) for every [SoftDelete] entity whose row history mode is Off, which is the default, so no restore text is captured; the refusals before that check are pinned by the refusals/restore-* entries",
+        ["Query.RestoreAsync/2"] = "refused by name (RowHistoryModeException, Disabled) before any statement for every [SoftDelete] entity whose row history mode is Off, which is the default; the refusals before that check are pinned by the refusals/restore-* entries",
+        ["DbActor.EnterUser/1"] = "opens the acting-user scope; the library no longer writes the actor to a connection, so the scope emits no statement and has no transcript",
+        ["DbActor.EnterSystem/0"] = "opens the system-actor scope; the library no longer writes the actor to a connection, so the scope emits no statement and has no transcript",
         // ORML-115/124/130, standing §701.1 approval (memory process:roster-test-approval): the text of these members
         // is pinned by the goldens of tests/Unit/Neemle.OrmLite.Tests.Unit and executed by
         // tests/Integration/Neemle.OrmLite.Tests.Integration on SQLite and PostgreSQL.

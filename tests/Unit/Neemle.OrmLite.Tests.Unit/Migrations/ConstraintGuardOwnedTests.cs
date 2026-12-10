@@ -5,16 +5,14 @@ using Neemle.OrmLite.Sqlite;
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
 // ORML-277 (section 803 F-3): a migration does not drop a constraint of a table the library keeps for itself, on the same
-// path the owned-name refusal of a row-history trigger takes: DdlCompiler runs the rule of the provider's id on every node
+// path the owned-name refusal takes: DdlCompiler runs the rule of the provider's id on every node
 // it validates or compiles, so the refusal comes before any statement and before a unit begins.
 public sealed class ConstraintGuardOwnedTests
 {
     public static TheoryData<string, string> Tables() => new()
     {
         { "postgres", MigrationRunner.HistoryTable },
-        { "postgres", RowHistoryDdl.TableName },
         { "sqlite", MigrationRunner.HistoryTable },
-        { "sqlite", RowHistoryDdl.TableName },
         { "sqlite", "orm_object_markers" },
         { "sqlite", "ORM_OBJECT_MARKERS" },
     };
@@ -62,13 +60,5 @@ public sealed class ConstraintGuardOwnedTests
         DdlCompiler.Validate(new DropConstraint("SCHEMA_MIGRATIONS", "x", true), PostgresProvider.Instance);
         DdlCompiler.Validate(new DropConstraint("row_history_x", "x", true), PostgresProvider.Instance);
         DdlCompiler.Validate(new DropConstraint("orm_object_markers", "x", true), PostgresProvider.Instance);
-    }
-
-    [Fact(DisplayName = "the existing trigger and function refusal keeps its message")]
-    public void Trigger_message_is_unchanged()
-    {
-        var refusal = Assert.Throws<LibraryOwnedObjectException>(() => DdlCompiler.Validate(new DropTrigger("orders", RowHistoryDdl.UpdateTrigger), PostgresProvider.Instance));
-
-        Assert.Contains("with DropTrigger or DropFunction", refusal.Message, StringComparison.Ordinal);
     }
 }

@@ -7,8 +7,7 @@ namespace Neemle.OrmLite.Tests.Integration.CustomFieldTests;
 
 /// <summary>
 /// ORML-310 AC1 to AC5 on a real engine: the hidden column of custom fields, every value type through every write path and
-/// back, a stored value that does not fit, the one-key writes that leave a concurrently committed key alone, and the row
-/// history of a changed field.
+/// back, a stored value that does not fit, and the one-key writes that leave a concurrently committed key alone.
 /// </summary>
 public abstract class CustomFieldRoundTripTests<TEngine>(TEngine engine) : EngineTests<TEngine>(engine) where TEngine : Engine
 {
@@ -341,33 +340,6 @@ public abstract class CustomFieldRoundTripTests<TEngine>(TEngine engine) : Engin
     // A generic call site, which ORMLITE059 cannot see: the runtime refuses the type on its own.
     private static Query<CustomDoc> SetAnything<TValue>(Query<CustomDoc> query, TValue value) =>
         query.SetCustomField(d => d.Fields, "a", value);
-
-    private static CustomSoft Soft(CustomFields fields) => new() { Id = Guid.NewGuid(), Fields = fields };
-
-    private const string HistoryCount = "SELECT count(*) FROM row_history WHERE source_table = 'it_custom_soft'";
-
-    [SkippableFact(DisplayName = "AC5 writing the same bag again in any key order records no history; one changed field is one recorded change that keeps the old document")]
-    public async Task Row_history_follows_the_bag()
-    {
-        var db = Db;
-        var soft = Soft(new CustomFields().Set("a", 1).Set("bb", "x").Set("c", true));
-        await CustomSoftOrm.InsertAsync(db, soft);
-
-        soft.Fields = new CustomFields().Set("c", true).Set("a", 1).Set("bb", "x");
-        await CustomSoftOrm.UpdateAsync(db, soft);
-        await CustomSoftOrm.Query(db).Where(s => s.Id == soft.Id).SetCustomField(s => s.Fields, "a", 1).UpdateAsync();
-        await CustomSoftOrm.Query(db).Where(s => s.Id == soft.Id).Set(s => s.Fields, new CustomFields().Set("bb", "x").Set("c", true).Set("a", 1)).UpdateAsync();
-        Assert.Equal(0, await Engine.ScalarAsync(HistoryCount));
-
-        await CustomSoftOrm.Query(db).Where(s => s.Id == soft.Id).SetCustomField(s => s.Fields, "a", 2).UpdateAsync();
-        Assert.Equal(1, await Engine.ScalarAsync(HistoryCount));
-        var old = await Engine.TextAsync("SELECT old_values FROM row_history WHERE source_table = 'it_custom_soft'");
-        Assert.Contains("extra", old, StringComparison.Ordinal);
-
-        soft.Fields = new CustomFields().Set("a", 2).Set("bb", "x").Set("c", true).Set("d", 4);
-        await CustomSoftOrm.UpdateAsync(db, soft);
-        Assert.Equal(2, await Engine.ScalarAsync(HistoryCount));
-    }
 }
 
 public sealed class SqliteCustomFieldRoundTripTests(SqliteEngine engine) : CustomFieldRoundTripTests<SqliteEngine>(engine)

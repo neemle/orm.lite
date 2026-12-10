@@ -53,10 +53,6 @@ public sealed class DevelopmentSyncBaselineRaceTests
         public ISerializer CreateSerializer() => inner.CreateSerializer();
         public Node Lower(Node tree) => inner.Lower(tree);
 
-        public Task StampActorAsync(
-            DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-            inner.StampActorAsync(connection, actor, ct);
-
         public ValueTask<ProviderTransaction> BeginTransactionAsync(
             DbConnection connection, DbDataSource source,
             CancellationToken ct = default) =>

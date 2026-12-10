@@ -2,20 +2,13 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Tests.Corpus;
-using Neemle.OrmLite.Tests.Settings;
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Nodes;
 
-[Collection(ActorSettingCollection.Name)]
 public sealed class MigrationRunnerTests
 {
-    private const string Golden = "tests/Tests/Nodes/LegacyRunner/";
-
     private sealed record Block(string Kind, string Sql, string? Version);
-
-    private static string Pinned(string name) =>
-        File.ReadAllText(Path.Combine(RuntimeSources.LibraryRoot(), (Golden + "corpus-entities." + name).Replace('/', Path.DirectorySeparatorChar)));
 
     private static List<Block> Parse(string transcript)
     {
@@ -39,51 +32,6 @@ public sealed class MigrationRunnerTests
         return blocks;
     }
 
-    private static List<MigrationContribution> ContributionsOf(string transcript)
-    {
-        var result = new List<MigrationContribution>();
-        var ops = new List<string>();
-        var inside = false;
-        foreach (var block in Parse(transcript))
-        {
-            if (block.Kind == "BEGIN")
-            {
-                inside = true;
-                ops = [];
-            }
-            else if (inside && block.Sql.StartsWith("INSERT INTO schema_migrations", StringComparison.Ordinal))
-            {
-                var captured = ops.ToList();
-                result.Add(new MigrationContribution(block.Version!, Reversibility.Reversible, _ => captured, null));
-                inside = false;
-            }
-            else if (inside) ops.Add(block.Sql);
-        }
-        return result;
-    }
-
-    private static string Normalised(string transcript) =>
-        string.Join("\n", Regex.Replace(transcript, " tx=(true|false)", " tx=*").Split('\n').Select(line =>
-        {
-            var text = line.Trim();
-            if (!text.Contains("schema_migrations", StringComparison.Ordinal)) return line;
-            if (text.StartsWith("CREATE TABLE", StringComparison.Ordinal)) return "        <ensure the history table>";
-            if (text.StartsWith("INSERT", StringComparison.Ordinal)) return "        <record the version>";
-            return "        <read the applied versions>";
-        }));
-
-    private static string WithTheLockFirst(string normalised)
-    {
-        const string Ensure = "        <ensure the history table>";
-        const string Acquire = "        SELECT pg_advisory_lock(727274)";
-        var lines = normalised.Split('\n');
-        var ensure = Array.IndexOf(lines, Ensure);
-        var acquire = Array.IndexOf(lines, Acquire);
-        Assert.True(ensure >= 0 && ensure < acquire);
-        (lines[ensure], lines[acquire]) = (lines[acquire], lines[ensure]);
-        return string.Join("\n", lines);
-    }
-
     private static async Task<string> RunAsync(IEnumerable<MigrationContribution> contributions, RecordingScript? script = null)
     {
         var log = new RecordingLog();
@@ -92,39 +40,9 @@ public sealed class MigrationRunnerTests
         return log.Render();
     }
 
-    [Fact(DisplayName = "on a fresh database the core runner issues the statements of the generated runner in the same "
-        + "order except that the lock now precedes the history table: stamp, lock, history table, read, one "
-        + "transaction per version, unlock; only the three bookkeeping statements are spelled differently and each "
-        + "operation is bound to its transaction explicitly")]
-    public async Task The_core_runner_follows_the_generated_runner_on_a_fresh_database()
-    {
-        using var scope = ActorSettingScope.Fresh();
-        var pinned = Pinned("migration-runner-fresh-database.golden");
-
-        var live = await RunAsync(ContributionsOf(pinned));
-
-        Assert.Equal(WithTheLockFirst(Normalised(pinned)), Normalised(live));
-        Assert.Equal(8, ContributionsOf(pinned).Count);
-    }
-
-    [Fact(DisplayName = "against a partly applied database the core runner skips the applied versions and runs the rest, as the generated runner does")]
-    public async Task The_core_runner_skips_applied_versions()
-    {
-        using var scope = ActorSettingScope.Fresh();
-        var all = ContributionsOf(Pinned("migration-runner-fresh-database.golden"));
-        var pinned = Pinned("migration-runner-partially-applied.golden");
-        var applied = all.OrderBy(c => c.Version, StringComparer.Ordinal).Take(2).Select(c => new object?[] { c.Version }).ToArray();
-        var script = new RecordingScript().WhenContains("schema_migrations", ScriptedResult.OfRows([typeof(string)], applied));
-
-        var live = await RunAsync(all, script);
-
-        Assert.Equal(WithTheLockFirst(Normalised(pinned)), Normalised(live));
-    }
-
     [Fact(DisplayName = "versions run in ordinal order whatever order they are supplied in, a blank operation is skipped, and each version is recorded with its own parameter")]
     public async Task Versions_run_in_ordinal_order()
     {
-        using var scope = ActorSettingScope.Fresh();
         MigrationContribution Of(string version, params string[] ops) => new(version, Reversibility.Reversible, _ => ops, null);
 
         var live = await RunAsync([Of("0200_b", "SELECT 2", "  "), Of("0100_a", "SELECT 1")]);
@@ -140,7 +58,6 @@ public sealed class MigrationRunnerTests
     [Fact(DisplayName = "a version whose operations fail is not committed and the lock is released")]
     public async Task A_failing_version_releases_the_lock()
     {
-        using var scope = ActorSettingScope.Fresh();
         var log = new RecordingLog();
         var source = new RecordingDataSource(log, "primary");
         var failing = new MigrationContribution("0100_a", Reversibility.Reversible, _ => throw new InvalidOperationException("boom"), null);

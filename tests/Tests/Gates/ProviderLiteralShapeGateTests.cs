@@ -88,7 +88,7 @@ public sealed class ProviderLiteralShapeGateTests
         Assert.DoesNotContain("=>", text, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "every named data-literal class of a provider, the history ones included, holds only constants and no method")]
+    [Fact(DisplayName = "every named data-literal class of a provider holds only constants and no method")]
     public void Every_named_constants_class_holds_only_constants()
     {
         var root = RuntimeSources.LibraryRoot();

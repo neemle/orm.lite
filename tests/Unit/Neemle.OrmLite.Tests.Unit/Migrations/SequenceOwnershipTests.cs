@@ -211,9 +211,6 @@ public sealed class SequenceOwnershipTests
 
         public Node Lower(Node tree) => _inner.Lower(tree);
 
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-            _inner.StampActorAsync(connection, actor, ct);
-
         private sealed class PlainPlanner(PlainPlannerProvider owner, IMigrationPlanner inner) : IMigrationPlanner
         {
             public void Validate(IReadOnlyList<Node> operations) => inner.Validate(operations);

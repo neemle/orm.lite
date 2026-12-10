@@ -137,70 +137,6 @@ A golden that was changed, removed or added because the library output was wrong
   Declarations.cs:155: ...calls Sql(text)...'`. New text: `28 diagnostic lines: the ORMLITE018 line is gone and every
   other line is unchanged`. Reason: B62 (ORML-44): ORMLITE018 is retired with Sql(text); the fixture migration now calls
   Raw with a provider and no line of the fixture moved.
-- `generator-corpus-entities/migration-runner-fresh-database`, Changed. Old text: `statement #2 is CREATE TABLE IF NOT
-  EXISTS "schema_migrations" ("version" text NOT NULL PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL
-  DEFAULT now()) and statement #3 is SELECT pg_advisory_lock(727274)`. New text: `statement #2 is SELECT
-  pg_advisory_lock(727274) and statement #3 is CREATE TABLE IF NOT EXISTS "schema_migrations" ("version" text NOT NULL
-  PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL DEFAULT now()); no other statement, parameter or
-  transaction marker moves`. Reason: B31 (ORML-23): the PostgreSQL runner created the history table before it took the
-  advisory lock, so replicas migrating an empty database could collide on the catalog; the lock now comes first, and the
-  two statements trade places.
-- `generator-corpus-entities/migration-runner-partially-applied`, Changed. Old text: `statement #2 is CREATE TABLE IF
-  NOT EXISTS "schema_migrations" ("version" text NOT NULL PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL
-  DEFAULT now()) and statement #3 is SELECT pg_advisory_lock(727274)`. New text: `statement #2 is SELECT
-  pg_advisory_lock(727274) and statement #3 is CREATE TABLE IF NOT EXISTS "schema_migrations" ("version" text NOT NULL
-  PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL DEFAULT now()); no other statement, parameter or
-  transaction marker moves`. Reason: B31 (ORML-23): the PostgreSQL runner created the history table before it took the
-  advisory lock, so replicas migrating an empty database could collide on the catalog; the lock now comes first, and the
-  two statements trade places.
-- `generator-demo/migration-runner-fresh-database`, Changed. Old text: `statement #2 is CREATE TABLE IF NOT EXISTS
-  "schema_migrations" ("version" text NOT NULL PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL DEFAULT
-  now()) and statement #3 is SELECT pg_advisory_lock(727274)`. New text: `statement #2 is SELECT
-  pg_advisory_lock(727274) and statement #3 is CREATE TABLE IF NOT EXISTS "schema_migrations" ("version" text NOT NULL
-  PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL DEFAULT now()); no other statement, parameter or
-  transaction marker moves`. Reason: B31 (ORML-23): the PostgreSQL runner created the history table before it took the
-  advisory lock, so replicas migrating an empty database could collide on the catalog; the lock now comes first, and the
-  two statements trade places.
-- `generator-demo/migration-runner-partially-applied`, Changed. Old text: `statement #2 is CREATE TABLE IF NOT EXISTS
-  "schema_migrations" ("version" text NOT NULL PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL DEFAULT
-  now()) and statement #3 is SELECT pg_advisory_lock(727274)`. New text: `statement #2 is SELECT
-  pg_advisory_lock(727274) and statement #3 is CREATE TABLE IF NOT EXISTS "schema_migrations" ("version" text NOT NULL
-  PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL DEFAULT now()); no other statement, parameter or
-  transaction marker moves`. Reason: B31 (ORML-23): the PostgreSQL runner created the history table before it took the
-  advisory lock, so replicas migrating an empty database could collide on the catalog; the lock now comes first, and the
-  two statements trade places.
-- `generator-global-namespace/migration-runner-fresh-database`, Changed. Old text: `statement #2 is CREATE TABLE IF NOT
-  EXISTS "schema_migrations" ("version" text NOT NULL PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL
-  DEFAULT now()) and statement #3 is SELECT pg_advisory_lock(727274)`. New text: `statement #2 is SELECT
-  pg_advisory_lock(727274) and statement #3 is CREATE TABLE IF NOT EXISTS "schema_migrations" ("version" text NOT NULL
-  PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL DEFAULT now()); no other statement, parameter or
-  transaction marker moves`. Reason: B31 (ORML-23): the PostgreSQL runner created the history table before it took the
-  advisory lock, so replicas migrating an empty database could collide on the catalog; the lock now comes first, and the
-  two statements trade places.
-- `generator-global-namespace/migration-runner-partially-applied`, Changed. Old text: `statement #2 is CREATE TABLE IF
-  NOT EXISTS "schema_migrations" ("version" text NOT NULL PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL
-  DEFAULT now()) and statement #3 is SELECT pg_advisory_lock(727274)`. New text: `statement #2 is SELECT
-  pg_advisory_lock(727274) and statement #3 is CREATE TABLE IF NOT EXISTS "schema_migrations" ("version" text NOT NULL
-  PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL DEFAULT now()); no other statement, parameter or
-  transaction marker moves`. Reason: B31 (ORML-23): the PostgreSQL runner created the history table before it took the
-  advisory lock, so replicas migrating an empty database could collide on the catalog; the lock now comes first, and the
-  two statements trade places.
-- `generator-golden-fixtures/migration-runner-fresh-database`, Changed. Old text: `statement #2 is CREATE TABLE IF NOT
-  EXISTS "schema_migrations" ("version" text NOT NULL PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL
-  DEFAULT now()) and statement #3 is SELECT pg_advisory_lock(727274)`. New text: `statement #2 is SELECT
-  pg_advisory_lock(727274) and statement #3 is CREATE TABLE IF NOT EXISTS "schema_migrations" ("version" text NOT NULL
-  PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL DEFAULT now()); no other statement, parameter or
-  transaction marker moves`. Reason: B31 (ORML-23): the PostgreSQL runner created the history table before it took the
-  advisory lock, so replicas migrating an empty database could collide on the catalog; the lock now comes first, and the
-  two statements trade places.
-- `generator-golden-fixtures/migration-runner-partially-applied`, Changed. Old text: `statement #2 is CREATE TABLE IF
-  NOT EXISTS "schema_migrations" ("version" text NOT NULL PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL
-  DEFAULT now()) and statement #3 is SELECT pg_advisory_lock(727274)`. New text: `statement #2 is SELECT
-  pg_advisory_lock(727274) and statement #3 is CREATE TABLE IF NOT EXISTS "schema_migrations" ("version" text NOT NULL
-  PRIMARY KEY, "applied_at" timestamp with time zone NOT NULL DEFAULT now()); no other statement, parameter or
-  transaction marker moves`. Reason: B31 (ORML-23): the PostgreSQL runner created the history table before it took the
-  advisory lock, so replicas migrating an empty database could collide on the catalog; the lock now comes first, and the
-  two statements trade places.
 - `query-read/order-by-ascending`, Changed. Old text: `SELECT * FROM "corpus_notes" ORDER BY "title" ASC`. New text:
   `SELECT * FROM "corpus_notes" ORDER BY "title" ASC NULLS LAST`. Reason: B11 (ORML-12): a plain OrderBy,
   OrderByDescending, ThenBy, ThenByDescending and the predicate orders stated no NULL placement, so PostgreSQL put NULLs
@@ -360,297 +296,6 @@ A golden that was changed, removed or added because the library output was wrong
   text literal; remove it from the value. (Parameter 'value')`. Reason: B7 follow-up (ORML-47): a string or char holding
   half of a surrogate pair is not valid text and no driver writes it faithfully; it is refused by name before a node is
   recorded. A well-formed pair is unchanged.
-- `generator-demo/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (drift lookup and name refusal, one per index)`, Changed. Old text:
-  `current_index := to_regclass('"ix_notes_tenant_id_title_live"');`. New text: `SELECT ic.oid INTO current_index FROM
-  pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid WHERE i.indrelid = to_regclass('"notes"') AND ic.relname =
-  'ix_notes_tenant_id_title_live'; IF current_index IS NULL AND EXISTS (SELECT 1 FROM pg_class x WHERE x.relname =
-  'ix_notes_tenant_id_title_live' AND x.relnamespace = (SELECT t.relnamespace FROM pg_class t WHERE t.oid =
-  to_regclass('"notes"'))) THEN RAISE EXCEPTION 'Index name % is already held by another relation in the schema of table
-  %: PostgreSQL index names are schema-global, so creating it would be skipped and the table would stay without its
-  index. Rename the index.', 'ix_notes_tenant_id_title_live', 'notes'; END IF;`. Reason: B44 (ORML-30): the drift block
-  found an index by its bare name through search_path, so two tables that declared one index name skipped each other's
-  CREATE and dropped each other's index; it now reads the index through pg_index.indrelid of its own table and refuses a
-  name another relation of the schema holds. Every drift block of the set changes this way; the fragments are listed per
-  index.
-- `generator-demo/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (drift compare, one per index)`, Changed. Old text: `IF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>`. New text: `SELECT concat('CREATE
-  UNIQUE INDEX ', quote_ident('ix_notes_tenant_id_title_live'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON '
-  END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.',
-  quote_ident(t.relname), ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN
-  pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = current_index;
-  SELECT concat('CREATE UNIQUE INDEX ', quote_ident('ix_notes_tenant_id_title_live'), CASE WHEN ic.relkind = 'I' THEN '
-  ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE
-  quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic
-  ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE
-  i.indexrelid = to_regclass('pg_temp."ix_notes_tenant_id_title_live"'); IF (CASE WHEN
-  left(pg_get_indexdef(current_index), length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index),
-  length(live_prefix)) ELSE pg_get_indexdef(current_index) END) <>`. Reason: B48 (ORML-30), then ORML-409 C2 (ADR
-  cd11fb25 decision 2): the current definition was stripped of its table by ' ON \S+ USING ' (a table name with
-  whitespace, or an index name or key literal that held ' ON x USING ', never compared equal and its index was rebuilt
-  on every run), and ORML-30 replaced that text over every occurrence on the current side while the probe side kept the
-  first-match pattern. Both sides now remove the exact prefix 'CREATE [UNIQUE ]INDEX <name> ON <schema>.<table> USING '
-  built from the catalog (the session's temporary schema as pg_temp, as the server prints it), by its length, once, and
-  compare the rest; the prefix is held in two new variables of the block (the DECLARE line gains live_prefix and
-  probe_prefix). ORML-409 section 803 delta (F11-O2, F11-B1): the prefix quotes pg_temp as the session quotes every
-  identifier, and writes ON ONLY for the index of a partitioned table, as pg_get_indexdef does. Only the PostgreSQL
-  reconcile-drift text changed; the fragments are listed once per index of the set.
-- `generator-corpus-entities/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (drift lookup and name refusal, one per index)`, Changed. Old text:
-  `current_index := to_regclass('"ix_ce_accounts_code_live"');\ncurrent_index :=
-  to_regclass('"ix_ce_accounts_name"');\ncurrent_index := to_regclass('"ix_ce_everything_searchable"');\ncurrent_index
-  := to_regclass('"ix_ce_everything_unique"');\ncurrent_index :=
-  to_regclass('"ix_ce_projects_tenant_id_title_live"');\ncurrent_index :=
-  to_regclass('"ix_ce_projects_title"');\ncurrent_index := to_regclass('"ix_ce_tasks_project_id_name"');\ncurrent_index
-  := to_regclass('"ix_projects_state"');`. New text: `SELECT ic.oid INTO current_index FROM pg_index i JOIN pg_class ic
-  ON ic.oid = i.indexrelid WHERE i.indrelid = to_regclass('"ce_accounts"') AND ic.relname = 'ix_ce_accounts_code_live';
-  IF current_index IS NULL AND EXISTS (SELECT 1 FROM pg_class x WHERE x.relname = 'ix_ce_accounts_code_live' AND
-  x.relnamespace = (SELECT t.relnamespace FROM pg_class t WHERE t.oid = to_regclass('"ce_accounts"'))) THEN RAISE
-  EXCEPTION 'Index name % is already held by another relation in the schema of table %: PostgreSQL index names are
-  schema-global, so creating it would be skipped and the table would stay without its index. Rename the index.',
-  'ix_ce_accounts_code_live', 'ce_accounts'; END IF;\nSELECT ic.oid INTO current_index FROM pg_index i JOIN pg_class ic
-  ON ic.oid = i.indexrelid WHERE i.indrelid = to_regclass('"ce_accounts"') AND ic.relname = 'ix_ce_accounts_name'; IF
-  current_index IS NULL AND EXISTS (SELECT 1 FROM pg_class x WHERE x.relname = 'ix_ce_accounts_name' AND x.relnamespace
-  = (SELECT t.relnamespace FROM pg_class t WHERE t.oid = to_regclass('"ce_accounts"'))) THEN RAISE EXCEPTION 'Index name
-  % is already held by another relation in the schema of table %: PostgreSQL index names are schema-global, so creating
-  it would be skipped and the table would stay without its index. Rename the index.', 'ix_ce_accounts_name',
-  'ce_accounts'; END IF;\nSELECT ic.oid INTO current_index FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid
-  WHERE i.indrelid = to_regclass('"ce_everything"') AND ic.relname = 'ix_ce_everything_searchable'; IF current_index IS
-  NULL AND EXISTS (SELECT 1 FROM pg_class x WHERE x.relname = 'ix_ce_everything_searchable' AND x.relnamespace = (SELECT
-  t.relnamespace FROM pg_class t WHERE t.oid = to_regclass('"ce_everything"'))) THEN RAISE EXCEPTION 'Index name % is
-  already held by another relation in the schema of table %: PostgreSQL index names are schema-global, so creating it
-  would be skipped and the table would stay without its index. Rename the index.', 'ix_ce_everything_searchable',
-  'ce_everything'; END IF;\nSELECT ic.oid INTO current_index FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid
-  WHERE i.indrelid = to_regclass('"ce_everything"') AND ic.relname = 'ix_ce_everything_unique'; IF current_index IS NULL
-  AND EXISTS (SELECT 1 FROM pg_class x WHERE x.relname = 'ix_ce_everything_unique' AND x.relnamespace = (SELECT
-  t.relnamespace FROM pg_class t WHERE t.oid = to_regclass('"ce_everything"'))) THEN RAISE EXCEPTION 'Index name % is
-  already held by another relation in the schema of table %: PostgreSQL index names are schema-global, so creating it
-  would be skipped and the table would stay without its index. Rename the index.', 'ix_ce_everything_unique',
-  'ce_everything'; END IF;\nSELECT ic.oid INTO current_index FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid
-  WHERE i.indrelid = to_regclass('"ce_projects"') AND ic.relname = 'ix_ce_projects_tenant_id_title_live'; IF
-  current_index IS NULL AND EXISTS (SELECT 1 FROM pg_class x WHERE x.relname = 'ix_ce_projects_tenant_id_title_live' AND
-  x.relnamespace = (SELECT t.relnamespace FROM pg_class t WHERE t.oid = to_regclass('"ce_projects"'))) THEN RAISE
-  EXCEPTION 'Index name % is already held by another relation in the schema of table %: PostgreSQL index names are
-  schema-global, so creating it would be skipped and the table would stay without its index. Rename the index.',
-  'ix_ce_projects_tenant_id_title_live', 'ce_projects'; END IF;\nSELECT ic.oid INTO current_index FROM pg_index i JOIN
-  pg_class ic ON ic.oid = i.indexrelid WHERE i.indrelid = to_regclass('"ce_projects"') AND ic.relname =
-  'ix_ce_projects_title'; IF current_index IS NULL AND EXISTS (SELECT 1 FROM pg_class x WHERE x.relname =
-  'ix_ce_projects_title' AND x.relnamespace = (SELECT t.relnamespace FROM pg_class t WHERE t.oid =
-  to_regclass('"ce_projects"'))) THEN RAISE EXCEPTION 'Index name % is already held by another relation in the schema of
-  table %: PostgreSQL index names are schema-global, so creating it would be skipped and the table would stay without
-  its index. Rename the index.', 'ix_ce_projects_title', 'ce_projects'; END IF;\nSELECT ic.oid INTO current_index FROM
-  pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid WHERE i.indrelid = to_regclass('"ce_tasks"') AND ic.relname =
-  'ix_ce_tasks_project_id_name'; IF current_index IS NULL AND EXISTS (SELECT 1 FROM pg_class x WHERE x.relname =
-  'ix_ce_tasks_project_id_name' AND x.relnamespace = (SELECT t.relnamespace FROM pg_class t WHERE t.oid =
-  to_regclass('"ce_tasks"'))) THEN RAISE EXCEPTION 'Index name % is already held by another relation in the schema of
-  table %: PostgreSQL index names are schema-global, so creating it would be skipped and the table would stay without
-  its index. Rename the index.', 'ix_ce_tasks_project_id_name', 'ce_tasks'; END IF;\nSELECT ic.oid INTO current_index
-  FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid WHERE i.indrelid = to_regclass('"ce_projects"') AND
-  ic.relname = 'ix_projects_state'; IF current_index IS NULL AND EXISTS (SELECT 1 FROM pg_class x WHERE x.relname =
-  'ix_projects_state' AND x.relnamespace = (SELECT t.relnamespace FROM pg_class t WHERE t.oid =
-  to_regclass('"ce_projects"'))) THEN RAISE EXCEPTION 'Index name % is already held by another relation in the schema of
-  table %: PostgreSQL index names are schema-global, so creating it would be skipped and the table would stay without
-  its index. Rename the index.', 'ix_projects_state', 'ce_projects'; END IF;`. Reason: B44 (ORML-30): the drift block
-  found an index by its bare name through search_path, so two tables that declared one index name skipped each other's
-  CREATE and dropped each other's index; it now reads the index through pg_index.indrelid of its own table and refuses a
-  name another relation of the schema holds. Every drift block of the set changes this way; the fragments are listed per
-  index.
-- `generator-corpus-entities/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (drift compare, one per index)`, Changed. Old text: `IF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>`. New text: `SELECT concat('CREATE
-  UNIQUE INDEX ', quote_ident('ix_ce_accounts_code_live'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END,
-  CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.',
-  quote_ident(t.relname), ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN
-  pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = current_index;
-  SELECT concat('CREATE UNIQUE INDEX ', quote_ident('ix_ce_accounts_code_live'), CASE WHEN ic.relkind = 'I' THEN ' ON
-  ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname)
-  END, '.', quote_ident(t.relname), ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid =
-  i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid =
-  to_regclass('pg_temp."ix_ce_accounts_code_live"'); IF (CASE WHEN left(pg_get_indexdef(current_index),
-  length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE
-  pg_get_indexdef(current_index) END) <>\nSELECT concat('CREATE INDEX ', quote_ident('ix_ce_accounts_name'), CASE WHEN
-  ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp')
-  ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO live_prefix FROM pg_index i JOIN
-  pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid =
-  t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE INDEX ', quote_ident('ix_ce_accounts_name'),
-  CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN
-  quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO probe_prefix FROM
-  pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON
-  n.oid = t.relnamespace WHERE i.indexrelid = to_regclass('pg_temp."ix_ce_accounts_name"'); IF (CASE WHEN
-  left(pg_get_indexdef(current_index), length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index),
-  length(live_prefix)) ELSE pg_get_indexdef(current_index) END) <>\nSELECT concat('CREATE INDEX ',
-  quote_ident('ix_ce_everything_searchable'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN
-  n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname),
-  ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid =
-  i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE
-  INDEX ', quote_ident('ix_ce_everything_searchable'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE
-  WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.',
-  quote_ident(t.relname), ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN
-  pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid =
-  to_regclass('pg_temp."ix_ce_everything_searchable"'); IF (CASE WHEN left(pg_get_indexdef(current_index),
-  length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE
-  pg_get_indexdef(current_index) END) <>\nSELECT concat('CREATE UNIQUE INDEX ', quote_ident('ix_ce_everything_unique'),
-  CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN
-  quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO live_prefix FROM
-  pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON
-  n.oid = t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE UNIQUE INDEX ',
-  quote_ident('ix_ce_everything_unique'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid =
-  pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING
-  ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid
-  JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = to_regclass('pg_temp."ix_ce_everything_unique"');
-  IF (CASE WHEN left(pg_get_indexdef(current_index), length(live_prefix)) = live_prefix THEN
-  substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE pg_get_indexdef(current_index) END) <>\nSELECT
-  concat('CREATE UNIQUE INDEX ', quote_ident('ix_ce_projects_tenant_id_title_live'), CASE WHEN ic.relkind = 'I' THEN '
-  ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE
-  quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic
-  ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE
-  i.indexrelid = current_index; SELECT concat('CREATE UNIQUE INDEX ',
-  quote_ident('ix_ce_projects_tenant_id_title_live'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE
-  WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.',
-  quote_ident(t.relname), ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN
-  pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid =
-  to_regclass('pg_temp."ix_ce_projects_tenant_id_title_live"'); IF (CASE WHEN left(pg_get_indexdef(current_index),
-  length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE
-  pg_get_indexdef(current_index) END) <>\nSELECT concat('CREATE INDEX ', quote_ident('ix_ce_projects_title'), CASE WHEN
-  ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp')
-  ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO live_prefix FROM pg_index i JOIN
-  pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid =
-  t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE INDEX ', quote_ident('ix_ce_projects_title'),
-  CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN
-  quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO probe_prefix FROM
-  pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON
-  n.oid = t.relnamespace WHERE i.indexrelid = to_regclass('pg_temp."ix_ce_projects_title"'); IF (CASE WHEN
-  left(pg_get_indexdef(current_index), length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index),
-  length(live_prefix)) ELSE pg_get_indexdef(current_index) END) <>\nSELECT concat('CREATE UNIQUE INDEX ',
-  quote_ident('ix_ce_tasks_project_id_name'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN
-  n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname),
-  ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid =
-  i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE
-  UNIQUE INDEX ', quote_ident('ix_ce_tasks_project_id_name'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON '
-  END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.',
-  quote_ident(t.relname), ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN
-  pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid =
-  to_regclass('pg_temp."ix_ce_tasks_project_id_name"'); IF (CASE WHEN left(pg_get_indexdef(current_index),
-  length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE
-  pg_get_indexdef(current_index) END) <>\nSELECT concat('CREATE INDEX ', quote_ident('ix_projects_state'), CASE WHEN
-  ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp')
-  ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO live_prefix FROM pg_index i JOIN
-  pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid =
-  t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE INDEX ', quote_ident('ix_projects_state'),
-  CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN
-  quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname), ' USING ') INTO probe_prefix FROM
-  pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON
-  n.oid = t.relnamespace WHERE i.indexrelid = to_regclass('pg_temp."ix_projects_state"'); IF (CASE WHEN
-  left(pg_get_indexdef(current_index), length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index),
-  length(live_prefix)) ELSE pg_get_indexdef(current_index) END) <>`. Reason: B48 (ORML-30), then ORML-409 C2 (ADR
-  cd11fb25 decision 2): the current definition was stripped of its table by ' ON \S+ USING ' (a table name with
-  whitespace, or an index name or key literal that held ' ON x USING ', never compared equal and its index was rebuilt
-  on every run), and ORML-30 replaced that text over every occurrence on the current side while the probe side kept the
-  first-match pattern. Both sides now remove the exact prefix 'CREATE [UNIQUE ]INDEX <name> ON <schema>.<table> USING '
-  built from the catalog (the session's temporary schema as pg_temp, as the server prints it), by its length, once, and
-  compare the rest; the prefix is held in two new variables of the block (the DECLARE line gains live_prefix and
-  probe_prefix). ORML-409 section 803 delta (F11-O2, F11-B1): the prefix quotes pg_temp as the session quotes every
-  identifier, and writes ON ONLY for the index of a partitioned table, as pg_get_indexdef does. Only the PostgreSQL
-  reconcile-drift text changed; the fragments are listed once per index of the set.
-- `generator-golden-fixtures/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (drift lookup and name refusal, one per index)`, Changed. Old text:
-  `current_index := to_regclass('"ix_fixture_notes_title"');`. New text: `SELECT ic.oid INTO current_index FROM pg_index
-  i JOIN pg_class ic ON ic.oid = i.indexrelid WHERE i.indrelid = to_regclass('"fixture_notes"') AND ic.relname =
-  'ix_fixture_notes_title'; IF current_index IS NULL AND EXISTS (SELECT 1 FROM pg_class x WHERE x.relname =
-  'ix_fixture_notes_title' AND x.relnamespace = (SELECT t.relnamespace FROM pg_class t WHERE t.oid =
-  to_regclass('"fixture_notes"'))) THEN RAISE EXCEPTION 'Index name % is already held by another relation in the schema
-  of table %: PostgreSQL index names are schema-global, so creating it would be skipped and the table would stay without
-  its index. Rename the index.', 'ix_fixture_notes_title', 'fixture_notes'; END IF;`. Reason: B44 (ORML-30): the drift
-  block found an index by its bare name through search_path, so two tables that declared one index name skipped each
-  other's CREATE and dropped each other's index; it now reads the index through pg_index.indrelid of its own table and
-  refuses a name another relation of the schema holds. Every drift block of the set changes this way; the fragments are
-  listed per index.
-- `generator-golden-fixtures/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (drift compare, one per index)`, Changed. Old text: `IF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>`. New text: `SELECT concat('CREATE
-  INDEX ', quote_ident('ix_fixture_notes_title'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN
-  n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname),
-  ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid =
-  i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE
-  INDEX ', quote_ident('ix_fixture_notes_title'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN
-  n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname),
-  ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid =
-  i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid =
-  to_regclass('pg_temp."ix_fixture_notes_title"'); IF (CASE WHEN left(pg_get_indexdef(current_index),
-  length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE
-  pg_get_indexdef(current_index) END) <>`. Reason: B48 (ORML-30), then ORML-409 C2 (ADR cd11fb25 decision 2): the
-  current definition was stripped of its table by ' ON \S+ USING ' (a table name with whitespace, or an index name or
-  key literal that held ' ON x USING ', never compared equal and its index was rebuilt on every run), and ORML-30
-  replaced that text over every occurrence on the current side while the probe side kept the first-match pattern. Both
-  sides now remove the exact prefix 'CREATE [UNIQUE ]INDEX <name> ON <schema>.<table> USING ' built from the catalog
-  (the session's temporary schema as pg_temp, as the server prints it), by its length, once, and compare the rest; the
-  prefix is held in two new variables of the block (the DECLARE line gains live_prefix and probe_prefix). ORML-409
-  section 803 delta (F11-O2, F11-B1): the prefix quotes pg_temp as the session quotes every identifier, and writes ON
-  ONLY for the index of a partitioned table, as pg_get_indexdef does. Only the PostgreSQL reconcile-drift text changed;
-  the fragments are listed once per index of the set.
-- `generator-global-namespace/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (drift lookup and name refusal, one per index)`, Changed. Old text:
-  `current_index := to_regclass('"ix_gn_orchards_name_live"');\ncurrent_index :=
-  to_regclass('"ix_gn_trees_orchard_id_species"');`. New text: `SELECT ic.oid INTO current_index FROM pg_index i JOIN
-  pg_class ic ON ic.oid = i.indexrelid WHERE i.indrelid = to_regclass('"gn_orchards"') AND ic.relname =
-  'ix_gn_orchards_name_live'; IF current_index IS NULL AND EXISTS (SELECT 1 FROM pg_class x WHERE x.relname =
-  'ix_gn_orchards_name_live' AND x.relnamespace = (SELECT t.relnamespace FROM pg_class t WHERE t.oid =
-  to_regclass('"gn_orchards"'))) THEN RAISE EXCEPTION 'Index name % is already held by another relation in the schema of
-  table %: PostgreSQL index names are schema-global, so creating it would be skipped and the table would stay without
-  its index. Rename the index.', 'ix_gn_orchards_name_live', 'gn_orchards'; END IF;\nSELECT ic.oid INTO current_index
-  FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid WHERE i.indrelid = to_regclass('"gn_trees"') AND ic.relname
-  = 'ix_gn_trees_orchard_id_species'; IF current_index IS NULL AND EXISTS (SELECT 1 FROM pg_class x WHERE x.relname =
-  'ix_gn_trees_orchard_id_species' AND x.relnamespace = (SELECT t.relnamespace FROM pg_class t WHERE t.oid =
-  to_regclass('"gn_trees"'))) THEN RAISE EXCEPTION 'Index name % is already held by another relation in the schema of
-  table %: PostgreSQL index names are schema-global, so creating it would be skipped and the table would stay without
-  its index. Rename the index.', 'ix_gn_trees_orchard_id_species', 'gn_trees'; END IF;`. Reason: B44 (ORML-30): the
-  drift block found an index by its bare name through search_path, so two tables that declared one index name skipped
-  each other's CREATE and dropped each other's index; it now reads the index through pg_index.indrelid of its own table
-  and refuses a name another relation of the schema holds. Every drift block of the set changes this way; the fragments
-  are listed per index.
-- `generator-global-namespace/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (drift compare, one per index)`, Changed. Old text: `IF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>\nIF
-  regexp_replace(pg_get_indexdef(current_index), ' ON \S+ USING ', ' USING ') <>`. New text: `SELECT concat('CREATE
-  UNIQUE INDEX ', quote_ident('ix_gn_orchards_name_live'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END,
-  CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.',
-  quote_ident(t.relname), ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN
-  pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = current_index;
-  SELECT concat('CREATE UNIQUE INDEX ', quote_ident('ix_gn_orchards_name_live'), CASE WHEN ic.relkind = 'I' THEN ' ON
-  ONLY ' ELSE ' ON ' END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname)
-  END, '.', quote_ident(t.relname), ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid =
-  i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid =
-  to_regclass('pg_temp."ix_gn_orchards_name_live"'); IF (CASE WHEN left(pg_get_indexdef(current_index),
-  length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE
-  pg_get_indexdef(current_index) END) <>\nSELECT concat('CREATE UNIQUE INDEX ',
-  quote_ident('ix_gn_trees_orchard_id_species'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON ' END, CASE WHEN
-  n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.', quote_ident(t.relname),
-  ' USING ') INTO live_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_class t ON t.oid =
-  i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid = current_index; SELECT concat('CREATE
-  UNIQUE INDEX ', quote_ident('ix_gn_trees_orchard_id_species'), CASE WHEN ic.relkind = 'I' THEN ' ON ONLY ' ELSE ' ON '
-  END, CASE WHEN n.oid = pg_my_temp_schema() THEN quote_ident('pg_temp') ELSE quote_ident(n.nspname) END, '.',
-  quote_ident(t.relname), ' USING ') INTO probe_prefix FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN
-  pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indexrelid =
-  to_regclass('pg_temp."ix_gn_trees_orchard_id_species"'); IF (CASE WHEN left(pg_get_indexdef(current_index),
-  length(live_prefix)) = live_prefix THEN substr(pg_get_indexdef(current_index), length(live_prefix)) ELSE
-  pg_get_indexdef(current_index) END) <>`. Reason: B48 (ORML-30), then ORML-409 C2 (ADR cd11fb25 decision 2): the
-  current definition was stripped of its table by ' ON \S+ USING ' (a table name with whitespace, or an index name or
-  key literal that held ' ON x USING ', never compared equal and its index was rebuilt on every run), and ORML-30
-  replaced that text over every occurrence on the current side while the probe side kept the first-match pattern. Both
-  sides now remove the exact prefix 'CREATE [UNIQUE ]INDEX <name> ON <schema>.<table> USING ' built from the catalog
-  (the session's temporary schema as pg_temp, as the server prints it), by its length, once, and compare the rest; the
-  prefix is held in two new variables of the block (the DECLARE line gains live_prefix and probe_prefix). ORML-409
-  section 803 delta (F11-O2, F11-B1): the prefix quotes pg_temp as the session quotes every identifier, and writes ON
-  ONLY for the index of a partitioned table, as pg_get_indexdef does. Only the PostgreSQL reconcile-drift text changed;
-  the fragments are listed once per index of the set.
 - `ddl-helpers/live-only-up-plain-key`, Changed. Old text: `DO $lc$ DECLARE owner_constraint name; BEGIN PERFORM
   set_config('lock_timeout', '5s', true); IF to_regclass('"uq_samples_name"') IS NOT NULL THEN CREATE UNIQUE INDEX IF
   NOT EXISTS "ix_samples_name_live" ON "samples" ("name") WHERE "deleted_at" IS NULL; COMMENT ON INDEX
@@ -753,70 +398,14 @@ A golden that was changed, removed or added because the library output was wrong
   the Down block read the live marker and dropped or released the live index by its bare name, and recreated the total
   index with IF NOT EXISTS under a name another table may hold; both indexes are now read through pg_index.indrelid of
   the table, the live index is released by oid, and a total name held by another relation is refused.
-- `generator-corpus-entities/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (live-only Up block)`, Changed. Old text: `DO $lc$ DECLARE owner_constraint
-  name; BEGIN PERFORM set_config('lock_timeout', '5s', true); IF to_regclass('"uq_projects_title"') IS NOT NULL THEN
-  CREATE UNIQUE INDEX IF NOT EXISTS "ix_projects_title_live" ON "ce_projects" ("tenant_id", lower("title")) WHERE
-  "deleted_at" IS NULL; COMMENT ON INDEX "ix_projects_title_live" IS '0400_helper_blocks'; SELECT c.conname INTO
-  owner_constraint FROM pg_constraint c WHERE c.conrelid = to_regclass('"ce_projects"') AND c.conindid =
-  to_regclass('"uq_projects_title"') AND c.contype IN ('u', 'p'); IF owner_constraint IS NULL THEN DROP INDEX
-  "uq_projects_title"; ELSE EXECUTE format('ALTER TABLE "ce_projects" DROP CONSTRAINT %I', owner_constraint); END IF;
-  ELSE CREATE UNIQUE INDEX IF NOT EXISTS "ix_projects_title_live" ON "ce_projects" ("tenant_id", lower("title")) WHERE
-  "deleted_at" IS NULL; END IF; END $lc$`. New text: `DO $lc$ DECLARE owner_constraint name; total_index oid; live_index
-  oid; BEGIN PERFORM set_config('lock_timeout', '5s', true); SELECT ic.oid INTO total_index FROM pg_index i JOIN
-  pg_class ic ON ic.oid = i.indexrelid WHERE i.indrelid = to_regclass('"ce_projects"') AND ic.relname =
-  'uq_projects_title'; SELECT ic.oid INTO live_index FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid WHERE
-  i.indrelid = to_regclass('"ce_projects"') AND ic.relname = 'ix_projects_title_live'; IF live_index IS NULL AND EXISTS
-  (SELECT 1 FROM pg_class x WHERE x.relname = 'ix_projects_title_live' AND x.relnamespace = (SELECT t.relnamespace FROM
-  pg_class t WHERE t.oid = to_regclass('"ce_projects"'))) THEN RAISE EXCEPTION 'Index name % is already held by another
-  relation in the schema of table %: PostgreSQL index names are schema-global, so creating it would be skipped and the
-  table would stay without its index. Rename the index.', 'ix_projects_title_live', 'ce_projects'; END IF; IF
-  total_index IS NOT NULL THEN CREATE UNIQUE INDEX IF NOT EXISTS "ix_projects_title_live" ON "ce_projects" ("tenant_id",
-  lower("title")) WHERE "deleted_at" IS NULL; COMMENT ON INDEX "ix_projects_title_live" IS '0400_helper_blocks'; SELECT
-  c.conname INTO owner_constraint FROM pg_constraint c WHERE c.conrelid = to_regclass('"ce_projects"') AND c.conindid =
-  total_index AND c.contype IN ('u', 'p'); IF owner_constraint IS NULL THEN EXECUTE 'DROP INDEX ' \|\|
-  total_index::regclass; ELSE EXECUTE format('ALTER TABLE "ce_projects" DROP CONSTRAINT %I', owner_constraint); END IF;
-  ELSE CREATE UNIQUE INDEX IF NOT EXISTS "ix_projects_title_live" ON "ce_projects" ("tenant_id", lower("title")) WHERE
-  "deleted_at" IS NULL; END IF; END $lc$`. Reason: B44 (ORML-30): the Up block found the total index by its bare name
-  through search_path, so a total index of another table made it drop that table's index, and a live name held by
-  another table made CREATE ... IF NOT EXISTS skip while the total index was dropped; both indexes are now read through
-  pg_index.indrelid of the table, the total index is dropped by oid, and a live name held by another relation is
-  refused.
-- `generator-corpus-entities/executed-schema-contributions-and-registry (live-only Down block)`, Changed. Old text: `DO
-  $lc$ DECLARE duplicate_key text; BEGIN PERFORM set_config('lock_timeout', '5s', true); IF
-  coalesce(obj_description(to_regclass('"ix_projects_title_live"'), 'pg_class'), '') = '0400_helper_blocks' THEN SELECT
-  concat_ws(', ', "tenant_id"::text, lower("title")::text) INTO duplicate_key FROM "ce_projects" WHERE "tenant_id" IS
-  NOT NULL AND "title" IS NOT NULL GROUP BY "tenant_id", lower("title") HAVING count(*) > 1 LIMIT 1; IF duplicate_key IS
-  NOT NULL THEN RAISE EXCEPTION 'cannot recreate unique index uq_projects_title on ce_projects (tenant_id,
-  lower(title)): duplicate key % exists, nothing was deleted', quote_literal(duplicate_key); END IF; CREATE UNIQUE INDEX
-  IF NOT EXISTS "uq_projects_title" ON "ce_projects" ("tenant_id", lower("title")); COMMENT ON INDEX
-  "ix_projects_title_live" IS NULL; END IF; END $lc$`. New text: `DO $lc$ DECLARE duplicate_key text; total_index oid;
-  live_index oid; BEGIN PERFORM set_config('lock_timeout', '5s', true); SELECT ic.oid INTO live_index FROM pg_index i
-  JOIN pg_class ic ON ic.oid = i.indexrelid WHERE i.indrelid = to_regclass('"ce_projects"') AND ic.relname =
-  'ix_projects_title_live'; SELECT ic.oid INTO total_index FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid
-  WHERE i.indrelid = to_regclass('"ce_projects"') AND ic.relname = 'uq_projects_title'; IF
-  coalesce(obj_description(live_index, 'pg_class'), '') = '0400_helper_blocks' THEN SELECT concat_ws(', ',
-  "tenant_id"::text, lower("title")::text) INTO duplicate_key FROM "ce_projects" WHERE "tenant_id" IS NOT NULL AND
-  "title" IS NOT NULL GROUP BY "tenant_id", lower("title") HAVING count(*) > 1 LIMIT 1; IF duplicate_key IS NOT NULL
-  THEN RAISE EXCEPTION 'cannot recreate unique index uq_projects_title on ce_projects (tenant_id, lower(title)):
-  duplicate key % exists, nothing was deleted', quote_literal(duplicate_key); END IF; IF total_index IS NULL AND EXISTS
-  (SELECT 1 FROM pg_class x WHERE x.relname = 'uq_projects_title' AND x.relnamespace = (SELECT t.relnamespace FROM
-  pg_class t WHERE t.oid = to_regclass('"ce_projects"'))) THEN RAISE EXCEPTION 'Index name % is already held by another
-  relation in the schema of table %: PostgreSQL index names are schema-global, so creating it would be skipped and the
-  table would stay without its index. Rename the index.', 'uq_projects_title', 'ce_projects'; END IF; CREATE UNIQUE
-  INDEX IF NOT EXISTS "uq_projects_title" ON "ce_projects" ("tenant_id", lower("title")); EXECUTE format('COMMENT ON
-  INDEX %s IS NULL', live_index::regclass); END IF; END $lc$`. Reason: B44 (ORML-30): the Down block read the live
-  marker and dropped or released the live index by its bare name, and recreated the total index with IF NOT EXISTS under
-  a name another table may hold; both indexes are now read through pg_index.indrelid of the table, the live index is
-  released by oid, and a total name held by another relation is refused.
-- `executed/soft-trash-existing-tables-are-cached-per-data-source, soft-trash-list-with-more-rows,
-  soft-trash-list-with-a-project-filter-and-offset, soft-trash-list-with-no-listable-entry-runs-no-union and
-  soft-trash-list-skips-missing-tables-and-keyless-entries`, Changed. Old text: `SELECT t FROM unnest(@tables::text[])
-  AS t WHERE to_regclass(quote_ident(t)) IS NOT NULL`. New text: `SELECT t FROM unnest(@tables::text[]) AS t WHERE
-  EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = to_regclass(quote_ident(t)) AND c.relkind IN ('p', 'r'))`. Reason: B48
-  (ORML-30): to_regclass also resolves a view, a materialized view, a foreign table, a sequence and an index, so the
-  existing-tables lookup took them for tables; it now accepts only an ordinary or a partitioned table, which also drops
-  foreign tables and materialized views from the answer. Parameters are unchanged.
+- `executed/soft-trash-existing-tables-are-cached-per-data-source, soft-trash-list-with-a-project-filter-and-offset,
+  soft-trash-list-with-no-listable-entry-runs-no-union and soft-trash-list-skips-missing-tables-and-keyless-entries`,
+  Changed. Old text: `SELECT t FROM unnest(@tables::text[]) AS t WHERE to_regclass(quote_ident(t)) IS NOT NULL`. New
+  text: `SELECT t FROM unnest(@tables::text[]) AS t WHERE EXISTS (SELECT 1 FROM pg_class c WHERE c.oid =
+  to_regclass(quote_ident(t)) AND c.relkind IN ('p', 'r'))`. Reason: B48 (ORML-30): to_regclass also resolves a view, a
+  materialized view, a foreign table, a sequence and an index, so the existing-tables lookup took them for tables; it
+  now accepts only an ordinary or a partitioned table, which also drops foreign tables and materialized views from the
+  answer. Parameters are unchanged.
 - `dialect/identifiers-parameters-and-paging`, Removed. Old text: `Quote, Param, Page, MaxBindParameters and
   PingStatement of PgDialect`. New text: (removed). Reason: ORML-21 slice 4: the legacy dialect path is removed from the
   never-published 0.1.0-pre without a shim; this case pinned only that API. The same text is rendered by the provider's
@@ -863,11 +452,6 @@ A golden that was changed, removed or added because the library output was wrong
   Jsonb.ColumnType and Jsonb.EmptyDocumentDefaultSql`. New text: (removed). Reason: ORML-21 slice 4: the two Jsonb
   constants were read only by the removed PostgreSQL dialect, so they are removed; the jsonb type and the empty-document
   default are rendered by the provider's serializer and pinned by the ddl-builder entries.
-- `constants/runtime-string-constants`, Changed. Old text: `[6] Jsonb.ColumnType = "jsonb" and [7]
-  Jsonb.EmptyDocumentDefaultSql = "'{}'::jsonb"`. New text: `(both lines are gone and every later line moves up two
-  places)`. Reason: ORML-21 slice 4: the two Jsonb constants were read only by the removed PostgreSQL dialect, so they
-  are removed; the jsonb type and the empty-document default are rendered by the provider's serializer and pinned by the
-  ddl-builder entries.
 - `refusals/capability-* (23 entries) and refusals/group-by-count-where-without-the-filter-capability`, Changed. Old
   text: `type: System.NotSupportedException; message: NoCapabilityDialect has no row lock; ..., the sentence after the
   dialect name differing per capability`. New text: `type: Neemle.OrmLite.CapabilityNotSupportedException; message:
@@ -876,48 +460,6 @@ A golden that was changed, removed or added because the library output was wrong
   supported nothing, which threw a plain NotSupportedException worded by the dialect. They now run against a provider
   that supports nothing, so the refusal is the CapabilityNotSupportedException the provider path always threw, naming
   the provider, the capability, the operation and the table, followed by the same guidance sentence as before.
-- `executed/soft-restore-plan-* (6 goldens: of-a-batched-delete, of-a-single-update-history,
-  of-an-unregistered-batch-member, root-already-live, root-deleted-but-not-locked, root-missing; the latest-version
-  statement)`, Changed. Old text: `SELECT op, xact_id, changed_at FROM row_history WHERE source_table = @t AND row_id =
-  @id ORDER BY id DESC LIMIT 1`. New text: `SELECT op, xact_id, changed_at FROM row_history WHERE source_table = @t AND
-  row_id = @id AND EXISTS (SELECT 1 FROM "corpus_tasks" r WHERE r."id" = @id AND r."tenant_id" = @w) ORDER BY id DESC
-  LIMIT 1`. Reason: ORML-24: the history reads of the revert and the restore filtered on the table and the row key
-  alone, so a tenant could read the history, the existence of a version or the restore plan of another tenant's row;
-  each now adds the live-row check of the entry's tenant column, AND EXISTS (SELECT 1 FROM "corpus_tasks" r WHERE r."id"
-  = @id AND r."tenant_id" = @w), and binds the tenant as the new parameter @w (Guid
-  10000000-0000-0000-0000-000000000001). Nothing else on the line moves.
-- `executed/row-history-revert-newest-version, row-history-revert-newest-version-without-history-is-refused (the
-  newest-version statement)`, Changed. Old text: `SELECT max(id) FROM row_history WHERE source_table = @t AND row_id =
-  @id`. New text: `SELECT max(id) FROM row_history WHERE source_table = @t AND row_id = @id AND EXISTS (SELECT 1 FROM
-  "corpus_tasks" r WHERE r."id" = @id AND r."tenant_id" = @w)`. Reason: ORML-24: the history reads of the revert and the
-  restore filtered on the table and the row key alone, so a tenant could read the history, the existence of a version or
-  the restore plan of another tenant's row; each now adds the live-row check of the entry's tenant column, AND EXISTS
-  (SELECT 1 FROM "corpus_tasks" r WHERE r."id" = @id AND r."tenant_id" = @w), and binds the tenant as the new parameter
-  @w (Guid 10000000-0000-0000-0000-000000000001). Nothing else on the line moves.
-- `executed/row-history-revert-version-exists`, Changed. Old text: `SELECT EXISTS (SELECT 1 FROM row_history WHERE id =
-  @k AND source_table = @t AND row_id = @id)`. New text: `SELECT EXISTS (SELECT 1 FROM row_history WHERE id = @k AND
-  source_table = @t AND row_id = @id AND EXISTS (SELECT 1 FROM "corpus_tasks" r WHERE r."id" = @id AND r."tenant_id" =
-  @w))`. Reason: ORML-24: the history reads of the revert and the restore filtered on the table and the row key alone,
-  so a tenant could read the history, the existence of a version or the restore plan of another tenant's row; each now
-  adds the live-row check of the entry's tenant column, AND EXISTS (SELECT 1 FROM "corpus_tasks" r WHERE r."id" = @id
-  AND r."tenant_id" = @w), and binds the tenant as the new parameter @w (Guid 10000000-0000-0000-0000-000000000001).
-  Nothing else on the line moves.
-- `row-history/revert-sql-tenant-is-key-entity`, Changed. Old text: `WITH st(state) AS (SELECT (to_jsonb(live.*) \|\|
-  coalesce((SELECT jsonb_object_agg(x.k, x.v) FROM (SELECT DISTINCT ON (e.k) e.k, e.v FROM row_history h CROSS JOIN
-  LATERAL jsonb_each(h.old_values) AS e(k, v) WHERE h.source_table = @t AND h.row_id = @id AND h.id >= @k ORDER BY e.k,
-  h.id) x), '{}'::jsonb)) - ARRAY[]::text[] FROM "corpus_projects" live WHERE live."id" = @id AND EXISTS (SELECT 1 FROM
-  row_history v WHERE v.id = @k AND v.source_table = @t AND v.row_id = @id)) UPDATE "corpus_projects" AS t SET "name" =
-  r."name" FROM st CROSS JOIN LATERAL jsonb_populate_record(NULL::"corpus_projects", st.state) AS r WHERE t."id" = @id
-  AND t."deleted_at" IS NULL`. New text: `WITH st(state) AS (SELECT (to_jsonb(live.*) \|\| coalesce((SELECT
-  jsonb_object_agg(x.k, x.v) FROM (SELECT DISTINCT ON (e.k) e.k, e.v FROM row_history h CROSS JOIN LATERAL
-  jsonb_each(h.old_values) AS e(k, v) WHERE h.source_table = @t AND h.row_id = @id AND h.id >= @k ORDER BY e.k, h.id)
-  x), '{}'::jsonb)) - ARRAY[]::text[] FROM "corpus_projects" live WHERE live."id" = @id AND live."id" = @w AND EXISTS
-  (SELECT 1 FROM row_history v WHERE v.id = @k AND v.source_table = @t AND v.row_id = @id)) UPDATE "corpus_projects" AS
-  t SET "name" = r."name" FROM st CROSS JOIN LATERAL jsonb_populate_record(NULL::"corpus_projects", st.state) AS r WHERE
-  t."id" = @id AND t."id" = @w AND t."deleted_at" IS NULL`. Reason: ORML-24: the revert of an entity whose tenant column
-  is also its key dropped the tenant predicate, while its lock kept it; one rule now filters every entry that is not
-  Platform on its tenant column, key or not, so the live row read and the update both carry "id" = @w. The history read
-  inside the statement and the SET list are unchanged.
 - `query-read/group-by-having-and-order-by-aggregate`, Changed. Old text: `SELECT "status", count(*),
   COALESCE(SUM(COALESCE("views", 0)), 0) FROM "corpus_notes" GROUP BY "status" HAVING (count(*) > @p0 AND
   COALESCE(SUM(COALESCE("views", 0)), 0) <= @p1) ORDER BY count(*) DESC NULLS LAST, "status" ASC NULLS LAST LIMIT 5
@@ -931,111 +473,6 @@ A golden that was changed, removed or added because the library output was wrong
   Reason: A change of the corpus case, not of the library output: the case captured the double 2.7, and (decimal)2.7 is
   runtime dependent (.NET 10 gives 2.7, .NET 11 gives the 28-digit expansion of the binary value), so it now captures
   the exactly representable 2.5. The statement text "price" = @p0 is unchanged.
-- `hash/set-hash-vectors`, Changed. Old text: `no tables = 55b686441ec82b88; tenant table = e4071fdc5c0927f5; platform
-  table = 28d441b68fac0005; tenant then platform = 3525748bf40af974; platform then tenant = 7806d68ad12060f7; version
-  name formula = 9900_orm_history_reconcile_Assembly_e4071fdc5c0927f5`. New text: `no tables = e3b0c44298fc1c14; tenant
-  table = 991e2994cc4b646b; platform table = 30a6a6da8c76b2a8; tenant then platform = f8c47a43002b5b36; platform then
-  tenant = b6f6731be62a61a9; version name formula = 9900_orm_history_reconcile_Assembly_991e2994cc4b646b`. Reason:
-  ORML-21 S5 (owner decision D1): the index-set hash was the hash of the PostgreSQL-rendered create statements and the
-  history set hash the hash of the PostgreSQL-rendered install, whenever the PostgreSQL provider was loaded, and a
-  structural hash otherwise, so the 9900_ version names depended on what was loaded. Both are now the structural hash
-  only, in the core: the index set over table, index name, uniqueness, live column, columns and shape, the history set
-  over the table names and their argument hashes and, when it is not the library default, the actor setting name (the
-  corpus runs under the default). A database that carries the old names runs the renamed reconcile and history installs
-  once (idempotent) and records one new schema_migrations row for each. Nothing else on the line moves.
-- `hash/set-hash-equals-statements-hash-of-reconcile`, Changed. Old text: `e4071fdc5c0927f5 == e4071fdc5c0927f5 : True`.
-  New text: `991e2994cc4b646b == e4071fdc5c0927f5 : False`. Reason: ORML-21 S5 (owner decision D1): the index-set hash
-  was the hash of the PostgreSQL-rendered create statements and the history set hash the hash of the PostgreSQL-rendered
-  install, whenever the PostgreSQL provider was loaded, and a structural hash otherwise, so the 9900_ version names
-  depended on what was loaded. Both are now the structural hash only, in the core: the index set over table, index name,
-  uniqueness, live column, columns and shape, the history set over the table names and their argument hashes and, when
-  it is not the library default, the actor setting name (the corpus runs under the default). A database that carries the
-  old names runs the renamed reconcile and history installs once (idempotent) and records one new schema_migrations row
-  for each. Nothing else on the line moves. The hash of the rendered reconcile statements, StatementsHash, is unchanged;
-  the set hash no longer equals it, which is the point of the change.
-- `generator-demo/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (the 9900_ version names and the set hashes)`, Changed. Old text:
-  `9900_orm_index_reconcile_OrmLiteDemo_d27e299df0226960; IndexSetHash: d27e299df0226960;
-  9900_orm_history_reconcile_OrmLiteDemo_e9dbcb569c4fbc15; HistorySetHash: e9dbcb569c4fbc15`. New text:
-  `9900_orm_index_reconcile_OrmLiteDemo_a7104bccd4193080; IndexSetHash: a7104bccd4193080;
-  9900_orm_history_reconcile_OrmLiteDemo_6df7f955b08f5c73; HistorySetHash: 6df7f955b08f5c73`. Reason: ORML-21 S5 (owner
-  decision D1): the index-set hash was the hash of the PostgreSQL-rendered create statements and the history set hash
-  the hash of the PostgreSQL-rendered install, whenever the PostgreSQL provider was loaded, and a structural hash
-  otherwise, so the 9900_ version names depended on what was loaded. Both are now the structural hash only, in the core:
-  the index set over table, index name, uniqueness, live column, columns and shape, the history set over the table names
-  and their argument hashes and, when it is not the library default, the actor setting name (the corpus runs under the
-  default). A database that carries the old names runs the renamed reconcile and history installs once (idempotent) and
-  records one new schema_migrations row for each. Nothing else on the line moves.
-- `generator-corpus-entities/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (the 9900_ version names and the set hashes)`, Changed. Old text:
-  `9900_orm_index_reconcile_CorpusEntities_e3aab199192c293c; IndexSetHash: e3aab199192c293c;
-  9900_orm_history_reconcile_CorpusEntities_75a913ef24f4eca1; HistorySetHash: 75a913ef24f4eca1`. New text:
-  `9900_orm_index_reconcile_CorpusEntities_e5ff1a2ec4afdb56; IndexSetHash: e5ff1a2ec4afdb56;
-  9900_orm_history_reconcile_CorpusEntities_e61f568d5478fd36; HistorySetHash: e61f568d5478fd36`. Reason: ORML-21 S5
-  (owner decision D1): the index-set hash was the hash of the PostgreSQL-rendered create statements and the history set
-  hash the hash of the PostgreSQL-rendered install, whenever the PostgreSQL provider was loaded, and a structural hash
-  otherwise, so the 9900_ version names depended on what was loaded. Both are now the structural hash only, in the core:
-  the index set over table, index name, uniqueness, live column, columns and shape, the history set over the table names
-  and their argument hashes and, when it is not the library default, the actor setting name (the corpus runs under the
-  default). A database that carries the old names runs the renamed reconcile and history installs once (idempotent) and
-  records one new schema_migrations row for each. Nothing else on the line moves.
-- `generator-golden-fixtures/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (the 9900_ version names and the set hashes)`, Changed. Old text:
-  `9900_orm_index_reconcile_OrmLiteGoldenFixtures_eb6e32bc81a12870; IndexSetHash: eb6e32bc81a12870`. New text:
-  `9900_orm_index_reconcile_OrmLiteGoldenFixtures_cf6209a70c2a593c; IndexSetHash: cf6209a70c2a593c`. Reason: ORML-21 S5
-  (owner decision D1): the index-set hash was the hash of the PostgreSQL-rendered create statements and the history set
-  hash the hash of the PostgreSQL-rendered install, whenever the PostgreSQL provider was loaded, and a structural hash
-  otherwise, so the 9900_ version names depended on what was loaded. Both are now the structural hash only, in the core:
-  the index set over table, index name, uniqueness, live column, columns and shape, the history set over the table names
-  and their argument hashes and, when it is not the library default, the actor setting name (the corpus runs under the
-  default). A database that carries the old names runs the renamed reconcile and history installs once (idempotent) and
-  records one new schema_migrations row for each. Nothing else on the line moves.
-- `generator-global-namespace/migration-runner-fresh-database, migration-runner-partially-applied and
-  executed-schema-contributions-and-registry (the 9900_ version names and the set hashes)`, Changed. Old text:
-  `9900_orm_index_reconcile_CorpusGlobalNamespace_cdf8e7986621fc5e; IndexSetHash: cdf8e7986621fc5e;
-  9900_orm_history_reconcile_CorpusGlobalNamespace_0aa8a0d2f203193f; HistorySetHash: 0aa8a0d2f203193f`. New text:
-  `9900_orm_index_reconcile_CorpusGlobalNamespace_ae551789d8c9818c; IndexSetHash: ae551789d8c9818c;
-  9900_orm_history_reconcile_CorpusGlobalNamespace_1a3c33d971c4c2ce; HistorySetHash: 1a3c33d971c4c2ce`. Reason: ORML-21
-  S5 (owner decision D1): the index-set hash was the hash of the PostgreSQL-rendered create statements and the history
-  set hash the hash of the PostgreSQL-rendered install, whenever the PostgreSQL provider was loaded, and a structural
-  hash otherwise, so the 9900_ version names depended on what was loaded. Both are now the structural hash only, in the
-  core: the index set over table, index name, uniqueness, live column, columns and shape, the history set over the table
-  names and their argument hashes and, when it is not the library default, the actor setting name (the corpus runs under
-  the default). A database that carries the old names runs the renamed reconcile and history installs once (idempotent)
-  and records one new schema_migrations row for each. Nothing else on the line moves.
-- `generator-tenant-option-default/executed-schema-contributions-and-registry (the 9900_ version names and the set
-  hashes)`, Changed. Old text: `9900_orm_history_reconcile_TenantOptionDefault_58a560a7fa6d2d7f; HistorySetHash:
-  58a560a7fa6d2d7f`. New text: `9900_orm_history_reconcile_TenantOptionDefault_99ac1720f8990e2b; HistorySetHash:
-  99ac1720f8990e2b`. Reason: ORML-21 S5 (owner decision D1): the index-set hash was the hash of the PostgreSQL-rendered
-  create statements and the history set hash the hash of the PostgreSQL-rendered install, whenever the PostgreSQL
-  provider was loaded, and a structural hash otherwise, so the 9900_ version names depended on what was loaded. Both are
-  now the structural hash only, in the core: the index set over table, index name, uniqueness, live column, columns and
-  shape, the history set over the table names and their argument hashes and, when it is not the library default, the
-  actor setting name (the corpus runs under the default). A database that carries the old names runs the renamed
-  reconcile and history installs once (idempotent) and records one new schema_migrations row for each. Nothing else on
-  the line moves.
-- `generator-tenant-option-invalid/executed-schema-contributions-and-registry (the 9900_ version names and the set
-  hashes)`, Changed. Old text: `9900_orm_history_reconcile_TenantOptionInvalid_58a560a7fa6d2d7f; HistorySetHash:
-  58a560a7fa6d2d7f`. New text: `9900_orm_history_reconcile_TenantOptionInvalid_99ac1720f8990e2b; HistorySetHash:
-  99ac1720f8990e2b`. Reason: ORML-21 S5 (owner decision D1): the index-set hash was the hash of the PostgreSQL-rendered
-  create statements and the history set hash the hash of the PostgreSQL-rendered install, whenever the PostgreSQL
-  provider was loaded, and a structural hash otherwise, so the 9900_ version names depended on what was loaded. Both are
-  now the structural hash only, in the core: the index set over table, index name, uniqueness, live column, columns and
-  shape, the history set over the table names and their argument hashes and, when it is not the library default, the
-  actor setting name (the corpus runs under the default). A database that carries the old names runs the renamed
-  reconcile and history installs once (idempotent) and records one new schema_migrations row for each. Nothing else on
-  the line moves.
-- `generator-tenant-option-scope-id/executed-schema-contributions-and-registry (the 9900_ version names and the set
-  hashes)`, Changed. Old text: `9900_orm_history_reconcile_TenantOptionScope_4ebf33eaebd07b21; HistorySetHash:
-  4ebf33eaebd07b21`. New text: `9900_orm_history_reconcile_TenantOptionScope_b26c64fa058bdef5; HistorySetHash:
-  b26c64fa058bdef5`. Reason: ORML-21 S5 (owner decision D1): the index-set hash was the hash of the PostgreSQL-rendered
-  create statements and the history set hash the hash of the PostgreSQL-rendered install, whenever the PostgreSQL
-  provider was loaded, and a structural hash otherwise, so the 9900_ version names depended on what was loaded. Both are
-  now the structural hash only, in the core: the index set over table, index name, uniqueness, live column, columns and
-  shape, the history set over the table names and their argument hashes and, when it is not the library default, the
-  actor setting name (the corpus runs under the default). A database that carries the old names runs the renamed
-  reconcile and history installs once (idempotent) and records one new schema_migrations row for each. Nothing else on
-  the line moves.
 - `refusals/predicate-json-array-contains-string-null-value`, Changed. Old text: `message: Db.JsonArrayContainsString
   tests for exact-string array membership, and a null value would bind SQL NULL -- jsonb_exists against a NULL argument
   matches no row at all rather than refusing. (Parameter 'value')`. New text: `message: Db.JsonArrayContainsString tests
@@ -1044,46 +481,6 @@ A golden that was changed, removed or added because the library output was wrong
   in the provider-neutral runtime and named the PostgreSQL function jsonb_exists, which is provider SQL text in the
   core; it now names the JSON array-membership test. The exception type, the parameter name and the rest of the sentence
   are unchanged.
-- `generator-demo/executed-schema-contributions-and-registry`, Changed. Old text: `version 0000_baseline_OrmLiteDemo
-  reversibility=Reversible down=none`. New text: `version 0000_baseline_OrmLiteDemo reversibility=Irreversible
-  down=none`. Reason: ORML-54: the generated baseline entry was declared Reversible, so its derived Down dropped every
-  managed table and the rows in it, and no down was ever exercised (section 202.7); it is declared Irreversible and
-  RevertAsync refuses it by name. The text and the rest of the entry are unchanged.
-- `generator-corpus-entities/executed-schema-contributions-and-registry`, Changed. Old text: `version
-  0000_baseline_CorpusEntities reversibility=Reversible down=none`. New text: `version 0000_baseline_CorpusEntities
-  reversibility=Irreversible down=none`. Reason: ORML-54: the generated baseline entry was declared Reversible, so its
-  derived Down dropped every managed table and the rows in it, and no down was ever exercised (section 202.7); it is
-  declared Irreversible and RevertAsync refuses it by name. The text and the rest of the entry are unchanged.
-- `generator-golden-fixtures/executed-schema-contributions-and-registry`, Changed. Old text: `version
-  0000_baseline_OrmLiteGoldenFixtures reversibility=Reversible down=none`. New text: `version
-  0000_baseline_OrmLiteGoldenFixtures reversibility=Irreversible down=none`. Reason: ORML-54: the generated baseline
-  entry was declared Reversible, so its derived Down dropped every managed table and the rows in it, and no down was
-  ever exercised (section 202.7); it is declared Irreversible and RevertAsync refuses it by name. The text and the rest
-  of the entry are unchanged.
-- `generator-global-namespace/executed-schema-contributions-and-registry`, Changed. Old text: `version
-  0000_baseline_CorpusGlobalNamespace reversibility=Reversible down=none`. New text: `version
-  0000_baseline_CorpusGlobalNamespace reversibility=Irreversible down=none`. Reason: ORML-54: the generated baseline
-  entry was declared Reversible, so its derived Down dropped every managed table and the rows in it, and no down was
-  ever exercised (section 202.7); it is declared Irreversible and RevertAsync refuses it by name. The text and the rest
-  of the entry are unchanged.
-- `generator-tenant-option-default/executed-schema-contributions-and-registry`, Changed. Old text: `version
-  0000_baseline_TenantOptionDefault reversibility=Reversible down=none`. New text: `version
-  0000_baseline_TenantOptionDefault reversibility=Irreversible down=none`. Reason: ORML-54: the generated baseline entry
-  was declared Reversible, so its derived Down dropped every managed table and the rows in it, and no down was ever
-  exercised (section 202.7); it is declared Irreversible and RevertAsync refuses it by name. The text and the rest of
-  the entry are unchanged.
-- `generator-tenant-option-invalid/executed-schema-contributions-and-registry`, Changed. Old text: `version
-  0000_baseline_TenantOptionInvalid reversibility=Reversible down=none`. New text: `version
-  0000_baseline_TenantOptionInvalid reversibility=Irreversible down=none`. Reason: ORML-54: the generated baseline entry
-  was declared Reversible, so its derived Down dropped every managed table and the rows in it, and no down was ever
-  exercised (section 202.7); it is declared Irreversible and RevertAsync refuses it by name. The text and the rest of
-  the entry are unchanged.
-- `generator-tenant-option-scope-id/executed-schema-contributions-and-registry`, Changed. Old text: `version
-  0000_baseline_TenantOptionScope reversibility=Reversible down=none`. New text: `version
-  0000_baseline_TenantOptionScope reversibility=Irreversible down=none`. Reason: ORML-54: the generated baseline entry
-  was declared Reversible, so its derived Down dropped every managed table and the rows in it, and no down was ever
-  exercised (section 202.7); it is declared Irreversible and RevertAsync refuses it by name. The text and the rest of
-  the entry are unchanged.
 - `refusals/migration-builder-delete-data-without-a-filter`, Changed. Old text: `System.ArgumentNullException:
   DeleteData needs a filter; to touch every row pass ColumnPredicate.Always(). (Parameter 'where')`. New text:
   `System.ArgumentNullException: DeleteDataWhere needs a filter; to touch every row pass ColumnPredicate.Always().
@@ -1095,40 +492,37 @@ A golden that was changed, removed or added because the library output was wrong
 
 | group | entries |
 | --- | --- |
-| `constants` | 1 |
 | `ddl-builder` | 50 |
 | `ddl-helpers` | 36 |
-| `executed` | 96 |
-| `generator-corpus-entities` | 22 |
-| `generator-demo` | 11 |
+| `executed` | 64 |
+| `generator-corpus-entities` | 19 |
+| `generator-demo` | 8 |
 | `generator-diagnostics` | 33 |
-| `generator-global-namespace` | 12 |
-| `generator-golden-fixtures` | 13 |
-| `generator-tenant-option-default` | 11 |
-| `generator-tenant-option-invalid` | 11 |
-| `generator-tenant-option-scope-id` | 11 |
-| `hash` | 4 |
+| `generator-global-namespace` | 9 |
+| `generator-golden-fixtures` | 10 |
+| `generator-tenant-option-default` | 10 |
+| `generator-tenant-option-invalid` | 10 |
+| `generator-tenant-option-scope-id` | 10 |
 | `json` | 63 |
 | `locks-intervals` | 20 |
 | `query-insert-many` | 7 |
 | `query-read` | 127 |
 | `query-upsert` | 21 |
 | `query-write` | 30 |
-| `refusals` | 153 |
-| `row-history` | 44 |
-| `soft-delete` | 12 |
+| `refusals` | 149 |
+| `row-history` | 11 |
+| `soft-delete` | 8 |
 | `streaming` | 4 |
-| total | 792 |
+| total | 699 |
 
 ## What the groups hold
 
 - `query-read`, `query-write`, `query-upsert`, `query-insert-many`, `soft-delete`, `json`, `locks-intervals`: the SQL text and the ordered parameter list that each `Query<T>.Render*` method returns, for the lambda DSL and the `Db.*` markers, including soft-delete live terms, conflict targets, RETURNING, FILTER, row locks, intervals, array parameters and every JSON clause.
 - `refusals`: the exception type and message of every guard reachable from the render path, the capability refusals of a provider that supports nothing, and the value-type guards.
 - `ddl-builder`, `ddl-helpers`: every `MigrationBuilder` and `TableBuilder` operation, and the DO-block helpers (`ForeignKeyActionDdl`, `LiveOnlyConversionDdl`, `SoftDeleteColumnDdl`) with their refusals.
-- `row-history`, `hash`: the history DDL (preamble, capture function, per-table triggers), the history read, revert and trash statements, and the hash formulas that name migration versions and trigger markers.
+- `row-history`: the trash list statements (the union of the soft-deleted rows and its helpers).
 - `executed`: transcripts of the statements that library code builds inside async methods and runs, recorded through a scripted ADO.NET provider (statement text, parameter names and values, connection, transaction brackets). No database is involved.
-- `constants`: every string constant and static read-only string of the surveyed types, private ones included.
-- `generator-*`: for each fixture source set, every generated file, the generator diagnostics, whether the generated code compiles against the runtime, and a dump of the generated schema constants, migration contributions (version names, operations, reversibility) and registry entries read from the compiled generated assembly. The sets that run the migration runner also record the generated migration runner applied to a scripted database, fresh and partially applied.
+- `generator-*`: for each fixture source set, every generated file, the generator diagnostics and whether the generated code compiles against the runtime.
 
 ## Coverage of the statement-producing surface (derived by `CorpusIndex`)
 
@@ -1140,7 +534,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `ConflictGuard` | 2 | 0 | 2 |
 | `ConstraintColumns` | 2 | 1 | 1 |
 | `Db` | 15 | 15 | 0 |
-| `DbActor` | 2 | 2 | 0 |
+| `DbActor` | 2 | 0 | 2 |
 | `DbExtensions` | 1 | 0 | 1 |
 | `DbLane` | 2 | 2 | 0 |
 | `ForeignKeyActionDdl` | 3 | 3 | 0 |
@@ -1152,22 +546,17 @@ Method: the surface is every public method (and, for the types marked internal b
 | `MigrationBuilder` | 49 | 24 | 25 |
 | `OrmContext` | 11 | 3 | 8 |
 | `OrmEnum` | 2 | 2 | 0 |
-| `OrmLiteSettings` | 2 | 2 | 0 |
-| `Query` | 130 | 105 | 25 |
+| `Query` | 130 | 103 | 27 |
 | `Row` | 3 | 3 | 0 |
-| `RowHistoryDdl` | 10 | 7 | 3 |
-| `RowHistoryRead` | 6 | 6 | 0 |
-| `RowHistoryRevert` | 6 | 6 | 0 |
 | `SoftDeleteColumnDdl` | 2 | 2 | 0 |
 | `SoftDeleteSql` | 3 | 3 | 0 |
-| `SoftRestore` | 3 | 3 | 0 |
 | `SoftTrashRead` | 5 | 5 | 0 |
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 11 | 5 | 6 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 296 | 217 | 79 |
+| total | 269 | 189 | 80 |
 
-Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `ConflictGuard`.
+Surveyed types that are internal: `InsertManyChunks`, `ConflictGuard`.
 
 ### Excluded members and why
 
@@ -1176,6 +565,8 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `ConflictGuard.RequireDefined/1` | internal guard reached through Query.RenderUpsert; the message is pinned by refusals/upsert-with-an-undefined-conflict-action |
 | `ConflictGuard.RequireTarget/2` | internal guard reached through Query.RenderUpsert; the message is pinned by refusals/upsert-update-without-a-target |
 | `ConstraintColumns..ctor/2` | record constructor of the result type; the type emits no text, ConstraintColumns.ForAsync is pinned by the executed/constraint-columns-* transcripts |
+| `DbActor.EnterSystem/0` | opens the system-actor scope; the library no longer writes the actor to a connection, so the scope emits no statement and has no transcript |
+| `DbActor.EnterUser/1` | opens the acting-user scope; the library no longer writes the actor to a connection, so the scope emits no statement and has no transcript |
 | `DbExtensions.AddParam/3` | converts a value to the ADO.NET parameter it binds and emits no statement; pinned by DbExtensionsAddParamTests |
 | `InsertManyChunks.RunAsync/5` | internal runner reached only through Query.InsertManyAsync; its transcripts are the executed/insert-many-* entries |
 | `LikePattern.Contains/1` | wraps EscapeLiteral in the percent signs of a LIKE pattern, pinned by LikePatternTests |
@@ -1197,9 +588,9 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `MigrationBuilder.DropConstraint/3` | drop of a named constraint of any kind with ifExists stated (ORML-277); the corpus predates it, its text pinned by the Unit tier ConstraintGuardRenderingTests and its SQLite plan by ConstraintGuardSqliteTests, its behaviour on SQLite and PostgreSQL by the Integration tier ConstraintGuardScenario |
 | `MigrationBuilder.DropForeignKey/2` | typed inverse of AddForeignKey added with the reversibility classifier, pinned by Nodes/MigrationReversibilityTests |
 | `MigrationBuilder.DropForeignKeyGuarded/3` | drop of a foreign key with ifExists stated (ORML-277; named so by ORML-379: DropForeignKey stays the two-string member of the published package alone); the corpus predates it, its text pinned by the Unit tier ConstraintGuardRenderingTests and its behaviour on SQLite and PostgreSQL by the Integration tier ConstraintGuardScenario |
-| `MigrationBuilder.DropFunction/2` | drops a no-argument function by name; its text on PostgreSQL, the StoredFunction refusal on SQLite and the refusal of the function row history owns are pinned by the Unit tier StoredObjects tests and its behaviour by the Integration tier StoredObjects scenario (ORML-288) |
+| `MigrationBuilder.DropFunction/2` | drops a no-argument function by name; its text on PostgreSQL and the StoredFunction refusal on SQLite are pinned by the Unit tier StoredObjects tests and its behaviour by the Integration tier StoredObjects scenario (ORML-288) |
 | `MigrationBuilder.DropSequence/2` | typed sequence removal, PostgreSQL only (ORML-287); the corpus predates it, text pinned by Unit/Migrations/RenameAndSequenceRenderingTests, refusal by RenameAndSequenceRefusalTests, engine behaviour by Integration/Migrations/SequenceTests and SequenceRefusedOnSqliteTests |
-| `MigrationBuilder.DropTrigger/3` | drops a trigger by table and name; its text on PostgreSQL, its planning on SQLite and the refusal of the triggers row history owns are pinned by the Unit tier StoredObjects tests and its behaviour on both engines by the Integration tier StoredObjects scenario (ORML-288) |
+| `MigrationBuilder.DropTrigger/3` | drops a trigger by table and name; its text on PostgreSQL and its planning on SQLite are pinned by the Unit tier StoredObjects tests and its behaviour on both engines by the Integration tier StoredObjects scenario (ORML-288) |
 | `MigrationBuilder.LockTimeout/1` | declares how long the migration's unit may wait for a lock; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations |
 | `MigrationBuilder.RenameTable/2` | typed table rename (ORML-287); the corpus predates it, text and engine behaviour pinned by Unit/Migrations/RenameAndSequenceRenderingTests, RenameTableHistoryGuardTests and Integration/Migrations/RenameTableTests, RenameTableHistoryTests |
 | `MigrationBuilder.SetColumnComment/3` | sets, replaces or removes a column comment as one SetComment node; pinned by Unit/Comments and Integration/Comments |
@@ -1209,8 +600,8 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `MigrationBuilder.StatementTimeout/1` | declares how long one statement of the migration's unit may run; it adds no operation and renders no statement, pinned by Unit/Migrations/MigrationOptionsTests and Integration/Migrations |
 | `OrmContext.ExecuteAsync/2` | runs a typed write (a node, or a statement the library compiled) as it is written; the text it sends is the text of the node and is pinned by Unit RunStatementTests, the refusals by RunStatementRefusalTests, and Integration RunStatementTests runs both on SQLite and PostgreSQL (ORML-290) |
 | `OrmContext.ForReads/0` | returns the context over the configured read replica; emits no text of its own, its queries render as the context's; routing and the refusals before IO are pinned by the Unit and Integration tier ReplicaReadTests (ORML-131) |
-| `OrmContext.MigrateAsync/1` | applies the contributions the generated assemblies registered through MigrationRunner.RunAsync, whose transcripts are the generator-*/migration-runner-* entries; MigrateAsyncTests apply them |
-| `OrmContext.MigrateAsync/2` | forwards explicit contributions to MigrationRunner.RunAsync, whose transcripts are the generator-*/migration-runner-* entries; MigrateAsyncTests apply them |
+| `OrmContext.MigrateAsync/1` | applies the contributions the generated assemblies registered through MigrationRunner.RunAsync; MigrateAsyncTests apply them |
+| `OrmContext.MigrateAsync/2` | forwards explicit contributions to MigrationRunner.RunAsync; MigrateAsyncTests apply them |
 | `OrmContext.ReadTableAsync/3` | reads every column of the rows of one table named at run time through one lease: the statement is a plain read of the catalogue's columns whose text is pinned by Unit TableReadSqlTests per provider, the refusals by TableReadArgumentTests and TableReadCatalogueTests, and Integration TableReadTypeTests, TableReadQueryTests and TableReadRefusalTests run it on SQLite and PostgreSQL (ORML-291) |
 | `OrmContext.RowsAsync/3` | runs a typed read or a write that returns rows and maps each; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290) |
 | `OrmContext.ScalarAsync/2` | runs a typed read or a write that returns a row and converts its first value; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290) |
@@ -1225,6 +616,7 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `Query.BuildView/2` | internal tree builder beneath AsView; the corpus pins the CREATE VIEW text it compiles to in ddl-builder/create-view-* and view-over-a-join-and-an-aggregate |
 | `Query.CompileAncestors/4` | the WITH RECURSIVE statement of AncestorsAsync, pinned by Unit HierarchyRenderingTests |
 | `Query.CompileDescendants/4` | the WITH RECURSIVE statement of DescendantsAsync, pinned by Unit HierarchyRenderingTests |
+| `Query.CompileRestore/2` | the statement RestoreAsync runs; refused by name (RowHistoryModeException, Disabled) for every [SoftDelete] entity whose row history mode is Off, which is the default, so no restore text is captured; the refusals before that check are pinned by the refusals/restore-* entries |
 | `Query.CompileScalar/1` | the statement ScalarAsync runs; the clause-free text is pinned by the executed query-scalar-soft and query-scalar-null-answer-is-the-default entries, which run through it, and the order and offset text on both providers by ScalarRenderingTests |
 | `Query.Definition/1` | internal factory of the provider-bound query that MigrationBuilder.From returns; its use is pinned by every ddl-builder view entry |
 | `Query.DescendantsAsync/4` | runs CompileDescendants; the WITH RECURSIVE text is pinned by Unit HierarchyRenderingTests |
@@ -1235,14 +627,12 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `Query.JoinSnapshot/0` | internal join-source capture beneath AsJoinSource; emits no SQL; joined SQL, layout and refusals pinned by JoinCompilerSqlTests, JoinCompilerLayoutTests and JoinCaptureStateTests |
 | `Query.Over/3` | internal factory of the query over a common table expression behind db.Query(cte) and WhereIn(column, cte); its text is pinned by Unit CteRenderingTests |
 | `Query.RenderScalar/1` | text of CompileScalar; pinned by the same executed entries and by ScalarRenderingTests on both providers |
+| `Query.RestoreAsync/2` | refused by name (RowHistoryModeException, Disabled) before any statement for every [SoftDelete] entity whose row history mode is Off, which is the default; the refusals before that check are pinned by the refusals/restore-* entries |
 | `Query.WhereIn/2` | WhereIn(column, cte) over the same column; the WITH and IN text is pinned by Unit CteRenderingTests |
 | `Query.get_SourceTable/0` | internal accessor read only by ViewColumns; the table it names is pinned by ddl-builder/create-view-over-a-filtered-query |
 | `Query.get_State/0` | internal accessor read only by ViewColumns; the scope it carries is pinned by ddl-builder/view-over-a-join-and-an-aggregate |
 | `Query.get_Translator/0` | internal accessor read only by ViewColumns; the predicates it translates are pinned by ddl-builder/view-over-a-join-and-an-aggregate |
 | `Query.get_WhereTerms/0` | node-tree accessor beside WhereClauses; the terms it exposes are the ones WhereClauses renders, pinned by query-read/select-render-is-repeatable-and-exposes-the-where-terms |
-| `RowHistoryDdl.Install/1` | node factory beneath Reconcile; the statements it lowers to are pinned by the row-history/ddl-reconcile-* entries |
-| `RowHistoryDdl.Preamble/1` | public form of PreambleFor under the library default actor setting, for the provider it is given; its text is pinned by row-history/ddl-preamble-under-the-default-actor-setting |
-| `RowHistoryDdl.SetHash/2` | the form of SetHash that names the actor setting; under the library default it equals SetHash, which the hash/set-hash-vectors entry pins, and a custom setting is pinned by Ports.Tests/MigrationIdentityTests |
 | `TableBuilder.DecimalColumn/6` | typed decimal column; the corpus predates typed columns, text pinned by Nodes/DdlOperationTests |
 | `UnitOfWork.BeginAsync/3` | begins the unit with the caller's isolation level through the provider's level-taking BeginTransactionAsync; emits no text of its own (the driver's BEGIN); the level reaching the server and the refusals are pinned by the Unit and Integration tier IsolationTests (ORML-129) |
 | `UnitOfWork.ExecuteAsync/2` | runs a typed write (a node, or a statement the library compiled) as it is written; the text it sends is the text of the node and is pinned by Unit RunStatementTests, the refusals by RunStatementRefusalTests, and Integration RunStatementTests runs both on SQLite and PostgreSQL (ORML-290) |
@@ -1253,29 +643,25 @@ Surveyed types that are internal: `RowHistoryDdl`, `InsertManyChunks`, `Conflict
 | `UpsertSet.ToJsonDocumentParam/2` | data constructor of an upsert term for a JSON document; the term renders no text, the upsert text is pinned by the query-upsert entries |
 | `UpsertSet.ToParam/2` | data constructor of an upsert term; the term renders no text, the upsert text is pinned by the query-upsert entries |
 
-### Constants
-
-- string constants and static read-only strings captured: 18
-
 ### Generator
 
-| set | generated files | diagnostics | executed |
-| --- | --- | --- | --- |
-| `generator-corpus-entities` | 17 | 1 | yes |
-| `generator-demo` | 6 | 0 | yes |
-| `generator-diagnostics` | 32 | 28 | no |
-| `generator-global-namespace` | 7 | 0 | yes |
-| `generator-golden-fixtures` | 8 | 0 | yes |
-| `generator-tenant-option-default` | 8 | 0 | yes |
-| `generator-tenant-option-invalid` | 8 | 1 | yes |
-| `generator-tenant-option-scope-id` | 8 | 0 | yes |
+| set | generated files | diagnostics |
+| --- | --- | --- |
+| `generator-corpus-entities` | 17 | 1 |
+| `generator-demo` | 6 | 0 |
+| `generator-diagnostics` | 32 | 28 |
+| `generator-global-namespace` | 7 | 0 |
+| `generator-golden-fixtures` | 8 | 0 |
+| `generator-tenant-option-default` | 8 | 0 |
+| `generator-tenant-option-invalid` | 8 | 1 |
+| `generator-tenant-option-scope-id` | 8 | 0 |
 
 ## Not covered, by design
 
-- Execution against a PostgreSQL server: the goldens fix text and parameters, not what a server does with them. Server behaviour (jsonb operators, triggers, locks, advisory locks, `pg_input_is_valid`) stays proven only by the host's own Postgres suites.
+- Execution against a PostgreSQL server: the goldens fix text and parameters, not what a server does with them. Server behaviour (jsonb operators, locks, advisory locks, `pg_input_is_valid`) stays proven only by the host's own Postgres suites.
 - Provider-side behaviour of a real ADO.NET driver: array binding, parameter type inference, the pooled connection reset. The scripted provider returns what a case tells it to.
 - Rows read back and mapped into entities: the cases map no rows except where a transcript needs one.
-- Output that depends on the process rather than on the library: the actor setting other than the library default, `RowHistoryDdl.Preamble` as a process static, and timing.
+- Output that depends on the process rather than on the library: timing.
 - Compile-time behaviour of the generated code under AOT: generated sources are compiled against the runtime and read back, never published.
 - The public API shape itself (signatures, accessibility): a later slice that changes it changes the cases and says so; only the text produced is pinned.
 - Members listed under Excluded above, each with its reason.

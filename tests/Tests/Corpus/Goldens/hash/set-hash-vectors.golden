@@ -1,6 +1,0 @@
-[0] no tables = e3b0c44298fc1c14
-[1] tenant table = 991e2994cc4b646b
-[2] platform table = 30a6a6da8c76b2a8
-[3] tenant then platform = f8c47a43002b5b36
-[4] platform then tenant = b6f6731be62a61a9
-[5] version name formula = 9900_orm_history_reconcile_Assembly_991e2994cc4b646b

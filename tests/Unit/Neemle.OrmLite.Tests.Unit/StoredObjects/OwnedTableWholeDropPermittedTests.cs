@@ -6,7 +6,7 @@ using Neemle.OrmLite.Sqlite;
 namespace Neemle.OrmLite.Tests.Unit.StoredObjects;
 
 // ORML-434, design D6, OWNER-DECISION 0c85d6a9 on ORML-434 and 68547d4d on ORML-403 (owner decision B2): DropTable,
-// DropColumn, RenameTable and AlterColumn of the library's own tables (schema_migrations, row_history and, on SQLite,
+// DropColumn, RenameTable and AlterColumn of the library's own tables (schema_migrations and, on SQLite,
 // orm_object_markers) are PERMITTED. The user chooses the model of the migration table; the library has no setting for
 // it, the docs state what follows (docs/migrations.md, "Changing the library's own tables") and the author carries the
 // risk. The constraint operations stay refused, which is the boundary of the permission. A reversal of the decision
@@ -31,9 +31,6 @@ public sealed class OwnedTableWholeDropPermittedTests
         public ISerializer CreateSerializer() => inner.CreateSerializer();
 
         public Node Lower(Node tree) => inner.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-            Task.CompletedTask;
     }
 
     // The providers: the two shipped ones and the two mixed wrappers (no planner, so the runner validates and renders
@@ -47,7 +44,7 @@ public sealed class OwnedTableWholeDropPermittedTests
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, "no such provider in this test."),
     };
 
-    private static readonly string[] Common = ["schema_migrations", "row_history"];
+    private static readonly string[] Common = ["schema_migrations"];
 
     // The library tables of a provider, as the rule of that provider names them. SQLite compares ASCII case folded.
     public static TheoryData<string, string> Tables()
@@ -60,7 +57,6 @@ public sealed class OwnedTableWholeDropPermittedTests
             {
                 data.Add(provider, "orm_object_markers");
                 data.Add(provider, "ORM_OBJECT_MARKERS");
-                data.Add(provider, "Row_History");
             }
         }
 
@@ -97,7 +93,6 @@ public sealed class OwnedTableWholeDropPermittedTests
     [Theory(DisplayName = "the runner hands the table operations on a library table to the driver on a plannerless "
         + "wrapper, as it does for any table")]
     [InlineData("sqlite-over-postgres", "schema_migrations")]
-    [InlineData("sqlite-over-postgres", "row_history")]
     public async Task The_runner_reaches_the_driver(string provider, string table)
     {
         var log = new DriverLog();
@@ -140,13 +135,13 @@ public sealed class OwnedTableWholeDropPermittedTests
         ReversibilityFinding Audit(Node operation) => MigrationOps.Audit(
             MigrationContribution.Of("0009_library_table", Reversibility.Reversible, [operation]), Provider(provider));
 
-        Assert.Equal(ReversibilityFinding.DeclaredReversibleButNotInvertible, Audit(new DropTable("row_history")));
+        Assert.Equal(ReversibilityFinding.DeclaredReversibleButNotInvertible, Audit(new DropTable("schema_migrations")));
         Assert.Equal(
             ReversibilityFinding.DeclaredReversibleButNotInvertible,
             Audit(new DropColumn("schema_migrations", "version")));
         Assert.Equal(
             ReversibilityFinding.DeclaredReversibleButNotInvertible,
             Audit(new AlterColumn("schema_migrations", "applied_at", Nullable: true)));
-        Assert.Equal(ReversibilityFinding.None, Audit(new RenameTable("row_history", "row_history_old")));
+        Assert.Equal(ReversibilityFinding.None, Audit(new RenameTable("schema_migrations", "schema_migrations_old")));
     }
 }

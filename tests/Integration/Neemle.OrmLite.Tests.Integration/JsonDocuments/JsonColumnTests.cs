@@ -128,26 +128,6 @@ public abstract class JsonColumnTests<TEngine>(TEngine engine) : EngineTests<TEn
         Assert.Equal(["helper-a"], await Names(s => global::Neemle.OrmLite.Db.JsonArrayContainsAny(s.Prefs, "tags", any)));
         await Assert.ThrowsAsync<NotSupportedException>(() => Names(s => global::Neemle.OrmLite.Db.JsonHasKey(s.Name, "tags")));
     }
-
-    [SkippableFact(DisplayName = "AC3 the same document written again records no history; a changed one records the old document")]
-    public async Task Change_detection_follows_the_document()
-    {
-        var db = Db;
-        var soft = new SoftSetting { Id = Guid.NewGuid(), Prefs = new Preferences("dark", 1, ["x"]) };
-        await SoftSettingOrm.InsertAsync(db, soft);
-        const string count = "SELECT count(*) FROM row_history WHERE source_table = 'it_soft_settings'";
-
-        soft.Prefs = new Preferences("dark", 1, ["x"]);
-        await SoftSettingOrm.UpdateAsync(db, soft);
-        await SoftSettingOrm.Query(db).Where(s => s.Id == soft.Id).Set(s => s.Prefs, new Preferences("dark", 1, ["x"])).UpdateAsync();
-        Assert.Equal(0, await Engine.ScalarAsync(count));
-
-        soft.Prefs = new Preferences("dark", 2, ["x"]);
-        await SoftSettingOrm.UpdateAsync(db, soft);
-        Assert.Equal(1, await Engine.ScalarAsync(count));
-        var old = await Engine.TextAsync("SELECT old_values FROM row_history WHERE source_table = 'it_soft_settings'");
-        Assert.Contains("size", old);
-    }
 }
 
 public sealed class SqliteJsonColumnTests(SqliteEngine engine) : JsonColumnTests<SqliteEngine>(engine);

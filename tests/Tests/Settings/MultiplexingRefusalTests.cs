@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Settings;
 
-[Collection(ActorSettingCollection.Name)]
 public sealed class MultiplexingRefusalTests
 {
     private sealed class StubSource(string connectionString) : DbDataSource
@@ -21,19 +20,17 @@ public sealed class MultiplexingRefusalTests
     }
 
     [Theory(DisplayName = "a PostgreSQL data source whose connection string turns Multiplexing on is refused by name "
-        + "in whatever spelling, because the session-level actor stamp would not follow the statements")]
+        + "in whatever spelling, because the session state would not follow the statements")]
     [InlineData("Host=h;Multiplexing=true")]
     [InlineData("Host=h;multiplexing=on")]
     [InlineData("Host=h;Multi_plexing=1")]
     public void Multiplexing_is_refused(string connectionString)
     {
-        using var scope = ActorSettingScope.Fresh();
-
         var refusal = Assert.Throws<InvalidOperationException>(() => Gate(connectionString));
 
         Assert.Contains("the request data source", refusal.Message, StringComparison.Ordinal);
         Assert.Contains("sets Multiplexing", refusal.Message, StringComparison.Ordinal);
-        Assert.Contains("ormlite.actor", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("session state", refusal.Message, StringComparison.Ordinal);
     }
 
     [Theory(DisplayName = "Multiplexing set off, or not set, is accepted")]
@@ -42,8 +39,6 @@ public sealed class MultiplexingRefusalTests
     [InlineData("Host=h")]
     public void Multiplexing_off_is_accepted(string connectionString)
     {
-        using var scope = ActorSettingScope.Fresh();
-
         Assert.NotNull(Gate(connectionString));
     }
 }

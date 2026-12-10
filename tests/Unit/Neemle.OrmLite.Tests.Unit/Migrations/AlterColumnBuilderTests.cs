@@ -322,9 +322,6 @@ public sealed class AlterColumnBuilderTests
         public CapabilitySet Capabilities => _inner.Capabilities.With(Capability.AlterColumn, Support.None);
 
         public ISerializer CreateSerializer() => _inner.CreateSerializer();
-
-        public Task StampActorAsync(System.Data.Common.DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-            _inner.StampActorAsync(connection, actor, ct);
     }
 
     [Fact(DisplayName = "a provider that holds AlterColumn as None refuses by name before any statement")]

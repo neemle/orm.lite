@@ -7,7 +7,6 @@
 # Written by hand from the test source, never captured from a run. Class names are compared byte for byte.
 Neemle.OrmLite.Tests.Behaviour.PostgresBehaviourTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresMigrationTests	server only, skipped by the fixture
-Neemle.OrmLite.Tests.Behaviour.PostgresHistoryTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Nodes.PostgresMigrationSetTests	server only, skipped by the PostgresFact attribute
 Neemle.OrmLite.Tests.GeneratedRepositoryPostgresTests	server only, skipped by the PostgresFact attribute
 Neemle.OrmLite.Tests.Behaviour.PostgresJsonAgreementTests	server only, skipped by the fixture
@@ -15,9 +14,3 @@ Neemle.OrmLite.Tests.Behaviour.PostgresRunValidationTests	server only, skipped b
 Neemle.OrmLite.Tests.Behaviour.PostgresMigrationLockTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresConcurrentRunnerTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresClosureUnaryTests	server only: closure unary executed suite, skipped by the fixture without a server
-Neemle.OrmLite.Tests.Orphans.OrphanInFlightPredicateTests	server only: the in-flight predicate truth table and statement, skipped by Skip.If without a server
-Neemle.OrmLite.Tests.Orphans.OrphanSessionHarnessTests	server only: the concurrent-session harness self-test, skipped through OrphanAttackDatabase without a server
-Neemle.OrmLite.Tests.Orphans.OrphanOtherDatabaseWriterTests	server only: AC-152-01 writer in another database, skipped through OrphanAttackDatabase without a server
-Neemle.OrmLite.Tests.Orphans.OrphanSameDatabaseWriterTests	server only: AC-152-02 writer in the same database, skipped through OrphanAttackDatabase without a server
-Neemle.OrmLite.Tests.Orphans.OrphanPreparedTransactionTests	server only: AC-152-03 prepared transaction in this and another database, skipped through OrphanAttackDatabase without a server
-Neemle.OrmLite.Tests.Orphans.OrphanPrivilegeGateTests	server only: ORML-511 the history guard privilege gate refuses a role without its privileges, skipped through OrphanAttackDatabase without a server

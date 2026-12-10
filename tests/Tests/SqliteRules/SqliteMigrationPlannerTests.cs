@@ -108,44 +108,6 @@ public sealed class SqliteMigrationPlannerTests(SqliteFixture fixture) : IClassF
         Assert.Equal("1", await RowsAsync("PRAGMA foreign_keys"));
     }
 
-    [Fact(DisplayName = "a table that carries a row-history trigger is refused by name before any statement, and with a regenerator installed the trigger is regenerated for the new column set")]
-    public async Task History_triggers_are_a_hook()
-    {
-        await RunAsync("0001_sh", new CreateTable("sh_t", [Col("id", ColumnType.Text, false, true), Col("name", ColumnType.Text)]));
-        await fixture.ExecuteAsync("CREATE TRIGGER orm_history_sh_t AFTER UPDATE ON sh_t BEGIN SELECT 1; END");
-        var before = await SchemaAsync();
-        var add = new AddColumn("sh_t", Col("stamped_at", ColumnType.Timestamp, false, false, Defaults.Now));
-
-        var refusal = await Assert.ThrowsAsync<NotSupportedException>(() => RunAsync("0002_sh", add));
-
-        Assert.Contains("orm_history_sh_t", refusal.Message, StringComparison.Ordinal);
-        Assert.Equal(before, await SchemaAsync());
-
-        var regenerator = new RecordingRegenerator();
-        var hooked = new OrmContext(Ctx.DataSource, new SqliteProvider(SqliteProvider.DefaultBusyTimeout, regenerator));
-        await MigrationRunner.RunAsync(hooked.DataSource, hooked.Provider, [MigrationContribution.Of("0003_sh", Reversibility.Reversible, [add])]);
-
-        Assert.Equal(("sh_t", "id,name,stamped_at", "orm_history_sh_t"), (regenerator.Table, string.Join(",", regenerator.Columns), string.Join(",", regenerator.Triggers)));
-        Assert.Equal("orm_history_sh_t|CREATE TRIGGER orm_history_sh_t AFTER UPDATE ON sh_t BEGIN SELECT 2; END", await RowsAsync("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' AND tbl_name = 'sh_t'"));
-    }
-
-    private sealed class RecordingRegenerator : ISqliteTriggerRegenerator
-    {
-        internal string Table { get; private set; } = "";
-
-        internal IReadOnlyList<string> Columns { get; private set; } = [];
-
-        internal IReadOnlyList<string> Triggers { get; private set; } = [];
-
-        public bool Owns(string triggerName) => triggerName.StartsWith("orm_history_", StringComparison.Ordinal);
-
-        public IReadOnlyList<Node> Recreate(string table, IReadOnlyList<string> columns, IReadOnlyList<string> triggers, string? marker)
-        {
-            (Table, Columns, Triggers) = (table, columns, triggers);
-            return [new SqliteStored("CREATE TRIGGER orm_history_sh_t AFTER UPDATE ON sh_t BEGIN SELECT 2; END")];
-        }
-    }
-
     [Fact(DisplayName = "a rebuild is planned only by a unit that switched enforcement off, so a naive rebuild cannot run and delete the children")]
     public async Task A_rebuild_needs_enforcement_off()
     {
@@ -186,7 +148,6 @@ public sealed class SqliteMigrationPlannerTests(SqliteFixture fixture) : IClassF
         {
             ("0001_x_dec", new CreateTable("rx_json", [new ColumnDef("p", new TypeRef(ColumnType.Decimal, 29, 4))]), typeof(NotSupportedException)),
             ("0002_x_decimal", new CreateTable("rx_dec", [new ColumnDef("p", new TypeRef(ColumnType.Decimal, 4, 5))]), typeof(NotSupportedException)),
-            ("0004_x_table", new HistoryTableNode("t", "id", "deleted_at", "", [], "0123456789abcdef"), typeof(CapabilityNotSupportedException)),
             ("0005_x_lock", new SessionLock(SessionLockOp.Wait, new IntLit(1)), typeof(CapabilityNotSupportedException)),
             ("0006_x_raw", new RawSql("postgres", "SELECT 1"), typeof(InvalidOperationException)),
         };

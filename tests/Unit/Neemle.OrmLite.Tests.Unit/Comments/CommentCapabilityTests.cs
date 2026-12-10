@@ -124,9 +124,6 @@ public sealed class CommentCapabilityTests
         public ISerializer CreateSerializer() => _inner.CreateSerializer();
 
         public Node Lower(Node tree) => _inner.Lower(tree);
-
-        public Task StampActorAsync(System.Data.Common.DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-            _inner.StampActorAsync(connection, actor, ct);
     }
 
     [Fact(DisplayName = "a pending run of two migrations whose second comments is refused after the history is read and before the first unit begins: nothing of either migration runs and no version is recorded")]

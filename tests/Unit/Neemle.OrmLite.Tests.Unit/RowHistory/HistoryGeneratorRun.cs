@@ -53,9 +53,6 @@ internal sealed class HistoryGeneratorRun
         "[Table(\"" + name.ToLowerInvariant() + "s\")] [SoftDelete(Tenant = SoftDeleteAttribute.Platform" + history + ")] public class "
         + name + " { [Key] public Guid Id { get; set; } public string Name { get; set; } = \"\"; public DateTime? DeletedAt { get; set; } }\n";
 
-    internal static string Manifest(params string[] none) =>
-        string.Join("\n", Enum.GetValues<Capability>().Select(c => c + "=" + (none.Contains(c.ToString()) ? "None" : "Native"))) + "\n";
-
     internal static HistoryGeneratorRun Run(string source, string? property = null, string? providers = null,
         params (string Provider, string Text)[] manifests) =>
         Start(source, property, providers, manifests);

@@ -14,9 +14,7 @@ public sealed class InsertSelectOwnedTests
     public static TheoryData<string, string> Tables() => new()
     {
         { "postgres", MigrationRunner.HistoryTable },
-        { "postgres", RowHistoryDdl.TableName },
         { "sqlite", MigrationRunner.HistoryTable },
-        { "sqlite", RowHistoryDdl.TableName },
         { "sqlite", "orm_object_markers" },
         { "sqlite", "ORM_OBJECT_MARKERS" },
         { "sqlite", "Schema_Migrations" },
@@ -71,7 +69,6 @@ public sealed class InsertSelectOwnedTests
     public void A_library_table_may_be_read(string provider)
     {
         DdlCompiler.Validate(Insert("t", MigrationRunner.HistoryTable), Provider(provider));
-        DdlCompiler.Validate(Insert("t", RowHistoryDdl.TableName), Provider(provider));
         var joined = new InsertSelect(
             "t", [new ColumnRef("a")],
             new Select([new ColumnRef("a", new AliasRef("s"))], new TableRef("src", "s"),

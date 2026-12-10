@@ -78,8 +78,6 @@ public sealed class DataOpClassTests
         public ISerializer CreateSerializer() => _inner.CreateSerializer();
 
         public Node Lower(Node tree) => _inner.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) => Task.CompletedTask;
     }
 
     [Fact(DisplayName = "ORML-284 AC8 a decimal or a JSON key read in a SET value or a filter is refused by name on a provider that cannot hold it, before any statement of the unit")]

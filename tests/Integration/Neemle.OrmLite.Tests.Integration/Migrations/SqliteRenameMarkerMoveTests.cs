@@ -4,14 +4,11 @@ using Neemle.OrmLite.Nodes;
 namespace Neemle.OrmLite.Tests.Integration.Migrations;
 
 // ORML-386 on a real SQLite file. The property: the markers the library keeps under the name of a table
-// (column:<table>.deleted_at and history:<table>) belong to the table, so a RenameTable moves them in the same unit
+// (column:<table>.deleted_at) belong to the table, so a RenameTable moves them in the same unit
 // as the rename (and a rolled-back unit moves nothing), and the derived Down moves them back; a marker keyed by an
-// index or a view name is not a table's; a RenameTable as a member of a Script is refused before any version applies;
-// a rebuild of a table with marked history reads its marker from the same snapshot of the schema.
+// index or a view name is not a table's.
 public sealed class SqliteRenameMarkerMoveTests
 {
-    private const string Spec = "1:id:deleted_at::";
-
     private const string Markers = "SELECT group_concat(object_key || '=' || marker, ';') "
         + "FROM (SELECT * FROM orm_object_markers ORDER BY object_key)";
 
@@ -45,18 +42,6 @@ public sealed class SqliteRenameMarkerMoveTests
         await ApplyAsync(scratch, new SoftDeleteColumn("u", "0100_soft", true));
         Assert.Equal("0", await DeletedAtAsync(scratch, "u"));
         Assert.Equal("", await scratch.ScalarAsync(Markers));
-    }
-
-    [Fact(DisplayName = "a history marker with no history trigger follows the renamed table, the value unchanged")]
-    public async Task A_stale_history_marker_follows_the_table()
-    {
-        await using var scratch = await SoftAsync("t");
-        await scratch.ExecuteAsync(
-            $"INSERT INTO orm_object_markers (object_key, marker) VALUES ('history:t', '{Spec}')");
-
-        await ApplyAsync(scratch, new RenameTable("t", "u"));
-
-        Assert.Equal($"column:u.deleted_at=0100_soft;history:u={Spec}", await scratch.ScalarAsync(Markers));
     }
 
     [Fact(DisplayName = "a marker already under the new name is replaced, a marker of another table and a marker keyed "
@@ -120,46 +105,5 @@ public sealed class SqliteRenameMarkerMoveTests
         Assert.Equal(before, await scratch.ScalarAsync(Markers));
         Assert.Equal("1", await scratch.ScalarAsync(
             "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 't'"));
-    }
-
-    [Fact(DisplayName = "a rebuild of a table that carries marked history still finds its marker in the schema it "
-        + "read: the triggers are regenerated for the new column set and the marker is kept")]
-    public async Task A_rebuild_of_a_table_with_marked_history_finds_its_marker()
-    {
-        await using var scratch = await Scratch.OpenAsync("sqlite");
-        await scratch.ExecuteAsync("CREATE TABLE t(id TEXT PRIMARY KEY, name TEXT, deleted_at TEXT)");
-        await ApplyAsync(scratch, RowHistoryDdl.Install([new RowHistoryTable("t", "id", "deleted_at", "", [])]));
-        var marker = await scratch.ScalarAsync(Markers);
-        const string Triggers = "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 't'";
-        Assert.Equal("2", await scratch.ScalarAsync(Triggers));
-
-        var extra = new ColumnDef("extra", new TypeRef(ColumnType.Text), false);
-        await ApplyAsync(scratch, new AddColumn("t", extra, false));
-
-        Assert.Equal(marker, await scratch.ScalarAsync(Markers));
-        Assert.Equal("2", await scratch.ScalarAsync(Triggers));
-        Assert.Equal("1", await scratch.ScalarAsync(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'orm_history_t_u' "
-            + "AND sql LIKE '%\"extra\"%'"));
-    }
-
-    [Fact(DisplayName = "a RenameTable inside a Script is refused before any pending version applies: the earlier "
-        + "version is not applied either")]
-    public async Task A_script_rename_is_refused_before_any_version_applies()
-    {
-        await using var scratch = await Scratch.OpenAsync("sqlite");
-        var create = MigrationContribution.Of(
-            "0100_create", Reversibility.Reversible,
-            [new CreateTable("t", NodeList.Of([new ColumnDef("id", new TypeRef(ColumnType.Text))]))]);
-        var script = new Script(NodeList.Of([new RenameTable("t", "u")]));
-        var rename = MigrationContribution.Of("0200_rename", Reversibility.Reversible, [script]);
-
-        var refusal = await Assert.ThrowsAsync<NotSupportedException>(
-            () => MigrationRunner.RunAsync(scratch.Db.DataSource, scratch.Db.Provider, [create, rename]));
-
-        Assert.Contains("history", refusal.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal("0", await scratch.ScalarAsync(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('t', 'u')"));
-        Assert.Equal("0", await scratch.ScalarAsync("SELECT count(*) FROM schema_migrations"));
     }
 }

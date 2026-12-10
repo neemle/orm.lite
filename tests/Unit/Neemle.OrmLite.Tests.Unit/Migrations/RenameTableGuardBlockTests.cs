@@ -7,7 +7,7 @@ namespace Neemle.OrmLite.Tests.Unit.Migrations;
 // ORML-387 (F3 ADR, D3), the text of the PostgreSQL rename block, read and not run (the engine behaviour is pinned by
 // Integration/Migrations/RenameTableTests and the SecondOpinion* tests). One block, in this order: the kind of the
 // source (refused unless a table or a partitioned table), the table lock, the same-object check after the lock, the
-// history check against the locked object, the rename. Every catalogue name of the block is written
+// rename. Every catalogue name of the block is written
 // pg_catalog-qualified, so a relation or a function of the same name earlier on the search path cannot stand in for
 // it.
 public sealed class RenameTableGuardBlockTests
@@ -23,8 +23,8 @@ public sealed class RenameTableGuardBlockTests
         return index;
     }
 
-    [Fact(DisplayName = "the rename block reads the kind, refuses a non-table, locks, re-checks the object, checks "
-        + "history, then renames")]
+    [Fact(DisplayName = "the rename block reads the kind, refuses a non-table, locks, re-checks the object, then "
+        + "renames")]
     public void The_steps_run_in_the_adr_order()
     {
         var text = Block("a", "b");
@@ -33,12 +33,10 @@ public sealed class RenameTableGuardBlockTests
         var refuseKind = At(text, "RAISE EXCEPTION", kind);
         var lockAt = At(text, "LOCK TABLE ONLY \"a\" IN ACCESS EXCLUSIVE MODE", refuseKind);
         var sameObject = At(text, "RAISE EXCEPTION", lockAt);
-        var history = At(text, "pg_catalog.pg_trigger", sameObject);
-        var refuseHistory = At(text, "RAISE EXCEPTION", history);
-        var rename = At(text, "ALTER TABLE \"a\" RENAME TO \"b\"", refuseHistory);
+        var rename = At(text, "ALTER TABLE \"a\" RENAME TO \"b\"", sameObject);
         Assert.StartsWith("DO $", text, StringComparison.Ordinal);
-        Assert.InRange(rename, refuseHistory + 1, text.Length);
-        Assert.Equal(3, Regex.Matches(text, "RAISE EXCEPTION").Count);
+        Assert.InRange(rename, sameObject + 1, text.Length);
+        Assert.Equal(2, Regex.Matches(text, "RAISE EXCEPTION").Count);
         Assert.Single(Regex.Matches(text, "LOCK TABLE"));
         Assert.Single(Regex.Matches(text, "ALTER TABLE"));
     }
@@ -53,19 +51,6 @@ public sealed class RenameTableGuardBlockTests
         Assert.Contains("RenameTable renames tables only", text, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "the history check reads the triggers of the object that was locked, by its oid, not by a "
-        + "name looked up again")]
-    public void History_is_read_by_the_locked_oid()
-    {
-        var text = Block("a", "b");
-
-        var history = At(text, "pg_catalog.pg_trigger");
-        var end = text.IndexOf("RAISE EXCEPTION", history, StringComparison.Ordinal);
-        var where = text.Substring(history, end - history);
-        Assert.DoesNotContain("to_regclass", where, StringComparison.Ordinal);
-        Assert.Contains("g.tgrelid = ", where, StringComparison.Ordinal);
-    }
-
     [Theory(DisplayName = "every catalogue relation and function in the rename block is pg_catalog-qualified")]
     [InlineData("a", "b")]
     [InlineData("MiX.ed%\"'\\$rn$", "moved")]
@@ -74,7 +59,7 @@ public sealed class RenameTableGuardBlockTests
         var text = Block(from, to);
 
         var unqualified = Regex.Matches(
-            text, @"(?<!pg_catalog\.)\b(pg_trigger|pg_class|pg_namespace|to_regclass|obj_description)\b");
+            text, @"(?<!pg_catalog\.)\b(pg_class|pg_namespace|to_regclass|obj_description)\b");
         Assert.Empty(unqualified);
         Assert.Contains("pg_catalog.pg_class", text, StringComparison.Ordinal);
         Assert.Contains("pg_catalog.to_regclass", text, StringComparison.Ordinal);

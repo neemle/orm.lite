@@ -387,7 +387,7 @@ internal sealed class UniqueConstraintScenario(
         await SetupAsync();
         var before = await SnapshotAsync();
 
-        foreach (var table in new[] { "schema_migrations", "row_history" })
+        foreach (var table in new[] { "schema_migrations" })
         {
             var refusal = await RefusedAsync(b => b.AddUniqueConstraint(table, "uq_lib", ["version"]));
             Assert.IsType<LibraryOwnedObjectException>(refusal);

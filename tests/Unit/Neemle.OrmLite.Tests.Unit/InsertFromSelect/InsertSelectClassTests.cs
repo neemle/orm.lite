@@ -65,8 +65,6 @@ public sealed class InsertSelectClassTests
         public ISerializer CreateSerializer() => _inner.CreateSerializer();
 
         public Node Lower(Node tree) => _inner.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) => Task.CompletedTask;
     }
 
     [Fact(DisplayName = "ORML-285 AC6 a decimal, a JSON key read or a generated uuid in the projection, a decimal in the filter and a conflict clause are each refused by name on a provider that cannot hold them, before any statement of the unit")]

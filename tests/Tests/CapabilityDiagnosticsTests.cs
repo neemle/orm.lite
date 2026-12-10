@@ -109,17 +109,15 @@ public sealed class CapabilityDiagnosticsTests
         Assert.Empty(Only(Generate(LiveEntity, "sqlite", new ManifestText("sqlite", emulated)), "ORMLITE015"));
     }
 
-    [Fact(DisplayName = "a Jsonb property needs JsonDocument, [SoftDelete] needs RowHistoryTriggers and ObjectMarker, and declared indexes need CatalogGuard, each reported once per provider")]
+    [Fact(DisplayName = "a Jsonb property needs JsonDocument and declared indexes need CatalogGuard, each reported once per provider")]
     public void Each_declaration_names_its_capability()
     {
-        var all = Generate(LiveEntity, "bare", new ManifestText("bare", Manifest("JsonDocument", "RowHistoryTriggers", "ObjectMarker", "CatalogGuard")));
+        var all = Generate(LiveEntity, "bare", new ManifestText("bare", Manifest("JsonDocument", "CatalogGuard")));
 
         var messages = Only(all, "ORMLITE015").Select(d => d.GetMessage()).ToList();
 
-        Assert.Equal(4, messages.Count);
+        Assert.Equal(2, messages.Count);
         Assert.Contains(messages, m => m.Contains("the Jsonb property 'Extra'", StringComparison.Ordinal) && m.Contains("JsonDocument", StringComparison.Ordinal));
-        Assert.Contains(messages, m => m.Contains("RowHistoryTriggers", StringComparison.Ordinal));
-        Assert.Contains(messages, m => m.Contains("ObjectMarker", StringComparison.Ordinal));
         Assert.Contains(messages, m => m.Contains("CatalogGuard", StringComparison.Ordinal) && m.Contains("indexes", StringComparison.Ordinal));
     }
 
@@ -311,7 +309,7 @@ public static class Use { public static void Locked(OrmContext db) => new Query<
         Assert.Equal(Sqlite.SqliteProvider.Instance.Capabilities.Manifest(), File.ReadAllLines(path));
     }
 
-    [Fact(DisplayName = "the shipped SQLite manifest makes the generator admit the [SoftDelete] row history, a Jsonb property, a declared index and the object marker for sqlite, and the shipped PostgreSQL one refuses nothing")]
+    [Fact(DisplayName = "the shipped SQLite manifest makes the generator admit a Jsonb property, a declared index and the object marker for sqlite, and the shipped PostgreSQL one refuses nothing")]
     public void The_shipped_manifests_drive_the_diagnostics()
     {
         var root = RuntimeSources.LibraryRoot();
@@ -322,7 +320,6 @@ public static class Use { public static void Locked(OrmContext db) => new Query<
     }
 
     [Theory(DisplayName = "the shipped SQLite manifest is what the generator reads: declaring one admitted capability None makes it refuse exactly the declaration that needs it")]
-    [InlineData("RowHistoryTriggers")]
     [InlineData("JsonDocument")]
     public void The_shipped_sqlite_manifest_is_what_the_generator_reads(string capability)
     {

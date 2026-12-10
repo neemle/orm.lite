@@ -13,7 +13,11 @@ internal sealed class GeneratorOptions : AnalyzerConfigOptionsProvider
         public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value) => values.TryGetValue(key, out value);
     }
 
-    private GeneratorOptions(Dictionary<string, string> values) => GlobalOptions = new Options(values);
+    private GeneratorOptions(Dictionary<string, string> values)
+    {
+        values.TryAdd("build_property.OrmLiteRowHistory", "Off");
+        GlobalOptions = new Options(values);
+    }
 
     public override AnalyzerConfigOptions GlobalOptions { get; }
 

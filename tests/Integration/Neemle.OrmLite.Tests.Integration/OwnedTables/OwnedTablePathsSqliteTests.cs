@@ -5,7 +5,7 @@ namespace Neemle.OrmLite.Tests.Integration.OwnedTables;
 
 // ORML-434 (owner decision B2, ADR D6) on real SQLite: what the schema diff, the baseline run and RevertAsync do after
 // a migration changed the model of the migration table schema_migrations, as docs/migrations.md "Changing the library's
-// own tables" states. The paths that read the history of rows (the orphan paths) are not measured and not stated.
+// own tables" states.
 public sealed class OwnedTablePathsSqliteTests
 {
     private static EntityDescriptor Items(bool added)
