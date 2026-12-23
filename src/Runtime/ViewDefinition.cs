@@ -26,7 +26,7 @@ public static class ViewDefinitions
     {
         var serializer = provider.CreateSerializer();
         return (serializer is IScopedSerializer pass
-            ? pass.Serialize(node, TableScopes.Of(QueryScope.None, false))
+            ? pass.Serialize(node, new TableScopes(QueryScope.None, false, ScopeMode.View, new VersionAccess(VersionedGuard.ByHand)))
             : serializer.Serialize(node)).Text;
     }
 

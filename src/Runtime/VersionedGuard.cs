@@ -20,79 +20,48 @@ internal static class VersionedGuard
     internal const string MigrationReads =
         "a migration data operation that reads rows (it would copy every stored version, not the current one)";
 
-    internal static async Task RefuseMigrationAsync(
-        ISqlProvider provider, DbConnection connection, DbTransaction transaction, Node operation, CancellationToken ct)
+    internal const string Unscoped =
+        "a statement of a provider whose serializer cannot add the current-version term";
+
+    internal const string ReadingAWrite =
+        "ScalarAsync or RowsAsync of a compiled write (run it with ExecuteAsync, which writes a new version)";
+
+    internal static RowHistoryModeException Refusal(string table, string operation) =>
+        new(table, RowHistoryMode.Orm, RowHistoryRefusal.NotAvailable, operation);
+
+    internal static async Task RequireCurrentSafeAsync(
+        ISqlProvider provider, DbConnection connection, DbTransaction transaction, Statement statement, CancellationToken ct)
     {
-        var touched = Touched(operation).Where(t => OrmMeta.ScopeOf(t.Table)?.Versioned == true).ToList();
-        if (touched.Count == 0) return;
+        if (statement.Uses.Count == 0) return;
         var catalog = provider.CreateCatalog(connection, transaction);
-        foreach (var (table, operationText) in touched)
+        foreach (var use in statement.Uses)
         {
-            if (!await catalog.TableExistsAsync(table, ct)) continue;
-            var names = (await catalog.ColumnsAsync(table, ct)).Select(c => c.Name).ToList();
+            if (!await catalog.TableExistsAsync(use.Table, ct)) continue;
+            var names = (await catalog.ColumnsAsync(use.Table, ct)).Select(c => c.Name).ToList();
             if (names.Contains(VersionedWrite.Ver, StringComparer.OrdinalIgnoreCase) && names.Contains(VersionedWrite.Cur, StringComparer.OrdinalIgnoreCase))
-                throw new RowHistoryModeException(table, RowHistoryMode.Orm, RowHistoryRefusal.NotAvailable, operationText);
+                throw Refusal(use.Table, use.Changes ? MigrationChanges : MigrationReads);
         }
     }
 
-    private static List<(string Table, string Operation)> Touched(Node root)
+    internal static void RefuseUnscoped(Node tree)
     {
-        var found = new List<(string, string)>();
         var pending = new Stack<Node>();
-        pending.Push(root);
+        pending.Push(tree);
         while (pending.Count > 0)
         {
             var node = pending.Pop();
-            switch (node)
+            var table = node switch
             {
-                case UpdateData data: found.Add((data.Table, MigrationChanges)); break;
-                case DeleteDataWhere data: found.Add((data.Table, MigrationChanges)); break;
-                case DeleteData data: found.Add((data.Table, MigrationChanges)); break;
-                case InsertSelect insert:
-                    if (insert.Conflict?.Update is not null) found.Add((insert.Table, MigrationChanges));
-                    found.AddRange(Sources(insert.Source).Select(t => (t, MigrationReads)));
-                    break;
-            }
-            foreach (var child in node.Children()) pending.Push(child);
-        }
-        return found;
-    }
-
-    private static IEnumerable<string> Sources(Node select)
-    {
-        var pending = new Stack<Node>();
-        pending.Push(select);
-        while (pending.Count > 0)
-        {
-            var node = pending.Pop();
-            if (node is TableRef table) yield return table.Table;
-            foreach (var child in node.Children()) pending.Push(child);
-        }
-    }
-
-    internal static void Refuse(Node tree, string operation)
-    {
-        foreach (var table in Changed(tree))
-            if (table.Facts?.Versioned ?? OrmMeta.ScopeOf(table.Table)?.Versioned ?? false)
-                throw new RowHistoryModeException(table.Table, RowHistoryMode.Orm, RowHistoryRefusal.NotAvailable, operation);
-    }
-
-    private static IEnumerable<TableRef> Changed(Node root)
-    {
-        var pending = new Stack<Node>();
-        pending.Push(root);
-        while (pending.Count > 0)
-        {
-            var node = pending.Pop();
-            switch (node)
-            {
-                case Update update: yield return update.Table; break;
-                case Delete delete: yield return delete.From; break;
-                case UpdateData data: yield return new TableRef(data.Table); break;
-                case DeleteDataWhere data: yield return new TableRef(data.Table); break;
-                case Insert { Conflict.Update: not null } insert: yield return insert.Into; break;
-                case InsertSelect { Conflict.Update: not null } insert: yield return new TableRef(insert.Table); break;
-            }
+                TableRef reference => reference.Table,
+                InsertData data => data.Table,
+                UpdateData data => data.Table,
+                DeleteData data => data.Table,
+                DeleteDataWhere data => data.Table,
+                InsertSelect data => data.Table,
+                SoftTrashBranch trash => trash.Table,
+                _ => null,
+            };
+            if (table is not null && OrmMeta.VersionedOf(table, true) is { } held) throw Refusal(held.Table, Unscoped);
             foreach (var child in node.Children()) pending.Push(child);
         }
     }

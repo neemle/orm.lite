@@ -35,7 +35,7 @@ internal static class SchemaFixtureMutation
                 ? await execution.Session!.PlanStrictCreateAsync(create, execution.Transaction!, ct)
                 : await execution.Unit!.PlanAsync(node, execution.Transaction!, ct);
             var expected = SchemaFixtureStatements.Expected(node, state.Plan.Context.Provider);
-            if (!SchemaFixtureStatements.Same(expected, planned))
+            if (!SchemaFixtureStatements.Same(expected, planned) || planned.Any(p => p.Uses.Count > 0))
                 throw new SchemaDiffException(SchemaDiffError.UnsupportedDifference);
             if ((long)statements.Count + planned.Count > state.Plan.Target.Limits.MaxStatements)
                 throw new SchemaDiffException(SchemaDiffError.LimitExceeded);

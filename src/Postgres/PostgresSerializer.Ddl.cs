@@ -47,6 +47,7 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
 
     public void Visit(PgRelation node)
     {
+        Stray(new TableRef(node.Relation, Bare: true));
         W.Bare(node.Relation);
         if (node.Alias is not null) W.Bare(node.Alias);
     }

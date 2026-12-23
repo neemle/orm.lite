@@ -5,10 +5,10 @@ namespace Neemle.OrmLite;
 public static class StatementCompiler
 {
     public static Statement Compile(Node tree, ISqlProvider provider, StatementKind kind, string? table = null,
-        QueryScope scope = QueryScope.None) => Compile(tree, provider, kind, table, scope, false, true);
+        QueryScope scope = QueryScope.None) => Compile(tree, provider, kind, table, scope, false);
 
     internal static Statement Compile(Node tree, ISqlProvider provider, StatementKind kind, string? table,
-        QueryScope scope, bool lead, bool byHand = false)
+        QueryScope scope, bool lead, VersionAccess? access = null)
     {
         if (tree is null) throw new ArgumentNullException(nameof(tree));
         if (provider is null) throw new ArgumentNullException(nameof(provider));
@@ -16,8 +16,7 @@ public static class StatementCompiler
         var shape = StatementShape.Inspect(tree);
         if (shape.Unreadable) throw new ArgumentException(shape.Refusal, nameof(tree));
         NameRules.Refuse(provider, kind, shape);
-        if (byHand && kind == StatementKind.Write) VersionedGuard.Refuse(tree, VersionedGuard.ByHand);
-        return Statement.Compiled(tree, provider, kind, table, shape, scope, lead);
+        return Statement.Compiled(tree, provider, kind, table, shape, scope, lead, access);
     }
 
     public static IReadOnlyList<Capability> RequiredBy(Node tree)

@@ -16,6 +16,49 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
 
     private TableRef? _insertInto;
 
+    private TableRef? _conflictInto;
+
+    private TableRef? _placed;
+
+    private int _dataDepth;
+
+    internal virtual bool FoldsNames => false;
+
+    private bool Folds(TableRef table) => FoldsNames || table.Bare;
+
+    private void Place(TableRef table)
+    {
+        _placed = table;
+        Write(table);
+    }
+
+    private void WriteSource(TableRef table)
+    {
+        if (_dataDepth > 0) _scope?.Read(table, Folds(table));
+        Place(table);
+    }
+
+    private protected void Changes(TableRef table) => _scope?.Change(table, Folds(table));
+
+    private protected void Changes(string table) => Changes(new TableRef(table));
+
+    private protected void Stray(TableRef table)
+    {
+        if (_dataDepth > 0 || _scope is { AsStored: false }) Changes(table);
+    }
+
+    private void TargetsData(string table, NodeList columns)
+    {
+        _conflictInto = new TableRef(table);
+        if (NamesVersionColumn(columns)) Changes(_conflictInto);
+    }
+
+    private static bool NamesVersionColumn(NodeList columns) =>
+        columns.Any(c => c is not ColumnRef column || VersionColumns.Contains(column.Column));
+
+    private static readonly IReadOnlySet<string> VersionColumns =
+        new HashSet<string>(["_ver", "_cur", "_at", "_actor", "_tx"], StringComparer.OrdinalIgnoreCase);
+
     private static IReadOnlyList<Node> Slots(Node? node) => node is null ? [] : [node];
 
     private bool _inlineParameters;
@@ -40,9 +83,9 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
 
     private IReadOnlyList<Node> ScopeTermsOf(TableRef? table, bool qualify)
     {
-        if (_scope is null || table is null || table.Bare) return [];
-        Node? qualifier = table.Alias is not null ? new AliasRef(table.Alias) : qualify ? new TableRef(table.Table) : null;
-        return _scope.Terms(table, qualifier, _effective);
+        if (_scope is null || table is null) return [];
+        Node? qualifier = table.Alias is not null ? new AliasRef(table.Alias) : qualify ? new TableRef(table.Table, null, table.Bare) : null;
+        return _scope.Terms(table, qualifier, _effective, Folds(table));
     }
 
     private void WriteScopedWhere(Where? where, IReadOnlyList<Node> added, bool root)
@@ -199,6 +242,8 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
 
     public virtual void Visit(TableRef node)
     {
+        if (!ReferenceEquals(node, _placed)) Stray(node);
+        _placed = null;
         if (node.Bare) W.Bare(node.Table);
         else W.Ident(node.Table);
         if (node.Alias is not null) W.Bare(node.Alias);
@@ -262,7 +307,8 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
     {
         if (node.Owner is not null)
         {
-            Write(node.Owner);
+            if (node.Owner is TableRef owner) Place(owner);
+            else Write(node.Owner);
             W.Dot();
         }
         if (node.Bare) W.Bare(node.Column);
@@ -537,7 +583,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
         if (node.From is not null)
         {
             W.Kw(Kw.From);
-            Write(node.From);
+            WriteSource(node.From);
         }
         if (node.Joins is not null)
             foreach (var join in node.Joins) Write(join);
@@ -570,7 +616,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
     public virtual void Visit(InnerJoin node)
     {
         W.Kw(Kw.Join);
-        Write(node.Table);
+        WriteSource(node.Table);
         W.Kw(Kw.On);
         WriteScopedOn(node.On, node.Table, node.Scope);
     }
@@ -597,6 +643,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
 
     public virtual void Visit(ConflictUpdate node)
     {
+        if (_conflictInto is not null) Changes(_conflictInto);
         W.Kw(Kw.Do).Kw(Kw.Update).Kw(Kw.Set);
         WriteSeparated(node.Assignments);
         var added = ScopeTermsOf(_insertInto, true);
@@ -628,7 +675,10 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
     {
         W.Kw(Kw.Insert).Kw(Kw.Into);
         _insertInto = node.Into;
-        Write(node.Into);
+        _conflictInto = node.Into;
+        if (NamesVersionColumn(node.Columns)) Changes(node.Into);
+        _dataDepth++;
+        Place(node.Into);
         if (node.Columns.Count == 0)
             DefaultValues(node);
         else
@@ -641,6 +691,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
         }
         if (node.Conflict is not null) Write(node.Conflict);
         if (node.Returning is not null) Write(node.Returning);
+        _dataDepth--;
     }
 
     // ORML-266 (P3R2-F3): an insert that names no column takes every column's default. "()" VALUES "()" is a syntax
@@ -661,11 +712,14 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
     {
         var root = _nesting++ == 0;
         W.Kw(Kw.Update);
-        Write(node.Table);
+        Changes(node.Table);
+        _dataDepth++;
+        Place(node.Table);
         W.Kw(Kw.Set);
         WriteSeparated(node.Assignments);
         WriteScopedWhere(node.Where, ScopeTermsOf(node.Table, false), root);
         if (node.Returning is not null) Write(node.Returning);
+        _dataDepth--;
         _nesting--;
     }
 
@@ -673,9 +727,12 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
     {
         var root = _nesting++ == 0;
         W.Kw(Kw.Delete).Kw(Kw.From);
-        Write(node.From);
+        Changes(node.From);
+        _dataDepth++;
+        Place(node.From);
         WriteScopedWhere(node.Where, ScopeTermsOf(node.From, false), root);
         if (node.Returning is not null) Write(node.Returning);
+        _dataDepth--;
         _nesting--;
     }
 

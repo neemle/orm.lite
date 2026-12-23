@@ -30,36 +30,39 @@ internal static class VersionedWrite
     {
         var assignments = update.Assignments;
         var where = update.Where;
-        var keysTree = new Select(NodeList.Of(keys.Append(Ver).Select(k => (Node)new ColumnRef(k))), new TableRef(table), where);
+        var owner = update.Table;
+        var writes = new VersionAccess(VersionedGuard.ByHand, table);
+        var keysTree = new Select(NodeList.Of(keys.Append(Ver).Select(k => (Node)new ColumnRef(k))), owner, where);
         var read = StatementCompiler.Compile(keysTree, provider, StatementKind.Read, table, scope, false);
-        var owner = new TableRef(table);
         var set = assignments.OfType<Assignment>().ToDictionary(a => a.Target.Column, a => a.Value, StringComparer.Ordinal);
         var plan = new VersionedPlan(read, keys.Count + 1, table, true, found => found.Chunk(Chunk).SelectMany(part =>
         {
             var exact = VersionMatch(keys, part, nextOrdinal);
             var flip = StatementCompiler.Compile(
                 new Update(owner, [new Assignment(new ColumnRef(Cur), new NullLit())], new Where([exact])),
-                provider, StatementKind.Write, table, QueryScope.IncludeDeleted, false);
+                provider, StatementKind.Write, table, QueryScope.IncludeDeleted, false, writes);
             var projection = columns.Select(c => set.TryGetValue(c, out var value) ? value : new ColumnRef(c, owner))
                 .Append(new Plus(new ColumnRef(Ver, owner), new IntLit(1))).Append(new IntLit(1)).Append(new ClockNow());
             var source = new Select(NodeList.Of(projection), owner, new Where([exact, new IsNull(new ColumnRef(Cur, owner))]));
             var insert = StatementCompiler.Compile(
                 new InsertSelect(table, NodeList.Of(columns.Concat([Ver, Cur, At]).Select(c => (Node)new ColumnRef(c))), source),
-                provider, StatementKind.Write, table, QueryScope.IncludeDeleted | QueryScope.IncludeVersions, false);
+                provider, StatementKind.Write, table, QueryScope.IncludeDeleted | QueryScope.IncludeVersions, false, writes);
             return new[] { new VersionedStep(flip, part.Length), new VersionedStep(insert) };
         }).ToList());
-        return StatementCompiler.Compile(update, provider, StatementKind.Write, table, scope, false).WithVersioned(plan);
+        return StatementCompiler.Compile(update, provider, StatementKind.Write, table, scope, false, writes).WithVersioned(plan);
     }
 
     internal static Statement Purge(
         ISqlProvider provider, string table, IReadOnlyList<string> keys, Delete delete, int nextOrdinal, QueryScope scope)
     {
-        var keysTree = new Select(NodeList.Of(keys.Select(k => (Node)new ColumnRef(k))), new TableRef(table), delete.Where);
+        var writes = new VersionAccess(VersionedGuard.ByHand, table);
+        var keysTree = new Select(NodeList.Of(keys.Select(k => (Node)new ColumnRef(k))), delete.From, delete.Where);
         var read = StatementCompiler.Compile(keysTree, provider, StatementKind.Read, table, scope, false);
         var plan = new VersionedPlan(read, keys.Count, table, false, found => [new VersionedStep(StatementCompiler.Compile(
-            new Delete(new TableRef(table), new Where([KeyMatch(keys, found, nextOrdinal)])),
-            provider, StatementKind.Write, table, QueryScope.IncludeDeleted | QueryScope.IncludeVersions, false))]);
-        return StatementCompiler.Compile(delete, provider, StatementKind.Write, table, scope | QueryScope.IncludeVersions, false).WithVersioned(plan);
+            new Delete(delete.From, new Where([KeyMatch(keys, found, nextOrdinal)])),
+            provider, StatementKind.Write, table, QueryScope.IncludeDeleted | QueryScope.IncludeVersions, false, writes))]);
+        return StatementCompiler.Compile(delete, provider, StatementKind.Write, table, scope | QueryScope.IncludeVersions, false, writes)
+            .WithVersioned(plan);
     }
 
     internal static int NextOrdinal(Node tree)

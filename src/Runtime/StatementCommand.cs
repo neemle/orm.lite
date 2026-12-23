@@ -7,6 +7,7 @@ namespace Neemle.OrmLite;
     {
         public static DbCommand Create(DbDataSource ds, DbConnection? conn, DbTransaction? tx, Statement statement)
         {
+            if (statement.Versioned is { } plan) throw VersionedGuard.Refusal(plan.Table, VersionedGuard.ReadingAWrite);
             var sql = statement.Text;
             if (conn is null)
             {

@@ -6,6 +6,8 @@ namespace Neemle.OrmLite.Sqlite;
 public sealed partial class SqliteSerializer(int maxBindParameters = SqliteProvider.BindParameterLimit)
     : StandardSerializer, ISchemaDiffDdlSerializer
 {
+    internal override bool FoldsNames => true;
+
     protected override void WritePaging(Limit? limit, Offset? offset)
     {
         if (limit is not null) Write(limit);

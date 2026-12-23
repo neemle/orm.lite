@@ -264,9 +264,11 @@ public static class MigrationRunner
             }
             foreach (var operation in operations)
             {
-                await VersionedGuard.RefuseMigrationAsync(provider, conn, tx, operation, ct);
                 foreach (var statement in await unit.PlanAsync(operation, tx, ct))
+                {
+                    await VersionedGuard.RequireCurrentSafeAsync(provider, conn, tx, statement, ct);
                     await ExecuteAsync(conn, tx, statement, timeout, ct);
+                }
             }
             if (record is not null) await ExecuteAsync(conn, tx, Compile(record, provider), timeout, ct);
             await unit.VerifyAsync(tx, ct);

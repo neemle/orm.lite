@@ -19,6 +19,8 @@ public sealed class QueryScopeMatrixTests
             (scope & QueryScope.IncludeVersions) == 0 ? current : null,
         }.Where(t => !string.IsNullOrEmpty(t)));
 
+    private static string Current(QueryScope scope) => (scope & QueryScope.IncludeVersions) == 0 ? "\"_cur\" = 1" : "";
+
     private static string Where(string terms) => terms.Length == 0 ? "" : " WHERE " + terms;
 
     private static Select Read(string table, Where? where = null) => new([new Star()], new TableRef(table), where);
@@ -86,13 +88,15 @@ public sealed class QueryScopeMatrixTests
         Assert.Equal("SELECT * FROM \"scope_plain\" WHERE EXISTS (SELECT 1 FROM \"scope_versioned\" s0" + Where(added) + ")", text);
     }
 
-    [Theory(DisplayName = "AC-34 a bare table name is written as it stands: the documented exception of the pass")]
+    [Theory(DisplayName = "AC-34 a bare table name of an Orm table reads current versions, and takes no live term")]
     [MemberData(nameof(Matrix))]
-    public void A_bare_table_is_not_scoped(string provider, QueryScope scope)
+    public void A_bare_table_reads_current_versions(string provider, QueryScope scope)
     {
         var tree = new Select([new Star()], new TableRef("scope_versioned", Bare: true));
+        var soft = new Select([new Star()], new TableRef("scope_soft", Bare: true));
 
-        Assert.Equal("SELECT * FROM scope_versioned", ScopeModel.Compile(provider, tree, scope).Text);
+        Assert.Equal("SELECT * FROM scope_versioned" + Where(Current(scope)), ScopeModel.Compile(provider, tree, scope).Text);
+        Assert.Equal("SELECT * FROM scope_soft", ScopeModel.Compile(provider, soft, scope).Text);
     }
 
     [Theory(DisplayName = "AC-34 a raw statement is written as it stands, whatever the scope")]
@@ -103,7 +107,7 @@ public sealed class QueryScopeMatrixTests
 
         Assert.Equal("SELECT * FROM scope_versioned WHERE name = 'a'",
             ScopeModel.Compile(provider, raw, scope, StatementKind.Ddl).Text);
-        Assert.Equal("SELECT BareName FROM scope_versioned",
+        Assert.Equal("SELECT BareName FROM scope_versioned" + Where(Current(scope)),
             ScopeModel.Compile(provider, new Select([new BareLit("BareName")], new TableRef("scope_versioned", Bare: true)), scope).Text);
     }
 

@@ -172,6 +172,7 @@ namespace Neemle.OrmLite;
                 descriptor?.IsMaterializedView == true);
             lock (Publishing)
             {
+                RefuseSecondMapping(typeof(T), table, owned, softDelete, col);
                 if (soft is null)
                 {
                     SoftDeletes.TryRemove(typeof(T), out _);
@@ -246,6 +247,37 @@ namespace Neemle.OrmLite;
 
         internal static Neemle.OrmLite.Nodes.TableFacts? ScopeOf(string table) =>
             Scopes.TryGetValue(table, out var held) ? held.Scope : null;
+
+        internal static (string Table, Neemle.OrmLite.Nodes.TableFacts Scope)? VersionedOf(string table, bool folded) =>
+            folded ? FindVersioned(table, AsciiNames.Same) : FindVersioned(table, string.Equals);
+
+        internal static (string Table, Neemle.OrmLite.Nodes.TableFacts Scope)? VersionedOf(string table, IEqualityComparer<string> names) =>
+            FindVersioned(table, (left, right) => names.Equals(left, right));
+
+        private static (string Table, Neemle.OrmLite.Nodes.TableFacts Scope)? FindVersioned(string table, Func<string, string, bool> same)
+        {
+            if (Scopes.TryGetValue(table, out var held) && held.Scope.Versioned) return (table, held.Scope);
+            foreach (var entry in Scopes)
+                if (entry.Value.Scope.Versioned && same(entry.Key, table)) return (entry.Key, entry.Value.Scope);
+            return null;
+        }
+
+        private static void RefuseSecondMapping(Type type, string table, ImmutableArray<string> columns, SoftDeleteMeta? soft, Func<string, string> col)
+        {
+            var versioned = soft?.Mode == RowHistoryMode.Orm;
+            foreach (var other in Map)
+            {
+                if (other.Key == type || !AsciiNames.Same(other.Value.Table, table)) continue;
+                var theirs = SoftDeletes.GetValueOrDefault(other.Key);
+                var held = theirs?.Mode == RowHistoryMode.Orm;
+                if (!held && !versioned) continue;
+                if (held && versioned && columns.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(other.Value.Columns)
+                    && AsciiNames.Same(col(soft!.Column), other.Value.Col(theirs!.Column))) continue;
+                throw new RowHistoryModeException(table, RowHistoryMode.Orm, RowHistoryRefusal.NotAvailable,
+                    "registering " + type.FullName + " beside " + other.Key.FullName
+                    + " (every type on an Orm table keeps [SoftDelete] in mode Orm with the same columns)");
+            }
+        }
 
         public static ImmutableArray<string>? ColumnsForTable(string table) =>
             ByTable.TryGetValue(table, out var columns) ? columns : null;

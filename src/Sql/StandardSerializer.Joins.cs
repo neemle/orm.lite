@@ -7,7 +7,7 @@ public abstract partial class StandardSerializer : ILeftJoinNodeVisitor
     public virtual void Visit(LeftJoin node)
     {
         W.Atom("LEFT").Kw(Kw.Join);
-        Write(node.Table);
+        WriteSource(node.Table);
         W.Kw(Kw.On);
         WriteScopedOn(node.On, node.Table, node.Scope);
     }

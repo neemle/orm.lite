@@ -33,7 +33,12 @@ public abstract partial class StandardSerializer
         if (node.ProjectColumn is { } project) W.Ident(project);
         else WriteTypedNull(CastType.Uuid);
         W.Kw(Kw.As).Bare("project_id").Kw(Kw.From).Ident(node.Table);
-        Write(node.Filter);
+        var table = new TableRef(node.Table);
+        var enclosing = _effective;
+        _effective |= QueryScope.IncludeDeleted;
+        _scope?.Read(table, Folds(table));
+        WriteScopedWhere(node.Filter, ScopeTermsOf(table, false), false);
+        _effective = enclosing;
     }
 
     public virtual void Visit(SoftTrashUnion node)

@@ -27,13 +27,10 @@ namespace Neemle.OrmLite;
         internal Statement Write(Node tree, QueryScope scope = QueryScope.None)
         {
             if (IsView) throw EntityStatements.ReadOnlyView(_state.Table);
-            if (VersionedWrite.Versioned(_softDelete))
-            {
-                if (tree is Delete delete)
-                    return VersionedWrite.Purge(_state.Provider, _state.Table, KeysOf(), delete, VersionedWrite.NextOrdinal(delete), scope & ~QueryScope.IncludeVersions);
-                VersionedGuard.Refuse(tree, VersionedGuard.Upsert);
-            }
-            return StatementCompiler.Compile(tree, _state.Provider, StatementKind.Write, _state.Table, scope, true);
+            if (VersionedWrite.Versioned(_softDelete) && tree is Delete delete)
+                return VersionedWrite.Purge(_state.Provider, _state.Table, KeysOf(), delete, VersionedWrite.NextOrdinal(delete), scope & ~QueryScope.IncludeVersions);
+            return StatementCompiler.Compile(tree, _state.Provider, StatementKind.Write, _state.Table, scope, true,
+                new VersionAccess(VersionedGuard.Upsert));
         }
 
         internal Statement Restore(Node tree)
