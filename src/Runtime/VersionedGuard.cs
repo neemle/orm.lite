@@ -33,7 +33,7 @@ internal static class VersionedGuard
         "a view that names the table where no current-version term can be added, such as PgExists or PgRelation (it would read every stored version; write it with Exists and a table reference)";
 
     internal const string HiddenColumns =
-        "a projection that returns the hidden version columns, such as SELECT * (name the columns of the entity)";
+        "a projection that returns the hidden version columns, such as a star over the table (name the columns of the entity)";
 
     internal const string ReadsAfterTheFlip =
         "an assigned value that reads the written table or a view (the new version is written after the old one stops being current, so it would read other rows than the update shows; read first, then assign the result)";
