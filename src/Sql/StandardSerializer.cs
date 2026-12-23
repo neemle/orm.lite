@@ -32,6 +32,18 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
         Write(table);
     }
 
+    private void Project(NodeList columns, TableRef? source)
+    {
+        if (source is not null) _scope?.Project(source, Folds(source), columns);
+    }
+
+    private static TableRef? Joined(Node join) => join switch
+    {
+        InnerJoin inner => inner.Table,
+        LeftJoin left => left.Table,
+        _ => null,
+    };
+
     private void WriteSource(TableRef table)
     {
         if (_dataDepth > 0) _scope?.Read(table, Folds(table));
@@ -44,7 +56,42 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
 
     private protected void Stray(TableRef table)
     {
-        if (_dataDepth > 0 || _scope is { AsStored: false }) Changes(table);
+        if (_scope is { AsStored: false }) Changes(table);
+        else if (_dataDepth > 0) _scope?.Read(table, Folds(table));
+    }
+
+    private protected string Captured(Action write)
+    {
+        var outer = W;
+        var parameters = _parameters.ToArray();
+        var named = new Dictionary<string, int>(_namedParameters, _namedParameters.Comparer);
+        W = new SqlWriter();
+        try
+        {
+            write();
+            return W.ToString();
+        }
+        finally
+        {
+            W = outer;
+            _parameters.Clear();
+            _parameters.AddRange(parameters);
+            _namedParameters.Clear();
+            foreach (var (name, ordinal) in named) _namedParameters.Add(name, ordinal);
+        }
+    }
+
+    private protected string CapturedBlock(Action write)
+    {
+        _dataDepth++;
+        try
+        {
+            return Captured(write);
+        }
+        finally
+        {
+            _dataDepth--;
+        }
     }
 
     private void TargetsData(string table, NodeList columns)
@@ -66,10 +113,11 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
     // The offset of the CommonTable being written: its parameters move onto the slots its reader reserved for them.
     private int _parameterShift;
 
-    protected SqlWriter W { get; } = new();
+    protected SqlWriter W { get; private set; } = new();
 
     public SerializedStatement Serialize(Node root)
     {
+        _scope ??= NoScope.Instance;
         root.Accept(this);
         return new SerializedStatement(W.ToString(), _parameters.ToList());
     }
@@ -559,8 +607,9 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
     {
         var enclosing = _effective;
         var root = _nesting == 0;
+        var deeper = node.Rows == WriteRows.None ? 1 : 0;
         _effective = node.Scope ?? (_selectDepth == 0 ? enclosing : enclosing & ~QueryScope.IncludeDeleted);
-        _selectDepth++;
+        _selectDepth += deeper;
         _nesting++;
         try
         {
@@ -568,7 +617,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
         }
         finally
         {
-            _selectDepth--;
+            _selectDepth -= deeper;
             _nesting--;
             _effective = enclosing;
         }
@@ -587,7 +636,13 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
         }
         if (node.Joins is not null)
             foreach (var join in node.Joins) Write(join);
-        WriteScopedWhere(node.Where, ScopeTermsOf(node.From, node.Joins is { Count: > 0 }), root);
+        if (node.Rows == WriteRows.None)
+        {
+            Project(node.Columns, node.From);
+            foreach (var join in node.Joins ?? NodeList.Empty) Project(node.Columns, Joined(join));
+        }
+        var own = node.Rows == WriteRows.Stored ? [] : ScopeTermsOf(node.From, node.Joins is { Count: > 0 });
+        WriteScopedWhere(node.Where, own, root);
         if (node.GroupBy is { Count: > 0 })
         {
             W.Kw(Kw.Group).Kw(Kw.By);
@@ -690,7 +745,11 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
             WriteSeparated(node.Rows);
         }
         if (node.Conflict is not null) Write(node.Conflict);
-        if (node.Returning is not null) Write(node.Returning);
+        if (node.Returning is not null)
+        {
+            Project(node.Returning.Columns, node.Into);
+            Write(node.Returning);
+        }
         _dataDepth--;
     }
 

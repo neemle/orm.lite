@@ -199,6 +199,9 @@ namespace Neemle.OrmLite;
 
         public static bool IsView(Type t) => Map.TryGetValue(t, out var registered) && registered.View;
 
+        internal static bool IsViewTable(string table) =>
+            Map.Values.Any(r => r.View && !r.Materialized && AsciiNames.Same(r.Table, table));
+
         internal static bool IsMaterializedView(Type t) =>
             Map.TryGetValue(t, out var registered) && registered.Materialized;
 

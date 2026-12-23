@@ -117,6 +117,88 @@ public sealed class NodeTableCensusTests
         typeof(PgCall), typeof(PgCast), typeof(PgNullable), typeof(PgNegate), typeof(PgAll), typeof(PgAnyArray),
     ];
 
+    private static readonly (Type Type, string Slot, Func<Node, Node> Around)[] Carriers =
+    [
+        (typeof(PgBlock), "statements", c => new PgBlock("c", NodeList.Empty, [c])),
+        (typeof(PgIf), "then", c => new PgIf(Always, [c], NodeList.Empty)),
+        (typeof(PgIf), "otherwise", c => new PgIf(Always, NodeList.Empty, [c])),
+        (typeof(PgPerform), "call", c => new PgPerform(c)),
+        (typeof(PgRaise), "argument", c => new PgRaise(new StringLit("m"), [c])),
+        (typeof(PgExecuteFormat), "argument", c => new PgExecuteFormat(new StringLit("t"), c)),
+        (typeof(PgExecuteStatement), "statement", c => new PgExecuteStatement(c)),
+        (typeof(PgSetLocal), "value", c => new PgSetLocal("lock_timeout", c)),
+    ];
+
+    private static readonly (string Name, Func<Node> Sample)[] Carried =
+    [
+        ("Update", () => new Update(Versioned, [Rename])),
+        ("Delete", () => new Delete(Versioned)),
+        ("UpdateData", () => new UpdateData(Orm, [Rename], Always)),
+        ("DeleteData", () => new DeleteData(Orm, "id", [new IntLit(1)])),
+        ("DeleteDataWhere", () => new DeleteDataWhere(Orm, Always)),
+    ];
+
+    [Fact(DisplayName = "AC-39 every carrier judged by what it writes has a sample here for each node it can hold")]
+    public void Every_carrier_with_a_slot_is_exercised()
+    {
+        var holding = CarriersJudgedByWhatTheyWrite.Where(type => type.GetProperties().Any(
+            p => p.PropertyType == typeof(Node) || p.PropertyType == typeof(NodeList)));
+
+        Assert.Empty(holding.Except([typeof(Script), .. Carriers.Select(c => c.Type)]).Select(t => t.Name));
+    }
+
+    [Fact(DisplayName = "AC-39 a change inside a carrier is refused by name, and a migration records it for the catalogue")]
+    public void A_carried_change_is_judged()
+    {
+        _ = ScopeModel.Provider(nameof(SqliteProvider));
+        foreach (var (type, slot, around) in Carriers)
+            foreach (var (name, sample) in Carried)
+            {
+                var label = type.Name + "." + slot + "[" + name + "]";
+                var refused = Record.Exception(() => ScopeModel.Compile(
+                    nameof(PostgresProvider), around(sample()), QueryScope.None, StatementKind.Write));
+                Assert.True(refused is RowHistoryModeException { Table: Orm }, label + ": " + refused?.Message);
+                var recorded = ScopeModel.Compile(
+                    nameof(PostgresProvider), around(sample()), QueryScope.None, StatementKind.Ddl).Uses;
+                Assert.True(recorded.Any(use => use is { Table: Orm, Changes: true }), label + " is not recorded");
+            }
+        foreach (var (name, sample) in Carried)
+        {
+            var written = DdlCompiler.Compile(new Script([sample()]), PostgresProvider.Instance);
+            Assert.True(written.SelectMany(s => s.Uses).Any(use => use is { Table: Orm, Changes: true }), "Script[" + name + "]");
+        }
+    }
+
+    [Fact(DisplayName = "AC-39 a read inside a carrier takes the current-version term when it runs and is recorded in a migration")]
+    public void A_carried_read_is_judged()
+    {
+        _ = ScopeModel.Provider(nameof(SqliteProvider));
+        foreach (var (type, slot, around) in Carriers)
+        {
+            var label = type.Name + "." + slot;
+            var run = ScopeModel.Compile(nameof(PostgresProvider), around(new ScalarSubquery(Stored)), QueryScope.None, StatementKind.Write);
+            Assert.True(run.Text.Contains("\"_cur\" = 1", StringComparison.Ordinal), label + ": " + run.Text);
+        }
+        var blocks = new (string Name, Node Tree)[]
+        {
+            ("select", new PgBlock("c", NodeList.Empty, [new PgPerform(new ScalarSubquery(Stored))])),
+            ("relation", new PgBlock("c", NodeList.Empty, [new PgIf(
+                new PgExists(false, new PgQuery([new IntLit(1)], new PgRelation(Orm))),
+                [new UpdateData("scope_plain", [Rename], Always)], NodeList.Empty)])),
+            ("table", new PgBlock("c", NodeList.Empty, [new PgIf(
+                new PgExists(false, new PgQuery([new IntLit(1)], Versioned)),
+                [new UpdateData("scope_plain", [Rename], Always)], NodeList.Empty)])),
+            ("nested view", new PgExecuteStatement(new CreateView("census_nested", Stored))),
+            ("predicate", new UpdateData("scope_plain", [Rename],
+                new PgExists(false, new PgQuery([new IntLit(1)], new PgRelation(Orm))))),
+        };
+        foreach (var (name, tree) in blocks)
+        {
+            var recorded = ScopeModel.Compile(nameof(PostgresProvider), tree, QueryScope.None, StatementKind.Ddl).Uses;
+            Assert.True(recorded.Any(use => use.Table == Orm), name + " is not recorded");
+        }
+    }
+
     private static SoftTrashBranch Trash() => new(
         "scope_versioned", Orm, "id", null, "deleted_at", null, new Where([new IsNotNull(new ColumnRef("deleted_at"))]));
 

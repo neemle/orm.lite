@@ -37,7 +37,7 @@ public sealed class VersionedViewTests
         var marker = ViewDefinitions.Marker(target, node);
 
         Assert.Equal(OrmSchema.StableHash([ViewDefinitions.Text(target, node)]), marker);
-        Assert.NotEqual(OrmSchema.StableHash([target.CreateSerializer().Serialize(node).Text]), marker);
+        Assert.Throws<RowHistoryModeException>(() => target.CreateSerializer().Serialize(node));
         Assert.Equal(marker, new ViewDefinition(node.View, node.Query).Marker(target));
     }
 

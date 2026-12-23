@@ -1,4 +1,5 @@
 using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Postgres;
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Integration.VersionedRows;
@@ -6,6 +7,10 @@ namespace Neemle.OrmLite.Tests.Integration.VersionedRows;
 public sealed record ClosedItem(long Id, string Name, long Qty, DateTime? DeletedAt);
 
 public sealed record ClosedDoc(Guid Id, Guid TenantId, string Title, DateTime? DeletedAt);
+
+public sealed record ClosedFlag(long Id, bool Flag, DateTime? DeletedAt);
+
+public sealed record ClosedMark(long Id, long Qty, DateTime? DeletedAt);
 
 public abstract class VersionedFailClosedSuite<TDatabase>(TDatabase database) where TDatabase : Database
 {
@@ -28,6 +33,10 @@ public abstract class VersionedFailClosedSuite<TDatabase>(TDatabase database) wh
 
     private OrmContext Db => database.Context;
 
+    protected OrmContext Context => database.Context;
+
+    protected void RequireAvailable() => database.RequireAvailable();
+
     private bool Sqlite => Db.Provider.Id == "sqlite";
 
     private Query<ClosedItem> Items() => new(Db, r => new(
@@ -46,7 +55,7 @@ public abstract class VersionedFailClosedSuite<TDatabase>(TDatabase database) wh
             await database.ExecuteAsync(StatementCompiler.Compile(node, Db.Provider, StatementKind.Ddl).Text);
     }
 
-    private async Task SeedItemsAsync()
+    protected async Task SeedItemsAsync()
     {
         await database.ExecuteAsync("DROP VIEW IF EXISTS closed_item_view");
         await CreateAsync(ItemDescriptor, () => OrmMeta.Register<ClosedItem>(ItemDescriptor));
@@ -61,7 +70,7 @@ public abstract class VersionedFailClosedSuite<TDatabase>(TDatabase database) wh
         await database.ExecuteAsync("INSERT INTO closed_copy VALUES (1, 10), (2, 1000)");
     }
 
-    private async Task<long> CountAsync(string sql)
+    protected async Task<long> CountAsync(string sql)
     {
         await using var connection = await Db.DataSource.OpenConnectionAsync();
         await using var command = connection.CreateCommand();
@@ -69,7 +78,7 @@ public abstract class VersionedFailClosedSuite<TDatabase>(TDatabase database) wh
         return Convert.ToInt64(await command.ExecuteScalarAsync());
     }
 
-    private async Task UnchangedAsync()
+    protected async Task UnchangedAsync()
     {
         Assert.Equal(9, await CountAsync("SELECT count(*) FROM closed_items"));
         Assert.Equal(6660, await CountAsync("SELECT sum(qty) FROM closed_items"));
@@ -79,18 +88,18 @@ public abstract class VersionedFailClosedSuite<TDatabase>(TDatabase database) wh
         Assert.Equal(3, await CountAsync("SELECT sum(id) FROM closed_copy"));
     }
 
-    private Task ApplyAsync(params Node[] operations) =>
+    protected Task ApplyAsync(params Node[] operations) =>
         MigrationRunner.ApplyAsync(Db.DataSource, Db.Provider, operations);
 
-    private static Node Everything => new Compare(CompareOp.Equal, new IntLit(1), new IntLit(1));
+    protected static Node Everything => new Compare(CompareOp.Equal, new IntLit(1), new IntLit(1));
 
-    private static Node First => new Compare(CompareOp.Equal, new ColumnRef("id"), new IntLit(1));
+    protected static Node First => new Compare(CompareOp.Equal, new ColumnRef("id"), new IntLit(1));
 
-    private static Assignment Qty(long value) => new(new ColumnRef("qty"), new IntLit(value));
+    protected static Assignment Qty(long value) => new(new ColumnRef("qty"), new IntLit(value));
 
     private static Select Pairs(string table) => new([new ColumnRef("id"), new ColumnRef("qty")], new TableRef(table));
 
-    private async Task RefusedAsync(Func<Task> act)
+    protected async Task RefusedAsync(Func<Task> act)
     {
         var refusal = await Assert.ThrowsAsync<RowHistoryModeException>(act);
         Assert.Equal("closed_items", refusal.Table);
@@ -125,6 +134,99 @@ public abstract class VersionedFailClosedSuite<TDatabase>(TDatabase database) wh
         Assert.Equal(1, await Docs().PurgeAsync(listed, tenant));
         Assert.Equal(1, await CountAsync("SELECT count(*) FROM closed_docs WHERE _cur = 1 AND deleted_at IS NULL"));
         Assert.Equal(3, await CountAsync("SELECT count(*) FROM closed_docs"));
+    }
+
+    private static readonly EntityDescriptor FlagDescriptor = EntityDescriptor.Of(typeof(ClosedFlag).FullName!, "closed_flags", true)
+        .Property("Id", "id", ColumnType.Int64, false, true)
+        .Property("Flag", "flag", ColumnType.Bool, false, false)
+        .Property("DeletedAt", "deleted_at", ColumnType.Timestamp, true, false)
+        .SoftDelete("DeletedAt", "deleted_at", "closed_flag")
+        .History(RowHistoryMode.Orm);
+
+    private static readonly EntityDescriptor MarkDescriptor = EntityDescriptor.Of(typeof(ClosedMark).FullName!, "closed_marks", true)
+        .Property("Id", "id", ColumnType.Int64, false, true)
+        .Property("Qty", "qty", ColumnType.Int64, false, false)
+        .Property("DeletedAt", "deleted_at", ColumnType.Timestamp, true, false)
+        .SoftDelete("DeletedAt", "deleted_at", "closed_mark")
+        .History(RowHistoryMode.Orm);
+
+    private Query<ClosedFlag> Flags() => new(Db, r => new(
+        Convert.ToInt64(r.GetValue(r.GetOrdinal("id"))), Convert.ToBoolean(r.GetValue(r.GetOrdinal("flag"))),
+        r.IsDBNull(r.GetOrdinal("deleted_at")) ? null : DateTime.UtcNow));
+
+    private Query<ClosedMark> Marks() => new(Db, r => new(
+        Convert.ToInt64(r.GetValue(r.GetOrdinal("id"))), Convert.ToInt64(r.GetValue(r.GetOrdinal("qty"))),
+        r.IsDBNull(r.GetOrdinal("deleted_at")) ? null : DateTime.UtcNow));
+
+    [SkippableFact(DisplayName = "AC-36 a subquery in an assigned value reads current rows of another Orm table, as the compiled update shows")]
+    public async Task An_assigned_subquery_reads_current_rows()
+    {
+        database.RequireAvailable();
+        await CreateAsync(FlagDescriptor, () => OrmMeta.Register<ClosedFlag>(FlagDescriptor));
+        await CreateAsync(MarkDescriptor, () => OrmMeta.Register<ClosedMark>(MarkDescriptor));
+        var no = Sqlite ? "0" : "false";
+        await database.ExecuteAsync($"INSERT INTO closed_flags (id, flag) VALUES (1, {no}), (2, {no}), (3, {no})");
+        await database.ExecuteAsync("INSERT INTO closed_marks (id, qty) VALUES (1, 10), (2, 20), (3, 30)");
+        await Marks().Where(m => m.Id == 1).Set(m => m.Qty, 11L).UpdateAsync();
+        await Marks().Where(m => m.Id == 2).DeleteAsync();
+        var set = Sqlite ? "flag = 1" : "flag";
+
+        await Flags().Where(f => f.Id == 1).SetPredicate(f => f.Flag, f => Neemle.OrmLite.Db.Exists<ClosedMark>(m => m.Qty == 10L)).UpdateAsync();
+        await Flags().Where(f => f.Id == 2).SetPredicate(f => f.Flag, f => Neemle.OrmLite.Db.Exists<ClosedMark>(m => m.Qty == 20L)).UpdateAsync();
+        await Flags().Where(f => f.Id == 3).SetPredicate(f => f.Flag, f => Neemle.OrmLite.Db.Exists<ClosedMark>(m => m.Qty == 30L)).UpdateAsync();
+
+        Assert.Equal(1, await CountAsync($"SELECT count(*) FROM closed_flags WHERE _cur = 1 AND {set}"));
+        Assert.Equal(1, await CountAsync($"SELECT count(*) FROM closed_flags WHERE _cur = 1 AND id = 3 AND {set}"));
+        var refusal = await Assert.ThrowsAsync<RowHistoryModeException>(() => Flags().Where(f => f.Id == 3)
+            .SetPredicate(f => f.Flag, f => Neemle.OrmLite.Db.Exists<ClosedFlag>(o => o.Id == 3L)).UpdateAsync());
+        Assert.Equal("closed_flags", refusal.Table);
+        Assert.Equal(6, await CountAsync("SELECT count(*) FROM closed_flags"));
+    }
+
+    [SkippableFact(DisplayName = "AC-37 a migration that renames an Orm table cannot change its rows under the other name")]
+    public async Task A_rename_does_not_open_the_history()
+    {
+        database.RequireAvailable();
+        await SeedItemsAsync();
+        await database.ExecuteAsync("DROP TABLE IF EXISTS closed_moved");
+
+        var after = await Assert.ThrowsAsync<RowHistoryModeException>(
+            () => ApplyAsync(new RenameTable("closed_items", "closed_moved"), new UpdateData("closed_moved", [Qty(7)], Everything)));
+        var carried = await Assert.ThrowsAsync<RowHistoryModeException>(
+            () => ApplyAsync(new Script([new RenameTable("closed_items", "closed_moved"), new DeleteDataWhere("closed_moved", Everything)])));
+        await UnchangedAsync();
+        if (!Sqlite)
+        {
+            var blocked = await Assert.ThrowsAsync<RowHistoryModeException>(() => ApplyAsync(new PgBlock("closed", NodeList.Empty,
+                [new RenameTable("closed_items", "closed_moved"), new DeleteDataWhere("closed_moved", Everything)])));
+            Assert.Equal("closed_moved", blocked.Table);
+            await UnchangedAsync();
+        }
+
+        await database.ExecuteAsync("ALTER TABLE closed_items RENAME TO closed_moved");
+        var before = await Assert.ThrowsAsync<RowHistoryModeException>(
+            () => ApplyAsync(new UpdateData("closed_moved", [Qty(7)], Everything), new RenameTable("closed_moved", "closed_items")));
+        await database.ExecuteAsync("ALTER TABLE closed_moved RENAME TO closed_items");
+
+        Assert.Equal(["closed_moved", "closed_moved", "closed_moved"], new[] { after.Table, carried.Table, before.Table });
+        await UnchangedAsync();
+    }
+
+    [SkippableFact(DisplayName = "AC-35 a typed statement or a view that would return a hidden version column is refused by name")]
+    public async Task Hidden_columns_stay_hidden()
+    {
+        database.RequireAvailable();
+        await SeedItemsAsync();
+        var star = new Select([new Star()], new TableRef("closed_items"));
+
+        await RefusedAsync(() => Db.RowsAsync(star, r => r.FieldCount));
+        await RefusedAsync(() => Db.RowsAsync(new Select([new ColumnRef("_ver")], new TableRef("closed_items")), r => 0));
+        await RefusedAsync(() => Db.RowsAsync(new Insert(
+            new TableRef("closed_items"), [new ColumnRef("id"), new ColumnRef("name"), new ColumnRef("qty")],
+            [new ValuesRow([new IntLit(50), new StringLit("z"), new IntLit(1)])], Returning: new Returning([new Star()])), r => 0));
+        await RefusedAsync(() => ApplyAsync(new CreateView("closed_item_view", star)));
+
+        await UnchangedAsync();
     }
 
     [SkippableFact(DisplayName = "AC-39 a typed or hand-compiled delete of an Orm row by its key is refused by name and removes nothing")]
@@ -253,4 +355,53 @@ public sealed class SqliteVersionedFailClosedTests(SqliteDatabase database)
     : VersionedFailClosedSuite<SqliteDatabase>(database), IClassFixture<SqliteDatabase>;
 
 public sealed class PostgresVersionedFailClosedTests(PostgresDatabase database)
-    : VersionedFailClosedSuite<PostgresDatabase>(database), IClassFixture<PostgresDatabase>;
+    : VersionedFailClosedSuite<PostgresDatabase>(database), IClassFixture<PostgresDatabase>
+{
+    [SkippableFact(DisplayName = "AC-37 a change inside a block or an executed statement is refused by name and changes nothing")]
+    public async Task A_carried_change_is_refused()
+    {
+        RequireAvailable();
+        await SeedItemsAsync();
+        var items = new TableRef("closed_items");
+        Node[] changes =
+        [
+            new UpdateData("closed_items", [Qty(7)], Everything),
+            new Update(items, [Qty(7)]),
+            new Delete(items, new Where([First])),
+            new DeleteData("closed_items", "id", [new IntLit(1)]),
+            new DeleteDataWhere("closed_items", Everything),
+            new PgIf(Everything, [new DeleteDataWhere("closed_items", Everything)], NodeList.Empty),
+            new PgExecuteStatement(new UpdateData("closed_items", [Qty(7)], Everything)),
+        ];
+
+        foreach (var change in changes)
+        {
+            await RefusedAsync(() => ApplyAsync(Block(change)));
+            await RefusedAsync(() => ApplyAsync(new Script([Block(change)])));
+            await RefusedAsync(() => Task.FromResult(
+                StatementCompiler.Compile(Block(change), Context.Provider, StatementKind.Write)));
+            await UnchangedAsync();
+        }
+    }
+
+    [SkippableFact(DisplayName = "AC-37 a block or a view that reads an Orm table through a provider node is refused by name")]
+    public async Task A_provider_read_of_versions_is_refused()
+    {
+        RequireAvailable();
+        await SeedItemsAsync();
+        var superseded = new Where([new Compare(CompareOp.Equal, new ColumnRef("qty"), new IntLit(10))]);
+        foreach (Node from in new Node[] { new PgRelation("closed_items"), new TableRef("closed_items") })
+        {
+            var exists = new PgExists(false, new PgQuery([new IntLit(1)], from, superseded));
+            await RefusedAsync(() => ApplyAsync(Block(new PgIf(
+                exists, [new UpdateData("closed_copy", [Qty(777)], Everything)], NodeList.Empty))));
+            await RefusedAsync(() => ApplyAsync(new CreateView("closed_item_view", new Select(
+                [new ColumnRef("id")], new TableRef("closed_copy"), new Where([exists])))));
+        }
+
+        await UnchangedAsync();
+        Assert.Equal(0, await CountAsync("SELECT count(*) FROM pg_class WHERE relname = 'closed_item_view'"));
+    }
+
+    private static PgBlock Block(Node statement) => new("closed", NodeList.Empty, [statement]);
+}

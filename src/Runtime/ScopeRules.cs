@@ -17,6 +17,39 @@ internal interface IScopeSource
     void Read(TableRef table, bool folded);
 
     void Change(TableRef table, bool folded);
+
+    void Project(TableRef table, bool folded, IReadOnlyList<Node> columns);
+}
+
+internal sealed class NoScope : IScopeSource
+{
+    internal static readonly NoScope Instance = new();
+
+    public QueryScope Base => QueryScope.None;
+
+    public bool Lead => false;
+
+    public bool AsStored => false;
+
+    public IReadOnlyList<Node> Terms(TableRef table, Node? qualifier, QueryScope scope, bool folded)
+    {
+        Change(table, folded);
+        return [];
+    }
+
+    public Node? LiveTerm(TableRef table, Node? qualifier) => null;
+
+    public void Read(TableRef table, bool folded) => Change(table, folded);
+
+    public void Change(TableRef table, bool folded)
+    {
+        if (TableScopes.Versioned(table, folded) is { } held)
+            throw VersionedGuard.Refusal(held.Table, VersionedGuard.Unpassed);
+    }
+
+    public void Project(TableRef table, bool folded, IReadOnlyList<Node> columns)
+    {
+    }
 }
 
 internal interface IScopedSerializer : ISerializer
@@ -49,7 +82,7 @@ internal sealed class TableScopes(QueryScope scope, bool lead, ScopeMode mode, V
 
     public bool AsStored => mode == ScopeMode.Migration;
 
-    private static (string Table, TableFacts Facts)? Versioned(TableRef table, bool folded)
+    internal static (string Table, TableFacts Facts)? Versioned(TableRef table, bool folded)
     {
         if (OrmMeta.VersionedOf(table.Table, folded) is { } held)
             return (held.Table, table.Facts is { Versioned: true } own ? own : held.Scope);
@@ -81,8 +114,14 @@ internal sealed class TableScopes(QueryScope scope, bool lead, ScopeMode mode, V
     public void Change(TableRef table, bool folded)
     {
         if (Versioned(table, folded) is not { } held) return;
-        if (mode != ScopeMode.Run) _uses.Add(new VersionedUse(held.Table, true));
+        if (mode == ScopeMode.Migration) _uses.Add(new VersionedUse(held.Table, true));
         else if (!string.Equals(access.Writes, held.Table, StringComparison.Ordinal))
-            throw new RowHistoryModeException(held.Table, RowHistoryMode.Orm, RowHistoryRefusal.NotAvailable, access.Operation);
+            throw VersionedGuard.Refusal(held.Table, mode == ScopeMode.View ? VersionedGuard.ViewReads : access.Operation);
+    }
+
+    public void Project(TableRef table, bool folded, IReadOnlyList<Node> columns)
+    {
+        if (!AsStored && Versioned(table, folded) is { } held && VersionedGuard.ReturnsHidden(columns, table))
+            throw VersionedGuard.Refusal(held.Table, VersionedGuard.HiddenColumns);
     }
 }

@@ -297,6 +297,7 @@ public abstract partial class StandardSerializer
         if (node.Materialized) W.Ddl(DdlKw.Materialized);
         W.Ddl(DdlKw.View).Ident(node.View).Kw(Kw.As);
         _inlineParameters = true;
+        _dataDepth++;
         try
         {
             Write(node.Query);
@@ -304,6 +305,7 @@ public abstract partial class StandardSerializer
         finally
         {
             _inlineParameters = false;
+            _dataDepth--;
         }
     }
 

@@ -366,11 +366,11 @@ public sealed class VersionedWriteTests
         var database = new StatementDatabase().Answer(new DataTable());
         var context = database.Context(ScopeModel.Provider(provider));
 
-        await context.RowsAsync(new Select([new Star()], new TableRef("scope_versioned")), r => 0);
+        await context.RowsAsync(new Select([new ColumnRef("name")], new TableRef("scope_versioned")), r => 0);
         database.Answer(new DataTable());
         await context.RowsAsync(new Select([new Star()], new TableRef("scope_soft")), r => 0);
 
-        Assert.Equal("SELECT * FROM \"scope_versioned\" WHERE \"_cur\" = 1", database.Commands[0].Text);
+        Assert.Equal("SELECT \"name\" FROM \"scope_versioned\" WHERE \"_cur\" = 1", database.Commands[0].Text);
         Assert.Equal("SELECT * FROM \"scope_soft\"", database.Commands[1].Text);
     }
 

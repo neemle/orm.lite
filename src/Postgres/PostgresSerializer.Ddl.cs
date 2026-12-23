@@ -120,9 +120,7 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
 
     public void Visit(PgBlock node)
     {
-        var body = new PostgresSerializer { _insideExecute = _insideExecute };
-        body.WriteBlockBody(node);
-        var text = body.W.ToString();
+        var text = CapturedBlock(() => WriteBlockBody(node));
         var tag = Dollar + FreeTag(node.Tag, text) + Dollar;
         W.Atom("DO").Atom(tag).Atom(text).Atom("END").Atom(tag);
     }
@@ -253,7 +251,16 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
     {
         if (_insideExecute)
             throw new NotSupportedException("PgExecuteStatement cannot stand inside another PgExecuteStatement");
-        var text = new PostgresSerializer { _insideExecute = true }.Serialize(node.Statement).Text;
+        _insideExecute = true;
+        string text;
+        try
+        {
+            text = Captured(() => Write(node.Statement));
+        }
+        finally
+        {
+            _insideExecute = false;
+        }
         W.Atom("EXECUTE").Atom(TextLiteral(text));
     }
 

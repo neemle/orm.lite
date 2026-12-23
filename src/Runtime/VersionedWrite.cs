@@ -29,10 +29,13 @@ internal static class VersionedWrite
         Update update, int nextOrdinal, QueryScope scope)
     {
         var assignments = update.Assignments;
+        if (assignments.OfType<Assignment>().Any(a => ReadsAfterTheFlip(a.Value, table)))
+            throw VersionedGuard.Refusal(table, VersionedGuard.ReadsAfterTheFlip);
         var where = update.Where;
         var owner = update.Table;
         var writes = new VersionAccess(VersionedGuard.ByHand, table);
-        var keysTree = new Select(NodeList.Of(keys.Append(Ver).Select(k => (Node)new ColumnRef(k))), owner, where);
+        var keysTree = new Select(NodeList.Of(keys.Append(Ver).Select(k => (Node)new ColumnRef(k))), owner, where)
+            { Rows = WriteRows.Matched };
         var read = StatementCompiler.Compile(keysTree, provider, StatementKind.Read, table, scope, false);
         var set = assignments.OfType<Assignment>().ToDictionary(a => a.Target.Column, a => a.Value, StringComparer.Ordinal);
         var plan = new VersionedPlan(read, keys.Count + 1, table, true, found => found.Chunk(Chunk).SelectMany(part =>
@@ -43,10 +46,11 @@ internal static class VersionedWrite
                 provider, StatementKind.Write, table, QueryScope.IncludeDeleted, false, writes);
             var projection = columns.Select(c => set.TryGetValue(c, out var value) ? value : new ColumnRef(c, owner))
                 .Append(new Plus(new ColumnRef(Ver, owner), new IntLit(1))).Append(new IntLit(1)).Append(new ClockNow());
-            var source = new Select(NodeList.Of(projection), owner, new Where([exact, new IsNull(new ColumnRef(Cur, owner))]));
+            var source = new Select(NodeList.Of(projection), owner, new Where([exact, new IsNull(new ColumnRef(Cur, owner))]))
+                { Rows = WriteRows.Stored };
             var insert = StatementCompiler.Compile(
                 new InsertSelect(table, NodeList.Of(columns.Concat([Ver, Cur, At]).Select(c => (Node)new ColumnRef(c))), source),
-                provider, StatementKind.Write, table, QueryScope.IncludeDeleted | QueryScope.IncludeVersions, false, writes);
+                provider, StatementKind.Write, table, scope, false, writes);
             return new[] { new VersionedStep(flip, part.Length), new VersionedStep(insert) };
         }).ToList());
         return StatementCompiler.Compile(update, provider, StatementKind.Write, table, scope, false, writes).WithVersioned(plan);
@@ -56,13 +60,29 @@ internal static class VersionedWrite
         ISqlProvider provider, string table, IReadOnlyList<string> keys, Delete delete, int nextOrdinal, QueryScope scope)
     {
         var writes = new VersionAccess(VersionedGuard.ByHand, table);
-        var keysTree = new Select(NodeList.Of(keys.Select(k => (Node)new ColumnRef(k))), delete.From, delete.Where);
+        var keysTree = new Select(NodeList.Of(keys.Select(k => (Node)new ColumnRef(k))), delete.From, delete.Where)
+            { Rows = WriteRows.Matched };
         var read = StatementCompiler.Compile(keysTree, provider, StatementKind.Read, table, scope, false);
         var plan = new VersionedPlan(read, keys.Count, table, false, found => [new VersionedStep(StatementCompiler.Compile(
             new Delete(delete.From, new Where([KeyMatch(keys, found, nextOrdinal)])),
             provider, StatementKind.Write, table, QueryScope.IncludeDeleted | QueryScope.IncludeVersions, false, writes))]);
         return StatementCompiler.Compile(delete, provider, StatementKind.Write, table, scope | QueryScope.IncludeVersions, false, writes)
             .WithVersioned(plan);
+    }
+
+    private static bool ReadsAfterTheFlip(Node value, string table)
+    {
+        var pending = new Stack<Node>();
+        pending.Push(value);
+        while (pending.Count > 0)
+        {
+            var node = pending.Pop();
+            if (node is Select select && VersionedGuard.Sources(select)
+                    .Any(source => AsciiNames.Same(source.Table, table) || OrmMeta.IsViewTable(source.Table)))
+                return true;
+            foreach (var child in node.Children()) pending.Push(child);
+        }
+        return false;
     }
 
     internal static int NextOrdinal(Node tree)
