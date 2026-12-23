@@ -12,6 +12,10 @@ public sealed record ClosedFlag(long Id, bool Flag, DateTime? DeletedAt);
 
 public sealed record ClosedMark(long Id, long Qty, DateTime? DeletedAt);
 
+public sealed record RevertPlain(long Id, DateTime? DeletedAt);
+
+public sealed record RevertKept(long Id, DateTime? DeletedAt);
+
 public abstract class VersionedFailClosedSuite<TDatabase>(TDatabase database) where TDatabase : Database
 {
     private static readonly EntityDescriptor ItemDescriptor = EntityDescriptor.Of(typeof(ClosedItem).FullName!, "closed_items", true)
@@ -46,6 +50,30 @@ public abstract class VersionedFailClosedSuite<TDatabase>(TDatabase database) wh
     private Query<ClosedDoc> Docs() => new(Db, r => new(
         r.GetGuid(r.GetOrdinal("id")), r.GetGuid(r.GetOrdinal("tenant_id")), r.GetString(r.GetOrdinal("title")),
         r.IsDBNull(r.GetOrdinal("deleted_at")) ? null : DateTime.UtcNow));
+
+    protected async Task RevertWithDeletedRowsAsync<TRow>(string table, RowHistoryMode mode, Func<Query<TRow>, Task<int>> delete)
+        where TRow : class
+    {
+        var descriptor = EntityDescriptor.Of(typeof(TRow).FullName!, table, true)
+            .Property("Id", "id", ColumnType.Int64, false, true)
+            .Property("DeletedAt", "deleted_at", ColumnType.Timestamp, true, false)
+            .SoftDelete("DeletedAt", "deleted_at", table)
+            .History(mode);
+        await CreateAsync(descriptor, () => OrmMeta.Register<TRow>(descriptor));
+        await database.ExecuteAsync("ALTER TABLE " + table + " DROP COLUMN deleted_at");
+        var version = "9100_" + table;
+        var contribution = MigrationContribution.Of(version, Reversibility.Reversible,
+            [SoftDeleteColumnDdl.Up(table, version)]);
+        await Db.MigrateAsync([contribution]);
+        await database.ExecuteAsync("INSERT INTO " + table + " (id) VALUES (1), (2)");
+        Assert.Equal(1, await delete(new Query<TRow>(Db, _ => null!)));
+
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => MigrationRunner.RevertAsync(Db.DataSource, Db.Provider, contribution));
+
+        Assert.Contains(table, refusal.Message);
+        Assert.Equal(1, await CountAsync("SELECT count(deleted_at) FROM " + table));
+    }
 
     private async Task CreateAsync(EntityDescriptor descriptor, Action register)
     {
@@ -352,7 +380,20 @@ public abstract class VersionedFailClosedSuite<TDatabase>(TDatabase database) wh
 }
 
 public sealed class SqliteVersionedFailClosedTests(SqliteDatabase database)
-    : VersionedFailClosedSuite<SqliteDatabase>(database), IClassFixture<SqliteDatabase>;
+    : VersionedFailClosedSuite<SqliteDatabase>(database), IClassFixture<SqliteDatabase>
+{
+    [SkippableTheory(DisplayName = "AC-37 reverting the soft-delete column while rows are deleted is refused on SQLite and keeps them deleted")]
+    [InlineData(RowHistoryMode.Off)]
+    [InlineData(RowHistoryMode.Orm)]
+    public async Task A_revert_that_would_bring_deleted_rows_back_is_refused(RowHistoryMode mode)
+    {
+        RequireAvailable();
+        if (mode == RowHistoryMode.Off)
+            await RevertWithDeletedRowsAsync<RevertPlain>("revert_plain", mode, q => q.Where(r => r.Id == 2).DeleteAsync());
+        else
+            await RevertWithDeletedRowsAsync<RevertKept>("revert_kept", mode, q => q.Where(r => r.Id == 2).DeleteAsync());
+    }
+}
 
 public sealed class PostgresVersionedFailClosedTests(PostgresDatabase database)
     : VersionedFailClosedSuite<PostgresDatabase>(database), IClassFixture<PostgresDatabase>
