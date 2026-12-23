@@ -19,7 +19,15 @@ public static class ViewDefinitions
     {
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(node);
-        return OrmSchema.StableHash([provider.CreateSerializer().Serialize(node with { Replace = false }).Text]);
+        return OrmSchema.StableHash([Text(provider, node with { Replace = false })]);
+    }
+
+    internal static string Text(ISqlProvider provider, CreateView node)
+    {
+        var serializer = provider.CreateSerializer();
+        return (serializer is IScopedSerializer pass
+            ? pass.Serialize(node, TableScopes.Of(QueryScope.None, false))
+            : serializer.Serialize(node)).Text;
     }
 
     internal static Query<T> Source<T>(ISqlProvider provider) => Query<T>.Definition(provider);

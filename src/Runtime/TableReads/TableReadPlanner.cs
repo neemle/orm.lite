@@ -21,6 +21,8 @@ internal static class TableReadPlanner
             throw new TableReadException(TableReadError.UnknownTable, table, null,
                 $"there is no table named '{table}' (the name is absent, a view or an object of the engine); nothing was read.");
         var columns = await catalog.ColumnsAsync(table, ct);
+        if (OrmMeta.ScopeOf(table)?.Versioned == true)
+            columns = [.. columns.Where(c => !VersionedWrite.Hidden.Contains(c.Name, port.Names))];
         var plans = await port.PlanColumnsAsync(table, columns, connection, transaction, ct);
         var schema = new TableSchema(table, [.. plans.Select(p => p.Info)], port.Names);
         var tree = Tree(schema, options);

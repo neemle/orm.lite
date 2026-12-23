@@ -21,6 +21,32 @@ A read of an `Orm` entity lists the model columns, never `*`, so the reader of a
 
 A typed statement (`OrmContext.ExecuteAsync`, `ScalarAsync` and `RowsAsync` of a `Node`) reads the current version of an `Orm` table like every other read, and still sees soft-deleted rows. A typed `UPDATE`, `DELETE`, `UpdateData`, `DeleteDataWhere` or an insert with a conflict update of an `Orm` table is refused with `RowHistoryModeException` (reason `NotAvailable`) before any command, because it would change the current row in place and write no version; a plain typed `INSERT` writes a first version. A statement compiled by hand with `StatementCompiler.Compile` follows the same rule: a read gets the current-version term, and an `UPDATE`, `DELETE`, `UpdateData`, `DeleteDataWhere` or insert with a conflict update of an `Orm` table is refused with `RowHistoryModeException` (reason `NotAvailable`, naming the table and the operation) before any text is written; a statement that does not name an `Orm` table compiles as before. The row forms of `OrmExec` (`UpdateAsync`, `DeleteAsync`) and the generated entity forms write versions. A graph save and an orphan replacement that would update or delete an `Orm` row in place never do: where the generator binds no such entity they are refused with `UnsupportedMapping` (`GraphSaveError`, `OrphanError`), and a statement they compile for an `Orm` table is refused as above. A column named in `[Unversioned]` does not change the write: every write of an `Orm` row writes a new version.
 
+### Views, migrations and table reads
+
+A view created over an `Orm` table (`CreateView`, `ReplaceView`, `CreateViews`, materialized or not) is written by the same one pass as every read: its text carries the current-version term (`_cur = 1`) and the live term of a soft-delete column, on SQLite and PostgreSQL, and the stored marker of the view is the hash of that text, so a change of the history mode of a table makes the marker differ and the next diff recreate the view. A migration data operation does not take part in the history: `UpdateData`, `DeleteDataWhere`, `DeleteData`, an `InsertSelect` with a conflict update of an `Orm` table, and an `InsertSelect` whose source reads an `Orm` table (it would copy every stored version) are refused with `RowHistoryModeException` (reason `NotAvailable`, naming the table) before the statement runs, and the migration unit is rolled back. The decision is made from the live catalogue: a table that carries both `_ver` and `_cur` is an `Orm` table, a table that does not (a migration that ran before the table became one) is not, so a historical migration still runs on a fresh database. `InsertData` and an `InsertSelect` into an `Orm` table write first versions. `ReadTableAsync` and `StreamTableAsync` of a table by name return the current version of each row and none of the hidden columns `_ver`, `_cur`, `_at`, `_actor` and `_tx`; a `Where` or an `OrderBy` that names one of them is refused as an unknown column. `PurgeAsync` removes every version of a key and returns the number of keys purged, both for a predicate and for a list of keys.
+
+### Every path, on an `Orm` table
+
+| Path | Behaviour |
+| --- | --- |
+| `Query<T>` reads, counts, aggregates, exists, locks, streams, joins, CTEs, hierarchies | current version only (`IncludingVersions` shows the rest) |
+| generated `Get`, `Load<Navigation>Async`, graph reads, relation loaders, one-to-one lookups | current version only |
+| `Query<T>` `UpdateAsync`, `DeleteAsync`, `RestoreAsync`, the entity forms, the `OrmExec` row forms | write a new version |
+| `Query<T>.PurgeAsync` (predicate or keys) | removes every version, returns the keys purged |
+| `Query<T>` insert, `InsertManyAsync` | write a first version |
+| `Query<T>.UpsertAsync` with `OnConflict.DoUpdate` | refused by name (`RowHistoryModeException`) |
+| `Query<T>.UpdateReturningAsync` | refused (`NotSupportedException`) |
+| typed statements (`OrmContext.ExecuteAsync`, `ScalarAsync`, `RowsAsync`) | reads current version; update, delete, conflict update refused by name |
+| `StatementCompiler.Compile` by hand | reads current version; update, delete, conflict update refused by name |
+| `ReadTableAsync`, `StreamTableAsync` | current version, no hidden column |
+| graph save, orphan replacement | refused (`UnsupportedMapping`), nothing written |
+| migration `CreateView`, `ReplaceView`, `CreateViews` | the view carries the current-version term |
+| migration `UpdateData`, `DeleteDataWhere`, `DeleteData`, conflict-update or `Orm`-reading `InsertSelect` | refused by name when the table carries `_ver` and `_cur` |
+| migration `InsertData`, `InsertSelect` into the table | write first versions |
+| migration `Raw`, the text of `Render` | not checked: the caller owns the text |
+| SQLite table rebuild, schema diff, schema sync | not applicable: they copy or change the table as stored, every version included |
+| sharded tables | not applicable: a soft-delete entity cannot be sharded |
+
 ### Existing tables
 
 `Orm` applies to tables created in that mode. The library generates no migration of an existing table to or from `Orm`; converting one is a manual migration of the database administrator: add `_ver BIGINT NOT NULL DEFAULT 1`, `_cur INTEGER NULL DEFAULT 1`, `_at` (a timestamp, not null, default now), `_actor` and `_tx`; make the primary key (key, `_ver`); create a unique index over (key, `_cur`). A foreign key to an `Orm` table needs a composite key over (key, `_cur`) and a marker column in the child; the library does not create it yet, and building the baseline or the migrations of a schema that has foreign keys and an `Orm` entity throws `RowHistoryModeException` with the reason `NotAvailable`. Superseded versions stay until the administrator prunes them.

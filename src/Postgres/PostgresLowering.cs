@@ -116,7 +116,7 @@ internal static class PostgresLowering
 
     private static Node MarkedView(CreateView n)
     {
-        var create = new PgDataLiteral(new PostgresSerializer().Serialize(n).Text);
+        var create = new PgDataLiteral(ViewDefinitions.Text(PostgresProvider.Instance, n));
         var marker = new PgComment(n.Materialized ? PostgresDdlDataLiterals.MaterializedViewKind : "VIEW",
             new TableRef(n.View), null, S(ViewDefinitions.Marker(PostgresProvider.Instance, n)));
         return new Script(L(create, marker));

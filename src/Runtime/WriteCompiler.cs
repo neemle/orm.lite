@@ -24,10 +24,17 @@ namespace Neemle.OrmLite;
 
         private bool IsView { get; }
 
-        internal Statement Write(Node tree, QueryScope scope = QueryScope.None) =>
-            IsView
-                ? throw EntityStatements.ReadOnlyView(_state.Table)
-                : StatementCompiler.Compile(tree, _state.Provider, StatementKind.Write, _state.Table, scope, true);
+        internal Statement Write(Node tree, QueryScope scope = QueryScope.None)
+        {
+            if (IsView) throw EntityStatements.ReadOnlyView(_state.Table);
+            if (VersionedWrite.Versioned(_softDelete))
+            {
+                if (tree is Delete delete)
+                    return VersionedWrite.Purge(_state.Provider, _state.Table, KeysOf(), delete, VersionedWrite.NextOrdinal(delete), scope & ~QueryScope.IncludeVersions);
+                VersionedGuard.Refuse(tree, VersionedGuard.Upsert);
+            }
+            return StatementCompiler.Compile(tree, _state.Provider, StatementKind.Write, _state.Table, scope, true);
+        }
 
         internal Statement Restore(Node tree)
         {
