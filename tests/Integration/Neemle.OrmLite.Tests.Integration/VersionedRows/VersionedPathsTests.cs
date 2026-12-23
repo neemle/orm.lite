@@ -115,20 +115,21 @@ public abstract class VersionedPathsSuite<TDatabase>(TDatabase database) where T
         await database.ExecuteAsync("DROP TABLE path_copy");
     }
 
-    [SkippableFact(DisplayName = "AC-37 a migration data operation over a table that carries no version columns still runs")]
-    public async Task A_migration_data_operation_over_a_plain_table_runs()
+    [SkippableFact(DisplayName = "AC-37 a migration data operation over a table that the model keeps as Orm but that carries no version columns yet still runs")]
+    public async Task A_migration_data_operation_before_the_table_became_Orm_runs()
     {
         database.RequireAvailable();
-        await database.ExecuteAsync("DROP TABLE IF EXISTS path_plain");
-        await database.ExecuteAsync("CREATE TABLE path_plain (id bigint NOT NULL, qty bigint NOT NULL)");
-        await database.ExecuteAsync("INSERT INTO path_plain (id, qty) VALUES (1, 5), (2, 6)");
+        OrmMeta.Register<PathItem>(ItemDescriptor);
+        await database.ExecuteAsync("DROP TABLE IF EXISTS path_items");
+        await database.ExecuteAsync("CREATE TABLE path_items (id bigint NOT NULL, name text NOT NULL, qty bigint NOT NULL, deleted_at timestamp NULL)");
+        await database.ExecuteAsync("INSERT INTO path_items (id, name, qty) VALUES (1, 'a', 5), (2, 'b', 6)");
 
-        await ApplyAsync(new UpdateData("path_plain", [new Assignment(new ColumnRef("qty"), new IntLit(0))], Everything));
-        await ApplyAsync(new DeleteData("path_plain", "id", [new IntLit(2)]));
+        await ApplyAsync(new UpdateData("path_items", [new Assignment(new ColumnRef("qty"), new IntLit(0))], Everything));
+        await ApplyAsync(new DeleteData("path_items", "id", [new IntLit(2)]));
 
-        Assert.Equal(1, await ScalarAsync("SELECT count(*) FROM path_plain"));
-        Assert.Equal(0, await ScalarAsync("SELECT sum(qty) FROM path_plain"));
-        await database.ExecuteAsync("DROP TABLE path_plain");
+        Assert.Equal(1, await ScalarAsync("SELECT count(*) FROM path_items"));
+        Assert.Equal(0, await ScalarAsync("SELECT sum(qty) FROM path_items"));
+        await database.ExecuteAsync("DROP TABLE path_items");
     }
 
     [SkippableFact(DisplayName = "AC-37 a table read by name returns the current version of each row and none of the hidden version columns")]

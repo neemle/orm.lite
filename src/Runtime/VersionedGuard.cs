@@ -23,7 +23,7 @@ internal static class VersionedGuard
     internal static async Task RefuseMigrationAsync(
         ISqlProvider provider, DbConnection connection, DbTransaction transaction, Node operation, CancellationToken ct)
     {
-        var touched = Touched(operation);
+        var touched = Touched(operation).Where(t => OrmMeta.ScopeOf(t.Table)?.Versioned == true).ToList();
         if (touched.Count == 0) return;
         var catalog = provider.CreateCatalog(connection, transaction);
         foreach (var (table, operationText) in touched)
