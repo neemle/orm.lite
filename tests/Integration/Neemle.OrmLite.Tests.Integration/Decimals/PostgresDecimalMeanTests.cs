@@ -152,7 +152,7 @@ public sealed class PostgresDecimalMeanTests
                 ordered.OrderBy(ordered.AvgDecimal(a => a.Whole, 4), descending: true);
                 var filtered = MeanSampleOrm.Query(db).Where(a => a.Bucket == 1 || a.Bucket == 10)
                     .GroupBy(a => a.Bucket);
-                filtered.Having(filtered.AvgDecimal(a => a.Whole, 4), CompareOp.Gt, 100000000000000000.5m);
+                filtered.Having(filtered.AvgDecimal(a => a.Whole, 4), CompareOp.Greater,100000000000000000.5m);
 
                 Assert.Equal([10L, 1L], (await ordered.ToListAsync()).Select(row => row.Key).ToList());
                 Assert.Equal([10L], (await filtered.ToListAsync()).Select(row => row.Key).ToList());
