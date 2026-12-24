@@ -39,6 +39,18 @@ internal static class SqliteDataLiterals
 
     internal const string MarkerSeparator = ":";
 
+    internal const string SequenceTable = "orm_sequences";
+
+    internal const string SequenceNameColumn = "name";
+
+    internal const string SequenceStartColumn = "start";
+
+    internal const string SequenceIncrementColumn = "increment";
+
+    internal const string SequenceLastColumn = "last";
+
+    internal const string SequenceOwnerColumn = "created_by";
+
     internal const string ColumnKind = "column";
 
     internal const string ViewKeyword = "VIEW";

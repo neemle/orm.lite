@@ -915,8 +915,8 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
             {
                 await ApplyAsync(create);
 
-                Assert.Equal(10L, Assert.Single(await Fixture.RowsAsync("SELECT nextval('behave_seq')"))[0]);
-                Assert.Equal(15L, Assert.Single(await Fixture.RowsAsync("SELECT nextval('behave_seq')"))[0]);
+                Assert.Equal(10L, await Ctx.NextValueAsync("behave_seq"));
+                Assert.Equal(15L, await Ctx.NextValueAsync("behave_seq"));
             },
             async db => await RefusedAsync(Capability.Sequence,
                 () => MigrationRunner.ApplyAsync(db.DataSource, db.Provider, [create])));

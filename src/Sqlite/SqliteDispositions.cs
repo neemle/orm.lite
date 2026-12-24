@@ -13,16 +13,16 @@ public static class SqliteDispositions
 {
     // Statement means a static statement exists for the node (DdlCompiler.Compile renders it), not that the planner
     // passes it through: RenameColumn and RenameTable are planned against the live catalog and still render
-    // statically. CreateSequence and DropSequence are Refused here as a record only: the capability check (Requires)
-    // refuses them by name before any statement, and Of must not throw for a node of the roster.
+    // statically.
     public static Disposition Of(Node node) => node switch
     {
         TypeRef or RawSql or BareLit or NamedParam or ColumnDef or TablePrimaryKey or ForeignKeyDef or UniqueDef or CheckDef or CreateTable or DropTable
             or RenameColumn or RenameTable or CreateIndex or DropIndex or DropView or DataRow or InsertData or InsertSelect or DeleteData
-            or UpdateData or DeleteDataWhere or Script => Disposition.Statement,
+            or UpdateData or DeleteDataWhere or NextValue or Script => Disposition.Statement,
         AddColumn or DropColumn or AddForeignKey or AddConstraint or DropForeignKey or DropConstraint or ConvertForeignKeyAction or CreateView
-            or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or DropTrigger or AlterColumn => Disposition.Planned,
-        SessionLock or CreateSequence or DropSequence or SetComment or DropFunction => Disposition.Refused,
+            or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or DropTrigger or AlterColumn
+            or CreateSequence or DropSequence => Disposition.Planned,
+        SessionLock or SetComment or DropFunction => Disposition.Refused,
         SqliteNode => Disposition.Statement,
         _ => throw new NotSupportedException($"{node.Name} has no recorded disposition on provider 'sqlite'."),
     };
@@ -55,7 +55,7 @@ internal static class SqliteLowering
     {
         AddColumn { IfNotExists: false } n when SqliteDispositions.NativeAddable(n.Column) => tree,
         DropColumn { IfExists: false } => tree,
-        AddColumn or DropColumn or AddForeignKey or AddConstraint or DropForeignKey or DropConstraint or ConvertForeignKeyAction or CreateView or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or DropTrigger or AlterColumn =>
+        AddColumn or DropColumn or AddForeignKey or AddConstraint or DropForeignKey or DropConstraint or ConvertForeignKeyAction or CreateView or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or DropTrigger or AlterColumn or CreateSequence or DropSequence =>
             throw new NotSupportedException(
                 $"{tree.Name} is planned against the live catalog by provider 'sqlite' and has no static statement; run it through MigrationRunner."),
         _ => tree,

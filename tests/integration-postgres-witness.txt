@@ -97,4 +97,5 @@ Neemle.OrmLite.Tests.Integration.Migrations.PostgresAlterColumnValueSemanticsTes
 Neemle.OrmLite.Tests.Integration.VersionedRows.PostgresVersionedRowsTests	the write pair, the current-version read, IncludingVersions, soft delete as a version and the purge of every version on PostgreSQL (ORML-175 PR2)
 Neemle.OrmLite.Tests.Integration.VersionedRows.PostgresVersionedPathsTests	a view, a migration data operation, a table read by name and a purge over an Orm table on PostgreSQL (ORML-175 PR2 fix)
 Neemle.OrmLite.Tests.Integration.VersionedRows.PostgresVersionedFailClosedTests	the trash list, a delete by key, a compiled write run as a read, migration operations and a bare table name over an Orm table are scoped or refused on PostgreSQL (ORML-175 PR2 fix)
+Neemle.OrmLite.Tests.Integration.Sequences.PostgresNextValueTests	start and increment, concurrency, rollback, unknown and exhausted sequences on a real PostgreSQL (ORML-608)
 Neemle.OrmLite.Tests.Integration.Decimals.PostgresDecimalMeanTests	AvgDecimal is the mean rounded once on SQLite and PostgreSQL, also in Having and OrderBy, and PostgreSQL refuses the typed read of an inexact one (ORML-527)

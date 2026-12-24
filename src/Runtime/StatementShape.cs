@@ -57,7 +57,7 @@ internal static class StatementShape
         typeof(ExistingTablesQuery), typeof(ConstraintColumnsOf), typeof(SoftTrashBranch), typeof(SoftTrashUnion),
         typeof(RenameTable), typeof(CreateSequence), typeof(DropSequence), typeof(SetComment),
         typeof(DropTrigger), typeof(DropFunction), typeof(AlterColumn), typeof(DropConstraint),
-        typeof(UniqueDef), typeof(CheckDef), typeof(AddConstraint),
+        typeof(UniqueDef), typeof(CheckDef), typeof(AddConstraint), typeof(NextValue),
     };
 
     // The words that are never a bare name: the reserved words of PostgreSQL and the keywords of SQLite that cannot stand as

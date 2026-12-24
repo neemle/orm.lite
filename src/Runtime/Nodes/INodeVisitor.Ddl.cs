@@ -44,4 +44,5 @@ public partial interface INodeVisitor
     void Visit(CreateSequence node) => throw Unsupported(this, node);
     void Visit(DropSequence node) => throw Unsupported(this, node);
     void Visit(AlterColumn node) => throw Unsupported(this, node);
+    void Visit(NextValue node) => throw Unsupported(this, node);
 }

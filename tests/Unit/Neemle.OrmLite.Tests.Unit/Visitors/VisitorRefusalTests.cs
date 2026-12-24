@@ -21,7 +21,7 @@ public sealed class VisitorRefusalTests
     private static readonly string[] Leaves =
     [
         "CreateSequence", "DecimalLit", "DropConstraint", "DropFunction", "DropSequence",
-        "DropTrigger", "NewUuid", "RenameTable", "SetComment",
+        "DropTrigger", "NewUuid", "NextValue", "RenameTable", "SetComment",
     ];
 
     public static IEnumerable<object[]> Names() => RefusalTable.Rows.Keys.Select(name => new object[] { name });
@@ -50,7 +50,7 @@ public sealed class VisitorRefusalTests
         Assert.Equal(EmittedVisitor.Sentinel, old.Message);
     }
 
-    [Fact(DisplayName = "ORML-389 the rows with no child are the nine leaves, the other twelve carry one")]
+    [Fact(DisplayName = "ORML-389 the rows with no child are the ten leaves, the other twelve carry one")]
     public void Twelve_rows_carry_a_child()
     {
         var leaves = RefusalTable.Rows.Where(row => row.Value().Children().Count == 0).Select(row => row.Key);
