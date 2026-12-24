@@ -30,7 +30,7 @@ public sealed class RunLockWaitTests
         var driver = new OnlineDriver();
         driver.Applied.Add("0100_a");
         var contribution = MigrationContribution.Of(
-            "0100_a", Reversibility.Reversible, [new RawSql(null, "SELECT 1")], down: b => b.Raw("postgres", "SELECT 2"));
+            "0100_a", Reversibility.Reversible, [new RawSql(null, "SELECT 1")], down: _ => { });
 
         await MigrationRunner.RevertAsync(driver, PostgresProvider.Instance, contribution);
 
