@@ -29,6 +29,7 @@ internal static class RunRetention
     private const int DefaultKeep = 20;
     private const int MinimumKeep = 5;
     private const int OwnKeep = 5;
+    private const int MinimumAgeDays = 7;
     private const string Jq = ".workflow_runs[] | [.id, .status, .created_at, .workflow_id] | @tsv";
     private const string Runs = @"repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs";
 
@@ -69,7 +70,8 @@ internal static class RunRetention
     // newest `keep`, and of the rest take the completed ones except the current run.
     private static IEnumerable<long> Beyond(IEnumerable<Run> runs, long current, int keep) =>
         runs.OrderByDescending(r => r.Created).ThenByDescending(r => r.Id).Skip(keep)
-            .Where(r => r.Status == "completed" && r.Id != current).Select(r => r.Id);
+            .Where(r => r.Status == "completed" && r.Id != current)
+            .Where(r => DateTimeOffset.UtcNow - r.Created >= TimeSpan.FromDays(MinimumAgeDays)).Select(r => r.Id);
 
     private static int CheckKeep(int keep)
     {
@@ -202,6 +204,9 @@ internal static class RunRetention
 
     private static List<Run> Series(int count) => Enumerable.Range(1, count).Select(i => Make(i)).ToList();
 
+    private static List<Run> Aged(long workflow, params int[] hours) =>
+        hours.Select((h, i) => ((long)i + 1, "completed", DateTimeOffset.UtcNow.AddHours(-h), workflow)).ToList();
+
     private static List<Run> With(List<Run> runs, long id, string status) =>
         runs.Select(r => r.Id == id ? Make(id, status, r.Workflow) : r).ToList();
 
@@ -232,6 +237,10 @@ internal static class RunRetention
             ("a run listed twice", Series(7).Append(Make(7)).ToList(), 99, 5, new long[] { 2, 1 }),
             ("a keep above the count", eight, 99, 50, Array.Empty<long>()),
             ("a larger keep", eight, 99, 7, new long[] { 1 }),
+            ("runs beyond keep but younger than seven days", Aged(1, 167, 120, 24, 5, 4, 3, 2, 1), 99, 5,
+                Array.Empty<long>()),
+            ("runs beyond keep on both sides of seven days", Aged(1, 192, 169, 167, 5, 4, 3, 2, 1), 99, 5,
+                new long[] { 2, 1 }),
         ];
     }
 
@@ -257,6 +266,8 @@ internal static class RunRetention
                 new long[] { 3, 2, 1, 25, 24, 23, 21 }),
             ("a ci run that is not completed", With(Mixed(8, 10), 2, "in_progress"), 99, 5,
                 new long[] { 3, 1, 25, 24, 23, 22, 21 }),
+            ("retention runs on both sides of seven days", Aged(Own, 192, 169, 167, 5, 4, 3, 2, 1), 99, 5,
+                new long[] { 2, 1 }),
         ];
     }
 

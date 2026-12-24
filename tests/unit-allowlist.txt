@@ -3,10 +3,3 @@
 # SingleTable/FamilyCollectionTargetReviewTests.cs: a §803 reviewer test HELD per §803.8 (ORML-123 FULL r2, R2-4).
 # ORML-178 owes a collection of single-table family members. Remove this line with the test's Skip when it lands.
 Neemle.OrmLite.Tests.Unit.SingleTable.FamilyCollectionTargetReviewTests.A_collection_can_contain_family_members	HELD for ORML-178
-# Runtime/ConstraintReadAllocationTests.cs and Runtime/ConstraintBindingLifetimeTests.cs: two §803 reviewer tests HELD per
-# §803.8 (ORML-292 FULL round 2, F2 and F3), each failing at the commit that admits it. The routing items ORML-349 (every
-# read allocates a translation closure) and ORML-350 (a disposed unit of work leaves its provider on a retained
-# connection) owe the fixes, both under the owner's waiver W-ORML-803-GEN-20261130 (polish after the sprint). Remove each
-# line together with its test's Skip when its item lands; the test must then pass.
-Neemle.OrmLite.Tests.Unit.Runtime.ConstraintReadAllocationTests.Read_scalar_does_not_allocate_translation_closures	HELD for ORML-349
-Neemle.OrmLite.Tests.Unit.Runtime.ConstraintBindingLifetimeTests.Disposed_unit_releases_provider_while_connection_is_retained	HELD for ORML-350

@@ -124,11 +124,8 @@ Neemle.OrmLite.Tests.Unit.Migrations.MigrationRoundTwoAttackTests	§803 reviewer
 Neemle.OrmLite.Tests.Unit.Migrations.MigrationPlanPrecedenceTests	whichever of Nodes and Plan a contribution is assigned last decides what runs and with which options (ORML-276)
 Neemle.OrmLite.Tests.Unit.Runtime.ConstraintViolationTests	ORML-292 a failed write becomes ConstraintViolationException through a provider double; every other failure passes through; the provider code tables
 Neemle.OrmLite.Tests.Unit.Runtime.ConstraintViolationAttackTests	ORML-292 FULL round 1: synchronous driver throws, Statement equality and cache compatibility, read statements keep no provider
-# HELD (§803.8, ORML-349 and ORML-350): every case of the two classes below is skipped and allow-listed in
-# tests/unit-allowlist.txt, so they have no Passed result to witness. Restore each entry, without the leading "# ",
-# together with the removal of its Skip.
-# Neemle.OrmLite.Tests.Unit.Runtime.ConstraintReadAllocationTests	ORML-292 FULL round 2: a read statement allocates no translation closure
-# Neemle.OrmLite.Tests.Unit.Runtime.ConstraintBindingLifetimeTests	ORML-292 FULL round 2: a disposed unit of work leaves no provider on its connection
+Neemle.OrmLite.Tests.Unit.Runtime.ConstraintReadAllocationTests	ORML-292 FULL round 2: a read statement allocates no translation closure
+Neemle.OrmLite.Tests.Unit.Runtime.ConstraintBindingLifetimeTests	ORML-292 FULL round 2: a disposed unit of work leaves no provider on its connection
 Neemle.OrmLite.Tests.Unit.MaterializedViewTests	materialized view rendering, capability and refresh on doubles (ORML-126)
 Neemle.OrmLite.Tests.Unit.MaterializedViewGeneratorTests	the generator describes [View(Materialized = true)] as a materialized view (ORML-126)
 Neemle.OrmLite.Tests.Unit.DevelopmentSchemaSyncTests	development schema sync decisions on a scripted schema-diff provider (ORML-118)
@@ -476,6 +473,9 @@ Neemle.OrmLite.Tests.Unit.Migrations.IndexIdentityInjectivityTests	no two index 
 Neemle.OrmLite.Tests.Unit.Migrations.IndexSetIdentityTests	the outer identity of an index escapes backslash, comma and bar and keeps the hash of ordinary names (ORML-353 D3, ORML-435 F1)
 Neemle.OrmLite.Tests.Unit.Migrations.IndexIdentityGoldenTests	three index-set hashes captured before the identity change, the new filtered hash and the reconcile version name format are pinned (ORML-353 D3)
 Neemle.OrmLite.Tests.Unit.Migrations.SqliteFlagLiteralTests	SQLite writes a flag as 1 or 0 in every expression and as true or false only in a column DEFAULT; PostgreSQL is unchanged (ORML-353 D2)
+Neemle.OrmLite.Tests.Unit.Decimals.SqliteDecimalTotalTests	the exact SQLite decimal sum and average, any range: lanes, scales, rounding, culture, seeded differential (ORML-527)
+Neemle.OrmLite.Tests.Unit.Decimals.SqliteDecimalExponentBoundTests	the decimal collation reads an exponent beyond 10^17 as 10^17 and by value below it, and the reader limit stays below that bound (ORML-528)
+Neemle.OrmLite.Tests.Unit.Decimals.InexactDecimalReadTests	a typed decimal read of a text a decimal would round or overflow is refused by name at each library conversion (ORML-527)
 Neemle.OrmLite.Tests.Unit.TestSupport.SqlNameTests	SqlName.Quote and Literal double the quote, wrap, and refuse a NUL; hand-typed expectations (ORML-511 D7)
 Neemle.OrmLite.Tests.Unit.ColumnExpressions.SqliteNumericReaderGapTests	the SQLite numeric reader and decimal collation hold three limits: a plain text over 28 characters is not rounded, underscores are no digits in a hex text, and a non-ASCII digit is no digit (ORML-513, ORML-280 F-25 F-26 F-27)
 Neemle.OrmLite.Tests.Unit.ColumnExpressions.SqliteDecimalOrderFixtureTests	the long plain decimal rows hold at least one pair whose numeric order differs from the ordinal order of its texts (ORML-513)
@@ -558,3 +558,5 @@ Neemle.OrmLite.Tests.Unit.Migrations.OnlineIndexRenderTests	PostgreSQL writes CO
 Neemle.OrmLite.Tests.Unit.Migrations.PostgresOnlinePlanTests	the PostgreSQL online plan builds, adopts or refuses by name from the catalogue, never drops, and verifies before the record (ORML-601)
 Neemle.OrmLite.Tests.Unit.Migrations.OnlineIndexDocsTests	the migrations page, the capability matrix and the changelog state the online index build and its limits (ORML-604)
 Neemle.OrmLite.Tests.Unit.Migrations.RunLockWaitTests	a PostgreSQL run and revert wait for the run lock in short transactions (ORML-591)
+Neemle.OrmLite.Tests.Unit.Runtime.ConstraintCommandReuseTests	a bind without a classifier clears the command binding of an earlier use (ORML-348)
+Neemle.OrmLite.Tests.Unit.QueryRegistrationSnapshotTests	a query takes its table and view guard from one registration while the type is registered again (ORML-369)

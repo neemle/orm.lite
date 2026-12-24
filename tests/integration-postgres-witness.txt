@@ -82,6 +82,8 @@ Neemle.OrmLite.Tests.Integration.Migrations.RoundOnePostgresReconcileChurnTests	
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresReconcileCompareTests	the PostgreSQL reconcile removes only the exact index-definition prefix: an unchanged index is kept whatever its key, name or table name holds, a changed key or uniqueness replaces it (ORML-409)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresReconcileCatalogNameTests	the PostgreSQL reconcile keeps an unchanged index, and replaces a changed one, in a session that quotes every identifier (ORML-409, section 803 FULL)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresReconcilePartitionedKeepTests	the PostgreSQL reconcile keeps an unchanged index of a partitioned table and of a partitioned partition, and replaces a changed one (ORML-409, section 803 FULL)
+Neemle.OrmLite.Tests.Integration.Decimals.PostgresDecimalAggregateParityTests	the decimal sum and average of SQLite equal the PostgreSQL ones, the 28-digit ticket row as text; the held ORML-280 sum test unskipped (ORML-527)
+Neemle.OrmLite.Tests.Integration.Decimals.PostgresNanIsNullDivergenceTests	a JSON string member NaN reads as missing on SQLite (IsNull selects it) and as a number on PostgreSQL (ORML-528)
 
 # OwnedTables/OwnedTableWholeDropPostgresTests.cs: what dropping, renaming or changing the library own tables does on a real PostgreSQL (ORML-434, owner decision B2)
 Neemle.OrmLite.Tests.Integration.OwnedTables.OwnedTableWholeDropPostgresTests	DropTable, RenameTable, DropColumn and AlterColumn of schema_migrations are accepted and each documented consequence is measured on a real PostgreSQL (ORML-434, B2)
@@ -98,3 +100,4 @@ Neemle.OrmLite.Tests.Integration.VersionedRows.PostgresVersionedFailClosedTests	
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresOnlineIndexTests	a concurrent index build blocks no insert, outlives the command timeout, records after the index is valid and reverts (ORML-602)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresOnlineIndexFailureTests	a failed concurrent build is refused until dropped, a valid index is adopted, other-table, partitioned and unit-shape refusals, and reconcile stays transactional (ORML-603)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresOnlineIndexRunnersTests	a second runner waiting for the run lock does not deadlock a concurrent index build (ORML-591)
+Neemle.OrmLite.Tests.Integration.Decimals.PostgresDecimalMeanTests	AvgDecimal is the mean rounded once on SQLite and PostgreSQL, also in Having and OrderBy, and PostgreSQL refuses the typed read of an inexact one (ORML-527)

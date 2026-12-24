@@ -259,7 +259,8 @@ column and is the target.
 A statement the library runs that breaks a unique, foreign key, check or not-null constraint throws one exception on
 every provider, `ConstraintViolationException`, instead of the driver's own (`PostgresException`,
 `SqliteException`). It covers every write: the generated and row-form insert, update and delete, `InsertManyAsync`,
-upserts, link writes, orphan deletes, `GraphSave.SaveAsync` and every statement inside a `UnitOfWork`.
+upserts, link writes, orphan deletes, `GraphSave.SaveAsync` and every statement the library runs inside a `UnitOfWork`.
+A command you build yourself on `unit.Connection` is not translated: it throws the driver's own exception.
 
 ```csharp
 try

@@ -128,6 +128,7 @@ public sealed partial class UnitOfWork : IAsyncDisposable
         await using var cmd = _connection.CreateCommand();
         cmd.Transaction = _transaction;
         cmd.CommandText = statement.Text;
+        cmd.BindClassifier(statement);
         foreach (var parameter in statement.Parameters)
             cmd.AddParam(parameter.Name, parameter.Value);
         await cmd.RunNonQueryAsync(statement.Kind);
@@ -165,6 +166,7 @@ public sealed partial class UnitOfWork : IAsyncDisposable
         cleanup.Run(() => _trace?.Dispose());
         cleanup.Run(() => s_open.Remove(_connection));
         await cleanup.RunAsync(() => _transaction.DisposeAsync().AsTask());
+        cleanup.Run(() => ConstraintViolations.UnbindConnection(_connection));
         await cleanup.RunAsync(() => _connection.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => ReleaseAsync().AsTask());
         cleanup.ThrowIfFailed();
