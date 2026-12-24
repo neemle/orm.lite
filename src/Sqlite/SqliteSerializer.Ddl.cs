@@ -115,6 +115,11 @@ public sealed partial class SqliteSerializer : ISqliteVisitor
 
     public void Visit(SqliteCopyRows node)
     {
+        if (!node.Rebuild)
+        {
+            Changes(node.From);
+            Changes(node.To);
+        }
         W.Ddl(DdlKw.Insert).Ddl(DdlKw.Into).Ident(node.To);
         WriteColumnList(node.Columns);
         W.Kw(Kw.Select);

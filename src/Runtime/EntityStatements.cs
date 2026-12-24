@@ -150,7 +150,7 @@ public static class EntityStatements
             new Compare(CompareOp.Equal, Of(JoinTableAlias, link.OtherKey), Of(OtherTableAlias, link.OtherKeyColumn)));
         return new Select(
             NodeList.Of(EntityProjection.Selected(target, OtherTableAlias)),
-            new TableRef(link.OtherTable, OtherTableAlias) { Facts = new TableFacts(link.OtherSoftColumn, false) },
+            new TableRef(link.OtherTable, OtherTableAlias) { Facts = new TableFacts(link.OtherSoftColumn, VersionedWrite.Versioned(target?.Soft) || OrmMeta.ScopeOf(link.OtherTable)?.Versioned == true) },
             new Where(NodeList.Of(terms)),
             Joins: [join]);
     }

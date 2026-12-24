@@ -8,7 +8,7 @@ public static class StatementCompiler
         QueryScope scope = QueryScope.None) => Compile(tree, provider, kind, table, scope, false);
 
     internal static Statement Compile(Node tree, ISqlProvider provider, StatementKind kind, string? table,
-        QueryScope scope, bool lead)
+        QueryScope scope, bool lead, VersionAccess? access = null)
     {
         if (tree is null) throw new ArgumentNullException(nameof(tree));
         if (provider is null) throw new ArgumentNullException(nameof(provider));
@@ -16,7 +16,7 @@ public static class StatementCompiler
         var shape = StatementShape.Inspect(tree);
         if (shape.Unreadable) throw new ArgumentException(shape.Refusal, nameof(tree));
         NameRules.Refuse(provider, kind, shape);
-        return Statement.Compiled(tree, provider, kind, table, shape, scope, lead);
+        return Statement.Compiled(tree, provider, kind, table, shape, scope, lead, access);
     }
 
     public static IReadOnlyList<Capability> RequiredBy(Node tree)

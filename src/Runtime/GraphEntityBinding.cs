@@ -47,6 +47,7 @@ public sealed class GraphEntityBinding<T> : IGraphEntityBinding where T : class
         && Descriptor.ClrType == other.ClrType && Descriptor.Managed == other.Managed
         && Descriptor.IsView == other.IsView && Descriptor.Columns.SequenceEqual(other.Columns)
         && Descriptor.ManyToMany.SequenceEqual(other.ManyToMany) && Descriptor.SoftColumn == other.SoftColumn
+        && Descriptor.Soft?.Mode == other.Soft?.Mode
         && Descriptor.Calculated.Select(c => (c.Property, c.Alias, c.SourceColumn))
             .SequenceEqual(other.Calculated.Select(c => (c.Property, c.Alias, c.SourceColumn)));
 

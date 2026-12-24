@@ -80,7 +80,7 @@ public static partial class OrmExec
         await OrmSubscribers.RunAsync(subscribers, s => s.BeforeUpdateAsync(e));
         var row = values(e);
         var statement = CompileEntity(db, d, EntityStatements.Update(d, row));
-        var rows = await WriteAsync(db, conn, c => RunEntityAsync(db, c, statement));
+        var rows = await RunEntityWriteAsync(db, conn, statement);
         if (d.Version is { } version)
         {
             Matched(d, rows);
@@ -117,7 +117,7 @@ public static partial class OrmExec
         ArgumentNullException.ThrowIfNull(db);
         db.RequirePrimary("a write");
         var statement = CompileEntity(db, d, EntityStatements.DeleteByKey(d, key, version));
-        var rows = await WriteAsync(db, conn, c => RunEntityAsync(db, c, statement));
+        var rows = await RunEntityWriteAsync(db, conn, statement);
         if (d.Version is not null) Matched(d, rows);
         return rows;
     }
@@ -201,10 +201,28 @@ public static partial class OrmExec
             d.Columns.Select(c => c.Column).ToList(), update, VersionedWrite.NextOrdinal(update), QueryScope.None);
     }
 
-    private static Task<int> RunEntityAsync(OrmContext db, DbConnection c, Statement statement) =>
-        statement.Versioned is { } plan
-            ? VersionedRunner.RunAsync(db.Provider, db.DataSource, c, null, UnitOfWork.IsOpenOn(c), plan)
-            : RunAsync(Command(c, statement), cmd => cmd.RunNonQueryAsync(StatementKind.Write));
+    private static async Task VersionedUpdateAsync(OrmContext db, DbConnection? conn, EntityDescriptor d, object?[] values)
+    {
+        var rows = await RunEntityWriteAsync(db, conn, CompileEntity(db, d, EntityStatements.Update(d, values)));
+        if (d.Version is not null) Matched(d, rows);
+    }
+
+    private static Task<int> VersionedDeleteAsync(OrmContext db, DbConnection? conn, EntityDescriptor d, object? key)
+    {
+        if (d.Version is not null)
+            throw new InvalidOperationException(d.ClrType + " carries a row version: delete it by its key and version with "
+                + "OrmExec.DeleteEntityAsync (the generated DeleteAsync does), so a row changed since it was read stays.");
+        return RunEntityWriteAsync(db, conn, CompileEntity(db, d, EntityStatements.Delete(d, key)));
+    }
+
+    private static async Task<int> RunEntityWriteAsync(OrmContext db, DbConnection? conn, Statement statement)
+    {
+        if (statement.Versioned is not { } plan) return await WriteAsync(db, conn, c => RunAsync(Command(c, statement), cmd => cmd.RunNonQueryAsync(StatementKind.Write)));
+        ArgumentNullException.ThrowIfNull(db);
+        db.RequirePrimary("a write");
+        var unit = conn is null ? null : UnitOfWork.TransactionOn(conn);
+        return await VersionedRunner.RunAsync(db.Provider, db.DataSource, conn, unit, unit is not null, plan);
+    }
 
     // Runs one command and always disposes it.
     private static async Task<int> RunAsync(DbCommand cmd, Func<DbCommand, Task<int>> run)

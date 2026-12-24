@@ -297,6 +297,7 @@ public abstract partial class StandardSerializer
         if (node.Materialized) W.Ddl(DdlKw.Materialized);
         W.Ddl(DdlKw.View).Ident(node.View).Kw(Kw.As);
         _inlineParameters = true;
+        _dataDepth++;
         try
         {
             Write(node.Query);
@@ -304,6 +305,7 @@ public abstract partial class StandardSerializer
         finally
         {
             _inlineParameters = false;
+            _dataDepth--;
         }
     }
 
@@ -356,11 +358,14 @@ public abstract partial class StandardSerializer
 
     public virtual void Visit(InsertData node)
     {
+        TargetsData(node.Table, node.Columns);
+        _dataDepth++;
         W.Ddl(DdlKw.Insert).Ddl(DdlKw.Into).Ident(node.Table);
         WriteColumnList(node.Columns);
         W.Ddl(DdlKw.Values);
         if (node.Rows.Count == 0) W.Blank();
         WriteSeparated(node.Rows);
+        _dataDepth--;
     }
 
     // ORML-285: SQLite reads ON CONFLICT directly after a select that has no WHERE as part of a join, so its serializer says
@@ -369,33 +374,45 @@ public abstract partial class StandardSerializer
 
     public virtual void Visit(InsertSelect node)
     {
+        TargetsData(node.Table, node.Columns);
+        _dataDepth++;
         W.Ddl(DdlKw.Insert).Ddl(DdlKw.Into).Ident(node.Table);
         WriteColumnList(node.Columns);
         Write(node.Conflict is not null && node.Source.Where is null && ConflictNeedsFilter
             ? node.Source with { Where = new Where([new BoolLit(true)]) }
             : node.Source);
         if (node.Conflict is not null) Write(node.Conflict);
+        _dataDepth--;
     }
 
     public virtual void Visit(DeleteData node)
     {
+        Changes(node.Table);
+        _dataDepth++;
         W.Ddl(DdlKw.Delete).Kw(Kw.From).Ident(node.Table).Kw(Kw.Where).Ident(node.Column).Kw(Kw.In).Open();
         WriteSeparated(node.Values);
         W.Close();
+        _dataDepth--;
     }
 
     public virtual void Visit(UpdateData node)
     {
+        Changes(node.Table);
+        _dataDepth++;
         W.Kw(Kw.Update).Ident(node.Table).Kw(Kw.Set);
         WriteSeparated(node.Assignments);
         W.Kw(Kw.Where);
         Write(node.Where);
+        _dataDepth--;
     }
 
     public virtual void Visit(DeleteDataWhere node)
     {
+        Changes(node.Table);
+        _dataDepth++;
         W.Ddl(DdlKw.Delete).Kw(Kw.From).Ident(node.Table).Kw(Kw.Where);
         Write(node.Where);
+        _dataDepth--;
     }
 
     public virtual void Visit(SessionLock node) =>

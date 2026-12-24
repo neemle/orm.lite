@@ -15,6 +15,7 @@ internal static class ForeignKeyBaseline
     internal static IReadOnlyList<Node> Create(IReadOnlyList<EntityDescriptor> entities,
         IReadOnlyDictionary<string, List<ForeignKeyDescriptor>>? additional)
     {
+        RefuseVersioned(entities);
         var known = Entities(entities);
         var tables = entities.Where(e => !e.IsView).SelectMany(EntityStatements.CreateTables).Cast<CreateTable>()
             .ToDictionary(t => t.Table, StringComparer.Ordinal);
@@ -35,6 +36,14 @@ internal static class ForeignKeyBaseline
             }
         }
         return ForeignKeyOrder.Sort(tables, keys);
+    }
+
+    private static void RefuseVersioned(IReadOnlyList<EntityDescriptor> entities)
+    {
+        if (entities.FirstOrDefault(e => e.Soft is { Mode: RowHistoryMode.Orm }) is { } versioned)
+            throw new RowHistoryModeException(
+                versioned.Table, RowHistoryMode.Orm, RowHistoryRefusal.NotAvailable,
+                "building the baseline of a schema with foreign keys (a foreign key to an ORM table needs the child marker)");
     }
 
     internal static void ValidateEntities(IEnumerable<EntityDescriptor> entities) => _ = Entities(entities);

@@ -193,7 +193,7 @@ internal sealed partial class SqliteMigrationUnit
         var plan = new List<Node>(found.Drops());
         plan.Add(new SqliteCreateTableFrom(temporary, edit.Nodes, edit.Tail));
         if (Autoincrement(current.Sql)) plan.Add(KeepSequence(current.Name, temporary));
-        plan.Add(new SqliteCopyRows(current.Name, temporary, NodeList.Of(copied)));
+        plan.Add(new SqliteCopyRows(current.Name, temporary, NodeList.Of(copied)) { Rebuild = true });
         plan.Add(new DropTable(current.Name));
         plan.Add(new SqliteRenameTable(temporary, current.Name));
         plan.AddRange(found.Restores([], []));

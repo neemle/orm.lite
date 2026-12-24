@@ -19,9 +19,11 @@ public sealed class QueryScopeMatrixTests
             (scope & QueryScope.IncludeVersions) == 0 ? current : null,
         }.Where(t => !string.IsNullOrEmpty(t)));
 
+    private static string Current(QueryScope scope) => (scope & QueryScope.IncludeVersions) == 0 ? "\"_cur\" = 1" : "";
+
     private static string Where(string terms) => terms.Length == 0 ? "" : " WHERE " + terms;
 
-    private static Select Read(string table, Where? where = null) => new([new Star()], new TableRef(table), where);
+    private static Select Read(string table, Where? where = null) => new([new ColumnRef("id")], new TableRef(table), where);
 
     [Theory(DisplayName = "AC-34 a select adds the live term and the current-version term, each removed by its own flag")]
     [MemberData(nameof(Matrix))]
@@ -31,9 +33,9 @@ public sealed class QueryScopeMatrixTests
         var soft = ScopeModel.Compile(provider, Read("scope_soft"), scope).Text;
         var plain = ScopeModel.Compile(provider, Read("scope_plain"), scope).Text;
 
-        Assert.Equal("SELECT * FROM \"scope_versioned\"" + Where(Terms(scope, "\"deleted_at\" IS NULL", "\"_cur\" = 1")), versioned);
-        Assert.Equal("SELECT * FROM \"scope_soft\"" + Where(Terms(scope, "\"deleted_at\" IS NULL", "")), soft);
-        Assert.Equal("SELECT * FROM \"scope_plain\"", plain);
+        Assert.Equal("SELECT \"id\" FROM \"scope_versioned\"" + Where(Terms(scope, "\"deleted_at\" IS NULL", "\"_cur\" = 1")), versioned);
+        Assert.Equal("SELECT \"id\" FROM \"scope_soft\"" + Where(Terms(scope, "\"deleted_at\" IS NULL", "")), soft);
+        Assert.Equal("SELECT \"id\" FROM \"scope_plain\"", plain);
     }
 
     [Theory(DisplayName = "AC-34 the terms of a hand-built statement follow its own terms, those of a query's own statement lead them")]
@@ -44,12 +46,12 @@ public sealed class QueryScopeMatrixTests
         var added = Terms(scope, "\"deleted_at\" IS NULL", "\"_cur\" = 1");
 
         var built = ScopeModel.Compile(provider, Read("scope_versioned", own), scope).Text;
-        Assert.Equal("SELECT * FROM \"scope_versioned\" WHERE \"name\" = 'a'" + (added.Length == 0 ? "" : " AND " + added), built);
+        Assert.Equal("SELECT \"id\" FROM \"scope_versioned\" WHERE \"name\" = 'a'" + (added.Length == 0 ? "" : " AND " + added), built);
 
         var query = ScopeModel.Query<ScopeVersioned>(provider).Where(r => r.Name == "a");
         if ((scope & QueryScope.IncludeDeleted) != 0) query.IncludingDeleted();
         if ((scope & QueryScope.IncludeVersions) != 0) query.IncludingVersions();
-        Assert.Equal("SELECT * FROM \"scope_versioned\" WHERE " + (added.Length == 0 ? "" : added + " AND ") + "\"name\" = @p0", query.CompileSelect().Text);
+        Assert.Equal("SELECT \"id\", \"name\", \"deleted_at\" FROM \"scope_versioned\" WHERE " + (added.Length == 0 ? "" : added + " AND ") + "\"name\" = @p0", query.CompileSelect().Text);
     }
 
     [Theory(DisplayName = "AC-34 a join qualifies the terms and puts a joined side's terms in its ON, so an outer join keeps its meaning")]
@@ -57,8 +59,8 @@ public sealed class QueryScopeMatrixTests
     public void Joins_carry_their_terms_in_the_on(string provider, QueryScope scope)
     {
         var on = new Compare(CompareOp.Equal, new ColumnRef("id", new AliasRef("v")), new ColumnRef("id", new AliasRef("s")));
-        var inner = new Select([new Star()], new TableRef("scope_versioned", "v"), Joins: [new InnerJoin(new TableRef("scope_soft", "s"), on)]);
-        var left = new Select([new Star()], new TableRef("scope_versioned", "v"), Joins: [new LeftJoin(new TableRef("scope_soft", "s"), on)]);
+        var inner = new Select([new IntLit(1)], new TableRef("scope_versioned", "v"), Joins: [new InnerJoin(new TableRef("scope_soft", "s"), on)]);
+        var left = new Select([new IntLit(1)], new TableRef("scope_versioned", "v"), Joins: [new LeftJoin(new TableRef("scope_soft", "s"), on)]);
 
         var added = Terms(scope, "v.\"deleted_at\" IS NULL", "v.\"_cur\" = 1");
         var joined = (scope & QueryScope.IncludeDeleted) == 0 ? " AND s.\"deleted_at\" IS NULL" : "";
@@ -66,10 +68,10 @@ public sealed class QueryScopeMatrixTests
         var wrapped = joined.Length == 0 ? onText : "(" + onText + ")";
 
         Assert.Equal(
-            "SELECT * FROM \"scope_versioned\" v JOIN \"scope_soft\" s ON " + wrapped + Where(added),
+            "SELECT 1 FROM \"scope_versioned\" v JOIN \"scope_soft\" s ON " + wrapped + Where(added),
             ScopeModel.Compile(provider, inner, scope).Text);
         Assert.Equal(
-            "SELECT * FROM \"scope_versioned\" v LEFT JOIN \"scope_soft\" s ON " + wrapped + Where(added),
+            "SELECT 1 FROM \"scope_versioned\" v LEFT JOIN \"scope_soft\" s ON " + wrapped + Where(added),
             ScopeModel.Compile(provider, left, scope).Text);
     }
 
@@ -83,16 +85,18 @@ public sealed class QueryScopeMatrixTests
         var text = ScopeModel.Compile(provider, outer, scope).Text;
 
         var added = Terms(scope & ~QueryScope.IncludeDeleted, "s0.\"deleted_at\" IS NULL", "s0.\"_cur\" = 1");
-        Assert.Equal("SELECT * FROM \"scope_plain\" WHERE EXISTS (SELECT 1 FROM \"scope_versioned\" s0" + Where(added) + ")", text);
+        Assert.Equal("SELECT \"id\" FROM \"scope_plain\" WHERE EXISTS (SELECT 1 FROM \"scope_versioned\" s0" + Where(added) + ")", text);
     }
 
-    [Theory(DisplayName = "AC-34 a bare table name is written as it stands: the documented exception of the pass")]
+    [Theory(DisplayName = "AC-34 a bare table name of an Orm table reads current versions, and takes no live term")]
     [MemberData(nameof(Matrix))]
-    public void A_bare_table_is_not_scoped(string provider, QueryScope scope)
+    public void A_bare_table_reads_current_versions(string provider, QueryScope scope)
     {
-        var tree = new Select([new Star()], new TableRef("scope_versioned", Bare: true));
+        var tree = new Select([new IntLit(1)], new TableRef("scope_versioned", Bare: true));
+        var soft = new Select([new IntLit(1)], new TableRef("scope_soft", Bare: true));
 
-        Assert.Equal("SELECT * FROM scope_versioned", ScopeModel.Compile(provider, tree, scope).Text);
+        Assert.Equal("SELECT 1 FROM scope_versioned" + Where(Current(scope)), ScopeModel.Compile(provider, tree, scope).Text);
+        Assert.Equal("SELECT 1 FROM scope_soft", ScopeModel.Compile(provider, soft, scope).Text);
     }
 
     [Theory(DisplayName = "AC-34 a raw statement is written as it stands, whatever the scope")]
@@ -103,7 +107,7 @@ public sealed class QueryScopeMatrixTests
 
         Assert.Equal("SELECT * FROM scope_versioned WHERE name = 'a'",
             ScopeModel.Compile(provider, raw, scope, StatementKind.Ddl).Text);
-        Assert.Equal("SELECT BareName FROM scope_versioned",
+        Assert.Equal("SELECT BareName FROM scope_versioned" + Where(Current(scope)),
             ScopeModel.Compile(provider, new Select([new BareLit("BareName")], new TableRef("scope_versioned", Bare: true)), scope).Text);
     }
 
@@ -117,7 +121,7 @@ public sealed class QueryScopeMatrixTests
 
         var direct = ScopeModel.Compile(provider, Read("scope_versioned"), scope).Text;
 
-        Assert.Equal(direct, query.CompileSelect().Text);
+        Assert.Equal(direct.Replace("SELECT \"id\" FROM", "SELECT \"id\", \"name\", \"deleted_at\" FROM", StringComparison.Ordinal), query.CompileSelect().Text);
     }
 
     [Theory(DisplayName = "AC-34 the live term is added to an UPDATE of a soft table and the current-version term to a versioned one")]

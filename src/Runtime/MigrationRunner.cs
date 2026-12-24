@@ -262,9 +262,17 @@ public static class MigrationRunner
                 if (guard == UnitGuard.RequireApplied && !present)
                     throw new InvalidOperationException($"migration {version} is not applied, so there is nothing to revert.");
             }
+            var renames = VersionedGuard.Renames(operations);
             foreach (var operation in operations)
+            {
+                if (renames.Count > 0)
+                    await VersionedGuard.RequireRenamedSafeAsync(provider, conn, tx, operation, renames, ct);
                 foreach (var statement in await unit.PlanAsync(operation, tx, ct))
+                {
+                    await VersionedGuard.RequireCurrentSafeAsync(provider, conn, tx, statement, ct);
                     await ExecuteAsync(conn, tx, statement, timeout, ct);
+                }
+            }
             if (record is not null) await ExecuteAsync(conn, tx, Compile(record, provider), timeout, ct);
             await unit.VerifyAsync(tx, ct);
             await tx.CommitAsync(ct);

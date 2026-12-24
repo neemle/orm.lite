@@ -257,7 +257,7 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
     {
         var plan = new List<Node>();
         if (node.Replace) plan.Add(new DropView(node.View));
-        plan.Add(new SqliteStored(provider.CreateSerializer().Serialize(node with { Replace = false }).Text));
+        plan.Add(new SqliteStored(ViewDefinitions.Text(provider, node with { Replace = false })));
         plan.AddRange(RememberMarker(MarkerKey(SqliteDataLiterals.ViewKind, node.View), ViewDefinitions.Marker(provider, node)));
         return Compile(plan);
     }

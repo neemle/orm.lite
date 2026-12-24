@@ -572,7 +572,7 @@ namespace Neemle.OrmLite;
             ArgumentNullException.ThrowIfNull(anchorKey);
             var anchor = new Param(_state.ParamBase + _params.Count, anchorKey);
             var tree = HierarchyStatement.Build(
-                shape, anchor, SelectedColumns(), WhereNode()?.Terms ?? NodeList.Empty, _select.Tables.Tables);
+                shape, anchor, SelectedColumns(), WhereNode()?.Terms ?? NodeList.Empty, _select.Tables.Tables, _scope);
             return CompileTree(tree);
         }
 
@@ -775,8 +775,12 @@ namespace Neemle.OrmLite;
             await _exec.NonQueryAsync(CompilePurge(ids, tenantId));
 
         [EditorBrowsable(EditorBrowsableState.Never)]
-        public Statement CompileRestore(IReadOnlyCollection<Guid> ids, Guid? tenantId) =>
-            CompileWrite(_writes.Restore(ids, tenantId), QueryScope.IncludeDeleted);
+        public Statement CompileRestore(IReadOnlyCollection<Guid> ids, Guid? tenantId)
+        {
+            var tree = _writes.Restore(ids, tenantId);
+            RefuseCteWrite();
+            return _compiler.Restore(tree);
+        }
 
         [EditorBrowsable(EditorBrowsableState.Never)]
         public string RenderRestore(IReadOnlyCollection<Guid> ids, Guid? tenantId) =>

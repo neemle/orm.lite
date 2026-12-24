@@ -75,7 +75,7 @@ internal static class GraphPlanner
         CheckVisibility(plan, source, node);
         var masks = edge.Target == typeof(T) ? plan.Query.Masks : new Dictionary<string, Node>();
         node.MayBePartial = masks.Count != 0;
-        node.Shape = new Select(target.Projection(masks), new TableRef(target.Table) { Facts = new TableFacts(target.SoftColumn, false) });
+        node.Shape = new Select(target.Projection(masks), new TableRef(target.Table) { Facts = new TableFacts(target.SoftColumn, target.Versioned) });
         // A variant reads only rows of its kind. A family takes no soft delete (ORMLITE055), so there is no WHERE yet.
         if (target.Kind is { } kind) node.Shape = node.Shape with { Where = new Where([kind]) };
         node.Scope = plan.Query.Scope & QueryScope.IncludeVersions;

@@ -31,6 +31,13 @@ public sealed record Offset(int Count) : Leaf
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 
+internal enum WriteRows
+{
+    None,
+    Matched,
+    Stored,
+}
+
 public sealed record Select(
     NodeList Columns,
     TableRef? From = null,
@@ -49,6 +56,8 @@ public sealed record Select(
     public bool Distinct { get; init; }
 
     public QueryScope? Scope { get; init; }
+
+    internal WriteRows Rows { get; init; }
 
     public override IReadOnlyList<Node> Children() =>
         [

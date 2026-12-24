@@ -38,8 +38,10 @@ public sealed partial record Statement(string Text, IReadOnlyList<StatementParam
 
     internal VersionedPlan? Versioned { get; private init; }
 
+    internal IReadOnlyList<VersionedUse> Uses { get; private init; } = [];
+
     internal Statement WithVersioned(VersionedPlan plan) =>
-        new(Text, Parameters, Kind) { Classifier = Classifier, Dialect = Dialect, PrimaryOnly = PrimaryOnly, Versioned = plan };
+        new(Text, Parameters, Kind) { Classifier = Classifier, Dialect = Dialect, PrimaryOnly = PrimaryOnly, Uses = Uses, Versioned = plan };
 
     // The copy a `with` makes: everything a statement is, but not the stamp. A plain init property would survive
     // `compiled with { Text = ... }` and let a caller put text of their own under the library's vouching.
@@ -49,6 +51,7 @@ public sealed partial record Statement(string Text, IReadOnlyList<StatementParam
         Parameters = original.Parameters;
         Kind = original.Kind;
         Classifier = original.Classifier;
+        Uses = original.Uses;
     }
 
     public bool Equals(Statement? other) =>

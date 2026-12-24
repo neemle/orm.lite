@@ -10,7 +10,8 @@ internal static class EntityProjection
 {
     internal static IEnumerable<Node> Selected(EntityDescriptor? descriptor, string? alias = null)
     {
-        if (descriptor is null || descriptor.Calculated.Count == 0) return [new Star(alias)];
+        if (descriptor is null || (descriptor.Calculated.Count == 0 && !VersionedWrite.Versioned(descriptor.Soft)))
+            return [new Star(alias)];
         var owner = alias is null ? null : new AliasRef(alias);
         return descriptor.Columns.Select(c => (Node)new ColumnRef(c.Column, owner))
             .Concat(descriptor.Calculated.Select(c => (Node)new Aliased(

@@ -30,7 +30,8 @@ namespace Neemle.OrmLite;
                 return state.Redactions.Count == 0
                     ? EntityProjection.Selected(descriptor)
                     : EntityProjection.Redacted(descriptor, state.Redactions);
-            return state.Redactions.Count == 0
+            var versioned = OrmMeta.TryGetSoftDelete(entity, out var soft) && VersionedWrite.Versioned(soft);
+            return state.Redactions.Count == 0 && !versioned
                 ? [new Star()]
                 : OrmMeta.Get(entity).Columns.Select(c => Masked(state, c)).ToList();
         }
