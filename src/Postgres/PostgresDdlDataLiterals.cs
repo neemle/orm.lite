@@ -74,6 +74,13 @@ internal static class PostgresDdlDataLiterals
         + " LEFT JOIN pg_catalog.pg_class o ON o.oid = i.indrelid"
         + " WHERE t.oid = pg_catalog.to_regclass(pg_catalog.quote_ident(@table_name))";
 
+    internal const string RunLockWait =
+        "do $$ declare deadline timestamptz := pg_catalog.clock_timestamp()"
+        + " + nullif(pg_catalog.current_setting('lock_timeout')::interval, interval '0');"
+        + " begin loop begin set local lock_timeout = '100ms'; perform pg_catalog.pg_advisory_lock({0}); exit;"
+        + " exception when lock_not_available then if pg_catalog.clock_timestamp() >= deadline then raise; end if; end;"
+        + " commit; end loop; end $$";
+
     internal const string DriftOnOnly = " ON ONLY ";
 
     internal const string DriftProbeTable = "CREATE TEMP TABLE {0} (LIKE {1})";

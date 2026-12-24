@@ -57,7 +57,8 @@ change in any 0.x release, so this change is made in the next release; its versi
   `CreateIndex.Concurrently`) build with `CREATE INDEX CONCURRENTLY`, outside a transaction, and record the version after
   the index is valid. The new capability `Capability.OnlineIndex` is Native on PostgreSQL and None on SQLite, which
   refuses by name; a provider written elsewhere must state it. The index is the only operation of its migration, without
-  `LockTimeout` or `StatementTimeout`; an invalid leftover is refused by name and never dropped
+  `LockTimeout` or `StatementTimeout`; an invalid leftover is refused by name and never dropped. A PostgreSQL runner
+  now waits for the run lock in short transactions, so a waiting runner does not deadlock with a build
   ([migrations](docs/migrations.md#build-an-index-without-blocking-writes-postgresql)).
 - Row versions, mode `Orm` (ORML-175): the entity's own table keeps every version of a row, written by the library in
   one transaction, with the hidden columns `_ver`, `_cur`, `_at`, `_actor` and `_tx`, the primary key (key, `_ver`) and a

@@ -47,7 +47,7 @@ public static class MigrationRunner
         var plan = planner.PlanRun(provider);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
-        await ExecuteAllAsync(conn, plan.Acquire, ct);
+        await ExecuteAllAsync(conn, Acquisition(planner, plan), ct);
         try
         {
             await ApplyPendingAsync(new Host(conn, dataSource, provider, planner, own is not null), plan, all, ct);
@@ -57,6 +57,9 @@ public static class MigrationRunner
             await ExecuteAllAsync(conn, plan.Release, CancellationToken.None);
         }
     }
+
+    private static IReadOnlyList<Statement> Acquisition(IMigrationPlanner planner, MigrationRunPlan plan) =>
+        planner is IRunLockPlanner locking ? locking.RunLockWait : plan.Acquire;
 
     // A provider without a planner of its own is validated by the statement planner, which holds every node to the
     // owned names of that provider. A provider that hands out a planner is validated by a planner made for another
@@ -131,7 +134,7 @@ public static class MigrationRunner
         var forget = new DeleteData(HistoryTable, VersionColumn, [new NamedParam(VersionParameter, contribution.Version)]);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
-        await ExecuteAllAsync(conn, plan.Acquire, ct);
+        await ExecuteAllAsync(conn, Acquisition(planner, plan), ct);
         try
         {
             await ApplyUnitAsync(conn, dataSource, provider, planner, operations, forget, contribution.Version, UnitGuard.RequireApplied, options, ct);

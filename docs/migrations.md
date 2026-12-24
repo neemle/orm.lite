@@ -1892,10 +1892,14 @@ connection's `Command Timeout` does not cut it), checks that the index is valid 
 read the table stayed open, the build waited in the phase `waiting for old snapshots` and an insert into the table went
 through. The build stays open for as long as such a transaction does.
 
+**A second runner** waits for the run lock in transactions of 100 milliseconds each, so the build does not wait for it
+and both runs complete. It still gives up at its connection's `Command Timeout` (30 seconds by default) and at a
+`lock_timeout` set for its session, as behind any long migration. A runner of an earlier release of the library waits
+inside one transaction, and the build can deadlock with it: start none while a build runs.
+
 **Down** is the plain `DropIndex`, inside a transaction, and locks as any index drop does.
 
-**Not proven.** No test applies the migration from two processes at once, so apply it from one. No test runs against a
-physical standby.
+**Not proven.** No test runs against a physical standby.
 
 ## Provider behavior during schema changes
 

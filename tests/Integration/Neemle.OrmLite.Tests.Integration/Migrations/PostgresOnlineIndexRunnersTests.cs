@@ -29,6 +29,8 @@ public sealed class PostgresOnlineIndexRunnersTests(ITestOutputHelper output)
             builder.CreateIndexConcurrently("items_email_ix", "items", "email");
     }
 
+    private const string HoldRunLock = "SELECT pg_advisory_lock(727274)";
+
     private static async Task RunAsync(string connectionString)
     {
         await using var source = NpgsqlDataSource.Create(connectionString);
@@ -78,5 +80,25 @@ public sealed class PostgresOnlineIndexRunnersTests(ITestOutputHelper output)
         Assert.Equal("completed | completed", $"{Outcome(firstFailure)} | {Outcome(secondFailure)}");
         Assert.Equal(1, valid);
         Assert.Equal(1, recorded);
+    }
+
+    [SkippableTheory(DisplayName = "a runner behind a held run lock still gives up at its session's lock_timeout or its command timeout")]
+    [InlineData("-c lock_timeout=600", 30, "PostgresException 55P03")]
+    [InlineData(null, 1, "NpgsqlException TimeoutException")]
+    public async Task A_waiting_runner_keeps_its_limits(string? options, int commandTimeout, string expected)
+    {
+        await using var server = PostgresServer.Require();
+        var database = await server.CreateDatabaseAsync();
+        await using var holder = new NpgsqlConnection(database);
+        await holder.OpenAsync();
+        await using var take = new NpgsqlCommand(HoldRunLock, holder);
+        await take.ExecuteNonQueryAsync();
+        var limited = new NpgsqlConnectionStringBuilder(database) { Options = options, CommandTimeout = commandTimeout };
+
+        var failure = await Record.ExceptionAsync(() => RunAsync(limited.ConnectionString));
+
+        output.WriteLine($"MEASURED runner behind a held run lock: {Outcome(failure)}");
+        var cause = failure is PostgresException engine ? engine.SqlState : failure?.InnerException?.GetType().Name;
+        Assert.Equal(expected, $"{failure?.GetType().Name} {cause}");
     }
 }

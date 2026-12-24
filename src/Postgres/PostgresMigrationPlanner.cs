@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Globalization;
 using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite.Postgres;
@@ -10,7 +11,7 @@ namespace Neemle.OrmLite.Postgres;
 // migration that cannot be written for this provider leaves the earlier pending ones unapplied. A foreign key added with
 // IfNotExists is checked (capabilities and identifiers) as written and rendered as the plain add, because whether it is
 // added is decided by the catalogue later, inside the unit; nothing is read from the catalogue here.
-internal sealed class PostgresMigrationPlanner(ISqlProvider owner) : IVersionedMigrationPlanner, IOnlineMigrationPlanner
+internal sealed class PostgresMigrationPlanner(ISqlProvider owner) : IVersionedMigrationPlanner, IOnlineMigrationPlanner, IRunLockPlanner
 {
     internal const long LockKey = 727274;
 
@@ -30,6 +31,13 @@ internal sealed class PostgresMigrationPlanner(ISqlProvider owner) : IVersionedM
             Bootstrap: DdlCompiler.Compile(MigrationRunner.CreateHistoryTable(), provider),
             ReadApplied: StatementCompiler.Compile(MigrationRunner.ReadApplied(), provider, StatementKind.Read),
             Exclusive: true);
+
+    public IReadOnlyList<Statement> RunLockWait { get; } =
+    [
+        new Statement(
+            string.Format(CultureInfo.InvariantCulture, PostgresDdlDataLiterals.RunLockWait, LockKey),
+            [], StatementKind.Read),
+    ];
 
     public ValueTask<IMigrationUnit> BeginUnitAsync(
         DbConnection connection, IReadOnlyList<Node> operations, CancellationToken ct) =>
