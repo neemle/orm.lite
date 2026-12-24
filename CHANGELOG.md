@@ -731,8 +731,10 @@ change in any 0.x release, so this change is made in the next release; its versi
   name.
 - A `Query<T>` takes its table, columns, soft delete setting and view guard from one registration of the type, so a type
   that is registered again while the query is built cannot mix two registrations (ORML-369).
-- A disposed unit of work removes the provider it attached to its connection object, so a connection that is kept alive no
-  longer keeps the provider and its context alive (ORML-350).
+- A disposed unit of work removes the provider it attached to its connection object, so the connection binding no longer
+  keeps the provider and its context alive on a connection that is kept alive (ORML-350). A command keeps its own binding
+  for as long as the command object lives, so a driver that holds a command of a write on that connection, as Npgsql can,
+  still keeps the provider alive.
 - A named lock and an orphan write bind their command to the provider of their own statement, and a statement with no
   classifier clears an earlier binding, so a command object the driver hands out again is not read by the provider of its
   previous use (ORML-348).
