@@ -553,3 +553,4 @@ Neemle.OrmLite.Tests.Unit.Scopes.NodeTableCensusTests	every node type is classif
 Neemle.OrmLite.Tests.Unit.Sequences.NextValueRefusalTests	a draw of a sequence value is refused before any command for a bad count or name, on a ForReads context, without the capability and through the typed run members (ORML-607)
 Neemle.OrmLite.Tests.Unit.Sequences.NextValueSqlTests	the PostgreSQL draw statement, single and batch, its sites, an unknown sequence and the exhausted one (ORML-608)
 Neemle.OrmLite.Tests.Unit.Sequences.SequenceTableOwnedTests	the SQLite sequence table is a library table: every change of it by a migration and every whole-row read is refused or owned (ORML-609)
+Neemle.OrmLite.Tests.Unit.Sequences.SqliteSequencePlanTests	the SQLite plan of CreateSequence and DropSequence: lazy table, guarded and strict forms, the inverse that deletes only its own row (ORML-610)

@@ -3,7 +3,7 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite.Sqlite;
 
-internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrationPlanner
+internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IVersionedMigrationPlanner
 {
     public void Validate(IReadOnlyList<Node> operations)
     {
@@ -83,15 +83,20 @@ internal sealed class SqliteMigrationPlanner(SqliteProvider provider) : IMigrati
                         + "which SQLite reads as one column; name it once. Nothing was executed.");
     }
 
-    public async ValueTask<IMigrationUnit> BeginUnitAsync(DbConnection connection, IReadOnlyList<Node> operations, CancellationToken ct)
+    public ValueTask<IMigrationUnit> BeginUnitAsync(DbConnection connection, IReadOnlyList<Node> operations, CancellationToken ct) =>
+        BeginUnitAsync(connection, operations, null, ct);
+
+    public async ValueTask<IMigrationUnit> BeginUnitAsync(
+        DbConnection connection, IReadOnlyList<Node> operations, string? version, CancellationToken ct)
     {
-        var unit = new SqliteMigrationUnit(provider, connection, operations.Any(SqliteDispositions.MayRebuild));
+        var unit = new SqliteMigrationUnit(provider, connection, operations.Any(SqliteDispositions.MayRebuild), version);
         await unit.PrepareAsync(ct);
         return unit;
     }
 }
 
-internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbConnection connection, bool foreignKeysOff) : IMigrationUnit
+internal sealed partial class SqliteMigrationUnit(
+    SqliteProvider provider, DbConnection connection, bool foreignKeysOff, string? version = null) : IMigrationUnit
 {
     private bool _off;
 
@@ -172,6 +177,8 @@ internal sealed partial class SqliteMigrationUnit(SqliteProvider provider, DbCon
             ReconcileIndex n => await ReconcileAsync(catalog, n, ct),
             RenameColumn n => await RenameColumnAsync(catalog, n, ct),
             RenameTable n => await RenameTableAsync(catalog, n, ct),
+            CreateSequence n => await CreateSequenceAsync(catalog, n, ct),
+            DropSequence n => await DropSequenceAsync(catalog, n, ct),
             Script n => await ScriptAsync(n, transaction, ct),
             _ => [Compile(operation)],
         };

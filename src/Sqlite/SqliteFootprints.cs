@@ -14,6 +14,7 @@ internal enum SqliteState
     Objects = 2,
     Markers = 4,
     Rows = 8,
+    Sequences = 16,
 }
 
 internal readonly record struct Footprint(SqliteState Reads, SqliteState Writes);
@@ -59,9 +60,10 @@ internal static class SqliteFootprints
         ConvertToLiveOnlyIndex => new(SqliteState.Objects | SqliteState.Markers | SqliteState.Rows,
             SqliteState.Objects | SqliteState.Markers),
         InsertData or InsertSelect or DeleteData or UpdateData or DeleteDataWhere or NextValue => new(SqliteState.None, SqliteState.Rows),
+        CreateSequence or DropSequence => new(SqliteState.Sequences, SqliteState.Sequences),
         // A Script has the footprint of its members, which SqliteScriptRules walks; the rest plan nothing from the catalogue.
         Script or RawSql or SqliteNode or SessionLock or SetComment
-            or CreateSequence or DropSequence or DropFunction or TypeRef or BareLit or NamedParam or ColumnDef or ForeignKeyDef
+            or DropFunction or TypeRef or BareLit or NamedParam or ColumnDef or ForeignKeyDef
             or UniqueDef or CheckDef or TablePrimaryKey or DataRow => default,
         _ => throw new NotSupportedException(
             $"{node.Name} has no recorded read and write footprint on provider 'sqlite', so it cannot be a member of a Script."),
