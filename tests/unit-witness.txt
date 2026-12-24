@@ -551,3 +551,4 @@ Neemle.OrmLite.Tests.Unit.Scopes.VersionedViewTests	the text and the marker of a
 Neemle.OrmLite.Tests.Unit.Scopes.VersionedGateTests	a second type on an Orm table, facts on a table reference, a node that hides its children and a serializer without the pass cannot get an Orm table past the scope pass (ORML-175 PR2 fix)
 Neemle.OrmLite.Tests.Unit.Scopes.NodeTableCensusTests	every node type is classified by what it may do to an Orm table: scoped, refused by name, a first version, schema, text or no table (ORML-175 PR2 fix)
 Neemle.OrmLite.Tests.Unit.Sequences.NextValueRefusalTests	a draw of a sequence value is refused before any command for a bad count or name, on a ForReads context, without the capability and through the typed run members (ORML-607)
+Neemle.OrmLite.Tests.Unit.Sequences.NextValueSqlTests	the PostgreSQL draw statement, single and batch, its sites, an unknown sequence and the exhausted one (ORML-608)

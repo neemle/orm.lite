@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
@@ -19,11 +20,20 @@ internal static class SequenceStatements
             new StatementShape.Shape(StatementKind.Write, null, false));
     }
 
+    private const string LimitExceededState = "2200H";
+
     private static async Task<IReadOnlyList<long>> DrawAsync(
         StatementSite site, Statement statement, string sequence, CancellationToken ct)
     {
-        var values = await site.Executor().RowsAsync(statement, static row => row.GetInt64(0), ct);
-        return values.Count > 0 ? values : throw new UnknownSequenceException(site.Provider.Id, sequence);
+        try
+        {
+            var values = await site.Executor().RowsAsync(statement, static row => row.GetInt64(0), ct);
+            return values.Count > 0 ? values : throw new UnknownSequenceException(site.Provider.Id, sequence);
+        }
+        catch (DbException error) when (error.SqlState == LimitExceededState)
+        {
+            throw new SequenceExhaustedException(site.Provider.Id, sequence);
+        }
     }
 
     private static async Task<long> FirstAsync(Task<IReadOnlyList<long>> drawn) => (await drawn)[0];
