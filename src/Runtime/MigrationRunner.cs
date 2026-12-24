@@ -102,6 +102,7 @@ public static class MigrationRunner
         HoldToOwnedNames(operations, provider, own is not null);
         planner.Validate(operations);
         DdlCompiler.RequireCapabilities(operations, provider);
+        RequireOnlineShape(operations, MigrationOptions.None, null);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
         await ApplyUnitAsync(conn, dataSource, provider, planner, operations, null, null, UnitGuard.None, MigrationOptions.None, ct);
@@ -126,6 +127,7 @@ public static class MigrationRunner
         planner.Validate(operations);
         DdlCompiler.RequireCapabilities(operations, provider);
         var plan = planner.PlanRun(provider);
+        RequireOnlineShape(operations, options, plan);
         var forget = new DeleteData(HistoryTable, VersionColumn, [new NamedParam(VersionParameter, contribution.Version)]);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
@@ -197,6 +199,11 @@ public static class MigrationRunner
                 hint: "Remove the options from the migration, or run it on a provider that supports them.");
     }
 
+    private static void RequireOnlineShape(IReadOnlyList<Node> operations, MigrationOptions options, MigrationRunPlan? plan)
+    {
+        if (OnlineUnit.Refusal(operations, options, plan) is { } refusal) throw new InvalidOperationException(refusal);
+    }
+
     private static IReadOnlyList<Node> NodesOf(MigrationContribution contribution, ISqlProvider provider) =>
         contribution.Nodes is { } nodes
             ? nodes(provider)
@@ -219,6 +226,7 @@ public static class MigrationRunner
             host.Planner.Validate(operations);
             DdlCompiler.RequireCapabilities(operations, host.Provider);
             RequireSupport(host.Provider, contribution.Version, options);
+            RequireOnlineShape(operations, options, plan);
         }
         var guard = plan.Exclusive ? UnitGuard.None : UnitGuard.SkipWhenApplied;
         foreach (var (contribution, (operations, options)) in pending)

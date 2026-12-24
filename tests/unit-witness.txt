@@ -552,3 +552,5 @@ Neemle.OrmLite.Tests.Unit.Scopes.VersionedGateTests	a second type on an Orm tabl
 Neemle.OrmLite.Tests.Unit.Scopes.NodeTableCensusTests	every node type is classified by what it may do to an Orm table: scoped, refused by name, a first version, schema, text or no table (ORML-175 PR2 fix)
 Neemle.OrmLite.Tests.Unit.Migrations.OnlineUnitRunnerTests	an online unit opens no transaction, builds with no command timeout, verifies, then records; a failure records nothing (ORML-597)
 Neemle.OrmLite.Tests.Unit.Migrations.OnlineIndexCapabilityTests	an index asks for OnlineIndex only when concurrent; PostgreSQL states it, SQLite refuses it by name before any statement (ORML-598)
+Neemle.OrmLite.Tests.Unit.Migrations.OnlineBuilderTests	the four concurrent index builders, their argument refusals and their ORMLITE016 and ORMLITE017 mapping (ORML-599)
+Neemle.OrmLite.Tests.Unit.Migrations.OnlineUnitTests	a concurrent index is refused by name unless it is alone, top level, without timeouts and under an exclusive run plan (ORML-599)
