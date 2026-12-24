@@ -6,21 +6,22 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Run = (long Id, string Status, System.DateTimeOffset Created, long Workflow);
 
-// RunRetention keeps the newest workflow runs of this repository and deletes the older ones with their logs and
-// artifacts (deleting a run deletes its artifacts). It is what .github/workflows/retention.yml runs, after every
-// finished ci run, daily, and on request; it deletes by default and has no gate.
-//   run         list the runs through `gh api`, keep the newest ones, and delete every other COMPLETED run, or only
-//               list them in a dry run. Settings come from the environment: RETENTION_KEEP (default 20, at least 5;
-//               empty on a run that is not a manual one), RETENTION_DRY_RUN (`true` lists only; empty or `false`
-//               deletes, and empty is what a run that is not a manual one has; any other text is refused), GH_TOKEN,
-//               GITHUB_REPOSITORY and GITHUB_RUN_ID
+// RunRetention keeps the newest workflow runs of this repository, and every run younger than 7 days, and deletes the
+// other ones with their logs and artifacts (deleting a run deletes its artifacts). It is what
+// .github/workflows/retention.yml runs, after every finished ci run, daily, and on request; it deletes by default and
+// has no gate.
+//   run         list the runs through `gh api`, keep the newest ones, and delete every other COMPLETED run that is at
+//               least 7 days old, or only list them in a dry run. Settings come from the environment: RETENTION_KEEP
+//               (default 20, at least 5; empty on a run that is not a manual one), RETENTION_DRY_RUN (`true` lists
+//               only; empty or `false` deletes, and empty is what a run that is not a manual one has; any other text is
+//               refused), GH_TOKEN, GITHUB_REPOSITORY and GITHUB_RUN_ID
 //   self-test   the selection and the setting rules, each refused case and each accepted case; no network, no gh
 // The newest `keep` are counted over ALL workflow runs of the repository together (ci and every other workflow), except
 // the runs of the retention workflow itself, which is the workflow of the run this script executes in. Those are left
 // out of that count, so the one run per finished ci run can never push a ci run out of the newest 20, and they are
-// trimmed on their own to the newest OwnKeep (5), so their history does not grow.
-// What it never does: delete one of the newest runs, the run it executes in, or a run that is not completed (queued,
-// in progress, waiting); and it calls the GitHub API for the list of runs and the deletion of one run only, nothing
+// trimmed on their own to the newest OwnKeep (5) under the same 7 day floor.
+// What it never does: delete one of the newest runs, a run younger than 7 days (by creation time), the run it executes
+// in, or a run that is not completed (queued, in progress, waiting); and it calls the GitHub API for the list of runs and the deletion of one run only, nothing
 // else (every call goes through Allowed, which refuses any other path or method), so a branch, a tag, a release, a
 // ref and the contents of the repository are out of its reach by construction. A run that is already gone (HTTP 404)
 // counts as deleted. When the run it executes in is not in the listing it refuses, as it cannot tell its own runs.
