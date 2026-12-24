@@ -30,7 +30,7 @@ internal sealed class SqliteTableReads(SqliteProvider provider) : ITableReads
 
     public TableOwner OwnerOf(string table) =>
         table.StartsWith(EnginePrefix, StringComparison.OrdinalIgnoreCase) ? TableOwner.Engine
-        : OwnedObjects.LibraryTables.Append(SqliteDataLiterals.MarkerTable).Any(owned => SqliteNames.Same(owned, table)) ? TableOwner.Library
+        : SqliteLibraryTables.Holds(table) ? TableOwner.Library
         : TableOwner.None;
 
     public async Task<IReadOnlyList<TableColumnPlan>> PlanColumnsAsync(
