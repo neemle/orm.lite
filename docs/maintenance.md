@@ -213,6 +213,8 @@ mark that would let a nested flow through. It happens in code you may not think 
 - acquiring inside your own open `UnitOfWork` or stream, or acquiring twice in one flow;
 - a migration run, which holds one connection for its lock and opens more for its units;
 - a read on the same context inside an open `UnitOfWork` or stream;
+- a write of the library's own on the same context inside an open `UnitOfWork` (`OrmExec.InsertAsync`, an entity or
+  query write, `InsertMany`, `Maintenance.AnalyzeAsync`), which waits at the raised gate like any other caller;
 - a relation-loading or graph read that opens a second connection while the first is in use.
 
 Do not acquire while the same flow holds a connection, and treat a `Timeout` of null as "wait for ever".
@@ -303,7 +305,9 @@ until the process ends; there is no finalizer to rescue it.
   connection string that gives a host but neither Username nor Database has one fixed key for that host and port, so
   two contexts built from it share a gate; the library does not read PGUSER or the operating-system user, so such a
   string and one that names the same user or database explicitly are two gates. A connection string with no host, or
-  that does not parse, gets a gate of its own.
+  that does not parse, gets a gate of its own. A connection string that lists several hosts, with or without
+  `Load Balance Hosts`, is keyed by the text of the list, while the advisory lock is held on one server only, so the
+  library does not promise exclusion against other processes for it.
 - **Both.** The enter and exit commands are reported to [diagnostics](diagnostics.md) like any maintenance command, as
   `MaintenanceOperation.Exclusive`; SQLite sends none.
 

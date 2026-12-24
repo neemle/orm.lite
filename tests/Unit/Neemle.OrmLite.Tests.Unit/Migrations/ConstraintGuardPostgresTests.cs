@@ -209,4 +209,40 @@ public sealed class ConstraintGuardPostgresTests
         Assert.Empty(await Plan(Catalog("n"), Guarded()));
         Assert.Null(await new PostgresCatalog(PostgresProvider.Instance, otherConnection).ConstraintAsync("child", "k"));
     }
+
+    [Theory(DisplayName = "ORML-507 a foreign key drop nested in a script is kind-checked against the catalogue")]
+    [InlineData("u")]
+    [InlineData("c")]
+    [InlineData("p")]
+    public async Task Nested_drop_is_kind_checked(string kind)
+    {
+        var script = new Script([new Script([new DropForeignKey("k", "child")])]);
+
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => Plan(Catalog(kind), script));
+
+        Assert.Contains("no foreign key constraint named 'k'", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "ORML-507 a foreign key drop nested in a script over a foreign key is planned after one catalogue read")]
+    public async Task Nested_drop_of_a_foreign_key_is_planned()
+    {
+        var catalog = Catalog("f");
+
+        var plan = await Plan(catalog, new Script([new DropForeignKey("k", "child")]));
+
+        Assert.Single(plan);
+        Assert.Single(catalog.Executed);
+    }
+
+    [Fact(DisplayName = "ORML-507 a guarded foreign key add in a script is refused by the same reason on both providers")]
+    public void Nested_guarded_add_is_refused_on_both_providers()
+    {
+        foreach (var provider in new ISqlProvider[] { PostgresProvider.Instance, Neemle.OrmLite.Sqlite.SqliteProvider.Instance })
+        {
+            var refusal = Assert.Throws<NotSupportedException>(() => DdlCompiler.Validate(new Script([Guarded()]), provider));
+
+            Assert.Contains("AddForeignKey cannot be a member of a Script", refusal.Message, StringComparison.Ordinal);
+            DdlCompiler.Validate(new Script([Guarded() with { IfNotExists = false }]), provider);
+        }
+    }
 }

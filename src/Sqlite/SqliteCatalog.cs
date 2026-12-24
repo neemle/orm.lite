@@ -33,12 +33,14 @@ internal sealed class SqliteCatalog(SqliteProvider provider, DbConnection connec
         return rows;
     }
 
-    internal async Task<List<SchemaObject>> ObjectsAsync(CancellationToken ct)
+    internal Task<List<SchemaObject>> ObjectsAsync(CancellationToken ct) => ObjectsWhereAsync([], ct);
+
+    private async Task<List<SchemaObject>> ObjectsWhereAsync(Node[] terms, CancellationToken ct)
     {
         var query = new Select(
             [new ColumnRef("type"), new ColumnRef("name"), new ColumnRef("tbl_name"), new ColumnRef("sql")],
             new TableRef(SqliteDataLiterals.SchemaTable),
-            new Where([new IsNotNull(new ColumnRef("sql"))]),
+            new Where([new IsNotNull(new ColumnRef("sql")), .. terms]),
             new OrderBy([new OrderTerm(new ColumnRef("rowid"), false)]));
         return (await RowsAsync(query, ct))
             .Select(r => new SchemaObject((string)r[0]!, (string)r[1]!, (string)r[2]!, (string)r[3]!))
@@ -109,7 +111,8 @@ internal sealed class SqliteCatalog(SqliteProvider provider, DbConnection connec
     // the ASCII case-insensitive one the rebuild uses, and the name returned is the stored spelling.
     public async Task<CatalogConstraint?> ConstraintAsync(string table, string name, CancellationToken ct = default)
     {
-        var stored = TableOf(await ObjectsAsync(ct), table);
+        var ofTable = new Compare(CompareOp.Equal, new Call(Fn.Lower, [new ColumnRef("tbl_name")]), new Call(Fn.Lower, [new Param(0, table)]));
+        var stored = TableOf(await ObjectsWhereAsync([ofTable], ct), table);
         if (stored is null) return null;
         foreach (var definition in SqliteSqlText.ParseTable(stored.Sql).Definitions)
             foreach (var (own, kind) in SqliteSqlText.NamedConstraints(definition))

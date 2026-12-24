@@ -1289,7 +1289,8 @@ lowering, which this rule does not touch. Objects made by `RawSql` or a `SqliteN
 
 | Member of a `Script` on SQLite | Refused when | Exception |
 | --- | --- | --- |
-| `AlterColumn`, a guarded constraint change | always (a column change cannot follow another member) | `InvalidOperationException` |
+| `AlterColumn`, a guarded `AddConstraint`, a kind-checked `DropConstraint` | always (a column change cannot follow another member; the two constraint changes are decided against the live catalogue) | `InvalidOperationException` |
+| a guarded `AddForeignKey` | always (it is decided against the live catalogue) | `NotSupportedException` that names `MigrationRunner` |
 | any other operation | an earlier member writes a family it reads (see above) | `NotSupportedException` naming both members and the family |
 
 ### Sequences (PostgreSQL)
@@ -1609,7 +1610,9 @@ b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constrain
   `DropForeignKey` and `DropForeignKeyGuarded` drop foreign keys only, in every form and on both providers: a constraint of another kind that carries
   the name (a unique, check, primary key or exclusion constraint) is refused by name, with a message that points to
   `DropConstraint`, before any statement (PostgreSQL reads the catalogue first for this, as the guarded add does, because
-  its `DROP CONSTRAINT` would otherwise drop whatever carries the name); `DropConstraint` is the member for any kind.
+  its `DROP CONSTRAINT` would otherwise drop whatever carries the name; for a drop inside a hand-built `Script` it reads
+  before the first statement of the `Script`, so it does not see what an earlier member of the same `Script` changes);
+  `DropConstraint` is the member for any kind.
   The constraint name of every drop form (`DropConstraint` and `DropForeignKeyGuarded` with `ifExists` true or false, and the two-argument `DropForeignKey`) is checked against
   the provider's identifier limit (63 bytes on PostgreSQL) as `AddForeignKey`'s is, so a name the server would cut is a named
   error before any statement: the server would otherwise drop the constraint that carries the cut name, of whatever kind.
@@ -1749,8 +1752,9 @@ b.AddUniqueConstraint("customer", "uq_customer_ssn", "ssn", ifNotExists: true); 
 on PostgreSQL, so `PK_T` beside an existing `pk_t` is added there and refused on SQLite: use one spelling of a name on both providers. The table
 a constraint is added to or dropped from is not held to the 63-byte rule (a name that already exists is not checked), a kind-checked
 `DropConstraint` (the one `DropCheckConstraint` builds) has a text for `Render` and the static compile but is decided against the catalogue when
-it runs, and the foreign-key forms keep their earlier behaviour: a guarded `AddForeignKeyWithActions` or `AddCompositeForeignKey` is not refused inside a `Script` (ORML-507) and
-a foreign key add is not refused for a table the library keeps for itself (ORML-277). A `UNIQUE` or `PRIMARY KEY` that names `a` and `A` is refused
+it runs. A guarded foreign key add is refused inside a `Script` on both providers, as the other guarded adds are, but with
+`NotSupportedException` where they raise `InvalidOperationException`, and a foreign key add is not refused for a table the
+library keeps for itself (ORML-277). A `UNIQUE` or `PRIMARY KEY` that names `a` and `A` is refused
 by the SQLite planner as one column named twice.
 
 ### CHECK constraints

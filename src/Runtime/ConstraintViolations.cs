@@ -24,7 +24,7 @@ internal static class ConstraintViolations
     /// <summary>Binds <paramref name="command"/> to the provider that compiled <paramref name="statement"/>, if any.</summary>
     internal static DbCommand BindClassifier(this DbCommand command, Statement statement)
     {
-        if (statement.Classifier is { } provider) s_bound.AddOrUpdate(command, provider);
+        BindClassifier(command, statement.Classifier);
         return command;
     }
 
@@ -32,6 +32,7 @@ internal static class ConstraintViolations
     internal static void BindClassifier(DbCommand command, ISqlProvider? provider)
     {
         if (provider is not null) s_bound.AddOrUpdate(command, provider);
+        else if (s_bound.TryGetValue(command, out _)) s_bound.Remove(command);
     }
 
     /// <summary>
@@ -40,6 +41,8 @@ internal static class ConstraintViolations
     /// </summary>
     internal static void BindConnection(DbConnection connection, ISqlProvider provider) =>
         s_connections.AddOrUpdate(connection, provider);
+
+    internal static void UnbindConnection(DbConnection connection) => s_connections.Remove(connection);
 
     internal static ISqlProvider? BoundTo(DbCommand command) =>
         s_bound.TryGetValue(command, out var provider) ? provider
@@ -53,14 +56,15 @@ internal static class ConstraintViolations
     /// throws before it returns a task is read like one that returns a faulted task. Anything else is rethrown as it
     /// is, and a read costs nothing extra.
     /// </summary>
-    internal static Task<T> Translated<T>(this DbCommand command, StatementKind kind, Func<Task<T>> run) =>
-        kind == StatementKind.Write && BoundTo(command) is { } provider ? Translate(run, provider) : run();
+    internal static Task<T> Translated<TState, T>(this DbCommand command, StatementKind kind, TState state,
+        Func<TState, Task<T>> run) =>
+        kind == StatementKind.Write && BoundTo(command) is { } provider ? Translate(state, run, provider) : run(state);
 
-    private static async Task<T> Translate<T>(Func<Task<T>> run, ISqlProvider provider)
+    private static async Task<T> Translate<TState, T>(TState state, Func<TState, Task<T>> run, ISqlProvider provider)
     {
         try
         {
-            return await run();
+            return await run(state);
         }
         catch (DbException error) when (Classify(provider, error) is { } violation)
         {

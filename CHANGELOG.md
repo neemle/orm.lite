@@ -712,6 +712,17 @@ change in any 0.x release, so this change is made in the next release; its versi
 
 ### Changed
 
+- Behaviour change (ORML-507): a guarded `AddForeignKey` in a hand-built `Script` is refused with
+  `NotSupportedException` on both providers before any statement (SQLite planned it before), and PostgreSQL kind-checks a
+  `DropForeignKey` in a `Script`, as SQLite does, so it no longer drops a constraint of another kind that carries the
+  name.
+- A `Query<T>` takes its table, columns, soft delete setting and view guard from one registration of the type, so a type
+  that is registered again while the query is built cannot mix two registrations (ORML-369).
+- A disposed unit of work removes the provider it attached to its connection object, so a connection that is kept alive no
+  longer keeps the provider and its context alive (ORML-350).
+- A named lock and an orphan write bind their command to the provider of their own statement, and a statement with no
+  classifier clears an earlier binding, so a command object the driver hands out again is not read by the provider of its
+  previous use (ORML-348).
 - The row history diagnostics (ORML-175): the texts of `ORMLITE064`, `ORMLITE065` and `ORMLITE066` name only `Off` and `Orm`
   (`ORMLITE066` says that only `Off` is available), and `ORMLITE015` has no `[SoftDelete]` clause: a `[SoftDelete]` entity no
   longer needs `RowHistoryTriggers` or `ObjectMarker` (`ObjectMarker` is still needed by views, `LiveOnly` indexes and

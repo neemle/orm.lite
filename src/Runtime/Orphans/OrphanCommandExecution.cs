@@ -12,6 +12,7 @@ internal static class OrphanCommandExecution
         {
             command.Transaction = owner.Unit.Transaction;
             command.CommandText = prepared.Statement.Text;
+            command.BindClassifier(prepared.Statement);
             foreach (var parameter in prepared.Statement.Parameters)
                 command.AddParam(parameter.Name, parameter.Value ?? DBNull.Value);
             ct.ThrowIfCancellationRequested();
