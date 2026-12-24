@@ -1,6 +1,5 @@
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
-using Neemle.OrmLite.Sqlite;
 using Neemle.OrmLite.Tests.Unit.Doubles;
 using Neemle.OrmLite.Tests.Unit.RunStatement;
 
@@ -77,10 +76,10 @@ public sealed class NextValueRefusalTests
         Assert.Empty(replica.Commands);
     }
 
-    [Fact(DisplayName = "ORML-607 the node requires the Sequence capability and SQLite refuses the draw by name")]
+    [Fact(DisplayName = "ORML-607 the node requires the Sequence capability and a provider without it refuses the draw by name")]
     public async Task The_node_requires_the_capability()
     {
-        await using var open = await OpenTarget.OpenAsync("context", SqliteProvider.Instance);
+        await using var open = await OpenTarget.OpenAsync("context", new SqliteOverDoubles(Support.None));
 
         var refusal = Sync.Throws<CapabilityNotSupportedException>(() => open.Context.NextValueAsync("s"));
 
