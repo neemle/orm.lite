@@ -126,4 +126,4 @@ Set `OrmLiteRegisterProviders` to `false` to supply registration yourself. Call 
 `Register()` before opening a connection.
 
 For a runtime-only consumer, set `ExcludeAssets="analyzers"` on the package reference. The build assets remain
-available while the source generators are disabled.
+available while the library's source generator is disabled; [JsonLite's generator still loads](#json-columns).
