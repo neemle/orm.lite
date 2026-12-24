@@ -59,8 +59,8 @@ change in any 0.x release, so this change is made in the next release; its versi
   `SequenceExhaustedException`. SQLite now serves the `Sequence` capability as Emulated: `CreateSequence` and `DropSequence`
   keep the sequences as rows of the library's table `orm_sequences`, and `ORMLITE016` no longer reports them there. On SQLite
   a draw inside a unit of work is undone by its rollback, which PostgreSQL never does. **Behaviour change:** `orm_sequences`
-  is now a library table on SQLite, so a typed migration operation on a table of that name is refused. See
-  [Sequences](docs/migrations.md#sequences).
+  is now a library table on SQLite, so a typed migration operation on a table of that name, a whole-row read of it and a
+  schema-diff scope that names it are refused. See [Sequences](docs/migrations.md#sequences).
 
 - Row versions, mode `Orm` (ORML-175): the entity's own table keeps every version of a row, written by the library in
   one transaction, with the hidden columns `_ver`, `_cur`, `_at`, `_actor` and `_tx`, the primary key (key, `_ver`) and a
@@ -384,7 +384,7 @@ change in any 0.x release, so this change is made in the next release; its versi
   increment = 1, ifNotExists = true)` and `DropSequence(name, ifExists = true)` (ORML-287). New nodes `RenameTable`,
   `CreateSequence` and `DropSequence` on `INodeVisitor` (each has a default body that refuses by name, so a visitor that
   implements the interface directly needs no change; `StandardSerializer` writes them) and a new capability, `Sequence`, appended last to `Capability`
-  (PostgreSQL Native, SQLite Emulated since ORML-173 below; before it, a migration that holds a sequence was refused by name before any statement of any
+  (PostgreSQL Native, SQLite Emulated since ORML-173 above; before it, a migration that holds a sequence was refused by name before any statement of any
   pending version runs, and `ORMLITE016` reports the call for a provider whose manifest says `None`). `RenameTable` is
   native on both providers and keeps rows, indexes, foreign keys and views. The derived Down of a rename is the
   reverse rename and of a `CreateSequence` a `DropSequence`; a `DropSequence` is lossy. An increment of zero is refused

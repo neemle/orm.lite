@@ -1336,11 +1336,17 @@ statement, and a context from `ForReads()` refuses a draw.
 - A sequence with no value left in its range throws `SequenceExhaustedException`; it never wraps or cycles. A batch that
   would pass the end is refused: PostgreSQL loses the values it drew before the end, SQLite takes none. On SQLite a batch is
   also refused when the increment times the number of steps it takes does not fit a `long`.
+- On PostgreSQL the end of the range is a failed statement, so a unit of work that reached it is aborted: `CommitAsync`
+  throws `TransactionAbortedException`, and disposing the unit rolls it back.
 - On PostgreSQL a drawn value is never issued again, whether the unit of work that drew it commits or rolls back.
 - On SQLite a draw on a unit of work is part of its transaction: a rollback undoes it and the value is issued again. A draw
   on the context commits by itself and is never issued again. No two committed draws get the same value.
-- On SQLite, inside a unit of work draw with the unit's members. A draw on the context while a unit of the same process holds
-  the write lock waits for the busy timeout and fails.
+- On SQLite, inside a unit of work draw with the unit's members. A draw on the context needs a connection and the write lock
+  of its own. With the default of one connection per database it waits in the
+  [admission queue](configuration.md#admission-queue) until the open unit ends, past the busy timeout, so a flow that holds
+  the unit and awaits such a draw waits until its token is cancelled. With a higher admission limit the draw waits for the
+  write lock instead: it is served if the unit ends within the busy timeout and fails with a busy `SqliteException`
+  otherwise.
 
 The runnable case is chapter 17l of the demo ([RenameAndSequencesDemo.cs](../demo/RenameAndSequencesDemo.cs)).
 

@@ -52,6 +52,25 @@ public sealed class SqliteSequencePlanTests
         return planned.Select(s => s.Text).ToList();
     }
 
+    private static async Task<List<string>> PlanThroughUnitAsync(RoutedCatalog catalog, Node operation)
+    {
+        await using var connection = catalog.Connection();
+        var planner = (IVersionedMigrationPlanner)SqliteProvider.Instance.Planner!;
+        await using var unit = await planner.BeginUnitAsync(connection, [operation], "0100_seq", CancellationToken.None);
+        var planned = await unit.PlanAsync(operation, new RoutedCatalog.Transaction(connection), CancellationToken.None);
+        return planned.Select(s => s.Text).ToList();
+    }
+
+    [Fact(DisplayName = "ORML-610 the unit's PlanAsync plans a CreateSequence and a DropSequence against the catalogue")]
+    public async Task The_unit_plans_both_operations()
+    {
+        var create = await PlanThroughUnitAsync(Catalog(false), new CreateSequence("s", 10, -5));
+        var drop = await PlanThroughUnitAsync(Catalog(true, "s"), new DropSequence("s"));
+
+        Assert.Equal(new[] { Ensure, Insert }, create);
+        Assert.Equal(new[] { Delete }, drop);
+    }
+
     [Theory(DisplayName = "ORML-610 a create makes the table when it is missing and inserts the row with the migration version")]
     [InlineData(false)]
     [InlineData(true)]

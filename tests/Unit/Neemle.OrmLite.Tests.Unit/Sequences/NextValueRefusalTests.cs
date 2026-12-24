@@ -2,11 +2,23 @@ using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Tests.Unit.Doubles;
 using Neemle.OrmLite.Tests.Unit.RunStatement;
+using Neemle.OrmLite.Tests.Unit.Visitors;
 
 namespace Neemle.OrmLite.Tests.Unit.Sequences;
 
 public sealed class NextValueRefusalTests
 {
+    [Fact(DisplayName = "ORML-607 a serializer with no spelling of its own for the draw refuses it by name")]
+    public void A_serializer_without_the_draw_refuses_it_by_name()
+    {
+        var serializer = EmittedVisitor.Serializer();
+
+        var refusal = Assert.Throws<NotSupportedException>(() => new NextValue("s", 1).Accept(serializer));
+
+        Assert.StartsWith(
+            "NextValue is not supported by " + EmittedVisitor.SerializerName, refusal.Message, StringComparison.Ordinal);
+    }
+
     private static Func<Task> Draw(OpenTarget open, string name, int? count)
     {
         if (open.Unit is { } unit)

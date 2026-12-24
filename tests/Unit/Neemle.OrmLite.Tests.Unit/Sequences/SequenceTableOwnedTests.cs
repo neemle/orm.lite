@@ -1,6 +1,7 @@
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
+using Neemle.OrmLite.Tests.Unit.Doubles;
 
 namespace Neemle.OrmLite.Tests.Unit.Sequences;
 
@@ -73,4 +74,31 @@ public sealed class SequenceTableOwnedTests
     [InlineData("schema_migrations")]
     public void A_whole_row_read_is_owned(string table) =>
         Assert.Equal(TableOwner.Library, new SqliteTableReads(SqliteProvider.Instance).OwnerOf(table));
+
+    private static async Task<IReadOnlyList<object?[]>> AdmitAsync(RoutedCatalog catalog, string table)
+    {
+        await using var connection = catalog.Connection();
+        var target = new SchemaDiffTarget(
+            OrmSchema.Of("unit_sequences"), "unit-v1", new("unit-scope", "main", [table]), new(8, 40, 400, 20, 500));
+        var read = new SqliteSchemaRead(
+            connection, new RoutedCatalog.Transaction(connection), new(target, "sqlite:schema-diff-v1"));
+        return await SqliteSchemaAdmission.ValidateAsync(read, CancellationToken.None);
+    }
+
+    [Theory(DisplayName = "ORML-609 a schema-diff scope that names the sequence table is refused before the catalogue is read")]
+    [InlineData("orm_sequences")]
+    [InlineData("ORM_SEQUENCES")]
+    public async Task A_schema_diff_scope_of_the_table_is_refused(string table)
+    {
+        var catalog = new RoutedCatalog(_ => null);
+
+        var refusal = await Assert.ThrowsAsync<SchemaDiffException>(() => AdmitAsync(catalog, table));
+
+        Assert.Equal(SchemaDiffError.Ownership, refusal.Error);
+        Assert.Empty(catalog.Executed);
+    }
+
+    [Fact(DisplayName = "ORML-609 a schema-diff scope that names a user's table of a like name is admitted")]
+    public async Task A_schema_diff_scope_of_another_table_is_admitted() =>
+        Assert.Empty(await AdmitAsync(new RoutedCatalog(_ => null), "orm_sequences_of_mine"));
 }

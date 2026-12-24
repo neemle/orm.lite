@@ -1,10 +1,74 @@
+using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Sqlite;
+using Neemle.OrmLite.Tests.Integration.Exclusive;
 
 namespace Neemle.OrmLite.Tests.Integration.Sequences;
 
 public sealed class SqliteNextValueTests
 {
+    private static OrmLiteOptions Impatient(Scratch scratch) =>
+        new() { Provider = "sqlite", Path = scratch.SqlitePath, Pooling = false, BusyTimeoutSeconds = 1 };
+
+    [Fact(DisplayName = "SQLite: a Script runs a sequence operation among its members, and two of them in one Script are refused")]
+    public async Task A_script_runs_a_sequence_operation()
+    {
+        await using var scratch = await OpenAsync(new Script(
+        [
+            new CreateSequence("s", 10, 5),
+            new CreateTable("scripted", [new ColumnDef("a", new TypeRef(ColumnType.Int64))]),
+        ]));
+
+        var refusal = await Assert.ThrowsAsync<NotSupportedException>(
+            () => ApplyAsync(scratch, new Script([new CreateSequence("a"), new CreateSequence("b")])));
+
+        Assert.Contains("sequences", refusal.Message, StringComparison.Ordinal);
+        Assert.Equal(10, await scratch.Db.NextValueAsync("s"));
+        await ApplyAsync(scratch, new Script([new DropSequence("s", IfExists: false)]));
+        Assert.Equal("0", await scratch.ScalarAsync("SELECT count(*) FROM orm_sequences"));
+    }
+
+    [Fact(DisplayName = "SQLite: with one connection a context draw queues behind an open unit past the busy timeout, until it is cancelled or the unit ends")]
+    public async Task A_context_draw_queues_behind_an_open_unit()
+    {
+        await using var scratch = await OpenAsync(new CreateSequence("s"));
+        await using var narrow = await OrmLite.OpenAsync(Impatient(scratch));
+        await using var unit = await UnitOfWork.BeginAsync(narrow);
+        Assert.Equal(1, await unit.NextValueAsync("s"));
+        using var cancel = new CancellationTokenSource();
+
+        var given = narrow.NextValueAsync("s", cancel.Token);
+        await Assert.ThrowsAsync<TimeoutException>(() => given.WaitAsync(TimeSpan.FromSeconds(1.6)));
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => given);
+        var kept = narrow.NextValueAsync("s");
+        await Waits.StaysPending(kept);
+        await unit.CommitAsync();
+        await unit.DisposeAsync();
+
+        Assert.Equal(2, await kept.Within());
+    }
+
+    [Fact(DisplayName = "SQLite: with a raised limit a context draw waits for the write lock: served when the unit ends in time, busy past the timeout")]
+    public async Task A_context_draw_waits_for_the_write_lock()
+    {
+        await using var scratch = await OpenAsync(new CreateSequence("s"));
+        await using (var unit = await UnitOfWork.BeginAsync(scratch.Db))
+        {
+            Assert.Equal(1, await unit.NextValueAsync("s"));
+            var waiting = scratch.Db.NextValueAsync("s");
+            await Waits.StaysPending(waiting);
+            await unit.CommitAsync();
+            Assert.Equal(2, await waiting.Within());
+        }
+
+        await using var impatient = await IntegrationAdmission.OpenAsync(Impatient(scratch));
+        await using var held = await UnitOfWork.BeginAsync(impatient);
+        var busy = await Assert.ThrowsAsync<SqliteException>(() => impatient.NextValueAsync("s").Within());
+
+        Assert.True(SqliteWriterGate.IsGateWait(busy), busy.Message);
+    }
+
     private static async Task<Scratch> OpenAsync(params Node[] operations)
     {
         var scratch = await Scratch.OpenAsync("sqlite", widenSqlite: true);

@@ -99,6 +99,19 @@ public sealed class PostgresNextValueTests
         Assert.Equal(("postgres", "s"), (first.Provider, first.Name));
     }
 
+    [SkippableFact(DisplayName = "PostgreSQL: a unit of work that reached the end of the range is aborted and cannot commit")]
+    public async Task An_exhausted_draw_aborts_the_unit()
+    {
+        await using var scratch = await OpenAsync(new CreateSequence("s", long.MaxValue, 1));
+        Assert.Equal(long.MaxValue, await scratch.Db.NextValueAsync("s"));
+        await using var unit = await UnitOfWork.BeginAsync(scratch.Db);
+
+        await Assert.ThrowsAsync<SequenceExhaustedException>(() => unit.NextValueAsync("s"));
+        var aborted = await Assert.ThrowsAsync<TransactionAbortedException>(() => unit.CommitAsync());
+
+        Assert.Equal("postgres", aborted.Provider);
+    }
+
     [SkippableFact(DisplayName = "PostgreSQL: a batch that passes the end is refused, and what it drew before the end is lost")]
     public async Task A_batch_over_the_end_is_refused()
     {
