@@ -41,6 +41,7 @@ public enum Capability
     AlterColumn,
     ExclusiveMaintenance,
     GeneratedUuid,
+    OnlineIndex,
 }
 
 public enum Support

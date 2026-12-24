@@ -140,6 +140,8 @@ public sealed record CreateIndex(string Index, string Table, NodeList Terms, boo
     // How the index is organised; an init property so that the positional list stays as it is. The default is the b-tree.
     public IndexMethod Method { get; init; }
 
+    public bool Concurrently { get; init; }
+
     public override IReadOnlyList<Capability> Requires()
     {
         var needs = new List<Capability>();
@@ -149,6 +151,7 @@ public sealed record CreateIndex(string Index, string Table, NodeList Terms, boo
         if (Terms.Any(IsExpression)) needs.Add(Capability.IndexExpression);
         if (Terms.Any(IsTypedJsonKey)) needs.Add(Capability.TypedJsonKeyIndex);
         if (Method.IsInverted) needs.Add(Capability.InvertedIndex);
+        if (Concurrently) needs.Add(Capability.OnlineIndex);
         return needs;
     }
 

@@ -16,7 +16,7 @@ internal sealed class OnlineProvider(OnlineDriver driver) : ISqlProvider
 
     public string Id => _inner.Id;
 
-    public CapabilitySet Capabilities => _inner.Capabilities;
+    public CapabilitySet Capabilities { get; set; } = Postgres.PostgresProvider.Instance.Capabilities;
 
     public IMigrationPlanner? Planner => new Port(this, driver);
 

@@ -66,7 +66,8 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout) : ISqlProvider,
         (Capability.InvertedIndex, Support.None),
         (Capability.AlterColumn, Support.Emulated),
         (Capability.ExclusiveMaintenance, Support.Native),
-        (Capability.GeneratedUuid, Support.Emulated)
+        (Capability.GeneratedUuid, Support.Emulated),
+        (Capability.OnlineIndex, Support.None)
     );
 
     // Microsoft.Data.Sqlite runs ReadUncommitted as Serializable unless the cache is shared and the transaction deferred

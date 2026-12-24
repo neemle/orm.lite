@@ -35,3 +35,4 @@ InvertedIndex=None
 AlterColumn=Emulated
 ExclusiveMaintenance=Native
 GeneratedUuid=Emulated
+OnlineIndex=None

@@ -35,4 +35,5 @@ InvertedIndex=Native
 AlterColumn=Native
 ExclusiveMaintenance=Native
 GeneratedUuid=Native
+OnlineIndex=Native
 MaxIdentifierBytes=63
