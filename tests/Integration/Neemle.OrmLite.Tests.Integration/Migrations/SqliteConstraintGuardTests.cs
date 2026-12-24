@@ -25,6 +25,27 @@ public sealed class SqliteConstraintGuardTests
     [Fact(DisplayName = "SQLite: the lookup answers primary key, foreign key, unique and check by name, ASCII case-insensitively, and null for what is not a constraint of the table")]
     public Task Lookup() => Run(s => s.LookupAsync());
 
+    [Fact(DisplayName = "ORML-515 SQLite: the lookup keeps apart tables whose names differ in non-ASCII case, and folds ASCII")]
+    public async Task Lookup_of_a_non_ascii_table_name()
+    {
+        using var files = new SqliteFiles();
+        await using var connection = new SqliteConnection("Data Source=" + files.Path("guard.db") + ";Pooling=False");
+        await connection.OpenAsync();
+        await using (var create = connection.CreateCommand())
+        {
+            create.CommandText =
+                "CREATE TABLE \"\u00e9_t\" (\"a\" integer, CONSTRAINT uq_low UNIQUE (\"a\")); "
+                + "CREATE TABLE \"\u00c9_t\" (\"a\" integer, CONSTRAINT uq_up UNIQUE (\"a\"))";
+            await create.ExecuteNonQueryAsync();
+        }
+        var catalog = SqliteProvider.Instance.CreateCatalog(connection);
+
+        Assert.Equal("uq_low", (await catalog.ConstraintAsync("\u00e9_T", "uq_low"))?.Name);
+        Assert.Equal("uq_up", (await catalog.ConstraintAsync("\u00c9_T", "uq_up"))?.Name);
+        Assert.Null(await catalog.ConstraintAsync("\u00e9_t", "uq_up"));
+        Assert.Null(await catalog.ConstraintAsync("\u00c9_t", "uq_low"));
+    }
+
     [Fact(DisplayName = "SQLite: the primary key the library writes has no name, so the lookup does not find it and a drop of it by name with ifExists changes nothing")]
     public Task Library_primary_key() => Run(s => s.LibraryPrimaryKeyAsync());
 
