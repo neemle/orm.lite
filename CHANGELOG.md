@@ -53,6 +53,12 @@ change in any 0.x release, so this change is made in the next release; its versi
 
 ### Added
 
+- Online index build on PostgreSQL: `MigrationBuilder.CreateIndexConcurrently` and `CreateUniqueIndexConcurrently` (and
+  `CreateIndex.Concurrently`) build with `CREATE INDEX CONCURRENTLY`, outside a transaction, and record the version after
+  the index is valid. The new capability `Capability.OnlineIndex` is Native on PostgreSQL and None on SQLite, which
+  refuses by name; a provider written elsewhere must state it. The index is the only operation of its migration, without
+  `LockTimeout` or `StatementTimeout`; an invalid leftover is refused by name and never dropped
+  ([migrations](docs/migrations.md#build-an-index-without-blocking-writes-postgresql)).
 - Row versions, mode `Orm` (ORML-175): the entity's own table keeps every version of a row, written by the library in
   one transaction, with the hidden columns `_ver`, `_cur`, `_at`, `_actor` and `_tx`, the primary key (key, `_ver`) and a
   unique index over (key, `_cur`). Ordinary reads see current versions; `Query<T>.IncludingVersions()` shows the rest.
