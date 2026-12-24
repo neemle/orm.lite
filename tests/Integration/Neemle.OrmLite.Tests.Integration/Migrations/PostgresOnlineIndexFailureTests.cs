@@ -153,7 +153,8 @@ public sealed class PostgresOnlineIndexFailureTests(ITestOutputHelper output)
     {
         await using var server = PostgresServer.Require();
         var database = await ItemsAsync(server);
-        var reconcile = new ReconcileIndex(Online with { Concurrently = false }, [new ColumnRef("email")]);
+        var reconcile = new ReconcileIndexes(
+            [new ReconcileIndex(Online with { Concurrently = false }, [new ColumnRef("email")])]);
 
         var failure = await Assert.ThrowsAsync<PostgresException>(
             () => RunAsync(database, Version("0100_ix", reconcile, new RawSql("postgres", "SELECT 1 / 0"))));
