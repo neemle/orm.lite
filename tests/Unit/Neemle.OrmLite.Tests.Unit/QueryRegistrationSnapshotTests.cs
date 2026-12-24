@@ -40,7 +40,8 @@ public sealed class QueryRegistrationSnapshotTests
         writer.Start();
         try
         {
-            for (var i = 0; i < 20000 || !(written && refused); i++)
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (var i = 0; i < 20000 || (!(written && refused) && watch.Elapsed < TimeSpan.FromSeconds(60)); i++)
             {
                 try
                 {
@@ -62,5 +63,6 @@ public sealed class QueryRegistrationSnapshotTests
         }
 
         Assert.Empty(torn);
+        Assert.True(written && refused);
     }
 }
