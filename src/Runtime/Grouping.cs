@@ -23,12 +23,21 @@ namespace Neemle.OrmLite;
     {
         internal static TValue Read<TValue>(DbDataReader reader, int ordinal)
         {
-            if (!reader.IsDBNull(ordinal)) return reader.GetFieldValue<TValue>(ordinal);
+            if (!reader.IsDBNull(ordinal))
+            {
+                if (IsDecimalFromText<TValue>(reader, ordinal)) ScalarValue.ExactDecimalText(reader.GetString(ordinal));
+                return reader.GetFieldValue<TValue>(ordinal);
+            }
+
             if (default(TValue) is not null)
                 throw new InvalidCastException(
                     $"column {ordinal} is NULL and {typeof(TValue).Name} cannot hold NULL; ask for {typeof(TValue).Name}? instead.");
             return default!;
         }
+
+        private static bool IsDecimalFromText<TValue>(DbDataReader reader, int ordinal) =>
+            (typeof(TValue) == typeof(decimal) || typeof(TValue) == typeof(decimal?))
+            && reader.GetFieldType(ordinal) == typeof(string);
 
         internal static Node Average(Node column) => new Cast(new Aggregate(AggregateFn.Avg, column), CastType.Double);
 

@@ -1,4 +1,4 @@
-// §803 FULL proposal (ORML-292, FULL, round 2); placed unchanged except that the test is HELD (see Held).
+// §803 FULL proposal (ORML-292, FULL, round 2); placed unchanged.
 using System.Data.Common;
 using System.Runtime.CompilerServices;
 using Neemle.OrmLite.Nodes;
@@ -10,11 +10,7 @@ namespace Neemle.OrmLite.Tests.Unit.Runtime;
 
 public sealed class ConstraintBindingLifetimeTests
 {
-    // HELD (§803.8): the routing item ORML-350 owes the fix, so this test cannot pass at this commit. Remove this
-    // constant and the Skip that names it when ORML-350 lands; the test must then pass.
-    private const string Held = "HELD (§803.8): ORML-350 owes the fix. A disposed unit of work leaves its provider attached to a retained connection (803 FULL round 2 F3).";
-
-    [Fact(Skip = Held)]
+    [Fact]
     public void Disposed_unit_releases_provider_while_connection_is_retained()
     {
         var (connection, provider) = CreateDisposedUnit();

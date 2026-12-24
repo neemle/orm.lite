@@ -1,6 +1,6 @@
-// §803 FULL proposal (ORML-292, FULL, round 2); placed unchanged except that the test is HELD (see Held) and the
-// analyzer xUnit1031 (a blocking wait inside a test) is switched off for this file, which waits on tasks on purpose to
-// count allocations on one thread; the test body is as proposed.
+// §803 FULL proposal (ORML-292, FULL, round 2); placed unchanged except that the analyzer xUnit1031 (a blocking wait
+// inside a test) is switched off for this file, which waits on tasks on purpose to count allocations on one thread; the
+// test body is as proposed.
 #pragma warning disable xUnit1031
 using System.Data;
 using System.Data.Common;
@@ -15,11 +15,7 @@ public sealed class ConstraintReadAllocationTests
 {
     private const int Calls = 4096;
 
-    // HELD (§803.8): the routing item ORML-349 owes the fix, so this test cannot pass at this commit. Remove this
-    // constant and the Skip that names it when ORML-349 lands; the test must then pass.
-    private const string Held = "HELD (§803.8): ORML-349 owes the fix. Every read allocates a translation closure (803 FULL round 2 F2).";
-
-    [Fact(Skip = Held)]
+    [Fact]
     public void Read_scalar_does_not_allocate_translation_closures()
     {
         var diagnostics = typeof(OrmContext).Assembly.GetType(

@@ -503,6 +503,17 @@ public sealed class ConstraintGuardSqliteTests
         Assert.Contains("MigrationRunner", refusal.Message, StringComparison.Ordinal);
     }
 
+    [Fact(DisplayName = "ORML-515 the constraint lookup reads the schema rows of the inspected table only")]
+    public async Task Lookup_reads_one_table()
+    {
+        var catalog = Catalog();
+        await using var connection = catalog.Connection();
+
+        Assert.NotNull(await SqliteProvider.Instance.CreateCatalog(connection).ConstraintAsync("t", "uq_b"));
+
+        Assert.Contains("lower(\"tbl_name\") = lower(", Assert.Single(catalog.Executed), StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "validation of a SQLite run accepts the guarded add and both drops")]
     public void Validate_accepts()
     {

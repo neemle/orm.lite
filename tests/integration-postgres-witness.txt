@@ -82,6 +82,8 @@ Neemle.OrmLite.Tests.Integration.Migrations.RoundOnePostgresReconcileChurnTests	
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresReconcileCompareTests	the PostgreSQL reconcile removes only the exact index-definition prefix: an unchanged index is kept whatever its key, name or table name holds, a changed key or uniqueness replaces it (ORML-409)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresReconcileCatalogNameTests	the PostgreSQL reconcile keeps an unchanged index, and replaces a changed one, in a session that quotes every identifier (ORML-409, section 803 FULL)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresReconcilePartitionedKeepTests	the PostgreSQL reconcile keeps an unchanged index of a partitioned table and of a partitioned partition, and replaces a changed one (ORML-409, section 803 FULL)
+Neemle.OrmLite.Tests.Integration.Decimals.PostgresDecimalAggregateParityTests	the decimal sum and average of SQLite equal the PostgreSQL ones, the 28-digit ticket row as text; the held ORML-280 sum test unskipped (ORML-527)
+Neemle.OrmLite.Tests.Integration.Decimals.PostgresNanIsNullDivergenceTests	a JSON string member NaN reads as missing on SQLite (IsNull selects it) and as a number on PostgreSQL (ORML-528)
 
 # OwnedTables/OwnedTableWholeDropPostgresTests.cs: what dropping, renaming or changing the library own tables does on a real PostgreSQL (ORML-434, owner decision B2)
 Neemle.OrmLite.Tests.Integration.OwnedTables.OwnedTableWholeDropPostgresTests	DropTable, RenameTable, DropColumn and AlterColumn of schema_migrations are accepted and each documented consequence is measured on a real PostgreSQL (ORML-434, B2)
@@ -96,3 +98,4 @@ Neemle.OrmLite.Tests.Integration.VersionedRows.PostgresVersionedRowsTests	the wr
 Neemle.OrmLite.Tests.Integration.VersionedRows.PostgresVersionedPathsTests	a view, a migration data operation, a table read by name and a purge over an Orm table on PostgreSQL (ORML-175 PR2 fix)
 Neemle.OrmLite.Tests.Integration.VersionedRows.PostgresVersionedFailClosedTests	the trash list, a delete by key, a compiled write run as a read, migration operations and a bare table name over an Orm table are scoped or refused on PostgreSQL (ORML-175 PR2 fix)
 Neemle.OrmLite.Tests.Integration.Sequences.PostgresNextValueTests	start and increment, concurrency, rollback, unknown and exhausted sequences on a real PostgreSQL (ORML-608)
+Neemle.OrmLite.Tests.Integration.Decimals.PostgresDecimalMeanTests	AvgDecimal is the mean rounded once on SQLite and PostgreSQL, also in Having and OrderBy, and PostgreSQL refuses the typed read of an inexact one (ORML-527)

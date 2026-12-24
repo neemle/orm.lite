@@ -136,8 +136,8 @@ namespace Neemle.OrmLite;
     {
         // One immutable registration per type, published by a single assignment, so a reader never sees the table of one
         // registration with the view kind or the read descriptor of another.
-        private sealed record Registered(string Table, Func<string, string> Col, ImmutableArray<string> Columns,
-            EntityDescriptor? Descriptor, bool View, bool Materialized);
+        internal sealed record Registered(string Table, Func<string, string> Col, ImmutableArray<string> Columns,
+            EntityDescriptor? Descriptor, bool View, bool Materialized, SoftDeleteMeta? SoftDelete);
 
         private static readonly ConcurrentDictionary<Type, Registered> Map = new();
 
@@ -169,7 +169,7 @@ namespace Neemle.OrmLite;
             var owned = ImmutableArray.Create(columns);
             var soft = softDelete is null ? null : new SoftEntry<T>(table, col, softDelete);
             var registered = new Registered(table, col, owned, descriptor, descriptor?.IsView == true,
-                descriptor?.IsMaterializedView == true);
+                descriptor?.IsMaterializedView == true, softDelete);
             lock (Publishing)
             {
                 RefuseSecondMapping(typeof(T), table, owned, softDelete, col);
@@ -194,6 +194,10 @@ namespace Neemle.OrmLite;
             Map.TryGetValue(t, out var m) ? (m.Table, m.Col, m.Columns)
                 : throw new InvalidOperationException("No ORM metadata registered for " + t.FullName);
 
+        internal static Registered Registration(Type t) =>
+            Map.TryGetValue(t, out var registered) ? registered
+                : throw new InvalidOperationException("No ORM metadata registered for " + t.FullName);
+
         internal static EntityDescriptor? ReadDescriptor(Type type) =>
             Map.TryGetValue(type, out var registered) ? registered.Descriptor : null;
 
@@ -201,9 +205,6 @@ namespace Neemle.OrmLite;
 
         internal static bool IsViewTable(string table) =>
             Map.Values.Any(r => r.View && !r.Materialized && AsciiNames.Same(r.Table, table));
-
-        internal static bool IsMaterializedView(Type t) =>
-            Map.TryGetValue(t, out var registered) && registered.Materialized;
 
         // The table and the materialized kind of ONE registration, from one Map read: two lookups could pair the table of one
         // registration with the kind of another when the type is registered again in between.

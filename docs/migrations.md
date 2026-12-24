@@ -1168,14 +1168,22 @@ What the providers do with a term, as recorded by the Integration tier:
   `Coalesce(price, Decimal(0m))`) and every `In` over one is written there over the text of both sides under the decimal
   collation, which orders texts as the numbers they spell, exactly: a number of any length (beyond the 28 digits of a
   decimal) and one written with an exponent (SQLite writes the text of a very small or very large `REAL` that way, `1.0e-05`)
-  are ordered by value, whatever the exponent (the comparison looks at the sign, at where the first significant digit stands
-  and at the digits, and expands no power of ten), and only a text that is no number at all is ordered as text (a text
-  column). A string member of a JSON document is read as PostgreSQL reads it into `numeric`, and that is what is ordered: leading
-  zeros are not counted, and a member PostgreSQL cannot read as a number reads as a missing value on SQLite too, namely one
-  of more than 131072 digits before the point, of more than 16383 digits after it (an exponent moves the point first, so
-  `1e-16384` is out and `1000e-3` is in), or with an exponent beyond 1073741823, and the `0x`, `0o` and `0b` spellings are held to the
-  same 131072 digits; so both providers pick the same rows, `NaN` and the infinities apart (below). The comparison is exact over the texts; a `REAL` operand is
-  compared by the text SQLite gives it, which keeps 15 significant digits. The scope is the one of numbers: where the other
+  are ordered by value up to an exponent of 10^17 (the comparison looks at the sign, at where the first significant
+  digit stands and at the digits, and expands no power of ten). An exponent above 10^17 counts as 10^17 and one below
+  -10^17 as -10^17, so two texts that differ only past that bound compare equal or by their digits; the order of number
+  texts stays a total preorder. The JSON reader never hands the collation such an exponent (it refuses one above
+  1073741823 or below -16383, and a number that is not zero with a large exponent is refused far earlier by the
+  131072-digit limit), and the CHECK of a decimal column refuses any exponent text. Only a text that is no number at all
+  is ordered as text (a text column). That fallback is not transitive when texts that are no numbers meet numbers (`9` <
+  `10` < `5x` < `9`: the numbers by value, `5x` by its characters), so ordering a column that mixes them is undefined. A
+  string member of a JSON document is read as PostgreSQL reads it into `numeric`, and that is what is ordered. Leading
+  zeros of the digits before the point are not counted; zeros after the point are, they count toward the 16383 limit. A
+  member PostgreSQL cannot read as a number reads as a missing value on SQLite too, namely one of more than 131072
+  digits before the point, of more than 16383 digits after it (an exponent moves the point first, so `1e-16384` is out
+  and `1000e-3` is in), or with an exponent beyond 1073741823. The `0x`, `0o` and `0b` spellings are held to the same
+  131072 digits. So both providers pick the same rows, `NaN` and the infinities apart (below). The comparison is exact
+  over the texts; a `REAL` operand is compared by the text SQLite gives it, which keeps 15 significant digits. The scope
+  is the one of numbers: where the other
   operand is a number (a decimal column, an integer, a function over numbers, a JSON number read), both providers return
   the same rows, `Length(name) > 9.5` and a decimal column against an
   integer included. A JSON member read in `Number` order that sits under a decimal literal is the
@@ -1183,8 +1191,10 @@ What the providers do with a term, as recorded by the Integration tier:
   PostgreSQL reads as a number, such as `" 12 "`, `"0x10"` or `"1_000"`, is read as that number), so `9007199254740993`
   equals the decimal `9007199254740993` on both. "Under" is structural: below a comparison, a list or a function that
   carries a decimal literal, every such read at any depth is exact, `Coalesce(JsonKeyValue(...), Decimal(0m))` and a read
-  two functions deep included. `NaN` and the infinities have no exact text and read as missing there. A read that has no
-  decimal literal above it (compared with an integer literal or a bound value) is, on SQLite, the double read of the query
+  two functions deep included. `NaN` and the infinities have no exact text and read as missing there. `IsNull(member)`
+  over a member that reads as `NaN` is true on SQLite, where that read is `NULL`, and false on PostgreSQL, where `NaN`
+  is a number. A read that has no decimal literal above it (compared with an integer literal or a bound value) is, on
+  SQLite, the double read of the query
   path, which keeps 53 bits: whole numbers beyond 2^53 and numbers of more than 17 significant digits are
   not told apart there. An operand that is not a number at all (a text column against a decimal literal) is outside the
   scope: PostgreSQL refuses it (text against numeric has no operator), SQLite decides by the collation's ordinal fallback,
@@ -1289,7 +1299,8 @@ lowering, which this rule does not touch. Objects made by `RawSql` or a `SqliteN
 
 | Member of a `Script` on SQLite | Refused when | Exception |
 | --- | --- | --- |
-| `AlterColumn`, a guarded constraint change | always (a column change cannot follow another member) | `InvalidOperationException` |
+| `AlterColumn`, a guarded `AddConstraint`, a kind-checked `DropConstraint` | always (a column change cannot follow another member; the two constraint changes are decided against the live catalogue) | `InvalidOperationException` |
+| a guarded `AddForeignKey` | always (it is decided against the live catalogue) | `NotSupportedException` that names `MigrationRunner` |
 | any other operation | an earlier member writes a family it reads (see above) | `NotSupportedException` naming both members and the family |
 
 ### Sequences
@@ -1644,7 +1655,9 @@ b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constrain
   `DropForeignKey` and `DropForeignKeyGuarded` drop foreign keys only, in every form and on both providers: a constraint of another kind that carries
   the name (a unique, check, primary key or exclusion constraint) is refused by name, with a message that points to
   `DropConstraint`, before any statement (PostgreSQL reads the catalogue first for this, as the guarded add does, because
-  its `DROP CONSTRAINT` would otherwise drop whatever carries the name); `DropConstraint` is the member for any kind.
+  its `DROP CONSTRAINT` would otherwise drop whatever carries the name; for a drop inside a hand-built `Script` it reads
+  before the first statement of the `Script`, so it does not see what an earlier member of the same `Script` changes);
+  `DropConstraint` is the member for any kind.
   The constraint name of every drop form (`DropConstraint` and `DropForeignKeyGuarded` with `ifExists` true or false, and the two-argument `DropForeignKey`) is checked against
   the provider's identifier limit (63 bytes on PostgreSQL) as `AddForeignKey`'s is, so a name the server would cut is a named
   error before any statement: the server would otherwise drop the constraint that carries the cut name, of whatever kind.
@@ -1784,8 +1797,9 @@ b.AddUniqueConstraint("customer", "uq_customer_ssn", "ssn", ifNotExists: true); 
 on PostgreSQL, so `PK_T` beside an existing `pk_t` is added there and refused on SQLite: use one spelling of a name on both providers. The table
 a constraint is added to or dropped from is not held to the 63-byte rule (a name that already exists is not checked), a kind-checked
 `DropConstraint` (the one `DropCheckConstraint` builds) has a text for `Render` and the static compile but is decided against the catalogue when
-it runs, and the foreign-key forms keep their earlier behaviour: a guarded `AddForeignKeyWithActions` or `AddCompositeForeignKey` is not refused inside a `Script` (ORML-507) and
-a foreign key add is not refused for a table the library keeps for itself (ORML-277). A `UNIQUE` or `PRIMARY KEY` that names `a` and `A` is refused
+it runs. A guarded foreign key add is refused inside a `Script` on both providers, as the other guarded adds are, but with
+`NotSupportedException` where they raise `InvalidOperationException`, and a foreign key add is not refused for a table the
+library keeps for itself (ORML-277). A `UNIQUE` or `PRIMARY KEY` that names `a` and `A` is refused
 by the SQLite planner as one column named twice.
 
 ### CHECK constraints

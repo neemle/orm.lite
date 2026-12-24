@@ -192,6 +192,8 @@ Neemle.OrmLite.Tests.Integration.Migrations.SqliteForeignKeyForwardedPlannerAtta
 Neemle.OrmLite.Tests.Integration.Migrations.SqliteReconcileLiteralTests	a SQLite index that stands as declared is not rebuilt by a second reconcile whatever its literal, and a different one is replaced (ORML-353 D1)
 Neemle.OrmLite.Tests.Integration.Migrations.SqliteFlagColumnNameTests	on a table with columns called true and false a flag in a CHECK and a data operation is 1 or 0 and a DEFAULT keeps the words, on real SQLite (ORML-353 D2)
 Neemle.OrmLite.Tests.Integration.Migrations.IndexReconcileRenameTests	a database with the old reconcile name runs the renamed reconcile once and rebuilds nothing, on SQLite and PostgreSQL (ORML-353 D3)
+Neemle.OrmLite.Tests.Integration.Decimals.SqliteDecimalAggregateTests	the exact SQLite decimal sum and average through the registered functions of a real engine, any range (ORML-527)
+Neemle.OrmLite.Tests.Integration.Decimals.SqliteInexactDecimalReadTests	the typed reads of an inexact SQLite sum or average are refused through the public API and the text read stays exact (ORML-527)
 
 # OwnedTables/OwnedTableWholeDropSqliteTests.cs: what dropping, renaming or changing the library own tables does on a real SQLite file (ORML-434, owner decision B2)
 Neemle.OrmLite.Tests.Integration.OwnedTables.OwnedTableWholeDropSqliteTests	DropTable, RenameTable, DropColumn and AlterColumn of schema_migrations and orm_object_markers are accepted and each documented consequence is measured on a real SQLite file (ORML-434, B2)
@@ -219,3 +221,4 @@ Neemle.OrmLite.Tests.Integration.VersionedRows.SqliteVersionedPathsTests	a view,
 Neemle.OrmLite.Tests.Integration.VersionedRows.SqliteVersionedFailClosedTests	the trash list, a delete by key, a compiled write run as a read, migration operations, a bare and a case-variant table name over an Orm table are scoped or refused on SQLite (ORML-175 PR2 fix)
 Neemle.OrmLite.Tests.Integration.Sequences.SqliteSequenceTableTests	the SQLite sequence table is invisible to schema-diff and a user table of that name is refused, on a real SQLite (ORML-609)
 Neemle.OrmLite.Tests.Integration.Sequences.SqliteNextValueTests	sequences on a real SQLite file: draws, concurrency, rollback reuse, the end of the range, unknown names, the lazy table and the derived Down (ORML-613)
+Neemle.OrmLite.Tests.Integration.SqliteQueryRegistrationTests	a query of a type with no registration is refused by name on a real SQLite context (ORML-369)

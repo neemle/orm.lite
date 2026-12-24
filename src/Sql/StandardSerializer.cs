@@ -22,6 +22,8 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
 
     private int _dataDepth;
 
+    private static readonly string QuotientDigits = "1." + new string('0', 48);
+
     internal virtual bool FoldsNames => false;
 
     private bool Folds(TableRef table) => FoldsNames || table.Bare;
@@ -497,7 +499,9 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
                 W.Close();
                 break;
             case AggregateFn.DecimalAvg:
-                W.Func("round").Func("avg");
+                W.Func("round").Func("sum");
+                Write(node.Operand);
+                W.Close().Atom("*").Atom(QuotientDigits).Atom("/").Func("count");
                 Write(node.Operand);
                 W.Close().Comma().Int(node.Scale).Close();
                 break;
