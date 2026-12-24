@@ -1222,7 +1222,7 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
 
                 await ApplyAsync(index);
 
-                var valid = (await Fixture.RowsAsync("SELECT indisvalid FROM pg_index WHERE indexrelid = behave_online_ix::regclass"))[0][0];
+                var valid = (await Fixture.RowsAsync("SELECT indisvalid FROM pg_index WHERE indexrelid = 'behave_online_ix'::regclass"))[0][0];
                 Assert.True(Assert.IsType<bool>(valid));
             },
             db => RefusedAsync(Capability.OnlineIndex,
