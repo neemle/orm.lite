@@ -39,7 +39,7 @@ internal static class SequenceStatements
     {
         await using var unit = await UnitOfWork.BeginAsync(context, ct);
         var values = await unit.NextValuesAsync(sequence, count, ct);
-        await unit.CommitAsync(ct);
+        await unit.CommitAsync();
         return values;
     }
 
@@ -70,9 +70,9 @@ internal static class SequenceStatements
         {
             throw new SequenceExhaustedException(site.Provider.Id, sequence);
         }
-        catch (DbException) when (site.Provider.SequenceLookup is not null)
+        catch (DbException) when (site.Provider.SequenceLookup is { } lookup)
         {
-            if (await AnyAsync(site, site.Provider.SequenceLookup.Table(), ct)) throw;
+            if (await AnyAsync(site, lookup.Table(), ct)) throw;
             throw new UnknownSequenceException(site.Provider.Id, sequence);
         }
     }
