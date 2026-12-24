@@ -1,7 +1,8 @@
 name: retention
 
-# Keeps the newest 20 workflow runs of this repository (never fewer than 5) and deletes the older completed ones;
-# deleting a run deletes its logs and artifacts. Nobody has to start it or switch it on: it deletes by default on every
+# Keeps the newest 20 workflow runs of this repository (never fewer than 5) and every run younger than 7 days, and
+# deletes the other completed ones; deleting a run deletes its logs and artifacts. Nobody has to start it or switch it
+# on: it deletes by default on every
 # trigger, after every finished ci run, once a day as a backstop, and on request. It touches no branch, tag, release or
 # file of the repository: scripts/RunRetention.cs calls the GitHub API for the list of runs and for the deletion of one
 # run only, and scripts/RetentionShape.cs pins this file (its triggers, its permissions, its steps).
@@ -16,7 +17,8 @@ name: retention
 #   defaults (keep 20, delete).
 # The newest `keep` are counted over the runs of all workflows together (ci and any other), except the runs of this
 # workflow: it starts once for each finished ci run, so counting its runs would leave about ten ci runs in the newest
-# twenty. Its own runs are trimmed on their own to the newest 5, and the running one is never deleted.
+# twenty. Its own runs are trimmed on their own to the newest 5 under the same 7 day floor, and the running one is
+# never deleted.
 on:
   workflow_run:
     workflows: [ci]

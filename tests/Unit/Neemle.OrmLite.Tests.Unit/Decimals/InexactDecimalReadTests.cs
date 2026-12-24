@@ -2,6 +2,7 @@ using System.Data;
 using System.Data.Common;
 using System.Globalization;
 using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
 using Neemle.OrmLite.Tests.Unit.Fakes;
 
@@ -10,6 +11,10 @@ namespace Neemle.OrmLite.Tests.Unit.Decimals;
 public sealed class InexactDecimalReadTests
 {
     private sealed record Money(decimal Amount);
+
+    private sealed record FineMoney(decimal Amount);
+
+    private sealed record FineTotal(decimal Total);
 
     private const string Named = "System.Decimal cannot hold exactly, so it is not rounded";
 
@@ -105,6 +110,57 @@ public sealed class InexactDecimalReadTests
                      () => GroupValue.Read<decimal?>(RowOf(typeof(string), wide), 0),
                  })
             Assert.Contains(Named, Assert.Throws<OverflowException>(read).Message, StringComparison.Ordinal);
+    }
+
+    [Theory(DisplayName = "ORML-527 AC6 PostgreSQL trims the zeros of a decimal average above scale 2 and nothing else")]
+    [InlineData(AggregateFn.DecimalAvg, 0, false)]
+    [InlineData(AggregateFn.DecimalAvg, 2, false)]
+    [InlineData(AggregateFn.DecimalAvg, 3, true)]
+    [InlineData(AggregateFn.DecimalAvg, 28, true)]
+    [InlineData(AggregateFn.DecimalMax, 3, false)]
+    public void The_postgres_average_is_trimmed_above_scale_two(AggregateFn function, int scale, bool trimmed)
+    {
+        var select = new Select([new Aggregate(function, new ColumnRef("x"), scale)], new TableRef("t"));
+
+        var text = new PostgresSerializer().Serialize(select).Text;
+
+        Assert.Equal(trimmed, text.Contains("trim_scale(round(", StringComparison.Ordinal));
+    }
+
+    [Theory(DisplayName = "ORML-527 AC7 PostgreSQL trims the zeros of a decimal sum over a column above scale 4 only")]
+    [InlineData(AggregateFn.DecimalSumOrZero, 4, false)]
+    [InlineData(AggregateFn.DecimalSumOrZero, 5, true)]
+    [InlineData(AggregateFn.DecimalSumOrZero, 28, true)]
+    [InlineData(AggregateFn.SumOrZero, 8, false)]
+    public void The_postgres_sum_is_trimmed_above_scale_four(AggregateFn function, int scale, bool trimmed)
+    {
+        var select = new Select([new Aggregate(function, new ColumnRef("x"), scale)], new TableRef("t"));
+
+        var text = new PostgresSerializer().Serialize(select).Text;
+
+        Assert.Equal(trimmed, text.Contains("trim_scale(COALESCE(SUM(", StringComparison.Ordinal));
+    }
+
+    [Fact(DisplayName = "ORML-527 AC7 every sum of a decimal column knows the declared scale of the column")]
+    public void Every_decimal_sum_carries_the_column_scale()
+    {
+        OrmMeta.Register<FineMoney>(EntityDescriptor.Of(typeof(FineMoney).FullName!, "fine_money", true)
+            .Property("Amount", "amount", ColumnType.Decimal, false, false, 28, 8));
+        OrmMeta.Register<FineTotal>("fine_totals", _ => "total", ["total"]);
+        var db = new OrmContext(new RecordingDataSource(), PostgresProvider.Instance);
+        Query<FineMoney> Fine() => new(db, _ => new FineMoney(0m));
+        var grouping = Fine().GroupBy(m => m.Amount);
+        grouping.Sum<decimal>(m => m.Amount);
+        var view = Fine().AsView<FineTotal>(c => c.Sum(v => v.Total, m => m.Amount));
+
+        string[] statements =
+        [
+            Fine().AggregateSum(m => m.Amount).RenderAggregates(),
+            grouping.RenderSelect(),
+            new PostgresSerializer().Serialize(view.Query).Text,
+        ];
+
+        Assert.All(statements, text => Assert.Contains("trim_scale(COALESCE(SUM(", text, StringComparison.Ordinal));
     }
 
     [Fact(DisplayName = "ORML-527 AC7 a grouped read as text, and of a value that is no text, is untouched")]

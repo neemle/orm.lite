@@ -176,7 +176,11 @@ into a `decimal` or `decimal?` is refused, never rounded, whether it is past `de
 with more digits than a `decimal` keeps (`799999999999999999999999999.92`): `AggregatesAsync`, a grouped `Sum<decimal>`
 and a grouped `AvgDecimal` throw an `OverflowException` on both providers. `ScalarAsync<decimal>` over such a total
 throws an `OverflowException` on PostgreSQL and an `InvalidCastException` on SQLite. Read it as text: `Sum<string>` on
-SQLite, or `CAST` it to text in SQL.
+SQLite, or `CAST` it to text in SQL. On PostgreSQL an `AvgDecimal` at scale 2 of about `7.9e26` or more with a decimal part
+throws an `OverflowException` too, although a `decimal` holds it. A PostgreSQL sum over a column of scale 5 or more is
+wrapped in `trim_scale(...)` and comes without its trailing zeros, because Npgsql 10.0.3 does not read some large sums
+with them. Over a column of scale 1 to 4, a sum that is a whole number of `1e28` or more can still throw an
+`IndexOutOfRangeException` there.
 One read still rounds on SQLite with no error: a row mapper reads a decimal column with the driver's `GetDecimal`, so a
 view row with a decimal `Sum` column gets `799999999999999999999999999.9` for the total above.
 Every grouped ordering term is `NULLS LAST`. The values of `Having` and the filters of `CountWhere` bind

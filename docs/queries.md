@@ -270,7 +270,9 @@ await CustomerOrm.Query(db).Where(c => Db.CustomField<string?>(c.Fields, "Tier")
 ## Read a single value
 
 `ScalarAsync<TCol>` converts the value it reads the way the row mapper does, so the same call gives the same answer on
-SQLite and on PostgreSQL. It reads int, long, short, byte and the other integral types (an integer that does not fit is
+SQLite and on PostgreSQL. One exception is a decimal that `System.Decimal` cannot hold exactly: the SQLite row mapper
+rounds it, and `ScalarAsync<decimal>` refuses it (`InvalidCastException` on SQLite, `OverflowException` on PostgreSQL).
+It reads int, long, short, byte and the other integral types (an integer that does not fit is
 an `OverflowException`), float, double, decimal (the scale is kept), bool (a stored 0 or 1), Guid, DateTime (a stored
 `Z` timestamp is read as UTC), DateOnly, an enum (the exact member name), `Jsonb` and string, each also as a nullable
 type. It refuses a lossy or unknown conversion with an `InvalidCastException` that names the target and the type the

@@ -737,8 +737,10 @@ change in any 0.x release, so this change is made in the next release; its versi
   name.
 - A `Query<T>` takes its table, columns, soft delete setting and view guard from one registration of the type, so a type
   that is registered again while the query is built cannot mix two registrations (ORML-369).
-- A disposed unit of work removes the provider it attached to its connection object, so a connection that is kept alive no
-  longer keeps the provider and its context alive (ORML-350).
+- A disposed unit of work removes the provider it attached to its connection object, so the connection binding no longer
+  keeps the provider and its context alive on a connection that is kept alive (ORML-350). A command keeps its own binding
+  for as long as the command object lives, so a driver that holds a command of a write on that connection, as Npgsql can,
+  still keeps the provider alive.
 - A named lock and an orphan write bind their command to the provider of their own statement, and a statement with no
   classifier clears an earlier binding, so a command object the driver hands out again is not read by the provider of its
   previous use (ORML-348).
@@ -1546,8 +1548,19 @@ change in any 0.x release, so this change is made in the next release; its versi
   PostgreSQL had already cut the quotient to about 16 significant digits, so the `numeric(28,0)` rows
   `100000000000000000`, `100000000000000000` and `100000000000000001` averaged to `100000000000000000.0000` at scale 4,
   not `100000000000000000.3333`. The statement is now `round(sum(x) * 1.000000000000000000000000000000000000000000000000
-  / count(x), scale)`; a consumer that asserts the PostgreSQL text of this term sees the change, and SQLite's statement
-  is unchanged.
+  / count(x), scale)`, wrapped in `trim_scale(...)` above scale 2; a consumer that asserts the PostgreSQL text of this term
+  sees the change, and SQLite's statement is unchanged.
+  **Upgrade note:** the mean now carries every digit up to the scale, so some PostgreSQL `AvgDecimal` typed reads now
+  throw an `OverflowException` where they returned a value: a mean with more digits than a `decimal` holds (the rows
+  `10`, `10`, `11` at scale 28). Read it with `CAST` to text in SQL, or name a smaller scale. At scale 2 a mean of about
+  `7.9e26` or more with a decimal part also throws, although a `decimal` holds it. Above scale 2 the value comes without
+  its trailing zeros (`1.5`, not `1.5000`): Npgsql 10.0.3 does not read some such means with them
+  (`1000000000000000000000000.50000000` threw `IndexOutOfRangeException`).
+- A large decimal sum is read on PostgreSQL (ORML-527): Npgsql 10.0.3 threw `IndexOutOfRangeException` on a sum of a
+  `numeric(28,8)` column near `1e24` with a fraction. A sum over a column declared with scale 5 or more is now
+  `trim_scale(COALESCE(SUM(...), 0))`, so it comes without its trailing zeros, and a view with such a column has a new
+  definition. A column of scale 4 or less keeps its statement; there a sum that is a whole number of `1e28` or more can
+  still throw.
 
 ### Tests
 

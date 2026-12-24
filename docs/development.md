@@ -492,9 +492,10 @@ Known limits of this setup:
 `.github/workflows/retention.yml` cleans the history of workflow runs by itself, with no switch to turn on and no step
 for a person. It runs after every finished `ci` run (on any branch or pull request), once a day as a backstop, and on
 request, and on each of them it deletes: it keeps the newest 20 workflow runs of the repository, counted over all
-workflows together (the `keep` input of a manual run, never fewer than 5), and deletes every older completed run, which
-deletes its logs and artifacts. The runs of the retention workflow itself, one for each finished `ci` run, are left out
-of that count so that they cannot push a `ci` run out of the 20, and are trimmed on their own to the newest 5. It never
+workflows together (the `keep` input of a manual run, never fewer than 5), and deletes every older completed run that was
+created at least 7 days ago, which deletes its logs and artifacts. No run younger than 7 days is deleted. The runs of the
+retention workflow itself, one for each finished `ci` run, are left out of that count so that they cannot push a `ci`
+run out of the 20, and are trimmed on their own to the newest 5 under the same 7 day floor. It never
 deletes the run it is executing in nor a run that is queued, in progress or waiting, and a run that is already gone
 counts as deleted. The only workflow that uploads artifacts is `ci` (the test results, kept for 7 days), so deleting
 the runs leaves no artifact behind. A manual run has a `dry_run` input, false by default, to only list what would be
