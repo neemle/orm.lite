@@ -33,7 +33,8 @@ public sealed class OnlineIndexRenderTests
         "CREATE INDEX CONCURRENTLY IF NOT EXISTS \"ix\" ON \"t\" USING gin (\"a\" jsonb_path_ops) WHERE \"n\" > 0")]
     public void Concurrent_text(string shape, string expected)
     {
-        var statement = new PostgresSerializer().Serialize(Shape(shape) with { Concurrently = true });
+        var statement = Assert.Single(
+            DdlCompiler.Compile(Shape(shape) with { Concurrently = true }, PostgresProvider.Instance));
 
         Assert.Equal(expected, statement.Text);
         Assert.Equal(StatementKind.Ddl, statement.Kind);
