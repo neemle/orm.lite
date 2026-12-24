@@ -47,7 +47,7 @@ public sealed class FinalLifetimeTests
     public async Task Uow_commit_or_disposal_is_observed_on_next_advance(bool dispose)
     {
         var p = new StreamProbe();
-        var context = new OrmContext(new StreamProbeSource(p), new StreamProbeProvider(p));
+        var context = new OrmContext(new StreamProbeSource(p), new StreamProbeProvider());
         _ = p.Query();
         await using var unit = await UnitOfWork.BeginAsync(context);
         var e = FinalQueries.Query(context).On(unit).StreamAsync().GetAsyncEnumerator();
@@ -68,7 +68,7 @@ public sealed class FinalLifetimeTests
     public async Task Different_provider_binding_refuses_before_command()
     {
         var p = new StreamProbe();
-        var context = new OrmContext(new StreamProbeSource(p), new StreamProbeProvider(p));
+        var context = new OrmContext(new StreamProbeSource(p), new StreamProbeProvider());
         await using var unit = await UnitOfWork.BeginAsync(context);
         var query = FinalQueries.Query(p, new FinalCapabilityProvider(TestCapabilities.All(Support.Native))).On(unit);
         var e = query.StreamAsync().GetAsyncEnumerator();
@@ -85,7 +85,7 @@ public sealed class FinalLifetimeTests
     public async Task Native_rebind_does_not_keep_a_committed_old_scope()
     {
         var p = new StreamProbe();
-        var context = new OrmContext(new StreamProbeSource(p), new StreamProbeProvider(p));
+        var context = new OrmContext(new StreamProbeSource(p), new StreamProbeProvider());
         await using var unit = await UnitOfWork.BeginAsync(context);
         _ = p.Query();
         var query = FinalQueries.Query(context).On(unit);

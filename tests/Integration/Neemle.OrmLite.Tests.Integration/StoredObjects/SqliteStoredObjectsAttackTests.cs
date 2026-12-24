@@ -14,10 +14,6 @@ public sealed class SqliteStoredObjectsAttackTests
         : StoredObjectsScenario(
             Source(files, name), Provider(files, name), () => new SqliteConnection("Data Source=" + files.Path(name) + ";Pooling=False"))
     {
-        protected override IReadOnlyList<Node> OwnedDrops { get; } = [];
-
-        protected override IReadOnlyList<string> OwnedTriggers { get; } = [];
-
         protected override Task CreateTriggerAsync(string table, string trigger) =>
             ExecAsync($"CREATE TRIGGER \"{trigger}\" AFTER INSERT ON \"{table}\" BEGIN SELECT 1; END");
 

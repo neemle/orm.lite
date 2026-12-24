@@ -3,7 +3,7 @@
 **A source-generated ORM for .NET 10, PostgreSQL, and SQLite.** Inspired by TypeORM.
 
 Define tables with C# attributes. ORM.lite generates typed repositories and an initial schema at build time.
-Query with LINQ expressions, write migrations in C#, and enable soft delete and row history where needed.
+Query with LINQ expressions, write migrations in C#, and enable soft delete where needed.
 
 ## Status
 

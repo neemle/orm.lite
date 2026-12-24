@@ -3,7 +3,7 @@ using Neemle.OrmLite;
 namespace OrmLiteDemo;
 
 [Table("notes")]
-[SoftDelete]
+[SoftDelete(History = RowHistoryMode.Off)]
 [Index("tenant_id", "title", Unique = true, LiveOnly = true)]
 public sealed class Note
 {

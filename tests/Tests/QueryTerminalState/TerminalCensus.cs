@@ -1,3 +1,4 @@
+using Xunit;
 using System.Linq.Expressions;
 using Neemle.OrmLite.Tests.Streaming;
 using Neemle.OrmLite.Tests.Behaviour;
@@ -157,9 +158,9 @@ public static class TerminalCensus
             false, false,
             async q =>
             {
-                q.CompileRestore([Probe], Probe);
-                q.RenderRestore([Probe], Probe);
-                await q.RestoreAsync([Probe], Probe);
+                Assert.Throws<RowHistoryModeException>(() => q.CompileRestore([Probe], Probe));
+                Assert.Throws<RowHistoryModeException>(() => q.RenderRestore([Probe], Probe));
+                await Assert.ThrowsAsync<RowHistoryModeException>(() => q.RestoreAsync([Probe], Probe));
             }),
         new("InsertManyAsync",
             [

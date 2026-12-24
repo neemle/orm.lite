@@ -83,7 +83,7 @@ internal sealed partial class SqliteMigrationUnit
                 && Same(rest[..o.Name.Length], o.Name) && rest[o.Name.Length] == '.');
         if (other is null || await ReadMarkerAsync(catalog, key, snapshot, ct) is null) return;
         throw new NotSupportedException(string.Format(
-            CultureInfo.InvariantCulture, SqliteHistoryDataLiterals.RefusedMarkerAttribution, key, table, other.Name, rest));
+            CultureInfo.InvariantCulture, SqliteDataLiterals.RefusedMarkerAttribution, key, table, other.Name, rest));
     }
 
     private async Task<List<Statement>> MarkerRemovalAsync(SqliteCatalog catalog, string key, CancellationToken ct) =>
@@ -104,7 +104,8 @@ internal sealed partial class SqliteMigrationUnit
         var count = new Select(
             [new Call(Fn.Count, [new Star()])],
             new TableRef(node.Table),
-            new Where([new IsNotNull(new ColumnRef(column))]));
+            new Where([new IsNotNull(new ColumnRef(column))]))
+        { Scope = QueryScope.IncludeDeleted | QueryScope.IncludeVersions };
         var soft = Convert.ToInt64((await catalog.RowsAsync(count, ct))[0][0], CultureInfo.InvariantCulture);
         if (soft > 0)
             throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture, SqliteDataLiterals.SoftRowsMessage, column, node.Table, soft));

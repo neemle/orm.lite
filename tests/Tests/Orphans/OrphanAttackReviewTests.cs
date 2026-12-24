@@ -1,8 +1,9 @@
 // Provenance (§3.3): ORML-113, FULL, round 1 (§803) - reviewer-authored, screened by QA (triage e45e083a).
-// F1 (SEC-113-02) and F2 (SEC-113-01) are committed with assertions unchanged. F3 and F5 are HELD (§803.8): each
-// carries a Skip naming the item that owes its redesign (ORML-448, ORML-177) and is allow-listed in
-// tests/skip-allowlist.txt; neither is weakened. The reviewer withdrew F4, so it is not committed. The only edits are
-// this header, the two HELD Skip markers and the removal of F4 with the one using only it needed.
+// F1 (SEC-113-02) and F2 (SEC-113-01) are committed with assertions unchanged. F5 is HELD (§803.8): it
+// carries a Skip naming the item that owes its redesign (ORML-177) and is allow-listed in
+// tests/skip-allowlist.txt; it is not weakened. F3 exercised the in-flight check of the row-history guard and went with it
+// (ORML-175). The reviewer withdrew F4, so it is not committed. The only edits are
+// this header, the HELD Skip marker and the removal of F4 with the one using only it needed.
 using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Diagnostics;
@@ -18,10 +19,6 @@ public sealed class OrphanAttackReviewTests
 {
     // HELD markers (§803.8): each names the routing record and the item owing the redesign. Remove the Skip when that
     // item lands; the test then runs unchanged and must PASS as an ordinary regression guard.
-    private const string F3Held = "HELD (§803.8): ORML-448 owes the redesign. An unrelated PostgreSQL writer "
-        + "still makes history-backed SoftDelete refuse with UnverifiedEffects "
-        + "(§803 ORML-113 FULL 3daf6e6a round 1, triage e45e083a).";
-
     private const string F5Held = "HELD (§803.8): ORML-177 owes the redesign. The orphan emitters parse "
         + "generated C# with Roslyn instead of building it through Composer "
         + "(§803 ORML-113 FULL 3daf6e6a round 1, triage e45e083a).";
@@ -146,95 +143,6 @@ public sealed class OrphanAttackReviewTests
             "An orphan diagnostic event published the original provider exception.");
         Assert.Equal(1L, await db.CountAsync(
             "SELECT COUNT(*) FROM orep_children WHERE id=@p0", Key(11)));
-    }
-
-    [SkippableTheory(Skip = F3Held)]
-    [InlineData("postgres")]
-    public async Task F3_Unrelated_writer_must_not_disable_soft_replacement(
-        string provider)
-    {
-        await using var db = await OrphanAttackDatabase.OpenAsync(provider);
-
-        // Match the production privilege gate, rather than mistake a
-        // permissions refusal for the unrelated-writer defect.
-        var permitted = Convert.ToBoolean(await db.ScalarAsync("""
-            SELECT pg_catalog.bool_and(
-                pg_catalog.has_table_privilege(c,'UPDATE,DELETE,TRUNCATE'))
-                AND (
-                    pg_catalog.current_setting('is_superuser')='on'
-                    OR pg_catalog.pg_has_role(
-                        current_user,'pg_read_all_stats','USAGE')
-                )
-            FROM pg_catalog.unnest(ARRAY[
-                'pg_catalog.pg_proc',
-                'pg_catalog.pg_language',
-                'pg_catalog.pg_namespace',
-                'pg_catalog.pg_class',
-                'pg_catalog.pg_type',
-                'pg_catalog.pg_operator',
-                'pg_catalog.pg_cast'
-            ]) c
-            """));
-        Skip.If(!permitted, "The configured role cannot pass the history guard.");
-
-        await db.ExecuteAsync(
-            "CREATE TABLE attack_unrelated(id integer PRIMARY KEY,n integer NOT NULL)");
-        await db.ExecuteAsync("INSERT INTO attack_unrelated VALUES(1,0)");
-        foreach (var id in new[] { 41, 42, 43 })
-            await db.SeedAsync("orep_soft", id);
-
-        // Positive control with the same schema, role, and generated history.
-        Assert.Equal(1, (await SoftAsync(db, 42, 43)).SoftDeleted);
-
-        Exception? duringWriter;
-        await using (var connection =
-            await db.Context.DataSource.OpenConnectionAsync())
-        await using (var transaction = await connection.BeginTransactionAsync())
-        {
-            await using (var command = GuardNativeDatabase.Command(
-                connection, transaction,
-                "UPDATE attack_unrelated SET n=n+1 WHERE id=1"))
-            {
-                Assert.Equal(1, await command.ExecuteNonQueryAsync());
-            }
-
-            try
-            {
-                duringWriter = await Record.ExceptionAsync(async () =>
-                {
-                    var result = await SoftAsync(db, 43);
-                    Assert.Equal(OrphanOutcome.Committed, result.Outcome);
-                    Assert.Equal(1, result.SoftDeleted);
-                });
-            }
-            finally
-            {
-                await transaction.RollbackAsync(CancellationToken.None);
-            }
-        }
-
-        // Positive control after releasing the unrelated writer. If the
-        // intervening operation rolled back, both remaining rows are candidates.
-        var after = await SoftAsync(db);
-        Assert.Equal(OrphanOutcome.Committed, after.Outcome);
-        Assert.Equal(3L, await db.CountAsync(
-            "SELECT COUNT(*) FROM orep_soft WHERE deleted_at IS NOT NULL"));
-
-        var category = duringWriter is OrphanException orphan
-            ? $"{orphan.Error}/{orphan.Outcome}"
-            : duringWriter?.GetType().Name ?? "none";
-        Assert.True(duringWriter is null,
-            "An unrelated writer caused replacement failure: " + category);
-    }
-
-    private static async Task<OrphanResult> SoftAsync(
-        OrphanAttackDatabase db, params int[] desired)
-    {
-        await using var scope = await OrphanCollections.BeginAsync(
-            db.Context, SoftChildren, Key(1), Options(OrphanMode.SoftDelete));
-        return await scope.ApplyAsync(new(
-            desired.Select(Key).ToArray(),
-            OrphanPresentWrites<ReplaceSoftChild>.None));
     }
 
     [Theory(Skip = F5Held)]

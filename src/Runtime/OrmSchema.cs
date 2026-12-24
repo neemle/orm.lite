@@ -34,9 +34,6 @@ public sealed class OrmSchema
         return new OrmSchema(token, entities);
     }
 
-    public IReadOnlyList<RowHistoryTable> HistoryTables =>
-        Entities.OrderBy(e => e.Table, StringComparer.Ordinal).Select(e => e.HistoryTable()).OfType<RowHistoryTable>().ToList();
-
     public IReadOnlyList<Node> Baseline()
     {
         if (OneToOneBaseline.HasIntent(Entities)) return OneToOneBaseline.Create(Entities);
@@ -71,18 +68,6 @@ public sealed class OrmSchema
         all.AddRange(migrations.OrderBy(m => m.Version, StringComparer.Ordinal));
         all.Add(MigrationContribution.Of(
             ReconcilePrefix + Token + "_" + IndexSetHash, Reversibility.Irreversible, [Reconcile()]));
-        if (HasSoftDeletion)
-        {
-            var tables = HistoryTables;
-            all.Add(new MigrationContribution(
-                RowHistoryDdl.VersionPrefix + Token + "_" + RowHistoryDdl.SetHash(tables),
-                Reversibility.Irreversible,
-                provider => DdlCompiler.Render([RowHistoryDdl.Install(tables)], provider),
-                null)
-            {
-                Nodes = _ => [RowHistoryDdl.Install(tables)],
-            });
-        }
         return all.ToArray();
     }
 

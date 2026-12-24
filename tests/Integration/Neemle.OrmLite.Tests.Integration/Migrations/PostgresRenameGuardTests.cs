@@ -5,9 +5,7 @@ namespace Neemle.OrmLite.Tests.Integration.Migrations;
 
 // ORML-387 (F3 ADR, D3) on a real PostgreSQL: what the guarded rename block does that its text cannot show. A
 // partitioned table and a partition are tables and still rename; a source that does not exist fails with the engine's
-// own error; the derived Down of a rename is the same block and refuses a table that gained history after the rename;
-// a name that came to belong to another relation while the rename waited for its lock is refused. The relation kinds,
-// the shadowing catalogue and the concurrent history install are the held reviewer tests (SecondOpinion*).
+// own error; a name that came to belong to another relation while the rename waited for its lock is refused.
 public sealed class PostgresRenameGuardTests
 {
     private static Task<Scratch> OpenAsync() => Scratch.OpenAsync("postgres");
@@ -73,27 +71,6 @@ public sealed class PostgresRenameGuardTests
         Assert.Equal(PostgresErrorCodes.UndefinedTable, error.SqlState);
         Assert.Contains("nope", error.MessageText, StringComparison.Ordinal);
         Assert.Equal("0", await CountAsync(scratch, "moved"));
-    }
-
-    [SkippableFact(DisplayName = "PostgreSQL: the derived Down of a rename is the same guarded block and refuses a "
-        + "table that gained history")]
-    public async Task The_derived_down_refuses_history()
-    {
-        await using var scratch = await OpenAsync();
-        await scratch.ExecuteAsync("CREATE TABLE t(id uuid PRIMARY KEY, name text, deleted_at timestamptz)");
-        var renamed = MigrationContribution.Of("0100_rename", Reversibility.Reversible, [new RenameTable("t", "u")]);
-        await MigrationRunner.RunAsync(scratch.Db.DataSource, scratch.Db.Provider, [renamed]);
-        await ApplyAsync(scratch, RowHistoryDdl.Install([new RowHistoryTable("u", "id", "deleted_at", "", [])]));
-        var oid = await OidOfAsync(scratch, "u");
-
-        var refusal = await Record.ExceptionAsync(() =>
-            MigrationRunner.RevertAsync(scratch.Db.DataSource, scratch.Db.Provider, renamed));
-
-        Assert.NotNull(refusal);
-        Assert.Contains("history", refusal!.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal("u", await NameOfAsync(scratch, oid));
-        Assert.Equal("1", await scratch.ScalarAsync(
-            "SELECT count(*) FROM schema_migrations WHERE version = '0100_rename'"));
     }
 
     [SkippableFact(DisplayName = "PostgreSQL: a table name with a percent sign, a quote and a dollar tag renames")]

@@ -24,7 +24,6 @@ public static class OneToOneRows
         object key = lookup.Key is Enum value ? value.ToString() : lookup.Key;
         var terms = new List<Node> { new Compare(CompareOp.Equal,
             new ColumnRef(target.MatchColumn), new Param(0, key, "key")) };
-        if (target.Entity.Soft is { } soft) terms.Add(new IsNull(new ColumnRef(soft.Column)));
         return new Select(NodeList.Of(EntityProjection.Selected(target.Entity)), new TableRef(target.Entity.Table),
             new Where(NodeList.Of(terms)), Limit: new Limit(2));
     }

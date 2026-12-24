@@ -408,7 +408,7 @@ internal sealed class CheckConstraintScenario(
         await SetupAsync();
         var before = await SnapshotAsync();
 
-        foreach (var table in new[] { "schema_migrations", "row_history" })
+        foreach (var table in new[] { "schema_migrations" })
         {
             Assert.IsType<LibraryOwnedObjectException>(await RefusedAsync(b => b.AddCheckConstraint(table, "ck_lib", ColumnPredicate.Always())));
             Assert.IsType<LibraryOwnedObjectException>(await RefusedAsync(b => b.AddCheckConstraint(table, "ck_lib", ColumnPredicate.Always(), true)));

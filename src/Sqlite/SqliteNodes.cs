@@ -48,7 +48,11 @@ public sealed record SqliteCreateTableFrom(string Table, NodeList Definitions, s
 
 public sealed record SqliteCopyRows(string From, string To, NodeList Columns) : SqliteNode
 {
+    internal bool Rebuild { get; init; }
+
     public override IReadOnlyList<Node> Children() => [.. Columns];
+
+    internal override long TimesWritten(int index) => 2;
 
     protected override void Dispatch(ISqliteVisitor visitor) => visitor.Visit(this);
 }

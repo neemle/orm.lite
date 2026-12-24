@@ -7,8 +7,8 @@ Set these MSBuild properties in a C# project’s `.csproj` file. For database co
 
 | Property | Default | What it controls |
 | --- | --- | --- |
-| [`OrmLiteActorSetting`](#postgresql-actor-setting) | `ormlite.actor` | PostgreSQL setting used to identify the acting user. |
 | [`OrmLiteDefaultTenant`](#default-tenant-property) | `TenantId` | Tenant property for soft-delete entities without an explicit tenant mapping. |
+| [`OrmLiteRowHistory`](#row-history-mode-property) | `Off` | Row history mode of the `[SoftDelete]` entities that do not declare `History`: `Off` or `Orm`. |
 | [`JsonLiteRootAttributes`](#json-columns) | (none; the library adds its own) | Roots Neemle.JsonLite generates codecs for; keep your own, the library adds `[JsonColumn]`. |
 | [`OrmLiteProviders`](#provider-capability-checks) | Providers referenced by the project | Provider capabilities the analyzer checks at build time. |
 | [`OrmLiteRegisterProviders`](#provider-registration) | Automatic in C# projects | Whether the build emits provider registration. |
@@ -20,25 +20,19 @@ provider packages.
 
 ```xml
 <PropertyGroup>
-  <OrmLiteActorSetting>myapp.actor</OrmLiteActorSetting>
   <OrmLiteDefaultTenant>WorkspaceId</OrmLiteDefaultTenant>
   <OrmLiteProviders>postgres;sqlite</OrmLiteProviders>
 </PropertyGroup>
 ```
 
-## PostgreSQL actor setting
-
-Use a lowercase `prefix.name`, such as `myapp.actor`. Each part must start with a letter and contain at most 31
-letters, digits, or underscores. The generated initializer registers the setting when the assembly starts. An invalid value raises [`ORMLITE032`](generator-diagnostics.md#build-configuration).
-
-The initializer and automatic provider registration are generated for C# projects. Setting
-`OrmLiteActorSetting` in an F# or Visual Basic project raises [`ORMLITE033`](generator-diagnostics.md#build-configuration). Call
-`OrmLiteSettings.UseActorSetting("myapp.actor")` during application startup in those languages.
-
 ## Default tenant property
 
 Use a valid C# identifier for the mapped tenant property. The generator uses it when a soft-delete entity has no
 explicit tenant mapping. A bad identifier raises [`ORMLITE014`](generator-diagnostics.md#build-configuration).
+
+## Row history mode property
+
+`OrmLiteRowHistory` names the row history mode of every `[SoftDelete]` entity of the project that does not write `History = ...` on its attribute: one of the `RowHistoryMode` names `Off` or `Orm`, compared without regard to case, with spaces and tabs around it ignored. An empty value is the same as no value. An entity's own `History` wins over the property; with neither, the mode is `Off`, and each such entity gets the warning [`ORMLITE067`](generator-diagnostics.md#soft-delete) until the mode is stated, either by `History = RowHistoryMode.Off` on the attribute or by setting this property to `Off`. Both modes build: `Orm`, from the property or from the attribute, makes the entity's table keep every version of a row (see [Row history](row-history.md#history-modes)); the diagnostic `ORMLITE066` that refused it is retired. A value that is neither name (the former value `Trigger` included) fails the build with [`ORMLITE064`](generator-diagnostics.md#build-configuration) before the compiler's configuration file is written; the message shows the first 64 characters, every character outside letters, digits, `_`, `.` and `,` as `?`. See [Row history](row-history.md#history-modes).
 
 ## JSON columns
 
@@ -48,6 +42,23 @@ build assets add `Neemle.OrmLite.JsonColumnAttribute` to JsonLite's `JsonLiteRoo
 codec of every `[JsonColumn]` property type at build time, and the generated code calls `Neemle.JsonLite.JsonCodec`. A
 `[JsonColumn]` type JsonLite cannot write is JsonLite's own build error (`JSONLITE001` to `JSONLITE008`), not an
 `ORMLITE` one.
+
+The dependency is a floor: the package states `Neemle.JsonLite` 0.1.1 or higher and no upper bound, and
+`scripts/PackCheck.cs` refuses a bracketed range or an exact pin in the packed nuspec. NuGet restores the lowest version
+that satisfies a floor, so you get the version the property `OrmLiteJsonLiteVersion` in `Directory.Build.props` names unless
+your project, or another package, asks for a higher one; a higher one is accepted, and what it can change for you is the
+`JsonCodec` facade the generated code calls, the root attribute contract described here, the types JsonLite can write with its
+`JSONLITE001` to `JSONLITE008` diagnostics, and the text of a stored document. The library raises the floor by changing that one
+property, and the packed nuspec follows; a direct reference of yours to a lower version then fails restore with `NU1605`.
+
+JsonLite's generator and runtime reach every consumer of `Neemle.OrmLite`, also a project with no `[JsonColumn]`:
+`Neemle.OrmLite.Runtime` itself references JsonLite, and there is no package-level switch for the generator (the one way
+to run without it is the project target described below). Measured on the packed library (.NET SDK 10.0.100, 8 cores, three
+clean `--no-incremental` Release builds of a one-entity consumer with no `[JsonColumn]`, with the generator loaded and with it
+removed): a library consumer averaged 6.1 s and 5.1 s, an executable consumer 4.9 s and 5.8 s, so the difference is smaller
+than the spread between runs of one variant and points in opposite directions; the consumer's `bin` and `obj` differ by one
+byte (the build property `OrmLiteJsonLiteGenerator`, `true` or `false`). JsonLite brings 40,448 bytes of runtime assembly
+(copied to an executable's output) and 102,912 bytes of analyzer assemblies that exist in the build only.
 
 If you set `JsonLiteRootAttributes` yourself (for your own root attributes), keep doing so: your roots are kept and
 the library's is added once, wherever you set it (the project file, a props file or the command line). The list is
@@ -98,8 +109,7 @@ sees no root, and the build ends with exit 0, no codec and no `ORMLITE062`, beca
 read or write of a `[JsonColumn]` value then throws JsonLite's `InvalidOperationException`.
 
 Two limits are documented, not diagnosed. The library's generator is C# only, so a Visual Basic or F# project gets no
-generated mapping at all (and so no `[JsonColumn]` mapping); `ORMLITE033` is the one build message for such a project,
-and only for the actor setting. A null value of a `[JsonColumn]` property that is not declared nullable is bound as SQL
+generated mapping at all (and so no `[JsonColumn]` mapping), and the library gives such a project no build message. A null value of a `[JsonColumn]` property that is not declared nullable is bound as SQL
 `NULL` and refused by the provider's `NOT NULL`, which names the table and the column; the library adds no check of its
 own.
 
@@ -115,5 +125,5 @@ See the [provider matrix](providers.md#capabilities-per-provider) for supported 
 Set `OrmLiteRegisterProviders` to `false` to supply registration yourself. Call the provider factory’s
 `Register()` before opening a connection.
 
-For a runtime-only consumer, set `ExcludeAssets="analyzers"` on the package reference. The build assets and
-actor setting remain available while the source generators are disabled.
+For a runtime-only consumer, set `ExcludeAssets="analyzers"` on the package reference. The build assets remain
+available while the source generators are disabled.

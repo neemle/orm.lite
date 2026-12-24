@@ -52,29 +52,6 @@ internal sealed class OrmSqliteCommand : SqliteCommand
             if (!_explicitTimeout && TransactionControl.Is(value)) base.CommandTimeout = LockWait;
         }
     }
-
-    public override int ExecuteNonQuery()
-    {
-        BeginStatement();
-        return base.ExecuteNonQuery();
-    }
-
-    public override object? ExecuteScalar()
-    {
-        BeginStatement();
-        return base.ExecuteScalar();
-    }
-
-    protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
-    {
-        BeginStatement();
-        return base.ExecuteDbDataReader(behavior);
-    }
-
-    private void BeginStatement()
-    {
-        if (Connection is OrmSqliteConnection connection) connection.BeginStatement();
-    }
 }
 
 internal static class TransactionControl
@@ -95,34 +72,11 @@ internal static class TransactionControl
 
 internal sealed class OrmSqliteConnection(string connectionString, Version minimum) : SqliteConnection(connectionString)
 {
-    private static long s_transactions;
-
     private SqliteTransaction? _transaction;
 
     private bool _writeTransaction;
 
-    private long _transactionId;
-
-    private string _transactionAt = "";
-
-    private long _statementId;
-
-    private string _statementAt = "";
-
-    internal string? Actor { get; set; }
-
-    internal long CurrentId => InTransaction ? _transactionId : _statementId;
-
-    internal string CurrentAt => InTransaction ? _transactionAt : _statementAt;
-
     private bool InTransaction => _transaction is { Connection: not null };
-
-    internal void BeginStatement()
-    {
-        if (InTransaction) return;
-        _statementId = Interlocked.Increment(ref s_transactions);
-        _statementAt = SqliteValueCodec.Timestamp(DateTime.UtcNow);
-    }
 
     public override void Open()
     {
@@ -140,20 +94,9 @@ internal sealed class OrmSqliteConnection(string connectionString, Version minim
 
     public override void Close()
     {
-        if (State == ConnectionState.Open) ForgetHistoryFunctions();
         base.Close();
-        ForgetIdentity();
-    }
-
-    private void ForgetIdentity()
-    {
-        Actor = null;
         _transaction = null;
         _writeTransaction = false;
-        _transactionId = 0;
-        _transactionAt = "";
-        _statementId = 0;
-        _statementAt = "";
     }
 
     public override SqliteCommand CreateCommand() =>
@@ -193,8 +136,6 @@ internal sealed class OrmSqliteConnection(string connectionString, Version minim
     private void Track(SqliteTransaction transaction)
     {
         _writeTransaction = false;
-        _transactionId = Interlocked.Increment(ref s_transactions);
-        _transactionAt = SqliteValueCodec.Timestamp(DateTime.UtcNow);
         _transaction = transaction;
     }
 
@@ -206,38 +147,10 @@ internal sealed class OrmSqliteConnection(string connectionString, Version minim
         SqliteFunctions.Register(handle);
         SqliteJsonFunctions.Register(handle);
         SqliteDecimal.Register(this, handle);
-        RegisterHistoryFunctions();
         using var pragma = CreateCommand();
         pragma.CommandText = new SqlWriter()
             .Atom("PRAGMA").Atom("case_sensitive_like").Atom("=").Atom("ON").ToString();
         pragma.ExecuteNonQuery();
-    }
-
-    private void RegisterHistoryFunctions()
-    {
-        const int flags = SqliteFunctions.TextUtf8 | SqliteFunctions.Innocuous;
-        Register(SqliteFunctions.Actor, flags, context =>
-        {
-            if (Actor is { } actor) raw.sqlite3_result_text(context, actor);
-            else raw.sqlite3_result_null(context);
-        });
-        Register(SqliteFunctions.Transaction, flags, context => raw.sqlite3_result_int64(context, CurrentId));
-        Register(SqliteFunctions.TransactionTime, flags, context => raw.sqlite3_result_text(context, CurrentAt));
-    }
-
-    private void ForgetHistoryFunctions()
-    {
-        if (Handle is not { } handle) return;
-        foreach (var name in new[] { SqliteFunctions.Actor, SqliteFunctions.Transaction, SqliteFunctions.TransactionTime })
-            raw.sqlite3_create_function(handle, name, 0, SqliteFunctions.TextUtf8, null, (delegate_function_scalar?)null);
-    }
-
-    private void Register(string name, int flags, Action<sqlite3_context> body)
-    {
-        var handle = Handle ?? throw new InvalidOperationException("the connection has no engine handle to register " + name + " on.");
-        var result = raw.sqlite3_create_function(handle, name, 0, flags, null, (context, _, _) => body(context));
-        if (result != raw.SQLITE_OK)
-            throw new SqliteException("the connection function " + name + " could not be registered.", result);
     }
 }
 

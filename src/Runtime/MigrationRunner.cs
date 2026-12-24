@@ -45,7 +45,6 @@ public static class MigrationRunner
         var plan = planner.PlanRun(provider);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
-        await provider.StampActorAsync(conn, DbActorValue.System, ct);
         await ExecuteAllAsync(conn, plan.Acquire, ct);
         try
         {
@@ -103,7 +102,6 @@ public static class MigrationRunner
         DdlCompiler.RequireCapabilities(operations, provider);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
-        await provider.StampActorAsync(conn, DbActorValue.System, ct);
         await ApplyUnitAsync(conn, dataSource, provider, planner, operations, null, null, UnitGuard.None, MigrationOptions.None, ct);
     }
 
@@ -129,7 +127,6 @@ public static class MigrationRunner
         var forget = new DeleteData(HistoryTable, VersionColumn, [new NamedParam(VersionParameter, contribution.Version)]);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
-        await provider.StampActorAsync(conn, DbActorValue.System, ct);
         await ExecuteAllAsync(conn, plan.Acquire, ct);
         try
         {
@@ -265,9 +262,17 @@ public static class MigrationRunner
                 if (guard == UnitGuard.RequireApplied && !present)
                     throw new InvalidOperationException($"migration {version} is not applied, so there is nothing to revert.");
             }
+            var renames = VersionedGuard.Renames(operations);
             foreach (var operation in operations)
+            {
+                if (renames.Count > 0)
+                    await VersionedGuard.RequireRenamedSafeAsync(provider, conn, tx, operation, renames, ct);
                 foreach (var statement in await unit.PlanAsync(operation, tx, ct))
+                {
+                    await VersionedGuard.RequireCurrentSafeAsync(provider, conn, tx, statement, ct);
                     await ExecuteAsync(conn, tx, statement, timeout, ct);
+                }
+            }
             if (record is not null) await ExecuteAsync(conn, tx, Compile(record, provider), timeout, ct);
             await unit.VerifyAsync(tx, ct);
             await tx.CommitAsync(ct);

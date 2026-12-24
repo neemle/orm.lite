@@ -1,6 +1,6 @@
 // Provenance (ORML-287, FULL, round 1): reviewer-authored, placed unchanged except this header and the removal of
-// the Skip constant with its use. They were HELD (section 803.8) until ORML-386 landed the fix: a RenameTable
-// inside a Script is refused on SQLite, and the soft-delete marker follows a renamed table.
+// the Skip constant with its use. They were HELD (section 803.8) until ORML-386 landed the fix: the soft-delete
+// marker follows a renamed table.
 using Neemle.OrmLite.Nodes;
 using Xunit;
 
@@ -11,41 +11,7 @@ public sealed class SecondOpinionSqliteRenameTests
     private static Task ApplyAsync(Scratch scratch, params Node[] nodes) =>
         MigrationRunner.ApplyAsync(scratch.Db.DataSource, scratch.Db.Provider, nodes);
 
-    // L1: MAJOR, INTRODUCED for RenameTable.
-    // src/Sqlite/SqliteHistoryPlan.cs:85
-    // src/Sqlite/SqliteMigrationPlanner.cs:110
-    // The eager Script planning mechanism already existed in the parent.
-    // Smallest safe fix: reject this dependent Script, or plan and execute its
-    // children in order within the same transaction.
-    [Fact]
-    public async Task Script_cannot_install_history_then_rename_past_the_guard()
-    {
-        await using var scratch = await Scratch.OpenAsync("sqlite");
-        await scratch.ExecuteAsync(
-            "CREATE TABLE t(id TEXT PRIMARY KEY, name TEXT, deleted_at TEXT)");
-
-        Assert.Equal("0", await scratch.ScalarAsync(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 't'"));
-
-        var install = RowHistoryDdl.Install(
-            [new RowHistoryTable("t", "id", "deleted_at", "", [])]);
-        var script = new Script(NodeList.Of([install, new RenameTable("t", "u")]));
-
-        var refusal = await Record.ExceptionAsync(() => ApplyAsync(scratch, script));
-
-        // HEAD returns normally: both children were planned before installation.
-        Assert.IsAssignableFrom<NotSupportedException>(refusal);
-        Assert.Contains("history", refusal!.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal("1", await scratch.ScalarAsync(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 't'"));
-        Assert.Equal("0", await scratch.ScalarAsync(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'u'"));
-        Assert.Equal("0", await scratch.ScalarAsync(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'u'"));
-    }
-
     // L2: MAJOR, INTRODUCED for RenameTable.
-    // src/Sqlite/SqliteHistoryPlan.cs:88
     // src/Sqlite/SqliteMarkers.cs:37
     // Name-keyed marker consumption already existed in the parent.
     // Smallest fix: move the soft-delete ownership marker atomically with rename.

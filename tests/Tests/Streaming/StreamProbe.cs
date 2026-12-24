@@ -10,7 +10,7 @@ internal sealed class StreamProbe
     internal int Connections, Opens, Commands, Executions, Reads, Maps, ReaderDisposals, CommandDisposals;
     internal int ConnectionDisposals, Closes;
     internal int ReadFaultAt;
-    internal Exception? OpenError, ActorError, ExecuteError, ReadError, ReaderError, CommandError, ConnectionError;
+    internal Exception? OpenError, ExecuteError, ReadError, ReaderError, CommandError, ConnectionError;
     internal Exception? CloseError;
     internal Func<CancellationToken, Task>? BeforeRead;
     internal bool IgnoreCancellation;
@@ -26,7 +26,7 @@ internal sealed class StreamProbe
             .Property("Id", "id", ColumnType.Int32, false, true)
             .Property("Name", "name", ColumnType.Text, true, false));
         var source = new StreamProbeSource(this);
-        ISqlProvider provider = gated ? new StreamProbeProvider(this) : PostgresProvider.Instance;
+        ISqlProvider provider = gated ? new StreamProbeProvider() : PostgresProvider.Instance;
         DbDataSource actual = gated ? new GatedDataSource(provider, source, source, source) : source;
         return new Query<StreamRow>(new OrmContext(actual, provider), map ?? Map);
     }

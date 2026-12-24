@@ -105,8 +105,8 @@ public sealed class TableReadArgumentTests
     [MemberData(nameof(Places))]
     public async Task Library_tables(string engine, string where)
     {
-        var owned = new List<string> { "schema_migrations", "row_history" };
-        if (engine == "sqlite") owned.AddRange(["orm_object_markers", "SCHEMA_MIGRATIONS", "Row_History", "ORM_Object_Markers"]);
+        var owned = new List<string> { "schema_migrations" };
+        if (engine == "sqlite") owned.AddRange(["orm_object_markers", "SCHEMA_MIGRATIONS", "ORM_Object_Markers"]);
         foreach (var name in owned)
         {
             var error = Assert.IsType<LibraryOwnedObjectException>(await RefusedAsync(engine, where, name));

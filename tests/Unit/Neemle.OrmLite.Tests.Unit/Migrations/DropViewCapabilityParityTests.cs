@@ -28,8 +28,6 @@ public sealed class DropViewCapabilityParityTests
         public ISerializer CreateSerializer() => _inner.CreateSerializer();
 
         public Node Lower(Node tree) => _inner.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) => Task.CompletedTask;
     }
 
     private static readonly NoMarkerProvider Bare = new();

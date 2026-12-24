@@ -67,8 +67,7 @@ internal static class SchemaFixtureChecks
     private static bool Automatic(string version) => version.StartsWith(OrmSchema.BaselinePrefix,
              StringComparison.Ordinal)
         || version.StartsWith(OrmSchema.IndexesPrefix, StringComparison.Ordinal)
-        || version.StartsWith(OrmSchema.ReconcilePrefix, StringComparison.Ordinal)
-        || version.StartsWith(RowHistoryDdl.VersionPrefix, StringComparison.Ordinal);
+        || version.StartsWith(OrmSchema.ReconcilePrefix, StringComparison.Ordinal);
 
     private static void Anchors(SchemaFixtureState state, IReadOnlyList<string> versions)
     {

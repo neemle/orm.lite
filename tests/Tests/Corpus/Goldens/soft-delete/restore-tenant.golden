@@ -1,3 +1,0 @@
--- sql
-UPDATE "corpus_tasks" SET "deleted_at" = NULL WHERE "id" = ANY(@p0) AND "deleted_at" IS NOT NULL AND "tenant_id" = @p1
--- parameters (0)

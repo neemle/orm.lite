@@ -12,8 +12,6 @@ internal static class ExecutedCases
 
     private static readonly Guid Project = Guid.Parse("30000000-0000-0000-0000-000000000003");
 
-    private static readonly DateTime Instant = CorpusWorld.Instant;
-
     private static void Exec(CorpusRun run, string name, Action<RecordingScript>? script, Func<Env, Task<string>> body, int? maxBind = null) =>
         run.Rec.Text(G, name, () =>
         {
@@ -108,10 +106,6 @@ internal static class ExecutedCases
             async e => Show(await e.Ctx.Query<CorpusTask>().PurgeAsync(ids, tenant)));
         Exec(run, "query-purge-async-by-key-platform", null,
             async e => Show(await e.Ctx.Query<CorpusPlatformItem>().PurgeAsync(ids, null)));
-        Exec(run, "query-restore-async-tenant", null,
-            async e => Show(await e.Ctx.Query<CorpusTask>().RestoreAsync(ids, tenant)));
-        Exec(run, "query-restore-async-platform", null,
-            async e => Show(await e.Ctx.Query<CorpusPlatformItem>().RestoreAsync(ids, null)));
         Exec(run, "query-update-returning-async",
             s => s.WhenContains("RETURNING", ScriptedResult.OfRows([typeof(Guid), typeof(string)], [a, "n"])),
             async e => Rows(await e.Ctx.Query<CorpusNote>().Set(n => n.Rank, 1).Where(n => n.Id == a).UpdateReturningAsync([n => n.Id, n => n.Title])));
@@ -232,57 +226,6 @@ internal static class ExecutedCases
         Exec(run, "ping", s => s.WhenContains("SELECT 1", ScriptedResult.OfScalar(1)),
             async e => "alive=" + await e.Ctx.PingAsync() + " timeout=" + OrmContext.PingTimeoutSeconds);
 
-        Exec(run, "actor-stamp-user-and-system", null,
-            async e =>
-            {
-                await using var connection = await e.Source.OpenConnectionAsync();
-                await PostgresProvider.Instance.StampActorAsync(connection, DbActorValue.User(a), CancellationToken.None);
-                await PostgresProvider.Instance.StampActorAsync(connection, DbActorValue.System, CancellationToken.None);
-                return PostgresActorStamp.Statement;
-            });
-        Exec(run, "gated-data-source-lanes-and-actor-stamp", null, async e =>
-        {
-            var request = new RecordingDataSource(e.Log, "request");
-            var background = new RecordingDataSource(e.Log, "background");
-            var ops = new RecordingDataSource(e.Log, "ops");
-            var gate = new GatedDataSource(PostgresProvider.Instance, request, background, ops);
-            var lines = new List<string> { "connection string = " + gate.ConnectionString };
-            await using (var connection = await gate.OpenConnectionAsync())
-            {
-                await using var cmd = connection.CreateCommand();
-                cmd.CommandText = "SELECT 'default lane'";
-                await cmd.ExecuteNonQueryAsync();
-            }
-            using (var lane = DbLane.Enter(DbLaneKind.Request))
-            {
-                await using var connection = await gate.OpenConnectionAsync();
-                lines.Add("request lane leases held=" + lane.HeldLeases + " peak=" + lane.PeakLeases);
-                await using var cmd = connection.CreateCommand();
-                cmd.CommandText = "SELECT 'request lane'";
-                await cmd.ExecuteNonQueryAsync();
-            }
-            using (DbLane.Enter(DbLaneKind.Ops))
-            using (DbActor.EnterUser(a))
-            {
-                await using var cmd = gate.CreateCommand("SELECT 'ops lane as user'");
-                await cmd.ExecuteNonQueryAsync();
-            }
-            using (DbLane.Enter(DbLaneKind.Request))
-            using (DbActor.EnterSystem())
-            {
-                await using var connection = await gate.OpenConnectionAsync();
-                await using var cmd = connection.CreateCommand();
-                cmd.CommandText = "SELECT 'request lane as system'";
-                await cmd.ExecuteScalarAsync();
-            }
-            using (DbLane.Enter(DbLaneKind.Background))
-            {
-                await using var cmd = gate.CreateCommand("SELECT 'background lane reader'");
-                await using var reader = await cmd.ExecuteReaderAsync();
-                lines.Add("reader rows=" + (await reader.ReadAsync()));
-            }
-            return string.Join("\n", lines);
-        });
         Exec(run, "gated-data-source-refusals", null, e =>
         {
             var plain = new RecordingDataSource(e.Log, "plain");
@@ -322,223 +265,26 @@ internal static class ExecutedCases
             lines.Add("Connection=" + (cmd.Connection is null) + " Transaction=" + (cmd.Transaction is null) + " text=" + cmd.CommandText);
             return string.Join("\n", lines);
         });
-        Exec(run, "gated-data-source-refuses-no-reset-on-close", null, e =>
-        {
-            var lines = new List<string>();
-            foreach (var text in new[] { "Host=h;No Reset On Close=true", "Host=h;NoResetOnClose=on", "Host=h;no_reset_on_close=1", "Host=h;No Reset On Close=false", "Host=h;No Reset On Close=off", "Host=h", "not a connection string" })
-            {
-                var stub = new ConnectionStringSource(text);
-                try { _ = new GatedDataSource(PostgresProvider.Instance, stub, stub, stub); lines.Add(CorpusFormat.Quote(text) + ": accepted"); }
-                catch (Exception ex) { lines.Add(CorpusFormat.Quote(text) + ": " + ex.GetType().FullName + ": " + ex.Message); }
-            }
-            return Task.FromResult(string.Join("\n", lines));
-        });
         Exec(run, "gated-data-source-null-lane-source", null, env =>
         {
             try { _ = new GatedDataSource(PostgresProvider.Instance, null!, null!, null!); return Task.FromResult("accepted"); }
             catch (Exception ex) { return Task.FromResult(ex.GetType().FullName + ": " + ex.Message); }
         });
 
-        var hist = Guid.Parse("40000000-0000-0000-0000-000000000004");
-        Exec(run, "row-history-exists-without-tenant", s => s.WhenContains("SELECT EXISTS", ScriptedResult.OfScalar(true)),
-            async e => Show(await RowHistoryRead.RowExistsAsync(e.Ctx, "corpus_platform_items", a)));
-        Exec(run, "row-history-exists-with-tenant", s => s.WhenContains("SELECT EXISTS", ScriptedResult.OfScalar(false)),
-            async e => Show(await RowHistoryRead.RowExistsAsync(e.Ctx, "corpus_tasks", a, tenant)));
-        Exec(run, "row-history-versions-with-tenant",
-            s => s.WhenContains("FROM row_history", ScriptedResult.OfRows([typeof(long), typeof(string), typeof(Guid), typeof(string), typeof(string[]), typeof(long), typeof(DateTime)],
-                [9L, "soft_delete", hist, "user", new[] { "deleted_at", "name" }, 77L, Instant],
-                [8L, "update", null, "system", new[] { "rank" }, 70L, Instant.AddDays(-1)])),
-            async e => string.Join("; ", (await RowHistoryRead.VersionsAsync(e.Ctx, "corpus_tasks", a, tenant)).Select(v => v.Id + " " + v.Op + " " + Show(v.ActorUserId) + " " + v.ActorKind + " [" + string.Join(",", v.ChangedKeys) + "] " + v.XactId + " " + v.ChangedAt.Kind)));
-        Exec(run, "row-history-versions-without-tenant", null,
-            async e => Show((await RowHistoryRead.VersionsAsync(e.Ctx, "corpus_platform_items", a)).Count));
-        Exec(run, "row-history-state-of-a-version",
-            s => s.WhenContains("jsonb_each", ScriptedResult.OfRows([typeof(string)], ["{\"name\":\"before\"}"])),
-            async e => (await RowHistoryRead.StateOfVersionAsync(e.Ctx, "corpus_tasks", a, 9L, tenant))!.RootElement.GetRawText());
-        Exec(run, "row-history-state-of-a-missing-version", null,
-            async e => Show(await RowHistoryRead.StateOfVersionAsync(e.Ctx, "corpus_platform_items", a, 9L) is null));
-        Exec(run, "row-history-unregistered-table-is-refused", null,
-            async e => Show(await RowHistoryRead.RowExistsAsync(e.Ctx, "nope", a)));
-        Exec(run, "row-history-key-less-table-is-refused", null,
-            async e => Show(await RowHistoryRead.RowExistsAsync(e.Ctx, "corpus_no_keys", a)));
-
-        Exec(run, "row-history-revert-lock-tenant-entity", s => s.WhenContains("FOR UPDATE", ScriptedResult.OfRows([typeof(bool), typeof(Guid)], [true, Project])),
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                var locked = await RowHistoryRevert.LockAsync(uow, CorpusWorld.Soft<CorpusTask>(), a, tenant);
-                return Show(locked?.Deleted) + " " + Show(locked?.ProjectId);
-            });
-        Exec(run, "row-history-revert-lock-platform-entity-without-a-row", null,
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                return Show(await RowHistoryRevert.LockAsync(uow, CorpusWorld.Soft<CorpusPlatformItem>(), a, tenant) is null);
-            });
-        Exec(run, "row-history-revert-version-exists", s => s.WhenContains("SELECT EXISTS", ScriptedResult.OfScalar(true)),
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                var entry = CorpusWorld.Soft<CorpusTask>();
-                return Show(await RowHistoryRevert.VersionExistsAsync(uow, entry, a, 9L, tenant));
-            });
-        Exec(run, "row-history-revert-apply", null,
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                var withStatus = await RowHistoryRevert.RevertAsync(uow, CorpusWorld.Soft<CorpusTask>(), a, 9L, tenant, true);
-                var platform = await RowHistoryRevert.RevertAsync(uow, CorpusWorld.Soft<CorpusPlatformItem>(), a, 9L, tenant, false);
-                return Show(withStatus) + " " + Show(platform);
-            });
-        Exec(run, "row-history-revert-newest-version", s => s.WhenContains("SELECT max(id)", ScriptedResult.OfScalar(42L)),
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                return Show(await RowHistoryRevert.NewestVersionAsync(uow, CorpusWorld.Soft<CorpusTask>(), a, tenant));
-            });
-        Exec(run, "row-history-revert-newest-version-without-history-is-refused", null,
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                return Show(await RowHistoryRevert.NewestVersionAsync(uow, CorpusWorld.Soft<CorpusTask>(), a, tenant));
-            });
-        Exec(run, "row-history-revert-null-unit-of-work-is-refused", null,
-            async e => Show(
-                await RowHistoryRevert.NewestVersionAsync(null!, CorpusWorld.Soft<CorpusTask>(), a, tenant)));
-
-        RestorePlanCases(run);
         TrashCases(run);
         ConstraintCases(run);
     }
 
-    private static void RestorePlanCases(CorpusRun run)
-    {
-        var a = CorpusWorld.RowA;
-        var b = CorpusWorld.RowB;
-        var tenant = CorpusWorld.Tenant;
-        var batchedHistory = ScriptedResult.OfRows([typeof(string), typeof(long), typeof(DateTime)], ["soft_delete", 77L, Instant]);
-        var updateHistory = ScriptedResult.OfRows([typeof(string), typeof(long), typeof(DateTime)], ["update", 50L, Instant]);
-        var batchMembers = ScriptedResult.OfRows([typeof(string), typeof(Guid)], ["corpus_tasks", b], ["corpus_platform_items", a], ["corpus_tasks", a]);
-        var lockedRows = ScriptedResult.OfRows([typeof(Guid), typeof(Guid), typeof(Guid)], [a, tenant, Project], [b, tenant, Project]);
-        var lockedRoot = ScriptedResult.OfRows([typeof(Guid), typeof(Guid), typeof(Guid)], [a, tenant, Project]);
-
-        string Describe(SoftRestorePlan plan) =>
-            "root=" + plan.RootState + " xact=" + CorpusFormat.Value(plan.XactId) + " changed=" + CorpusFormat.Value(plan.ChangedAt)
-            + " rows=[" + string.Join("; ", plan.Rows.Select(r => r.Entry.Table + " " + r.Id + " {" + string.Join(", ", r.OwnerValues.Select(o => o.Key + "=" + CorpusFormat.Value(o.Value))) + "}")) + "]";
-
-        Exec(run, "soft-restore-plan-of-a-batched-delete",
-            s => s.WhenContains("ORDER BY id DESC LIMIT 1", batchedHistory).WhenContains("h.source_table", batchMembers).WhenContains("FOR UPDATE", lockedRows),
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                return Describe(await SoftRestore.PlanAsync(uow, CorpusWorld.Soft<CorpusTask>(), a, tenant));
-            });
-        Exec(run, "soft-restore-plan-of-a-single-update-history",
-            s => s.WhenContains("ORDER BY id DESC LIMIT 1", updateHistory).WhenContains("FOR UPDATE", lockedRoot),
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                return Describe(await SoftRestore.PlanAsync(uow, CorpusWorld.Soft<CorpusTask>(), a, tenant));
-            });
-        Exec(run, "soft-restore-plan-platform-root", s => s.WhenContains("ORDER BY id DESC LIMIT 1", batchedHistory).WhenContains("h.source_table", ScriptedResult.OfRows([typeof(string), typeof(Guid)])).WhenContains("FOR UPDATE", ScriptedResult.OfRows([typeof(Guid)], [a])),
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                return Describe(await SoftRestore.PlanAsync(uow, CorpusWorld.Soft<CorpusPlatformItem>(), a, tenant));
-            });
-        Exec(run, "soft-restore-plan-root-missing", s => s.WhenContains("SELECT \"deleted_at\" IS NOT NULL", ScriptedResult.OfScalar(null)),
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                return Describe(await SoftRestore.PlanAsync(uow, CorpusWorld.Soft<CorpusTask>(), a, tenant));
-            });
-        Exec(run, "soft-restore-plan-root-already-live", s => s.WhenContains("SELECT \"deleted_at\" IS NOT NULL", ScriptedResult.OfScalar(false)),
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                return Describe(await SoftRestore.PlanAsync(uow, CorpusWorld.Soft<CorpusTask>(), a, tenant));
-            });
-        Exec(run, "soft-restore-plan-root-deleted-but-not-locked", s => s.WhenContains("SELECT \"deleted_at\" IS NOT NULL", ScriptedResult.OfScalar(true)),
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                return Describe(await SoftRestore.PlanAsync(uow, CorpusWorld.Soft<CorpusTask>(), a, tenant));
-            });
-        Exec(run, "soft-restore-plan-of-an-unregistered-batch-member",
-            s => s.WhenContains("ORDER BY id DESC LIMIT 1", batchedHistory).WhenContains("h.source_table", ScriptedResult.OfRows([typeof(string), typeof(Guid)], ["unknown_table", b])),
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                return Describe(await SoftRestore.PlanAsync(uow, CorpusWorld.Soft<CorpusTask>(), a, tenant));
-            });
-        Exec(run, "soft-restore-share-lock-read-tenant-and-platform", s => s.WhenContains("FOR SHARE", ScriptedResult.OfScalar(true)),
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                var tenantEntity = await SoftRestore.IsDeletedUnderShareLockAsync(uow, CorpusWorld.Soft<CorpusTask>(), a, tenant);
-                var platform = await SoftRestore.IsDeletedUnderShareLockAsync(uow, CorpusWorld.Soft<CorpusPlatformItem>(), a, tenant);
-                return Show(tenantEntity) + " " + Show(platform);
-            });
-        Exec(run, "soft-restore-apply-restores-every-group",
-            s => s.WhenContains("UPDATE \"corpus_tasks\"", ScriptedResult.OfAffected(2)),
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                var plan = new SoftRestorePlan(
-                    [new SoftRestoreRow(CorpusWorld.Soft<CorpusTask>(), a, new Dictionary<string, object?>()), new SoftRestoreRow(CorpusWorld.Soft<CorpusTask>(), b, new Dictionary<string, object?>()), new SoftRestoreRow(CorpusWorld.Soft<CorpusPlatformItem>(), a, new Dictionary<string, object?>())],
-                    77L, Instant, SoftRestoreRootState.Deleted);
-                return Show(await SoftRestore.ApplyAsync(e.Ctx, uow, plan, tenant));
-            });
-        Exec(run, "soft-restore-apply-refuses-a-partial-restore", s => s.WhenContains("UPDATE", ScriptedResult.OfAffected(1)),
-            async e =>
-            {
-                await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-                var plan = new SoftRestorePlan(
-                    [new SoftRestoreRow(CorpusWorld.Soft<CorpusTask>(), a, new Dictionary<string, object?>()), new SoftRestoreRow(CorpusWorld.Soft<CorpusTask>(), b, new Dictionary<string, object?>())],
-                    null, null, SoftRestoreRootState.Deleted);
-                return Show(await SoftRestore.ApplyAsync(e.Ctx, uow, plan, tenant));
-            });
-        Exec(run, "soft-restore-null-arguments-are-refused", null, async e =>
-        {
-            await using var uow = await UnitOfWork.BeginAsync(e.Ctx);
-            var lines = new List<string>();
-            foreach (var (label, act) in new (string, Func<Task>)[]
-            {
-                ("PlanAsync null unit of work", () => SoftRestore.PlanAsync(null!, CorpusWorld.Soft<CorpusTask>(), a, tenant)),
-                ("PlanAsync null root", () => SoftRestore.PlanAsync(uow, null!, a, tenant)),
-                ("IsDeletedUnderShareLockAsync null entry", () => SoftRestore.IsDeletedUnderShareLockAsync(uow, null!, a, tenant)),
-                ("ApplyAsync null context", () => SoftRestore.ApplyAsync(null!, uow, new SoftRestorePlan([], null, null, SoftRestoreRootState.Missing), tenant)),
-                ("ApplyAsync null plan", () => SoftRestore.ApplyAsync(e.Ctx, uow, null!, tenant)),
-            })
-            {
-                try { await act(); lines.Add(label + ": no refusal"); }
-                catch (Exception ex) { lines.Add(label + ": " + ex.GetType().FullName + ": " + ex.Message); }
-            }
-            return string.Join("\n", lines);
-        });
-    }
-
     private static void TrashCases(CorpusRun run)
     {
-        var a = CorpusWorld.RowA;
-        var b = CorpusWorld.RowB;
-        var c = CorpusWorld.RowC;
         var tenant = CorpusWorld.Tenant;
         ISoftEntry[] entries = [CorpusWorld.Soft<CorpusTask>(), CorpusWorld.Soft<CorpusPlatformItem>(), CorpusWorld.Soft<CorpusProject>(), CorpusWorld.Soft<CorpusNoKey>()];
         var existing = ScriptedResult.OfRows([typeof(string)], ["corpus_tasks"], ["corpus_platform_items"], ["corpus_projects"]);
-        var union = ScriptedResult.OfRows([typeof(string), typeof(string), typeof(Guid), typeof(string), typeof(DateTime), typeof(Guid)],
-            ["corpus_task", "corpus_tasks", a, "first", Instant, Project],
-            ["corpus_task", "corpus_tasks", b, null, Instant.AddHours(-1), null],
-            ["project", "corpus_projects", c, "third", Instant.AddHours(-2), c]);
-        var history = ScriptedResult.OfRows([typeof(string), typeof(Guid), typeof(Guid), typeof(string), typeof(long), typeof(DateTime)],
-            ["corpus_tasks", a, Project, "user", 77L, Instant]);
 
         string Page(SoftTrashPage page) =>
             "hasMore=" + page.HasMore + " skipped=[" + string.Join(",", page.SkippedTables) + "] rows=[" + string.Join("; ", page.Rows.Select(r =>
                 r.EntityToken + " " + r.Table + " " + r.Id + " " + (r.Label ?? "null") + " " + CorpusFormat.Value(r.ProjectId) + " " + r.DeletedAt.Kind + " actor=" + CorpusFormat.Value(r.ActorUserId) + "/" + (r.ActorKind ?? "null") + " xact=" + CorpusFormat.Value(r.XactId))) + "]";
 
-        Exec(run, "soft-trash-list-with-more-rows",
-            s => s.WhenContains("to_regclass", existing).WhenContains("UNION ALL", union).WhenContains("CROSS JOIN LATERAL", history),
-            async e => Page(await SoftTrashRead.ListAsync(e.Ctx, entries, tenant, new SoftTrashFilter(IncludePlatform: true), 0, 2)));
         Exec(run, "soft-trash-list-with-a-project-filter-and-offset",
             s => s.WhenContains("to_regclass", existing).WhenContains("UNION ALL", ScriptedResult.OfRows([typeof(string), typeof(string), typeof(Guid), typeof(string), typeof(DateTime), typeof(Guid)])),
             async e => Page(await SoftTrashRead.ListAsync(e.Ctx, entries, tenant, new SoftTrashFilter(ProjectId: Project), 10, 5)));
@@ -592,12 +338,5 @@ internal static class ExecutedCases
             async e => { var r1 = await ConstraintColumns.ForAsync(e.Ctx, ""); var r2 = await ConstraintColumns.ForAsync(e.Ctx, null); return CorpusFormat.Quote(r1.Name) + " " + r1.Columns.Count + " " + CorpusFormat.Quote(r2.Name) + " " + r2.Columns.Count; });
         Exec(run, "constraint-columns-null-context-is-refused", null,
             async _ => Show((await ConstraintColumns.ForAsync(null!, "x")).Columns.Count));
-    }
-
-    private sealed class ConnectionStringSource(string connectionString) : DbDataSource
-    {
-        public override string ConnectionString { get; } = connectionString;
-
-        protected override DbConnection CreateDbConnection() => throw new NotSupportedException();
     }
 }

@@ -5,7 +5,8 @@ namespace Neemle.OrmLite.Tests.Unit.Visitors;
 // generated from the tag, v0.1.0:
 //   INodeVisitor.cs, INodeVisitor.Ddl.cs and INodeVisitor.History.cs of src/Runtime/Nodes: every "void Visit(X node);"
 //   StandardSerializer.cs, .Ddl.cs and .History.cs of src/Sql: every "public abstract void Visit(X node);"
-// by `git show v0.1.0:<path>`, and hold 102 and 22 names. The floor does NOT roll at a release tag: the abstract set of
+// by `git show v0.1.0:<path>`, and held 102 and 22 names; the seven and the four names of the history nodes that
+// ORML-175 cut are taken out, so it holds 95 and 18. The floor does NOT roll at a release tag: the abstract set of
 // every release is the same, and a later member extends RefusalTable, never this file. Only an owner-approved BREAKING
 // item that raises the floor edits it, and that item supersedes the decision above.
 internal static class VisitorCompatibilityFloor
@@ -101,19 +102,12 @@ internal static class VisitorCompatibilityFloor
         "ConvertForeignKeyAction",
         "ConvertToLiveOnlyIndex",
         "SoftDeleteColumn",
-        "HistoryTableNode",
-        "RowHistoryFunction",
-        "RowHistoryInstall",
         "Script",
         "SessionLock",
         "ReconcileIndex",
         "ReconcileIndexes",
-        "HistoryChangedKeys",
-        "HistoryStateQuery",
-        "HistoryRevertUpdate",
         "ExistingTablesQuery",
         "ConstraintColumnsOf",
-        "HistorySoftDeleteLookup",
         "SoftTrashBranch",
         "SoftTrashUnion",
     ];
@@ -138,11 +132,7 @@ internal static class VisitorCompatibilityFloor
         "JsonRemoveKey",
         "JsonObjectOf",
         "JsonIntOrZero",
-        "HistoryChangedKeys",
-        "HistoryStateQuery",
-        "HistoryRevertUpdate",
         "ExistingTablesQuery",
         "ConstraintColumnsOf",
-        "HistorySoftDeleteLookup",
     ];
 }

@@ -60,11 +60,10 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `NamedLock` | named exclusive and shared locks | Native | Emulated |
 | `IntervalArithmetic` | adding an interval to a time | Native | Emulated |
 | `AlterConstraint` | add or drop a named constraint (`AddForeignKey`, `AddForeignKeyWithActions`, `AddCompositeForeignKey`, `AddUniqueConstraint`, `AddCheckConstraint`, `DropForeignKey`, `DropForeignKeyGuarded`, `DropConstraint`, `DropCheckConstraint`) or convert a foreign key's action ([conditional constraints](migrations.md#conditional-constraints-add-if-absent-drop-if-present)) | Native | Emulated (a table rebuild; only constraints written with a name are found by name) |
-| `ObjectMarker` | markers the library keeps on tables, indexes, views (`CreateView`, `ReplaceView`, `CreateViews`, `[View]`) and history triggers; `DropView` and `DropViews` ask for no capability themselves (on SQLite the planner removes the marker of the dropped view when there is one, on PostgreSQL the drop is a plain `DROP VIEW`) | Native | Emulated |
+| `ObjectMarker` | markers the library keeps on tables, indexes and views (`CreateView`, `ReplaceView`, `CreateViews`, `[View]`); `DropView` and `DropViews` ask for no capability themselves (on SQLite the planner removes the marker of the dropped view when there is one, on PostgreSQL the drop is a plain `DROP VIEW`) | Native | Emulated |
 | `CatalogGuard` | `IF NOT EXISTS` style guards on schema changes, and the guarded `AddForeignKeyWithActions(..., ifNotExists: true)`, `AddCompositeForeignKey(..., ifNotExists: true)`, `AddUniqueConstraint(..., ifNotExists: true)` and `AddCheckConstraint(..., ifNotExists: true)`, decided by `ISchemaCatalog.ConstraintAsync` | Native | Emulated |
 | `SessionLock` | a lease held for a whole session | Native | None |
 | `JsonDocument` | `Jsonb` properties, the hidden column of a `CustomFields` property and `SetCustomField` / `RemoveCustomField` ([custom fields](entities.md#custom-fields)), and the `Db.Json*` markers; a JSON member read in a name-based predicate (`ColumnValue.JsonKeyValue`) | Native | Emulated |
-| `RowHistoryTriggers` | the change history of a `[SoftDelete]` table | Native | Emulated |
 | `ExactDecimal` | exact `decimal` columns (`[Numeric(p, s)]`): compare, order, index, sum; a decimal literal in a name-based predicate (`ColumnValue.Decimal`) | Native | Emulated |
 | `Checkpoint` | `Maintenance.CheckpointAsync` ([maintenance](maintenance.md#checkpoint)) | None, refused by name | Native |
 | `Vacuum` | `Maintenance.VacuumAsync` ([maintenance](maintenance.md#vacuum)) | Native | Native (checkpoint, then VACUUM) |
@@ -186,15 +185,14 @@ and values its columns allocate, so defining a view twice from one query gives t
 
 ## Limitations, stated plainly
 
-### Decimals and row history
+### Decimals and JSON documents
 
 - A `decimal` is exact on both providers: `numeric(p, s)` on PostgreSQL, and on SQLite decimal text under an exact
   collation with a fit check (`ExactDecimal` is `Emulated`). A decimal wider than 28 digits is refused by name on
   SQLite, and a decimal read back keeps the scale it was written with on SQLite, where PostgreSQL returns the
   declared scale; the values are equal and only their text differs.
-- The row history of `[SoftDelete]` tables and JSON documents are `Emulated` on SQLite (see [Row history](row-history.md#row-history-on-sqlite) and [JSON on SQLite](#json-on-sqlite)) and differ from
-  PostgreSQL in the ways listed there: a writer that is not the library cannot update a tracked table, and the state of
-  a version is built from stored values.
+- JSON documents are `Emulated` on SQLite (see [JSON on SQLite](#json-on-sqlite)) and differ from PostgreSQL in the
+  ways listed there.
 ### SQLite concurrency
 
 - SQLite is one writer at a time. Writes and units of work take a gate keyed by the database file; a second writer
@@ -286,6 +284,10 @@ parse text, so it reports the kind and nothing else. Every other code stays the 
 other `23xxx` states (such as `23P01`, an exclusion constraint), on SQLite the plain `19` result and the trigger,
 data type, function and virtual table codes. `PostgresProvider.ConstraintKindOf(sqlState)` and
 `SqliteProvider.ConstraintKindOf(extendedResultCode)` are these two tables as code.
+
+`ConstraintColumns.ForAsync(ctx, name)` reads the columns of a constraint or an index by name. SQLite gives a table
+constraint no name of its own, so a name is resolved as an index (a `CREATE UNIQUE INDEX`, or the automatic index of a
+constraint) and a constraint name that is not an index name has no columns.
 
 A parent delete or update that an `ON DELETE`/`ON UPDATE RESTRICT` key blocks (the library's own documented parent action,
 [`ReferentialAction.Restrict`](relations.md)) differs between the providers. PostgreSQL reports `23001`
@@ -439,6 +441,11 @@ to null and merges nested objects where `||` keeps the null and replaces the nes
 read through `json_extract` or `->>` becomes a REAL. A key is always a member name, never a path. A number comparison
 uses the same input grammar as PostgreSQL's `numeric` (and `double precision` for the moved-number order), checked
 against a server over thousands of seeded strings.
+
+The library registers these functions, and the others it writes into a schema object (`orm_decimal_fits` in the CHECK of
+a decimal column, `orm_ilike`, and the `orm_decimal_sum` and `orm_decimal_average` aggregates), through the engine API
+with `SQLITE_INNOCUOUS`, so a decimal column, a `[View]` and an index over them also work when `PRAGMA trusted_schema` is
+off.
 
 ### Differences from PostgreSQL
 

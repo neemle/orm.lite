@@ -15,7 +15,6 @@ public static class SchemaDiffFixtureRunner
             state.Raw = await context.DataSource.OpenConnectionAsync(ct);
             state.Connection = new SchemaBudgetConnection(state.Raw, state.Budget);
             actor = DbActor.EnterSystem();
-            await context.Provider.StampActorAsync(state.Raw, DbActorValue.System, ct);
             acquired = true;
             foreach (var statement in state.Plan.Run.Acquire)
                 await SchemaFixtureCommands.ExecuteAsync(state.Connection, null, statement, ct);

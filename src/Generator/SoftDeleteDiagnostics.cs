@@ -97,6 +97,47 @@ internal static class SoftDeleteDiagnostics
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor InvalidHistoryOption = new DiagnosticDescriptor(
+        id: "ORMLITE064",
+        title: "OrmLiteRowHistory must be Off or Orm",
+        messageFormat:
+            "The OrmLiteRowHistory build property is '{0}', which is not Off or Orm (case does not matter, "
+            + "white space around the name is ignored). Set it to one of the two names or remove it; "
+            + "[SoftDelete(History = ...)] on an entity overrides it. The first 64 characters are shown, every "
+            + "character that is not a letter, a digit, '_', '.' or ',' as '?'.",
+        category: "OrmLite",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor UndefinedHistoryMode = new DiagnosticDescriptor(
+        id: "ORMLITE065",
+        title: "A [SoftDelete] History must be Off or Orm",
+        messageFormat:
+            "[SoftDelete] on '{0}' declares History = {1}, which is not a RowHistoryMode constant. "
+            + "Declare RowHistoryMode.Off, the only mode available in this release.",
+        category: "OrmLite",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    private static readonly DiagnosticDescriptor ImplicitHistoryMode = new DiagnosticDescriptor(
+        id: "ORMLITE067",
+        title: "A [SoftDelete] entity takes the default row history mode Off",
+        messageFormat:
+            "[SoftDelete] on '{0}' declares no History and the OrmLiteRowHistory build property is not set, so the "
+            + "row history mode is Off: the library keeps no history for it, and restore and the history API refuse "
+            + "by name. The default was Trigger before this release. Declare History = RowHistoryMode.Off on the "
+            + "entity or set OrmLiteRowHistory to Off to accept it and silence this warning; this warning is removed "
+            + "one minor release after the one that makes Off the default.",
+        category: "OrmLite",
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
+    internal static void ReportHistoryOption(SourceProductionContext spc, HistoryOption option)
+    {
+        if (option.Rejected is { Length: > 0 } rejected)
+            spc.ReportDiagnostic(Diagnostic.Create(InvalidHistoryOption, Location.None, rejected));
+    }
+
     internal static void ReportDefaultTenant(SourceProductionContext spc, string value)
     {
         if (value.Length > 0 && !DefaultTenants.IsIdentifier(value))
@@ -117,6 +158,15 @@ internal static class SoftDeleteDiagnostics
         ReportKey(spc, e, soft);
         ReportReferences(spc, e, soft);
         ReportColumnLists(spc, e, soft);
+        ReportMode(spc, e, soft);
+    }
+
+    private static void ReportMode(SourceProductionContext spc, Entity e, SoftDeclaration soft)
+    {
+        if (soft.UndefinedHistory is { } undefined)
+            spc.ReportDiagnostic(Diagnostic.Create(UndefinedHistoryMode, soft.Location, e.Type, undefined));
+        else if (!soft.ModeExplicit)
+            spc.ReportDiagnostic(Diagnostic.Create(ImplicitHistoryMode, soft.Location, e.Type));
     }
 
     private static void ReportTenant(SourceProductionContext spc, Entity e, SoftDeclaration soft)

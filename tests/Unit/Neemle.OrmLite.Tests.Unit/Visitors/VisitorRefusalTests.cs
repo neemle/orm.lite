@@ -39,12 +39,12 @@ public sealed class VisitorRefusalTests
         Assert.Equal(Expected(name, EmittedVisitor.VisitorName), failure.Message);
     }
 
-    [Fact(DisplayName = "ORML-389 the emitted visitor has the 102 old members, and an old node reaches its body")]
+    [Fact(DisplayName = "ORML-389 the emitted visitor has the 95 old members, and an old node reaches its body")]
     public void The_emitted_visitor_is_the_old_one()
     {
         var own = Emitted.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
 
-        Assert.Equal(102, own.Length);
+        Assert.Equal(95, own.Length);
         Assert.Equal(EmittedVisitor.VisitorName, Emitted.GetType().Name);
         var old = Assert.Throws<InvalidOperationException>(() => new Star().Accept(Emitted));
         Assert.Equal(EmittedVisitor.Sentinel, old.Message);

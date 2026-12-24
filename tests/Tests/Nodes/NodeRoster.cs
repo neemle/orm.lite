@@ -92,14 +92,8 @@ internal static class NodeRoster
         new JsonRemoveKey(Column, Bound),
         new JsonObjectOf(Bound, Column),
         new JsonIntOrZero(Column),
-        new HistoryChangedKeys(Column),
-        new HistoryStateQuery("t", "id", "tenant_id", [Column], [new ColumnRef("u")], new Param(0, "t", "t"), new Param(1, "x", "id"), new Param(2, 1L, "k"), new Param(3, "w", "w")),
-        new HistoryRevertUpdate(
-            new HistoryStateQuery("t", "id", null, [Column], [], new Param(0, "t", "t"), new Param(1, "x", "id"), new Param(2, 1L, "k"), null),
-            "deleted_at", [Column], "updated_at"),
         new ExistingTablesQuery(new Param(0, new[] { "t" }, "tables")),
         new ConstraintColumnsOf(ConstraintSource.Index, new Param(0, "n", "n")),
-        new HistorySoftDeleteLookup(new Param(0, new[] { "t" }, "tables"), new Param(1, new[] { Guid.Empty }, "ids")),
         new SoftTrashBranch("e", "t", "id", "name", "deleted_at", "project_id", new Where([Column])),
         new SoftTrashUnion([new SoftTrashBranch("e", "t", "id", null, "deleted_at", null, new Where([Column]))], new Param(2, 1, "lim"), new Param(3, 0, "off")),
     ];

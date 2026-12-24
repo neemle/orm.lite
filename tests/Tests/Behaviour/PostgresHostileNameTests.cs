@@ -123,7 +123,7 @@ public sealed class PostgresHostileNameTests(PostgresFixture fixture) : IClassFi
 
     private async Task<List<string>> ExistingAsync(string[] names)
     {
-        var query = HistoryStatements.ExistingTables(names);
+        var query = CatalogStatements.ExistingTables(names);
         var statement = StatementCompiler.Compile(query, Ctx.Provider, StatementKind.Read);
         await using var connection = await Ctx.DataSource.OpenConnectionAsync();
         await using var command = connection.CreateCommand();

@@ -28,7 +28,6 @@ public sealed partial class PostgresProvider : ISqlProvider, ISchemaDiffProvider
         (Capability.PartialIndex, Support.Native),
         (Capability.AlterConstraint, Support.Native),
         (Capability.ObjectMarker, Support.Native),
-        (Capability.RowHistoryTriggers, Support.Native),
         (Capability.SessionLock, Support.Native),
         (Capability.ArrayParameter, Support.Native),
         (Capability.NullSafeEquality, Support.Native),
@@ -82,22 +81,19 @@ public sealed partial class PostgresProvider : ISqlProvider, ISchemaDiffProvider
             [], StatementKind.Ddl);
     }
 
-    public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-        PostgresActorStamp.StampAsync(connection, actor, ct);
-
     public void ValidateDataSource(string name, DbDataSource source)
     {
         if (SetsFlag(source.ConnectionString, "noresetonclose"))
             throw new InvalidOperationException(
                 $"GatedDataSource refuses the {name} data source: its connection string sets No Reset On Close, "
-                + "which would let a pooled connection keep the previous caller's "
-                + OrmLiteSettings.ActorSetting + ". Remove No Reset On Close from the connection string.");
+                + "which would let a pooled connection keep the previous caller's session state. "
+                + "Remove No Reset On Close from the connection string.");
         if (SetsFlag(source.ConnectionString, "multiplexing"))
             throw new InvalidOperationException(
                 $"GatedDataSource refuses the {name} data source: its connection string sets Multiplexing, "
                 + "which lets the statements of one caller run on different physical connections, so the "
-                + OrmLiteSettings.ActorSetting + " stamp of one session can miss its statements or reach another "
-                + "caller's. Remove Multiplexing from the connection string.");
+                + "session state of one caller can miss its statements or reach another caller's. "
+                + "Remove Multiplexing from the connection string.");
     }
 
     private static bool SetsFlag(string? connectionString, string normalisedKey)

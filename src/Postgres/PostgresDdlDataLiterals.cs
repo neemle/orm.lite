@@ -12,14 +12,6 @@ internal static class PostgresDdlDataLiterals
 
     internal const string TrigramTextClass = "gin_trgm_ops";
 
-    internal const string RowHistoryTableName = "row_history";
-
-    internal const string RowHistoryFunctionName = "row_history_capture";
-
-    internal const string RowHistoryUpdateTrigger = "row_history_u";
-
-    internal const string RowHistoryDeleteTrigger = "row_history_d";
-
     internal const string LockTimeoutSetting = "lock_timeout";
 
     internal const string LockTimeoutValue = "5s";
@@ -97,12 +89,6 @@ internal static class PostgresDdlDataLiterals
 
     internal const string DriftOn = " ON ";
 
-    internal const string RowHistoryTableDdl =
-        "CREATE TABLE IF NOT EXISTS row_history ( id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, tenant_id uuid NULL, "
-        + "source_table text NOT NULL, row_id uuid NOT NULL, op text NOT NULL CHECK (op IN ('update', 'soft_delete', 'restore')), "
-        + "old_values jsonb NOT NULL, actor_user_id uuid NULL, actor_kind text NOT NULL CHECK (actor_kind IN ('user', 'system', 'unknown')), "
-        + "xact_id bigint NOT NULL, changed_at timestamptz NOT NULL DEFAULT now())";
-
     internal const string RecreateIndexMessage =
         "cannot recreate unique index {0} on {1} ({2}): duplicate key % exists, nothing was deleted";
 
@@ -138,10 +124,6 @@ internal static class PostgresDdlDataLiterals
         "cannot create sequence %: a relation of that name already exists and it is %, not a sequence; "
         + "nothing was created";
 
-    internal const string RenameHistoryMessage =
-        "cannot rename table %: it carries row history, which is one shared table keyed by the name of the table, so a rename would split it; "
-        + "rename it with MigrationBuilder.Raw and move its history yourself";
-
     internal const string LoweredKeyTerm = "lower({0})";
 
     internal const string CollisionLoopTemplate =
@@ -161,61 +143,4 @@ internal static class PostgresDdlDataLiterals
     internal const string ServerVersionQuery = "SELECT current_setting('server_version_num')";
 
     internal const string DropOwnerConstraintTemplate = "ALTER TABLE {0} DROP CONSTRAINT %I";
-
-    internal const string CaptureFunctionHead =
-        "CREATE OR REPLACE FUNCTION row_history_capture() RETURNS trigger LANGUAGE plpgsql AS $rh$" + "\n" +
-        "DECLARE" + "\n" +
-        "  v_old jsonb;" + "\n" +
-        "  v_new jsonb;" + "\n" +
-        "  v_unversioned text[] := ARRAY[]::text[];" + "\n" +
-        "  v_delta jsonb;" + "\n" +
-        "  v_op text;" + "\n" +
-        "  v_actor text;" + "\n" +
-        "  v_actor_kind text;" + "\n" +
-        "  v_actor_user uuid;" + "\n" +
-        "  v_tenant uuid;" + "\n" +
-        "  i int;" + "\n" +
-        "BEGIN" + "\n" +
-        "  IF TG_OP = 'DELETE' THEN" + "\n" +
-        "    DELETE FROM row_history" + "\n" +
-        "     WHERE source_table = TG_TABLE_NAME AND row_id = (to_jsonb(OLD) ->> TG_ARGV[0])::uuid;" + "\n" +
-        "    RETURN NULL;" + "\n" +
-        "  END IF;" + "\n" +
-        "  v_old := to_jsonb(OLD);" + "\n" +
-        "  v_new := to_jsonb(NEW);" + "\n" +
-        "  FOR i IN 3 .. TG_NARGS - 1 LOOP" + "\n" +
-        "    v_unversioned := v_unversioned || TG_ARGV[i];" + "\n" +
-        "  END LOOP;" + "\n" +
-        "  v_delta := (SELECT coalesce(jsonb_object_agg(o.key, o.value), '{}'::jsonb)" + "\n" +
-        "                FROM jsonb_each(v_old) AS o(key, value)" + "\n" +
-        "               WHERE (v_new -> o.key) IS DISTINCT FROM o.value" + "\n" +
-        "                 AND NOT (o.key = ANY (v_unversioned)));" + "\n" +
-        "  IF v_delta = '{}'::jsonb THEN" + "\n" +
-        "    RETURN NULL;" + "\n" +
-        "  END IF;" + "\n" +
-        "  v_op := CASE" + "\n" +
-        "    WHEN v_old ->> TG_ARGV[1] IS NULL AND v_new ->> TG_ARGV[1] IS NOT NULL THEN 'soft_delete'" + "\n" +
-        "    WHEN v_old ->> TG_ARGV[1] IS NOT NULL AND v_new ->> TG_ARGV[1] IS NULL THEN 'restore'" + "\n" +
-        "    ELSE 'update' END;" + "\n" +
-        "  IF TG_ARGV[2] <> '' THEN" + "\n" +
-        "    v_tenant := (v_new ->> TG_ARGV[2])::uuid;" + "\n" +
-        "  END IF;" + "\n" +
-        "  v_actor := current_setting('";
-
-    internal const string CaptureFunctionTail =
-        "', true);" + "\n" +
-        "  IF v_actor ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN" + "\n" +
-        "    v_actor_kind := 'user';" + "\n" +
-        "    v_actor_user := v_actor::uuid;" + "\n" +
-        "  ELSIF v_actor = 'system' THEN" + "\n" +
-        "    v_actor_kind := 'system';" + "\n" +
-        "  ELSE" + "\n" +
-        "    v_actor_kind := 'unknown';" + "\n" +
-        "  END IF;" + "\n" +
-        "  INSERT INTO row_history (tenant_id, source_table, row_id, op, old_values, actor_user_id, actor_kind, xact_id)" + "\n" +
-        "  VALUES (v_tenant, TG_TABLE_NAME, (v_old ->> TG_ARGV[0])::uuid, v_op, v_delta, v_actor_user, v_actor_kind," + "\n" +
-        "          pg_current_xact_id()::text::bigint);" + "\n" +
-        "  RETURN NULL;" + "\n" +
-        "END" + "\n" +
-        "$rh$";
 }

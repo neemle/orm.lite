@@ -108,13 +108,13 @@ public sealed class StoredObjectsBuilderTests
     [Fact(DisplayName = "the refusal exception carries the provider, the kind and the name and promises no uninstall operation")]
     public void The_exception_carries_its_parts()
     {
-        var refusal = new LibraryOwnedObjectException("postgres", "trigger", "row_history_u");
+        var refusal = new LibraryOwnedObjectException("postgres", "trigger", "tr_owned");
 
         Assert.IsAssignableFrom<InvalidOperationException>(refusal);
         Assert.Equal("postgres", refusal.Provider);
         Assert.Equal("trigger", refusal.Kind);
-        Assert.Equal("row_history_u", refusal.Name);
-        Assert.Contains("'row_history_u'", refusal.Message, StringComparison.Ordinal);
+        Assert.Equal("tr_owned", refusal.Name);
+        Assert.Contains("'tr_owned'", refusal.Message, StringComparison.Ordinal);
         Assert.Contains("nothing was executed", refusal.Message, StringComparison.Ordinal);
     }
 

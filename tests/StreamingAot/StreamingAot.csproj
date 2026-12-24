@@ -22,4 +22,7 @@
                       GeneratePathProperty="true" />
     <Analyzer Include="$(PkgNeemle_CSharpComposer)/lib/net10.0/Neemle.CSharpComposer.dll" />
   </ItemGroup>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="OrmLiteRowHistory" />
+  </ItemGroup>
 </Project>

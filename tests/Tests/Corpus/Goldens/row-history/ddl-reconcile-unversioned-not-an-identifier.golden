@@ -1,3 +1,0 @@
--- refusal
-type: System.ArgumentException
-message: not an identifier: x y (Parameter 't')

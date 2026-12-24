@@ -33,7 +33,7 @@ public sealed class SqliteFootprintRosterTests
     public void Static_nodes_read_nothing()
     {
         foreach (var node in DdlNodeRoster.Samples.Where(n => n is CreateTable or CreateView or InsertData or DeleteData
-            or UpdateData or DeleteDataWhere or InsertSelect or RawSql or Script or RowHistoryFunction))
+            or UpdateData or DeleteDataWhere or InsertSelect or RawSql or Script))
             Assert.Equal(SqliteState.None, SqliteFootprints.Of(node).Reads);
     }
 
@@ -49,14 +49,14 @@ public sealed class SqliteFootprintRosterTests
         Assert.Equal(SqliteState.Shape, SqliteFootprints.Of(collated).Reads);
     }
 
-    [Fact(DisplayName = "a column that SQLite adds natively reads the shape and the history, one that needs a rebuild also "
+    [Fact(DisplayName = "a column that SQLite adds natively reads the shape, one that needs a rebuild also "
         + "reads the indexes and triggers")]
     public void A_rebuilding_column_reads_the_objects_too()
     {
         var native = new AddColumn("t", new ColumnDef("c", new TypeRef(ColumnType.Text)));
         var rebuilt = new AddColumn("t", new ColumnDef("c", new TypeRef(ColumnType.Text), false));
 
-        Assert.Equal(SqliteState.Shape | SqliteState.History, SqliteFootprints.Of(native).Reads);
-        Assert.Equal(SqliteState.Shape | SqliteState.Objects | SqliteState.History, SqliteFootprints.Of(rebuilt).Reads);
+        Assert.Equal(SqliteState.Shape, SqliteFootprints.Of(native).Reads);
+        Assert.Equal(SqliteState.Shape | SqliteState.Objects, SqliteFootprints.Of(rebuilt).Reads);
     }
 }

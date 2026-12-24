@@ -6,8 +6,8 @@ using Npgsql;
 
 namespace Neemle.OrmLite.Tests.Orphans;
 
-// A fresh SQLite file or PostgreSQL database holding the ReplaceModel tables (generated DDL, native row history for
-// the soft child), with a diagnostics sink recording every statement and transaction event.
+// A fresh SQLite file or PostgreSQL database holding the ReplaceModel tables (generated DDL),
+// with a diagnostics sink recording every statement and transaction event.
 internal sealed class ReplaceDatabase : IAsyncDisposable, IOrmDiagnosticsSink
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "orep113-" + Guid.NewGuid().ToString("N"));
@@ -44,7 +44,6 @@ internal sealed class ReplaceDatabase : IAsyncDisposable, IOrmDiagnosticsSink
         var schema = OrmSchema.Of("orep113", ReplaceModel.Parent, ReplaceModel.Child, ReplaceModel.Pin,
             ReplaceModel.Soft, ReplaceModel.Strict);
         var nodes = schema.Baseline().Concat(schema.Indexes()).ToList();
-        nodes.Add(RowHistoryDdl.Install(schema.HistoryTables));
         if (Postgres)
             foreach (var sql in DdlCompiler.Render(nodes, Context.Provider)) await ExecuteAsync(sql);
         else await MigrationRunner.ApplyAsync(Context.DataSource, Context.Provider, nodes);

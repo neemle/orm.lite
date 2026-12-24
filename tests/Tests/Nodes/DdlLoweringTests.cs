@@ -1,4 +1,3 @@
-using System.Reflection;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Xunit;
@@ -152,39 +151,6 @@ public sealed class DdlLoweringTests
             Assert.Contains("BEGIN PERFORM set_config('lock_timeout', '5s', true);", Text(op), StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "the row history install lowers to a script of one statement per piece in a fixed order, then one attach block per table")]
-    public void The_row_history_install_is_a_script()
-    {
-        var tables = new[] { new RowHistoryTable("a_tab", "id", "deleted_at", "tenant_id", ["updated_at"]), new RowHistoryTable("b_tab", "id", "deleted_at", "", []) };
-        var script = Assert.IsType<Script>(Lower(RowHistoryDdl.Install(tables)));
-
-        Assert.IsType<PgSetLocal>(script.Statements[0]);
-        Assert.Equal(PostgresDdlDataLiterals_RowHistoryTable, Assert.IsType<PgDataLiteral>(script.Statements[1]).Text);
-        for (var i = 2; i <= 4; i++) Assert.Equal("rh", Assert.IsType<PgBlock>(script.Statements[i]).Tag);
-        Assert.StartsWith("CREATE OR REPLACE FUNCTION row_history_capture()", Assert.IsType<PgDataLiteral>(script.Statements[5]).Text, StringComparison.Ordinal);
-        Assert.Equal(8, script.Statements.Count);
-        var texts = DdlText.Statements(RowHistoryDdl.Install(tables)).Select(s => s.Text).ToList();
-        Assert.Contains("to_regclass('\"a_tab\"')", texts[6], StringComparison.Ordinal);
-        Assert.Contains("to_regclass('\"b_tab\"')", texts[7], StringComparison.Ordinal);
-        Assert.All(DdlText.Statements(RowHistoryDdl.Install(tables)), s => Assert.Equal(StatementKind.Ddl, s.Kind));
-    }
-
-    private const string PostgresDdlDataLiterals_RowHistoryTable =
-        "CREATE TABLE IF NOT EXISTS row_history ( id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, tenant_id uuid NULL, "
-        + "source_table text NOT NULL, row_id uuid NOT NULL, op text NOT NULL CHECK (op IN ('update', 'soft_delete', 'restore')), "
-        + "old_values jsonb NOT NULL, actor_user_id uuid NULL, actor_kind text NOT NULL CHECK (actor_kind IN ('user', 'system', 'unknown')), "
-        + "xact_id bigint NOT NULL, changed_at timestamptz NOT NULL DEFAULT now())";
-
-    [Fact(DisplayName = "the capture function carries the actor setting and refuses a setting that could close its string literal")]
-    public void The_capture_function_carries_the_actor_setting()
-    {
-        var text = Text(new RowHistoryFunction("app.actor"));
-
-        Assert.Contains("v_actor := current_setting('app.actor', true);", text, StringComparison.Ordinal);
-        Assert.Throws<ArgumentException>(() => Text(new RowHistoryFunction("a'b")));
-        Assert.Throws<ArgumentException>(() => Text(new RowHistoryFunction("A.b")));
-    }
-
     [Fact(DisplayName = "a compiled DDL statement carries the Ddl kind and no parameters, and a session lock carries its named key")]
     public void Statement_kinds_and_parameters()
     {
@@ -199,7 +165,7 @@ public sealed class DdlLoweringTests
         Assert.Equal("SELECT pg_advisory_lock(727274)", Assert.Single(new PostgresMigrationPlanner(PostgresProvider.Instance).PlanRun(PostgresProvider.Instance).Acquire).Text);
     }
 
-    [Fact(DisplayName = "the named-constants class of the DDL text holds nothing but constants, and the history names it repeats equal the core names")]
+    [Fact(DisplayName = "the named-constants class of the DDL text holds nothing but constants")]
     public void The_ddl_constants_class_holds_only_constants()
     {
         var root = RuntimeSources.LibraryRoot();
@@ -210,12 +176,6 @@ public sealed class DdlLoweringTests
         Assert.DoesNotContain("static void", text, StringComparison.Ordinal);
         Assert.DoesNotContain("=>", text, StringComparison.Ordinal);
 
-        var literals = typeof(PostgresProvider).Assembly.GetType("Neemle.OrmLite.Postgres.PostgresDdlDataLiterals")!;
-        string Const(string name) => (string)literals.GetField(name, BindingFlags.NonPublic | BindingFlags.Static)!.GetRawConstantValue()!;
-        Assert.Equal(RowHistoryDdl.TableName, Const("RowHistoryTableName"));
-        Assert.Equal(RowHistoryDdl.FunctionName, Const("RowHistoryFunctionName"));
-        Assert.Equal(RowHistoryDdl.UpdateTrigger, Const("RowHistoryUpdateTrigger"));
-        Assert.Equal(RowHistoryDdl.DeleteTrigger, Const("RowHistoryDeleteTrigger"));
     }
 
     [Fact(DisplayName = "a conversion node the provider does not lower is refused by the standard writer with the node's name")]

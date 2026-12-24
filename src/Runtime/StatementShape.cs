@@ -52,10 +52,9 @@ internal static class StatementShape
         typeof(DropTable), typeof(AddColumn), typeof(DropColumn), typeof(RenameColumn), typeof(CreateIndex),
         typeof(DropIndex), typeof(CreateView), typeof(DropView), typeof(AddForeignKey), typeof(DropForeignKey),
         typeof(ConvertForeignKeyAction), typeof(ConvertToLiveOnlyIndex), typeof(SoftDeleteColumn),
-        typeof(HistoryTableNode), typeof(RowHistoryFunction), typeof(RowHistoryInstall), typeof(Script),
+        typeof(Script),
         typeof(SessionLock), typeof(ReconcileIndex), typeof(ReconcileIndexes), typeof(TablePrimaryKey),
-        typeof(HistoryChangedKeys), typeof(HistoryStateQuery), typeof(HistoryRevertUpdate), typeof(ExistingTablesQuery),
-        typeof(ConstraintColumnsOf), typeof(HistorySoftDeleteLookup), typeof(SoftTrashBranch), typeof(SoftTrashUnion),
+        typeof(ExistingTablesQuery), typeof(ConstraintColumnsOf), typeof(SoftTrashBranch), typeof(SoftTrashUnion),
         typeof(RenameTable), typeof(CreateSequence), typeof(DropSequence), typeof(SetComment),
         typeof(DropTrigger), typeof(DropFunction), typeof(AlterColumn), typeof(DropConstraint),
         typeof(UniqueDef), typeof(CheckDef), typeof(AddConstraint),
@@ -228,6 +227,13 @@ internal static class StatementShape
                 .ToArray();
         });
 
+    internal static bool LacksList(Node owner)
+    {
+        foreach (var (property, required) in SlotsOf(owner.GetType()))
+            if (required && property.PropertyType == typeof(NodeList) && property.GetValue(owner) is null) return true;
+        return false;
+    }
+
     // The refusal of a node that holds a null where a NodeList or a Node is required, found before Children() is read (a null
     // NodeList throws there, and a null Node is dropped by it): named by the owner and the member, null when none is.
     private static string? NullRequired(Node owner)
@@ -292,7 +298,7 @@ internal static class StatementShape
     private static string? Written(string? name, string member, bool bare) =>
         bare ? BareName(name, member) : name is null ? member + " is null" : null;
 
-    private static bool Outside(Node node) => node.GetType().Assembly != Runtime;
+    internal static bool Outside(Node node) => node.GetType().Assembly != Runtime;
 
     private static string Foreign(Node node) =>
         node.Name + " is defined outside the OrmLite runtime; a typed statement runs library nodes only (assembly "

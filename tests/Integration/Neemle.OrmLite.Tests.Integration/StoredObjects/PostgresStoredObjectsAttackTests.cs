@@ -14,10 +14,6 @@ public sealed class PostgresStoredObjectsAttackTests
     private sealed class Attack(NpgsqlDataSource source, string database)
         : StoredObjectsScenario(source, PostgresProvider.Instance, () => new NpgsqlConnection(database))
     {
-        protected override IReadOnlyList<Node> OwnedDrops { get; } = [];
-
-        protected override IReadOnlyList<string> OwnedTriggers { get; } = [];
-
         protected override Task CreateTriggerAsync(string table, string trigger) =>
             ExecAsync(
                 "CREATE FUNCTION f_long() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$; "

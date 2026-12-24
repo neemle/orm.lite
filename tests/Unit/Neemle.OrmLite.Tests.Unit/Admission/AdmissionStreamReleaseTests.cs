@@ -73,7 +73,7 @@ public sealed class AdmissionStreamReleaseTests
         await AdmissionAsserts.SlotIsFreeAsync(rig);
     }
 
-    [Fact(DisplayName = "a streamed read whose open fails, or whose actor stamp fails, returns the slot")]
+    [Fact(DisplayName = "a streamed read whose open fails returns the slot")]
     public async Task A_stream_that_fails_to_open_returns_the_slot()
     {
         var rig = Rig();
@@ -82,14 +82,6 @@ public sealed class AdmissionStreamReleaseTests
         await using (var stream = Stream(rig))
             await Assert.ThrowsAnyAsync<Exception>(() => stream.MoveNextAsync().AsTask().Within());
         rig.Request.OpenFailure = null;
-        await AdmissionAsserts.SlotIsFreeAsync(rig);
-
-        rig.Provider.StampFailure = new InvalidOperationException("stamp");
-        rig.Request.RaisesStateChanges = false;
-        await using (var stream = Stream(rig))
-            await Assert.ThrowsAnyAsync<Exception>(() => stream.MoveNextAsync().AsTask().Within());
-        rig.Provider.StampFailure = null;
-        rig.Request.RaisesStateChanges = true;
         await AdmissionAsserts.SlotIsFreeAsync(rig);
     }
 
@@ -141,13 +133,6 @@ public sealed class AdmissionStreamReleaseTests
                     rig.Request.OpenFailure = new IOException("open");
                     await Assert.ThrowsAsync<IOException>(() => rig.DataSource.OpenConnectionAsync().AsTask());
                     rig.Request.OpenFailure = null;
-                    break;
-                case 1:
-                    rig.Provider.StampFailure = new InvalidOperationException("stamp");
-                    rig.Request.RaisesStateChanges = i % 2 == 0;
-                    await Assert.ThrowsAsync<InvalidOperationException>(() => rig.DataSource.OpenConnectionAsync().AsTask());
-                    rig.Provider.StampFailure = null;
-                    rig.Request.RaisesStateChanges = true;
                     break;
                 case 2:
                     rig.Request.ExecuteFailure = new GateDbException("execute");

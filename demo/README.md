@@ -86,7 +86,7 @@ that matches the machine running the binary.
 
 1. **`Program.cs`**: the whole program in one screen, and the roadmap of chapters in its header comment. Read it first.
 2. **`Note.cs`**: the smallest entity (attributes, indexes, one explicit migration). Chapters 1 to 4 use it.
-3. **`Trash.cs`**: soft delete, restore and the change history (chapters 5 to 7).
+3. **`Trash.cs`**: soft delete and the restore that is refused by name (chapters 5 and 6).
 4. **`Tracker/Entities.cs`**: the four entities of the tracker and how they relate, with a diagram.
 5. **`Tracker/Migrations.cs`**: how the schema changed, version by version, and why the versions run in that order.
 6. **`Tracker/Chapters.cs`**: chapters 8 to 16, each with a heading comment (purpose, what to notice, what it prints,
@@ -130,8 +130,8 @@ and the compose file makes a new database each time you bring it up.
   not SQL.
 - **Chapter 3, 4** (`Program.cs`): generated insert, update, get and delete, and a lambda query run by the database. See
   the [SQLite quickstart](../docs/quickstart.md).
-- **Chapter 5 to 7** (`Trash.cs`): a deleted row is kept and hidden, restore brings it back, and the history says who
-  changed it. See "Soft delete, restore and history" below.
+- **Chapter 5, 6** (`Trash.cs`): a deleted row is kept and hidden, and a restore is refused by name because the entity
+  keeps no row history. See "Soft delete and the refused restore" below.
 - **Chapter 8** (`Tracker/Migrations.cs`, `Tracker/Chapters.cs`): a schema changed by hand-written migrations on tables
   that hold rows keeps its data and reaches the expected shape, read from the database catalog.
 - **Chapter 9** (`Tracker/Chapters.cs`): several statements commit together or not at all: a refused change and an
@@ -173,8 +173,7 @@ and the compose file makes a new database each time you bring it up.
   so the same call is refused by name before any statement.
 - **Chapter 17o** ([StoredObjectsDemo.cs](StoredObjectsDemo.cs)): a trigger (and on PostgreSQL the function it runs), made
   through the driver, is dropped by name with `DropTrigger` and `DropFunction`; dropping what is gone is a no-op by
-  default, SQLite refuses `DropFunction` by capability before any statement, and a name row history owns is refused with
-  `LibraryOwnedObjectException`. See [Drop a trigger or a function](../docs/migrations.md#drop-a-trigger-or-a-function).
+  default, and SQLite refuses `DropFunction` by capability before any statement. See [Drop a trigger or a function](../docs/migrations.md#drop-a-trigger-or-a-function).
 - **Chapter 17p** ([ForeignKeyActionsDemo.cs](ForeignKeyActionsDemo.cs)): `AddForeignKeyWithActions` with `ReferentialAction.SetNull`
   and `Cascade`, and a key over two columns given as lists: a deleted parent sets its children's key to NULL, a row that
   matches only half of the key is refused, and deleting one pair deletes its lines over both columns.
@@ -337,7 +336,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 2 | `WelcomeNote`, an explicit reversible `[Migration]`, seeds a row with the typed `InsertData` of an object (and removes it with `DeleteData`): no SQL |
 | 3 | insert, update, read back and a lambda query |
 | 4 | delete, then the row is gone |
-| 5 to 7 | soft delete, restore and the change history of a `Draft` |
+| 5 and 6 | soft delete of a `Draft`, and its restore refused by name |
 | 8 | a tracker schema (`Tracker/`) that was built and changed by nine migrations: new columns with defaults, a rename, foreign keys added to tables that hold rows, indexes added and dropped, read back from the catalog |
 | 9 | a unit of work of several statements: commit, a refused commit that rolls back, a failure partway |
 | 10 | indexes: `[Index]` on `Note` (a descending property index and a composite one, read back from the catalog with their direction), a composite index with a descending column through `IndexTerm` as each provider writes it, and a unique composite index |
@@ -364,7 +363,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17l | `RenameTable` keeps the rows and its revert renames back; `CreateSequence` steps from its start on PostgreSQL and is dropped by the revert, and SQLite refuses it by name ([RenameAndSequencesDemo.cs](RenameAndSequencesDemo.cs)) |
 | 17m | `db.ExecuteAsync`, `ScalarAsync` and `RowsAsync` run a typed statement without SQL text: an update, a delete by predicate that a unit disposed without a commit takes back, a `Query<T>.CompilePurge()` statement that a commit keeps, and the refusal of a `RawSql` node ([TypedStatements.cs](TypedStatements.cs)) |
 | 17n | table and column comments: `SetTableComment` and `SetColumnComment` set, replace and remove a comment on PostgreSQL and the schema catalog reads each state; SQLite stores none, so the call is refused by name before any statement and the catalog reads null ([ObjectComments.cs](ObjectComments.cs)) |
-| 17o | `DropTrigger` and `DropFunction`: a trigger (and its function on PostgreSQL) made through the driver is dropped by name; an absent one is a no-op, SQLite refuses `DropFunction` by capability, and a row-history name is refused ([StoredObjectsDemo.cs](StoredObjectsDemo.cs)) |
+| 17o | `DropTrigger` and `DropFunction`: a trigger (and its function on PostgreSQL) made through the driver is dropped by name; an absent one is a no-op, and SQLite refuses `DropFunction` by capability ([StoredObjectsDemo.cs](StoredObjectsDemo.cs)) |
 | 17p | foreign keys with referential actions and over two columns, written with typed arguments on `AddForeignKeyWithActions` and `AddCompositeForeignKey`: deleting a parent sets its children's key to NULL, a row that matches half of a two-column key is refused, and deleting one pair cascades over both columns of the key ([ForeignKeyActionsDemo.cs](ForeignKeyActionsDemo.cs)) |
 | 17q | an index over one member of a JSON document (`IndexTerm.JsonKeyOf("doc", "theme")`): a read on that member finds its row and is planned against the index on both providers; the inverted index (`IndexMethod.Inverted`) is created as `jsonb_path_ops` on PostgreSQL and refused by name on SQLite ([JsonKeyIndexDemo.cs](JsonKeyIndexDemo.cs)) |
 | 17r | a column of a table that holds rows is changed with `AlterColumn`: widened (`Int32` to `Int64`) with a default, the rows keep their values; a not-null rule over a NULL is refused by the database and changes nothing; `Int64` to `Int32` is refused by name before any statement ([AlterColumnDemo.cs](AlterColumnDemo.cs)) |
@@ -409,7 +408,7 @@ For .NET 11 use its SDK, `-p:DemoTfm=net11.0` and a separate native output direc
 finish with `query-sql chapter ok; scratch removed` after all checks pass and the scratch database is gone.
 
 The run ends with `demo ok` only when every read-back value is what was written: the seeded row, the updated stars,
-the query result, the delete, the trash count, the restore and the history entries with their actor,
+the query result, the delete, the trash count and the refused restore,
 and when the temporary database folder is gone again.
 
 The tracker chapters (8 to 16) and the migration history behind them are in `Tracker/`: `Migrations.cs` holds the
@@ -640,7 +639,7 @@ unchanged. Merely omitting a navigation in an ordinary graph save does not reque
 | [Disabled](Orphans/OrphanDemoDisabled.cs) | No authority or implicit removal; explicit dormant writes and repeated apply are refused. |
 | [Replacement](Orphans/OrphanDemoReplacement.cs) | Exact nullify and physical delete, duplicate collapse, unrelated owners and authoritative empty observation. |
 | [Present writes](Orphans/OrphanDemoPresent.cs) | Insert, update and candidate removal commit together without mutating inputs. |
-| [Soft delete](Orphans/OrphanDemoSoft.cs) | LIVE hides the retained row; native history records the actor and original owner. |
+| [Soft delete](Orphans/OrphanDemoSoft.cs) | LIVE hides the retained row and keeps its original owner. |
 | [Refusals](Orphans/OrphanDemoRefusals.cs) | CallerJoined, unsupported mode/purge, unobserved membership and wrong owner are refused. |
 | [Bounds](Orphans/OrphanDemoBounds.cs) | Observed, desired, candidate, write and cumulative statement bounds refuse atomically. |
 | [Rollback](Orphans/OrphanDemoRollback.cs) | A later PK conflict rolls back a successful present-write prefix and preserves existing membership. |
@@ -657,15 +656,11 @@ Diagnostics redact orphan writes the way they redact graph-save statements: the 
 `db.statement` Activity tag read `graph-save`, no parameter values are published even when `LogParameters` is on,
 and a failed write reports a generic error instead of the provider exception.
 
-Known limitation (PostgreSQL, `SoftDelete` of a child with row history): the guard proves the history trigger
-stable only while no other transaction can be changing the catalog of the database, and it cannot tell a catalog
-write from any other write. So while any other session connected to the same database holds an open transaction
-that has written, even to an unrelated table, or a prepared transaction exists in the database, the replacement
-refuses with `UnverifiedEffects` and `RolledBack`; nothing is written. Writers connected to other databases of the
-server no longer matter. Retry once the other transaction ends. Admitting same-database writers is follow-up
-ORML-448. The runnable case is [Soft delete](Orphans/OrphanDemoSoft.cs) with its
-[parent](Orphans/OrphanDemoParent.cs) and [soft child](Orphans/OrphanDemoSoftChild.cs) model, run by the
-`orphans postgres` command above.
+Known limitation (PostgreSQL, a child table with a trigger): the guard cannot prove what a trigger on the child table
+does, so a replacement over a child table that holds any trigger refuses with `UnverifiedEffects` and `RolledBack`;
+nothing is written. A soft-delete child with no trigger passes, and needs no row history. The runnable case is
+[Soft delete](Orphans/OrphanDemoSoft.cs) with its [parent](Orphans/OrphanDemoParent.cs) and
+[soft child](Orphans/OrphanDemoSoftChild.cs) model, run by the `orphans postgres` command above.
 
 For NativeAOT, publish the same source for the machine that will execute it:
 
@@ -899,22 +894,22 @@ saying so and passes. On PostgreSQL the same `OpenShardedAsync` is refused with 
 opens, and the ordinary unsharded insert, read and delete are shown unchanged. The folder is removed at the end of every run.
 See [Shard one table across SQLite files](../docs/sharding.md).
 
-## Soft delete, restore and history
+<a id="soft-delete-restore-and-history"></a>
+## Soft delete and the refused restore
 
-`Draft` (`Trash.cs`) is a `[SoftDelete]` entity: deleting it moves the row to the trash, `IncludingDeleted()` still
-sees it, `RestoreAsync` brings it back, and with `using (DbActor.EnterUser(userId))` around the work every update,
-soft delete and restore is recorded in `row_history` with that user. `[SoftDelete]` needs the `RowHistoryTriggers`
-capability, which PostgreSQL has natively and SQLite emulates (see [Row history on SQLite](../docs/row-history.md#row-history-on-sqlite)), so the chapter runs on either provider and prints the same lines. On SQLite the history is captured by
-triggers that call functions the library registers on its own connections; a tool that updates the database file
-through another connection cannot update the `drafts` table.
+`Draft` (`Trash.cs`) is a `[SoftDelete]` entity: deleting it moves the row to the trash, and `IncludingDeleted()` still
+sees it. The library keeps no row history in this release, so the entity's mode is `Off` (the demo sets the
+`OrmLiteRowHistory` build property to `Off` in `Directory.Build.props`), and `RestoreAsync` is refused by name: it throws
+`RowHistoryModeException` before any SQL is sent, and the chapter checks that the draft is still in the trash. The chapter
+runs on either provider and prints the same lines. See [Soft delete and row history](../docs/row-history.md).
 
 ## Defaults you did not have to set
 
 - the soft-delete tenant column is `TenantId` (override with the `OrmLiteDefaultTenant` build property, or per
   entity with `[SoftDelete(Tenant = "OwnerId")]`; `SoftDeleteAttribute.Platform` means no tenant at all)
 - the soft-delete column is `DeletedAt` (`[SoftDelete("RemovedAt")]` names another property)
-- the PostgreSQL setting that carries the acting user is `ormlite.actor` (override with the `OrmLiteActorSetting`
-  build property, a lowercase `prefix.name`)
+- the row history mode of a `[SoftDelete]` entity is `Off` (say so with `History = RowHistoryMode.Off` on the attribute
+  or the `OrmLiteRowHistory` build property; an entity that says neither gets the warning `ORMLITE067`)
 - table and column names are the snake_case of the class and property names
 - the SQLite database is created if it does not exist, with foreign keys enabled unless explicitly disabled in the
   connection string, and a 30 second busy timeout
@@ -945,9 +940,8 @@ when the assembly starts, so there is no class to name. To migrate an explicit l
 has not touched yet), pass it: `db.MigrateAsync(<YourAssemblyName>Migrations.Contributions)`, the generated class
 in the `Neemle.OrmLite.Generated` namespace (letters and digits of the assembly name only).
 
-**`[SoftDelete]` history records changes, not creation.** The triggers fire on update, soft delete and restore, so
-an insert is not in the history. A change made outside `DbActor.EnterUser` is still recorded, with actor kind
-`unknown` (`DbActor.EnterSystem` records kind `system`).
+**`[SoftDelete]` keeps no history in this release.** Deleting marks the row and hides it from queries; restoring it is
+refused by name, and nothing records who changed a row.
 
 **The demo restores into `artifacts/.demo-packages`.** `Directory.Build.targets` compares the packed files with the
 ones it restored last time and, when they differ, removes its restored copy of the three packages first, so packing the

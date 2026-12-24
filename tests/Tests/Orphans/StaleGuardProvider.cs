@@ -19,9 +19,6 @@ internal sealed class StaleGuardProvider(ISqlProvider inner, string sql, object?
         inner.CreateCatalog(connection, transaction);
     public int MaxBindParameters => inner.MaxBindParameters;
     public void ValidateDataSource(string name, DbDataSource source) => inner.ValidateDataSource(name, source);
-    public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-        inner.StampActorAsync(connection, actor, ct);
-    public Task ClearActorAsync(DbConnection connection, CancellationToken ct) => inner.ClearActorAsync(connection, ct);
     public ValueTask<ProviderTransaction> BeginTransactionAsync(DbConnection connection, DbDataSource source,
         CancellationToken ct = default) => inner.BeginTransactionAsync(connection, source, ct);
     public ValueTask<IAsyncDisposable?> EnterWriteAsync(DbDataSource source, CancellationToken ct = default) =>

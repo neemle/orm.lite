@@ -46,8 +46,6 @@ public sealed class CustomFieldStatementTests
         public ISerializer CreateSerializer() => PostgresProvider.Instance.CreateSerializer();
 
         public Node Lower(Node tree) => PostgresProvider.Instance.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) => Task.CompletedTask;
     }
 
     private const string Marker = "zz_marker_name";

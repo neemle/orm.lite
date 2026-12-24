@@ -1,7 +1,6 @@
 using System.Data.Common;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
-using Neemle.OrmLite.Tests.Settings;
 using Npgsql;
 using Xunit;
 
@@ -18,7 +17,6 @@ public sealed class PostgresFactAttribute : FactAttribute
     }
 }
 
-[Collection(ActorSettingCollection.Name)]
 public sealed class PostgresMigrationSetTests
 {
     private const string OwnerA = "00000000-0000-0000-0000-0000000000a1";
@@ -30,8 +28,6 @@ public sealed class PostgresMigrationSetTests
     private const string SoftVersion = "0200_soft_column";
 
     private const string LiveVersion = "0300_live_only";
-
-    private static readonly RowHistoryTable[] History = [new("tasks", "id", "deleted_at", "", ["title"])];
 
     private sealed class Baseline : Migration
     {
@@ -76,7 +72,6 @@ public sealed class PostgresMigrationSetTests
         Of(LiveVersion, LiveOnlyConversionDdl.Up("tasks", ["title"], "deleted_at", "uq_tasks_title", "ix_tasks_title_live", false, LiveVersion)),
         Of("0400_fk_cascade", ForeignKeyActionDdl.Up("tasks", "fk_tasks_owner", ["owner_id"], "owners", ["id"], ForeignKeyActionDdl.Cascade, ForeignKeyActionDdl.NoAction)),
         Of("0500_seed", new Seed()),
-        new(RowHistoryDdl.VersionPrefix + "S4", Reversibility.Irreversible, p => RowHistoryDdl.Reconcile(p, History), null),
     ];
 
     private sealed class TempDatabase : IAsyncDisposable
@@ -143,10 +138,9 @@ public sealed class PostgresMigrationSetTests
     private static Task ApplyAsync(DbDataSource ds, params MigrationContribution[] contributions) =>
         MigrationRunner.RunAsync(ds, PostgresProvider.Instance, contributions);
 
-    [PostgresFact(DisplayName = "[PG] the host-style migration set applies on a real server: typed tables and indexes, the soft column, the live-only partial unique index, the cascading foreign key, seeded data, a scoped raw statement and the history triggers")]
+    [PostgresFact(DisplayName = "[PG] the host-style migration set applies on a real server: typed tables and indexes, the soft column, the live-only partial unique index, the cascading foreign key, seeded data and a scoped raw statement")]
     public async Task The_migration_set_builds_the_expected_schema()
     {
-        using var scope = ActorSettingScope.Fresh();
         await using var db = await TempDatabase.CreateAsync();
 
         await ApplyAsync(db.Source, Set());
@@ -165,14 +159,12 @@ public sealed class PostgresMigrationSetTests
         Assert.Equal(LiveVersion, await Scalar(db.Source, "SELECT obj_description('ix_tasks_title_live'::regclass, 'pg_class')"));
         Assert.Equal("it's an owner", await Scalar(db.Source, "SELECT name FROM owners WHERE id = '" + OwnerA + "'"));
         Assert.Equal("seeded", await Scalar(db.Source, "SELECT obj_description('owners'::regclass, 'pg_class')"));
-        Assert.Equal(2L, await Scalar(db.Source, "SELECT count(*) FROM pg_trigger WHERE tgrelid = 'tasks'::regclass AND tgname IN ('row_history_u', 'row_history_d')"));
-        Assert.Equal(6L, await Scalar(db.Source, "SELECT count(*) FROM schema_migrations"));
+        Assert.Equal(5L, await Scalar(db.Source, "SELECT count(*) FROM schema_migrations"));
     }
 
     [PostgresFact(DisplayName = "[PG] applying the same set again changes nothing: no version is recorded twice and no guarded block fails")]
     public async Task The_set_is_idempotent()
     {
-        using var scope = ActorSettingScope.Fresh();
         await using var db = await TempDatabase.CreateAsync();
         await ApplyAsync(db.Source, Set());
         var before = await Scalar(db.Source, "SELECT string_agg(version, ',' ORDER BY version) FROM schema_migrations");
@@ -182,14 +174,12 @@ public sealed class PostgresMigrationSetTests
         await ApplyAsync(db.Source, Set());
 
         Assert.Equal(before, await Scalar(db.Source, "SELECT string_agg(version, ',' ORDER BY version) FROM schema_migrations"));
-        Assert.Equal(2L, await Scalar(db.Source, "SELECT count(*) FROM pg_trigger WHERE tgrelid = 'tasks'::regclass AND tgname IN ('row_history_u', 'row_history_d')"));
         Assert.Equal("c", await Scalar(db.Source, "SELECT confdeltype::text FROM pg_constraint WHERE conname = 'fk_tasks_owner'"));
     }
 
-    [PostgresFact(DisplayName = "[PG] the live-only index lets a soft-deleted row and a live row share a key and refuses two live rows; the cascade removes children; history records the update and the soft delete")]
+    [PostgresFact(DisplayName = "[PG] the live-only index lets a soft-deleted row and a live row share a key and refuses two live rows; the cascade removes children")]
     public async Task The_converted_schema_behaves()
     {
-        using var scope = ActorSettingScope.Fresh();
         await using var db = await TempDatabase.CreateAsync();
         await ApplyAsync(db.Source, Set());
 
@@ -201,9 +191,6 @@ public sealed class PostgresMigrationSetTests
 
         await Run(db.Source, "UPDATE tasks SET amount = 1.5 WHERE id = '" + TaskA + "'");
         await Run(db.Source, "UPDATE tasks SET deleted_at = now() WHERE id = '" + TaskA + "'");
-        Assert.Equal("soft_delete", await Scalar(db.Source, "SELECT op FROM row_history WHERE row_id = '" + TaskA + "' ORDER BY id DESC LIMIT 1"));
-        Assert.Equal(2L, await Scalar(db.Source, "SELECT count(*) FROM row_history WHERE row_id = '" + TaskA + "'"));
-        Assert.Equal("unknown", await Scalar(db.Source, "SELECT actor_kind FROM row_history WHERE row_id = '" + TaskA + "' ORDER BY id DESC LIMIT 1"));
 
         await Run(db.Source, "DELETE FROM owners WHERE id = '" + OwnerA + "'");
         Assert.Equal(0L, await Scalar(db.Source, "SELECT count(*) FROM tasks"));
@@ -212,7 +199,6 @@ public sealed class PostgresMigrationSetTests
     [PostgresFact(DisplayName = "[PG] the Down helpers refuse while soft-deleted rows or duplicate keys would be lost, and then undo the conversions; the baseline's derived Down removes what its Up created")]
     public async Task The_downs_refuse_then_undo()
     {
-        using var scope = ActorSettingScope.Fresh();
         await using var db = await TempDatabase.CreateAsync();
         await ApplyAsync(db.Source, Set());
         await Run(db.Source, "INSERT INTO tasks (id, title, deleted_at) VALUES ('" + TaskB + "', 'gone', now())");

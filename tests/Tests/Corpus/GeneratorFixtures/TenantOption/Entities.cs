@@ -3,7 +3,7 @@ using Neemle.OrmLite;
 namespace TenantOption;
 
 [Table("to_notes")]
-[SoftDelete]
+[SoftDelete(History = RowHistoryMode.Off)]
 public class Note
 {
     [Key] public Guid Id { get; set; }
@@ -14,7 +14,7 @@ public class Note
 }
 
 [Table("to_named")]
-[SoftDelete(Tenant = nameof(TenantId))]
+[SoftDelete(Tenant = nameof(TenantId), History = RowHistoryMode.Off)]
 public class Named
 {
     [Key] public Guid Id { get; set; }

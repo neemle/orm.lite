@@ -76,23 +76,6 @@ public sealed class SqliteMarkerMoveEngineTests
         Assert.Equal($"column:t.deleted_at={Soft}", await scratch.ScalarAsync(Markers));
     }
 
-    [Fact(DisplayName = "the soft column of a history table renamed: the history specification follows and the column "
-        + "marker moves, in one unit, with the triggers regenerated")]
-    public async Task A_history_tables_soft_column_rename_moves_both_markers()
-    {
-        await using var scratch = await SoftAsync("t");
-        await scratch.ExecuteAsync("ALTER TABLE t ADD COLUMN k TEXT");
-        await ApplyAsync(scratch, RowHistoryDdl.Install([new RowHistoryTable("t", "k", "deleted_at", "", [])]));
-        Assert.Equal("2", await scratch.ScalarAsync(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 't'"));
-
-        await ApplyAsync(scratch, new RenameColumn("t", "deleted_at", "gone_at"));
-
-        Assert.Equal($"column:t.gone_at={Soft};history:t=1:k:gone_at::", await scratch.ScalarAsync(Markers));
-        Assert.Equal("2", await scratch.ScalarAsync(
-            "SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 't'"));
-    }
-
     [Fact(DisplayName = "an engine error after a column rename rolls the unit back with its markers")]
     public async Task A_failing_unit_moves_no_column_marker()
     {

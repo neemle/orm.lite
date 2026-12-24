@@ -153,7 +153,7 @@ public sealed class WriteStatementTests
     {
         var s = Shapes.Pg(EntityStatements.DeleteByKey(Shapes.SoftDoc(), [Id], 7L));
 
-        Assert.Equal("UPDATE \"soft_docs\" SET \"deleted_at\" = now(), \"version\" = \"version\" + 1 WHERE \"id\" = @k AND \"deleted_at\" IS NULL AND \"version\" = @v", s.Text);
+        Assert.Equal("UPDATE \"soft_docs\" SET \"deleted_at\" = now(), \"version\" = \"version\" + 1 WHERE \"id\" = @k AND \"version\" = @v AND \"deleted_at\" IS NULL", s.Text);
     }
 
     [Fact(DisplayName = "AC-119-01 a soft delete by an unversioned composite key stamps the column alone")]

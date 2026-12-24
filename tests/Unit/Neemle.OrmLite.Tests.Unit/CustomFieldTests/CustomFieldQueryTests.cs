@@ -58,8 +58,6 @@ public sealed class CustomFieldQueryTests
         public ISerializer CreateSerializer() => PostgresProvider.Instance.CreateSerializer();
 
         public Node Lower(Node tree) => PostgresProvider.Instance.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) => Task.CompletedTask;
     }
 
     public static TheoryData<string> Providers => new() { { "postgres" }, { "sqlite" } };

@@ -11,8 +11,6 @@ internal static class OrphanDemoSoft
         var child = new OrphanDemoSoftChild { Id = Guid.NewGuid(), ParentId = parent.Id, Name = "soft child" };
         await OrphanDemoParentOrm.InsertAsync(db, parent);
         await OrphanDemoSoftChildOrm.InsertAsync(db, child);
-        var actor = Guid.NewGuid();
-        using (DbActor.EnterUser(actor))
         await using (var scope = await OrphanCollections.BeginAsync(db, OrphanDemoChecks.SoftChildren, parent.Id,
             OrphanDemoChecks.Options(OrphanMode.SoftDelete)))
             OrphanDemoChecks.Counts(await scope.ApplyAsync(new([], OrphanPresentWrites<OrphanDemoSoftChild>.None)),
@@ -21,10 +19,7 @@ internal static class OrphanDemoSoft
         var stored = (await OrphanDemoSoftChildOrm.Query(db).IncludingDeleted().Where(c => c.Id == child.Id)
             .ToListAsync()).Single();
         OrphanDemoChecks.Require(stored.DeletedAt is not null && stored.ParentId == parent.Id, "soft row retained");
-        var history = await RowHistoryRead.VersionsAsync(db, OrphanDemoSoftChildOrm.Table, child.Id);
-        OrphanDemoChecks.Require(history.Count == 1 && history[0].Op == "soft_delete"
-            && history[0].ActorUserId == actor, "native history and actor");
         OrphanDemoChecks.Require(child.DeletedAt is null && child.ParentId == parent.Id, "soft input unchanged");
-        Console.WriteLine("orphans/soft: LIVE removal retains physical row and owner; native history records actor");
+        Console.WriteLine("orphans/soft: LIVE removal retains physical row and owner");
     }
 }

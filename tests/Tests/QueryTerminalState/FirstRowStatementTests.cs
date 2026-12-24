@@ -24,7 +24,8 @@ public sealed class FirstRowStatementTests
         var select = lockRows is bool locked
             ? clauses.BuildFirst([new Star()], null, locked)
             : clauses.BuildFirst([new Star()], null);
-        return StatementCompiler.Compile(select, Provider(provider), StatementKind.Read, Table).Text;
+        return StatementCompiler.Compile(select, Provider(provider), StatementKind.Read, Table,
+            QueryScope.IncludeDeleted | QueryScope.IncludeVersions).Text;
     }
 
     private static SelectClauses Ordered(int? limit = null, int? offset = null)

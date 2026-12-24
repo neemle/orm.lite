@@ -23,9 +23,6 @@ public sealed class ValidateSerializerIndependenceTests
             throw new NotSupportedException("the serializer needs a schema first.");
 
         public Node Lower(Node tree) => PostgresProvider.Instance.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-            Task.CompletedTask;
     }
 
     [Fact(DisplayName = "a bad argument is named by an argument error even for a provider whose serializer is not "

@@ -139,9 +139,6 @@ internal sealed class NoIsolationProvider : ISqlProvider
         TestCapabilities.All(Support.Native).With(Capability.TransactionIsolation, Support.None);
 
     public ISerializer CreateSerializer() => PostgresProvider.Instance.CreateSerializer();
-
-    public Task StampActorAsync(System.Data.Common.DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-        Task.CompletedTask;
 }
 
 // A provider that overrides nothing of the transaction surface: the default port.
@@ -152,7 +149,4 @@ internal sealed class ThirdProvider : ISqlProvider
     public CapabilitySet Capabilities { get; } = TestCapabilities.All(Support.Native);
 
     public ISerializer CreateSerializer() => PostgresProvider.Instance.CreateSerializer();
-
-    public Task StampActorAsync(System.Data.Common.DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-        Task.CompletedTask;
 }

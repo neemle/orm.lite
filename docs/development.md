@@ -84,7 +84,7 @@ again and running the demo always uses the new build.
 
 ## Database coverage and test memory
 
-The behavioural suites (queries, migrations, JSON documents, row history, trash, restore and revert) run on SQLite always
+The behavioural suites (queries, migrations, JSON documents, soft delete, trash and the refused restore) run on SQLite always
 and on PostgreSQL when `ORMLITE_TEST_POSTGRES` holds the connection string of a server that may create databases (for
 example `Host=127.0.0.1;Username=postgres`); each run creates and drops a database of its own.
 
@@ -345,7 +345,7 @@ entries and the guard pins in one change (the shared banned-API target stays, th
 
 CI (`.github/workflows/ci.yml`) then runs `dotnet run scripts/PackCheck.cs -- package artifacts`
 (the entries, versions and dependencies of the three packages (the rules for the Composer and JsonLite dependencies are one function with a self-test that PackCheck runs first) and the throwaway-consumer matrix, which includes consumers of a `[JsonColumn]` with no JSON build property and with the roots a consumer lists: default reference,
-runtime-only, analyzer-only, default tenant, actor setting, downstream project, central package management,
+runtime-only, analyzer-only, default tenant, downstream project, central package management,
 `PrivateAssets=all`, a lock file, and consumers of only the Sqlite
 package, only the Postgres package, both and neither, which also prove the registration, the default provider list,
 the opt-out and an application over a data library), `-- demo-guard` (the demo must reference the packages at the packed
@@ -354,7 +354,7 @@ version, never a project or an assembly, and carry no `nuget.config` or `global.
 provider consumers Npgsql and Microsoft.Data.Sqlite, from the package cache (`ORMLITE_PACK_PACKAGES`,
 `NUGET_PACKAGES` or the user cache), so restore the solution first. CI also packs again in two demo jobs and runs the
 demo on SQLite (no service) and against a PostgreSQL started from `demo/compose.yaml` with `docker compose up --wait`,
-requiring the `demo ok` line from each, the soft delete, restore and history chapter included (see demo/README.md).
+requiring the `demo ok` line from each, the soft delete and refused restore chapter included (see demo/README.md).
 CI packs into the workspace only; nothing is published.
 
 The package check also compares the packed `buildTransitive/Neemle.OrmLite.targets` and `.props` with

@@ -43,15 +43,7 @@ public sealed partial class FakeSerializer
 
     public override void Visit(JsonIntOrZero node) => throw Refused(nameof(JsonIntOrZero));
 
-    public override void Visit(HistoryChangedKeys node) => throw Refused(nameof(HistoryChangedKeys));
-
-    public override void Visit(HistoryStateQuery node) => throw Refused(nameof(HistoryStateQuery));
-
-    public override void Visit(HistoryRevertUpdate node) => throw Refused(nameof(HistoryRevertUpdate));
-
     public override void Visit(ExistingTablesQuery node) => throw Refused(nameof(ExistingTablesQuery));
 
     public override void Visit(ConstraintColumnsOf node) => throw Refused(nameof(ConstraintColumnsOf));
-
-    public override void Visit(HistorySoftDeleteLookup node) => throw Refused(nameof(HistorySoftDeleteLookup));
 }

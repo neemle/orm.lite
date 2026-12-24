@@ -47,9 +47,6 @@ internal sealed class ScriptedSchemaProvider : ISqlProvider, ISchemaDiffProvider
     public Task<ISchemaDiffApplySession> BeginDiffApplyAsync(DbConnection connection, SchemaDiffInspection request,
         CancellationToken ct) => Task.FromResult<ISchemaDiffApplySession>(new Session(this, request));
 
-    public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-        Task.CompletedTask;
-
     public List<EntityDescriptor> Model { get; } = [];
 
     public RecordingDataSource Source() => new()

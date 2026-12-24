@@ -16,7 +16,7 @@ internal static class FinalQueries
     internal static OrmContext Context(StreamProbe probe, OrmLiteDiagnosticsOptions options)
     {
         _ = probe.Query();
-        var provider = new StreamProbeProvider(probe);
+        var provider = new StreamProbeProvider();
         var source = new StreamProbeSource(probe);
         var diagnostics = OrmDiagnostics.Create(provider, options);
         return new OrmContext(new GatedDataSource(provider, source, source, source, diagnostics), provider);

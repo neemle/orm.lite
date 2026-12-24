@@ -9,6 +9,8 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
 
     private const string TagSuffix = "x";
 
+    private bool _insideExecute;
+
     public override void Visit(TypeRef node)
     {
         switch (node.Kind)
@@ -45,6 +47,7 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
 
     public void Visit(PgRelation node)
     {
+        Stray(new TableRef(node.Relation, Bare: true));
         W.Bare(node.Relation);
         if (node.Alias is not null) W.Bare(node.Alias);
     }
@@ -117,9 +120,7 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
 
     public void Visit(PgBlock node)
     {
-        var body = new PostgresSerializer();
-        body.WriteBlockBody(node);
-        var text = body.W.ToString();
+        var text = CapturedBlock(() => WriteBlockBody(node));
         var tag = Dollar + FreeTag(node.Tag, text) + Dollar;
         W.Atom("DO").Atom(tag).Atom(text).Atom("END").Atom(tag);
     }
@@ -248,7 +249,18 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
 
     public void Visit(PgExecuteStatement node)
     {
-        var text = new PostgresSerializer().Serialize(node.Statement).Text;
+        if (_insideExecute)
+            throw new NotSupportedException("PgExecuteStatement cannot stand inside another PgExecuteStatement");
+        _insideExecute = true;
+        string text;
+        try
+        {
+            text = Captured(() => Write(node.Statement));
+        }
+        finally
+        {
+            _insideExecute = false;
+        }
         W.Atom("EXECUTE").Atom(TextLiteral(text));
     }
 

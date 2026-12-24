@@ -27,7 +27,7 @@ internal abstract class OwnedTableScenario
     protected Task RunAsync(params MigrationContribution[] contributions) =>
         MigrationRunner.RunAsync(Source, Provider, contributions);
 
-    // 0001: a tracked table with row history, and a counter table that gains one row each time 0001 is applied.
+    // 0001: a table, and a counter table that gains one row each time 0001 is applied.
     protected static MigrationContribution First() => MigrationContribution.Of(
         "0001_orders", Reversibility.Irreversible,
         [
@@ -37,7 +37,6 @@ internal abstract class OwnedTableScenario
                 new ColumnDef("note", new TypeRef(ColumnType.Text)),
                 new ColumnDef("deleted_at", new TypeRef(ColumnType.Timestamp)),
             ]),
-            RowHistoryDdl.Install([new RowHistoryTable(Orders, "id", "deleted_at", "", [])]),
             new CreateTable("counter", [new ColumnDef("note", new TypeRef(ColumnType.Text))]),
             new InsertData("counter", [new ColumnRef("note")], [new DataRow([new StringLit("x")])]),
         ]);
@@ -46,13 +45,12 @@ internal abstract class OwnedTableScenario
         "0002_later", Reversibility.Irreversible,
         [new CreateTable("later", [new ColumnDef("id", new TypeRef(ColumnType.Uuid), false, true)])]);
 
-    // 0001 applied, one tracked row written and updated once: one row of row history.
+    // 0001 applied, one row written and updated once.
     protected async Task SetupAsync()
     {
         await RunAsync(First());
         await ExecAsync($"INSERT INTO orders (id, note) VALUES ('{Guid.NewGuid()}', 'a')");
         await ExecAsync("UPDATE orders SET note = 'b'");
-        Assert.Equal("1", await ScalarAsync("SELECT count(*) FROM row_history"));
         Assert.Equal("1", await ScalarAsync("SELECT count(*) FROM counter"));
     }
 
@@ -71,20 +69,6 @@ internal abstract class OwnedTableScenario
         command.CommandText = sql;
         var value = await command.ExecuteScalarAsync();
         return Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "";
-    }
-
-    protected async Task<DbException> FailsAsync(string sql) =>
-        await Assert.ThrowsAnyAsync<DbException>(() => ExecAsync(sql));
-
-    protected Task<string> NoteAsync() => ScalarAsync("SELECT note FROM orders");
-
-    // The typed drop of a history trigger stays refused whatever was done to the library tables (nothing is executed),
-    // so a migration cannot clean the triggers up with typed nodes; a raw statement is not checked.
-    protected async Task AssertTypedTriggerDropStillRefusedAsync(string trigger)
-    {
-        var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() =>
-            ApplyAsync(new DropTrigger(Orders, trigger)));
-        Assert.Equal(Provider.Id, refusal.Provider);
     }
 
     // schema_migrations dropped: nothing remembers 0001, so the next run applies it again (its counter row is written
@@ -121,53 +105,9 @@ internal abstract class OwnedTableScenario
         await SetupAsync();
 
         await ApplyAsync(new AlterColumn("schema_migrations", "applied_at", Nullable: true));
-        await ApplyAsync(new AlterColumn("row_history", "actor_kind", Nullable: true));
         await RunAsync(First(), Second());
-        await ExecAsync("UPDATE orders SET note = 'c'");
 
         Assert.Equal("1", await ScalarAsync("SELECT count(*) FROM counter"));
-        Assert.Equal("2", await ScalarAsync("SELECT count(*) FROM row_history"));
         Assert.Equal("2", await ScalarAsync("SELECT count(*) FROM schema_migrations"));
     }
-
-    // row_history dropped: the trigger of a tracked table still runs and cannot write, so the write fails whole.
-    public async Task<DbException> HistoryTableDroppedFailsTheNextTrackedWriteAsync()
-    {
-        await SetupAsync();
-
-        await ApplyAsync(new DropTable("row_history"));
-        var failure = await FailsAsync("UPDATE orders SET note = 'c'");
-
-        Assert.Equal("b", await NoteAsync());
-        await FailsAsync("SELECT count(*) FROM row_history");
-        return failure;
-    }
-
-    // A column of row_history that the capture writes by name is dropped: the next tracked write fails whole.
-    public async Task<DbException> HistoryColumnDroppedFailsTheNextTrackedWriteAsync()
-    {
-        await SetupAsync();
-
-        await ApplyAsync(new DropColumn("row_history", "old_values"));
-        var failure = await FailsAsync("UPDATE orders SET note = 'c'");
-
-        Assert.Equal("b", await NoteAsync());
-        return failure;
-    }
-
-    // The history triggers cannot be dropped by a typed node; a raw statement drops them, and history stops capturing.
-    public async Task RawSqlIsNotCheckedAsync(string rawDropStatement, string countTriggerSql)
-    {
-        await SetupAsync();
-        Assert.Equal("1", await ScalarAsync(countTriggerSql));
-
-        await AssertTypedTriggerDropStillRefusedAsync(RawTriggerName);
-        await ApplyAsync(new RawSql(Provider.Id, rawDropStatement));
-
-        Assert.Equal("0", await ScalarAsync(countTriggerSql));
-        await ExecAsync("UPDATE orders SET note = 'c'");
-        Assert.Equal("1", await ScalarAsync("SELECT count(*) FROM row_history"));
-    }
-
-    protected abstract string RawTriggerName { get; }
 }

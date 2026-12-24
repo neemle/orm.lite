@@ -16,15 +16,12 @@ public sealed class SqliteScriptFootprintRuleTests
 
     private static Node Create() => new CreateTable("v", NodeList.Of([new ColumnDef("id", new TypeRef(ColumnType.Text))]));
 
-    private static Node Install() => RowHistoryDdl.Install([new RowHistoryTable("t", "id", "deleted_at", "", [])]);
-
     private static readonly Node Foreign = new AddForeignKey(
         "fk", "t", [new ColumnRef("c")], "o", [new ColumnRef("id")], ReferentialAction.Cascade, ReferentialAction.NoAction);
 
     public static TheoryData<string, Node> Refused() => new()
     {
         { "two columns added to one table", Of(new AddColumn("t", Column("a")), new AddColumn("t", Column("b"))) },
-        { "a history install then a foreign key", Of(Install(), Foreign) },
         { "an index then a foreign key", Of(new CreateIndex("i", "t", [new ColumnRef("c")]), Foreign) },
         { "a native column then a rebuilding one", Of(new AddColumn("t", Column("a")), new AddColumn("t", new ColumnDef("b", new TypeRef(ColumnType.Text), false))) },
         { "two foreign keys", Of(Foreign, Foreign) },
@@ -62,7 +59,6 @@ public sealed class SqliteScriptFootprintRuleTests
 
         var refusal = Assert.Throws<NotSupportedException>(() => SqliteProvider.Instance.Planner!.Validate([script]));
 
-        Assert.Contains("history", refusal.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("operation of its own", refusal.Message, StringComparison.Ordinal);
         Assert.Contains("nothing was executed", refusal.Message, StringComparison.Ordinal);
     }
@@ -91,7 +87,7 @@ public sealed class SqliteScriptFootprintRuleTests
     {
         var refusal = Assert.Throws<NotSupportedException>(() => SqliteProvider.Instance.Planner!.Validate([Of(Foreign, Foreign)]));
 
-        Assert.Contains("tables and columns, indexes, triggers and views, row history", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("tables and columns, indexes, triggers and views", refusal.Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "an operation that is not a Script is not judged by the rule")]

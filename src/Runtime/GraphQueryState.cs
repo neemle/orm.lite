@@ -12,4 +12,5 @@ internal sealed class GraphQueryState<T>(OrmContext database, Select root, Func<
     internal DbTransaction? Transaction { get; init; }
     internal IReadOnlyDictionary<string, Node> Masks { get; init; } = new Dictionary<string, Node>();
     internal bool Unsupported { get; init; }
+    internal QueryScope Scope { get; init; }
 }

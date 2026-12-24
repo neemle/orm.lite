@@ -160,7 +160,7 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
         Assert.Equal("u2", second.Title);
     }
 
-    [SkippableFact(DisplayName = "a delete is soft: the row leaves live reads, stays in the trash, and a restore brings it back")]
+    [SkippableFact(DisplayName = "a delete is soft: the row leaves live reads, stays in the trash, and a restore is refused for an entity that keeps no history")]
     public async Task Soft_delete_and_restore()
     {
         Fixture.RequireAvailable();
@@ -175,11 +175,10 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
         var trashed = Assert.Single(await Notes().IncludingDeleted().Where(n => n.TenantId == tenant && n.Title == "trash").ToListAsync());
         Assert.NotNull(trashed.DeletedAt);
 
-        var restored = await Notes().RestoreAsync([id1], tenant);
+        var refused = await Assert.ThrowsAsync<RowHistoryModeException>(() => Notes().RestoreAsync([id1], tenant));
 
-        Assert.Equal(1, restored);
-        Assert.Equal(2, await Notes().Where(n => n.TenantId == tenant).CountAsync());
-        Assert.Equal(0, await Notes().RestoreAsync([id1], tenant));
+        Assert.Equal(RowHistoryRefusal.Disabled, refused.Reason);
+        Assert.Equal(1, await Notes().Where(n => n.TenantId == tenant).CountAsync());
     }
 
     [SkippableFact(DisplayName = "a purge removes the row for good, including a soft-deleted one, and only inside the tenant")]
@@ -200,7 +199,7 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
         Assert.Equal(0, await Notes().IncludingDeleted().Where(n => n.TenantId == tenant).CountAsync());
     }
 
-    [SkippableFact(DisplayName = "the live-only unique index blocks a live duplicate, allows a title again after a soft delete, and refuses a restore into a live twin")]
+    [SkippableFact(DisplayName = "the live-only unique index blocks a live duplicate, and allows a title again after a soft delete")]
     public async Task Live_only_index_follows_soft_delete()
     {
         Fixture.RequireAvailable();
@@ -213,7 +212,6 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
 
         Assert.Equal(1, await Notes().Where(n => n.TenantId == tenant).CountAsync());
         Assert.Equal(2, await Notes().IncludingDeleted().Where(n => n.TenantId == tenant).CountAsync());
-        await Assert.ThrowsAnyAsync<DbException>(() => Notes().RestoreAsync([first.Id], tenant));
     }
 
     [SkippableFact(DisplayName = "insert-many splits across statements at the provider's bind limit and stores every row exactly once")]
@@ -850,28 +848,6 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
             }));
     }
 
-    [SkippableFact(DisplayName = "the row-history capture can be installed and is there afterwards: the capture function on PostgreSQL, the connection functions on SQLite, or the install is refused before any statement runs")]
-    public async Task Capability_RowHistoryTriggers()
-    {
-        var function = new RowHistoryFunction(OrmLiteSettings.DefaultActorSetting);
-        await ForCapabilityAsync(
-            Capability.RowHistoryTriggers,
-            async () =>
-            {
-                await ApplyAsync(function);
-
-                var present = Ctx.Provider.Id == "sqlite"
-                    ? "SELECT count(DISTINCT name) FROM pragma_function_list WHERE name IN ('orm_actor', 'orm_tx', 'orm_tx_at')"
-                    : "SELECT count(*) FROM pg_proc WHERE proname = 'row_history_capture'";
-                Assert.Equal(Ctx.Provider.Id == "sqlite" ? 3L : 1L, (await Fixture.RowsAsync(present))[0][0]);
-            },
-            _ => RefusedAsync(Capability.RowHistoryTriggers, () =>
-            {
-                DdlCompiler.Compile(function, Ctx.Provider);
-                return Task.CompletedTask;
-            }));
-    }
-
     [SkippableFact(DisplayName = "a decimal column stores a value no double holds exactly and refuses a second row with the same value written with another scale, or is refused before any statement runs")]
     public async Task Capability_ExactDecimal()
     {
@@ -1246,9 +1222,6 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
         public ISerializer CreateSerializer() => inner.CreateSerializer();
 
         public Node Lower(Node tree) => inner.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-            inner.StampActorAsync(connection, actor, ct);
 
         public ValueTask<ProviderTransaction> BeginTransactionAsync(
             DbConnection connection, DbDataSource source, CancellationToken ct = default) =>

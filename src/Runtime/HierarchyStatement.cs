@@ -41,8 +41,9 @@ internal static class HierarchyStatement
         IReadOnlyCollection<string> Mapped);
 
     internal static Select Build(Shape shape, Param anchor, IEnumerable<Node> selected, IEnumerable<Node> filters,
-        IEnumerable<CommonTable> outer)
+        IEnumerable<CommonTable> outer, QueryScope scope = QueryScope.None)
     {
+        var walkScope = scope | QueryScope.IncludeDeleted;
         var table = new TableRef(shape.Table);
         var walked = new TableRef(Name);
         // What the read returns: the mapped columns, or the query's list (mapped columns, masks and calculated fields
@@ -55,7 +56,7 @@ internal static class HierarchyStatement
         var seed = new Select(
             Walk(shape, table, new IntLit(0), names),
             table,
-            new Where(NodeList.Of([new Compare(CompareOp.Equal, key, anchor)])));
+            new Where(NodeList.Of([new Compare(CompareOp.Equal, key, anchor)]))) { Scope = walkScope };
         var next = shape.Ancestors
             ? new Compare(CompareOp.Equal, key, new ColumnRef(names.Parent, walked))
             : new Compare(CompareOp.Equal, new ColumnRef(shape.ParentColumn, table), new ColumnRef(names.Key, walked));
@@ -64,7 +65,7 @@ internal static class HierarchyStatement
             Walk(shape, table, new Plus(depth, new IntLit(1)), names),
             table,
             new Where(NodeList.Of([new Compare(CompareOp.LessOrEqual, depth, new IntLit(shape.MaxDepth))])),
-            Joins: NodeList.Of([new InnerJoin(walked, next)]));
+            Joins: NodeList.Of([new InnerJoin(walked, next)])) { Scope = walkScope };
         var kept = filters.Append(new Compare(CompareOp.GreaterOrEqual, depth, new IntLit(shape.IncludeSelf ? 0 : 1)))
             .Aggregate((left, right) => new And(left, right));
         return new Select(

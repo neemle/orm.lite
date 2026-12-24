@@ -49,7 +49,10 @@ internal static class SqliteDataLiterals
 
     internal const string ViewKind = "view";
 
-    internal const string HistoryTriggerPrefix = "orm_history_";
+    internal const string RefusedMarkerAttribution =
+        "the marker key '{0}' of table '{1}' cannot be told from a marker of table '{2}' (a table name may hold a dot, so "
+        + "'column:{3}' names a column of either); the rename is refused before any statement runs, with every marker "
+        + "left as it was. Rename or drop the table '{2}' first, or rename the table with MigrationBuilder.Raw.";
 
     internal const string BoundPrimaryKey = "belongs to the primary key";
 

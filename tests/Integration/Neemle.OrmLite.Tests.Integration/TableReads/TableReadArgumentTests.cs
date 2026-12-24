@@ -77,7 +77,7 @@ public sealed class TableReadArgumentTests
 
         foreach (var name in engine == "sqlite" ? new[] { "sqlite_master", "SQLITE_SEQUENCE" } : [])
             Assert.Equal("table", Assert.IsType<ArgumentException>(await RefusedAsync(db, name)).ParamName);
-        foreach (var name in engine == "sqlite" ? new[] { "schema_migrations", "ROW_HISTORY", "Orm_Object_Markers" } : ["schema_migrations", "row_history"])
+        foreach (var name in engine == "sqlite" ? new[] { "schema_migrations", "Orm_Object_Markers" } : ["schema_migrations"])
             Assert.Equal(name, Assert.IsType<LibraryOwnedObjectException>(await RefusedAsync(db, name)).Name);
         if (engine == "postgres")
             Assert.Equal(TableReadError.UnknownTable, (await Assert.ThrowsAsync<TableReadException>(() => db.Db.ReadTableAsync("SCHEMA_MIGRATIONS"))).Error);

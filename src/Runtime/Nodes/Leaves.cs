@@ -57,8 +57,13 @@ public sealed record AliasRef(string Alias) : Leaf
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 
+public sealed record TableFacts(string? SoftColumn, bool Versioned);
+
 public sealed record TableRef(string Table, string? Alias = null, bool Bare = false) : Leaf
 {
+    public TableFacts? Facts { get; init; }
+
+
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 

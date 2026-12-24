@@ -23,9 +23,6 @@ public sealed class MigrationRunnerPendingOrderTests
         public ISerializer CreateSerializer() => inner.CreateSerializer();
 
         public Node Lower(Node tree) => inner.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-            Task.CompletedTask;
     }
 
     [Fact(DisplayName = "a run refuses the first pending migration whose capability the given provider states as None")]

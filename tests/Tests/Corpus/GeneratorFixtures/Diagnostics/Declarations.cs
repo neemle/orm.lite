@@ -11,7 +11,7 @@ public class UnmappedType
 }
 
 [Table("cd_soft_missing")]
-[SoftDelete("Missing")]
+[SoftDelete("Missing", History = RowHistoryMode.Off)]
 public class SoftColumnMissing
 {
     [Key] public Guid Id { get; set; }
@@ -19,7 +19,7 @@ public class SoftColumnMissing
 }
 
 [Table("cd_soft_wrong_type")]
-[SoftDelete("Removed")]
+[SoftDelete("Removed", History = RowHistoryMode.Off)]
 public class SoftColumnWrongType
 {
     [Key] public Guid Id { get; set; }
@@ -28,7 +28,7 @@ public class SoftColumnWrongType
 }
 
 [Table("cd_soft_not_mapped")]
-[SoftDelete]
+[SoftDelete(History = RowHistoryMode.Off)]
 public class SoftColumnNotMapped
 {
     [Key] public Guid Id { get; set; }
@@ -46,7 +46,7 @@ public class LiveOnlyOnPlainEntity
 }
 
 [Table("cd_live_not_unique")]
-[SoftDelete(Tenant = SoftDeleteAttribute.Platform)]
+[SoftDelete(Tenant = SoftDeleteAttribute.Platform, History = RowHistoryMode.Off)]
 [Index("Name", LiveOnly = true)]
 public class LiveOnlyNotUnique
 {
@@ -66,7 +66,7 @@ public class DuplicateIndexName
 }
 
 [Table("cd_no_tenant")]
-[SoftDelete]
+[SoftDelete(History = RowHistoryMode.Off)]
 public class SoftWithoutTenant
 {
     [Key] public Guid Id { get; set; }
@@ -74,7 +74,7 @@ public class SoftWithoutTenant
 }
 
 [Table("cd_tenant_wrong_type")]
-[SoftDelete]
+[SoftDelete(History = RowHistoryMode.Off)]
 public class SoftTenantWrongType
 {
     [Key] public Guid Id { get; set; }
@@ -83,7 +83,7 @@ public class SoftTenantWrongType
 }
 
 [Table("cd_named_tenant_missing")]
-[SoftDelete(Tenant = "Nobody")]
+[SoftDelete(Tenant = "Nobody", History = RowHistoryMode.Off)]
 public class SoftNamedTenantMissing
 {
     [Key] public Guid Id { get; set; }
@@ -91,7 +91,7 @@ public class SoftNamedTenantMissing
 }
 
 [Table("cd_no_key")]
-[SoftDelete(Tenant = SoftDeleteAttribute.Platform)]
+[SoftDelete(Tenant = SoftDeleteAttribute.Platform, History = RowHistoryMode.Off)]
 public class SoftWithoutKey
 {
     public string Name { get; set; } = "";
@@ -99,7 +99,7 @@ public class SoftWithoutKey
 }
 
 [Table("cd_two_keys")]
-[SoftDelete(Tenant = SoftDeleteAttribute.Platform)]
+[SoftDelete(Tenant = SoftDeleteAttribute.Platform, History = RowHistoryMode.Off)]
 public class SoftWithTwoKeys
 {
     [Key] public Guid Id { get; set; }
@@ -108,7 +108,7 @@ public class SoftWithTwoKeys
 }
 
 [Table("cd_key_not_guid")]
-[SoftDelete(Tenant = SoftDeleteAttribute.Platform)]
+[SoftDelete(Tenant = SoftDeleteAttribute.Platform, History = RowHistoryMode.Off)]
 public class SoftKeyNotGuid
 {
     [Key] public int Id { get; set; }
@@ -116,7 +116,7 @@ public class SoftKeyNotGuid
 }
 
 [Table("cd_nullable_key")]
-[SoftDelete(Tenant = SoftDeleteAttribute.Platform)]
+[SoftDelete(Tenant = SoftDeleteAttribute.Platform, History = RowHistoryMode.Off)]
 public class SoftNullableKey
 {
     [Key] public Guid? Id { get; set; }
@@ -124,7 +124,7 @@ public class SoftNullableKey
 }
 
 [Table("cd_unknown_names")]
-[SoftDelete(Tenant = SoftDeleteAttribute.Platform, Unversioned = ["NoSuch"], Label = "NoLabel", Owners = ["NoOwner"], Pinned = ["NoPin"], StatusColumns = ["NoStatus"])]
+[SoftDelete(Tenant = SoftDeleteAttribute.Platform, Unversioned = ["NoSuch"], Label = "NoLabel", Owners = ["NoOwner"], Pinned = ["NoPin"], StatusColumns = ["NoStatus"], History = RowHistoryMode.Off)]
 public class SoftUnknownNames
 {
     [Key] public Guid Id { get; set; }
@@ -132,7 +132,7 @@ public class SoftUnknownNames
 }
 
 [Table("cd_label_not_text")]
-[SoftDelete(Tenant = SoftDeleteAttribute.Platform, Label = nameof(Rank))]
+[SoftDelete(Tenant = SoftDeleteAttribute.Platform, Label = nameof(Rank), History = RowHistoryMode.Off)]
 public class SoftLabelNotText
 {
     [Key] public Guid Id { get; set; }
@@ -141,7 +141,7 @@ public class SoftLabelNotText
 }
 
 [Table("cd_status_pinned")]
-[SoftDelete(Tenant = SoftDeleteAttribute.Platform, Pinned = [nameof(State)], StatusColumns = [nameof(State)])]
+[SoftDelete(Tenant = SoftDeleteAttribute.Platform, Pinned = [nameof(State)], StatusColumns = [nameof(State)], History = RowHistoryMode.Off)]
 public class SoftStatusPinned
 {
     [Key] public Guid Id { get; set; }

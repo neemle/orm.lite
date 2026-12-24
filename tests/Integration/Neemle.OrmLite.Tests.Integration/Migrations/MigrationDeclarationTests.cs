@@ -55,8 +55,6 @@ public sealed class MigrationDeclarationTests
         public ISerializer CreateSerializer() => _inner.CreateSerializer();
 
         public Node Lower(Node tree) => _inner.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) => Task.CompletedTask;
     }
 
     private sealed class OneConnection(DbConnection connection) : DbDataSource

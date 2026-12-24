@@ -32,6 +32,8 @@ public sealed record ConflictUpdate(NodeList Assignments, Node? Where = null) : 
 
 public sealed record Conflict(NodeList Target, Node? TargetWhere = null, ConflictUpdate? Update = null) : Node
 {
+    public bool LiveTarget { get; init; }
+
     public override IReadOnlyList<Capability> Requires() => [Capability.Upsert];
 
     public override IReadOnlyList<Node> Children() => [.. Target, .. Slots(TargetWhere, Update)];

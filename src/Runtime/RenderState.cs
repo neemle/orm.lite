@@ -36,6 +36,8 @@ namespace Neemle.OrmLite;
 
         internal bool Qualified { get; set; }
 
+        internal QueryScope QueryScope { get; set; }
+
         internal Dictionary<ParameterExpression, (Node? Owner, Func<string, string> Col)> Scope { get; } = new();
 
         // An alias spelled like the table the query reads would capture the outer qualifier of a correlated filter
@@ -129,9 +131,4 @@ namespace Neemle.OrmLite;
             if (value is Jsonb) RequireJsonDocument("bind a JSON document");
             return ValueOf(value, Bind(value));
         }
-
-        internal Node? LiveTermOf(Type other, string alias, Func<string, string> col) =>
-            OrmMeta.TryGetSoftDelete(other, out var soft)
-                ? new IsNull(new ColumnRef(col(soft.Column), new AliasRef(alias)))
-                : null;
     }

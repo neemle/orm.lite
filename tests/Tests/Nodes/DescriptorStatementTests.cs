@@ -269,21 +269,4 @@ public sealed class DescriptorStatementTests
         Assert.Equal(12, meta.PropertyColumns!.Length);
         Assert.Null(Note().ToSoftMeta());
     }
-
-    [Fact(DisplayName = "a history table needs a soft entity with a sole key, and a platform entity carries an empty tenant column")]
-    public void The_history_table_needs_a_soft_entity_and_a_sole_key()
-    {
-        var keyless = EntityDescriptor.Of("global::T.Pair", "pairs", true).Property("Tag", "tag", ColumnType.Text, false, false).SoftDelete("Tag", "tag", "pair");
-        var composite = Note(soft: true).Property("Other", "other", ColumnType.Uuid, false, true);
-
-        var platform = Note(soft: true).HistoryTable()!;
-        var tenant = Note(soft: true).Tenant("rank").Unversioned("at").HistoryTable()!;
-
-        Assert.Null(Note().HistoryTable());
-        Assert.Null(keyless.HistoryTable());
-        Assert.Null(composite.HistoryTable());
-        Assert.Equal(("notes", "id", "deleted_at", ""), (platform.Table, platform.KeyColumn, platform.SoftColumn, platform.TenantColumn));
-        Assert.Equal(("notes", "id", "deleted_at", "rank"), (tenant.Table, tenant.KeyColumn, tenant.SoftColumn, tenant.TenantColumn));
-        Assert.Equal(new[] { "at" }, tenant.Unversioned);
-    }
 }

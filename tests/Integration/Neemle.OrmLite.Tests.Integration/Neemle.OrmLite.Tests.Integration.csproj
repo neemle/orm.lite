@@ -67,6 +67,12 @@
     </Reference>
   </ItemGroup>
 
+  <!-- The package's build assets are not imported here, so the build property of the row history mode (set Off by
+       tests/Directory.Build.props) is made compiler-visible by hand, as the package props do for a consumer. -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="OrmLiteRowHistory" />
+  </ItemGroup>
+
   <!-- The generator once more as an ORDINARY assembly, for the fixtures of Mapping that drive it in this process. -->
   <ItemGroup>
     <ProjectReference Include="../../../src/Generator/Generator.csproj" />

@@ -35,7 +35,6 @@ internal static class OrphanStatements
             new Compare(CompareOp.Equal, new ColumnRef(child.SoleKey!.Column), new Param(0, key, "key")),
             Owner(operation, 1),
         };
-        if (child.Soft is { } soft) terms.Add(new IsNull(new ColumnRef(soft.Column)));
         var where = new Where(NodeList.Of(terms));
         if (operation.Options.Mode == OrphanMode.Delete) return new Delete(new TableRef(child.Table), where);
         var column = operation.Options.Mode == OrphanMode.Nullify

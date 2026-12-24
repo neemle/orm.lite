@@ -31,9 +31,6 @@ public sealed class OwnedNameSerializerRuleTests
         }
 
         public Node Lower(Node tree) => inner.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-            Task.CompletedTask;
     }
 
     // A serializer of its own: renders through the shipped one and is not a source of owned names.
@@ -51,35 +48,6 @@ public sealed class OwnedNameSerializerRuleTests
 
     public static TheoryData<string> Ids() => new() { "postgres-wrapped", "Postgres", "postgres ", "" };
 
-    public static TheoryData<string, Node, string, string> History() => new()
-    {
-        { "postgres-wrapped", new DropTrigger("orders", "row_history_u"), "trigger", "row_history_u" },
-        { "postgres-wrapped", new DropTrigger("orders", "row_history_d", false), "trigger", "row_history_d" },
-        { "postgres-wrapped", new DropFunction("row_history_capture"), "function", "row_history_capture" },
-        { "Postgres", new DropTrigger("orders", "row_history_u"), "trigger", "row_history_u" },
-        { "Postgres", new DropTrigger("orders", "row_history_d"), "trigger", "row_history_d" },
-        { "Postgres", new DropFunction("row_history_capture"), "function", "row_history_capture" },
-        { "postgres ", new DropTrigger("orders", "row_history_u"), "trigger", "row_history_u" },
-        { "postgres ", new DropTrigger("orders", "row_history_d"), "trigger", "row_history_d" },
-        { "postgres ", new DropFunction("row_history_capture"), "function", "row_history_capture" },
-    };
-
-    [Theory(DisplayName = "a plannerless wrapper of the PostgreSQL provider is refused a history trigger or function "
-        + "drop whatever id it reports, before a connection")]
-    [MemberData(nameof(History))]
-    public async Task A_plannerless_wrapper_is_refused_through_the_runner(
-        string id, Node drop, string kind, string name)
-    {
-        var log = new DriverLog();
-
-        var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() =>
-            MigrationRunner.ApplyAsync(new DriverSource("Host=fake", log), Postgres(id), [drop]));
-
-        Assert.Equal((id, kind, name), (refusal.Provider, refusal.Kind, refusal.Name));
-        Assert.Equal(0, log.Opens);
-        Assert.Empty(log.Commands);
-    }
-
     [Theory(DisplayName = "the same wrapper that forwards the planner stays refused")]
     [MemberData(nameof(Ids))]
     public async Task A_wrapper_that_forwards_the_planner_stays_refused(string id)
@@ -88,7 +56,7 @@ public sealed class OwnedNameSerializerRuleTests
 
         await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => MigrationRunner.ApplyAsync(
             new DriverSource("Host=fake", log), Postgres(id, forwardPlanner: true),
-            [new DropTrigger("orders", "row_history_u")]));
+            [new DropConstraint("schema_migrations", "pk")]));
 
         Assert.Equal(0, log.Opens);
     }
@@ -101,8 +69,8 @@ public sealed class OwnedNameSerializerRuleTests
         var wrapper = Postgres(id);
 
         var refusal = Assert.Throws<LibraryOwnedObjectException>(() =>
-            DdlCompiler.Validate(new DropConstraint(RowHistoryDdl.TableName, "pk"), wrapper));
-        Assert.Equal((id, LibraryOwnedObjectException.TableKind, RowHistoryDdl.TableName),
+            DdlCompiler.Validate(new DropConstraint(MigrationRunner.HistoryTable, "pk"), wrapper));
+        Assert.Equal((id, LibraryOwnedObjectException.TableKind, MigrationRunner.HistoryTable),
             (refusal.Provider, refusal.Kind, refusal.Name));
 
         DdlCompiler.Validate(new DropTrigger("orders", "tr_audit"), wrapper);
@@ -117,7 +85,7 @@ public sealed class OwnedNameSerializerRuleTests
     {
         var wrapper = Postgres("postgres-wrapped");
         var script = new Script(
-            [new DropTrigger("a", "tr_a"), new DropTrigger("b", "tr_b"), new DropTrigger("c", "row_history_d")]);
+            [new DropTrigger("a", "tr_a"), new DropTrigger("b", "tr_b"), new DropConstraint("schema_migrations", "pk")]);
 
         Assert.Throws<LibraryOwnedObjectException>(() => DdlCompiler.Validate(script, wrapper));
         Assert.Equal(1, wrapper.SerializersCreated);
@@ -156,7 +124,7 @@ public sealed class OwnedNameSerializerRuleTests
         var byId = Postgres("postgres");
 
         Assert.Throws<LibraryOwnedObjectException>(() =>
-            DdlCompiler.Validate(new DropTrigger("orders", "row_history_u"), byId));
+            DdlCompiler.Validate(new DropConstraint("schema_migrations", "pk"), byId));
         Assert.Equal(0, byId.SerializersCreated);
     }
 
@@ -168,10 +136,10 @@ public sealed class OwnedNameSerializerRuleTests
             PostgresProvider.Instance, id,
             serializer: () => new OwnSerializer(PostgresProvider.Instance.CreateSerializer()));
 
-        DdlCompiler.Validate(new DropTrigger("orders", "row_history_u"), own);
-        DdlCompiler.Validate(new DropFunction("row_history_capture"), own);
-        var compiled = DdlCompiler.Compile(new DropTrigger("orders", "row_history_u"), own).Single();
-        Assert.Contains("row_history_u", compiled.Text, StringComparison.Ordinal);
+        DdlCompiler.Validate(new DropConstraint("schema_migrations", "pk"), own);
+        DdlCompiler.Validate(new DropFunction("tr_audit_fn"), own);
+        var compiled = DdlCompiler.Compile(new DropTrigger("orders", "tr_audit"), own).Single();
+        Assert.Contains("tr_audit", compiled.Text, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "the typed statement executor's suspension still lets a data node through and asks no "
@@ -180,28 +148,12 @@ public sealed class OwnedNameSerializerRuleTests
     {
         var wrapper = Postgres("postgres-wrapped");
 
-        var drop = new DropTrigger("orders", "row_history_u");
+        var drop = new DropConstraint("schema_migrations", "pk");
 
         OwnedObjects.Suspended(() => DdlCompiler.Validate(drop, wrapper));
 
         Assert.Equal(0, wrapper.SerializersCreated);
         Assert.Throws<LibraryOwnedObjectException>(() => DdlCompiler.Validate(drop, wrapper));
-    }
-
-    [Theory(DisplayName = "a plannerless wrapper of the SQLite provider is refused a history trigger of the stated "
-        + "table by name, before a connection")]
-    [InlineData("orm_history_orders_u")]
-    [InlineData("ORM_HISTORY_ORDERS_D")]
-    public async Task A_sqlite_wrapper_is_refused_by_name(string trigger)
-    {
-        var log = new DriverLog();
-
-        var refusal = await Assert.ThrowsAsync<LibraryOwnedObjectException>(() => MigrationRunner.ApplyAsync(
-            new DriverSource("Data Source=fake", log), Sqlite("sqlite-wrapped"),
-            [new DropTrigger("orders", trigger)]));
-
-        Assert.Equal(("sqlite-wrapped", "trigger", trigger), (refusal.Provider, refusal.Kind, refusal.Name));
-        Assert.Equal(0, log.Opens);
     }
 
     [Fact(DisplayName = "a user trigger on the SQLite wrapper still fails closed: it has no static text, so no "

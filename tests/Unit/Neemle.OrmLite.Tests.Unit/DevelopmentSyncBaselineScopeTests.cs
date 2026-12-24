@@ -42,8 +42,6 @@ public sealed class DevelopmentSyncBaselineScopeTests
         Assert.Equal((SchemaDiffChangeKind.CreateTable, "new_rows"), (created.Kind, created.Object.Table));
         Assert.Contains(database.Tables, t => t.Table == "new_rows");
         Assert.Contains(OrmSchema.BaselinePrefix + Token, database.Applied);
-        Assert.DoesNotContain(database.Applied,
-            v => v.StartsWith(RowHistoryDdl.VersionPrefix, StringComparison.Ordinal));
         Assert.DoesNotContain(source.Executed, sql => sql.Contains("row_history", StringComparison.OrdinalIgnoreCase)
             || sql.Contains("TRIGGER", StringComparison.OrdinalIgnoreCase)
             || sql.Contains("foreign_rows", StringComparison.Ordinal));

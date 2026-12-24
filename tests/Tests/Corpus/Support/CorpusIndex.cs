@@ -49,11 +49,9 @@ public static class CorpusIndex
         sb.Append("for the lambda DSL and the `Db.*` markers, including soft-delete live terms, conflict targets, RETURNING, FILTER, row locks, intervals, array parameters and every JSON clause.\n");
         sb.Append("- `refusals`: the exception type and message of every guard reachable from the render path, the capability refusals of a provider that supports nothing, and the value-type guards.\n");
         sb.Append("- `ddl-builder`, `ddl-helpers`: every `MigrationBuilder` and `TableBuilder` operation, and the DO-block helpers (`ForeignKeyActionDdl`, `LiveOnlyConversionDdl`, `SoftDeleteColumnDdl`) with their refusals.\n");
-        sb.Append("- `row-history`, `hash`: the history DDL (preamble, capture function, per-table triggers), the history read, revert and trash statements, and the hash formulas that name migration versions and trigger markers.\n");
+        sb.Append("- `row-history`: the trash list statements (the union of the soft-deleted rows and its helpers).\n");
         sb.Append("- `executed`: transcripts of the statements that library code builds inside async methods and runs, recorded through a scripted ADO.NET provider (statement text, parameter names and values, connection, transaction brackets). No database is involved.\n");
-        sb.Append("- `constants`: every string constant and static read-only string of the surveyed types, private ones included.\n");
-        sb.Append("- `generator-*`: for each fixture source set, every generated file, the generator diagnostics, whether the generated code compiles against the runtime, and a dump of the generated schema constants, migration contributions (version names, operations, reversibility) and registry entries read from the compiled generated assembly. ");
-        sb.Append("The sets that run the migration runner also record the generated migration runner applied to a scripted database, fresh and partially applied.\n\n");
+        sb.Append("- `generator-*`: for each fixture source set, every generated file, the generator diagnostics and whether the generated code compiles against the runtime.\n\n");
 
         sb.Append("## Coverage of the statement-producing surface (derived by `CorpusIndex`)\n\n");
         sb.Append("Method: the surface is every public method (and, for the types marked internal below, every internal method) of the surveyed Runtime types, plus the getters of `Query<T>` and public static getters. ");
@@ -80,15 +78,12 @@ public static class CorpusIndex
             sb.Append('\n');
         }
 
-        var constants = entries.FirstOrDefault(e => e.Group == "constants" && e.Name == "runtime-string-constants");
-        sb.Append("### Constants\n\n- string constants and static read-only strings captured: ").Append(constants is null ? 0 : constants.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length).Append("\n\n");
-
-        sb.Append("### Generator\n\n| set | generated files | diagnostics | executed |\n| --- | --- | --- | --- |\n");
+        sb.Append("### Generator\n\n| set | generated files | diagnostics |\n| --- | --- | --- |\n");
         foreach (var group in entries.Where(e => e.Group.StartsWith("generator-", StringComparison.Ordinal)).GroupBy(e => e.Group).OrderBy(g => g.Key, StringComparer.Ordinal))
         {
             var generated = group.Count(e => e.Name.EndsWith(".g.cs", StringComparison.Ordinal));
             var diagnostics = group.First(e => e.Name == "diagnostics").Text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Count(l => l != "none");
-            sb.Append("| `").Append(group.Key).Append("` | ").Append(generated).Append(" | ").Append(diagnostics).Append(" | ").Append(group.Any(e => e.Name == "executed-schema-contributions-and-registry") ? "yes" : "no").Append(" |\n");
+            sb.Append("| `").Append(group.Key).Append("` | ").Append(generated).Append(" | ").Append(diagnostics).Append(" |\n");
         }
         sb.Append('\n');
 
@@ -142,30 +137,6 @@ public static class CorpusIndex
             .Replace("\n", "\\n", StringComparison.Ordinal);
 
     private static string Cell(string? text, string absent) => text is null ? absent : "`" + Escape(text) + "`";
-
-    private const string BaselineReason =
-        "ORML-54: the generated baseline entry was declared Reversible, so its derived Down dropped every managed "
-        + "table and the rows in it, and no down was ever exercised (section 202.7); it is declared Irreversible "
-        + "and RevertAsync refuses it by name. The text and the rest of the entry are unchanged.";
-
-    private static Deviation Baseline(string group, string token) =>
-        new(
-            group + "/executed-schema-contributions-and-registry",
-            DeviationKind.Changed,
-            "version 0000_baseline_" + token + " reversibility=Reversible down=none",
-            "version 0000_baseline_" + token + " reversibility=Irreversible down=none",
-            BaselineReason);
-
-    private static readonly Deviation[] BaselineDeviations =
-    [
-        Baseline("generator-demo", "OrmLiteDemo"),
-        Baseline("generator-corpus-entities", "CorpusEntities"),
-        Baseline("generator-golden-fixtures", "OrmLiteGoldenFixtures"),
-        Baseline("generator-global-namespace", "CorpusGlobalNamespace"),
-        Baseline("generator-tenant-option-default", "TenantOptionDefault"),
-        Baseline("generator-tenant-option-invalid", "TenantOptionInvalid"),
-        Baseline("generator-tenant-option-scope-id", "TenantOptionScope"),
-    ];
 
     // One entry per golden that was changed, removed or added on purpose.
     // Add an entry in the same change that moves the golden.
@@ -370,54 +341,6 @@ public static class CorpusIndex
             "28 diagnostic lines: the ORMLITE018 line is gone and every other line is unchanged",
             "B62 (ORML-44): ORMLITE018 is retired with Sql(text); the fixture migration now calls Raw with a provider "
             + "and no line of the fixture moved."),
-        new(
-            "generator-corpus-entities/migration-runner-fresh-database",
-            DeviationKind.Changed,
-            HistoryBeforeLock,
-            HistoryAfterLock,
-            HistoryReason),
-        new(
-            "generator-corpus-entities/migration-runner-partially-applied",
-            DeviationKind.Changed,
-            HistoryBeforeLock,
-            HistoryAfterLock,
-            HistoryReason),
-        new(
-            "generator-demo/migration-runner-fresh-database",
-            DeviationKind.Changed,
-            HistoryBeforeLock,
-            HistoryAfterLock,
-            HistoryReason),
-        new(
-            "generator-demo/migration-runner-partially-applied",
-            DeviationKind.Changed,
-            HistoryBeforeLock,
-            HistoryAfterLock,
-            HistoryReason),
-        new(
-            "generator-global-namespace/migration-runner-fresh-database",
-            DeviationKind.Changed,
-            HistoryBeforeLock,
-            HistoryAfterLock,
-            HistoryReason),
-        new(
-            "generator-global-namespace/migration-runner-partially-applied",
-            DeviationKind.Changed,
-            HistoryBeforeLock,
-            HistoryAfterLock,
-            HistoryReason),
-        new(
-            "generator-golden-fixtures/migration-runner-fresh-database",
-            DeviationKind.Changed,
-            HistoryBeforeLock,
-            HistoryAfterLock,
-            HistoryReason),
-        new(
-            "generator-golden-fixtures/migration-runner-partially-applied",
-            DeviationKind.Changed,
-            HistoryBeforeLock,
-            HistoryAfterLock,
-            HistoryReason),
         OrderNulls(
             "query-read/order-by-ascending",
             "SELECT * FROM \"corpus_notes\" ORDER BY \"title\" ASC",
@@ -590,9 +513,7 @@ public static class CorpusIndex
         .. CorpusLoweringDeviations.All,
         .. CorpusLegacyDialectDeviations.All,
         .. CorpusTenantEnumDeviations.All,
-        .. CorpusIdentityDeviations.All,
         .. CorpusNeutralMessageDeviations.All,
-        .. BaselineDeviations,
         new(
             "refusals/migration-builder-delete-data-without-a-filter",
             DeviationKind.Changed,
@@ -607,23 +528,6 @@ public static class CorpusIndex
             + "caller wrote; DeleteData is the one member of version 0.1.0 and takes a column and values. "
             + "Only the member word moves."),
     ];
-
-    private const string EnsureHistory =
-        "CREATE TABLE IF NOT EXISTS \"schema_migrations\" (\"version\" text NOT NULL PRIMARY KEY, "
-        + "\"applied_at\" timestamp with time zone NOT NULL DEFAULT now())";
-
-    private const string TakeLock = "SELECT pg_advisory_lock(727274)";
-
-    private const string HistoryBeforeLock = "statement #2 is " + EnsureHistory + " and statement #3 is " + TakeLock;
-
-    private const string HistoryAfterLock =
-        "statement #2 is " + TakeLock + " and statement #3 is " + EnsureHistory
-        + "; no other statement, parameter or transaction marker moves";
-
-    private const string HistoryReason =
-        "B31 (ORML-23): the PostgreSQL runner created the history table before it took the advisory lock, so "
-        + "replicas migrating an empty database could collide on the catalog; the lock now comes first, and the "
-        + "two statements trade places.";
 
     private const string IncrementReason =
         "B15 (ORML-14): an upsert Increment added to the stored column as it stood, so a counter that was NULL "
@@ -679,10 +583,10 @@ public static class CorpusIndex
 
     private static readonly string[] NotCovered =
     [
-        "Execution against a PostgreSQL server: the goldens fix text and parameters, not what a server does with them. Server behaviour (jsonb operators, triggers, locks, advisory locks, `pg_input_is_valid`) stays proven only by the host's own Postgres suites.",
+        "Execution against a PostgreSQL server: the goldens fix text and parameters, not what a server does with them. Server behaviour (jsonb operators, locks, advisory locks, `pg_input_is_valid`) stays proven only by the host's own Postgres suites.",
         "Provider-side behaviour of a real ADO.NET driver: array binding, parameter type inference, the pooled connection reset. The scripted provider returns what a case tells it to.",
         "Rows read back and mapped into entities: the cases map no rows except where a transcript needs one.",
-        "Output that depends on the process rather than on the library: the actor setting other than the library default, `RowHistoryDdl.Preamble` as a process static, and timing.",
+        "Output that depends on the process rather than on the library: timing.",
         "Compile-time behaviour of the generated code under AOT: generated sources are compiled against the runtime and read back, never published.",
         "The public API shape itself (signatures, accessibility): a later slice that changes it changes the cases and says so; only the text produced is pinned.",
         "Members listed under Excluded above, each with its reason.",

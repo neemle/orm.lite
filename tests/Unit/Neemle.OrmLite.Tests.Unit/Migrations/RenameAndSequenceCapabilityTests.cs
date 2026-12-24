@@ -18,10 +18,10 @@ public sealed class RenameAndSequenceCapabilityTests
     {
         var all = Enum.GetValues<Capability>();
 
-        Assert.Equal(29, (int)Capability.MaterializedView);
-        Assert.Equal(30, (int)Capability.Sequence);
-        Assert.Equal(Capability.MaterializedView, all[29]);
-        Assert.Equal(Capability.Sequence, all[30]);
+        Assert.Equal(28, (int)Capability.MaterializedView);
+        Assert.Equal(29, (int)Capability.Sequence);
+        Assert.Equal(Capability.MaterializedView, all[28]);
+        Assert.Equal(Capability.Sequence, all[29]);
     }
 
     [Fact(DisplayName = "PostgreSQL serves Sequence natively and SQLite does not serve it")]

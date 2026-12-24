@@ -38,4 +38,6 @@ public sealed class Cte<T>
 
     // The tables the definition reads and the names it defines, as they stood when it was named.
     internal TableFootprint Footprint { get; }
+
+    internal QueryScope Scope { get; init; }
 }

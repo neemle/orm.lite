@@ -3,6 +3,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Data.Common;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
@@ -37,14 +38,14 @@ public static class SoftTrashRead
             .Select(e => e.Table).Distinct(StringComparer.Ordinal).OrderBy(t => t, StringComparer.Ordinal).ToList();
         var listable = entries.Where(e => existing.Contains(e.Table) && e.KeyColumn.Length > 0).ToList();
 
-        var tree = HistoryStatements.TrashUnion(listable, filter, tenantId, limit + 1, offset);
+        var tree = CatalogStatements.TrashUnion(listable, filter, tenantId, limit + 1, offset);
         if (tree is null) return new SoftTrashPage([], false, skipped);
 
-        var statement = HistoryStatements.Compile(ctx.Provider, tree);
+        var statement = CatalogStatements.Compile(ctx.Provider, tree);
         var rows = new List<SoftTrashRow>();
         await using (var cmd = ctx.DataSource.CreateCommand(statement.Text))
         {
-            HistoryStatements.Bind(cmd, statement);
+            CatalogStatements.Bind(cmd, statement);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
                 rows.Add(new SoftTrashRow(
@@ -53,20 +54,20 @@ public static class SoftTrashRead
                     reader.GetFieldValue<Guid>(2),
                     await reader.IsDBNullAsync(3, ct) ? null : reader.GetFieldValue<string>(3),
                     await reader.IsDBNullAsync(5, ct) ? null : reader.GetFieldValue<Guid>(5),
-                    HistoryReads.Instant(reader, 4),
+                    Instant(reader, 4),
                     null, null, null, null));
         }
 
         var hasMore = rows.Count > limit;
         if (hasMore) rows.RemoveAt(rows.Count - 1);
-        return new SoftTrashPage(await WithSoftDeleteAsync(ctx, rows, ct), hasMore, skipped);
+        return new SoftTrashPage(rows, hasMore, skipped);
     }
 
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static string? RenderUnionSql(ISqlProvider provider, IReadOnlyList<ISoftEntry> entries, SoftTrashFilter filter)
     {
-        var tree = HistoryStatements.TrashUnion(entries, filter, Guid.Empty, 0, 0);
-        return tree is null ? null : HistoryStatements.Compile(provider, tree).Text;
+        var tree = CatalogStatements.TrashUnion(entries, filter, Guid.Empty, 0, 0);
+        return tree is null ? null : CatalogStatements.Compile(provider, tree).Text;
     }
 
     public static string? ProjectColumnOf(ISoftEntry entry)
@@ -86,38 +87,25 @@ public static class SoftTrashRead
         var unknown = wanted.Where(t => !known.ContainsKey(t)).ToArray();
         if (unknown.Length > 0)
         {
-            var statement = HistoryStatements.Compile(ctx.Provider, HistoryStatements.ExistingTables(unknown));
+            var statement = CatalogStatements.Compile(ctx.Provider, CatalogStatements.ExistingTables(unknown));
             await using var cmd = ctx.DataSource.CreateCommand(statement.Text);
-            HistoryStatements.Bind(cmd, statement);
+            CatalogStatements.Bind(cmd, statement);
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct)) known[reader.GetFieldValue<string>(0)] = true;
         }
         return wanted.Where(t => known.ContainsKey(t)).ToHashSet(StringComparer.Ordinal);
     }
 
-    private static async Task<IReadOnlyList<SoftTrashRow>> WithSoftDeleteAsync(
-        OrmContext ctx, List<SoftTrashRow> rows, CancellationToken ct)
+    private static DateTime Instant(DbDataReader reader, int ordinal)
     {
-        if (rows.Count == 0) return rows;
-        var found = new Dictionary<(string Table, Guid Id), (Guid? Actor, string Kind, long Xact, DateTime At)>();
-        var statement = HistoryStatements.Compile(
-            ctx.Provider, HistoryStatements.SoftDeletes(rows.Select(r => r.Table).ToArray(), rows.Select(r => r.Id).ToArray()));
-        await using (var cmd = ctx.DataSource.CreateCommand(statement.Text))
+        var raw = reader.GetValue(ordinal);
+        return raw switch
         {
-            HistoryStatements.Bind(cmd, statement);
-            await using var reader = await cmd.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct))
-                found[(reader.GetFieldValue<string>(0), reader.GetFieldValue<Guid>(1))] = (
-                    await reader.IsDBNullAsync(2, ct) ? null : reader.GetFieldValue<Guid>(2),
-                    reader.GetFieldValue<string>(3),
-                    reader.GetFieldValue<long>(4),
-                    HistoryReads.Instant(reader, 5));
-        }
-        return rows
-            .Select(r => found.TryGetValue((r.Table, r.Id), out var h)
-                ? r with { ActorUserId = h.Actor, ActorKind = h.Kind, XactId = h.Xact, ChangedAt = h.At }
-                : r)
-            .ToList();
+            DateTime moment => DateTime.SpecifyKind(moment, DateTimeKind.Utc),
+            string text => DateTime.Parse(
+                text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal),
+            _ => throw new InvalidOperationException("a trash timestamp came back as " + raw.GetType().Name + "."),
+        };
     }
 
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]

@@ -1,3 +1,0 @@
--- sql
-UPDATE "corpus_projects" SET "deleted_at" = NULL WHERE "id" = ANY(@p0) AND "deleted_at" IS NOT NULL AND "id" = @p1
--- parameters (0)

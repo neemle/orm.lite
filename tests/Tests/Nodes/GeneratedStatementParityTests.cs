@@ -35,7 +35,7 @@ public sealed partial class GeneratedStatementParityTests
 
     private static GeneratedModel ModelOf(string set)
     {
-        var (selected, _) = GeneratorCases.Sets.Single(s => s.Set.Name == set);
+        var selected = GeneratorCases.Sets.Single(s => s.Name == set);
         return GeneratedModel.Of(CorpusGenerator.Run(selected, RuntimeSources.LibraryRoot()).Output);
     }
 

@@ -5,7 +5,7 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite.Sqlite;
 
-public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerRegenerator? triggers = null) : ISqlProvider, ISchemaDiffProvider
+public sealed partial class SqliteProvider(TimeSpan busyTimeout) : ISqlProvider, ISchemaDiffProvider
 {
     public const int BindParameterLimit = 32766;
 
@@ -33,7 +33,6 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
         (Capability.PartialIndex, Support.Native),
         (Capability.AlterConstraint, Support.Emulated),
         (Capability.ObjectMarker, Support.Emulated),
-        (Capability.RowHistoryTriggers, Support.Emulated),
         (Capability.SessionLock, Support.None),
         (Capability.ArrayParameter, Support.Emulated),
         (Capability.NullSafeEquality, Support.Native),
@@ -81,8 +80,6 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
 
     public IMigrationPlanner Planner => _planner ??= new SqliteMigrationPlanner(this);
 
-    internal ISqliteTriggerRegenerator Triggers => triggers ?? SqliteHistoryTriggers.Instance;
-
     public Node Lower(Node tree) => SqliteLowering.Lower(tree);
 
     public ISchemaCatalog CreateCatalog(DbConnection connection, DbTransaction? transaction = null) =>
@@ -102,18 +99,6 @@ public sealed partial class SqliteProvider(TimeSpan busyTimeout, ISqliteTriggerR
                 $"the sqlite data source for the {name} lane sets Default Timeout to {builder.DefaultTimeout}, "
                 + "and a timeout of 0 makes SQLite wait forever on a busy database. "
                 + "Set a finite number of seconds.");
-    }
-
-    public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct)
-    {
-        ((OrmSqliteConnection)connection).Actor = actor.Stamp;
-        return Task.CompletedTask;
-    }
-
-    public Task ClearActorAsync(DbConnection connection, CancellationToken ct)
-    {
-        ((OrmSqliteConnection)connection).Actor = null;
-        return Task.CompletedTask;
     }
 
     public ValueTask<ProviderTransaction> BeginTransactionAsync(

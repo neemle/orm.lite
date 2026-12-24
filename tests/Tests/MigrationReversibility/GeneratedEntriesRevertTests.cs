@@ -1,12 +1,10 @@
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
-using Neemle.OrmLite.Tests.Settings;
 using Neemle.OrmLite.Tests.SqliteRules;
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.MigrationReversibility;
 
-[Collection(ActorSettingCollection.Name)]
 public sealed class GeneratedEntriesRevertTests
 {
     private const string ReconcilePrefix = "9900_orm_index_reconcile_";
@@ -29,10 +27,9 @@ public sealed class GeneratedEntriesRevertTests
     [Theory(DisplayName = "every generated entry that carries operations declares what its operations can derive, "
         + "except the baseline, which is declared Irreversible on purpose although its derived Down is invertible")]
     [InlineData(false, 3)]
-    [InlineData(true, 4)]
+    [InlineData(true, 3)]
     public void Every_generated_entry_is_audited_clean(bool soft, int expectedEntries)
     {
-        using var scope = ActorSettingScope.Fresh();
         var entries = OrmSchema.Of("Tok", Doc(soft)).Contributions().Where(c => c.Nodes is not null).ToList();
 
         var baseline = Assert.Single(entries, c => c.Version.StartsWith(BaselinePrefix, StringComparison.Ordinal));
@@ -45,7 +42,6 @@ public sealed class GeneratedEntriesRevertTests
     [Fact(DisplayName = "reverting the generated baseline is refused by name and drops no table, row or history row")]
     public async Task The_baseline_entry_cannot_be_reverted()
     {
-        using var scope = ActorSettingScope.Fresh();
         await using var temp = await TempSqlite.OpenAsync(schema: false);
         var ctx = temp.Context;
         var entries = OrmSchema.Of("Tok", Doc(false)).Contributions();
@@ -68,7 +64,6 @@ public sealed class GeneratedEntriesRevertTests
         + "and changes no table, index or history row")]
     public async Task The_reconcile_entry_cannot_be_reverted()
     {
-        using var scope = ActorSettingScope.Fresh();
         await using var temp = await TempSqlite.OpenAsync(schema: false);
         var ctx = temp.Context;
         var entries = OrmSchema.Of("Tok", Doc(false)).Contributions();

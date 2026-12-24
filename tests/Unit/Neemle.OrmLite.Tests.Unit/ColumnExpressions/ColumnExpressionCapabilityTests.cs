@@ -29,8 +29,6 @@ public sealed class ColumnExpressionCapabilityTests
         public ISerializer CreateSerializer() => _inner.CreateSerializer();
 
         public Node Lower(Node tree) => _inner.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) => Task.CompletedTask;
     }
 
     private static readonly BareProvider Bare = new();

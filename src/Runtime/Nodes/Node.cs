@@ -14,6 +14,8 @@ public abstract record Node
 
     public abstract void Accept(INodeVisitor visitor);
 
+    internal virtual long TimesWritten(int index) => 1;
+
     protected virtual bool PrintMembers(StringBuilder builder) => false;
 
     protected static IReadOnlyList<Node> Slots(params Node?[] slots)

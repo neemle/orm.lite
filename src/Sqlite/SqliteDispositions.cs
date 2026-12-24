@@ -21,8 +21,8 @@ public static class SqliteDispositions
             or RenameColumn or RenameTable or CreateIndex or DropIndex or DropView or DataRow or InsertData or InsertSelect or DeleteData
             or UpdateData or DeleteDataWhere or Script => Disposition.Statement,
         AddColumn or DropColumn or AddForeignKey or AddConstraint or DropForeignKey or DropConstraint or ConvertForeignKeyAction or CreateView
-            or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or RowHistoryFunction or RowHistoryInstall or DropTrigger or AlterColumn => Disposition.Planned,
-        HistoryTableNode or SessionLock or CreateSequence or DropSequence or SetComment or DropFunction => Disposition.Refused,
+            or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or DropTrigger or AlterColumn => Disposition.Planned,
+        SessionLock or CreateSequence or DropSequence or SetComment or DropFunction => Disposition.Refused,
         SqliteNode => Disposition.Statement,
         _ => throw new NotSupportedException($"{node.Name} has no recorded disposition on provider 'sqlite'."),
     };
@@ -55,7 +55,7 @@ internal static class SqliteLowering
     {
         AddColumn { IfNotExists: false } n when SqliteDispositions.NativeAddable(n.Column) => tree,
         DropColumn { IfExists: false } => tree,
-        AddColumn or DropColumn or AddForeignKey or AddConstraint or DropForeignKey or DropConstraint or ConvertForeignKeyAction or CreateView or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or RowHistoryFunction or RowHistoryInstall or DropTrigger or AlterColumn =>
+        AddColumn or DropColumn or AddForeignKey or AddConstraint or DropForeignKey or DropConstraint or ConvertForeignKeyAction or CreateView or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or DropTrigger or AlterColumn =>
             throw new NotSupportedException(
                 $"{tree.Name} is planned against the live catalog by provider 'sqlite' and has no static statement; run it through MigrationRunner."),
         _ => tree,

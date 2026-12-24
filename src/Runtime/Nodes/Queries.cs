@@ -31,6 +31,13 @@ public sealed record Offset(int Count) : Leaf
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);
 }
 
+internal enum WriteRows
+{
+    None,
+    Matched,
+    Stored,
+}
+
 public sealed record Select(
     NodeList Columns,
     TableRef? From = null,
@@ -48,6 +55,10 @@ public sealed record Select(
     // existing Select changes and every existing text is written as before (false). Only the source of an InsertSelect sets it.
     public bool Distinct { get; init; }
 
+    public QueryScope? Scope { get; init; }
+
+    internal WriteRows Rows { get; init; }
+
     public override IReadOnlyList<Node> Children() =>
         [
             .. Slots(With), .. Columns, .. Slots(From), .. (Joins ?? NodeList.Empty), .. Slots(Where),
@@ -59,6 +70,8 @@ public sealed record Select(
 
 public sealed record InnerJoin(TableRef Table, Node On) : Node
 {
+    public QueryScope? Scope { get; init; }
+
     public override IReadOnlyList<Node> Children() => [Table, On];
 
     public override void Accept(INodeVisitor visitor) => visitor.Visit(this);

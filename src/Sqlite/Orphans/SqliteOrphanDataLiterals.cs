@@ -35,10 +35,4 @@ internal static class SqliteOrphanDataLiterals
     internal const string DefinitionsIndex = "CREATE INDEX ";
 
     internal const string DefinitionsIfNotExists = "IF NOT EXISTS ";
-
-    internal const string HistoryIndex =
-        "SELECT cid,coll,(SELECT partial FROM pragma_index_list('row_history','main') "
-        + "WHERE name=@owner) FROM ";
-
-    internal const string HistoryIndex2 = "pragma_index_xinfo(@owner,'main') WHERE key=1 LIMIT 257";
 }

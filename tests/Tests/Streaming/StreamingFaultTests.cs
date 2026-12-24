@@ -65,15 +65,14 @@ public sealed class StreamingFaultTests
         Assert.Equal(1, probe.Executions);
     }
 
-    [Theory(DisplayName = "[UC-010] partial gated-open faults retain original primary and every cleanup failure")]
-    [InlineData(true)] [InlineData(false)]
-    public async Task Gated_partial_open_preserves_primary_across_close_and_dispose_faults(bool actor)
+    [Fact(DisplayName = "[UC-010] partial gated-open faults retain original primary and every cleanup failure")]
+    public async Task Gated_partial_open_preserves_primary_across_close_and_dispose_faults()
     {
         var primary = new IOException("private-open");
         var close = new IOException("private-close");
         var dispose = new IOException("private-dispose");
         var probe = new StreamProbe { CloseError = close, ConnectionError = dispose };
-        if (actor) probe.ActorError = primary; else probe.OpenError = primary;
+        probe.OpenError = primary;
         using var lane = DbLane.Enter(DbLaneKind.Request);
         await using var e = probe.Query(true).StreamAsync().GetAsyncEnumerator();
         var error = await Assert.ThrowsAsync<QueryStreamException>(() => e.MoveNextAsync().AsTask());
@@ -83,7 +82,7 @@ public sealed class StreamingFaultTests
         Assert.False((await e.Completion).CleanupSucceeded);
         Assert.Equal((1, 1, 0), (probe.Closes, probe.ConnectionDisposals, probe.Commands));
         Assert.DoesNotContain("private", error.ToString());
-        Assert.Equal(actor ? 1 : 0, lane.HeldLeases);
+        Assert.Equal(0, lane.HeldLeases);
     }
     [Theory(DisplayName = "[UC-010] execute/read faults retain primary and clean acquired resources")]
     [InlineData(true)] [InlineData(false)]

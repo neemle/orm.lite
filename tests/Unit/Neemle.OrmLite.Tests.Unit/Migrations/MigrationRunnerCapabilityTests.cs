@@ -20,8 +20,6 @@ public sealed class MigrationRunnerCapabilityTests
     // Forwards everything, the Planner included, except the capability it states as None.
     private sealed class Decorator(ISqlProvider inner, string id = DecoratorId) : ISqlProvider
     {
-        public int StampCalls { get; private set; }
-
         public string Id => id;
 
         public CapabilitySet Capabilities => inner.Capabilities.With(Capability.AlterConstraint, Support.None);
@@ -31,12 +29,6 @@ public sealed class MigrationRunnerCapabilityTests
         public ISerializer CreateSerializer() => inner.CreateSerializer();
 
         public Node Lower(Node tree) => inner.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct)
-        {
-            StampCalls++;
-            return Task.CompletedTask;
-        }
     }
 
     private static NodeList Columns(params string[] names) => NodeList.Of(names.Select(n => (Node)new ColumnRef(n)));
@@ -75,7 +67,7 @@ public sealed class MigrationRunnerCapabilityTests
                 () => MigrationRunner.ApplyAsync(source, provider, [operation]));
 
             AssertRefused(refusal, node);
-            Assert.True(log.Opens == 0 && log.Created == 0 && provider.StampCalls == 0, node + " on " + inner.Id);
+            Assert.True(log.Opens == 0 && log.Created == 0, node + " on " + inner.Id);
             Assert.Empty(log.Commands);
         }
     }
@@ -94,7 +86,7 @@ public sealed class MigrationRunnerCapabilityTests
             () => MigrationRunner.RevertAsync(source, provider, migration));
 
         AssertRefused(refusal, node);
-        Assert.True(log.Opens == 0 && provider.StampCalls == 0, node);
+        Assert.True(log.Opens == 0, node);
         Assert.Empty(log.Commands);
     }
 
@@ -169,7 +161,6 @@ public sealed class MigrationRunnerCapabilityTests
         await MigrationRunner.ApplyAsync(source, provider, [new DropTable("child")]);
 
         Assert.Equal(1, log.Opens);
-        Assert.Equal(1, provider.StampCalls);
         Assert.Contains(log.Commands, c => c.Contains("DROP TABLE", StringComparison.Ordinal));
     }
 

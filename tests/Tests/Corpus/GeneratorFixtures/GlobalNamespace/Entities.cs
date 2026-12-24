@@ -3,7 +3,7 @@ using Neemle.OrmLite;
 public enum Climate { Mild, Harsh }
 
 [Table("gn_orchards")]
-[SoftDelete(Tenant = SoftDeleteAttribute.Platform, Label = nameof(Name))]
+[SoftDelete(Tenant = SoftDeleteAttribute.Platform, Label = nameof(Name), History = RowHistoryMode.Off)]
 [Index("Name", Unique = true, LiveOnly = true)]
 public class Orchard
 {

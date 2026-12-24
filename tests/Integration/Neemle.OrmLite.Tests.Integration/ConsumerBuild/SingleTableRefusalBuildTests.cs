@@ -136,7 +136,7 @@ public sealed class SingleTableRefusalBuildTests
             [Variant("square")] public sealed class /*@*/Square : Polygon { }
             """),
         ["a root with soft delete"] = new(Unsupported, ["'Shape' is part of a single-table family and declares [SoftDelete]"], """
-            [SoftDelete(Tenant = SoftDeleteAttribute.Platform)] [SingleTable("shapes", "kind")]
+            [SoftDelete(Tenant = SoftDeleteAttribute.Platform, History = RowHistoryMode.Off)] [SingleTable("shapes", "kind")]
             public abstract class /*@*/Shape
             {
                 public Guid Id { get; set; }

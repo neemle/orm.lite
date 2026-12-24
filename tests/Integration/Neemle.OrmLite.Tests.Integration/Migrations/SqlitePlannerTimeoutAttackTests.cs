@@ -91,10 +91,6 @@ public sealed class SqlitePlannerTimeoutAttackTests
 
         public Node Lower(Node tree) => _inner.Lower(tree);
 
-        public Task StampActorAsync(
-            DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-            _inner.StampActorAsync(connection, actor, ct);
-
         public ValueTask<ProviderTransaction> BeginTransactionAsync(
             DbConnection connection, DbDataSource source,
             CancellationToken ct = default) =>

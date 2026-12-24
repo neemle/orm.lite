@@ -11,7 +11,8 @@ public sealed class PostgresRulesTests
     private static readonly ColumnRef Doc = new("d");
 
     private static Statement Compile(Node tree) =>
-        StatementCompiler.Compile(tree, PostgresProvider.Instance, StatementKind.Read);
+        StatementCompiler.Compile(tree, PostgresProvider.Instance, StatementKind.Read, null,
+            QueryScope.IncludeDeleted | QueryScope.IncludeVersions);
 
     private static string Text(Node tree) => Compile(tree).Text;
 

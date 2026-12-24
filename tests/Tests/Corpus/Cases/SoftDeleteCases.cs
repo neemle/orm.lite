@@ -39,26 +39,6 @@ internal static class SoftDeleteCases
             var q = run.Q<CorpusProject>();
             return CorpusRun.Keyed(q, q.CompilePurge(ids, tenant), q.RenderPurge(ids, tenant));
         });
-        run.Rec.Statement(G, "restore-tenant", () =>
-        {
-            var q = run.Q<CorpusTask>();
-            return CorpusRun.Keyed(q, q.CompileRestore(ids, tenant), q.RenderRestore(ids, tenant));
-        });
-        run.Rec.Statement(G, "restore-platform", () =>
-        {
-            var q = run.Q<CorpusPlatformItem>();
-            return CorpusRun.Keyed(q, q.CompileRestore(ids, null), q.RenderRestore(ids, null));
-        });
-        run.Rec.Statement(G, "restore-tenant-is-key", () =>
-        {
-            var q = run.Q<CorpusProject>();
-            return CorpusRun.Keyed(q, q.CompileRestore(ids, tenant), q.RenderRestore(ids, tenant));
-        });
-        run.Rec.Statement(G, "restore-after-bound-parameters", () =>
-        {
-            var q = run.Q<CorpusTask>().Where(t => t.Rank > 1);
-            return CorpusRun.Keyed(q, q.CompileRestore(ids, tenant), q.RenderRestore(ids, tenant));
-        });
 
         run.Rec.Text(G, "delete-by-key-statement", () =>
         {

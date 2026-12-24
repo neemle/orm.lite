@@ -19,10 +19,10 @@ public sealed class JoinCaptureStateTests
         var later = QueryJoinCapture.Capture(query, "later");
         Assert.Equal(3, captured.Root.Limit!.Count);
         Assert.Equal(2, captured.Root.Offset!.Count);
-        Assert.False(captured.Input.IncludingDeleted);
-        Assert.True(later.Input.IncludingDeleted);
+        Assert.Equal(QueryScope.None, captured.Input.Scope);
+        Assert.Equal(QueryScope.IncludeDeleted, later.Input.Scope);
         Assert.Contains(Walk(captured.Root), n => n is Param { Value: 7 });
-        Assert.Contains(Walk(captured.Root), n => n is IsNull);
+        Assert.DoesNotContain(Walk(captured.Root), n => n is IsNull);
         Assert.DoesNotContain(Walk(later.Root), n => n is IsNull);
         var order = Assert.IsType<OrderTerm>(captured.Root.OrderBy!.Terms[0]);
         Assert.Equal("rank", Assert.IsType<ColumnRef>(order.Operand).Column);

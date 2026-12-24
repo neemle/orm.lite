@@ -49,6 +49,7 @@ internal static class TypedStatements
     internal static Statement Compiled(StatementSite site, Node tree, bool writes)
     {
         ArgumentNullException.ThrowIfNull(tree, "statement");
+        StatementLimits.Require(tree, "statement", readForeign: false);
         var shape = StatementShape.Inspect(tree);
         var kind = shape.Kind ?? throw StatementShape.NotData(tree);
         if (shape.Refusal is { } text) throw new ArgumentException(text, "statement");
@@ -56,7 +57,8 @@ internal static class TypedStatements
         Replica(site, kind, shape.NeedsPrimary);
         RefuseAsMigrationDoes(tree, site.Provider);
         NameRules.Refuse(site.Provider, kind, shape);
-        return Statement.Compiled(tree, site.Provider, kind, null, shape);
+        return Statement.Compiled(tree, site.Provider, kind, null, shape, QueryScope.IncludeDeleted,
+            access: new VersionAccess(VersionedGuard.Typed));
     }
 
     // The three set-based data nodes of a migration (ORML-284, ORML-285) are held to the rules a migration holds them to when
@@ -86,6 +88,7 @@ internal static class TypedStatements
             throw new ArgumentException(
                 "the statement was compiled for the " + compiledFor.Name + " provider and this runs on " + own.Name, "statement");
         Admissible(statement.Kind, writes);
+        if (!writes && statement.Versioned is { } plan) throw VersionedGuard.Refusal(plan.Table, VersionedGuard.ReadingAWrite);
         Replica(site, statement.Kind, statement.PrimaryOnly);
         return statement;
     }

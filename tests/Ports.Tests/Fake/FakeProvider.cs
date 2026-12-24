@@ -2,10 +2,10 @@ using System.Data.Common;
 
 namespace Neemle.OrmLite.Ports.Tests.Fake;
 
-// A third provider built from the public ports alone: a serializer, a capability set and an actor stamp. It supplies
+// A third provider built from the public ports alone: a serializer and a capability set. It supplies
 // no migration planner, so the runner uses the lock-free default planner of the core. It names no driver and no
 // shipped provider, so it can run in a process where only the Runtime and Sql assemblies are loaded. What it cannot
-// do (documents, row history, locks) it declares as unsupported.
+// do (documents, locks) it declares as unsupported.
 public sealed class FakeProvider : ISqlProvider
 {
     public const string ProviderId = "fake";
@@ -25,7 +25,6 @@ public sealed class FakeProvider : ISqlProvider
         (Capability.PartialIndex, Support.Native),
         (Capability.AlterConstraint, Support.Native),
         (Capability.ObjectMarker, Support.None),
-        (Capability.RowHistoryTriggers, Support.None),
         (Capability.SessionLock, Support.None),
         (Capability.ArrayParameter, Support.Native),
         (Capability.NullSafeEquality, Support.Native),
@@ -63,10 +62,4 @@ public sealed class FakeProvider : ISqlProvider
     );
 
     public ISerializer CreateSerializer() => new FakeSerializer();
-
-    public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct)
-    {
-        _store.Note("stamp:" + actor.Stamp);
-        return Task.CompletedTask;
-    }
 }

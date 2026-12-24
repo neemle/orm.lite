@@ -22,9 +22,6 @@ public sealed class OwnedNameSerializerFailureTests
         public ISerializer CreateSerializer() => throw new InvalidOperationException("no serializer");
 
         public Node Lower(Node tree) => inner.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-            Task.CompletedTask;
     }
 
     [Fact(DisplayName = "a provider whose serializer cannot be made is stopped at validation: nothing is skipped "
@@ -36,7 +33,7 @@ public sealed class OwnedNameSerializerFailureTests
 
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => MigrationRunner.ApplyAsync(
             source, new BrokenSerializerProvider(PostgresProvider.Instance),
-            [new DropTrigger("orders", "row_history_u")]));
+            [new DropTrigger("orders", "tr_user")]));
 
         Assert.Equal("no serializer", failure.Message);
         Assert.Equal(0, log.Opens);

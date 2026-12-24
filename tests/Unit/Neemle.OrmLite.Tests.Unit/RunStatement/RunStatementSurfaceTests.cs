@@ -46,7 +46,7 @@ public sealed class RunStatementSurfaceTests
         var compile = Assert.Single(typeof(StatementCompiler).GetMethods(BindingFlags.Public | BindingFlags.Static), m => m.Name == "Compile");
 
         Assert.Equal(
-            "Statement Compile(Node, ISqlProvider, StatementKind, String)",
+            "Statement Compile(Node, ISqlProvider, StatementKind, String, QueryScope)",
             compile.ReturnType.Name + " Compile(" + string.Join(", ", compile.GetParameters().Select(p => p.ParameterType.Name)) + ")");
         Assert.Equal(
             ["Text", "Parameters", "Kind"],
@@ -121,7 +121,6 @@ public sealed class RunStatementSurfaceTests
         yield return ("CompileUpdate", c => StatementItem.Query(c).Where(i => i.Name == "a").Set(i => i.Rank, 1).CompileUpdate());
         yield return ("CompilePurge", c => StatementItem.Query(c).Where(i => i.Name == "a").CompilePurge());
         yield return ("CompilePurge(ids)", c => StatementItem.Query(c).CompilePurge(ids, null));
-        yield return ("CompileRestore", c => StatementItem.Query(c).CompileRestore(ids, null));
         yield return ("CompileInsertMany", c => StatementItem.Query(c).CompileInsertMany([new Row<StatementItem>().With(i => i.Id, StatementTrees.Id).With(i => i.Name, "n")]));
         yield return ("CompileUpsert", c => StatementItem.Query(c).CompileUpsert(
             new Row<StatementItem>().With(i => i.Id, StatementTrees.Id).With(i => i.Name, "n"), [i => i.Id], OnConflict.DoNothing));

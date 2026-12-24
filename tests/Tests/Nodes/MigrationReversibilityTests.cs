@@ -73,7 +73,6 @@ public sealed class MigrationReversibilityTests
             (new DeleteData("t", "c", [new IntLit(1)]), OpClass.Lossy),
             (new RawSql(null, "x"), OpClass.Unknown),
             (new InsertData("t", [column], [new DataRow([new IntLit(1)])]), OpClass.Unknown),
-            (new RowHistoryInstall("a.b", []), OpClass.Unknown),
             (new SessionLock(SessionLockOp.Wait, new IntLit(1)), OpClass.Unknown),
         };
 

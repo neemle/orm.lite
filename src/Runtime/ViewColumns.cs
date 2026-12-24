@@ -54,8 +54,7 @@ public sealed class ViewColumns<TSource, TView>
         _joinReads.AddRange(footprint.ReadsBeyond(before));
         footprint.Restore(before);
         _tables[typeof(TJoined)] = (new AliasRef(alias), meta.Col);
-        var live = _query.State.LiveTermOf(typeof(TJoined), alias, meta.Col);
-        _joins.Add(new InnerJoin(new TableRef(meta.Table, alias), live is null ? condition : new And(condition, live)));
+        _joins.Add(new InnerJoin(new TableRef(meta.Table, alias), condition));
         return this;
     }
 

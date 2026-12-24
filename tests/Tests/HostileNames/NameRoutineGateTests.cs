@@ -25,7 +25,7 @@ public sealed class NameRoutineGateTests
     {
         foreach (var file in new[]
         {
-            "PostgresLowering.cs", "PostgresCatalog.cs", "PostgresSerializer.Ddl.cs", "PostgresSerializer.History.cs",
+            "PostgresLowering.cs", "PostgresCatalog.cs", "PostgresSerializer.Ddl.cs",
             "PostgresSerializer.cs", "PostgresProvider.cs",
         })
             Assert.DoesNotContain("string.Format(", Source(file), StringComparison.Ordinal);

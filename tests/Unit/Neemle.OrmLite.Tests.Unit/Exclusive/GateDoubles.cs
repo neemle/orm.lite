@@ -28,7 +28,7 @@ internal sealed class GateLog
 }
 
 // The provider of the exclusive-scope tests: the maintenance port, with the database key and the cross-process enter
-// and exit commands chosen by the test, and the write-gate and actor-stamp calls counted.
+// and exit commands chosen by the test, and the write-gate calls counted.
 internal sealed class GateProvider(GateLog log) : ISqlProvider, IMaintenanceProvider, ISchemaDiffProvider
 {
     private int _writeGates;
@@ -44,8 +44,6 @@ internal sealed class GateProvider(GateLog log) : ISqlProvider, IMaintenanceProv
     internal string? Enter { get; init; }
 
     internal string? Exit { get; init; }
-
-    internal Exception? StampFailure { get; set; }
 
     internal int WriteGates => Volatile.Read(ref _writeGates);
 
@@ -83,9 +81,6 @@ internal sealed class GateProvider(GateLog log) : ISqlProvider, IMaintenanceProv
         log.Add("write-gate");
         return ValueTask.FromResult<IAsyncDisposable?>(null);
     }
-
-    public Task ClearActorAsync(DbConnection connection, CancellationToken ct) =>
-        StampFailure is { } failure ? Task.FromException(failure) : Task.CompletedTask;
 }
 
 // One lane's connections. A test hooks the open and each command to hold it, and may stop the connections raising the

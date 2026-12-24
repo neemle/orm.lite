@@ -23,9 +23,6 @@ public sealed class MigrationRunnerArgumentOrderTests
         public ISerializer CreateSerializer() => inner.CreateSerializer();
 
         public Node Lower(Node tree) => inner.Lower(tree);
-
-        public Task StampActorAsync(DbConnection connection, DbActorValue actor, CancellationToken ct) =>
-            Task.CompletedTask;
     }
 
     private static readonly SetComment EmptyText = new("docs", null, "");

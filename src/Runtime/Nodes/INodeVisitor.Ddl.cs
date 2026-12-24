@@ -35,9 +35,6 @@ public partial interface INodeVisitor
     void Visit(ConvertForeignKeyAction node);
     void Visit(ConvertToLiveOnlyIndex node);
     void Visit(SoftDeleteColumn node);
-    void Visit(HistoryTableNode node);
-    void Visit(RowHistoryFunction node);
-    void Visit(RowHistoryInstall node);
     void Visit(Script node);
     void Visit(SessionLock node);
     void Visit(SetComment node) => throw Unsupported(this, node);

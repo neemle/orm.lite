@@ -12,6 +12,7 @@
     <AssemblyName>$(OrmLiteRoot).$(MSBuildProjectName)</AssemblyName>
     <RootNamespace>$(AssemblyName)</RootNamespace>
     <PackageId>$(AssemblyName)</PackageId>
+    <OrmLiteRowHistory>Off</OrmLiteRowHistory>
   </PropertyGroup>
 
 </Project>

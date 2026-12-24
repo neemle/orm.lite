@@ -13,9 +13,7 @@ public sealed class DataOpOwnedTests
     public static TheoryData<string, string> Tables() => new()
     {
         { "postgres", MigrationRunner.HistoryTable },
-        { "postgres", RowHistoryDdl.TableName },
         { "sqlite", MigrationRunner.HistoryTable },
-        { "sqlite", RowHistoryDdl.TableName },
         { "sqlite", "orm_object_markers" },
         { "sqlite", "ORM_OBJECT_MARKERS" },
         { "sqlite", "Schema_Migrations" },

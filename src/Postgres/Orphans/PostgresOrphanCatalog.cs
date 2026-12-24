@@ -74,7 +74,17 @@ internal sealed class PostgresOrphanCatalog(PostgresProvider provider, OrphanGua
         var child = _child ?? throw OrphanRefusal.At(OrphanError.ScopeEnded);
         await IncomingAsync(child, ct);
         await PlainEffectsAsync(child, session.Shape.Child.SoftColumn, ct);
-        await new PostgresOrphanHistory(provider, session, this).VerifyAsync(child, mode, ct);
+        await TriggersAsync(child, ct);
+    }
+
+    internal async Task TriggersAsync(PostgresOrphanTable table, CancellationToken ct)
+    {
+        var user = await session.ReadAsync(OrphanGuardSql.Bound(L.CatalogUserTriggers, table.Oid), r => r.GetInt32(0),
+            1, OrphanError.UnverifiedEffects, ct);
+        if (user.Count != 0) throw OrphanRefusal.At(OrphanError.UnverifiedEffects);
+        var internalTriggers = await session.ReadAsync(OrphanGuardSql.Bound(L.CatalogInternalTriggers, table.Oid),
+            r => r.GetInt32(0), 1, OrphanError.UnverifiedEffects, ct);
+        if (internalTriggers.Count != 0) throw OrphanRefusal.At(OrphanError.UnverifiedEffects);
     }
 
     internal async Task IncomingAsync(PostgresOrphanTable table, CancellationToken ct)

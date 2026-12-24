@@ -41,14 +41,12 @@ public sealed class FakeProviderMigrationTests
         Assert.Equal(PortsScenario.FirstVersion, (string)record.Values["v"]);
     }
 
-    [Fact(DisplayName = "the system actor is stamped by the provider, and each migration commits in a "
-        + "transaction of its own")]
-    public async Task The_actor_is_stamped_through_the_provider_and_each_migration_commits()
+    [Fact(DisplayName = "each migration commits in a transaction of its own")]
+    public async Task Each_migration_commits_in_its_own_transaction()
     {
         await RunAsync(PortsScenario.CreateWidgets(), PortsScenario.AddNote());
 
         var events = _scenario.Database.Events;
-        Assert.Equal("stamp:system", events[0]);
         Assert.Equal(3, events.Count(e => e == "commit"));
         Assert.DoesNotContain("rollback", events);
     }

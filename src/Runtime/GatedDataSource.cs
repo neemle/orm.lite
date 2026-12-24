@@ -172,19 +172,6 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
         CancellationToken ct)
     {
         await OpenLeasedAsync(inner, entersGate, lane, ct);
-        try
-        {
-            await (DbActor.Current is { } actor
-                ? _provider.StampActorAsync(inner, actor, ct)
-                : _provider.ClearActorAsync(inner, ct));
-        }
-        catch
-        {
-            // Closing frees the ticket with the lease; the explicit release is for a close that raises no state change.
-            LeaseOf(inner)?.ReleaseTicket();
-            await inner.CloseAsync();
-            throw;
-        }
         return inner;
     }
 
@@ -268,18 +255,6 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
     private async ValueTask<DbConnection> StreamLeaseAsync(DbConnection inner, DbLaneKind lane, CancellationToken ct)
     {
         await OpenLeasedAsync(inner, true, lane, ct);
-        try
-        {
-            await (DbActor.Current is { } actor
-                ? _provider.StampActorAsync(inner, actor, ct) : _provider.ClearActorAsync(inner, ct));
-        }
-        catch
-        {
-            // The caller's close and dispose frees the ticket with the lease; a dispose that fails must not leave the
-            // gate waiting for it, and releasing a ticket twice counts once.
-            LeaseOf(inner)?.ReleaseTicket();
-            throw;
-        }
         return inner;
     }
 
