@@ -200,23 +200,36 @@ internal sealed class OrmDiagnostics
 internal static class DbCommandDiagnostics
 {
     internal static Task<int> RunNonQueryAsync(this DbCommand command, StatementKind kind, CancellationToken ct = default) =>
-        command.Translated(kind, () => Lease(command) is { } lease
-            ? lease.Diagnostics.RunAsync(new(command, kind, lease), static (c, t) => c.ExecuteNonQueryAsync(t),
-                static n => n, ct)
-            : command.ExecuteNonQueryAsync(ct));
+        command.Translated(kind, (command, kind, ct), static s => NonQuery(s.command, s.kind, s.ct));
 
     internal static Task<object?> RunScalarAsync(this DbCommand command, StatementKind kind, CancellationToken ct = default) =>
-        command.Translated(kind, () => Lease(command) is { } lease
-            ? lease.Diagnostics.RunAsync(new(command, kind, lease), static (c, t) => c.ExecuteScalarAsync(t),
-                static _ => null, ct)
-            : command.ExecuteScalarAsync(ct));
+        command.Translated(kind, (command, kind, ct), static s => Scalar(s.command, s.kind, s.ct));
 
     internal static Task<DbDataReader> RunReaderAsync(
         this DbCommand command, StatementKind kind, CancellationToken ct = default, CommandBehavior behavior = CommandBehavior.Default) =>
-        command.Translated(kind, () => Lease(command) is { } lease
-            ? lease.Diagnostics.RunAsync(new(command, kind, lease), (c, t) => c.ExecuteReaderAsync(behavior, t),
+        command.Translated(kind, (command, kind, ct, behavior), static s => Reader(s.command, s.kind, s.ct, s.behavior));
+
+    private static Task<int> NonQuery(DbCommand command, StatementKind kind, CancellationToken ct) =>
+        Lease(command) is { } lease
+            ? lease.Diagnostics.RunAsync(new(command, kind, lease), static (c, t) => c.ExecuteNonQueryAsync(t),
+                static n => n, ct)
+            : command.ExecuteNonQueryAsync(ct);
+
+    private static Task<object?> Scalar(DbCommand command, StatementKind kind, CancellationToken ct) =>
+        Lease(command) is { } lease
+            ? lease.Diagnostics.RunAsync(new(command, kind, lease), static (c, t) => c.ExecuteScalarAsync(t),
                 static _ => null, ct)
-            : command.ExecuteReaderAsync(behavior, ct));
+            : command.ExecuteScalarAsync(ct);
+
+    private static Task<DbDataReader> Reader(DbCommand command, StatementKind kind, CancellationToken ct, CommandBehavior behavior) =>
+        Lease(command) is { } lease
+            ? LeasedReader(command, kind, lease, ct, behavior)
+            : command.ExecuteReaderAsync(behavior, ct);
+
+    private static Task<DbDataReader> LeasedReader(
+        DbCommand command, StatementKind kind, GatedDataSource.Lease lease, CancellationToken ct, CommandBehavior behavior) =>
+        lease.Diagnostics.RunAsync(new(command, kind, lease), (c, t) => c.ExecuteReaderAsync(behavior, t),
+            static _ => null, ct);
 
     // A maintenance command: one event of kind Maintenance that names its operation. The statement is everything the
     // library does for the command: executing it, the provider's read of the answer, and disposing the reader. Its
@@ -253,10 +266,13 @@ internal static class DbCommandDiagnostics
     }
 
     internal static Task<int> RunGraphSaveNonQueryAsync(this DbCommand command, CancellationToken ct) =>
-        command.Translated(StatementKind.Write, () => Lease(command) is { } lease
+        command.Translated(StatementKind.Write, (command, ct), static s => GraphSaveNonQuery(s.command, s.ct));
+
+    private static Task<int> GraphSaveNonQuery(DbCommand command, CancellationToken ct) =>
+        Lease(command) is { } lease
             ? lease.Diagnostics.RunGraphSaveAsync(new GraphSaveDiagnosticRun(command, StatementKind.Write, lease),
                 () => command.ExecuteNonQueryAsync(ct), static n => n)
-            : command.ExecuteNonQueryAsync(ct));
+            : command.ExecuteNonQueryAsync(ct);
 
     internal static Task<object?> RunGraphSaveScalarAsync(this DbCommand command, CancellationToken ct) =>
         Lease(command) is { } lease

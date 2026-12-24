@@ -54,14 +54,15 @@ internal static class ConstraintViolations
     /// throws before it returns a task is read like one that returns a faulted task. Anything else is rethrown as it
     /// is, and a read costs nothing extra.
     /// </summary>
-    internal static Task<T> Translated<T>(this DbCommand command, StatementKind kind, Func<Task<T>> run) =>
-        kind == StatementKind.Write && BoundTo(command) is { } provider ? Translate(run, provider) : run();
+    internal static Task<T> Translated<TState, T>(this DbCommand command, StatementKind kind, TState state,
+        Func<TState, Task<T>> run) =>
+        kind == StatementKind.Write && BoundTo(command) is { } provider ? Translate(state, run, provider) : run(state);
 
-    private static async Task<T> Translate<T>(Func<Task<T>> run, ISqlProvider provider)
+    private static async Task<T> Translate<TState, T>(TState state, Func<TState, Task<T>> run, ISqlProvider provider)
     {
         try
         {
-            return await run();
+            return await run(state);
         }
         catch (DbException error) when (Classify(provider, error) is { } violation)
         {

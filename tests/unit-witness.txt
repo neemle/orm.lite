@@ -127,7 +127,7 @@ Neemle.OrmLite.Tests.Unit.Runtime.ConstraintViolationAttackTests	ORML-292 FULL r
 # HELD (§803.8, ORML-349 and ORML-350): every case of the two classes below is skipped and allow-listed in
 # tests/unit-allowlist.txt, so they have no Passed result to witness. Restore each entry, without the leading "# ",
 # together with the removal of its Skip.
-# Neemle.OrmLite.Tests.Unit.Runtime.ConstraintReadAllocationTests	ORML-292 FULL round 2: a read statement allocates no translation closure
+Neemle.OrmLite.Tests.Unit.Runtime.ConstraintReadAllocationTests	ORML-292 FULL round 2: a read statement allocates no translation closure
 # Neemle.OrmLite.Tests.Unit.Runtime.ConstraintBindingLifetimeTests	ORML-292 FULL round 2: a disposed unit of work leaves no provider on its connection
 Neemle.OrmLite.Tests.Unit.MaterializedViewTests	materialized view rendering, capability and refresh on doubles (ORML-126)
 Neemle.OrmLite.Tests.Unit.MaterializedViewGeneratorTests	the generator describes [View(Materialized = true)] as a materialized view (ORML-126)

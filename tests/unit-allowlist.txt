@@ -8,5 +8,4 @@ Neemle.OrmLite.Tests.Unit.SingleTable.FamilyCollectionTargetReviewTests.A_collec
 # read allocates a translation closure) and ORML-350 (a disposed unit of work leaves its provider on a retained
 # connection) owe the fixes, both under the owner's waiver W-ORML-803-GEN-20261130 (polish after the sprint). Remove each
 # line together with its test's Skip when its item lands; the test must then pass.
-Neemle.OrmLite.Tests.Unit.Runtime.ConstraintReadAllocationTests.Read_scalar_does_not_allocate_translation_closures	HELD for ORML-349
 Neemle.OrmLite.Tests.Unit.Runtime.ConstraintBindingLifetimeTests.Disposed_unit_releases_provider_while_connection_is_retained	HELD for ORML-350
