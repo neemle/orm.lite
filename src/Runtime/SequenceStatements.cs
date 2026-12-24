@@ -3,13 +3,43 @@ using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
 
+internal interface ISequenceLookup
+{
+    Node Holding(string sequence);
+}
+
 internal static class SequenceStatements
 {
     internal static Task<long> NextAsync(StatementSite site, string sequence, CancellationToken ct) =>
         FirstAsync(NextAsync(site, sequence, 1, ct));
 
     internal static Task<IReadOnlyList<long>> NextAsync(StatementSite site, string sequence, int count, CancellationToken ct) =>
-        DrawAsync(site, Compiled(site.Provider, sequence, count), sequence, ct);
+        DrawAsync(site, Compiled(site.Provider, sequence, count), sequence, count, ct);
+
+    internal static Task<IReadOnlyList<long>> CommittedAsync(
+        OrmContext context, string sequence, int count, CancellationToken ct)
+    {
+        Compiled(context.Provider, sequence, count);
+        return InUnitAsync(context, sequence, count, ct);
+    }
+
+    internal static async Task<long> FirstAsync(Task<IReadOnlyList<long>> drawn) => (await drawn)[0];
+
+    internal static IReadOnlyList<long> Expanded(long last, long increment, int count)
+    {
+        var values = new long[count];
+        for (var i = 0; i < count; i++) values[i] = last - increment * (count - 1 - i);
+        return values;
+    }
+
+    private static async Task<IReadOnlyList<long>> InUnitAsync(
+        OrmContext context, string sequence, int count, CancellationToken ct)
+    {
+        await using var unit = await UnitOfWork.BeginAsync(context, ct);
+        var values = await unit.NextValuesAsync(sequence, count, ct);
+        await unit.CommitAsync(ct);
+        return values;
+    }
 
     private static Statement Compiled(ISqlProvider provider, string sequence, int count)
     {
@@ -23,12 +53,16 @@ internal static class SequenceStatements
     private const string LimitExceededState = "2200H";
 
     private static async Task<IReadOnlyList<long>> DrawAsync(
-        StatementSite site, Statement statement, string sequence, CancellationToken ct)
+        StatementSite site, Statement statement, string sequence, int count, CancellationToken ct)
     {
         try
         {
-            var values = await site.Executor().RowsAsync(statement, static row => row.GetInt64(0), ct);
-            return values.Count > 0 ? values : throw new UnknownSequenceException(site.Provider.Id, sequence);
+            var rows = await site.Executor().RowsAsync(statement,
+                static row => (Value: row.GetInt64(0), Step: row.FieldCount > 1 ? row.GetInt64(1) : (long?)null), ct);
+            if (rows.Count == 0) throw await RefusalAsync(site, sequence, ct);
+            return rows[0].Step is { } step
+                ? Expanded(rows[0].Value, step, count)
+                : rows.ConvertAll(static row => row.Value);
         }
         catch (DbException error) when (error.SqlState == LimitExceededState)
         {
@@ -36,5 +70,14 @@ internal static class SequenceStatements
         }
     }
 
-    private static async Task<long> FirstAsync(Task<IReadOnlyList<long>> drawn) => (await drawn)[0];
+    private static async Task<InvalidOperationException> RefusalAsync(StatementSite site, string sequence, CancellationToken ct)
+    {
+        if (site.Provider.SequenceLookup is { } lookup)
+        {
+            var held = StatementCompiler.Compile(lookup.Holding(sequence), site.Provider, StatementKind.Read);
+            var names = await site.Executor().RowsAsync(held, static row => row.GetString(0), ct);
+            if (names.Count > 0) return new SequenceExhaustedException(site.Provider.Id, sequence);
+        }
+        return new UnknownSequenceException(site.Provider.Id, sequence);
+    }
 }
