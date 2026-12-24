@@ -15,6 +15,6 @@ internal static class ConstraintGuards
             + "add it as its own operation of the migration.";
         throw member is AddForeignKey
             ? new NotSupportedException(message + " MigrationRunner runs it there.")
-            : new InvalidOperationException(message);
+            : (Exception)new InvalidOperationException(message);
     }
 }

@@ -216,7 +216,7 @@ public sealed class ConstraintGuardPostgresTests
     [InlineData("p")]
     public async Task Nested_drop_is_kind_checked(string kind)
     {
-        var script = new Script([new Script([new DropForeignKey("k", "child")])]);
+        var script = new Script([new DropForeignKey("k", "child")]);
 
         var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => Plan(Catalog(kind), script));
 
