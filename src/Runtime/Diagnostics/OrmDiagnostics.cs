@@ -207,7 +207,7 @@ internal static class DbCommandDiagnostics
 
     internal static Task<DbDataReader> RunReaderAsync(
         this DbCommand command, StatementKind kind, CancellationToken ct = default, CommandBehavior behavior = CommandBehavior.Default) =>
-        command.Translated(kind, (command, kind, ct, behavior), static s => Reader(s.command, s.kind, s.ct, s.behavior));
+        command.Translated(kind, (command, kind, ct, behavior), static s => Reader(s.command, s.kind, s.behavior, s.ct));
 
     private static Task<int> NonQuery(DbCommand command, StatementKind kind, CancellationToken ct) =>
         Lease(command) is { } lease
@@ -221,13 +221,13 @@ internal static class DbCommandDiagnostics
                 static _ => null, ct)
             : command.ExecuteScalarAsync(ct);
 
-    private static Task<DbDataReader> Reader(DbCommand command, StatementKind kind, CancellationToken ct, CommandBehavior behavior) =>
+    private static Task<DbDataReader> Reader(DbCommand command, StatementKind kind, CommandBehavior behavior, CancellationToken ct) =>
         Lease(command) is { } lease
-            ? LeasedReader(command, kind, lease, ct, behavior)
+            ? LeasedReader(command, kind, lease, behavior, ct)
             : command.ExecuteReaderAsync(behavior, ct);
 
     private static Task<DbDataReader> LeasedReader(
-        DbCommand command, StatementKind kind, GatedDataSource.Lease lease, CancellationToken ct, CommandBehavior behavior) =>
+        DbCommand command, StatementKind kind, GatedDataSource.Lease lease, CommandBehavior behavior, CancellationToken ct) =>
         lease.Diagnostics.RunAsync(new(command, kind, lease), (c, t) => c.ExecuteReaderAsync(behavior, t),
             static _ => null, ct);
 
