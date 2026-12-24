@@ -42,6 +42,8 @@ internal static class ConstraintViolations
     internal static void BindConnection(DbConnection connection, ISqlProvider provider) =>
         s_connections.AddOrUpdate(connection, provider);
 
+    internal static void UnbindConnection(DbConnection connection) => s_connections.Remove(connection);
+
     internal static ISqlProvider? BoundTo(DbCommand command) =>
         s_bound.TryGetValue(command, out var provider) ? provider
         : DbCommandDiagnostics.ConnectionOf(command) is { } connection && s_connections.TryGetValue(connection, out var unit) ? unit

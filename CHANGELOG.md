@@ -712,6 +712,8 @@ change in any 0.x release, so this change is made in the next release; its versi
 
 ### Changed
 
+- A disposed unit of work removes the provider it attached to its connection object, so a connection that is kept alive no
+  longer keeps the provider and its context alive (ORML-350).
 - A named lock and an orphan write bind their command to the provider of their own statement, and a statement with no
   classifier clears an earlier binding, so a command object the driver hands out again is not read by the provider of its
   previous use (ORML-348).

@@ -166,6 +166,7 @@ public sealed partial class UnitOfWork : IAsyncDisposable
         cleanup.Run(() => _trace?.Dispose());
         cleanup.Run(() => s_open.Remove(_connection));
         await cleanup.RunAsync(() => _transaction.DisposeAsync().AsTask());
+        cleanup.Run(() => ConstraintViolations.UnbindConnection(_connection));
         await cleanup.RunAsync(() => _connection.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => ReleaseAsync().AsTask());
         cleanup.ThrowIfFailed();
