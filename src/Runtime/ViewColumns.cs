@@ -68,7 +68,7 @@ public sealed class ViewColumns<TSource, TView>
         Add(target, new Call(Fn.Count, [new Star()]));
 
     public ViewColumns<TSource, TView> Sum(Expression<Func<TView, object?>> target, Expression<Func<TSource, object?>> source) =>
-        Add(target, new Aggregate(PredicateTranslator.IsDecimal(source.Body) ? AggregateFn.DecimalSumOrZero : AggregateFn.SumOrZero, ColumnOf(source)));
+        Add(target, ColumnSums.Sum(source.Body, ColumnOf(source)));
 
     public ViewColumns<TSource, TView> Min(Expression<Func<TView, object?>> target, Expression<Func<TSource, object?>> source) =>
         Add(target, ColumnExtremes.Min(source.Body, ColumnOf(source)));

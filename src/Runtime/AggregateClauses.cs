@@ -29,11 +29,8 @@ namespace Neemle.OrmLite;
         internal void AddCountDistinct(Expression column) =>
             _terms.Add(new Aggregate(AggregateFn.CountDistinct, _translator.ColumnOf(column)));
 
-        internal void AddSum(Expression column)
-        {
-            var function = PredicateTranslator.IsDecimal(column) ? AggregateFn.DecimalSumOrZero : AggregateFn.SumOrZero;
-            _terms.Add(new Aggregate(function, _translator.ColumnOf(column)));
-        }
+        internal void AddSum(Expression column) =>
+            _terms.Add(ColumnSums.Sum(column, _translator.ColumnOf(column)));
 
         internal void AddMin(Expression column) => _terms.Add(ColumnExtremes.Min(column, _translator.ColumnOf(column)));
 

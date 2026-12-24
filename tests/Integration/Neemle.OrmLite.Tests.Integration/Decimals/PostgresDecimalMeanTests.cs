@@ -31,6 +31,16 @@ public sealed class HugeSample
     [Numeric(28, 0)] public decimal Whole { get; set; }
 }
 
+[Table("agg_total")]
+public sealed class TotalSample
+{
+    [Key] public long Id { get; set; }
+
+    public long Bucket { get; set; }
+
+    [Numeric(28, 8)] public decimal Amount { get; set; }
+}
+
 public sealed class PostgresDecimalMeanTests
 {
     private const decimal Below = 0.4999999999999999999999999999m;
@@ -225,6 +235,52 @@ public sealed class PostgresDecimalMeanTests
 
                 await Assert.ThrowsAsync<OverflowException>(
                     () => Huge(db, 4).AggregateAvgDecimal(a => a.Whole, 28).AggregatesAsync());
+            }
+        }
+
+        NpgsqlConnection.ClearAllPools();
+    }
+
+    [SkippableFact(DisplayName = "ORML-527 AC7 a sum near 1e24 with a fraction is read on PostgreSQL")]
+    public async Task A_huge_sum_is_read()
+    {
+        PostgresProviderFactory.Register();
+        await using (var server = PostgresServer.Require())
+        {
+            var database = await server.CreateDatabaseAsync();
+            var options = new OrmLiteOptions { Provider = "postgres", ConnectionString = database, Pooling = false };
+            await using var db = await OrmLite.OpenAsync(options);
+            await using (var raw = new NpgsqlConnection(database))
+            {
+                await raw.OpenAsync();
+                await using (var seed = new NpgsqlCommand(
+                    "CREATE TABLE agg_total (id bigserial PRIMARY KEY, bucket bigint NOT NULL, "
+                    + "amount numeric(28,8) NOT NULL); "
+                    + "INSERT INTO agg_total (bucket, amount) SELECT b.bucket, b.sign * 99999999999999999999 "
+                    + "FROM (VALUES (1, 1), (2, -1)) AS b(bucket, sign), generate_series(1, 10000); "
+                    + "INSERT INTO agg_total (bucket, amount) VALUES (1, 10000.5), (2, -10000.5)", raw))
+                    await seed.ExecuteNonQueryAsync();
+
+                await DriverAsync<IndexOutOfRangeException>(raw, "SELECT sum(amount) FROM agg_total WHERE bucket = 1");
+                await DriverAsync<IndexOutOfRangeException>(raw, "SELECT 10000000000000000000000000001.00");
+            }
+
+            foreach (var (bucket, expected) in new[]
+                     {
+                         (1L, 1000000000000000000000000.5m),
+                         (2L, -1000000000000000000000000.5m),
+                     })
+            {
+                var query = TotalSampleOrm.Query(db).Where(a => a.Bucket == bucket);
+                var plain = (await query.AggregateSum(a => a.Amount).AggregatesAsync()).Single();
+                var grouping = TotalSampleOrm.Query(db).Where(a => a.Bucket == bucket).GroupBy(a => a.Bucket);
+                var sum = grouping.Sum<decimal>(a => a.Amount);
+                var nullable = grouping.Sum<decimal?>(a => a.Amount);
+                var row = (await grouping.ToListAsync()).Single();
+
+                Assert.Equal((decimal?)expected, (decimal?)plain);
+                Assert.Equal(expected, row.Get(sum));
+                Assert.Equal((decimal?)expected, row.Get(nullable));
             }
         }
 

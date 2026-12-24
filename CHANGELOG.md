@@ -1550,6 +1550,11 @@ change in any 0.x release, so this change is made in the next release; its versi
   `7.9e26` or more with a decimal part also throws, although a `decimal` holds it. Above scale 2 the value comes without
   its trailing zeros (`1.5`, not `1.5000`): Npgsql 10.0.3 does not read some such means with them
   (`1000000000000000000000000.50000000` threw `IndexOutOfRangeException`).
+- A large decimal sum is read on PostgreSQL (ORML-527): Npgsql 10.0.3 threw `IndexOutOfRangeException` on a sum of a
+  `numeric(28,8)` column near `1e24` with a fraction. A sum over a column declared with scale 5 or more is now
+  `trim_scale(COALESCE(SUM(...), 0))`, so it comes without its trailing zeros, and a view with such a column has a new
+  definition. A column of scale 4 or less keeps its statement; there a sum that is a whole number of `1e28` or more can
+  still throw.
 
 ### Tests
 

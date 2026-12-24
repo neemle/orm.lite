@@ -128,7 +128,7 @@ namespace Neemle.OrmLite;
         }
 
         public AggregateRef<TSum> Sum<TSum>(Expression<Func<T, object?>> column) =>
-            Add<TSum>(new Aggregate(PredicateTranslator.IsDecimal(column.Body) ? AggregateFn.DecimalSumOrZero : AggregateFn.SumOrZero, _host.Translator.ColumnOf(column.Body)));
+            Add<TSum>(ColumnSums.Sum(column.Body, _host.Translator.ColumnOf(column.Body)));
 
         public AggregateRef<TColumn?> Min<TColumn>(Expression<Func<T, object?>> column) =>
             Add<TColumn?>(ColumnExtremes.Min(column.Body, _host.Translator.ColumnOf(column.Body)));

@@ -47,7 +47,13 @@ public sealed partial class PostgresSerializer : StandardSerializer, ISchemaDiff
 
     public override void Visit(Aggregate node)
     {
-        if (node.Function != AggregateFn.DecimalAvg || node.Scale <= 2)
+        var trimmed = node.Function switch
+        {
+            AggregateFn.DecimalAvg => node.Scale > 2,
+            AggregateFn.DecimalSumOrZero => node.Scale > 4,
+            _ => false,
+        };
+        if (!trimmed)
         {
             base.Visit(node);
             return;
