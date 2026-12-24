@@ -1540,8 +1540,14 @@ change in any 0.x release, so this change is made in the next release; its versi
   PostgreSQL had already cut the quotient to about 16 significant digits, so the `numeric(28,0)` rows
   `100000000000000000`, `100000000000000000` and `100000000000000001` averaged to `100000000000000000.0000` at scale 4,
   not `100000000000000000.3333`. The statement is now `round(sum(x) * 1.000000000000000000000000000000000000000000000000
-  / count(x), scale)`; a consumer that asserts the PostgreSQL text of this term sees the change, and SQLite's statement
-  is unchanged.
+  / count(x), scale)`, wrapped in `trim_scale(...)` above scale 2; a consumer that asserts the PostgreSQL text of this term
+  sees the change, and SQLite's statement is unchanged.
+  **Upgrade note:** the mean now carries every digit up to the scale, so some PostgreSQL `AvgDecimal` typed reads now
+  throw an `OverflowException` where they returned a value: a mean with more digits than a `decimal` holds (the rows
+  `10`, `10`, `11` at scale 28). Read it with `CAST` to text in SQL, or name a smaller scale. At scale 2 a mean of about
+  `7.9e26` or more with a decimal part also throws, although a `decimal` holds it. Above scale 2 the value comes without
+  its trailing zeros (`1.5`, not `1.5000`): Npgsql 10.0.3 does not read some such means with them
+  (`1000000000000000000000000.50000000` threw `IndexOutOfRangeException`).
 
 ### Tests
 

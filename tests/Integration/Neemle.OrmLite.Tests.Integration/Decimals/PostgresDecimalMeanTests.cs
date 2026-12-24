@@ -21,6 +21,16 @@ public sealed class MeanSample
     [Numeric(28, 28)] public decimal? Fraction { get; set; }
 }
 
+[Table("agg_huge")]
+public sealed class HugeSample
+{
+    [Key] public long Id { get; set; }
+
+    public long Bucket { get; set; }
+
+    [Numeric(28, 0)] public decimal Whole { get; set; }
+}
+
 public sealed class PostgresDecimalMeanTests
 {
     private const decimal Below = 0.4999999999999999999999999999m;
@@ -129,6 +139,92 @@ public sealed class PostgresDecimalMeanTests
                 }
 
                 Assert.Null((await Bucket(db, 99).AggregateAvgDecimal(a => a.Whole, 2).AggregatesAsync()).Single());
+            }
+        }
+
+        NpgsqlConnection.ClearAllPools();
+    }
+
+    private sealed class HugeTables : Migration
+    {
+        public override void Up(MigrationBuilder b) => b
+            .CreateTable("agg_huge", t => t.Column("id", ColumnType.Int64, false, true)
+                .Column("bucket", ColumnType.Int64, false, false)
+                .DecimalColumn("whole", 28, 0))
+            .InsertData("agg_huge", ["id", "bucket", "whole"], Rows());
+
+        private static object?[][] Rows()
+        {
+            (long Bucket, decimal Whole)[] rows =
+            [
+                (1, 1000000000000000000000000m),
+                (1, 1000000000000000000000001m),
+                (2, 10000000000000000000000000m),
+                (2, 10000000000000000000000001m),
+                (3, -1000000000000000000000000m),
+                (3, -1000000000000000000000001m),
+                (4, 10m),
+                (4, 10m),
+                (4, 11m),
+            ];
+            return [.. rows.Select((r, i) => new object?[] { i + 1L, r.Bucket, r.Whole })];
+        }
+    }
+
+    private static readonly MigrationContribution HugeContribution =
+        MigrationContribution.For<HugeTables>("0001_agg_huge", Reversibility.Reversible, overridesDown: false);
+
+    private static Query<HugeSample> Huge(OrmContext db, long bucket) =>
+        HugeSampleOrm.Query(db).Where(a => a.Bucket == bucket);
+
+    private static async Task DriverAsync<TFault>(NpgsqlConnection connection, string select)
+        where TFault : Exception
+    {
+        await using var command = new NpgsqlCommand(select, connection);
+        await Assert.ThrowsAsync<TFault>(() => command.ExecuteScalarAsync());
+    }
+
+    [SkippableFact(DisplayName = "ORML-527 AC6 a mean near 1e24 that a decimal holds is read on both engines")]
+    public async Task A_huge_mean_is_read_on_both_engines()
+    {
+        var (lite, pg, server, files) = await OpenBothAsync();
+        using (files)
+        await using (server)
+        await using (lite)
+        await using (pg)
+        {
+            await using (var raw = new NpgsqlConnection(await server.CreateDatabaseAsync()))
+            {
+                await raw.OpenAsync();
+                await DriverAsync<IndexOutOfRangeException>(raw, "SELECT round(1000000000000000000000000.5, 8)");
+                await DriverAsync<OverflowException>(raw, "SELECT round(10000000000000000000000000.5, 4)");
+                await DriverAsync<OverflowException>(raw, "SELECT round(1000000000000000000000000000.5, 2)");
+            }
+
+            (long Bucket, int Scale, decimal Mean)[] means =
+            [
+                (1, 8, 1000000000000000000000000.5m),
+                (2, 4, 10000000000000000000000000.5m),
+                (3, 8, -1000000000000000000000000.5m),
+            ];
+            foreach (var (name, db) in new[] { ("sqlite", lite), ("postgres", pg) })
+            {
+                await MigrationRunner.RunAsync(db.DataSource, db.Provider, [HugeContribution]);
+                foreach (var (bucket, scale, expected) in means)
+                {
+                    var plain = (await Huge(db, bucket).AggregateAvgDecimal(a => a.Whole, scale).AggregatesAsync())
+                        .Single();
+                    var grouping = Huge(db, bucket).GroupBy(a => a.Bucket);
+                    var mean = grouping.AvgDecimal(a => a.Whole, scale);
+                    var grouped = (await grouping.ToListAsync()).Single().Get(mean);
+
+                    var at = name + ", bucket " + bucket + " at " + scale;
+                    Assert.True(expected == (decimal?)plain, at + ": AggregatesAsync " + plain);
+                    Assert.True(expected == grouped, at + ": GroupBy " + grouped);
+                }
+
+                await Assert.ThrowsAsync<OverflowException>(
+                    () => Huge(db, 4).AggregateAvgDecimal(a => a.Whole, 28).AggregatesAsync());
             }
         }
 

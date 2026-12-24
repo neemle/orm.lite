@@ -45,6 +45,18 @@ public sealed partial class PostgresSerializer : StandardSerializer, ISchemaDiff
         WriteEscapeClause(node.Escape);
     }
 
+    public override void Visit(Aggregate node)
+    {
+        if (node.Function != AggregateFn.DecimalAvg || node.Scale <= 2)
+        {
+            base.Visit(node);
+            return;
+        }
+        W.Func("trim_scale");
+        base.Visit(node);
+        W.Close();
+    }
+
     public override void Visit(AnyOf node)
     {
         Write(node.Operand);

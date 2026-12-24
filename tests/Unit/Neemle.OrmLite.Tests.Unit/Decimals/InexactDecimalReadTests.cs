@@ -2,6 +2,7 @@ using System.Data;
 using System.Data.Common;
 using System.Globalization;
 using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
 using Neemle.OrmLite.Tests.Unit.Fakes;
 
@@ -105,6 +106,21 @@ public sealed class InexactDecimalReadTests
                      () => GroupValue.Read<decimal?>(RowOf(typeof(string), wide), 0),
                  })
             Assert.Contains(Named, Assert.Throws<OverflowException>(read).Message, StringComparison.Ordinal);
+    }
+
+    [Theory(DisplayName = "ORML-527 AC6 PostgreSQL trims the zeros of a decimal average above scale 2 and nothing else")]
+    [InlineData(AggregateFn.DecimalAvg, 0, false)]
+    [InlineData(AggregateFn.DecimalAvg, 2, false)]
+    [InlineData(AggregateFn.DecimalAvg, 3, true)]
+    [InlineData(AggregateFn.DecimalAvg, 28, true)]
+    [InlineData(AggregateFn.DecimalMax, 3, false)]
+    public void The_postgres_average_is_trimmed_above_scale_two(AggregateFn function, int scale, bool trimmed)
+    {
+        var select = new Select([new Aggregate(function, new ColumnRef("x"), scale)], new TableRef("t"));
+
+        var text = new PostgresSerializer().Serialize(select).Text;
+
+        Assert.Equal(trimmed, text.Contains("trim_scale(round(", StringComparison.Ordinal));
     }
 
     [Fact(DisplayName = "ORML-527 AC7 a grouped read as text, and of a value that is no text, is untouched")]
