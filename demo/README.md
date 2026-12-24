@@ -164,10 +164,10 @@ and the compose file makes a new database each time you bring it up.
   rows matching typed `IndexCondition` values; a second live row with a slug is refused, an archived one with it is
   accepted, and the revert drops the index. See [Partial indexes](../docs/migrations.md#partial-indexes).
 - **Chapter 17l** ([RenameAndSequencesDemo.cs](RenameAndSequencesDemo.cs)): a migration renames a table with
-  `RenameTable` and the revert renames it back, the rows kept; a migration creates a sequence with `CreateSequence` on
-  PostgreSQL, whose `nextval` is read through the demo's own connection, and the revert drops it, while SQLite, which has
-  no sequence, refuses the migration by name. See [Rename a table](../docs/migrations.md#rename-a-table) and
-  [Sequences](../docs/migrations.md#sequences-postgresql).
+  `RenameTable` and the revert renames it back, the rows kept; a migration creates a sequence with `CreateSequence`, its
+  values are drawn with `NextValueAsync` and `NextValuesAsync`, and the revert drops it, on PostgreSQL and on SQLite. See
+  [Rename a table](../docs/migrations.md#rename-a-table) and
+  [Sequences](../docs/migrations.md#sequences).
 - **Chapter 17n** ([ObjectComments.cs](ObjectComments.cs)): a table and a column carry a comment, set, replaced and removed
   with typed calls on the migration builder and read back through the schema catalog on PostgreSQL; SQLite stores none,
   so the same call is refused by name before any statement.
@@ -360,7 +360,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17j | limits a migration declares on its builder (`LockTimeout`, `StatementTimeout`): one that fits is applied and recorded; one that must change a row another transaction holds gives up after its lock timeout, is rolled back and leaves no `schema_migrations` row ([MigrationTimeoutDemo.cs](MigrationTimeoutDemo.cs)) |
 | 17i | `ConstraintViolationException`: a duplicate composite key, a null in a required column, a foreign key without its parent and a check constraint each refuse a write and are caught as one exception whose `Kind` names the constraint; SQLite reports the kind only ([ConstraintViolations.cs](ConstraintViolations.cs)) |
 | 17k | a unique index that covers only the rows matching typed conditions (`CreateUniqueIndex(..., new[] { "slug" }, IndexCondition.Null("archived_at"))`): a second live row with a slug is refused, an archived one with it is accepted, and the revert drops the index ([PartialIndexDemo.cs](PartialIndexDemo.cs)) |
-| 17l | `RenameTable` keeps the rows and its revert renames back; `CreateSequence` steps from its start on PostgreSQL and is dropped by the revert, and SQLite refuses it by name ([RenameAndSequencesDemo.cs](RenameAndSequencesDemo.cs)) |
+| 17l | `RenameTable` keeps the rows and its revert renames back; `CreateSequence` steps from its start as `NextValueAsync` and `NextValuesAsync` draw, and is dropped by the revert ([RenameAndSequencesDemo.cs](RenameAndSequencesDemo.cs)) |
 | 17m | `db.ExecuteAsync`, `ScalarAsync` and `RowsAsync` run a typed statement without SQL text: an update, a delete by predicate that a unit disposed without a commit takes back, a `Query<T>.CompilePurge()` statement that a commit keeps, and the refusal of a `RawSql` node ([TypedStatements.cs](TypedStatements.cs)) |
 | 17n | table and column comments: `SetTableComment` and `SetColumnComment` set, replace and remove a comment on PostgreSQL and the schema catalog reads each state; SQLite stores none, so the call is refused by name before any statement and the catalog reads null ([ObjectComments.cs](ObjectComments.cs)) |
 | 17o | `DropTrigger` and `DropFunction`: a trigger (and its function on PostgreSQL) made through the driver is dropped by name; an absent one is a no-op, and SQLite refuses `DropFunction` by capability ([StoredObjectsDemo.cs](StoredObjectsDemo.cs)) |

@@ -5,8 +5,6 @@ using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
-// ORML-287 (AC2), the refusal of a sequence on SQLite: by name, from the validate pass, before any statement of any
-// unit. The data source is a double that counts the connections opened and records every command.
 public sealed class RenameAndSequenceRefusalTests
 {
     private sealed class CountingSource(UnitLog log) : DbDataSource
@@ -22,14 +20,14 @@ public sealed class RenameAndSequenceRefusalTests
         }
     }
 
-    // The real SQLite capabilities, serializer and planner over a connection that is no driver connection.
     private sealed class DriverlessSqlite : ISqlProvider
     {
         private readonly ISqlProvider _inner = SqliteProvider.Instance;
 
         public string Id => _inner.Id;
 
-        public CapabilitySet Capabilities => _inner.Capabilities;
+        public CapabilitySet Capabilities => CapabilitySet.Declare(Enum.GetValues<Capability>()
+            .Select(c => (c, c == Capability.Sequence ? Support.None : _inner.Capabilities.Of(c))).ToArray());
 
         public IMigrationPlanner? Planner => _inner.Planner;
 
@@ -45,7 +43,7 @@ public sealed class RenameAndSequenceRefusalTests
 
     private static Node Sequence(string kind) => kind == nameof(CreateSequence) ? new CreateSequence("s") : new DropSequence("s");
 
-    [Theory(DisplayName = "ApplyAsync on SQLite refuses a list holding a sequence node by name, with no connection opened and no command run")]
+    [Theory(DisplayName = "ApplyAsync for a provider without sequences refuses a list holding a sequence node by name, with no connection opened and no command run")]
     [MemberData(nameof(Sequences))]
     public async Task Apply_refuses_before_any_connection(string kind)
     {
@@ -53,7 +51,7 @@ public sealed class RenameAndSequenceRefusalTests
         var source = new CountingSource(log);
 
         var refusal = await Assert.ThrowsAsync<CapabilityNotSupportedException>(() =>
-            MigrationRunner.ApplyAsync(source, SqliteProvider.Instance, [Table("t"), Sequence(kind)]));
+            MigrationRunner.ApplyAsync(source, new DriverlessSqlite(), [Table("t"), Sequence(kind)]));
 
         Assert.Equal(kind, refusal.Node);
         Assert.Equal(Capability.Sequence, refusal.Capability);
@@ -62,7 +60,7 @@ public sealed class RenameAndSequenceRefusalTests
         Assert.Empty(log.Lines);
     }
 
-    [Theory(DisplayName = "RunAsync on SQLite refuses a version holding a sequence node by name, and no statement of the version runs")]
+    [Theory(DisplayName = "RunAsync for a provider without sequences refuses a version holding a sequence node by name, and no statement of the version runs")]
     [MemberData(nameof(Sequences))]
     public async Task Run_refuses_before_any_unit(string kind)
     {
@@ -94,23 +92,23 @@ public sealed class RenameAndSequenceRefusalTests
         Assert.DoesNotContain(log.Commands, c => c.Text.StartsWith("INSERT INTO \"schema_migrations\"", StringComparison.Ordinal));
     }
 
-    [Theory(DisplayName = "a direct compile of a sequence node for SQLite is refused by name")]
+    [Theory(DisplayName = "a direct compile of a sequence node for a provider without sequences is refused by name")]
     [MemberData(nameof(Sequences))]
     public void A_direct_compile_is_refused(string kind)
     {
         var refusal = Assert.Throws<CapabilityNotSupportedException>(() =>
-            StatementCompiler.Compile(Sequence(kind), SqliteProvider.Instance, StatementKind.Ddl));
+            StatementCompiler.Compile(Sequence(kind), new DriverlessSqlite(), StatementKind.Ddl));
 
         Assert.Equal(kind, refusal.Node);
         Assert.Equal(Capability.Sequence, refusal.Capability);
     }
 
-    [Theory(DisplayName = "the DDL compiler refuses a sequence node for SQLite too, before it lowers anything")]
+    [Theory(DisplayName = "the DDL compiler refuses a sequence node for a provider without sequences too, before it lowers anything")]
     [MemberData(nameof(Sequences))]
     public void The_ddl_compiler_refuses(string kind) =>
-        Assert.Throws<CapabilityNotSupportedException>(() => DdlCompiler.Compile(Sequence(kind), SqliteProvider.Instance));
+        Assert.Throws<CapabilityNotSupportedException>(() => DdlCompiler.Compile(Sequence(kind), new DriverlessSqlite()));
 
-    [Fact(DisplayName = "PostgreSQL accepts the same list that SQLite refuses")]
+    [Fact(DisplayName = "PostgreSQL accepts the list with a sequence")]
     public void Postgres_accepts_the_list()
     {
         var statements = DdlCompiler.Render([Table("t"), new CreateSequence("s"), new DropSequence("s")], PostgresProvider.Instance);
@@ -119,11 +117,11 @@ public sealed class RenameAndSequenceRefusalTests
         PostgresProvider.Instance.Planner!.Validate([Table("t"), new CreateSequence("s"), new DropSequence("s")]);
     }
 
-    [Fact(DisplayName = "SQLite plans a rename as a statement: its disposition is Statement, and the two sequence nodes are Refused")]
+    [Fact(DisplayName = "SQLite plans a rename as a statement: its disposition is Statement, and the two sequence nodes are Planned")]
     public void The_dispositions_are_recorded()
     {
         Assert.Equal(Disposition.Statement, SqliteDispositions.Of(new RenameTable("a", "b")));
-        Assert.Equal(Disposition.Refused, SqliteDispositions.Of(new CreateSequence("s")));
-        Assert.Equal(Disposition.Refused, SqliteDispositions.Of(new DropSequence("s")));
+        Assert.Equal(Disposition.Planned, SqliteDispositions.Of(new CreateSequence("s")));
+        Assert.Equal(Disposition.Planned, SqliteDispositions.Of(new DropSequence("s")));
     }
 }

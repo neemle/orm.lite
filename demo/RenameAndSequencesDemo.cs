@@ -4,9 +4,7 @@ using Neemle.OrmLite.Nodes;
 namespace OrmLiteDemo;
 
 // Chapter 17l: a migration renames a table, and another creates a sequence. The rename keeps the rows (read back under the
-// new name) and its revert, the derived Down, renames the table back. A sequence is a PostgreSQL object: there it is created
-// with a start and a step and read back with the server's own nextval, through this demo's connection (the library has no
-// reader for it), and the revert drops it. SQLite has no sequence and refuses the migration by name, before anything runs.
+// new name) and its revert, the derived Down, renames the table back.
 internal static class RenameAndSequencesDemo
 {
     internal static async Task<bool> RunAsync(OrmContext db)
@@ -42,41 +40,19 @@ internal static class RenameAndSequencesDemo
         return ok;
     }
 
-    // PostgreSQL: the sequence hands out its start and then steps by its increment, and the revert drops it. SQLite: the
-    // migration is refused by name and the sequence is never made. Returns what happened, or null when it was not as expected.
     private static async Task<string?> SequenceAsync(OrmContext db, string token, string sequence)
     {
-        // The node itself, not MigrationBuilder.CreateSequence: this project names both providers in OrmLiteProviders, and the
-        // build refuses a call of that member for SQLite (ORMLITE016). A project that targets PostgreSQL alone calls it.
         var made = MigrationContribution.Of(
-            "9006_sequence_" + token, Reversibility.Reversible, [new CreateSequence(sequence, 100, 10)]);
-        if (db.Provider.Capabilities.Of(Capability.Sequence) == Support.None)
-        {
-            var refusal = await RefusalAsync(() => db.MigrateAsync([made]));
-            return refusal is { Capability: Capability.Sequence, Node: nameof(CreateSequence) }
-                && await RecordedAsync(db, made.Version) == 0
-                ? "refused by name"
-                : null;
-        }
+            "9006_sequence_" + token, Reversibility.Reversible,
+            new MigrationBuilder(db.Provider).CreateSequence(sequence, 100, 10).Nodes);
         await db.MigrateAsync([made]);
-        var first = await ScalarAsync(db, $"SELECT nextval('{sequence}')");
-        var second = await ScalarAsync(db, $"SELECT nextval('{sequence}')");
+        var first = await db.NextValueAsync(sequence);
+        var batch = await db.NextValuesAsync(sequence, 2);
         await MigrationRunner.RevertAsync(db.DataSource, db.Provider, made);
-        var dropped = await ScalarAsync(db, $"SELECT count(*) FROM pg_class WHERE relkind = 'S' AND relname = '{sequence}'") == 0;
-        return first == 100 && second == 110 && dropped ? "steps 100, 110 and drops" : null;
-    }
-
-    private static async Task<CapabilityNotSupportedException?> RefusalAsync(Func<Task> migrate)
-    {
-        try
-        {
-            await migrate();
-            return null;
-        }
-        catch (CapabilityNotSupportedException refusal)
-        {
-            return refusal;
-        }
+        var dropped = await ScalarAsync(db, db.Provider.Id == "sqlite"
+            ? $"SELECT count(*) FROM orm_sequences WHERE name = '{sequence}'"
+            : $"SELECT count(*) FROM pg_class WHERE relkind = 'S' AND relname = '{sequence}'") == 0;
+        return first == 100 && batch.SequenceEqual([110L, 120L]) && dropped ? "hands out 100, then 110 and 120, and drops" : null;
     }
 
     private static async Task<long> TableCountAsync(OrmContext db, string name) => await ScalarAsync(db, db.Provider.Id == "sqlite"
@@ -98,7 +74,4 @@ internal static class RenameAndSequencesDemo
         command.CommandText = sql;
         return Convert.ToInt64(await command.ExecuteScalarAsync());
     }
-
-    private static Task<long> RecordedAsync(OrmContext db, string version) =>
-        ScalarAsync(db, "SELECT count(*) FROM schema_migrations WHERE version = '" + version + "'");
 }

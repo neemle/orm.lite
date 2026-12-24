@@ -164,6 +164,10 @@ public static class CorpusSurface
         ["OrmContext.StreamTableAsync/3"] = "the cold stream of the same read, planned from the catalogue at its first advance on the stream's own lease: pinned by Unit TableReadStreamTests and Integration TableReadStreamTests on SQLite and PostgreSQL (ORML-291)",
         ["UnitOfWork.ReadTableAsync/3"] = "the buffered whole-row read inside a unit, on its connection and transaction with no lease taken: pinned by Unit TableReadBufferedTests and Integration TableReadStreamTests on SQLite and PostgreSQL (ORML-291)",
         ["UnitOfWork.StreamTableAsync/3"] = "the whole-row stream inside a unit, borrowing its connection and transaction: pinned by Unit TableReadStreamTests and Integration TableReadStreamTests on SQLite and PostgreSQL (ORML-291)",
+        ["OrmContext.NextValueAsync/2"] = "draws one value of a sequence; its text is pinned by Unit NextValueSqlTests (ORML-173)",
+        ["OrmContext.NextValuesAsync/3"] = "draws several values of a sequence; its text is pinned by Unit NextValueSqlTests (ORML-173)",
+        ["UnitOfWork.NextValueAsync/2"] = "draws one value of a sequence inside a unit; pinned by Unit NextValueSqlTests (ORML-173)",
+        ["UnitOfWork.NextValuesAsync/3"] = "draws several values of a sequence inside a unit; pinned by Unit NextValueSqlTests (ORML-173)",
     };
 
     public static IReadOnlyList<Type> SurveyedTypes => Types.Select(t => t.Type).ToList();

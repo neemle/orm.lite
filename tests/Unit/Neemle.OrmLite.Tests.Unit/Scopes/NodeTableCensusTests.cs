@@ -113,7 +113,7 @@ public sealed class NodeTableCensusTests
         typeof(JsonKeyExists), typeof(JsonArrayContainsString), typeof(JsonArrayContainsAny), typeof(OptionRank),
         typeof(MovedNumberOrEpochMillis), typeof(CustomFieldRead), typeof(CustomFieldOperand), typeof(ClockPlusMinutes),
         typeof(NamedLock), typeof(JsonDocumentOrEmpty), typeof(JsonConcat), typeof(JsonRemoveKey), typeof(JsonObjectOf),
-        typeof(JsonIntOrZero), typeof(DataRow), typeof(NewUuid), typeof(ExistingTablesQuery), typeof(ConstraintColumnsOf),
+        typeof(JsonIntOrZero), typeof(DataRow), typeof(NewUuid), typeof(NextValue), typeof(ExistingTablesQuery), typeof(ConstraintColumnsOf),
         typeof(PgCall), typeof(PgCast), typeof(PgNullable), typeof(PgNegate), typeof(PgAll), typeof(PgAnyArray),
     ];
 

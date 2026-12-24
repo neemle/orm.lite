@@ -7,6 +7,7 @@ internal static class SqliteSchemaAdmission
     {
         if (read.Request.Target.Scope.Namespace != "main" || read.Request.Target.Scope.OwnedTables.Any(t =>
             string.Equals(t, SqliteDataLiterals.MarkerTable, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(t, SqliteDataLiterals.SequenceTable, StringComparison.OrdinalIgnoreCase)
             || string.Equals(t, "sqlite_schema", StringComparison.OrdinalIgnoreCase)))
             throw new SchemaDiffException(SchemaDiffError.Ownership);
         var databases = await read.RowsAsync(Data.Databases, [],

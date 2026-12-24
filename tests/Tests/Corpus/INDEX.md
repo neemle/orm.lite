@@ -560,7 +560,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
 | `MigrationBuilder` | 51 | 24 | 27 |
-| `OrmContext` | 11 | 3 | 8 |
+| `OrmContext` | 13 | 3 | 10 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `Query` | 131 | 103 | 28 |
 | `Row` | 3 | 3 | 0 |
@@ -568,9 +568,9 @@ Method: the surface is every public method (and, for the types marked internal b
 | `SoftDeleteSql` | 3 | 3 | 0 |
 | `SoftTrashRead` | 5 | 5 | 0 |
 | `TableBuilder` | 5 | 4 | 1 |
-| `UnitOfWork` | 11 | 5 | 6 |
+| `UnitOfWork` | 13 | 5 | 8 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 272 | 189 | 83 |
+| total | 276 | 189 | 87 |
 
 Surveyed types that are internal: `InsertManyChunks`, `ConflictGuard`.
 
@@ -620,6 +620,8 @@ Surveyed types that are internal: `InsertManyChunks`, `ConflictGuard`.
 | `OrmContext.ForReads/0` | returns the context over the configured read replica; emits no text of its own, its queries render as the context's; routing and the refusals before IO are pinned by the Unit and Integration tier ReplicaReadTests (ORML-131) |
 | `OrmContext.MigrateAsync/1` | applies the contributions the generated assemblies registered through MigrationRunner.RunAsync; MigrateAsyncTests apply them |
 | `OrmContext.MigrateAsync/2` | forwards explicit contributions to MigrationRunner.RunAsync; MigrateAsyncTests apply them |
+| `OrmContext.NextValueAsync/2` | draws one value of a sequence; its text is pinned by Unit NextValueSqlTests (ORML-173) |
+| `OrmContext.NextValuesAsync/3` | draws several values of a sequence; its text is pinned by Unit NextValueSqlTests (ORML-173) |
 | `OrmContext.ReadTableAsync/3` | reads every column of the rows of one table named at run time through one lease: the statement is a plain read of the catalogue's columns whose text is pinned by Unit TableReadSqlTests per provider, the refusals by TableReadArgumentTests and TableReadCatalogueTests, and Integration TableReadTypeTests, TableReadQueryTests and TableReadRefusalTests run it on SQLite and PostgreSQL (ORML-291) |
 | `OrmContext.RowsAsync/3` | runs a typed read or a write that returns rows and maps each; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290) |
 | `OrmContext.ScalarAsync/2` | runs a typed read or a write that returns a row and converts its first value; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290) |
@@ -655,6 +657,8 @@ Surveyed types that are internal: `InsertManyChunks`, `ConflictGuard`.
 | `TableBuilder.DecimalColumn/6` | typed decimal column; the corpus predates typed columns, text pinned by Nodes/DdlOperationTests |
 | `UnitOfWork.BeginAsync/3` | begins the unit with the caller's isolation level through the provider's level-taking BeginTransactionAsync; emits no text of its own (the driver's BEGIN); the level reaching the server and the refusals are pinned by the Unit and Integration tier IsolationTests (ORML-129) |
 | `UnitOfWork.ExecuteAsync/2` | runs a typed write (a node, or a statement the library compiled) as it is written; the text it sends is the text of the node and is pinned by Unit RunStatementTests, the refusals by RunStatementRefusalTests, and Integration RunStatementTests runs both on SQLite and PostgreSQL (ORML-290) |
+| `UnitOfWork.NextValueAsync/2` | draws one value of a sequence inside a unit; pinned by Unit NextValueSqlTests (ORML-173) |
+| `UnitOfWork.NextValuesAsync/3` | draws several values of a sequence inside a unit; pinned by Unit NextValueSqlTests (ORML-173) |
 | `UnitOfWork.ReadTableAsync/3` | the buffered whole-row read inside a unit, on its connection and transaction with no lease taken: pinned by Unit TableReadBufferedTests and Integration TableReadStreamTests on SQLite and PostgreSQL (ORML-291) |
 | `UnitOfWork.RowsAsync/3` | runs a typed read or a write that returns rows and maps each; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290) |
 | `UnitOfWork.ScalarAsync/2` | runs a typed read or a write that returns a row and converts its first value; pinned by Unit RunStatementTests and Integration RunStatementTests (ORML-290) |

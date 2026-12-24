@@ -558,5 +558,11 @@ Neemle.OrmLite.Tests.Unit.Migrations.OnlineIndexRenderTests	PostgreSQL writes CO
 Neemle.OrmLite.Tests.Unit.Migrations.PostgresOnlinePlanTests	the PostgreSQL online plan builds, adopts or refuses by name from the catalogue, never drops, and verifies before the record (ORML-601)
 Neemle.OrmLite.Tests.Unit.Migrations.OnlineIndexDocsTests	the migrations page, the capability matrix and the changelog state the online index build and its limits (ORML-604)
 Neemle.OrmLite.Tests.Unit.Migrations.RunLockWaitTests	a PostgreSQL run and revert wait for the run lock in short transactions (ORML-591)
+Neemle.OrmLite.Tests.Unit.Sequences.NextValueRefusalTests	a draw of a sequence value is refused before any command for a bad count or name, on a ForReads context, without the capability and through the typed run members (ORML-607)
+Neemle.OrmLite.Tests.Unit.Sequences.NextValueSqlTests	the PostgreSQL draw statement, single and batch, its sites, an unknown sequence and the exhausted one (ORML-608)
+Neemle.OrmLite.Tests.Unit.Sequences.SequenceTableOwnedTests	the SQLite sequence table is a library table: every change of it by a migration and every whole-row read is refused or owned (ORML-609)
+Neemle.OrmLite.Tests.Unit.Sequences.SqliteSequencePlanTests	the SQLite plan of CreateSequence and DropSequence: lazy table, guarded and strict forms, the inverse that deletes only its own row (ORML-610)
+Neemle.OrmLite.Tests.Unit.Sequences.SqliteNextValueSqlTests	ORML-611 SQLite NextValue lowering and range expansion
+Neemle.OrmLite.Tests.Unit.Sequences.SqliteSequenceDrawTests	the SQLite draw: its own committed transaction on a context, the caller's on a unit, unknown and exhausted told apart (ORML-612)
 Neemle.OrmLite.Tests.Unit.Runtime.ConstraintCommandReuseTests	a bind without a classifier clears the command binding of an earlier use (ORML-348)
 Neemle.OrmLite.Tests.Unit.QueryRegistrationSnapshotTests	a query takes its table and view guard from one registration while the type is registered again (ORML-369)

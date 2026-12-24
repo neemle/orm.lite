@@ -83,6 +83,7 @@ public sealed class AddedNodeInventoryTests
         ["JsonRemoveKey"] = NotAnOperation,
         ["JsonObjectOf"] = NotAnOperation,
         ["JsonIntOrZero"] = NotAnOperation,
+        ["NextValue"] = NotAnOperation,
     };
 
     public static IEnumerable<object[]> ReportedNodes() => Reported.Keys.Select(name => new object[] { name });

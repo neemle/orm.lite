@@ -28,10 +28,10 @@ public sealed class CapabilityRosterTests
             c => Assert.Equal(Support.Native, postgres.Of(c)));
         Assert.Equal(
             [Capability.SessionLock, Capability.IndexNullsOrdering, Capability.RowLockWait,
-                Capability.MaterializedView, Capability.Sequence, Capability.ObjectComment, Capability.StoredFunction, Capability.InvertedIndex, Capability.OnlineIndex],
+                Capability.MaterializedView, Capability.ObjectComment, Capability.StoredFunction, Capability.InvertedIndex, Capability.OnlineIndex],
             Enum.GetValues<Capability>().Where(c => sqlite.Of(c) == Support.None));
         Assert.Equal(
-            [Capability.AlterConstraint, Capability.ObjectMarker, Capability.ArrayParameter, Capability.RowLock, Capability.KeyPreservingRowLock, Capability.JsonDocument, Capability.IntervalArithmetic, Capability.NamedLock, Capability.CatalogGuard, Capability.ExactDecimal, Capability.MigrationTimeouts, Capability.TypedJsonKeyIndex, Capability.AlterColumn, Capability.GeneratedUuid],
+            [Capability.AlterConstraint, Capability.ObjectMarker, Capability.ArrayParameter, Capability.RowLock, Capability.KeyPreservingRowLock, Capability.JsonDocument, Capability.IntervalArithmetic, Capability.NamedLock, Capability.CatalogGuard, Capability.ExactDecimal, Capability.MigrationTimeouts, Capability.Sequence, Capability.TypedJsonKeyIndex, Capability.AlterColumn, Capability.GeneratedUuid],
             Enum.GetValues<Capability>().Where(c => sqlite.Of(c) == Support.Emulated));
         Assert.All(
             Enum.GetValues<Capability>().Where(c => sqlite.Of(c) == Support.Native),
