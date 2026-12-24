@@ -172,10 +172,10 @@ an ordering. The sum and the average have no range limit: on SQLite they add the
 and at any scale, and the text of a SQLite sum keeps the largest scale written (`1.10` plus `2.20` is `3.30`). A sum
 that a C# `decimal` cannot hold exactly is still ordered, compared and cast to text exactly in SQL. A typed read of it
 into a `decimal` or `decimal?` is refused, never rounded, whether it is past `decimal.MaxValue` or within that range
-with more digits than a `decimal` keeps (`799999999999999999999999999.92`): `AggregatesAsync` and a grouped
-`Sum<decimal>` throw an `OverflowException` on both providers, and so does a SQLite `AvgDecimal` whose result a
-`decimal` cannot hold exactly. `ScalarAsync<decimal>` over such a total throws an `OverflowException` on PostgreSQL and
-an `InvalidCastException` on SQLite. Read it as text: `Sum<string>` on SQLite, or `CAST` it to text in SQL.
+with more digits than a `decimal` keeps (`799999999999999999999999999.92`): `AggregatesAsync`, a grouped `Sum<decimal>`
+and a grouped `AvgDecimal` throw an `OverflowException` on both providers. `ScalarAsync<decimal>` over such a total
+throws an `OverflowException` on PostgreSQL and an `InvalidCastException` on SQLite. Read it as text: `Sum<string>` on
+SQLite, or `CAST` it to text in SQL.
 One read still rounds on SQLite with no error: a row mapper reads a decimal column with the driver's `GetDecimal`, so a
 view row with a decimal `Sum` column gets `799999999999999999999999999.9` for the total above.
 Every grouped ordering term is `NULLS LAST`. The values of `Having` and the filters of `CountWhere` bind

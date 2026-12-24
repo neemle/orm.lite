@@ -1516,6 +1516,12 @@ change in any 0.x release, so this change is made in the next release; its versi
   for any text that is no exact `decimal`. Past `decimal.MaxValue` the exception types are unchanged. A row mapper (a
   view row with a decimal `Sum` column) still reads through the SQLite driver's `GetDecimal`, which rounds.
   See [Grouped query behavior](docs/providers.md#grouped-query-behavior).
+- `AvgDecimal` on PostgreSQL is the mean rounded once (ORML-527): the statement was `round(avg(x), scale)`, and
+  PostgreSQL had already cut the quotient to about 16 significant digits, so the `numeric(28,0)` rows
+  `100000000000000000`, `100000000000000000` and `100000000000000001` averaged to `100000000000000000.0000` at scale 4,
+  not `100000000000000000.3333`. The statement is now `round(sum(x) * 1.000000000000000000000000000000000000000000000000
+  / count(x), scale)`; a consumer that asserts the PostgreSQL text of this term sees the change, and SQLite's statement
+  is unchanged.
 
 ### Tests
 

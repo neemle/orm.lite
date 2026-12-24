@@ -487,6 +487,22 @@ A golden that was changed, removed or added because the library output was wrong
   (Parameter 'where')`. Reason: ORML-379: the predicate form is a member of its own name, DeleteDataWhere, and a refusal
   names the member the caller wrote; DeleteData is the one member of version 0.1.0 and takes a column and values. Only
   the member word moves.
+- `query-read/aggregate-decimal-sum-min-max-and-exact-average-with-where`, Changed. Old text: `SELECT
+  COALESCE(SUM(COALESCE("price", 0)), 0), min("price"), max("price"), round(avg("price"), 2) FROM "corpus_notes" WHERE
+  "active" = true`. New text: `SELECT COALESCE(SUM(COALESCE("price", 0)), 0), min("price"), max("price"),
+  round(sum("price") * 1.000000000000000000000000000000000000000000000000 / count("price"), 2) FROM "corpus_notes" WHERE
+  "active" = true`. Reason: ORML-527 (owner approval of 2026-12-24): PostgreSQL cut the quotient of avg(x) to about 16
+  significant digits before round(avg(x), t) rounded it, so a decimal average of wide values answered wrong digits; the
+  sum is now multiplied by 1 with 48 zeros, divided by the count and rounded once. Only the average term moves.
+- `query-read/group-by-a-decimal-column-with-exact-aggregates-having-and-order`, Changed. Old text: `SELECT "status",
+  COALESCE(SUM(COALESCE("price", 0)), 0), min("price"), max("price"), round(avg("price"), 2) FROM "corpus_notes" GROUP
+  BY "status" HAVING COALESCE(SUM(COALESCE("price", 0)), 0) >= @p0 ORDER BY COALESCE(SUM(COALESCE("price", 0)), 0) DESC
+  NULLS LAST`. New text: `SELECT "status", COALESCE(SUM(COALESCE("price", 0)), 0), min("price"), max("price"),
+  round(sum("price") * 1.000000000000000000000000000000000000000000000000 / count("price"), 2) FROM "corpus_notes" GROUP
+  BY "status" HAVING COALESCE(SUM(COALESCE("price", 0)), 0) >= @p0 ORDER BY COALESCE(SUM(COALESCE("price", 0)), 0) DESC
+  NULLS LAST`. Reason: ORML-527 (owner approval of 2026-12-24): PostgreSQL cut the quotient of avg(x) to about 16
+  significant digits before round(avg(x), t) rounded it, so a decimal average of wide values answered wrong digits; the
+  sum is now multiplied by 1 with 48 zeros, divided by the count and rounded once. Only the average term moves.
 
 ## Entries per group (derived from the capture)
 
