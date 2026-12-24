@@ -6,8 +6,6 @@ namespace Neemle.OrmLite.Sqlite;
 // rows. The rule is registered with the runtime under the provider id and runs for every node DdlCompiler reaches.
 internal static class SqliteOwnedObjects
 {
-    // The tables the library keeps for itself on SQLite: its migration history, its object markers and its sequences. A
-    // constraint of one of them is not dropped by a migration, whatever its kind, and its rows are not changed by one.
     internal static (string Kind, string Name)? Rule(Node node) =>
         OwnedObjects.TableOfRefusedChange(node) is { } table && SqliteLibraryTables.Holds(table)
             ? (LibraryOwnedObjectException.TableKind, table)
