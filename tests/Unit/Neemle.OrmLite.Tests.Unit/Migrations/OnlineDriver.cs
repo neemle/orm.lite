@@ -14,6 +14,8 @@ internal sealed class OnlineDriver : DbDataSource
 
     public Action? OnCommit { get; set; }
 
+    public Queue<object?[]?> Catalog { get; } = new();
+
     public override string ConnectionString => "online://migrations";
 
     protected override DbConnection CreateDbConnection() => new Connection(this);
@@ -22,6 +24,18 @@ internal sealed class OnlineDriver : DbDataSource
     {
         Lines.Add($"[{timeout}] {text}");
         if (Failure is { } failure && text.Contains(failure.Fragment, StringComparison.Ordinal)) throw failure.Error;
+    }
+
+    private DataTableReader CatalogAnswer()
+    {
+        var rows = new DataTable();
+        rows.Columns.Add("kind", typeof(string));
+        rows.Columns.Add("taken", typeof(bool));
+        rows.Columns.Add("valid", typeof(bool));
+        rows.Columns.Add("owner", typeof(string));
+        rows.Columns.Add("same", typeof(bool));
+        if (Catalog.Dequeue() is { } row) rows.Rows.Add(row);
+        return rows.CreateDataReader();
     }
 
     private sealed class Connection(OnlineDriver driver) : DbConnection
@@ -119,6 +133,7 @@ internal sealed class OnlineDriver : DbDataSource
         protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
         {
             connection.Driver.Record(CommandText, CommandTimeout);
+            if (CommandText.Contains("pg_index", StringComparison.Ordinal)) return connection.Driver.CatalogAnswer();
             var rows = new DataTable();
             rows.Columns.Add("version", typeof(string));
             foreach (var version in connection.Driver.Applied) rows.Rows.Add(version);

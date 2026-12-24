@@ -555,3 +555,4 @@ Neemle.OrmLite.Tests.Unit.Migrations.OnlineIndexCapabilityTests	an index asks fo
 Neemle.OrmLite.Tests.Unit.Migrations.OnlineBuilderTests	the four concurrent index builders, their argument refusals and their ORMLITE016 and ORMLITE017 mapping (ORML-599)
 Neemle.OrmLite.Tests.Unit.Migrations.OnlineUnitTests	a concurrent index is refused by name unless it is alone, top level, without timeouts and under an exclusive run plan (ORML-599)
 Neemle.OrmLite.Tests.Unit.Migrations.OnlineIndexRenderTests	PostgreSQL writes CONCURRENTLY for a concurrent index, every other text is unchanged and a serializer without it refuses by name (ORML-600)
+Neemle.OrmLite.Tests.Unit.Migrations.PostgresOnlinePlanTests	the PostgreSQL online plan builds, adopts or refuses by name from the catalogue, never drops, and verifies before the record (ORML-601)

@@ -60,6 +60,20 @@ internal static class PostgresDdlDataLiterals
 
     internal const string PartitionedIndexKind = "I";
 
+    internal const string PartitionedTableKind = "p";
+
+    internal const string OnlineIndexParameter = "index_name";
+
+    internal const string OnlineTableParameter = "table_name";
+
+    internal const string OnlineIndexState =
+        "SELECT t.relkind::text, x.oid IS NOT NULL, i.indisvalid, o.relname::text, i.indrelid = t.oid"
+        + " FROM pg_catalog.pg_class t"
+        + " LEFT JOIN pg_catalog.pg_class x ON x.relnamespace = t.relnamespace AND x.relname = @index_name"
+        + " LEFT JOIN pg_catalog.pg_index i ON i.indexrelid = x.oid"
+        + " LEFT JOIN pg_catalog.pg_class o ON o.oid = i.indrelid"
+        + " WHERE t.oid = pg_catalog.to_regclass(pg_catalog.quote_ident(@table_name))";
+
     internal const string DriftOnOnly = " ON ONLY ";
 
     internal const string DriftProbeTable = "CREATE TEMP TABLE {0} (LIKE {1})";
