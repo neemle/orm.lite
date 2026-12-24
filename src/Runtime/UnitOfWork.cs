@@ -128,6 +128,7 @@ public sealed partial class UnitOfWork : IAsyncDisposable
         await using var cmd = _connection.CreateCommand();
         cmd.Transaction = _transaction;
         cmd.CommandText = statement.Text;
+        cmd.BindClassifier(statement);
         foreach (var parameter in statement.Parameters)
             cmd.AddParam(parameter.Name, parameter.Value);
         await cmd.RunNonQueryAsync(statement.Kind);

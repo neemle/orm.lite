@@ -24,7 +24,7 @@ internal static class ConstraintViolations
     /// <summary>Binds <paramref name="command"/> to the provider that compiled <paramref name="statement"/>, if any.</summary>
     internal static DbCommand BindClassifier(this DbCommand command, Statement statement)
     {
-        if (statement.Classifier is { } provider) s_bound.AddOrUpdate(command, provider);
+        BindClassifier(command, statement.Classifier);
         return command;
     }
 
@@ -32,6 +32,7 @@ internal static class ConstraintViolations
     internal static void BindClassifier(DbCommand command, ISqlProvider? provider)
     {
         if (provider is not null) s_bound.AddOrUpdate(command, provider);
+        else if (s_bound.TryGetValue(command, out _)) s_bound.Remove(command);
     }
 
     /// <summary>

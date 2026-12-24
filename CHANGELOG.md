@@ -712,6 +712,9 @@ change in any 0.x release, so this change is made in the next release; its versi
 
 ### Changed
 
+- A named lock and an orphan write bind their command to the provider of their own statement, and a statement with no
+  classifier clears an earlier binding, so a command object the driver hands out again is not read by the provider of its
+  previous use (ORML-348).
 - The row history diagnostics (ORML-175): the texts of `ORMLITE064`, `ORMLITE065` and `ORMLITE066` name only `Off` and `Orm`
   (`ORMLITE066` says that only `Off` is available), and `ORMLITE015` has no `[SoftDelete]` clause: a `[SoftDelete]` entity no
   longer needs `RowHistoryTriggers` or `ObjectMarker` (`ObjectMarker` is still needed by views, `LiveOnly` indexes and
