@@ -53,6 +53,13 @@ change in any 0.x release, so this change is made in the next release; its versi
 
 ### Added
 
+- Online index build on PostgreSQL: `MigrationBuilder.CreateIndexConcurrently` and `CreateUniqueIndexConcurrently` (and
+  `CreateIndex.Concurrently`) build with `CREATE INDEX CONCURRENTLY`, outside a transaction, and record the version after
+  the index is valid. The new capability `Capability.OnlineIndex` is Native on PostgreSQL and None on SQLite, which
+  refuses by name; a provider written elsewhere must state it. The index is the only operation of its migration, without
+  `LockTimeout` or `StatementTimeout`; an invalid leftover is refused by name and never dropped. A PostgreSQL runner
+  now waits for the run lock in short transactions, so a waiting runner does not deadlock with a build
+  ([migrations](docs/migrations.md#build-an-index-without-blocking-writes-postgresql)).
 - Neutral sequences (ORML-173): `NextValueAsync(sequence)` and `NextValuesAsync(sequence, count)` on `OrmContext` and
   `UnitOfWork`, on PostgreSQL and SQLite. New public surface, all additive: the node `NextValue`, `INodeVisitor.Visit(NextValue)`
   (its default body refuses by name), those four methods and the exceptions `UnknownSequenceException` and
@@ -61,7 +68,6 @@ change in any 0.x release, so this change is made in the next release; its versi
   a draw inside a unit of work is undone by its rollback, which PostgreSQL never does. **Behaviour change:** `orm_sequences`
   is now a library table on SQLite, so a typed migration operation on a table of that name, a whole-row read of it and a
   schema-diff scope that names it are refused. See [Sequences](docs/migrations.md#sequences).
-
 - Row versions, mode `Orm` (ORML-175): the entity's own table keeps every version of a row, written by the library in
   one transaction, with the hidden columns `_ver`, `_cur`, `_at`, `_actor` and `_tx`, the primary key (key, `_ver`) and a
   unique index over (key, `_cur`). Ordinary reads see current versions; `Query<T>.IncludingVersions()` shows the rest.

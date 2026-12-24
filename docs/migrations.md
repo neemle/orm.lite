@@ -580,8 +580,8 @@ Notes and limits:
   reuses the full name `Neemle.OrmLite.IndexTerm` is not checked.
 - **The table is yours.** The term is not tied to a table, so the builder cannot check that the table argument is the entity's; a
   wrong table is the engine's error.
-- **Index creation locks the table** as any other index does; the library has no online build (see [Provider behavior during
-  schema changes](#provider-behavior-during-schema-changes)).
+- **Index creation locks the table** as any other index does; on PostgreSQL an index can be built without blocking writes
+  instead (see [Build an index without blocking writes](#build-an-index-without-blocking-writes-postgresql)).
 
 ## One-to-one integrity in fresh and existing databases
 
@@ -1905,6 +1905,54 @@ the one exception is a `BareLit` as the default of a hand-built `AlterColumn`, h
 `PgComment.ObjectKind` is the exception that is held to a closed set (TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX,
 TRIGGER, SEQUENCE; anything else is an `ArgumentException` named `node`), because it is written as a bare word.
 
+### Build an index without blocking writes (PostgreSQL)
+
+`MigrationBuilder.CreateIndexConcurrently` and `CreateUniqueIndexConcurrently` take the index name, the table and either
+column names or `IndexTerm` values, and PostgreSQL builds the index with `CREATE [UNIQUE] INDEX CONCURRENTLY IF NOT
+EXISTS`. `CreateIndex` and `CreateUniqueIndex` are unchanged and still lock the table against writes. A `CreateIndex`
+node built by hand asks for the same build with `Concurrently = true`.
+
+```csharp
+public override void Up(MigrationBuilder b) =>
+    b.CreateIndexConcurrently("ix_items_email", "items", "email");
+```
+
+**PostgreSQL only.** The build is the capability `OnlineIndex`. SQLite states it `None`: a migration that asks for it is
+refused by name before any statement of any pending version runs, and `ORMLITE016` reports the call at build time.
+
+**One operation per migration.** The build commits on its own, so it cannot be rolled back with anything else. Each of
+these is refused by name before any pending version runs: an online index beside another operation or a second online
+index, one nested in a `Script`, a migration that also declares `LockTimeout` or `StatementTimeout`, a `ReconcileIndex`
+that asks for it, and a provider whose run plan is not exclusive. The indexes the library generates (the baseline and the
+reconciliation of `[Index]`) are built as before, inside their transaction.
+
+**How it runs.** No transaction is opened. The runner reads the catalogue, builds the index with no command timeout (the
+connection's `Command Timeout` does not cut it), checks that the index is valid and only then records the version.
+The server's `statement_timeout` and `lock_timeout` still apply, `lock_timeout` to the waits for older transactions
+too, and either one can cancel the build and leave an invalid index that every later run refuses until it is dropped.
+The migration cannot declare them, so set both to `0` for the role or connection that runs migrations.
+
+- A valid index of that name on that table is adopted: nothing is built and the version is recorded. This covers a run
+  that stopped between the build and the record. The definition of the existing index is not compared.
+- A build that fails, on duplicates under a unique index for one, leaves an invalid index and no history row. The next
+  run refuses it by name. The library never drops it, because a build still running in another
+  session looks the same. When none runs, drop it (`DROP INDEX CONCURRENTLY "ix_items_email"`), remove the cause and run
+  the migration again.
+- An index of that name on another table, and a partitioned parent table, are refused by name before the build.
+
+**What waits.** The build waits for transactions that are older than it: while a `REPEATABLE READ` transaction that had
+read the table stayed open, the build waited in the phase `waiting for old snapshots` and an insert into the table went
+through. The build stays open for as long as such a transaction does.
+
+**A second runner** waits for the run lock in transactions of 100 milliseconds each, so the build does not wait for it
+and both runs complete. It still gives up at its connection's `Command Timeout` (30 seconds by default) and at a
+`lock_timeout` set for its session, as behind any long migration. A runner of an earlier release of the library waits
+inside one transaction, and the build can deadlock with it: start none while a build runs.
+
+**Down** is the plain `DropIndex`, inside a transaction, and locks as any index drop does.
+
+**Not proven.** No test runs against a physical standby.
+
 ## Provider behavior during schema changes
 
 On SQLite the runner has no advisory lock to take: each version runs in one IMMEDIATE transaction behind the
@@ -1924,6 +1972,8 @@ schema already holds is refused by name, because index names are schema-global t
 quotes, percent signs, whitespace or dollar tags are quoted and escaped in every generated block, and a table lookup
 accepts only an ordinary or partitioned table.
 A trigger drop on SQLite is planned the same way, against the triggers of the stated table (see [Drop a trigger or a function](#drop-a-trigger-or-a-function)).
+An index asked for with `CreateIndexConcurrently` is built on PostgreSQL outside a transaction and refused by name on SQLite
+(see [Build an index without blocking writes](#build-an-index-without-blocking-writes-postgresql)).
 
 **Which table a SQLite rebuild changes (ORML-442).** SQLite folds the case of ASCII letters in a table name and of nothing
 else, so a database may hold the tables `é` and `É`. Every rebuild (`AlterColumn`, `AddColumn` with an expression default,

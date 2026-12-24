@@ -26,7 +26,7 @@ public CapabilitySet Capabilities { get; } = CapabilitySet.Declare(
     (Capability.PartialIndex, Support.Native),
     (Capability.AlterConstraint, Support.Native),
     // ... one line for each capability of the Capability enum, ending with:
-    (Capability.GeneratedUuid, Support.Native));
+    (Capability.OnlineIndex, Support.Native));
 ```
 
 Do not build the list from `Enum.GetValues<Capability>()`: that restores the silent default the declaration removes. Before
@@ -81,6 +81,7 @@ index or join table name over the limit as `ORMLITE034`. SQLite states no limit.
 | `AlterColumn` | `MigrationBuilder.AlterColumn` ([migrations](migrations.md#change-a-column)): the type, default and nullability of one column in one operation, limited to the conversions both providers store alike | Native (one `ALTER TABLE`) | Emulated (a rebuild of the table; the stored text of the one column is edited; a key or generated column is refused) |
 | `ExclusiveMaintenance` | `Maintenance.AcquireExclusiveAsync` ([maintenance](maintenance.md#exclusive-access)): exclusive access to the database for administrative work | Native (the in-process gate, and an advisory lock on a reserved key against another process's acquisition) | Native (the in-process gate only) |
 | `GeneratedUuid` | `ColumnValue.NewUuid()`: a new random uuid, as canonical lower-case text, for every row an insert from a select produces ([insert rows from a select](migrations.md#insert-rows-from-a-select)) | Native (`gen_random_uuid()`) | Emulated (a version-4 text built from the core functions `randomblob`, `hex`, `substr` and `random`; no registered function) |
+| `OnlineIndex` | `CreateIndex` with `Concurrently` set: an index built without blocking writes to its table | Native | None, refused by name |
 
 On SQLite a sequence is a row of the library's table `orm_sequences`, made by the first `CreateSequence`; `NextValueAsync` and `NextValuesAsync` advance the row with one guarded `UPDATE`. A draw made on a unit of work is part of its transaction, so a rollback undoes it and the value is issued again; a draw made on the context commits by itself. No typed migration operation creates, changes or writes a table of that name.
 

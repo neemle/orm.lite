@@ -1210,6 +1210,25 @@ public abstract class BehaviourSuite<TFixture>(TFixture fixture) : IClassFixture
             db => RefusedAsync(Capability.GeneratedUuid, () => MigrationRunner.ApplyAsync(db.DataSource, db.Provider, [copy])));
     }
 
+    [SkippableFact(DisplayName = "an index asked to be built without blocking writes is created and valid, or is refused before any statement runs")]
+    public async Task Capability_OnlineIndex()
+    {
+        var index = new CreateIndex("behave_online_ix", "behave_online", [new ColumnRef("k")]) { Concurrently = true };
+        await ForCapabilityAsync(
+            Capability.OnlineIndex,
+            async () =>
+            {
+                await Fixture.ExecuteAsync("CREATE TABLE behave_online (id TEXT PRIMARY KEY, k INTEGER NOT NULL)");
+
+                await ApplyAsync(index);
+
+                var valid = (await Fixture.RowsAsync("SELECT indisvalid FROM pg_index WHERE indexrelid = 'behave_online_ix'::regclass"))[0][0];
+                Assert.True(Assert.IsType<bool>(valid));
+            },
+            db => RefusedAsync(Capability.OnlineIndex,
+                () => MigrationRunner.ApplyAsync(db.DataSource, db.Provider, [index])));
+    }
+
     // The provider it wraps, answering that it supports no migration timeouts.
     private sealed class WithoutMigrationTimeouts(ISqlProvider inner) : ISqlProvider
     {

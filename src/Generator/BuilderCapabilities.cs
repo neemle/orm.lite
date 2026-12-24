@@ -45,6 +45,8 @@ internal static class BuilderCapabilities
         [Lite + "MigrationBuilder.CreateSequence"] = ["Sequence"],
         [Lite + "MigrationBuilder.DropSequence"] = ["Sequence"],
         [Lite + "MigrationBuilder.AlterColumn"] = ["AlterColumn"],
+        [Lite + "MigrationBuilder.CreateIndexConcurrently"] = ["OnlineIndex"],
+        [Lite + "MigrationBuilder.CreateUniqueIndexConcurrently"] = ["OnlineIndex"],
         [Lite + "LiveOnlyConversionDdl.Up"] = ["PartialIndex", "AlterConstraint", "ObjectMarker"],
         [Lite + "LiveOnlyConversionDdl.Down"] = ["PartialIndex", "AlterConstraint", "ObjectMarker"],
         [Lite + "ForeignKeyActionDdl.Up"] = ["AlterConstraint"],

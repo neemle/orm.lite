@@ -61,7 +61,8 @@ public sealed partial class PostgresProvider : ISqlProvider, ISchemaDiffProvider
         (Capability.InvertedIndex, Support.Native),
         (Capability.AlterColumn, Support.Native),
         (Capability.ExclusiveMaintenance, Support.Native),
-        (Capability.GeneratedUuid, Support.Native)
+        (Capability.GeneratedUuid, Support.Native),
+        (Capability.OnlineIndex, Support.Native)
     ).WithMaxIdentifierBytes(MaxIdentifierBytes);
 
     // PostgreSQL runs READ UNCOMMITTED as READ COMMITTED, and Npgsql begins Snapshot as REPEATABLE READ: both would be

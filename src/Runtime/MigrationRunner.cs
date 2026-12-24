@@ -17,6 +17,8 @@ public static class MigrationRunner
 
     private const string VersionParameter = "v";
 
+    private const int NoCommandTimeout = 0;
+
     public static Node CreateHistoryTable() =>
         new CreateTable(HistoryTable, [
             new ColumnDef(VersionColumn, new TypeRef(ColumnType.Text), false, true),
@@ -45,7 +47,7 @@ public static class MigrationRunner
         var plan = planner.PlanRun(provider);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
-        await ExecuteAllAsync(conn, plan.Acquire, ct);
+        await ExecuteAllAsync(conn, Acquisition(planner, plan), ct);
         try
         {
             await ApplyPendingAsync(new Host(conn, dataSource, provider, planner, own is not null), plan, all, ct);
@@ -55,6 +57,9 @@ public static class MigrationRunner
             await ExecuteAllAsync(conn, plan.Release, CancellationToken.None);
         }
     }
+
+    private static IReadOnlyList<Statement> Acquisition(IMigrationPlanner planner, MigrationRunPlan plan) =>
+        planner is IRunLockPlanner locking ? locking.RunLockWait : plan.Acquire;
 
     // A provider without a planner of its own is validated by the statement planner, which holds every node to the
     // owned names of that provider. A provider that hands out a planner is validated by a planner made for another
@@ -100,6 +105,7 @@ public static class MigrationRunner
         HoldToOwnedNames(operations, provider, own is not null);
         planner.Validate(operations);
         DdlCompiler.RequireCapabilities(operations, provider);
+        RequireOnlineShape(operations, MigrationOptions.None, null);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
         await ApplyUnitAsync(conn, dataSource, provider, planner, operations, null, null, UnitGuard.None, MigrationOptions.None, ct);
@@ -124,10 +130,11 @@ public static class MigrationRunner
         planner.Validate(operations);
         DdlCompiler.RequireCapabilities(operations, provider);
         var plan = planner.PlanRun(provider);
+        RequireOnlineShape(operations, options, plan);
         var forget = new DeleteData(HistoryTable, VersionColumn, [new NamedParam(VersionParameter, contribution.Version)]);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         using var actor = DbActor.EnterSystem();
-        await ExecuteAllAsync(conn, plan.Acquire, ct);
+        await ExecuteAllAsync(conn, Acquisition(planner, plan), ct);
         try
         {
             await ApplyUnitAsync(conn, dataSource, provider, planner, operations, forget, contribution.Version, UnitGuard.RequireApplied, options, ct);
@@ -195,6 +202,11 @@ public static class MigrationRunner
                 hint: "Remove the options from the migration, or run it on a provider that supports them.");
     }
 
+    private static void RequireOnlineShape(IReadOnlyList<Node> operations, MigrationOptions options, MigrationRunPlan? plan)
+    {
+        if (OnlineUnit.Refusal(operations, options, plan) is { } refusal) throw new InvalidOperationException(refusal);
+    }
+
     private static IReadOnlyList<Node> NodesOf(MigrationContribution contribution, ISqlProvider provider) =>
         contribution.Nodes is { } nodes
             ? nodes(provider)
@@ -217,6 +229,7 @@ public static class MigrationRunner
             host.Planner.Validate(operations);
             DdlCompiler.RequireCapabilities(operations, host.Provider);
             RequireSupport(host.Provider, contribution.Version, options);
+            RequireOnlineShape(operations, options, plan);
         }
         var guard = plan.Exclusive ? UnitGuard.None : UnitGuard.SkipWhenApplied;
         foreach (var (contribution, (operations, options)) in pending)
@@ -244,6 +257,11 @@ public static class MigrationRunner
         IReadOnlyList<Node> operations, Node? record, string? version, UnitGuard guard, MigrationOptions options,
         CancellationToken ct)
     {
+        if (planner is IOnlineMigrationPlanner online && operations is [var only] && online.IsOnline(only))
+        {
+            await ApplyOnlineAsync(conn, provider, online, new OnlineStep(only, record, version, guard), ct);
+            return;
+        }
         // Declared first, so it ends last: the planner's own commands, before the transaction and after it, carry the limit.
         using var running = MigrationStatementTimeout.Enter(conn, options.StatementSeconds);
         await using var unit = await BeginUnitAsync(planner, conn, operations, version, ct);
@@ -255,13 +273,8 @@ public static class MigrationRunner
         {
             await using var tx = started.Transaction;
             using var trace = TransactionTrace.Begin(conn);
-            if (guard != UnitGuard.None)
-            {
-                var present = (await AppliedAsync(conn, tx, StatementCompiler.Compile(ReadApplied(), provider, StatementKind.Read), timeout, ct)).Contains(version!);
-                if (guard == UnitGuard.SkipWhenApplied && present) return;
-                if (guard == UnitGuard.RequireApplied && !present)
-                    throw new InvalidOperationException($"migration {version} is not applied, so there is nothing to revert.");
-            }
+            if (guard != UnitGuard.None
+                && Skips(guard, version!, await AppliedAsync(conn, tx, ReadHistory(provider), timeout, ct))) return;
             var renames = VersionedGuard.Renames(operations);
             foreach (var operation in operations)
             {
@@ -282,6 +295,35 @@ public static class MigrationRunner
         {
             if (started.Release is not null) await started.Release.DisposeAsync();
         }
+    }
+
+    private readonly record struct OnlineStep(Node Operation, Node? Record, string? Version, UnitGuard Guard);
+
+    private static async Task ApplyOnlineAsync(
+        DbConnection conn, ISqlProvider provider, IOnlineMigrationPlanner planner, OnlineStep step,
+        CancellationToken ct)
+    {
+        if (step.Guard != UnitGuard.None)
+        {
+            var applied = await AppliedAsync(conn, null, ReadHistory(provider), null, ct);
+            if (Skips(step.Guard, step.Version!, applied)) return;
+        }
+        var plan = await planner.PlanOnlineAsync(conn, step.Operation, step.Version, ct);
+        foreach (var statement in plan.Statements)
+            await ExecuteAsync(conn, null, statement, NoCommandTimeout, ct);
+        await planner.VerifyOnlineAsync(conn, step.Operation, ct);
+        if (step.Record is not null) await ExecuteAsync(conn, null, Compile(step.Record, provider), null, ct);
+    }
+
+    private static Statement ReadHistory(ISqlProvider provider) =>
+        StatementCompiler.Compile(ReadApplied(), provider, StatementKind.Read);
+
+    private static bool Skips(UnitGuard guard, string version, HashSet<string> applied)
+    {
+        var present = applied.Contains(version);
+        if (guard == UnitGuard.RequireApplied && !present)
+            throw new InvalidOperationException($"migration {version} is not applied, so there is nothing to revert.");
+        return guard == UnitGuard.SkipWhenApplied && present;
     }
 
     // ORML-388: a planner that states it takes the version of the migration (the PostgreSQL one) is told it.

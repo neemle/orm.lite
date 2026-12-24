@@ -265,6 +265,7 @@ public abstract partial class StandardSerializer
         W.Ddl(DdlKw.Create);
         if (node.Unique) W.Ddl(DdlKw.Unique);
         W.Ddl(DdlKw.Index);
+        WriteConcurrencyOption(node);
         WriteIfNotExists();
         W.Ident(node.Index).Ddl(DdlKw.On).Ident(node.Table);
         WriteIndexMethodAndTerms(node);
@@ -281,6 +282,13 @@ public abstract partial class StandardSerializer
         if (node.Method.IsInverted)
             throw new NotSupportedException($"{GetType().Name} has no spelling for an inverted index (CreateIndex.Method).");
         WriteColumnList(node.Terms);
+    }
+
+    internal virtual void WriteConcurrencyOption(CreateIndex node)
+    {
+        if (node.Concurrently)
+            throw new NotSupportedException(
+                $"{GetType().Name} has no spelling for a concurrent build of the index '{node.Index}' on table '{node.Table}' (CreateIndex.Concurrently).");
     }
 
     public virtual void Visit(DropIndex node)

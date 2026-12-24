@@ -17,6 +17,7 @@ internal sealed record MigrationScan(
     private static readonly HashSet<string> ReversibleNames = new(StringComparer.Ordinal)
     {
         "CreateTable", "AddColumn", "AddDecimalColumn", "AddJsonbColumn", "CreateIndex", "CreateUniqueIndex",
+        "CreateIndexConcurrently", "CreateUniqueIndexConcurrently",
         "RenameColumn", "RenameTable", "CreateSequence", "AddForeignKey", "AddForeignKeyWithActions",
         "AddCompositeForeignKey",
         "AddUniqueConstraint", "AddCheckConstraint", "CreateView", "CreateViews",

@@ -58,7 +58,8 @@ public sealed class FakeProvider : ISqlProvider
         (Capability.InvertedIndex, Support.Native),
         (Capability.AlterColumn, Support.Native),
         (Capability.ExclusiveMaintenance, Support.Native),
-        (Capability.GeneratedUuid, Support.Native)
+        (Capability.GeneratedUuid, Support.Native),
+        (Capability.OnlineIndex, Support.Native)
     );
 
     public ISerializer CreateSerializer() => new FakeSerializer();

@@ -43,6 +43,10 @@ public static class DdlCompiler
                 $"raw SQL is scoped to provider '{scope}' and cannot run on provider '{provider.Id}'.");
         if (node is CreateIndex create && create.Refusal() is { } reason)
             throw new ArgumentException($"The index '{create.Index}' on table '{create.Table}' {reason}", nameof(node));
+        if (node is ReconcileIndex { Create: { Concurrently: true } built })
+            throw new ArgumentException(
+                $"The index '{built.Index}' on table '{built.Table}' is reconciled inside a transaction and asks for a concurrent build; drop Concurrently, or create it with CreateIndexConcurrently in a migration of its own.",
+                nameof(node));
         RequireCapabilities(node, provider);
         OwnedObjects.Check(node, provider, owned.Value);
         if (node is AlterColumn alter) AlterColumnRules.Require(alter);

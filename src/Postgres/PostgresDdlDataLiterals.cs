@@ -6,6 +6,8 @@ internal static class PostgresDdlDataLiterals
 
     internal const string UsingKeyword = "USING";
 
+    internal const string ConcurrentlyKeyword = "CONCURRENTLY";
+
     internal const string InvertedAccessMethod = "gin";
 
     internal const string JsonPathContainmentClass = "jsonb_path_ops";
@@ -57,6 +59,27 @@ internal static class PostgresDdlDataLiterals
         + "JOIN pg_namespace n ON n.oid = t.relnamespace";
 
     internal const string PartitionedIndexKind = "I";
+
+    internal const string PartitionedTableKind = "p";
+
+    internal const string OnlineIndexParameter = "index_name";
+
+    internal const string OnlineTableParameter = "table_name";
+
+    internal const string OnlineIndexState =
+        "SELECT t.relkind::text, x.oid IS NOT NULL, i.indisvalid, o.relname::text, i.indrelid = t.oid"
+        + " FROM pg_catalog.pg_class t"
+        + " LEFT JOIN pg_catalog.pg_class x ON x.relnamespace = t.relnamespace AND x.relname = @index_name"
+        + " LEFT JOIN pg_catalog.pg_index i ON i.indexrelid = x.oid"
+        + " LEFT JOIN pg_catalog.pg_class o ON o.oid = i.indrelid"
+        + " WHERE t.oid = pg_catalog.to_regclass(pg_catalog.quote_ident(@table_name))";
+
+    internal const string RunLockWait =
+        "do $$ declare deadline timestamptz := pg_catalog.clock_timestamp()"
+        + " + nullif(pg_catalog.current_setting('lock_timeout')::interval, interval '0');"
+        + " begin loop begin set local lock_timeout = '100ms'; perform pg_catalog.pg_advisory_lock({0}); exit;"
+        + " exception when lock_not_available then if pg_catalog.clock_timestamp() >= deadline then raise; end if; end;"
+        + " commit; end loop; end $$";
 
     internal const string DriftOnOnly = " ON ONLY ";
 

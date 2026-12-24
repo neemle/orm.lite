@@ -107,10 +107,10 @@ public sealed class ColumnExpressionCapabilityTests
     [Fact(DisplayName = "ORML-280 CX3 the capability enum was not appended to: its last member is still the one before this item")]
     public void No_capability_was_added()
     {
-        // ORML-285 appended GeneratedUuid after it; ORML-280 itself added nothing, so ExclusiveMaintenance is followed by that one only.
         var all = Enum.GetValues<Capability>();
-        Assert.Equal(Capability.GeneratedUuid, all.Max());
-        Assert.Equal(Capability.ExclusiveMaintenance, all.OrderDescending().ElementAt(1));
+        Assert.Equal(Capability.OnlineIndex, all.Max());
+        Assert.Equal(Capability.GeneratedUuid, all.OrderDescending().ElementAt(1));
+        Assert.Equal(Capability.ExclusiveMaintenance, all.OrderDescending().ElementAt(2));
     }
 
     private const string Body = """

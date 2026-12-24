@@ -559,7 +559,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `LikePattern` | 4 | 0 | 4 |
 | `LiveOnlyConversionDdl` | 2 | 2 | 0 |
 | `Migration` | 2 | 2 | 0 |
-| `MigrationBuilder` | 49 | 24 | 25 |
+| `MigrationBuilder` | 51 | 24 | 27 |
 | `OrmContext` | 13 | 3 | 10 |
 | `OrmEnum` | 2 | 2 | 0 |
 | `Query` | 131 | 103 | 28 |
@@ -570,7 +570,7 @@ Method: the surface is every public method (and, for the types marked internal b
 | `TableBuilder` | 5 | 4 | 1 |
 | `UnitOfWork` | 13 | 5 | 8 |
 | `UpsertSet` | 7 | 5 | 2 |
-| total | 274 | 189 | 85 |
+| total | 276 | 189 | 87 |
 
 Surveyed types that are internal: `InsertManyChunks`, `ConflictGuard`.
 
@@ -598,8 +598,10 @@ Surveyed types that are internal: `InsertManyChunks`, `ConflictGuard`.
 | `MigrationBuilder.AlterColumn/3` | change a column's type, default and nullability (ORML-282); the corpus predates it, its text on PostgreSQL and its SQLite plan are pinned by the Unit tier AlterColumnBuilderTests and AlterColumnSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier AlterColumnScenario |
 | `MigrationBuilder.CreateIndex/4` | partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario |
 | `MigrationBuilder.CreateIndex/5` | index with a method (IndexMethod, a first term, then the rest); the corpus predates it, the method overload's text is pinned by the Unit tier InvertedIndexTests and its behaviour by the Integration tier JsonKeyIndexScenario and PostgresJsonKeyIndexTests |
+| `MigrationBuilder.CreateIndexConcurrently/3` | a concurrently built index (ORML-599); the corpus predates it, its node and argument refusals are pinned by the Unit tier OnlineBuilderTests and its unit-shape refusals by OnlineUnitTests |
 | `MigrationBuilder.CreateSequence/4` | typed sequence creation, PostgreSQL only (ORML-287); the corpus predates it, text pinned by Unit/Migrations/RenameAndSequenceRenderingTests, refusal by RenameAndSequenceRefusalTests, engine behaviour by Integration/Migrations/SequenceTests and SequenceRefusedOnSqliteTests |
 | `MigrationBuilder.CreateUniqueIndex/4` | unique partial index (columns or terms, then IndexCondition values); the corpus predates it, its text on both providers is pinned by the Unit tier PartialIndexBuilderTests and its behaviour on SQLite and PostgreSQL by the Integration tier PartialIndexScenario |
+| `MigrationBuilder.CreateUniqueIndexConcurrently/3` | the unique form of a concurrently built index (ORML-599); the corpus predates it, its node and argument refusals are pinned by the Unit tier OnlineBuilderTests and its unit-shape refusals by OnlineUnitTests |
 | `MigrationBuilder.DropCheckConstraint/3` | drop of a named CHECK constraint, refused for a constraint of another kind (ORML-281); the corpus predates it, its text pinned by the Unit tier CheckConstraintTextTests and CheckConstraintPostgresUnitTests, its SQLite plan by CheckConstraintSqlitePlanTests and its behaviour on SQLite and PostgreSQL by the Integration tier CheckConstraintScenario |
 | `MigrationBuilder.DropConstraint/3` | drop of a named constraint of any kind with ifExists stated (ORML-277); the corpus predates it, its text pinned by the Unit tier ConstraintGuardRenderingTests and its SQLite plan by ConstraintGuardSqliteTests, its behaviour on SQLite and PostgreSQL by the Integration tier ConstraintGuardScenario |
 | `MigrationBuilder.DropForeignKey/2` | typed inverse of AddForeignKey added with the reversibility classifier, pinned by Nodes/MigrationReversibilityTests |
