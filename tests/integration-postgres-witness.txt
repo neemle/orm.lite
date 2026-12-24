@@ -101,4 +101,5 @@ Neemle.OrmLite.Tests.Integration.Migrations.PostgresOnlineIndexTests	a concurren
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresOnlineIndexFailureTests	a failed concurrent build is refused until dropped, a valid index is adopted, other-table, partitioned and unit-shape refusals, and reconcile stays transactional (ORML-603)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresOnlineIndexRunnersTests	a second runner waiting for the run lock does not deadlock a concurrent index build (ORML-591)
 Neemle.OrmLite.Tests.Integration.Sequences.PostgresNextValueTests	start and increment, concurrency, rollback, unknown and exhausted sequences on a real PostgreSQL (ORML-608)
+Neemle.OrmLite.Tests.Integration.Decimals.PostgresDecimalSumLimitTests	the PostgreSQL sum limit at column scale 1 to 4 that docs/providers.md states, read through AggregatesAsync and GroupBy, beside SQLite (ORML-527)
 Neemle.OrmLite.Tests.Integration.Decimals.PostgresDecimalMeanTests	AvgDecimal is the mean rounded once on SQLite and PostgreSQL, also in Having and OrderBy, and PostgreSQL refuses the typed read of an inexact one (ORML-527)
