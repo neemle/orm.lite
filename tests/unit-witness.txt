@@ -550,3 +550,4 @@ Neemle.OrmLite.Tests.Unit.Scopes.VersionedWriteTests	the flip bound to the versi
 Neemle.OrmLite.Tests.Unit.Scopes.VersionedViewTests	the text and the marker of a view over an Orm table are written by the scope pass on SQLite and PostgreSQL (ORML-175 PR2 fix)
 Neemle.OrmLite.Tests.Unit.Scopes.VersionedGateTests	a second type on an Orm table, facts on a table reference, a node that hides its children and a serializer without the pass cannot get an Orm table past the scope pass (ORML-175 PR2 fix)
 Neemle.OrmLite.Tests.Unit.Scopes.NodeTableCensusTests	every node type is classified by what it may do to an Orm table: scoped, refused by name, a first version, schema, text or no table (ORML-175 PR2 fix)
+Neemle.OrmLite.Tests.Unit.Migrations.OnlineUnitRunnerTests	an online unit opens no transaction, builds with no command timeout, verifies, then records; a failure records nothing (ORML-597)
