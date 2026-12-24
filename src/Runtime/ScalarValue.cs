@@ -8,6 +8,31 @@ internal static class ScalarValue
 {
     internal const NumberStyles DecimalStyle = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
 
+    private const string Inexact =
+        "the database returned a decimal value that System.Decimal cannot hold exactly, so it is not rounded; "
+        + "read it as text (Sum<string> on SQLite, or CAST AS text in SQL) or name a smaller scale for AvgDecimal.";
+
+    internal static string ExactDecimalText(string text)
+    {
+        if (double.TryParse(text, DecimalStyle, CultureInfo.InvariantCulture, out _) && !TryExactDecimal(text, out _))
+            throw new OverflowException(Inexact);
+        return text;
+    }
+
+    private static bool TryExactDecimal(string text, out decimal number)
+    {
+        var culture = CultureInfo.InvariantCulture;
+        return decimal.TryParse(text, DecimalStyle, culture, out number)
+            && Spelled(number.ToString(culture)) == Spelled(text);
+    }
+
+    private static string Spelled(string number)
+    {
+        var digits = number.TrimStart('+', '-').TrimStart('0');
+        if (digits.Contains('.')) digits = digits.TrimEnd('0').TrimEnd('.');
+        return number.StartsWith('-') && digits.Length > 0 ? "-" + digits : digits;
+    }
+
     internal static TCol To<TCol>(object? raw, string table, string column)
     {
         if (raw is null or DBNull) return default!;
@@ -55,8 +80,7 @@ internal static class ScalarValue
     private static object? FromText(string text, Type target, TypeCode code)
     {
         var culture = CultureInfo.InvariantCulture;
-        if (code == TypeCode.Decimal)
-            return Boxed(decimal.TryParse(text, DecimalStyle, culture, out var number), number);
+        if (code == TypeCode.Decimal) return Boxed(TryExactDecimal(text, out var number), number);
         if (code == TypeCode.DateTime) return Moment(text, culture);
         if (target == typeof(Guid)) return Boxed(Guid.TryParse(text, out var id), id);
         if (target == typeof(DateOnly))

@@ -76,7 +76,9 @@ namespace Neemle.OrmLite;
         {
             null or DBNull => 0m,
             string text => decimal.Parse(
-                text, ScalarValue.DecimalStyle, System.Globalization.CultureInfo.InvariantCulture),
+                ScalarValue.ExactDecimalText(text),
+                ScalarValue.DecimalStyle,
+                System.Globalization.CultureInfo.InvariantCulture),
             _ => System.Convert.ToDecimal(value, System.Globalization.CultureInfo.InvariantCulture),
         };
     }

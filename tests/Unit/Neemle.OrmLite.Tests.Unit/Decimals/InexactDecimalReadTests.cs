@@ -1,0 +1,120 @@
+using System.Data;
+using System.Data.Common;
+using System.Globalization;
+using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Sqlite;
+using Neemle.OrmLite.Tests.Unit.Fakes;
+
+namespace Neemle.OrmLite.Tests.Unit.Decimals;
+
+public sealed class InexactDecimalReadTests
+{
+    private sealed record Money(decimal Amount);
+
+    private const string Named = "System.Decimal cannot hold exactly, so it is not rounded";
+
+    public static TheoryData<string> Inexact => new()
+    {
+        "799999999999999999999999999.92",
+        "99999999999999999999999998.6667",
+        "-99999999999999999999999998.6667",
+        "0.123456789012345678901234567891",
+        "-0.00000000000000000000000000001",
+        "79228162514264337593543950336",
+        "-79228162514264337593543950336",
+    };
+
+    public static TheoryData<string, string> Exact => new()
+    {
+        { "79228162514264337593543950335", "79228162514264337593543950335" },
+        { "-79228162514264337593543950335", "-79228162514264337593543950335" },
+        { "100.0000000000000000000000000000", "100" },
+        { "-0.00", "0" },
+        { "+007.50", "7.50" },
+        { "-.5", "-0.5" },
+        { "5.", "5" },
+        { "100", "100" },
+    };
+
+    private static decimal Number(string text) => decimal.Parse(text, CultureInfo.InvariantCulture);
+
+    private static DbDataReader RowOf(Type type, object value)
+    {
+        var table = new DataTable();
+        table.Columns.Add("value", type);
+        table.Rows.Add(value);
+        var reader = table.CreateDataReader();
+        Assert.True(reader.Read());
+        return reader;
+    }
+
+    private static async Task<object?[]> AggregatesAsync(string answer)
+    {
+        OrmMeta.Register<Money>(EntityDescriptor.Of(typeof(Money).FullName!, "inexact_money", true)
+            .Property("Amount", "amount", ColumnType.Decimal, false, false, 28, 2));
+        var source = new RecordingDataSource { Reading = _ => [answer] };
+        await using var db = new OrmContext(source, SqliteProvider.Instance);
+        return await new Query<Money>(db, _ => new Money(0m)).AggregateSum(m => m.Amount).AggregatesAsync();
+    }
+
+    [Theory(DisplayName = "ORML-527 AC7 a decimal text that a decimal would round or overflow is refused by name")]
+    [MemberData(nameof(Inexact))]
+    public void An_inexact_text_is_refused(string text)
+    {
+        var refusal = Assert.Throws<OverflowException>(() => ScalarValue.ExactDecimalText(text));
+
+        Assert.Contains(Named, refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(text, refusal.Message, StringComparison.Ordinal);
+        Assert.Throws<InvalidCastException>(() => ScalarValue.To<decimal>(text, "t", "c"));
+        Assert.Throws<InvalidCastException>(() => ScalarValue.To<decimal?>(text, "t", "c"));
+    }
+
+    [Theory(DisplayName = "ORML-527 AC7 a decimal text that a decimal holds exactly is read, however it is spelled")]
+    [MemberData(nameof(Exact))]
+    public void An_exact_text_is_read(string text, string value)
+    {
+        Assert.Equal(text, ScalarValue.ExactDecimalText(text));
+        Assert.Equal(Number(value), ScalarValue.To<decimal>(text, "t", "c"));
+    }
+
+    [Fact(DisplayName = "ORML-527 AC7 a text that is no number is left to the reader that refused it before")]
+    public async Task A_text_that_is_no_number_is_not_called_inexact()
+    {
+        Assert.Equal("abc", ScalarValue.ExactDecimalText("abc"));
+        await Assert.ThrowsAsync<FormatException>(() => AggregatesAsync("abc"));
+    }
+
+    [Fact(DisplayName = "ORML-527 AC7 AggregatesAsync refuses an inexact sum and reads an exact one")]
+    public async Task The_aggregate_row_is_never_rounded()
+    {
+        var refusal = await Assert.ThrowsAsync<OverflowException>(
+            () => AggregatesAsync("799999999999999999999999999.92"));
+
+        Assert.Contains(Named, refusal.Message, StringComparison.Ordinal);
+        Assert.Equal([3.75m], await AggregatesAsync("3.75"));
+    }
+
+    [Fact(DisplayName = "ORML-527 AC7 a grouped read into decimal or decimal? refuses an inexact text")]
+    public void A_grouped_decimal_read_is_never_rounded()
+    {
+        const string wide = "799999999999999999999999999.92";
+
+        foreach (var read in new Action[]
+                 {
+                     () => GroupValue.Read<decimal>(RowOf(typeof(string), wide), 0),
+                     () => GroupValue.Read<decimal?>(RowOf(typeof(string), wide), 0),
+                 })
+            Assert.Contains(Named, Assert.Throws<OverflowException>(read).Message, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "ORML-527 AC7 a grouped read as text, and of a value that is no text, is untouched")]
+    public void Other_grouped_reads_are_untouched()
+    {
+        const string wide = "799999999999999999999999999.92";
+
+        Assert.Equal(wide, GroupValue.Read<string>(RowOf(typeof(string), wide), 0));
+        Assert.Equal(1.5m, GroupValue.Read<decimal>(RowOf(typeof(decimal), 1.5m), 0));
+        Assert.Equal(1.5m, GroupValue.Read<decimal?>(RowOf(typeof(decimal), 1.5m), 0));
+        Assert.Null(GroupValue.Read<decimal?>(RowOf(typeof(string), DBNull.Value), 0));
+    }
+}
