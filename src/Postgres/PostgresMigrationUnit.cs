@@ -44,9 +44,16 @@ internal sealed class PostgresMigrationUnit(ISqlProvider provider, DbConnection 
         if (Guarded(operation) is { } guarded
             && await new PostgresCatalog(provider, connection, transaction).ConstraintAsync(guarded.Table, guarded.Name, ct) is not null)
             return [];
-        if (operation is DropForeignKey drop) await RequireForeignKeyAsync(drop, transaction, ct);
+        await RequireForeignKeysAsync(operation, transaction, ct);
         if (operation is DropConstraint { OnlyKind: { } kind } only) await RequireKindAsync(only, kind, transaction, ct);
         return DdlCompiler.Compile(Unguarded(operation), provider);
+    }
+
+    private async Task RequireForeignKeysAsync(Node operation, DbTransaction transaction, CancellationToken ct)
+    {
+        if (operation is DropForeignKey drop) await RequireForeignKeyAsync(drop, transaction, ct);
+        else if (operation is Script script)
+            foreach (var member in script.Statements) await RequireForeignKeysAsync(member, transaction, ct);
     }
 
     // ORML-277: PostgreSQL drops whatever constraint carries the name, so DropForeignKey reads the catalogue first and refuses a
