@@ -6,6 +6,8 @@ internal static class PostgresDdlDataLiterals
 
     internal const string UsingKeyword = "USING";
 
+    internal const string ConcurrentlyKeyword = "CONCURRENTLY";
+
     internal const string InvertedAccessMethod = "gin";
 
     internal const string JsonPathContainmentClass = "jsonb_path_ops";

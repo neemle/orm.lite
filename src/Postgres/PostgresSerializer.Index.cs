@@ -35,6 +35,11 @@ public sealed partial class PostgresSerializer
         W.Close();
     }
 
+    internal override void WriteConcurrencyOption(CreateIndex node)
+    {
+        if (node.Concurrently) W.Atom(PostgresDdlDataLiterals.ConcurrentlyKeyword);
+    }
+
     private void WriteInvertedTerm(Node term, string operatorClass)
     {
         var order = term as OrderTerm;
