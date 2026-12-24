@@ -48,6 +48,7 @@ internal static class SqliteScriptRules
         SqliteState.Shape => SqliteScriptDataLiterals.FamilyShape,
         SqliteState.Objects => SqliteScriptDataLiterals.FamilyObjects,
         SqliteState.Markers => SqliteScriptDataLiterals.FamilyMarkers,
+        SqliteState.Sequences => SqliteScriptDataLiterals.FamilySequences,
         _ => SqliteScriptDataLiterals.FamilyRows,
     };
 }

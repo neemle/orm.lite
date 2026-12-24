@@ -167,7 +167,7 @@ and the compose file makes a new database each time you bring it up.
   `RenameTable` and the revert renames it back, the rows kept; a migration creates a sequence with `CreateSequence`, its
   values are drawn with `NextValueAsync` and `NextValuesAsync`, and the revert drops it, on PostgreSQL and on SQLite. See
   [Rename a table](../docs/migrations.md#rename-a-table) and
-  [Sequences](../docs/migrations.md#sequences-postgresql).
+  [Sequences](../docs/migrations.md#sequences).
 - **Chapter 17n** ([ObjectComments.cs](ObjectComments.cs)): a table and a column carry a comment, set, replaced and removed
   with typed calls on the migration builder and read back through the schema catalog on PostgreSQL; SQLite stores none,
   so the same call is refused by name before any statement.

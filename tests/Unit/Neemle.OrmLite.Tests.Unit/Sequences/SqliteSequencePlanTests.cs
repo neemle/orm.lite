@@ -114,4 +114,15 @@ public sealed class SqliteSequencePlanTests
 
         Assert.Contains("'orm_sequences'", refusal.Message, StringComparison.Ordinal);
     }
+
+    [Fact(DisplayName = "ORML-614 a Script of two sequence operations on SQLite is refused, the second reading what the first writes")]
+    public void A_script_of_two_sequence_operations_is_refused()
+    {
+        var script = new Script([new CreateSequence("a"), new CreateSequence("b")]);
+
+        var refusal = Assert.Throws<NotSupportedException>(() => SqliteProvider.Instance.Planner!.Validate([script]));
+
+        Assert.Contains(nameof(CreateSequence), refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("sequences", refusal.Message, StringComparison.Ordinal);
+    }
 }

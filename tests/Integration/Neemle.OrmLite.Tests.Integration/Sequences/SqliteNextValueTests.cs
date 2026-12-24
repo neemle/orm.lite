@@ -165,6 +165,16 @@ public sealed class SqliteNextValueTests
         await Assert.ThrowsAsync<SequenceExhaustedException>(() => scratch.Db.NextValueAsync("s"));
     }
 
+    [Fact(DisplayName = "SQLite: a batch whose step does not fit a long is refused though its values would")]
+    public async Task A_batch_whose_step_overflows_is_refused()
+    {
+        await using var scratch = await OpenAsync(new CreateSequence("s", long.MinValue, long.MaxValue));
+
+        await Assert.ThrowsAsync<SequenceExhaustedException>(() => scratch.Db.NextValuesAsync("s", 3));
+
+        Assert.Equal(new[] { long.MinValue, -1L }, await scratch.Db.NextValuesAsync("s", 2));
+    }
+
     [Fact(DisplayName = "SQLite: a guarded CreateSequence over an existing sequence changes nothing")]
     public async Task A_guarded_create_does_not_overwrite()
     {

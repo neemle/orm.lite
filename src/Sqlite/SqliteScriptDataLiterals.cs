@@ -16,4 +16,6 @@ internal static class SqliteScriptDataLiterals
     internal const string FamilyMarkers = "object markers";
 
     internal const string FamilyRows = "rows";
+
+    internal const string FamilySequences = "sequences";
 }

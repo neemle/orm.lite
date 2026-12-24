@@ -866,7 +866,7 @@ migration of your own.
 - Drop names are looked up, not declared, so a trigger or function name longer than the provider keeps is not refused (the
   server cuts it the same way it did when the object was made). The same holds for `DropTable`, `DropIndex`, `DropView` and
   the source column of a `RenameColumn`; the two reference names that are refused are the name of a `DropSequence` and the
-  source of a `RenameTable` (see [Rename a table](#rename-a-table) and [Sequences](#sequences-postgresql)).
+  source of a `RenameTable` (see [Rename a table](#rename-a-table) and [Sequences](#sequences)).
 
 The runnable case is chapter 17o of the [demo](../demo/README.md#how-to-read-the-demo).
 
@@ -1008,8 +1008,8 @@ nearly every migration. The hazard is the price, and it is yours to manage:
 - On PostgreSQL a name held by an object of another kind satisfies the create: `CREATE TABLE IF NOT EXISTS` over a view of
   that name is skipped, not refused, and what the derived `Down` then does with that name is the engine's. This residual is
   not handled by the library.
-- `CreateSequence` is the one create that does not have the hazard on PostgreSQL: its derived `Down` drops only a sequence
-  that its own migration created ([Sequences](#sequences-postgresql)).
+- `CreateSequence` is the one create that does not have the hazard: its derived `Down` drops only a sequence
+  that its own migration created ([Sequences](#sequences)).
 
 `MigrationOps.Audit` and the build-time scan (`ORMLITE017`) classify these three creates as reversible, so a migration of
 them declared `Irreversible` is reported as needlessly so; the declaration is where you say that a revert would be unsafe.
@@ -1277,8 +1277,8 @@ removal. The derived `Down` moves the marker back. A marker under the new name t
 **Script members on SQLite.** A `Script` is planned before it runs, so a member whose plan reads what an earlier member
 changes would be planned from a state that no longer exists. SQLite therefore refuses such a `Script` at validation, before
 any statement of any pending version, and the unit refuses it again when it plans a `Script` that was not validated. The
-rule is ordered and covers the members of nested `Script`s too: an earlier member that writes one of four families of state
-(tables and columns, indexes, triggers and views, object markers, rows) refuses a later member that reads the
+rule is ordered and covers the members of nested `Script`s too: an earlier member that writes one of five families of state
+(tables and columns, indexes, triggers and views, object markers, rows, sequences) refuses a later member that reads the
 same family, and the message names both members, the family and the remedy: each as an operation of its own. A `Script` whose
 later members read nothing an earlier member wrote still applies, for example `CreateTable` then `CreateIndex` or `InsertData`,
 `AddColumn` then `UpdateData`, `DropIndex` then `CreateIndex`, `DropView` then `CreateView`. `[AddColumn, AddColumn]` on one
@@ -1292,24 +1292,59 @@ lowering, which this rule does not touch. Objects made by `RawSql` or a `SqliteN
 | `AlterColumn`, a guarded constraint change | always (a column change cannot follow another member) | `InvalidOperationException` |
 | any other operation | an earlier member writes a family it reads (see above) | `NotSupportedException` naming both members and the family |
 
-### Sequences (PostgreSQL)
+### Sequences
 
-`b.CreateSequence("name", start: 10, increment: 5)` renders `CREATE SEQUENCE IF NOT EXISTS "name" START WITH 10
-INCREMENT BY 5`, and `b.DropSequence("name")` renders `DROP SEQUENCE IF EXISTS "name"`. Both guards default to true
-(`ifNotExists`, `ifExists`); pass false to let a repeated create or a missing drop fail. Start and increment are the only
-options: there is no minimum, maximum, cycle, cache or owned-by, and no reader for the next value, which is read with
-`nextval` through your own connection. An increment of zero is refused by the builder (`ArgumentOutOfRangeException`,
-parameter `increment`); the engine decides the rest and the library does not copy its rules: with no minimum or maximum an
-ascending sequence needs a start of 1 or more and a descending one a start of -1 or less (`START 0` and a descending
-start of 1 are refused by the server, and the unit is rolled back). The extreme `long` values are accepted. `CreateSequence` with
-`ifNotExists` skips a sequence that exists whatever its start and increment, silently, without reading the options.
-`DropSequence` has no inverse (its current value is lost), so a migration that holds one declares its own `Down` or is
-`Irreversible`. The name of a created sequence is checked against the identifier limit (kind `sequence`), and so is the
-name of a dropped one (ORML-376): a 64-byte `DropSequence` on PostgreSQL is refused with `IdentifierTooLongException` by
-`DdlCompiler.Validate` and `Compile`, because the server would cut it and drop the sequence that has its 63-byte prefix. A
-`Down` that drops by an over-long name now needs the 63-byte name.
+`b.CreateSequence("name", start: 10, increment: 5)` creates a sequence and `b.DropSequence("name")` drops it. Both guards
+default to true (`ifNotExists`, `ifExists`); pass false to let a repeated create or a missing drop fail. Start and increment
+are the only options: there is no minimum, maximum, cycle, cache or owned-by. An increment of zero is refused by the builder
+(`ArgumentOutOfRangeException`, parameter `increment`). `CreateSequence` with `ifNotExists` skips a sequence that exists
+whatever its start and increment, silently, without reading the options. `DropSequence` has no inverse (its current value is
+lost), so a migration that holds one declares its own `Down` or is `Irreversible`.
 
-**What the derived `Down` of `CreateSequence` drops.** A `CreateSequence` with `ifNotExists` (the default) is decided
+**PostgreSQL** (`Sequence=Native`) renders `CREATE SEQUENCE IF NOT EXISTS "name" START WITH 10 INCREMENT BY 5` and
+`DROP SEQUENCE IF EXISTS "name"`. The engine decides the sign rules and the library does not copy them: with no minimum or
+maximum an ascending sequence needs a start of 1 or more and a descending one a start of -1 or less (`START 0` and a
+descending start of 1 are refused by the server, and the unit is rolled back). The extreme `long` values are accepted. The
+name of a created sequence is checked against the identifier limit (kind `sequence`), and so is the name of a dropped one
+(ORML-376): a 64-byte `DropSequence` on PostgreSQL is refused with `IdentifierTooLongException` by `DdlCompiler.Validate` and
+`Compile`, because the server would cut it and drop the sequence that has its 63-byte prefix. A `Down` that drops by an
+over-long name now needs the 63-byte name.
+
+**SQLite** (`Sequence=Emulated`) has no sequence object, so a sequence is a row of the library's table `orm_sequences`. The
+first `CreateSequence` makes the table inside the migration's transaction and it is never dropped. Both operations are planned
+against the live catalogue by `MigrationRunner`; `MigrationBuilder.Render` and `DdlCompiler` have no static statement for
+them. A create with `ifNotExists: false` over an existing name is refused, and a drop with `ifExists: false` of a missing name
+throws `UnknownSequenceException`; in both cases the whole unit rolls back. Names are compared exactly, so `s` and `S` are two
+sequences. Start and increment take any `long` values except an increment of zero. No typed migration operation creates,
+changes or writes a table named `orm_sequences` (`LibraryOwnedObjectException`), schema diff ignores the table, and a table
+of that name with other columns makes `CreateSequence` fail. The derived `Down` of a guarded create removes the row only when
+the version of its own migration wrote it (the `created_by` column of the row).
+
+#### Draw the next value
+
+```csharp
+long one = await db.NextValueAsync("order_numbers");
+IReadOnlyList<long> five = await db.NextValuesAsync("order_numbers", 5);
+```
+
+`NextValueAsync` and `NextValuesAsync` are members of `OrmContext` and of `UnitOfWork`. The first value is the start, then
+each draw adds the increment, so values grow for a positive increment and fall for a negative one. A batch comes in the order
+it was drawn; do not rely on it being contiguous. A count under one is refused (`ArgumentOutOfRangeException`) before any
+statement, and a context from `ForReads()` refuses a draw.
+
+- A name that is no sequence throws `UnknownSequenceException`.
+- A sequence with no value left in its range throws `SequenceExhaustedException`; it never wraps or cycles. A batch that
+  would pass the end is refused: PostgreSQL loses the values it drew before the end, SQLite takes none. On SQLite a batch is
+  also refused when the increment times the number of steps it takes does not fit a `long`.
+- On PostgreSQL a drawn value is never issued again, whether the unit of work that drew it commits or rolls back.
+- On SQLite a draw on a unit of work is part of its transaction: a rollback undoes it and the value is issued again. A draw
+  on the context commits by itself and is never issued again. No two committed draws get the same value.
+- On SQLite, inside a unit of work draw with the unit's members. A draw on the context while a unit of the same process holds
+  the write lock waits for the busy timeout and fails.
+
+The runnable case is chapter 17l of the demo ([RenameAndSequencesDemo.cs](../demo/RenameAndSequencesDemo.cs)).
+
+**What the derived `Down` of `CreateSequence` drops on PostgreSQL.** A `CreateSequence` with `ifNotExists` (the default) is decided
 inside the migration's transaction against the live catalogue, in the schema a create lands in (the first schema of the
 `search_path` that exists): if no relation of that name is there, it creates the sequence and records on it a marker, a comment
 `ormlite:created:<version of the migration>`; if the relation is a sequence, it does nothing; if it is anything else (a
@@ -1330,8 +1365,8 @@ guards the same name, made. Three consequences to know:
   `IMigrationPlanner` that forwards to the library's planner through the public interface does not pass the version, and its
   units write and read the marker without one. `MigrationRunner.ApplyAsync`, which has no migration, does the same, and an owned drop planned by a unit with
   no version drops a sequence that carries that bare marker (the limit of a version-less unit).
-  `MigrationBuilder.Render`, `StatementPlanner` and any provider other than PostgreSQL render the derived inverse as the
-  plain `DROP SEQUENCE IF EXISTS`; only the PostgreSQL unit applies `OnlyIfCreated`.
+  On PostgreSQL `MigrationBuilder.Render` and `StatementPlanner` render the derived inverse as the plain
+  `DROP SEQUENCE IF EXISTS`; only the migration unit applies `OnlyIfCreated`.
 
 Two residuals leave a sequence behind or fail the unit, never drop one that is not the migration's: the create decides in
 `current_schema()`, while the owned drop resolves the name along the whole `search_path`, so a `Down` that runs under another
@@ -1340,12 +1375,6 @@ same-named relation in `pg_temp` made earlier in the same unit is seen as the na
 marker, a temporary table fails the unit with the engine's `42809` and rolls it back).
 
 The other guarded creates are not made ownership-safe; see [What a derived Down removes](#what-a-derived-down-removes).
-
-SQLite has no sequence object (capability `Sequence=None`, no emulation: a counter table is not a sequence): a version
-that holds `CreateSequence` or `DropSequence` is refused with `CapabilityNotSupportedException` from the validate pass,
-before any statement of any pending version runs, and `ORMLITE016` reports the call at build time when
-`OrmLiteProviders` names SQLite. The runnable case is chapter 17l of the demo
-([RenameAndSequencesDemo.cs](../demo/RenameAndSequencesDemo.cs)).
 
 ### Index a JSON key, or search inside a document
 
