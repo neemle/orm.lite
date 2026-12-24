@@ -97,3 +97,4 @@ Neemle.OrmLite.Tests.Integration.VersionedRows.PostgresVersionedPathsTests	a vie
 Neemle.OrmLite.Tests.Integration.VersionedRows.PostgresVersionedFailClosedTests	the trash list, a delete by key, a compiled write run as a read, migration operations and a bare table name over an Orm table are scoped or refused on PostgreSQL (ORML-175 PR2 fix)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresOnlineIndexTests	a concurrent index build blocks no insert, outlives the command timeout, records after the index is valid and reverts (ORML-602)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresOnlineIndexFailureTests	a failed concurrent build is refused until dropped, a valid index is adopted, other-table, partitioned and unit-shape refusals, and reconcile stays transactional (ORML-603)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresOnlineIndexRunnersTests	a second runner waiting for the run lock does not deadlock a concurrent index build (ORML-591)
