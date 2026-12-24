@@ -1928,6 +1928,9 @@ reconciliation of `[Index]`) are built as before, inside their transaction.
 
 **How it runs.** No transaction is opened. The runner reads the catalogue, builds the index with no command timeout (the
 connection's `Command Timeout` does not cut it), checks that the index is valid and only then records the version.
+The server's `statement_timeout` and `lock_timeout` still apply, `lock_timeout` to the waits for older transactions
+too, and either one can cancel the build and leave an invalid index that every later run refuses until it is dropped.
+The migration cannot declare them, so set both to `0` for the role or connection that runs migrations.
 
 - A valid index of that name on that table is adopted: nothing is built and the version is recorded. This covers a run
   that stopped between the build and the record. The definition of the existing index is not compared.
