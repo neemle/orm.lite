@@ -119,7 +119,7 @@ public sealed class VisitorCompatibilityGuardTests
         Assert.Equal(18, abstractNames.Count);
     }
 
-    [Fact(DisplayName = "ORML-389 G5c each of the 21 later members of StandardSerializer is an overridable body")]
+    [Fact(DisplayName = "ORML-389 G5c each of the 22 later members of StandardSerializer is an overridable body")]
     public void G5c_serializer_has_an_overridable_body_for_each_added_node()
     {
         const BindingFlags Every =
@@ -139,10 +139,10 @@ public sealed class VisitorCompatibilityGuardTests
         }
     }
 
-    [Fact(DisplayName = "ORML-389 the refusal table names 21 nodes, each factory builds the node of its key")]
-    public void The_table_names_21_nodes()
+    [Fact(DisplayName = "ORML-389 the refusal table names 22 nodes, each factory builds the node of its key")]
+    public void The_table_names_22_nodes()
     {
-        Assert.Equal(21, RefusalTable.Rows.Count);
+        Assert.Equal(22, RefusalTable.Rows.Count);
         foreach (var (name, factory) in RefusalTable.Rows)
             Assert.Equal(name, factory().Name);
     }

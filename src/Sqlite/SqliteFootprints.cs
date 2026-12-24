@@ -58,7 +58,7 @@ internal static class SqliteFootprints
         // LiveOnlyIndexAsync: the index list, the marker, the duplicate keys of the rows.
         ConvertToLiveOnlyIndex => new(SqliteState.Objects | SqliteState.Markers | SqliteState.Rows,
             SqliteState.Objects | SqliteState.Markers),
-        InsertData or InsertSelect or DeleteData or UpdateData or DeleteDataWhere => new(SqliteState.None, SqliteState.Rows),
+        InsertData or InsertSelect or DeleteData or UpdateData or DeleteDataWhere or NextValue => new(SqliteState.None, SqliteState.Rows),
         // A Script has the footprint of its members, which SqliteScriptRules walks; the rest plan nothing from the catalogue.
         Script or RawSql or SqliteNode or SessionLock or SetComment
             or CreateSequence or DropSequence or DropFunction or TypeRef or BareLit or NamedParam or ColumnDef or ForeignKeyDef

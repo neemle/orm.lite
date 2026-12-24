@@ -72,5 +72,6 @@ internal static class RefusalTable
         rows["CreateSequence"] = () => new CreateSequence("s");
         rows["DropSequence"] = () => new DropSequence("s");
         rows["AlterColumn"] = () => new AlterColumn("t", "c", Default: new IntLit(1));
+        rows["NextValue"] = () => new NextValue("s", 1);
     }
 }

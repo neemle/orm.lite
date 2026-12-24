@@ -22,7 +22,7 @@ public static class SqliteDispositions
             or UpdateData or DeleteDataWhere or Script => Disposition.Statement,
         AddColumn or DropColumn or AddForeignKey or AddConstraint or DropForeignKey or DropConstraint or ConvertForeignKeyAction or CreateView
             or ConvertToLiveOnlyIndex or SoftDeleteColumn or ReconcileIndex or ReconcileIndexes or DropTrigger or AlterColumn => Disposition.Planned,
-        SessionLock or CreateSequence or DropSequence or SetComment or DropFunction => Disposition.Refused,
+        SessionLock or CreateSequence or DropSequence or SetComment or DropFunction or NextValue => Disposition.Refused,
         SqliteNode => Disposition.Statement,
         _ => throw new NotSupportedException($"{node.Name} has no recorded disposition on provider 'sqlite'."),
     };
