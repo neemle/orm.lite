@@ -5,9 +5,6 @@ using Neemle.OrmLite.Tests.Unit.Maintenance;
 
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
-// ORML-287, the Sequence capability (CX3): the enum is append-only and Sequence follows MaterializedView; both manifests
-// and the capability matrix say so; the two nodes ask for it and the
-// rename asks for nothing.
 public sealed class RenameAndSequenceCapabilityTests
 {
     private static string[] Manifest(string folder, string provider) =>

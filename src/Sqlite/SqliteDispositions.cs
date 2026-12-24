@@ -11,9 +11,6 @@ public enum Disposition
 
 public static class SqliteDispositions
 {
-    // Statement means a static statement exists for the node (DdlCompiler.Compile renders it), not that the planner
-    // passes it through: RenameColumn and RenameTable are planned against the live catalog and still render
-    // statically.
     public static Disposition Of(Node node) => node switch
     {
         TypeRef or RawSql or BareLit or NamedParam or ColumnDef or TablePrimaryKey or ForeignKeyDef or UniqueDef or CheckDef or CreateTable or DropTable
