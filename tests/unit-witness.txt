@@ -548,3 +548,4 @@ Neemle.OrmLite.Tests.Unit.Scopes.VersionedViewTests	the text and the marker of a
 Neemle.OrmLite.Tests.Unit.Scopes.VersionedGateTests	a second type on an Orm table, facts on a table reference, a node that hides its children and a serializer without the pass cannot get an Orm table past the scope pass (ORML-175 PR2 fix)
 Neemle.OrmLite.Tests.Unit.Scopes.NodeTableCensusTests	every node type is classified by what it may do to an Orm table: scoped, refused by name, a first version, schema, text or no table (ORML-175 PR2 fix)
 Neemle.OrmLite.Tests.Unit.Runtime.ConstraintCommandReuseTests	a bind without a classifier clears the command binding of an earlier use (ORML-348)
+Neemle.OrmLite.Tests.Unit.QueryRegistrationSnapshotTests	a query takes its table and view guard from one registration while the type is registered again (ORML-369)

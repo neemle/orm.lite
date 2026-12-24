@@ -712,6 +712,8 @@ change in any 0.x release, so this change is made in the next release; its versi
 
 ### Changed
 
+- A `Query<T>` takes its table, columns, soft delete setting and view guard from one registration of the type, so a type
+  that is registered again while the query is built cannot mix two registrations (ORML-369).
 - A disposed unit of work removes the provider it attached to its connection object, so a connection that is kept alive no
   longer keeps the provider and its context alive (ORML-350).
 - A named lock and an orphan write bind their command to the provider of their own statement, and a statement with no

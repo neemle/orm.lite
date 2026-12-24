@@ -46,9 +46,9 @@ namespace Neemle.OrmLite;
 
         private Query(OrmContext db, Func<DbDataReader, T> map, string? cte)
         {
-            var meta = OrmMeta.Get(typeof(T));
+            var meta = OrmMeta.Registration(typeof(T));
             _db = db; _table = cte ?? meta.Table; _map = map; _col = meta.Col;
-            OrmMeta.TryGetSoftDelete(typeof(T), out _softDelete);
+            _softDelete = meta.SoftDelete;
             _overCte = cte is not null;
             _state = new RenderState(db.Provider, _table, _col, _params);
             // A query over a named read reads no table of that name; Over names it instead.
@@ -57,11 +57,11 @@ namespace Neemle.OrmLite;
             _select = new SelectClauses(_table, _state.Footprint);
             _translator = new PredicateTranslator(_state);
             _setClauses = new SetClauses(_state.Quote, column => RowResolver.RefuseGeneratedKey<T>([column], "column"));
-            _set = new SetTerms(_state, _translator, _setClauses, OrmMeta.ReadDescriptor(typeof(T)));
+            var descriptor = meta.Descriptor;
+            _set = new SetTerms(_state, _translator, _setClauses, descriptor);
             _json = new JsonClauses(_state, _translator, _setClauses);
-            var descriptor = OrmMeta.ReadDescriptor(typeof(T));
             _writes = new WriteStatements(_state, _softDelete, SingleTable.Kind(descriptor));
-            _compiler = new WriteCompiler(_state, _select, _softDelete, OrmMeta.IsView(typeof(T)), typeof(T));
+            _compiler = new WriteCompiler(_state, _select, _softDelete, meta.View, typeof(T));
             _rows = new RowWrites<T>(_translator, _writes);
             _locks = new RowLockClauses(_state, _select);
             _aggregates = new AggregateClauses(_state, _translator);
