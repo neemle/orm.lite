@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using Neemle.OrmLite.Tests.Unit.Doubles;
 
 namespace Neemle.OrmLite.Tests.Unit.Sequences;
@@ -72,4 +73,34 @@ public sealed class SqliteSequenceDrawTests
         Assert.Same(store.Commands[0].Transaction, store.Commands[1].Transaction);
         Assert.Equal(0, store.Committed);
     }
+
+    [Fact(DisplayName = "ORML-613 a draw that the driver refuses where no sequence table exists is an unknown sequence")]
+    public async Task No_table_is_an_unknown_sequence()
+    {
+        var store = new StatementDatabase();
+        store.Answer(new DriverError()).Answer(Names());
+        await using var context = store.Context(new SqliteOverDoubles());
+
+        var refusal = await Assert.ThrowsAsync<UnknownSequenceException>(() => context.NextValueAsync("s"));
+
+        Assert.Equal(("sqlite", "s"), (refusal.Provider, refusal.Name));
+        Assert.Equal(2, store.Commands.Count);
+        Assert.Equal(0, store.Committed);
+    }
+
+    [Fact(DisplayName = "ORML-613 any other driver error of a draw stays the driver's")]
+    public async Task Another_error_is_the_drivers()
+    {
+        var error = new DriverError();
+        var store = new StatementDatabase();
+        store.Answer(error).Answer(Names("orm_sequences"));
+        await using var context = store.Context(new SqliteOverDoubles());
+
+        var refusal = await Assert.ThrowsAsync<DriverError>(() => context.NextValueAsync("s"));
+
+        Assert.Same(error, refusal);
+        Assert.Equal(0, store.Committed);
+    }
+
+    private sealed class DriverError : DbException;
 }

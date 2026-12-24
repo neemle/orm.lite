@@ -5,6 +5,8 @@ namespace Neemle.OrmLite;
 
 internal interface ISequenceLookup
 {
+    Node Table();
+
     Node Holding(string sequence);
 }
 
@@ -68,16 +70,23 @@ internal static class SequenceStatements
         {
             throw new SequenceExhaustedException(site.Provider.Id, sequence);
         }
+        catch (DbException) when (site.Provider.SequenceLookup is not null)
+        {
+            if (await AnyAsync(site, site.Provider.SequenceLookup.Table(), ct)) throw;
+            throw new UnknownSequenceException(site.Provider.Id, sequence);
+        }
     }
 
     private static async Task<InvalidOperationException> RefusalAsync(StatementSite site, string sequence, CancellationToken ct)
     {
-        if (site.Provider.SequenceLookup is { } lookup)
-        {
-            var held = StatementCompiler.Compile(lookup.Holding(sequence), site.Provider, StatementKind.Read);
-            var names = await site.Executor().RowsAsync(held, static row => row.GetString(0), ct);
-            if (names.Count > 0) return new SequenceExhaustedException(site.Provider.Id, sequence);
-        }
+        if (site.Provider.SequenceLookup is { } lookup && await AnyAsync(site, lookup.Holding(sequence), ct))
+            return new SequenceExhaustedException(site.Provider.Id, sequence);
         return new UnknownSequenceException(site.Provider.Id, sequence);
+    }
+
+    private static async Task<bool> AnyAsync(StatementSite site, Node query, CancellationToken ct)
+    {
+        var statement = StatementCompiler.Compile(query, site.Provider, StatementKind.Read);
+        return (await site.Executor().RowsAsync(statement, static row => row.GetString(0), ct)).Count > 0;
     }
 }

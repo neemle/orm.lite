@@ -218,3 +218,4 @@ Neemle.OrmLite.Tests.Integration.VersionedRows.VersionedSaveTests	a graph save a
 Neemle.OrmLite.Tests.Integration.VersionedRows.SqliteVersionedPathsTests	a view, a migration data operation, a table read by name and a purge over an Orm table on SQLite (ORML-175 PR2 fix)
 Neemle.OrmLite.Tests.Integration.VersionedRows.SqliteVersionedFailClosedTests	the trash list, a delete by key, a compiled write run as a read, migration operations, a bare and a case-variant table name over an Orm table are scoped or refused on SQLite (ORML-175 PR2 fix)
 Neemle.OrmLite.Tests.Integration.Sequences.SqliteSequenceTableTests	the SQLite sequence table is invisible to schema-diff and a user table of that name is refused, on a real SQLite (ORML-609)
+Neemle.OrmLite.Tests.Integration.Sequences.SqliteNextValueTests	sequences on a real SQLite file: draws, concurrency, rollback reuse, the end of the range, unknown names, the lazy table and the derived Down (ORML-613)
