@@ -179,8 +179,11 @@ throws an `OverflowException` on PostgreSQL and an `InvalidCastException` on SQL
 SQLite, or `CAST` it to text in SQL. On PostgreSQL an `AvgDecimal` at scale 2 of about `7.9e26` or more with a decimal part
 throws an `OverflowException` too, although a `decimal` holds it. A PostgreSQL sum over a column of scale 5 or more is
 wrapped in `trim_scale(...)` and comes without its trailing zeros, because Npgsql 10.0.3 does not read some large sums
-with them. Over a column of scale 1 to 4, a sum that is a whole number of `1e28` or more can still throw an
-`IndexOutOfRangeException` there.
+with them. Over a column of scale 1 to 4 (4 is the scale of a `decimal` property with no `[Numeric]`) there is no
+such wrapper, and two typed reads still fail on PostgreSQL. A sum with a decimal part of about `7.9e(28 - scale)` or
+more (`7.9e27` at scale 1, `7.9e24` at scale 4) throws an `OverflowException`; at scales 2 to 4 that includes sums
+that a `decimal` holds and SQLite reads (`8000000000000000000000000.5` over a `numeric(28,4)` column). A sum that is a
+whole number of `1e28` or more can throw an `IndexOutOfRangeException` (`10000000000000000000000000001`).
 One read still rounds on SQLite with no error: a row mapper reads a decimal column with the driver's `GetDecimal`, so a
 view row with a decimal `Sum` column gets `799999999999999999999999999.9` for the total above.
 Every grouped ordering term is `NULLS LAST`. The values of `Having` and the filters of `CountWhere` bind
