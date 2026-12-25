@@ -3,8 +3,6 @@ using Neemle.OrmLite.Nodes;
 
 namespace OrmLiteDemo;
 
-// Chapter 17l: a migration renames a table, and another creates a sequence. The rename keeps the rows (read back under the
-// new name) and its revert, the derived Down, renames the table back.
 internal static class RenameAndSequencesDemo
 {
     internal static async Task<bool> RunAsync(OrmContext db)
