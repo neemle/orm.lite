@@ -5,6 +5,7 @@
 # also runs without a server (PostgresRulesTests, for one) must not be listed, no gate can see that mistake.
 # Both skip mechanisms are covered: the fixture (RequireAvailable) and the PostgresFact attribute.
 # Written by hand from the test source, never captured from a run. Class names are compared byte for byte.
+# Exception: Neemle.OrmLite.Tests.DataLiterals.LocalZoneInForceTests is not server-only; it keeps this list non-empty until the legacy suite is deleted (ORML-337).
 Neemle.OrmLite.Tests.Behaviour.PostgresBehaviourTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresMigrationTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Nodes.PostgresMigrationSetTests	server only, skipped by the PostgresFact attribute
@@ -14,3 +15,4 @@ Neemle.OrmLite.Tests.Behaviour.PostgresRunValidationTests	server only, skipped b
 Neemle.OrmLite.Tests.Behaviour.PostgresMigrationLockTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresConcurrentRunnerTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresClosureUnaryTests	server only: closure unary executed suite, skipped by the fixture without a server
+Neemle.OrmLite.Tests.DataLiterals.LocalZoneInForceTests	proves the declared zone is in force in the test host and keeps this list non-empty until the legacy suite is removed (ORML-328, ORML-337)
