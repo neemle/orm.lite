@@ -91,8 +91,29 @@ public sealed class SqlWriter
 
     private void HoldParts(string name)
     {
-        if (_limit is null || name is null) return;
-        foreach (var part in name.Split('.')) Hold(part);
+        if (_limit is not { } limit || name is null || name.Length <= limit.Bytes / 3) return;
+        foreach (var part in NameParts(name)) Hold(part);
+    }
+
+    internal static IReadOnlyList<string> NameParts(string name)
+    {
+        var parts = new List<string>();
+        var part = new StringBuilder(name.Length);
+        var quoted = false;
+        for (var i = 0; i < name.Length; i++)
+        {
+            var current = name[i];
+            if (quoted && current == '"' && i + 1 < name.Length && name[i + 1] == '"') part.Append(name[i++]);
+            else if (current == '"') quoted = !quoted;
+            else if (current == '.' && !quoted)
+            {
+                parts.Add(part.ToString());
+                part.Clear();
+            }
+            else part.Append(current);
+        }
+        parts.Add(part.ToString());
+        return parts;
     }
 
     private void Hold(string name)

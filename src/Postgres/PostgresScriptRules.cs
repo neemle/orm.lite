@@ -8,9 +8,9 @@ internal static class PostgresScriptRules
 
     private static void Walk(Node member, List<Node> earlier)
     {
-        if (member is Script script)
+        if (member is Script { Statements: { } statements })
         {
-            foreach (var statement in script.Statements) Walk(statement, earlier);
+            foreach (var statement in statements) Walk(statement, earlier);
             return;
         }
         if (member is DropForeignKey drop && earlier.FirstOrDefault(e => CanAddConstraint(e, drop.Table)) is { } source)
@@ -35,7 +35,8 @@ internal static class PostgresScriptRules
         _ => true,
     };
 
-    private static bool SameRelation(string left, string right) => string.Equals(Kept(left), Kept(right), StringComparison.Ordinal);
+    private static bool SameRelation(string left, string right) =>
+        left is not null && right is not null && string.Equals(Kept(left), Kept(right), StringComparison.Ordinal);
 
     private static string Kept(string name)
     {

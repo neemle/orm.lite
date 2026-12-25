@@ -185,7 +185,7 @@ public sealed record PgCreateTrigger(
 {
     IEnumerable<(string Kind, string Name)> INamesHeld.NamesHeld() =>
     [
-        .. PostgresNames.Parts("trigger", TriggerName), .. PostgresNames.Parts("table", Table),
+        .. PostgresNames.Parts("trigger", TriggerName), ("table", Table),
         .. PostgresNames.Parts("function", Function),
     ];
 

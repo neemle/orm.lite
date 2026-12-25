@@ -134,6 +134,32 @@ public sealed class PostgresLongNameWitnessTests
             $"SELECT count(*) FROM pg_indexes WHERE indexname = '{index}' AND tablename = '{Kept}'"));
     }
 
+    [SkippableFact(DisplayName = "a hand-written quoted name that holds a dot or a quote is one name: written and kept "
+        + "whole at 63 bytes and refused at 64 on PostgreSQL")]
+    public async Task A_quoted_name_is_held_as_one_name()
+    {
+        var table = new string('d', 31) + "." + new string('d', 31);
+        var index = new string('q', 62) + "\"";
+        var columns = NodeList.Of([new ColumnRef("a")]);
+        await using var scratch = await Scratch.OpenAsync("postgres");
+        var provider = scratch.Db.Provider;
+        await scratch.ExecuteAsync($"CREATE TABLE \"{table}\"(a integer)");
+        var written = new PgPlainIndex("\"" + new string('q', 62) + "\"\"\"", "public.\"" + table + "\"", columns);
+
+        foreach (var statement in DdlCompiler.Compile(written, provider)) await scratch.ExecuteAsync(statement.Text);
+        var longTable = new PgPlainIndex("i", "public.\"" + table + "e\"", columns);
+        var atNode = Assert.Throws<IdentifierTooLongException>(() => DdlCompiler.Compile(longTable, provider));
+        var atWriter = Assert.Throws<IdentifierTooLongException>(() => provider.CreateSerializer().Serialize(longTable));
+        var onTrigger = Assert.Throws<IdentifierTooLongException>(() => DdlCompiler.Compile(
+            new PgCreateTrigger("g", "INSERT", table + "e", false, "f", NodeList.Empty), provider));
+
+        Assert.Equal("1", await scratch.ScalarAsync(
+            $"SELECT count(*) FROM pg_indexes WHERE indexname = '{index}' AND tablename = '{table}'"));
+        Assert.Equal(("table", table + "e", 64), (atNode.Kind, atNode.Name, atNode.Bytes));
+        Assert.Equal(("identifier", table + "e", 64), (atWriter.Kind, atWriter.Name, atWriter.Bytes));
+        Assert.Equal(("table", table + "e", 64), (onTrigger.Kind, onTrigger.Name, onTrigger.Bytes));
+    }
+
     [SkippableFact(DisplayName = "a hand-built sequence draw with an over-long name is refused and the sequence with "
         + "the 63-byte name still gives its first value on PostgreSQL")]
     public async Task A_hand_built_sequence_draw_is_held_to_the_limit()

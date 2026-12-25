@@ -16,7 +16,7 @@ internal static class PostgresNames
     }
 
     internal static IEnumerable<(string Kind, string Name)> Parts(string kind, string name) =>
-        name is null ? [(kind, name!)] : name.Split('.').Select(part => (kind, part));
+        name is null ? [(kind, name!)] : SqlWriter.NameParts(name).Select(part => (kind, part));
 
     internal static string ObjectName(string objectKind) =>
         objectKind == PostgresDdlDataLiterals.MaterializedViewKind ? "view" : objectKind?.ToLowerInvariant() ?? "object";
