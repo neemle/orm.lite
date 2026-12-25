@@ -92,7 +92,8 @@ public sealed class SqlWriter
     private void HoldParts(string name)
     {
         if (_limit is not { } limit || name is null || name.Length <= limit.Bytes / 3) return;
-        foreach (var part in NameParts(name)) Hold(part);
+        if (name.AsSpan().IndexOfAny('.', '"') < 0) Hold(name);
+        else foreach (var part in NameParts(name)) Hold(part);
     }
 
     internal static IReadOnlyList<string> NameParts(string name)
