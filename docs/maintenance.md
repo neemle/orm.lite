@@ -213,8 +213,9 @@ mark that would let a nested flow through. It happens in code you may not think 
 - acquiring inside your own open `UnitOfWork` or stream, or acquiring twice in one flow;
 - a migration run, which holds one connection for its lock and opens more for its units;
 - a read on the same context inside an open `UnitOfWork` or stream;
-- a write of the library's own on the same context inside an open `UnitOfWork` (`OrmExec.InsertAsync`, an entity or
-  query write, `InsertMany`, `Maintenance.AnalyzeAsync`), which waits at the raised gate like any other caller;
+- a write of the library's own on the same context inside an open `UnitOfWork` that does not run on the unit's own
+  connection (`OrmExec.InsertAsync`, an entity or query write, `InsertMany`, `Maintenance.AnalyzeAsync`), which waits
+  at the raised gate like any other caller; a write bound to the unit, as with `On(unit)`, does not wait there;
 - a relation-loading or graph read that opens a second connection while the first is in use.
 
 Do not acquire while the same flow holds a connection, and treat a `Timeout` of null as "wait for ever".
@@ -236,7 +237,9 @@ queue, and no lease timeout ends it): pass a `Timeout` to every `AcquireExclusiv
 Run maintenance through `scope.Maintenance`. It is the same five commands of this page, run one at a time on the scope's
 own connection, and it enters neither the database gate nor the writer gate. Any other call on that database, including
 one from the holder's own flow, waits like everyone else's until the scope is disposed. After disposal
-`scope.Maintenance` throws `ObjectDisposedException`.
+`scope.Maintenance` throws `ObjectDisposedException`. The scope's connection is opened with the ambient
+`System.Transactions` transaction suppressed, so its session (the PostgreSQL advisory lock, a checkpoint, `VACUUM`) is
+outside any ambient transaction, whichever the provider.
 
 The scope runs its calls one at a time: a call made while another is running waits for it, with no connection held and
 no command sent, and then runs; its own token cancels that wait and leaves the scope as it was. `DisposeAsync` waits for
