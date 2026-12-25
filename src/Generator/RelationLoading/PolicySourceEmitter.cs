@@ -1,56 +1,73 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using Microsoft.CodeAnalysis;
+using System.Text;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Neemle.CSharpComposer;
+using Neemle.CSharpComposer.Model;
 using Entity = Neemle.OrmLite.Generator.OrmGenerator.Entity;
 
 namespace Neemle.OrmLite.Generator;
 
-internal static class PolicySourceEmitter
+internal sealed class PolicySourceEmitter
 {
-    internal static string Augment(string source, ImmutableArray<Entity> entities,
-        HashSet<(string Entity, string Nav)> blocked)
+    private readonly ImmutableArray<Entity> _entities;
+    private readonly Dictionary<string, List<(int Index, string Source)>> _unbraced = new(StringComparer.Ordinal);
+
+    internal PolicySourceEmitter(ImmutableArray<Entity> entities, HashSet<(string Entity, string Nav)> blocked)
     {
-        var accepted = entities;
-        entities = entities.Select(e => PolicyDiagnostics.Issues(e, accepted, blocked).Any()
+        _entities = entities.Select(e => PolicyDiagnostics.Issues(e, entities, blocked).Any()
             ? e with { LoadingPolicy = null } : e).ToImmutableArray();
-        var root = CSharpSyntaxTree.ParseText(source).GetCompilationUnitRoot();
-        var classes = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
-            .Where(type => entities.Any(e => type.Identifier.ValueText == e.Type + "Orm" && GraphEmitter.Supported(e)))
-            .ToArray();
-        if (classes.Length > 0)
-            root = SyntaxSplice.ReplaceNodes(root, classes, type => Members(type,
-                entities.Single(e => type.Identifier.ValueText == e.Type + "Orm"), entities));
-        return AddInitialization(root, entities).ToFullString();
     }
 
-    private static ClassDeclarationSyntax Members(ClassDeclarationSyntax type, Entity entity,
-        ImmutableArray<Entity> entities)
+    internal IEnumerable<CsMember> Members(Entity emitted, CsTypeDeclaration built)
     {
-        var existing = type.Members.OfType<MethodDeclarationSyntax>().Select(m => m.Identifier.ValueText).ToHashSet();
-        var members = PolicyKeyedEmitter.Members(entity).Concat(PolicyLoaderEmitter.Members(entity, existing, entities))
-            .ToList();
+        var members = new List<CsMember>();
+        var entity = _entities.Single(e => e.Type == emitted.Type);
+        if (!GraphEmitter.Supported(entity)) return members;
+        var existing = new HashSet<string>(built.Members.OfType<CsMethod>().Select(m => m.Name));
+        members.AddRange(PolicyKeyedEmitter.Members(entity));
+        var unbraced = new List<(int Index, string Source)>();
+        foreach (var loader in PolicyLoaderEmitter.Members(entity, existing, _entities))
+            if (loader.Built is { } method) members.Add(method);
+            else unbraced.Add((built.Members.Count + members.Count + unbraced.Count, loader.Unbraced));
         if (PolicyRegistrationEmitter.Member(entity) is { } registration) members.Add(registration);
-        return type.AddMembers(members.Select(Parse).ToArray());
+        if (unbraced.Count > 0) _unbraced.Add(entity.Type + "Orm", unbraced);
+        return members;
     }
 
-    private static CompilationUnitSyntax AddInitialization(CompilationUnitSyntax root, ImmutableArray<Entity> entities)
+    internal void Initialize(InitPlan plan)
     {
-        var calls = entities.Where(e => GraphEmitter.Supported(e) && PolicyRegistrationEmitter.Member(e) is not null)
-            .Select(e => e.Type + "Orm.RegisterPolicies();").ToArray();
-        if (calls.Length == 0) return root;
-        var initializer = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
-            .Single(c => c.Identifier.ValueText == "OrmMetaInit");
-        var init = initializer.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "Init");
-        var modified = initializer.ReplaceNode(init, init.WithBody(init.Body!.AddStatements(
-            SyntaxFactory.ParseStatement("RegisterPolicies();"))));
-        modified = modified.AddMembers(Parse("private static void RegisterPolicies() { " + string.Join(" ", calls) +
-            " }"));
-        return root.ReplaceNode(initializer, modified);
+        var calls = _entities
+            .Where(e => GraphEmitter.Supported(e) && PolicyRegistrationEmitter.Member(e) is not null)
+            .Select(e => Cs.Statement(Cs.Id(e.Type + "Orm").Dot("RegisterPolicies").Of())).ToArray();
+        if (calls.Length > 0) plan.Phase("RegisterPolicies", calls);
     }
 
-    private static MemberDeclarationSyntax Parse(string source) => SyntaxFactory.ParseMemberDeclaration(source)!
-        .NormalizeWhitespace().WithLeadingTrivia(SyntaxFactory.LineFeed).WithTrailingTrivia(SyntaxFactory.LineFeed);
+    internal string Insert(string source)
+    {
+        if (_unbraced.Count == 0) return source;
+        var root = CSharpSyntaxTree.ParseText(source).GetCompilationUnitRoot();
+        var space = root.Members.OfType<FileScopedNamespaceDeclarationSyntax>().Single();
+        var text = new StringBuilder(source);
+        foreach (var insertion in space.Members.OfType<ClassDeclarationSyntax>().SelectMany(Insertions)
+            .OrderByDescending(i => i.Offset).ThenByDescending(i => i.Order))
+            text.Insert(insertion.Offset, insertion.Text);
+        return text.ToString();
+    }
+
+    private IEnumerable<(int Offset, int Order, string Text)> Insertions(ClassDeclarationSyntax type)
+    {
+        if (!_unbraced.TryGetValue(type.Identifier.ValueText, out var loaders)) yield break;
+        for (var i = 0; i < loaders.Count; i++)
+        {
+            var next = loaders[i].Index - i;
+            var offset = next < type.Members.Count
+                ? type.Members[next].FullSpan.Start
+                : type.CloseBraceToken.FullSpan.Start;
+            yield return (offset, i, "\n    " + loaders[i].Source + "\n");
+        }
+    }
 }

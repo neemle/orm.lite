@@ -100,4 +100,24 @@ public sealed class WideEntityStackTests
         Assert.Contains("\"C" + (columns - 1) + "\"", run.Generated);
         Assert.Empty(run.Output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
     }
+
+    private static string WideNullableReference(int columns) =>
+        "[Table(\"targets\")] public class Target { public Guid Id { get; set; } } "
+        + "[Table(\"wide_refs\")] public class Wide { public Guid Id { get; set; } "
+        + "public Guid? TargetId { get; set; } [Reference(\"TargetId\")] public Target? Target { get; set; } "
+        + string.Concat(Enumerable.Range(0, columns).Select(i => "public string C" + i + " { get; set; } = \"\"; "))
+        + "}";
+
+    [Theory(DisplayName = "a wide entity with a nullable reference gets its unbraced policy loader on 160 KB")]
+    [InlineData(150)]
+    [InlineData(400)]
+    public void A_wide_entity_gets_its_nullable_reference_loader(int columns)
+    {
+        var run = Run(WideNullableReference(columns));
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Contains("if(e.TargetIdisnull)e.Target=null;elsee.Target=await",
+            string.Concat(run.Generated.Where(c => !char.IsWhiteSpace(c))));
+        Assert.Empty(run.Output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+    }
 }
