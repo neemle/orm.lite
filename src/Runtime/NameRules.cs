@@ -109,5 +109,7 @@ internal static class NameRules
         var count = Written(node, out var first, out var second);
         if (count > 0) yield return first;
         if (count > 1) yield return second;
+        if (node is INamesHeld holder)
+            foreach (var held in holder.NamesHeld()) yield return held;
     }
 }

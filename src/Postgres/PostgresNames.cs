@@ -15,6 +15,12 @@ internal static class PostgresNames
         internal string Text { get; } = text;
     }
 
+    internal static IEnumerable<(string Kind, string Name)> Parts(string kind, string name) =>
+        name is null ? [(kind, name!)] : name.Split('.').Select(part => (kind, part));
+
+    internal static string ObjectName(string objectKind) =>
+        objectKind == PostgresDdlDataLiterals.MaterializedViewKind ? "view" : objectKind?.ToLowerInvariant() ?? "object";
+
     internal static Escaped Ident(string name) => new(new SqlWriter().Ident(name).ToString());
 
     internal static Escaped Text(string value) => new(PostgresSerializer.TextLiteral(value));
