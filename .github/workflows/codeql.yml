@@ -13,24 +13,74 @@ permissions:
 
 jobs:
   analyze:
-    name: codeql csharp
+    name: codeql csharp (build-mode ${{ matrix.build-mode }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        build-mode:
+          - none
+          - manual
     permissions:
       contents: read
       security-events: write
     env:
       CODEQL_ACTION_DIFF_INFORMED_QUERIES: "false"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - if: matrix.build-mode == 'manual'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
       - uses: github/codeql-action/init@v4
         with:
           languages: csharp
-          build-mode: none
+          build-mode: ${{ matrix.build-mode }}
           queries: security-extended
           packs: >-
             codeql/csharp-queries:Security Features/CWE-798/HardcodedCredentials.ql,
             codeql/csharp-queries:Security Features/CWE-798/HardcodedConnectionString.ql
+      - name: Build the solution, the demo, the examples and the NativeAOT consumers under the CodeQL tracer
+        if: matrix.build-mode == 'manual'
+        shell: bash
+        run: |
+          dotnet build Neemle.OrmLite.slnx -c Release
+          dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts -m:1
+          for example in calculated foreign-keys one-to-one; do
+            sh "examples/$example/prepare-packages.sh"
+          done
+          for project in demo examples/calculated examples/foreign-keys examples/one-to-one examples/relation-loading \
+              examples/streaming tests/AotSmoke tests/ForeignKeysAot tests/SchemaDiffAot tests/StreamingAot; do
+            dotnet build "$project" -c Release -p:CompilerGeneratedFilesOutputPath=obj/generated
+          done
       - uses: github/codeql-action/analyze@v4
+        id: codeql
+      - name: Fail unless the database holds the files the OrmLite source generator emitted
+        if: matrix.build-mode == 'manual'
+        shell: bash
+        env:
+          DATABASE_LOCATIONS: ${{ steps.codeql.outputs.db-locations }}
+        run: |
+          database=$(jq -er .csharp <<<"$DATABASE_LOCATIONS")
+          unzip -Z1 "$database/src.zip" | sort > "$RUNNER_TEMP/sources.txt"
+          grep '/OrmLite\.[^/]*\.g\.cs$' "$RUNNER_TEMP/sources.txt" > "$RUNNER_TEMP/generated.txt" || true
+          echo "C# files in the database: $(grep -c '\.cs$' "$RUNNER_TEMP/sources.txt")"
+          echo "Files emitted by the OrmLite source generator: $(wc -l < "$RUNNER_TEMP/generated.txt")"
+          cat "$RUNNER_TEMP/generated.txt"
+          missing=0
+          for project in demo examples/calculated examples/foreign-keys examples/one-to-one examples/relation-loading \
+              examples/streaming tests/AotSmoke tests/ForeignKeysAot tests/StreamingAot \
+              tests/Integration/Neemle.OrmLite.Tests.Integration; do
+            count=$(grep -c "/$project/obj/" "$RUNNER_TEMP/generated.txt" || true)
+            echo "$project: $count"
+            if [ "$count" -eq 0 ]; then
+              missing=1
+            fi
+          done
+          exit "$missing"
