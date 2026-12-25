@@ -88,6 +88,7 @@ internal sealed class OrphanBootstrapEmitter
         return name;
     }
 
-    private static MemberDeclarationSyntax Parse(string text) => SyntaxFactory.ParseMemberDeclaration(text)!
-        .NormalizeWhitespace().WithLeadingTrivia(SyntaxFactory.LineFeed).WithTrailingTrivia(SyntaxFactory.LineFeed);
+    private static MemberDeclarationSyntax Parse(string text) => GeneratorGuard
+        .LaidOutOrAsWritten(SyntaxFactory.ParseMemberDeclaration(text)!, static m => m.NormalizeWhitespace())
+        .WithLeadingTrivia(SyntaxFactory.LineFeed).WithTrailingTrivia(SyntaxFactory.LineFeed);
 }

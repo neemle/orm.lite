@@ -51,6 +51,7 @@ internal static class PolicySourceEmitter
         return root.ReplaceNode(initializer, modified);
     }
 
-    private static MemberDeclarationSyntax Parse(string source) => SyntaxFactory.ParseMemberDeclaration(source)!
-        .NormalizeWhitespace().WithLeadingTrivia(SyntaxFactory.LineFeed).WithTrailingTrivia(SyntaxFactory.LineFeed);
+    private static MemberDeclarationSyntax Parse(string source) => GeneratorGuard
+        .LaidOutOrAsWritten(SyntaxFactory.ParseMemberDeclaration(source)!, static m => m.NormalizeWhitespace())
+        .WithLeadingTrivia(SyntaxFactory.LineFeed).WithTrailingTrivia(SyntaxFactory.LineFeed);
 }

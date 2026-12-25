@@ -1091,6 +1091,9 @@ change in any 0.x release, so this change is made in the next release; its versi
 
 ### Fixed
 
+- The generator no longer ends in `ORMLITE031` `InsufficientExecutionStackException` when it runs short of stack while
+  laying out a member it adds (a one-to-one loader, a graph-save, relation-loading, orphan or join registration): the
+  member stays as written and compiles the same (ORML-393).
 - `AlterColumn` on SQLite no longer repeats stored column text (ORML-392): the refusal of a stored column the library cannot split names the column,
   the table and the reason only (a stored default such as a token no longer reaches the exception message or a log), and the stale-type
   refusal names the stated type only. The stale-type guard compares the decimal `COLLATE` and `CHECK` by kind and detail, so a quoted
