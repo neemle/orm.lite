@@ -36,6 +36,7 @@ internal sealed class ReviewSecurityDatabase : IAsyncDisposable
         options.Diagnostics.Sink = sink;
         options.Diagnostics.StatementLevel = OrmLogLevel.Debug;
         var parametersDefaultOff = !options.Diagnostics.LogParameters;
+        options.Diagnostics.LogParameters = true;
         if (provider == "postgres") PostgresProviderFactory.Register();
         return new(database, await LegacyAdmission.OpenAsync(options), sink, parametersDefaultOff);
     }
