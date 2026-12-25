@@ -40,7 +40,8 @@ Neemle.OrmLite.Tests.OrmLiteGolden.OrmLiteGoldenTests	Unit	Neemle.OrmLite.Tests.
 Neemle.OrmLite.Tests.OrmLiteGolden.OrmLiteGoldenTests	Integration	Neemle.OrmLite.Tests.Integration.OrmLiteGolden.OrmLiteGoldenTests	1	1	split: the golden comparison, which writes files when regenerating
 Neemle.OrmLite.Tests.OrmLiteGolden.QaEquivalenceProbe2Tests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.QaEquivalenceProbe2Tests	7	7	moved
 Neemle.OrmLite.Tests.OrmLiteGolden.QaEquivalenceProbeTests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.QaEquivalenceProbeTests	30	30	moved
-Neemle.OrmLite.Tests.Packaging.ProviderPackagingTests	Unit	Neemle.OrmLite.Tests.Unit.Packaging.ProviderPackagingTests	9	9	moved
+Neemle.OrmLite.Tests.Packaging.ProviderPackagingTests	Unit	Neemle.OrmLite.Tests.Unit.Packaging.ProviderPackagingTests	7	7	split: the engine-free tests
+Neemle.OrmLite.Tests.Packaging.ProviderPackagingTests	Integration	Neemle.OrmLite.Tests.Integration.Packaging.ProviderPackagingTests	2	2	split: the registration theory, which calls Register of the real factories by reflection
 Neemle.OrmLite.Tests.ScalarConversion.ScalarValueControlTests	Unit	Neemle.OrmLite.Tests.Unit.ScalarConversion.ScalarValueControlTests	9	9	moved
 Neemle.OrmLite.Tests.ScalarConversion.ScalarValueEnumTests	Unit	Neemle.OrmLite.Tests.Unit.ScalarConversion.ScalarValueEnumTests	8	8	moved
 Neemle.OrmLite.Tests.ScalarConversion.ScalarValueIntegerTests	Unit	Neemle.OrmLite.Tests.Unit.ScalarConversion.ScalarValueIntegerTests	25	25	moved

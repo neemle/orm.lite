@@ -37,20 +37,6 @@ public sealed class ProviderPackagingTests
         Assert.Equal(id, ((IProviderFactory)factory.GetField("Instance")!.GetValue(null)!).Id);
     }
 
-    [Theory(DisplayName = "the factory the build emits a call for has a public static Register that makes the provider resolvable")]
-    [MemberData(nameof(Providers))]
-    public void The_emitted_call_registers_the_provider(string id, Type factory)
-    {
-        var register = factory.GetMethod("Register", Type.EmptyTypes);
-
-        Assert.NotNull(register);
-        Assert.True(register!.IsStatic && register.IsPublic);
-        register.Invoke(null, null);
-        register.Invoke(null, null);
-        Assert.Equal(id, ProviderRegistry.Require(id).Id);
-        Assert.Contains(id, ProviderRegistry.Installed);
-    }
-
     [Theory(DisplayName = "a provider package passes its capability manifest to the compiler under the file name the generator reads")]
     [MemberData(nameof(Providers))]
     public void The_manifest_travels_under_the_name_the_generator_reads(string id, Type factory)
