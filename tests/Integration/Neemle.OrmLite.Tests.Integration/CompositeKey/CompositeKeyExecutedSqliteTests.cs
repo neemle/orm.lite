@@ -28,7 +28,7 @@ public sealed class CompositeKeyExecutedSqliteTests : IAsyncLifetime
     static CompositeKeyExecutedSqliteTests()
     {
         var (_, _, output) = Run(LineWithQueries);
-        Model = GeneratedModel.Of(output);
+        Model = GeneratedModel.Of(output, unlisted: true);
     }
 
     public async Task InitializeAsync()

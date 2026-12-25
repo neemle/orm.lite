@@ -100,7 +100,7 @@ public sealed class NamedEntitySqliteTests : IAsyncLifetime
     {
         var (diagnostics, _, output) = Run(Source);
         Assert.Empty(diagnostics);
-        return GeneratedModel.Of(output);
+        return GeneratedModel.Of(output, unlisted: true);
     }
 
     public async Task InitializeAsync()

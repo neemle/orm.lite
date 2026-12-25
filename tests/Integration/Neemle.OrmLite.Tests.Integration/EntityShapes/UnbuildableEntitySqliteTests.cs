@@ -65,7 +65,7 @@ public sealed class UnbuildableEntitySqliteTests : IAsyncLifetime
         Assert.All(diagnostics, d => Assert.Equal(DiagnosticSeverity.Error, d.Severity));
         Assert.Single(diagnostics, d => d.Id == EntityShapeRun.TypeId);
         Assert.Single(diagnostics, d => d.Id == EntityShapeRun.PropertyId);
-        return GeneratedModel.Of(output);
+        return GeneratedModel.Of(output, unlisted: true);
     }
 
     public async Task InitializeAsync()
