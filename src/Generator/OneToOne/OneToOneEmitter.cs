@@ -92,7 +92,7 @@ internal static class OneToOneEmitter
         var statements = init.Body!.Statements.AddRange(entities.Where(e => !e.OneToOnePairs.IsEmpty).Select(e =>
             SyntaxFactory.ParseStatement(Runtime + "OneToOneReadGuard.Register<"
                 + e.Full + ">(" + e.Type + "Orm.Map);")));
-        if (statements.Count <= 20) return type.ReplaceNode(init, init.WithBody(SyntaxFactory.Block(statements)));
+        if (statements.Count <= 19) return type.ReplaceNode(init, init.WithBody(SyntaxFactory.Block(statements)));
         var groups = statements.Chunk(20).ToArray();
         var calls = groups.Select((_, i) => SyntaxFactory.ParseStatement("InitPhase" + i + "();"));
         type = type.ReplaceNode(init, init.WithBody(SyntaxFactory.Block(calls)));

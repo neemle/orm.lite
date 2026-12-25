@@ -43,7 +43,7 @@ internal sealed class OrphanBootstrapEmitter
     {
         if (_calls.Count == 0) return _owner;
         var statements = init.Body!.Statements.Concat(_calls).ToArray();
-        if (statements.Length <= 20) return _owner.ReplaceNode(init, WithStatements(init, statements));
+        if (statements.Length <= 19) return _owner.ReplaceNode(init, WithStatements(init, statements));
         var members = new List<MemberDeclarationSyntax>();
         var calls = new List<StatementSyntax>();
         foreach (var group in statements.Chunk(20))
