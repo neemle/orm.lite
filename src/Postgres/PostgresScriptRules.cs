@@ -24,14 +24,29 @@ internal static class PostgresScriptRules
 
     private static bool CanAddConstraint(Node member, string table) => member switch
     {
-        CreateTable n => n.Table == table,
-        AddColumn n => n.Table == table,
-        AddConstraint n => n.Table == table,
-        RenameTable n => n.To == table,
+        CreateTable n => SameRelation(n.Table, table),
+        AddColumn n => SameRelation(n.Table, table),
+        AddConstraint n => SameRelation(n.Table, table),
+        RenameTable n => SameRelation(n.To, table),
         DropTable or DropColumn or DropConstraint or DropForeignKey or DropIndex or DropView or DropTrigger or DropFunction or DropSequence => false,
         RenameColumn or AddForeignKey or ConvertForeignKeyAction or CreateIndex or ReconcileIndex or ReconcileIndexes => false,
         ConvertToLiveOnlyIndex or SoftDeleteColumn or CreateView or CreateSequence or SetComment or SessionLock => false,
         InsertData or InsertSelect or DeleteData or UpdateData or DeleteDataWhere or NextValue => false,
         _ => true,
     };
+
+    private static bool SameRelation(string left, string right) => string.Equals(Kept(left), Kept(right), StringComparison.Ordinal);
+
+    private static string Kept(string name)
+    {
+        var bytes = 0;
+        var length = 0;
+        foreach (var rune in name.EnumerateRunes())
+        {
+            bytes += rune.Utf8SequenceLength;
+            if (bytes > PostgresProvider.MaxIdentifierBytes) break;
+            length += rune.Utf16SequenceLength;
+        }
+        return name[..length];
+    }
 }

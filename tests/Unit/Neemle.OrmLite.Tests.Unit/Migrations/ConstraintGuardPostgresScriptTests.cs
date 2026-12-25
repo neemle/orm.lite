@@ -111,6 +111,18 @@ public sealed class ConstraintGuardPostgresScriptTests
             Assert.Null(Record.Exception(() => PostgresScriptRules.Refuse(new Script([member, Drop]))));
     }
 
+    [Fact(DisplayName = "ORML-507 table names are compared by the bytes PostgreSQL keeps, cut at a character boundary")]
+    public void Table_names_are_compared_as_the_server_keeps_them()
+    {
+        var shorter = new string('a', 62);
+        var full = new string('a', 63);
+        Script Spelled(string added, string dropped) => new([new AddConstraint(added, Unique), new DropForeignKey("k", dropped)]);
+
+        Assert.Throws<NotSupportedException>(() => PostgresProvider.Instance.Planner!.Validate([Spelled(full, full + "b")]));
+        Assert.Throws<NotSupportedException>(() => PostgresProvider.Instance.Planner!.Validate([Spelled(shorter, shorter + "\u00e9")]));
+        Assert.Null(Record.Exception(() => PostgresProvider.Instance.Planner!.Validate([Spelled(shorter, shorter + "b")])));
+    }
+
     [Fact(DisplayName = "ORML-507 a constraint added after the drop, and one added by an operation of its own, leave the drop planned")]
     public async Task Later_members_and_separate_operations_are_planned()
     {
