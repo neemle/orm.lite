@@ -223,3 +223,4 @@ Neemle.OrmLite.Tests.Integration.Migrations.SqliteOnlineIndexRefusalTests	SQLite
 Neemle.OrmLite.Tests.Integration.Sequences.SqliteSequenceTableTests	the SQLite sequence table is invisible to schema-diff and a user table of that name is refused, on a real SQLite (ORML-609)
 Neemle.OrmLite.Tests.Integration.Sequences.SqliteNextValueTests	sequences on a real SQLite file: draws, concurrency, rollback reuse, the end of the range, unknown names, the lazy table and the derived Down (ORML-613)
 Neemle.OrmLite.Tests.Integration.SqliteQueryRegistrationTests	a query of a type with no registration is refused by name on a real SQLite context (ORML-369)
+Neemle.OrmLite.Tests.Integration.SqliteCtePolicyTests	a named read of a policy entity is refused and WhereIn over it applies the policy on SQLite (ORML-180)

@@ -987,6 +987,9 @@ change in any 0.x release, so this change is made in the next release; its versi
   and a table created between the observation and the apply is refused by the database, which rolls
   the unit back with no receipt, instead of being adopted. A retry after an interrupted baseline records the index and
   reconciliation receipts that were missing and returns `NoOp` (ORML-355).
+- Reading a named read (`db.Query(cte)`) as entities with a relation-loading policy, or in a relation scope, stays refused
+  as a permanent limitation, and the `GraphRequestException` message now says why and what to do instead. `Error` is
+  still `UnsupportedShape` (ORML-180).
 
 ### Entity mapping
 
