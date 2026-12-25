@@ -100,11 +100,21 @@ var owners = await UserOrm.Query(db).WhereIn(u => u.Id, open, i => i.OwnerId).To
   name itself and is not a read of a table of that name, and a filter refused as it was added reads nothing. A name
   longer than the provider keeps (63 bytes on PostgreSQL, which would cut it and could then hide a table) is refused
   by `AsCte` with an `IdentifierTooLongException`.
-- Every read terminal works over a named read (rows, projections, scalar, count, sum, aggregates, `GroupBy`). Writes
-  (also when only a `WhereIn` subquery reads a named read), row locks and joined reads refuse a query that reads one
-  (PostgreSQL would not lock rows read through `WITH`); write or lock by the keys it returns. A named read belongs to
-  its provider. A query with `Redact` cannot be named. An entity with a relation-loading policy reads through the
-  policy, which refuses a named read.
+- Every read terminal works over a named read (rows, projections, scalar, count, sum, aggregates, `GroupBy`), except as
+  the last limitation below says. Writes (also when only a `WhereIn` subquery reads a named read), row locks and joined
+  reads refuse a query that reads one (PostgreSQL would not lock rows read through `WITH`); write or lock by the keys it
+  returns. A named read belongs to its provider. A query with `Redact` cannot be named.
+- A permanent limitation: a named read cannot be read as entities that have a relation-loading policy, or in a relation
+  scope. The policy is not applied inside a named read. For a graph-registered entity with valid read options and scope,
+  `ToListAsync` and `FirstOrDefaultAsync` over `db.Query(cte)`, with or without `RelationReadOptions`, throw a
+  `GraphRequestException` with `Error` = `GraphRequestError.UnsupportedShape` before any statement reads rows. The
+  message, with the CLR type name in place of `Item`, is: "Graph request refused: UnsupportedShape. A named read (CTE)
+  cannot be read as Item entities, because a relation-loading policy or relation scope does not work inside a named
+  read. Where the named read only filters, apply those filters to a query over the entity's own table."
+  Instead, where the named read only filters, put those filters on a query over the entity's own table; that does not
+  reproduce a limit or an order of the named read. Or filter the entity's own query by the named read with
+  `WhereIn(x => x.Id, cte, x => x.Id)`, which reads through the policy; the named read only selects the keys, so order
+  the reading query yourself.
 - The capability is `CommonTableExpression`, Native on PostgreSQL and SQLite.
 
 ## Walk a tree: ancestors and descendants

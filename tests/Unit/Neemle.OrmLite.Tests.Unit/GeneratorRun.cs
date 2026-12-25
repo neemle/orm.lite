@@ -17,7 +17,19 @@ internal static class GeneratorRun
             .Select(path => (MetadataReference)MetadataReference.CreateFromFile(path))
             .ToArray());
 
-    internal static string Generated(string source)
+    internal static string Generated(string source) =>
+        string.Join("\n", Run(source).GeneratedTrees.Select(t => t.ToString()));
+
+    internal static (IReadOnlyList<(string HintName, string Source)> Documents, IReadOnlyList<string> DiagnosticIds)
+        Documents(string source)
+    {
+        var result = Run(source);
+        return (result.Results.SelectMany(r => r.GeneratedSources)
+                .Select(s => (s.HintName, s.SourceText.ToString())).ToArray(),
+            result.Diagnostics.Select(d => d.Id).Order(StringComparer.Ordinal).ToArray());
+    }
+
+    private static GeneratorDriverRunResult Run(string source)
     {
         var compilation = CSharpCompilation.Create(
             "UnitGeneratorFixture",
@@ -27,7 +39,7 @@ internal static class GeneratorRun
                 nullableContextOptions: NullableContextOptions.Enable));
         var driver = CSharpGeneratorDriver.Create([new OrmGenerator().AsSourceGenerator()], null, null, new Options())
             .RunGenerators(compilation);
-        return string.Join("\n", driver.GetRunResult().GeneratedTrees.Select(t => t.ToString()));
+        return driver.GetRunResult();
     }
 
     private sealed class Options : AnalyzerConfigOptionsProvider

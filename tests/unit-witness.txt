@@ -571,3 +571,5 @@ Neemle.OrmLite.Tests.Unit.IdentifierNames.PostgresWriterLimitTests	PostgresSeria
 Neemle.OrmLite.Tests.Unit.IdentifierNames.PostgresLookupNameTests	the PostgreSQL lowering and the sequence ownership blocks refuse a 64-byte name that becomes a catalogue lookup key, by its kind (ORML-407)
 Neemle.OrmLite.Tests.Unit.IdentifierNames.NameMemberCompletenessTests	every string member of every node is classified by hand, and each checked one refuses 64 bytes on the compile routes by its kind and through the serializer and lowering on their own (ORML-407)
 Neemle.OrmLite.Tests.Unit.StoredObjects.OwnedObjectRefusalMessageTests	the whole message of the public owned-object refusal says that no migration statement was executed (ORML-407)
+Neemle.OrmLite.Tests.Unit.RelationLoading.NamedReadPolicyTests	a named read of a policy entity is refused with its reason before any statement (ORML-180)
+Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedTokenGoldenTests	token golden over the generated-source fixtures: each document apart, with diagnostic ids (ORML-622)
