@@ -18,8 +18,4 @@
 # ORML-177, which also owns the HELD §803.8 test OrphanAttackReviewTests.F5_Orphan_emission_must_not_parse_generated_csharp.
 GeneratedSourceLayout/GeneratedLineWrap.cs	CSharpSyntaxTree.ParseText	1	wraps lines over 120 characters of the final text, after the augment passes; Composer's RenderOptions.MaxLineLength cannot reach members Composer did not render
 GeneratedSourceLayout/GeneratedSourceLayout.cs	CSharpSyntaxTree.ParseText	1	splits the one rendered and augmented document into one hint file per type (OrmLite.Entities.NNNN.g.cs)
-Joins/JoinSourceEmitter.cs	.NormalizeWhitespace	1	join augment pass: lays out each RegisterJoinN method parsed from JoinCodecEmitter's strings
-Joins/JoinSourceEmitter.cs	CSharpSyntaxTree.ParseText	1	join augment pass: reads the rendered document to add the join column registrations to OrmMetaInit
-Joins/JoinSourceEmitter.cs	SyntaxFactory.ParseMemberDeclaration	1	join augment pass: the RegisterJoinN methods are emitted as strings
-Joins/JoinSourceEmitter.cs	SyntaxFactory.ParseStatement	1	join augment pass: the RegisterJoinN() calls added to OrmMetaInit.Init
 RelationLoading/PolicySourceEmitter.cs	CSharpSyntaxTree.ParseText	1	inserts the unbraced nullable reference loader after the render; Composer 0.7.1 braces every branch of an if and has no unbraced embedded statement
