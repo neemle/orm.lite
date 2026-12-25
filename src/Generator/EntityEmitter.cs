@@ -33,7 +33,10 @@ internal static class EntityEmitter
         PolicyDiagnostics.Report(spc, named, policyBlocked);
         var dropped = new HashSet<string>(named.Where(OrmGenerator.Dropped).Select(e => e.Type));
         var emitted = named.Where(e => !OrmGenerator.Dropped(e)).ToImmutableArray();
-        var source = EntitiesSource(emitted, asmToken, dropped, blocked, relationships.IsEligible);
+        var plan = Initialization(emitted);
+        var members = new List<EntityContribution>();
+        var source = EntitiesSource(emitted, asmToken, new EmitContext(dropped, blocked, relationships.IsEligible),
+            members, plan);
         source = PolicySourceEmitter.Augment(source, emitted, policyBlocked);
         source = OneToOneEmitter.Augment(source, emitted);
         source = GraphSave.SaveSourceEmitter.Augment(source, emitted);
@@ -50,9 +53,10 @@ internal static class EntityEmitter
         access == "public" ? type.Public() : type.Internal();
 
     private static string EntitiesSource(
-        ImmutableArray<Entity> entities, string asmToken, HashSet<string> dropped,
-        HashSet<(string Entity, string Nav)> blocked, bool foreignKeysValid)
+        ImmutableArray<Entity> entities, string asmToken, EmitContext context,
+        IReadOnlyList<EntityContribution> members, InitPlan plan)
     {
+        var (dropped, blocked, foreignKeysValid) = context;
         var allTables = new HashSet<string>(entities.Select(x => x.Table));
         var withheld = entities.Where(OrmGenerator.KeyedApiWithheld).Select(x => x.Type);
         var refused = new HashSet<string>(withheld.Concat(dropped));
@@ -60,13 +64,16 @@ internal static class EntityEmitter
         var file = NewFile();
         foreach (var e in entities)
         {
-            file = EntityClassEmitter.EntityClass(file, e, scope, entities);
+            file = EntityClassEmitter.EntityClass(file, e, scope, entities, members);
             if (e.SoftDeleteColumn is not null) file = PurgeClass(file, e);
         }
         if (foreignKeysValid) file = SchemaClass(file, entities, asmToken);
-        file = InitializerClass(file, entities);
+        file = InitializerClass(file, plan);
         return file.Render(RenderOptions);
     }
+
+    private readonly record struct EmitContext(
+        HashSet<string> Dropped, HashSet<(string Entity, string Nav)> Blocked, bool ForeignKeysValid);
 
     private static HashSet<(string Type, string Member)> ExcludedPairs(ImmutableArray<Entity> entities)
     {
@@ -105,22 +112,23 @@ internal static class EntityEmitter
                     [Syn.Str(token), .. entities.Select(e => Cs.Id(e.Type + "Orm").Dot("Descriptor"))])).End()
             .End();
 
-    private static FileBuilder InitializerClass(FileBuilder file, ImmutableArray<Entity> entities)
+    private static InitPlan Initialization(ImmutableArray<Entity> entities)
     {
-        var registrations = entities
+        var plan = new InitPlan();
+        plan.Phase("RegisterEntities", entities
             .Select(e => Cs.Statement(Syn.Static("OrmMeta", "Register")
                 .OfTypes(Cs.Type(e.Full))
-                .Of(Cs.Id(e.Type + "Orm").Dot("Descriptor"))))
-            .ToArray();
-        var graphs = entities.Where(GraphEmitter.Supported)
-            .Select(e => Cs.Statement(Cs.Id(e.Type + "Orm").Dot("RegisterGraph").Of())).ToArray();
-        return file.Class("OrmMetaInit").Internal().Static()
+                .Of(Cs.Id(e.Type + "Orm").Dot("Descriptor")))));
+        plan.Phase("RegisterGraphs", entities.Where(GraphEmitter.Supported)
+            .Select(e => Cs.Statement(Cs.Id(e.Type + "Orm").Dot("RegisterGraph").Of())));
+        return plan;
+    }
+
+    private static FileBuilder InitializerClass(FileBuilder file, InitPlan plan) =>
+        file.Class("OrmMetaInit").Internal().Static()
             .Method(Cs.Void, "Init").Internal().Static()
                 .Attribute(Cs.Attribute(Syn.Sys("Runtime.CompilerServices.ModuleInitializer")))
-                .Body(Cs.Statement(Cs.Id("RegisterEntities").Of()),
-                    Cs.Statement(Cs.Id("RegisterGraphs").Of())).End()
-            .Method(Cs.Void, "RegisterEntities").Private().Static().Body(registrations).End()
-            .Method(Cs.Void, "RegisterGraphs").Private().Static().Body(graphs).End()
+                .Body(plan.Statements.ToArray()).End()
+            .AddRange(plan.Methods)
             .End();
-    }
 }

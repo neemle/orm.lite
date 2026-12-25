@@ -11,6 +11,8 @@ using Prop = Neemle.OrmLite.Generator.OrmGenerator.Prop;
 
 namespace Neemle.OrmLite.Generator;
 
+internal delegate IEnumerable<CsMember> EntityContribution(Entity entity, CsTypeDeclaration built);
+
 /// <summary>
 /// Emits the static Orm class of one entity: the table name, the descriptor, the row mapping, the query entry point
 /// and, for a table, the insert, update, delete and get members. A view gets members that throw instead of writes.
@@ -18,18 +20,26 @@ namespace Neemle.OrmLite.Generator;
 /// </summary>
 internal static class EntityClassEmitter
 {
-    internal static FileBuilder EntityClass(FileBuilder file, Entity e, EmitScope scope, ImmutableArray<Entity> entities)
+    internal static FileBuilder EntityClass(FileBuilder file, Entity e, EmitScope scope, ImmutableArray<Entity> entities,
+        IReadOnlyList<EntityContribution> contributions)
     {
         var entity = Cs.Type(e.Full);
         var key = OrmGenerator.KeyedApiWithheld(e) ? null : OrmGenerator.FirstKey(e);
         var cls = EntityEmitter.Access(file.Class(e.Type + "Orm"), e.Access).Static();
         cls = ReadMembers(cls, e, entity, scope.AllTables);
         cls = GraphEmitter.Members(cls, e, entities, scope);
-        if (e.IsView) return ReadOnly(cls, e).End();
+        if (e.IsView) return Contributed(ReadOnly(cls, e), e, contributions).End();
 
         cls = EntityWriteEmitter.Members(cls, e, entity, key);
         cls = LoaderEmitter.Loaders(cls, e, entity, key, scope);
-        return cls.End();
+        return Contributed(cls, e, contributions).End();
+    }
+
+    private static TypeBuilder<FileBuilder> Contributed(
+        TypeBuilder<FileBuilder> cls, Entity e, IReadOnlyList<EntityContribution> contributions)
+    {
+        foreach (var contribution in contributions) cls = cls.AddRange(contribution(e, cls.Build()));
+        return cls;
     }
 
     private static TypeBuilder<FileBuilder> ReadMembers(
