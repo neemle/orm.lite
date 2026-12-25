@@ -56,6 +56,7 @@
 
   <ItemGroup>
     <Compile Remove="OrmLiteGolden/Fixtures/**" />
+    <Compile Remove="Corpus/GeneratorFixtures/**" />
   </ItemGroup>
 
   <!-- tests/Common is the source-only folder of the helpers the tiers share (no project file of its own). It is compiled into

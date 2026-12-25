@@ -691,3 +691,4 @@ Neemle.OrmLite.Tests.Unit.Streaming.StreamingFaultTests	the faults of a stream k
 Neemle.OrmLite.Tests.Unit.Streaming.StreamingParameterTests	stream parameters are frozen at capture (ORML-332)
 Neemle.OrmLite.Tests.Unit.Streaming.StreamingPullTests	a stream is cold, pulls one row per demand and freezes its query (ORML-332)
 Neemle.OrmLite.Tests.Unit.Streaming.StreamingRetentionTests	a stream retains no previous row (ORML-332)
+Neemle.OrmLite.Tests.Corpus.CorpusGoldenTests	the corpus goldens equal the live output (ORML-334)

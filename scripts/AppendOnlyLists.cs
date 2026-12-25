@@ -10,7 +10,7 @@
 //               on disk (a part added later cannot miss the attribute, a file that is not a list cannot get it), each line
 //               carries its one-line reason as the `#` line above it, and git itself resolves the attribute the same way (git
 //               check-attr), with CHANGELOG.md, tests/engine-apis.txt, tests/Unit/Neemle.OrmLite.Tests.Unit/Ports/core-coupling-allowlist.txt and
-//               tests/Tests/Corpus/INDEX.md out of union; every one of those lists ends with a newline, has no CR, has no
+//               tests/Unit/Neemle.OrmLite.Tests.Unit/Corpus/INDEX.md out of union; every one of those lists ends with a newline, has no CR, has no
 //               entry key twice (the text before the first TAB, as scripts/SkipGate.cs reads it) and keeps each `#` comment
 //               block directly above an entry (the header block at the top of the file is the one exception)
 //   self-test   the same rules on planted lists and planted .gitattributes, one refused case per rule, and the rules over
@@ -26,7 +26,7 @@ string[] OutOfUnion =
     "CHANGELOG.md",
     "tests/engine-apis.txt",
     "tests/Unit/Neemle.OrmLite.Tests.Unit/Ports/core-coupling-allowlist.txt",
-    "tests/Tests/Corpus/INDEX.md",
+    "tests/Unit/Neemle.OrmLite.Tests.Unit/Corpus/INDEX.md",
 ];
 
 if (args.Length == 1 && args[0] == "self-test") return SelfTest();
@@ -185,7 +185,7 @@ int SelfTest()
     ExpectAttributes("a list without the attribute", "# r\ntests/a-witness.txt merge=union\n", disk, "tests/a-allowlist.txt is an append-only list but .gitattributes does not put it under merge=union");
     ExpectAttributes("the CHANGELOG under union", Good + "# r\nCHANGELOG.md merge=union\n", disk, "CHANGELOG.md must stay out of merge=union");
     ExpectAttributes("the core-coupling ratchet under union", Good + "# r\ntests/Unit/Neemle.OrmLite.Tests.Unit/Ports/core-coupling-allowlist.txt merge=union\n", disk, "must stay out of merge=union");
-    ExpectAttributes("the generated corpus index under union", Good + "# r\ntests/Tests/Corpus/INDEX.md merge=union\n", disk, "tests/Tests/Corpus/INDEX.md must stay out of merge=union");
+    ExpectAttributes("the generated corpus index under union", Good + "# r\ntests/Unit/Neemle.OrmLite.Tests.Unit/Corpus/INDEX.md merge=union\n", disk, "tests/Unit/Neemle.OrmLite.Tests.Unit/Corpus/INDEX.md must stay out of merge=union");
     ExpectAttributes("a file that is no list", Good + "# r\ntests/other.txt merge=union\n", disk, "tests/other.txt is under merge=union but is not a tests/*-witness.txt");
     ExpectAttributes("a pattern", "# r\ntests/*-witness.txt merge=union\n# r\ntests/a-allowlist.txt merge=union\n", disk, "is a pattern; list each file by its exact path");
     ExpectAttributes("a union line without a reason", "tests/a-witness.txt merge=union\n# r\ntests/a-allowlist.txt merge=union\n", disk, "has no one-line `# reason` directly above it");

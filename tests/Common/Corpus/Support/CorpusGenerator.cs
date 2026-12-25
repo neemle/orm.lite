@@ -27,7 +27,7 @@ internal static class CorpusGenerator
     [
         .. (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string ?? "")
             .Split(Path.PathSeparator)
-            .Where(p => p.Length > 0 && Path.GetFileNameWithoutExtension(p) != "Neemle.OrmLite.Tests")
+            .Where(p => p.Length > 0 && Path.GetFileNameWithoutExtension(p) != typeof(CorpusGenerator).Assembly.GetName().Name)
             .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
     ];
 
