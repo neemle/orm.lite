@@ -601,7 +601,7 @@ Neemle.OrmLite.Tests.Unit.MigrationReversibility.UnnamedReversibilityRefusalTest
 Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GeneratedCodeEquivalenceAttackTests	generated source golden and its equivalence rule (ORML-335)
 Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GeneratedCodeEquivalenceRound2AttackTests	generated source golden and its equivalence rule (ORML-335)
 Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GeneratedCodeEquivalenceTests	generated source golden and its equivalence rule (ORML-335)
-Neemle.OrmLite.Tests.Unit.OrmLiteGolden.OrmLiteGoldenFixtureTests	generated source golden and its equivalence rule (ORML-335)
+Neemle.OrmLite.Tests.Unit.OrmLiteGolden.OrmLiteGoldenTests	generated source golden and its equivalence rule (ORML-335)
 Neemle.OrmLite.Tests.Unit.OrmLiteGolden.QaEquivalenceProbe2Tests	generated source golden and its equivalence rule (ORML-335)
 Neemle.OrmLite.Tests.Unit.OrmLiteGolden.QaEquivalenceProbeTests	generated source golden and its equivalence rule (ORML-335)
 Neemle.OrmLite.Tests.Unit.Packaging.ProviderPackagingTests	provider packages declare what the build needs (ORML-335)

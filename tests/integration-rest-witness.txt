@@ -231,7 +231,6 @@ Neemle.OrmLite.Tests.Integration.Diagnostics.SqliteDiagnosticsOptionsTests	diagn
 Neemle.OrmLite.Tests.Integration.Diagnostics.SqliteLoggingTests	diagnostics settings, reports and redaction (ORML-335)
 Neemle.OrmLite.Tests.Integration.Diagnostics.SqliteParameterRedactionTests	diagnostics settings, reports and redaction (ORML-335)
 Neemle.OrmLite.Tests.Integration.MigrationReversibility.SqliteGeneratedEntriesRevertTests	migration reversibility declarations and reverts (ORML-335)
-Neemle.OrmLite.Tests.Integration.OrmLiteGolden.OrmLiteGoldenTests	generated source golden and its equivalence rule (ORML-335)
 Neemle.OrmLite.Tests.Integration.SchemaDiff.SqlitePrimaryKeyNullabilityTests	schema diff contract (ORML-335)
 Neemle.OrmLite.Tests.Integration.ClauseRefusal.SqliteLockRefusalTests	a row lock refusal changes no row on SQLite (ORML-328)
 Neemle.OrmLite.Tests.Integration.ClauseRefusal.SqliteReadRefusalTests	a paged aggregate or grouping is refused on SQLite (ORML-328)
@@ -246,3 +245,4 @@ Neemle.OrmLite.Tests.Integration.Streaming.Final.FinalSqliteTests	stream diagnos
 Neemle.OrmLite.Tests.Integration.Streaming.Sdet.SdetSoftReadCensusTests	every stream terminal hides and includes soft-deleted rows on a real SQLite (ORML-332)
 Neemle.OrmLite.Tests.Integration.Streaming.Sdet.SdetSqliteTests	the streaming provider suite on a real SQLite (ORML-332)
 Neemle.OrmLite.Tests.Integration.Streaming.SqliteStreamingTests	stream parity and lifetime on a real SQLite (ORML-332)
+Neemle.OrmLite.Tests.Integration.Packaging.ProviderPackagingTests	provider packages declare what the build needs (ORML-335)
