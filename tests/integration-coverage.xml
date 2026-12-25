@@ -7,7 +7,7 @@
   <CodeCoverage>
     <ModulePaths>
       <Include>
-        <ModulePath>.*[\\/]Neemle\.OrmLite\.(Core|Generator|Runtime|Sql|Sqlite|Postgres)\.dll$</ModulePath>
+        <ModulePath>.*[\\/]Neemle\.OrmLite\.(Generator|Runtime|Sql|Sqlite|Postgres)\.dll$</ModulePath>
       </Include>
     </ModulePaths>
   </CodeCoverage>

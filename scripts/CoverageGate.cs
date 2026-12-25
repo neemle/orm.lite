@@ -16,9 +16,10 @@
 //   baseline is uncovered, and (--stale fail, the default) when a baseline row is now fully covered or its method is gone,
 //   because stale rows must be deleted so that the file only shrinks; --stale report prints those rows and leaves the
 //   exit code to the other checks (local reading only: a CI step pins the default). report: prints a table per assembly
-//   and never fails on the numbers.
+//   and never fails on the numbers below 100 percent.
 // The report must hold the five assemblies Neemle.OrmLite.Runtime, Sql, Sqlite, Postgres and Generator and no other
-// (so that a settings typo cannot shrink the denominator, and a sixth assembly is a decision, not a drift).
+// (so that a settings typo cannot shrink the denominator, and a sixth assembly is a decision, not a drift), and each of
+// them must have at least one branch (a report without branch data is not a measurement); every mode refuses both.
 // Metric definitions (stated once, here). A method is identified by its name and signature. Its lines are the line
 // elements of the method in the report; a method with no line element is not counted. A method is covered when at least
 // one of its lines has hits. A class is covered when at least one line of its methods has hits, and a class without
@@ -119,19 +120,21 @@ Method Count(string assembly, string cls, string name, XElement method)
 
 // ---- the three commands ----
 
-// the assembly set: every one of the five present, no other
-List<string> AssemblyFailures(Report r)
+// the assembly set: every one of the five present, no other, each with branch data
+List<string> Refusals(Report r)
 {
     var f = new List<string>();
     foreach (var a in Assemblies.Where(a => !r.Assemblies.Contains(a))) f.Add("the report lacks the assembly " + a);
     foreach (var a in r.Assemblies.Where(a => !Assemblies.Contains(a)))
         f.Add("the report has an unexpected assembly " + a + " (the measured assemblies are the five of this script)");
+    foreach (var a in r.Assemblies.Where(a => r.Methods.Where(m => m.Assembly == a).Sum(m => m.Branches) == 0))
+        f.Add("the assembly " + a + " has zero branches: the report carries no branch data");
     return f;
 }
 
 List<string> HardFailures(Report r, string tier)
 {
-    var f = AssemblyFailures(r);
+    var f = Refusals(r);
     foreach (var a in Assemblies.Where(a => r.Assemblies.Contains(a)))
     {
         var x = Figures(r, a);
@@ -180,7 +183,7 @@ Dictionary<string, (int Lines, int Branches)> ReadBaseline(string text)
 // returns the failures and the stale rows separately, so that --stale report can print the second without failing on it
 (List<string> Failures, List<string> Stale) Ratchet(Report r, string baselineText)
 {
-    var f = AssemblyFailures(r);
+    var f = Refusals(r);
     var stale = new List<string>();
     var baseline = ReadBaseline(baselineText);
     foreach (var m in r.Methods.Where(m => m.UncoveredLines > 0 || m.UncoveredBranches > 0))
@@ -213,9 +216,9 @@ int Run(string[] a, Func<string, string> read, TextWriter o, TextWriter e)
         if (a.Length == 2 && a[0] == "baseline")
         {
             var measured = Parse(read(a[1]));
-            var missing = AssemblyFailures(measured);
-            foreach (var m in missing) e.WriteLine("FAIL: " + m);
-            if (missing.Count > 0) return 1;
+            var refused = Refusals(measured);
+            foreach (var m in refused) e.WriteLine("FAIL: " + m);
+            if (refused.Count > 0) return 1;
             foreach (var row in BaselineRows(measured)) o.Write(row + "\n");
             return 0;
         }
@@ -240,14 +243,13 @@ int Run(string[] a, Func<string, string> read, TextWriter o, TextWriter e)
         if (mode != "ratchet" && stale is not null) return Usage(e, "--stale belongs to --mode ratchet only");
         if (mode == "ratchet" && baseline is null) return Usage(e, "--mode ratchet needs --baseline <file>");
         var report = Parse(read(a[1]));
+        List<string> failures;
         if (mode == "report")
         {
             Table(report, tier, o);
-            foreach (var m in AssemblyFailures(report)) o.WriteLine("note: " + m);
-            return 0;
+            failures = Refusals(report);
         }
-        List<string> failures;
-        if (mode == "hard") failures = HardFailures(report, tier);
+        else if (mode == "hard") failures = HardFailures(report, tier);
         else
         {
             var (f, rows) = Ratchet(report, read(baseline!));
@@ -294,7 +296,7 @@ string Five(string? only = null, string? classes = null, string? without = null,
 {
     var packages = Full().Split(' ').Where(a => a != without).Select(a => Pkg(a + ".dll",
         a == only ? classes! : Cls("A", Meth("M", L(1, 3), Br(2, 3, 2, 2))))).ToList();
-    if (extra is not null) packages.Add(Pkg(extra, Cls("A", Meth("M", L(1, 1)))));
+    if (extra is not null) packages.Add(Pkg(extra, Cls("A", Meth("M", Br(1, 1, 2, 2)))));
     return Doc(packages.ToArray());
 }
 
@@ -327,14 +329,14 @@ int SelfTest()
     Case("a fully covered report passes hard (unit)", "check good --tier unit --mode hard", 0);
     Case("a fully covered report passes hard (integration)", "check good --tier integration --mode hard", 0);
 
-    files["line"] = Five(Rt, Cls("A", Meth("M", L(1, 3), L(2, 0))));
+    files["line"] = Five(Rt, Cls("A", Meth("M", Br(1, 3, 2, 2), L(2, 0))));
     Case("a line below 100 fails hard", "check line --tier unit --mode hard", 1, Rt + ": lines 1/2");
     files["branch"] = Five(Rt, Cls("A", Meth("M", L(1, 3), Br(2, 3, 1, 2))));
     Case("a branch below 100 fails hard", "check branch --tier unit --mode hard", 1, Rt + ": branches 1/2");
     Case("a covered line does not fail the branch metric", "check line --tier unit --mode hard", 1, "branches", absent: true);
-    files["method"] = Five(Rt, Cls("A", Meth("M", L(1, 3)), Meth("N", L(5, 0))));
+    files["method"] = Five(Rt, Cls("A", Meth("M", Br(1, 3, 2, 2)), Meth("N", L(5, 0))));
     Case("a method below 100 fails hard", "check method --tier unit --mode hard", 1, Rt + ": methods 1/2");
-    files["class"] = Five(Rt, Cls("A", Meth("M", L(1, 3))) + Cls("B", Meth("N", L(5, 0))));
+    files["class"] = Five(Rt, Cls("A", Meth("M", Br(1, 3, 2, 2))) + Cls("B", Meth("N", L(5, 0))));
     Case("a class below 100 fails hard on the integration tier", "check class --tier integration --mode hard", 1, Rt + ": classes 1/2");
     Case("the unit tier has no class metric", "check class --tier unit --mode hard", 1, "classes", absent: true);
 
@@ -370,7 +372,7 @@ int SelfTest()
     Case("a missing file fails", "check nothing --tier unit --mode hard", 1, "no file nothing");
 
     // the metric definitions on a dotnet-coverage-shaped fixture
-    files["twoLines"] = Five(Rt, Cls("A", Meth("M", L(1, 5), L(2, 0))));
+    files["twoLines"] = Five(Rt, Cls("A", Meth("M", Br(1, 5, 2, 2), L(2, 0))));
     Case("a method with one line hit is covered", "check twoLines --tier integration --mode hard", 1, "methods", absent: true);
     Case("a class with a covered and an uncovered method is covered", "check method --tier integration --mode hard", 1, "classes", absent: true);
     Case("a class with one line hit is covered", "check twoLines --tier integration --mode hard", 1, "classes", absent: true);
@@ -393,7 +395,16 @@ int SelfTest()
     // report mode
     Case("report never fails on a number below 100", "check line --tier unit --mode report", 0, "1/2 50.00%", inOutput: true);
     Case("report prints the class column for integration", "check good --tier integration --mode report", 0, "classes", inOutput: true);
-    Case("report notes a missing assembly and still passes", "check fourAssemblies --tier unit --mode report", 0, "note: the report lacks the assembly", inOutput: true);
+    Case("report refuses a missing assembly", "check fourAssemblies --tier unit --mode report", 1, "lacks the assembly Neemle.OrmLite.Generator");
+    Case("report refuses a sixth assembly", "check sixth --tier integration --mode report", 1, "unexpected assembly Neemle.OrmLite.Extra");
+    files["noBranch"] = Five(Rt, Cls("A", Meth("M", L(1, 3), L(2, 3))));
+    const string Branchless = Rt + " has zero branches";
+    Case("an assembly with zero branches fails hard", "check noBranch --tier unit --mode hard", 1, Branchless);
+    Case("an assembly with zero branches fails report mode (unit)", "check noBranch --tier unit --mode report", 1, Branchless);
+    Case("an assembly with zero branches fails report mode (integration)", "check noBranch --tier integration --mode report", 1, Branchless);
+    Case("a refused report still prints its table", "check noBranch --tier unit --mode report", 1, "2/2 100.00%", inOutput: true);
+    Case("a refused report prints no pass line", "check noBranch --tier unit --mode report", 1, "PASS", inOutput: true, absent: true);
+    Case("a report with branch data passes report mode", "check good --tier unit --mode report", 0, "PASS", inOutput: true);
     Case("report fails on an unreadable file", "check broken --tier unit --mode report", 1, "malformed");
 
     // baseline: deterministic and sorted
@@ -446,6 +457,9 @@ int SelfTest()
     files["bigBase"] = Rt + "\tB\tZ()\t2\t0\n" + Rt + "\tB\tY()\t1\t0\n" + Rt + "\tA\tM()\t0\t1\n";
     Case("an uncovered count that shrinks, not to zero, passes", "check shrink --tier unit --mode ratchet --baseline bigBase", 0);
     Case("ratchet keeps the assembly check", "check fourAssemblies --tier unit --mode ratchet --baseline base", 1, "lacks the assembly");
+    files["emptyBase"] = "";
+    Case("an assembly with zero branches fails ratchet", "check noBranch --tier unit --mode ratchet --baseline emptyBase", 1, Rt + " has zero branches");
+    Case("baseline refuses an assembly with zero branches", "baseline noBranch", 1, Rt + " has zero branches");
     files["badBase"] = "Runtime\tA\n";
     Case("a malformed baseline fails", "check mixedA --tier unit --mode ratchet --baseline badBase", 1, "malformed row");
     files["dupBase"] = b1 + b1;
