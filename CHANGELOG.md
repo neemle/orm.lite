@@ -1568,8 +1568,10 @@ change in any 0.x release, so this change is made in the next release; its versi
 - A large decimal sum is read on PostgreSQL (ORML-527): Npgsql 10.0.3 threw `IndexOutOfRangeException` on a sum of a
   `numeric(28,8)` column near `1e24` with a fraction. A sum over a column declared with scale 5 or more is now
   `trim_scale(COALESCE(SUM(...), 0))`, so it comes without its trailing zeros, and a view with such a column has a new
-  definition. A column of scale 4 or less keeps its statement; there a sum that is a whole number of `1e28` or more can
-  still throw.
+  definition. A column of scale 4 or less keeps its statement, and over a column of scale 1 to 4 two typed reads still
+  fail: a sum with a decimal part of about `7.9e(28 - scale)` or more throws an `OverflowException` (also
+  `8000000000000000000000000.5` at scale 4, which a `decimal` holds), and a sum that is a whole number of `1e28` or
+  more can throw an `IndexOutOfRangeException`.
 
 ### Tests
 

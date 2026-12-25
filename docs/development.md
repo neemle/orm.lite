@@ -373,8 +373,10 @@ of stage 1 (one extra build in the run, and no artifact hand-off). `scripts/Stag
 stage name, its `needs` or a gate step of its stage, when a job-level `if:` or a `continue-on-error` could skip a stage,
 or when an uploaded artifact has no `retention-days`; the test results are kept for 7 days.
 
-CI runs on Linux only (`ubuntu-latest`): Windows and macOS are untested, and the SQLite file-shard path already refuses
-them ([Sharding](sharding.md)).
+CI runs on Linux only: Windows and macOS are untested, and the SQLite file-shard path already refuses them
+([Sharding](sharding.md)). `1 static`, `3 package` and `4 demo-sqlite` run on the shared self-hosted runners
+(`hel1-small`), which have no Docker; for a pull request from a fork those three run on `ubuntu-latest`. Every other
+job runs on `ubuntu-latest`.
 
 ## Dependency audit
 
@@ -399,10 +401,10 @@ dotnet run scripts/DependencyAudit.cs -- self-test          # no network
   `NU1903` / `NU1904` entries that the restore logged in each `obj/project.assets.json`. The second exists because, on the
   SDK 10.0.100, `dotnet list package --vulnerable` did not report log4net 2.0.8 (critical) although the restore of the same
   project logged `NU1904` for it (the SDK 11.0.100 reports it). The assets file is read in version 3 (SDK 10.0.100) and
-  version 4 (SDK 11.0.100, which the `ubuntu-latest` runner uses: the repository has no `global.json`, so the newest SDK
-  of the runner image runs the job even though `setup-dotnet` asks for `10.0.x`, and a newer image may change that); any other version fails the step with "not an assets
-  file of a verified version" until a real restore of that SDK is captured as a fixture and the version is added to
-  `AssetsVersions` in the script.
+  version 4 (SDK 11.0.100, which runs this job: `setup-dotnet` installs `10.0.x` and `11.0.x`, the repository has no
+  `global.json`, so the newest SDK present runs it, and a newer SDK on the `ubuntu-latest` image of a fork run may
+  change that); any other version fails the step with "not an assets file of a verified version" until a real restore of
+  that SDK is captured as a fixture and the version is added to `AssetsVersions` in the script.
 - **Fails closed.** It also fails when the audit could not be read: empty or non-JSON output, an unknown JSON `version`
   (the script reads version 1), a non-empty `problems` list, no source, a solution project missing from the output, a
   non-zero exit of `dotnet list`, a project with no `obj/project.assets.json`, or a restore that logged `NU1900` (audit
