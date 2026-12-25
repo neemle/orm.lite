@@ -50,9 +50,9 @@ internal sealed class PolicySourceEmitter
         if (calls.Length > 0) plan.Phase("RegisterPolicies", calls);
     }
 
-    internal string Insert(string source)
+    internal string Insert(string type, string source)
     {
-        if (_unbraced.Count == 0) return source;
+        if (!_unbraced.ContainsKey(type)) return source;
         var root = CSharpSyntaxTree.ParseText(source).GetCompilationUnitRoot();
         var space = root.Members.OfType<FileScopedNamespaceDeclarationSyntax>().Single();
         var text = new StringBuilder(source);

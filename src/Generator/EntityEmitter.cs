@@ -1,6 +1,7 @@
 using SourceLayout = Neemle.OrmLite.Generator.GeneratedSourceLayout.GeneratedSourceLayout;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Neemle.CSharpComposer;
@@ -41,10 +42,12 @@ internal static class EntityEmitter
         save.Initialize(plan);
         Orphans.OrphanSourceEmitter.Initialize(plan, emitted, blocked);
         Joins.JoinSourceEmitter.Initialize(plan, emitted);
-        var source = policy.Insert(EntitiesSource(emitted, asmToken,
-            new EmitContext(dropped, blocked, relationships.IsEligible),
-            [policy.Members, OneToOneEmitter.Members, save.Members], plan));
-        foreach (var (hint, text) in SourceLayout.Entities(source)) spc.AddSource(hint, text);
+        var files = Files(emitted, asmToken, new EmitContext(dropped, blocked, relationships.IsEligible),
+            [policy.Members, OneToOneEmitter.Members, save.Members], plan);
+        var ordinal = 0;
+        foreach (var (type, file) in files)
+            spc.AddSource("OrmLite.Entities." + ordinal++.ToString("D4", CultureInfo.InvariantCulture) + ".g.cs",
+                SourceLayout.Wrap(policy.Insert(type, file.Render(RenderOptions))));
         ExternalMarkerEmitter.Emit(spc, emitted);
     }
 
@@ -54,7 +57,7 @@ internal static class EntityEmitter
     internal static TypeBuilder<FileBuilder> Access(TypeBuilder<FileBuilder> type, string access) =>
         access == "public" ? type.Public() : type.Internal();
 
-    private static string EntitiesSource(
+    private static IEnumerable<(string Type, FileBuilder File)> Files(
         ImmutableArray<Entity> entities, string asmToken, EmitContext context,
         IReadOnlyList<EntityContribution> members, InitPlan plan)
     {
@@ -63,15 +66,13 @@ internal static class EntityEmitter
         var withheld = entities.Where(OrmGenerator.KeyedApiWithheld).Select(x => x.Type);
         var refused = new HashSet<string>(withheld.Concat(dropped));
         var scope = new EmitScope(allTables, refused, new ChildGuard(dropped, ExcludedPairs(entities), blocked));
-        var file = NewFile();
         foreach (var e in entities)
         {
-            file = EntityClassEmitter.EntityClass(file, e, scope, entities, members);
-            if (e.SoftDeleteColumn is not null) file = PurgeClass(file, e);
+            yield return (e.Type + "Orm", EntityClassEmitter.EntityClass(NewFile(), e, scope, entities, members));
+            if (e.SoftDeleteColumn is not null) yield return (e.Type + "Purge", PurgeClass(NewFile(), e));
         }
-        if (foreignKeysValid) file = SchemaClass(file, entities, asmToken);
-        file = InitializerClass(file, plan);
-        return file.Render(RenderOptions);
+        if (foreignKeysValid) yield return (asmToken + "Schema", SchemaClass(NewFile(), entities, asmToken));
+        yield return ("OrmMetaInit", InitializerClass(NewFile(), plan));
     }
 
     private readonly record struct EmitContext(

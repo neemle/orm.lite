@@ -7,15 +7,10 @@
 # away.
 # One line per file and call: <path under src/Generator> TAB <call> TAB <count> TAB <reason>.
 #
-# Why they are exceptions: EntityEmitter.EmitEntities renders ONE Composer document for all entities and then runs
-# five augment passes over the rendered text (relation-loading policies, one-to-one loaders, graph-save bindings,
-# orphan registrations, join columns). Each pass parses that text with Roslyn, adds members whose source its emitter
-# writes as strings, and prints the tree again; GeneratedSourceLayout then splits the text into one file per type and
-# GeneratedLineWrap wraps its long lines. Building these members through Composer means rewriting the string emitters
-# (SaveBindingEmitter, OrphanBootstrapEmitter, Policy*Emitter, OneToOneLoader, JoinCodecEmitter) as typed Composer
-# builders applied before the one render, and splitting into per-type documents before rendering: a generator rewrite
-# with no change in the code it generates, left out of ORML-150 under process:keep-it-simple-speed and owed by
-# ORML-177, which also owns the HELD §803.8 test OrphanAttackReviewTests.F5_Orphan_emission_must_not_parse_generated_csharp.
-GeneratedSourceLayout/GeneratedLineWrap.cs	CSharpSyntaxTree.ParseText	1	wraps lines over 120 characters of the final text, after the augment passes; Composer's RenderOptions.MaxLineLength cannot reach members Composer did not render
-GeneratedSourceLayout/GeneratedSourceLayout.cs	CSharpSyntaxTree.ParseText	1	splits the one rendered and augmented document into one hint file per type (OrmLite.Entities.NNNN.g.cs)
+# Why they are exceptions: the generator builds every type with Neemle.CSharpComposer, one document per type, and two
+# things Composer 0.7.1 cannot write. A line wider than 120 characters may have to break after `=`, inside a qualified
+# name or in a declaration header, where Composer has no break point, so GeneratedLineWrap reads the rendered text and
+# breaks it at a token boundary. A nullable reference loader has an unbraced if/else, and Composer braces every branch,
+# so that one loader is inserted into the rendered document of its entity.
+GeneratedSourceLayout/GeneratedLineWrap.cs	CSharpSyntaxTree.ParseText	1	wraps lines over 120 characters of the rendered text; Composer 0.7.1 has no break point after = in a field or local, inside a qualified name or in a declaration header
 RelationLoading/PolicySourceEmitter.cs	CSharpSyntaxTree.ParseText	1	inserts the unbraced nullable reference loader after the render; Composer 0.7.1 braces every branch of an if and has no unbraced embedded statement
