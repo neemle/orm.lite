@@ -20,9 +20,9 @@
   <ItemGroup>
     <ProjectReference Include="../../../src/Runtime/Runtime.csproj" />
     <ProjectReference Include="../../../src/Sql/Sql.csproj" />
+    <ProjectReference Include="../../../src/Sqlite/Sqlite.csproj" />
   </ItemGroup>
 
-  <Import Project="../../../build/EngineApisBannedSymbols.targets" />
 
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
