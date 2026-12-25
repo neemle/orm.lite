@@ -19,6 +19,8 @@ jobs:
     permissions:
       contents: read
       security-events: write
+    env:
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: "false"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,4 +30,7 @@ jobs:
           languages: csharp
           build-mode: none
           queries: security-extended
+          packs: >-
+            codeql/csharp-queries:Security Features/CWE-798/HardcodedCredentials.ql,
+            codeql/csharp-queries:Security Features/CWE-798/HardcodedConnectionString.ql
       - uses: github/codeql-action/analyze@v4
