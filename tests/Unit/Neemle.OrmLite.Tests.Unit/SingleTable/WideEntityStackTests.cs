@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Neemle.OrmLite.Tests.Unit.Mapping;
 using Xunit;
 
@@ -17,9 +19,7 @@ public sealed class WideEntityStackTests
 {
     private const int StackKb = 160;
 
-    private const int ShortStackKb = 128;
-
-    private static T OnSmallStack<T>(Func<T> work, int stackKb = StackKb)
+    private static T OnSmallStack<T>(Func<T> work)
     {
         T? result = default;
         Exception? failure = null;
@@ -27,7 +27,7 @@ public sealed class WideEntityStackTests
         {
             try { result = work(); }
             catch (Exception e) { failure = e; }
-        }, stackKb * 1024);
+        }, StackKb * 1024);
         thread.Start();
         thread.Join();
         if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
@@ -104,7 +104,17 @@ public sealed class WideEntityStackTests
     }
 
     private static string[] Tokens(MappingGenerator run) =>
-        run.Output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantTokens()).Select(t => t.Text).ToArray();
+        run.Output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantTokens())
+            .Select(t => t.Text.Replace(run.Output.AssemblyName!, "Fixture", StringComparison.Ordinal)).ToArray();
+
+    private static string[] OneToOneLoaders(MappingGenerator run) =>
+        run.Output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantNodes()).OfType<MethodDeclarationSyntax>()
+            .Select(m => m.ToString())
+            .Where(m => m.Contains("OneToOneReadGuard.Require", StringComparison.Ordinal)).ToArray();
+
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
+    private static T BelowSufficientStack<T>(Func<T> work) =>
+        RuntimeHelpers.TryEnsureSufficientExecutionStack() ? BelowSufficientStack(work) : work();
 
     [Theory(DisplayName = "a one-to-one document generates, compiles and keeps its tokens when every member layout runs short of stack")]
     [InlineData(150)]
@@ -112,11 +122,14 @@ public sealed class WideEntityStackTests
     public void A_one_to_one_document_survives_member_layouts_that_run_short(int columns)
     {
         var normal = MappingGenerator.Run(WideOneToOne(columns));
-        var run = OnSmallStack(() => MappingGenerator.Run(WideOneToOne(columns)), ShortStackKb);
+        var run = OnSmallStack(() => BelowSufficientStack(() => MappingGenerator.Run(WideOneToOne(columns))));
 
         Assert.Empty(normal.Diagnostics);
         Assert.Empty(run.Diagnostics);
         Assert.Empty(run.Output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+        Assert.Equal(4, OneToOneLoaders(run).Length);
+        Assert.All(OneToOneLoaders(normal), loader => Assert.Contains("\n", loader));
+        Assert.All(OneToOneLoaders(run), loader => Assert.DoesNotContain("\n", loader));
         Assert.Equal(Tokens(normal), Tokens(run));
     }
 }
