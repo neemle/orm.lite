@@ -1,7 +1,6 @@
 using Xunit;
-using Neemle.OrmLite.Tests.GraphSaving;
 
-namespace Neemle.OrmLite.Tests.Integration.GraphSaving;
+namespace Neemle.OrmLite.Tests.Unit.GraphSaving;
 
 public sealed class SaveSdkSelectionTests
 {

@@ -6,7 +6,7 @@ using Neemle.OrmLite.Tests.Graph;
 namespace Neemle.OrmLite.Tests.Unit.Graph;
 
 [Collection("Graph")]
-public sealed class GraphBindingRenderingTests
+public sealed class GraphBindingTests
 {
     [Fact(DisplayName = "[AC-108-05] registration validates the physical key column and exact scalar key type")]
     public void Invalid_key_metadata_is_refused()

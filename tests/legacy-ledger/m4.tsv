@@ -2,7 +2,7 @@ class	tier	destination	legacy cases	new cases	note
 Neemle.OrmLite.Tests.Graph.CiIntegration.GraphForeignKeyCompositionTests	Unit	Neemle.OrmLite.Tests.Unit.Graph.GraphForeignKeyCompositionRenderingTests	2	2	split
 Neemle.OrmLite.Tests.Graph.CiIntegration.GraphForeignKeyCompositionTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.SqliteGraphForeignKeyCompositionTests	1	1	split
 Neemle.OrmLite.Tests.Graph.GraphBatchTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.GraphBatchTests	5	5	
-Neemle.OrmLite.Tests.Graph.GraphBindingTests	Unit	Neemle.OrmLite.Tests.Unit.Graph.GraphBindingRenderingTests	2	2	split
+Neemle.OrmLite.Tests.Graph.GraphBindingTests	Unit	Neemle.OrmLite.Tests.Unit.Graph.GraphBindingTests	2	2	split
 Neemle.OrmLite.Tests.Graph.GraphBindingTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.SqliteGraphBindingTests	1	1	split
 Neemle.OrmLite.Tests.Graph.GraphCalculatedIntegrationTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.GraphCalculatedIntegrationTests	2	2	
 Neemle.OrmLite.Tests.Graph.GraphDepthTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.GraphDepthTests	2	2	
@@ -39,5 +39,5 @@ Neemle.OrmLite.Tests.GraphSave.SavePreflightTests	Unit	Neemle.OrmLite.Tests.Unit
 Neemle.OrmLite.Tests.GraphSave.SaveProviderRollbackTests	Integration	Neemle.OrmLite.Tests.Integration.GraphSaving.SaveProviderRollbackTests	8	8	
 Neemle.OrmLite.Tests.GraphSave.SaveProviderSuccessTests	Integration	Neemle.OrmLite.Tests.Integration.GraphSaving.SaveProviderSuccessTests	2	2	
 Neemle.OrmLite.Tests.GraphSave.SaveRegistrationSafetyTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.SaveRegistrationSafetyTests	5	5	
-Neemle.OrmLite.Tests.GraphSave.SaveSdkSelectionTests	Integration	Neemle.OrmLite.Tests.Integration.GraphSaving.SaveSdkSelectionTests	4	4	
+Neemle.OrmLite.Tests.GraphSave.SaveSdkSelectionTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.SaveSdkSelectionTests	4	4	LatestSdk moved to tests/Common
 Neemle.OrmLite.Tests.GraphSave.SaveTokenPropertyTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.SaveTokenPropertyTests	1	1	
