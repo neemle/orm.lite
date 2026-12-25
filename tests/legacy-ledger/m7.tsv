@@ -1,1 +1,37 @@
 class	tier	destination	legacy cases	new cases	note
+Neemle.OrmLite.Tests.CompositeKey.CompositeKeyCollateralTests	Unit	Neemle.OrmLite.Tests.Unit.CompositeKey.CompositeKeyCollateralTests	9	9	moved
+Neemle.OrmLite.Tests.CompositeKey.CompositeKeyExecutedSqliteTests	Integration	Neemle.OrmLite.Tests.Integration.CompositeKey.CompositeKeyExecutedSqliteTests	3	2	split: 2 SQLite cases here, the engine-free case in Unit
+Neemle.OrmLite.Tests.CompositeKey.CompositeKeyExecutedSqliteTests	Unit	Neemle.OrmLite.Tests.Unit.CompositeKey.CompositeKeyExecutedRenderingTests	0	1	split: the engine-free refusal case
+Neemle.OrmLite.Tests.CompositeKey.CompositeKeyNoRefusalTests	Unit	Neemle.OrmLite.Tests.Unit.CompositeKey.CompositeKeyNoRefusalTests	7	7	moved
+Neemle.OrmLite.Tests.CompositeKey.CompositeKeyRefusalTests	Unit	Neemle.OrmLite.Tests.Unit.CompositeKey.CompositeKeyRefusalTests	14	14	moved
+Neemle.OrmLite.Tests.CompositeKey.CompositeKeyWithheldMembersTests	Unit	Neemle.OrmLite.Tests.Unit.CompositeKey.CompositeKeyWithheldMembersTests	11	11	moved
+Neemle.OrmLite.Tests.EntityShapes.AcceptedMemberGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.AcceptedMemberGeneratorTests	18	18	moved
+Neemle.OrmLite.Tests.EntityShapes.InheritedInteractionGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.InheritedInteractionGeneratorTests	5	5	moved
+Neemle.OrmLite.Tests.EntityShapes.InheritedMemberGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.InheritedMemberGeneratorTests	10	10	moved
+Neemle.OrmLite.Tests.EntityShapes.InitOnlyEntityGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.InitOnlyEntityGeneratorTests	18	18	moved
+Neemle.OrmLite.Tests.EntityShapes.InitOnlyEntitySqliteTests	Integration	Neemle.OrmLite.Tests.Integration.EntityShapes.InitOnlyEntitySqliteTests	4	4	moved
+Neemle.OrmLite.Tests.EntityShapes.LibraryBaseGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.LibraryBaseGeneratorTests	5	5	moved
+Neemle.OrmLite.Tests.EntityShapes.LostKeyGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.LostKeyGeneratorTests	5	5	moved
+Neemle.OrmLite.Tests.EntityShapes.NamedEntitySqliteTests	Integration	Neemle.OrmLite.Tests.Integration.EntityShapes.NamedEntitySqliteTests	3	3	moved
+Neemle.OrmLite.Tests.EntityShapes.NavigationAuditGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.NavigationAuditGeneratorTests	11	11	moved
+Neemle.OrmLite.Tests.EntityShapes.NestedEntityGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.NestedEntityGeneratorTests	11	11	moved
+Neemle.OrmLite.Tests.EntityShapes.OddShapeGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.OddShapeGeneratorTests	11	11	moved
+Neemle.OrmLite.Tests.EntityShapes.OptionalConstructorGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.OptionalConstructorGeneratorTests	3	3	moved
+Neemle.OrmLite.Tests.EntityShapes.RecordEntityGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.RecordEntityGeneratorTests	5	5	moved
+Neemle.OrmLite.Tests.EntityShapes.RefusedNameGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.RefusedNameGeneratorTests	12	12	moved
+Neemle.OrmLite.Tests.EntityShapes.RequiredMemberGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.RequiredMemberGeneratorTests	5	5	moved
+Neemle.OrmLite.Tests.EntityShapes.ReservedNameGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.ReservedNameGeneratorTests	2	2	moved
+Neemle.OrmLite.Tests.EntityShapes.SameNameEntityGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.SameNameEntityGeneratorTests	7	7	moved
+Neemle.OrmLite.Tests.EntityShapes.StaticEntityGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.StaticEntityGeneratorTests	5	5	moved
+Neemle.OrmLite.Tests.EntityShapes.UnassignableMemberGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.UnassignableMemberGeneratorTests	21	21	moved
+Neemle.OrmLite.Tests.EntityShapes.UnbuildableEntityGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.UnbuildableEntityGeneratorTests	26	26	moved
+Neemle.OrmLite.Tests.EntityShapes.UnbuildableEntitySqliteTests	Integration	Neemle.OrmLite.Tests.Integration.EntityShapes.UnbuildableEntitySqliteTests	2	2	moved
+Neemle.OrmLite.Tests.EntityShapes.UnmappedKeyGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.UnmappedKeyGeneratorTests	12	12	moved
+Neemle.OrmLite.Tests.EntityShapes.UnmappedRequiredNoteGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.UnmappedRequiredNoteGeneratorTests	4	4	moved
+Neemle.OrmLite.Tests.EntityShapes.WithheldLoaderGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.EntityShapes.WithheldLoaderGeneratorTests	15	15	moved
+Neemle.OrmLite.Tests.LiveOnlyIndex.CollisionBlockGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.CollisionBlockGeneratorTests	3	3	moved
+Neemle.OrmLite.Tests.LiveOnlyIndex.IndexDeclarationGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.IndexDeclarationGeneratorTests	17	17	moved
+Neemle.OrmLite.Tests.LiveOnlyIndex.IndexSetHashGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.IndexSetHashGeneratorTests	2	2	moved
+Neemle.OrmLite.Tests.LiveOnlyIndex.LiveOnlyGuardIndexGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.LiveOnlyGuardIndexGeneratorTests	3	3	moved
+Neemle.OrmLite.Tests.LiveOnlyIndex.LiveOnlyIndexGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.LiveOnlyIndexGeneratorTests	9	9	moved
+Neemle.OrmLite.Tests.LiveOnlyIndex.LiveOnlyUpsertTargetTests	Unit	Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.LiveOnlyUpsertTargetTests	9	9	moved
