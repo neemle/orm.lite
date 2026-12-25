@@ -16,7 +16,7 @@
 // no other `gh` call can be added); the step that runs the retention gets GH_TOKEN from github.token and the two
 // inputs, and has no `if:`; no secret and no continue-on-error. The script keeps the default of 20, the minimum of 5,
 // the one count over the runs of every workflow but the retention workflow, and the separate keep of 5 for the runs of
-// the retention workflow (so they do not push a ci run out of the newest 20), the filter that deletes
+// the retention workflow, the filter that deletes
 // completed runs only and never the current one, the allow-list of API calls, no mention of the old gate, and starts
 // one process, `gh`.
 //   dotnet run scripts/RetentionShape.cs -- check [<retention.yml> [<RunRetention.cs>]]   exit 0 pass, 1 shape failure
