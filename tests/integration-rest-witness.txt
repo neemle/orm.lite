@@ -227,3 +227,8 @@ Neemle.OrmLite.Tests.Integration.DataLiterals.IntegrationLocalZoneInForceTests	t
 Neemle.OrmLite.Tests.Integration.IntegrationHostRuntimeTests	the Integration test host runs on the runtime the leg names and SQLite answers in it (ORML-630)
 Neemle.OrmLite.Tests.Integration.SqliteCtePolicyTests	a named read of a policy entity is refused and WhereIn over it applies the policy on SQLite (ORML-180)
 Neemle.OrmLite.Tests.Integration.SqliteCtePolicyEdgeTests	a Where over the policy entity's own table applies the policy and a relation scope alone refuses a named read on SQLite (ORML-180)
+Neemle.OrmLite.Tests.Integration.Nodes.NamedLockUnitOfWorkTests	named locks of a unit of work are refused by capability on a real SQLite connection (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.Final.FinalSqliteTests	stream diagnostics, borrowed failure and emulated locks on a real SQLite (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.Sdet.SdetSoftReadCensusTests	every stream terminal hides and includes soft-deleted rows on a real SQLite (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.Sdet.SdetSqliteTests	the streaming provider suite on a real SQLite (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.SqliteStreamingTests	stream parity and lifetime on a real SQLite (ORML-332)

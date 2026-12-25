@@ -7,7 +7,6 @@
 # Written by hand from the test source, never captured from a run. Class names are compared byte for byte.
 Neemle.OrmLite.Tests.Behaviour.PostgresBehaviourTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresMigrationTests	server only, skipped by the fixture
-Neemle.OrmLite.Tests.Nodes.PostgresMigrationSetTests	server only, skipped by the PostgresFact attribute
 Neemle.OrmLite.Tests.GeneratedRepositoryPostgresTests	server only, skipped by the PostgresFact attribute
 Neemle.OrmLite.Tests.Behaviour.PostgresJsonAgreementTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresRunValidationTests	server only, skipped by the fixture

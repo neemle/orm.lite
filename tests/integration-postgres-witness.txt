@@ -107,3 +107,7 @@ Neemle.OrmLite.Tests.Integration.Migrations.PostgresOnlineIndexBaselineTests	the
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresScriptDropGuardTests	a DropForeignKey after a Script member that can give its table a constraint is refused before any statement on a real PostgreSQL, and the other members run with the drop (ORML-507)
 Neemle.OrmLite.Tests.Integration.PostgresCtePolicyTests	a named read of a policy entity is refused and WhereIn over it applies the policy on PostgreSQL (ORML-180)
 Neemle.OrmLite.Tests.Integration.PostgresCtePolicyEdgeTests	a Where over the policy entity's own table applies the policy and a relation scope alone refuses a named read on PostgreSQL (ORML-180)
+Neemle.OrmLite.Tests.Integration.Nodes.PostgresMigrationSetTests	server only, skipped by the PostgresFact attribute (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.Final.FinalPostgresTests	stream diagnostics, borrowed failure and reader conflict on a real PostgreSQL (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.PostgresStreamingTests	stream parity and lifetime on a real PostgreSQL (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.Sdet.SdetPostgresTests	the streaming provider suite on a real PostgreSQL (ORML-332)
