@@ -36,7 +36,7 @@ public sealed class SchemaForeignKeyObservationTests
         await scratch.Db.MigrateAsync(Model(true).Contributions());
         var target = Target(provider, Model(true), "ob_parents", "ob_children");
 
-        var observation = await SchemaDiff.ObserveAsync(scratch.Db, target);
+        var observation = await global::Neemle.OrmLite.SchemaDiff.ObserveAsync(scratch.Db, target);
 
         var key = Assert.Single(observation.Tables.Single(t => t.Name == "ob_children").Facts.ForeignKeys.GetKnown());
         Assert.Equal("fk_ob_parent", key.Name);
@@ -57,7 +57,7 @@ public sealed class SchemaForeignKeyObservationTests
         await using var scratch = await Scratch.OpenAsync(provider);
         var target = Target(provider, Model(true), "ob_parents", "ob_children");
 
-        var observation = await SchemaDiff.ObserveAsync(scratch.Db, target);
+        var observation = await global::Neemle.OrmLite.SchemaDiff.ObserveAsync(scratch.Db, target);
 
         Assert.All(observation.Tables, t =>
         {
@@ -77,8 +77,8 @@ public sealed class SchemaForeignKeyObservationTests
         await scratch.Db.MigrateAsync(Model(true).Contributions());
         var target = Target(provider, Model(true), "ob_parents", "ob_children");
 
-        var first = await SchemaDiff.ObserveAsync(scratch.Db, target);
-        var second = await SchemaDiff.ObserveAsync(scratch.Db, target);
+        var first = await global::Neemle.OrmLite.SchemaDiff.ObserveAsync(scratch.Db, target);
+        var second = await global::Neemle.OrmLite.SchemaDiff.ObserveAsync(scratch.Db, target);
 
         Assert.Equal(first.Digest, second.Digest);
         Assert.Equal(first.HistoryDigest, second.HistoryDigest);

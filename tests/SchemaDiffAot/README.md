@@ -12,7 +12,7 @@ This executable uses the public schema-diff API on PostgreSQL and SQLite. The sa
 
 The SQLite route also runs seven quiet checks in separate owned temporary databases before the additive scenario. An ordinary `TEXT PRIMARY KEY` and an inline `INTEGER PRIMARY KEY DESC` can store NULL: observation must retain that fact, comparison with a required nonnullable key must report `NullabilityChange`/`ManualRequired`, and emission must refuse. Explicit `TEXT PRIMARY KEY NOT NULL`, an `INTEGER` rowid alias and table-level `PRIMARY KEY(id DESC)` retain nonnullable no-op behavior. `STRICT` and `WITHOUT ROWID` shapes remain manual-required under the existing supported-shape boundary.
 
-These checks use the same [permanent regression contract](../Tests/SchemaDiff/SqliteNullabilityContract.cs) as the focused xUnit cases. They verify actual NULL insertion/storage and public observation/comparison/refusal, remove their fixtures, and leave the original `PARITY` output unchanged. To run only this compare/review case, pass `sqlite-nullability` as the executable's sole argument in either JIT or NativeAOT.
+These checks use the same [permanent regression contract](../Integration/Neemle.OrmLite.Tests.Integration/SchemaDiff/SqliteNullabilityContract.cs) as the focused xUnit cases. They verify actual NULL insertion/storage and public observation/comparison/refusal, remove their fixtures, and leave the original `PARITY` output unchanged. To run only this compare/review case, pass `sqlite-nullability` as the executable's sole argument in either JIT or NativeAOT.
 
 ### Apply and repeat
 

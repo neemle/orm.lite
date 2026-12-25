@@ -54,6 +54,10 @@
     <ProjectReference Include="../../../src/Generator/Generator.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="OrmLiteGolden/Fixtures/**" />
+  </ItemGroup>
+
   <!-- tests/Common is the source-only folder of the helpers the tiers share (no project file of its own). It is compiled into
        this assembly, so the analyzer covers it as well: a helper there is engine-free by construction. -->
   <ItemGroup>

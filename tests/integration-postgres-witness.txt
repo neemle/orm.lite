@@ -107,3 +107,5 @@ Neemle.OrmLite.Tests.Integration.Migrations.PostgresOnlineIndexBaselineTests	the
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresScriptDropGuardTests	a DropForeignKey after a Script member that can give its table a constraint is refused before any statement on a real PostgreSQL, and the other members run with the drop (ORML-507)
 Neemle.OrmLite.Tests.Integration.PostgresCtePolicyTests	a named read of a policy entity is refused and WhereIn over it applies the policy on PostgreSQL (ORML-180)
 Neemle.OrmLite.Tests.Integration.PostgresCtePolicyEdgeTests	a Where over the policy entity's own table applies the policy and a relation scope alone refuses a named read on PostgreSQL (ORML-180)
+Neemle.OrmLite.Tests.Integration.Diagnostics.PostgresLoggingTests	diagnostics settings, reports and redaction (ORML-335)
+Neemle.OrmLite.Tests.Integration.Diagnostics.PostgresParameterRedactionTests	diagnostics settings, reports and redaction (ORML-335)
