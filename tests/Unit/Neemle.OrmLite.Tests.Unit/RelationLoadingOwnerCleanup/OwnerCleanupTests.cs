@@ -2,7 +2,7 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Unit.RelationLoadingOwnerCleanup;
 
-[Collection("GraphRegistry")]
+[Collection("Graph")]
 public sealed class OwnerCleanupTests
 {
     [Theory(DisplayName = "[UC-004][AC07/08] policy close failure drains then attempts every unit resource once")]

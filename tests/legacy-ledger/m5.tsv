@@ -22,4 +22,4 @@ Neemle.OrmLite.Tests.OneToOne.OneToOneManualTests	Unit	Neemle.OrmLite.Tests.Unit
 Neemle.OrmLite.Tests.OneToOne.OneToOneReviewLinkNameTests	Unit	Neemle.OrmLite.Tests.Unit.OneToOne.OneToOneReviewLinkNameTests	3	3	
 Neemle.OrmLite.Tests.OneToOne.OneToOneReviewSecurityTests	Integration	Neemle.OrmLite.Tests.Integration.OneToOne.OneToOneReviewSecurityTests	2	2	ReviewSecurityDatabase builds its diagnostics through OrmLite.OpenAsync, no internal constructor
 Neemle.OrmLite.Tests.OneToOne.OneToOneRuntimeTests	Integration	Neemle.OrmLite.Tests.Integration.OneToOne.OneToOneRuntimeTests	2	2	
-Neemle.OrmLite.Tests.RelationLoadingOwnerCleanup.OwnerCleanupTests	Unit	Neemle.OrmLite.Tests.Unit.RelationLoadingOwnerCleanup.OwnerCleanupTests	3	3	collection GraphRegistry, the Unit graph collection
+Neemle.OrmLite.Tests.RelationLoadingOwnerCleanup.OwnerCleanupTests	Unit	Neemle.OrmLite.Tests.Unit.RelationLoadingOwnerCleanup.OwnerCleanupTests	3	3	
