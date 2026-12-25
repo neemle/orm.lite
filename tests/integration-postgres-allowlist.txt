@@ -8,3 +8,9 @@
 # by the server to an existing 63-byte trigger name and drops it (a recorded design decision); ORML-407 owes the decision. Remove this line with the
 # test's Skip when it lands.
 Neemle.OrmLite.Tests.Integration.StoredObjects.PostgresStoredObjectsAttackTests.Overlong_name_does_not_drop_a_shorter_trigger	HELD for ORML-407
+# IndexSuite.cs, the Skip.IfNot(Sqlite, ...) test: PostgreSQL accepts any collation name and the server refuses an
+# unknown one, so the by-name refusal exists on SQLite only.
+Neemle.OrmLite.Tests.Integration.Behaviour.PostgresIndexTests.An_unknown_sqlite_collation_is_refused_by_name	SQLite-only by design
+# ScalarSuite.cs, Skip.IfNot sqlite: PostgreSQL hands a boolean over as Boolean, so reading it as a number is refused
+# there; the test pins the SQLite reading only.
+Neemle.OrmLite.Tests.Integration.Behaviour.PostgresScalarTests.A_bool_column_read_as_a_number_returns_one_on_sqlite	SQLite-only

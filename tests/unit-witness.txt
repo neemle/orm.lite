@@ -570,3 +570,6 @@ Neemle.OrmLite.Tests.Unit.DataLiterals.UnitLocalZoneInForceTests	the declared zo
 Neemle.OrmLite.Tests.Unit.UnitHostRuntimeTests	the Unit test host runs on the runtime the leg names (ORML-630)
 Neemle.OrmLite.Tests.Unit.RelationLoading.NamedReadPolicyTests	a named read of a policy entity is refused with its reason before any statement (ORML-180)
 Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedTokenGoldenTests	token golden over the generated-source fixtures: each document apart, with diagnostic ids (ORML-622)
+Neemle.OrmLite.Tests.Unit.Behaviour.CapabilityRosterTests	every capability has a behaviour-or-refusal test in the shared suite and each provider declares its documented level (ORML-336)
+Neemle.OrmLite.Tests.Unit.Behaviour.PostgresServerVersionRenderingTests	an older PostgreSQL server version is refused by name (ORML-336)
+Neemle.OrmLite.Tests.Unit.Behaviour.SqliteJsonDifferenceRenderingTests	the emulated number spellings and object values of SQLite (ORML-336)

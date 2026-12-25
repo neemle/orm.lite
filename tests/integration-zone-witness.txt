@@ -1,3 +1,4 @@
 # Classes of the Integration tier that must have a Passed result in the Integration zone step of the CI test job (TZ=Pacific/Auckland),
 # one per line: <class> TAB <reason>. Written by hand from the test source, never captured from a run.
 Neemle.OrmLite.Tests.Integration.DataLiterals.IntegrationLocalZoneInForceTests	proves the declared zone is in force in the test host
+Neemle.OrmLite.Tests.Integration.Behaviour.SqliteDataLiteralTests	writes a Local moment and finds it by the bound parameter text
