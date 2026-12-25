@@ -16,7 +16,7 @@ public sealed class SdetForeignKeyGeneratorTests
         var attribute = "[ForeignKey(\"fk_inverse\", ReferentialAction." + action + ")]";
         var (diagnostics, _, output) = Run(ForeignKeyGeneration.Source(inverse: attribute));
         Assert.Empty(diagnostics);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.Empty(model.Descriptor("Parent").ForeignKeys);
         var key = Assert.Single(model.Descriptor("Child").ForeignKeys);
         Assert.Equal(new ForeignKeyDescriptor("fk_inverse", "parent_id", new("z_parents", "id"), action), key);
@@ -44,7 +44,7 @@ public sealed class SdetForeignKeyGeneratorTests
             """;
         var (diagnostics, _, output) = Run(source);
         Assert.Empty(diagnostics);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.Empty(model.Descriptor("Child").ForeignKeys);
         Assert.All(model.Schema.Baseline().OfType<CreateTable>(), table => Assert.Null(table.Constraints));
     }
@@ -59,6 +59,6 @@ public sealed class SdetForeignKeyGeneratorTests
                 "[Reference(\"OwnerId\")] public System.Collections.Generic.List<Child>");
         var (diagnostics, _, output) = Run(source);
         Assert.Empty(diagnostics);
-        Assert.Equal("owner_id", Assert.Single(GeneratedModel.Of(output).Descriptor("Child").ForeignKeys).LocalColumn);
+        Assert.Equal("owner_id", Assert.Single(GeneratedModel.Of(output, unlisted: true).Descriptor("Child").ForeignKeys).LocalColumn);
     }
 }

@@ -30,7 +30,7 @@ public sealed class OneToOneGeneratorTests
     {
         var (diagnostics, _, output) = Run(OneToOneSource.Text);
         Assert.Empty(diagnostics);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         var child = model.Descriptor("Child");
         var relation = Assert.Single(child.OneToOnes);
         Assert.Equal("parent_id", relation.Owner.ForeignKeyColumn);

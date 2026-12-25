@@ -45,7 +45,7 @@ internal static class ForeignKeySources
     {
         var (diagnostics, _, output) = Run(Links);
         Assert.Empty(diagnostics);
-        return GeneratedModel.Of(output);
+        return GeneratedModel.Of(output, unlisted: true);
     }
 
     internal static GeneratedModel FinalLink(LinkForeignKeyEnd end)
@@ -62,6 +62,6 @@ internal static class ForeignKeySources
             """;
         var (diagnostics, _, output) = Run(source);
         Assert.Empty(diagnostics);
-        return GeneratedModel.Of(output);
+        return GeneratedModel.Of(output, unlisted: true);
     }
 }

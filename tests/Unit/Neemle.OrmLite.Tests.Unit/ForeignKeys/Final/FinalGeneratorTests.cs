@@ -35,7 +35,7 @@ public sealed class FinalGeneratorTests
         source = source[..start] + source[start..].Replace("Guid Id", "int Id");
         var (diagnostics, _, output) = Run(source);
         Assert.Empty(diagnostics);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         var key = Assert.Single(model.Descriptor("Child").ForeignKeys);
         Assert.Equal("parent_id", key.LocalColumn);
         Assert.Equal(new ForeignKeyTarget("z_parents", "id"), key.Target);

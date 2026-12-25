@@ -16,7 +16,7 @@ public sealed class OneToOneReviewSecurityTests
     {
         var (diagnostics, _, output) = Run(ReviewPairSource.Text);
         Assert.Empty(diagnostics);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         model.RunModuleInitializer();
         await using var db = await ReviewSecurityDatabase.OpenAsync(provider);
         await db.Raw.Context.MigrateAsync(model.Schema.Contributions());

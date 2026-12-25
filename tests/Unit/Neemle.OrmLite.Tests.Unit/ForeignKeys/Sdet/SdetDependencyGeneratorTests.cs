@@ -35,7 +35,7 @@ public sealed class SdetDependencyGeneratorTests
     {
         var (diagnostics, _, output) = Run(source);
         Assert.Empty(diagnostics);
-        return GeneratedModel.Render(GeneratedModel.Of(output).Schema.Baseline());
+        return GeneratedModel.Render(GeneratedModel.Of(output, unlisted: true).Schema.Baseline());
     }
 
     private static string CyclicSource(bool cycle)

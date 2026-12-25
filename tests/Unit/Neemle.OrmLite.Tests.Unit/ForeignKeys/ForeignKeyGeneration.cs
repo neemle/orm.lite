@@ -16,7 +16,7 @@ public sealed class ForeignKeyGeneration
         var attribute = "[ForeignKey(\"fk_child_parent\", ReferentialAction.SetNull)]";
         var (diagnostics, _, output) = Run(Source(attribute, attribute));
         Assert.Empty(diagnostics);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.Empty(model.Descriptor("Parent").ForeignKeys);
         var key = Assert.Single(model.Descriptor("Child").ForeignKeys);
         Assert.Equal(new ForeignKeyDescriptor("fk_child_parent", "parent_id", new("z_parents", "id"),

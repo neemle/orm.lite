@@ -36,7 +36,7 @@ public sealed class ForeignKeyShapeTests
             .Replace("public Guid? ParentId", "[Numeric(12,4)] public decimal? ParentId");
         var (diagnostics, _, output) = Run(source);
         Assert.Empty(diagnostics);
-        Assert.Single(GeneratedModel.Of(output).Descriptor("Child").ForeignKeys);
+        Assert.Single(GeneratedModel.Of(output, unlisted: true).Descriptor("Child").ForeignKeys);
     }
 
     [Fact(DisplayName = "[SEC][UC-003] declared FK identifier limits remain provider-owned in generator and DDL")]
