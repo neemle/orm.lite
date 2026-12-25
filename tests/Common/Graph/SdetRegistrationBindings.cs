@@ -25,8 +25,8 @@ internal static class SdetRegistrationBindings
                 new(variant == 11 ? "other_links" : "sdet_links", "owner_id", "target_id"), Key, AssignTags));
     }
 
-    internal static GraphEntityBinding<SdetLateRegistryRow> Late() => new(
-        EntityDescriptor.Of("SdetLateRegistryRow", "sdet_late", false)
+    internal static GraphEntityBinding<SdetLateRegistryRow> Late(string table = "sdet_late") => new(
+        EntityDescriptor.Of("SdetLateRegistryRow", table, false)
             .Property("Id", "id", ColumnType.Int32, false, true),
         LateMap, new GraphKeyBinding<SdetLateRegistryRow, int>("id", LateKey));
 

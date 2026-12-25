@@ -23,5 +23,8 @@ public sealed class SqliteGraphRegistrationSafetyTests
         }
         finally { GraphDomain.RootReadHook = null; }
         GraphModel.Register(SdetRegistrationBindings.Late());
+        var registered = Assert.Throws<GraphRequestException>(() =>
+            GraphModel.Register(SdetRegistrationBindings.Late("sdet_late_other")));
+        Assert.Equal(GraphRequestError.ConflictingBinding, registered.Error);
     }
 }
