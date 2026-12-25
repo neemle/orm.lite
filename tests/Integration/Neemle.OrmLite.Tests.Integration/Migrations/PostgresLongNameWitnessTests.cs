@@ -86,6 +86,9 @@ public sealed class PostgresLongNameWitnessTests
             "constraint", provider => DdlCompiler.Compile(
                 new PgReplaceConstraint("w", Cut, new AddForeignKey("fk", "w", Referencing, "p", Referenced)),
                 provider)),
+        ["a hand-built comment on a named view"] = (
+            "view", provider => DdlCompiler.Compile(
+                new PgComment("MATERIALIZED VIEW", new PgName(Cut), null, new NullLit()), provider)),
     };
 
     public static TheoryData<string> Routes => [.. Direct.Keys];

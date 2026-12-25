@@ -1,3 +1,6 @@
+// §803 reviewer test of ORML-288 (FULL, round 1), amended through the held-test route by ORML-407.
+// Provenance: item ORML-288, pass FULL, round 1.
+// Witness: a 64-byte drop name was cut by the server to the 63-byte name of an existing trigger and dropped it.
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Npgsql;
