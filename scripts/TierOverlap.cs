@@ -90,11 +90,18 @@ List<string> Judge(List<Project> projects)
     foreach (var p in projects.Where(p => p.Tests is { Count: 0 }))
         f.Add($"the project {p.Name} of the {p.Tier} tier lists no test");
     var prefixes = projects.Select(p => p.Name + ".").OrderByDescending(x => x.Length).ToList();
-    string Relative(string name) =>
-        prefixes.FirstOrDefault(x => name.StartsWith(x, StringComparison.Ordinal)) is { } x ? name[x.Length..] : name;
-    var byTier = Tiers().Select(tier => projects.Where(p => p.Tier == tier).SelectMany(p => p.Tests ?? [])
-        .GroupBy(Relative, StringComparer.Ordinal)
-        .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal)).ToList();
+    string Relative(string project, string name)
+    {
+        var own = project + ".";
+        var prefix = name.StartsWith(own, StringComparison.Ordinal)
+            ? own
+            : prefixes.FirstOrDefault(x => name.StartsWith(x, StringComparison.Ordinal)) ?? "";
+        return name[prefix.Length..];
+    }
+    var byTier = Tiers().Select(tier => projects.Where(p => p.Tier == tier)
+        .SelectMany(p => (p.Tests ?? []).Select(test => (Key: Relative(p.Name, test), Test: test)))
+        .GroupBy(x => x.Key, StringComparer.Ordinal)
+        .ToDictionary(g => g.Key, g => g.First().Test, StringComparer.Ordinal)).ToList();
     for (var k = 0; k < byTier.Count; k++)
         if (byTier[k].Count == 0) f.Add($"the {Tiers()[k]} tier holds no test");
     foreach (var name in byTier[0].Keys.Where(byTier[1].ContainsKey).Order(StringComparer.Ordinal))
@@ -124,6 +131,9 @@ int SelfTest()
             t => t[integration]!.Add(integration + ".Sub.B.First"), "`Sub.B.First` is a test of both tiers"),
         ("a test of the ports project in Integration too",
             t => t[integration]!.Add(integration + ".P.First"), "`P.First` is a test of both tiers"),
+        ("one class under a namespace that repeats the name of another project",
+            t => { t[unit]!.Add(unit + ".Ports.X.First"); t[integration]!.Add(integration + ".Ports.X.First"); },
+            "`Ports.X.First` is a test of both tiers"),
         ("a test of the Roslyn harness in Integration too",
             t => t[integration]!.Add(integration + ".H.First"), "`H.First` is a test of both tiers"),
         ("one class with another method in each tier", t => t[integration]!.Add(integration + ".A.Second"), ""),

@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Streaming;
 
-internal static class StreamingProviderChecks
+internal static partial class StreamingProviderChecks
 {
     internal static Query<BehaveNote> Query(ProviderFixture fixture, Guid tenant) =>
         new Query<BehaveNote>(fixture.Context, BehaveNote.Map).Where(n => n.TenantId == tenant).OrderBy(n => n.Stars);
@@ -104,16 +104,5 @@ internal static class StreamingProviderChecks
         var error = await Assert.ThrowsAsync<QueryStreamException>(() => after.MoveNextAsync().AsTask());
         Assert.Equal(QueryStreamError.ResourceUnavailable, error.Error);
         await after.DisposeAsync();
-    }
-
-    internal static async Task<List<T>> CollectAsync<T>(QueryStream<T> stream)
-    {
-        var rows = new List<T>();
-        await using var e = stream.GetAsyncEnumerator();
-        while (await e.MoveNextAsync()) rows.Add(e.Current);
-        var end = await e.Completion;
-        Assert.Equal(QueryStreamStopReason.Completed, end.Reason);
-        Assert.True(end.CleanupSucceeded);
-        return rows;
     }
 }

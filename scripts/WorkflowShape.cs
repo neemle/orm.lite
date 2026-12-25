@@ -319,7 +319,8 @@ void Masked(List<Node> n, int job, List<string> f)
     foreach (var s in Kids(n, Kid(n, job, "steps")))
     {
         var run = WithoutFilterValue(Run(n, s));
-        if (!new[] { "dotnet test", "SkipGate.cs -- check", "dotnet-coverage" }.Any(t => run.Contains(t, StringComparison.Ordinal)))
+        if (!new[] { "dotnet test", "SkipGate.cs -- check", "dotnet-coverage", "CoverageGate.cs -- check" }
+                .Any(t => run.Contains(t, StringComparison.Ordinal)))
             continue;
         foreach (var token in hiders.Where(t => run.Contains(t, StringComparison.Ordinal)))
             f.Add($"line {n[s].Line}: a step that runs tests, a gate or a coverage step hides its exit code with `{token}`");
@@ -1235,6 +1236,9 @@ List<Case> StepCases() => Cases("""
     the test step exits 0~sub~--blame-hang-timeout 10m~--blame-hang-timeout 10m; exit 0~hides its exit code with `exit 0`
     a shell key on the gate step~ins~check TestResults/tests.trx~        shell: bash~has a `shell:` key
     a shell key on a step that runs no test is fine~ins~-f tests/compose.yaml up -d --wait~        shell: bash~
+    a shell key on the coverage report step~ins~check TestResults/unit.trx\
+        ~      - run: dotnet run scripts/CoverageGate.cs -- check unit.cobertura.xml --mode report\n        shell: cat\
+        ~has a `shell:` key
     a decoy before the real gate, which lacks the witness list~sub~      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w~      - run: echo "dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w"\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt~mentions `SkipGate.cs -- check` without running it
     a decoy before the real gate, which is switched off~sub~      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w~      - run: echo "dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w"\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w\n        if: false~a step has `if: false`
     a decoy after the real gate~ins~      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w~      - run: echo "dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w"~mentions `SkipGate.cs -- check` without running it
