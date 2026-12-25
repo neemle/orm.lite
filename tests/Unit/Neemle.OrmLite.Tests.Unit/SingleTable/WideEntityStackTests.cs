@@ -17,7 +17,9 @@ public sealed class WideEntityStackTests
 {
     private const int StackKb = 160;
 
-    private static T OnSmallStack<T>(Func<T> work)
+    private const int ShortStackKb = 128;
+
+    private static T OnSmallStack<T>(Func<T> work, int stackKb = StackKb)
     {
         T? result = default;
         Exception? failure = null;
@@ -25,7 +27,7 @@ public sealed class WideEntityStackTests
         {
             try { result = work(); }
             catch (Exception e) { failure = e; }
-        }, StackKb * 1024);
+        }, stackKb * 1024);
         thread.Start();
         thread.Join();
         if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
@@ -99,5 +101,22 @@ public sealed class WideEntityStackTests
         Assert.Empty(run.Diagnostics);
         Assert.Contains("\"C" + (columns - 1) + "\"", run.Generated);
         Assert.Empty(run.Output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+    }
+
+    private static string[] Tokens(MappingGenerator run) =>
+        run.Output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantTokens()).Select(t => t.Text).ToArray();
+
+    [Theory(DisplayName = "a one-to-one document generates, compiles and keeps its tokens when every member layout runs short of stack")]
+    [InlineData(150)]
+    [InlineData(400)]
+    public void A_one_to_one_document_survives_member_layouts_that_run_short(int columns)
+    {
+        var normal = MappingGenerator.Run(WideOneToOne(columns));
+        var run = OnSmallStack(() => MappingGenerator.Run(WideOneToOne(columns)), ShortStackKb);
+
+        Assert.Empty(normal.Diagnostics);
+        Assert.Empty(run.Diagnostics);
+        Assert.Empty(run.Output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+        Assert.Equal(Tokens(normal), Tokens(run));
     }
 }
