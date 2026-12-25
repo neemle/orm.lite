@@ -112,6 +112,9 @@ public sealed class WideEntityStackTests
             .Select(m => m.ToString())
             .Where(m => m.Contains("OneToOneReadGuard.Require", StringComparison.Ordinal)).ToArray();
 
+    private static bool LeftAsWritten(string member) => member.Split('\n').Skip(1)
+        .All(line => line.Length > 4 && line.StartsWith("    ", StringComparison.Ordinal) && !char.IsWhiteSpace(line[4]));
+
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
     private static T BelowSufficientStack<T>(Func<T> work) =>
         RuntimeHelpers.TryEnsureSufficientExecutionStack() ? BelowSufficientStack(work) : work();
@@ -128,8 +131,8 @@ public sealed class WideEntityStackTests
         Assert.Empty(run.Diagnostics);
         Assert.Empty(run.Output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
         Assert.Equal(4, OneToOneLoaders(run).Length);
-        Assert.All(OneToOneLoaders(normal), loader => Assert.Contains("\n", loader));
-        Assert.All(OneToOneLoaders(run), loader => Assert.DoesNotContain("\n", loader));
+        Assert.All(OneToOneLoaders(normal), loader => Assert.False(LeftAsWritten(loader), loader));
+        Assert.All(OneToOneLoaders(run), loader => Assert.True(LeftAsWritten(loader), loader));
         Assert.Equal(Tokens(normal), Tokens(run));
     }
 }
