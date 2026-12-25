@@ -18,7 +18,7 @@ internal static class ProjectArrows
         ["src/Core"] = ["Generator", "Runtime", "Sql"],
         ["src/Postgres"] = [Core, "Runtime", "Sql"],
         ["src/Sqlite"] = [Core, "Runtime", "Sql"],
-        ["tests/Ports.Tests"] = ["Runtime", "Sql"],
+        ["tests/Unit/Neemle.OrmLite.Tests.Unit.Ports"] = ["Runtime", "Sql"],
     };
 
     internal static string[] ReferencesOf(string root, string project) =>

@@ -1,0 +1,8 @@
+# Classes of tests/Unit/Neemle.OrmLite.Tests.Unit.Ports that must have a Passed result in the unit-ports step of the CI test job,
+# one per line: <class> TAB <reason>. The flag name of the gate says "postgres"; for this list it names the classes
+# that must have run. Written by hand from the test source, never captured from a run; compared byte for byte.
+Neemle.OrmLite.Tests.Unit.Ports.FakeProviderMigrationTests	the runner drives a third provider with no planner supplied (the default planner)
+Neemle.OrmLite.Tests.Unit.Ports.FakeProviderQueryTests	a query is rendered, bound and read through the third provider
+Neemle.OrmLite.Tests.Unit.Ports.FakeProviderRegistryTests	the core finds a third provider and no shipped provider is loaded
+Neemle.OrmLite.Tests.Unit.Ports.BannedApiWiringTests	the banned-API analyzer and the engine list are wired into the ports project
+Neemle.OrmLite.Tests.Unit.Ports.ReferenceSetTests	the ports project references no shipped provider and no driver

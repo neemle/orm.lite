@@ -24,9 +24,9 @@ tests/zone-witness.txt merge=union
 # zone step skips: one `<class>.<method> TAB <reason>` per skip the zone gate allows
 tests/zone-allowlist.txt merge=union
 # ports project witness: one `<class> TAB <reason>` per class the ports gate requires to pass
-tests/ports-witness.txt merge=union
+tests/unit-ports-witness.txt merge=union
 # ports project skips: one `<class>.<method> TAB <reason>` per skip the ports gate allows
-tests/ports-allowlist.txt merge=union
+tests/unit-ports-allowlist.txt merge=union
 # integration tier, consumer part, witness: one `<class> TAB <reason>` per server-only class of the part
 tests/integration-consumer-witness.txt merge=union
 # integration tier, consumer part, skips: one `<class>.<method> TAB <reason>` per skip on purpose
@@ -43,3 +43,11 @@ tests/integration-rest-allowlist.txt merge=union
 tests/unit-roslyn14-witness.txt merge=union
 # unit tier Roslyn 4.14 harness skips: one `<class>.<method> TAB <reason>` per skip the harness gate allows
 tests/unit-roslyn14-allowlist.txt merge=union
+# unit tier zone step witness: one `<class> TAB <reason>` per class the Unit zone gate requires to pass
+tests/unit-zone-witness.txt merge=union
+# unit tier zone step skips: one `<class>.<method> TAB <reason>` per skip the Unit zone gate allows
+tests/unit-zone-allowlist.txt merge=union
+# integration tier zone step witness: one `<class> TAB <reason>` per class the Integration zone gate requires to pass
+tests/integration-zone-witness.txt merge=union
+# integration tier zone step skips: one `<class>.<method> TAB <reason>` per skip the Integration zone gate allows
+tests/integration-zone-allowlist.txt merge=union

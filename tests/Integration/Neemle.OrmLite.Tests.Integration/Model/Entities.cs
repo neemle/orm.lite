@@ -69,7 +69,7 @@ public sealed class Child
     public Guid ParentId { get; set; }
 
     [Reference(nameof(ParentId))]
-    [Neemle.OrmLite.ForeignKey("fk_it_child_parent", Nodes.ReferentialAction.Cascade)]
+    [Neemle.OrmLite.ForeignKey("fk_it_child_parent", Neemle.OrmLite.Nodes.ReferentialAction.Cascade)]
     public Parent? Parent { get; set; }
 }
 
