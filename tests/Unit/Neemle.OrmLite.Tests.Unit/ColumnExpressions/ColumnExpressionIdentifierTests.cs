@@ -44,10 +44,14 @@ public sealed class ColumnExpressionIdentifierTests
         Assert.Throws<IdentifierTooLongException>(() => DdlCompiler.Validate(IndexOn(json), PostgresProvider.Instance));
     }
 
-    [Fact(DisplayName = "ORML-280 F-03 SQLite states no identifier limit, and an index without a filter is not checked for the columns it names")]
+    [Fact(DisplayName = "ORML-280 F-03 SQLite states no identifier limit, and PostgreSQL holds the column of an index without a filter to it (ORML-407)")]
     public void SQLite_has_no_limit()
     {
         DdlCompiler.Validate(IndexOn(Over(new string('c', 200))), SqliteProvider.Instance);
-        DdlCompiler.Validate(new CreateIndex("ix", "t", NodeList.Of([new ColumnRef(new string('c', 200))])), PostgresProvider.Instance);
+        var refusal = Assert.Throws<IdentifierTooLongException>(() => DdlCompiler.Validate(
+            new CreateIndex("ix", "t", NodeList.Of([new ColumnRef(new string('c', 64))])), PostgresProvider.Instance));
+        Assert.Equal("column", refusal.Kind);
+        DdlCompiler.Validate(
+            new CreateIndex("ix", "t", NodeList.Of([new ColumnRef(new string('c', 63))])), PostgresProvider.Instance);
     }
 }

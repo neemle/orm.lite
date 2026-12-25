@@ -49,15 +49,11 @@ internal static class NameRules
         if (bytes > limit) throw new IdentifierTooLongException(provider.Id, kind, name, bytes, limit);
     }
 
-    /// <summary>
-    /// Refuses the longest name a typed data statement holds when it is over the limit; the byte count was made once,
-    /// by the walk. A statement the library lowers from DDL (<see cref="StatementKind.Ddl"/>) is checked by
-    /// <see cref="DdlCompiler"/> and is not read here.
-    /// </summary>
-    internal static void Refuse(ISqlProvider provider, StatementKind kind, StatementShape.Shape shape)
+    internal static void Refuse(ISqlProvider provider, Node tree, StatementShape.Shape shape)
     {
-        if (kind == StatementKind.Ddl || shape.Longest is not { } longest) return;
-        if (provider.Capabilities.MaxIdentifierBytes is { } limit && longest.Bytes > limit)
+        if (provider.Capabilities.MaxIdentifierBytes is not { } limit) return;
+        if (shape.Kind is null) Over(provider, tree, limit);
+        else if (shape.Longest is { } longest && longest.Bytes > limit)
             throw new IdentifierTooLongException(provider.Id, longest.Kind, longest.Name, longest.Bytes, limit);
     }
 
@@ -95,9 +91,23 @@ internal static class NameRules
 
     internal static void Check(ISqlProvider provider, Node node)
     {
-        foreach (var (kind, name) in DeclaredIdentifiers.Declared(node)) Name(provider, kind, node.Name + "." + kind, name);
+        foreach (var (kind, name) in Held(node)) Name(provider, kind, node.Name + "." + kind, name);
+    }
+
+    private static void Over(ISqlProvider provider, Node node, int limit)
+    {
+        foreach (var (kind, name) in Held(node))
+            if (name is not null && Encoding.UTF8.GetByteCount(name) > limit)
+                Name(provider, kind, node.Name + "." + kind, name);
+        foreach (var child in node.Children())
+            if (child is not null) Over(provider, child, limit);
+    }
+
+    private static IEnumerable<(string Kind, string Name)> Held(Node node)
+    {
+        foreach (var held in DeclaredIdentifiers.Declared(node)) yield return held;
         var count = Written(node, out var first, out var second);
-        if (count > 0) Name(provider, first.Kind, node.Name + "." + first.Kind, first.Name);
-        if (count > 1) Name(provider, second.Kind, node.Name + "." + second.Kind, second.Name);
+        if (count > 0) yield return first;
+        if (count > 1) yield return second;
     }
 }

@@ -56,7 +56,7 @@ internal static class TypedStatements
         Admissible(kind, writes);
         Replica(site, kind, shape.NeedsPrimary);
         RefuseAsMigrationDoes(tree, site.Provider);
-        NameRules.Refuse(site.Provider, kind, shape);
+        NameRules.Refuse(site.Provider, tree, shape);
         return Statement.Compiled(tree, site.Provider, kind, null, shape, QueryScope.IncludeDeleted,
             access: new VersionAccess(VersionedGuard.Typed));
     }

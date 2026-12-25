@@ -42,8 +42,8 @@ public sealed class PlanAsyncValidatesTests
         ["a NUL in the text literal, the default of an added column"] = (LiteralColumn, "StringLit.Value"),
         ["a NUL in a text literal inside a script statement"] =
             (() => new Script([LiteralColumn()]), "StringLit.Value"),
-        ["a guarded AddForeignKey on a table with a NUL, refused by the name check of the catalogue read"] =
-            (ForeignKey, "table"),
+        ["a guarded AddForeignKey on a table with a NUL, refused by the name check of the node"] =
+            (ForeignKey, "AddForeignKey.table"),
     };
 
     private static AddForeignKey ForeignKey() =>
