@@ -1,1 +1,40 @@
 class	tier	destination	legacy cases	new cases	note
+Neemle.OrmLite.Tests.AnyOfAndRowLockRenderingTests	unit	Neemle.OrmLite.Tests.Unit.Rendering.AnyOfAndRowLockRenderingTests	21	21	moved whole
+Neemle.OrmLite.Tests.ArrangedOrderRenderingTests	unit	Neemle.OrmLite.Tests.Unit.Rendering.ArrangedOrderRenderingTests	7	7	moved whole
+Neemle.OrmLite.Tests.BindOrderTests	integration	Neemle.OrmLite.Tests.Integration.Query.BindOrderTests	1	1	moved whole
+Neemle.OrmLite.Tests.ConflictClauseGuardTests	unit	Neemle.OrmLite.Tests.Unit.Query.ConflictClauseGuardTests	7	7	moved whole
+Neemle.OrmLite.Tests.ConstantOnLeftComparisonRenderingTests	unit	Neemle.OrmLite.Tests.Unit.Rendering.ConstantOnLeftComparisonRenderingTests	20	20	moved whole
+Neemle.OrmLite.Tests.CountParityQueryTests	integration	Neemle.OrmLite.Tests.Integration.Query.CountParityQueryTests	3	3	moved whole
+Neemle.OrmLite.Tests.CrossTableJsonOrderRenderingTests	unit	Neemle.OrmLite.Tests.Unit.Rendering.CrossTableJsonOrderRenderingTests	5	5	moved whole
+Neemle.OrmLite.Tests.DbExtensionsAddParamTests	unit	Neemle.OrmLite.Tests.Unit.Query.DbExtensionsAddParamTests	4	4	moved whole
+Neemle.OrmLite.Tests.DocumentComparisonTests	unit	Neemle.OrmLite.Tests.Unit.Query.DocumentComparisonTests	18	18	moved whole
+Neemle.OrmLite.Tests.EnumReadAndInListTests	integration	Neemle.OrmLite.Tests.Integration.Query.SqliteEnumReadAndInListTests	15	15	split of 16 cases
+Neemle.OrmLite.Tests.EnumReadAndInListTests	unit	Neemle.OrmLite.Tests.Unit.Query.EnumMemberNameTests	1	1	split of 16 cases
+Neemle.OrmLite.Tests.EqualsIgnoreCaseTests	integration	Neemle.OrmLite.Tests.Integration.Query.SqliteEqualsIgnoreCaseTests	2	2	split of 6 cases
+Neemle.OrmLite.Tests.EqualsIgnoreCaseTests	unit	Neemle.OrmLite.Tests.Unit.Query.EqualsIgnoreCaseRenderingTests	4	4	split of 6 cases
+Neemle.OrmLite.Tests.FixtureEnumQueryTests	integration	Neemle.OrmLite.Tests.Integration.Query.FixtureEnumQueryTests	8	8	moved whole
+Neemle.OrmLite.Tests.FixtureWidgetQueryTests	integration	Neemle.OrmLite.Tests.Integration.Query.FixtureWidgetQueryTests	5	5	moved whole
+Neemle.OrmLite.Tests.GroupingParameterSlotTests	unit	Neemle.OrmLite.Tests.Unit.Rendering.GroupingParameterSlotTests	2	2	moved whole
+Neemle.OrmLite.Tests.GroupingRenderingTests	unit	Neemle.OrmLite.Tests.Unit.Rendering.GroupingRenderingTests	8	8	moved whole
+Neemle.OrmLite.Tests.GuardVersusBodyRefusalTests	unit	Neemle.OrmLite.Tests.Unit.Query.GuardVersusBodyRefusalTests	8	8	moved whole
+Neemle.OrmLite.Tests.InsertManyChunkingTests	integration	Neemle.OrmLite.Tests.Integration.Query.SqliteInsertManyChunkingTests	14	14	split of 15 cases
+Neemle.OrmLite.Tests.InsertManyChunkingTests	unit	Neemle.OrmLite.Tests.Unit.Query.InsertManyCapacityTests	1	1	split of 15 cases
+Neemle.OrmLite.Tests.IntervalAndProjectionRenderingTests	unit	Neemle.OrmLite.Tests.Unit.Rendering.IntervalAndProjectionRenderingTests	11	11	moved whole
+Neemle.OrmLite.Tests.JsonArrayContainsAnyTests	unit	Neemle.OrmLite.Tests.Unit.JsonbColumns.JsonArrayContainsAnyTests	5	5	moved whole
+Neemle.OrmLite.Tests.JsonArrayMembershipTests	unit	Neemle.OrmLite.Tests.Unit.JsonbColumns.JsonArrayMembershipTests	8	8	moved whole
+Neemle.OrmLite.Tests.JsonbBuilderTests	unit	Neemle.OrmLite.Tests.Unit.JsonbColumns.JsonbBuilderTests	6	6	moved whole
+Neemle.OrmLite.Tests.JsonbMappingTests	integration	Neemle.OrmLite.Tests.Integration.JsonbColumns.SqliteJsonbMappingTests	1	1	split of 22 cases
+Neemle.OrmLite.Tests.JsonbMappingTests	unit	Neemle.OrmLite.Tests.Unit.JsonbColumns.JsonbMappingTests	21	21	split of 22 cases
+Neemle.OrmLite.Tests.JsonbRenderingTests	unit	Neemle.OrmLite.Tests.Unit.JsonbColumns.JsonbRenderingTests	27	27	moved whole
+Neemle.OrmLite.Tests.JsonbValueTests	integration	Neemle.OrmLite.Tests.Integration.JsonbColumns.SqliteJsonbValueTests	3	3	split of 22 cases
+Neemle.OrmLite.Tests.JsonbValueTests	unit	Neemle.OrmLite.Tests.Unit.JsonbColumns.JsonbValueTests	19	19	split of 22 cases
+Neemle.OrmLite.Tests.LikeEscapingQueryTests	integration	Neemle.OrmLite.Tests.Integration.Query.LikeEscapingQueryTests	9	9	moved whole
+Neemle.OrmLite.Tests.LikePatternTests	unit	Neemle.OrmLite.Tests.Unit.Query.LikePatternTests	5	5	moved whole
+Neemle.OrmLite.Tests.MinAggregateTests	unit	Neemle.OrmLite.Tests.Unit.Query.MinAggregateTests	2	2	moved whole
+Neemle.OrmLite.Tests.MovedFieldNumberOrderRenderingTests	unit	Neemle.OrmLite.Tests.Unit.Rendering.MovedFieldNumberOrderRenderingTests	4	4	moved whole
+Neemle.OrmLite.Tests.NestedExistsTests	unit	Neemle.OrmLite.Tests.Unit.Query.NestedExistsTests	2	2	moved whole
+Neemle.OrmLite.Tests.QueryIdentifierSurfaceTests	unit	Neemle.OrmLite.Tests.Unit.Query.QueryIdentifierSurfaceTests	15	15	moved whole
+Neemle.OrmLite.Tests.QueryResolutionTests	unit	Neemle.OrmLite.Tests.Unit.Query.QueryResolutionTests	11	11	moved whole
+Neemle.OrmLite.Tests.ReturningConflictAndClockRenderingTests	unit	Neemle.OrmLite.Tests.Unit.Rendering.ReturningConflictAndClockRenderingTests	14	14	moved whole
+Neemle.OrmLite.Tests.TypedParityTests	unit	Neemle.OrmLite.Tests.Unit.Query.TypedParityTests	4	4	moved whole
+Neemle.OrmLite.Tests.WhereInCallbackIdentityTests	unit	Neemle.OrmLite.Tests.Unit.Query.WhereInCallbackIdentityTests	4	4	moved whole
