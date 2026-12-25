@@ -90,3 +90,4 @@ exception.manifest-refusals	exception	Analyzer and capability-manifest refusals	
 exception.build-properties	exception	Build properties	docs/build-properties.md#example-project-settings	-	-	build-properties	tests/PackConsumer scripts/PackCheck.cs tests/Unit/Neemle.OrmLite.Tests.Unit
 exception.nativeaot	exception	NativeAOT	docs/installation.md#requirements	-	-	nativeaot	tests/AotSmoke tests/ForeignKeysAot tests/SchemaDiffAot tests/StreamingAot
 exception.packaging	exception	Packaging	docs/installation.md#choose-a-provider-package	-	-	packaging	tests/PackConsumer scripts/PackCheck.cs
+capability.aaa-unknown	provider	AaaUnknown	docs/providers.md#capability-matrix	1	-	-	sqlite=Native postgres=Native

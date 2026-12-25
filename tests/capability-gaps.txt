@@ -32,3 +32,4 @@ feature.trash-list
 feature.identifier-limits
 feature.schema-diff
 feature.development-schema-sync
+feature.aaa-unknown
