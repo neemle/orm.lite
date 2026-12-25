@@ -64,12 +64,14 @@ public sealed class GeneratorRoslynParseCensusTests
             .Select(u => (u.Alias!.Name.Identifier.ValueText, u.Name!.ToString().Split('.').Last()));
 
     // "<path>\t<call>" -> count, over the files of src/Generator (bin and obj excluded).
-    internal static Dictionary<string, int> Census(string generator)
-    {
-        var files = Directory.GetFiles(generator, "*.cs", SearchOption.AllDirectories)
+    internal static Dictionary<string, int> Census(string generator) =>
+        Census(Directory.GetFiles(generator, "*.cs", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(generator, f).Replace('\\', '/'))
             .Where(f => !f.StartsWith("bin/", StringComparison.Ordinal) && !f.StartsWith("obj/", StringComparison.Ordinal))
-            .ToDictionary(f => f, f => File.ReadAllText(Path.Combine(generator, f)), StringComparer.Ordinal);
+            .ToDictionary(f => f, f => File.ReadAllText(Path.Combine(generator, f)), StringComparer.Ordinal));
+
+    internal static Dictionary<string, int> Census(IReadOnlyDictionary<string, string> files)
+    {
         var global = files.Values
             .SelectMany(t => Aliases(CSharpSyntaxTree.ParseText(t).GetCompilationUnitRoot(), globalOnly: true))
             .GroupBy(a => a.Alias, StringComparer.Ordinal)
@@ -135,6 +137,19 @@ public sealed class GeneratorRoslynParseCensusTests
 
         Assert.Equal(new[] { "SyntaxFactory.ParseName" },
             Calls("class C { void M(string s) { _ = SF.ParseName(s); } }", aliases));
+    }
+
+    [Fact(DisplayName = "the census counts a call through a global alias that another of its files declares")]
+    public void The_census_follows_a_global_alias_to_another_file()
+    {
+        var found = Census(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Usings.cs"] = "global using SF = Microsoft.CodeAnalysis.CSharp.SyntaxFactory;",
+            ["Emit.cs"] = "class C { void M(string s) { _ = SF.ParseName(s); } }",
+        });
+
+        Assert.Equal(new Dictionary<string, int>(StringComparer.Ordinal) { ["Emit.cs\tSyntaxFactory.ParseName"] = 1 },
+            found);
     }
 
     [Theory(DisplayName = "the census leaves alone what is not a Roslyn parse")]
