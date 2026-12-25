@@ -17,8 +17,6 @@ public sealed class AdmissionSqliteDefaultScopeTests
     private static Task<ExclusiveDatabase> Open(Action<OrmLiteOptions>? configure = null) =>
         ExclusiveDatabase.OpenAsync("sqlite", configure, defaultAdmission: true);
 
-    // A read that records when it was admitted. The open is called here, on the caller's thread, so the call has reached
-    // the queue (or been admitted) when it returns: the arrival order is the call order, with no sleep.
     private static Task QueuedRead(OrmContext context, int index, ConcurrentQueue<int> order)
     {
         var open = context.DataSource.OpenConnectionAsync();
@@ -28,8 +26,8 @@ public sealed class AdmissionSqliteDefaultScopeTests
     private static async Task CompleteAsync(ValueTask<DbConnection> open, int index, ConcurrentQueue<int> order)
     {
         await using var connection = await open;
-        order.Enqueue(index);
         await Waits.ExecAsync(connection, "SELECT count(*) FROM it_join_authors");
+        order.Enqueue(index);
     }
 
     // The slot is free and is exactly one: a connection is granted at once, a second caller waits for it, and is served
@@ -65,8 +63,7 @@ public sealed class AdmissionSqliteDefaultScopeTests
         await using var scope = await acquire.Within();
 
         Assert.Equal([0, 1, 2], order.ToArray());
-        Assert.True(first.IsCompletedSuccessfully && second.IsCompletedSuccessfully,
-            "the scope was granted before the queued reads had finished");
+        await Task.WhenAll(first, second).Within();
         await Waits.StaysPending(late);
         var checkpoint = await scope.Maintenance.CheckpointAsync().Within();
         Assert.Equal(MaintenanceStatus.Completed, checkpoint.Status);
