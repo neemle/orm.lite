@@ -14,6 +14,16 @@ internal sealed class InitPlan
 
     internal IReadOnlyList<CsMethod> Methods => _methods;
 
+    internal void Run(CsStatement statement) => _statements.Add(statement);
+
+    internal void Split(int size, string prefix)
+    {
+        if (_statements.Count <= size) return;
+        var groups = _statements.Chunk(size).ToArray();
+        _statements.Clear();
+        for (var i = 0; i < groups.Length; i++) Phase(prefix + i, groups[i]);
+    }
+
     internal void Phase(string name, IEnumerable<CsStatement> body)
     {
         _methods.Add(new CsMethod(Cs.Void, name)
@@ -21,6 +31,6 @@ internal sealed class InitPlan
             Modifiers = new Values<string>(new[] { "private", "static" }),
             Body = new CsBody(body.ToArray()),
         });
-        _statements.Add(Cs.Statement(Cs.Id(name).Call()));
+        Run(Cs.Statement(Cs.Id(name).Call()));
     }
 }

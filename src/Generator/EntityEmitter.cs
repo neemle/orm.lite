@@ -36,9 +36,10 @@ internal static class EntityEmitter
         var policy = new PolicySourceEmitter(emitted, policyBlocked);
         var plan = Initialization(emitted);
         policy.Initialize(plan);
+        OneToOneEmitter.Initialize(plan, emitted);
         var source = policy.Insert(EntitiesSource(emitted, asmToken,
-            new EmitContext(dropped, blocked, relationships.IsEligible), [policy.Members], plan));
-        source = OneToOneEmitter.Augment(source, emitted);
+            new EmitContext(dropped, blocked, relationships.IsEligible),
+            [policy.Members, OneToOneEmitter.Members], plan));
         source = GraphSave.SaveSourceEmitter.Augment(source, emitted);
         source = Orphans.OrphanSourceEmitter.Augment(source, emitted, blocked);
         source = Joins.JoinSourceEmitter.Augment(source, emitted);

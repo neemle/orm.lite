@@ -26,10 +26,6 @@ Joins/JoinSourceEmitter.cs	.NormalizeWhitespace	1	join augment pass: lays out ea
 Joins/JoinSourceEmitter.cs	CSharpSyntaxTree.ParseText	1	join augment pass: reads the rendered document to add the join column registrations to OrmMetaInit
 Joins/JoinSourceEmitter.cs	SyntaxFactory.ParseMemberDeclaration	1	join augment pass: the RegisterJoinN methods are emitted as strings
 Joins/JoinSourceEmitter.cs	SyntaxFactory.ParseStatement	1	join augment pass: the RegisterJoinN() calls added to OrmMetaInit.Init
-OneToOne/OneToOneEmitter.cs	.NormalizeWhitespace	2	one-to-one augment pass: lays out the whole augmented document again, or only its own members where a call chain is too long for the normalizer (ORML-517)
-OneToOne/OneToOneEmitter.cs	CSharpSyntaxTree.ParseText	1	one-to-one augment pass: reads the rendered document to add the loaders to the entity classes
-OneToOne/OneToOneEmitter.cs	SyntaxFactory.ParseMemberDeclaration	2	one-to-one augment pass: OneToOneLoader's members and the InitPhaseN methods are emitted as strings
-OneToOne/OneToOneEmitter.cs	SyntaxFactory.ParseStatement	2	one-to-one augment pass: the OneToOneReadGuard registrations and InitPhaseN() calls added to OrmMetaInit.Init
 Orphans/OrphanBootstrapEmitter.cs	.NormalizeWhitespace	1	orphan augment pass: lays out each registration method parsed from strings
 Orphans/OrphanBootstrapEmitter.cs	SyntaxFactory.ParseMemberDeclaration	1	orphan augment pass: the registration phase methods are emitted as strings
 Orphans/OrphanBootstrapEmitter.cs	SyntaxFactory.ParseStatement	1	orphan augment pass: the phase calls added to OrmMetaInit.Init
