@@ -29,8 +29,7 @@ public sealed class PlanAsyncValidatesTests
         new("t", new ColumnDef("c", new TypeRef(ColumnType.Text), true, false, new StringLit("a\0b")));
 
     // What a PostgreSQL unit says about a node with a NUL, by the member the ArgumentException names. The two sequence
-    // nodes return early (the unit decides them itself); a guarded AddForeignKey is refused by the name check of the
-    // catalogue read, not by Validate (the planner's Validate says 'identifier' for it, as it renders the node too).
+    // nodes return early (the unit decides them itself).
     private static readonly Dictionary<string, (Func<Node> Node, string Member)> PostgresPlanned = new()
     {
         ["a guarded CreateSequence, which the unit decides itself"] =
