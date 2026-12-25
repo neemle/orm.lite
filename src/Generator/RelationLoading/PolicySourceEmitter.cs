@@ -34,7 +34,7 @@ internal sealed class PolicySourceEmitter
             if (loader.Built is { } method) members.Add(method);
             else unbraced.Add((built.Members.Count + members.Count + unbraced.Count, loader.Unbraced));
         if (PolicyRegistrationEmitter.Member(entity) is { } registration) members.Add(registration);
-        if (unbraced.Count > 0) _unbraced.Add(entity.Type + "Orm", unbraced);
+        if (unbraced.Count > 0 && entity.Props.Length <= 100) _unbraced.Add(entity.Type + "Orm", unbraced);
         return members;
     }
 
