@@ -1,6 +1,6 @@
 namespace Neemle.OrmLite.Tests.Unit.SingleTable;
 
-internal static class GeneratedPassFixtures
+internal static class GeneratedTokenFixtures
 {
     private const string Lists = "using System.Collections.Generic; ";
 

@@ -568,4 +568,4 @@ Neemle.OrmLite.Tests.Unit.Runtime.ConstraintCommandReuseTests	a bind without a c
 Neemle.OrmLite.Tests.Unit.QueryRegistrationSnapshotTests	a query takes its table and view guard from one registration while the type is registered again (ORML-369)
 Neemle.OrmLite.Tests.Unit.RelationLoading.NamedReadPolicyTests	a named read of a policy entity is refused with its reason before any statement (ORML-180)
 Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedTokenGoldenTests	token golden over the generated-source fixtures: each document apart, with diagnostic ids (ORML-622)
-Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedPassTokenGoldenTests	token golden over the augment-pass fixtures: loaders, thresholds, names and diagnostic ids (ORML-632)
+Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedTokenFixtureGoldenTests	token golden over the added fixtures: loaders, thresholds, names and diagnostic ids (ORML-632)
