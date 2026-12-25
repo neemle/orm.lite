@@ -16,9 +16,11 @@ public sealed class ProviderPackagingTests
     [MemberData(nameof(Providers))]
     public void The_emitted_call_registers_the_provider(string id, Type factory)
     {
+        Action emitted = id == "sqlite" ? SqliteProviderFactory.Register : PostgresProviderFactory.Register;
         var register = factory.GetMethod("Register", Type.EmptyTypes);
 
         Assert.NotNull(register);
+        Assert.Equal(emitted.Method, register);
         Assert.True(register!.IsStatic && register.IsPublic);
         register.Invoke(null, null);
         register.Invoke(null, null);

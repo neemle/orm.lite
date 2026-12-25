@@ -36,8 +36,7 @@ Neemle.OrmLite.Tests.MigrationReversibility.UnnamedReversibilityRefusalTests	Uni
 Neemle.OrmLite.Tests.OrmLiteGolden.GeneratedCodeEquivalenceAttackTests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GeneratedCodeEquivalenceAttackTests	36	36	moved
 Neemle.OrmLite.Tests.OrmLiteGolden.GeneratedCodeEquivalenceRound2AttackTests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GeneratedCodeEquivalenceRound2AttackTests	2	2	moved
 Neemle.OrmLite.Tests.OrmLiteGolden.GeneratedCodeEquivalenceTests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GeneratedCodeEquivalenceTests	24	24	moved
-Neemle.OrmLite.Tests.OrmLiteGolden.OrmLiteGoldenTests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.OrmLiteGoldenFixtureTests	1	1	split: the check of the pinned fixtures, reads only
-Neemle.OrmLite.Tests.OrmLiteGolden.OrmLiteGoldenTests	Integration	Neemle.OrmLite.Tests.Integration.OrmLiteGolden.OrmLiteGoldenTests	1	1	split: the golden comparison, which writes files when regenerating
+Neemle.OrmLite.Tests.OrmLiteGolden.OrmLiteGoldenTests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.OrmLiteGoldenTests	2	2	moved; the regeneration of the golden is scripts/GoldenCapture.cs
 Neemle.OrmLite.Tests.OrmLiteGolden.QaEquivalenceProbe2Tests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.QaEquivalenceProbe2Tests	7	7	moved
 Neemle.OrmLite.Tests.OrmLiteGolden.QaEquivalenceProbeTests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.QaEquivalenceProbeTests	30	30	moved
 Neemle.OrmLite.Tests.Packaging.ProviderPackagingTests	Unit	Neemle.OrmLite.Tests.Unit.Packaging.ProviderPackagingTests	7	7	split: the engine-free tests
