@@ -9,16 +9,16 @@ internal sealed class StreamProbe
     internal int Count = 3;
     internal int Connections, Opens, Commands, Executions, Reads, Maps, ReaderDisposals, CommandDisposals;
     internal int ConnectionDisposals, Closes;
-    internal int ReadFaultAt;
-    internal Exception? OpenError, ExecuteError, ReadError, ReaderError, CommandError, ConnectionError;
-    internal Exception? CloseError;
-    internal Func<CancellationToken, Task>? BeforeRead;
-    internal bool IgnoreCancellation;
+    internal int ReadFaultAt = 0;
+    internal Exception? OpenError = null, ExecuteError = null, ReadError = null, ReaderError = null, CommandError = null, ConnectionError = null;
+    internal Exception? CloseError = null;
+    internal Func<CancellationToken, Task>? BeforeRead = null;
+    internal bool IgnoreCancellation = false;
     internal string? Sql;
     internal CancellationToken ReadToken;
     internal DbTransaction? Transaction;
     internal object?[]? BoundValues;
-    internal Action<DbCommand>? Executing;
+    internal Action<DbCommand>? Executing = null;
 
     internal Query<StreamRow> Query(bool gated = false, Func<DbDataReader, StreamRow>? map = null)
     {

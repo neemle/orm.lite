@@ -1,6 +1,6 @@
 using Neemle.OrmLite.Nodes;
 
-namespace Neemle.OrmLite.Tests.Nodes;
+namespace Neemle.OrmLite.Tests;
 
 internal static class DdlNodeRoster
 {
