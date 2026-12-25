@@ -39,10 +39,10 @@ internal static class EntityEmitter
         OneToOneEmitter.Initialize(plan, emitted);
         var save = new GraphSave.SaveSourceEmitter(emitted, policy);
         save.Initialize(plan);
+        Orphans.OrphanSourceEmitter.Initialize(plan, emitted, blocked);
         var source = policy.Insert(EntitiesSource(emitted, asmToken,
             new EmitContext(dropped, blocked, relationships.IsEligible),
             [policy.Members, OneToOneEmitter.Members, save.Members], plan));
-        source = Orphans.OrphanSourceEmitter.Augment(source, emitted, blocked);
         source = Joins.JoinSourceEmitter.Augment(source, emitted);
         foreach (var (hint, text) in SourceLayout.Entities(source)) spc.AddSource(hint, text);
         ExternalMarkerEmitter.Emit(spc, emitted);

@@ -22,8 +22,4 @@ Joins/JoinSourceEmitter.cs	.NormalizeWhitespace	1	join augment pass: lays out ea
 Joins/JoinSourceEmitter.cs	CSharpSyntaxTree.ParseText	1	join augment pass: reads the rendered document to add the join column registrations to OrmMetaInit
 Joins/JoinSourceEmitter.cs	SyntaxFactory.ParseMemberDeclaration	1	join augment pass: the RegisterJoinN methods are emitted as strings
 Joins/JoinSourceEmitter.cs	SyntaxFactory.ParseStatement	1	join augment pass: the RegisterJoinN() calls added to OrmMetaInit.Init
-Orphans/OrphanBootstrapEmitter.cs	.NormalizeWhitespace	1	orphan augment pass: lays out each registration method parsed from strings
-Orphans/OrphanBootstrapEmitter.cs	SyntaxFactory.ParseMemberDeclaration	1	orphan augment pass: the registration phase methods are emitted as strings
-Orphans/OrphanBootstrapEmitter.cs	SyntaxFactory.ParseStatement	1	orphan augment pass: the phase calls added to OrmMetaInit.Init
-Orphans/OrphanSourceEmitter.cs	CSharpSyntaxTree.ParseText	1	orphan augment pass: reads the rendered document to find OrmMetaInit
 RelationLoading/PolicySourceEmitter.cs	CSharpSyntaxTree.ParseText	1	inserts the unbraced nullable reference loader after the render; Composer 0.7.1 braces every branch of an if and has no unbraced embedded statement

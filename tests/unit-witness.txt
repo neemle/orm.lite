@@ -571,3 +571,4 @@ Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedTokenGoldenTests	token golden ove
 Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedTokenFixtureGoldenTests	token golden over the added fixtures: loaders, thresholds, names and diagnostic ids (ORML-632)
 Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedLineWidthTests	no generated line over 120 characters except the ones main leaves (ORML-625)
 Neemle.OrmLite.Tests.Unit.WriteModel.GraphSaveTokenNameTests	a consumer name equal to __GraphSaveTokens gives the token container the suffixed name, loaders inserted after the render included (ORML-626)
+Neemle.OrmLite.Tests.Unit.SingleTable.OrphanBinderNameTests	an entity named BindOrphan0 keeps its name and the generated binder gets the suffix (ORML-628)

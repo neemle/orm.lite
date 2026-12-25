@@ -1,9 +1,8 @@
 // Provenance (§3.3): ORML-113, FULL, round 1 (§803) - reviewer-authored, screened by QA (triage e45e083a).
-// F1 (SEC-113-02) and F2 (SEC-113-01) are committed with assertions unchanged. F5 is HELD (§803.8): it
-// carries a Skip naming the item that owes its redesign (ORML-177) and is allow-listed in
-// tests/skip-allowlist.txt; it is not weakened. F3 exercised the in-flight check of the row-history guard and went with it
-// (ORML-175). The reviewer withdrew F4, so it is not committed. The only edits are
-// this header, the HELD Skip marker and the removal of F4 with the one using only it needed.
+// F1 (SEC-113-02), F2 (SEC-113-01) and F5 are committed with assertions unchanged; F5 was HELD (§803.8) until
+// ORML-177 built the orphan emitters through Composer. F3 exercised the in-flight check of the row-history guard and
+// went with it (ORML-175). The reviewer withdrew F4, so it is not committed. The only edits are
+// this header and the removal of F4 with the one using only it needed.
 using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Diagnostics;
@@ -17,12 +16,6 @@ namespace Neemle.OrmLite.Tests.Orphans;
 [Collection("Graph")]
 public sealed class OrphanAttackReviewTests
 {
-    // HELD markers (§803.8): each names the routing record and the item owing the redesign. Remove the Skip when that
-    // item lands; the test then runs unchanged and must PASS as an ordinary regression guard.
-    private const string F5Held = "HELD (§803.8): ORML-177 owes the redesign. The orphan emitters parse "
-        + "generated C# with Roslyn instead of building it through Composer "
-        + "(§803 ORML-113 FULL 3daf6e6a round 1, triage e45e083a).";
-
     [Fact]
     public async Task F1_Case_varied_fk_must_not_allow_cascade()
     {
@@ -145,7 +138,7 @@ public sealed class OrphanAttackReviewTests
             "SELECT COUNT(*) FROM orep_children WHERE id=@p0", Key(11)));
     }
 
-    [Theory(Skip = F5Held)]
+    [Theory]
     [InlineData("OrphanBootstrapEmitter.cs")]
     [InlineData("OrphanSourceEmitter.cs")]
     public void F5_Orphan_emission_must_not_parse_generated_csharp(string file)

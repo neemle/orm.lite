@@ -46,6 +46,6 @@ internal static class OneToOneEmitter
         foreach (var e in paired)
             plan.Run(Cs.Statement(Syn.Qualified(Runtime + "OneToOneReadGuard").Dot("Register")
                 .OfTypes(Cs.Type(e.Full)).Of(Cs.Id(e.Type + "Orm").Dot("Map"))));
-        plan.Split(20, "InitPhase");
+        plan.Split(20, index => "InitPhase" + index);
     }
 }
