@@ -28,4 +28,17 @@ public sealed class GraphSaveTokenNameTests
         Assert.Equal(1, Regex.Count(run.Generated, @"class __GraphSaveTokens\b"));
         Assert.Empty(run.Output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
     }
+
+    [Fact(DisplayName = "a namespace equal to the token container gives the container the suffixed name")]
+    public void The_container_is_suffixed_under_a_colliding_namespace()
+    {
+        var run = MappingGenerator.WithGlobal("",
+            "namespace __GraphSaveTokens { [Neemle.OrmLite.Table(\"rows\")] public class Row "
+            + "{ public System.Guid Id { get; set; } } }");
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Contains("class __GraphSaveTokens_", run.Generated);
+        Assert.Equal(0, Regex.Count(run.Generated, @"class __GraphSaveTokens\b"));
+        Assert.Empty(run.Output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+    }
 }
