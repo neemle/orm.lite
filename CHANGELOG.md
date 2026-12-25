@@ -23,6 +23,9 @@ change in any 0.x release, so this change is made in the next release; its versi
   `PgComment`), `PgCast.Type`, `PgDeclare`, `PgQuery.Into`, `PgSetLocal.Setting`, `PgBlock.Tag`, `PgDataLiteral`,
   `RawSql`, `BareLit`, `SqliteStored` and `SqlitePragma`, as do string literals and migration versions. SQLite states no
   limit and is unchanged. No public member is added or removed.
+- The owned-table refusal does not check the public node `SqliteDropObject`, as it does not check a raw statement. A
+  `RunAsync` that raises `LibraryOwnedObjectException` may already have created and read `schema_migrations`, since it
+  does both before it validates the pending migrations.
 - The default row history mode is `Off`. A `[SoftDelete]` entity with no `History` argument and no `OrmLiteRowHistory`
   build property keeps no history; in 0.1.0 every `[SoftDelete]` entity had the trigger history. Each entity that takes the
   default without saying so gets the new warning `ORMLITE067` (see Added).

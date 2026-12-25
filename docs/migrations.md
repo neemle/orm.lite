@@ -895,7 +895,10 @@ the constraint operations included, and what follows from changing it is not sta
 - Still refused with `LibraryOwnedObjectException`, for the same tables: the operations that remove a constraint
   (`DropConstraint`, `DropForeignKey`), the add of a named table-level constraint, a column that carries a check and the
   set-based data writes (see the passages that link here); `AddForeignKey` is not refused for these tables either. A raw
-  statement is not checked.
+  statement is not checked, and neither is the public node `SqliteDropObject`, which names the object it drops in its
+  own member.
+- A `RunAsync` that raises this refusal may already have created `schema_migrations` and read it, since it does both
+  before it validates the pending migrations; no statement of a migration has run.
 
 **What breaks.** Measured through `MigrationRunner` on a real SQLite file and a real PostgreSQL 19; the engines differ
 where they are stated apart.
