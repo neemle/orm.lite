@@ -11,7 +11,7 @@ public sealed class IndexDeclarationGeneratorTests
         + "{ [Key] public Guid Id { get; set; } public string Status { get; set; } = \"\"; public int? Priority { get; set; } "
         + $"public string Title {{ get; set; }} = \"\"; {propertyIndex} public int Count {{ get; set; }} public DateTime? DeletedAt {{ get; set; }} }}\n";
 
-    private static IReadOnlyList<string> Indexes(Compilation output) => GeneratedModel.Render(GeneratedModel.Of(output).Schema.Indexes());
+    private static IReadOnlyList<string> Indexes(Compilation output) => GeneratedModel.Render(GeneratedModel.Of(output, unlisted: true).Schema.Indexes());
 
     private static IReadOnlyList<Diagnostic> Errors(IEnumerable<Diagnostic> all, string id) => all.Where(d => d.Id == id).ToList();
 

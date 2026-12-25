@@ -16,7 +16,7 @@ public sealed class SameNameEntityGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.False(model.Has("NoteOrm"));
         Assert.Equal("alpha_notes", model.Descriptor("Alpha_Note").Table);
         Assert.Equal("beta_notes", model.Descriptor("Beta_Note").Table);
@@ -40,7 +40,7 @@ public sealed class SameNameEntityGeneratorTests
         Assert.DoesNotContain("Beta_NoteOrm", LoaderOf(generated, "LoadParentAsync"), StringComparison.Ordinal);
         Assert.Contains("Beta_NoteOrm.GetAsync", LoaderOf(generated, "LoadMateAsync"), StringComparison.Ordinal);
         Assert.DoesNotContain("Alpha_NoteOrm", LoaderOf(generated, "LoadMateAsync"), StringComparison.Ordinal);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.Contains("LoadItemsAsync", Methods(model, "Alpha_NoteOrm"));
         Assert.DoesNotContain("LoadItemsAsync", Methods(model, "Beta_NoteOrm"));
         Assert.Contains("ItemOrm.Query", LoaderOf(generated, "LoadItemsAsync"), StringComparison.Ordinal);
@@ -57,7 +57,7 @@ public sealed class SameNameEntityGeneratorTests
         Assert.Empty(CompileErrors(output));
         Assert.Contains("Beta_NoteOrm.Query", LoaderOf(generated, "LoadBetasAsync"), StringComparison.Ordinal);
         Assert.Contains("Alpha_NoteOrm.Map", LoaderOf(generated, "LoadAlphasAsync"), StringComparison.Ordinal);
-        var methods = Methods(GeneratedModel.Of(output), "HolderOrm");
+        var methods = Methods(GeneratedModel.Of(output, unlisted: true), "HolderOrm");
         Assert.Contains("AddAlphaAsync", methods);
         Assert.Contains("RemoveAlphaAsync", methods);
     }
@@ -73,7 +73,7 @@ public sealed class SameNameEntityGeneratorTests
 
         Assert.Equal(refusalId, Assert.Single(diagnostics).Id);
         Assert.Empty(CompileErrors(output));
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.True(model.Has("NoteOrm"));
         Assert.False(model.Has("B_NoteOrm"));
         Assert.False(model.Has("A_NoteOrm"));
@@ -89,7 +89,7 @@ public sealed class SameNameEntityGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.Equal("alpha_note", model.Soft("Alpha_Note")!.EntityToken);
         Assert.Equal("beta_note", model.Soft("Beta_Note")!.EntityToken);
         Assert.True(model.Has("Alpha_NotePurge"));
@@ -106,7 +106,7 @@ public sealed class SameNameEntityGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.Equal("global::Fixture.Note", model.Descriptor("Note").ClrType);
         Assert.Equal("global::Fixture.Outer.Note", model.Descriptor("Outer_Note").ClrType);
         Assert.Equal("notes", model.Descriptor("Note").Table);

@@ -60,7 +60,7 @@ public sealed class UnbuildableEntityGeneratorTests
     public void The_map_of_an_unconstructible_type_throws(string source, string reason)
     {
         var (_, _, output) = Run(source);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
 
         var failure = MapThrows(model, "A");
 
@@ -104,7 +104,7 @@ public sealed class UnbuildableEntityGeneratorTests
 
         var refusal = Assert.Single(diagnostics);
         Assert.Equal(TypeId, refusal.Id);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.Contains(
             "Target cannot be built from a row",
             MapThrows(model, "Target").Message,

@@ -10,7 +10,7 @@ public sealed class CompositeKeyCollateralTests
     private static string[] Members(string source, string entity)
     {
         var (_, _, output) = Run(source);
-        return GeneratedModel.Of(output).Class(entity + "Orm")
+        return GeneratedModel.Of(output, unlisted: true).Class(entity + "Orm")
             .GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Select(m => m.Name)
             .Distinct()

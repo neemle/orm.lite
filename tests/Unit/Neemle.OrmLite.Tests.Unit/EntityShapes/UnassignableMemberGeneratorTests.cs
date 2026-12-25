@@ -26,7 +26,7 @@ public sealed class UnassignableMemberGeneratorTests
         Assert.Contains(reason, refusal.GetMessage(), StringComparison.Ordinal);
         Assert.Contains("is not mapped", refusal.GetMessage(), StringComparison.Ordinal);
         Assert.Equal(member, SpanText(refusal));
-        var methods = Methods(GeneratedModel.Of(output), entity + "Orm");
+        var methods = Methods(GeneratedModel.Of(output, unlisted: true), entity + "Orm");
         Assert.DoesNotContain(loader, methods);
         Assert.DoesNotContain("AddTagAsync", methods);
         Assert.DoesNotContain("RemoveTagAsync", methods);
@@ -54,7 +54,7 @@ public sealed class UnassignableMemberGeneratorTests
         Assert.Contains("is not mapped", message, StringComparison.Ordinal);
         Assert.Contains("no loader that reads it is generated", message, StringComparison.Ordinal);
         Assert.Equal("Title", SpanText(refusal));
-        Assert.Equal(["Id"], Columns(GeneratedModel.Of(output), "A"));
+        Assert.Equal(["Id"], Columns(GeneratedModel.Of(output, unlisted: true), "A"));
         Assert.DoesNotContain("Title", generated, StringComparison.Ordinal);
     }
 
@@ -77,7 +77,7 @@ public sealed class UnassignableMemberGeneratorTests
         var (diagnostics, _, output) = Run(View("public string Title " + accessors + " = \"\";"));
 
         Assert.Equal(PropertyId, Assert.Single(diagnostics).Id);
-        Assert.Equal(["Id"], Columns(GeneratedModel.Of(output), "V"));
+        Assert.Equal(["Id"], Columns(GeneratedModel.Of(output, unlisted: true), "V"));
     }
 
     [Theory(
@@ -134,7 +134,7 @@ public sealed class UnassignableMemberGeneratorTests
         var refusal = Assert.Single(diagnostics);
         Assert.Equal(PropertyId, refusal.Id);
         Assert.Contains("'Pet.OwnerId'", refusal.GetMessage(), StringComparison.Ordinal);
-        Assert.DoesNotContain("LoadOwnerAsync", Methods(GeneratedModel.Of(output), "PetOrm"));
+        Assert.DoesNotContain("LoadOwnerAsync", Methods(GeneratedModel.Of(output, unlisted: true), "PetOrm"));
     }
 
     [Fact(
@@ -155,6 +155,6 @@ public sealed class UnassignableMemberGeneratorTests
             + "a public read-write instance property). The soft-delete column must be a mapped System.DateTime? "
             + "property of the entity.",
             soft.GetMessage());
-        Assert.Equal(["Id"], Columns(GeneratedModel.Of(output), "Doc"));
+        Assert.Equal(["Id"], Columns(GeneratedModel.Of(output, unlisted: true), "Doc"));
     }
 }

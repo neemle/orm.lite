@@ -145,7 +145,7 @@ public sealed class NavigationAuditGeneratorTests
         Assert.Equal(NotLoadable, refusal.Id);
         Assert.Contains("'P.Kids'", refusal.GetMessage(), StringComparison.Ordinal);
         Assert.Contains("is int but the key 'Id' of 'P' is System.Guid", refusal.GetMessage());
-        var methods = Methods(GeneratedModel.Of(output), "POrm");
+        var methods = Methods(GeneratedModel.Of(output, unlisted: true), "POrm");
         Assert.DoesNotContain("LoadKidsAsync", methods);
         Assert.Contains("LoadOthersAsync", methods);
     }
@@ -160,7 +160,7 @@ public sealed class NavigationAuditGeneratorTests
         Assert.Equal([NotLoadable, NotLoadable], diagnostics.Select(d => d.Id).ToArray());
         Assert.Contains(diagnostics, d => d.GetMessage().Contains("'Parent.Kids'", StringComparison.Ordinal));
         Assert.Contains(diagnostics, d => d.GetMessage().Contains("'Parent.Tags'", StringComparison.Ordinal));
-        var methods = Methods(GeneratedModel.Of(output), "ParentOrm");
+        var methods = Methods(GeneratedModel.Of(output, unlisted: true), "ParentOrm");
         Assert.DoesNotContain("LoadKidsAsync", methods);
         Assert.DoesNotContain("LoadTagsAsync", methods);
     }

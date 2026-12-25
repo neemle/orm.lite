@@ -13,7 +13,7 @@ public sealed class LiveOnlyIndexGeneratorTests
     private static string Statement(string name, string table, string unique, string where) =>
         $"CREATE {unique}INDEX IF NOT EXISTS \"{name}\" ON \"{table}\" (\"scope\", \"name\"){where}";
 
-    private static IReadOnlyList<string> Indexes(Compilation output) => GeneratedModel.Render(GeneratedModel.Of(output).Schema.Indexes());
+    private static IReadOnlyList<string> Indexes(Compilation output) => GeneratedModel.Render(GeneratedModel.Of(output, unlisted: true).Schema.Indexes());
 
     [Fact(DisplayName = "AC1 a LiveOnly unique index on a soft entity is emitted as a partial unique index over the live rows under a _live name")]
     public void A_live_only_index_is_a_partial_unique_index_under_a_live_name()

@@ -31,7 +31,7 @@ public sealed class CollisionBlockGeneratorTests
         }
     }
 
-    private static IReadOnlyList<string> Reconcile(Compilation output) => GeneratedModel.Render([GeneratedModel.Of(output).Schema.Reconcile()]);
+    private static IReadOnlyList<string> Reconcile(Compilation output) => GeneratedModel.Render([GeneratedModel.Of(output, unlisted: true).Schema.Reconcile()]);
 
     [Fact(DisplayName = "AC5: the reconcile list of a LiveOnly index holds exactly one collision block, immediately after that index's guard statement, naming the table, the key columns and the live index")]
     public void A_live_only_index_is_followed_by_one_collision_block()
@@ -68,7 +68,7 @@ public sealed class CollisionBlockGeneratorTests
     {
         var (diagnostics, _, output) = Run(Entity("[Index(\"Scope\", \"Name\", Unique = true, LiveOnly = true)] [Index(\"Scope\", \"Code\", Unique = true)]"));
         Assert.Empty(diagnostics);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
 
         var declared = new[]
         {

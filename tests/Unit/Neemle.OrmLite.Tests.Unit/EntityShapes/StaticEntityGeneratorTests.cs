@@ -25,7 +25,7 @@ public sealed class StaticEntityGeneratorTests
         Assert.Contains("'SE'", refusal.GetMessage(), StringComparison.Ordinal);
         Assert.Contains("static", refusal.GetMessage(), StringComparison.Ordinal);
         Assert.Contains("not generated", refusal.GetMessage(), StringComparison.Ordinal);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.False(model.Has("SEOrm"));
         Assert.False(model.Has("SEPurge"));
         Assert.DoesNotContain("SEOrm", generated, StringComparison.Ordinal);
@@ -47,7 +47,7 @@ public sealed class StaticEntityGeneratorTests
         var (diagnostics, generated, output) = Run(source + Sibling);
 
         Assert.Equal(TypeId, Assert.Single(diagnostics).Id);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.False(model.Has("SEPurge"));
         Assert.DoesNotContain("SEOrm", generated, StringComparison.Ordinal);
     }

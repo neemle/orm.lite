@@ -24,7 +24,7 @@ public sealed class LiveOnlyGuardIndexGeneratorTests
     private const string LiveReconcileElement = """DO $reconcile$ BEGIN IF to_regclass('"live_only_scoped"') IS NOT NULL AND (SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass('"live_only_scoped"') AND attnum > 0 AND NOT attisdropped AND attname = ANY (ARRAY['scope', 'name', 'deleted_at'])) = 3 THEN EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS "ix_live_only_scoped_scope_name_live" ON "live_only_scoped" ("scope", "name") WHERE "deleted_at" IS NULL'; END IF; END $reconcile$""";
 
     private static IReadOnlyList<string> Reconcile(Microsoft.CodeAnalysis.Compilation output) =>
-        GeneratedModel.Render([GeneratedModel.Of(output).Schema.Reconcile()]);
+        GeneratedModel.Render([GeneratedModel.Of(output, unlisted: true).Schema.Reconcile()]);
 
     [Fact(DisplayName = "AC1 the reconcile guard of a LiveOnly index on a soft entity checks the key columns plus the soft column and compares the count of that set")]
     public void The_live_only_guard_names_the_soft_column()
@@ -52,7 +52,7 @@ public sealed class LiveOnlyGuardIndexGeneratorTests
         var (diagnostics, _, output) = Run(Entity(LiveAndPlain));
 
         Assert.Empty(diagnostics);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.Contains(PlainReconcileElement, GeneratedModel.Render([model.Schema.Reconcile()]));
         Assert.Equal(CreateIndexes, GeneratedModel.Render(model.Schema.Indexes()));
         Assert.Equal(IndexSetHashValue, model.Schema.IndexSetHash);

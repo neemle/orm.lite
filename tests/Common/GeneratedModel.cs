@@ -20,8 +20,6 @@ internal sealed class GeneratedModel
         _token = token;
     }
 
-    internal static bool AlwaysUnlisted { get; set; }
-
     internal static GeneratedModel Of(Compilation output, bool unlisted = false)
     {
         using var stream = new MemoryStream();
@@ -29,7 +27,7 @@ internal sealed class GeneratedModel
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
         stream.Position = 0;
         var assembly = new AssemblyLoadContext(null, isCollectible: true).LoadFromStream(stream);
-        if (unlisted || AlwaysUnlisted) Unlist(assembly);
+        if (unlisted) Unlist(assembly);
         return new GeneratedModel(assembly, output.AssemblyName!);
     }
 

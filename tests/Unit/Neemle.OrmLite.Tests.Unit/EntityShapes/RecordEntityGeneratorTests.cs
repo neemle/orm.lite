@@ -74,7 +74,7 @@ public sealed class RecordEntityGeneratorTests
         var (diagnostics, _, output) = Run("[Table(\"a\")] public record A([property: Key] Guid Id, string Title);\n");
 
         Assert.Equal(TypeId, Assert.Single(diagnostics).Id);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.True(model.Has("AOrm"));
         Assert.Contains("A cannot be built from a row", MapThrows(model, "A").Message, StringComparison.Ordinal);
     }

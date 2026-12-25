@@ -20,7 +20,7 @@ public sealed class CompositeKeyWithheldMembersTests
     {
         var (_, _, output) = Run(source);
 
-        var methods = GeneratedModel.Of(output).Class(entity + "Orm")
+        var methods = GeneratedModel.Of(output, unlisted: true).Class(entity + "Orm")
             .GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .ToArray();
 
@@ -40,7 +40,7 @@ public sealed class CompositeKeyWithheldMembersTests
     {
         var (_, _, output) = Run(source);
 
-        var flagged = GeneratedModel.Of(output).Descriptor(entity).Columns.Where(c => c.Key).Select(c => c.Property);
+        var flagged = GeneratedModel.Of(output, unlisted: true).Descriptor(entity).Columns.Where(c => c.Key).Select(c => c.Property);
 
         Assert.Equal(keys.Split(','), flagged);
     }
@@ -63,7 +63,7 @@ public sealed class CompositeKeyWithheldMembersTests
     {
         var (_, _, output) = Run(SoftTwoKeys);
 
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
 
         Assert.True(model.Has("SoftPairPurge"));
         Assert.NotNull(model.Descriptor("SoftPair").Soft);

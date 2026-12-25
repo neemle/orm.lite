@@ -32,7 +32,7 @@ public sealed class WithheldLoaderGeneratorTests
         var refusal = Assert.Single(diagnostics);
         Assert.Equal(PropertyId, refusal.Id);
         Assert.Contains("'C.PId'", refusal.GetMessage(), StringComparison.Ordinal);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.DoesNotContain("LoadKidsAsync", Methods(model, "POrm"));
         Assert.Contains("LoadOthersAsync", Methods(model, "POrm"));
     }
@@ -44,7 +44,7 @@ public sealed class WithheldLoaderGeneratorTests
             ParentOf("public Guid Owner { private get; set; }", "[Reference(\"Owner\")]"));
 
         Assert.Equal(PropertyId, Assert.Single(diagnostics).Id);
-        var methods = Methods(GeneratedModel.Of(output), "POrm");
+        var methods = Methods(GeneratedModel.Of(output, unlisted: true), "POrm");
         Assert.DoesNotContain("LoadKidsAsync", methods);
         Assert.Contains("LoadOthersAsync", methods);
     }
@@ -80,7 +80,7 @@ public sealed class WithheldLoaderGeneratorTests
         Assert.Equal("ORMLITE026", refusal.Id);
         Assert.Contains("'P.Kids'", refusal.GetMessage(), StringComparison.Ordinal);
         Assert.Contains("'PId'", refusal.GetMessage(), StringComparison.Ordinal);
-        var methods = Methods(GeneratedModel.Of(output), "POrm");
+        var methods = Methods(GeneratedModel.Of(output, unlisted: true), "POrm");
         Assert.DoesNotContain("LoadKidsAsync", methods);
         Assert.Contains("LoadOthersAsync", methods);
     }

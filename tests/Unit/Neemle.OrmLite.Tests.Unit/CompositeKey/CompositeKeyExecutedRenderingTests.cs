@@ -14,7 +14,7 @@ public sealed class CompositeKeyExecutedRenderingTests
         var (diagnostics, _, output) = Run(LineWithQueries);
         var refusal = Assert.Single(diagnostics, d => d.Id == "ORMLITE022");
         Assert.Contains("'Line'", refusal.GetMessage(), StringComparison.Ordinal);
-        var names = GeneratedModel.Of(output).Class("LineOrm")
+        var names = GeneratedModel.Of(output, unlisted: true).Class("LineOrm")
             .GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Select(m => m.Name)
             .ToArray();

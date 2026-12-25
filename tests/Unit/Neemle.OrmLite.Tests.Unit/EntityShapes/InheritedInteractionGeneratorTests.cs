@@ -15,7 +15,7 @@ public sealed class InheritedInteractionGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.Equal(["Id", "Code", "Title"], Columns(model, "Doc"));
         var descriptor = model.Descriptor("Doc");
         Assert.Equal(["ident", "code", "title"], descriptor.Columns.Select(c => c.Column).ToArray());
@@ -45,7 +45,7 @@ public sealed class InheritedInteractionGeneratorTests
         Assert.Contains("'Doc'", refusal.GetMessage(), StringComparison.Ordinal);
         Assert.Contains("Id (by name)", refusal.GetMessage(), StringComparison.Ordinal);
         Assert.Empty(CompileErrors(output));
-        Assert.DoesNotContain("GetAsync", Methods(GeneratedModel.Of(output), "DocOrm"));
+        Assert.DoesNotContain("GetAsync", Methods(GeneratedModel.Of(output, unlisted: true), "DocOrm"));
     }
 
     [Fact(DisplayName = "B21 a soft-delete entity whose base lacks the column gives the usual ORMLITE002")]
@@ -64,7 +64,7 @@ public sealed class InheritedInteractionGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
-        var methods = Methods(GeneratedModel.Of(output), "ParentOrm");
+        var methods = Methods(GeneratedModel.Of(output, unlisted: true), "ParentOrm");
         Assert.Contains("LoadKidsAsync", methods);
         Assert.Contains("LoadFavAsync", methods);
     }

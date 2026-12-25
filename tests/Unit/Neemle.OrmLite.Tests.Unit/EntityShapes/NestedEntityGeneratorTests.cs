@@ -22,7 +22,7 @@ public sealed class NestedEntityGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.Equal(full, model.Descriptor("Inner").ClrType);
         Assert.Contains(full, generated, StringComparison.Ordinal);
         Assert.Contains("InsertAsync", Methods(model, "InnerOrm"));
@@ -40,7 +40,7 @@ public sealed class NestedEntityGeneratorTests
     {
         var (_, _, output) = Run(source);
 
-        Assert.Equal(isPublic, GeneratedModel.Of(output).Class("InnerOrm").IsPublic);
+        Assert.Equal(isPublic, GeneratedModel.Of(output, unlisted: true).Class("InnerOrm").IsPublic);
     }
 
     [Fact(DisplayName = "B19 a nested entity in the global namespace is named from the global namespace")]
@@ -50,7 +50,7 @@ public sealed class NestedEntityGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
-        Assert.Equal("global::Outer.Inner", GeneratedModel.Of(output).Descriptor("Inner").ClrType);
+        Assert.Equal("global::Outer.Inner", GeneratedModel.Of(output, unlisted: true).Descriptor("Inner").ClrType);
     }
 
     [Fact(DisplayName = "B19 a nested soft-delete entity gets its purge class, a nested relation gets its loaders")]
@@ -63,8 +63,8 @@ public sealed class NestedEntityGeneratorTests
         Assert.Empty(linked);
         Assert.Empty(CompileErrors(softOutput));
         Assert.Empty(CompileErrors(linkedOutput));
-        Assert.True(GeneratedModel.Of(softOutput).Has("InnerPurge"));
-        var model = GeneratedModel.Of(linkedOutput);
+        Assert.True(GeneratedModel.Of(softOutput, unlisted: true).Has("InnerPurge"));
+        var model = GeneratedModel.Of(linkedOutput, unlisted: true);
         Assert.Contains("LoadItemAsync", Methods(model, "HolderOrm"));
         Assert.Contains("LoadHoldersAsync", Methods(model, "InnerOrm"));
         Assert.Contains("InnerOrm.GetAsync", LoaderOf(generated, "LoadItemAsync"), StringComparison.Ordinal);

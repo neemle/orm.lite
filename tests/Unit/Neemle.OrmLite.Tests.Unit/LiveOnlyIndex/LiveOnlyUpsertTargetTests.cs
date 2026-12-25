@@ -14,7 +14,7 @@ public sealed class LiveOnlyUpsertTargetTests
     {
         var (diagnostics, _, output) = Run(source);
         Assert.Empty(diagnostics);
-        return GeneratedModel.Of(output).Soft("Doc")!;
+        return GeneratedModel.Of(output, unlisted: true).Soft("Doc")!;
     }
 
     [Fact(DisplayName = "AC8 the registration carries the column set of every LiveOnly index, taken from the index the CREATE statement is built from")]

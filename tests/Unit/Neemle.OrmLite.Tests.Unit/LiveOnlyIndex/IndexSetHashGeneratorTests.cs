@@ -14,7 +14,7 @@ public sealed class IndexSetHashGeneratorTests
         var (diagnostics, _, output) = Run(source);
 
         Assert.Empty(diagnostics);
-        return GeneratedModel.Of(output).Schema.IndexSetHash;
+        return GeneratedModel.Of(output, unlisted: true).Schema.IndexSetHash;
     }
 
     [Fact(DisplayName = "AC4: the same entity declared with and without LiveOnly yields a different index-set hash")]

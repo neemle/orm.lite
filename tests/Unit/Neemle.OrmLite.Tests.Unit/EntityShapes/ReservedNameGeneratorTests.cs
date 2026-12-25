@@ -16,7 +16,7 @@ public sealed class ReservedNameGeneratorTests
 
         Assert.Equal(TypeId, Assert.Single(diagnostics).Id);
         Assert.Empty(CompileErrors(output));
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.True(model.Has("NoteOrm"));
         Assert.Equal("b_notes", model.Descriptor("Note").Table);
         Assert.Contains("LoadMateAsync", Methods(model, "HolderOrm"));
@@ -32,7 +32,7 @@ public sealed class ReservedNameGeneratorTests
 
         Assert.Equal([NameId, NameId], diagnostics.Select(d => d.Id).ToArray());
         Assert.Empty(CompileErrors(output));
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.True(model.Has("NoteOrm"));
         Assert.Equal("b_notes", model.Descriptor("Note").Table);
         var tables = model.Schema.Entities.Select(e => e.Table).Order(StringComparer.Ordinal).ToArray();

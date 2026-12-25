@@ -39,7 +39,7 @@ public sealed class RefusedNameGeneratorTests
         AssertPlainMessage(refusal.GetMessage());
         Assert.Empty(CompileErrors(output));
         Assert.DoesNotContain(name + "Orm", generated, StringComparison.Ordinal);
-        Assert.Equal(["sibs"], GeneratedModel.Of(output).Schema.Entities.Select(e => e.Table).ToArray());
+        Assert.Equal(["sibs"], GeneratedModel.Of(output, unlisted: true).Schema.Entities.Select(e => e.Table).ToArray());
     }
 
     [Fact(
@@ -54,7 +54,7 @@ public sealed class RefusedNameGeneratorTests
         Assert.Equal(
             ["Column", "DeleteAsync", "GetAsync", "InsertAsync", "Map", "Query", "UpdateAsync", "Values",
                 "get_SaveRelations"],
-            Methods(GeneratedModel.Of(output), "HolderOrm"));
+            Methods(GeneratedModel.Of(output, unlisted: true), "HolderOrm"));
     }
 
     [Fact(DisplayName = "B19 a generic entity gives no ORMLITE001 for the property typed by its type parameter")]

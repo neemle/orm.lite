@@ -16,7 +16,7 @@ public sealed class InheritedMemberGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.Equal(["Id", "DeletedAt", "Title"], Columns(model, "Doc"));
         Assert.Equal("Id", Assert.Single(model.Descriptor("Doc").Columns, c => c.Key).Property);
         // SoftDeleteMeta.Column holds the PROPERTY name (EntityDescriptor.SoftDelete(property, column, token));
@@ -34,7 +34,7 @@ public sealed class InheritedMemberGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.Equal(["Id", "Name", "Slices"], Columns(model, "Pie"));
         var key = Assert.Single(model.Descriptor("Pie").Columns, c => c.Key);
         Assert.Equal("Int32", key.Type.ToString());
@@ -47,7 +47,7 @@ public sealed class InheritedMemberGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.Equal(["Id", "Label", "Note", "Rank"], Columns(model, "Leaf"));
         Assert.Equal(
             ["id", "mid_label", "leaf_note", "rank"],
@@ -62,7 +62,7 @@ public sealed class InheritedMemberGeneratorTests
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
         Assert.Contains("Author = r.GetString(o1)", MapOf(generated, "Post"), StringComparison.Ordinal);
-        Assert.Equal(["Id", "Author", "Title"], Columns(GeneratedModel.Of(output), "Post"));
+        Assert.Equal(["Id", "Author", "Title"], Columns(GeneratedModel.Of(output, unlisted: true), "Post"));
     }
 
     [Fact(
@@ -77,7 +77,7 @@ public sealed class InheritedMemberGeneratorTests
         Assert.Contains("is required", refusal.GetMessage(), StringComparison.Ordinal);
         Assert.Equal("Scratch", SpanText(refusal));
         Assert.Empty(CompileErrors(output));
-        Assert.Contains("'Scratch'", MapThrows(GeneratedModel.Of(output), "Post").Message, StringComparison.Ordinal);
+        Assert.Contains("'Scratch'", MapThrows(GeneratedModel.Of(output, unlisted: true), "Post").Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "B21 an inherited private setter is refused once on the member, as a declared one is")]
@@ -92,7 +92,7 @@ public sealed class InheritedMemberGeneratorTests
         Assert.Contains("private", refusal.GetMessage(), StringComparison.Ordinal);
         Assert.Equal("Secret", SpanText(refusal));
         Assert.Empty(CompileErrors(output));
-        Assert.Equal(["Id", "Title"], Columns(GeneratedModel.Of(output), "Doc"));
+        Assert.Equal(["Id", "Title"], Columns(GeneratedModel.Of(output, unlisted: true), "Doc"));
     }
 
     [Fact(DisplayName = "B21 an inherited internal setter in the same assembly is a column with no diagnostic")]
@@ -102,7 +102,7 @@ public sealed class InheritedMemberGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
-        Assert.Equal(["Id", "Code"], Columns(GeneratedModel.Of(output), "Doc"));
+        Assert.Equal(["Id", "Code"], Columns(GeneratedModel.Of(output, unlisted: true), "Doc"));
     }
 
     [Fact(DisplayName = "B21 an entity that derives from another entity maps its own and the inherited columns")]
@@ -112,7 +112,7 @@ public sealed class InheritedMemberGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
         Assert.Equal(["Id", "Name"], Columns(model, "Animal"));
         Assert.Equal(["Id", "Name", "Breed"], Columns(model, "Dog"));
     }
@@ -124,7 +124,7 @@ public sealed class InheritedMemberGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
-        var add = GeneratedModel.Of(output).Class("PostOrm").GetMethod("AddTagAsync")!;
+        var add = GeneratedModel.Of(output, unlisted: true).Class("PostOrm").GetMethod("AddTagAsync")!;
         Assert.Equal(typeof(int), add.GetParameters().Last().ParameterType);
     }
 
@@ -135,6 +135,6 @@ public sealed class InheritedMemberGeneratorTests
 
         Assert.Empty(diagnostics);
         Assert.Empty(CompileErrors(output));
-        Assert.Null(GeneratedModel.Of(output).Soft("Doc"));
+        Assert.Null(GeneratedModel.Of(output, unlisted: true).Soft("Doc"));
     }
 }

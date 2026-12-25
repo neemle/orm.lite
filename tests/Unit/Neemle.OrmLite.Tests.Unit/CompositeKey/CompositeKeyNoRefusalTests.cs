@@ -8,7 +8,7 @@ namespace Neemle.OrmLite.Tests.Unit.CompositeKey;
 public sealed class CompositeKeyNoRefusalTests
 {
     private static string[] Members(Microsoft.CodeAnalysis.Compilation output, string entity) =>
-        GeneratedModel.Of(output).Class(entity + "Orm")
+        GeneratedModel.Of(output, unlisted: true).Class(entity + "Orm")
             .GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Select(m => m.Name)
             .Order(StringComparer.Ordinal)
@@ -39,7 +39,7 @@ public sealed class CompositeKeyNoRefusalTests
 
     private static void KeyedSignatures(Microsoft.CodeAnalysis.Compilation output, string entity, Type keyType)
     {
-        var methods = GeneratedModel.Of(output).Class(entity + "Orm")
+        var methods = GeneratedModel.Of(output, unlisted: true).Class(entity + "Orm")
             .GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Where(m => m.Name == "GetAsync").ToArray();
         Assert.All(methods, method =>
@@ -100,7 +100,7 @@ public sealed class CompositeKeyNoRefusalTests
     {
         var (_, _, output) = Run(ShadowKey);
 
-        var keys = GeneratedModel.Of(output).Descriptor("Shadowed").Columns
+        var keys = GeneratedModel.Of(output, unlisted: true).Descriptor("Shadowed").Columns
             .Where(c => c.Key)
             .Select(c => c.Property)
             .ToArray();
