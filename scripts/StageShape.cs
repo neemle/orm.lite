@@ -70,16 +70,21 @@ Stage[] Stages() =>
 
 string[] TestTokens() =>
 [
-    "dotnet build", "dotnet test", "dotnet run scripts/SkipGate.cs -- check",
-    "dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj",
+    "dotnet build",
+    ".tools/dotnet-coverage collect --server-mode --background --session-id unit",
+    ".tools/dotnet-coverage connect unit",
+    "dotnet run scripts/SkipGate.cs -- check",
+    ".tools/dotnet-coverage connect unit 'dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj",
     "dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx",
-    .. new[] { "consumer", "postgres", "rest" }.SelectMany(p => new[]
-    {
-        ".tools/dotnet-coverage collect --settings tests/integration-coverage.xml"
-            + $" --output TestResults/integration-{p}.coverage",
-        $"dotnet run scripts/SkipGate.cs -- check TestResults/integration-{p}.trx",
-    }),
-    ".tools/dotnet-coverage merge --output TestResults/integration.cobertura.xml",
+    ".tools/dotnet-coverage shutdown unit",
+    "dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode report",
+    "dotnet test",
+    ".tools/dotnet-coverage collect --server-mode --background --session-id integration",
+    ".tools/dotnet-coverage connect integration",
+    .. new[] { "consumer", "postgres", "rest" }
+        .Select(p => $"dotnet run scripts/SkipGate.cs -- check TestResults/integration-{p}.trx"),
+    ".tools/dotnet-coverage shutdown integration",
+    "dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode report",
 ];
 
 string[] StaticTokens() =>
@@ -94,6 +99,7 @@ string[] StaticTokens() =>
     "dotnet run scripts/RunRetention.cs -- self-test",
     "dotnet run scripts/TierRootGuard.cs -- self-test", "dotnet run scripts/TierRootGuard.cs -- check",
     "dotnet run scripts/AppendOnlyLists.cs -- self-test", "dotnet run scripts/AppendOnlyLists.cs -- check",
+    "dotnet run scripts/CoverageGate.cs -- self-test",
     "dotnet run scripts/DependencyAudit.cs -- self-test",
     "dotnet build Neemle.OrmLite.slnx -c Release -warnaserror",
     "dotnet run scripts/DependencyAudit.cs -- check",
@@ -116,6 +122,7 @@ List<string> Judge(string text, Gate[] table)
     foreach (var id in ids.Where(id => !stages.Any(s => s.Job == id)))
         f.Add("job `" + id + "` belongs to no stage (the stages are 1 static, 2 test, 3 package, 4 demo)");
     foreach (var stage in stages) JudgeStage(lines, stage, f);
+    SessionBeforeServers(lines, f);
     foreach (var l in lines.Where(l => l.Contains("continue-on-error", StringComparison.Ordinal)))
         f.Add("continue-on-error is not allowed: " + l.Trim());
     JudgeTable(table, f);
@@ -372,6 +379,14 @@ void BeforeServers(List<List<string>> steps, (int Test, int Gate) at, Gate g, Li
         f.Add($"job {g.Job}: the Unit row {g.Id} must run before `docker compose` starts a server");
 }
 
+void SessionBeforeServers(List<string> lines, List<string> f)
+{
+    var steps = StepsOf(Below(lines, "  test:"));
+    var up = steps.FindIndex(s => Commands(s).Any(StartsServers));
+    if (up >= 0 && Find(steps, ".tools/dotnet-coverage shutdown unit") > up)
+        f.Add("job test: the coverage session of the Unit tier must end before `docker compose` starts a server");
+}
+
 bool StartsServers(string command) =>
     command.StartsWith("docker compose ", StringComparison.Ordinal)
     && command.Split(' ').Any(w => w is "up" or "start");
@@ -467,6 +482,7 @@ jobs:
       - run: dotnet run scripts/TierRootGuard.cs -- check
       - run: dotnet run scripts/AppendOnlyLists.cs -- self-test
       - run: dotnet run scripts/AppendOnlyLists.cs -- check
+      - run: dotnet run scripts/CoverageGate.cs -- self-test
       - run: dotnet run scripts/DependencyAudit.cs -- self-test
       - run: dotnet build Neemle.OrmLite.slnx -c Release -warnaserror
       - run: dotnet run scripts/DependencyAudit.cs -- check
@@ -476,25 +492,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: dotnet build Neemle.OrmLite.slnx -c Release
+      - run: .tools/dotnet-coverage collect --server-mode --background --session-id unit
       - name: Run ports
         run: >-
-          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Ports/Neemle.OrmLite.Tests.Unit.Ports.csproj -c Release
+          .tools/dotnet-coverage connect unit
+          'dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Ports/Neemle.OrmLite.Tests.Unit.Ports.csproj -c Release
           --no-build
-          --logger "trx;LogFileName=unit-ports.trx" --results-directory TestResults
+          --logger "trx;LogFileName=unit-ports.trx" --results-directory TestResults'
       - name: Gate ports
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/unit-ports.trx tests/unit-ports-allowlist.txt
           --require-postgres tests/unit-ports-witness.txt
       - name: Run unit
         run: >-
-          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
-          --logger "trx;LogFileName=unit.trx" --results-directory TestResults
+          .tools/dotnet-coverage connect unit
+          'dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
+          --logger "trx;LogFileName=unit.trx" --results-directory TestResults'
       - name: Gate unit
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt
           --require-postgres tests/unit-witness.txt
-      - run: dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build --logger "trx;LogFileName=unit-roslyn14.trx"
+      - run: .tools/dotnet-coverage connect unit 'dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build --logger "trx;LogFileName=unit-roslyn14.trx"'
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt --require-postgres tests/unit-roslyn14-witness.txt
+      - run: .tools/dotnet-coverage shutdown unit
+      - run: dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode report
       - run: docker compose -f tests/compose.yaml up -d --wait --wait-timeout 120
       - name: Test
         run: >-
@@ -510,15 +531,15 @@ jobs:
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/zone.trx tests/zone-allowlist.txt
           --require-postgres tests/zone-witness.txt
-      - run: .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-consumer.coverage --output-format coverage 'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj --logger "trx;LogFileName=integration-consumer.trx"'
+      - run: .tools/dotnet-coverage collect --server-mode --background --session-id integration
+      - run: .tools/dotnet-coverage connect integration 'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj --logger "trx;LogFileName=integration-consumer.trx"'
       - name: Gate consumer
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/integration-consumer.trx
           tests/integration-consumer-allowlist.txt --require-postgres tests/integration-consumer-witness.txt
       - name: Run postgres
         run: >-
-          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-postgres.coverage
-          --output-format coverage
+          .tools/dotnet-coverage connect integration
           'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
           --logger "trx;LogFileName=integration-postgres.trx"'
       - name: Gate postgres
@@ -527,15 +548,15 @@ jobs:
           tests/integration-postgres-allowlist.txt --require-postgres tests/integration-postgres-witness.txt
       - name: Run rest
         run: >-
-          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-rest.coverage
-          --output-format coverage
+          .tools/dotnet-coverage connect integration
           'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
           --logger "trx;LogFileName=integration-rest.trx"'
       - name: Gate rest
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/integration-rest.trx
           tests/integration-rest-allowlist.txt --require-postgres tests/integration-rest-witness.txt
-      - run: .tools/dotnet-coverage merge --output TestResults/integration.cobertura.xml --output-format cobertura a b c
+      - run: .tools/dotnet-coverage shutdown integration
+      - run: dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode report
       - name: Keep
         if: always()
         uses: actions/upload-artifact@v7
@@ -726,10 +747,11 @@ string CaseTable() => """
     the gate of the test job before the tests~before~check TestResults/tests.trx~- name: Test~must come after
     the harness step before the first gate~before~Roslyn14.csproj~- name: Gate ports~must come after
     the harness gate before the harness step~before~check TestResults/unit-roslyn14.trx~Roslyn14.csproj~must come after
-    the harness step after the Integration tier~before~- run: .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-consumer.coverage~Roslyn14.csproj~must come after
+    the harness step after the Integration tier~before~- run: .tools/dotnet-coverage connect integration~Roslyn14.csproj~must come after
     an if on the harness step~ins~Roslyn14.csproj~        if: false~a gate that can be skipped
     an if on the harness gate~ins~check TestResults/unit-roslyn14.trx~        if: false~a gate that can be skipped
     an always on the harness step~ins~Roslyn14.csproj~        if: always()~a gate that can be skipped
+    the unit session ending after compose~afterstep~shutdown unit~compose.yaml up~Unit tier must end before
     the harness gate on the Unit lists~sub~check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt~check TestResults/unit.trx tests/unit-allowlist.txt~no step running `dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx`
     no retention days~drop~retention-days: 7~~needs a `retention-days:` of 1 to 14
     retention days of ninety~sub~retention-days: 7~retention-days: 90~needs a `retention-days:` of 1 to 14

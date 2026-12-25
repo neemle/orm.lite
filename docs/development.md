@@ -216,7 +216,7 @@ projects of the Unit tier, which run before any server starts (the ports project
 harness, each 10 minutes and then its gate), the PostgreSQL servers of `tests/compose.yaml`, the older mixed
 suite `tests/Tests` with `tests/skip-allowlist.txt` and `tests/skip-witness.txt` (15, then its gate), the non-UTC
 re-run (10, then its gate) and the
-Integration tier in three parts, each with a timeout of 25 minutes, a gate of its own and a coverage file of its own.
+Integration tier in three parts, each with a timeout of 25 minutes and a gate of its own.
 `scripts/StageShape.cs` fails when a step or a gate of a Unit-tier row comes after the compose step:
 
 | Part | Filter of `dotnet test` | TRX and gate lists |
@@ -236,16 +236,21 @@ overlaps and a step that is removed (with `scripts/StepShape.cs` for the timeout
 (namespace, class and method), so a class with a method named `Postgres_...` and others (`MaterializedViewTests`,
 `RoundTwoRefusalOrderTests`, `TableReadTypeTests`) has its tests in both and is a witness of both lists. A skipped test
 by design goes into the allow-list of the part it runs in (the old single list `tests/integration-allowlist.txt` that
-some test comments still name is these three lists). Each part runs under `dotnet-coverage` and writes
-`TestResults/integration-<part>.coverage`; the step after the three gates merges them with `dotnet-coverage merge` into
-`TestResults/integration.cobertura.xml`, the one cobertura file of the tier (the coverage gate that will read it is
-`scripts/CoverageGate.cs` of ORML-161, which is not on main yet). Four facts about the cascade that are easy to miss:
+some test comments still name is these three lists). Each tier collects coverage in one `dotnet-coverage` session in
+server mode, with cobertura output: a step starts the session (`collect --server-mode --background --session-id <tier>
+--settings tests/<tier>-coverage.xml`), every test step of the tier runs through `dotnet-coverage connect <tier>`, and
+`dotnet-coverage shutdown <tier>` writes `TestResults/<tier>.cobertura.xml`; nothing is merged. The Unit session ends
+before any server starts, the re-runs of `tests/Tests` are outside coverage, and both settings files list exactly the five
+product assemblies. After each shutdown `scripts/CoverageGate.cs` runs in `--mode report`: it prints the per-assembly
+figures, does not fail on a figure below 100 percent, and refuses an assembly set other than the five and an assembly
+with zero branches (`scripts/StepShape.cs` pins the session, the connect of each step, the shutdown and the report, and
+refuses a merge). Four facts about the cascade that are easy to miss:
 the step timeouts add up to more than the 60 minutes of the job (they are ceilings, each far above what the step
-needs; the job timeout is the real bound and a killed job ends before the later steps, the coverage merge being the last
-one, so a job killed by its timeout has no merged coverage file); a step that runs tests, a gate or the merge may not
+needs; the job timeout is the real bound and a killed job ends before the later steps, the coverage shutdown being among the
+last, so a job killed by its timeout has no Integration coverage file); a step that runs tests, a gate or coverage may not
 hide its exit code (`|| true`, a pipe, `set +e`, `shell:`; `scripts/WorkflowShape.cs` refuses it) and may not drop the mini
 dump types of the crash and hang blame (`scripts/StepShape.cs`); the upload keeps the whole `TestResults` folder (the
-TRX files, the `.coverage` files and the dumps; `scripts/MatrixShape.cs` pins `path: TestResults`); and the witness lists
+TRX files, the cobertura files and the dumps; `scripts/MatrixShape.cs` pins `path: TestResults`); and the witness lists
 of the tier name the classes that must have run, not every class (about 44 test classes of the Integration project are
 in no witness list, which this split did not change: the partition runs every test, the witness list only proves that
 the named classes passed). The same run of one part locally:
@@ -333,9 +338,9 @@ gates it with `tests/unit-roslyn14-allowlist.txt` (comments only: nothing may sk
 (the classes that must pass, written by hand; its own `WitnessListTests` fails when the list and the test classes of the
 assembly differ). `scripts/StageShape.cs` pins the two steps and their order, `scripts/StepShape.cs` pins the step (the
 TRX, no filter, no variable, no `if:`, its place after the Unit gate, the blame flags) and its gate, and
-`scripts/WorkflowShape.cs` refuses an `if:` on either and the variable on the step. The harness is not a coverage input
-(the coverage gate measures the five product assemblies), and `scripts/DependencyAudit.cs` audits its packages with the
-rest of the solution. The same run locally:
+`scripts/WorkflowShape.cs` refuses an `if:` on either and the variable on the step. The harness runs in the coverage
+session of the Unit tier (the coverage gate measures the five product assemblies), and `scripts/DependencyAudit.cs` audits
+its packages with the rest of the solution. The same run locally:
 
 ```bash
 dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14 -c Release

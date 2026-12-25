@@ -77,6 +77,8 @@ jobs:
         run: dotnet run scripts/AppendOnlyLists.cs -- self-test
       - name: Check that the witness and allow-list files are under merge=union and repeat no entry
         run: dotnet run scripts/AppendOnlyLists.cs -- check
+      - name: Check that the coverage gate refuses what it is meant to refuse
+        run: dotnet run scripts/CoverageGate.cs -- self-test
       - name: Check that the dependency audit refuses what it is meant to refuse
         run: dotnet run scripts/DependencyAudit.cs -- self-test
       - name: Verify Git-derived tagged and development versions
@@ -130,18 +132,24 @@ jobs:
       - name: Pack the three packages of this build into the local feed of the Integration tier (nothing is published)
         timeout-minutes: 10
         run: dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts -m:1
-      - name: Install dotnet-coverage, which measures the Integration tier with its child processes
+      - name: Install dotnet-coverage, which measures the Unit tier and the Integration tier with its child processes
         run: dotnet tool install dotnet-coverage --version 18.12.0 --tool-path .tools
+      - name: Start the coverage session of the Unit tier
+        timeout-minutes: 5
+        run: >-
+          .tools/dotnet-coverage collect --server-mode --background --session-id unit --settings tests/unit-coverage.xml
+          --output-format cobertura --output TestResults/unit.cobertura.xml
       # The ports project references the Runtime and Sql assemblies only and runs a fake third provider on no server.
       - name: Run the Unit-tier tests of the ports project, which sees no provider and no driver
         timeout-minutes: 10
         run: >-
-          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Ports/Neemle.OrmLite.Tests.Unit.Ports.csproj -c Release --no-build
+          .tools/dotnet-coverage connect unit
+          'dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Ports/Neemle.OrmLite.Tests.Unit.Ports.csproj -c Release --no-build
           --logger "trx;LogFileName=unit-ports.trx" --logger "console;verbosity=detailed"
           --results-directory TestResults
           --blame-crash --blame-crash-dump-type mini
           --blame-hang-timeout 5m --blame-hang-dump-type mini
-          -- xUnit.MaxParallelThreads=1
+          -- xUnit.MaxParallelThreads=1'
       - name: Fail when a ports test skipped or a ports test class did not run and pass
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/unit-ports.trx tests/unit-ports-allowlist.txt
@@ -149,12 +157,13 @@ jobs:
       - name: Run the Unit tier, which runs on doubles only
         timeout-minutes: 10
         run: >-
-          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
+          .tools/dotnet-coverage connect unit
+          'dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
           --logger "trx;LogFileName=unit.trx" --logger "console;verbosity=detailed"
           --results-directory TestResults
           --blame-crash --blame-crash-dump-type mini
           --blame-hang-timeout 5m --blame-hang-dump-type mini
-          -- xUnit.MaxParallelThreads=1
+          -- xUnit.MaxParallelThreads=1'
       - name: Fail when a Unit test skipped or a Unit witness class did not run and pass
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt
@@ -165,16 +174,22 @@ jobs:
       - name: Run the Unit-tier Roslyn 4.14 harness (consumer compiles at C# 13)
         timeout-minutes: 10
         run: >-
-          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build
+          .tools/dotnet-coverage connect unit
+          'dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build
           --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"
           --results-directory TestResults
           --blame-crash --blame-crash-dump-type mini
           --blame-hang-timeout 5m --blame-hang-dump-type mini
-          -- xUnit.MaxParallelThreads=1
+          -- xUnit.MaxParallelThreads=1'
       - name: Fail when a harness test skipped or a harness witness class did not run and pass
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt
           --require-postgres tests/unit-roslyn14-witness.txt
+      - name: End the coverage session of the Unit tier, which writes its cobertura file
+        timeout-minutes: 5
+        run: .tools/dotnet-coverage shutdown unit
+      - name: Report the coverage of the Unit tier and refuse a wrong assembly set or missing branch data
+        run: dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode report
       - name: Start the throwaway PostgreSQL of tests/compose.yaml and wait until it is healthy
         run: docker compose -f tests/compose.yaml up -d --wait --wait-timeout 120
       - name: Log the images the moving PostgreSQL major tags resolved to, so a failing run names its images
@@ -224,10 +239,14 @@ jobs:
       # a complete partition of the project: C, not C and P, not C and not P; every test runs in exactly one part, and
       # scripts/WorkflowShape.cs checks that the filters keep that property. The tier runs under dotnet-coverage (TL ruling
       # f6938f06): its profiler is inherited by the child processes, so the generator running in the compiler of a consumer
-      # build is measured with the test host's code. Each part writes a coverage file of its own (kept with the TRX files)
-      # and the merge step after the three gates writes the one cobertura file of the whole tier
-      # (TestResults/integration.cobertura.xml), the file the coverage gate of the tier (scripts/CoverageGate.cs of
-      # ORML-161, not on main yet) will read.
+      # build is measured with the test host's code. One coverage session holds the three parts, each connected to it, and
+      # its shutdown writes the one cobertura file of the whole tier (TestResults/integration.cobertura.xml), the file the
+      # coverage gate of the tier (scripts/CoverageGate.cs) reads.
+      - name: Start the coverage session of the Integration tier
+        timeout-minutes: 5
+        run: >-
+          .tools/dotnet-coverage collect --server-mode --background --session-id integration
+          --settings tests/integration-coverage.xml --output-format cobertura --output TestResults/integration.cobertura.xml
       - name: Run the Integration tier, part 1 of 3, the consumer builds of the packed library (namespace ConsumerBuild)
         timeout-minutes: 25
         env:
@@ -235,8 +254,7 @@ jobs:
           ORMLITE_TEST_PACKAGES: ${{ github.workspace }}/artifacts
           DOTNET_COVERAGE_NOLOGO: "1"
         run: >-
-          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
-          --output TestResults/integration-consumer.coverage --output-format coverage
+          .tools/dotnet-coverage connect integration
           'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
           -c Release --no-build
           --filter "FullyQualifiedName~.ConsumerBuild."
@@ -258,8 +276,7 @@ jobs:
           ORMLITE_TEST_PACKAGES: ${{ github.workspace }}/artifacts
           DOTNET_COVERAGE_NOLOGO: "1"
         run: >-
-          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
-          --output TestResults/integration-postgres.coverage --output-format coverage
+          .tools/dotnet-coverage connect integration
           'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
           -c Release --no-build
           --filter "FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName~Postgres"
@@ -279,8 +296,7 @@ jobs:
           ORMLITE_TEST_PACKAGES: ${{ github.workspace }}/artifacts
           DOTNET_COVERAGE_NOLOGO: "1"
         run: >-
-          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
-          --output TestResults/integration-rest.coverage --output-format coverage
+          .tools/dotnet-coverage connect integration
           'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
           -c Release --no-build
           --filter "FullyQualifiedName!~.ConsumerBuild.&FullyQualifiedName!~Postgres"
@@ -293,12 +309,12 @@ jobs:
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/integration-rest.trx tests/integration-rest-allowlist.txt
           --require-postgres tests/integration-rest-witness.txt
-      - name: Merge the coverage of the three Integration parts into the one cobertura file of the tier
-        timeout-minutes: 5
+      - name: End the coverage session of the Integration tier, which writes its cobertura file
+        timeout-minutes: 10
+        run: .tools/dotnet-coverage shutdown integration
+      - name: Report the coverage of the Integration tier and refuse a wrong assembly set or missing branch data
         run: >-
-          .tools/dotnet-coverage merge --output TestResults/integration.cobertura.xml --output-format cobertura
-          TestResults/integration-consumer.coverage TestResults/integration-postgres.coverage
-          TestResults/integration-rest.coverage
+          dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode report
       - name: Keep the TRX files and the crash and hang dumps of this leg
         if: always()
         uses: actions/upload-artifact@v7

@@ -12,7 +12,7 @@
 // `--filter` values are a complete partition (every test matches exactly one filter, ORML-592: the Integration tier is
 // three parts, each with its own TRX, coverage file and gate); a filter that leaves a hole or overlaps another is refused.
 // A step of the Integration project counts in that partition whether or not it sets the variable, and a step that runs
-// tests, a gate or the coverage merge may not hide its exit code (`|| true`, a pipe, `set +e`, `shell:`). The build and compose steps, every `dotnet test` step and every
+// tests, a gate or a coverage step may not hide its exit code (`|| true`, a pipe, `set +e`, `shell:`). The build and compose steps, every `dotnet test` step and every
 // `SkipGate.cs -- check` step of job test (the main, zone, ports and each tier's; the variable is read only for the
 // steps that set it, and the steps and gates that set none are the rows of GateTable() in scripts/StageShape.cs)
 // and job test itself run unconditionally: no `if:` other than `success()` (ADR e8c50bcc D14.6). Other steps, such as
@@ -310,7 +310,7 @@ void TestJob(List<Node> n, int job, List<string> services, List<string> f)
     Variable(n, job, f);
 }
 
-// A step that runs tests, a skip gate or the coverage merge must fail the job when its command fails: no `|| true`, no
+// A step that runs tests, a skip gate or a coverage step must fail the job when its command fails: no `|| true`, no
 // pipe (the default shell has no pipefail), no `; true`, `set +e` or `exit 0`, and no `shell:` key that changes how the
 // exit code is read (ORML-592 review F1: a skip or a red part would turn green). `continue-on-error` is refused above.
 void Masked(List<Node> n, int job, List<string> f)
@@ -322,9 +322,9 @@ void Masked(List<Node> n, int job, List<string> f)
         if (!new[] { "dotnet test", "SkipGate.cs -- check", "dotnet-coverage" }.Any(t => run.Contains(t, StringComparison.Ordinal)))
             continue;
         foreach (var token in hiders.Where(t => run.Contains(t, StringComparison.Ordinal)))
-            f.Add($"line {n[s].Line}: a step that runs tests, a gate or the coverage merge hides its exit code with `{token}`");
+            f.Add($"line {n[s].Line}: a step that runs tests, a gate or a coverage step hides its exit code with `{token}`");
         if (Kid(n, s, "shell") >= 0)
-            f.Add($"line {n[s].Line}: a step that runs tests, a gate or the coverage merge has a `shell:` key, which can change how its exit code is read");
+            f.Add($"line {n[s].Line}: a step that runs tests, a gate or a coverage step has a `shell:` key, which can change how its exit code is read");
     }
 }
 

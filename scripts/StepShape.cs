@@ -5,8 +5,10 @@
 // build must not lose: every `dotnet test` step is bounded by a step timeout of 1 to 25 minutes below the job's, with a
 // console log that names the last test; the job's own timeout is at least 45 minutes (the cascade of steps needs it); the
 // Integration tier is three steps (the consumer builds, the Postgres-named tests, every other test), each with a step
-// timeout of 20 to 25 minutes, its own TRX `integration-<part>.trx` and its own coverage file, and a merge step after
-// them that writes the one cobertura file of the tier (the filters themselves are scripts/WorkflowShape.cs); every
+// timeout of 20 to 25 minutes and its own TRX `integration-<part>.trx` (the filters themselves are
+// scripts/WorkflowShape.cs); each tier collects coverage in one dotnet-coverage server-mode session with cobertura
+// output, every test step of the tier connected to it, then shutdown and the coverage gate in report mode, with no merge;
+// every
 // `dotnet test` step caps xUnit at one thread (the parallel run was killed for memory); the
 // data-literal tests run once more under a non-UTC TZ with a TRX and a gate of their own (the default UTC runner
 // cannot tell the Local to UTC conversion of a moment from none); the Roslyn 4.14 harness of the Unit tier (ORML-356)
@@ -60,6 +62,7 @@ List<string> Judge(string text)
     if (zones.Count != 1) f.Add($"job test must have exactly one step with env TZ, it has {zones.Count}");
     else Zone(steps, runs, zones[0], f);
     Harness(steps, runs, f);
+    Sessions(steps, runs, f);
     foreach (var i in Enumerable.Range(0, runs.Count).Where(i => Has(runs[i], "dotnet test") && !zones.Contains(i)))
         MainStep(lines, steps[i], (i + 1, runs[i]), f);
     Cascade(lines, steps, runs, f);
@@ -201,7 +204,7 @@ void MainStep(List<string> lines, Step step, (int Number, string Run) at, List<s
         f.Add($"step {at.Number} (a test step) lacks `--logger \"console;verbosity=detailed\"`");
 }
 
-// ---- assertions on the cascade: the three Integration parts and the merge of their coverage (ORML-592) ----
+// ---- assertions on the cascade: the three Integration parts (ORML-592) ----
 
 void Cascade(List<string> lines, List<Step> steps, List<string> runs, List<string> f)
 {
@@ -222,18 +225,45 @@ void Cascade(List<string> lines, List<Step> steps, List<string> runs, List<strin
         var own = Minutes(steps[at[k]].Keys.GetValueOrDefault("timeout-minutes"));
         if (own is < 20 or > 25)
             f.Add($"step {at[k] + 1} ({who}) needs a numeric `timeout-minutes` of 20 to 25, it has `{own}`");
-        Need(runs[at[k]], $"step {at[k] + 1} ({who})", ["dotnet-coverage collect",
-            "--settings tests/integration-coverage.xml", $"--output TestResults/integration-{parts[k]}.coverage",
-            "--no-build", "--filter"], f);
+        Need(runs[at[k]], $"step {at[k] + 1} ({who})", ["dotnet-coverage connect integration ", "--no-build", "--filter"], f);
     }
-    var merge = runs.FindIndex(r => Has(r, "dotnet-coverage merge"));
-    if (merge < 0) f.Add("no step runs `dotnet-coverage merge`, which writes the one cobertura file of the Integration tier");
-    else
+}
+
+// ---- assertions on the coverage session of each tier: start, connect per test step, shutdown, gate, no merge ----
+
+void Sessions(List<Step> steps, List<string> runs, List<string> f)
+{
+    var all = Enumerable.Range(0, runs.Count).ToList();
+    foreach (var i in all.Where(i => Has(runs[i], "dotnet-coverage merge")))
+        f.Add($"step {i + 1} runs `dotnet-coverage merge`, but the session of a tier writes its one cobertura file");
+    foreach (var i in all.Where(i => Has(runs[i], "dotnet-coverage collect")
+        && !Has(runs[i], "--session-id unit ") && !Has(runs[i], "--session-id integration ")))
+        f.Add($"step {i + 1} runs `dotnet-coverage collect` and starts the session of no tier");
+    foreach (var (tier, folder) in new[] { ("unit", "tests/Unit/"), ("integration", "tests/Integration/") })
     {
-        Need(runs[merge], "the coverage merge step", ["--output TestResults/integration.cobertura.xml",
-            "--output-format cobertura", .. parts.Select(p => $"TestResults/integration-{p}.coverage")], f);
-        if (at.Any(a => a >= merge)) f.Add("the coverage merge step must come after the three Integration parts");
-        if (steps[merge].Keys.ContainsKey("if")) f.Add("the coverage merge step has an `if:`");
+        var tests = all.Where(i => !steps[i].Env.ContainsKey("TZ") && (Has(runs[i], "dotnet test " + folder)
+            || Has(runs[i], "LogFileName=" + tier + "-"))).ToList();
+        var starts = all.Where(i => Has(runs[i], "--session-id " + tier + " ")).ToList();
+        var shutdown = ".tools/dotnet-coverage shutdown " + tier;
+        var ends = all.Where(i => runs[i] == shutdown).ToList();
+        var report = $"dotnet run scripts/CoverageGate.cs -- check TestResults/{tier}.cobertura.xml --tier {tier} --mode report";
+        var gates = all.Where(i => runs[i] == report).ToList();
+        if (starts.Count != 1)
+            f.Add($"job test must have exactly one step starting the coverage session `{tier}`, it has {starts.Count}");
+        else
+            Need(runs[starts[0]], $"the {tier} session step", ["dotnet-coverage collect", "--server-mode", "--background",
+                $"--settings tests/{tier}-coverage.xml", "--output-format cobertura",
+                $"--output TestResults/{tier}.cobertura.xml"], f);
+        if (ends.Count != 1) f.Add($"job test must have exactly one step `{shutdown}`, it has {ends.Count}");
+        if (gates.Count != 1) f.Add($"job test must have exactly one step `{report}`, it has {gates.Count}");
+        foreach (var i in tests)
+            Need(runs[i], $"step {i + 1} (a {tier} test step)", [$"dotnet-coverage connect {tier} "], f);
+        if (starts.Count == 1 && ends.Count == 1 && tests.Any(i => i < starts[0] || i > ends[0]))
+            f.Add($"every {tier} test step must run between the start and the shutdown of the {tier} session");
+        if (ends.Count == 1 && gates.Count == 1 && gates[0] < ends[0])
+            f.Add($"the {tier} coverage report must come after the shutdown of the {tier} session");
+        foreach (var i in starts.Concat(ends).Concat(gates).Where(i => steps[i].Keys.ContainsKey("if")))
+            f.Add($"step {i + 1}: a step of the {tier} coverage session has an `if:`");
     }
 }
 
@@ -256,7 +286,7 @@ jobs:
     env:
       DOTNET_ROLL_FORWARD: ${{ matrix.roll-forward }}
     steps:
-      - uses: actions/checkout@v7
+      - run: .tools/dotnet-coverage collect --server-mode --background --session-id unit --settings tests/unit-coverage.xml --output-format cobertura --output TestResults/unit.cobertura.xml
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ matrix.dotnet }}
@@ -283,6 +313,7 @@ jobs:
       - name: Unit
         timeout-minutes: 10
         run: >-
+          .tools/dotnet-coverage connect unit
           dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
           --logger "trx;LogFileName=unit.trx" --logger "console;verbosity=detailed"
           --results-directory TestResults
@@ -294,6 +325,7 @@ jobs:
       - name: Harness
         timeout-minutes: 10
         run: >-
+          .tools/dotnet-coverage connect unit
           dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build
           --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"
           --results-directory TestResults
@@ -302,13 +334,15 @@ jobs:
       - run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt
           --require-postgres tests/unit-roslyn14-witness.txt
+      - run: .tools/dotnet-coverage shutdown unit
+      - run: dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode report
+      - run: .tools/dotnet-coverage collect --server-mode --background --session-id integration --settings tests/integration-coverage.xml --output-format cobertura --output TestResults/integration.cobertura.xml
       - name: IntegrationConsumer
         timeout-minutes: 25
         env:
           ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
         run: >-
-          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
-          --output TestResults/integration-consumer.coverage --output-format coverage
+          .tools/dotnet-coverage connect integration
           'dotnet test I --no-build --filter F --logger "trx;LogFileName=integration-consumer.trx"
           --logger "console;verbosity=detailed" --blame-crash --blame-crash-dump-type mini
           --blame-hang-timeout 5m --blame-hang-dump-type mini -- xUnit.MaxParallelThreads=1'
@@ -318,8 +352,7 @@ jobs:
         env:
           ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
         run: >-
-          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
-          --output TestResults/integration-postgres.coverage --output-format coverage
+          .tools/dotnet-coverage connect integration
           'dotnet test I --no-build --filter F --logger "trx;LogFileName=integration-postgres.trx"
           --logger "console;verbosity=detailed" --blame-crash --blame-crash-dump-type mini
           --blame-hang-timeout 5m --blame-hang-dump-type mini -- xUnit.MaxParallelThreads=1'
@@ -329,13 +362,13 @@ jobs:
         env:
           ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
         run: >-
-          .tools/dotnet-coverage collect --settings tests/integration-coverage.xml
-          --output TestResults/integration-rest.coverage --output-format coverage
+          .tools/dotnet-coverage connect integration
           'dotnet test I --no-build --filter F --logger "trx;LogFileName=integration-rest.trx"
           --logger "console;verbosity=detailed" --blame-crash --blame-crash-dump-type mini
           --blame-hang-timeout 5m --blame-hang-dump-type mini -- xUnit.MaxParallelThreads=1'
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-rest.trx a --require-postgres b
-      - run: .tools/dotnet-coverage merge --output TestResults/integration.cobertura.xml --output-format cobertura TestResults/integration-consumer.coverage TestResults/integration-postgres.coverage TestResults/integration-rest.coverage
+      - run: .tools/dotnet-coverage shutdown integration
+      - run: dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode report
       - name: Keep
         if: always()
         uses: actions/upload-artifact@v7
@@ -421,23 +454,38 @@ List<Case> CaseTable() =>
     the consumer part without a timeout~sub~- name: IntegrationConsumer\n        timeout-minutes: 25~- name: IntegrationConsumer~needs a numeric `timeout-minutes` of 20 to 25
     a part without coverage settings~sub~--settings tests/integration-coverage.xml~~lacks `--settings tests/integration-coverage.xml`
     a part without dotnet-coverage~sub~.tools/dotnet-coverage collect~.tools/other collect~lacks `dotnet-coverage collect`
-    a part with another coverage file~sub~--output TestResults/integration-rest.coverage --output-format coverage~--output TestResults/x.coverage --output-format coverage~lacks `--output TestResults/integration-rest.coverage`
+    a part without a connect~sub~.tools/dotnet-coverage connect integration~.tools/other connect integration~lacks `dotnet-coverage connect integration `
+    a part connected to the session of the other tier~sub~connect integration\n          'dotnet test I --no-build --filter F --logger "trx;LogFileName=integration-rest.trx"~connect unit\n          'dotnet test I --no-build --filter F --logger "trx;LogFileName=integration-rest.trx"~lacks `dotnet-coverage connect integration `
     a part without a filter~sub~ --filter F~~lacks `--filter`
     the crash dump is a full core dump~sub~ --blame-crash-dump-type mini~~lacks `--blame-crash-dump-type mini`
     the hang dump is a full core dump~sub~ --blame-hang-dump-type mini~~lacks `--blame-hang-dump-type mini`
     the zone step lacks the hang dump type~sub~--blame-hang-timeout 10m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-~--blame-hang-timeout 10m\n          -- xUnit.MaxParallelThreads=1\n      - run: >-~lacks `--blame-hang-dump-type mini`
     a part without --no-build~sub~I --no-build --filter F --logger "trx;LogFileName=integration-postgres.trx"~I --filter F --logger "trx;LogFileName=integration-postgres.trx"~lacks `--no-build`
-    no coverage merge step~sub~dotnet-coverage merge~dotnet-coverage other~no step runs `dotnet-coverage merge`
-    a merge that writes another file~sub~--output TestResults/integration.cobertura.xml~--output TestResults/x.xml~lacks `--output TestResults/integration.cobertura.xml`
-    a merge that writes another format~sub~--output-format cobertura TestResults~--output-format coverage TestResults~lacks `--output-format cobertura`
-    a merge that leaves a part out~sub~ TestResults/integration-rest.coverage~~lacks `TestResults/integration-rest.coverage`
-    the merge before the parts~before~dotnet-coverage merge~- name: IntegrationConsumer~must come after the three Integration parts
-    an if on the merge~sub~- run: .tools/dotnet-coverage merge~- if: always()\n        run: .tools/dotnet-coverage merge~the coverage merge step has an `if:`
+    no integration shutdown~drop~shutdown integration~~exactly one step `.tools/dotnet-coverage shutdown integration`
+    a session that writes another file~sub~--output TestResults/integration.cobertura.xml~--output TestResults/x.xml~lacks `--output TestResults/integration.cobertura.xml`
+    a session that writes another format~sub~--output-format cobertura --output TestResults/integration~--output-format coverage --output TestResults/integration~lacks `--output-format cobertura`
+    a part left out of the session~before~shutdown integration~- name: IntegrationRest~every integration test step must run between
+    the integration shutdown before the parts~before~shutdown integration~- name: IntegrationConsumer~every integration test step must run between
+    an if on the integration shutdown~sub~- run: .tools/dotnet-coverage shutdown integration~- if: always()\n        run: .tools/dotnet-coverage shutdown integration~a step of the integration coverage session has an `if:`
+    a merge beside the session~ins~shutdown integration~      - run: .tools/dotnet-coverage merge a b~runs `dotnet-coverage merge`
+    a collect of its own on a step~ins~shutdown integration~      - run: .tools/dotnet-coverage collect X~starts the session of no tier
+    no unit session~drop~--session-id unit ~~exactly one step starting the coverage session `unit`
+    a unit session not in server mode~sub~--server-mode --background --session-id unit~--background --session-id unit~lacks `--server-mode`
+    a unit session in the foreground~sub~--background --session-id unit~--session-id unit~lacks `--background`
+    a unit session without its settings~sub~--settings tests/unit-coverage.xml~~lacks `--settings tests/unit-coverage.xml`
+    a Unit step without a connect~sub~connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/~exec\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/~lacks `dotnet-coverage connect unit `
+    a harness step without a connect~sub~connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/~exec\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/~lacks `dotnet-coverage connect unit `
+    no unit shutdown~drop~shutdown unit~~exactly one step `.tools/dotnet-coverage shutdown unit`
+    a Unit step after the unit shutdown~before~shutdown unit~- name: Unit~every unit test step must run between
+    no unit coverage report~drop~CoverageGate.cs -- check TestResults/unit~~--tier unit --mode report`, it has 0
+    a report in another mode~sub~--tier integration --mode report~--tier integration --mode hard~--tier integration --mode report`, it has 0
+    a masked unit report~sub~--tier unit --mode report~--tier unit --mode report || true~--tier unit --mode report`, it has 0
+    a unit report before the shutdown~before~CoverageGate.cs -- check TestResults/unit~shutdown unit~the unit coverage report must come after
     no console logger~sub~ --logger "console;verbosity=detailed"~~lacks `--logger "console;verbosity=detailed"`
     no harness step~drop~LogFileName=unit-roslyn14.trx~~exactly one step with `LogFileName=unit-roslyn14.trx`
     a second harness step~sub~      - name: IntegrationConsumer~      - name: Again\n        run: dotnet test X --logger "trx;LogFileName=unit-roslyn14.trx"\n      - name: IntegrationConsumer~exactly one step with `LogFileName=unit-roslyn14.trx`
     no harness gate~drop~check TestResults/unit-roslyn14.trx~~no step after the harness step runs
-    a harness gate before its step~sub~      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n~      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n~no step after the harness step runs
+    a harness gate before its step~sub~      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          .tools/dotnet-coverage connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n~      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          .tools/dotnet-coverage connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n~no step after the harness step runs
     the thread cap off the harness step only~sub~--blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--blame-hang-dump-type mini\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~step 10 runs dotnet test and lacks `-- xUnit.MaxParallelThreads=1`
     the harness TRX renamed~sub~LogFileName=unit-roslyn14.trx~LogFileName=unit-r14.trx~exactly one step with `LogFileName=unit-roslyn14.trx`
     the harness allow-list renamed~sub~tests/unit-roslyn14-allowlist.txt~tests/unit-allowlist.txt~lacks `tests/unit-roslyn14-allowlist.txt`
@@ -451,7 +499,7 @@ List<Case> CaseTable() =>
     an if on the harness step~ins~- name: Harness~        if: always()~the harness step has an `if:`
     an if on the harness gate~sub~      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~      - if: false\n        run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~the harness gate step has an `if:`
     no step timeout on the harness step~sub~- name: Harness\n        timeout-minutes: 10~- name: Harness~step 10 (a test step) needs a numeric `timeout-minutes` of 1 to 25
-    the harness step before the Unit gate~sub~      - name: Unit\n        timeout-minutes: 10\n        run: >-\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt\n          --require-postgres tests/unit-witness.txt\n      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n~      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n      - name: Unit\n        timeout-minutes: 10\n        run: >-\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt\n          --require-postgres tests/unit-witness.txt\n~the harness step must come after the skip gate step of the Unit tier
+    the harness step before the Unit gate~sub~      - name: Unit\n        timeout-minutes: 10\n        run: >-\n          .tools/dotnet-coverage connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt\n          --require-postgres tests/unit-witness.txt\n      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          .tools/dotnet-coverage connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n~      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          .tools/dotnet-coverage connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n      - name: Unit\n        timeout-minutes: 10\n        run: >-\n          .tools/dotnet-coverage connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt\n          --require-postgres tests/unit-witness.txt\n~the harness step must come after the skip gate step of the Unit tier
     no Unit gate at all~sub~          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt\n~          dotnet run scripts/SkipGate.cs -- check TestResults/unit-x.trx tests/unit-allowlist.txt\n~the harness step must come after the skip gate step of the Unit tier
     the crash blame flag off the harness step only~sub~--results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--results-directory TestResults\n          --blame-hang-timeout 5m\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~the harness step lacks `--blame-crash`
     the hang timeout off the harness step only~sub~--blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--blame-crash --blame-crash-dump-type mini --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~the harness step lacks `--blame-hang-timeout`
