@@ -43,10 +43,10 @@ internal sealed class OrphanBootstrapEmitter
     {
         if (_calls.Count == 0) return _owner;
         var statements = init.Body!.Statements.Concat(_calls).ToArray();
-        if (statements.Length <= 20) return _owner.ReplaceNode(init, WithStatements(init, statements));
+        if (statements.Length <= 21) return _owner.ReplaceNode(init, WithStatements(init, statements));
         var members = new List<MemberDeclarationSyntax>();
         var calls = new List<StatementSyntax>();
-        foreach (var group in statements.Chunk(20))
+        foreach (var group in statements.Chunk(prefix == "RegisterOrphanCollections" ? 21 : 20))
         {
             var name = Reserve("InitOrphanPhase" + calls.Count);
             members.Add(Parse("private static void " + name + "() { "
@@ -73,7 +73,7 @@ internal sealed class OrphanBootstrapEmitter
 
     private void AddPhases(IEnumerable<string> statements, string prefix)
     {
-        foreach (var group in statements.Chunk(20))
+        foreach (var group in statements.Chunk(prefix == "RegisterOrphanCollections" ? 21 : 20))
         {
             var name = Reserve(prefix + _calls.Count);
             _owner = _owner.AddMembers(Parse("private static void " + name + "() { "
