@@ -12,6 +12,8 @@ public sealed class MigrationIdentityUpgradeTests
 {
     private const string Insert = "INSERT INTO \"schema_migrations\"";
 
+    public MigrationIdentityUpgradeTests() => ProviderRegistry.Register(PostgresProvider.Instance);
+
     // The values that tests/Unit/Neemle.OrmLite.Tests.Unit.Ports/MigrationIdentityTests.cs pins in a process with no
     // provider.
     private const string IndexSetHashOfDocs = "b590ddf4256c5bca";
