@@ -20,6 +20,7 @@ internal sealed class PostgresMigrationPlanner(ISqlProvider owner) : IVersionedM
         foreach (var operation in operations)
         {
             DdlCompiler.Validate(operation, owner);
+            PostgresScriptRules.Refuse(operation);
             DdlCompiler.Compile(PostgresMigrationUnit.Unguarded(operation), owner);
         }
     }
