@@ -24,7 +24,7 @@ public sealed record HiddenTextLeaf : Neemle.OrmLite.Nodes.Leaf
 /// Statement the compiler wrote from the same tree; a node of the provider's own assembly or of any other, and a node that
 /// is not a data node wherever it stands in the tree, are refused by name.
 /// </summary>
-public sealed class RunStatementGuardTests
+public sealed class IntegrationRunStatementGuardTests
 {
     private const string Stacked = "x; CREATE TABLE rs_made (i integer); --";
 

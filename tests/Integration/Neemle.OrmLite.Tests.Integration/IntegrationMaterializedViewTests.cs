@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Integration;
 
-public sealed class MaterializedViewTests
+public sealed class IntegrationMaterializedViewTests
 {
     private static ViewDefinition Snapshot(OrmContext db) =>
         new MigrationBuilder(db.Provider).From<MvSource>().Where(s => s.Rank > 0)

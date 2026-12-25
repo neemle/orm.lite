@@ -4,7 +4,7 @@ namespace Neemle.OrmLite.Tests.Integration.Maintenance;
 
 // D15.3 (ORML-298) on the real engine: a foreign-key row past MaxFindings is never read, but its cells are still checked
 // by the storage class of that row, so a wrong-typed or missing cell in a discarded row throws exactly as in a kept one.
-public sealed class SqliteIntegrityDiscardedRowTests
+public sealed class IntegrationSqliteIntegrityDiscardedRowTests
 {
     private static readonly IntegrityCheckRequest One = new() { MaxFindings = 1 };
 

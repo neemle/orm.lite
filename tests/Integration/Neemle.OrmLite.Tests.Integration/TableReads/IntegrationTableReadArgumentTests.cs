@@ -6,7 +6,7 @@ namespace Neemle.OrmLite.Tests.Integration.TableReads;
 // ORML-291 I3 again on this tier (each tier covers the changed lines alone): every defect of an argument is refused as an
 // argument before any command, on both members of a context and of a unit, with no statement event and nothing changed, on
 // real SQLite and PostgreSQL. A provider written outside the library has no port and is refused by name.
-public sealed class TableReadArgumentTests
+public sealed class IntegrationTableReadArgumentTests
 {
     private static async Task<DataOpDb> SeedAsync(string engine)
     {

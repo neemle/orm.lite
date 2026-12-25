@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Integration;
 
-public sealed class DevelopmentSchemaSyncTests
+public sealed class IntegrationDevelopmentSchemaSyncTests
 {
     private const string Token = "it_sync";
 

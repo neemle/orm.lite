@@ -33,6 +33,16 @@ in three parts, see "The steps of the CI test job"; the Roslyn 4.14 harness and 
 their own steps and their own `tests/unit-roslyn14-*.txt` and `tests/unit-ports-*.txt`). Every Unit-tier step runs
 before the CI job starts a server. `tests/Tests` is the older mixed suite; add nothing to it.
 
+No test is in both tiers. `scripts/TierOverlap.cs` lists the fully qualified names of every test project of `tests/Unit`
+and `tests/Integration` (`dotnet vstest <assembly> --ListFullyQualifiedTests`, so a display name hides nothing), removes
+the namespace prefix of the test assembly, and fails when a class path and method is in both tiers, a tier holds no test,
+or a project is missing or lists nothing. So a class that has a counterpart in the other tier carries the tier in its
+name (`IntegrationMaterializedViewTests`). It reads the Release build:
+
+```bash
+dotnet build Neemle.OrmLite.slnx -c Release && dotnet run scripts/TierOverlap.cs -- check
+```
+
 ```bash
 dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit -c Release --collect "XPlat Code Coverage"
 ORMLITE_TEST_POSTGRES='Host=127.0.0.1;Port=55433;Username=postgres' \
@@ -213,10 +223,12 @@ The job `2 test` is a cascade, not one long step. A failing step stops the ones 
 and the crash and hang dumps still runs), and each step has a name that says what it runs, a timeout of its own below
 the 60 minutes of the job, and its own TRX in `TestResults`. In order: build (15 minutes), pack (10), the three
 projects of the Unit tier, which run before any server starts (the ports project, the Unit project and the Roslyn 4.14
-harness, each 10 minutes and then its gate), the PostgreSQL servers of `tests/compose.yaml`, the older mixed
-suite `tests/Tests` with `tests/skip-allowlist.txt` and `tests/skip-witness.txt` (15, then its gate), the non-UTC
-re-run (10, then its gate) and the
-Integration tier in three parts, each with a timeout of 25 minutes and a gate of its own.
+harness, each 10 minutes and then its gate), the non-UTC re-run of the Unit tier (10, then its gate), the PostgreSQL
+servers of `tests/compose.yaml`, the older mixed
+suite `tests/Tests` with `tests/skip-allowlist.txt` and `tests/skip-witness.txt` (15, then its gate), its non-UTC
+re-run (10, then its gate), the
+Integration tier in three parts, each with a timeout of 25 minutes and a gate of its own, and the non-UTC re-run of the
+Integration tier (10, then its gate).
 `scripts/StageShape.cs` fails when a step or a gate of a Unit-tier row comes after the compose step:
 
 | Part | Filter of `dotnet test` | TRX and gate lists |
@@ -231,16 +243,17 @@ either and a step that sets either elsewhere.
 
 The three filters are a complete partition of the Integration project (a test matches exactly one), so every test runs
 once and a new test needs no list change to run; `scripts/WorkflowShape.cs` fails a filter set that leaves a hole or
-overlaps and a step that is removed (with `scripts/StepShape.cs` for the timeouts and the TRX names and
+overlaps and a step that is removed; the non-UTC re-run of the Integration tier (a step with `TZ` that writes
+`integration-zone.trx`) runs some tests a second time and stands outside the partition (with `scripts/StepShape.cs` for the timeouts and the TRX names and
 `scripts/StageShape.cs` for the order of the steps). Part 2 and part 3 split by the word Postgres in the full name of the test
-(namespace, class and method), so a class with a method named `Postgres_...` and others (`MaterializedViewTests`,
+(namespace, class and method), so a class with a method named `Postgres_...` and others (`IntegrationMaterializedViewTests`,
 `RoundTwoRefusalOrderTests`, `TableReadTypeTests`) has its tests in both and is a witness of both lists. A skipped test
 by design goes into the allow-list of the part it runs in (the old single list `tests/integration-allowlist.txt` that
 some test comments still name is these three lists). Each tier collects coverage in one `dotnet-coverage` session in
 server mode, with cobertura output: a step starts the session (`collect --server-mode --background --session-id <tier>
 --settings tests/<tier>-coverage.xml`), every test step of the tier runs through `dotnet-coverage connect <tier>`, and
 `dotnet-coverage shutdown <tier>` writes `TestResults/<tier>.cobertura.xml`; nothing is merged. The Unit session ends
-before any server starts, the re-runs of `tests/Tests` are outside coverage, and both settings files list exactly the five
+before any server starts, the non-UTC re-runs are outside coverage, and both settings files list exactly the five
 product assemblies. After each shutdown `scripts/CoverageGate.cs` runs in `--mode report`: it prints the per-assembly
 figures, does not fail on a figure below 100 percent, and refuses an assembly set other than the five and an assembly
 with zero branches (`scripts/StepShape.cs` pins the session, the connect of each step, the shutdown and the report, and
@@ -277,15 +290,27 @@ and read nothing from the table).
 
 ## Run the non-UTC tests
 
-The test job then runs the data-literal tests once more under a non-UTC time zone (`TZ=Pacific/Auckland`, the
-filter `FullyQualifiedName~DataLiteral&FullyQualifiedName!~Postgres`, its own TRX `TestResults/zone.trx`) and gates that
-TRX with `tests/zone-allowlist.txt` (empty: nothing may skip) and `tests/zone-witness.txt` (the classes that must
-pass). A `DateTimeKind.Local` moment is converted to UTC when it is written as a literal or bound, and the default
-UTC runner cannot tell that conversion from none; `scripts/StepShape.cs` fails when the step or its gate goes.
-The same run locally (needs the zone database; without it the zone falls back to UTC and `LocalZoneInForceTests`
-fails):
+The test job runs the data-literal tests once more under a non-UTC time zone (`TZ=Pacific/Auckland`) in three steps,
+each with its own TRX and gate and none under coverage:
+
+| Suite | Filter of `dotnet test` | TRX and gate lists |
+| --- | --- | --- |
+| Unit tier, before any server starts | `FullyQualifiedName~DataLiteral\|FullyQualifiedName~LocalZoneInForce` | `unit-zone.trx`, `tests/unit-zone-*.txt` |
+| `tests/Tests` | `FullyQualifiedName~DataLiteral&FullyQualifiedName!~Postgres` | `zone.trx`, `tests/zone-*.txt` |
+| Integration tier | `FullyQualifiedName~DataLiteral\|FullyQualifiedName~LocalZoneInForce` | `integration-zone.trx`, `tests/integration-zone-*.txt` |
+
+Each allow-list is empty (nothing may skip) and each witness list names the classes that must pass. Each tier has a
+tier-named `LocalZoneInForce` test, and the Integration one asks the SQLite engine for the same conversion. A
+`DateTimeKind.Local` moment is converted to UTC when it is written as a literal or bound, and the default UTC runner
+cannot tell that conversion from none; `scripts/StepShape.cs` fails when a step or its gate goes.
+The same run locally (needs the zone database; without it the zone falls back to UTC and the `LocalZoneInForce` tests
+fail):
 
 ```bash
+TZ=Pacific/Auckland dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit -c Release \
+  --filter "FullyQualifiedName~DataLiteral|FullyQualifiedName~LocalZoneInForce"
+TZ=Pacific/Auckland dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration -c Release \
+  --filter "FullyQualifiedName~DataLiteral|FullyQualifiedName~LocalZoneInForce"
 TZ=Pacific/Auckland dotnet test tests/Tests -c Release \
   --filter "FullyQualifiedName~DataLiteral&FullyQualifiedName!~Postgres"
 ```
@@ -632,7 +657,8 @@ The private parameters never leave the process, so nothing but the public file e
   must agree in CI and the development and demo documentation), `StageShape.cs` (fails when a CI job loses its stage, its `needs` or a
   gate step of its stage), `RetentionShape.cs` (fails when the retention workflow widens its triggers, its permissions
   or its steps, or gets a gate on its deletion), `RunRetention.cs` (the retention script itself) and `AppendOnlyLists.cs`
-  (fails when a witness or allow-list file leaves `merge=union` or repeats an entry, see "Landing replays")
+  (fails when a witness or allow-list file leaves `merge=union` or repeats an entry, see "Landing replays") and
+  `TierOverlap.cs` (fails when a test is in both test tiers, see "Test tiers")
 - `.github/workflows/ci.yml`: four ordered stages. Stage 1 runs the guards and a strict build; stage 2 builds and tests
   against the PostgreSQL of `tests/compose.yaml`, with the skip gate, once on .NET 10 and once on .NET 11; stage 3 packs
   with the consumer matrix and the guards that need the packages, and runs the NativeAOT smoke consumer on both

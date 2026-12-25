@@ -10,8 +10,8 @@
 // output, every test step of the tier connected to it, then shutdown and the coverage gate in report mode, with no merge;
 // every
 // `dotnet test` step caps xUnit at one thread (the parallel run was killed for memory); the
-// data-literal tests run once more under a non-UTC TZ with a TRX and a gate of their own (the default UTC runner
-// cannot tell the Local to UTC conversion of a moment from none); the Roslyn 4.14 harness of the Unit tier (ORML-356)
+// data-literal tests of the legacy suite and of each tier run once more under a non-UTC TZ, each with a TRX and a gate
+// of its own and no coverage (the default UTC runner cannot tell the Local to UTC conversion of a moment from none); the Roslyn 4.14 harness of the Unit tier (ORML-356)
 // is exactly one step with the TRX `unit-roslyn14.trx` and no filter, no PostgreSQL variable and no `if:`, followed by a
 // gate on its own two lists. scripts/StageShape.cs requires the two steps that
 // run this script in job static (stage 1); scripts/WorkflowShape.cs guards the rest of the shape of job test. The
@@ -59,8 +59,8 @@ List<string> Judge(string text)
     var zones = Enumerable.Range(0, steps.Count).Where(i => steps[i].Env.ContainsKey("TZ")).ToList();
     if (lines.Count(l => l.TrimStart().StartsWith("TZ:", StringComparison.Ordinal)) != zones.Count)
         f.Add("TZ is set outside the env of a step of job test");
-    if (zones.Count != 1) f.Add($"job test must have exactly one step with env TZ, it has {zones.Count}");
-    else Zone(steps, runs, zones[0], f);
+    if (zones.Count != 3) f.Add($"job test must have exactly three steps with env TZ, it has {zones.Count}");
+    else Zones(steps, runs, zones, f);
     Harness(steps, runs, f);
     Sessions(steps, runs, f);
     foreach (var i in Enumerable.Range(0, runs.Count).Where(i => Has(runs[i], "dotnet test") && !zones.Contains(i)))
@@ -129,18 +129,40 @@ void Child(Step step, string key, string text)
 
 // ---- assertions on the zone step and its gate ----
 
-void Zone(List<Step> steps, List<string> runs, int zone, List<string> f)
+void Zones(List<Step> steps, List<string> runs, List<int> zones, List<string> f)
+{
+    const string filter = "--filter \"FullyQualifiedName~DataLiteral|FullyQualifiedName~LocalZoneInForce\"";
+    var unit = zones.Where(i => Has(runs[i], "dotnet test tests/Unit/")).ToList();
+    var integration = zones.Where(i => Has(runs[i], "dotnet test tests/Integration/")).ToList();
+    var legacy = zones.Except(unit).Except(integration).ToList();
+    var kinds = new (string Who, List<int> Found, string Trx, string After, string Lists, string[] Tokens)[]
+    {
+        ("zone", legacy, "zone", "tests", "the main run", ["--filter"]),
+        ("Unit zone", unit, "unit-zone", "unit", "the Unit tier", [filter, "--results-directory TestResults"]),
+        ("Integration zone", integration, "integration-zone", "integration-rest", "the Integration tier",
+            [filter, "--results-directory TestResults"]),
+    };
+    foreach (var kind in kinds)
+        if (kind.Found.Count != 1)
+            f.Add($"job test must have exactly one {kind.Who} step, it has {kind.Found.Count}");
+        else Zone(steps, runs, kind.Found[0], (kind.Who, kind.Trx, kind.After, kind.Lists, kind.Tokens), f);
+}
+
+void Zone(List<Step> steps, List<string> runs, int zone,
+    (string Who, string Trx, string After, string Lists, string[] Tokens) kind, List<string> f)
 {
     var name = steps[zone].Env["TZ"];
     if (new[] { "", "UTC", "Etc/UTC", "GMT" }.Contains(name)) f.Add($"the zone step sets TZ to `{name}`, which is UTC");
-    var gate = runs.FindIndex(zone + 1, r => Has(r, "check TestResults/zone.trx"));
-    var main = runs.FindIndex(r => Has(r, "check TestResults/tests.trx"));
-    if (gate < 0) f.Add("no step after the zone step runs `check TestResults/zone.trx`");
-    if (zone < main) f.Add("the zone step must come after the skip gate step of the main run");
-    Need(runs[zone], "the zone step", ["dotnet test", "--no-build", "--filter", "LogFileName=zone.trx"], f);
+    var who = $"the {kind.Who} step";
+    var gate = runs.FindIndex(zone + 1, r => Has(r, $"check TestResults/{kind.Trx}.trx"));
+    var main = runs.FindIndex(r => Has(r, $"check TestResults/{kind.After}.trx"));
+    if (gate < 0) f.Add($"no step after {who} runs `check TestResults/{kind.Trx}.trx`");
+    if (zone < main) f.Add($"{who} must come after the skip gate step of {kind.Lists}");
+    Need(runs[zone], who, ["dotnet test", "--no-build", $"LogFileName={kind.Trx}.trx", .. kind.Tokens], f);
+    if (Has(runs[zone], "dotnet-coverage")) f.Add($"{who} runs under dotnet-coverage, but a zone re-run collects none");
     if (gate >= 0)
-        Need(runs[gate], "the zone gate step",
-            ["tests/zone-allowlist.txt", "--require-postgres tests/zone-witness.txt"], f);
+        Need(runs[gate], $"the {kind.Who} gate step",
+            [$"tests/{kind.Trx}-allowlist.txt", $"--require-postgres tests/{kind.Trx}-witness.txt"], f);
     foreach (var s in new[] { zone, gate }.Where(s => s >= 0 && steps[s].Keys.ContainsKey("if")))
         f.Add($"step {s + 1}: a zone step has an `if:`");
 }
@@ -336,6 +358,19 @@ jobs:
           --require-postgres tests/unit-roslyn14-witness.txt
       - run: .tools/dotnet-coverage shutdown unit
       - run: dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode report
+      - name: UnitZone
+        env:
+          TZ: Pacific/Auckland
+        run: >-
+          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
+          --filter "FullyQualifiedName~DataLiteral|FullyQualifiedName~LocalZoneInForce"
+          --logger "trx;LogFileName=unit-zone.trx" --results-directory TestResults
+          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini
+          -- xUnit.MaxParallelThreads=1
+      - name: UnitZoneGate
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/unit-zone.trx tests/unit-zone-allowlist.txt
+          --require-postgres tests/unit-zone-witness.txt
       - run: .tools/dotnet-coverage collect --server-mode --background --session-id integration --settings tests/integration-coverage.xml --output-format cobertura --output TestResults/integration.cobertura.xml
       - name: IntegrationConsumer
         timeout-minutes: 25
@@ -369,6 +404,20 @@ jobs:
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-rest.trx a --require-postgres b
       - run: .tools/dotnet-coverage shutdown integration
       - run: dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode report
+      - name: IntegrationZone
+        env:
+          TZ: Pacific/Auckland
+          ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
+        run: >-
+          dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj --no-build
+          --filter "FullyQualifiedName~DataLiteral|FullyQualifiedName~LocalZoneInForce"
+          --logger "trx;LogFileName=integration-zone.trx" --results-directory TestResults
+          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini
+          -- xUnit.MaxParallelThreads=1
+      - name: IntegrationZoneGate
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/integration-zone.trx tests/integration-zone-allowlist.txt
+          --require-postgres tests/integration-zone-witness.txt
       - name: Keep
         if: always()
         uses: actions/upload-artifact@v7
@@ -389,6 +438,15 @@ string Apply(string text, Case c)
     if (c.Op == "sub") return text.Replace(c.A, c.B, StringComparison.Ordinal);
     if (at < 0) return text;
     if (c.Op == "drop") return string.Join('\n', lines.Where(l => !l.Contains(c.A, StringComparison.Ordinal)));
+    if (c.Op == "cut") lines.RemoveRange(at, lines.FindIndex(at + 1, l => l.Contains(c.B, StringComparison.Ordinal)) - at);
+    if (c.Op == "beforestep")
+    {
+        var end = at + 1;
+        while (end < lines.Count && lines[end].StartsWith("        ", StringComparison.Ordinal)) end++;
+        var step = lines.GetRange(at, end - at);
+        lines.RemoveRange(at, end - at);
+        lines.InsertRange(lines.FindIndex(l => l.Contains(c.B, StringComparison.Ordinal)), step);
+    }
     if (c.Op == "ins") lines.Insert(at + 1, c.B);
     if (c.Op != "before") return string.Join('\n', lines);
     var moved = lines[at];
@@ -427,9 +485,23 @@ List<Case> CaseTable() =>
     no thread cap~sub~ -- xUnit.MaxParallelThreads=1~~lacks `-- xUnit.MaxParallelThreads=1`
     a thread cap of two~sub~MaxParallelThreads=1~MaxParallelThreads=2~lacks `-- xUnit.MaxParallelThreads=1`
     no test step~sub~dotnet test~dotnet echo~has no step running `dotnet test`
-    no zone step~sub~TZ: Pacific/Auckland~ZONE: Pacific/Auckland~exactly one step with env TZ
+    no zone step~sub~TZ: Pacific/Auckland~ZONE: Pacific/Auckland~exactly three steps with env TZ
     zone set to UTC~sub~TZ: Pacific/Auckland~TZ: UTC~sets TZ to `UTC`
-    zone on the main step too~ins~ORMLITE_TEST_POSTGRES:~          TZ: Pacific/Auckland~exactly one step with env TZ
+    zone on the main step too~ins~ORMLITE_TEST_POSTGRES:~          TZ: Pacific/Auckland~exactly three steps with env TZ
+    no Unit zone step~cut~- name: UnitZone~session-id integration~exactly three steps with env TZ
+    no Integration zone step~cut~- name: IntegrationZone~- name: Keep~exactly three steps with env TZ
+    a second Unit zone step for the Integration one~sub~dotnet test tests/Integration/~dotnet test tests/Unit/~exactly one Unit zone step, it has 2
+    no Unit zone gate~drop~check TestResults/unit-zone.trx~~no step after the Unit zone step runs
+    no Integration zone gate~drop~check TestResults/integration-zone.trx~~no step after the Integration zone step runs
+    the Unit zone before the Unit gate~beforestep~- name: UnitZone~- name: Unit~the Unit zone step must come after
+    the Integration zone before the Integration gates~beforestep~- name: IntegrationZone~- name: IntegrationRest~the Integration zone step must come after
+    a Unit zone filter without the zone name~sub~|FullyQualifiedName{T}LocalZoneInForce"\n          --logger "trx;LogFileName=unit-zone~"\n          --logger "trx;LogFileName=unit-zone~the Unit zone step lacks `--filter
+    an Integration zone filter without the literal name~sub~"FullyQualifiedName{T}DataLiteral|FullyQualifiedName{T}LocalZoneInForce"\n          --logger "trx;LogFileName=integration-zone~"FullyQualifiedName{T}LocalZoneInForce"\n          --logger "trx;LogFileName=integration-zone~the Integration zone step lacks `--filter
+    a Unit zone step on the Unit TRX~sub~LogFileName=unit-zone.trx~LogFileName=unit-z.trx~the Unit zone step lacks `LogFileName=unit-zone.trx`
+    a Unit zone step under coverage~sub~run: >-\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build\n          --filter~run: >-\n          .tools/dotnet-coverage connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build\n          --filter~the Unit zone step runs under dotnet-coverage
+    the Unit zone gate without the allow-list~sub~tests/unit-zone-allowlist.txt~x.txt~lacks `tests/unit-zone-allowlist.txt`
+    the Integration zone gate without the witnesses~sub~ --require-postgres tests/integration-zone-witness.txt~~lacks `--require-postgres tests/integration-zone-witness.txt`
+    an if on the Unit zone step~ins~- name: UnitZone~        if: always()~a zone step has an `if:`
     zone at job level~ins~    runs-on: ubuntu-latest~    env:\n      TZ: Pacific/Auckland~TZ is set outside the env
     no zone gate~drop~check TestResults/zone.trx~~no step after the zone step runs
     zone step before the skip gate~before~--require-postgres w~- run: >-~after the skip gate step
@@ -504,4 +576,5 @@ List<Case> CaseTable() =>
     the crash blame flag off the harness step only~sub~--results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--results-directory TestResults\n          --blame-hang-timeout 5m\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~the harness step lacks `--blame-crash`
     the hang timeout off the harness step only~sub~--blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--blame-crash --blame-crash-dump-type mini --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~the harness step lacks `--blame-hang-timeout`
     """.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split('~'))
-        .Select(p => (p[0].Trim(), p[1], p[2].Replace("\\n", "\n"), p[3].Replace("\\n", "\n"), p[4])).ToList();
+        .Select(p => (p[0].Trim(), p[1], p[2].Replace("\\n", "\n").Replace("{T}", "~"),
+            p[3].Replace("\\n", "\n").Replace("{T}", "~"), p[4])).ToList();

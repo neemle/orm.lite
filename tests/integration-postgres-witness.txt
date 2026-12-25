@@ -44,7 +44,7 @@ Neemle.OrmLite.Tests.Integration.PostgresViewJoinReadsTests	a query is named aft
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresMigrationTimeoutTests	a lock wait or statement over a migration's declared limit fails and rolls back its unit on a real PostgreSQL, and the settings stay inside the unit (ORML-276)
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresConstraintViolationTests	ORML-292 the four constraint kinds through the write paths on PostgreSQL: the kind, the constraint, the table and the column
 Neemle.OrmLite.Tests.Integration.WriteModel.PostgresConstraintViolationWritePathTests	ORML-292 a generated-key insert, a write with RETURNING, an upsert and a unit-of-work insert each throw the constraint exception on PostgreSQL
-Neemle.OrmLite.Tests.Integration.MaterializedViewTests	PostgreSQL materialized view lifecycle and the SQLite refusal on real databases (ORML-126)
+Neemle.OrmLite.Tests.Integration.IntegrationMaterializedViewTests	PostgreSQL materialized view lifecycle and the SQLite refusal on real databases (ORML-126)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresPartialIndexTests	a unique partial index refuses a duplicate inside its filter and accepts one outside it, on real PostgreSQL (ORML-279)
 Neemle.OrmLite.Tests.Integration.StoredObjects.PostgresStoredObjectsTests	trigger and function drops against the PostgreSQL catalogue, the dependency failure and the overload on real PostgreSQL (ORML-288)
 Neemle.OrmLite.Tests.Integration.StoredObjects.PostgresDropTriggerMissingTableTests	DROP TRIGGER on a missing table is a no-op with ifExists and fails with undefined_table without it on real PostgreSQL (section 803 FULL round 2 reviewer test, admitted; ORML-288)

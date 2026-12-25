@@ -81,10 +81,14 @@ jobs:
         run: dotnet run scripts/CoverageGate.cs -- self-test
       - name: Check that the dependency audit refuses what it is meant to refuse
         run: dotnet run scripts/DependencyAudit.cs -- self-test
+      - name: Check that the tier overlap check refuses what it is meant to refuse
+        run: dotnet run scripts/TierOverlap.cs -- self-test
       - name: Verify Git-derived tagged and development versions
         run: dotnet run scripts/GitVersionCheck.cs
       - name: Build the solution in Release with every warning an error
         run: dotnet build Neemle.OrmLite.slnx -c Release -warnaserror
+      - name: Check that no test is in both the Unit tier and the Integration tier
+        run: dotnet run scripts/TierOverlap.cs -- check
       # NU1901-NU1904 stay warnings in the build (Directory.Build.props), so this step is the gate: it fails on a High or
       # Critical package, direct or transitive, in any project of the solution, and on audit data it could not read
       # (it retries an unreachable vulnerability source three times). It needs the restore of the build above. A new
@@ -190,6 +194,21 @@ jobs:
         run: .tools/dotnet-coverage shutdown unit
       - name: Report the coverage of the Unit tier and refuse a wrong assembly set or missing branch data
         run: dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode report
+      - name: Run the data-literal tests of the Unit tier again under a non-UTC time zone
+        timeout-minutes: 10
+        env:
+          TZ: Pacific/Auckland
+        run: >-
+          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
+          --filter "FullyQualifiedName~DataLiteral|FullyQualifiedName~LocalZoneInForce"
+          --logger "trx;LogFileName=unit-zone.trx" --results-directory TestResults
+          --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini
+          -- xUnit.MaxParallelThreads=1
+      - name: Fail when a witness class of the Unit tier did not run and pass under that zone
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/unit-zone.trx tests/unit-zone-allowlist.txt
+          --require-postgres tests/unit-zone-witness.txt
       - name: Start the throwaway PostgreSQL of tests/compose.yaml and wait until it is healthy
         run: docker compose -f tests/compose.yaml up -d --wait --wait-timeout 120
       - name: Log the images the moving PostgreSQL major tags resolved to, so a failing run names its images
@@ -315,6 +334,23 @@ jobs:
       - name: Report the coverage of the Integration tier and refuse a wrong assembly set or missing branch data
         run: >-
           dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode report
+      - name: Run the data-literal tests of the Integration tier again under a non-UTC time zone
+        timeout-minutes: 10
+        env:
+          TZ: Pacific/Auckland
+          ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
+        run: >-
+          dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
+          -c Release --no-build
+          --filter "FullyQualifiedName~DataLiteral|FullyQualifiedName~LocalZoneInForce"
+          --logger "trx;LogFileName=integration-zone.trx" --results-directory TestResults
+          --blame-crash --blame-crash-dump-type mini
+          --blame-hang-timeout 5m --blame-hang-dump-type mini
+          -- xUnit.MaxParallelThreads=1
+      - name: Fail when a witness class of the Integration tier did not run and pass under that zone
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/integration-zone.trx tests/integration-zone-allowlist.txt
+          --require-postgres tests/integration-zone-witness.txt
       - name: Keep the TRX files and the crash and hang dumps of this leg
         if: always()
         uses: actions/upload-artifact@v7

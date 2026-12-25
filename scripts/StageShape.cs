@@ -101,7 +101,9 @@ string[] StaticTokens() =>
     "dotnet run scripts/AppendOnlyLists.cs -- self-test", "dotnet run scripts/AppendOnlyLists.cs -- check",
     "dotnet run scripts/CoverageGate.cs -- self-test",
     "dotnet run scripts/DependencyAudit.cs -- self-test",
+    "dotnet run scripts/TierOverlap.cs -- self-test",
     "dotnet build Neemle.OrmLite.slnx -c Release -warnaserror",
+    "dotnet run scripts/TierOverlap.cs -- check",
     "dotnet run scripts/DependencyAudit.cs -- check",
 ];
 
@@ -255,6 +257,8 @@ Gate[] GateTable() =>
     ("unit-roslyn14", "test",
         "tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj",
         "unit-roslyn14.trx", "tests/unit-roslyn14-allowlist.txt", "tests/unit-roslyn14-witness.txt"),
+    ("unit-zone", "test", "tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj", "unit-zone.trx",
+        "tests/unit-zone-allowlist.txt", "tests/unit-zone-witness.txt"),
     ("main", "test", "tests/Tests/Tests.csproj", "tests.trx", "tests/skip-allowlist.txt", "tests/skip-witness.txt"),
     ("zone", "test", "tests/Tests/Tests.csproj", "zone.trx", "tests/zone-allowlist.txt", "tests/zone-witness.txt"),
     ("integration-consumer", "test",
@@ -268,6 +272,9 @@ Gate[] GateTable() =>
     ("integration-rest", "test",
         "tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj",
         "integration-rest.trx", "tests/integration-rest-allowlist.txt", "tests/integration-rest-witness.txt"),
+    ("integration-zone", "test",
+        "tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj",
+        "integration-zone.trx", "tests/integration-zone-allowlist.txt", "tests/integration-zone-witness.txt"),
 ];
 
 // the gate of a row as one command: whole-command equality, so no argument can be added, dropped or swapped
@@ -484,7 +491,9 @@ jobs:
       - run: dotnet run scripts/AppendOnlyLists.cs -- check
       - run: dotnet run scripts/CoverageGate.cs -- self-test
       - run: dotnet run scripts/DependencyAudit.cs -- self-test
+      - run: dotnet run scripts/TierOverlap.cs -- self-test
       - run: dotnet build Neemle.OrmLite.slnx -c Release -warnaserror
+      - run: dotnet run scripts/TierOverlap.cs -- check
       - run: dotnet run scripts/DependencyAudit.cs -- check
   test:
     name: 2 test (.NET ${{ matrix.dotnet }})
@@ -516,6 +525,14 @@ jobs:
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt --require-postgres tests/unit-roslyn14-witness.txt
       - run: .tools/dotnet-coverage shutdown unit
       - run: dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode report
+      - name: Run unit zone
+        run: >-
+          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
+          --logger "trx;LogFileName=unit-zone.trx" --results-directory TestResults
+      - name: Gate unit zone
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/unit-zone.trx tests/unit-zone-allowlist.txt
+          --require-postgres tests/unit-zone-witness.txt
       - run: docker compose -f tests/compose.yaml up -d --wait --wait-timeout 120
       - name: Test
         run: >-
@@ -557,6 +574,14 @@ jobs:
           tests/integration-rest-allowlist.txt --require-postgres tests/integration-rest-witness.txt
       - run: .tools/dotnet-coverage shutdown integration
       - run: dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode report
+      - name: Run integration zone
+        run: >-
+          dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
+          --logger "trx;LogFileName=integration-zone.trx"
+      - name: Gate integration zone
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/integration-zone.trx
+          tests/integration-zone-allowlist.txt --require-postgres tests/integration-zone-witness.txt
       - name: Keep
         if: always()
         uses: actions/upload-artifact@v7
@@ -828,6 +853,10 @@ string GateCaseTable() => """
     + before
     the harness gate below the compose step~afterstep~check TestResults/unit-roslyn14.trx~compose.yaml up~the Unit row
     + unit-roslyn14 must run before
+    the overlap check before the strict build~before~TierOverlap.cs -- check~-warnaserror~TierOverlap.cs -- check` must
+    + come after
+    the Unit zone step below the compose step~afterstep~LogFileName=unit-zone.trx~compose.yaml up~the Unit row unit-zone
+    + must run before
     the compose step above the Unit tier~before~- run: docker compose -f tests~- name: Run ports~the Unit row unit-ports
     + must run before
     no compose step in the test job~drop~docker compose -f tests/compose.yaml up~~no step starts the servers

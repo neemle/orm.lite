@@ -8,7 +8,7 @@ namespace Neemle.OrmLite.Tests.Integration.TableReads;
 // ORML-291 I4 and I5 on a real engine: a stream of a table by name reads one row at a time and holds none of the rows it has
 // passed (a weak reference to the first row is dead long before the table ends), ends on every path with the lease returned, and
 // inside a unit of work borrows the unit's connection and transaction. The size is a count of rows, never a time.
-public sealed class TableReadStreamTests
+public sealed class IntegrationTableReadStreamTests
 {
     private const int Size = 20000;
 
