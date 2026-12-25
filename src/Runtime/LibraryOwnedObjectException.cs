@@ -9,7 +9,7 @@ public sealed class LibraryOwnedObjectException : InvalidOperationException
     internal const string TableKind = "table";
 
     public LibraryOwnedObjectException(string provider, string kind, string name)
-        : base($"the {kind} '{name}' belongs to the library on provider '{provider}', so a migration cannot drop it with DropTrigger or DropFunction; nothing was executed.")
+        : base($"the {kind} '{name}' belongs to the library on provider '{provider}', so a migration cannot drop it with DropTrigger or DropFunction; no migration statement was executed.")
     {
         Provider = provider;
         Kind = kind;
@@ -25,7 +25,7 @@ public sealed class LibraryOwnedObjectException : InvalidOperationException
 
     // The same refusal for what the operation changes: <paramref name="what"/> is the noun, "constraints" or "rows".
     internal LibraryOwnedObjectException(string provider, string kind, string name, string operation, string what)
-        : base($"the {kind} '{name}' belongs to the library on provider '{provider}', so a migration cannot change its {what} with {operation}; nothing was executed.")
+        : base($"the {kind} '{name}' belongs to the library on provider '{provider}', so a migration cannot change its {what} with {operation}; no migration statement was executed.")
     {
         Provider = provider;
         Kind = kind;

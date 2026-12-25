@@ -36,7 +36,7 @@ public sealed class InsertSelectOwnedTests
             Assert.Equal("table", refusal.Kind);
             Assert.Equal(provider, refusal.Provider);
             Assert.Equal(
-                $"the table '{table}' belongs to the library on provider '{provider}', so a migration cannot change its rows with InsertSelect; nothing was executed.",
+                $"the table '{table}' belongs to the library on provider '{provider}', so a migration cannot change its rows with InsertSelect; no migration statement was executed.",
                 refusal.Message);
             Assert.Throws<LibraryOwnedObjectException>(() => DdlCompiler.Compile(node, Provider(provider)));
 
@@ -95,7 +95,7 @@ public sealed class InsertSelectOwnedTests
             () => DdlCompiler.Validate(new DropConstraint(MigrationRunner.HistoryTable, "k"), Provider(provider)));
 
         Assert.Equal(
-            $"the table 'schema_migrations' belongs to the library on provider '{provider}', so a migration cannot change its constraints with DropConstraint; nothing was executed.",
+            $"the table 'schema_migrations' belongs to the library on provider '{provider}', so a migration cannot change its constraints with DropConstraint; no migration statement was executed.",
             refusal.Message);
     }
 }

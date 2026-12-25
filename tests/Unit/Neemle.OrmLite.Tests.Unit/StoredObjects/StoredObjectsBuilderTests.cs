@@ -115,7 +115,7 @@ public sealed class StoredObjectsBuilderTests
         Assert.Equal("trigger", refusal.Kind);
         Assert.Equal("tr_owned", refusal.Name);
         Assert.Contains("'tr_owned'", refusal.Message, StringComparison.Ordinal);
-        Assert.Contains("nothing was executed", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("no migration statement was executed", refusal.Message, StringComparison.Ordinal);
     }
 
     public class Spy : DispatchProxy
