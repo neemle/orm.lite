@@ -224,3 +224,4 @@ Neemle.OrmLite.Tests.Integration.Sequences.SqliteSequenceTableTests	the SQLite s
 Neemle.OrmLite.Tests.Integration.Sequences.SqliteNextValueTests	sequences on a real SQLite file: draws, concurrency, rollback reuse, the end of the range, unknown names, the lazy table and the derived Down (ORML-613)
 Neemle.OrmLite.Tests.Integration.SqliteQueryRegistrationTests	a query of a type with no registration is refused by name on a real SQLite context (ORML-369)
 Neemle.OrmLite.Tests.Integration.SqliteCtePolicyTests	a named read of a policy entity is refused and WhereIn over it applies the policy on SQLite (ORML-180)
+Neemle.OrmLite.Tests.Integration.SqliteCtePolicyEdgeTests	a Where over the policy entity's own table applies the policy and a relation scope alone refuses a named read on SQLite (ORML-180)
