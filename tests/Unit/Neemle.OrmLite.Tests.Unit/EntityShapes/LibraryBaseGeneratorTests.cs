@@ -1,7 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Xunit;
 using static Neemle.OrmLite.Tests.EntityShapes.EntityShapeRun;
-using static Neemle.OrmLite.Tests.EntityShapes.LibraryBaseRun;
+using static Neemle.OrmLite.Tests.Unit.EntityShapes.LibraryBaseRun;
 
 namespace Neemle.OrmLite.Tests.Unit.EntityShapes;
 

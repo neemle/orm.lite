@@ -1,6 +1,6 @@
 using Xunit;
 using static Neemle.OrmLite.Tests.EntityShapes.EntityShapeRun;
-using static Neemle.OrmLite.Tests.EntityShapes.MemberShapeSources;
+using static Neemle.OrmLite.Tests.Unit.EntityShapes.MemberShapeSources;
 
 namespace Neemle.OrmLite.Tests.Unit.EntityShapes;
 

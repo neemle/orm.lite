@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using Xunit;
 using static Neemle.OrmLite.Tests.EntityShapes.EntityShapeRun;
-using static Neemle.OrmLite.Tests.EntityShapes.EntityShapeSources;
+using static Neemle.OrmLite.Tests.Unit.EntityShapes.EntityShapeSources;
 using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Unit.EntityShapes;
