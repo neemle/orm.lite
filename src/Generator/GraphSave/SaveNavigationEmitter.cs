@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using Neemle.CSharpComposer;
+using Neemle.CSharpComposer.Model;
 using Entity = Neemle.OrmLite.Generator.OrmGenerator.Entity;
 
 namespace Neemle.OrmLite.Generator.GraphSave;
@@ -49,14 +51,27 @@ internal static class SaveNavigationEmitter
     {
         var (name, kind, owner, foreignKey) = relation;
         var runtime = SaveBindingEmitter.Runtime;
-        var shape = "new " + runtime + "GraphSaveRelationShape(" + SaveBindingEmitter.Text(name) + ", "
-            + runtime + "GraphSaveRelationKind." + kind + ", " + runtime + "GraphSaveForeignKeyOwner." + owner
-            + ", " + (foreignKey is null ? "null" : SaveBindingEmitter.Text(foreignKey)) + ")";
-        var targets = kind == "Reference"
-            ? "static e => e.@" + name + " is { } target ? new " + target.Full + "[] { target } : "
-                + "global::System.Array.Empty<" + target.Full + ">()"
-            : "static e => e.@" + name + " ?? new global::System.Collections.Generic.List<" + target.Full + ">()";
-        return new SaveNavigation(name, target.Full, "new " + runtime + "GraphSaveRelationBinding<"
-            + source.Full + ", " + target.Full + ">(" + shape + ", " + targets + ")");
+        var shape = SaveBindingEmitter.New(Syn.Lite("GraphSaveRelationShape"), SaveBindingEmitter.Literal(name),
+            Syn.Qualified(runtime + "GraphSaveRelationKind").Dot(kind),
+            Syn.Qualified(runtime + "GraphSaveForeignKeyOwner").Dot(owner),
+            foreignKey is null ? Syn.Null : SaveBindingEmitter.Literal(foreignKey));
+        var binding = SaveBindingEmitter.New(
+            Cs.Generic(runtime + "GraphSaveRelationBinding", Cs.Type(source.Full), Cs.Type(target.Full)),
+            shape, SaveBindingEmitter.Selector(Targets(Cs.Id("e").Dot("@" + name), Cs.Type(target.Full), kind)));
+        return new SaveNavigation(name, target.Full, binding);
+    }
+
+    private static CsExpression Targets(CsExpression member, CsType target, string kind)
+    {
+        if (kind != "Reference")
+            return Cs.Binary(CsOperator.Coalesce, member,
+                SaveBindingEmitter.New(Cs.Generic("global::System.Collections.Generic.List", target)));
+        var present = new CsExpression(ExpressionKind.Is, "", new Values<CsExpression>(new[] { member }))
+        {
+            Pattern = new CsPattern(PatternKind.Recursive) { HasProperties = true, Name = "target" },
+        };
+        var single = SaveBindingEmitter.ArrayOf(target, new[] { Cs.Id("target") });
+        var none = Syn.Qualified("global::System.Array").Dot("Empty").OfTypes(target).Of();
+        return new CsExpression(ExpressionKind.Conditional, "", new Values<CsExpression>(new[] { present, single, none }));
     }
 }

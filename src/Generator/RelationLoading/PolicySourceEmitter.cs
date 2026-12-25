@@ -14,7 +14,8 @@ namespace Neemle.OrmLite.Generator;
 internal sealed class PolicySourceEmitter
 {
     private readonly ImmutableArray<Entity> _entities;
-    private readonly Dictionary<string, List<(int Index, string Source)>> _unbraced = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<(int Index, PolicyLoader Loader)>> _unbraced =
+        new(StringComparer.Ordinal);
 
     internal PolicySourceEmitter(ImmutableArray<Entity> entities, HashSet<(string Entity, string Nav)> blocked)
     {
@@ -29,14 +30,17 @@ internal sealed class PolicySourceEmitter
         if (!GraphEmitter.Supported(entity)) return members;
         var existing = new HashSet<string>(built.Members.OfType<CsMethod>().Select(m => m.Name));
         members.AddRange(PolicyKeyedEmitter.Members(entity));
-        var unbraced = new List<(int Index, string Source)>();
+        var unbraced = new List<(int Index, PolicyLoader Loader)>();
         foreach (var loader in PolicyLoaderEmitter.Members(entity, existing, _entities))
             if (loader.Built is { } method) members.Add(method);
-            else unbraced.Add((built.Members.Count + members.Count + unbraced.Count, loader.Unbraced));
+            else unbraced.Add((built.Members.Count + members.Count + unbraced.Count, loader));
         if (PolicyRegistrationEmitter.Member(entity) is { } registration) members.Add(registration);
         if (unbraced.Count > 0) _unbraced.Add(entity.Type + "Orm", unbraced);
         return members;
     }
+
+    internal IEnumerable<string> Inserted(Entity entity) => _unbraced.TryGetValue(entity.Type + "Orm", out var loaders)
+        ? loaders.SelectMany(l => l.Loader.Names) : [];
 
     internal void Initialize(InitPlan plan)
     {
@@ -67,7 +71,7 @@ internal sealed class PolicySourceEmitter
             var offset = next < type.Members.Count
                 ? type.Members[next].FullSpan.Start
                 : type.CloseBraceToken.FullSpan.Start;
-            yield return (offset, i, "\n    " + loaders[i].Source + "\n");
+            yield return (offset, i, "\n    " + loaders[i].Loader.Unbraced + "\n");
         }
     }
 }

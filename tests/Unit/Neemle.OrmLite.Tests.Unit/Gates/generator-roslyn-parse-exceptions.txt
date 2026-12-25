@@ -21,7 +21,6 @@ GeneratedSourceLayout/GeneratedSourceLayout.cs	CSharpSyntaxTree.ParseText	1	spli
 GraphSave/SaveSourceEmitter.cs	.NormalizeWhitespace	1	graph-save augment pass: lays out each member parsed from SaveBindingEmitter's strings
 GraphSave/SaveSourceEmitter.cs	CSharpSyntaxTree.ParseText	1	graph-save augment pass: reads the rendered document to add the save bindings to the entity classes
 GraphSave/SaveSourceEmitter.cs	SyntaxFactory.ParseMemberDeclaration	1	graph-save augment pass: the binding members and RegisterSaveN methods are emitted as strings
-GraphSave/SaveSourceEmitter.cs	SyntaxFactory.ParseStatement	1	graph-save augment pass: the RegisterSaveN() calls added to OrmMetaInit.Init
 Joins/JoinSourceEmitter.cs	.NormalizeWhitespace	1	join augment pass: lays out each RegisterJoinN method parsed from JoinCodecEmitter's strings
 Joins/JoinSourceEmitter.cs	CSharpSyntaxTree.ParseText	1	join augment pass: reads the rendered document to add the join column registrations to OrmMetaInit
 Joins/JoinSourceEmitter.cs	SyntaxFactory.ParseMemberDeclaration	1	join augment pass: the RegisterJoinN methods are emitted as strings

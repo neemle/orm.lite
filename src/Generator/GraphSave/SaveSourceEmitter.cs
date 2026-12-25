@@ -1,40 +1,44 @@
+using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Neemle.CSharpComposer;
+using Neemle.CSharpComposer.Model;
 using Entity = Neemle.OrmLite.Generator.OrmGenerator.Entity;
 
 namespace Neemle.OrmLite.Generator.GraphSave;
 
-internal static class SaveSourceEmitter
+internal sealed class SaveSourceEmitter(ImmutableArray<Entity> entities, PolicySourceEmitter policy)
 {
-    internal static string Augment(string source, ImmutableArray<Entity> entities)
+    private readonly Dictionary<string, List<string>> _tokens = new(StringComparer.Ordinal);
+
+    internal IEnumerable<CsMember> Members(Entity entity, CsTypeDeclaration built)
     {
-        var supported = entities.Where(SaveBindingEmitter.Supported).ToImmutableArray();
-        if (supported.IsEmpty) return source;
-        var root = CSharpSyntaxTree.ParseText(source).GetCompilationUnitRoot();
-        var types = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
-            .Where(c => supported.Any(e => c.Identifier.ValueText == e.Type + "Orm")).ToArray();
-        root = SyntaxSplice.ReplaceNodes(root, types, type => type.AddMembers(SaveBindingEmitter.Members(
-            supported.Single(e => type.Identifier.ValueText == e.Type + "Orm"), entities,
-            type.DescendantTokens().Where(t => t.IsKind(SyntaxKind.IdentifierToken))
-                .Select(t => t.ValueText)).Select(Parse).ToArray()));
-        return Initialize(root, supported).ToFullString();
+        if (!SaveBindingEmitter.Supported(entity)) return [];
+        var relations = SaveNavigationEmitter.All(entity, entities).ToArray();
+        var reserved = BuiltNames.Of([built]).Concat(policy.Inserted(entity)).ToArray();
+        _tokens.Add(entity.Type + "Orm", SaveTokenEmitter.Members(entity, relations, reserved).ToList());
+        return [SaveBindingEmitter.Registration(entity, relations)];
     }
 
-    private static CompilationUnitSyntax Initialize(CompilationUnitSyntax root, ImmutableArray<Entity> entities)
+    internal void Initialize(InitPlan plan)
     {
-        var owner = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
-            .Single(c => c.Identifier.ValueText == "OrmMetaInit");
-        var init = owner.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "Init");
-        var groups = entities.Chunk(20).ToArray();
-        var calls = groups.Select((_, index) => SyntaxFactory.ParseStatement("RegisterSave" + index + "();"));
-        var modified = owner.ReplaceNode(init, init.WithBody(init.Body!.AddStatements(calls.ToArray())));
-        foreach (var (group, index) in groups.Select((group, index) => (group, index)))
-            modified = modified.AddMembers(Parse("private static void RegisterSave" + index + "() { "
-                + string.Join(" ", group.Select(e => e.Type + "Orm.RegisterSave();")) + " }"));
-        return root.ReplaceNode(owner, modified);
+        var groups = entities.Where(SaveBindingEmitter.Supported).Chunk(20).ToArray();
+        for (var i = 0; i < groups.Length; i++)
+            plan.Phase("RegisterSave" + i, groups[i]
+                .Select(e => Cs.Statement(Cs.Id(e.Type + "Orm").Dot("RegisterSave").Of())));
+    }
+
+    internal string Augment(string source)
+    {
+        if (_tokens.Count == 0) return source;
+        var root = CSharpSyntaxTree.ParseText(source).GetCompilationUnitRoot();
+        var types = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
+            .Where(c => _tokens.ContainsKey(c.Identifier.ValueText)).ToArray();
+        return SyntaxSplice.ReplaceNodes(root, types,
+            type => type.AddMembers(_tokens[type.Identifier.ValueText].Select(Parse).ToArray())).ToFullString();
     }
 
     private static MemberDeclarationSyntax Parse(string source) => SyntaxFactory.ParseMemberDeclaration(source)!
