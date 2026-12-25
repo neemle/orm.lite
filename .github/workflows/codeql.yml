@@ -57,7 +57,7 @@ jobs:
           done
           for project in demo examples/calculated examples/foreign-keys examples/one-to-one examples/relation-loading \
               examples/streaming tests/AotSmoke tests/ForeignKeysAot tests/SchemaDiffAot tests/StreamingAot; do
-            dotnet build "$project" -c Release -p:CompilerGeneratedFilesOutputPath=obj/generated
+            dotnet build "$project" -c Release -p:CompilerGeneratedFilesOutputPath=obj/generated -p:TreatWarningsAsErrors=false
           done
       - uses: github/codeql-action/analyze@v4
         id: codeql
