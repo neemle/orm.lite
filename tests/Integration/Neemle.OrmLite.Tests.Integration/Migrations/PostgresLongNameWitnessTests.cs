@@ -1,5 +1,6 @@
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
+using Npgsql;
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Integration.Migrations;
@@ -106,5 +107,62 @@ public sealed class PostgresLongNameWitnessTests
 
         Assert.Equal((kind, Cut), (refusal.Kind, refusal.Name));
         Assert.Equal("1", await scratch.ScalarAsync($"SELECT count(*) FROM pg_class WHERE relname = '{Kept}'"));
+    }
+
+    [SkippableFact(DisplayName = "hand-built trigger and index nodes with 63-byte names are written and the server "
+        + "keeps the names whole on PostgreSQL")]
+    public async Task A_63_byte_name_is_written()
+    {
+        var index = new string('i', 63);
+        await using var scratch = await Scratch.OpenAsync("postgres");
+        await scratch.ExecuteAsync(
+            $"CREATE TABLE \"{Kept}\"(a integer); CREATE FUNCTION \"{Kept}\"() RETURNS trigger LANGUAGE plpgsql "
+            + "AS 'BEGIN RETURN NEW; END'");
+        Node[] nodes =
+        [
+            new PgCreateTrigger(Kept, "INSERT", Kept, false, Kept, NodeList.Empty),
+            new PgPlainIndex(index, Kept, NodeList.Of([new ColumnRef("a")])),
+        ];
+
+        foreach (var statement in nodes.SelectMany(node => DdlCompiler.Compile(node, scratch.Db.Provider)))
+            await scratch.ExecuteAsync(statement.Text);
+
+        Assert.Equal("1", await scratch.ScalarAsync(
+            "SELECT count(*) FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid JOIN pg_class c ON c.oid = t.tgrelid "
+            + $"WHERE t.tgname = '{Kept}' AND p.proname = '{Kept}' AND c.relname = '{Kept}'"));
+        Assert.Equal("1", await scratch.ScalarAsync(
+            $"SELECT count(*) FROM pg_indexes WHERE indexname = '{index}' AND tablename = '{Kept}'"));
+    }
+
+    [SkippableFact(DisplayName = "a hand-built sequence draw with an over-long name is refused and the sequence with "
+        + "the 63-byte name still gives its first value on PostgreSQL")]
+    public async Task A_hand_built_sequence_draw_is_held_to_the_limit()
+    {
+        await using var scratch = await Scratch.OpenAsync("postgres");
+        await scratch.ExecuteAsync($"CREATE SEQUENCE \"{Kept}\"");
+
+        var refusal = Assert.Throws<IdentifierTooLongException>(
+            () => DdlCompiler.Validate(new NextValue(Cut, 1), scratch.Db.Provider));
+
+        Assert.Equal(("sequence", Cut, 64, 63), (refusal.Kind, refusal.Name, refusal.Bytes, refusal.Limit));
+        var draw = Assert.Single(DdlCompiler.Compile(new NextValue(Kept, 1), scratch.Db.Provider));
+        await using var server = new NpgsqlConnection(scratch.PostgresConnection);
+        await server.OpenAsync();
+        await using var command = new NpgsqlCommand(draw.Text, server);
+        foreach (var parameter in draw.Parameters) command.Parameters.AddWithValue(parameter.Name, parameter.Value!);
+        Assert.Equal(1L, await command.ExecuteScalarAsync());
+    }
+
+    [Fact(DisplayName = "the public owned-object refusal names the object, the provider and that no migration "
+        + "statement was executed")]
+    public void The_public_owned_object_refusal_states_its_message()
+    {
+        var refusal = new LibraryOwnedObjectException("postgres", "trigger", "guard");
+
+        Assert.Equal(
+            "the trigger 'guard' belongs to the library on provider 'postgres', so a migration cannot drop it with "
+            + "DropTrigger or DropFunction; no migration statement was executed.",
+            refusal.Message);
+        Assert.Equal(("postgres", "trigger", "guard"), (refusal.Provider, refusal.Kind, refusal.Name));
     }
 }
