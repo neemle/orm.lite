@@ -19,14 +19,15 @@ internal static class CapabilityInventory
             : throw new FormatException("the inventory starts with the header line " + Header);
     }
 
-    public static IReadOnlyList<string> Unmatched(IEnumerable<Type> types, IReadOnlyList<InventoryRow> rows)
+    public static IReadOnlyList<string> Unmatched(IEnumerable<string> names, IReadOnlyList<InventoryRow> rows)
     {
         var patterns = rows.Where(row => row.Surface != None)
             .SelectMany(row => row.Surface.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             .Where(IsNarrow).Select(Pattern).ToArray();
-        return types.Select(Name).Where(name => !patterns.Any(pattern => pattern.IsMatch(name)))
-            .Order(StringComparer.Ordinal).ToArray();
+        return names.Where(name => !patterns.Any(pattern => pattern.IsMatch(name))).Order(StringComparer.Ordinal).ToArray();
     }
+
+    public static string Name(Type type) => Regex.Replace(type.FullName!, "`[0-9]+", "");
 
     private static InventoryRow Row(string line)
     {
@@ -40,6 +41,4 @@ internal static class CapabilityInventory
 
     private static Regex Pattern(string glob) =>
         new("^" + Regex.Escape(glob).Replace("\\*", "[^.]*") + "$", RegexOptions.CultureInvariant);
-
-    private static string Name(Type type) => Regex.Replace(type.FullName!, "`[0-9]+", "");
 }

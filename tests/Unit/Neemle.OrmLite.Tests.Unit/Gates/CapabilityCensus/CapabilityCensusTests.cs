@@ -19,15 +19,33 @@ public sealed class CapabilityCensusTests
     public void Every_exported_type_has_a_row()
     {
         Type[] anchors = [typeof(Capability), typeof(SqlWriter), typeof(SqliteProvider), typeof(PostgresProvider)];
-        var unmatched = CapabilityInventory.Unmatched(anchors.SelectMany(a => a.Assembly.GetExportedTypes()), Rows());
+        var names = anchors.SelectMany(anchor => anchor.Assembly.GetExportedTypes()).Select(CapabilityInventory.Name);
+        var unmatched = CapabilityInventory.Unmatched(names, Rows());
         Assert.True(unmatched.Count == 0, "exported types with no inventory row: " + string.Join(" ", unmatched));
     }
 
-    [Fact(DisplayName = "every Capability value has exactly one provider row")]
-    public void Every_capability_value_has_one_provider_row() =>
+    [Fact(DisplayName = "a type with a new name in any of the four assemblies is refused by the committed inventory")]
+    public void A_new_name_is_not_covered()
+    {
+        string[] names =
+        [
+            "Neemle.OrmLite.Brandnew", "Neemle.OrmLite.Nodes.Brandnew", "Neemle.OrmLite.Postgres.Brandnew",
+            "Neemle.OrmLite.Sql.Brandnew", "Neemle.OrmLite.Sqlite.Brandnew",
+        ];
+        Assert.Equal(names, CapabilityInventory.Unmatched(names, Rows()));
+    }
+
+    [Fact(DisplayName = "every Capability value has exactly one provider row with the levels of the two manifests")]
+    public void Every_capability_value_has_one_provider_row()
+    {
+        var sqlite = Levels("Sqlite", "sqlite");
+        var postgres = Levels("Postgres", "postgres");
         Assert.Equal(
-            Enum.GetNames<Capability>().Order(StringComparer.Ordinal),
-            Rows().Where(row => row.Kind == "provider").Select(row => row.Name).Order(StringComparer.Ordinal));
+            Enum.GetNames<Capability>().Select(name => $"{name} sqlite={sqlite[name]} postgres={postgres[name]}")
+                .Order(StringComparer.Ordinal),
+            Rows().Where(row => row.Kind == "provider").Select(row => row.Name + " " + row.Evidence)
+                .Order(StringComparer.Ordinal));
+    }
 
     [Fact(DisplayName = "the gap list names exactly the rows that have no chapter and no exception")]
     public void The_gap_list_names_every_row_without_a_chapter() =>
@@ -37,16 +55,23 @@ public sealed class CapabilityCensusTests
             Committed("capability-gaps.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal));
 
     [Fact(DisplayName = "on a synthetic inventory a type that no row covers is refused")]
-    public void An_uncovered_type_is_refused() =>
+    public void An_uncovered_type_is_refused()
+    {
+        Type[] types = [typeof(Capability), typeof(Query<>), typeof(Support), typeof(PgAll)];
         Assert.Equal(
             ["Neemle.OrmLite.Postgres.PgAll", "Neemle.OrmLite.Support"],
             CapabilityInventory.Unmatched(
-                [typeof(Capability), typeof(Query<>), typeof(Support), typeof(PgAll)],
+                types.Select(CapabilityInventory.Name),
                 Synthetic("Neemle.OrmLite.Cap* Neemle.OrmLite.Query Neemle.OrmLite.P*")));
+    }
 
     [Fact(DisplayName = "a glob that takes a whole namespace covers nothing")]
     public void A_namespace_wildcard_is_refused() =>
         Assert.Equal(
             ["Neemle.OrmLite.Support"],
-            CapabilityInventory.Unmatched([typeof(Support)], Synthetic("Neemle.OrmLite.*")));
+            CapabilityInventory.Unmatched(["Neemle.OrmLite.Support"], Synthetic("Neemle.OrmLite.*")));
+
+    private static Dictionary<string, string> Levels(string folder, string provider) =>
+        File.ReadAllLines(Path.Combine(Repository.Root, "src", folder, "assets", $"ormlite.capabilities.{provider}.txt"))
+            .Select(line => line.Split('=')).ToDictionary(parts => parts[0], parts => parts[1], StringComparer.Ordinal);
 }
