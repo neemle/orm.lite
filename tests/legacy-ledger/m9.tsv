@@ -1,1 +1,55 @@
 class	tier	destination	legacy cases	new cases	note
+Neemle.OrmLite.Tests.Behaviour.CapabilityRosterTests	Unit	Neemle.OrmLite.Tests.Unit.Behaviour.CapabilityRosterTests	2	2	reads the suite source instead of reflecting on it
+Neemle.OrmLite.Tests.Behaviour.PostgresBackslashLiteralTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresBackslashLiteralTests	1	1	
+Neemle.OrmLite.Tests.Behaviour.PostgresBehaviourTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresBehaviourTests	53	53	
+Neemle.OrmLite.Tests.Behaviour.PostgresCatalogReadTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresCatalogReadTests	5	5	
+Neemle.OrmLite.Tests.Behaviour.PostgresClosureUnaryTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresClosureUnaryTests	8	8	
+Neemle.OrmLite.Tests.Behaviour.PostgresConcurrentRunnerTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresConcurrentRunnerTests	1	1	
+Neemle.OrmLite.Tests.Behaviour.PostgresConstantOnLeftComparisonTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresConstantOnLeftComparisonTests	5	5	
+Neemle.OrmLite.Tests.Behaviour.PostgresDataLiteralTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresDataLiteralTests	3	3	
+Neemle.OrmLite.Tests.Behaviour.PostgresEnumOrderTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresEnumOrderTests	9	9	
+Neemle.OrmLite.Tests.Behaviour.PostgresFinancialTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresFinancialTests	10	10	
+Neemle.OrmLite.Tests.Behaviour.PostgresGroupEnumKeyTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresGroupEnumKeyTests	4	4	
+Neemle.OrmLite.Tests.Behaviour.PostgresGroupingTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresGroupingTests	12	12	
+Neemle.OrmLite.Tests.Behaviour.PostgresHostileNameTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresHostileNameTests	11	11	
+Neemle.OrmLite.Tests.Behaviour.PostgresIdentifierLimitTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresIdentifierLimitTests	3	3	
+Neemle.OrmLite.Tests.Behaviour.PostgresIndexTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresIndexTests	12	12	
+Neemle.OrmLite.Tests.Behaviour.PostgresIrreversibleRevertTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresIrreversibleRevertTests	8	8	
+Neemle.OrmLite.Tests.Behaviour.PostgresJsonAgreementTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresJsonAgreementTests	4	4	
+Neemle.OrmLite.Tests.Behaviour.PostgresJsonBehaviourTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresJsonBehaviourTests	29	29	
+Neemle.OrmLite.Tests.Behaviour.PostgresMigrationLockTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresMigrationLockTests	1	1	
+Neemle.OrmLite.Tests.Behaviour.PostgresMigrationTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresMigrationTests	19	19	
+Neemle.OrmLite.Tests.Behaviour.PostgresNullOrderTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresNullOrderTests	3	3	
+Neemle.OrmLite.Tests.Behaviour.PostgresRelationalNullTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresRelationalNullTests	1	1	
+Neemle.OrmLite.Tests.Behaviour.PostgresRunValidationTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresRunValidationTests	3	3	
+Neemle.OrmLite.Tests.Behaviour.PostgresScalarRefusalTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresScalarRefusalTests	11	11	
+Neemle.OrmLite.Tests.Behaviour.PostgresScalarTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresScalarTests	21	21	
+Neemle.OrmLite.Tests.Behaviour.PostgresServerVersionTests	Unit	Neemle.OrmLite.Tests.Unit.Behaviour.PostgresServerVersionRenderingTests	7	7	split: engine-free cases
+Neemle.OrmLite.Tests.Behaviour.PostgresServerVersionTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresServerVersionTests	1	1	split: start-up check on a real server
+Neemle.OrmLite.Tests.Behaviour.PostgresSilentResultsTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresSilentResultsTests	5	5	
+Neemle.OrmLite.Tests.Behaviour.PostgresStringLikeTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresStringLikeTests	1	1	
+Neemle.OrmLite.Tests.Behaviour.PostgresViewTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.PostgresViewTests	32	32	
+Neemle.OrmLite.Tests.Behaviour.SqliteBackslashLiteralTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteBackslashLiteralTests	1	1	
+Neemle.OrmLite.Tests.Behaviour.SqliteBehaviourTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteBehaviourTests	53	53	
+Neemle.OrmLite.Tests.Behaviour.SqliteClosureUnaryTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteClosureUnaryTests	8	8	
+Neemle.OrmLite.Tests.Behaviour.SqliteConstantOnLeftComparisonTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteConstantOnLeftComparisonTests	5	5	
+Neemle.OrmLite.Tests.Behaviour.SqliteDataLiteralTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteDataLiteralTests	4	4	
+Neemle.OrmLite.Tests.Behaviour.SqliteDecimalLiteralTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteDecimalLiteralTests	2	2	
+Neemle.OrmLite.Tests.Behaviour.SqliteEnumOrderTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteEnumOrderTests	9	9	
+Neemle.OrmLite.Tests.Behaviour.SqliteFinancialTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteFinancialTests	10	10	
+Neemle.OrmLite.Tests.Behaviour.SqliteGroupEnumKeyTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteGroupEnumKeyTests	4	4	
+Neemle.OrmLite.Tests.Behaviour.SqliteGroupingTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteGroupingTests	12	12	
+Neemle.OrmLite.Tests.Behaviour.SqliteIndexTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteIndexTests	12	12	
+Neemle.OrmLite.Tests.Behaviour.SqliteIrreversibleRevertTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteIrreversibleRevertTests	8	8	
+Neemle.OrmLite.Tests.Behaviour.SqliteJsonBehaviourTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteJsonBehaviourTests	29	29	
+Neemle.OrmLite.Tests.Behaviour.SqliteJsonDifferenceTests	Unit	Neemle.OrmLite.Tests.Unit.Behaviour.SqliteJsonDifferenceRenderingTests	2	2	split: engine-free cases
+Neemle.OrmLite.Tests.Behaviour.SqliteJsonDifferenceTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteJsonDifferenceTests	4	4	split: cases on a real SQLite
+Neemle.OrmLite.Tests.Behaviour.SqliteMigrationTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteMigrationTests	19	19	
+Neemle.OrmLite.Tests.Behaviour.SqliteNullOrderTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteNullOrderTests	3	3	
+Neemle.OrmLite.Tests.Behaviour.SqliteRelationalNullTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteRelationalNullTests	1	1	
+Neemle.OrmLite.Tests.Behaviour.SqliteRunValidationTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteRunValidationTests	3	3	
+Neemle.OrmLite.Tests.Behaviour.SqliteScalarRefusalTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteScalarRefusalTests	11	11	
+Neemle.OrmLite.Tests.Behaviour.SqliteScalarTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteScalarTests	21	21	
+Neemle.OrmLite.Tests.Behaviour.SqliteSilentResultsTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteSilentResultsTests	5	5	
+Neemle.OrmLite.Tests.Behaviour.SqliteStringLikeTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteStringLikeTests	1	1	
+Neemle.OrmLite.Tests.Behaviour.SqliteViewTests	Integration	Neemle.OrmLite.Tests.Integration.Behaviour.SqliteViewTests	32	32	
