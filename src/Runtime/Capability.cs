@@ -42,6 +42,7 @@ public enum Capability
     ExclusiveMaintenance,
     GeneratedUuid,
     OnlineIndex,
+    Planted,
 }
 
 public enum Support
