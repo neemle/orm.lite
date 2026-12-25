@@ -1953,6 +1953,9 @@ and both runs complete. It still gives up at its connection's `Command Timeout` 
 `lock_timeout` set for its session, as behind any long migration. A runner of an earlier release of the library waits
 inside one transaction, and the build can deadlock with it: start none while a build runs.
 
+**An ambient `TransactionScope`** does not reach a run: `MigrationRunner.RunAsync`, `MigrationRunner.RevertAsync` and
+`SchemaDiffFixtureRunner` open their connection outside it, so disposing the scope does not undo what they applied.
+
 **Down** is the plain `DropIndex`, inside a transaction, and locks as any index drop does.
 
 **Not proven.** No test runs against a physical standby.

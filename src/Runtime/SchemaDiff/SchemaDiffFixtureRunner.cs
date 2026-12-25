@@ -12,7 +12,7 @@ public static class SchemaDiffFixtureRunner
         try
         {
             ct.ThrowIfCancellationRequested();
-            state.Raw = await context.DataSource.OpenConnectionAsync(ct);
+            state.Raw = await MigrationRunner.OpenRunConnectionAsync(context.DataSource, ct);
             state.Connection = new SchemaBudgetConnection(state.Raw, state.Budget);
             actor = DbActor.EnterSystem();
             acquired = true;
