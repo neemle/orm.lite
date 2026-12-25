@@ -42,7 +42,6 @@ internal static class EntityEmitter
         var source = policy.Insert(EntitiesSource(emitted, asmToken,
             new EmitContext(dropped, blocked, relationships.IsEligible),
             [policy.Members, OneToOneEmitter.Members, save.Members], plan));
-        source = save.Augment(source);
         source = Orphans.OrphanSourceEmitter.Augment(source, emitted, blocked);
         source = Joins.JoinSourceEmitter.Augment(source, emitted);
         foreach (var (hint, text) in SourceLayout.Entities(source)) spc.AddSource(hint, text);
