@@ -225,3 +225,4 @@ Neemle.OrmLite.Tests.Integration.Sequences.SqliteNextValueTests	sequences on a r
 Neemle.OrmLite.Tests.Integration.SqliteQueryRegistrationTests	a query of a type with no registration is refused by name on a real SQLite context (ORML-369)
 Neemle.OrmLite.Tests.Integration.DataLiterals.IntegrationLocalZoneInForceTests	the Integration test host and the SQLite engine read the same local zone (ORML-630)
 Neemle.OrmLite.Tests.Integration.IntegrationHostRuntimeTests	the Integration test host runs on the runtime the leg names and SQLite answers in it (ORML-630)
+Neemle.OrmLite.Tests.Integration.SqliteCtePolicyTests	a named read of a policy entity is refused and WhereIn over it applies the policy on SQLite (ORML-180)
