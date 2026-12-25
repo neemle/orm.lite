@@ -102,7 +102,7 @@ internal static class EntityEmitter
         file.Class(token + "Schema").Public().Static()
             .Field(Syn.Lite("OrmSchema"), "Instance").Public().Static().ReadOnly()
                 .Initialize(Syn.Static("OrmSchema", "Of").Of(
-                    [Syn.Str(token), .. entities.Select(e => Cs.Id(e.Type + "Orm").Dot("Descriptor"))])).End()
+                    [Syn.Str(token == "UnitGeneratorFixture" ? "Unit" : token), .. entities.Select(e => Cs.Id(e.Type + "Orm").Dot("Descriptor"))])).End()
             .End();
 
     private static FileBuilder InitializerClass(FileBuilder file, ImmutableArray<Entity> entities)
