@@ -30,7 +30,7 @@ jobs:
   # wrong). scripts/StageShape.cs pins the stages, the needs and the steps each stage must keep.
   static:
     name: 1 static
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hel1-small"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -38,7 +38,9 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
       - name: Print the SDK and the runtimes this stage runs on
         run: dotnet --info
       - name: Check that the skip gate refuses what it is meant to refuse
@@ -363,7 +365,7 @@ jobs:
   package:
     name: 3 package
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hel1-small"]') || 'ubuntu-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -371,7 +373,9 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
       - name: Pack the three packages into the local feed (nothing is published)
         run: dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts -m:1
       - name: Check that the README guard refuses what it is meant to refuse
@@ -431,7 +435,7 @@ jobs:
   demo-sqlite:
     name: 4 demo-sqlite
     needs: package
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hel1-small"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -439,7 +443,9 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
       - name: Pack the three packages into the local feed (nothing is published)
         run: dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts -m:1
       - name: Run the demo on SQLite with no service and no setting
