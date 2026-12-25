@@ -24,7 +24,7 @@ internal static class PostgresRenameGuard
         new Where(L(Eq(Id("c.oid"), key))),
         Into: into);
 
-    private static PgQuery ReadOid(RenameTable n) => Resolve(Id("c.oid"), SourceOid, CatalogRegclass(n.From));
+    private static PgQuery ReadOid(RenameTable n) => Resolve(Id("c.oid"), SourceOid, CatalogRegclass("table", n.From));
 
     private static PgQuery ReadKind() =>
         Resolve(new PgCast(Id("c.relkind"), "text"), PostgresDdlDataLiterals.KindVariable, Id(SourceOid));
@@ -48,8 +48,8 @@ internal static class PostgresRenameGuard
     // either.
     private static PgIf RefuseMoved(RenameTable n) => new(
         new Or(
-            new Compare(CompareOp.NotEqual, CatalogRegclass(n.From), Id(SourceOid)),
-            new IsNull(CatalogRegclass(n.From))),
+            new Compare(CompareOp.NotEqual, CatalogRegclass("table", n.From), Id(SourceOid)),
+            new IsNull(CatalogRegclass("table", n.From))),
         L(new PgRaise(S(PostgresDdlDataLiterals.RenameMovedMessage), L(S(n.From)))),
         NodeList.Empty);
 }

@@ -4,7 +4,7 @@ using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.Migrations;
 
-// ORML-399 (gap L-AD of the QA of PR 61): NameRules.Looked holds the table an AddConstraint only looks up to the text
+// ORML-399 (gap L-AD of the QA of PR 61): DeclaredIdentifiers holds the table an AddConstraint only looks up to the text
 // rule, so a hand-built AddConstraint on a table with a NUL or a lone surrogate is refused by Validate as by Compile,
 // by the member AddConstraint.table. This class pins that arm and nothing else: the arms of the other nodes are pinned
 // by HandBuiltNameTextTests (as far as its cases go) and AlterColumnNameTextTests (AlterColumn). The mutant that
@@ -88,12 +88,16 @@ public sealed class AddConstraintNameTextTests
                 DdlCompiler.Validate(Add(kind, table), provider);
     }
 
-    [Fact(DisplayName = "the length rule is not widened: an AddConstraint on a table over 63 bytes passes Validate")]
-    public void The_length_rule_is_unchanged()
+    [Fact(DisplayName = "an AddConstraint on a table over 63 bytes is refused on PostgreSQL, and SQLite states no limit")]
+    public void A_long_table_is_refused_where_a_limit_is_stated()
     {
         var node = Add("unique", new string('n', 64));
 
-        DdlCompiler.Validate(node, PostgresProvider.Instance);
+        var refusal = Assert.Throws<IdentifierTooLongException>(
+            () => DdlCompiler.Validate(node, PostgresProvider.Instance));
+
+        Assert.Equal("table", refusal.Kind);
+        DdlCompiler.Validate(Add("unique", new string('n', 63)), PostgresProvider.Instance);
         DdlCompiler.Validate(node, SqliteProvider.Instance);
     }
 }

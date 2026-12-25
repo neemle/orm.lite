@@ -75,7 +75,7 @@ public sealed class UniqueConstraintClassificationTests
         var drop = Assert.Throws<LibraryOwnedObjectException>(() => DdlCompiler.Validate(new DropConstraint(MigrationRunner.HistoryTable, "x", true), PostgresProvider.Instance));
 
         Assert.Equal(
-            $"the table '{MigrationRunner.HistoryTable}' belongs to the library on provider 'postgres', so a migration cannot change its constraints with DropConstraint; nothing was executed.",
+            $"the table '{MigrationRunner.HistoryTable}' belongs to the library on provider 'postgres', so a migration cannot change its constraints with DropConstraint; no migration statement was executed.",
             drop.Message);
         DdlCompiler.Validate(Add(table: "SCHEMA_MIGRATIONS"), PostgresProvider.Instance);
         DdlCompiler.Validate(Add(table: "orders"), PostgresProvider.Instance);

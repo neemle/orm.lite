@@ -51,13 +51,18 @@ public sealed record PgName(string Text) : PgLeaf
     protected override void Dispatch(IPostgresVisitor visitor) => visitor.Visit(this);
 }
 
-public sealed record PgRelation(string Relation, string? Alias = null) : PgLeaf
+public sealed record PgRelation(string Relation, string? Alias = null) : PgLeaf, INamesHeld
 {
+    IEnumerable<(string Kind, string Name)> INamesHeld.NamesHeld() =>
+        [.. PostgresNames.Parts("table", Relation), .. Alias is null ? [] : PostgresNames.Parts("alias", Alias)];
+
     protected override void Dispatch(IPostgresVisitor visitor) => visitor.Visit(this);
 }
 
-public sealed record PgCall(string Function, NodeList Arguments) : PgNode
+public sealed record PgCall(string Function, NodeList Arguments) : PgNode, INamesHeld
 {
+    IEnumerable<(string Kind, string Name)> INamesHeld.NamesHeld() => PostgresNames.Parts("function", Function);
+
     public override IReadOnlyList<Node> Children() => [.. Arguments];
 
     protected override void Dispatch(IPostgresVisitor visitor) => visitor.Visit(this);
@@ -160,8 +165,11 @@ public sealed record PgExecuteFormat(Node Template, Node Argument) : PgNode
     protected override void Dispatch(IPostgresVisitor visitor) => visitor.Visit(this);
 }
 
-public sealed record PgComment(string ObjectKind, Node Subject, Node? On, Node Text) : PgNode
+public sealed record PgComment(string ObjectKind, Node Subject, Node? On, Node Text) : PgNode, INamesHeld
 {
+    IEnumerable<(string Kind, string Name)> INamesHeld.NamesHeld() =>
+        Subject is PgName subject ? PostgresNames.Parts(PostgresNames.ObjectName(ObjectKind), subject.Text) : [];
+
     public override IReadOnlyList<Node> Children() => [Subject, .. Slots(On), Text];
 
     protected override void Dispatch(IPostgresVisitor visitor) => visitor.Visit(this);
@@ -173,8 +181,14 @@ public sealed record PgCreateTrigger(
     string Table,
     bool OnlyWhenChanged,
     string Function,
-    NodeList Arguments) : PgNode
+    NodeList Arguments) : PgNode, INamesHeld
 {
+    IEnumerable<(string Kind, string Name)> INamesHeld.NamesHeld() =>
+    [
+        .. PostgresNames.Parts("trigger", TriggerName), ("table", Table),
+        .. PostgresNames.Parts("function", Function),
+    ];
+
     public override IReadOnlyList<Node> Children() => [.. Arguments];
 
     protected override void Dispatch(IPostgresVisitor visitor) => visitor.Visit(this);
@@ -187,15 +201,20 @@ public sealed record PgSetLocal(string Setting, Node Value) : PgNode
     protected override void Dispatch(IPostgresVisitor visitor) => visitor.Visit(this);
 }
 
-public sealed record PgPlainIndex(string IndexName, string Table, NodeList Columns) : PgNode
+public sealed record PgPlainIndex(string IndexName, string Table, NodeList Columns) : PgNode, INamesHeld
 {
+    IEnumerable<(string Kind, string Name)> INamesHeld.NamesHeld() =>
+        [.. PostgresNames.Parts("index", IndexName), .. PostgresNames.Parts("table", Table)];
+
     public override IReadOnlyList<Node> Children() => [.. Columns];
 
     protected override void Dispatch(IPostgresVisitor visitor) => visitor.Visit(this);
 }
 
-public sealed record PgReplaceConstraint(string Table, string Dropped, AddForeignKey Added) : PgNode
+public sealed record PgReplaceConstraint(string Table, string Dropped, AddForeignKey Added) : PgNode, INamesHeld
 {
+    IEnumerable<(string Kind, string Name)> INamesHeld.NamesHeld() => [("table", Table), ("constraint", Dropped)];
+
     public override IReadOnlyList<Node> Children() => [Added];
 
     protected override void Dispatch(IPostgresVisitor visitor) => visitor.Visit(this);

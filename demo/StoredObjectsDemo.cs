@@ -30,37 +30,42 @@ internal static class StoredObjectsDemo
         [
             MigrationContribution.Of("9005_stored_made_" + token, Reversibility.Irreversible, made.Nodes),
         ]);
-        if (sqlite)
-            await ExecuteAsync(db, $"CREATE TRIGGER {trigger} AFTER INSERT ON {table} BEGIN SELECT 1; END");
-        else
-            await ExecuteAsync(
-                db,
-                $"CREATE FUNCTION {function}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$; "
-                + $"CREATE TRIGGER {trigger} AFTER INSERT ON {table} FOR EACH ROW EXECUTE FUNCTION {function}()");
-        var before = await TriggersAsync(db, trigger);
-        await db.MigrateAsync(
-        [
-            MigrationContribution.Of("9006_stored_dropped_" + token, Reversibility.Irreversible, dropped.Nodes),
-        ]);
-        var after = await TriggersAsync(db, trigger);
-        var functionGone = sqlite || await FunctionsAsync(db, function) == 0;
+        try
+        {
+            if (sqlite)
+                await ExecuteAsync(db, $"CREATE TRIGGER {trigger} AFTER INSERT ON {table} BEGIN SELECT 1; END");
+            else
+                await ExecuteAsync(
+                    db,
+                    $"CREATE FUNCTION {function}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$; "
+                    + $"CREATE TRIGGER {trigger} AFTER INSERT ON {table} FOR EACH ROW EXECUTE FUNCTION {function}()");
+            var before = await TriggersAsync(db, trigger);
+            await db.MigrateAsync(
+            [
+                MigrationContribution.Of("9006_stored_dropped_" + token, Reversibility.Irreversible, dropped.Nodes),
+            ]);
+            var after = await TriggersAsync(db, trigger);
+            var functionGone = sqlite || await FunctionsAsync(db, function) == 0;
 
-        // Dropping what is already gone is not an error by default.
-        await db.MigrateAsync(
-        [
-            MigrationContribution.Of("9007_stored_again_" + token, Reversibility.Irreversible, again.Nodes),
-        ]);
+            // Dropping what is already gone is not an error by default.
+            await db.MigrateAsync(
+            [
+                MigrationContribution.Of("9007_stored_again_" + token, Reversibility.Irreversible, again.Nodes),
+            ]);
 
-        var functionRefused = await RefusedAsync<CapabilityNotSupportedException>(
-            db, new DropFunction(function + "_x")) == sqlite;
-        await ExecuteAsync(db, $"DROP TABLE {table}");
-
-        var ok = before == 1 && after == 0 && functionGone && functionRefused;
-        Console.WriteLine(
-            $"17o. stored objects: trigger present {before == 1}, dropped by name {after == 0}, its function gone or "
-            + $"unsupported {functionGone}, DropFunction answered by the provider's capability {functionRefused}: "
-            + $"{(ok ? "ok" : "FAILED")}");
-        return ok;
+            var functionRefused = await RefusedAsync<CapabilityNotSupportedException>(
+                db, new DropFunction(function + "_x")) == sqlite;
+            var ok = before == 1 && after == 0 && functionGone && functionRefused;
+            Console.WriteLine(
+                $"17o. stored objects: trigger present {before == 1}, dropped by name {after == 0}, its function gone or "
+                + $"unsupported {functionGone}, DropFunction answered by the provider's capability {functionRefused}: "
+                + $"{(ok ? "ok" : "FAILED")}");
+            return ok;
+        }
+        finally
+        {
+            await ExecuteAsync(db, $"DROP TABLE {table}");
+        }
     }
 
     private static async Task<bool> RefusedAsync<TException>(OrmContext db, Node operation)

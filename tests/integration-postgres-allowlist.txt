@@ -4,7 +4,3 @@
 # (a witness class with tests in two parts is listed in both). The rules of the former list hold unchanged:
 # Tests of the Integration tier (tests/Integration/Neemle.OrmLite.Tests.Integration) that are skipped ON PURPOSE, one
 # per line: <class>.<test method> TAB <reason>. The CI step gives them their PostgreSQL, so any other skip is a fault.
-# StoredObjects/PostgresStoredObjectsAttackTests.cs: a §803 reviewer test HELD per §803.8 (ORML-288 FULL round 1), red on CI. A 64-byte drop name is cut
-# by the server to an existing 63-byte trigger name and drops it (a recorded design decision); ORML-407 owes the decision. Remove this line with the
-# test's Skip when it lands.
-Neemle.OrmLite.Tests.Integration.StoredObjects.PostgresStoredObjectsAttackTests.Overlong_name_does_not_drop_a_shorter_trigger	HELD for ORML-407
