@@ -568,3 +568,4 @@ Neemle.OrmLite.Tests.Unit.Runtime.ConstraintCommandReuseTests	a bind without a c
 Neemle.OrmLite.Tests.Unit.QueryRegistrationSnapshotTests	a query takes its table and view guard from one registration while the type is registered again (ORML-369)
 Neemle.OrmLite.Tests.Unit.IdentifierNames.NameChokepointTests	StatementCompiler refuses an over-long name on a runnable root of any kind and on a root that does not run, text first, and refuses none on SQLite (ORML-407)
 Neemle.OrmLite.Tests.Unit.IdentifierNames.PostgresWriterLimitTests	PostgresSerializer on its own, nested blocks and executes included, refuses a 64-byte quoted or by-contract bare name and sequence name, and writes the statement text carriers (ORML-407)
+Neemle.OrmLite.Tests.Unit.IdentifierNames.PostgresLookupNameTests	the PostgreSQL lowering and the sequence ownership blocks refuse a 64-byte name that becomes a catalogue lookup key, by its kind (ORML-407)
