@@ -1,1 +1,43 @@
 class	tier	destination	legacy cases	new cases	note
+Neemle.OrmLite.Tests.Graph.CiIntegration.GraphForeignKeyCompositionTests	Unit	Neemle.OrmLite.Tests.Unit.Graph.GraphForeignKeyCompositionRenderingTests	2	2	split
+Neemle.OrmLite.Tests.Graph.CiIntegration.GraphForeignKeyCompositionTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.SqliteGraphForeignKeyCompositionTests	1	1	split
+Neemle.OrmLite.Tests.Graph.GraphBatchTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.GraphBatchTests	5	5	
+Neemle.OrmLite.Tests.Graph.GraphBindingTests	Unit	Neemle.OrmLite.Tests.Unit.Graph.GraphBindingRenderingTests	2	2	split
+Neemle.OrmLite.Tests.Graph.GraphBindingTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.SqliteGraphBindingTests	1	1	split
+Neemle.OrmLite.Tests.Graph.GraphCalculatedIntegrationTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.GraphCalculatedIntegrationTests	2	2	
+Neemle.OrmLite.Tests.Graph.GraphDepthTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.GraphDepthTests	2	2	
+Neemle.OrmLite.Tests.Graph.GraphFailureTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.GraphFailureTests	4	4	
+Neemle.OrmLite.Tests.Graph.GraphGeneratorLayoutTests	Unit	Neemle.OrmLite.Tests.Unit.Graph.GraphGeneratorLayoutTests	1	1	
+Neemle.OrmLite.Tests.Graph.GraphGeneratorTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.GraphGeneratorTests	1	1	
+Neemle.OrmLite.Tests.Graph.GraphKeyTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.GraphKeyTests	1	1	fixture mapper converts keys itself; ScalarValue is internal
+Neemle.OrmLite.Tests.Graph.GraphNavigationInputTests	Unit	Neemle.OrmLite.Tests.Unit.Graph.GraphNavigationInputTests	17	17	
+Neemle.OrmLite.Tests.Graph.GraphOwnedResourceTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.GraphOwnedResourceTests	3	3	
+Neemle.OrmLite.Tests.Graph.GraphPostgresTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.GraphPostgresTests	1	1	
+Neemle.OrmLite.Tests.Graph.GraphPublicInputTests	Unit	Neemle.OrmLite.Tests.Unit.Graph.GraphPublicInputTests	9	9	
+Neemle.OrmLite.Tests.Graph.GraphReadTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.GraphReadTests	6	6	
+Neemle.OrmLite.Tests.Graph.GraphRegistrationSafetyTests	Unit	Neemle.OrmLite.Tests.Unit.Graph.GraphRegistrationSafetyRenderingTests	1	1	split; the GraphModel.Find assertion of the lease test (internal API) moved verbatim into the Unit case
+Neemle.OrmLite.Tests.Graph.GraphRegistrationSafetyTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.SqliteGraphRegistrationSafetyTests	1	1	split; the GraphModel.Find assertion of the lease test (internal API) moved verbatim into the Unit case
+Neemle.OrmLite.Tests.Graph.GraphRequestTests	Unit	Neemle.OrmLite.Tests.Unit.Graph.GraphRequestRenderingTests	2	2	split
+Neemle.OrmLite.Tests.Graph.GraphRequestTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.SqliteGraphRequestTests	3	3	split
+Neemle.OrmLite.Tests.Graph.GraphVisibilityTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.GraphVisibilityTests	2	2	
+Neemle.OrmLite.Tests.Graph.Security.GraphCommandTimeoutTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.Security.GraphCommandTimeoutTests	3	3	SecurityDatabase opens through OrmLite.OpenAsync; OrmDiagnostics is internal
+Neemle.OrmLite.Tests.Graph.Security.GraphHostileReadTests	Integration	Neemle.OrmLite.Tests.Integration.Graph.Security.GraphHostileReadTests	3	3	SecurityDatabase opens through OrmLite.OpenAsync; OrmDiagnostics is internal
+Neemle.OrmLite.Tests.Graph.Security.GraphSecurityPlanTests	Unit	Neemle.OrmLite.Tests.Unit.Graph.Security.GraphSecurityPlanTests	3	3	
+Neemle.OrmLite.Tests.GraphSave.GeneratedSaveConsumerTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.GeneratedSaveConsumerTests	1	1	
+Neemle.OrmLite.Tests.GraphSave.SaveAnchorTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.SaveAnchorTests	2	2	
+Neemle.OrmLite.Tests.GraphSave.SaveBoundsTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.SaveBoundsTests	12	12	
+Neemle.OrmLite.Tests.GraphSave.SaveCancellationTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.SaveCancellationTests	3	3	
+Neemle.OrmLite.Tests.GraphSave.SaveIdentifierCompatibilityTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.SaveIdentifierCompatibilityTests	1	1	
+Neemle.OrmLite.Tests.GraphSave.SaveIdentityTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.SaveIdentityTests	5	5	
+Neemle.OrmLite.Tests.GraphSave.SaveLateProjectionTests	Integration	Neemle.OrmLite.Tests.Integration.GraphSaving.SaveLateProjectionTests	1	1	
+Neemle.OrmLite.Tests.GraphSave.SaveLoadedTypeTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.SaveLoadedTypeTests	1	1	
+Neemle.OrmLite.Tests.GraphSave.SaveMaterializerTests	Integration	Neemle.OrmLite.Tests.Integration.GraphSaving.SaveMaterializerTests	10	10	
+Neemle.OrmLite.Tests.GraphSave.SaveOriginTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.SaveOriginTests	2	2	
+Neemle.OrmLite.Tests.GraphSave.SaveOutcomeTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.SaveOutcomeTests	4	4	
+Neemle.OrmLite.Tests.GraphSave.SavePartialPropertyTests	Integration	Neemle.OrmLite.Tests.Integration.GraphSaving.SavePartialPropertyTests	3	3	
+Neemle.OrmLite.Tests.GraphSave.SavePreflightTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.SavePreflightTests	6	6	
+Neemle.OrmLite.Tests.GraphSave.SaveProviderRollbackTests	Integration	Neemle.OrmLite.Tests.Integration.GraphSaving.SaveProviderRollbackTests	8	8	
+Neemle.OrmLite.Tests.GraphSave.SaveProviderSuccessTests	Integration	Neemle.OrmLite.Tests.Integration.GraphSaving.SaveProviderSuccessTests	2	2	
+Neemle.OrmLite.Tests.GraphSave.SaveRegistrationSafetyTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.SaveRegistrationSafetyTests	5	5	
+Neemle.OrmLite.Tests.GraphSave.SaveSdkSelectionTests	Integration	Neemle.OrmLite.Tests.Integration.GraphSaving.SaveSdkSelectionTests	4	4	
+Neemle.OrmLite.Tests.GraphSave.SaveTokenPropertyTests	Unit	Neemle.OrmLite.Tests.Unit.GraphSaving.SaveTokenPropertyTests	1	1	

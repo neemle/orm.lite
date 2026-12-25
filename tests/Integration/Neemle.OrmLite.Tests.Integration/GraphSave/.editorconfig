@@ -1,0 +1,3 @@
+# The namespace segment is GraphSaving: a namespace named GraphSave would hide the class Neemle.OrmLite.GraphSave.
+[*.cs]
+dotnet_diagnostic.IDE0130.severity = none
