@@ -7,8 +7,7 @@ namespace Neemle.OrmLite.Tests.Unit.Migrations;
 // ORML-399 (F6-B7, section 803 FULL): a name a hand-built node holds, declared or only looked up, is held to what a
 // SQL name can carry (the shared TextDefects through NameRules.Text) by DdlCompiler.Check, so Validate refuses it as
 // Compile does, with the member named by the node and the kind of the name. Validate never serializes, so the SQL
-// writer backstop could not be what it relied on. The length rule is NOT widened: a looked-up name over the limit
-// still passes.
+// writer backstop could not be what it relied on.
 public sealed class HandBuiltNameTextTests
 {
     private static readonly ColumnDef Id = new("id", new TypeRef(ColumnType.Int64), false, true);
@@ -117,16 +116,20 @@ public sealed class HandBuiltNameTextTests
         }
     }
 
-    [Fact(DisplayName = "the length rule is not widened: a looked-up name over 63 bytes passes, a declared one fails")]
-    public void The_length_rule_is_unchanged()
+    [Fact(DisplayName = "a looked-up name over 63 bytes is refused as a declared one is, and SQLite states no limit")]
+    public void A_looked_up_name_is_held_to_the_limit()
     {
         var name = new string('n', 64);
+        Node[] nodes = [new DropTable(name), new DropIndex(name), new CreateTable(name, NodeList.Of([Id]))];
 
-        DdlCompiler.Validate(new DropTable(name), PostgresProvider.Instance);
-        DdlCompiler.Validate(new DropIndex(name), PostgresProvider.Instance);
-        Assert.Throws<IdentifierTooLongException>(
-            () => DdlCompiler.Validate(new CreateTable(name, NodeList.Of([Id])), PostgresProvider.Instance));
-        DdlCompiler.Validate(new CreateTable(name, NodeList.Of([Id])), SqliteProvider.Instance);
+        foreach (var node in nodes)
+        {
+            Assert.Throws<IdentifierTooLongException>(() => DdlCompiler.Validate(node, PostgresProvider.Instance));
+            DdlCompiler.Validate(node, SqliteProvider.Instance);
+        }
+
+        DdlCompiler.Validate(new DropTable(name[1..]), PostgresProvider.Instance);
+        DdlCompiler.Validate(new DropIndex(name[1..]), PostgresProvider.Instance);
     }
 
     [Theory(DisplayName = "a hand-built PgComment addressing a defective table or column is refused by Validate")]
