@@ -576,3 +576,5 @@ Neemle.OrmLite.Tests.Unit.IdentifierNames.QuotedDotLimitAttackTests	§803 review
 Neemle.OrmLite.Tests.Unit.IdentifierNames.BareNameAllocationAttackTests	§803 reviewer proposal: holding a short bare name to the limit allocates nothing per name (ORML-407 FULL round 1)
 Neemle.OrmLite.Tests.Unit.IdentifierNames.PostgresQuotedNamePartTests	a quoted name is held as one name without its delimiters, a name is split at a dot outside quotes only, and a trigger table is held whole (ORML-407)
 Neemle.OrmLite.Tests.Unit.Migrations.ConstraintGuardPostgresNullNameTests	a Script with a null table name or no statement list is refused as a null argument by the PostgreSQL planner (ORML-407)
+Neemle.OrmLite.Tests.Unit.IdentifierNames.ScriptDropLengthPrecedenceAttackTests	§803 reviewer proposal: an over-long foreign key drop name in a script is refused as too long before the script drop guard (ORML-407 FULL round 2)
+Neemle.OrmLite.Tests.Unit.IdentifierNames.LongBareNameAllocationAttackTests	§803 reviewer proposal: holding a 22-character undelimited bare name to the limit allocates nothing per name (ORML-407 FULL round 2)
