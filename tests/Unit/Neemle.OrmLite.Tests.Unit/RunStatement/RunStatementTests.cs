@@ -66,7 +66,7 @@ public sealed class RunStatementTests
     {
         await using var open = await OpenTarget.OpenAsync(where);
 
-        await open.Target.ExecuteAsync(new InsertData("seed_rows", [new StringLit("k")], [new Nodes.DataRow([new IntLit(1)])]));
+        await open.Target.ExecuteAsync(new InsertData("seed_rows", [new StringLit("k")], [new global::Neemle.OrmLite.Nodes.DataRow([new IntLit(1)])]));
         await open.Target.ExecuteAsync(new DeleteData("seed_rows", "k", [new IntLit(1)]));
 
         Assert.Equal(2, open.Store.Commands.Count);

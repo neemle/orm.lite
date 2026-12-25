@@ -241,3 +241,8 @@ Neemle.OrmLite.Tests.Integration.QueryTerminalState.FirstRowInterleavingTests	a 
 Neemle.OrmLite.Tests.Integration.QueryTerminalState.SqliteFirstRowStateTests	FirstOrDefaultAsync leaves the query as it was on SQLite (ORML-328)
 Neemle.OrmLite.Tests.Integration.QueryTerminalState.SqlitePurgeStateTests	a purge does not widen the query on SQLite (ORML-328)
 Neemle.OrmLite.Tests.Integration.QueryTerminalState.SqliteTerminalCensusTests	no terminal writes the query it is called on, executed on SQLite (ORML-328)
+Neemle.OrmLite.Tests.Integration.Nodes.NamedLockUnitOfWorkTests	named locks of a unit of work are refused by capability on a real SQLite connection (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.Final.FinalSqliteTests	stream diagnostics, borrowed failure and emulated locks on a real SQLite (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.Sdet.SdetSoftReadCensusTests	every stream terminal hides and includes soft-deleted rows on a real SQLite (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.Sdet.SdetSqliteTests	the streaming provider suite on a real SQLite (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.SqliteStreamingTests	stream parity and lifetime on a real SQLite (ORML-332)

@@ -115,3 +115,7 @@ Neemle.OrmLite.Tests.Integration.ClauseRefusal.PostgresScalarOrderTests	the scal
 Neemle.OrmLite.Tests.Integration.ClauseRefusal.PostgresWriteRefusalTests	a refused write changes no row on PostgreSQL (ORML-328)
 Neemle.OrmLite.Tests.Integration.QueryTerminalState.PostgresFirstRowStateTests	FirstOrDefaultAsync leaves the query as it was on PostgreSQL (ORML-328)
 Neemle.OrmLite.Tests.Integration.QueryTerminalState.PostgresPurgeStateTests	a purge does not widen the query on PostgreSQL (ORML-328)
+Neemle.OrmLite.Tests.Integration.Nodes.PostgresMigrationSetTests	server only, skipped by the PostgresFact attribute (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.Final.FinalPostgresTests	stream diagnostics, borrowed failure and reader conflict on a real PostgreSQL (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.PostgresStreamingTests	stream parity and lifetime on a real PostgreSQL (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.Sdet.SdetPostgresTests	the streaming provider suite on a real PostgreSQL (ORML-332)
