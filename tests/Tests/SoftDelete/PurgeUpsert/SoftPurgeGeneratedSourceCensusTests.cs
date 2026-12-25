@@ -39,13 +39,10 @@ public sealed partial class SoftPurgeGeneratedSourceCensusTests
     // a verbatim `@` in its header decides whether it is found.
     private static ClassDeclarationSyntax ClassBody(string name)
     {
-        var found = Run.Output.SyntaxTrees.Select(t => Declaration(t.GetRoot(), name)).OfType<ClassDeclarationSyntax>().ToList();
+        var found = Run.Output.SyntaxTrees.Select(t => GeneratedSyntax.Declaration(t.GetRoot(), name)).OfType<ClassDeclarationSyntax>().ToList();
         Assert.True(found.Count == 1, name + ": expected one generated class, found " + found.Count);
         return found[0];
     }
-
-    internal static ClassDeclarationSyntax? Declaration(SyntaxNode root, string name) =>
-        root.DescendantNodes().OfType<ClassDeclarationSyntax>().SingleOrDefault(c => c.Identifier.ValueText == name);
 
     // Code as its run of tokens, one space apart: an identifier by its value (`@where` is `where`), every other token by
     // its text. Composer promises equivalent code, not a layout, so a shape is matched as a run of tokens.

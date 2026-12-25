@@ -179,7 +179,7 @@ public sealed class GeneratedCodeEquivalenceAttackTests
 
         // The census now selects the class as a declaration in the syntax tree: the line-38 text predicate this
         // witness copied is gone, so the witness asks the selector the census uses. The assertion is unchanged.
-        var found = SoftDelete.PurgeUpsert.SoftPurgeGeneratedSourceCensusTests.Declaration(
+        var found = GeneratedSyntax.Declaration(
             CSharpSyntaxTree.ParseText(actual, Parse).GetRoot(), name);
 
         Assert.True(found is not null,
