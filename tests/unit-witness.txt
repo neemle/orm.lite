@@ -570,3 +570,4 @@ Neemle.OrmLite.Tests.Unit.DataLiterals.UnitLocalZoneInForceTests	the declared zo
 Neemle.OrmLite.Tests.Unit.UnitHostRuntimeTests	the Unit test host runs on the runtime the leg names (ORML-630)
 Neemle.OrmLite.Tests.Unit.RelationLoading.NamedReadPolicyTests	a named read of a policy entity is refused with its reason before any statement (ORML-180)
 Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedTokenGoldenTests	token golden over the generated-source fixtures: each document apart, with diagnostic ids (ORML-622)
+Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.CapabilityCensusTests	every exported type and every Capability value has a row in the capability inventory, and the gap list names the rows without a chapter (ORML-338)

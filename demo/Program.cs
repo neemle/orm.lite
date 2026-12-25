@@ -34,6 +34,8 @@
 //   14      Tracker/     views: create (in a migration), read, replace, and a refused write.
 //   15      Tracker/     deleting a team removes its projects, items and comments through three cascading foreign keys.
 //   16      Tracker/     grouped reports: GROUP BY with HAVING and ordering by an aggregate.
+//   16a     Graph/       an explicit graph over two paged authors, loaded within stated bounds.
+//   16b     ForeignKeys/ a generated foreign key: the catalog, orphan refusals and SetNull on a parent delete.
 //   17      Ledger.cs    money with exact decimals: transfers between two accounts in a unit of work.
 //   17a-17d EntityWrites.cs  a composite key, a key the database generates, a row version that refuses a stale save,
 //                        and lifecycle hooks around the generated insert, update and delete.
