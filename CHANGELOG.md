@@ -11,6 +11,18 @@ The library no longer keeps a row history with triggers (ORML-175, owner decisio
 its policy, stated under 0.1.0, is that the API, the emitted code shape, the runtime type names and the namespaces may
 change in any 0.x release, so this change is made in the next release; its version number and tag are the owner's.
 
+- PostgreSQL: every drop and reference name over the 63-byte identifier limit is now refused, not cut by the server
+  (ORML-407). Before, `DropTrigger`, `DropFunction`, `DropTable`, `DropIndex`, `DropView` and the other looked-up and
+  referenced names reached the server, which cut them and could drop or change the object that starts with the same
+  bytes. `IdentifierTooLongException` (new kinds `trigger`, `function` and `identifier`) is now thrown by
+  `DdlCompiler.Validate`, `Render` and `Compile`, the migration runner before any statement of the run, and
+  `StatementCompiler.Compile` for every `StatementKind` and for a node that is not a data statement, the soft-trash
+  reads and `NextValue` included. `PostgresSerializer` used on its own and `Lower` followed by it are checked
+  independently. A `Down` must now name an object as the server stored it (cut at a character boundary; read it from the
+  catalogue). The members that are statement text stay unrefused: `PgName.Text` (except as the subject of a
+  `PgComment`), `PgCast.Type`, `PgDeclare`, `PgQuery.Into`, `PgSetLocal.Setting`, `PgBlock.Tag`, `PgDataLiteral`,
+  `RawSql`, `BareLit`, `SqliteStored` and `SqlitePragma`, as do string literals and migration versions. SQLite states no
+  limit and is unchanged. No public member is added or removed.
 - The default row history mode is `Off`. A `[SoftDelete]` entity with no `History` argument and no `OrmLiteRowHistory`
   build property keeps no history; in 0.1.0 every `[SoftDelete]` entity had the trigger history. Each entity that takes the
   default without saying so gets the new warning `ORMLITE067` (see Added).
@@ -1165,20 +1177,12 @@ change in any 0.x release, so this change is made in the next release; its versi
   The same check holds every name a hand-built node holds, declared or only looked up (`DropTable`, `DropColumn`, `DropIndex`,
   `AlterColumn`, `CreateTable`, a `TableRef` of a `PgComment`, and so on): `Validate` refuses a NUL or lone surrogate in it by node and kind
   (`DropTable.table`), on SQLite too, where before it passed and only the SQL writer refused it at `Compile`, with the parameter name
-  `identifier`; this change does not widen the length rule (ORML-376 holds `RenameTable.From` and `DropSequence` to it, the other
-  looked-up names are still not length-checked). The name members of other node kinds (`AddForeignKey`, `ForeignKeyDef`,
-  `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`, `SoftDeleteColumn`, `SoftTrashBranch`, and the
-  members of the `Pg*` and `Sqlite*` nodes that the serializer writes through the quoted-name route, for example
-  `PgCreateTrigger.Table` and `SqlitePragma.Argument`) are still refused only at `Compile`, by the writer, not by
-  `Validate`: a documented limit, pending an owner decision. The members written bare, as an atom, a type, a tag or
-  a function name (for example `PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgBlock.Tag`,
-  `PgSetLocal.Setting`, the trigger name, event and function of `PgCreateTrigger`, `PgPlainIndex.IndexName` and
-  `PgPlainIndex.Table`, `PgQuery.Into`, `PgDataLiteral`, `SqliteStored`, `SqlitePragma.Pragma` and `.Value`,
-  `SqliteDropObject.Kind`, `SqliteCreateTableFrom.Tail`, and `RawSql` and `BareLit`) are not refused at all: they
-  carry statement text as built; a node of the common set that a provider-realised node holds as a child (a
-  `StringLit`, a `TableRef`, a `ColumnRef`, an `Aliased`, in a `PgComment`, a `PgRaise` or a `PgQuery`) is held by
-  `Validate` as everywhere; the one exception is a `BareLit` as the default of a hand-built `AlterColumn` (ORML-399,
-  below). See
+  `identifier`. The name members of `AddForeignKey`, `ForeignKeyDef`, `ConvertForeignKeyAction`,
+  `ConvertToLiveOnlyIndex`, `SoftDeleteColumn`, `SoftTrashBranch`, `NextValue` and the name members of the `Pg*` nodes
+  are held the same way (ORML-407); the string members of the `Sqlite*` nodes are refused at `Compile`, by the writer,
+  not by `Validate`. A node of the common set that a provider-realised node holds as a child (a `StringLit`, a
+  `TableRef`, a `ColumnRef`, an `Aliased`, in a `PgComment`, a `PgRaise` or a `PgQuery`) is held by `Validate` as
+  everywhere; the one exception is a `BareLit` as the default of a hand-built `AlterColumn` (ORML-399, below). See
   [A node built by hand](docs/migrations.md#change-or-remove-rows-by-condition).
 - The default of a hand-built `AlterColumn` is held to what a default may be (ORML-399): a `BareLit` default is accepted
   by `DdlCompiler.Validate`, `Render` and `Compile` of both providers only as a plain finite number (an optional sign,
@@ -1215,14 +1219,8 @@ change in any 0.x release, so this change is made in the next release; its versi
   rows of `<63 bytes>`). The check rides the one walk that already decides what a tree may do and adds one byte count per
   name. Two migration operations that only reference an object are held to the limit too, by `DdlCompiler.Validate` and
   `Compile` alike: the source of a `RenameTable` (kind `table`) and the name of a `DropSequence` (kind `sequence`). Behaviour
-  change: a `Down` that renames from, or drops, an over-long name now needs the 63-byte name. Residual, unchanged:
-  `DropTable`, `DropIndex`, `DropView`, `DropTrigger`, `DropFunction`, the source column of a `RenameColumn`, and the
-  table of a constraint operation are still looked up and not held to the limit (an owner decision, ORML-376 question
-  Q1, may widen the rule: the Drop* and reference names beyond `RenameTable.From` and `DropSequence` are not held to
-  the limit yet). The PostgreSQL `ANALYZE` and `REINDEX` renderers and `RefreshMaterializedView` refuse a table, index or view name over
-  63 bytes too (kind `view` for the refresh). Documented limit: the names of the soft-trash branches the library writes
-  for itself (`SoftTrashBranch`, five quoted names taken from the entity descriptors) are not length-checked, because
-  `Inspect` skips a root that does not run and the statement is not a typed one. The
+  change: a `Down` that renames from, or drops, an over-long name now needs the 63-byte name. The PostgreSQL `ANALYZE` and `REINDEX` renderers and `RefreshMaterializedView` refuse a table, index or view name over
+  63 bytes too (kind `view` for the refresh). The
   refusal message shows a control, format, line-separator or paragraph-separator character and a lone surrogate of
   the name as `<U+XXXX>`, never raw (`IdentifierTooLongException.Name` keeps the exact text). SQLite states no limit
   and is unchanged. Two existing tests of

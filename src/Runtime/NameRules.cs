@@ -28,7 +28,7 @@ internal static class NameRules
     }
 
     /// <summary>
-    /// Holds a name a direct caller (not a node) hands over to both rules, text first so a name with a NUL or a lone
+    /// Holds a name to both rules, text first so a name with a NUL or a lone
     /// surrogate is an <see cref="ArgumentException"/> named <paramref name="member"/> whatever its length, then length
     /// (<see cref="IdentifierTooLongException"/> of <paramref name="kind"/>). The catalog comment reads use it
     /// (ORML-400).
@@ -57,10 +57,6 @@ internal static class NameRules
             throw new IdentifierTooLongException(provider.Id, longest.Kind, longest.Name, longest.Bytes, limit);
     }
 
-    /// <summary>
-    /// The names a node of a typed data statement writes quoted, which the server would cut at the limit: how many
-    /// there are (0, 1 or 2, none allocated) and the first and the second of them.
-    /// </summary>
     internal static int Written(Node node, out (string Kind, string Name) first, out (string Kind, string Name) second)
     {
         second = default;

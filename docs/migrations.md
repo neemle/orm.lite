@@ -146,18 +146,22 @@ well-formed text (quotes, a backslash, non-ASCII text, a whole surrogate pair) i
 node holds, whether it declares the name or only looks it up (`DropTable`, `DropColumn`, `RenameColumn`, `AddColumn`, `CreateIndex`, `DropIndex`, `DropView`,
 `DropForeignKey`, `DropConstraint`, `AddConstraint`, `DropTrigger`, `DropFunction`, `AlterColumn`, a `TableRef` or `ColumnRef` of a `PgComment` or a data statement): a NUL or a
 lone surrogate in it is refused by `Validate` with an `ArgumentException` named by the node and the kind of the name (`DropTable.table`), on SQLite as well as
-PostgreSQL, and before the length rule. **Documented limit (an open owner question of the F6 decision):** the name members of other node kinds are not
-covered by this `Validate` rule; the SQL writer refuses them at `Compile` (`ArgumentException`, parameter `identifier`), not at `Validate`:
-`AddForeignKey` (`Table`, `ReferencedTable`), `ForeignKeyDef.ReferencedTable`, `ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`,
-`SoftDeleteColumn`, `SoftTrashBranch`, and the members of the provider-internal `Pg*` and
-`Sqlite*` nodes that the serializer writes as a quoted name or a string literal (the members it writes bare are listed
-under Provider-realised nodes, below). The length rule is narrower than the text rule: the source of a `RenameTable`
-and the name of a `DropSequence` are refused over 63 bytes by `Validate` and `Compile` (ORML-376, as is the target
-table of an `UpdateData`, `DeleteDataWhere` or `InsertSelect`), but a looked-up name of the other node kinds
-(`DropTable`, `AddColumn`, `DropColumn`, the source column of a `RenameColumn`, the table of a `CreateIndex` or
-constraint operation, `DropIndex`, `DropView`, `DropTrigger`, `DropFunction`) is still not length-checked, pending the
-owner's decision (the PostgreSQL catalog comment reads, `ANALYZE`, `REINDEX` and `RefreshMaterializedView` refuse a
-name over 63 bytes as well).
+PostgreSQL, and before the length rule. `Validate` holds the name members of `AddForeignKey`, `ForeignKeyDef`,
+`ConvertForeignKeyAction`, `ConvertToLiveOnlyIndex`, `SoftDeleteColumn`, `SoftTrashBranch`, `NextValue` and of the
+PostgreSQL nodes listed under Provider-realised nodes, below, the same way. The string members of the `Sqlite*` nodes
+that the serializer writes as a quoted name or a string literal are refused at `Compile` by the SQL writer
+(`ArgumentException`, parameter `identifier` or `value`), not at `Validate`.
+
+**Every name is held to the identifier limit (ORML-407).** On a provider that states one (PostgreSQL: 63 bytes in UTF-8;
+SQLite states none) `DdlCompiler.Validate`, `Render` and `Compile` refuse a name over the limit with
+`IdentifierTooLongException`, before any statement of the run, whether the node declares the name, drops the object or
+only refers to it: the server would cut the name and address another object that starts with the same bytes.
+`StatementCompiler.Compile` refuses it too, for every `StatementKind` and for a node that is not a data statement. The
+PostgreSQL serializer used on its own, and `Lower` followed by it, are checked independently: a quoted name or a name
+written bare is refused with the kind `identifier`, and a name that becomes a catalogue lookup key with its own kind.
+A `Down` that drops, renames or refers to an object by a long name must name it as the server stored it. The server cuts
+at a character boundary, so a cut multibyte name may be shorter than 63 bytes: read it from the catalogue.
+`ANALYZE`, `REINDEX`, `RefreshMaterializedView` and the PostgreSQL catalog comment reads refuse such a name as well.
 `BareLit` and `RawSql` are written as they stand,
 by design (a numeric `InsertData` value and `Raw`); the one exception is the default of a hand-built `AlterColumn`,
 which accepts a `BareLit` only as a plain finite number (ORML-399, see [Change a column](#change-a-column)).
@@ -863,10 +867,9 @@ migration of your own.
   a local, a field or the result of a method, a conditional, `switch`, `??` or `with` expression as the argument, a node behind
   a cast to a type that is not its own or a base type, a node nested in another node (a `Script`), a node created outside
   `Add`, a method group of `Add`, reflection or `dynamic` dispatch; the run-time refusal remains for each of them.
-- Drop names are looked up, not declared, so a trigger or function name longer than the provider keeps is not refused (the
-  server cuts it the same way it did when the object was made). The same holds for `DropTable`, `DropIndex`, `DropView` and
-  the source column of a `RenameColumn`; the two reference names that are refused are the name of a `DropSequence` and the
-  source of a `RenameTable` (see [Rename a table](#rename-a-table) and [Sequences](#sequences)).
+- Drop and reference names are held to the identifier limit like declared names: a `DropTrigger`, `DropFunction`,
+  `DropTable`, `DropIndex`, `DropView` or `RenameColumn` whose name is over 63 bytes on PostgreSQL is refused with
+  `IdentifierTooLongException`, since the server would cut it and drop or change the object that has its first 63 bytes.
 
 The runnable case is chapter 17o of the [demo](../demo/README.md#how-to-read-the-demo).
 
@@ -1794,8 +1797,7 @@ b.AddUniqueConstraint("customer", "uq_customer_ssn", "ssn", ifNotExists: true); 
   second key part as a `KeyOrConstraintChange` and PostgreSQL ended in `SchemaDiffError.ProviderFailure`).
 
 **Known limits.** Constraint names are compared exactly on PostgreSQL and without regard to ASCII case on SQLite, and the plain add reads nothing
-on PostgreSQL, so `PK_T` beside an existing `pk_t` is added there and refused on SQLite: use one spelling of a name on both providers. The table
-a constraint is added to or dropped from is not held to the 63-byte rule (a name that already exists is not checked), a kind-checked
+on PostgreSQL, so `PK_T` beside an existing `pk_t` is added there and refused on SQLite: use one spelling of a name on both providers. A kind-checked
 `DropConstraint` (the one `DropCheckConstraint` builds) has a text for `Render` and the static compile but is decided against the catalogue when
 it runs. A guarded foreign key add is refused inside a `Script` on both providers, as the other guarded adds are, but with
 `NotSupportedException` where they raise `InvalidOperationException`, and a foreign key add is not refused for a table the
@@ -1888,19 +1890,18 @@ b.DropCheckConstraint("product", "ck_old_rule", ifExists: true);
 builder and is the engine's error when the migration runs, and a `BareLit` or `RawSql` inside one is written as given, as for `Raw`.
 
 **Provider-realised nodes.** The nodes the providers lower to (`Pg*` on PostgreSQL, `Sqlite*` on SQLite, for example
-`PgComment`, `PgCreateTrigger`, `PgRaise`) carry statement text as built: the library writes them itself from names
-and values it has already checked, and a hand-built one is not checked as a node of the common set is. The one
-writer-level refusal of a NUL or a lone surrogate applies to a string member the serializer writes as a quoted name or
-as a string literal (for example `PgCreateTrigger.Table`, `PgReplaceConstraint.Table` and `.Dropped`,
-`SqliteRenameTable.From`, `SqlitePragma.Argument`), at `Compile` and not at `Validate`. A node of the common set that
-a provider-realised node holds as a child (for example a `StringLit`, a `TableRef`, a `ColumnRef` or an `Aliased`, in
-a `PgComment`, a `PgRaise`, a `PgPerform` or a `PgQuery`) is another matter: `Validate` walks to it and holds it as
-everywhere (ORML-399). A string member the serializer writes bare, as an atom, a type, a tag or a function name (for
-example `PgName`, `PgRelation`, `PgCall.Function`, `PgCast.Type`, `PgDeclare`, `PgBlock.Tag`, `PgSetLocal.Setting`,
-the trigger name, event and function of `PgCreateTrigger`, `PgPlainIndex.IndexName` and `PgPlainIndex.Table`,
-`PgQuery.Into`, `PgDataLiteral`, `SqliteStored`, `SqlitePragma.Pragma` and `.Value`, `SqliteDropObject.Kind`,
-`SqliteCreateTableFrom.Tail`, and `RawSql` and `BareLit`) is not refused at all and carries statement text as built;
-the one exception is a `BareLit` as the default of a hand-built `AlterColumn`, held to a plain finite number
+`PgComment`, `PgCreateTrigger`, `PgRaise`) carry statement text as built, apart from their names. These members are
+names, held by `Validate` and `Compile` to the text rule and, on PostgreSQL, to 63 bytes (each dot-separated part of a
+function or relation name on its own): `PgPlainIndex.IndexName` and `.Table`, `PgCreateTrigger.TriggerName`, `.Table`
+and `.Function`, `PgReplaceConstraint.Table` and `.Dropped`, `PgCall.Function`, `PgRelation.Relation` and `.Alias`, and
+the `PgName` that is the subject of a `PgComment`. These are statement text and are never refused for their length,
+because no rule can tell a name from text in them: `PgName` elsewhere, `PgCast.Type`, `PgDeclare`, `PgQuery.Into`,
+`PgSetLocal.Setting`, `PgBlock.Tag`, `PgDataLiteral`, `RawSql`, `BareLit`, `SqliteStored` and `SqlitePragma` (the
+trigger event of `PgCreateTrigger` is statement text too). A node of the common set that a provider-realised node holds
+as a child (for example a `StringLit`, a `TableRef`, a `ColumnRef` or an `Aliased`, in a `PgComment`, a `PgRaise`, a
+`PgPerform` or a `PgQuery`) is walked and held as everywhere (ORML-399). A NUL or a lone surrogate in a string member
+the serializer writes as a quoted name or as a string literal (for example `SqliteRenameTable.From`) is refused at
+`Compile`. The one exception for `BareLit` is the default of a hand-built `AlterColumn`, held to a plain finite number
 (ORML-399, see [Change a column](#change-a-column)).
 `PgComment.ObjectKind` is the exception that is held to a closed set (TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX,
 TRIGGER, SEQUENCE; anything else is an `ArgumentException` named `node`), because it is written as a bare word.
