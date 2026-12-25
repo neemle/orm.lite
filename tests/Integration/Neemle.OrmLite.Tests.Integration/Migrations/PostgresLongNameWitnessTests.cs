@@ -1,4 +1,5 @@
 using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Postgres;
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Integration.Migrations;
@@ -66,5 +67,41 @@ public sealed class PostgresLongNameWitnessTests
         Assert.Equal((witness.Kind, Cut, 64, 63), (refusal.Kind, refusal.Name, refusal.Bytes, refusal.Limit));
         Assert.Equal("1", await scratch.ScalarAsync(witness.Count));
         Assert.Equal("0", await scratch.ScalarAsync("SELECT count(*) FROM pg_class WHERE relname = 'late'"));
+    }
+
+    private static readonly Dictionary<string, (string Kind, Action<ISqlProvider> Route)> Direct = new()
+    {
+        ["the compiler on a root that does not run"] = (
+            "table", provider => StatementCompiler.Compile(new DropTable(Cut), provider, StatementKind.Ddl)),
+        ["the serializer on its own"] = (
+            "identifier", provider => provider.CreateSerializer().Serialize(new DropTable(Cut))),
+        ["the lowering on its own"] = ("table", provider => provider.Lower(new RenameTable(Cut, "u"))),
+        ["a hand-built trigger node"] = (
+            "trigger", provider => DdlCompiler.Compile(
+                new PgCreateTrigger(Cut, "INSERT", "w", false, "f", NodeList.Empty), provider)),
+        ["a hand-built index node"] = (
+            "index", provider => DdlCompiler.Compile(
+                new PgPlainIndex(Cut, "w", NodeList.Of([new ColumnRef("a")])), provider)),
+        ["a hand-built constraint replacement"] = (
+            "constraint", provider => DdlCompiler.Compile(
+                new PgReplaceConstraint("w", Cut, new AddForeignKey("fk", "w", Referencing, "p", Referenced)),
+                provider)),
+    };
+
+    public static TheoryData<string> Routes => [.. Direct.Keys];
+
+    [SkippableTheory(DisplayName = "a statement made without the runner is refused for an over-long name too, and the "
+        + "table with the 63-byte name is untouched on PostgreSQL")]
+    [MemberData(nameof(Routes))]
+    public async Task A_direct_route_is_refused(string label)
+    {
+        var (kind, route) = Direct[label];
+        await using var scratch = await Scratch.OpenAsync("postgres");
+        await scratch.ExecuteAsync($"CREATE TABLE \"{Kept}\"(id integer)");
+
+        var refusal = Assert.Throws<IdentifierTooLongException>(() => route(scratch.Db.Provider));
+
+        Assert.Equal((kind, Cut), (refusal.Kind, refusal.Name));
+        Assert.Equal("1", await scratch.ScalarAsync($"SELECT count(*) FROM pg_class WHERE relname = '{Kept}'"));
     }
 }
