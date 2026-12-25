@@ -81,6 +81,8 @@ public sealed class GeneratedSourceGoldenTests
     // descriptor of N columns is N + 2 calls, so 62 to 65 are the sizes around the 64 links an earlier change cut at.
     private static readonly int[] WideBesidePair = [62, 63, 64, 65, 100, 200];
 
+    internal static IReadOnlyDictionary<string, string> Fixtures => Sources;
+
     static GeneratedSourceGoldenTests()
     {
         foreach (var columns in WideBesidePair)
