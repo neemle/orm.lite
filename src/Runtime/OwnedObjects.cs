@@ -55,11 +55,9 @@ internal static class OwnedObjects
     internal static void Check(Node node, ISqlProvider provider, Func<Node, (string Kind, string Name)?>? rule)
     {
         if (rule?.Invoke(node) is not { } owned) return;
-        throw owned.Kind != LibraryOwnedObjectException.TableKind
-            ? new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name)
-            : TableOfDataWrite(node) is not null
-                ? new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name, node.Name, "rows")
-                : new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name, node.Name);
+        throw TableOfDataWrite(node) is not null
+            ? new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name, node.Name, "rows")
+            : new LibraryOwnedObjectException(provider.Id, owned.Kind, owned.Name, node.Name);
     }
 
     // The table the library keeps for itself on every provider: the migration history. A provider adds

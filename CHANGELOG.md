@@ -22,11 +22,13 @@ change in any 0.x release, so this change is made in the next release; its versi
   catalogue). The members that are statement text stay unrefused: `PgName.Text` (except as the subject of a
   `PgComment`), `PgCast.Type`, `PgDeclare`, `PgQuery.Into`, `PgSetLocal.Setting`, `PgBlock.Tag`, `PgDataLiteral`,
   `RawSql`, `BareLit`, `SqliteStored` and `SqlitePragma`, as do string literals and migration versions. SQLite states no
-  limit and is unchanged. No public member is added or removed.
+  limit and is unchanged. No public member is added.
 - The owned-table refusal does not check the public node `SqliteDropObject`, as it does not check a raw statement. A
   `RunAsync` that raises `LibraryOwnedObjectException` may already have created and read `schema_migrations`, since it
   does both before it validates the pending migrations, so the message of the refusal now says that no migration
   statement was executed, where it said that nothing was executed.
+- `LibraryOwnedObjectException`, new since 0.1.0, has no public constructor: only the library raises it. The removed
+  `(provider, kind, name)` constructor served a refusal of a trigger or function that no provider could reach.
 - The default row history mode is `Off`. A `[SoftDelete]` entity with no `History` argument and no `OrmLiteRowHistory`
   build property keeps no history; in 0.1.0 every `[SoftDelete]` entity had the trigger history. Each entity that takes the
   default without saying so gets the new warning `ORMLITE067` (see Added).

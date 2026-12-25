@@ -105,19 +105,6 @@ public sealed class StoredObjectsBuilderTests
         Assert.Equal(ReversibilityFinding.None, MigrationOps.Audit(up, Reversibility.Reversible, true));
     }
 
-    [Fact(DisplayName = "the refusal exception carries the provider, the kind and the name and promises no uninstall operation")]
-    public void The_exception_carries_its_parts()
-    {
-        var refusal = new LibraryOwnedObjectException("postgres", "trigger", "tr_owned");
-
-        Assert.IsAssignableFrom<InvalidOperationException>(refusal);
-        Assert.Equal("postgres", refusal.Provider);
-        Assert.Equal("trigger", refusal.Kind);
-        Assert.Equal("tr_owned", refusal.Name);
-        Assert.Contains("'tr_owned'", refusal.Message, StringComparison.Ordinal);
-        Assert.Contains("no migration statement was executed", refusal.Message, StringComparison.Ordinal);
-    }
-
     public class Spy : DispatchProxy
     {
         public List<string> Seen { get; } = [];

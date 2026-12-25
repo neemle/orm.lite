@@ -8,14 +8,6 @@ public sealed class LibraryOwnedObjectException : InvalidOperationException
 {
     internal const string TableKind = "table";
 
-    public LibraryOwnedObjectException(string provider, string kind, string name)
-        : base($"the {kind} '{name}' belongs to the library on provider '{provider}', so a migration cannot drop it with DropTrigger or DropFunction; no migration statement was executed.")
-    {
-        Provider = provider;
-        Kind = kind;
-        Name = name;
-    }
-
     // A constraint of a table the library keeps for itself: <paramref name="name"/> is the table, <paramref name="operation"/>
     // the migration operation that was refused.
     internal LibraryOwnedObjectException(string provider, string kind, string name, string operation)
@@ -33,7 +25,7 @@ public sealed class LibraryOwnedObjectException : InvalidOperationException
     }
 
     // A whole-row read of a table the library keeps for itself (ORML-291): the same type a migration meets, so a host that already
-    // handles it handles this. The two-argument shape tells it from the public constructor.
+    // handles it handles this.
     private LibraryOwnedObjectException(string provider, string name)
         : base($"the {TableKind} '{name}' belongs to the library on provider '{provider}', so a whole-row read does not read it; nothing was executed.")
     {
