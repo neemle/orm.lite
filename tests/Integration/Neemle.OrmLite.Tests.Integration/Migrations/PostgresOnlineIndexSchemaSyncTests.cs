@@ -14,8 +14,9 @@ public sealed class PostgresOnlineIndexSchemaSyncTests(ITestOutputHelper output)
         + "WHERE datname = current_database() AND phase = 'waiting for writers before build'";
 
     private const string WaitingForRunLock =
-        "SELECT count(*) FROM pg_stat_activity "
-        + "WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event = 'advisory'";
+        "SELECT count(*) FROM pg_locks "
+        + "WHERE database = (SELECT oid FROM pg_database WHERE datname = current_database()) "
+        + "AND locktype = 'advisory' AND classid = 0 AND objid = 727274 AND objsubid = 1 AND NOT granted";
 
     private const string Valid =
         "SELECT count(*) FROM pg_index WHERE indexrelid = to_regclass('items_email_ix') AND indisvalid";
