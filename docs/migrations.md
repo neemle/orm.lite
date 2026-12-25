@@ -1282,7 +1282,8 @@ who revoked its own privileges must grant itself one first. SQLite refuses a rel
 included, is no longer refused outright: like every other member it is refused when an earlier member writes a family of
 state that it reads (see "Script members on SQLite" below), and it writes the same families itself, so a later member
 that reads them is refused after it. Add the rename as an operation of its own to the migration when the `Script` has
-such a sibling (the operations of one unit are planned and run in order). PostgreSQL has no such rule.
+such a sibling (the operations of one unit are planned and run in order). PostgreSQL has no such rule; it refuses only a
+`DropForeignKey` after such a rename onto its table (see "Conditional constraints" below).
 
 **A column rename moves the column's marker.** `RenameColumn` on SQLite re-keys the marker of the column it renames
 (`column:<table>.<column>`) in the same unit, after the `ALTER`: a soft-delete column renamed away from `deleted_at`
@@ -1662,7 +1663,10 @@ b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constrain
   the name (a unique, check, primary key or exclusion constraint) is refused by name, with a message that points to
   `DropConstraint`, before any statement (PostgreSQL reads the catalogue first for this, as the guarded add does, because
   its `DROP CONSTRAINT` would otherwise drop whatever carries the name; for a drop inside a hand-built `Script` it reads
-  before the first statement of the `Script`, so it does not see what an earlier member of the same `Script` changes);
+  before the first statement of the `Script`, so PostgreSQL also refuses the drop by name, with `NotSupportedException` and
+  before any statement, when an earlier member of the same `Script`, nested ones included, can give that table a constraint
+  the read did not see: a `CreateTable`, `AddColumn` or `AddConstraint` on that table, a `RenameTable` to its name, or a
+  `RawSql`, a provider node or any other node whose effect the library does not read);
   `DropConstraint` is the member for any kind.
   The constraint name of every drop form (`DropConstraint` and `DropForeignKeyGuarded` with `ifExists` true or false, and the two-argument `DropForeignKey`) is checked against
   the provider's identifier limit (63 bytes on PostgreSQL) as `AddForeignKey`'s is, so a name the server would cut is a named

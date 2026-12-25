@@ -36,6 +36,7 @@ internal sealed class PostgresMigrationUnit(ISqlProvider provider, DbConnection 
     public async Task<IReadOnlyList<Statement>> PlanAsync(Node operation, DbTransaction transaction, CancellationToken ct)
     {
         DdlCompiler.Validate(operation, provider);
+        PostgresScriptRules.Refuse(operation);
         // ORML-388: a guarded CreateSequence and its owned drop are blocks that decide against the catalogue
         // themselves.
         if (PostgresSequenceOwnership.Plan(operation, version) is { } sequence)

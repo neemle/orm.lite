@@ -104,4 +104,5 @@ Neemle.OrmLite.Tests.Integration.Sequences.PostgresNextValueTests	start and incr
 Neemle.OrmLite.Tests.Integration.Decimals.PostgresDecimalMeanTests	AvgDecimal is the mean rounded once on SQLite and PostgreSQL, also in Having and OrderBy, and PostgreSQL refuses the typed read of an inexact one (ORML-527)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresLongNameWitnessTests	per name kind, an over-long drop or reference name is refused before any statement and the 63-byte object is untouched on PostgreSQL (ORML-407)
 Neemle.OrmLite.Tests.Integration.StoredObjects.PostgresStoredObjectsAttackTests	section 803 FULL round 1 reviewer test, admitted: a drop name longer than the server keeps does not drop a shorter trigger (ORML-288, ORML-407)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresScriptDropGuardTests	a DropForeignKey after a Script member that can give its table a constraint is refused before any statement on a real PostgreSQL, and the other members run with the drop (ORML-507)
 Neemle.OrmLite.Tests.Integration.PostgresCtePolicyTests	a named read of a policy entity is refused and WhereIn over it applies the policy on PostgreSQL (ORML-180)
