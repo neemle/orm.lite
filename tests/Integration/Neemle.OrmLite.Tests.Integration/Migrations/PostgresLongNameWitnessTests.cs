@@ -1,0 +1,70 @@
+using Neemle.OrmLite.Nodes;
+using Xunit;
+
+namespace Neemle.OrmLite.Tests.Integration.Migrations;
+
+public sealed class PostgresLongNameWitnessTests
+{
+    private static readonly string Kept = new('k', 63);
+
+    private static readonly string Cut = Kept + "z";
+
+    private static readonly NodeList Referencing = NodeList.Of([new ColumnRef("r")]);
+
+    private static readonly NodeList Referenced = NodeList.Of([new ColumnRef("id")]);
+
+    private sealed record Witness(string Kind, string Setup, Node Operation, string Count);
+
+    private static readonly Dictionary<string, Witness> Witnesses = new()
+    {
+        ["table"] = new(
+            "table", $"CREATE TABLE \"{Kept}\"(id integer)", new DropTable(Cut),
+            $"SELECT count(*) FROM pg_class WHERE relname = '{Kept}'"),
+        ["column"] = new(
+            "column", $"CREATE TABLE w(\"{Kept}\" integer)", new DropColumn("w", Cut),
+            $"SELECT count(*) FROM pg_attribute WHERE attname = '{Kept}' AND NOT attisdropped"),
+        ["index"] = new(
+            "index", $"CREATE TABLE w(a integer); CREATE INDEX \"{Kept}\" ON w(a)", new DropIndex(Cut),
+            $"SELECT count(*) FROM pg_class WHERE relname = '{Kept}'"),
+        ["view"] = new(
+            "view", $"CREATE VIEW \"{Kept}\" AS SELECT 1 AS a", new DropView(Cut),
+            $"SELECT count(*) FROM pg_class WHERE relname = '{Kept}'"),
+        ["function"] = new(
+            "function", $"CREATE FUNCTION \"{Kept}\"() RETURNS integer LANGUAGE sql AS 'SELECT 1'",
+            new DropFunction(Cut), $"SELECT count(*) FROM pg_proc WHERE proname = '{Kept}'"),
+        ["constraint table"] = new(
+            "table", $"CREATE TABLE \"{Kept}\"(id integer CONSTRAINT ck CHECK (id > 0))", new DropConstraint(Cut, "ck"),
+            "SELECT count(*) FROM pg_constraint WHERE conname = 'ck'"),
+        ["referenced table"] = new(
+            "table", $"CREATE TABLE \"{Kept}\"(id integer PRIMARY KEY); CREATE TABLE w(r integer)",
+            new AddForeignKey("fk", "w", Referencing, Cut, Referenced),
+            "SELECT 1 - count(*) FROM pg_constraint WHERE conname = 'fk'"),
+        ["converted constraint"] = new(
+            "constraint",
+            $"CREATE TABLE p(id integer PRIMARY KEY); CREATE TABLE w(r integer CONSTRAINT \"{Kept}\" REFERENCES p(id))",
+            new ConvertForeignKeyAction(
+                "w", Cut, Referencing, "p", Referenced, ReferentialAction.Cascade, ReferentialAction.NoAction,
+                ReferentialAction.NoAction),
+            $"SELECT count(*) FROM pg_constraint WHERE conname = '{Kept}' AND confdeltype = 'a'"),
+    };
+
+    public static TheoryData<string> Labels => [.. Witnesses.Keys];
+
+    [SkippableTheory(DisplayName = "an over-long drop or reference name is refused before any statement and the object "
+        + "with the 63-byte name is untouched on PostgreSQL")]
+    [MemberData(nameof(Labels))]
+    public async Task An_over_long_name_touches_nothing(string label)
+    {
+        var witness = Witnesses[label];
+        await using var scratch = await Scratch.OpenAsync("postgres");
+        await scratch.ExecuteAsync(witness.Setup);
+        var earlier = new CreateTable("late", NodeList.Of([new ColumnDef("id", new TypeRef(ColumnType.Int64))]));
+
+        var refusal = await Assert.ThrowsAsync<IdentifierTooLongException>(() => MigrationRunner.ApplyAsync(
+            scratch.Db.DataSource, scratch.Db.Provider, [earlier, witness.Operation]));
+
+        Assert.Equal((witness.Kind, Cut, 64, 63), (refusal.Kind, refusal.Name, refusal.Bytes, refusal.Limit));
+        Assert.Equal("1", await scratch.ScalarAsync(witness.Count));
+        Assert.Equal("0", await scratch.ScalarAsync("SELECT count(*) FROM pg_class WHERE relname = 'late'"));
+    }
+}
