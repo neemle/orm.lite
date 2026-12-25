@@ -354,7 +354,7 @@ void Steps(List<Node> n, int job, List<string> services, List<string> f)
     const string GateMark = "SkipGate.cs -- check";
     var steps = Kids(n, Kid(n, job, "steps"));
     var order = new[] { "dotnet build", "-f tests/compose.yaml up -d --wait", "dotnet test", "SkipGate.cs -- check" };
-    var at = order.Select(token => token == GateMark ? FindGate(n, steps) : Find(n, steps, token)).ToArray();
+    var at = new[] { Find(n, steps, order[0]), Find(n, steps, order[1]), MainTest(n, steps), MainGate(n, steps) };
     foreach (var s in steps.Where(s => Run(n, s).Contains(GateMark, StringComparison.Ordinal)
         && GateWords(Run(n, s)) is null))
         f.Add($"line {n[s].Line}: a step mentions `{GateMark}` without running it (a gate is the step whose command "
@@ -371,6 +371,13 @@ void Steps(List<Node> n, int job, List<string> services, List<string> f)
     ImageLog(n, steps, (at[1], at[2]), services, f);
     if (at[1] >= 0) ComposeStarts(n, steps[at[1]], services, f);
 }
+
+int AfterServers(List<Node> n, List<int> steps) => Find(n, steps, "-f tests/compose.yaml up -d --wait") + 1;
+
+int MainTest(List<Node> n, List<int> steps) =>
+    steps.FindIndex(AfterServers(n, steps), s => Run(n, s).Contains("dotnet test", StringComparison.Ordinal));
+
+int MainGate(List<Node> n, List<int> steps) => FindGate(n, steps, AfterServers(n, steps));
 
 // The compose step of job test starts every service of tests/compose.yaml: it names none of them or all of them. The
 // Integration step of the Postgres part needs the second and the third server, so a step that names only some of the
@@ -414,7 +421,7 @@ void ImageLog(List<Node> n, List<int> steps, (int Up, int Test) at, List<string>
         f.Add("the step that logs the images of tests/compose.yaml must come after the compose step");
     if (at.Test >= 0 && log > at.Test)
         f.Add("the step that logs the images of tests/compose.yaml must come before the first `dotnet test` "
-            + "(a failing run names its image)");
+            + "after the compose step (a failing run names its image)");
     Unconditional(n, steps[log], f);
 }
 
@@ -590,8 +597,8 @@ void GateStep(string run, List<string> f)
 void Variable(List<Node> n, int job, List<string> f)
 {
     var steps = Kids(n, Kid(n, job, "steps"));
-    var test = Find(n, steps, "dotnet test");
-    var gate = FindGate(n, steps);
+    var test = MainTest(n, steps);
+    var gate = MainGate(n, steps);
     var tiers = gate >= 0 ? Tiers(n, steps, gate, []) : [];
     var integration = tiers.Where(s => Run(n, s).Contains("dotnet test tests/Integration/", StringComparison.Ordinal));
     var owners = integration.Append(test >= 0 ? steps[test] : -2).ToHashSet();
@@ -1125,6 +1132,12 @@ List<Case> StepCases() => Cases("""
         docker image inspect "$image"; done\n      - run: docker compose -f tests/compose.yaml up -d --wait\n\
         ~must come after the compose step
     the image log names a service~sub~config --images)~config --images postgres)~must not name a service
+    a test step before the compose step is not the main test step~ins~dotnet build~      - name: Early\n        \
+        run: dotnet test E --no-build --logger "trx;LogFileName=e.trx"~
+    the variable on a test step before the compose step~ins~dotnet build~      - name: Early\n        env:\n          \
+        ORMLITE_TEST_POSTGRES: Host=a\n        run: dotnet test E~belongs on the env
+    an if on a test step before the compose step~ins~dotnet build~      - name: Early\n        if: false\n        \
+        run: dotnet test E~a step has `if: false`
     the image log after the first test step~sub~      - name: Log\n        run: >-\n          \
         for image in $(docker compose -f tests/compose.yaml config --images); do\n          \
         docker image inspect "$image"; done\n      - name: Test\n        env:\n          \

@@ -1,6 +1,6 @@
 using Neemle.OrmLite.Nodes;
 
-namespace Neemle.OrmLite.Ports.Tests.Fake;
+namespace Neemle.OrmLite.Tests.Unit.Ports.Fake;
 
 public sealed partial class FakeSerializer
 {

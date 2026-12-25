@@ -29,8 +29,9 @@ server `ORMLITE_TEST_POSTGRES` names (the one class that creates trigram indexes
 third server, a PostgreSQL 18, that `ORMLITE_TEST_POSTGRES_18` names, see "The steps of the CI test job").
 Each tier is its own CI step with its own TRX and
 skip gate (`tests/unit-allowlist.txt` and `tests/unit-witness.txt`, `tests/integration-*.txt`; the Integration tier runs
-in three parts, see "The steps of the CI test job"; the Roslyn 4.14 harness of the Unit tier has its own step and its own
-`tests/unit-roslyn14-*.txt`). `tests/Tests` is the older mixed suite; add nothing to it.
+in three parts, see "The steps of the CI test job"; the Roslyn 4.14 harness and the ports project of the Unit tier have
+their own steps and their own `tests/unit-roslyn14-*.txt` and `tests/unit-ports-*.txt`). Every Unit-tier step runs
+before the CI job starts a server. `tests/Tests` is the older mixed suite; add nothing to it.
 
 ```bash
 dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit -c Release --collect "XPlat Code Coverage"
@@ -210,11 +211,13 @@ docker compose -f tests/compose.yaml down
 
 The job `2 test` is a cascade, not one long step. A failing step stops the ones after it (the upload of the TRX files
 and the crash and hang dumps still runs), and each step has a name that says what it runs, a timeout of its own below
-the 60 minutes of the job, and its own TRX in `TestResults`. In order: build (15 minutes), pack (10), the older mixed
+the 60 minutes of the job, and its own TRX in `TestResults`. In order: build (15 minutes), pack (10), the three
+projects of the Unit tier, which run before any server starts (the ports project, the Unit project and the Roslyn 4.14
+harness, each 10 minutes and then its gate), the PostgreSQL servers of `tests/compose.yaml`, the older mixed
 suite `tests/Tests` with `tests/skip-allowlist.txt` and `tests/skip-witness.txt` (15, then its gate), the non-UTC
-re-run (10, then its gate), `tests/Ports.Tests` (10, then its gate), the Unit tier (10, then its gate), the Roslyn 4.14
-harness of the Unit tier (10, then its gate) and the
-Integration tier in three parts, each with a timeout of 25 minutes, a gate of its own and a coverage file of its own:
+re-run (10, then its gate) and the
+Integration tier in three parts, each with a timeout of 25 minutes, a gate of its own and a coverage file of its own.
+`scripts/StageShape.cs` fails when a step or a gate of a Unit-tier row comes after the compose step:
 
 | Part | Filter of `dotnet test` | TRX and gate lists |
 | --- | --- | --- |
@@ -284,20 +287,24 @@ TZ=Pacific/Auckland dotnet test tests/Tests -c Release \
 
 ## Test the provider ports
 
-The core is also run on a third provider that is not PostgreSQL and not SQLite. `tests/Ports.Tests`
+The core is also run on a third provider that is not PostgreSQL and not SQLite.
+`tests/Unit/Neemle.OrmLite.Tests.Unit.Ports`, a second project of the Unit tier,
 references the Runtime and Sql projects only (no provider package, no driver) and holds a fake provider built from the
 public ports: a serializer, a capability set and an actor stamp (it supplies no migration planner, so the core's
 lock-free default runs), over an ADO.NET source that returns canned rows. Its tests run the migration runner and a
-query on it. The test job runs the project in a step of
-its own with its own TRX (`TestResults/ports.trx`, a TRX logger overwrites a file of the same name, so each test project
-has its own step), and gates it with `tests/ports-allowlist.txt` (empty) and `tests/ports-witness.txt`. The
+query on it. Its `ReferenceSetTests` fail when the assembly references, or its runtime set holds, a shipped provider
+or a driver, and it takes the same banned-API analyzer over `tests/engine-apis.txt` as the Unit project, which its
+`BannedApiWiringTests` read back from the build. The test job runs the project in a step of
+its own with its own TRX (`TestResults/unit-ports.trx`, a TRX logger overwrites a file of the same name, so each test
+project has its own step), and gates it with `tests/unit-ports-allowlist.txt` (empty) and
+`tests/unit-ports-witness.txt`. The
 neutrality ratchet, `CoreNeutralityTests` of the main test project, scans the Runtime and Sql sources for provider
 types, ids and SQL text and fails on any that `tests/Tests/Ports/core-coupling-allowlist.txt` does not
 record; that list is empty and a line is never added to it. The same test freezes the project references. The
 same run locally:
 
 ```bash
-dotnet test tests/Ports.Tests -c Release
+dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Ports -c Release
 ```
 
 ## Test with a newer compiler
@@ -309,7 +316,7 @@ is a second project of the Unit tier on Roslyn 4.14.0 for those tests (the two-n
 `CreateUniqueIndex` calls that the unfiltered overloads keep at C# 13, the binding of a key next to a filter at C# 13, and
 the same two-null shapes at C# 12 asserted to be CS0121); it is a sibling folder of the Unit project because
 `scripts/TierRootGuard.cs` allows test projects under `tests/Unit` and `tests/Integration` only, apart from the closed
-legacy set `tests/Tests` and `tests/Ports.Tests`, which only shrinks. It is a Unit-tier project in every other respect: it
+legacy set `tests/Tests`, which only shrinks. It is a Unit-tier project in every other respect: it
 references the Runtime project and no provider or driver (its own `TierGuardTests` fails on `Npgsql`,
 `Microsoft.Data.Sqlite` and `SQLitePCLRaw.core` among its references, and on a driver or any product assembly but Runtime
 in the runtime set that its consumer compiles are handed, which a project reference to a provider would put there),

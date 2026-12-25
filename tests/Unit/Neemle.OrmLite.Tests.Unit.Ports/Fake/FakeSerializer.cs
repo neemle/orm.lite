@@ -1,7 +1,7 @@
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Sql;
 
-namespace Neemle.OrmLite.Ports.Tests.Fake;
+namespace Neemle.OrmLite.Tests.Unit.Ports.Fake;
 
 // The SQL spelling of the fake provider: the standard one, with a colon in front of a parameter name, so that a
 // statement it writes cannot be mistaken for the text of any shipped provider. It spells no document, history or lock

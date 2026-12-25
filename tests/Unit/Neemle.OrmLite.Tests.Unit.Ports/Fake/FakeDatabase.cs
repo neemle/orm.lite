@@ -1,7 +1,7 @@
 using System.Data;
 using System.Globalization;
 
-namespace Neemle.OrmLite.Ports.Tests.Fake;
+namespace Neemle.OrmLite.Tests.Unit.Ports.Fake;
 
 // The whole server of the fake provider: it records what reaches it, remembers which migration versions the
 // history table holds, and answers a read of a registered table with the rows it was given. It parses no SQL.

@@ -1,8 +1,8 @@
-using Neemle.OrmLite.Ports.Tests.Fake;
+using Neemle.OrmLite.Tests.Unit.Ports.Fake;
 using Neemle.OrmLite.Sql;
 using Xunit;
 
-namespace Neemle.OrmLite.Ports.Tests;
+namespace Neemle.OrmLite.Tests.Unit.Ports;
 
 public sealed class FakeProviderRegistryTests
 {

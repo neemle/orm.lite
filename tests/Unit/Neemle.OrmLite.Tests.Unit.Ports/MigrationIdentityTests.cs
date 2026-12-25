@@ -1,7 +1,7 @@
 using Neemle.OrmLite.Nodes;
 using Xunit;
 
-namespace Neemle.OrmLite.Ports.Tests;
+namespace Neemle.OrmLite.Tests.Unit.Ports;
 
 // The migration identity is computed by the core from the declarations alone. This project loads no shipped provider,
 // so the values pinned here are the values of a process without PostgreSQL or SQLite; the same literals are pinned in

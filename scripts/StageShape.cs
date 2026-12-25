@@ -68,10 +68,6 @@ Stage[] Stages() =>
         new[] { "docker compose -f demo/compose.yaml up -d --wait", "grep -qx 'demo ok'" }),
 ];
 
-// the cascade of job test: the build, the main test step and its gate, the Roslyn 4.14 harness of the Unit tier and its
-// gate (ORML-356: its own step, TRX and lists, since a compiler newer than the Unit project's is the only reason it
-// exists), then the Integration tier in three parts (each a coverage-wrapped test step and its gate) and the merge of
-// their coverage; the order is the order in ci.yml
 string[] TestTokens() =>
 [
     "dotnet build", "dotnet test", "dotnet run scripts/SkipGate.cs -- check",
@@ -245,15 +241,15 @@ void Uploads(List<List<string>> steps, string job, List<string> f)
 // ORML-322 (the ports project becomes a Unit one) are edits of this table, never a deletion of a row.
 Gate[] GateTable() =>
 [
-    ("main", "test", "tests/Tests/Tests.csproj", "tests.trx", "tests/skip-allowlist.txt", "tests/skip-witness.txt"),
-    ("zone", "test", "tests/Tests/Tests.csproj", "zone.trx", "tests/zone-allowlist.txt", "tests/zone-witness.txt"),
-    ("ports", "test", "tests/Ports.Tests/Ports.Tests.csproj", "ports.trx",
-        "tests/ports-allowlist.txt", "tests/ports-witness.txt"),
+    ("unit-ports", "test", "tests/Unit/Neemle.OrmLite.Tests.Unit.Ports/Neemle.OrmLite.Tests.Unit.Ports.csproj",
+        "unit-ports.trx", "tests/unit-ports-allowlist.txt", "tests/unit-ports-witness.txt"),
     ("unit", "test", "tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj", "unit.trx",
         "tests/unit-allowlist.txt", "tests/unit-witness.txt"),
     ("unit-roslyn14", "test",
         "tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj",
         "unit-roslyn14.trx", "tests/unit-roslyn14-allowlist.txt", "tests/unit-roslyn14-witness.txt"),
+    ("main", "test", "tests/Tests/Tests.csproj", "tests.trx", "tests/skip-allowlist.txt", "tests/skip-witness.txt"),
+    ("zone", "test", "tests/Tests/Tests.csproj", "zone.trx", "tests/zone-allowlist.txt", "tests/zone-witness.txt"),
     ("integration-consumer", "test",
         "tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj",
         "integration-consumer.trx", "tests/integration-consumer-allowlist.txt",
@@ -363,8 +359,22 @@ void JudgeGates(List<string> lines, Gate[] table, List<string> jobs, List<string
         gate = gates[0];
         StepForm(steps[gate], $"job {g.Job}: the gate step of row {g.Id}", g.Id, f);
     }
+    if (g.Project.StartsWith("tests/Unit/", StringComparison.Ordinal)) BeforeServers(steps, (test, gate), g, f);
     return (test, gate);
 }
+
+void BeforeServers(List<List<string>> steps, (int Test, int Gate) at, Gate g, List<string> f)
+{
+    var up = steps.FindIndex(s => Commands(s).Any(StartsServers));
+    if (up < 0)
+        f.Add($"job {g.Job}: no step starts the servers with `docker compose`, so the Unit row {g.Id} has no place");
+    else if (at.Test > up || at.Gate > up)
+        f.Add($"job {g.Job}: the Unit row {g.Id} must run before `docker compose` starts a server");
+}
+
+bool StartsServers(string command) =>
+    command.StartsWith("docker compose ", StringComparison.Ordinal)
+    && command.Split(' ').Any(w => w is "up" or "start");
 
 // the step is one command, has no `shell:` and no `if:` but success()
 void StepForm(List<string> step, string what, string row, List<string> f)
@@ -466,6 +476,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: dotnet build Neemle.OrmLite.slnx -c Release
+      - name: Run ports
+        run: >-
+          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Ports/Neemle.OrmLite.Tests.Unit.Ports.csproj -c Release
+          --no-build
+          --logger "trx;LogFileName=unit-ports.trx" --results-directory TestResults
+      - name: Gate ports
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/unit-ports.trx tests/unit-ports-allowlist.txt
+          --require-postgres tests/unit-ports-witness.txt
+      - name: Run unit
+        run: >-
+          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
+          --logger "trx;LogFileName=unit.trx" --results-directory TestResults
+      - name: Gate unit
+        run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt
+          --require-postgres tests/unit-witness.txt
+      - run: dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build --logger "trx;LogFileName=unit-roslyn14.trx"
+      - run: dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt --require-postgres tests/unit-roslyn14-witness.txt
+      - run: docker compose -f tests/compose.yaml up -d --wait --wait-timeout 120
       - name: Test
         run: >-
           dotnet test tests/Tests/Tests.csproj -c Release --no-build
@@ -480,24 +510,6 @@ jobs:
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/zone.trx tests/zone-allowlist.txt
           --require-postgres tests/zone-witness.txt
-      - name: Run ports
-        run: >-
-          dotnet test tests/Ports.Tests/Ports.Tests.csproj -c Release --no-build
-          --logger "trx;LogFileName=ports.trx" --results-directory TestResults
-      - name: Gate ports
-        run: >-
-          dotnet run scripts/SkipGate.cs -- check TestResults/ports.trx tests/ports-allowlist.txt
-          --require-postgres tests/ports-witness.txt
-      - name: Run unit
-        run: >-
-          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
-          --logger "trx;LogFileName=unit.trx" --results-directory TestResults
-      - name: Gate unit
-        run: >-
-          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt
-          --require-postgres tests/unit-witness.txt
-      - run: dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build --logger "trx;LogFileName=unit-roslyn14.trx"
-      - run: dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt --require-postgres tests/unit-roslyn14-witness.txt
       - run: .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-consumer.coverage --output-format coverage 'dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj --logger "trx;LogFileName=integration-consumer.trx"'
       - name: Gate consumer
         run: >-
@@ -711,8 +723,8 @@ string CaseTable() => """
     the audit check in a block that swallows its exit code~sub~      - run: dotnet run scripts/DependencyAudit.cs -- check~      - run: |\n          set +e\n          dotnet run scripts/DependencyAudit.cs -- check\n          true~must run exactly that command
     a build that is not strict~sub~ -c Release -warnaserror~ -c Release~Release -warnaserror`
     the ReadmeCheck source first~before~ReadmeCheck.cs -- source~ReadmeCheck.cs -- self-test~must come after
-    the gate of the test job before the tests~before~SkipGate.cs -- check~- name: Test~must come after
-    the harness step before the main gate~before~Roslyn14.csproj~check TestResults/tests.trx~must come after
+    the gate of the test job before the tests~before~check TestResults/tests.trx~- name: Test~must come after
+    the harness step before the first gate~before~Roslyn14.csproj~- name: Gate ports~must come after
     the harness gate before the harness step~before~check TestResults/unit-roslyn14.trx~Roslyn14.csproj~must come after
     the harness step after the Integration tier~before~- run: .tools/dotnet-coverage collect --settings tests/integration-coverage.xml --output TestResults/integration-consumer.coverage~Roslyn14.csproj~must come after
     an if on the harness step~ins~Roslyn14.csproj~        if: false~a gate that can be skipped
@@ -729,22 +741,22 @@ string CaseTable() => """
 string GateCaseTable() => """
     the unit step removed~dropstep~LogFileName=unit.trx~~no step writes unit.trx (row unit)
     the unit gate removed~dropstep~check TestResults/unit.trx~~no step runs the gate of row unit
-    the ports step removed~dropstep~LogFileName=ports.trx~~no step writes ports.trx (row ports)
-    the ports gate removed~dropstep~check TestResults/ports.trx~~no step runs the gate of row ports
+    the ports step removed~dropstep~LogFileName=unit-ports.trx~~no step writes unit-ports.trx (row unit-ports)
+    the ports gate removed~dropstep~check TestResults/unit-ports.trx~~no step runs the gate of row unit-ports
     the zone step removed~dropstep~LogFileName=zone.trx~~no step writes zone.trx (row zone)
     the zone gate removed~dropstep~check TestResults/zone.trx~~no step runs the gate of row zone
-    the unit gate on the ports allow-list~sub~tests/unit-allowlist.txt~tests/ports-allowlist.txt~no step runs the gate
+    the unit gate on the ports allow-list~sub~tests/unit-allowlist.txt~tests/unit-ports-allowlist.txt~no step runs the gate
     + of row unit
-    the unit gate on the ports witness~sub~tests/unit-witness.txt~tests/ports-witness.txt~no step runs the gate of row
+    the unit gate on the ports witness~sub~tests/unit-witness.txt~tests/unit-ports-witness.txt~no step runs the gate of row
     + unit
-    the unit gate checking ports.trx~sub~check TestResults/unit.trx~check TestResults/ports.trx~no step runs the gate
+    the unit gate checking ports.trx~sub~check TestResults/unit.trx~check TestResults/unit-ports.trx~no step runs the gate
     + of row unit
     the unit gate without the witness~sub~\n          --require-postgres tests/unit-witness.txt~~no step runs the gate
     + of row unit
     the unit gate with a tail argument~sub~tests/unit-witness.txt~tests/unit-witness.txt --no-such-flag~no step runs
     + the gate of row unit
-    the ports gate without the witness~sub~\n          --require-postgres tests/ports-witness.txt~~no step runs the
-    + gate of row ports
+    the ports gate without the witness~sub~\n          --require-postgres tests/unit-ports-witness.txt~~no step runs
+    + the gate of row unit-ports
     the rest gate with the unit witness~sub~tests/integration-rest-witness.txt~tests/unit-witness.txt~gate of row
     + integration-rest
     the rest gate with the postgres
@@ -755,7 +767,7 @@ string GateCaseTable() => """
     the zone gate on the main lists~sub~tests/zone-allowlist.txt\n          --require-postgres
     + tests/zone-witness.txt~tests/skip-allowlist.txt\n          --require-postgres tests/skip-witness.txt~no step
     + runs the gate of row zone
-    the unit step running another project file~sub~tests/Unit/Neemle.OrmLite.Tests.Unit/~tests/Ports.Tests/~does not
+    the unit step running another project file~sub~tests/Unit/Neemle.OrmLite.Tests.Unit/~tests/Tests/~does not
     + run `dotnet test tests/Unit/
     two steps writing unit.trx~ins~--require-postgres tests/unit-witness.txt~      - run: echo LogFileName=unit.trx~2
     + steps write unit.trx
@@ -779,10 +791,24 @@ string GateCaseTable() => """
     + "SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt"~is the gate of no row of GateTable()
     the unit gate before the unit step~beforestep~check TestResults/unit.trx~- name: Run unit~the gate of row unit
     + must come after the step that writes unit.trx
-    the ports step after the unit step~afterstep~LogFileName=ports.trx~LogFileName=unit.trx~the gate of row ports must
-    + come after the step that writes ports.trx
-    the unit step before the ports gate~beforestep~LogFileName=unit.trx~check TestResults/ports.trx~the gate of row
-    + ports must come before the step that writes unit.trx
+    the ports step after the unit step~afterstep~LogFileName=unit-ports.trx~LogFileName=unit.trx~the gate of row
+    + unit-ports must come after the step that writes unit-ports.trx
+    the unit step before the ports gate~beforestep~LogFileName=unit.trx~check TestResults/unit-ports.trx~the gate of row
+    + unit-ports must come before the step that writes unit.trx
+    the ports step below the compose step~afterstep~LogFileName=unit-ports.trx~compose.yaml up~the Unit row unit-ports
+    + must run before
+    the ports gate below the compose step~afterstep~check TestResults/unit-ports.trx~compose.yaml up~the Unit row
+    + unit-ports must run before
+    the unit step below the compose step~afterstep~LogFileName=unit.trx~compose.yaml up~the Unit row unit must run before
+    the unit gate below the compose step~afterstep~check TestResults/unit.trx~compose.yaml up~the Unit row unit must run
+    + before
+    the harness step below the compose step~afterstep~Roslyn14.csproj~compose.yaml up~the Unit row unit-roslyn14 must run
+    + before
+    the harness gate below the compose step~afterstep~check TestResults/unit-roslyn14.trx~compose.yaml up~the Unit row
+    + unit-roslyn14 must run before
+    the compose step above the Unit tier~before~- run: docker compose -f tests~- name: Run ports~the Unit row unit-ports
+    + must run before
+    no compose step in the test job~drop~docker compose -f tests/compose.yaml up~~no step starts the servers
     a dotnet test step that writes no row's TRX~ins~--require-postgres tests/unit-witness.txt~      - run: dotnet test
     + tests/Unit/New.csproj --logger "trx;LogFileName=new.trx"~writes the TRX of no row of GateTable()
     a dotnet test step with a TRX of another job~ins~      - run: dotnet pack~      - run: dotnet test --logger
@@ -850,7 +876,7 @@ int Expect(string name, List<string> fails, string expect)
         ("an Integration project that is no row", r => Put(r, "tests/Integration/W/W.csproj"),
             "", "the test project tests/Integration/W/W.csproj is the Project of no row"),
         ("a legacy project that is no row",
-            r => Put(r, "build/TestTierGuard.targets", Targets("tests/Tests;tests/Ports.Tests;tests/Old")),
+            r => Put(r, "build/TestTierGuard.targets", Targets("tests/Tests;tests/Old")),
             "", "the test project tests/Old/Old.csproj is the Project of no row"),
         ("an allow-list that is no row's", r => Put(r, "tests/x-allowlist.txt"),
             "", "the list file tests/x-allowlist.txt is the AllowList or Witness of no row"),
@@ -874,7 +900,7 @@ int Expect(string name, List<string> fails, string expect)
         try
         {
             foreach (var file in TreeFiles()) Put(root, file);
-            Put(root, "build/TestTierGuard.targets", Targets("tests/Tests;tests/Ports.Tests"));
+            Put(root, "build/TestTierGuard.targets", Targets("tests/Tests"));
             c.Tweak(root);
             failed += Expect(c.Name, JudgeDisk(Path.Combine(root, c.Start), DiskTable()), c.Expect);
         }
@@ -890,7 +916,7 @@ int Expect(string name, List<string> fails, string expect)
 // the four rows, a list that is not a top level one and a file that is no list
 string[] TreeFiles() =>
 [
-    "Neemle.OrmLite.slnx", "tests/Tests/Tests.csproj", "tests/Ports.Tests/Ports.Tests.csproj",
+    "Neemle.OrmLite.slnx", "tests/Tests/Tests.csproj", "tests/Unit/P/P.csproj",
     "tests/Unit/U/U.csproj", "tests/Integration/I/I.csproj", "tests/engine-apis.txt",
     "tests/Tests/Ports/core-coupling-allowlist.txt",
     .. new[] { "a", "b", "c", "d" }.SelectMany(n => new[] { $"tests/{n}-allowlist.txt", $"tests/{n}-witness.txt" }),
@@ -901,7 +927,7 @@ Gate[] DiskTable() =>
     ("a", "test", "tests/Unit/U/U.csproj", "a.trx", "tests/a-allowlist.txt", "tests/a-witness.txt"),
     ("b", "test", "tests/Integration/I/I.csproj", "b.trx", "tests/b-allowlist.txt", "tests/b-witness.txt"),
     ("c", "test", "tests/Tests/Tests.csproj", "c.trx", "tests/c-allowlist.txt", "tests/c-witness.txt"),
-    ("d", "test", "tests/Ports.Tests/Ports.Tests.csproj", "d.trx", "tests/d-allowlist.txt", "tests/d-witness.txt"),
+    ("d", "test", "tests/Unit/P/P.csproj", "d.trx", "tests/d-allowlist.txt", "tests/d-witness.txt"),
 ];
 
 string Targets(string value) =>

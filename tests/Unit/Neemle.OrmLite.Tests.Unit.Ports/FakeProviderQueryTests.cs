@@ -2,7 +2,7 @@ using System.Data;
 using System.Data.Common;
 using Xunit;
 
-namespace Neemle.OrmLite.Ports.Tests;
+namespace Neemle.OrmLite.Tests.Unit.Ports;
 
 public sealed class FakeProviderQueryTests
 {

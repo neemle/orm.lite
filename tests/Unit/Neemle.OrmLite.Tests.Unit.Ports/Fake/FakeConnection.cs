@@ -1,7 +1,7 @@
 using System.Data;
 using System.Data.Common;
 
-namespace Neemle.OrmLite.Ports.Tests.Fake;
+namespace Neemle.OrmLite.Tests.Unit.Ports.Fake;
 
 public sealed class FakeConnection(FakeDatabase store) : DbConnection
 {

@@ -1,6 +1,6 @@
 using System.Data.Common;
 
-namespace Neemle.OrmLite.Ports.Tests.Fake;
+namespace Neemle.OrmLite.Tests.Unit.Ports.Fake;
 
 // A third provider built from the public ports alone: a serializer and a capability set. It supplies
 // no migration planner, so the runner uses the lock-free default planner of the core. It names no driver and no

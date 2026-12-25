@@ -1,7 +1,7 @@
 using Neemle.OrmLite.Nodes;
-using Neemle.OrmLite.Ports.Tests.Fake;
+using Neemle.OrmLite.Tests.Unit.Ports.Fake;
 
-namespace Neemle.OrmLite.Ports.Tests;
+namespace Neemle.OrmLite.Tests.Unit.Ports;
 
 // What the tests of this project share: one fake server with the provider and data source over it, and the two
 // migrations that every scenario runs.
