@@ -1,1 +1,25 @@
 class	tier	destination	legacy cases	new cases	note
+Neemle.OrmLite.Tests.ForeignKeys.Final.FinalGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.ForeignKeys.Final.FinalGeneratorTests	5	5	link model shared with Integration moved to tests/Common ForeignKeySources
+Neemle.OrmLite.Tests.ForeignKeys.Final.FinalPostgresTests	Integration	Neemle.OrmLite.Tests.Integration.ForeignKeys.Final.FinalPostgresTests	2	2	
+Neemle.OrmLite.Tests.ForeignKeys.Final.FinalSqliteDefaultTests	Integration	Neemle.OrmLite.Tests.Integration.ForeignKeys.Final.FinalSqliteDefaultTests	1	1	
+Neemle.OrmLite.Tests.ForeignKeys.Final.FinalSqliteTests	Integration	Neemle.OrmLite.Tests.Integration.ForeignKeys.Final.FinalSqliteTests	2	2	
+Neemle.OrmLite.Tests.ForeignKeys.ForeignKeyGeneration	Unit	Neemle.OrmLite.Tests.Unit.ForeignKeys.ForeignKeyGeneration	5	5	source text shared with Integration moved to tests/Common ForeignKeySources
+Neemle.OrmLite.Tests.ForeignKeys.ForeignKeyLinks	Unit	Neemle.OrmLite.Tests.Unit.ForeignKeys.ForeignKeyLinks	3	3	engine helper VerifyAsync is Integration ForeignKeys.ForeignKeyLinks, holding no test
+Neemle.OrmLite.Tests.ForeignKeys.ForeignKeyPlans	Unit	Neemle.OrmLite.Tests.Unit.ForeignKeys.ForeignKeyPlans	9	9	
+Neemle.OrmLite.Tests.ForeignKeys.ForeignKeyRefusals	Unit	Neemle.OrmLite.Tests.Unit.ForeignKeys.ForeignKeyRefusals	13	13	
+Neemle.OrmLite.Tests.ForeignKeys.ForeignKeyShapeTests	Unit	Neemle.OrmLite.Tests.Unit.ForeignKeys.ForeignKeyShapeTests	11	11	
+Neemle.OrmLite.Tests.ForeignKeys.PostgresForeignKeyTests	Integration	Neemle.OrmLite.Tests.Integration.ForeignKeys.PostgresForeignKeyTests	3	3	
+Neemle.OrmLite.Tests.ForeignKeys.Sdet.SdetDependencyGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.ForeignKeys.Sdet.SdetDependencyGeneratorTests	3	3	
+Neemle.OrmLite.Tests.ForeignKeys.Sdet.SdetDiagnosticPrivacyTests	Unit	Neemle.OrmLite.Tests.Unit.ForeignKeys.Sdet.SdetDiagnosticPrivacyTests	3	3	
+Neemle.OrmLite.Tests.ForeignKeys.Sdet.SdetPostgresMatrixTests	Integration	Neemle.OrmLite.Tests.Integration.ForeignKeys.Sdet.SdetPostgresMatrixTests	4	4	
+Neemle.OrmLite.Tests.ForeignKeys.Sdet.SdetSqliteMatrixTests	Integration	Neemle.OrmLite.Tests.Integration.ForeignKeys.Sdet.SdetSqliteMatrixTests	3	3	
+Neemle.OrmLite.Tests.ForeignKeys.SdetForeignKeyGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.ForeignKeys.SdetForeignKeyGeneratorTests	8	8	
+Neemle.OrmLite.Tests.ForeignKeys.SdetForeignKeyOwnerTests	Unit	Neemle.OrmLite.Tests.Unit.ForeignKeys.SdetForeignKeyOwnerTests	4	4	
+Neemle.OrmLite.Tests.ForeignKeys.SdetForeignKeyPlanTests	Unit	Neemle.OrmLite.Tests.Unit.ForeignKeys.SdetForeignKeyPlanTests	4	4	
+Neemle.OrmLite.Tests.ForeignKeys.SqliteForeignKeyTests	Integration	Neemle.OrmLite.Tests.Integration.ForeignKeys.SqliteForeignKeyTests	5	5	
+Neemle.OrmLite.Tests.OneToOne.OneToOneGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.OneToOne.OneToOneGeneratorTests	9	9	
+Neemle.OrmLite.Tests.OneToOne.OneToOneManualTests	Unit	Neemle.OrmLite.Tests.Unit.OneToOne.OneToOneManualTests	8	8	
+Neemle.OrmLite.Tests.OneToOne.OneToOneReviewLinkNameTests	Unit	Neemle.OrmLite.Tests.Unit.OneToOne.OneToOneReviewLinkNameTests	3	3	
+Neemle.OrmLite.Tests.OneToOne.OneToOneReviewSecurityTests	Integration	Neemle.OrmLite.Tests.Integration.OneToOne.OneToOneReviewSecurityTests	2	2	ReviewSecurityDatabase builds its diagnostics through OrmLite.OpenAsync, no internal constructor
+Neemle.OrmLite.Tests.OneToOne.OneToOneRuntimeTests	Integration	Neemle.OrmLite.Tests.Integration.OneToOne.OneToOneRuntimeTests	2	2	
+Neemle.OrmLite.Tests.RelationLoadingOwnerCleanup.OwnerCleanupTests	Unit	Neemle.OrmLite.Tests.Unit.RelationLoadingOwnerCleanup.OwnerCleanupTests	3	3	collection GraphRegistry, the Unit graph collection
