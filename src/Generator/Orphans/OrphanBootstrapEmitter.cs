@@ -46,7 +46,7 @@ internal sealed class OrphanBootstrapEmitter
         if (statements.Length <= 21) return _owner.ReplaceNode(init, WithStatements(init, statements));
         var members = new List<MemberDeclarationSyntax>();
         var calls = new List<StatementSyntax>();
-        foreach (var group in statements.Chunk(prefix == "RegisterOrphanCollections" ? 21 : 20))
+        foreach (var group in statements.Chunk(20))
         {
             var name = Reserve("InitOrphanPhase" + calls.Count);
             members.Add(Parse("private static void " + name + "() { "
