@@ -969,7 +969,7 @@ string[] TreeFiles() =>
 [
     "Neemle.OrmLite.slnx", "tests/Tests/Tests.csproj", "tests/Unit/P/P.csproj",
     "tests/Unit/U/U.csproj", "tests/Integration/I/I.csproj", "tests/engine-apis.txt",
-    "tests/Tests/Ports/core-coupling-allowlist.txt",
+    "tests/Unit/Neemle.OrmLite.Tests.Unit/Ports/core-coupling-allowlist.txt",
     .. new[] { "a", "b", "c", "d" }.SelectMany(n => new[] { $"tests/{n}-allowlist.txt", $"tests/{n}-witness.txt" }),
 ];
 

@@ -14,3 +14,4 @@ Neemle.OrmLite.Tests.Behaviour.PostgresRunValidationTests	server only, skipped b
 Neemle.OrmLite.Tests.Behaviour.PostgresMigrationLockTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresConcurrentRunnerTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresClosureUnaryTests	server only: closure unary executed suite, skipped by the fixture without a server
+Neemle.OrmLite.Tests.DataLiterals.LocalZoneInForceTests	proves the declared zone is in force in the test host and keeps this list non-empty until the legacy suite is removed (ORML-328, ORML-337)
