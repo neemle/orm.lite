@@ -58,7 +58,7 @@ public static class MigrationRunner
         }
     }
 
-    private static IReadOnlyList<Statement> Acquisition(IMigrationPlanner planner, MigrationRunPlan plan) =>
+    internal static IReadOnlyList<Statement> Acquisition(IMigrationPlanner planner, MigrationRunPlan plan) =>
         planner is IRunLockPlanner locking ? locking.RunLockWait : plan.Acquire;
 
     // A provider without a planner of its own is validated by the statement planner, which holds every node to the

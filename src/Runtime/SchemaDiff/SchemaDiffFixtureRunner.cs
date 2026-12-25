@@ -16,7 +16,7 @@ public static class SchemaDiffFixtureRunner
             state.Connection = new SchemaBudgetConnection(state.Raw, state.Budget);
             actor = DbActor.EnterSystem();
             acquired = true;
-            foreach (var statement in state.Plan.Run.Acquire)
+            foreach (var statement in MigrationRunner.Acquisition(state.Plan.Planner, state.Plan.Run))
                 await SchemaFixtureCommands.ExecuteAsync(state.Connection, null, statement, ct);
             await RunUnitsAsync(state, ct);
         }
