@@ -85,6 +85,16 @@ public static class GeneratedCodeEquivalence
 
     public static bool AreEquivalent(string expected, string actual) => Difference(expected, actual) is null;
 
+    internal static string Run(string source)
+    {
+        var tree = CSharpSyntaxTree.ParseText(source, Parse);
+        if (Errors(tree, "generated") is { } unparsable) throw new InvalidOperationException(unparsable);
+        var run = new StringBuilder();
+        foreach (var unit in Units(tree))
+            run.Append(unit.Kind).Append(' ').Append(unit.Text.Length).Append(':').Append(unit.Text).Append('\n');
+        return run.ToString();
+    }
+
     private static string? Errors(SyntaxTree tree, string side)
     {
         var error = tree.GetDiagnostics().FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error);
