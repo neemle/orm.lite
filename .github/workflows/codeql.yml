@@ -52,6 +52,21 @@ jobs:
         run: |
           dotnet build Neemle.OrmLite.slnx -c Release
           dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts -m:1
+          mkdir "$RUNNER_TEMP/build-task"
+          cat > "$RUNNER_TEMP/build-task/BuildTask.csproj" <<'PROJECT'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <TargetFramework>net10.0</TargetFramework>
+              <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+            </PropertyGroup>
+            <ItemGroup>
+              <Compile Include="$(GITHUB_WORKSPACE)/build/ResolveGitVersion.cs" />
+              <Reference Include="Microsoft.Build.Framework" HintPath="$(MSBuildToolsPath)/Microsoft.Build.Framework.dll" />
+              <Reference Include="Microsoft.Build.Utilities.Core" HintPath="$(MSBuildToolsPath)/Microsoft.Build.Utilities.Core.dll" />
+            </ItemGroup>
+          </Project>
+          PROJECT
+          dotnet build "$RUNNER_TEMP/build-task/BuildTask.csproj" -c Release
           for example in calculated foreign-keys one-to-one; do
             sh "examples/$example/prepare-packages.sh"
           done
@@ -61,7 +76,7 @@ jobs:
           done
       - uses: github/codeql-action/analyze@v4
         id: codeql
-      - name: Fail unless the database holds the files the OrmLite source generator emitted
+      - name: Fail unless the database holds the source generator's output and the build task
         if: matrix.build-mode == 'manual'
         shell: bash
         env:
@@ -74,6 +89,12 @@ jobs:
           echo "Files emitted by the OrmLite source generator: $(wc -l < "$RUNNER_TEMP/generated.txt")"
           cat "$RUNNER_TEMP/generated.txt"
           missing=0
+          if grep -q '/build/ResolveGitVersion\.cs$' "$RUNNER_TEMP/sources.txt"; then
+            echo "build/ResolveGitVersion.cs: present"
+          else
+            echo "build/ResolveGitVersion.cs: absent"
+            missing=1
+          fi
           for project in demo examples/calculated examples/foreign-keys examples/one-to-one examples/relation-loading \
               examples/streaming tests/AotSmoke tests/ForeignKeysAot tests/StreamingAot \
               tests/Integration/Neemle.OrmLite.Tests.Integration; do
