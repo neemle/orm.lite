@@ -9,6 +9,14 @@ public sealed class SqlWriter
     private readonly StringBuilder _text = new();
     private bool _spaceNext;
 
+    private readonly (string Provider, int Bytes)? _limit;
+
+    public SqlWriter()
+    {
+    }
+
+    internal SqlWriter((string Provider, int Bytes)? limit) => _limit = limit;
+
     public SqlWriter Kw(Kw keyword) => Emit(Words[(int)keyword], true, true);
 
     public SqlWriter KwCall(Kw keyword) => Emit(Words[(int)keyword], true, false).Emit('(', false, false);
@@ -22,7 +30,24 @@ public sealed class SqlWriter
     // A prefix operator: a space before it and none after, so it stands against the operand that follows (+CAST(...)).
     internal SqlWriter Prefix(string token) => Emit(token, true, false);
 
-    public SqlWriter Ident(string name) => Emit(Quoted(name), true, true);
+    public SqlWriter Ident(string name)
+    {
+        var quoted = Quoted(name);
+        Hold(name);
+        return Emit(quoted, true, true);
+    }
+
+    internal SqlWriter BareName(string name)
+    {
+        HoldParts(name);
+        return Emit(name, true, true);
+    }
+
+    internal SqlWriter FuncName(string name)
+    {
+        HoldParts(name);
+        return Func(name);
+    }
 
     public SqlWriter Bare(string name) => Emit(name, true, true);
 
@@ -62,6 +87,21 @@ public sealed class SqlWriter
         _text.Append(token);
         _spaceNext = spaceAfter;
         return this;
+    }
+
+    private void HoldParts(string name)
+    {
+        if (_limit is null || name is null) return;
+        foreach (var part in name.Split('.')) Hold(part);
+    }
+
+    private void Hold(string name)
+    {
+        if (_limit is not { } limit || name.Length <= limit.Bytes / 3) return;
+        var bytes = Encoding.UTF8.GetByteCount(name);
+        if (bytes > limit.Bytes)
+            throw new IdentifierTooLongException(
+                limit.Provider, "identifier", Whole(name, "name", "identifier"), bytes, limit.Bytes);
     }
 
     private static string Quoted(string identifier) =>

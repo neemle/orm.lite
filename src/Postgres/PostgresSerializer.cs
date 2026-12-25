@@ -5,6 +5,9 @@ namespace Neemle.OrmLite.Postgres;
 
 public sealed partial class PostgresSerializer : StandardSerializer, ISchemaDiffDdlSerializer
 {
+    internal override (string Provider, int Bytes)? IdentifierLimit =>
+        (PostgresProvider.Instance.Id, PostgresProvider.MaxIdentifierBytes);
+
     public override void Visit(ClockNow node) => W.Func("now").Close();
 
     public override void Visit(NewUuid node) => W.Func("gen_random_uuid").Close();
