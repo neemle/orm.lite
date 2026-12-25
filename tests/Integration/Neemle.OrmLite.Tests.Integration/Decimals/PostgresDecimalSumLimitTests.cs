@@ -8,22 +8,6 @@ using Npgsql;
 
 namespace Neemle.OrmLite.Tests.Integration.Decimals;
 
-[Table("agg_limit")]
-public sealed class LimitSample
-{
-    [Key] public long Id { get; set; }
-
-    public long Bucket { get; set; }
-
-    [Numeric(28, 1)] public decimal? One { get; set; }
-
-    [Numeric(28, 2)] public decimal? Two { get; set; }
-
-    [Numeric(28, 3)] public decimal? Three { get; set; }
-
-    [Numeric(28, 4)] public decimal? Four { get; set; }
-}
-
 public sealed class PostgresDecimalSumLimitTests
 {
     private const long Below = 1;
@@ -101,6 +85,63 @@ public sealed class PostgresDecimalSumLimitTests
     private static string Line(string road, int scale, long bucket, params string[] outcomes) =>
         road + " scale " + scale + " bucket " + bucket + ": " + string.Join(", ", outcomes);
 
+    private static async Task SeedAsync(OrmContext lite, OrmContext pg, string database)
+    {
+        foreach (var db in new[] { lite, pg })
+            await MigrationRunner.RunAsync(db.DataSource, db.Provider, [Contribution]);
+        foreach (var (scale, name, _) in Columns)
+            await PostgresServer.ExecAsync(database,
+                $"INSERT INTO agg_limit (id, bucket, {name}) SELECT {scale * 100000} + i, {Whole}, "
+                + $"{Power('5', 27 - scale)} FROM generate_series(1, {2 * (int)Math.Pow(10, scale)}) AS i; "
+                + $"INSERT INTO agg_limit (id, bucket, {name}) VALUES ({scale * 100000}, {Whole}, 1)");
+    }
+
+    private static (long Bucket, string Lite, string Pg, string Trimmed)[] Cases(int scale)
+    {
+        var zeros = 28 - scale;
+        var below = Power('7', zeros) + ".5";
+        var above = Power('8', zeros) + ".5";
+        var whole = Power('1', 27) + "1";
+        var held = scale == 1 ? nameof(OverflowException) : above;
+        return
+        [
+            (Below, below, below, below),
+            (Above, held, nameof(OverflowException), held),
+            (Whole, "", nameof(IndexOutOfRangeException), whole),
+        ];
+    }
+
+    private static async Task<string> TrimmedAsync(NpgsqlConnection raw, string name, long bucket)
+    {
+        await using var command = new NpgsqlCommand(
+            $"SELECT trim_scale(sum({name})) FROM agg_limit WHERE bucket = {bucket}", raw);
+        return await OutcomeAsync(() => command.ExecuteScalarAsync());
+    }
+
+    private static async Task<(List<string> Expected, List<string> Actual)> ReadAsync(
+        OrmContext lite, OrmContext pg, NpgsqlConnection raw)
+    {
+        var expected = new List<string>();
+        var actual = new List<string>();
+        foreach (var (scale, name, column) in Columns)
+            foreach (var (bucket, sqlite, postgres, trimmed) in Cases(scale))
+            {
+                if (bucket != Whole)
+                {
+                    expected.Add(Line("sqlite", scale, bucket, sqlite, sqlite));
+                    actual.Add(Line("sqlite", scale, bucket, await LibraryAsync(lite, bucket, column)));
+                }
+
+                expected.Add(Line("postgres", scale, bucket, postgres, postgres));
+                actual.Add(Line("postgres", scale, bucket, await LibraryAsync(pg, bucket, column)));
+
+                expected.Add(Line("trim_scale", scale, bucket, trimmed));
+                actual.Add(Line("trim_scale", scale, bucket, await TrimmedAsync(raw, name, bucket)));
+            }
+
+        return (expected, actual);
+    }
+
     [SkippableFact(DisplayName = "ORML-527 AC4 where a PostgreSQL sum over a column of scale 1 to 4 stops being read")]
     public async Task The_sum_limit_at_column_scale_one_to_four()
     {
@@ -113,49 +154,11 @@ public sealed class PostgresDecimalSumLimitTests
         var database = await server.CreateDatabaseAsync();
         await using var pg = await OrmLite.OpenAsync(
             new OrmLiteOptions { Provider = "postgres", ConnectionString = database, Pooling = false });
-        foreach (var db in new[] { lite, pg })
-            await MigrationRunner.RunAsync(db.DataSource, db.Provider, [Contribution]);
-        foreach (var (scale, name, _) in Columns)
-            await PostgresServer.ExecAsync(database,
-                $"INSERT INTO agg_limit (id, bucket, {name}) SELECT {scale * 100000} + i, {Whole}, "
-                + $"{Power('5', 27 - scale)} FROM generate_series(1, {2 * (int)Math.Pow(10, scale)}) AS i; "
-                + $"INSERT INTO agg_limit (id, bucket, {name}) VALUES ({scale * 100000}, {Whole}, 1)");
+        await SeedAsync(lite, pg, database);
 
-        var expected = new List<string>();
-        var actual = new List<string>();
         await using var raw = new NpgsqlConnection(database);
         await raw.OpenAsync();
-        foreach (var (scale, name, column) in Columns)
-        {
-            var zeros = 28 - scale;
-            var below = Power('7', zeros) + ".5";
-            var above = Power('8', zeros) + ".5";
-            var whole = Power('1', 27) + "1";
-            var held = scale == 1 ? nameof(OverflowException) : above;
-            (long Bucket, string Lite, string Pg, string Trimmed)[] cases =
-            [
-                (Below, below, below, below),
-                (Above, held, nameof(OverflowException), held),
-                (Whole, "", nameof(IndexOutOfRangeException), whole),
-            ];
-            foreach (var (bucket, sqlite, postgres, trimmed) in cases)
-            {
-                if (bucket != Whole)
-                {
-                    expected.Add(Line("sqlite", scale, bucket, sqlite, sqlite));
-                    actual.Add(Line("sqlite", scale, bucket, await LibraryAsync(lite, bucket, column)));
-                }
-
-                expected.Add(Line("postgres", scale, bucket, postgres, postgres));
-                actual.Add(Line("postgres", scale, bucket, await LibraryAsync(pg, bucket, column)));
-
-                await using var command = new NpgsqlCommand(
-                    $"SELECT trim_scale(sum({name})) FROM agg_limit WHERE bucket = {bucket}", raw);
-                expected.Add(Line("trim_scale", scale, bucket, trimmed));
-                actual.Add(Line("trim_scale", scale, bucket,
-                    await OutcomeAsync(() => command.ExecuteScalarAsync())));
-            }
-        }
+        var (expected, actual) = await ReadAsync(lite, pg, raw);
 
         var seen = string.Join('\n', actual);
         Assert.True(string.Join('\n', expected) == seen, "read:\n" + seen);
