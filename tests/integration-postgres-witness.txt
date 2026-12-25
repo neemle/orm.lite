@@ -103,6 +103,7 @@ Neemle.OrmLite.Tests.Integration.Migrations.PostgresOnlineIndexRunnersTests	a se
 Neemle.OrmLite.Tests.Integration.Sequences.PostgresNextValueTests	start and increment, concurrency, rollback, unknown and exhausted sequences on a real PostgreSQL (ORML-608)
 Neemle.OrmLite.Tests.Integration.Decimals.PostgresDecimalSumLimitTests	the PostgreSQL sum limit at column scale 1 to 4 that docs/providers.md states, read through AggregatesAsync and GroupBy, beside SQLite (ORML-527)
 Neemle.OrmLite.Tests.Integration.Decimals.PostgresDecimalMeanTests	AvgDecimal is the mean rounded once on SQLite and PostgreSQL, also in Having and OrderBy, and PostgreSQL refuses the typed read of an inexact one (ORML-527)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresOnlineIndexBaselineTests	the generated indexes run in the unit transaction and render without CONCURRENTLY (ORML-603)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresScriptDropGuardTests	a DropForeignKey after a Script member that can give its table a constraint is refused before any statement on a real PostgreSQL, and the other members run with the drop (ORML-507)
 Neemle.OrmLite.Tests.Integration.PostgresCtePolicyTests	a named read of a policy entity is refused and WhereIn over it applies the policy on PostgreSQL (ORML-180)
 Neemle.OrmLite.Tests.Integration.PostgresCtePolicyEdgeTests	a Where over the policy entity's own table applies the policy and a relation scope alone refuses a named read on PostgreSQL (ORML-180)
