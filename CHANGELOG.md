@@ -50,6 +50,12 @@ change in any 0.x release, so this change is made in the next release; its versi
   makes `OrmSchema.Contributions` throw `RowHistoryModeException` (reason `NotAvailable`). When `Orm` comes, in a later
   release, it applies only to tables created in that mode, and converting an existing table is a manual migration of the
   database administrator: the library will generate none.
+- Behaviour change (ORML-507): a guarded `AddForeignKey` in a hand-built `Script` is refused with
+  `NotSupportedException` on both providers before any statement (SQLite planned it before), and PostgreSQL kind-checks a
+  `DropForeignKey` in a `Script`, as SQLite does, so it no longer drops a constraint of another kind that carries the
+  name. PostgreSQL also refuses a `Script` with `NotSupportedException`, before any statement, when a `DropForeignKey`
+  follows a member that can give its table a constraint of that name (a `CreateTable`, `AddColumn` or `AddConstraint` on
+  the table, a `RenameTable` to its name, a `RawSql` or a provider node).
 
 ### Added
 
@@ -731,10 +737,6 @@ change in any 0.x release, so this change is made in the next release; its versi
 
 ### Changed
 
-- Behaviour change (ORML-507): a guarded `AddForeignKey` in a hand-built `Script` is refused with
-  `NotSupportedException` on both providers before any statement (SQLite planned it before), and PostgreSQL kind-checks a
-  `DropForeignKey` in a `Script`, as SQLite does, so it no longer drops a constraint of another kind that carries the
-  name.
 - A `Query<T>` takes its table, columns, soft delete setting and view guard from one registration of the type, so a type
   that is registered again while the query is built cannot mix two registrations (ORML-369).
 - A disposed unit of work removes the provider it attached to its connection object, so the connection binding no longer
@@ -987,6 +989,9 @@ change in any 0.x release, so this change is made in the next release; its versi
   and a table created between the observation and the apply is refused by the database, which rolls
   the unit back with no receipt, instead of being adopted. A retry after an interrupted baseline records the index and
   reconciliation receipts that were missing and returns `NoOp` (ORML-355).
+- Reading a named read (`db.Query(cte)`) as entities with a relation-loading policy, or in a relation scope, stays refused
+  as a permanent limitation, and the `GraphRequestException` message now says why and what to do instead. `Error` is
+  still `UnsupportedShape` (ORML-180).
 
 ### Entity mapping
 
