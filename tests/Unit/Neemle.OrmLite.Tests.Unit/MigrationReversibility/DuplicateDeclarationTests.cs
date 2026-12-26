@@ -25,7 +25,7 @@ public sealed class DuplicateDeclarationTests
         Assert.All(reports, d => Assert.Equal(DiagnosticSeverity.Error, d.Severity));
         Assert.Contains("'Fixture.Second'", reports[0].GetMessage(), StringComparison.Ordinal);
         Assert.Contains("'Fixture.First'", reports[1].GetMessage(), StringComparison.Ordinal);
-        var versions = GeneratedContributions(output).Select(c => c.Version).ToList();
+        var versions = GeneratedContributions(output, unlisted: true).Select(c => c.Version).ToList();
         Assert.DoesNotContain("0100_same", versions);
         Assert.Contains("0200_other", versions);
     }
@@ -40,7 +40,7 @@ public sealed class DuplicateDeclarationTests
         var refusal = Assert.Single(diagnostics, d => d.Id == "ORMLITE029");
         Assert.Equal(DiagnosticSeverity.Error, refusal.Severity);
         Assert.Contains("'Fixture.Blank'", refusal.GetMessage(), StringComparison.Ordinal);
-        Assert.DoesNotContain(GeneratedContributions(output), c => c.Version == version);
+        Assert.DoesNotContain(GeneratedContributions(output, unlisted: true), c => c.Version == version);
     }
 
     [Fact(DisplayName = "ORML-18 distinct versions give neither diagnostic")]
@@ -50,7 +50,7 @@ public sealed class DuplicateDeclarationTests
             MigrationClass("A", "0100_a", Reversible) + MigrationClass("B", "0100_b", Reversible));
 
         Assert.DoesNotContain(diagnostics, d => d.Id is "ORMLITE028" or "ORMLITE029");
-        var versions = GeneratedContributions(output).Select(c => c.Version).ToList();
+        var versions = GeneratedContributions(output, unlisted: true).Select(c => c.Version).ToList();
         Assert.Contains("0100_a", versions);
         Assert.Contains("0100_b", versions);
     }
