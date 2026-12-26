@@ -69,8 +69,8 @@ internal static class OneToOneEmitter
     }
 
     private static MemberDeclarationSyntax Laid(MemberDeclarationSyntax member, bool piecewise) =>
-        !piecewise ? member : member.NormalizeWhitespace().WithLeadingTrivia(SyntaxFactory.LineFeed)
-            .WithTrailingTrivia(SyntaxFactory.LineFeed);
+        !piecewise ? member : GeneratorGuard.LaidOutOrAsWritten(member, static m => m.NormalizeWhitespace())
+            .WithLeadingTrivia(SyntaxFactory.LineFeed).WithTrailingTrivia(SyntaxFactory.LineFeed);
 
     private static ClassDeclarationSyntax AugmentType(ClassDeclarationSyntax type, ImmutableArray<Entity> entities,
         bool piecewise)

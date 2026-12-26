@@ -1,5 +1,6 @@
 using System;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Neemle.OrmLite.Generator;
 
@@ -34,6 +35,19 @@ internal static class GeneratorGuard
         {
             var kind = failure.GetType().Name;
             spc.ReportDiagnostic(Diagnostic.Create(Failed, Location.None, generator, kind, FirstLine(failure)));
+        }
+    }
+
+    internal static MemberDeclarationSyntax LaidOutOrAsWritten(MemberDeclarationSyntax member,
+        Func<MemberDeclarationSyntax, MemberDeclarationSyntax> layout)
+    {
+        try
+        {
+            return layout(member);
+        }
+        catch (InsufficientExecutionStackException)
+        {
+            return member;
         }
     }
 
