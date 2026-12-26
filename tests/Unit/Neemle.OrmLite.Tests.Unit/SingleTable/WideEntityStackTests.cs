@@ -1,7 +1,9 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Neemle.OrmLite.Generator;
 using Neemle.OrmLite.Tests.Unit.Mapping;
 using Xunit;
 
@@ -103,12 +105,12 @@ public sealed class WideEntityStackTests
         Assert.Empty(run.Output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
     }
 
-    private static string[] Tokens(MappingGenerator run) =>
-        run.Output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantTokens())
-            .Select(t => t.Text.Replace(run.Output.AssemblyName!, "Fixture", StringComparison.Ordinal)).ToArray();
+    private static string[] Tokens(Compilation output) =>
+        output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantTokens())
+            .Select(t => t.Text.Replace(output.AssemblyName!, "Fixture", StringComparison.Ordinal)).ToArray();
 
-    private static string[] OneToOneLoaders(MappingGenerator run) =>
-        run.Output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantNodes()).OfType<MethodDeclarationSyntax>()
+    private static string[] OneToOneLoaders(Compilation output) =>
+        output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantNodes()).OfType<MethodDeclarationSyntax>()
             .Select(m => m.ToString())
             .Where(m => m.Contains("OneToOneReadGuard.Require", StringComparison.Ordinal)).ToArray();
 
@@ -125,14 +127,20 @@ public sealed class WideEntityStackTests
     public void A_one_to_one_document_survives_member_layouts_that_run_short(int columns)
     {
         var normal = MappingGenerator.Run(WideOneToOne(columns));
-        var run = OnSmallStack(() => BelowSufficientStack(() => MappingGenerator.Run(WideOneToOne(columns))));
+        var input = normal.Output.RemoveSyntaxTrees(normal.Output.SyntaxTrees.Skip(2));
+        var driver = CSharpGeneratorDriver.Create(new OrmGenerator(), new MigrationGenerator());
+        var (output, diagnostics) = OnSmallStack(() => BelowSufficientStack(() =>
+        {
+            var ran = driver.RunGeneratorsAndUpdateCompilation(input, out var updated, out _);
+            return (updated, ran.GetRunResult().Diagnostics);
+        }));
 
         Assert.Empty(normal.Diagnostics);
-        Assert.Empty(run.Diagnostics);
-        Assert.Empty(run.Output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
-        Assert.Equal(4, OneToOneLoaders(run).Length);
-        Assert.All(OneToOneLoaders(normal), loader => Assert.False(LeftAsWritten(loader), loader));
-        Assert.All(OneToOneLoaders(run), loader => Assert.True(LeftAsWritten(loader), loader));
-        Assert.Equal(Tokens(normal), Tokens(run));
+        Assert.Empty(diagnostics);
+        Assert.Empty(output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+        Assert.Equal(4, OneToOneLoaders(output).Length);
+        Assert.All(OneToOneLoaders(normal.Output), loader => Assert.False(LeftAsWritten(loader), loader));
+        Assert.All(OneToOneLoaders(output), loader => Assert.True(LeftAsWritten(loader), loader));
+        Assert.Equal(Tokens(normal.Output), Tokens(output));
     }
 }
