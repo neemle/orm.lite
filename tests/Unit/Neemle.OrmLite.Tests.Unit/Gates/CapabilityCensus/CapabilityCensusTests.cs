@@ -71,6 +71,30 @@ public sealed class CapabilityCensusTests
             ["Neemle.OrmLite.Support"],
             CapabilityInventory.Unmatched(["Neemle.OrmLite.Support"], Synthetic("Neemle.OrmLite.*")));
 
+    [Theory(DisplayName = "a surface with a wildcard anywhere but once at the end of a name is refused at parse")]
+    [InlineData("Neemle.OrmLite.**")]
+    [InlineData("Neemle.OrmLite.*Support")]
+    [InlineData("Neemle.OrmLite.Sup*rt")]
+    [InlineData("Neemle.*.Support")]
+    public void A_malformed_surface_is_refused(string surface) =>
+        Assert.Throws<FormatException>(() => { _ = Synthetic(surface); });
+
+    [Fact(DisplayName = "a surface without an arity covers no type of a name that has two arities")]
+    public void A_name_with_two_arities_is_spelled_out()
+    {
+        var names = new[] { typeof(GraphPath<>), typeof(GraphPath<,>) }.Select(CapabilityInventory.Name).ToArray();
+        Assert.Equal(names, CapabilityInventory.Unmatched(names, Synthetic("Neemle.OrmLite.GraphPath")));
+        Assert.Empty(CapabilityInventory.Unmatched(
+            names, Synthetic("Neemle.OrmLite.GraphPath`1 Neemle.OrmLite.GraphPath`2")));
+    }
+
+    [Fact(DisplayName = "the feature rows that no exported type proves stay in the inventory")]
+    public void The_feature_rows_without_a_surface_are_required()
+    {
+        string[] required = ["feature.pool-options", "feature.connection-urls", "feature.replica-reads"];
+        Assert.Empty(required.Except(Rows().Where(row => row.Kind == "feature").Select(row => row.Id)));
+    }
+
     private static Dictionary<string, string> Levels(string folder, string provider) =>
         File.ReadAllLines(Path.Combine(Repository.Root, "src", folder, "assets", $"ormlite.capabilities.{provider}.txt"))
             .Select(line => line.Split('=')).ToDictionary(parts => parts[0], parts => parts[1], StringComparer.Ordinal);
