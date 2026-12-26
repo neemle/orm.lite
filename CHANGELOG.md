@@ -66,6 +66,8 @@ change in any 0.x release, so this change is made in the next release; its versi
   `LockTimeout` or `StatementTimeout`; an invalid leftover is refused by name and never dropped. A PostgreSQL runner
   now waits for the run lock in short transactions, so a waiting runner does not deadlock with a build
   ([migrations](docs/migrations.md#build-an-index-without-blocking-writes-postgresql)).
+  **Behaviour change:** `MigrationRunner.RunAsync`, `MigrationRunner.RevertAsync` and `SchemaDiffFixtureRunner` open
+  their connection outside an ambient `TransactionScope`, so disposing the scope does not undo what they applied.
 - Neutral sequences (ORML-173): `NextValueAsync(sequence)` and `NextValuesAsync(sequence, count)` on `OrmContext` and
   `UnitOfWork`, on PostgreSQL and SQLite. New public surface, all additive: the node `NextValue`, `INodeVisitor.Visit(NextValue)`
   (its default body refuses by name), those four methods and the exceptions `UnknownSequenceException` and

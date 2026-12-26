@@ -5,6 +5,7 @@ using System.Data.Common;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Transactions;
 using Neemle.OrmLite.Nodes;
 
 namespace Neemle.OrmLite;
@@ -45,7 +46,7 @@ public static class MigrationRunner
         var own = provider.Planner;
         var planner = own ?? new StatementPlanner(provider);
         var plan = planner.PlanRun(provider);
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using var conn = await OpenRunConnectionAsync(dataSource, ct);
         using var actor = DbActor.EnterSystem();
         await ExecuteAllAsync(conn, Acquisition(planner, plan), ct);
         try
@@ -58,7 +59,13 @@ public static class MigrationRunner
         }
     }
 
-    private static IReadOnlyList<Statement> Acquisition(IMigrationPlanner planner, MigrationRunPlan plan) =>
+    internal static async Task<DbConnection> OpenRunConnectionAsync(DbDataSource dataSource, CancellationToken ct)
+    {
+        using var outside = new TransactionScope(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled);
+        return await dataSource.OpenConnectionAsync(ct);
+    }
+
+    internal static IReadOnlyList<Statement> Acquisition(IMigrationPlanner planner, MigrationRunPlan plan) =>
         planner is IRunLockPlanner locking ? locking.RunLockWait : plan.Acquire;
 
     // A provider without a planner of its own is validated by the statement planner, which holds every node to the
@@ -132,7 +139,7 @@ public static class MigrationRunner
         var plan = planner.PlanRun(provider);
         RequireOnlineShape(operations, options, plan);
         var forget = new DeleteData(HistoryTable, VersionColumn, [new NamedParam(VersionParameter, contribution.Version)]);
-        await using var conn = await dataSource.OpenConnectionAsync(ct);
+        await using var conn = await OpenRunConnectionAsync(dataSource, ct);
         using var actor = DbActor.EnterSystem();
         await ExecuteAllAsync(conn, Acquisition(planner, plan), ct);
         try
