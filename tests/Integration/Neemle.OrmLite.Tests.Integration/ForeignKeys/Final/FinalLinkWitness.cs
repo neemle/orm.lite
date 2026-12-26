@@ -9,7 +9,7 @@ internal static class FinalLinkWitness
 {
     internal static async Task VerifyAsync(ForeignKeyDatabase database, LinkForeignKeyEnd end)
     {
-        await database.Context.MigrateAsync(ForeignKeySources.FinalLink(end).Contributions);
+        await database.Context.MigrateAsync(ForeignKeySources.FinalLink(end, WithdrawnModel.Of).Contributions);
         var key = Assert.Single(await database.ForeignKeysAsync("final_links"));
         Assert.Equal("fk_final_one", key.Name);
         Assert.Equal([end == LinkForeignKeyEnd.Source ? "user_id" : "role_id"], key.Columns);

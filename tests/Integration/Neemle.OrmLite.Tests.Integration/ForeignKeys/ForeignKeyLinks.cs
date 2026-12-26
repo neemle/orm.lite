@@ -7,7 +7,7 @@ internal static class ForeignKeyLinks
 {
     internal static async Task VerifyAsync(ForeignKeyDatabase database)
     {
-        await database.Context.MigrateAsync(ForeignKeySources.LinkModel().Contributions);
+        await database.Context.MigrateAsync(ForeignKeySources.LinkModel(WithdrawnModel.Of).Contributions);
         var keys = await database.ForeignKeysAsync("user_roles");
         Assert.Equal(["fk_role", "fk_user"], keys.Select(k => k.Name).Order(StringComparer.Ordinal));
         var user = Guid.NewGuid();

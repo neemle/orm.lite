@@ -14,7 +14,8 @@ public sealed class FinalGeneratorTests
     [InlineData(LinkForeignKeyEnd.Target)]
     public void One_link_end_is_exactly_one_physical_constraint(LinkForeignKeyEnd end)
     {
-        var plan = ForeignKeySources.FinalLink(end).Schema.Baseline().Cast<CreateTable>().ToArray();
+        var plan = ForeignKeySources.FinalLink(end, output => GeneratedModel.Of(output, unlisted: true))
+            .Schema.Baseline().Cast<CreateTable>().ToArray();
         var expected = end == LinkForeignKeyEnd.Source
             ? new[] { "final_roles", "final_users", "final_links" }
             : ["final_roles", "final_links", "final_users"];
