@@ -566,6 +566,8 @@ Neemle.OrmLite.Tests.Unit.Sequences.SqliteNextValueSqlTests	ORML-611 SQLite Next
 Neemle.OrmLite.Tests.Unit.Sequences.SqliteSequenceDrawTests	the SQLite draw: its own committed transaction on a context, the caller's on a unit, unknown and exhausted told apart (ORML-612)
 Neemle.OrmLite.Tests.Unit.Runtime.ConstraintCommandReuseTests	a bind without a classifier clears the command binding of an earlier use (ORML-348)
 Neemle.OrmLite.Tests.Unit.QueryRegistrationSnapshotTests	a query takes its table and view guard from one registration while the type is registered again (ORML-369)
+Neemle.OrmLite.Tests.Unit.DataLiterals.UnitLocalZoneInForceTests	the declared zone is in force in the Unit test host (ORML-630)
+Neemle.OrmLite.Tests.Unit.UnitHostRuntimeTests	the Unit test host runs on the runtime the leg names (ORML-630)
 Neemle.OrmLite.Tests.Unit.RelationLoading.NamedReadPolicyTests	a named read of a policy entity is refused with its reason before any statement (ORML-180)
 Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedTokenGoldenTests	token golden over the generated-source fixtures: each document apart, with diagnostic ids (ORML-622)
 Neemle.OrmLite.Tests.Unit.SchemaDiff.FixtureRunLockWaitTests	a schema diff apply waits for the run lock in short transactions (ORML-591)

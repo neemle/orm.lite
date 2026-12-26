@@ -1,0 +1,2 @@
+# Tests the Unit zone gate allows to skip, one per line: <class>.<test method> TAB <reason>.
+# Empty: none of them may skip.
