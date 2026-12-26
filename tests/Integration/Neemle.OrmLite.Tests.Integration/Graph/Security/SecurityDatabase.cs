@@ -71,7 +71,7 @@ internal sealed class SecurityDatabase : IAsyncDisposable
     {
         options.Diagnostics.Sink = sink;
         options.Diagnostics.StatementLevel = OrmLogLevel.Debug;
-        options.Diagnostics.LogParameters = logParameters;
+        options.Diagnostics.LogParameters = true;
         options.Diagnostics.ParameterMaxLength = 256;
         var opened = await IntegrationAdmission.OpenAsync(options);
         sink.Statements.Clear();
