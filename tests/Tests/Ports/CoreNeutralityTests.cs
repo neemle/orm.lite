@@ -8,7 +8,8 @@ namespace Neemle.OrmLite.Tests.Ports;
 // arrows are frozen too: any edge that is not in ProjectArrows.Frozen is a violation.
 public sealed class CoreNeutralityTests
 {
-    private static readonly string[] RailsPackages = ["Microsoft.NET.Test.Sdk", "xunit", "xunit.runner.visualstudio"];
+    private static readonly string[] RailsPackages =
+        ["Microsoft.CodeAnalysis.BannedApiAnalyzers", "Microsoft.NET.Test.Sdk", "xunit", "xunit.runner.visualstudio"];
 
     private const string CommentOnlySource =
         "// PgDialect, set_config, postgres and LockKey in a comment\nclass Clean { }";
@@ -129,7 +130,7 @@ public sealed class CoreNeutralityTests
     [Fact(DisplayName = "the rails project takes only the test framework packages, never a driver or a provider")]
     public void The_rails_project_takes_only_test_framework_packages()
     {
-        var packages = ProjectArrows.PackagesOf(RuntimeSources.LibraryRoot(), "tests/Ports.Tests");
+        var packages = ProjectArrows.PackagesOf(RuntimeSources.LibraryRoot(), "tests/Unit/Neemle.OrmLite.Tests.Unit.Ports");
 
         Assert.Equal(RailsPackages.Order(StringComparer.Ordinal), packages);
     }
