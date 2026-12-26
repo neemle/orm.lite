@@ -135,4 +135,29 @@ public sealed class WideEntityStackTests
         Assert.All(OneToOneLoaders(run), loader => Assert.True(LeftAsWritten(loader), loader));
         Assert.Equal(Tokens(normal), Tokens(run));
     }
+
+    [Fact]
+    public void Loader_discovery_avoids_materializing_unrelated_method_bodies()
+    {
+        const int padding = 256 * 1024;
+
+        var source = WideOneToOne(150)
+            + " public class Unrelated { public void Ignore() { /*"
+            + new string('x', padding)
+            + "*/ } }";
+
+        var run = MappingGenerator.Run(source);
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Equal(4, OneToOneLoaders(run).Length);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var loaders = OneToOneLoaders(run);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(4, loaders.Length);
+        Assert.True(
+            allocated < padding,
+            $"Loader discovery allocated {allocated:N0} bytes.");
+    }
 }
