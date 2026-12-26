@@ -30,7 +30,7 @@ public sealed class IrreversibleWithDownRefusalTests
     public void The_refusal_does_not_emit_a_down_for_an_irreversible_entry()
     {
         var (_, _, output) = Run(Both);
-        var all = GeneratedContributions(output);
+        var all = GeneratedContributions(output, unlisted: true);
 
         var refused = Assert.Single(all, c => c.Version == "0001_irrev_down");
         Assert.Equal(Reversibility.Irreversible, refused.Reversibility);

@@ -17,7 +17,7 @@ public sealed class DropSlim : Migration
 public sealed class AddSummary : Migration
 {
     public override void Up(MigrationBuilder b) => b.Raw(""postgres"", ""ALTER TABLE t ADD COLUMN c text"");
-}").Output);
+}").Output, unlisted: true);
 
     [Fact(DisplayName = "the compiled Contributions carry each migration's declared value, read from the generated assembly")]
     public void Each_declared_value_reaches_the_generated_entry()

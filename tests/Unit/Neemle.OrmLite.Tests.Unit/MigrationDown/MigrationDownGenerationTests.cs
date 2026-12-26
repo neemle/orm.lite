@@ -19,7 +19,7 @@ public sealed class MigrationDownGenerationTests
     private static readonly string[] Declared =
         ["0001_with_down", "0002_without_down", "0003_irreversible", "0004_inherited_down", "0005_overload_is_not_down"];
 
-    private static IReadOnlyList<MigrationContribution> Contributions() => GeneratedContributions(Run(Source).Output);
+    private static IReadOnlyList<MigrationContribution> Contributions() => GeneratedContributions(Run(Source).Output, unlisted: true);
 
     private static MigrationContribution Of(IReadOnlyList<MigrationContribution> all, string version) =>
         Assert.Single(all, c => c.Version == version);

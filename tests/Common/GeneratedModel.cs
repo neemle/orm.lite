@@ -20,14 +20,25 @@ internal sealed class GeneratedModel
         _token = token;
     }
 
-    internal static GeneratedModel Of(Compilation output)
+    internal static GeneratedModel Of(Compilation output, bool unlisted = false)
     {
         using var stream = new MemoryStream();
         var emitted = output.Emit(stream);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
         stream.Position = 0;
         var assembly = new AssemblyLoadContext(null, isCollectible: true).LoadFromStream(stream);
+        if (unlisted) Unlist(assembly);
         return new GeneratedModel(assembly, output.AssemblyName!);
+    }
+
+    private static void Unlist(Assembly assembly)
+    {
+        var registered = OrmMigrationRegistry.Tokens;
+        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(assembly.ManifestModule.ModuleHandle);
+        var sources = (System.Collections.Concurrent.ConcurrentDictionary<string, Func<IReadOnlyList<MigrationContribution>>>)
+            typeof(OrmMigrationRegistry).GetField("Sources", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+        foreach (var token in OrmMigrationRegistry.Tokens.Except(registered, StringComparer.Ordinal).ToList())
+            sources.TryRemove(token, out _);
     }
 
     internal string Token => _token;

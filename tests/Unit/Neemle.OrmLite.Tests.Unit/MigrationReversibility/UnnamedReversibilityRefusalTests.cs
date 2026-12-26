@@ -41,7 +41,7 @@ public sealed class Planted : Migration
         Assert.DoesNotContain(diagnostics, d => d.Id == "ORMLITE006");
         Assert.Empty(output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
         var expected = argument == "Reversibility.Reversible" ? Reversibility.Reversible : Reversibility.Irreversible;
-        Assert.Equal(expected, Assert.Single(GeneratedModel.Of(output).Contributions, c => c.Version == "0001_planted").Reversibility);
+        Assert.Equal(expected, Assert.Single(GeneratedModel.Of(output, unlisted: true).Contributions, c => c.Version == "0001_planted").Reversibility);
     }
 
     [Fact(DisplayName = "an unnamed value refuses only its own migration: the named one beside it is still generated")]
@@ -64,6 +64,6 @@ public sealed class Kept : Migration
         Assert.Contains("Fixture.Refused", refusal.GetMessage());
         Assert.DoesNotContain("Fixture.Kept", refusal.GetMessage());
         Assert.DoesNotContain("0001_refused", generated, StringComparison.Ordinal);
-        Assert.Equal(Reversibility.Irreversible, Assert.Single(GeneratedModel.Of(output).Contributions, c => c.Version == "0002_kept").Reversibility);
+        Assert.Equal(Reversibility.Irreversible, Assert.Single(GeneratedModel.Of(output, unlisted: true).Contributions, c => c.Version == "0002_kept").Reversibility);
     }
 }
