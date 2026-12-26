@@ -18,7 +18,7 @@ internal static class ForeignKeyEnforcement
         var (diagnostics, _, output) = Run(ForeignKeySources.Generation(
             "[ForeignKey(" + literal + ", ReferentialAction." + action + ")]"));
         Assert.Empty(diagnostics);
-        return GeneratedModel.Of(output, unlisted: true);
+        return WithdrawnModel.Of(output);
     }
 
     internal static async Task VerifyAsync(ForeignKeyDatabase database, ReferentialAction action)

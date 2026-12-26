@@ -19,7 +19,7 @@ internal static class SdetHostileIdentifiers
         await database.ExecuteAsync("INSERT INTO sentinel(id) VALUES (42)");
         var (diagnostics, _, output) = Run(Source());
         Assert.Empty(diagnostics);
-        await database.Context.MigrateAsync(GeneratedModel.Of(output, unlisted: true).Contributions);
+        await database.Context.MigrateAsync(WithdrawnModel.Of(output).Contributions);
         var key = Assert.Single(await database.ForeignKeysAsync(ChildTable));
         Assert.Equal("fk_quoted_endpoints", key.Name);
         Assert.Equal(ParentTable, key.ReferencedTable);

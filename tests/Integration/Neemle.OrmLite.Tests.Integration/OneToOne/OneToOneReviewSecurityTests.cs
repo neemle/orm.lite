@@ -16,8 +16,7 @@ public sealed class OneToOneReviewSecurityTests
     {
         var (diagnostics, _, output) = Run(ReviewPairSource.Text);
         Assert.Empty(diagnostics);
-        var model = GeneratedModel.Of(output, unlisted: true);
-        model.RunModuleInitializer();
+        var model = WithdrawnModel.Of(output);
         await using var db = await ReviewSecurityDatabase.OpenAsync(provider);
         await db.Raw.Context.MigrateAsync(model.Schema.Contributions());
         await db.Raw.ExecuteAsync("CREATE TABLE r111_witness(id INTEGER); INSERT INTO r111_witness VALUES(42)");
