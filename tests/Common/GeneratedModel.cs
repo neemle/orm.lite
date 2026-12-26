@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Neemle.OrmLite.Postgres;
 using Xunit;
 
@@ -14,37 +15,59 @@ internal sealed class GeneratedModel
 
     private readonly string _token;
 
-    private GeneratedModel(Assembly assembly, string token)
+    private readonly Lazy<bool>? _entities;
+
+    private GeneratedModel(Assembly assembly, string token, bool unlisted)
     {
         _assembly = assembly;
         _token = token;
+        if (unlisted) _entities = new Lazy<bool>(RegisterEntities);
     }
 
+    // An unlisted model is loaded without the generated module initializers, so loading it registers neither its
+    // migrations nor its entities in the process-wide registries. RunModuleInitializer registers the entities alone.
     internal static GeneratedModel Of(Compilation output, bool unlisted = false)
     {
         using var stream = new MemoryStream();
-        var emitted = output.Emit(stream);
+        var emitted = (unlisted ? WithoutRegistration(output) : output).Emit(stream);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
         stream.Position = 0;
         var assembly = new AssemblyLoadContext(null, isCollectible: true).LoadFromStream(stream);
-        if (unlisted) Unlist(assembly);
-        return new GeneratedModel(assembly, output.AssemblyName!);
+        return new GeneratedModel(assembly, output.AssemblyName!, unlisted);
     }
 
-    private static void Unlist(Assembly assembly)
+    private static Compilation WithoutRegistration(Compilation output)
     {
-        var registered = OrmMigrationRegistry.Tokens;
-        System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(assembly.ManifestModule.ModuleHandle);
-        var sources = (System.Collections.Concurrent.ConcurrentDictionary<string, Func<IReadOnlyList<MigrationContribution>>>)
-            typeof(OrmMigrationRegistry).GetField("Sources", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
-        foreach (var token in OrmMigrationRegistry.Tokens.Except(registered, StringComparer.Ordinal).ToList())
-            sources.TryRemove(token, out _);
+        foreach (var tree in output.SyntaxTrees.ToArray())
+        {
+            var root = tree.GetRoot();
+            var initializers = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
+                .Where(c => c.Identifier.Text is "OrmMetaInit" or "OrmMigrationsInit")
+                .SelectMany(c => c.Members.OfType<MethodDeclarationSyntax>())
+                .SelectMany(m => m.AttributeLists)
+                .Where(a => a.ToString().Contains("ModuleInitializer", StringComparison.Ordinal))
+                .ToArray();
+            if (initializers.Length > 0)
+                output = output.ReplaceSyntaxTree(tree, tree.WithRootAndOptions(
+                    root.RemoveNodes(initializers, SyntaxRemoveOptions.KeepNoTrivia)!, tree.Options));
+        }
+        return output;
+    }
+
+    private bool RegisterEntities()
+    {
+        _assembly.GetType(GeneratedNamespace + "OrmMetaInit")?
+            .GetMethod("Init", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
+        return true;
     }
 
     internal string Token => _token;
 
-    internal void RunModuleInitializer() =>
+    internal void RunModuleInitializer()
+    {
         System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(_assembly.ManifestModule.ModuleHandle);
+        _ = _entities?.Value;
+    }
 
     internal OrmSchema Schema =>
         (OrmSchema)_assembly.GetType(GeneratedNamespace + _token + "Schema", throwOnError: true)!.GetField("Instance")!.GetValue(null)!;
