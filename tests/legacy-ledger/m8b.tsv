@@ -1,1 +1,57 @@
 class	tier	destination	legacy cases	new cases	note
+Neemle.OrmLite.Tests.DataLiterals.BackslashLiteralTests	Unit	Neemle.OrmLite.Tests.Unit.DataLiterals.BackslashLiteralTests	15	15	moved
+Neemle.OrmLite.Tests.DataLiterals.DataLiteralInjectionTests	Unit	Neemle.OrmLite.Tests.Unit.DataLiterals.DataLiteralInjectionTests	5	5	moved
+Neemle.OrmLite.Tests.DataLiterals.DataLiteralRefusalTests	Unit	Neemle.OrmLite.Tests.Unit.DataLiterals.DataLiteralRefusalTests	17	17	moved
+Neemle.OrmLite.Tests.DataLiterals.DataLiteralRenderingTests	Unit	Neemle.OrmLite.Tests.Unit.DataLiterals.DataLiteralRenderingTests	5	5	moved
+Neemle.OrmLite.Tests.DataLiterals.DecimalLiteralRenderingTests	Unit	Neemle.OrmLite.Tests.Unit.DataLiterals.DecimalLiteralRenderingTests	15	15	moved
+Neemle.OrmLite.Tests.DataLiterals.LiteralBlastRadiusTests	Unit	Neemle.OrmLite.Tests.Unit.DataLiterals.LiteralBlastRadiusTests	5	5	moved
+Neemle.OrmLite.Tests.DataLiterals.LiteralResidualTests	Unit	Neemle.OrmLite.Tests.Unit.DataLiterals.LiteralResidualTests	5	5	moved
+Neemle.OrmLite.Tests.DataLiterals.MigrationBuilderGuardTests	Unit	Neemle.OrmLite.Tests.Unit.DataLiterals.MigrationBuilderGuardTests	6	6	moved
+Neemle.OrmLite.Tests.DataLiterals.NulLiteralRefusalTests	Unit	Neemle.OrmLite.Tests.Unit.DataLiterals.NulLiteralRefusalTests	15	15	moved
+Neemle.OrmLite.Tests.Diagnostics.DiagnosticsOptionsTests	Unit	Neemle.OrmLite.Tests.Unit.Diagnostics.DiagnosticsOptionsTests	23	23	split: the engine-free tests
+Neemle.OrmLite.Tests.Diagnostics.DiagnosticsOptionsTests	Integration	Neemle.OrmLite.Tests.Integration.Diagnostics.SqliteDiagnosticsOptionsTests	2	2	split: the settings-file test and the refusal at open on the real SQLite factory
+Neemle.OrmLite.Tests.Diagnostics.ParameterRedactionEvasionTests	Unit	Neemle.OrmLite.Tests.Unit.Diagnostics.ParameterRedactionEvasionTests	75	75	moved
+Neemle.OrmLite.Tests.Diagnostics.ParameterRedactionHostileInputTests	Unit	Neemle.OrmLite.Tests.Unit.Diagnostics.ParameterRedactionHostileInputTests	6	6	moved
+Neemle.OrmLite.Tests.Diagnostics.ParameterRedactionTests	Unit	Neemle.OrmLite.Tests.Unit.Diagnostics.ParameterRedactionTests	70	70	moved
+Neemle.OrmLite.Tests.Diagnostics.PostgresLoggingTests	Integration	Neemle.OrmLite.Tests.Integration.Diagnostics.PostgresLoggingTests	16	16	ParameterRedactor.Redacted (internal) is asserted as its literal "[redacted]"
+Neemle.OrmLite.Tests.Diagnostics.PostgresParameterRedactionTests	Integration	Neemle.OrmLite.Tests.Integration.Diagnostics.PostgresParameterRedactionTests	1	1	ParameterRedactor.Redacted (internal) is asserted as its literal "[redacted]"
+Neemle.OrmLite.Tests.Diagnostics.SqliteLoggingTests	Integration	Neemle.OrmLite.Tests.Integration.Diagnostics.SqliteLoggingTests	16	16	ParameterRedactor.Redacted (internal) is asserted as its literal "[redacted]"
+Neemle.OrmLite.Tests.Diagnostics.SqliteParameterRedactionTests	Integration	Neemle.OrmLite.Tests.Integration.Diagnostics.SqliteParameterRedactionTests	1	1	ParameterRedactor.Redacted (internal) is asserted as its literal "[redacted]"
+Neemle.OrmLite.Tests.HostileNames.HostileNameRenderingTests	Unit	Neemle.OrmLite.Tests.Unit.HostileNames.HostileNameRenderingTests	14	14	moved
+Neemle.OrmLite.Tests.HostileNames.NameRoutineGateTests	Unit	Neemle.OrmLite.Tests.Unit.HostileNames.NameRoutineGateTests	2	2	moved
+Neemle.OrmLite.Tests.HostileNames.PostgresNamesTests	Unit	Neemle.OrmLite.Tests.Unit.HostileNames.PostgresNamesTests	16	16	moved
+Neemle.OrmLite.Tests.IdentifierLimits.IdentifierDiagnosticsTests	Unit	Neemle.OrmLite.Tests.Unit.IdentifierLimits.IdentifierDiagnosticsTests	5	5	moved
+Neemle.OrmLite.Tests.IdentifierLimits.IdentifierLimitTests	Unit	Neemle.OrmLite.Tests.Unit.IdentifierLimits.IdentifierLimitTests	9	9	moved
+Neemle.OrmLite.Tests.MigrationDown.DownProviderTests	Unit	Neemle.OrmLite.Tests.Unit.MigrationDown.DownProviderTests	1	1	moved
+Neemle.OrmLite.Tests.MigrationDown.IrreversibleWithDownRefusalTests	Unit	Neemle.OrmLite.Tests.Unit.MigrationDown.IrreversibleWithDownRefusalTests	2	2	moved
+Neemle.OrmLite.Tests.MigrationDown.MigrationDownGenerationTests	Unit	Neemle.OrmLite.Tests.Unit.MigrationDown.MigrationDownGenerationTests	4	4	moved
+Neemle.OrmLite.Tests.MigrationReversibility.ContributionAuditTests	Unit	Neemle.OrmLite.Tests.Unit.MigrationReversibility.ContributionAuditTests	3	3	moved
+Neemle.OrmLite.Tests.MigrationReversibility.DuplicateDeclarationTests	Unit	Neemle.OrmLite.Tests.Unit.MigrationReversibility.DuplicateDeclarationTests	7	7	moved
+Neemle.OrmLite.Tests.MigrationReversibility.GeneratedContributionDeclarationTests	Unit	Neemle.OrmLite.Tests.Unit.MigrationReversibility.GeneratedContributionDeclarationTests	2	2	moved
+Neemle.OrmLite.Tests.MigrationReversibility.GeneratedEntriesRevertTests	Unit	Neemle.OrmLite.Tests.Unit.MigrationReversibility.GeneratedEntriesRevertTests	2	2	split: the audit of the generated entries
+Neemle.OrmLite.Tests.MigrationReversibility.GeneratedEntriesRevertTests	Integration	Neemle.OrmLite.Tests.Integration.MigrationReversibility.SqliteGeneratedEntriesRevertTests	2	2	split: the two reverts on a SQLite file
+Neemle.OrmLite.Tests.MigrationReversibility.IrreversibleRevertRefusalTests	Unit	Neemle.OrmLite.Tests.Unit.MigrationReversibility.IrreversibleRevertRefusalTests	8	8	moved
+Neemle.OrmLite.Tests.MigrationReversibility.UndefinedDeclarationRefusalTests	Unit	Neemle.OrmLite.Tests.Unit.MigrationReversibility.UndefinedDeclarationRefusalTests	10	10	moved
+Neemle.OrmLite.Tests.MigrationReversibility.UnnamedReversibilityRefusalTests	Unit	Neemle.OrmLite.Tests.Unit.MigrationReversibility.UnnamedReversibilityRefusalTests	7	7	moved
+Neemle.OrmLite.Tests.OrmLiteGolden.GeneratedCodeEquivalenceAttackTests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GeneratedCodeEquivalenceAttackTests	36	36	moved
+Neemle.OrmLite.Tests.OrmLiteGolden.GeneratedCodeEquivalenceRound2AttackTests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GeneratedCodeEquivalenceRound2AttackTests	2	2	moved
+Neemle.OrmLite.Tests.OrmLiteGolden.GeneratedCodeEquivalenceTests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GeneratedCodeEquivalenceTests	24	24	moved
+Neemle.OrmLite.Tests.OrmLiteGolden.OrmLiteGoldenTests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.OrmLiteGoldenTests	2	2	moved; the regeneration of the golden is scripts/GoldenCapture.cs
+Neemle.OrmLite.Tests.OrmLiteGolden.QaEquivalenceProbe2Tests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.QaEquivalenceProbe2Tests	7	7	moved
+Neemle.OrmLite.Tests.OrmLiteGolden.QaEquivalenceProbeTests	Unit	Neemle.OrmLite.Tests.Unit.OrmLiteGolden.QaEquivalenceProbeTests	30	30	moved
+Neemle.OrmLite.Tests.Packaging.ProviderPackagingTests	Unit	Neemle.OrmLite.Tests.Unit.Packaging.ProviderPackagingTests	7	7	split: the engine-free tests
+Neemle.OrmLite.Tests.Packaging.ProviderPackagingTests	Integration	Neemle.OrmLite.Tests.Integration.Packaging.ProviderPackagingTests	2	2	split: the registration theory, which calls Register of the real factories by reflection
+Neemle.OrmLite.Tests.ScalarConversion.ScalarValueControlTests	Unit	Neemle.OrmLite.Tests.Unit.ScalarConversion.ScalarValueControlTests	9	9	moved
+Neemle.OrmLite.Tests.ScalarConversion.ScalarValueEnumTests	Unit	Neemle.OrmLite.Tests.Unit.ScalarConversion.ScalarValueEnumTests	8	8	moved
+Neemle.OrmLite.Tests.ScalarConversion.ScalarValueIntegerTests	Unit	Neemle.OrmLite.Tests.Unit.ScalarConversion.ScalarValueIntegerTests	25	25	moved
+Neemle.OrmLite.Tests.ScalarConversion.ScalarValueRefusalTests	Unit	Neemle.OrmLite.Tests.Unit.ScalarConversion.ScalarValueRefusalTests	20	20	moved
+Neemle.OrmLite.Tests.ScalarConversion.ScalarValueTextTests	Unit	Neemle.OrmLite.Tests.Unit.ScalarConversion.ScalarValueTextTests	16	16	moved
+Neemle.OrmLite.Tests.SchemaDiff.SqlitePrimaryKeyNullabilityTests	Integration	Neemle.OrmLite.Tests.Integration.SchemaDiff.SqlitePrimaryKeyNullabilityTests	7	7	moved
+Neemle.OrmLite.Tests.SchemaDiff.UnknownContractTests	Unit	Neemle.OrmLite.Tests.Unit.SchemaDiff.UnknownContractTests	12	12	moved
+Neemle.OrmLite.Tests.SchemaDiff.WholeArtifactContractTests	Unit	Neemle.OrmLite.Tests.Unit.SchemaDiff.WholeArtifactContractTests	5	5	moved
+Neemle.OrmLite.Tests.Settings.MultiplexingRefusalTests	Unit	Neemle.OrmLite.Tests.Unit.Settings.MultiplexingRefusalTests	6	6	moved
+Neemle.OrmLite.Tests.SilentResults.SilentResultsRenderingTests	Unit	Neemle.OrmLite.Tests.Unit.SilentResults.SilentResultsRenderingTests	14	14	moved
+Neemle.OrmLite.Tests.Views.AsViewSideEffectTests	Unit	Neemle.OrmLite.Tests.Unit.Views.AsViewSideEffectTests	7	7	moved
+Neemle.OrmLite.Tests.Views.ViewGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.Views.ViewGeneratorTests	4	4	moved
+Neemle.OrmLite.Tests.Views.ViewInliningStateTests	Unit	Neemle.OrmLite.Tests.Unit.Views.ViewInliningStateTests	2	2	moved
+Neemle.OrmLite.Tests.Views.ViewRenderingTests	Unit	Neemle.OrmLite.Tests.Unit.Views.ViewRenderingTests	9	9	moved
