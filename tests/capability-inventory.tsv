@@ -38,7 +38,6 @@ capability.exclusive-maintenance	provider	ExclusiveMaintenance	docs/maintenance.
 capability.generated-uuid	provider	GeneratedUuid	docs/migrations.md#insert-rows-from-a-select	17x	Neemle.OrmLite.Nodes.NewUuid	-	sqlite=Emulated postgres=Native
 capability.online-index	provider	OnlineIndex	docs/migrations.md#build-an-index-without-blocking-writes-postgresql	-	-	-	sqlite=None postgres=Native
 feature.connect	feature	Open a provider from settings	docs/configuration.md#connection-options	1	Neemle.OrmLite.OrmLite Neemle.OrmLite.OrmContext Neemle.OrmLite.OrmLiteOptions Neemle.OrmLite.Postgres.PostgresProvider Neemle.OrmLite.Postgres.PostgresProviderFactory Neemle.OrmLite.Sqlite.SqliteProvider Neemle.OrmLite.Sqlite.SqliteProviderFactory	-	-
-feature.pool-options	feature	Pool and timeout options	docs/configuration.md#pool-and-timeout-options	-	-	-	-
 feature.connection-urls	feature	Connection URLs	docs/configuration.md#connection-urls	-	-	-	-
 feature.admission-queue	feature	Admission queue and connection lanes	docs/configuration.md#admission-queue	17u	Neemle.OrmLite.OrmLiteAdmissionOptions Neemle.OrmLite.OrmLiteLaneAdmissionOptions Neemle.OrmLite.DbLane Neemle.OrmLite.DbLaneKind Neemle.OrmLite.DbLaneScope Neemle.OrmLite.GatedDataSource	-	-
 feature.replica-reads	feature	Reads from a replica	docs/queries.md#reads-from-a-replica	-	-	-	-

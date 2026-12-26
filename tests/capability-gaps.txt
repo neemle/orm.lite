@@ -15,7 +15,6 @@ capability.materialized-view
 capability.typed-json-key-index
 capability.exclusive-maintenance
 capability.online-index
-feature.pool-options
 feature.connection-urls
 feature.replica-reads
 feature.provider-extension
