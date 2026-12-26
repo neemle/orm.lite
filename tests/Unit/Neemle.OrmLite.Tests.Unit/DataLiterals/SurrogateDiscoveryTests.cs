@@ -7,7 +7,7 @@ namespace Neemle.OrmLite.Tests.Unit.DataLiterals;
 
 public sealed class SurrogateDiscoveryTests
 {
-    private sealed class Sink : IMessageSink
+    private sealed class Sink : LongLivedMarshalByRefObject, IMessageSink
     {
         public bool OnMessage(IMessageSinkMessage message) => true;
     }
