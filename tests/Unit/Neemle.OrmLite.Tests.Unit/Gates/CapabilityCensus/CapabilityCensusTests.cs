@@ -10,10 +10,12 @@ public sealed class CapabilityCensusTests
 {
     private static string Committed(string name) => File.ReadAllText(Path.Combine(Repository.Root, "tests", name));
 
-    private static IReadOnlyList<InventoryRow> Rows() => CapabilityInventory.Parse(Committed("capability-inventory.tsv"));
+    private static IReadOnlyList<InventoryRow> Rows() =>
+        CapabilityInventory.Parse(Committed("capability-inventory.tsv"));
 
     private static IReadOnlyList<InventoryRow> Synthetic(string surface) => CapabilityInventory.Parse(
-        CapabilityInventory.Header + "\nfeature.synthetic\tfeature\tsynthetic\tdocs/README.md#a\t1\t" + surface + "\t-\t-\n");
+        CapabilityInventory.Header + "\nfeature.synthetic\tfeature\tsynthetic\tdocs/README.md#a\t1\t"
+        + surface + "\t-\t-\n");
 
     [Fact(DisplayName = "every exported type of Runtime, Sql, Sqlite and Postgres matches a surface of the inventory")]
     public void Every_exported_type_has_a_row()
@@ -52,7 +54,8 @@ public sealed class CapabilityCensusTests
         Assert.Equal(
             Rows().Where(row => row.Chapters == CapabilityInventory.None && row.Exception == CapabilityInventory.None)
                 .Select(row => row.Id).Order(StringComparer.Ordinal),
-            Committed("capability-gaps.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal));
+            File.ReadAllLines(Path.Combine(Repository.Root, "tests", "capability-gaps.txt"))
+                .Where(line => line.Length > 0).Order(StringComparer.Ordinal));
 
     [Fact(DisplayName = "on a synthetic inventory a type that no row covers is refused")]
     public void An_uncovered_type_is_refused()
@@ -96,6 +99,7 @@ public sealed class CapabilityCensusTests
     }
 
     private static Dictionary<string, string> Levels(string folder, string provider) =>
-        File.ReadAllLines(Path.Combine(Repository.Root, "src", folder, "assets", $"ormlite.capabilities.{provider}.txt"))
+        File.ReadAllLines(
+                Path.Combine(Repository.Root, "src", folder, "assets", $"ormlite.capabilities.{provider}.txt"))
             .Select(line => line.Split('=')).ToDictionary(parts => parts[0], parts => parts[1], StringComparer.Ordinal);
 }
