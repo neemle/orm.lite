@@ -8,4 +8,8 @@ public sealed class MarkdownListFenceReviewTests
     [Fact]
     public void Heading_like_text_in_a_list_fence_has_no_anchor()
     {
-        const string page = "- 
+        const string page = "- ```\n  # Hidden\n  ```\n";
+
+        Assert.Empty(MarkdownAnchors.Of(page));
+    }
+}
