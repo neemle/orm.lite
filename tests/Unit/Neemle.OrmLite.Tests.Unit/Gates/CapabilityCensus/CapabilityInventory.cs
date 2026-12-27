@@ -8,6 +8,8 @@ internal static class CapabilityInventory
 
     public const string None = "-";
 
+    private static readonly string[] Kinds = ["provider", "feature", "exception"];
+
     private static readonly Regex WellFormed =
         new(@"^([\w`+]+\.)*([\w`+]+\*?|\*)$", RegexOptions.CultureInvariant);
 
@@ -45,7 +47,12 @@ internal static class CapabilityInventory
             throw new FormatException("an inventory row has eight filled columns: " + line);
         }
 
-        return cells[5] == None || Globs(cells[5]).All(glob => WellFormed.IsMatch(glob))
+        if (!Kinds.Contains(cells[1]))
+        {
+            throw new FormatException("an inventory kind is provider, feature or exception: " + line);
+        }
+
+        return cells[5] == None ||Globs(cells[5]).All(glob => WellFormed.IsMatch(glob))
             ? new InventoryRow
             {
                 Id = cells[0],
