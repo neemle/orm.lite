@@ -86,6 +86,7 @@ change in any 0.x release, so this change is made in the next release; its versi
   ([migrations](docs/migrations.md#build-an-index-without-blocking-writes-postgresql)).
   **Behaviour change:** on PostgreSQL a run inside an ambient `TransactionScope`, which is not supported, now fails
   when it has to wait for the run lock ([migrations](docs/migrations.md#apply-pending-migrations)).
+  A `lock_timeout` of a day or more bounds that wait as elapsed time, also across a daylight saving transition.
 - Neutral sequences (ORML-173): `NextValueAsync(sequence)` and `NextValuesAsync(sequence, count)` on `OrmContext` and
   `UnitOfWork`, on PostgreSQL and SQLite. New public surface, all additive: the node `NextValue`, `INodeVisitor.Visit(NextValue)`
   (its default body refuses by name), those four methods and the exceptions `UnknownSequenceException` and
