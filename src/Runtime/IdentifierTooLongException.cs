@@ -1,7 +1,5 @@
 namespace Neemle.OrmLite;
 
-// Raised when a migration operation declares a name the provider would cut: PostgreSQL keeps 63 bytes
-// of an identifier and drops the rest without a word, so two long names can end up as one.
 public sealed class IdentifierTooLongException : InvalidOperationException
 {
     public IdentifierTooLongException(string provider, string kind, string name, int bytes, int limit)

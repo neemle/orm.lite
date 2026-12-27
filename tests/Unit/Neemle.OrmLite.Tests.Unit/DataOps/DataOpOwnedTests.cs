@@ -39,7 +39,7 @@ public sealed class DataOpOwnedTests
             Assert.Equal(provider, refusal.Provider);
             Assert.Equal(
                 $"the table '{table}' belongs to the library on provider '{provider}', so a migration cannot change its rows with "
-                + (node is Script script ? script.Statements[0].Name : node.Name) + "; nothing was executed.",
+                + (node is Script script ? script.Statements[0].Name : node.Name) + "; no migration statement was executed.",
                 refusal.Message);
             Assert.Throws<LibraryOwnedObjectException>(() => DdlCompiler.Compile(node, Provider(provider)));
 
@@ -90,7 +90,7 @@ public sealed class DataOpOwnedTests
             () => DdlCompiler.Validate(new DropConstraint(MigrationRunner.HistoryTable, "k"), Provider(provider)));
 
         Assert.Equal(
-            $"the table 'schema_migrations' belongs to the library on provider '{provider}', so a migration cannot change its constraints with DropConstraint; nothing was executed.",
+            $"the table 'schema_migrations' belongs to the library on provider '{provider}', so a migration cannot change its constraints with DropConstraint; no migration statement was executed.",
             refusal.Message);
     }
 
