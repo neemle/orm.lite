@@ -1,18 +1,48 @@
+using System.Data.Common;
 using System.Globalization;
 using System.Text;
-using Neemle.OrmLite.Sqlite;
+using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Tests.Behaviour;
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Integration.Behaviour;
 
-public sealed class PostgresJsonAgreementTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
+public sealed class PostgresJsonAgreementTests(PostgresFixture fixture, SqliteFixture sqlite)
+    : IClassFixture<PostgresFixture>, IClassFixture<SqliteFixture>
 {
     private static readonly string[] Keys = ["a", "b", "aa", "é", "ключ", "k\"", "a.b", "", "$x", "zz", "😀", "kind", "n"];
 
     private static string Literal(string text) => "'" + text.Replace("'", "''", StringComparison.Ordinal) + "'";
 
     private static string TextArray(IEnumerable<string> values) => "ARRAY[" + string.Join(",", values.Select(Literal)) + "]::text[]";
+
+    private static async Task<object?> Emulated(DbCommand command, string function, params object?[] arguments)
+    {
+        command.Parameters.Clear();
+        var names = new string[arguments.Length];
+        for (var i = 0; i < arguments.Length; i++)
+        {
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = names[i] = "$p" + i.ToString(CultureInfo.InvariantCulture);
+            parameter.Value = arguments[i] ?? DBNull.Value;
+            command.Parameters.Add(parameter);
+        }
+        command.CommandText = "SELECT " + function + "(" + string.Join(", ", names) + ")";
+        var result = await command.ExecuteScalarAsync();
+        return result is DBNull ? null : result;
+    }
+
+    private static bool? Flag(object? value) => value switch
+    {
+        null => null,
+        1L => true,
+        0L => false,
+        _ => throw new InvalidOperationException("not a boolean result: " + value),
+    };
+
+    private static bool IsIntegerRefusal(SqliteException error) =>
+        error.Message.Contains("invalid input syntax for type integer", StringComparison.Ordinal)
+        || error.Message.Contains("is out of range for type integer", StringComparison.Ordinal);
 
     private static string RandomNumber(Random r)
     {
@@ -131,6 +161,8 @@ public sealed class PostgresJsonAgreementTests(PostgresFixture fixture) : IClass
             + "CASE WHEN pg_input_is_valid(s,'integer') THEN s::integer END, CASE WHEN pg_input_is_valid(s,'boolean') THEN s::boolean END "
             + "FROM unnest(" + TextArray(strings) + ") AS t(s)");
 
+        await using var connection = await sqlite.Context.DataSource.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
         var problems = new List<string>();
         foreach (var row in rows)
         {
@@ -141,19 +173,25 @@ public sealed class PostgresJsonAgreementTests(PostgresFixture fixture) : IClass
             var integerValid = (bool)row[4]!;
             var isNan = s.Trim().Equals("nan", StringComparison.OrdinalIgnoreCase);
             var signedNan = s.Trim().TrimStart('+', '-').Equals("nan", StringComparison.OrdinalIgnoreCase);
-            var numeric = SqliteJsonInput.Numeric(s);
-            var float8 = SqliteJsonInput.Float8(s);
-            var flag = SqliteJsonInput.Boolean(s);
+            var numeric = (double?)await Emulated(command, "orm_json_number", s);
+            var float8 = (double?)await Emulated(command, "orm_json_double", s);
+            var flag = Flag(await Emulated(command, "orm_json_boolean", s));
             if (numericValid != (numeric is not null || isNan)) problems.Add($"numeric {Show(s)}: postgres {numericValid}, emulated {numeric}");
             if (floatValid != (float8 is not null || signedNan) && !s.Contains("0x", StringComparison.OrdinalIgnoreCase)) problems.Add($"double {Show(s)}: postgres {floatValid}, emulated {float8}");
             if (booleanValid != (flag is not null)) problems.Add($"boolean {Show(s)}: postgres {booleanValid}, emulated {flag}");
             if (booleanValid && (bool)row[6]! != flag) problems.Add($"boolean value {Show(s)}");
-            int? integer;
+            if (s.Length == 0)
+            {
+                Assert.False(integerValid);
+                Assert.Equal(0L, (long?)await Emulated(command, "orm_json_int", s));
+                continue;
+            }
+            long? integer;
             try
             {
-                integer = SqliteJsonInput.Int32(s);
+                integer = (long?)await Emulated(command, "orm_json_int", s);
             }
-            catch (Exception e) when (e is FormatException or OverflowException)
+            catch (SqliteException e) when (IsIntegerRefusal(e))
             {
                 integer = null;
             }
@@ -178,11 +216,13 @@ public sealed class PostgresJsonAgreementTests(PostgresFixture fixture) : IClass
             "SELECT s, s::numeric::double precision, CASE WHEN pg_input_is_valid(s,'double precision') THEN s::double precision END "
             + "FROM unnest(" + TextArray(numbers) + ") AS t(s)");
 
+        await using var connection = await sqlite.Context.DataSource.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
         foreach (var row in rows)
         {
             var s = (string)row[0]!;
-            Assert.Equal(Convert.ToDouble(row[1], CultureInfo.InvariantCulture), SqliteJsonInput.Numeric(s));
-            if (row[2] is not null) Assert.Equal(Convert.ToDouble(row[2], CultureInfo.InvariantCulture), SqliteJsonInput.Float8(s));
+            Assert.Equal(Convert.ToDouble(row[1], CultureInfo.InvariantCulture), (double?)await Emulated(command, "orm_json_number", s));
+            if (row[2] is not null) Assert.Equal(Convert.ToDouble(row[2], CultureInfo.InvariantCulture), (double?)await Emulated(command, "orm_json_double", s));
         }
     }
 
@@ -203,6 +243,8 @@ public sealed class PostgresJsonAgreementTests(PostgresFixture fixture) : IClass
             + "(a || b)::text, CASE WHEN jsonb_typeof(a) IN ('object','array') THEN (a - k)::text END "
             + "FROM t");
 
+        await using var connection = await sqlite.Context.DataSource.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
         var problems = new List<string>();
         for (var i = 0; i < rows.Count; i++)
         {
@@ -210,17 +252,23 @@ public sealed class PostgresJsonAgreementTests(PostgresFixture fixture) : IClass
             var source = docs[i];
             var other = others[i];
             var key = (string)row[2]!;
-            var canonical = SqliteJsonFunctions.NormalizeText(source);
-            if ((string?)canonical != (string)row[0]!) problems.Add($"canonical {source}\n  postgres {row[0]}\n  emulated {canonical}");
-            if ((string?)SqliteJsonFunctions.NormalizeText(other) != (string)row[1]!) problems.Add($"canonical {other}");
-            if ((string?)SqliteJsonFunctions.ExtractText(source, key) != (string?)row[3]) problems.Add($"->> {source} {key}: postgres {row[3]} emulated {SqliteJsonFunctions.ExtractText(source, key)}");
-            if ((long)SqliteJsonFunctions.KeyExists(source, key)! != ((bool)row[4]! ? 1L : 0L)) problems.Add($"exists {source} {key}");
-            var contains = SqliteJsonFunctions.ArrayContains(source, key, "x");
+            var canonical = (string?)await Emulated(command, "orm_json", source);
+            if (canonical != (string)row[0]!) problems.Add($"canonical {source}\n  postgres {row[0]}\n  emulated {canonical}");
+            if ((string?)await Emulated(command, "orm_json", other) != (string)row[1]!) problems.Add($"canonical {other}");
+            var extracted = (string?)await Emulated(command, "orm_json_text", source, key);
+            if (extracted != (string?)row[3]) problems.Add($"->> {source} {key}: postgres {row[3]} emulated {extracted}");
+            if ((long)(await Emulated(command, "orm_json_has", source, key))! != ((bool)row[4]! ? 1L : 0L)) problems.Add($"exists {source} {key}");
+            var contains = (long?)await Emulated(command, "orm_json_array_has", source, key, "x");
             var expected = row[5] is bool b ? (b ? 1L : 0L) : (long?)null;
             if (row[6] is bool isArray && !isArray) expected = 0L;
-            if ((long?)contains != expected) problems.Add($"array has {source} {key}: postgres {row[5]}/{row[6]} emulated {contains}");
-            if ((string?)SqliteJsonFunctions.ConcatDocuments(source, other) != (string)row[7]!) problems.Add($"|| {source} {other}\n  postgres {row[7]}\n  emulated {SqliteJsonFunctions.ConcatDocuments(source, other)}");
-            if (row[8] is string removed && (string?)SqliteJsonFunctions.RemoveKey(source, key) != removed) problems.Add($"- {source} {key}\n  postgres {removed}\n  emulated {SqliteJsonFunctions.RemoveKey(source, key)}");
+            if (contains != expected) problems.Add($"array has {source} {key}: postgres {row[5]}/{row[6]} emulated {contains}");
+            var concatenated = (string?)await Emulated(command, "orm_json_concat", source, other);
+            if (concatenated != (string)row[7]!) problems.Add($"|| {source} {other}\n  postgres {row[7]}\n  emulated {concatenated}");
+            if (row[8] is string removed)
+            {
+                var remaining = (string?)await Emulated(command, "orm_json_remove", source, key);
+                if (remaining != removed) problems.Add($"- {source} {key}\n  postgres {removed}\n  emulated {remaining}");
+            }
         }
         Assert.True(problems.Count == 0, rows.Count + " rows\n" + string.Join("\n", problems.Take(12)));
     }
@@ -235,16 +283,18 @@ public sealed class PostgresJsonAgreementTests(PostgresFixture fixture) : IClass
             + "jsonb_build_object('k'::text, 'Infinity'::float8)::text, jsonb_build_object('k'::text, -9223372036854775807::bigint)::text, "
             + "floor(extract(epoch from timestamptz '2026-01-02 03:04:05.123456+00') * 1000)::double precision, floor(extract(epoch from timestamptz '1969-12-31 23:59:59.5+00') * 1000)::double precision");
         var row = rows[0];
+        await using var connection = await sqlite.Context.DataSource.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
 
-        Assert.Equal((string)row[0]!, (string)SqliteJsonFunctions.BuildObject("k", 5L)!);
-        Assert.Equal((string)row[1]!, (string)SqliteJsonFunctions.BuildObject("é\"k", "x")!);
-        Assert.Equal((string)row[2]!, (string)SqliteJsonFunctions.BuildObject("k", null)!);
-        Assert.Equal((string)row[3]!, (string)SqliteJsonFunctions.BuildObject("k", 1.5)!);
-        Assert.Equal((string)row[4]!, (string)SqliteJsonFunctions.BuildObject("k", 1e20)!);
-        Assert.Equal((string)row[5]!, (string)SqliteJsonFunctions.BuildObject("k", 0.00001)!);
-        Assert.Equal((string)row[6]!, (string)SqliteJsonFunctions.BuildObject("k", double.PositiveInfinity)!);
-        Assert.Equal((string)row[7]!, (string)SqliteJsonFunctions.BuildObject("k", -9223372036854775807L)!);
-        Assert.Equal(Convert.ToDouble(row[8], CultureInfo.InvariantCulture), SqliteJsonFunctions.EpochMilliseconds("2026-01-02T03:04:05.1234560Z"));
-        Assert.Equal(Convert.ToDouble(row[9], CultureInfo.InvariantCulture), SqliteJsonFunctions.EpochMilliseconds("1969-12-31T23:59:59.5000000Z"));
+        Assert.Equal((string)row[0]!, (string)(await Emulated(command, "orm_json_object", "k", 5L))!);
+        Assert.Equal((string)row[1]!, (string)(await Emulated(command, "orm_json_object", "é\"k", "x"))!);
+        Assert.Equal((string)row[2]!, (string)(await Emulated(command, "orm_json_object", "k", null))!);
+        Assert.Equal((string)row[3]!, (string)(await Emulated(command, "orm_json_object", "k", 1.5))!);
+        Assert.Equal((string)row[4]!, (string)(await Emulated(command, "orm_json_object", "k", 1e20))!);
+        Assert.Equal((string)row[5]!, (string)(await Emulated(command, "orm_json_object", "k", 0.00001))!);
+        Assert.Equal((string)row[6]!, (string)(await Emulated(command, "orm_json_object", "k", double.PositiveInfinity))!);
+        Assert.Equal((string)row[7]!, (string)(await Emulated(command, "orm_json_object", "k", -9223372036854775807L))!);
+        Assert.Equal(Convert.ToDouble(row[8], CultureInfo.InvariantCulture), await Emulated(command, "orm_epoch_millis", "2026-01-02T03:04:05.1234560Z"));
+        Assert.Equal(Convert.ToDouble(row[9], CultureInfo.InvariantCulture), await Emulated(command, "orm_epoch_millis", "1969-12-31T23:59:59.5000000Z"));
     }
 }
