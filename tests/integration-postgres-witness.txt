@@ -116,3 +116,4 @@ Neemle.OrmLite.Tests.Integration.Graph.GraphCalculatedIntegrationTests	graph rea
 Neemle.OrmLite.Tests.Integration.Graph.GraphPostgresTests	graph reads on a real PostgreSQL (ORML-330)
 Neemle.OrmLite.Tests.Integration.Graph.Security.GraphCommandTimeoutTests	graph reads on a real PostgreSQL (ORML-330)
 Neemle.OrmLite.Tests.Integration.Graph.Security.GraphHostileReadTests	graph reads on a real PostgreSQL (ORML-330)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockQualifiedNamesTests	a run lock wait resolves no operator or type through the search path (ORML-591)
