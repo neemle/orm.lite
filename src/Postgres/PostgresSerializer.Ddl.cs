@@ -48,13 +48,13 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
     public void Visit(PgRelation node)
     {
         Stray(new TableRef(node.Relation, Bare: true));
-        W.Bare(node.Relation);
-        if (node.Alias is not null) W.Bare(node.Alias);
+        W.BareName(node.Relation);
+        if (node.Alias is not null) W.BareName(node.Alias);
     }
 
     public void Visit(PgCall node)
     {
-        W.Func(node.Function);
+        W.FuncName(node.Function);
         WriteSeparated(node.Arguments);
         W.Close();
     }
@@ -196,7 +196,8 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
                 + "(TABLE, COLUMN, VIEW, MATERIALIZED VIEW, INDEX, TRIGGER or SEQUENCE).",
                 nameof(node));
         W.Ddl(DdlKw.Comment).Ddl(DdlKw.On).Atom(node.ObjectKind);
-        Write(node.Subject);
+        if (node.Subject is PgName subject) W.BareName(subject.Text);
+        else Write(node.Subject);
         if (node.On is not null)
         {
             W.Ddl(DdlKw.On);
@@ -208,13 +209,13 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
 
     public void Visit(PgCreateTrigger node)
     {
-        W.Ddl(DdlKw.Create).Atom("OR").Atom("REPLACE").Atom("TRIGGER").Bare(node.TriggerName).Atom("AFTER").Atom(node.Event);
+        W.Ddl(DdlKw.Create).Atom("OR").Atom("REPLACE").Atom("TRIGGER").BareName(node.TriggerName).Atom("AFTER").Atom(node.Event);
         W.Ddl(DdlKw.On).Ident(node.Table).Kw(Kw.For).Atom("EACH").Atom("ROW");
         if (node.OnlyWhenChanged)
         {
             W.Atom("WHEN").Open().Atom("OLD").Kw(Kw.Is).Kw(Kw.Distinct).Kw(Kw.From).Atom("NEW").Close();
         }
-        W.Atom("EXECUTE").Atom("FUNCTION").Func(node.Function);
+        W.Atom("EXECUTE").Atom("FUNCTION").FuncName(node.Function);
         WriteSeparated(node.Arguments);
         W.Close();
     }
@@ -227,7 +228,7 @@ public sealed partial class PostgresSerializer : IPostgresVisitor
 
     public void Visit(PgPlainIndex node)
     {
-        W.Ddl(DdlKw.Create).Ddl(DdlKw.Index).Bare(node.IndexName).Ddl(DdlKw.On).Bare(node.Table).Open();
+        W.Ddl(DdlKw.Create).Ddl(DdlKw.Index).BareName(node.IndexName).Ddl(DdlKw.On).BareName(node.Table).Open();
         WriteSeparated(node.Columns);
         W.Close();
     }
