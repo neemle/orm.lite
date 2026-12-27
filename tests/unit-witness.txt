@@ -574,6 +574,7 @@ Neemle.OrmLite.Tests.Unit.DataLiterals.UnitLocalZoneInForceTests	the declared zo
 Neemle.OrmLite.Tests.Unit.UnitHostRuntimeTests	the Unit test host runs on the runtime the leg names (ORML-630)
 Neemle.OrmLite.Tests.Unit.RelationLoading.NamedReadPolicyTests	a named read of a policy entity is refused with its reason before any statement (ORML-180)
 Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedTokenGoldenTests	token golden over the generated-source fixtures: each document apart, with diagnostic ids (ORML-622)
+Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedTokenFixtureGoldenTests	token golden over the added fixtures: loaders, thresholds, names and diagnostic ids (ORML-632)
 Neemle.OrmLite.Tests.Unit.IdentifierNames.QuotedDotLimitAttackTests	§803 reviewer proposal: a quoted 65-byte name that holds a dot is refused by the serializer and by Validate (ORML-407 FULL round 1)
 Neemle.OrmLite.Tests.Unit.IdentifierNames.BareNameAllocationAttackTests	§803 reviewer proposal: holding a short bare name to the limit allocates nothing per name (ORML-407 FULL round 1)
 Neemle.OrmLite.Tests.Unit.IdentifierNames.PostgresQuotedNamePartTests	a quoted name is held as one name without its delimiters, a name is split at a dot outside quotes only, and a trigger table is held whole (ORML-407)
