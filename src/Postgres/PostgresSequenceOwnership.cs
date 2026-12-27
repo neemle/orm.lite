@@ -30,7 +30,7 @@ internal static class PostgresSequenceOwnership
         var read = new PgQuery(
             L(new PgCast(Id("c.relkind"), "text")),
             new PgRelation(PostgresDdlDataLiterals.CatalogSchema + "pg_class", "c"),
-            new Where(L(Eq(Id("c.relname"), S(n.Sequence)), Eq(Id("c.relnamespace"), inSchema))),
+            new Where(L(Eq(Id("c.relname"), S(LookupName("sequence", n.Sequence))), Eq(Id("c.relnamespace"), inSchema))),
             Into: PostgresDdlDataLiterals.KindVariable);
         var mark = new PgComment("SEQUENCE", new TableRef(n.Sequence), null, S(Marker(version)));
         var refuse = new PgIf(
@@ -51,7 +51,7 @@ internal static class PostgresSequenceOwnership
             L(new IntLit(1)),
             new PgRelation(PostgresDdlDataLiterals.CatalogSchema + "pg_class", "c"),
             new Where(L(
-                Eq(Id("c.oid"), CatalogRegclass(n.Sequence)),
+                Eq(Id("c.oid"), CatalogRegclass("sequence", n.Sequence)),
                 Eq(Id("c.relkind"), S("S")),
                 Eq(Call(PostgresDdlDataLiterals.CatalogSchema + "obj_description", Id("c.oid"), S("pg_class")),
                     S(Marker(version)))))));
