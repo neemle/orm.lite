@@ -15,7 +15,7 @@ public static class StatementCompiler
         StatementLimits.Require(tree, nameof(tree), readForeign: true);
         var shape = StatementShape.Inspect(tree);
         if (shape.Unreadable) throw new ArgumentException(shape.Refusal, nameof(tree));
-        NameRules.Refuse(provider, kind, shape);
+        NameRules.Refuse(provider, tree, shape);
         return Statement.Compiled(tree, provider, kind, table, shape, scope, lead, access);
     }
 

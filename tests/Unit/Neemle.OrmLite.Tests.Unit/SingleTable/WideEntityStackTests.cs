@@ -1,5 +1,11 @@
+// Provenance: ORML-393, section 803 FULL pass, round 1: Loader_discovery_avoids_materializing_unrelated_method_bodies;
+// round 2: Loader_discovery_does_not_materialize_unrelated_large_methods. Reviewer-authored, placed unchanged.
+using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Neemle.OrmLite.Generator;
 using Neemle.OrmLite.Tests.Unit.Mapping;
 using Xunit;
 
@@ -99,5 +105,97 @@ public sealed class WideEntityStackTests
         Assert.Empty(run.Diagnostics);
         Assert.Contains("\"C" + (columns - 1) + "\"", run.Generated);
         Assert.Empty(run.Output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+    }
+
+    private static string[] Tokens(Compilation output) =>
+        output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantTokens())
+            .Select(t => t.Text.Replace(output.AssemblyName!, "Fixture", StringComparison.Ordinal)).ToArray();
+
+    private static string[] OneToOneLoaders(Compilation output) =>
+        output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantNodes()).OfType<MemberAccessExpressionSyntax>()
+            .Where(a => a is
+            {
+                Name.Identifier.ValueText: "Require",
+                Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "OneToOneReadGuard" },
+            })
+            .Select(a => a.FirstAncestorOrSelf<MethodDeclarationSyntax>()!.ToString()).ToArray();
+
+    private static string[] OneToOneLoaders(MappingGenerator run) => OneToOneLoaders(run.Output);
+
+    private static bool LeftAsWritten(string member) => member.Split('\n').Skip(1)
+        .All(line => line.Length > 4 && line.StartsWith("    ", StringComparison.Ordinal) && !char.IsWhiteSpace(line[4]));
+
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
+    private static T BelowSufficientStack<T>(Func<T> work) =>
+        RuntimeHelpers.TryEnsureSufficientExecutionStack() ? BelowSufficientStack(work) : work();
+
+    [Theory(DisplayName = "a one-to-one document generates, compiles and keeps its tokens when every member layout runs short of stack")]
+    [InlineData(150)]
+    [InlineData(400)]
+    public void A_one_to_one_document_survives_member_layouts_that_run_short(int columns)
+    {
+        var normal = MappingGenerator.Run(WideOneToOne(columns));
+        var input = normal.Output.RemoveSyntaxTrees(normal.Output.SyntaxTrees.Skip(2));
+        var migrations = CSharpGeneratorDriver.Create(new MigrationGenerator()).RunGenerators(input).GetRunResult();
+        var driver = CSharpGeneratorDriver.Create(new OrmGenerator());
+        var (mapped, diagnostics) = OnSmallStack(() => BelowSufficientStack(() =>
+        {
+            var ran = driver.RunGeneratorsAndUpdateCompilation(input, out var updated, out _);
+            return (updated, ran.GetRunResult().Diagnostics);
+        }));
+        var output = mapped.AddSyntaxTrees(migrations.GeneratedTrees);
+
+        Assert.Empty(normal.Diagnostics);
+        Assert.Empty(diagnostics);
+        Assert.Empty(output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+        Assert.Equal(4, OneToOneLoaders(output).Length);
+        Assert.All(OneToOneLoaders(normal.Output), loader => Assert.False(LeftAsWritten(loader), loader));
+        Assert.All(OneToOneLoaders(output), loader => Assert.True(LeftAsWritten(loader), loader));
+        Assert.Equal(Tokens(normal.Output), Tokens(output));
+    }
+
+    [Fact]
+    public void Loader_discovery_avoids_materializing_unrelated_method_bodies()
+    {
+        const int padding = 256 * 1024;
+
+        var source = WideOneToOne(150)
+            + " public class Unrelated { public void Ignore() { /*"
+            + new string('x', padding)
+            + "*/ } }";
+
+        var run = MappingGenerator.Run(source);
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Equal(4, OneToOneLoaders(run).Length);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var loaders = OneToOneLoaders(run);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(4, loaders.Length);
+        Assert.True(
+            allocated < padding,
+            $"Loader discovery allocated {allocated:N0} bytes.");
+    }
+
+    [Fact]
+    public void Loader_discovery_does_not_materialize_unrelated_large_methods()
+    {
+        var source = "class Unrelated { void M() { /*"
+            + new string('x', 256 * 1024)
+            + "*/ } }";
+        var tree = CSharpSyntaxTree.ParseText(source);
+        var compilation = CSharpCompilation.Create("Fixture", [tree]);
+
+        Assert.Empty(OneToOneLoaders(compilation));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var loaders = OneToOneLoaders(compilation);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Empty(loaders);
+        Assert.True(allocated < 262_144,
+            $"Loader discovery allocated {allocated:N0} bytes.");
     }
 }
