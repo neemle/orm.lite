@@ -67,7 +67,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
         var outer = W;
         var parameters = _parameters.ToArray();
         var named = new Dictionary<string, int>(_namedParameters, _namedParameters.Comparer);
-        W = new SqlWriter();
+        W = new SqlWriter(IdentifierLimit);
         try
         {
             write();
@@ -115,7 +115,15 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
     // The offset of the CommonTable being written: its parameters move onto the slots its reader reserved for them.
     private int _parameterShift;
 
-    protected SqlWriter W { get; private set; } = new();
+    internal virtual (string Provider, int Bytes)? IdentifierLimit => null;
+
+    private SqlWriter? _writer;
+
+    protected SqlWriter W
+    {
+        get => _writer ??= new SqlWriter(IdentifierLimit);
+        private set => _writer = value;
+    }
 
     public SerializedStatement Serialize(Node root)
     {
@@ -249,7 +257,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
             W.Atom("*");
             return;
         }
-        if (IsPlainName(node.Qualifier)) W.Bare(node.Qualifier);
+        if (IsPlainName(node.Qualifier)) W.BareName(node.Qualifier);
         else W.Ident(node.Qualifier);
         W.Dot().Atom("*");
     }
@@ -288,15 +296,15 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
     // more than the doubled quote writes it differently (PostgreSQL: an escape string when the text holds a backslash).
     protected virtual void WriteTextLiteral(string value) => W.Str(value);
 
-    public virtual void Visit(AliasRef node) => W.Bare(node.Alias);
+    public virtual void Visit(AliasRef node) => W.BareName(node.Alias);
 
     public virtual void Visit(TableRef node)
     {
         if (!ReferenceEquals(node, _placed)) Stray(node);
         _placed = null;
-        if (node.Bare) W.Bare(node.Table);
+        if (node.Bare) W.BareName(node.Table);
         else W.Ident(node.Table);
-        if (node.Alias is not null) W.Bare(node.Alias);
+        if (node.Alias is not null) W.BareName(node.Alias);
     }
 
     public virtual void Visit(Param node)
@@ -361,7 +369,7 @@ public abstract partial class StandardSerializer : INodeVisitor, ISerializer, IS
             else Write(node.Owner);
             W.Dot();
         }
-        if (node.Bare) W.Bare(node.Column);
+        if (node.Bare) W.BareName(node.Column);
         else W.Ident(node.Column);
     }
 

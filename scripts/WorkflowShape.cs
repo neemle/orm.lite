@@ -12,7 +12,7 @@
 // `--filter` values are a complete partition (every test matches exactly one filter, ORML-592: the Integration tier is
 // three parts, each with its own TRX, coverage file and gate); a filter that leaves a hole or overlaps another is refused.
 // A step of the Integration project counts in that partition whether or not it sets the variable, and a step that runs
-// tests, a gate or the coverage merge may not hide its exit code (`|| true`, a pipe, `set +e`, `shell:`). The build and compose steps, every `dotnet test` step and every
+// tests, a gate or a coverage step may not hide its exit code (`|| true`, a pipe, `set +e`, `shell:`). The build and compose steps, every `dotnet test` step and every
 // `SkipGate.cs -- check` step of job test (the main, zone, ports and each tier's; the variable is read only for the
 // steps that set it, and the steps and gates that set none are the rows of GateTable() in scripts/StageShape.cs)
 // and job test itself run unconditionally: no `if:` other than `success()` (ADR e8c50bcc D14.6). Other steps, such as
@@ -310,7 +310,7 @@ void TestJob(List<Node> n, int job, List<string> services, List<string> f)
     Variable(n, job, f);
 }
 
-// A step that runs tests, a skip gate or the coverage merge must fail the job when its command fails: no `|| true`, no
+// A step that runs tests, a skip gate or a coverage step must fail the job when its command fails: no `|| true`, no
 // pipe (the default shell has no pipefail), no `; true`, `set +e` or `exit 0`, and no `shell:` key that changes how the
 // exit code is read (ORML-592 review F1: a skip or a red part would turn green). `continue-on-error` is refused above.
 void Masked(List<Node> n, int job, List<string> f)
@@ -318,14 +318,24 @@ void Masked(List<Node> n, int job, List<string> f)
     var hiders = new[] { "|", "set +e", "exit 0", "; true", ";true", "; :", ";:" };
     foreach (var s in Kids(n, Kid(n, job, "steps")))
     {
-        var run = Run(n, s);
-        if (!new[] { "dotnet test", "SkipGate.cs -- check", "dotnet-coverage" }.Any(t => run.Contains(t, StringComparison.Ordinal)))
+        var run = WithoutFilterValue(Run(n, s));
+        if (!new[] { "dotnet test", "SkipGate.cs -- check", "dotnet-coverage", "CoverageGate.cs -- check" }
+                .Any(t => run.Contains(t, StringComparison.Ordinal)))
             continue;
         foreach (var token in hiders.Where(t => run.Contains(t, StringComparison.Ordinal)))
-            f.Add($"line {n[s].Line}: a step that runs tests, a gate or the coverage merge hides its exit code with `{token}`");
+            f.Add($"line {n[s].Line}: a step that runs tests, a gate or a coverage step hides its exit code with `{token}`");
         if (Kid(n, s, "shell") >= 0)
-            f.Add($"line {n[s].Line}: a step that runs tests, a gate or the coverage merge has a `shell:` key, which can change how its exit code is read");
+            f.Add($"line {n[s].Line}: a step that runs tests, a gate or a coverage step has a `shell:` key, which can change how its exit code is read");
     }
+}
+
+string WithoutFilterValue(string run)
+{
+    var at = run.IndexOf("--filter \"", StringComparison.Ordinal);
+    if (at < 0) return run;
+    var open = at + "--filter \"".Length;
+    var close = run.IndexOf('"', open);
+    return close < 0 ? run : run[..open] + run[close..];
 }
 
 // a major-line tag only: the prefix, digits, the suffix; no patch, no digest, never latest
@@ -354,7 +364,7 @@ void Steps(List<Node> n, int job, List<string> services, List<string> f)
     const string GateMark = "SkipGate.cs -- check";
     var steps = Kids(n, Kid(n, job, "steps"));
     var order = new[] { "dotnet build", "-f tests/compose.yaml up -d --wait", "dotnet test", "SkipGate.cs -- check" };
-    var at = order.Select(token => token == GateMark ? FindGate(n, steps) : Find(n, steps, token)).ToArray();
+    var at = new[] { Find(n, steps, order[0]), Find(n, steps, order[1]), MainTest(n, steps), MainGate(n, steps) };
     foreach (var s in steps.Where(s => Run(n, s).Contains(GateMark, StringComparison.Ordinal)
         && GateWords(Run(n, s)) is null))
         f.Add($"line {n[s].Line}: a step mentions `{GateMark}` without running it (a gate is the step whose command "
@@ -371,6 +381,13 @@ void Steps(List<Node> n, int job, List<string> services, List<string> f)
     ImageLog(n, steps, (at[1], at[2]), services, f);
     if (at[1] >= 0) ComposeStarts(n, steps[at[1]], services, f);
 }
+
+int AfterServers(List<Node> n, List<int> steps) => Find(n, steps, "-f tests/compose.yaml up -d --wait") + 1;
+
+int MainTest(List<Node> n, List<int> steps) =>
+    steps.FindIndex(AfterServers(n, steps), s => Run(n, s).Contains("dotnet test", StringComparison.Ordinal));
+
+int MainGate(List<Node> n, List<int> steps) => FindGate(n, steps, AfterServers(n, steps));
 
 // The compose step of job test starts every service of tests/compose.yaml: it names none of them or all of them. The
 // Integration step of the Postgres part needs the second and the third server, so a step that names only some of the
@@ -414,7 +431,7 @@ void ImageLog(List<Node> n, List<int> steps, (int Up, int Test) at, List<string>
         f.Add("the step that logs the images of tests/compose.yaml must come after the compose step");
     if (at.Test >= 0 && log > at.Test)
         f.Add("the step that logs the images of tests/compose.yaml must come before the first `dotnet test` "
-            + "(a failing run names its image)");
+            + "after the compose step (a failing run names its image)");
     Unconditional(n, steps[log], f);
 }
 
@@ -467,6 +484,7 @@ List<int> Tiers(List<Node> n, List<int> steps, int gate, List<string> f)
             // a step of the Integration project without the variable is still a step of its partition (ORML-592 review F5)
             f.Add($"line {n[steps[s]].Line}: the Integration test step does not set ORMLITE_TEST_POSTGRES (its PostgreSQL classes would skip)");
             var bare = ProjectOf(run);
+            if (IntegrationZone(n, steps[s])) continue;
             if (!filtered.TryAdd(bare, [(n[steps[s]].Line, FilterOf(run))])) filtered[bare].Add((n[steps[s]].Line, FilterOf(run)));
             continue;
         }
@@ -478,7 +496,8 @@ List<int> Tiers(List<Node> n, List<int> steps, int gate, List<string> f)
             if (!run.Contains(token, StringComparison.Ordinal))
                 f.Add($"line {line}: the tier test step lacks `{token}`");
         var project = ProjectOf(run);
-        if (!filtered.TryAdd(project, [(line, FilterOf(run))])) filtered[project].Add((line, FilterOf(run)));
+        if (!IntegrationZone(n, steps[s]) && !filtered.TryAdd(project, [(line, FilterOf(run))]))
+            filtered[project].Add((line, FilterOf(run)));
         var at = run.IndexOf("trx;LogFileName=", StringComparison.Ordinal);
         var trx = at < 0 ? "" : new string(run[(at + "trx;LogFileName=".Length)..].TakeWhile(c => c != '"' && c != ' ').ToArray());
         var own = trx.Length == 0 || trx == "tests.trx" ? -1 : steps.FindIndex(s + 1, g =>
@@ -493,6 +512,9 @@ List<int> Tiers(List<Node> n, List<int> steps, int gate, List<string> f)
     foreach (var (project, runs) in filtered) Partition(project, runs, f);
     return tiers;
 }
+
+bool IntegrationZone(List<Node> n, int step) =>
+    Kid(n, Kid(n, step, "env"), "TZ") >= 0 && Run(n, step).Contains("LogFileName=integration-zone.trx", StringComparison.Ordinal);
 
 // ---- the filters of a tier project: one step with none, or several that are a complete partition of its tests ----
 
@@ -590,8 +612,8 @@ void GateStep(string run, List<string> f)
 void Variable(List<Node> n, int job, List<string> f)
 {
     var steps = Kids(n, Kid(n, job, "steps"));
-    var test = Find(n, steps, "dotnet test");
-    var gate = FindGate(n, steps);
+    var test = MainTest(n, steps);
+    var gate = MainGate(n, steps);
     var tiers = gate >= 0 ? Tiers(n, steps, gate, []) : [];
     var integration = tiers.Where(s => Run(n, s).Contains("dotnet test tests/Integration/", StringComparison.Ordinal));
     var owners = integration.Append(test >= 0 ? steps[test] : -2).ToHashSet();
@@ -1125,6 +1147,12 @@ List<Case> StepCases() => Cases("""
         docker image inspect "$image"; done\n      - run: docker compose -f tests/compose.yaml up -d --wait\n\
         ~must come after the compose step
     the image log names a service~sub~config --images)~config --images postgres)~must not name a service
+    a test step before the compose step is not the main test step~ins~dotnet build~      - name: Early\n        \
+        run: dotnet test E --no-build --logger "trx;LogFileName=e.trx"~
+    the variable on a test step before the compose step~ins~dotnet build~      - name: Early\n        env:\n          \
+        ORMLITE_TEST_POSTGRES: Host=a\n        run: dotnet test E~belongs on the env
+    an if on a test step before the compose step~ins~dotnet build~      - name: Early\n        if: false\n        \
+        run: dotnet test E~a step has `if: false`
     the image log after the first test step~sub~      - name: Log\n        run: >-\n          \
         for image in $(docker compose -f tests/compose.yaml config --images); do\n          \
         docker image inspect "$image"; done\n      - name: Test\n        env:\n          \
@@ -1208,6 +1236,9 @@ List<Case> StepCases() => Cases("""
     the test step exits 0~sub~--blame-hang-timeout 10m~--blame-hang-timeout 10m; exit 0~hides its exit code with `exit 0`
     a shell key on the gate step~ins~check TestResults/tests.trx~        shell: bash~has a `shell:` key
     a shell key on a step that runs no test is fine~ins~-f tests/compose.yaml up -d --wait~        shell: bash~
+    a shell key on the coverage report step~ins~check TestResults/unit.trx\
+        ~      - run: dotnet run scripts/CoverageGate.cs -- check unit.cobertura.xml --mode report\n        shell: cat\
+        ~has a `shell:` key
     a decoy before the real gate, which lacks the witness list~sub~      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w~      - run: echo "dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w"\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt~mentions `SkipGate.cs -- check` without running it
     a decoy before the real gate, which is switched off~sub~      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w~      - run: echo "dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w"\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w\n        if: false~a step has `if: false`
     a decoy after the real gate~ins~      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w~      - run: echo "dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w"~mentions `SkipGate.cs -- check` without running it
@@ -1271,6 +1302,13 @@ List<Case> PartCases() => Cases("""
     an Integration step without the variable beside the parts~ins@parts~integration-Rest.trx~      - run: dotnet test tests/Integration/I.csproj --no-build~whole
     a gate that ends in or true~sub@parts~integration-Rest.trx a --require-postgres b~integration-Rest.trx a --require-postgres b || true~hides its exit code with `|`
     a part that ends in or true~sub@parts~--blame-hang-timeout 5m\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-Rest.trx~--blame-hang-timeout 5m || true\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-Rest.trx~hides its exit code with `|`
+    the filtered Integration zone step beside the parts~ins@parts~check TestResults/integration-Rest.trx a --require-postgres b~      - name: Zone\n        env:\n          TZ: Pacific/Auckland\n          ORMLITE_TEST_POSTGRES: Host=tier\n        run: >-\n          dotnet test tests/Integration/I.csproj --no-build --filter "FullyQualifiedName{T}DataLiteral|FullyQualifiedName{T}LocalZoneInForce"\n          --logger "trx;LogFileName=integration-zone.trx" --results-directory TestResults --blame-crash --blame-hang-timeout 5m\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-zone.trx a --require-postgres b~
+    the Integration zone step without its TZ is a part that overlaps~ins@parts~check TestResults/integration-Rest.trx a --require-postgres b~      - name: Zone\n        env:\n          ORMLITE_TEST_POSTGRES: Host=tier\n        run: >-\n          dotnet test tests/Integration/I.csproj --no-build --filter "FullyQualifiedName{T}DataLiteral|FullyQualifiedName{T}LocalZoneInForce"\n          --logger "trx;LogFileName=integration-zone.trx" --results-directory TestResults --blame-crash --blame-hang-timeout 5m\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-zone.trx a --require-postgres b~complete partition
+    a filtered TZ step with another TRX beside the parts~ins@parts~check TestResults/integration-Rest.trx a --require-postgres b~      - name: Zone\n        env:\n          TZ: Pacific/Auckland\n          ORMLITE_TEST_POSTGRES: Host=tier\n        run: >-\n          dotnet test tests/Integration/I.csproj --no-build --filter "FullyQualifiedName{T}DataLiteral|FullyQualifiedName{T}LocalZoneInForce"\n          --logger "trx;LogFileName=other-zone.trx" --results-directory TestResults --blame-crash --blame-hang-timeout 5m\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/other-zone.trx a --require-postgres b~complete partition
+    the Integration zone step without the variable~ins@parts~check TestResults/integration-Rest.trx a --require-postgres b~      - name: Zone\n        env:\n          TZ: Pacific/Auckland\n        run: >-\n          dotnet test tests/Integration/I.csproj --no-build --filter "FullyQualifiedName{T}DataLiteral|FullyQualifiedName{T}LocalZoneInForce"\n          --logger "trx;LogFileName=integration-zone.trx" --results-directory TestResults --blame-crash --blame-hang-timeout 5m\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-zone.trx a --require-postgres b~does not set ORMLITE_TEST_POSTGRES
+    the Integration zone step without its gate~ins@parts~check TestResults/integration-Rest.trx a --require-postgres b~      - name: Zone\n        env:\n          TZ: Pacific/Auckland\n          ORMLITE_TEST_POSTGRES: Host=tier\n        run: >-\n          dotnet test tests/Integration/I.csproj --no-build --filter "FullyQualifiedName{T}DataLiteral|FullyQualifiedName{T}LocalZoneInForce"\n          --logger "trx;LogFileName=integration-zone.trx" --results-directory TestResults --blame-crash --blame-hang-timeout 5m~has no gate step checking its own TRX
+    the Integration zone step piped after its filter~ins@parts~check TestResults/integration-Rest.trx a --require-postgres b~      - name: Zone\n        env:\n          TZ: Pacific/Auckland\n          ORMLITE_TEST_POSTGRES: Host=tier\n        run: >-\n          dotnet test tests/Integration/I.csproj --no-build --filter "FullyQualifiedName{T}DataLiteral|FullyQualifiedName{T}LocalZoneInForce" | tee z.log\n          --logger "trx;LogFileName=integration-zone.trx" --results-directory TestResults --blame-crash --blame-hang-timeout 5m\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-zone.trx a --require-postgres b~hides its exit code with `|`
+    the Integration zone step ending in or true~ins@parts~check TestResults/integration-Rest.trx a --require-postgres b~      - name: Zone\n        env:\n          TZ: Pacific/Auckland\n          ORMLITE_TEST_POSTGRES: Host=tier\n        run: >-\n          dotnet test tests/Integration/I.csproj --no-build --filter "FullyQualifiedName{T}DataLiteral|FullyQualifiedName{T}LocalZoneInForce" || true\n          --logger "trx;LogFileName=integration-zone.trx" --results-directory TestResults --blame-crash --blame-hang-timeout 5m\n      - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-zone.trx a --require-postgres b~hides its exit code with `|`
     literals of one filter in another order are still the partition~sub@parts~FullyQualifiedName!{T}.ConsumerBuild.&FullyQualifiedName{T}Postgres~FullyQualifiedName{T}Postgres&FullyQualifiedName!{T}.ConsumerBuild.~
     ext variable removed from the Postgres part~drop@parts~ORMLITE_TEST_POSTGRES_EXT~\
         ~ORMLITE_TEST_POSTGRES_EXT is not set
