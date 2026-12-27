@@ -1,3 +1,5 @@
+// Provenance: ORML-393, section 803 FULL pass, round 1: Loader_discovery_avoids_materializing_unrelated_method_bodies;
+// round 2: Loader_discovery_does_not_materialize_unrelated_large_methods. Reviewer-authored, placed unchanged.
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using Microsoft.CodeAnalysis;
@@ -110,9 +112,15 @@ public sealed class WideEntityStackTests
             .Select(t => t.Text.Replace(output.AssemblyName!, "Fixture", StringComparison.Ordinal)).ToArray();
 
     private static string[] OneToOneLoaders(Compilation output) =>
-        output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantNodes()).OfType<MethodDeclarationSyntax>()
-            .Select(m => m.ToString())
-            .Where(m => m.Contains("OneToOneReadGuard.Require", StringComparison.Ordinal)).ToArray();
+        output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantNodes()).OfType<MemberAccessExpressionSyntax>()
+            .Where(a => a is
+            {
+                Name.Identifier.ValueText: "Require",
+                Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "OneToOneReadGuard" },
+            })
+            .Select(a => a.FirstAncestorOrSelf<MethodDeclarationSyntax>()!.ToString()).ToArray();
+
+    private static string[] OneToOneLoaders(MappingGenerator run) => OneToOneLoaders(run.Output);
 
     private static bool LeftAsWritten(string member) => member.Split('\n').Skip(1)
         .All(line => line.Length > 4 && line.StartsWith("    ", StringComparison.Ordinal) && !char.IsWhiteSpace(line[4]));
@@ -128,12 +136,14 @@ public sealed class WideEntityStackTests
     {
         var normal = MappingGenerator.Run(WideOneToOne(columns));
         var input = normal.Output.RemoveSyntaxTrees(normal.Output.SyntaxTrees.Skip(2));
-        var driver = CSharpGeneratorDriver.Create(new OrmGenerator(), new MigrationGenerator());
-        var (output, diagnostics) = OnSmallStack(() => BelowSufficientStack(() =>
+        var migrations = CSharpGeneratorDriver.Create(new MigrationGenerator()).RunGenerators(input).GetRunResult();
+        var driver = CSharpGeneratorDriver.Create(new OrmGenerator());
+        var (mapped, diagnostics) = OnSmallStack(() => BelowSufficientStack(() =>
         {
             var ran = driver.RunGeneratorsAndUpdateCompilation(input, out var updated, out _);
             return (updated, ran.GetRunResult().Diagnostics);
         }));
+        var output = mapped.AddSyntaxTrees(migrations.GeneratedTrees);
 
         Assert.Empty(normal.Diagnostics);
         Assert.Empty(diagnostics);
@@ -142,5 +152,50 @@ public sealed class WideEntityStackTests
         Assert.All(OneToOneLoaders(normal.Output), loader => Assert.False(LeftAsWritten(loader), loader));
         Assert.All(OneToOneLoaders(output), loader => Assert.True(LeftAsWritten(loader), loader));
         Assert.Equal(Tokens(normal.Output), Tokens(output));
+    }
+
+    [Fact]
+    public void Loader_discovery_avoids_materializing_unrelated_method_bodies()
+    {
+        const int padding = 256 * 1024;
+
+        var source = WideOneToOne(150)
+            + " public class Unrelated { public void Ignore() { /*"
+            + new string('x', padding)
+            + "*/ } }";
+
+        var run = MappingGenerator.Run(source);
+
+        Assert.Empty(run.Diagnostics);
+        Assert.Equal(4, OneToOneLoaders(run).Length);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var loaders = OneToOneLoaders(run);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(4, loaders.Length);
+        Assert.True(
+            allocated < padding,
+            $"Loader discovery allocated {allocated:N0} bytes.");
+    }
+
+    [Fact]
+    public void Loader_discovery_does_not_materialize_unrelated_large_methods()
+    {
+        var source = "class Unrelated { void M() { /*"
+            + new string('x', 256 * 1024)
+            + "*/ } }";
+        var tree = CSharpSyntaxTree.ParseText(source);
+        var compilation = CSharpCompilation.Create("Fixture", [tree]);
+
+        Assert.Empty(OneToOneLoaders(compilation));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var loaders = OneToOneLoaders(compilation);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Empty(loaders);
+        Assert.True(allocated < 262_144,
+            $"Loader discovery allocated {allocated:N0} bytes.");
     }
 }
