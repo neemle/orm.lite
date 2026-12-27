@@ -22,10 +22,10 @@ public sealed class NulLiteralRefusalTests
 
     public static IEnumerable<object[]> LoneSurrogates() =>
     [
-        ["a\uD83Db"],
-        ["a\uDE00b"],
-        ["\uDE00\uD83D"],
-        ["end\uD83D"],
+        [new[] { 'a', 0xD83D, 'b' }],
+        [new[] { 'a', 0xDE00, 'b' }],
+        [new[] { 0xDE00, 0xD83D }],
+        [new[] { 'e', 'n', 'd', 0xD83D }],
         ['\uD83D'],
         ['\uDE00'],
     ];
@@ -57,6 +57,8 @@ public sealed class NulLiteralRefusalTests
     [MemberData(nameof(LoneSurrogates))]
     public void A_lone_surrogate_is_refused_by_name(object value)
     {
+        if (value is int[] units) value = new string(Array.ConvertAll(units, unit => (char)unit));
+
         foreach (var provider in Providers)
         {
             var insert = Busy(provider);
