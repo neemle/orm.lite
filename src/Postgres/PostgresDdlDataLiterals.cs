@@ -78,7 +78,7 @@ internal static class PostgresDdlDataLiterals
         "do $$ declare deadline pg_catalog.timestamptz := (pg_catalog.clock_timestamp()) OPERATOR(pg_catalog.+)"
         + " (case when (pg_catalog.current_setting('lock_timeout')::pg_catalog.interval) OPERATOR(pg_catalog.=)"
         + " ('0'::pg_catalog.interval) then null"
-        + " else pg_catalog.make_interval(secs => extract(epoch from"
+        + " else pg_catalog.make_interval(0, 0, 0, 0, 0, 0, extract(epoch from"
         + " pg_catalog.current_setting('lock_timeout')::pg_catalog.interval)::pg_catalog.float8) end);"
         + " begin loop begin set local lock_timeout = '100ms';"
         + " if ((deadline) OPERATOR(pg_catalog.-) (pg_catalog.clock_timestamp())) OPERATOR(pg_catalog.<)"
