@@ -594,3 +594,8 @@ Neemle.OrmLite.Tests.Unit.GraphSaving.SaveRegistrationSafetyTests	the graph save
 Neemle.OrmLite.Tests.Unit.GraphSaving.SaveTokenPropertyTests	the graph saves rules on doubles (ORML-330)
 Neemle.OrmLite.Tests.Unit.GraphSaving.SaveSdkSelectionTests	the SDK selection rule of the fixture compiler (ORML-330)
 Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.InventoryKindReviewTests	§803 reviewer test: a misspelled row kind in the capability inventory is refused (ORML-338 FULL round 2)
+Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.InventoryLineGrammarTests	the capability inventory admits one line form and eight clean cells a row (G0, ORML-338)
+Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.InventoryCellGrammarTests	a capability inventory cell outside its grammar is refused at parse (G1 to G7, ORML-338)
+Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.InventoryKindGrammarTests	a capability inventory row that breaks a rule of its kind is refused at parse (X1 to X5, ORML-338)
+Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.CapabilityGapGrammarTests	the capability gap list admits one capability or feature id a line, once (L1, ORML-338)
+Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.MarkdownAnchorsTests	a docs anchor of the inventory is the slug of a heading outside fenced code (C4, ORML-338)
