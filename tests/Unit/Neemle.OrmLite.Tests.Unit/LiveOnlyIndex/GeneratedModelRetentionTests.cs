@@ -80,4 +80,36 @@ public sealed class GeneratedModelRetentionTests
             sources.TryRemove(neighbour, out _);
         }
     }
+
+    // Provenance: ORML-333, FULL pass, round 2 (SUP-02).
+    [Fact]
+    public void Fixture_owned_initializer_survives_a_generated_class_namesake()
+    {
+        const string source = """
+            [Table("fixture_namesake_probe")]
+            public class Probe
+            {
+                [Key] public Guid Id { get; set; }
+            }
+
+            internal static class OrmMetaInit
+            {
+                public static bool Ran;
+
+                [System.Runtime.CompilerServices.ModuleInitializer]
+                internal static void Start() => Ran = true;
+            }
+            """;
+
+        var (diagnostics, _, output) = Run(source);
+        Assert.Empty(diagnostics);
+
+        var model = GeneratedModel.Of(output, unlisted: true);
+        model.RunModuleInitializer();
+
+        var fixture = model.Class("ProbeOrm").Assembly
+            .GetType("Fixture.OrmMetaInit", throwOnError: true)!;
+
+        Assert.True((bool)fixture.GetField("Ran")!.GetValue(null)!);
+    }
 }
