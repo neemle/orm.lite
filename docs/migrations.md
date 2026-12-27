@@ -272,6 +272,18 @@ table, so replicas migrating an empty database together queue on the lock, and i
 migration before the first one begins, so a render or capability refusal in a later migration leaves the earlier ones
 unapplied, as on SQLite; a SQL error raised while a migration runs still leaves the earlier ones committed.
 
+**An ambient `TransactionScope` is not supported.** Start runs, reverts and schema-diff applies outside one: the library
+does not handle it, and on PostgreSQL the connection of a run enlists in it, as Npgsql does by default. Measured on
+PostgreSQL inside a scope:
+
+- While another session holds the run lock, `MigrationRunner.RunAsync` and `RevertAsync` throw `PostgresException`
+  `2D000` (`invalid transaction termination`), and `SchemaDiffFixtureRunner.RunAsync` throws `SchemaDiffException`
+  (`ProviderFailure`) with that error inside.
+- With a migration pending, `MigrationRunner.RunAsync` throws `InvalidOperationException` (`A transaction is already in
+  progress; nested/concurrent transactions aren't supported.`) and the migration is not applied.
+
+No other case inside a scope is tested, SQLite included.
+
 `IMigrationUnit.PlanAsync` is public, and a caller that calls it without the runner is held to the same rules: each unit
 validates the operation with `DdlCompiler.Validate` before it reads the catalogue (the SQLite unit also with the checks of its
 planner's `Validate`). An operation that only the SQL writer refuses is refused as before, by the writer or by the name check
@@ -1952,9 +1964,6 @@ through. The build stays open for as long as such a transaction does.
 and both runs complete. It still gives up at its connection's `Command Timeout` (30 seconds by default) and at a
 `lock_timeout` set for its session, as behind any long migration. A runner of an earlier release of the library waits
 inside one transaction, and the build can deadlock with it: start none while a build runs.
-
-**An ambient `TransactionScope`** does not reach a run: `MigrationRunner.RunAsync`, `MigrationRunner.RevertAsync` and
-`SchemaDiffFixtureRunner` open their connection outside it, so disposing the scope does not undo what they applied.
 
 **Down** is the plain `DropIndex`, inside a transaction, and locks as any index drop does.
 
