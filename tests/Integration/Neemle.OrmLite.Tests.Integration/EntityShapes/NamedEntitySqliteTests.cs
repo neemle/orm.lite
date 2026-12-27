@@ -1,10 +1,11 @@
-using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Sqlite;
 using Xunit;
 using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Integration.EntityShapes;
 
+// Not parallel: InitializeAsync registers entities, and a new graph binding throws while another test reads the graph.
+[Collection(SqlitePoolCollection.Name)]
 public sealed class NamedEntitySqliteTests : IAsyncLifetime
 {
     private const string Source = """
@@ -117,7 +118,6 @@ public sealed class NamedEntitySqliteTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await _db.DisposeAsync();
-        SqliteConnection.ClearAllPools();
         if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
     }
 

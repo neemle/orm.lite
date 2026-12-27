@@ -1,5 +1,4 @@
 using System.Reflection;
-using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Sqlite;
 using Xunit;
 using static Neemle.OrmLite.Tests.CompositeKey.CompositeKeySources;
@@ -7,6 +6,8 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Integration.CompositeKey;
 
+// Not parallel: InitializeAsync registers entities, and a new graph binding throws while another test reads the graph.
+[Collection(SqlitePoolCollection.Name)]
 public sealed class CompositeKeyExecutedSqliteTests : IAsyncLifetime
 {
     private static readonly Guid OrderA = Guid.Parse("00000000-0000-0000-0000-0000000000a1");
@@ -48,7 +49,6 @@ public sealed class CompositeKeyExecutedSqliteTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await _db.DisposeAsync();
-        SqliteConnection.ClearAllPools();
         if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
     }
 

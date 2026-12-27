@@ -42,8 +42,8 @@ internal sealed class GeneratedModel
         {
             var root = tree.GetRoot();
             var initializers = root.DescendantNodes().OfType<ClassDeclarationSyntax>()
-                .Where(c => c.Identifier.Text is "OrmMetaInit" or "OrmMigrationsInit")
-                .SelectMany(c => c.Members.OfType<MethodDeclarationSyntax>())
+                .Where(IsGeneratedInitializer)
+                .SelectMany(c => c.Members.OfType<MethodDeclarationSyntax>().Where(m => m.Identifier.Text == "Init"))
                 .SelectMany(m => m.AttributeLists)
                 .Where(a => a.ToString().Contains("ModuleInitializer", StringComparison.Ordinal))
                 .ToArray();
@@ -54,9 +54,13 @@ internal sealed class GeneratedModel
         return output;
     }
 
+    private static bool IsGeneratedInitializer(ClassDeclarationSyntax type) =>
+        type.Identifier.Text is "OrmMetaInit" or "OrmMigrationsInit"
+        && type.Parent is BaseNamespaceDeclarationSyntax space && space.Name + "." == GeneratedNamespace;
+
     private bool RegisterEntities()
     {
-        _assembly.GetType(GeneratedNamespace + "OrmMetaInit")?
+        _assembly.GetType(GeneratedNamespace + "OrmMetaInit", throwOnError: true)!
             .GetMethod("Init", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
         return true;
     }
