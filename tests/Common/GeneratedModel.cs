@@ -60,8 +60,8 @@ internal sealed class GeneratedModel
 
     private bool RegisterEntities()
     {
-        _assembly.GetType(GeneratedNamespace + "OrmMetaInit", throwOnError: true)!
-            .GetMethod("Init", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
+        _assembly.GetType(GeneratedNamespace + "OrmMetaInit", throwOnError: false)
+            ?.GetMethod("Init", BindingFlags.NonPublic | BindingFlags.Static)?.Invoke(null, null);
         return true;
     }
 

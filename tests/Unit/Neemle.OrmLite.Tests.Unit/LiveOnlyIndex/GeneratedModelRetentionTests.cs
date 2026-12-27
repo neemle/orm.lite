@@ -48,6 +48,13 @@ public sealed class GeneratedModelRetentionTests
     {
         const string neighbour = "RetentionNeighbour";
         const string source = """
+            [Table("fixture_neighbour_sibling")]
+            public class NeighbourSibling
+            {
+                [Key]
+                public Guid Id { get; set; }
+            }
+
             internal static class Neighbour
             {
                 [System.Runtime.CompilerServices.ModuleInitializer]
