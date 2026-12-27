@@ -110,3 +110,7 @@ Neemle.OrmLite.Tests.Integration.PostgresCtePolicyTests	a named read of a policy
 Neemle.OrmLite.Tests.Integration.PostgresCtePolicyEdgeTests	a Where over the policy entity's own table applies the policy and a relation scope alone refuses a named read on PostgreSQL (ORML-180)
 Neemle.OrmLite.Tests.Integration.Diagnostics.PostgresLoggingTests	diagnostics settings, reports and redaction (ORML-335)
 Neemle.OrmLite.Tests.Integration.Diagnostics.PostgresParameterRedactionTests	diagnostics settings, reports and redaction (ORML-335)
+Neemle.OrmLite.Tests.Integration.Graph.GraphCalculatedIntegrationTests	graph reads on a real PostgreSQL (ORML-330)
+Neemle.OrmLite.Tests.Integration.Graph.GraphPostgresTests	graph reads on a real PostgreSQL (ORML-330)
+Neemle.OrmLite.Tests.Integration.Graph.Security.GraphCommandTimeoutTests	graph reads on a real PostgreSQL (ORML-330)
+Neemle.OrmLite.Tests.Integration.Graph.Security.GraphHostileReadTests	graph reads on a real PostgreSQL (ORML-330)
