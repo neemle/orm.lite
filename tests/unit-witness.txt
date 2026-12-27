@@ -593,3 +593,5 @@ Neemle.OrmLite.Tests.Unit.GraphSaving.SavePreflightTests	the graph saves rules o
 Neemle.OrmLite.Tests.Unit.GraphSaving.SaveRegistrationSafetyTests	the graph saves rules on doubles (ORML-330)
 Neemle.OrmLite.Tests.Unit.GraphSaving.SaveTokenPropertyTests	the graph saves rules on doubles (ORML-330)
 Neemle.OrmLite.Tests.Unit.GraphSaving.SaveSdkSelectionTests	the SDK selection rule of the fixture compiler (ORML-330)
+Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.GeneratedModelContractTests	a missing generated entity class fails the run, and the unlisted-load regressions register no entity (ORML-333)
+Neemle.OrmLite.Tests.Unit.Gates.GeneratedModelIsolationGateTests	the folders that load generated models keep the fixture isolation contract (ORML-333)
