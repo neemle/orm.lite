@@ -75,13 +75,18 @@ internal static class PostgresDdlDataLiterals
         + " WHERE t.oid = pg_catalog.to_regclass(pg_catalog.quote_ident(@table_name))";
 
     internal const string RunLockWait =
-        "do $$ declare deadline timestamptz := pg_catalog.clock_timestamp()"
-        + " + nullif(pg_catalog.current_setting('lock_timeout')::interval, interval '0');"
+        "do $$ declare deadline pg_catalog.timestamptz := (pg_catalog.clock_timestamp()) OPERATOR(pg_catalog.+)"
+        + " (case when (pg_catalog.current_setting('lock_timeout')::pg_catalog.interval) OPERATOR(pg_catalog.=)"
+        + " ('0'::pg_catalog.interval) then null"
+        + " else pg_catalog.current_setting('lock_timeout')::pg_catalog.interval end);"
         + " begin loop begin set local lock_timeout = '100ms';"
-        + " if deadline - pg_catalog.clock_timestamp() < interval '100ms' then perform pg_catalog.set_config("
-        + "'lock_timeout', greatest(1, pg_catalog.ceil(extract(milliseconds from deadline - pg_catalog.clock_timestamp())))"
-        + "::int::text || 'ms', true); end if; perform pg_catalog.pg_advisory_lock({0}); exit;"
-        + " exception when lock_not_available then if pg_catalog.clock_timestamp() >= deadline then raise; end if; end;"
+        + " if ((deadline) OPERATOR(pg_catalog.-) (pg_catalog.clock_timestamp())) OPERATOR(pg_catalog.<)"
+        + " ('100ms'::pg_catalog.interval) then perform pg_catalog.set_config('lock_timeout', (greatest(1,"
+        + " pg_catalog.ceil(extract(milliseconds from (deadline) OPERATOR(pg_catalog.-) (pg_catalog.clock_timestamp()))))"
+        + "::pg_catalog.int4::pg_catalog.text) OPERATOR(pg_catalog.||) ('ms'), true); end if;"
+        + " perform pg_catalog.pg_advisory_lock({0}); exit;"
+        + " exception when lock_not_available then"
+        + " if (pg_catalog.clock_timestamp()) OPERATOR(pg_catalog.>=) (deadline) then raise; end if; end;"
         + " commit; end loop; end $$";
 
     internal const string DriftOnOnly = " ON ONLY ";
