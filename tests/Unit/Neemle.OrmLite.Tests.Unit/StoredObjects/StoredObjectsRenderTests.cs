@@ -35,14 +35,25 @@ public sealed class StoredObjectsRenderTests
         Assert.Equal("DROP FUNCTION IF EXISTS \"a\"\"b\"()", Text(new DropFunction("a\"b")));
     }
 
-    [Fact(DisplayName = "a 64-byte name is not refused: a drop looks the name up, and the server cut it the same way when it was made")]
-    public void A_long_name_is_not_checked()
+    [Fact(DisplayName = "a 64-byte trigger, function or table name of a drop is refused by kind, and 63 bytes are written")]
+    public void A_long_name_is_refused()
     {
-        var name = new string('n', 64);
+        var kept = new string('n', 63);
+        var name = kept + "n";
+        (Func<string, Node> Build, string Kind)[] drops =
+        [
+            (n => new DropTrigger("t", n), "trigger"),
+            (n => new DropFunction(n), "function"),
+            (n => new DropTrigger(n, "g"), "table"),
+        ];
 
-        Assert.Contains(name, Text(new DropTrigger("t", name)), StringComparison.Ordinal);
-        Assert.Contains(name, Text(new DropFunction(name)), StringComparison.Ordinal);
-        Assert.Contains(name, Text(new DropTrigger(name, "g")), StringComparison.Ordinal);
+        foreach (var (build, kind) in drops)
+        {
+            var refusal = Assert.Throws<IdentifierTooLongException>(() => Text(build(name)));
+
+            Assert.Equal((kind, name, 64, 63), (refusal.Kind, refusal.Name, refusal.Bytes, refusal.Limit));
+            Assert.Contains(kept, Text(build(kept)), StringComparison.Ordinal);
+        }
     }
 
     [Fact(DisplayName = "the builder renders both drops in order through the PostgreSQL provider")]

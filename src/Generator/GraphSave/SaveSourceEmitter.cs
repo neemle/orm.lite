@@ -37,6 +37,7 @@ internal static class SaveSourceEmitter
         return root.ReplaceNode(owner, modified);
     }
 
-    private static MemberDeclarationSyntax Parse(string source) => SyntaxFactory.ParseMemberDeclaration(source)!
-        .NormalizeWhitespace().WithLeadingTrivia(SyntaxFactory.LineFeed).WithTrailingTrivia(SyntaxFactory.LineFeed);
+    private static MemberDeclarationSyntax Parse(string source) => GeneratorGuard
+        .LaidOutOrAsWritten(SyntaxFactory.ParseMemberDeclaration(source)!, static m => m.NormalizeWhitespace())
+        .WithLeadingTrivia(SyntaxFactory.LineFeed).WithTrailingTrivia(SyntaxFactory.LineFeed);
 }
