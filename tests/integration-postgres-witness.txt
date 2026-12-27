@@ -111,3 +111,7 @@ Neemle.OrmLite.Tests.Integration.PostgresCtePolicyEdgeTests	a Where over the pol
 Neemle.OrmLite.Tests.Integration.ForeignKeys.PostgresForeignKeyTests	foreign keys on a real PostgreSQL (ORML-331)
 Neemle.OrmLite.Tests.Integration.ForeignKeys.Final.FinalPostgresTests	foreign keys on a real PostgreSQL (ORML-331)
 Neemle.OrmLite.Tests.Integration.ForeignKeys.Sdet.SdetPostgresMatrixTests	foreign keys on a real PostgreSQL (ORML-331)
+Neemle.OrmLite.Tests.Integration.Graph.GraphCalculatedIntegrationTests	graph reads on a real PostgreSQL (ORML-330)
+Neemle.OrmLite.Tests.Integration.Graph.GraphPostgresTests	graph reads on a real PostgreSQL (ORML-330)
+Neemle.OrmLite.Tests.Integration.Graph.Security.GraphCommandTimeoutTests	graph reads on a real PostgreSQL (ORML-330)
+Neemle.OrmLite.Tests.Integration.Graph.Security.GraphHostileReadTests	graph reads on a real PostgreSQL (ORML-330)
