@@ -5,7 +5,7 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Unit.OneToOne;
 
-[Collection("Graph")]
+[Collection("GraphRegistry")]
 public sealed class OneToOneGeneratorTests
 {
     [Theory(DisplayName = "[UC-005][SEC] invalid pair declarations withhold the complete baseline")]
