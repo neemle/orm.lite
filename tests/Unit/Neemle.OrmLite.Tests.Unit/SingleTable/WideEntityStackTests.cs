@@ -143,4 +143,24 @@ public sealed class WideEntityStackTests
         Assert.All(OneToOneLoaders(output), loader => Assert.True(LeftAsWritten(loader), loader));
         Assert.Equal(Tokens(normal.Output), Tokens(output));
     }
+
+    [Fact]
+    public void Loader_discovery_does_not_materialize_unrelated_large_methods()
+    {
+        var source = "class Unrelated { void M() { /*"
+            + new string('x', 256 * 1024)
+            + "*/ } }";
+        var tree = CSharpSyntaxTree.ParseText(source);
+        var compilation = CSharpCompilation.Create("Fixture", [tree]);
+
+        Assert.Empty(OneToOneLoaders(compilation));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var loaders = OneToOneLoaders(compilation);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Empty(loaders);
+        Assert.True(allocated < 262_144,
+            $"Loader discovery allocated {allocated:N0} bytes.");
+    }
 }
