@@ -593,3 +593,4 @@ Neemle.OrmLite.Tests.Unit.GraphSaving.SavePreflightTests	the graph saves rules o
 Neemle.OrmLite.Tests.Unit.GraphSaving.SaveRegistrationSafetyTests	the graph saves rules on doubles (ORML-330)
 Neemle.OrmLite.Tests.Unit.GraphSaving.SaveTokenPropertyTests	the graph saves rules on doubles (ORML-330)
 Neemle.OrmLite.Tests.Unit.GraphSaving.SaveSdkSelectionTests	the SDK selection rule of the fixture compiler (ORML-330)
+Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.InventoryKindReviewTests	§803 reviewer test: a misspelled row kind in the capability inventory is refused (ORML-338 FULL round 2)
