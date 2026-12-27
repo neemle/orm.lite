@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - name: Build inside the SDK image, with network for the restore
         run: >-
-          docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP/nuget:/nuget" -e NUGET_PACKAGES=/nuget -w /src "$SDK"
+          docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP/nuget:/nuget" -e NUGET_PACKAGES=/nuget/ -w /src "$SDK"
           sh -c "git config --global --add safe.directory /src && dotnet build $PROJECT -c Release"
       - name: Start PostgreSQL with no network at all
         run: |
@@ -38,6 +38,6 @@ jobs:
       - name: Run the reviewer test isolated (loopback of the database container only)
         run: >-
           docker run --rm --network container:pg -v "$PWD:/src" -v "$RUNNER_TEMP/nuget:/nuget"
-          -e NUGET_PACKAGES=/nuget -w /src "$SDK"
+          -e NUGET_PACKAGES=/nuget/ -w /src "$SDK"
           sh -c "git config --global --add safe.directory /src && dotnet test $PROJECT -c Release --no-build
           --filter FullyQualifiedName~PostgresRunLockTimeoutTests --logger 'console;verbosity=detailed'"
