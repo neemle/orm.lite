@@ -9,6 +9,11 @@ namespace Neemle.OrmLite.Tests.Integration.Query;
 
 public sealed class FixtureEnumQueryTests : IAsyncLifetime
 {
+    // Provenance (ORML-329, FULL, round 1, finding SIZE01): a reviewer-authored test under section 803.8.
+    [Fact]
+    public void Integration_does_not_compile_the_unit_only_document_fixture() =>
+        Assert.Null(typeof(FixtureEnumQueryTests).Assembly.GetType("Neemle.OrmLite.Tests.FixtureDocument", throwOnError: false));
+
     private SqliteConnection _connection = null!;
     private OrmContext _ctx = null!;
 
