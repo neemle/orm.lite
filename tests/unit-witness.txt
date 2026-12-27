@@ -639,3 +639,5 @@ Neemle.OrmLite.Tests.Unit.GraphSaving.SavePreflightTests	the graph saves rules o
 Neemle.OrmLite.Tests.Unit.GraphSaving.SaveRegistrationSafetyTests	the graph saves rules on doubles (ORML-330)
 Neemle.OrmLite.Tests.Unit.GraphSaving.SaveTokenPropertyTests	the graph saves rules on doubles (ORML-330)
 Neemle.OrmLite.Tests.Unit.GraphSaving.SaveSdkSelectionTests	the SDK selection rule of the fixture compiler (ORML-330)
+Neemle.OrmLite.Tests.Unit.DataLiterals.SurrogateDiscoveryTests	§803 reviewer test: every lone surrogate row has its own xUnit test case ID, so every declared row runs (ORML-335 FULL round 2)
+Neemle.OrmLite.Tests.Unit.DataLiterals.SurrogateWitnessTests	§803 reviewer test: the surrogate discovery guard is a Unit witness class (ORML-335 FULL round 1)
