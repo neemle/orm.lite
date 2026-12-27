@@ -11,8 +11,8 @@ namespace Neemle.OrmLite.Tests.Unit.Gates;
 // folders of every project of the Unit and Integration tiers, with the shared loader tests/Common/GeneratedModel.cs. This
 // is a Unit test, so it cannot see the compiled attributes of the Integration classes: it reads the SOURCE, as syntax,
 // so that a comment or a string counts for nothing. NAMED RESIDUALS: it sees direct calls only (a class that drives
-// another class's lifecycle stays a review duty, and so does a using alias of GeneratedModel), the collection attribute
-// is looked for per file and not per class, and a file outside the scope is not seen.
+// another class's lifecycle stays a review duty), the collection attribute is looked for per file and not per class,
+// and a file outside the scope is not seen.
 public sealed class GeneratedModelIsolationGateTests
 {
     private const string Loader = "tests/Common/GeneratedModel.cs";
@@ -57,6 +57,8 @@ public sealed class GeneratedModelIsolationGateTests
         var listed = Scope()
             .SelectMany(file => Loads(Parse(file)).Where(load => !IsUnlisted(load))
                 .Select(load => Relative(file) + ": " + (load.Parent ?? load)))
+            .Concat(Scope().Where(file => ImportsLoader(Parse(file)))
+                .Select(file => Relative(file) + ": a using static or alias of GeneratedModel"))
             .ToArray();
 
         Assert.True(listed.Length == 0, "GeneratedModel.Of without unlisted: true: " + string.Join("; ", listed));
@@ -65,7 +67,7 @@ public sealed class GeneratedModelIsolationGateTests
     [Fact(DisplayName = "no file of the scope clears every SQLite pool")]
     public void No_file_clears_all_pools()
     {
-        var clearing = Scope().Where(file => Calls(Parse(file), "ClearAllPools")).Select(Relative).ToArray();
+        var clearing = Scope().Where(file => Names(Parse(file), "ClearAllPools")).Select(Relative).ToArray();
 
         Assert.True(clearing.Length == 0, "ClearAllPools releases pools that the fixture does not own: "
             + string.Join(", ", clearing));
@@ -105,14 +107,30 @@ public sealed class GeneratedModelIsolationGateTests
         && call.ArgumentList.Arguments.Any(argument => argument.NameColon?.Name.Identifier.ValueText == "unlisted"
             && argument.Expression.IsKind(SyntaxKind.TrueLiteralExpression));
 
-    // A call of a member of that name, not the declaration of the method in the loader.
-    private static bool Calls(SyntaxNode root, string method) =>
-        root.DescendantNodes().OfType<InvocationExpressionSyntax>().Any(call => method == call.Expression switch
-        {
-            MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
-            MemberBindingExpressionSyntax binding => binding.Name.Identifier.ValueText,
-            _ => null,
-        });
+    [Theory(DisplayName = "any spelling that names a member counts as using it, and a comment or a string does not")]
+    [InlineData("ClearAllPools()", true)]
+    [InlineData("SqliteConnection.ClearAllPools()", true)]
+    [InlineData("connection?.ClearAllPools()", true)]
+    [InlineData("Run(SqliteConnection.ClearAllPools)", true)]
+    [InlineData("Log(\"ClearAllPools()\" /* ClearAllPools() */)", false)]
+    public void A_member_use_is_read_as_syntax(string expression, bool used) =>
+        Assert.Equal(used, Names(SyntaxFactory.ParseExpression(expression), "ClearAllPools"));
+
+    [Theory(DisplayName = "a using static or alias of the loader is seen")]
+    [InlineData("using static Neemle.OrmLite.Tests.GeneratedModel;", true)]
+    [InlineData("using Model = Neemle.OrmLite.Tests.GeneratedModel;", true)]
+    [InlineData("using Neemle.OrmLite.Tests;", false)]
+    public void A_loader_import_is_seen(string directive, bool imported) =>
+        Assert.Equal(imported, ImportsLoader(SyntaxFactory.ParseCompilationUnit(directive)));
+
+    // A name that refers to the member, however it is reached; the declaration of the method in the loader is not one.
+    private static bool Names(SyntaxNode root, string member) =>
+        root.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().Any(name => name.Identifier.ValueText == member);
+
+    private static bool ImportsLoader(SyntaxNode root) =>
+        root.DescendantNodes().OfType<UsingDirectiveSyntax>().Any(directive =>
+            (directive.Alias is not null || directive.StaticKeyword.IsKind(SyntaxKind.StaticKeyword))
+            && directive.Name?.ToString().Split('.').Last() == "GeneratedModel");
 
     private static IEnumerable<SeparatedSyntaxList<AttributeArgumentSyntax>> Attributes(SyntaxNode root, string name) =>
         root.DescendantNodes().OfType<AttributeSyntax>()
@@ -132,7 +150,7 @@ public sealed class GeneratedModelIsolationGateTests
     }
 
     private static List<string> Registering() =>
-        Scope().Where(file => Calls(Parse(file), "RunModuleInitializer")).ToList();
+        Scope().Where(file => Names(Parse(file), "RunModuleInitializer")).ToList();
 
     private static string Relative(string file) =>
         Path.GetRelativePath(Repository.Root, file).Replace('\\', '/');
