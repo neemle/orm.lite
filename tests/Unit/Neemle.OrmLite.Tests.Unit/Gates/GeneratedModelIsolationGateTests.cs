@@ -1,4 +1,6 @@
-using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Neemle.OrmLite.Tests.Unit.Maintenance;
 using Xunit;
 
@@ -7,10 +9,10 @@ namespace Neemle.OrmLite.Tests.Unit.Gates;
 // ORML-333, Architecture Decision e2290b2d (I7): test folders that load generated models must not leave state in the
 // process-wide registries or clear pools they do not own. The scope is the EntityShapes, CompositeKey and LiveOnlyIndex
 // folders of every project of the Unit and Integration tiers, with the shared loader tests/Common/GeneratedModel.cs. This
-// is a Unit test, so it cannot see the compiled attributes of the Integration classes: it reads the SOURCE. NAMED
-// RESIDUALS: it is a text gate, so it sees direct calls only (a class that drives another class's lifecycle stays a
-// review duty), the collection attribute is looked for per file and not per class, and a file outside the scope is not
-// seen.
+// is a Unit test, so it cannot see the compiled attributes of the Integration classes: it reads the SOURCE, as syntax,
+// so that a comment or a string counts for nothing. NAMED RESIDUALS: it sees direct calls only (a class that drives
+// another class's lifecycle stays a review duty, and so does a using alias of GeneratedModel), the collection attribute
+// is looked for per file and not per class, and a file outside the scope is not seen.
 public sealed class GeneratedModelIsolationGateTests
 {
     private const string Loader = "tests/Common/GeneratedModel.cs";
@@ -26,24 +28,13 @@ public sealed class GeneratedModelIsolationGateTests
 
     private static readonly string[] Folders = ["EntityShapes", "CompositeKey", "LiveOnlyIndex"];
 
-    // A call, not the declaration of the method in the loader.
-    private static readonly Regex Registers = new(@"\.\s*RunModuleInitializer\s*\(");
-
-    private static readonly Regex ClearsAllPools = new(@"\.\s*ClearAllPools\s*\(");
-
-    // A load with its whole argument list, nested parentheses included.
-    private static readonly Regex Loads = new(
-        @"GeneratedModel\s*\.\s*Of\s*\((?<arguments>(?>[^()]+|\((?<depth>)|\)(?<-depth>))*(?(depth)(?!)))\)");
-
-    private static readonly Regex LoadStart = new(@"GeneratedModel\s*\.\s*Of\s*\(");
-
-    private static readonly Regex Unlisted = new(@"\bunlisted\s*:\s*true\b");
-
     [Fact(DisplayName = "a file that runs a generated module initializer joins the non-parallel collection of its tier")]
     public void A_registering_file_is_in_a_non_parallel_collection()
     {
         var outside = Registering()
-            .Where(file => !Regex.IsMatch(File.ReadAllText(file), Membership(Relative(file)), RegexOptions.Multiline))
+            .Where(file => !Joins(Parse(file), Relative(file).StartsWith("tests/Integration/", StringComparison.Ordinal)
+                ? "SqlitePoolCollection.Name"
+                : "\"GraphRegistry\""))
             .Select(Relative).ToArray();
 
         Assert.True(outside.Length == 0, "a file that calls RunModuleInitializer is outside the non-parallel collection "
@@ -63,24 +54,18 @@ public sealed class GeneratedModelIsolationGateTests
     [Fact(DisplayName = "every generated model of the scope is loaded unlisted")]
     public void Every_load_is_unlisted()
     {
-        var listed = new List<string>();
-        foreach (var file in Scope())
-        {
-            var source = File.ReadAllText(file);
-            var loads = Loads.Matches(source);
-            if (loads.Count != LoadStart.Matches(source).Count)
-                listed.Add(Relative(file) + " (a load whose argument list could not be read)");
-            listed.AddRange(loads.Where(load => !Unlisted.IsMatch(load.Groups["arguments"].Value))
-                .Select(load => Relative(file) + ": " + load.Value));
-        }
+        var listed = Scope()
+            .SelectMany(file => Loads(Parse(file)).Where(load => !IsUnlisted(load))
+                .Select(load => Relative(file) + ": " + (load.Parent ?? load)))
+            .ToArray();
 
-        Assert.True(listed.Count == 0, "GeneratedModel.Of without unlisted: true: " + string.Join("; ", listed));
+        Assert.True(listed.Length == 0, "GeneratedModel.Of without unlisted: true: " + string.Join("; ", listed));
     }
 
     [Fact(DisplayName = "no file of the scope clears every SQLite pool")]
     public void No_file_clears_all_pools()
     {
-        var clearing = Scope().Where(file => ClearsAllPools.IsMatch(File.ReadAllText(file))).Select(Relative).ToArray();
+        var clearing = Scope().Where(file => Calls(Parse(file), "ClearAllPools")).Select(Relative).ToArray();
 
         Assert.True(clearing.Length == 0, "ClearAllPools releases pools that the fixture does not own: "
             + string.Join(", ", clearing));
@@ -91,20 +76,63 @@ public sealed class GeneratedModelIsolationGateTests
     [InlineData(IntegrationDefinition, "Name")]
     public void The_collection_disables_parallelization(string definition, string name)
     {
-        var source = File.ReadAllText(Path.Combine(Repository.Root, definition));
+        var attributes = Attributes(Parse(Path.Combine(Repository.Root, definition)), "CollectionDefinition");
 
-        Assert.Matches(new Regex(@"^\[CollectionDefinition\(" + name + @", DisableParallelization = true\)\]",
-            RegexOptions.Multiline), source);
+        Assert.Contains(attributes, arguments => arguments.Count == 2 && arguments[0].ToString() == name
+            && arguments[1].NameEquals?.Name.Identifier.ValueText == "DisableParallelization"
+            && arguments[1].Expression.IsKind(SyntaxKind.TrueLiteralExpression));
     }
 
-    // The attribute on a line of its own, so that a comment naming it does not count.
-    private static string Membership(string relative) =>
-        relative.StartsWith("tests/Integration/", StringComparison.Ordinal)
-            ? @"^[ \t]*\[Collection\(SqlitePoolCollection\.Name\)\]"
-            : @"^[ \t]*\[Collection\(""GraphRegistry""\)\]";
+    [Theory(DisplayName = "only the named argument unlisted: true makes a load unlisted")]
+    [InlineData("GeneratedModel.Of(output, unlisted: true)", true)]
+    [InlineData("GeneratedModel.Of(Run(source).Output, unlisted: true)", true)]
+    [InlineData("GeneratedModel.Of(output)", false)]
+    [InlineData("GeneratedModel.Of(output /* unlisted: true */)", false)]
+    [InlineData("GeneratedModel.Of(Run(\"unlisted: true\").Output)", false)]
+    [InlineData("GeneratedModel.Of(Run(source, unlisted: true).Output)", false)]
+    [InlineData("GeneratedModel.Of(output, unlisted: false)", false)]
+    [InlineData("outputs.Select(GeneratedModel.Of)", false)]
+    public void A_load_is_read_as_syntax(string expression, bool unlisted) =>
+        Assert.Equal(unlisted, IsUnlisted(Assert.Single(Loads(SyntaxFactory.ParseExpression(expression)))));
+
+    private static IEnumerable<MemberAccessExpressionSyntax> Loads(SyntaxNode root) =>
+        root.DescendantNodesAndSelf().OfType<MemberAccessExpressionSyntax>()
+            .Where(access => access.Name.Identifier.ValueText == "Of"
+                && access.Expression.ToString().Split('.').Last() == "GeneratedModel");
+
+    private static bool IsUnlisted(MemberAccessExpressionSyntax load) =>
+        load.Parent is InvocationExpressionSyntax call && call.Expression == load
+        && call.ArgumentList.Arguments.Any(argument => argument.NameColon?.Name.Identifier.ValueText == "unlisted"
+            && argument.Expression.IsKind(SyntaxKind.TrueLiteralExpression));
+
+    // A call of a member of that name, not the declaration of the method in the loader.
+    private static bool Calls(SyntaxNode root, string method) =>
+        root.DescendantNodes().OfType<InvocationExpressionSyntax>().Any(call => method == call.Expression switch
+        {
+            MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
+            MemberBindingExpressionSyntax binding => binding.Name.Identifier.ValueText,
+            _ => null,
+        });
+
+    private static IEnumerable<SeparatedSyntaxList<AttributeArgumentSyntax>> Attributes(SyntaxNode root, string name) =>
+        root.DescendantNodes().OfType<AttributeSyntax>()
+            .Where(attribute => attribute.Name.ToString() == name && attribute.ArgumentList is not null)
+            .Select(attribute => attribute.ArgumentList!.Arguments);
+
+    private static bool Joins(SyntaxNode root, string collection) =>
+        Attributes(root, "Collection").Any(arguments => arguments.ToString() == collection);
+
+    // Code that an #if branch leaves out has no syntax to read, so it is refused rather than passed unseen.
+    private static SyntaxNode Parse(string file)
+    {
+        var root = CSharpSyntaxTree.ParseText(File.ReadAllText(file)).GetRoot();
+        Assert.False(root.DescendantTrivia().Any(trivia => trivia.IsKind(SyntaxKind.DisabledTextTrivia)),
+            Relative(file) + " has code behind #if, which this gate cannot read");
+        return root;
+    }
 
     private static List<string> Registering() =>
-        Scope().Where(file => Registers.IsMatch(File.ReadAllText(file))).ToList();
+        Scope().Where(file => Calls(Parse(file), "RunModuleInitializer")).ToList();
 
     private static string Relative(string file) =>
         Path.GetRelativePath(Repository.Root, file).Replace('\\', '/');

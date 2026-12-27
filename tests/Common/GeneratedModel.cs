@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
@@ -11,30 +12,42 @@ internal sealed class GeneratedModel
 {
     private const string GeneratedNamespace = "Neemle.OrmLite.Generated.";
 
+    // The unlisted models whose run put entities in the process-wide registries, by their hand-written source. Such a
+    // model is the process's one model of that source (I2): a later unlisted load of it returns it, so the same
+    // entities are never registered twice, and its own initializers do not run again.
+    private static readonly ConcurrentDictionary<string, GeneratedModel> Registered = new(StringComparer.Ordinal);
+
     private readonly Assembly _assembly;
 
     private readonly string _token;
 
     private readonly Lazy<bool>? _entities;
 
-    private GeneratedModel(Assembly assembly, string token, bool unlisted)
+    private GeneratedModel(Assembly assembly, string token, string? source)
     {
         _assembly = assembly;
         _token = token;
-        if (unlisted) _entities = new Lazy<bool>(RegisterEntities);
+        if (source is not null) _entities = new Lazy<bool>(() => RegisterEntities(source));
     }
 
     // An unlisted model is loaded without the generated module initializers, so loading it registers neither its
     // migrations nor its entities in the process-wide registries. RunModuleInitializer registers the entities alone.
     internal static GeneratedModel Of(Compilation output, bool unlisted = false)
     {
+        var source = unlisted ? HandWritten(output) : null;
+        if (source is not null && Registered.TryGetValue(source, out var registered)) return registered;
         using var stream = new MemoryStream();
         var emitted = (unlisted ? WithoutRegistration(output) : output).Emit(stream);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
         stream.Position = 0;
         var assembly = new AssemblyLoadContext(null, isCollectible: true).LoadFromStream(stream);
-        return new GeneratedModel(assembly, output.AssemblyName!, unlisted);
+        return new GeneratedModel(assembly, output.AssemblyName!, source);
     }
+
+    // Not the generated trees: they carry the assembly name, which differs from one run of the generator to the next.
+    private static string HandWritten(Compilation output) => string.Join('\0', output.SyntaxTrees
+        .Where(tree => !tree.FilePath.EndsWith(".g.cs", StringComparison.Ordinal))
+        .Select(tree => tree.ToString()));
 
     private static Compilation WithoutRegistration(Compilation output)
     {
@@ -58,10 +71,11 @@ internal sealed class GeneratedModel
         type.Identifier.Text is "OrmMetaInit" or "OrmMigrationsInit"
         && type.Parent is BaseNamespaceDeclarationSyntax space && space.Name + "." == GeneratedNamespace;
 
-    private bool RegisterEntities()
+    private bool RegisterEntities(string source)
     {
         _assembly.GetType(GeneratedNamespace + "OrmMetaInit", throwOnError: true)!
             .GetMethod("Init", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
+        if (_assembly.GetTypes().Any(type => type.GetField("Descriptor") is not null)) Registered.TryAdd(source, this);
         return true;
     }
 
