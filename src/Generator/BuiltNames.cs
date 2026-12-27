@@ -24,12 +24,28 @@ internal static class BuiltNames
     private static string? Written(CsNode node) => node switch
     {
         CsMember member => member.Name,
-        CsExpression { Kind: ExpressionKind.Identifier or ExpressionKind.Member } expression => expression.Text,
+        CsExpression
+        {
+            Kind: ExpressionKind.Identifier or ExpressionKind.Member or ExpressionKind.Argument or ExpressionKind.Declaration
+        } expression => expression.Text,
         CsType type => type.Name,
         CsParameter parameter => parameter.Name,
         CsLambdaParameter parameter => parameter.Name,
-        CsStatement { Kind: StatementKind.Local } local => local.Text,
+        CsStatement
+        {
+            Kind: StatementKind.Local or StatementKind.ForEach or StatementKind.Label or StatementKind.Goto
+                or StatementKind.Break or StatementKind.Continue
+        } statement => statement.Text,
         CsSymbol symbol => symbol.Name,
+        CsSymbolOptions options => options.Into,
+        CsInstructionOptions options => options.Name,
+        CsVariableDeclarator variable => variable.Name,
+        CsPattern pattern => pattern.Name,
+        CsCatch handler => handler.Name,
+        CsQueryClause clause => string.Join('.', clause.Name, clause.Into),
+        TypeParameter parameter => parameter.Name,
+        TupleElement element => element.Name,
+        AttributeArgument argument => argument.Name,
         _ => null,
     };
 }
