@@ -74,8 +74,7 @@
        tests/Common (shared with both tiers) and the ones that need an engine in the Integration tier's Support folder.
        The links go with this project at its deletion. -->
   <ItemGroup>
-    <!-- FixtureJob.cs and FixtureDocument.cs serve one tier each and no test here, so this project leaves them out. -->
-    <Compile Include="../Common/**/*.cs" Exclude="../Common/FixtureJob.cs;../Common/FixtureDocument.cs" LinkBase="Common" />
+    <Compile Include="../Common/**/*.cs" Exclude="../Common/FixtureDocument.cs;../Common/FixtureJob.cs;../Common/FixturePriority.cs;../Common/FixtureWidget.cs;../Common/JsonbGeneratorRun.cs" LinkBase="Common" />
     <Compile Include="../Integration/Neemle.OrmLite.Tests.Integration/Support/**/*.cs" LinkBase="Support" />
   </ItemGroup>
 

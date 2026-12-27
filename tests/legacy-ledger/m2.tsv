@@ -40,3 +40,4 @@ Neemle.OrmLite.Tests.TypedParityTests	unit	Neemle.OrmLite.Tests.Unit.Query.Typed
 Neemle.OrmLite.Tests.WhereInCallbackIdentityTests	unit	Neemle.OrmLite.Tests.Unit.Query.WhereInCallbackIdentityTests	4	4	moved whole
 -	unit	Neemle.OrmLite.Tests.Unit.Gates.TierExclusiveFixtureTests	0	1	listed delta: new section 803 test class, no legacy class
 -	legacy	Neemle.OrmLite.Tests.Gates.MigratedFixtureExclusionTests	0	2	listed delta: new section 803 test class, stays in tests/Tests
+-	integration	Neemle.OrmLite.Tests.Integration.Purity.LegacyCompileSurfaceTests	0	1	listed delta: new section 803 test class, no legacy class
