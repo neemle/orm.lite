@@ -79,7 +79,7 @@ internal static class PostgresDdlDataLiterals
         + " + nullif(pg_catalog.current_setting('lock_timeout')::interval, interval '0');"
         + " begin loop begin set local lock_timeout = '100ms';"
         + " if deadline - pg_catalog.clock_timestamp() < interval '100ms' then perform pg_catalog.set_config("
-        + "'lock_timeout', greatest(1, ceil(extract(epoch from deadline - pg_catalog.clock_timestamp()) * 1000))"
+        + "'lock_timeout', greatest(1, pg_catalog.ceil(extract(epoch from deadline - pg_catalog.clock_timestamp()) * 1000))"
         + "::int::text || 'ms', true); end if; perform pg_catalog.pg_advisory_lock({0}); exit;"
         + " exception when lock_not_available then if pg_catalog.clock_timestamp() >= deadline then raise; end if; end;"
         + " commit; end loop; end $$";

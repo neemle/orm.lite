@@ -111,3 +111,4 @@ Neemle.OrmLite.Tests.Integration.PostgresCtePolicyEdgeTests	a Where over the pol
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresOnlineIndexSchemaSyncTests	a development schema sync waiting for the run lock does not deadlock a concurrent index build (ORML-591)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockAmbientScopeTests	a run inside an ambient transaction waits for the run lock outside it (ORML-591)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockTimeoutTests	a run lock wait honors a session lock_timeout shorter than one wait slice (ORML-591)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockSearchPathTests	a run lock wait does not call a function shadowed on the search path (ORML-591)
