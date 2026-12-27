@@ -1,4 +1,3 @@
-using System.Reflection;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Tests.Behaviour;
 using Xunit;
@@ -18,10 +17,5 @@ public sealed class PostgresServerVersionTests(PostgresFixture fixture) : IClass
         await using var source = factory.CreateDataSource(fixture.NewOptions(), DbLaneKind.Background);
 
         await factory.InitializeAsync(fixture.NewOptions(), source, CancellationToken.None);
-
-        await using var connection = await source.OpenConnectionAsync();
-        await (Task)typeof(PostgresProviderFactory).Assembly.GetType("Neemle.OrmLite.Postgres.PostgresServerVersion", true)!
-            .GetMethod("RequireAsync", BindingFlags.Static | BindingFlags.NonPublic)!
-            .Invoke(null, [connection, CancellationToken.None])!;
     }
 }

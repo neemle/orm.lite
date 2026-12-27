@@ -1,7 +1,5 @@
 using System.Data.Common;
-using System.Reflection;
 using Neemle.OrmLite.Nodes;
-using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Tests.Behaviour;
 using Xunit;
 
@@ -17,12 +15,7 @@ public sealed class PostgresHostileNameTests(PostgresFixture fixture) : IClassFi
             .Property("Status", "status", ColumnType.Text, false, false)
             .Index(index, true, false, IndexTerm.Asc("status"));
 
-    private static string Literal(string value)
-    {
-        var escaped = typeof(PostgresProvider).Assembly.GetType("Neemle.OrmLite.Postgres.PostgresNames", true)!
-            .GetMethod("Text", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [value])!;
-        return (string)escaped.GetType().GetProperty("Text", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(escaped)!;
-    }
+    private static string Literal(string value) => "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
 
     private Task ApplyAsync(params Node[] operations) =>
         MigrationRunner.ApplyAsync(Ctx.DataSource, Ctx.Provider, operations);
@@ -132,20 +125,10 @@ public sealed class PostgresHostileNameTests(PostgresFixture fixture) : IClassFi
 
     private async Task<List<string>> ExistingAsync(string[] names)
     {
-        var query = (Node)typeof(StatementCompiler).Assembly.GetType("Neemle.OrmLite.CatalogStatements", true)!
-            .GetMethod("ExistingTables", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [names])!;
-        var statement = StatementCompiler.Compile(query, Ctx.Provider, StatementKind.Read);
-        await using var connection = await Ctx.DataSource.OpenConnectionAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText = statement.Text;
-        var parameter = command.CreateParameter();
-        parameter.ParameterName = statement.Parameters[0].Name;
-        parameter.Value = names;
-        command.Parameters.Add(parameter);
-        await using var reader = await command.ExecuteReaderAsync();
-        var found = new List<string>();
-        while (await reader.ReadAsync()) found.Add(reader.GetString(0));
-        return found;
+        ISoftEntry[] entries = [.. names.Select(name =>
+            new SoftEntry<object>(name, column => column, new SoftDeleteMeta("deleted_at")))];
+        var found = await SoftTrashRead.ExistingTablesAsync(Ctx, entries, CancellationToken.None);
+        return [.. names.Where(found.Contains)];
     }
 
     private async Task<string> TableOfIndexAsync(string index)

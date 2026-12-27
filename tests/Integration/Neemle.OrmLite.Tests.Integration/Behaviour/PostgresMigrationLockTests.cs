@@ -1,6 +1,5 @@
 using System.Data.Common;
 using System.Globalization;
-using System.Reflection;
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Tests.Behaviour;
 using Xunit;
@@ -9,9 +8,7 @@ namespace Neemle.OrmLite.Tests.Integration.Behaviour;
 
 public sealed class PostgresMigrationLockTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
-    private static readonly long LockKey = (long)typeof(global::Neemle.OrmLite.Postgres.PostgresProvider).Assembly
-        .GetType("Neemle.OrmLite.Postgres.PostgresMigrationPlanner", true)!
-        .GetField("LockKey", BindingFlags.Static | BindingFlags.NonPublic)!.GetRawConstantValue()!;
+    private const long LockKey = 727274;
 
     private const string History = "SELECT to_regclass('schema_migrations')::text";
 
