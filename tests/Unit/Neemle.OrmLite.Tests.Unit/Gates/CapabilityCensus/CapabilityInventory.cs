@@ -52,7 +52,7 @@ internal static class CapabilityInventory
             throw new FormatException("an inventory kind is provider, feature or exception: " + line);
         }
 
-        return cells[5] == None ||Globs(cells[5]).All(glob => WellFormed.IsMatch(glob))
+        return cells[5] == None || Globs(cells[5]).All(glob => WellFormed.IsMatch(glob))
             ? new InventoryRow
             {
                 Id = cells[0],
