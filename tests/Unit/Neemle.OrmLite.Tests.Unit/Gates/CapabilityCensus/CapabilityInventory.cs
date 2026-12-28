@@ -71,6 +71,7 @@ internal static class CapabilityInventory
 
     private static string Family(string name) => Regex.Replace(name, "`[0-9]+", "");
 
+    // A wildcard stands for name characters only, so a name outside the alphabet is reported.
     private static Regex Pattern(string token) =>
-        new("^" + Regex.Escape(token).Replace("\\*", "[^.]*") + "$", RegexOptions.CultureInvariant);
+        InventoryRule.Exact(Regex.Escape(token).Replace("\\*", "[A-Za-z0-9_+`]*"));
 }

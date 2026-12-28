@@ -601,3 +601,4 @@ Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.CapabilityGapGrammarTests	the c
 Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.MarkdownAnchorsTests	a docs anchor of the inventory is the slug of a heading outside fenced code (C4, ORML-338)
 Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.MarkdownSetextReviewTests	§803 reviewer test: an underlined heading of a docs page has an anchor (ORML-338 FULL round 1)
 Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.MarkdownLinkReviewTests	§803 reviewer test: a link target with parentheses is dropped from an anchor (ORML-338 FULL round 1)
+Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.SurfaceMatchingReviewTests	§803 reviewer test: a surface token does not cover a name with a trailing newline (ORML-338 FULL round 2)
