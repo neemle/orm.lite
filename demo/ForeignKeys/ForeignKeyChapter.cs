@@ -24,7 +24,7 @@ internal static class ForeignKeyChapter
         var survivor = await ForeignKeyChildOrm.GetAsync(db, child.Id);
         var setNull = survivor is not null && survivor.ParentId is null;
         var cleaned = await ForeignKeyChildOrm.DeleteAsync(db, child.Id) == 1;
-        Console.WriteLine($"16a. generated foreign key: catalog {catalog}, enforcement {enabled}, "
+        Console.WriteLine($"16b. generated foreign key: catalog {catalog}, enforcement {enabled}, "
             + $"nullable updates {updates}");
         Console.WriteLine($"     orphan insert refused {orphanInsert}, orphan update refused {orphanUpdate}");
         Console.WriteLine($"     physical parent delete kept the child with NULL {setNull}, rows cleaned {cleaned}");
