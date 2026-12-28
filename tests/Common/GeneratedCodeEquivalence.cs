@@ -129,7 +129,7 @@ public static class GeneratedCodeEquivalence
         if (kind == SyntaxKind.DisabledTextTrivia)
         {
             var text = trivia.ToFullString().Replace("\r\n", "\n", StringComparison.Ordinal);
-            units.Add(new Unit(kind, text, Collapse(text), trivia.SpanStart));
+            units.Add(new Unit(kind, text, text, trivia.SpanStart));
         }
         else if (trivia.HasStructure && !SyntaxFacts.IsDocumentationCommentTrivia(kind))
             Read(trivia.GetStructure()!.DescendantTokens(descendIntoTrivia: false), units);
