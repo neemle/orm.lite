@@ -103,7 +103,7 @@ public sealed class GeneratedSourceGoldenTests
 
     public static IEnumerable<object[]> Names() => Sources.Keys.Select(name => new object[] { name });
 
-    [Theory(DisplayName = "the generated source of a fixture is byte-identical to origin/main before ORML-516 to 518")]
+    [Theory(DisplayName = "the generated source of a fixture is byte-identical to its recorded golden")]
     [MemberData(nameof(Names))]
     public void Generated_source_is_unchanged(string name)
     {
