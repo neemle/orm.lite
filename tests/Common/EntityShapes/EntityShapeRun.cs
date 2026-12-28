@@ -20,7 +20,7 @@ internal static class EntityShapeRun
         string source)
     {
         var (diagnostics, generated, output) = Run(source);
-        return (diagnostics, generated, GeneratedModel.Of(output));
+        return (diagnostics, generated, GeneratedModel.Of(output, unlisted: true));
     }
 
     internal static string Flat(string text) => Regex.Replace(text, @"\s+", " ");

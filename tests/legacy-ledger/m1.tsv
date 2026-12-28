@@ -1,1 +1,41 @@
 class	tier	destination	legacy cases	new cases	note
+Neemle.OrmLite.Tests.ClauseRefusal.AggregateClauseRefusalTests	unit	Neemle.OrmLite.Tests.Unit.ClauseRefusal.AggregateClauseRefusalTests	48	48	
+Neemle.OrmLite.Tests.ClauseRefusal.GroupByClauseRefusalTests	unit	Neemle.OrmLite.Tests.Unit.ClauseRefusal.GroupByClauseRefusalTests	34	34	
+Neemle.OrmLite.Tests.ClauseRefusal.NegativeCountTests	unit	Neemle.OrmLite.Tests.Unit.ClauseRefusal.NegativeCountTests	14	14	
+Neemle.OrmLite.Tests.ClauseRefusal.PostgresLockRefusalTests	integration	Neemle.OrmLite.Tests.Integration.ClauseRefusal.PostgresLockRefusalTests	23	23	
+Neemle.OrmLite.Tests.ClauseRefusal.PostgresReadRefusalTests	integration	Neemle.OrmLite.Tests.Integration.ClauseRefusal.PostgresReadRefusalTests	22	22	
+Neemle.OrmLite.Tests.ClauseRefusal.PostgresScalarOrderTests	integration	Neemle.OrmLite.Tests.Integration.ClauseRefusal.PostgresScalarOrderTests	4	4	
+Neemle.OrmLite.Tests.ClauseRefusal.PostgresWriteRefusalTests	integration	Neemle.OrmLite.Tests.Integration.ClauseRefusal.PostgresWriteRefusalTests	54	54	
+Neemle.OrmLite.Tests.ClauseRefusal.RowLockRefusalTests	unit	Neemle.OrmLite.Tests.Unit.ClauseRefusal.RowLockRefusalTests	114	114	
+Neemle.OrmLite.Tests.ClauseRefusal.ScalarOrderTermTests	unit	Neemle.OrmLite.Tests.Unit.ClauseRefusal.ScalarOrderTermTests	6	6	
+Neemle.OrmLite.Tests.ClauseRefusal.ScalarRenderingTests	unit	Neemle.OrmLite.Tests.Unit.ClauseRefusal.ScalarRenderingTests	10	10	
+Neemle.OrmLite.Tests.ClauseRefusal.SqliteLockRefusalTests	integration	Neemle.OrmLite.Tests.Integration.ClauseRefusal.SqliteLockRefusalTests	23	23	
+Neemle.OrmLite.Tests.ClauseRefusal.SqliteReadRefusalTests	integration	Neemle.OrmLite.Tests.Integration.ClauseRefusal.SqliteReadRefusalTests	22	22	
+Neemle.OrmLite.Tests.ClauseRefusal.SqliteScalarOrderTests	integration	Neemle.OrmLite.Tests.Integration.ClauseRefusal.SqliteScalarOrderTests	4	4	
+Neemle.OrmLite.Tests.ClauseRefusal.SqliteWriteRefusalTests	integration	Neemle.OrmLite.Tests.Integration.ClauseRefusal.SqliteWriteRefusalTests	54	54	
+Neemle.OrmLite.Tests.ClauseRefusal.WriteClauseRefusalTests	unit	Neemle.OrmLite.Tests.Unit.ClauseRefusal.WriteClauseRefusalTests	380	380	
+Neemle.OrmLite.Tests.ClauseRefusal.WriteRefusalPrecedenceTests	unit	Neemle.OrmLite.Tests.Unit.ClauseRefusal.WriteRefusalPrecedenceTests	7	7	
+Neemle.OrmLite.Tests.ClosureOperators.ClosureUnaryCacheTests	unit	Neemle.OrmLite.Tests.Unit.ClosureOperators.ClosureUnaryCacheTests	4	4	
+Neemle.OrmLite.Tests.ClosureOperators.ClosureUnaryDifferentialTests	unit	Neemle.OrmLite.Tests.Unit.ClosureOperators.ClosureUnaryDifferentialTests	33	33	
+Neemle.OrmLite.Tests.ClosureOperators.ClosureUnaryGuardRenderingTests	unit	Neemle.OrmLite.Tests.Unit.ClosureOperators.ClosureUnaryGuardRenderingTests	14	14	
+Neemle.OrmLite.Tests.ClosureOperators.ClosureUnaryRefusalTests	unit	Neemle.OrmLite.Tests.Unit.ClosureOperators.ClosureUnaryRefusalTests	38	38	
+Neemle.OrmLite.Tests.ClosureOperators.ClosureUnaryRenderingTests	unit	Neemle.OrmLite.Tests.Unit.ClosureOperators.ClosureUnaryRenderingTests	50	50	
+Neemle.OrmLite.Tests.OperandRefusal.ComparisonOperandRefusalTests	unit	Neemle.OrmLite.Tests.Unit.OperandRefusal.ComparisonOperandRefusalTests	18	18	
+Neemle.OrmLite.Tests.EnumRangeRefusal.EnumExtremeRefusalTests	unit	Neemle.OrmLite.Tests.Unit.EnumRangeRefusal.EnumExtremeRefusalTests	12	12	
+Neemle.OrmLite.Tests.EnumRangeRefusal.EnumOrderingRefusalTests	unit	Neemle.OrmLite.Tests.Unit.EnumRangeRefusal.EnumOrderingRefusalTests	22	22	
+Neemle.OrmLite.Tests.Ports.CoreNeutralityTests	unit	Neemle.OrmLite.Tests.Unit.Ports.CoreNeutralityTests	7	7	
+Neemle.OrmLite.Tests.QueryEdges.ContainsAndStringRenderingTests	unit	Neemle.OrmLite.Tests.Unit.QueryEdges.ContainsAndStringRenderingTests	12	12	
+Neemle.OrmLite.Tests.QueryEdges.NullRelationalRenderingTests	unit	Neemle.OrmLite.Tests.Unit.QueryEdges.NullRelationalRenderingTests	4	4	
+Neemle.OrmLite.Tests.QueryNulls.NullOrderRenderingTests	unit	Neemle.OrmLite.Tests.Unit.QueryNulls.NullOrderRenderingTests	4	4	
+Neemle.OrmLite.Tests.ScopeRestore.ScopeRestoreAfterRefusalTests	unit	Neemle.OrmLite.Tests.Unit.ScopeRestore.ScopeRestoreAfterRefusalTests	10	10	
+Neemle.OrmLite.Tests.QueryTerminalState.FirstRowInterleavingTests	integration	Neemle.OrmLite.Tests.Integration.QueryTerminalState.FirstRowInterleavingTests	1	1	
+Neemle.OrmLite.Tests.QueryTerminalState.FirstRowStatementTests	unit	Neemle.OrmLite.Tests.Unit.QueryTerminalState.FirstRowStatementTests	14	14	
+Neemle.OrmLite.Tests.QueryTerminalState.FirstRowWireTests	unit	Neemle.OrmLite.Tests.Unit.QueryTerminalState.FirstRowWireTests	5	5	
+Neemle.OrmLite.Tests.QueryTerminalState.PostgresFirstRowStateTests	integration	Neemle.OrmLite.Tests.Integration.QueryTerminalState.PostgresFirstRowStateTests	8	8	
+Neemle.OrmLite.Tests.QueryTerminalState.PostgresPurgeStateTests	integration	Neemle.OrmLite.Tests.Integration.QueryTerminalState.PostgresPurgeStateTests	10	10	
+Neemle.OrmLite.Tests.QueryTerminalState.QueryStateWriteStructuralTests	unit	Neemle.OrmLite.Tests.Unit.QueryTerminalState.QueryStateWriteStructuralTests	3	3	
+Neemle.OrmLite.Tests.QueryTerminalState.SqliteFirstRowStateTests	integration	Neemle.OrmLite.Tests.Integration.QueryTerminalState.SqliteFirstRowStateTests	7	7	
+Neemle.OrmLite.Tests.QueryTerminalState.SqlitePurgeStateTests	integration	Neemle.OrmLite.Tests.Integration.QueryTerminalState.SqlitePurgeStateTests	10	10	
+Neemle.OrmLite.Tests.QueryTerminalState.TerminalCensusDriftGuardTests	unit	Neemle.OrmLite.Tests.Unit.QueryTerminalState.TerminalCensusDriftGuardTests	2	2	
+Neemle.OrmLite.Tests.QueryTerminalState.TerminalCensusTests	unit	Neemle.OrmLite.Tests.Unit.QueryTerminalState.TerminalCensusRenderingTests	50	50	split from the mixed class: recorded PostgreSQL text and row lock
+Neemle.OrmLite.Tests.QueryTerminalState.TerminalCensusTests	integration	Neemle.OrmLite.Tests.Integration.QueryTerminalState.SqliteTerminalCensusTests	39	39	split from the mixed class: executed on SQLite
