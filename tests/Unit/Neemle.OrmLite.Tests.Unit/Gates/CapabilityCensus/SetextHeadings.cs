@@ -2,8 +2,8 @@ using System.Text.RegularExpressions;
 
 namespace Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus;
 
-/// <summary>C4: the paragraph of one line an "=" or "-" line turns into a heading. Text of a list item, a quote, a
-/// table or an HTML block is no such paragraph; it lasts to the next blank line, "#" heading or fence.</summary>
+/// <summary>C4: the paragraph of one line an "=" or "-" line turns into a heading. Text of a list item, a quote or a
+/// table is no such paragraph; it lasts to the next blank line, "#" heading or fence.</summary>
 internal sealed class SetextHeadings
 {
     private static readonly Regex Underline = new("^ {0,3}(?:=+|-+)[ \t]*$");
@@ -12,7 +12,7 @@ internal sealed class SetextHeadings
 
     private static readonly Regex Indented = new("^(?: {4}| {0,3}\t)");
 
-    private static readonly Regex Block = new(@"^ {0,3}(?:>|<|\||\[[^\]]*\]:|(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$))");
+    private static readonly Regex Block = new(@"^ {0,3}(?:>|\||\[[^\]]*\]:|(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$))");
 
     private static readonly Regex Interrupting = new(@"^ {0,3}(?:>|\||(?:[-+*]|1[.)])[ \t]+\S)");
 

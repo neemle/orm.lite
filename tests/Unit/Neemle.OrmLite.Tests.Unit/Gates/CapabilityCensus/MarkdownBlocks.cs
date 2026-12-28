@@ -23,8 +23,11 @@ internal sealed class MarkdownBlocks
 
     private bool blank = true;
 
+    // An HTML region lasts to the next blank line.
+    private bool html;
+
     /// <summary>True when this line makes the whole page one that is not read.</summary>
-    public bool Refuses(string line) => fence.Length == 0 && MarkdownRefusals.Line(line);
+    public bool Refuses(string line) => fence.Length == 0 && MarkdownRefusals.Line(line, html);
 
     /// <summary>The text of the heading this line completes, null for any other line.</summary>
     public string? Read(string line)
@@ -38,7 +41,13 @@ internal sealed class MarkdownBlocks
         if (line.Trim(' ', '\t').Length == 0)
         {
             blank = true;
+            html = false;
             setext.End();
+            return null;
+        }
+
+        if (html)
+        {
             return null;
         }
 
@@ -68,6 +77,13 @@ internal sealed class MarkdownBlocks
 
     private string? Block(string line)
     {
+        if (line.StartsWith('<'))
+        {
+            html = true;
+            setext.End();
+            return null;
+        }
+
         var heading = Heading.Match(line);
         if (heading.Success)
         {

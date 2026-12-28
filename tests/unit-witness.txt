@@ -604,3 +604,4 @@ Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.MarkdownLinkReviewTests	§803 r
 Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.SurfaceMatchingReviewTests	§803 reviewer test: a surface token does not cover a name with a trailing newline (ORML-338 FULL round 2)
 Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.MarkdownListFenceReviewTests	§803 reviewer test: heading-like text in a fence of a list item has no anchor (ORML-338 FULL round 2)
 Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.MarkdownNestedLabelReviewTests	§803 reviewer test: a link target is dropped from an anchor when the label holds brackets (ORML-338 FULL round 2)
+Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.MarkdownHtmlBlockReviewTests	§803 reviewer test: heading-like text in an HTML block has no anchor (ORML-338 FULL round 2)
