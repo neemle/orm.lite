@@ -6,6 +6,7 @@ public sealed partial class PostgresSerializer
 {
     public override void Visit(NextValue node)
     {
+        NameRules.Name(PostgresProvider.Instance, "sequence", nameof(NextValue) + ".sequence", node.Sequence);
         var batch = node.Count > 1;
         W.Atom(PostgresCatalogDataLiterals.SequenceDrawHead);
         if (batch)

@@ -82,7 +82,8 @@
        and into the Unit tier; what it holds is engine-free by construction (it compiles under the Unit banned-API rules of
        tests/engine-apis.txt). -->
   <ItemGroup>
-    <Compile Include="../../Common/**/*.cs" LinkBase="Common" />
+    <!-- FixtureDocument.cs serves the Unit tier only, so this tier leaves it out. -->
+    <Compile Include="../../Common/**/*.cs" Exclude="../../Common/FixtureDocument.cs" LinkBase="Common" />
   </ItemGroup>
 
 </Project>
