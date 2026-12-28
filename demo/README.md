@@ -38,7 +38,7 @@ to add, and there is no default provider.
 
 ## How to read the demo
 
-The demo prints chapters 1 to 18, with the graph and foreign-key chapters (both labelled 16a) between 16 and 17 and
+The demo prints chapters 1 to 18, with the graph chapter 16a and the foreign-key chapter 16b between 16 and 17 and
 the entity-write chapters 17a to 17d, the typed JSON column chapter 17e, the hierarchy chapter 17f, the row-lock
 wait chapter 17g, the mapping-shapes chapter 17h, the constraint-violation chapter 17i, the partial-index
 chapter 17k, the rename-and-sequences chapter 17l, the typed-statement chapter 17m, the object-comment chapter 17n, the stored-objects chapter 17o, the foreign-key-actions chapter 17p, the JSON-key index chapter 17q, the alter-column chapter 17r, the constraint-guards chapter 17s, the admission-queue chapter 17u, the check-constraints chapter 17v, the set-based data chapter 17w, the insert-from-select chapter 17x, the unique-constraints chapter 17y, the table-read chapter 17z the custom-fields chapter 17aa and the sharding chapter 17ab between 17 and 18, and then `demo ok`.
@@ -93,7 +93,7 @@ that matches the machine running the binary.
    what differs between SQLite and PostgreSQL). **`Tracker/Views.cs`** goes with chapter 14.
 7. **[Graph/GraphChapter.cs](Graph/GraphChapter.cs)**: chapter 16a loads an explicit graph; its three models and
    [fixture](Graph/GraphFixture.cs) show the declarations, seed data and cleanup.
-8. **[ForeignKeys/ForeignKeyChapter.cs](ForeignKeys/ForeignKeyChapter.cs)**: chapter 16a uses an opted-in foreign key;
+8. **[ForeignKeys/ForeignKeyChapter.cs](ForeignKeys/ForeignKeyChapter.cs)**: chapter 16b uses an opted-in foreign key;
    its [parent](ForeignKeys/ForeignKeyParent.cs) and [child](ForeignKeys/ForeignKeyChild.cs) show the declarations.
 9. **`Ledger.cs`** (chapter 17: exact decimals and a transfer in a unit of work) and **`SlowQueryReport.cs`** (chapter 18:
    seeing the SQL the library ran). **`ScratchDatabase.cs`** is housekeeping: it makes and removes the temporary
@@ -151,9 +151,9 @@ and the compose file makes a new database each time you bring it up.
 - **Chapter 16a** ([Graph/GraphChapter.cs](Graph/GraphChapter.cs)): requested Books, Tags and nested Editor for two
   paged authors, with exact membership, shared identity and an explicit row-budget refusal. See
   [Requested graphs](#requested-graphs-chapter-16a) below.
-- **Chapter 16a** ([ForeignKeys/ForeignKeyChapter.cs](ForeignKeys/ForeignKeyChapter.cs)): a named generated FK,
+- **Chapter 16b** ([ForeignKeys/ForeignKeyChapter.cs](ForeignKeys/ForeignKeyChapter.cs)): a named generated FK,
   nullable updates, orphan insert/update refusal and physical parent deletion with `SetNull`. See
-  [Generated foreign keys](#generated-foreign-keys-chapter-16a) below.
+  [Generated foreign keys](#generated-foreign-keys-chapter-16b) below.
 - **Chapter 17** (`Ledger.cs`): exact decimals, a row lock and a transfer that is all or nothing.
 - **Chapter 17e** ([JsonColumns.cs](JsonColumns.cs)): a JSON column read and written as a typed property through the
   built-in Neemle.JsonLite codec. See [Typed JSON columns](#typed-json-columns) below.
@@ -347,7 +347,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 15 | `ON DELETE CASCADE` through three foreign keys |
 | 16 | a report in database-side groups: per status with `HAVING` and ordering by the sum, per project, and per status for the teams of a region through two nested subqueries |
 | 16a | a finite typed graph over two paged authors: Books, Tags and Books → Editor, plus overflow without a partial returned list ([Graph/GraphChapter.cs](Graph/GraphChapter.cs)) |
-| 16a | a fresh generated FK: exact catalog name/endpoints/action, nullable writes, orphan refusal and physical `SetNull` ([ForeignKeys/ForeignKeyChapter.cs](ForeignKeys/ForeignKeyChapter.cs)) |
+| 16b | a fresh generated FK: exact catalog name/endpoints/action, nullable writes, orphan refusal and physical `SetNull` ([ForeignKeys/ForeignKeyChapter.cs](ForeignKeys/ForeignKeyChapter.cs)) |
 | 17 | a ledger of decimal accounts: a transfer in one unit of work, an overdraft refused (`Ledger.cs`) |
 | 17a | a composite key `[Key(Order = n)]`: get, update and delete take the whole key; siblings sharing one part are untouched ([EntityWrites.cs](EntityWrites.cs)) |
 | 17b | `[Key, DatabaseGenerated]`: the database numbers the rows and the insert sets the number on the entity ([EntityWrites.cs](EntityWrites.cs)) |
@@ -479,7 +479,7 @@ Graph reads use sequential statements and add no implicit transaction, snapshot 
 With `On(unitOfWork)` or `On(connection, transaction)`, the caller retains commit, rollback and disposal ownership.
 See the [graph guide](../docs/relations.md#5-load-an-explicit-graph) for bound accounting, visibility and failure types.
 
-## Generated foreign keys (chapter 16a)
+## Generated foreign keys (chapter 16b)
 
 The [parent](ForeignKeys/ForeignKeyParent.cs) and [child](ForeignKeys/ForeignKeyChild.cs) are managed tables.
 The child's nullable `Guid? ParentId` backs its `Parent` navigation, declared with
