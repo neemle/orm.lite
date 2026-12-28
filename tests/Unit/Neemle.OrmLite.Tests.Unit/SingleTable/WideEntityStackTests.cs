@@ -169,9 +169,13 @@ public sealed class WideEntityStackTests
         Assert.Empty(run.Diagnostics);
         Assert.Equal(4, OneToOneLoaders(run).Length);
 
+        var nodes = run.Output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantNodes()).ToArray();
+        GC.Collect();
+
         var before = GC.GetAllocatedBytesForCurrentThread();
         var loaders = OneToOneLoaders(run);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        GC.KeepAlive(nodes);
 
         Assert.Equal(4, loaders.Length);
         Assert.True(
