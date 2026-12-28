@@ -11,6 +11,7 @@ public static class GoldenSources
     public const string GoldenSuffix = ".golden";
     private const string FixturesDirectory = "tests/Unit/Neemle.OrmLite.Tests.Unit/OrmLiteGolden/Fixtures";
     private const string FixtureAssemblyName = "OrmLite.GoldenFixtures";
+    private const string EntityOutputPrefix = "OrmLite.Entities.";
     private static readonly string[] PinnedFixtureDirectories = { "Core", "Golden" };
 
     private const string ImplicitUsings =
@@ -45,6 +46,26 @@ public static class GoldenSources
             .GetRunResult();
         Assert.Empty(result.Diagnostics);
         return result.Results.SelectMany(r => r.GeneratedSources).Select(s => (s.HintName, s.SourceText.ToString())).ToList();
+    }
+
+    // Why a capture must leave the pins alone, or null. A pinned fixture directory without a source, a generation
+    // without entity output or an output that does not parse would delete or overwrite goldens from a broken run.
+    public static string? CaptureRefusal(string root, IReadOnlyCollection<(string Name, string Text)> generated)
+    {
+        var sources = PinnedSources(root).Select(s => s.Path).ToList();
+        foreach (var directory in PinnedFixtureDirectories.Select(d => FixturesDirectory + "/" + d + "/"))
+            if (!sources.Any(p => p.StartsWith(directory, StringComparison.Ordinal)))
+                return "no fixture source in " + directory;
+        if (!generated.Any(g => g.Name.StartsWith(EntityOutputPrefix, StringComparison.Ordinal)))
+            return "the generator produced no " + EntityOutputPrefix + "*.g.cs source";
+        var parse = new CSharpParseOptions(LanguageVersion.Latest);
+        foreach (var (name, text) in generated)
+        {
+            var error = CSharpSyntaxTree.ParseText(text, parse).GetDiagnostics()
+                .FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error);
+            if (error is not null) return name + " does not parse as C#: " + error;
+        }
+        return null;
     }
 
     public static IEnumerable<(string Path, string Text)> PinnedSources(string root) =>

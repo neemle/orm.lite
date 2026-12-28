@@ -15,9 +15,15 @@ if (args.Length != 0)
 var root = FindRoot();
 var golden = Path.Combine(root, GoldenSources.GoldenDirectory.Replace('/', Path.DirectorySeparatorChar));
 var actual = GoldenSources.Generate(root);
+if (GoldenSources.CaptureRefusal(root, actual) is { } refusal)
+{
+    Console.Error.WriteLine("capture refused, no golden was changed: " + refusal);
+    return 1;
+}
 
 Directory.CreateDirectory(golden);
-foreach (var stale in Directory.GetFiles(golden, "*" + GoldenSources.GoldenSuffix).Where(f => actual.All(a => a.Name + GoldenSources.GoldenSuffix != Path.GetFileName(f))))
+var pinned = actual.Select(a => a.Name + GoldenSources.GoldenSuffix).ToHashSet(StringComparer.Ordinal);
+foreach (var stale in Directory.GetFiles(golden, "*" + GoldenSources.GoldenSuffix).Where(f => !pinned.Contains(Path.GetFileName(f))))
     File.Delete(stale);
 foreach (var (name, text) in actual)
 {
