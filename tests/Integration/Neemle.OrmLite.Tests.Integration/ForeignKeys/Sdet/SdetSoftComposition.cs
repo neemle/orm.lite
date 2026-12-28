@@ -30,7 +30,8 @@ internal static class SdetSoftComposition
     {
         var (diagnostics, _, output) = Run(Source);
         Assert.Empty(diagnostics);
-        var model = WithdrawnModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
+        model.RunModuleInitializer();
         await database.Context.MigrateAsync(model.Contributions);
         var parentId = Guid.NewGuid();
         var parent = SdetGeneratedWrites.New(model, "SoftParent",

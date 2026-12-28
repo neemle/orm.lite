@@ -1,4 +1,3 @@
-using Microsoft.CodeAnalysis;
 using Neemle.OrmLite.Nodes;
 using Xunit;
 using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
@@ -42,14 +41,14 @@ internal static class ForeignKeySources
         }
         """;
 
-    internal static GeneratedModel LinkModel(Func<Compilation, GeneratedModel> load)
+    internal static GeneratedModel LinkModel()
     {
         var (diagnostics, _, output) = Run(Links);
         Assert.Empty(diagnostics);
-        return load(output);
+        return GeneratedModel.Of(output, unlisted: true);
     }
 
-    internal static GeneratedModel FinalLink(LinkForeignKeyEnd end, Func<Compilation, GeneratedModel> load)
+    internal static GeneratedModel FinalLink(LinkForeignKeyEnd end)
     {
         var source = $$"""
             using Neemle.OrmLite.Nodes;
@@ -63,6 +62,6 @@ internal static class ForeignKeySources
             """;
         var (diagnostics, _, output) = Run(source);
         Assert.Empty(diagnostics);
-        return load(output);
+        return GeneratedModel.Of(output, unlisted: true);
     }
 }

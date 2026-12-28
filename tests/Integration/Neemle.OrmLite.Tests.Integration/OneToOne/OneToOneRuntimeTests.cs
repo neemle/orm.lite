@@ -15,7 +15,8 @@ public sealed class OneToOneRuntimeTests
     {
         var (diagnostics, _, output) = Run(OneToOneSource.Text);
         Assert.Empty(diagnostics);
-        var model = WithdrawnModel.Of(output);
+        var model = GeneratedModel.Of(output, unlisted: true);
+        model.RunModuleInitializer();
         var directory = Directory.CreateTempSubdirectory("sdet-oto-");
         try
         {

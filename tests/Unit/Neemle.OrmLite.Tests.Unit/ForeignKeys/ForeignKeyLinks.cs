@@ -9,8 +9,7 @@ public sealed class ForeignKeyLinks
 {
     private const string Source = ForeignKeySources.Links;
 
-    private static GeneratedModel Model() =>
-        ForeignKeySources.LinkModel(output => GeneratedModel.Of(output, unlisted: true));
+    private static GeneratedModel Model() => ForeignKeySources.LinkModel();
 
     [Fact(DisplayName = "[UC-003] reversed link navigations normalize to one join with two independent constraints")]
     public void Inverse_link_intent_keeps_one_physical_owner()
