@@ -286,7 +286,24 @@ void Sessions(List<Step> steps, List<string> runs, List<string> f)
             f.Add($"the {tier} coverage report must come after the shutdown of the {tier} session");
         foreach (var i in starts.Concat(ends).Concat(gates).Where(i => steps[i].Keys.ContainsKey("if")))
             f.Add($"step {i + 1}: a step of the {tier} coverage session has an `if:`");
+        if (starts.Count == 1 && steps[starts[0]].Keys.GetValueOrDefault("id") != $"{tier}-session")
+            f.Add($"the step starting the {tier} session needs `id: {tier}-session`");
+        if (ends.Count == 1 && steps[ends[0]].Keys.GetValueOrDefault("id") != $"{tier}-shutdown")
+            f.Add($"the step ending the {tier} session needs `id: {tier}-shutdown`");
+        FailedEnd(steps, runs, (tier, ends), f);
     }
+}
+
+void FailedEnd(List<Step> steps, List<string> runs, (string Tier, List<int> Ends) session, List<string> f)
+{
+    var (tier, ends) = session;
+    var command = "./.tools/dotnet-coverage shutdown " + tier;
+    var condition = $"failure() && steps.{tier}-session.outcome == 'success' && steps.{tier}-shutdown.outcome == 'skipped'";
+    var found = Enumerable.Range(0, runs.Count).Where(i => runs[i] == command).ToList();
+    if (found.Count != 1 || steps[found[0]].Keys.GetValueOrDefault("if") != condition
+        || (ends.Count == 1 && found[0] < ends[0]))
+        f.Add($"job test must end the {tier} session on failure too: one step `{command}` with `if: {condition}`, after "
+            + "the normal shutdown");
 }
 
 // ---- self-test: a passing fixture, and one mutated negative per assertion ----
@@ -309,6 +326,7 @@ jobs:
       DOTNET_ROLL_FORWARD: ${{ matrix.roll-forward }}
     steps:
       - run: .tools/dotnet-coverage collect --server-mode --background --session-id unit --settings tests/unit-coverage.xml --output-format cobertura --output TestResults/unit.cobertura.xml
+        id: unit-session
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ matrix.dotnet }}
@@ -357,6 +375,7 @@ jobs:
           dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt
           --require-postgres tests/unit-roslyn14-witness.txt
       - run: .tools/dotnet-coverage shutdown unit
+        id: unit-shutdown
       - run: dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode report
       - name: UnitZone
         env:
@@ -372,6 +391,7 @@ jobs:
           dotnet run scripts/SkipGate.cs -- check TestResults/unit-zone.trx tests/unit-zone-allowlist.txt
           --require-postgres tests/unit-zone-witness.txt
       - run: .tools/dotnet-coverage collect --server-mode --background --session-id integration --settings tests/integration-coverage.xml --output-format cobertura --output TestResults/integration.cobertura.xml
+        id: integration-session
       - name: IntegrationConsumer
         timeout-minutes: 25
         env:
@@ -403,6 +423,7 @@ jobs:
           --blame-hang-timeout 5m --blame-hang-dump-type mini -- xUnit.MaxParallelThreads=1'
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-rest.trx a --require-postgres b
       - run: .tools/dotnet-coverage shutdown integration
+        id: integration-shutdown
       - run: dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode report
       - name: IntegrationZone
         env:
@@ -418,6 +439,12 @@ jobs:
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/integration-zone.trx tests/integration-zone-allowlist.txt
           --require-postgres tests/integration-zone-witness.txt
+      - name: UnitFailed
+        if: failure() && steps.unit-session.outcome == 'success' && steps.unit-shutdown.outcome == 'skipped'
+        run: ./.tools/dotnet-coverage shutdown unit
+      - name: IntegrationFailed
+        if: failure() && steps.integration-session.outcome == 'success' && steps.integration-shutdown.outcome == 'skipped'
+        run: ./.tools/dotnet-coverage shutdown integration
       - name: Keep
         if: always()
         uses: actions/upload-artifact@v7
@@ -575,6 +602,14 @@ List<Case> CaseTable() =>
     no Unit gate at all~sub~          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt\n~          dotnet run scripts/SkipGate.cs -- check TestResults/unit-x.trx tests/unit-allowlist.txt\n~the harness step must come after the skip gate step of the Unit tier
     the crash blame flag off the harness step only~sub~--results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--results-directory TestResults\n          --blame-hang-timeout 5m\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~the harness step lacks `--blame-crash`
     the hang timeout off the harness step only~sub~--blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--blame-crash --blame-crash-dump-type mini --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~the harness step lacks `--blame-hang-timeout`
+    no unit shutdown on failure~drop~./.tools/dotnet-coverage shutdown unit~~end the unit session on failure too
+    the unit failure shutdown after a finished one~sub~steps.unit-shutdown.outcome == 'skipped'~steps.unit-shutdown.outcome == 'success'~end the unit session on failure too
+    the unit session without its id~drop~id: unit-session~~needs `id: unit-session`
+    the unit shutdown without its id~drop~id: unit-shutdown~~needs `id: unit-shutdown`
+    no integration shutdown on failure~drop~./.tools/dotnet-coverage shutdown integration~~end the integration session on failure too
+    the integration failure shutdown after a finished one~sub~steps.integration-shutdown.outcome == 'skipped'~steps.integration-shutdown.outcome == 'success'~end the integration session on failure too
+    the integration session without its id~drop~id: integration-session~~needs `id: integration-session`
+    the integration shutdown without its id~drop~id: integration-shutdown~~needs `id: integration-shutdown`
     """.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split('~'))
         .Select(p => (p[0].Trim(), p[1], p[2].Replace("\\n", "\n").Replace("{T}", "~"),
             p[3].Replace("\\n", "\n").Replace("{T}", "~"), p[4])).ToList();

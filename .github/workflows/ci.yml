@@ -141,6 +141,7 @@ jobs:
       - name: Install dotnet-coverage, which measures the Unit tier and the Integration tier with its child processes
         run: dotnet tool install dotnet-coverage --version 18.12.0 --tool-path .tools
       - name: Start the coverage session of the Unit tier
+        id: unit-session
         timeout-minutes: 5
         run: >-
           .tools/dotnet-coverage collect --server-mode --background --session-id unit --settings tests/unit-coverage.xml
@@ -192,6 +193,7 @@ jobs:
           dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt
           --require-postgres tests/unit-roslyn14-witness.txt
       - name: End the coverage session of the Unit tier, which writes its cobertura file
+        id: unit-shutdown
         timeout-minutes: 5
         run: .tools/dotnet-coverage shutdown unit
       - name: Report the coverage of the Unit tier and refuse a wrong assembly set or missing branch data
@@ -264,6 +266,7 @@ jobs:
       # its shutdown writes the one cobertura file of the whole tier (TestResults/integration.cobertura.xml), the file the
       # coverage gate of the tier (scripts/CoverageGate.cs) reads.
       - name: Start the coverage session of the Integration tier
+        id: integration-session
         timeout-minutes: 5
         run: >-
           .tools/dotnet-coverage collect --server-mode --background --session-id integration
@@ -331,6 +334,7 @@ jobs:
           dotnet run scripts/SkipGate.cs -- check TestResults/integration-rest.trx tests/integration-rest-allowlist.txt
           --require-postgres tests/integration-rest-witness.txt
       - name: End the coverage session of the Integration tier, which writes its cobertura file
+        id: integration-shutdown
         timeout-minutes: 10
         run: .tools/dotnet-coverage shutdown integration
       - name: Report the coverage of the Integration tier and refuse a wrong assembly set or missing branch data
@@ -353,6 +357,14 @@ jobs:
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/integration-zone.trx tests/integration-zone-allowlist.txt
           --require-postgres tests/integration-zone-witness.txt
+      - name: End the coverage session of the Unit tier when a step before its normal end failed
+        if: failure() && steps.unit-session.outcome == 'success' && steps.unit-shutdown.outcome == 'skipped'
+        timeout-minutes: 5
+        run: ./.tools/dotnet-coverage shutdown unit
+      - name: End the coverage session of the Integration tier when a step before its normal end failed
+        if: failure() && steps.integration-session.outcome == 'success' && steps.integration-shutdown.outcome == 'skipped'
+        timeout-minutes: 5
+        run: ./.tools/dotnet-coverage shutdown integration
       - name: Keep the TRX files and the crash and hang dumps of this leg
         if: always()
         uses: actions/upload-artifact@v7
