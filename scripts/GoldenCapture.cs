@@ -20,24 +20,49 @@ if (GoldenSources.FixtureRefusal(root) is { } missing)
     return 1;
 }
 
-var actual = GoldenSources.Generate(root);
+List<(string Name, string Text)> actual;
+try
+{
+    actual = GoldenSources.Generate(root);
+}
+catch (Xunit.Sdk.XunitException e)
+{
+    Console.Error.WriteLine("capture refused, no golden was changed: the generator reported diagnostics\n" + e.Message);
+    return 1;
+}
+
 if (GoldenSources.CaptureRefusal(root, actual) is { } refusal)
 {
     Console.Error.WriteLine("capture refused, no golden was changed: " + refusal);
     return 1;
 }
 
-Directory.CreateDirectory(golden);
-var pinned = actual.Select(a => a.Name + GoldenSources.GoldenSuffix).ToHashSet(StringComparer.Ordinal);
-var existing = Directory.GetFiles(golden, "*" + GoldenSources.GoldenSuffix);
-foreach (var stale in existing.Where(f => !pinned.Contains(Path.GetFileName(f))))
-    File.Delete(stale);
-foreach (var (name, text) in actual)
+foreach (var clash in actual.GroupBy(a => a.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+    Console.Error.WriteLine("warning: these names differ only by case and can share one golden file: "
+        + string.Join(", ", clash.Select(a => a.Name)));
+
+try
 {
-    var path = Path.Combine(golden, name + GoldenSources.GoldenSuffix);
-    if (!File.Exists(path) || !GeneratedCodeEquivalence.AreEquivalent(File.ReadAllText(path), text))
-        File.WriteAllBytes(path, new UTF8Encoding(false).GetBytes(text));
+    Directory.CreateDirectory(golden);
+    var pinned = actual.Select(a => a.Name + GoldenSources.GoldenSuffix).ToHashSet(StringComparer.Ordinal);
+    var existing = Directory.GetFiles(golden, "*" + GoldenSources.GoldenSuffix);
+    foreach (var (name, text) in actual)
+    {
+        var path = Path.Combine(golden, name + GoldenSources.GoldenSuffix);
+        if (!File.Exists(path) || !GeneratedCodeEquivalence.AreEquivalent(File.ReadAllText(path), text))
+            File.WriteAllBytes(path, new UTF8Encoding(false).GetBytes(text));
+    }
+
+    foreach (var stale in existing.Where(f => !pinned.Contains(Path.GetFileName(f))))
+        File.Delete(stale);
 }
+catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+{
+    Console.Error.WriteLine("capture did not finish, " + GoldenSources.GoldenDirectory + " may be partly updated: "
+        + e.Message + "\nReview it with `git status`, restore it with `git restore`, delete new files and run again.");
+    return 1;
+}
+
 Console.WriteLine("captured " + actual.Count + " generated sources into " + golden);
 return 0;
 
