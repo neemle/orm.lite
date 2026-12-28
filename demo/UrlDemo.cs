@@ -71,11 +71,12 @@ internal static class UrlDemo
         Console.WriteLine($"url 3. postgres refuses a Url beside Host: {both}");
         var key = Guid.NewGuid().ToString("N");
         var password = Uri.EscapeDataString(key + "/" + key);
-        var secret = $"postgres://{user}:{password}@{server.Host}:{server.Port}/app?search=on";
+        var option = "q" + Guid.NewGuid().ToString("N")[..8];
+        var secret = root.Insert(root.IndexOf('@'), ":" + password) + "?" + option + "=1";
         var unmapped = await RefusalAsync(Options("postgres", secret));
         Console.WriteLine($"url 4. postgres refuses an unmapped query option: {unmapped}");
         return application == "url-chapter" && searchPath == "demo_urls" && both.Contains("OrmLite:Host", StringComparison.Ordinal)
-            && unmapped.Contains("'search'", StringComparison.Ordinal) && !unmapped.Contains(key, StringComparison.Ordinal);
+            && unmapped.Contains($"'{option}'", StringComparison.Ordinal) && !unmapped.Contains(key, StringComparison.Ordinal);
     }
 
     private static OrmLiteOptions Options(string provider, string url) => new() { Provider = provider, Url = url };

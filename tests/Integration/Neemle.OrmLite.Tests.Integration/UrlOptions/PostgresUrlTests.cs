@@ -71,7 +71,7 @@ public sealed class PostgresUrlTests
         await Exec(admin, $"CREATE ROLE \"{role}\" LOGIN PASSWORD '{password}'");
         try
         {
-            await using var db = await OrmLite.OpenAsync(Options(Url(role, "sslmode=disable", password)));
+            await using var db = await OrmLite.OpenAsync(Options(Url(role, "", password)));
 
             Assert.Equal(role, await ScalarAsync(db, "SELECT current_user"));
         }
