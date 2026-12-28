@@ -16,8 +16,8 @@ namespace Neemle.OrmLite.Tests;
 /// every token is a unit, and every trivia other than whitespace and line ends is a unit at its place between the
 /// tokens. Two sources are the same code if and only if their runs are equal unit for unit, where two units are equal
 /// when they have the same Roslyn kind and the same text. Whitespace and line ends are the only things ignored (inside
-/// disabled text, below, only CRLF against LF); nothing is compared on the side, so a directive or a comment that moves
-/// past a token is a difference.
+/// disabled text only CRLF against LF, and only as below); nothing is compared on the side, so a directive or a comment
+/// that moves past a token is a difference.
 /// </para>
 /// <para>
 /// The text of a unit:
@@ -28,10 +28,14 @@ namespace Neemle.OrmLite.Tests;
 /// as its own tokens and trivia under this same rule, so <c>#if (a&amp;&amp;b)</c> and <c>#if (a &amp;&amp; b)</c>
 /// are the same, while another symbol, warning number or nullable setting is not.</item>
 /// <item>Disabled text, the inactive branch of an <c>#if</c>, is compared verbatim: one stretch of it is one unit, and
-/// two such units are equal when their texts are ordinally equal once every CRLF is read as LF. Nothing in it is
-/// lexed, parsed, collapsed or trimmed, because what a fragment means depends on syntax context the compiler never
-/// built for it (<c>[@Audit]</c> against <c>[Audit]</c>). The cost: re-indenting, re-spacing, adding a blank line or
-/// re-wrapping a comment inside an inactive branch is reported as a difference.</item>
+/// two such units are equal when their texts are ordinally equal. CRLF is read as LF in them only in a source where
+/// no disabled stretch holds a double quote; otherwise every disabled stretch of that source is compared exactly,
+/// because a multi-line literal opens with a double quote, its line ends are part of its value, and a line starting
+/// with <c>#</c> splits it into stretches of which a middle one holds no quote. Nothing in disabled text is lexed,
+/// parsed, collapsed or trimmed, because what a fragment means depends on syntax context the compiler never built for
+/// it (<c>[@Audit]</c> against <c>[Audit]</c>). The cost: re-indenting, re-spacing, adding a blank line or re-wrapping
+/// a comment inside an inactive branch is reported as a difference, and so is CRLF against LF in the disabled text of
+/// a source whose disabled text holds any double quote, one in a comment or a char literal included.</item>
 /// <item>A comment is prose: its kind, and its content without the delimiters (<c>//</c>, <c>/* */</c>, and the
 /// <c>///</c> or <c>*</c> line markers of a documentation comment) with every run of whitespace made one space and
 /// the ends trimmed. Re-wrapping a comment, or <c>//x</c> against <c>// x</c>, is formatting; another word is not.
@@ -107,32 +111,35 @@ public static class GeneratedCodeEquivalence
     private static List<Unit> Units(SyntaxTree tree)
     {
         var units = new List<Unit>();
-        Read(tree.GetRoot().DescendantTokens(descendIntoTrivia: false), units);
+        var exactDisabled = tree.GetRoot().DescendantTrivia(descendIntoTrivia: true)
+            .Any(t => t.IsKind(SyntaxKind.DisabledTextTrivia) && t.ToFullString().Contains('"'));
+        Read(tree.GetRoot().DescendantTokens(descendIntoTrivia: false), units, exactDisabled);
         return units;
     }
 
     // The one walk: each token with the trivia around it, in order. The end-of-file token has no text; its trivia does.
-    private static void Read(IEnumerable<SyntaxToken> tokens, List<Unit> units)
+    private static void Read(IEnumerable<SyntaxToken> tokens, List<Unit> units, bool exactDisabled)
     {
         foreach (var token in tokens)
         {
-            foreach (var trivia in token.LeadingTrivia) Read(trivia, units);
+            foreach (var trivia in token.LeadingTrivia) Read(trivia, units, exactDisabled);
             if (!token.IsKind(SyntaxKind.EndOfFileToken)) units.Add(new Unit(token.Kind(), TextOf(token), token.Text, token.SpanStart));
-            foreach (var trivia in token.TrailingTrivia) Read(trivia, units);
+            foreach (var trivia in token.TrailingTrivia) Read(trivia, units, exactDisabled);
         }
     }
 
-    private static void Read(SyntaxTrivia trivia, List<Unit> units)
+    private static void Read(SyntaxTrivia trivia, List<Unit> units, bool exactDisabled)
     {
         var kind = trivia.Kind();
         if (kind is SyntaxKind.WhitespaceTrivia or SyntaxKind.EndOfLineTrivia) return;
         if (kind == SyntaxKind.DisabledTextTrivia)
         {
-            var text = trivia.ToFullString().Replace("\r\n", "\n", StringComparison.Ordinal);
+            var text = trivia.ToFullString();
+            if (!exactDisabled) text = text.Replace("\r\n", "\n", StringComparison.Ordinal);
             units.Add(new Unit(kind, text, text, trivia.SpanStart));
         }
         else if (trivia.HasStructure && !SyntaxFacts.IsDocumentationCommentTrivia(kind))
-            Read(trivia.GetStructure()!.DescendantTokens(descendIntoTrivia: false), units);
+            Read(trivia.GetStructure()!.DescendantTokens(descendIntoTrivia: false), units, exactDisabled);
         else
             units.Add(new Unit(kind, Collapse(Content(trivia)), Collapse(trivia.ToFullString()), trivia.SpanStart));
     }
