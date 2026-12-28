@@ -166,7 +166,7 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
             s_leases.Add(inner, lease);
             inner.StateChange += lease.OnStateChange;
             // PROBE: only a SQLite connection in the Integration test process, so the Unit tier and the earlier steps stay green.
-            if (queued && inner.GetType().Name == "SqliteConnection"
+            if (queued && inner.GetType().Name == "OrmSqliteConnection"
                 && AppContext.BaseDirectory.Contains("Neemle.OrmLite.Tests.Integration", StringComparison.Ordinal))
                 ticket!.ExitGate();
         }
