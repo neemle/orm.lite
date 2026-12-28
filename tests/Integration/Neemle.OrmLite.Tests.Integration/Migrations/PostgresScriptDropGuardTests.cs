@@ -218,4 +218,32 @@ public sealed class PostgresScriptDropGuardTests
             "sg_b_uq,sg_full_uq,sg_uq",
             await Read(source, "SELECT string_agg(conname, ',' ORDER BY conname) FROM pg_constraint WHERE contype = 'u' AND conname LIKE 'sg%'"));
     });
+
+    [SkippableTheory(DisplayName = "ORML-644 PostgreSQL: a DropForeignKey placed by hand in a PgBlock is not kind-checked and drops the unique constraint of that name")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_drop_inside_a_block_is_not_kind_checked(bool conditional) => Run(async (source, _) =>
+    {
+        await MigrationRunner.ApplyAsync(source, PostgresProvider.Instance, [new AddConstraint("sg_child", Unique)]);
+        Node drop = new DropForeignKey("sg_uq", "sg_child");
+        Node body = conditional ? new PgIf(new BoolLit(true), [drop], NodeList.Empty) : drop;
+
+        await MigrationRunner.ApplyAsync(source, PostgresProvider.Instance, [new PgBlock("t", NodeList.Empty, [body])]);
+
+        Assert.Equal("0", await Read(source, "SELECT count(*) FROM pg_constraint WHERE conname = 'sg_uq'"));
+    });
+
+    [SkippableFact(DisplayName = "ORML-644 PostgreSQL: a PgIf outside a PgBlock is a server syntax error, and the unique constraint is kept")]
+    public Task A_drop_inside_a_bare_condition_cannot_run() => Run(async (source, _) =>
+    {
+        await MigrationRunner.ApplyAsync(source, PostgresProvider.Instance, [new AddConstraint("sg_child", Unique)]);
+        var before = await Read(source, Schema);
+        var bare = new PgIf(new BoolLit(true), [new DropForeignKey("sg_uq", "sg_child")], NodeList.Empty);
+
+        var error = await Assert.ThrowsAsync<PostgresException>(() =>
+            MigrationRunner.ApplyAsync(source, PostgresProvider.Instance, [bare]));
+
+        Assert.Equal(PostgresErrorCodes.SyntaxError, error.SqlState);
+        Assert.Equal(before, await Read(source, Schema));
+    });
 }
