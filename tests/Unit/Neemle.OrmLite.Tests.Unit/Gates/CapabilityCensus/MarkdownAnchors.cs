@@ -1,14 +1,8 @@
-using System.Text.RegularExpressions;
-
 namespace Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus;
 
 /// <summary>C4: the anchors of the "#" and underlined headings of a page; none for a page that is not read.</summary>
 internal static class MarkdownAnchors
 {
-    // A target may hold balanced parentheses.
-    private static readonly Regex Link = new(
-        @"\[(?<text>[^\]]*)\](?:\((?:[^()]|(?<open>\()|(?<-open>\)))*(?(open)(?!))\)|\[[^\]]*\])");
-
     public static IReadOnlyList<string> Of(string markdown)
     {
         if (MarkdownRefusals.Page(markdown))
@@ -25,20 +19,13 @@ internal static class MarkdownAnchors
                 return [];
             }
 
-            if (blocks.Read(line) is { } heading)
+            if (blocks.Read(line) is { } heading && HeadingText.Slug(heading) is { } slug)
             {
-                Add(anchors, Slug(heading));
+                Add(anchors, slug);
             }
         }
 
         return anchors;
-    }
-
-    private static string Slug(string heading)
-    {
-        var text = Link.Replace(heading, "${text}").ToLowerInvariant();
-        var kept = text.Where(sign => char.IsLetterOrDigit(sign) || sign is '_' or '-' or ' ');
-        return new string(kept.ToArray()).Replace(' ', '-');
     }
 
     private static void Add(List<string> anchors, string slug)
