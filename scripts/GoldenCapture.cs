@@ -23,7 +23,8 @@ if (GoldenSources.CaptureRefusal(root, actual) is { } refusal)
 
 Directory.CreateDirectory(golden);
 var pinned = actual.Select(a => a.Name + GoldenSources.GoldenSuffix).ToHashSet(StringComparer.Ordinal);
-foreach (var stale in Directory.GetFiles(golden, "*" + GoldenSources.GoldenSuffix).Where(f => !pinned.Contains(Path.GetFileName(f))))
+var existing = Directory.GetFiles(golden, "*" + GoldenSources.GoldenSuffix);
+foreach (var stale in existing.Where(f => !pinned.Contains(Path.GetFileName(f))))
     File.Delete(stale);
 foreach (var (name, text) in actual)
 {
