@@ -195,8 +195,9 @@ internal sealed class GateTicket(DatabaseGate gate)
 
     internal void Release()
     {
-        if (Interlocked.Exchange(ref _gate, null) is not { } released) return;
-        Volatile.Read(ref _slot)?.Release();
-        released.Exit();
+        Interlocked.Exchange(ref _slot, null)?.Release();
+        ExitGate();
     }
+
+    internal void ExitGate() => Interlocked.Exchange(ref _gate, null)?.Exit();
 }

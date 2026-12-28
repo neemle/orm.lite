@@ -153,13 +153,19 @@ public sealed class GatedDataSource(ISqlProvider provider, DbDataSource request,
             // catch below and gives its ticket back. A flow that holds the database's writer gate (an active writer
             // pass) is not queued: another flow may hold the only slot while it waits for that very gate, and the two
             // would wait for each other. It counts as active, so nobody else is admitted past the limit meanwhile.
+            var queued = false;
             if (ticket is not null && AdmissionOf(lane) is { } admission)
-                ticket.Attach(await admission.EnterAsync(WriterPass.Holds(gate!), ct));
+            {
+                var slot = admission.EnterAsync(WriterPass.Holds(gate!), ct);
+                queued = !slot.IsCompleted;
+                ticket.Attach(await slot);
+            }
             await inner.OpenAsync(ct);
             var lease = new Lease(DbLane.CurrentScope, _diagnostics, this, ticket);
             lease.Acquire();
             s_leases.Add(inner, lease);
             inner.StateChange += lease.OnStateChange;
+            if (queued) ticket!.ExitGate();
         }
         catch
         {

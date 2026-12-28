@@ -34,6 +34,7 @@ public sealed class AdmissionSqliteDefaultScopeTests
         order.Enqueue(index);
         await Waits.ExecAsync(connection, "SELECT count(*) FROM it_join_authors");
         finished.Enqueue((index, connection));
+        await Task.Delay(TimeSpan.FromSeconds(2));
     }
 
     // The slot is free and is exactly one: a connection is granted at once, a second caller waits for it, and is served
@@ -68,6 +69,7 @@ public sealed class AdmissionSqliteDefaultScopeTests
 
         await holder.DisposeAsync();
         await using var scope = await acquire.Within();
+        await Task.Delay(TimeSpan.FromMilliseconds(500));
 
         Assert.Equal([0, 1, 2], order.ToArray());
         Assert.Equal([1, 2], finished.Select(read => read.Index).ToArray());
