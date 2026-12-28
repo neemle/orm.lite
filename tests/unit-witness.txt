@@ -687,3 +687,5 @@ Neemle.OrmLite.Tests.Unit.Gates.GeneratedModelIsolationGateTests	the folders tha
 Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GoldenIntegrityReviewTests	§803 reviewer test: broken generation is not captured and a disabled-text difference is shown (ORML-335 FULL)
 Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GoldenCaptureRefusalTests	the generation of the pinned fixtures is not refused (ORML-653)
 Neemle.OrmLite.Tests.Unit.MigrationReversibility.OriginalEmissionReviewTests	§803 reviewer test: an unlisted load still checks that the output as generated emits (ORML-335 FULL)
+Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GoldenCaptureIntegrityRound2Tests	§803 reviewer test: a header-only, nested-hint or unencodable generation is refused by capture (ORML-653)
+Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GoldenMetadataSizeRound2Tests	§803 reviewer test: a generation that cannot be emitted is refused by capture (ORML-653)

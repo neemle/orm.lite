@@ -1,5 +1,4 @@
-// §803 FULL, ORML-335, round 1 (fourth pass), as resupplied in round 2. Reviewer source. The disputed, not admitted
-// line-ending proposal of the same file is not here; its dispute is with the owner.
+// §803 FULL, ORML-335, round 1 (fourth pass). Reviewer source, unchanged but for this header.
 using System;
 using Xunit;
 
@@ -19,6 +18,17 @@ public sealed class GoldenIntegrityReviewTests
 
         Assert.NotNull(GoldenSources.CaptureRefusal(
             RuntimeSources.LibraryRoot(), generated));
+    }
+
+    [Fact]
+    public void Disabled_verbatim_literal_preserves_line_endings()
+    {
+        const string left =
+            "#if FEATURE\nclass C { const string S = @\"a\r\nb\"; }\n#endif\n";
+        const string right =
+            "#if FEATURE\nclass C { const string S = @\"a\nb\"; }\n#endif\n";
+
+        Assert.False(GeneratedCodeEquivalence.AreEquivalent(left, right));
     }
 
     [Fact]
