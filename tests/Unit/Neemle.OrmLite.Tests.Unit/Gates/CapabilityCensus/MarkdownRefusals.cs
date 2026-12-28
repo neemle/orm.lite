@@ -32,5 +32,6 @@ internal static class MarkdownRefusals
         && (inHtml
             || !(line.StartsWith("```", StringComparison.Ordinal) || line.StartsWith("~~~", StringComparison.Ordinal)));
 
-    private static bool Html(string line) => HtmlLine.IsMatch(line) && (!line.StartsWith('<') || PastBlank.IsMatch(line));
+    private static bool Html(string line) =>
+        HtmlLine.IsMatch(line) && (!line.StartsWith('<') || PastBlank.IsMatch(line));
 }
