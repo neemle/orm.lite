@@ -112,13 +112,9 @@ public sealed class WideEntityStackTests
             .Select(t => t.Text.Replace(output.AssemblyName!, "Fixture", StringComparison.Ordinal)).ToArray();
 
     private static string[] OneToOneLoaders(Compilation output) =>
-        output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantNodes()).OfType<MemberAccessExpressionSyntax>()
-            .Where(a => a is
-            {
-                Name.Identifier.ValueText: "Require",
-                Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "OneToOneReadGuard" },
-            })
-            .Select(a => a.FirstAncestorOrSelf<MethodDeclarationSyntax>()!.ToString()).ToArray();
+        output.SyntaxTrees.SelectMany(t => t.GetRoot().DescendantNodes()).OfType<MethodDeclarationSyntax>()
+            .Select(m => m.ToString())
+            .Where(m => m.Contains("OneToOneReadGuard.Require", StringComparison.Ordinal)).ToArray();
 
     private static string[] OneToOneLoaders(MappingGenerator run) => OneToOneLoaders(run.Output);
 
