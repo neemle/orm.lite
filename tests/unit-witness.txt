@@ -622,6 +622,7 @@ Neemle.OrmLite.Tests.Unit.Views.AsViewSideEffectTests	view definitions and view 
 Neemle.OrmLite.Tests.Unit.Views.ViewGeneratorTests	view definitions and view repositories (ORML-335)
 Neemle.OrmLite.Tests.Unit.Views.ViewInliningStateTests	view definitions and view repositories (ORML-335)
 Neemle.OrmLite.Tests.Unit.Views.ViewRenderingTests	view definitions and view repositories (ORML-335)
+Neemle.OrmLite.Tests.Unit.SchemaDiff.FixtureRunLockWaitTests	a schema diff apply waits for the run lock in short transactions (ORML-591)
 Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.GeneratedModelRetentionTests	§803 reviewer tests: an unlisted fixture retains no soft registration and keeps the initializer it owns (ORML-333 FULL rounds 1 and 2)
 Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.NeighbourRetentionReviewTests	§803 reviewer test: the neighbour regression leaves no entity registered (ORML-333 FULL round 2)
 Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.NamesakeRegistrationSizeTests	§803 reviewer test: repeating the namesake regression registers no further entity (ORML-333 FULL round 1)

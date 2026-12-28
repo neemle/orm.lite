@@ -41,6 +41,7 @@
     <!-- The generated text calls Neemle.JsonLite.JsonCodec, so the in-process compile of that text needs its assembly.
          JsonLite's own generator is not run in this tier (the Integration tier proves it), hence no analyzer or build assets. -->
     <PackageReference Include="Neemle.JsonLite" Version="$(OrmLiteJsonLiteVersion)" ExcludeAssets="analyzers;build;buildTransitive" />
+    <PackageReference Include="Neemle.CSharpComposer" Version="$(OrmLiteComposerVersion)" />
   </ItemGroup>
 
   <ItemGroup>
