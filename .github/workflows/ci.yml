@@ -357,12 +357,12 @@ jobs:
         run: >-
           dotnet run scripts/SkipGate.cs -- check TestResults/integration-zone.trx tests/integration-zone-allowlist.txt
           --require-postgres tests/integration-zone-witness.txt
-      - name: End the coverage session of the Unit tier when a step before its normal end failed
-        if: failure() && steps.unit-session.outcome == 'success' && steps.unit-shutdown.outcome == 'skipped'
+      - name: End the coverage session of the Unit tier when the job failed or was cancelled before its normal end
+        if: (failure() || cancelled()) && steps.unit-session.outcome == 'success' && steps.unit-shutdown.outcome == 'skipped'
         timeout-minutes: 5
         run: ./.tools/dotnet-coverage shutdown unit
-      - name: End the coverage session of the Integration tier when a step before its normal end failed
-        if: failure() && steps.integration-session.outcome == 'success' && steps.integration-shutdown.outcome == 'skipped'
+      - name: End the coverage session of the Integration tier when the job failed or was cancelled before its normal end
+        if: (failure() || cancelled()) && steps.integration-session.outcome == 'success' && steps.integration-shutdown.outcome == 'skipped'
         timeout-minutes: 5
         run: ./.tools/dotnet-coverage shutdown integration
       - name: Keep the TRX files and the crash and hang dumps of this leg

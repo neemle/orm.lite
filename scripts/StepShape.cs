@@ -298,12 +298,13 @@ void FailedEnd(List<Step> steps, List<string> runs, (string Tier, List<int> Ends
 {
     var (tier, ends) = session;
     var command = "./.tools/dotnet-coverage shutdown " + tier;
-    var condition = $"failure() && steps.{tier}-session.outcome == 'success' && steps.{tier}-shutdown.outcome == 'skipped'";
+    var condition = $"(failure() || cancelled()) && steps.{tier}-session.outcome == 'success'"
+        + $" && steps.{tier}-shutdown.outcome == 'skipped'";
     var found = Enumerable.Range(0, runs.Count).Where(i => runs[i] == command).ToList();
     if (found.Count != 1 || steps[found[0]].Keys.GetValueOrDefault("if") != condition
         || (ends.Count == 1 && found[0] < ends[0]))
-        f.Add($"job test must end the {tier} session on failure too: one step `{command}` with `if: {condition}`, after "
-            + "the normal shutdown");
+        f.Add($"job test must end the {tier} session on failure too, and on cancel: one step `{command}` with "
+            + $"`if: {condition}`, after the normal shutdown");
 }
 
 // ---- self-test: a passing fixture, and one mutated negative per assertion ----
@@ -440,10 +441,10 @@ jobs:
           dotnet run scripts/SkipGate.cs -- check TestResults/integration-zone.trx tests/integration-zone-allowlist.txt
           --require-postgres tests/integration-zone-witness.txt
       - name: UnitFailed
-        if: failure() && steps.unit-session.outcome == 'success' && steps.unit-shutdown.outcome == 'skipped'
+        if: (failure() || cancelled()) && steps.unit-session.outcome == 'success' && steps.unit-shutdown.outcome == 'skipped'
         run: ./.tools/dotnet-coverage shutdown unit
       - name: IntegrationFailed
-        if: failure() && steps.integration-session.outcome == 'success' && steps.integration-shutdown.outcome == 'skipped'
+        if: (failure() || cancelled()) && steps.integration-session.outcome == 'success' && steps.integration-shutdown.outcome == 'skipped'
         run: ./.tools/dotnet-coverage shutdown integration
       - name: Keep
         if: always()
@@ -604,10 +605,12 @@ List<Case> CaseTable() =>
     the hang timeout off the harness step only~sub~--blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--blame-crash --blame-crash-dump-type mini --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~the harness step lacks `--blame-hang-timeout`
     no unit shutdown on failure~drop~./.tools/dotnet-coverage shutdown unit~~end the unit session on failure too
     the unit failure shutdown after a finished one~sub~steps.unit-shutdown.outcome == 'skipped'~steps.unit-shutdown.outcome == 'success'~end the unit session on failure too
+    the unit failure shutdown that a cancel skips~sub~(failure() || cancelled()) && steps.unit-session~failure() && steps.unit-session~end the unit session on failure too
     the unit session without its id~drop~id: unit-session~~needs `id: unit-session`
     the unit shutdown without its id~drop~id: unit-shutdown~~needs `id: unit-shutdown`
     no integration shutdown on failure~drop~./.tools/dotnet-coverage shutdown integration~~end the integration session on failure too
     the integration failure shutdown after a finished one~sub~steps.integration-shutdown.outcome == 'skipped'~steps.integration-shutdown.outcome == 'success'~end the integration session on failure too
+    the integration failure shutdown that a cancel skips~sub~(failure() || cancelled()) && steps.integration-session~failure() && steps.integration-session~end the integration session on failure too
     the integration session without its id~drop~id: integration-session~~needs `id: integration-session`
     the integration shutdown without its id~drop~id: integration-shutdown~~needs `id: integration-shutdown`
     """.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split('~'))
