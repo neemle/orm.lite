@@ -10,7 +10,7 @@ namespace Neemle.OrmLite.Tests;
 // Compiles a fixture source with the actual SDK compiler, the generator and Composer as analyzers, as a package
 // consumer is compiled, and loads the assembly. Shared by the GraphSave, Orphans and Joins fixtures. The compiler log
 // and argv are kept beside the output (ORMLITE_SDK_FIXTURE_OUTPUT names another parent than the temp directory).
-internal static class SdkFixtureCompiler
+internal static partial class SdkFixtureCompiler
 {
     internal static async Task<Assembly> CompileFixture(string sourceText, string assemblyName)
     {
@@ -54,12 +54,4 @@ internal static class SdkFixtureCompiler
             start.ArgumentList.Add("-r:" + reference);
         return start;
     }
-
-    internal static string LatestSdk(IEnumerable<string> directories, int runtimeMajor) => directories
-        .Select(path => (Path: path, Version: Version.TryParse(Path.GetFileName(path).Split('-')[0],
-            out var version) ? version : null))
-        .Where(sdk => sdk.Version is not null && sdk.Version.Major >= runtimeMajor)
-        .OrderBy(sdk => sdk.Version)
-        .Select(sdk => sdk.Path)
-        .Last();
 }

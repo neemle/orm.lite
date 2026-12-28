@@ -1,0 +1,49 @@
+using Neemle.OrmLite.Nodes;
+
+namespace Neemle.OrmLite.Tests.Unit.Ports.Fake;
+
+public sealed partial class FakeSerializer
+{
+    private static NotSupportedException Refused(string what) =>
+        new($"the fake provider has no spelling for {what}.");
+
+    public override void Visit(ILike node) => throw Refused(nameof(ILike));
+
+    public override void Visit(AnyOf node) => throw Refused(nameof(AnyOf));
+
+    public override void Visit(Comparable node) => throw Refused(nameof(Comparable));
+
+    public override void Visit(JsonKeyText node) => throw Refused(nameof(JsonKeyText));
+
+    public override void Visit(JsonKeyExists node) => throw Refused(nameof(JsonKeyExists));
+
+    public override void Visit(JsonArrayContainsString node) => throw Refused(nameof(JsonArrayContainsString));
+
+    public override void Visit(JsonArrayContainsAny node) => throw Refused(nameof(JsonArrayContainsAny));
+
+    public override void Visit(OptionRank node) => throw Refused(nameof(OptionRank));
+
+    public override void Visit(MovedNumberOrEpochMillis node) => throw Refused(nameof(MovedNumberOrEpochMillis));
+
+    public override void Visit(CustomFieldRead node) => throw Refused(nameof(CustomFieldRead));
+
+    public override void Visit(CustomFieldOperand node) => throw Refused(nameof(CustomFieldOperand));
+
+    public override void Visit(ClockPlusMinutes node) => throw Refused(nameof(ClockPlusMinutes));
+
+    public override void Visit(NamedLock node) => throw Refused(nameof(NamedLock));
+
+    public override void Visit(JsonDocumentOrEmpty node) => throw Refused(nameof(JsonDocumentOrEmpty));
+
+    public override void Visit(JsonConcat node) => throw Refused(nameof(JsonConcat));
+
+    public override void Visit(JsonRemoveKey node) => throw Refused(nameof(JsonRemoveKey));
+
+    public override void Visit(JsonObjectOf node) => throw Refused(nameof(JsonObjectOf));
+
+    public override void Visit(JsonIntOrZero node) => throw Refused(nameof(JsonIntOrZero));
+
+    public override void Visit(ExistingTablesQuery node) => throw Refused(nameof(ExistingTablesQuery));
+
+    public override void Visit(ConstraintColumnsOf node) => throw Refused(nameof(ConstraintColumnsOf));
+}

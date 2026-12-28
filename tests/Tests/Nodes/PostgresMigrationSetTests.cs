@@ -6,17 +6,6 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Nodes;
 
-public sealed class PostgresFactAttribute : FactAttribute
-{
-    public const string Variable = "ORMLITE_TEST_POSTGRES";
-
-    public PostgresFactAttribute()
-    {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(Variable)))
-            Skip = "set " + Variable + " to a connection string of a PostgreSQL server that may create databases";
-    }
-}
-
 public sealed class PostgresMigrationSetTests
 {
     private const string OwnerA = "00000000-0000-0000-0000-0000000000a1";

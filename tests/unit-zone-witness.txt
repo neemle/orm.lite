@@ -1,0 +1,3 @@
+# Classes of the Unit tier that must have a Passed result in the Unit zone step of the CI test job (TZ=Pacific/Auckland),
+# one per line: <class> TAB <reason>. Written by hand from the test source, never captured from a run.
+Neemle.OrmLite.Tests.Unit.DataLiterals.UnitLocalZoneInForceTests	proves the declared zone is in force in the test host

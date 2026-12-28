@@ -4,7 +4,7 @@
        folder: tests/Unit/ is the Unit tier, tests/Integration/ is the Integration tier. The build fails for a test
        project (IsTestProject, which Microsoft.NET.Test.Sdk sets) anywhere else, under tests/ as well as under demo/ or
        examples/, because this file is imported by the root Directory.Build.targets and so reaches every project of the
-       repository. The only other places are the two legacy projects of the set below, a CLOSED list that only
+       repository. The only other places are the legacy projects of the set below, a CLOSED list that only
        shrinks: an entry whose project no longer exists fails the build, so the list cannot go stale and is deleted
        together with the last legacy project. The NativeAOT consumers (tests/AotSmoke, ForeignKeysAot, SchemaDiffAot,
        StreamingAot) and tests/PackConsumer carry no IsTestProject (they are programs that a CI step runs, outside both
@@ -13,7 +13,7 @@
        scripts/TierRootGuard.cs proves this file on planted projects and runs in the static stage of ci.yml. -->
   <PropertyGroup>
     <!-- The closed legacy set: folders relative to the repository root, each holding <folder name>.csproj. -->
-    <OrmLiteLegacyTestProjects>tests/Tests;tests/Ports.Tests</OrmLiteLegacyTestProjects>
+    <OrmLiteLegacyTestProjects>tests/Tests</OrmLiteLegacyTestProjects>
   </PropertyGroup>
 
   <Target Name="OrmLiteTestTierGuard" BeforeTargets="BeforeBuild" Condition="'$(IsTestProject)' == 'true'">

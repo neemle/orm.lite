@@ -21,10 +21,10 @@ internal static class JoinSourceEmitter
         var starts = groups.Select((_, i) => SyntaxFactory.ParseStatement("RegisterJoin" + i + "();"));
         var modified = owner.ReplaceNode(init, init.WithBody(init.Body!.AddStatements(starts.ToArray())));
         foreach (var (group, index) in groups.Select((group, index) => (group, index)))
-            modified = modified.AddMembers(SyntaxFactory.ParseMemberDeclaration(
-                "private static void RegisterJoin" + index + "() { " + string.Join(" ", group) + " }")!
-                .NormalizeWhitespace().WithLeadingTrivia(SyntaxFactory.LineFeed)
-                .WithTrailingTrivia(SyntaxFactory.LineFeed));
+            modified = modified.AddMembers(GeneratorGuard.LaidOutOrAsWritten(SyntaxFactory.ParseMemberDeclaration(
+                    "private static void RegisterJoin" + index + "() { " + string.Join(" ", group) + " }")!,
+                    static m => m.NormalizeWhitespace())
+                .WithLeadingTrivia(SyntaxFactory.LineFeed).WithTrailingTrivia(SyntaxFactory.LineFeed));
         return root.ReplaceNode(owner, modified).ToFullString();
     }
 }
