@@ -73,3 +73,4 @@ Neemle.OrmLite.Tests.Signing.PublicKeyBlobTests	unit	Neemle.OrmLite.Tests.Unit.S
 -	unit	Neemle.OrmLite.Tests.Unit.Gates.TierExclusiveFixtureTests	0	1	listed delta: new section 803 test class, no legacy class
 -	legacy	Neemle.OrmLite.Tests.Gates.MigratedFixtureExclusionTests	0	2	listed delta: new section 803 test class, stays in tests/Tests
 -	integration	Neemle.OrmLite.Tests.Integration.Purity.LegacyCompileSurfaceTests	0	1	listed delta: new section 803 test class, no legacy class
+-	integration	Neemle.OrmLite.Tests.Integration.Signing.HiddenKeyFileTests	0	1	listed delta: new section 803 test class, no legacy class

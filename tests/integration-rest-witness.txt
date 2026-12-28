@@ -259,3 +259,4 @@ Neemle.OrmLite.Tests.Integration.GraphSaving.SaveMaterializerTests	graph saves a
 Neemle.OrmLite.Tests.Integration.GraphSaving.SavePartialPropertyTests	graph saves against a real SQLite or the SDK compiler (ORML-330)
 Neemle.OrmLite.Tests.Integration.GraphSaving.SaveProviderRollbackTests	graph saves against a real SQLite or the SDK compiler (ORML-330)
 Neemle.OrmLite.Tests.Integration.GraphSaving.SaveProviderSuccessTests	graph saves against a real SQLite or the SDK compiler (ORML-330)
+Neemle.OrmLite.Tests.Integration.Signing.HiddenKeyFileTests	section 803 reviewer test: the key scan finds a hidden signing key (ORML-636)

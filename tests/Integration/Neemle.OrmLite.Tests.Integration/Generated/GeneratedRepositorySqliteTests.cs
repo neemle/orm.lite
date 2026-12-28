@@ -5,7 +5,6 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Integration.Generated;
 
-[ForgetsFixtureMigrations]
 public sealed class GeneratedRepositorySqliteTests : IAsyncLifetime
 {
     private const string Source = @"
@@ -53,6 +52,8 @@ public class Book
 
     private OrmContext _db = null!;
 
+    private IDisposable _registrations = null!;
+
     private static GeneratedModel Build()
     {
         var (diagnostics, _, output) = Run(Source);
@@ -62,6 +63,7 @@ public class Book
 
     public async Task InitializeAsync()
     {
+        _registrations = AddedMigrations.Track();
         _directory = Path.Combine(Path.GetTempPath(), "ormlite-generated-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
         SqliteProviderFactory.Register();
@@ -74,6 +76,7 @@ public class Book
         await _db.DisposeAsync();
         SqliteConnection.ClearAllPools();
         if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
+        _registrations.Dispose();
     }
 
     private static async Task<object?> Call(string type, string method, params object?[] args)

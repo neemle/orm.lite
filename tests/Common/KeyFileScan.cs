@@ -4,7 +4,11 @@ internal static class KeyFileScan
 {
     private static readonly string[] SkippedFolders = ["bin", "obj", ".git"];
 
-    private static readonly EnumerationOptions AnyCase = new() { MatchCasing = MatchCasing.CaseInsensitive };
+    private static readonly EnumerationOptions AnyCase = new()
+    {
+        MatchCasing = MatchCasing.CaseInsensitive,
+        AttributesToSkip = FileAttributes.None,
+    };
 
     internal static IEnumerable<string> KeyFiles(string folder)
     {
