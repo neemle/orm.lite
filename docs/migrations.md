@@ -1676,10 +1676,13 @@ b.DropConstraint("item", "uq_item_code", ifExists: true);   // a named constrain
   `DropConstraint`, before any statement (PostgreSQL reads the catalogue first for this, as the guarded add does, because
   its `DROP CONSTRAINT` would otherwise drop whatever carries the name; for a drop inside a hand-built `Script` it reads
   before the first statement of the `Script`, so PostgreSQL also refuses the drop by name, with `NotSupportedException` and
-  before any statement, when an earlier member of the same `Script`, nested ones included, can give that table a constraint
-  the read did not see: a `CreateTable`, `AddColumn` or `AddConstraint` on that table, a `RenameTable` to its name, or a
-  `RawSql`, a provider node or any other node whose effect the library does not read);
-  `DropConstraint` is the member for any kind.
+  before any statement, when an earlier member of the same `Script`, nested ones included, is of a kind that may add a
+  constraint the read did not see: a `CreateTable`, `AddColumn` or `AddConstraint` on that table, a `RenameTable` to its
+  name, or a `RawSql`, a provider node or any other node whose effect the library does not read. The rule goes by the kind
+  of the member alone, so a plain `AddColumn` with no constraint is refused too);
+  `DropConstraint` is the member for any kind. One limit: the kind check and this refusal look at `Script` members only.
+  A `DropForeignKey` placed by hand inside the PostgreSQL nodes `PgBlock` or `PgIf` is not checked, so inside a `PgBlock`
+  it drops whatever constraint carries the name. A `PgIf` outside a `PgBlock` is not a statement PostgreSQL accepts.
   The constraint name of every drop form (`DropConstraint` and `DropForeignKeyGuarded` with `ifExists` true or false, and the two-argument `DropForeignKey`) is checked against
   the provider's identifier limit (63 bytes on PostgreSQL) as `AddForeignKey`'s is, so a name the server would cut is a named
   error before any statement: the server would otherwise drop the constraint that carries the cut name, of whatever kind.
