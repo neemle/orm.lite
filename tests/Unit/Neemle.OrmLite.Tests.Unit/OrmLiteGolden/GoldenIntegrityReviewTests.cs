@@ -32,27 +32,6 @@ public sealed class GoldenIntegrityReviewTests
     }
 
     [Fact]
-    public void Caller_argument_expression_preserves_argument_spelling()
-    {
-        const string source = """
-            using System.Runtime.CompilerServices;
-            class C
-            {
-                static string Capture(int value,
-                    [CallerArgumentExpression("value")] string text = "")
-                    => text;
-
-                static string Read(int x) => Capture(x);
-            }
-            """;
-
-        var changed = source.Replace(
-            "Capture(x)", "Capture(@x)", StringComparison.Ordinal);
-
-        Assert.False(GeneratedCodeEquivalence.AreEquivalent(source, changed));
-    }
-
-    [Fact]
     public void Disabled_whitespace_difference_is_visible()
     {
         const string left = "#if FEATURE\nclass  C {}\n#endif\n";

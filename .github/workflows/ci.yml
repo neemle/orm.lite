@@ -31,5 +31,5 @@ jobs:
           env -i PATH=/usr/share/dotnet:/usr/bin:/bin HOME=/tmp NUGET_PACKAGES=/nuget/
           DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
           dotnet test $PROJECT -c Release --no-build
-          --filter 'FullyQualifiedName~GoldenIntegrityReviewTests|FullyQualifiedName~OriginalEmissionReviewTests|FullyQualifiedName~GoldenCaptureRefusalTests'
+          --filter 'FullyQualifiedName~GoldenIntegrityReviewTests|FullyQualifiedName~OriginalEmissionReviewTests|FullyQualifiedName~GoldenCaptureRefusalTests|FullyQualifiedName~Round2Tests'
           --logger 'console;verbosity=detailed'
