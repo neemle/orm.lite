@@ -46,6 +46,10 @@ try
     Directory.CreateDirectory(golden);
     var pinned = actual.Select(a => a.Name + GoldenSources.GoldenSuffix).ToHashSet(StringComparer.Ordinal);
     var existing = Directory.GetFiles(golden, "*" + GoldenSources.GoldenSuffix);
+    var stale = existing.Where(f => !pinned.Contains(Path.GetFileName(f))).ToList();
+    var renamed = stale.Where(f => pinned.Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)).ToList();
+    foreach (var file in renamed)
+        File.Delete(file);
     foreach (var (name, text) in actual)
     {
         var path = Path.Combine(golden, name + GoldenSources.GoldenSuffix);
@@ -53,13 +57,14 @@ try
             File.WriteAllBytes(path, new UTF8Encoding(false).GetBytes(text));
     }
 
-    foreach (var stale in existing.Where(f => !pinned.Contains(Path.GetFileName(f))))
-        File.Delete(stale);
+    foreach (var file in stale.Except(renamed))
+        File.Delete(file);
 }
 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
 {
     Console.Error.WriteLine("capture did not finish, " + GoldenSources.GoldenDirectory + " may be partly updated: "
-        + e.Message + "\nReview it with `git status`, restore it with `git restore`, delete new files and run again.");
+        + e.Message + "\nCheck `git status` and `git diff` first and keep what you changed before this run; "
+        + "then undo only what the capture changed (`git restore`, delete its new files) and run again.");
     return 1;
 }
 
