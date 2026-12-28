@@ -1,5 +1,7 @@
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Neemle.OrmLite.Generator;
 using Xunit;
 
@@ -13,6 +15,7 @@ public static class GoldenSources
     private const string FixtureAssemblyName = "OrmLite.GoldenFixtures";
     private const string EntityOutputPrefix = "OrmLite.Entities.";
     private static readonly string[] PinnedFixtureDirectories = { "Core", "Golden" };
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     private const string ImplicitUsings =
         "global using System; global using System.Collections.Generic; global using System.IO; "
@@ -49,9 +52,6 @@ public static class GoldenSources
         new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
             nullableContextOptions: NullableContextOptions.Enable));
 
-    // Why a capture must leave the pins alone, or null. A pinned fixture directory without a source, a generation
-    // without entity output, or an output that is empty, does not parse or does not compile with the fixtures would
-    // delete or overwrite goldens from a broken run.
     public static string? CaptureRefusal(string root, IReadOnlyCollection<(string Name, string Text)> generated)
     {
         var sources = PinnedSources(root).Select(s => s.Path).ToList();
@@ -64,15 +64,39 @@ public static class GoldenSources
         var trees = new List<SyntaxTree>();
         foreach (var (name, text) in generated)
         {
+            if (!IsFlatHintName(name)) return name + " is not a flat .g.cs hint name";
             if (string.IsNullOrWhiteSpace(text)) return name + " is empty";
+            if (!SurvivesUtf8(text)) return name + " does not survive a strict UTF-8 round trip";
             var tree = CSharpSyntaxTree.ParseText(text, parse, name);
             var error = tree.GetDiagnostics().FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error);
             if (error is not null) return name + " does not parse as C#: " + error;
+            if (name.StartsWith(EntityOutputPrefix, StringComparison.Ordinal)
+                && !tree.GetRoot().DescendantNodes().OfType<BaseTypeDeclarationSyntax>().Any())
+                return name + " declares no type";
             trees.Add(tree);
         }
-        var broken = Compile(root, parse).AddSyntaxTrees(trees).GetDiagnostics()
-            .FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error);
-        return broken is null ? null : "the generated sources do not compile with the fixtures: " + broken;
+        using var stream = new MemoryStream();
+        var emitted = Compile(root, parse).AddSyntaxTrees(trees).Emit(stream);
+        return emitted.Success
+            ? null
+            : "the generated sources do not emit with the fixtures: "
+              + emitted.Diagnostics.FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error);
+    }
+
+    private static bool IsFlatHintName(string name) =>
+        name.EndsWith(".g.cs", StringComparison.Ordinal)
+        && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-');
+
+    private static bool SurvivesUtf8(string text)
+    {
+        try
+        {
+            return string.Equals(StrictUtf8.GetString(StrictUtf8.GetBytes(text)), text, StringComparison.Ordinal);
+        }
+        catch (EncoderFallbackException)
+        {
+            return false;
+        }
     }
 
     public static IEnumerable<(string Path, string Text)> PinnedSources(string root) =>
