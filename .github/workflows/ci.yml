@@ -37,3 +37,43 @@ jobs:
           dotnet test $PROJECT -c Release --no-build
           --filter 'FullyQualifiedName~MissingFixtureRefusalReviewTests'
           --logger 'console;verbosity=detailed'
+
+  unit:
+    name: whole Unit project (.NET ${{ matrix.dotnet }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dotnet: 10.0.x
+            roll-forward: Minor
+          - dotnet: 11.0.x
+            roll-forward: LatestMajor
+    env:
+      DOTNET_ROLL_FORWARD: ${{ matrix.roll-forward }}
+      ORMLITE_EXPECT_DOTNET: ${{ matrix.dotnet }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ matrix.dotnet }}
+      - run: dotnet build Neemle.OrmLite.slnx -c Release -warnaserror
+      - run: dotnet run scripts/AppendOnlyLists.cs -- check
+      - run: dotnet run scripts/TierOverlap.cs -- check
+      - run: >-
+          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
+          --logger "trx;LogFileName=unit.trx" --logger "console;verbosity=detailed" --results-directory TestResults
+          --blame-hang-timeout 5m -- xUnit.MaxParallelThreads=1
+      - run: >-
+          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt
+          --require-postgres tests/unit-witness.txt
+      - name: Capture on the pinned fixtures is accepted and changes no golden
+        run: |
+          dotnet run scripts/GoldenCapture.cs
+          git status --porcelain --untracked-files=all -- tests
+          test -z "$(git status --porcelain --untracked-files=all -- tests)"
+

@@ -54,6 +54,9 @@ public static class GoldenSources
 
     public static string? CaptureRefusal(string root, IReadOnlyCollection<(string Name, string Text)> generated)
     {
+        foreach (var directory in PinnedFixtureDirectories.Select(d => FixturesDirectory + "/" + d + "/"))
+            if (!Directory.Exists(Path.Combine(root, directory.Replace('/', Path.DirectorySeparatorChar))))
+                return "no fixture source in " + directory;
         var sources = PinnedSources(root).Select(s => s.Path).ToList();
         foreach (var directory in PinnedFixtureDirectories.Select(d => FixturesDirectory + "/" + d + "/"))
             if (!sources.Any(p => p.StartsWith(directory, StringComparison.Ordinal)))

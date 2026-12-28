@@ -689,3 +689,4 @@ Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GoldenCaptureRefusalTests	the generation
 Neemle.OrmLite.Tests.Unit.MigrationReversibility.OriginalEmissionReviewTests	§803 reviewer test: an unlisted load still checks that the output as generated emits (ORML-335 FULL)
 Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GoldenCaptureIntegrityRound2Tests	§803 reviewer test: a header-only, nested-hint or unencodable generation is refused by capture (ORML-653)
 Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GoldenMetadataSizeRound2Tests	§803 reviewer test: a generation that cannot be emitted is refused by capture (ORML-653)
+Neemle.OrmLite.Tests.Unit.OrmLiteGolden.MissingFixtureRefusalReviewTests	§803 reviewer test: a missing pinned fixture directory is refused by capture (ORML-335 FULL)
