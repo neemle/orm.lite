@@ -37,12 +37,20 @@ internal static class PostgresLowering
 
     internal static Compare Eq(Node left, Node right) => new(CompareOp.Equal, left, right);
 
-    private static PgCall Regclass(string name) => Call("to_regclass", PostgresNames.Regclass(name));
+    internal static string LookupName(string kind, string name)
+    {
+        if (name is not null && System.Text.Encoding.UTF8.GetByteCount(name) > PostgresProvider.MaxIdentifierBytes)
+            NameRules.Name(PostgresProvider.Instance, kind, "lookup." + kind, name);
+        return name!;
+    }
+
+    private static PgCall Regclass(string table) =>
+        Call("to_regclass", PostgresNames.Regclass(LookupName("table", table)));
 
     // The catalogue function written schema-qualified, so a function of the same name earlier on the search path
     // cannot answer for it.
-    internal static PgCall CatalogRegclass(string name) =>
-        Call(PostgresDdlDataLiterals.CatalogSchema + "to_regclass", PostgresNames.Regclass(name));
+    internal static PgCall CatalogRegclass(string kind, string name) =>
+        Call(PostgresDdlDataLiterals.CatalogSchema + "to_regclass", PostgresNames.Regclass(LookupName(kind, name)));
 
     private static PgPerform LockTimeout() =>
         new(Call("set_config", S(PostgresDdlDataLiterals.LockTimeoutSetting), S(PostgresDdlDataLiterals.LockTimeoutValue), new BoolLit(true)));
@@ -65,7 +73,7 @@ internal static class PostgresLowering
         new PgRelation("pg_constraint", "c"),
         new Where(L(
             Eq(Id("c.contype"), S("f")),
-            Eq(Id("c.conname"), S(n.Constraint)),
+            Eq(Id("c.conname"), S(LookupName("constraint", n.Constraint))),
             Eq(Id("c.conrelid"), Regclass(n.Table)))),
         Into: into);
 
@@ -308,7 +316,7 @@ internal static class PostgresLowering
     private static PgQuery IndexInto(string table, string index, string variable) => new(
         L(Id("ic.oid")),
         new PgRelation(PostgresDdlDataLiterals.IndexOfTable),
-        new Where(L(Eq(Id("i.indrelid"), Regclass(table)), Eq(Id("ic.relname"), S(index)))),
+        new Where(L(Eq(Id("i.indrelid"), Regclass(table)), Eq(Id("ic.relname"), S(LookupName("index", index))))),
         Into: variable);
 
     private static PgIf NameTaken(string table, string index, PgName current)
@@ -320,7 +328,7 @@ internal static class PostgresLowering
         var held = new PgExists(false, new PgQuery(
             L(new IntLit(1)),
             new PgRelation("pg_class", "x"),
-            new Where(L(Eq(Id("x.relname"), S(index)), Eq(Id("x.relnamespace"), schema)))));
+            new Where(L(Eq(Id("x.relname"), S(LookupName("index", index))), Eq(Id("x.relnamespace"), schema)))));
         var refuse = new PgRaise(S(PostgresDdlDataLiterals.IndexNameTakenMessage), L(S(index), S(table)));
         return new PgIf(new PgAll(L(new IsNull(current), held)), L(refuse), NodeList.Empty);
     }
@@ -329,7 +337,7 @@ internal static class PostgresLowering
     {
         var probeIndex = Call(
             "to_regclass",
-            S(PostgresDdlDataLiterals.TempSchema + "." + PostgresNames.Ident(create.Index).Text));
+            S(PostgresDdlDataLiterals.TempSchema + "." + PostgresNames.Ident(LookupName("index", create.Index)).Text));
         var differs = new Compare(
             CompareOp.NotEqual,
             DefinitionTail(current, Id(PostgresDdlDataLiterals.DriftLivePrefix)),
@@ -400,7 +408,7 @@ internal static class PostgresLowering
                 Eq(Id("attrelid"), Regclass(table)),
                 new Compare(CompareOp.Greater, Id("attnum"), new IntLit(0)),
                 new PgNegate(Id("attisdropped")),
-                new PgAnyArray(Id("attname"), NodeList.Of(columns.Select(c => (Node)S(c)))))));
+                new PgAnyArray(Id("attname"), NodeList.Of(columns.Select(c => (Node)S(LookupName("column", c))))))));
         return new PgAll(L(new IsNotNull(Regclass(table)), Eq(new PgScalar(catalog), new IntLit(columns.Count))));
     }
 
