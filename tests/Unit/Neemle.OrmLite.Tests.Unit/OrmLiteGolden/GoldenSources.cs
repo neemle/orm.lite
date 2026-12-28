@@ -30,16 +30,7 @@ public static class GoldenSources
     public static List<(string Name, string Text)> Generate(string root)
     {
         var parse = new CSharpParseOptions(LanguageVersion.Latest);
-        var trees = PinnedSources(root)
-            .OrderBy(s => s.Path, StringComparer.Ordinal)
-            .Select(s => CSharpSyntaxTree.ParseText(s.Text, parse, s.Path))
-            .Append(CSharpSyntaxTree.ParseText(ImplicitUsings, parse, "ImplicitUsings.cs"))
-            .ToArray();
-        var compilation = CSharpCompilation.Create(
-            FixtureAssemblyName,
-            trees,
-            References,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        var compilation = Compile(root, parse);
         var result = CSharpGeneratorDriver
             .Create([new OrmGenerator().AsSourceGenerator()], parseOptions: parse)
             .RunGeneratorsAndUpdateCompilation(compilation, out _, out _)
@@ -48,8 +39,18 @@ public static class GoldenSources
         return result.Results.SelectMany(r => r.GeneratedSources).Select(s => (s.HintName, s.SourceText.ToString())).ToList();
     }
 
+    private static CSharpCompilation Compile(string root, CSharpParseOptions parse) => CSharpCompilation.Create(
+        FixtureAssemblyName,
+        PinnedSources(root)
+            .OrderBy(s => s.Path, StringComparer.Ordinal)
+            .Select(s => CSharpSyntaxTree.ParseText(s.Text, parse, s.Path))
+            .Append(CSharpSyntaxTree.ParseText(ImplicitUsings, parse, "ImplicitUsings.cs")),
+        References,
+        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+
     // Why a capture must leave the pins alone, or null. A pinned fixture directory without a source, a generation
-    // without entity output or an output that does not parse would delete or overwrite goldens from a broken run.
+    // without entity output, or an output that is empty, does not parse or does not compile with the fixtures would
+    // delete or overwrite goldens from a broken run.
     public static string? CaptureRefusal(string root, IReadOnlyCollection<(string Name, string Text)> generated)
     {
         var sources = PinnedSources(root).Select(s => s.Path).ToList();
@@ -59,13 +60,18 @@ public static class GoldenSources
         if (!generated.Any(g => g.Name.StartsWith(EntityOutputPrefix, StringComparison.Ordinal)))
             return "the generator produced no " + EntityOutputPrefix + "*.g.cs source";
         var parse = new CSharpParseOptions(LanguageVersion.Latest);
+        var trees = new List<SyntaxTree>();
         foreach (var (name, text) in generated)
         {
-            var error = CSharpSyntaxTree.ParseText(text, parse).GetDiagnostics()
-                .FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error);
+            if (string.IsNullOrWhiteSpace(text)) return name + " is empty";
+            var tree = CSharpSyntaxTree.ParseText(text, parse, name);
+            var error = tree.GetDiagnostics().FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error);
             if (error is not null) return name + " does not parse as C#: " + error;
+            trees.Add(tree);
         }
-        return null;
+        var broken = Compile(root, parse).AddSyntaxTrees(trees).GetDiagnostics()
+            .FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error);
+        return broken is null ? null : "the generated sources do not compile with the fixtures: " + broken;
     }
 
     public static IEnumerable<(string Path, string Text)> PinnedSources(string root) =>
