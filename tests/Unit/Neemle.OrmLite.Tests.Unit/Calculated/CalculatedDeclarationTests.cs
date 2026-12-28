@@ -3,6 +3,7 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Unit.Calculated;
 
+[ForgetsFixtureMigrations]
 public sealed class CalculatedDeclarationTests
 {
     [Theory(DisplayName = "[UC-001] invalid calculated declarations fail at generation")]

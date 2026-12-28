@@ -5,6 +5,7 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Unit.Calculated;
 
+[ForgetsFixtureMigrations]
 public sealed class CalculatedMetadataTests
 {
     private static EntityDescriptor Descriptor() => EntityDescriptor.Of("Note", "notes", true)

@@ -4,6 +4,7 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Integration.Calculated;
 
+[ForgetsFixtureMigrations]
 public sealed class CalculatedFieldTests
 {
     internal static GeneratedModel Model => CalculatedNotes.Model;

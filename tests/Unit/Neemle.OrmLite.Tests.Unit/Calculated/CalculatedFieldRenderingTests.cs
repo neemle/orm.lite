@@ -4,6 +4,7 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Unit.Calculated;
 
+[ForgetsFixtureMigrations]
 public sealed class CalculatedFieldRenderingTests
 {
     private static GeneratedModel Model => CalculatedNotes.Model;

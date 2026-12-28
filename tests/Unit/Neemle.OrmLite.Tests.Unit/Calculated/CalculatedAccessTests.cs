@@ -3,6 +3,7 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Unit.Calculated;
 
+[ForgetsFixtureMigrations]
 public sealed class CalculatedAccessTests
 {
     [Theory(DisplayName = "[UC-001] inaccessible calculated targets and empty or repeated aliases are diagnosed")]

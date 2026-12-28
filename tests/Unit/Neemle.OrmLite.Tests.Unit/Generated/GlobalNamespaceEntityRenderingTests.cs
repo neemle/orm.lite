@@ -4,6 +4,7 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Unit.Generated;
 
+[ForgetsFixtureMigrations]
 public sealed class GlobalNamespaceEntityRenderingTests
 {
     private const string NamespacedEntity = @"

@@ -5,6 +5,7 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Integration.Calculated;
 
+[ForgetsFixtureMigrations]
 public sealed class CalculatedPostgresTests
 {
     [PostgresFact(DisplayName = "[UC-001] PostgreSQL computes Lower across generated reads")]

@@ -5,6 +5,7 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Unit.Calculated;
 
+[ForgetsFixtureMigrations]
 public sealed class CalculatedAliasTests
 {
     [Fact(DisplayName = "[SEC][UC-001] quoted aliases remain read-only identifiers")]

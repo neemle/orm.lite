@@ -5,6 +5,7 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Integration.Generated;
 
+[ForgetsFixtureMigrations]
 public sealed class SqliteGlobalNamespaceEntityTests
 {
     [Fact(DisplayName = "the generated repository of a global-namespace entity writes and reads a row on SQLite")]
