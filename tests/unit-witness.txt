@@ -684,3 +684,6 @@ Neemle.OrmLite.Tests.Unit.DataLiterals.SurrogateWitnessTests	§803 reviewer test
 Neemle.OrmLite.Tests.Unit.OrmLiteGolden.DisabledAttributeEquivalenceTests	generated source golden and its equivalence rule (ORML-335)
 Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.GeneratedModelContractTests	a missing generated entity class fails the run, and the unlisted-load regressions register no entity (ORML-333)
 Neemle.OrmLite.Tests.Unit.Gates.GeneratedModelIsolationGateTests	the folders that load generated models keep the fixture isolation contract (ORML-333)
+Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GoldenIntegrityReviewTests	§803 reviewer test: broken generation is not captured and a disabled-text difference is shown (ORML-335 FULL)
+Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GoldenCaptureRefusalTests	the generation of the pinned fixtures is not refused (ORML-653)
+Neemle.OrmLite.Tests.Unit.MigrationReversibility.OriginalEmissionReviewTests	§803 reviewer test: an unlisted load still checks that the output as generated emits (ORML-335 FULL)
