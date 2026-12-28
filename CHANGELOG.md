@@ -72,8 +72,9 @@ change in any 0.x release, so this change is made in the next release; its versi
   `NotSupportedException` on both providers before any statement (SQLite planned it before), and PostgreSQL kind-checks a
   `DropForeignKey` in a `Script`, as SQLite does, so it no longer drops a constraint of another kind that carries the
   name. PostgreSQL also refuses a `Script` with `NotSupportedException`, before any statement, when a `DropForeignKey`
-  follows a member that can give its table a constraint of that name (a `CreateTable`, `AddColumn` or `AddConstraint` on
-  the table, a `RenameTable` to its name, a `RawSql` or a provider node).
+  follows a member of a kind that may add a constraint to its table (a `CreateTable`, `AddColumn` or `AddConstraint` on
+  the table, a `RenameTable` to its name, a `RawSql` or a provider node). The rule goes by the kind of the member alone:
+  such a member need not add any constraint.
 
 ### Added
 
