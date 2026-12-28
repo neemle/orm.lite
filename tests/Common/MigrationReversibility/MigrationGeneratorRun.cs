@@ -54,10 +54,11 @@ internal static class MigrationGeneratorRun
 
     internal static IReadOnlyList<MigrationContribution> GeneratedContributions(Compilation output, bool unlisted = false)
     {
-        if (unlisted) return GeneratedModel.Of(output, unlisted: true).Contributions;
         using var stream = new MemoryStream();
         var emitted = output.Emit(stream);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
+        // The unlisted load emits without the module initializers, so the output as generated is checked above.
+        if (unlisted) return GeneratedModel.Of(output, unlisted: true).Contributions;
         stream.Position = 0;
         var assembly = AssemblyLoadContext.Default.LoadFromStream(stream);
         var type = assembly.GetType("Neemle.OrmLite.Generated." + output.AssemblyName + "Migrations", throwOnError: true)!;
