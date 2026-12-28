@@ -72,7 +72,7 @@ internal static class UrlDemo
         var key = Guid.NewGuid().ToString("N");
         var password = Uri.EscapeDataString(key + "/" + key);
         var option = "q" + Guid.NewGuid().ToString("N")[..8];
-        var secret = root.Insert(root.IndexOf('@'), ":" + password) + "?" + option + "=1";
+        var secret = root.Insert(root.IndexOf('@'), ":" + password) + "?" + option + "=" + option;
         var unmapped = await RefusalAsync(Options("postgres", secret));
         Console.WriteLine($"url 4. postgres refuses an unmapped query option: {unmapped}");
         return application == "url-chapter" && searchPath == "demo_urls" && both.Contains("OrmLite:Host", StringComparison.Ordinal)
