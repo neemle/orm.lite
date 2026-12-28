@@ -15,8 +15,9 @@ namespace Neemle.OrmLite.Tests;
 /// The rule. Both sources must parse as C# without an error. Each is then read, in source order, as one run of units:
 /// every token is a unit, and every trivia other than whitespace and line ends is a unit at its place between the
 /// tokens. Two sources are the same code if and only if their runs are equal unit for unit, where two units are equal
-/// when they have the same Roslyn kind and the same text. Whitespace and line ends are the only things ignored; nothing
-/// is compared on the side, so a directive or a comment that moves past a token is a difference.
+/// when they have the same Roslyn kind and the same text. Whitespace and line ends are the only things ignored (inside
+/// disabled text, below, only CRLF against LF); nothing is compared on the side, so a directive or a comment that moves
+/// past a token is a difference.
 /// </para>
 /// <para>
 /// The text of a unit:
@@ -26,9 +27,11 @@ namespace Neemle.OrmLite.Tests;
 /// <item>A directive (<c>#nullable</c>, <c>#pragma</c>, <c>#if</c>, <c>#region</c> and the rest) is code: it is read
 /// as its own tokens and trivia under this same rule, so <c>#if (a&amp;&amp;b)</c> and <c>#if (a &amp;&amp; b)</c>
 /// are the same, while another symbol, warning number or nullable setting is not.</item>
-/// <item>Disabled text, the inactive branch of an <c>#if</c>, is code the compiler skipped only because of the symbols
-/// of this parse: it is lexed as C# and read under this same rule, so a string literal in it keeps its spaces and a
-/// line end in it still ends a <c>//</c> comment.</item>
+/// <item>Disabled text, the inactive branch of an <c>#if</c>, is compared verbatim: one stretch of it is one unit, and
+/// two such units are equal when their texts are ordinally equal once every CRLF is read as LF. Nothing in it is
+/// lexed, parsed, collapsed or trimmed, because what a fragment means depends on syntax context the compiler never
+/// built for it (<c>[@Audit]</c> against <c>[Audit]</c>). The cost: re-indenting, re-spacing, adding a blank line or
+/// re-wrapping a comment inside an inactive branch is reported as a difference.</item>
 /// <item>A comment is prose: its kind, and its content without the delimiters (<c>//</c>, <c>/* */</c>, and the
 /// <c>///</c> or <c>*</c> line markers of a documentation comment) with every run of whitespace made one space and
 /// the ends trimmed. Re-wrapping a comment, or <c>//x</c> against <c>// x</c>, is formatting; another word is not.
@@ -124,7 +127,10 @@ public static class GeneratedCodeEquivalence
         var kind = trivia.Kind();
         if (kind is SyntaxKind.WhitespaceTrivia or SyntaxKind.EndOfLineTrivia) return;
         if (kind == SyntaxKind.DisabledTextTrivia)
-            Read(SyntaxFactory.ParseTokens(trivia.ToFullString(), initialTokenPosition: trivia.SpanStart, options: Parse), units);
+        {
+            var text = trivia.ToFullString().Replace("\r\n", "\n", StringComparison.Ordinal);
+            units.Add(new Unit(kind, text, Collapse(text), trivia.SpanStart));
+        }
         else if (trivia.HasStructure && !SyntaxFacts.IsDocumentationCommentTrivia(kind))
             Read(trivia.GetStructure()!.DescendantTokens(descendIntoTrivia: false), units);
         else
