@@ -16,7 +16,7 @@ public sealed class GeneratedTokenGoldenTests(ITestOutputHelper output)
     public static IEnumerable<object[]> Names() =>
         GeneratedSourceGoldenTests.Fixtures.Keys.Select(name => new object[] { name });
 
-    private static string Hash(IEnumerable<(string HintName, string Source)> documents)
+    internal static string Hash(IEnumerable<(string HintName, string Source)> documents)
     {
         var runs = new StringBuilder();
         foreach (var (hintName, source) in documents)
@@ -38,6 +38,9 @@ public sealed class GeneratedTokenGoldenTests(ITestOutputHelper output)
             output.WriteLine("=== " + name + " / " + hintName);
             output.WriteLine(source);
         }
+
+        output.WriteLine("bytes\t" + name + "\t"
+            + GeneratedSourceGoldenTests.Describe(GeneratedSourceGoldenTests.Fixtures[name]));
 
         var recorded = Recorded().Single(line => line.StartsWith(name + "\t", StringComparison.Ordinal));
 

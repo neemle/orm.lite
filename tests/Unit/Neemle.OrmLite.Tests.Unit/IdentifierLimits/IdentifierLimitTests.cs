@@ -119,18 +119,25 @@ public sealed class IdentifierLimitTests
         }
     }
 
-    [Fact(DisplayName = "dropping, or renaming from, a name that is already long is not refused (a constraint drop excepted), because the "
-        + "server cut it the same way when it was made")]
-    public void Names_that_are_only_looked_up_are_not_checked()
+    [Fact(DisplayName = "dropping, or renaming from, a name over the limit is refused, and the 63-byte name of the "
+        + "same operation compiles")]
+    public void Names_that_are_only_looked_up_are_checked()
     {
-        var long64 = Bytes(64);
+        (Func<string, Node> Build, string Kind)[] cases =
+        [
+            (n => new DropIndex(n), "index"),
+            (n => new DropTable(n), "table"),
+            (n => new RenameColumn("docs", n, "b"), "column"),
+            (n => new DropForeignKey(n, "docs"), "constraint"),
+        ];
 
-        Assert.Single(Compiled(new DropIndex(long64)));
-        Assert.Single(Compiled(new DropTable(long64)));
-        Assert.Single(Compiled(new RenameColumn("docs", long64, "b")));
-        // ORML-277: a constraint drop is the exception, as a comment is: DROP CONSTRAINT drops whatever constraint carries the cut
-        // name, of any kind, so a name over the limit is refused (see ConstraintGuardRenderingTests).
-        Refused(new DropForeignKey(long64, "docs"));
+        foreach (var (build, kind) in cases)
+        {
+            var refusal = Refused(build(Bytes(64)));
+
+            Assert.Equal((kind, Bytes(64)), (refusal.Kind, refusal.Name));
+            Assert.Single(Compiled(build(Bytes(63))));
+        }
     }
 
     [Fact(DisplayName = "a provider that states no identifier limit refuses no length: SQLite keeps a "
