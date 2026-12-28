@@ -52,7 +52,7 @@ public static class GoldenSources
         new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
             nullableContextOptions: NullableContextOptions.Enable));
 
-    public static string? CaptureRefusal(string root, IReadOnlyCollection<(string Name, string Text)> generated)
+    public static string? FixtureRefusal(string root)
     {
         foreach (var directory in PinnedFixtureDirectories.Select(d => FixturesDirectory + "/" + d + "/"))
             if (!Directory.Exists(Path.Combine(root, directory.Replace('/', Path.DirectorySeparatorChar))))
@@ -61,6 +61,12 @@ public static class GoldenSources
         foreach (var directory in PinnedFixtureDirectories.Select(d => FixturesDirectory + "/" + d + "/"))
             if (!sources.Any(p => p.StartsWith(directory, StringComparison.Ordinal)))
                 return "no fixture source in " + directory;
+        return null;
+    }
+
+    public static string? CaptureRefusal(string root, IReadOnlyCollection<(string Name, string Text)> generated)
+    {
+        if (FixtureRefusal(root) is { } refusal) return refusal;
         if (!generated.Any(g => g.Name.StartsWith(EntityOutputPrefix, StringComparison.Ordinal)))
             return "the generator produced no " + EntityOutputPrefix + "*.g.cs source";
         var parse = new CSharpParseOptions(LanguageVersion.Latest);

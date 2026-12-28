@@ -14,6 +14,12 @@ if (args.Length != 0)
 
 var root = FindRoot();
 var golden = Path.Combine(root, GoldenSources.GoldenDirectory.Replace('/', Path.DirectorySeparatorChar));
+if (GoldenSources.FixtureRefusal(root) is { } missing)
+{
+    Console.Error.WriteLine("capture refused, no golden was changed: " + missing);
+    return 1;
+}
+
 var actual = GoldenSources.Generate(root);
 if (GoldenSources.CaptureRefusal(root, actual) is { } refusal)
 {
