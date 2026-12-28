@@ -13,7 +13,8 @@ internal static class PolicyKeyedEmitter
         var key = OrmGenerator.FirstKey(entity)!;
         foreach (var bound in new[] { false, true })
         {
-            var match = Cs.Lambda(Cs.Binary(CsOperator.Equal, Property(key.Name), Cs.Id("key")), Cs.LambdaParameter("e"));
+            var match = Cs.Lambda(
+                Cs.Binary(CsOperator.Equal, Property(key.Name), Cs.Id("key")), Cs.LambdaParameter("e"));
             var query = Cs.Id("Query").Of(Cs.Id("db")).Dot("Where").Of(match);
             CsExpression[] arguments = bound
                 ? [query, Cs.Id("conn"), Cs.Id("options"), Cs.Id("ct")]
