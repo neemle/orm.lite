@@ -33,11 +33,11 @@ internal static class EntityEmitter
         PolicyDiagnostics.Report(spc, named, policyBlocked);
         var dropped = new HashSet<string>(named.Where(OrmGenerator.Dropped).Select(e => e.Type));
         var emitted = named.Where(e => !OrmGenerator.Dropped(e)).ToImmutableArray();
+        var policy = new PolicySourceEmitter(emitted, policyBlocked);
         var plan = Initialization(emitted);
-        var members = new List<EntityContribution>();
-        var source = EntitiesSource(emitted, asmToken, new EmitContext(dropped, blocked, relationships.IsEligible),
-            members, plan);
-        source = PolicySourceEmitter.Augment(source, emitted, policyBlocked);
+        policy.Initialize(plan);
+        var source = policy.Insert(EntitiesSource(emitted, asmToken,
+            new EmitContext(dropped, blocked, relationships.IsEligible), [policy.Members], plan));
         source = OneToOneEmitter.Augment(source, emitted);
         source = GraphSave.SaveSourceEmitter.Augment(source, emitted);
         source = Orphans.OrphanSourceEmitter.Augment(source, emitted, blocked);
