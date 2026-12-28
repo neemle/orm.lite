@@ -13,10 +13,15 @@ public sealed class OrmLiteOptionsFileBindingTests : IDisposable
 
     private readonly string _baseFile = Path.Combine(AppContext.BaseDirectory, OrmLiteOptions.DefaultSettingsFile);
 
+    private readonly byte[]? _original;
+
+    public OrmLiteOptionsFileBindingTests() => _original = File.Exists(_baseFile) ? File.ReadAllBytes(_baseFile) : null;
+
     public void Dispose()
     {
         foreach (var name in _variables) Environment.SetEnvironmentVariable(name, null);
-        if (File.Exists(_baseFile)) File.Delete(_baseFile);
+        if (_original is null) File.Delete(_baseFile);
+        else File.WriteAllBytes(_baseFile, _original);
         Directory.Delete(_folder, true);
     }
 

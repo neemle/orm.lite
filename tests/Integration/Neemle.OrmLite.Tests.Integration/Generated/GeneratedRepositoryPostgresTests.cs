@@ -8,6 +8,7 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Integration.Generated;
 
+[Collection(ProcessStateCollection.Name)]
 [ForgetsFixtureMigrations]
 public sealed class GeneratedRepositoryPostgresTests
 {

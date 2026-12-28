@@ -1,3 +1,4 @@
+using Microsoft.CodeAnalysis;
 using Xunit;
 using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
@@ -29,10 +30,18 @@ namespace Shop
 
     internal static GeneratedModel Built(string table, string version)
     {
-        var (diagnostics, _, output) = RunWhole(Shop(table, version));
-        Assert.Empty(diagnostics);
-        var model = GeneratedModel.Of(output);
+        var model = GeneratedModel.Of(Generated(table, version));
         model.RunModuleInitializer();
         return model;
+    }
+
+    internal static GeneratedModel Unregistered(string table, string version) =>
+        GeneratedModel.Of(Generated(table, version), unlisted: true);
+
+    private static Compilation Generated(string table, string version)
+    {
+        var (diagnostics, _, output) = RunWhole(Shop(table, version));
+        Assert.Empty(diagnostics);
+        return output;
     }
 }

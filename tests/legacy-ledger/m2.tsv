@@ -57,8 +57,8 @@ Neemle.OrmLite.Tests.GeneratorQualityTests	unit	Neemle.OrmLite.Tests.Unit.Genera
 Neemle.OrmLite.Tests.GlobalNamespaceEntityTests	integration	Neemle.OrmLite.Tests.Integration.Generated.SqliteGlobalNamespaceEntityTests	1	1	split of 3 cases
 Neemle.OrmLite.Tests.GlobalNamespaceEntityTests	unit	Neemle.OrmLite.Tests.Unit.Generated.GlobalNamespaceEntityRenderingTests	2	2	split of 3 cases
 Neemle.OrmLite.Tests.KeylessEntityGeneratorTests	unit	Neemle.OrmLite.Tests.Unit.Generated.KeylessEntityGeneratorTests	3	3	moved whole
-Neemle.OrmLite.Tests.MigrateAsyncTests	integration	Neemle.OrmLite.Tests.Integration.Registry.SqliteMigrateAsyncTests	6	6	split of 7 cases; the empty-registry reset is reflected from the harness
-Neemle.OrmLite.Tests.MigrateAsyncTests	unit	Neemle.OrmLite.Tests.Unit.Registry.MigrateAsyncRegistrationTests	1	1	split of 7 cases
+Neemle.OrmLite.Tests.MigrateAsyncTests	integration	Neemle.OrmLite.Tests.Integration.Registry.SqliteMigrateAsyncTests	4	4	split of 7 cases
+Neemle.OrmLite.Tests.MigrateAsyncTests	unit	Neemle.OrmLite.Tests.Unit.Registry.MigrateAsyncRegistrationTests	3	3	split of 7 cases; the two refusals raised before any command run on doubles
 Neemle.OrmLite.Tests.MigrationBuilderDataTests	unit	Neemle.OrmLite.Tests.Unit.Registry.MigrationBuilderDataTests	8	8	moved whole
 Neemle.OrmLite.Tests.OrmLiteOptionsBindingTests	integration	Neemle.OrmLite.Tests.Integration.Registry.OrmLiteOptionsFileBindingTests	4	4	split of 12 cases
 Neemle.OrmLite.Tests.OrmLiteOptionsBindingTests	unit	Neemle.OrmLite.Tests.Unit.Registry.OrmLiteOptionsBindingTests	8	8	split of 12 cases

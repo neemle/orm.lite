@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Reflection;
 using Xunit.Sdk;
 
@@ -16,17 +15,13 @@ public sealed class ForgetsFixtureMigrationsAttribute : BeforeAfterTestAttribute
 
 internal sealed class AddedMigrations : IDisposable
 {
-    private readonly string[] _present = [.. Sources.Keys];
-
-    private static ConcurrentDictionary<string, Func<IReadOnlyList<MigrationContribution>>> Sources =>
-        (ConcurrentDictionary<string, Func<IReadOnlyList<MigrationContribution>>>)
-            typeof(OrmMigrationRegistry).GetField("Sources", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+    private readonly string[] _present = [.. OrmMigrationRegistry.Tokens];
 
     internal static IDisposable Track() => new AddedMigrations();
 
     public void Dispose()
     {
-        foreach (var token in Sources.Keys.Except(_present, StringComparer.Ordinal))
-            Sources.TryRemove(token, out _);
+        foreach (var token in OrmMigrationRegistry.Tokens.Except(_present, StringComparer.Ordinal))
+            OrmMigrationRegistry.Register(token, static () => []);
     }
 }

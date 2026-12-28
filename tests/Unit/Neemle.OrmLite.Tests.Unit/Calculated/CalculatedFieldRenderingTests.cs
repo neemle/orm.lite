@@ -4,6 +4,7 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Unit.Calculated;
 
+[Collection(ProcessStateCollection.Name)]
 [ForgetsFixtureMigrations]
 public sealed class CalculatedFieldRenderingTests
 {

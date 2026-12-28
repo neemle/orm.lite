@@ -6,6 +6,7 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Unit.Generated;
 
+[Collection(ProcessStateCollection.Name)]
 [ForgetsFixtureMigrations]
 public sealed class GeneratedRepositoryExecutionTests
 {

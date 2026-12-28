@@ -5,6 +5,7 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Integration.Generated;
 
+[Collection(ProcessStateCollection.Name)]
 public sealed class GeneratedRepositorySqliteTests : IAsyncLifetime
 {
     private const string Source = @"
@@ -73,10 +74,16 @@ public class Book
 
     public async Task DisposeAsync()
     {
-        await _db.DisposeAsync();
-        SqliteConnection.ClearAllPools();
-        if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
-        _registrations.Dispose();
+        try
+        {
+            await _db.DisposeAsync();
+            SqliteConnection.ClearAllPools();
+            if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
+        }
+        finally
+        {
+            _registrations.Dispose();
+        }
     }
 
     private static async Task<object?> Call(string type, string method, params object?[] args)

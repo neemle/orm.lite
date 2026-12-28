@@ -3,6 +3,7 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 
 namespace Neemle.OrmLite.Tests.Unit.Calculated;
 
+[Collection(ProcessStateCollection.Name)]
 [ForgetsFixtureMigrations]
 public sealed class CalculatedAccessTests
 {
