@@ -160,7 +160,7 @@ public sealed class GeneratedCodeEquivalenceAttackTests
     {
         var path = Path.Combine(
             RuntimeSources.LibraryRoot(),
-            "tests", "Unit", "Neemle.OrmLite.Tests.Unit", "OrmLiteGolden", "Expected",
+            GoldenSources.GoldenDirectory.Replace('/', Path.DirectorySeparatorChar),
             "OrmLite.Entities.0000.g.cs.golden");
 
         var expected = File.ReadAllText(path);

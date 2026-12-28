@@ -7,7 +7,7 @@ namespace Neemle.OrmLite.Tests.Unit.OrmLiteGolden;
 // directive or comment fails and is named.
 public sealed class GeneratedCodeEquivalenceTests
 {
-    private const string Golden = "tests/Unit/Neemle.OrmLite.Tests.Unit/OrmLiteGolden/Expected/OrmLite.Entities.0000.g.cs.golden";
+    private const string Golden = GoldenSources.GoldenDirectory + "/OrmLite.Entities.0000.g.cs.golden";
 
     private static string Pinned() =>
         File.ReadAllText(Path.Combine(RuntimeSources.LibraryRoot(), Golden.Replace('/', Path.DirectorySeparatorChar)));
