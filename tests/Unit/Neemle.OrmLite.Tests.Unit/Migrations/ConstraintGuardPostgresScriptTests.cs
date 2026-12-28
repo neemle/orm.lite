@@ -59,6 +59,17 @@ public sealed class ConstraintGuardPostgresScriptTests
         }
     }
 
+    [Fact(DisplayName = "ORML-643 the refusal of a drop after a plain column add says that it goes by the kind of the earlier member")]
+    public void Refusal_states_that_it_goes_by_the_kind_of_the_member()
+    {
+        var script = new Script([new AddColumn("child", Plain), Drop]);
+
+        var refusal = Assert.Throws<NotSupportedException>(() => PostgresProvider.Instance.Planner!.Validate([script]));
+
+        Assert.Contains("by the kind of that earlier member, whether or not it adds a constraint", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("can give that table a constraint", refusal.Message, StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "ORML-507 the order of nested scripts is followed, so an earlier member of another nested script refuses the drop")]
     public void Nested_earlier_member_refuses_the_drop()
     {

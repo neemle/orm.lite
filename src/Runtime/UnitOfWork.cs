@@ -30,7 +30,6 @@ public sealed partial class UnitOfWork : IAsyncDisposable
         _transaction = started.Transaction;
         _release = started.Release;
         _provider = provider;
-        ConstraintViolations.BindConnection(connection, provider);
     }
 
     public static Task<UnitOfWork> BeginAsync(OrmContext context, CancellationToken ct = default) =>
@@ -166,7 +165,6 @@ public sealed partial class UnitOfWork : IAsyncDisposable
         cleanup.Run(() => _trace?.Dispose());
         cleanup.Run(() => s_open.Remove(_connection));
         await cleanup.RunAsync(() => _transaction.DisposeAsync().AsTask());
-        cleanup.Run(() => ConstraintViolations.UnbindConnection(_connection));
         await cleanup.RunAsync(() => _connection.DisposeAsync().AsTask());
         await cleanup.RunAsync(() => ReleaseAsync().AsTask());
         cleanup.ThrowIfFailed();
