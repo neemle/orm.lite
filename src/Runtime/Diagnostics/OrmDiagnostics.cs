@@ -66,10 +66,11 @@ internal sealed class OrmDiagnostics
     internal static long NextId() => Interlocked.Increment(ref s_ids);
 
     internal readonly record struct StatementRun(
-        DbCommand Command, StatementKind Kind, GatedDataSource.Lease Lease, MaintenanceOperation? Operation = null);
+        DbCommand Command, StatementKind Kind, GatedDataSource.Lease Lease, MaintenanceOperation? Operation = null,
+        CommandBehavior Behavior = CommandBehavior.Default);
 
     internal async Task<T> RunAsync<T>(StatementRun statement,
-        Func<DbCommand, CancellationToken, Task<T>> run, Func<T, int?> rows, CancellationToken ct)
+        Func<StatementRun, CancellationToken, Task<T>> run, Func<T, int?> rows, CancellationToken ct)
     {
         var command = statement.Command;
         using var activity = Source.StartActivity("orm.statement", ActivityKind.Client);
@@ -79,14 +80,14 @@ internal sealed class OrmDiagnostics
             activity.SetTag("db.statement", command.CommandText);
             if (statement.Operation is { } named) activity.SetTag(OperationTag, named.ToString());
         }
-        if (_sink is null) return await run(command, ct);
+        if (_sink is null) return await run(statement, ct);
 
         var start = Stopwatch.GetTimestamp();
         Exception? error = null;
         int? affected = null;
         try
         {
-            var result = await run(command, ct);
+            var result = await run(statement, ct);
             affected = rows(result);
             return result;
         }
@@ -211,25 +212,21 @@ internal static class DbCommandDiagnostics
 
     private static Task<int> NonQuery(DbCommand command, StatementKind kind, CancellationToken ct) =>
         Lease(command) is { } lease
-            ? lease.Diagnostics.RunAsync(new(command, kind, lease), static (c, t) => c.ExecuteNonQueryAsync(t),
+            ? lease.Diagnostics.RunAsync(new(command, kind, lease), static (s, t) => s.Command.ExecuteNonQueryAsync(t),
                 static n => n, ct)
             : command.ExecuteNonQueryAsync(ct);
 
     private static Task<object?> Scalar(DbCommand command, StatementKind kind, CancellationToken ct) =>
         Lease(command) is { } lease
-            ? lease.Diagnostics.RunAsync(new(command, kind, lease), static (c, t) => c.ExecuteScalarAsync(t),
+            ? lease.Diagnostics.RunAsync(new(command, kind, lease), static (s, t) => s.Command.ExecuteScalarAsync(t),
                 static _ => null, ct)
             : command.ExecuteScalarAsync(ct);
 
     private static Task<DbDataReader> Reader(DbCommand command, StatementKind kind, CommandBehavior behavior, CancellationToken ct) =>
         Lease(command) is { } lease
-            ? LeasedReader(command, kind, lease, behavior, ct)
+            ? lease.Diagnostics.RunAsync(new(command, kind, lease, Behavior: behavior),
+                static (s, t) => s.Command.ExecuteReaderAsync(s.Behavior, t), static _ => null, ct)
             : command.ExecuteReaderAsync(behavior, ct);
-
-    private static Task<DbDataReader> LeasedReader(
-        DbCommand command, StatementKind kind, GatedDataSource.Lease lease, CommandBehavior behavior, CancellationToken ct) =>
-        lease.Diagnostics.RunAsync(new(command, kind, lease), (c, t) => c.ExecuteReaderAsync(behavior, t),
-            static _ => null, ct);
 
     // A maintenance command: one event of kind Maintenance that names its operation. The statement is everything the
     // library does for the command: executing it, the provider's read of the answer, and disposing the reader. Its
@@ -261,7 +258,8 @@ internal static class DbCommandDiagnostics
 
         return Lease(command) is { } lease
             ? lease.Diagnostics.RunAsync<T>(
-                new(command, StatementKind.Maintenance, lease, operation), Answer, static _ => null, ct)
+                new(command, StatementKind.Maintenance, lease, operation), (s, t) => Answer(s.Command, t),
+                static _ => null, ct)
             : Answer(command, ct);
     }
 
@@ -276,9 +274,13 @@ internal static class DbCommandDiagnostics
 
     internal static Task<object?> RunGraphSaveScalarAsync(this DbCommand command, CancellationToken ct) =>
         Lease(command) is { } lease
-            ? lease.Diagnostics.RunGraphSaveAsync(new GraphSaveDiagnosticRun(command, StatementKind.Read, lease),
-                () => command.ExecuteScalarAsync(ct), static _ => null)
+            ? LeasedGraphSaveScalar(command, lease, ct)
             : command.ExecuteScalarAsync(ct);
+
+    private static Task<object?> LeasedGraphSaveScalar(
+        DbCommand command, GatedDataSource.Lease lease, CancellationToken ct) =>
+        lease.Diagnostics.RunGraphSaveAsync(new GraphSaveDiagnosticRun(command, StatementKind.Read, lease),
+            () => command.ExecuteScalarAsync(ct), static _ => null);
 
     private static readonly ConcurrentDictionary<Type, bool> s_connectionless = new();
 
