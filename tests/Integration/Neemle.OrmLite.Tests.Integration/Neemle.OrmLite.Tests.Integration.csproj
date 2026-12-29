@@ -83,6 +83,7 @@
        tests/engine-apis.txt). -->
   <ItemGroup>
     <Compile Include="../../Common/**/*.cs" LinkBase="Common" />
+    <Compile Include="../../Unit/Neemle.OrmLite.Tests.Unit/Fixtures/FixtureDocument.cs" LinkBase="Common" />
   </ItemGroup>
 
 </Project>

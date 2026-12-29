@@ -225,7 +225,7 @@ internal static class SqliteJsonInput
             tooLong = true;
             return null;
         }
-        return radix == 10 ? DecimalValueOf(rest) : PackedValueOf(rest, radix, start, digits);
+        return radix == 10 ? DecimalValueOf(rest) : QuadraticValueOf(rest, radix, start);
     }
 
     private static BigInteger DecimalValueOf(string rest)
@@ -236,20 +236,13 @@ internal static class SqliteJsonInput
         return value;
     }
 
-    private static BigInteger PackedValueOf(string rest, int radix, int start, long digits)
+    private static BigInteger QuadraticValueOf(string rest, int radix, int start)
     {
         var bitsPerDigit = radix switch { 16 => 4, 8 => 3, _ => 1 };
-        var bytes = new byte[(digits * bitsPerDigit / 8) + 2];
-        long bit = 0;
-        for (var i = rest.Length - 1; i >= start; i--)
-        {
-            if (rest[i] == '_') continue;
-            var shifted = DigitOf(rest[i], radix) << (int)(bit & 7);
-            bytes[bit >> 3] |= (byte)shifted;
-            bytes[(bit >> 3) + 1] |= (byte)(shifted >> 8);
-            bit += bitsPerDigit;
-        }
-        return new BigInteger(bytes, isUnsigned: true);
+        var value = BigInteger.Zero;
+        for (var i = start; i < rest.Length; i++)
+            if (rest[i] != '_') value = (value << bitsPerDigit) + DigitOf(rest[i], radix);
+        return value;
     }
 
     private static int DigitOf(char c, int radix)
