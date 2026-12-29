@@ -29,18 +29,24 @@ internal static class GeneratorRun
             result.Diagnostics.Select(d => d.Id).Order(StringComparer.Ordinal).ToArray());
     }
 
-    private static GeneratorDriverRunResult Run(string source)
+    internal static Compilation Compiled(string source)
     {
-        var compilation = CSharpCompilation.Create(
+        Driver().RunGeneratorsAndUpdateCompilation(Input(source), out var output, out _);
+        return output;
+    }
+
+    private static GeneratorDriverRunResult Run(string source) => Driver().RunGenerators(Input(source)).GetRunResult();
+
+    private static GeneratorDriver Driver() =>
+        CSharpGeneratorDriver.Create([new OrmGenerator().AsSourceGenerator()], null, null, new Options());
+
+    private static CSharpCompilation Input(string source) =>
+        CSharpCompilation.Create(
             "UnitGeneratorFixture",
             [CSharpSyntaxTree.ParseText("using System; using Neemle.OrmLite; namespace Fixture;\n" + source)],
             References.Value,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
                 nullableContextOptions: NullableContextOptions.Enable));
-        var driver = CSharpGeneratorDriver.Create([new OrmGenerator().AsSourceGenerator()], null, null, new Options())
-            .RunGenerators(compilation);
-        return driver.GetRunResult();
-    }
 
     private sealed class Options : AnalyzerConfigOptionsProvider
     {
