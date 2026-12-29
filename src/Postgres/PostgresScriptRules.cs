@@ -8,17 +8,17 @@ internal static class PostgresScriptRules
 
     private static void Walk(Node member, List<Node> earlier)
     {
-        if (member is Script script)
+        if (member is Script { Statements: { } statements })
         {
-            foreach (var statement in script.Statements) Walk(statement, earlier);
+            foreach (var statement in statements) Walk(statement, earlier);
             return;
         }
-        if (member is DropForeignKey drop && earlier.FirstOrDefault(e => CanAddConstraint(e, drop.Table)) is { } source)
+        if (member is DropForeignKey drop && Fits(drop.Constraint) && earlier.FirstOrDefault(e => CanAddConstraint(e, drop.Table)) is { } source)
             throw new NotSupportedException(
                 $"DropForeignKey of the constraint '{drop.Constraint}' of table '{drop.Table}' is a member of a Script after {source.Name}, "
-                + "which can give that table a constraint of that name: the catalogue is read before the first member runs, so it cannot "
-                + "tell that the constraint to be dropped is a foreign key; nothing was executed. Add each of the two as an operation "
-                + "of its own to the migration.");
+                + "and is refused by the kind of that earlier member, whether or not it adds a constraint: the catalogue is read before "
+                + "the first member runs, so it cannot tell what a member of that kind leaves under that name; nothing was executed. "
+                + "Add each of the two as an operation of its own to the migration.");
         earlier.Add(member);
     }
 
@@ -35,7 +35,10 @@ internal static class PostgresScriptRules
         _ => true,
     };
 
-    private static bool SameRelation(string left, string right) => string.Equals(Kept(left), Kept(right), StringComparison.Ordinal);
+    private static bool SameRelation(string left, string right) =>
+        left is not null && right is not null && string.Equals(Kept(left), Kept(right), StringComparison.Ordinal);
+
+    private static bool Fits(string name) => name is null || Kept(name).Length == name.Length;
 
     private static string Kept(string name)
     {

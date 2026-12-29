@@ -52,8 +52,9 @@ internal static class MigrationGeneratorRun
         return (run.Diagnostics, generated, output);
     }
 
-    internal static IReadOnlyList<MigrationContribution> GeneratedContributions(Compilation output)
+    internal static IReadOnlyList<MigrationContribution> GeneratedContributions(Compilation output, bool unlisted = false)
     {
+        if (unlisted) return GeneratedModel.Of(output, unlisted: true).Contributions;
         using var stream = new MemoryStream();
         var emitted = output.Emit(stream);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));

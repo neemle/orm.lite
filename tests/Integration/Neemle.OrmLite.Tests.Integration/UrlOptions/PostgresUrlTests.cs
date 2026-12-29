@@ -63,13 +63,15 @@ public sealed class PostgresUrlTests
     [PostgresFact(DisplayName = "a percent-encoded user and password of the URL are decoded before they reach the server")]
     public async Task The_credentials_are_decoded()
     {
-        var role = "url user@" + Guid.NewGuid().ToString("N")[..8];
+        var half = Guid.NewGuid().ToString("N")[..8];
+        var role = half + " " + half + "@";
+        var password = half + "@" + half + ":" + half + "/" + half + "%";
         await using var admin = new NpgsqlConnection(Environment.GetEnvironmentVariable(PoolServer.Variable));
         await admin.OpenAsync();
-        await Exec(admin, $"CREATE ROLE \"{role}\" LOGIN PASSWORD 'p@ss:w/d%'");
+        await Exec(admin, $"CREATE ROLE \"{role}\" LOGIN PASSWORD '{password}'");
         try
         {
-            await using var db = await OrmLite.OpenAsync(Options(Url(role, "sslmode=disable", "p@ss:w/d%")));
+            await using var db = await OrmLite.OpenAsync(Options(Url(role, "", password)));
 
             Assert.Equal(role, await ScalarAsync(db, "SELECT current_user"));
         }
