@@ -5,6 +5,8 @@ using Xunit;
 
 namespace Neemle.OrmLite.Tests.Unit.SqliteRules;
 
+using Leaf = Neemle.OrmLite.Nodes.Leaf;
+
 // ORML-386 (ADR a4b0ba86 v3, D-S): the footprint of a Script member is declared for EVERY node of the roster, so a node
 // added to the roster without a footprint fails here and not in a user's migration. A node of a type the table does not
 // know is refused (fail closed), and the table is pinned for the operations that change what another reads.

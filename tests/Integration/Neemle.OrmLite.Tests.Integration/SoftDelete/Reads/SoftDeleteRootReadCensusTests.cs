@@ -1,6 +1,7 @@
 using System.Reflection;
 using Neemle.OrmLite.Tests.Streaming.CiIntegration;
 using Neemle.OrmLite.Tests.SoftDelete.Fixtures;
+using Neemle.OrmLite.Tests.SoftDelete.Reads;
 using Neemle.OrmLite;
 using Xunit;
 
