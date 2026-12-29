@@ -7,8 +7,7 @@ namespace Neemle.OrmLite.Tests.Unit.Query;
 
 public sealed class EqualsIgnoreCaseRenderingTests
 {
-    static EqualsIgnoreCaseRenderingTests() =>
-        OrmMeta.Register<FixtureWidget>("fixture_widgets", Col, new[] { "id", "name", "rank" });
+    static EqualsIgnoreCaseRenderingTests() => FixtureWidgetMapping.Register();
 
     [Fact(DisplayName = "Db.EqualsIgnoreCase renders lower(column) = lower(parameter) with no dialect member, for the Postgres and the SQLite dialect alike")]
     public void Renders_lower_on_both_sides()
@@ -50,12 +49,4 @@ public sealed class EqualsIgnoreCaseRenderingTests
 
     private static Query<FixtureWidget> Detached(ISqlProvider provider) =>
         new(TestContext.Of(new NeverUsedDataSource(), provider), _ => throw new NotSupportedException());
-
-    private static string Col(string member) => member switch
-    {
-        nameof(FixtureWidget.Id) => "id",
-        nameof(FixtureWidget.Name) => "name",
-        nameof(FixtureWidget.Rank) => "rank",
-        _ => throw new ArgumentOutOfRangeException(nameof(member), member, "Unknown FixtureWidget member."),
-    };
 }

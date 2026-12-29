@@ -30,7 +30,7 @@ public sealed class SqliteEqualsIgnoreCaseTests : IAsyncLifetime
         await SeedAsync(Mixed, "Bob@Acme.test", 2);
         await SeedAsync(Wildcard, "ab@example.test", 3);
 
-        OrmMeta.Register<FixtureWidget>("fixture_widgets", Col, new[] { "id", "name", "rank" });
+        FixtureWidgetMapping.Register();
         _ctx = TestContext.Of(new NeverUsedDataSource(), FixtureProvider.Instance);
     }
 
@@ -67,14 +67,6 @@ public sealed class SqliteEqualsIgnoreCaseTests : IAsyncLifetime
         insert.Parameters.AddWithValue("$rank", rank);
         await insert.ExecuteNonQueryAsync();
     }
-
-    private static string Col(string member) => member switch
-    {
-        nameof(FixtureWidget.Id) => "id",
-        nameof(FixtureWidget.Name) => "name",
-        nameof(FixtureWidget.Rank) => "rank",
-        _ => throw new ArgumentOutOfRangeException(nameof(member), member, "Unknown FixtureWidget member."),
-    };
 
     private static FixtureWidget Map(DbDataReader r) => new(r.GetGuid(0), r.GetString(1), r.GetInt32(2));
 }
