@@ -663,3 +663,4 @@ Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.MarkdownNestedLabelReviewTests	
 Neemle.OrmLite.Tests.Unit.Gates.CapabilityCensus.MarkdownHtmlBlockReviewTests	§803 reviewer test: heading-like text in an HTML block has no anchor (ORML-338 FULL round 2)
 Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.GeneratedModelContractTests	a missing generated entity class fails the run, and the unlisted-load regressions register no entity (ORML-333)
 Neemle.OrmLite.Tests.Unit.Gates.GeneratedModelIsolationGateTests	the folders that load generated models keep the fixture isolation contract (ORML-333)
+Neemle.OrmLite.Tests.Unit.RelationLoading.NullableReferenceLoaderTests	nullable reference policy loaders keep their order and read with the caller options (ORML-624)
