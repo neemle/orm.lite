@@ -3,3 +3,7 @@
 # SingleTable/FamilyCollectionTargetReviewTests.cs: a §803 reviewer test HELD per §803.8 (ORML-123 FULL r2, R2-4).
 # ORML-178 owes a collection of single-table family members. Remove this line with the test's Skip when it lands.
 Neemle.OrmLite.Tests.Unit.SingleTable.FamilyCollectionTargetReviewTests.A_collection_can_contain_family_members	HELD for ORML-178
+# Orphans/OrphanAttackReviewRenderingTests.cs, F5: a §803 reviewer test HELD per §803.8 (ORML-113 FULL r1, triage e45e083a).
+# The orphan emitters parse generated C# with Roslyn instead of building it through Composer, as main's generator does;
+# ORML-177 owes the redesign. Remove this line together with the test's Skip when ORML-177 lands.
+Neemle.OrmLite.Tests.Unit.Orphans.OrphanAttackReviewRenderingTests.F5_Orphan_emission_must_not_parse_generated_csharp	HELD for ORML-177
