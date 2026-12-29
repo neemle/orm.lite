@@ -39,7 +39,10 @@ internal static class PoolServer
     // refusal that came too late would surface as a connection failure.
     internal static OrmLiteOptions Unreachable(Action<OrmLiteOptions>? set = null)
     {
-        var options = new OrmLiteOptions { Provider = "postgres", Host = "127.0.0.1", Port = 1, Username = "nobody", Database = "none" };
+        var options = new OrmLiteOptions
+        {
+            Provider = "postgres", Host = "127.0.0.1", Port = 1, Username = Guid.NewGuid().ToString("N"), Database = "none",
+        };
         set?.Invoke(options);
         return options;
     }
