@@ -40,7 +40,7 @@ public sealed class GeneratedTokenGoldenTests(ITestOutputHelper output)
         }
 
         output.WriteLine("bytes\t" + name + "\t"
-            + GeneratedSourceGoldenTests.Describe(GeneratedSourceGoldenTests.Fixtures[name]));
+            + GeneratedSourceGoldenTests.DescribeGenerated(string.Join("\n", documents.Select(d => d.Source))));
 
         var recorded = Recorded().Single(line => line.StartsWith(name + "\t", StringComparison.Ordinal));
 
