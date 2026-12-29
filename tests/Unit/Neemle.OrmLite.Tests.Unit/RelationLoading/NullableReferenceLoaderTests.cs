@@ -46,6 +46,8 @@ public sealed class NullableReferenceLoaderTests
         ];
 
         Assert.Equal(expected, parameters);
+        Assert.Equal("public static async", string.Join(' ', loader.Modifiers.Select(m => m.ValueText)));
+        Assert.Equal("global::System.Threading.Tasks.Task", loader.ReturnType.ToString());
         Assert.Equal(
             "{ct.ThrowIfCancellationRequested();if(e." + navigation + "Idisnull)e." + navigation + "=null;elsee."
                 + navigation + "=awaitTargetOrm.GetAsync(db,conn,e." + navigation + "Id.Value,options,ct);}",
