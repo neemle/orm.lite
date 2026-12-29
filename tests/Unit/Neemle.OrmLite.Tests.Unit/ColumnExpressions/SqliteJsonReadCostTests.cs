@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Numerics;
 using Neemle.OrmLite.Sqlite;
 
 namespace Neemle.OrmLite.Tests.Unit.ColumnExpressions;
@@ -10,7 +12,15 @@ public sealed class SqliteJsonReadCostTests
 {
     private const long NumericBudgetMilliseconds = 250;
 
-    private const long ExactTextBudgetMilliseconds = 1000;
+    private const int SizeRatio = 8;
+
+    private const int ReadsPerSample = 8;
+
+    private const int Samples = 5;
+
+    private const int LinearGrowthBound = 4;
+
+    private const int OwnTimeBound = 2;
 
     private const long IntegerBudgetMilliseconds = 1000;
 
@@ -21,17 +31,44 @@ public sealed class SqliteJsonReadCostTests
     public void A_long_non_decimal_member_reads_quickly(string prefix, char digit, int count)
     {
         var text = prefix + new string(digit, count);
-        var watch = Stopwatch.StartNew();
-        var number = SqliteJsonInput.Numeric(text);
-        watch.Stop();
-        var read = watch.ElapsedMilliseconds;
-        watch.Restart();
-        var exact = SqliteJsonInput.NumericText(text);
-        watch.Stop();
-        Assert.True(read < NumericBudgetMilliseconds, $"read after {read} ms, exact text after {watch.ElapsedMilliseconds} ms");
-        Assert.True(watch.ElapsedMilliseconds < ExactTextBudgetMilliseconds, $"exact text after {watch.ElapsedMilliseconds} ms");
+        var shorter = prefix + new string(digit, count / SizeRatio);
+        var bitsPerDigit = prefix switch { "0x" => 4, "0o" => 3, _ => 1 };
+        var own = (BigInteger.One << (bitsPerDigit * count)) - 1;
+        var shorterReads = TimeSpan.MaxValue;
+        var reads = TimeSpan.MaxValue;
+        var exactText = TimeSpan.MaxValue;
+        var ownText = TimeSpan.MaxValue;
+        double? number = null;
+        string? exact = null;
+        string? expected = null;
+        for (var sample = 0; sample < Samples; sample++)
+        {
+            shorterReads = Fastest(shorterReads, () =>
+            {
+                for (var i = 0; i < ReadsPerSample * SizeRatio; i++) SqliteJsonInput.Numeric(shorter);
+            });
+            reads = Fastest(reads, () =>
+            {
+                for (var i = 0; i < ReadsPerSample; i++) number = SqliteJsonInput.Numeric(text);
+            });
+            exactText = Fastest(exactText, () => exact = SqliteJsonInput.NumericText(text));
+            ownText = Fastest(ownText, () => expected = own.ToString(CultureInfo.InvariantCulture));
+        }
+        Assert.True(reads < shorterReads * LinearGrowthBound,
+            $"{ReadsPerSample} reads of {count} digits after {reads.TotalMilliseconds} ms, " +
+            $"{ReadsPerSample * SizeRatio} reads of {count / SizeRatio} digits after {shorterReads.TotalMilliseconds} ms");
+        Assert.True(exactText < (ownText + reads / ReadsPerSample) * OwnTimeBound,
+            $"exact text after {exactText.TotalMilliseconds} ms, .NET's own text after {ownText.TotalMilliseconds} ms");
         Assert.NotNull(number);
-        Assert.NotNull(exact);
+        Assert.Equal(expected, exact);
+    }
+
+    private static TimeSpan Fastest(TimeSpan fastest, Action run)
+    {
+        var start = Stopwatch.GetTimestamp();
+        run();
+        var elapsed = Stopwatch.GetElapsedTime(start);
+        return elapsed < fastest ? elapsed : fastest;
     }
 
     [Fact(DisplayName = "ORML-523 AC1 a long 0x member costs no more in Float8 than in Numeric")]
