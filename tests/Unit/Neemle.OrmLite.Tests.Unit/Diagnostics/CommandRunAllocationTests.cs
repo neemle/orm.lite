@@ -23,6 +23,19 @@ public sealed class CommandRunAllocationTests
         Assert.True(allocated < Calls * 8, $"{allocated} bytes over {Calls} calls");
     }
 
+    [Fact(DisplayName = "ORML-641 the graph-save non-query of a command that is not leased allocates nothing")]
+    public void Unleased_graph_save_non_query_allocates_nothing()
+    {
+        using var command = new ProbeCommand(null);
+        for (var i = 0; i < Calls; i++) _ = command.RunGraphSaveNonQueryAsync(CancellationToken.None);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < Calls; i++) _ = command.RunGraphSaveNonQueryAsync(CancellationToken.None);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(allocated < Calls * 8, $"{allocated} bytes over {Calls} calls");
+    }
+
     [Fact(DisplayName = "ORML-641 a leased reader hands the caller's command behavior to the driver and reports the statement")]
     public async Task Leased_reader_keeps_the_callers_behavior()
     {
