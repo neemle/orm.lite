@@ -128,16 +128,26 @@ public sealed class GateLifetimeTests
         Assert.Null(await SqliteWriterGate.EnterAsync(null, TimeSpan.Zero, default));
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static DatabaseGate? ReadRepeatedly(GatedDataSource source)
+    {
+        DatabaseGate? last = null;
+        for (var i = 0; i < 100_000; i++) last = source.Gate;
+        return last;
+    }
+
     [Fact(DisplayName = "AC3: a read of an initialised GatedDataSource.Gate allocates nothing")]
     public void Initialised_gate_read_allocates_nothing()
     {
         var rig = GateRig.Of();
         var source = Assert.IsType<GatedDataSource>(rig.DataSource);
         var warm = source.Gate;
-        DatabaseGate? last = null;
+        ReadRepeatedly(source);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 100_000; i++) last = source.Gate;
+        var last = ReadRepeatedly(source);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.Equal(0, allocated);

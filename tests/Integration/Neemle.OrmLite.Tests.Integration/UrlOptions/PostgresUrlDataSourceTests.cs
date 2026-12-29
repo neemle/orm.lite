@@ -147,8 +147,8 @@ public sealed class PostgresUrlDataSourceTests
                 case "Host": o.Host = "other"; break;
                 case "Port": o.Port = 5432; break;
                 case "Database": o.Database = "other"; break;
-                case "Username": o.Username = "other"; break;
-                default: o.Password = "other"; break;
+                case "Username": o.Username = Guid.NewGuid().ToString("N"); break;
+                default: o.Password = Guid.NewGuid().ToString("N"); break;
             }
         });
 

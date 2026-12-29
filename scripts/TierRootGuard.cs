@@ -3,10 +3,10 @@
 #:property PublishAot=false
 // Tier-root structure guard check (ORML-317, ORML-161 AD3). build/TestTierGuard.targets, imported by the root
 // Directory.Build.targets, fails the build of a test project (IsTestProject) that is not under tests/Unit/ or
-// tests/Integration/ and not in the closed legacy set {tests/Tests, tests/Ports.Tests}, and fails the build when a
+// tests/Integration/ and not in the closed legacy set {tests/Tests}, and fails the build when a
 // legacy entry has no project. This script proves that on planted projects and on the real ones.
 //   self-test   builds a throwaway copy of the guard in a temporary folder outside the repository (the working tree is
-//               never written) and expects: the two tier projects and both legacy projects pass; a test project
+//               never written) and expects: the two tier projects and the legacy project pass; a test project
 //               directly under tests/, one under demo/ and one under examples/ fail with the message naming the two
 //               tier roots; a test project that is not a test project (no IsTestProject) outside the tiers passes;
 //               a legacy entry without a project fails (the stale-entry case); the real Directory.Build.targets
@@ -92,7 +92,7 @@ void Plant(string root, string folder, bool isTest) =>
 
 // a throwaway root that holds the real root Directory.Build.targets and the real build/ folder, so the real import
 // line and the real target are what is exercised; the projects in it are empty stubs
-string NewRoot(string real, bool withPorts)
+string NewRoot(string real, bool withLegacy)
 {
     var root = Path.Combine(Path.GetTempPath(), "tierroot-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(root);
@@ -102,8 +102,7 @@ string NewRoot(string real, bool withPorts)
         File.Copy(f, Path.Combine(root, "build", Path.GetFileName(f)));
     Plant(root, "tests/Unit/Neemle.OrmLite.Tests.Unit", true);
     Plant(root, "tests/Integration/Neemle.OrmLite.Tests.Integration", true);
-    Plant(root, "tests/Tests", true);
-    if (withPorts) Plant(root, "tests/Ports.Tests", true);
+    if (withLegacy) Plant(root, "tests/Tests", true);
     return root;
 }
 
@@ -117,14 +116,14 @@ int SelfTest()
     {
         var full = NewRoot(real, true);
         roots.Add(full);
-        // passing: the two tier projects and both legacy projects, and a non-test project outside the tiers
+        // passing: the two tier projects and the legacy project, and a non-test project outside the tiers
         Plant(full, "demo/NotATest", false);
         foreach (var ok in new[] { "tests/Unit/Neemle.OrmLite.Tests.Unit", "tests/Integration/Neemle.OrmLite.Tests.Integration",
-                     "tests/Tests", "tests/Ports.Tests", "demo/NotATest" })
+                     "tests/Tests", "demo/NotATest" })
             Expect(full, ok, true, null, "accepted: " + ok);
         // refused: a test project outside both roots, under tests/, demo/ and examples/ (and a deeper tests/ folder)
         foreach (var bad in new[] { "tests/Planted", "demo/Planted", "examples/Planted", "tests/Other/Planted",
-                     "tests/UnitX/Planted" })
+                     "tests/UnitX/Planted", "tests/Ports.Tests" })
         {
             Plant(full, bad, true);
             Expect(full, bad, false, "outside the two tier roots tests/Unit/ and tests/Integration/", "refused: " + bad);
@@ -132,10 +131,10 @@ int SelfTest()
         // a project in a tier is accepted at any depth below the root
         Plant(full, "tests/Unit/Deeper/Sub/Sub", true);
         Expect(full, "tests/Unit/Deeper/Sub/Sub", true, null, "accepted: tests/Unit/Deeper/Sub");
-        // the stale legacy entry: tests/Ports.Tests has no project, so every test project fails, naming the entry
+        // the stale legacy entry: tests/Tests has no project, so every test project fails, naming the entry
         var stale = NewRoot(real, false);
         roots.Add(stale);
-        Expect(stale, "tests/Unit/Neemle.OrmLite.Tests.Unit", false, "tests/Ports.Tests/Ports.Tests.csproj of the closed set",
+        Expect(stale, "tests/Unit/Neemle.OrmLite.Tests.Unit", false, "tests/Tests/Tests.csproj of the closed set",
             "refused: a legacy entry without a project");
         // the root file really imports the guard, and the target is keyed on IsTestProject
         var targets = File.ReadAllText(Path.Combine(real, "Directory.Build.targets"));

@@ -63,7 +63,8 @@ public static class ProviderProbe
     {
         await using var db = await OrmLite.OpenAsync(new OrmLiteOptions
         {
-            Provider = "postgres", Host = "127.0.0.1", Port = 1, Database = "probe", Username = "probe", Pooling = false,
+            Provider = "postgres", Host = "127.0.0.1", Port = 1, Database = "probe", Pooling = false,
+            Username = Guid.NewGuid().ToString("N"),
         });
         return "ok provider=" + db.Provider.Id;
     }

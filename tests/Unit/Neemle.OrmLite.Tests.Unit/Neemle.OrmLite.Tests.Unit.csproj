@@ -41,6 +41,7 @@
     <!-- The generated text calls Neemle.JsonLite.JsonCodec, so the in-process compile of that text needs its assembly.
          JsonLite's own generator is not run in this tier (the Integration tier proves it), hence no analyzer or build assets. -->
     <PackageReference Include="Neemle.JsonLite" Version="$(OrmLiteJsonLiteVersion)" ExcludeAssets="analyzers;build;buildTransitive" />
+    <PackageReference Include="Neemle.CSharpComposer" Version="$(OrmLiteComposerVersion)" />
   </ItemGroup>
 
   <ItemGroup>
@@ -52,6 +53,12 @@
     <!-- An ordinary reference: the tests drive the generator over fixture sources and read its output; it never runs as an
          analyzer over this project. -->
     <ProjectReference Include="../../../src/Generator/Generator.csproj" />
+    <ProjectReference Include="../../Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj"
+                      ReferenceOutputAssembly="false" Private="false" ExcludeAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="OrmLiteGolden/Fixtures/**" />
   </ItemGroup>
 
   <!-- tests/Common is the source-only folder of the helpers the tiers share (no project file of its own). It is compiled into

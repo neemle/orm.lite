@@ -4,7 +4,7 @@ namespace Neemle.OrmLite.Tests.Corpus;
 
 public sealed record CorpusResult(IReadOnlyList<CorpusEntry> Entries, string Index);
 
-public static class CorpusCatalog
+public static partial class CorpusCatalog
 {
     public const string GoldenDirectory = "tests/Tests/Corpus/Goldens";
 
@@ -74,10 +74,6 @@ public static class CorpusCatalog
             problems.Add("INDEX.md: " + FirstDifference(File.ReadAllText(indexPath), result.Index));
         return problems;
     }
-
-    // A generated C# source (its golden is named after the generator's hint, `*.g.cs`) is judged as code: Composer
-    // promises equivalent code, not the same bytes. Every other entry (SQL, diagnostics, dumps) stays compared as text.
-    public static bool IsGeneratedSource(CorpusEntry entry) => entry.Name.EndsWith(".g.cs", StringComparison.Ordinal);
 
     public static void Write(string root, CorpusResult result)
     {

@@ -154,14 +154,17 @@ public sealed class TypedStatementIdentifierLimitTests
         Assert.Equal(("column", wide, 64), (refusal.Kind, refusal.Name, refusal.Bytes));
     }
 
-    [Fact(DisplayName = "ORML-376 a statement the library lowers from DDL is not read by the typed rule: DdlCompiler "
-        + "owns it")]
-    public void A_ddl_compile_is_not_checked_here()
+    [Fact(DisplayName = "ORML-407 a compile of the Ddl kind is held to the limit as any other: 64 bytes are refused and "
+        + "63 are written")]
+    public void A_ddl_compile_is_checked_here()
     {
-        var tree = new Delete(new TableRef(Bytes(64)));
+        var refusal = Assert.Throws<IdentifierTooLongException>(() => StatementCompiler.Compile(
+            new Delete(new TableRef(Bytes(64))), PostgresProvider.Instance, StatementKind.Ddl));
 
-        var statement = StatementCompiler.Compile(tree, PostgresProvider.Instance, StatementKind.Ddl);
+        var statement = StatementCompiler.Compile(
+            new Delete(new TableRef(Bytes(63))), PostgresProvider.Instance, StatementKind.Ddl);
 
-        Assert.Contains(Bytes(64), statement.Text, StringComparison.Ordinal);
+        Assert.Equal(("table", Bytes(64), 64), (refusal.Kind, refusal.Name, refusal.Bytes));
+        Assert.Contains(Bytes(63), statement.Text, StringComparison.Ordinal);
     }
 }
