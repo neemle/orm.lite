@@ -36,14 +36,21 @@ internal sealed class GeneratedModel
     // migrations nor its entities in the process-wide registries. RunModuleInitializer registers the entities alone.
     internal static GeneratedModel Of(Compilation output, bool unlisted = false)
     {
+        if (unlisted) Emit(output).Dispose();
         var identity = unlisted ? Identity(output) : default((string, CompilationOptions)?);
         if (identity is { } key && Registered.TryGetValue(key, out var registered)) return registered;
-        using var stream = new MemoryStream();
-        var emitted = (unlisted ? WithoutRegistration(output) : output).Emit(stream);
-        Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
-        stream.Position = 0;
+        using var stream = Emit(unlisted ? WithoutRegistration(output) : output);
         var assembly = new AssemblyLoadContext(null, isCollectible: true).LoadFromStream(stream);
         return new GeneratedModel(assembly, output.AssemblyName!, identity);
+    }
+
+    private static MemoryStream Emit(Compilation compilation)
+    {
+        var stream = new MemoryStream();
+        var emitted = compilation.Emit(stream);
+        Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
+        stream.Position = 0;
+        return stream;
     }
 
     // Everything that was compiled but the assembly name, which differs from one run of the generator to the next: the

@@ -21,7 +21,9 @@ and resolved from the checkout root: the generator runs over in-memory sources a
 doubles of its `Doubles/` folder; `TierGuardTests` fails when the assembly references a driver. The tier runs from a
 checkout only (`dotnet test` above). The Unit project compiles consumer code with Roslyn 4.8.0 on purpose (the minimum
 compiler of the generator); the few tests that need a newer compiler sit in a second Unit-tier project, see "Test with a
-newer compiler".
+newer compiler". The golden of the generated source
+(`tests/Unit/Neemle.OrmLite.Tests.Unit/OrmLiteGolden/Expected`) is compared in this tier; after an intended generator
+change rewrite it with `dotnet run scripts/GoldenCapture.cs`, review the diff and commit it with the change.
 `tests/Integration/Neemle.OrmLite.Tests.Integration` runs the generated repositories of its `Model/` entities (the
 generator runs as an analyzer, as in a consumer) against a fresh SQLite file and a fresh PostgreSQL database of the
 server `ORMLITE_TEST_POSTGRES` names (the one class that creates trigram indexes needs the second server that

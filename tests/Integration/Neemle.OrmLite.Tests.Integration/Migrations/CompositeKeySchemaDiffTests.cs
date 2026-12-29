@@ -100,7 +100,7 @@ public sealed class CompositeKeySchemaDiffTests
         await using var scratch = await Scratch.OpenAsync("postgres");
 
         var report = await AddedColumnAsync(scratch);
-        var artifact = SchemaDiff.Emit(report, new("0099_ck", "It.Recipes", "CkRecipe"));
+        var artifact = global::Neemle.OrmLite.SchemaDiff.Emit(report, new("0099_ck", "It.Recipes", "CkRecipe"));
 
         Assert.Equal("Changes [AddNullableColumn ck_recipe.extra nullable-no-default]", Show(report));
         Assert.Contains(".CompositeKey(", artifact.CSharpSource, StringComparison.Ordinal);
