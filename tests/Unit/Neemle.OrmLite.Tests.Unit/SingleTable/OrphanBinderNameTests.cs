@@ -9,7 +9,8 @@ public sealed class OrphanBinderNameTests
     [Fact(DisplayName = "an entity named like a generated binder keeps its name and the binder gets the suffix")]
     public void The_colliding_binder_is_suffixed()
     {
-        var run = MappingGenerator.Run("[Table(\"r_binds\")] public class BindOrphan0 { public Guid Id { get; set; } }");
+        var run = MappingGenerator.Run(
+            "[Table(\"r_binds\")] public class BindOrphan0 { public Guid Id { get; set; } }");
 
         var dense = string.Concat(run.Generated.Where(c => !char.IsWhiteSpace(c)));
         Assert.Empty(run.Diagnostics);

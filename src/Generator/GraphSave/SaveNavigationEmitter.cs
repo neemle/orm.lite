@@ -72,6 +72,7 @@ internal static class SaveNavigationEmitter
         };
         var single = SaveBindingEmitter.ArrayOf(target, new[] { Cs.Id("target") });
         var none = Syn.Qualified("global::System.Array").Dot("Empty").OfTypes(target).Of();
-        return new CsExpression(ExpressionKind.Conditional, "", new Values<CsExpression>(new[] { present, single, none }));
+        return new CsExpression(ExpressionKind.Conditional, "",
+            new Values<CsExpression>(new[] { present, single, none }));
     }
 }

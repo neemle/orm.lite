@@ -5,7 +5,8 @@ namespace Neemle.OrmLite.Tests.Unit.SingleTable;
 
 public sealed class GeneratedDocumentOrderTests
 {
-    private const string Source = "[SoftDelete] [Table(\"o_alphas\")] public class Alpha { public Guid Id { get; set; } "
+    private const string Source =
+        "[SoftDelete] [Table(\"o_alphas\")] public class Alpha { public Guid Id { get; set; } "
         + "public DateTime? DeletedAt { get; set; } } "
         + "[SoftDelete] [Table(\"o_betas\")] public class Beta { public Guid Id { get; set; } "
         + "public DateTime? DeletedAt { get; set; } }";
