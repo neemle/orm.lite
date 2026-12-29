@@ -17,7 +17,8 @@ dotnet run --project demo                          # the demo on SQLite, a consu
 
 New tests go into exactly one tier. `tests/Unit/Neemle.OrmLite.Tests.Unit` reaches no database engine (SQLite included),
 no process and no network, and reads no file other than committed repository files (docs, manifests, sources), read-only
-and resolved from the checkout root: the generator runs over in-memory sources and the runtime against the ADO.NET
+and resolved from the checkout root (the one build output of another project it reads is the Integration assembly,
+which the Unit project builds first, to check which fixtures that assembly holds): the generator runs over in-memory sources and the runtime against the ADO.NET
 doubles of its `Doubles/` folder; `TierGuardTests` fails when the assembly references a driver. The tier runs from a
 checkout only (`dotnet test` above). The Unit project compiles consumer code with Roslyn 4.8.0 on purpose (the minimum
 compiler of the generator); the few tests that need a newer compiler sit in a second Unit-tier project, see "Test with a

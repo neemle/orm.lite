@@ -23,7 +23,7 @@ internal static class SecurityModel
     internal const string RowA = "private-row-sec108-root-A";
     internal const string RowB = "private-row-sec108-root-B";
     internal const string LeafRow = "private-row-sec108-leaf";
-    internal const string Credential = "fake_connection_credential_108";
+    internal static readonly string Credential = Guid.NewGuid().ToString("N");
     internal static int MappedRoots { get; set; }
 
     private static readonly EntityDescriptor Roots = EntityDescriptor.Of("SecurityRoot", RootTable, false)

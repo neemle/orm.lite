@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Data;
 using System.Data.Common;
 using System.Diagnostics;
 using Microsoft.Data.Sqlite;
@@ -19,17 +20,20 @@ public sealed class AdmissionSqliteDefaultScopeTests
 
     // A read that records when it was admitted. The open is called here, on the caller's thread, so the call has reached
     // the queue (or been admitted) when it returns: the arrival order is the call order, with no sleep.
-    private static Task QueuedRead(OrmContext context, int index, ConcurrentQueue<int> order)
+    private static Task QueuedRead(OrmContext context, int index, ConcurrentQueue<int> order,
+        ConcurrentQueue<(int Index, DbConnection Connection)> finished)
     {
         var open = context.DataSource.OpenConnectionAsync();
-        return CompleteAsync(open, index, order);
+        return CompleteAsync(open, index, order, finished);
     }
 
-    private static async Task CompleteAsync(ValueTask<DbConnection> open, int index, ConcurrentQueue<int> order)
+    private static async Task CompleteAsync(ValueTask<DbConnection> open, int index, ConcurrentQueue<int> order,
+        ConcurrentQueue<(int Index, DbConnection Connection)> finished)
     {
         await using var connection = await open;
         order.Enqueue(index);
         await Waits.ExecAsync(connection, "SELECT count(*) FROM it_join_authors");
+        finished.Enqueue((index, connection));
     }
 
     // The slot is free and is exactly one: a connection is granted at once, a second caller waits for it, and is served
@@ -50,8 +54,9 @@ public sealed class AdmissionSqliteDefaultScopeTests
         var order = new ConcurrentQueue<int>();
         var holder = await db.Context.DataSource.OpenConnectionAsync().AsTask().Within();
         order.Enqueue(0);
-        var first = QueuedRead(db.Context, 1, order);
-        var second = QueuedRead(db.Context, 2, order);
+        var finished = new ConcurrentQueue<(int Index, DbConnection Connection)>();
+        var first = QueuedRead(db.Context, 1, order, finished);
+        var second = QueuedRead(db.Context, 2, order, finished);
         await Waits.StaysPending(first);
         Assert.Equal([0], order.ToArray());
 
@@ -65,8 +70,9 @@ public sealed class AdmissionSqliteDefaultScopeTests
         await using var scope = await acquire.Within();
 
         Assert.Equal([0, 1, 2], order.ToArray());
-        Assert.True(first.IsCompletedSuccessfully && second.IsCompletedSuccessfully,
-            "the scope was granted before the queued reads had finished");
+        Assert.Equal([1, 2], finished.Select(read => read.Index).ToArray());
+        Assert.All(finished, read => Assert.Equal(ConnectionState.Closed, read.Connection.State));
+        await Task.WhenAll(first, second).Within();
         await Waits.StaysPending(late);
         var checkpoint = await scope.Maintenance.CheckpointAsync().Within();
         Assert.Equal(MaintenanceStatus.Completed, checkpoint.Status);

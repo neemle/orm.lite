@@ -7,7 +7,7 @@ Neemle.OrmLite.Tests.DataLiterals.DecimalLiteralRenderingTests	Unit	Neemle.OrmLi
 Neemle.OrmLite.Tests.DataLiterals.LiteralBlastRadiusTests	Unit	Neemle.OrmLite.Tests.Unit.DataLiterals.LiteralBlastRadiusTests	5	5	moved
 Neemle.OrmLite.Tests.DataLiterals.LiteralResidualTests	Unit	Neemle.OrmLite.Tests.Unit.DataLiterals.LiteralResidualTests	5	5	moved
 Neemle.OrmLite.Tests.DataLiterals.MigrationBuilderGuardTests	Unit	Neemle.OrmLite.Tests.Unit.DataLiterals.MigrationBuilderGuardTests	6	6	moved
-Neemle.OrmLite.Tests.DataLiterals.NulLiteralRefusalTests	Unit	Neemle.OrmLite.Tests.Unit.DataLiterals.NulLiteralRefusalTests	15	15	moved
+Neemle.OrmLite.Tests.DataLiterals.NulLiteralRefusalTests	Unit	Neemle.OrmLite.Tests.Unit.DataLiterals.NulLiteralRefusalTests	15	16	moved; surrogate rows built from code units, so the row lost to a duplicate xUnit ID runs (ORML-651)
 Neemle.OrmLite.Tests.Diagnostics.DiagnosticsOptionsTests	Unit	Neemle.OrmLite.Tests.Unit.Diagnostics.DiagnosticsOptionsTests	23	23	split: the engine-free tests
 Neemle.OrmLite.Tests.Diagnostics.DiagnosticsOptionsTests	Integration	Neemle.OrmLite.Tests.Integration.Diagnostics.SqliteDiagnosticsOptionsTests	2	2	split: the settings-file test and the refusal at open on the real SQLite factory
 Neemle.OrmLite.Tests.Diagnostics.ParameterRedactionEvasionTests	Unit	Neemle.OrmLite.Tests.Unit.Diagnostics.ParameterRedactionEvasionTests	75	75	moved

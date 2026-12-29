@@ -6,7 +6,7 @@ namespace Neemle.OrmLite.Tests.Unit.OrmLiteGolden;
 // QA ORML-156 probe round 2: §803 LIGHT L2/L3 witnesses. Each asserts what AC3 requires.
 public sealed class QaEquivalenceProbe2Tests(ITestOutputHelper output)
 {
-    private const string Golden = "tests/Unit/Neemle.OrmLite.Tests.Unit/OrmLiteGolden/Expected/OrmLite.Entities.0000.g.cs.golden";
+    private const string Golden = GoldenSources.GoldenDirectory + "/OrmLite.Entities.0000.g.cs.golden";
 
     private string? Diff(string name, string a, string b)
     {
