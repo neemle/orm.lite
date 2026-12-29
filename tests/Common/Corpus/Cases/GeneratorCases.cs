@@ -19,7 +19,7 @@ internal static class GeneratorCases
     [
         new GeneratorSet("demo", "OrmLiteDemo", r => Files(r, "tests/Tests/Corpus/GeneratorFixtures/Demo"), GeneratorOptions.Unset(), true),
         new GeneratorSet("golden-fixtures", "OrmLite.GoldenFixtures",
-            r => Files(r, "tests/Tests/OrmLiteGolden/Fixtures/Core", "tests/Tests/OrmLiteGolden/Fixtures/Golden"), GeneratorOptions.Unset(), true),
+            r => Files(r, "tests/Unit/Neemle.OrmLite.Tests.Unit/OrmLiteGolden/Fixtures/Core", "tests/Unit/Neemle.OrmLite.Tests.Unit/OrmLiteGolden/Fixtures/Golden"), GeneratorOptions.Unset(), true),
         new GeneratorSet("corpus-entities", "CorpusEntities", r => Files(r, "tests/Tests/Corpus/GeneratorFixtures/Entities"), GeneratorOptions.Unset(), true),
         new GeneratorSet("global-namespace", "CorpusGlobalNamespace", r => Files(r, "tests/Tests/Corpus/GeneratorFixtures/GlobalNamespace"), GeneratorOptions.Unset(), true),
         new GeneratorSet("tenant-option-default", "TenantOptionDefault", r => Files(r, "tests/Tests/Corpus/GeneratorFixtures/TenantOption"), GeneratorOptions.Unset(), true),

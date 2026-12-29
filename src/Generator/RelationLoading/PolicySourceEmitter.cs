@@ -32,7 +32,7 @@ internal sealed class PolicySourceEmitter
         var unbraced = new List<(int Index, string Source)>();
         foreach (var loader in PolicyLoaderEmitter.Members(entity, existing, _entities))
             if (loader.Built is { } method) members.Add(method);
-            else unbraced.Add((built.Members.Count + members.Count + unbraced.Count, loader.Unbraced));
+            else unbraced.Add((built.Members.Count + members.Count, loader.Unbraced));
         if (PolicyRegistrationEmitter.Member(entity) is { } registration) members.Add(registration);
         if (unbraced.Count > 0) _unbraced.Add(entity.Type + "Orm", unbraced);
         return members;
@@ -41,7 +41,7 @@ internal sealed class PolicySourceEmitter
     internal void Initialize(InitPlan plan)
     {
         var calls = _entities
-            .Where(e => GraphEmitter.Supported(e) && PolicyRegistrationEmitter.Member(e) is not null)
+            .Where(e => GraphEmitter.Supported(e) && PolicyRegistrationEmitter.Registers(e))
             .Select(e => Cs.Statement(Cs.Id(e.Type + "Orm").Dot("RegisterPolicies").Of())).ToArray();
         if (calls.Length > 0) plan.Phase("RegisterPolicies", calls);
     }
@@ -51,11 +51,15 @@ internal sealed class PolicySourceEmitter
         if (_unbraced.Count == 0) return source;
         var root = CSharpSyntaxTree.ParseText(source).GetCompilationUnitRoot();
         var space = root.Members.OfType<FileScopedNamespaceDeclarationSyntax>().Single();
-        var text = new StringBuilder(source);
+        var text = new StringBuilder(source.Length);
+        var copied = 0;
         foreach (var insertion in space.Members.OfType<ClassDeclarationSyntax>().SelectMany(Insertions)
-            .OrderByDescending(i => i.Offset).ThenByDescending(i => i.Order))
-            text.Insert(insertion.Offset, insertion.Text);
-        return text.ToString();
+            .OrderBy(i => i.Offset).ThenBy(i => i.Order))
+        {
+            text.Append(source, copied, insertion.Offset - copied).Append(insertion.Text);
+            copied = insertion.Offset;
+        }
+        return text.Append(source, copied, source.Length - copied).ToString();
     }
 
     private IEnumerable<(int Offset, int Order, string Text)> Insertions(ClassDeclarationSyntax type)
@@ -63,7 +67,7 @@ internal sealed class PolicySourceEmitter
         if (!_unbraced.TryGetValue(type.Identifier.ValueText, out var loaders)) yield break;
         for (var i = 0; i < loaders.Count; i++)
         {
-            var next = loaders[i].Index - i;
+            var next = loaders[i].Index;
             var offset = next < type.Members.Count
                 ? type.Members[next].FullSpan.Start
                 : type.CloseBraceToken.FullSpan.Start;

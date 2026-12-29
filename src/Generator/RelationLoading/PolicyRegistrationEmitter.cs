@@ -9,10 +9,12 @@ namespace Neemle.OrmLite.Generator;
 
 internal static class PolicyRegistrationEmitter
 {
+    internal static bool Registers(Entity entity) =>
+        entity.LoadingPolicy is { } policy && policy.Limits.Length == 6 && policy.Issues.IsEmpty;
+
     internal static CsMethod? Member(Entity entity)
     {
-        var policy = entity.LoadingPolicy;
-        if (policy is null || policy.Limits.Length != 6 || !policy.Issues.IsEmpty) return null;
+        if (entity.LoadingPolicy is not { } policy || !Registers(entity)) return null;
         var values = policy.Limits.Select(value => Cs.Literal(value)).ToArray();
         var limits = New("GraphLimits",
             New("GraphTraversalLimits", values.Take(3).ToArray()),

@@ -17,11 +17,14 @@ dotnet run --project demo                          # the demo on SQLite, a consu
 
 New tests go into exactly one tier. `tests/Unit/Neemle.OrmLite.Tests.Unit` reaches no database engine (SQLite included),
 no process and no network, and reads no file other than committed repository files (docs, manifests, sources), read-only
-and resolved from the checkout root: the generator runs over in-memory sources and the runtime against the ADO.NET
+and resolved from the checkout root (the one build output of another project it reads is the Integration assembly,
+which the Unit project builds first, to check which fixtures that assembly holds): the generator runs over in-memory sources and the runtime against the ADO.NET
 doubles of its `Doubles/` folder; `TierGuardTests` fails when the assembly references a driver. The tier runs from a
 checkout only (`dotnet test` above). The Unit project compiles consumer code with Roslyn 4.8.0 on purpose (the minimum
 compiler of the generator); the few tests that need a newer compiler sit in a second Unit-tier project, see "Test with a
-newer compiler".
+newer compiler". The golden of the generated source
+(`tests/Unit/Neemle.OrmLite.Tests.Unit/OrmLiteGolden/Expected`) is compared in this tier; after an intended generator
+change rewrite it with `dotnet run scripts/GoldenCapture.cs`, review the diff and commit it with the change.
 `tests/Integration/Neemle.OrmLite.Tests.Integration` runs the generated repositories of its `Model/` entities (the
 generator runs as an analyzer, as in a consumer) against a fresh SQLite file and a fresh PostgreSQL database of the
 server `ORMLITE_TEST_POSTGRES` names (the one class that creates trigram indexes needs the second server that

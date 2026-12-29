@@ -19,7 +19,8 @@ public sealed class ExclusiveUncertainEnterTests
     {
         var options = new OrmLiteOptions
         {
-            Host = "db.invalid", Port = 5499, Database = "app", Username = "u", Password = "a-test-password", MaxPoolSize = 7,
+            Host = "db.invalid", Port = 5499, Database = "app", Username = "u",
+            Password = Guid.NewGuid().ToString("N"), MaxPoolSize = 7,
         };
 
         await using var source = PostgresProviderFactory.Instance.CreateExclusiveDataSource(options)!;

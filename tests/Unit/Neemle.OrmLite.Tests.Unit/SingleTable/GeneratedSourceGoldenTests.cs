@@ -93,7 +93,11 @@ public sealed class GeneratedSourceGoldenTests
     {
         // GeneratorRun names its compilation, so the generated source (which names its schema by it, and wraps its
         // lines by that name's length) is the same in every run; MappingGenerator numbers its compilations.
-        var generated = GeneratorRun.Generated(source);
+        return DescribeGenerated(GeneratorRun.Generated(source));
+    }
+
+    internal static string DescribeGenerated(string generated)
+    {
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(generated))) + "\t" + generated.Length;
     }
 
