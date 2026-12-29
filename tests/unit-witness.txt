@@ -755,4 +755,3 @@ Neemle.OrmLite.Tests.Unit.Rendering.ReturningConflictAndClockRenderingTests	migr
 Neemle.OrmLite.Tests.Unit.Query.TypedParityTests	migrated from tests/Tests by the m2a slice (ORML-329)
 Neemle.OrmLite.Tests.Unit.Query.WhereInCallbackIdentityTests	migrated from tests/Tests by the m2a slice (ORML-329)
 Neemle.OrmLite.Tests.Unit.Gates.TierExclusiveFixtureTests	section 803 test class of the m2a slice (ORML-329)
-Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedLineWidthTests	no generated line over 120 characters except the ones main leaves (ORML-625)
