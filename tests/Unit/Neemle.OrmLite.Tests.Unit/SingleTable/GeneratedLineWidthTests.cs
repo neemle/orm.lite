@@ -21,12 +21,13 @@ public sealed class GeneratedLineWidthTests
         var sets = new IReadOnlyDictionary<string, string>[]
             { GeneratedSourceGoldenTests.Fixtures, GeneratedTokenFixtures.Sources };
 
-        var documents = sets.Where(set => set.ContainsKey(name))
-            .SelectMany(set => GeneratorRun.Documents(set[name]).Documents).ToArray();
+        var runs = sets.Where(set => set.ContainsKey(name))
+            .Select(set => GeneratorRun.Documents(set[name]).Documents).ToArray();
 
-        Assert.NotEmpty(documents);
-        var offending = documents.SelectMany(document => document.Source.Split(Breaks, StringSplitOptions.None))
-            .Where(line => line.Length > Width && !LongOnMain.Contains(line.Trim())).ToArray();
+        Assert.All(runs, documents => Assert.NotEmpty(documents));
+        var offending = runs.SelectMany(documents => documents)
+            .SelectMany(document => document.Source.Split(Breaks, StringSplitOptions.None))
+            .Where(line => line.Length > Width && !LongOnMain.Contains(line)).ToArray();
         Assert.True(offending.Length == 0, name + ":\n" + string.Join("\n", offending));
     }
 }
