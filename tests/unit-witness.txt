@@ -720,3 +720,4 @@ Neemle.OrmLite.Tests.Unit.MigrationReversibility.OriginalEmissionReviewTests	§8
 Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GoldenCaptureIntegrityRound2Tests	§803 reviewer test: a header-only, nested-hint or unencodable generation is refused by capture (ORML-653)
 Neemle.OrmLite.Tests.Unit.OrmLiteGolden.GoldenMetadataSizeRound2Tests	§803 reviewer test: a generation that cannot be emitted is refused by capture (ORML-653)
 Neemle.OrmLite.Tests.Unit.OrmLiteGolden.MissingFixtureRefusalReviewTests	§803 reviewer test: a missing pinned fixture directory is refused by capture (ORML-335 FULL)
+Neemle.OrmLite.Tests.Unit.RelationLoading.NullableReferenceLoaderTests	nullable reference policy loaders keep their order and read with the caller options (ORML-624)
