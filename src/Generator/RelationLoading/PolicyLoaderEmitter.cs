@@ -8,7 +8,7 @@ using static Neemle.OrmLite.Generator.PolicyCode;
 
 namespace Neemle.OrmLite.Generator;
 
-internal readonly record struct PolicyLoader(CsMethod? Built, string Unbraced);
+internal readonly record struct PolicyLoader(CsMethod? Built, string Unbraced, string[] Names);
 
 internal static class PolicyLoaderEmitter
 {
@@ -24,7 +24,7 @@ internal static class PolicyLoaderEmitter
         {
             if (relation.FkNullable)
             {
-                yield return new PolicyLoader(null, Unbraced(entity, relation));
+                yield return new PolicyLoader(null, Unbraced(entity, relation), [relation.Nav, relation.FkProp]);
                 continue;
             }
             var get = Cs.Id(relation.TargetType + "Orm").Dot("GetAsync").Of(
@@ -87,5 +87,5 @@ internal static class PolicyLoaderEmitter
 
     private static PolicyLoader Loader(Entity entity, string navigation, bool connection, params CsStatement[] body) =>
         new(Method(Syn.TaskType, "Load" + navigation + "Async", ["public", "static", "async"], new CsBody(body),
-            [.. Source(connection), new CsParameter(Cs.Type(entity.Full), "e"), .. Reading()]), "");
+            [.. Source(connection), new CsParameter(Cs.Type(entity.Full), "e"), .. Reading()]), "", []);
 }

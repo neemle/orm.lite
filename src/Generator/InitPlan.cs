@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Neemle.CSharpComposer;
@@ -14,13 +15,27 @@ internal sealed class InitPlan
 
     internal IReadOnlyList<CsMethod> Methods => _methods;
 
+    internal void Run(CsStatement statement) => _statements.Add(statement);
+
+    internal void Add(CsMethod method) => _methods.Add(method);
+
+    internal void Define(string name, IEnumerable<CsStatement> body) => Add(new CsMethod(Cs.Void, name)
+    {
+        Modifiers = new Values<string>(new[] { "private", "static" }),
+        Body = new CsBody(body.ToArray()),
+    });
+
     internal void Phase(string name, IEnumerable<CsStatement> body)
     {
-        _methods.Add(new CsMethod(Cs.Void, name)
-        {
-            Modifiers = new Values<string>(new[] { "private", "static" }),
-            Body = new CsBody(body.ToArray()),
-        });
-        _statements.Add(Cs.Statement(Cs.Id(name).Call()));
+        Define(name, body);
+        Run(Cs.Statement(Cs.Id(name).Call()));
+    }
+
+    internal void Split(int size, Func<int, string> name)
+    {
+        if (_statements.Count <= size) return;
+        var groups = _statements.Chunk(size).ToArray();
+        _statements.Clear();
+        for (var i = 0; i < groups.Length; i++) Phase(name(i), groups[i]);
     }
 }
