@@ -582,6 +582,7 @@ Neemle.OrmLite.Tests.Unit.Joins.JoinCompilerSqlTests	the text and parameter orde
 Neemle.OrmLite.Tests.Unit.Joins.JoinCompilerValidationTests	the limits and source rules of a join plan (ORML-332)
 Neemle.OrmLite.Tests.Unit.Joins.JoinCurrentCaptureTests	a replaced descriptor, mapper or policy refuses a captured source (ORML-332)
 Neemle.OrmLite.Tests.Unit.Joins.JoinDslPredicateTests	the join predicate shapes and the types each comparison admits (ORML-332)
+Neemle.OrmLite.Tests.Unit.Joins.JoinGeneratedOrdinalTests	the generated join codecs read the supplied ordinal (ORML-332)
 Neemle.OrmLite.Tests.Unit.Joins.JoinExecutionFaultTests	faults and cancellation of a joined read clean up and keep the cause (ORML-332)
 Neemle.OrmLite.Tests.Unit.Joins.JoinExecutionOwnershipTests	owned and borrowed connections of a joined read (ORML-332)
 Neemle.OrmLite.Tests.Unit.Joins.JoinFailureContractTests	join failures publish no secret of their cause (ORML-332)
