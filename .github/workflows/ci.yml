@@ -43,6 +43,12 @@ jobs:
             11.0.x
       - name: Print the SDK and the runtimes this stage runs on
         run: dotnet --info
+      - name: Probe the golden capture script (not for merge)
+        run: |
+          set -e
+          dotnet run scripts/CorpusCapture.cs -- capture
+          git status --porcelain
+          test -z "$(git status --porcelain)"
       - name: Check that the skip gate refuses what it is meant to refuse
         run: dotnet run scripts/SkipGate.cs -- self-test
       - name: Check that the workflow-shape guard refuses what it is meant to refuse
