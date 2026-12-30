@@ -2,7 +2,8 @@
 // F1 (SEC-113-02), F2 (SEC-113-01) and F5 are committed with assertions unchanged; F5 was HELD (§803.8) until
 // ORML-177 built the orphan emitters through Composer. F3 exercised the in-flight check of the row-history guard and
 // went with it (ORML-175). The reviewer withdrew F4, so it is not committed. The only edits are
-// this header and the removal of F4 with the one using Microsoft.CodeAnalysis.CSharp;
+// this header and the removal of F4 with the one using only it needed.
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Xunit;
 
