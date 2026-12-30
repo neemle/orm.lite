@@ -9,6 +9,7 @@
 Neemle.OrmLite.Tests.Behaviour.PostgresBehaviourTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresMigrationTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.GeneratedRepositoryPostgresTests	server only, skipped by the PostgresFact attribute
+Neemle.OrmLite.Tests.Nodes.PostgresMigrationSetTests	server only, skipped by the PostgresFact attribute
 Neemle.OrmLite.Tests.Behaviour.PostgresJsonAgreementTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresRunValidationTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Behaviour.PostgresMigrationLockTests	server only, skipped by the fixture

@@ -270,6 +270,7 @@ Neemle.OrmLite.Tests.Integration.GraphSaving.SaveMaterializerTests	graph saves a
 Neemle.OrmLite.Tests.Integration.GraphSaving.SavePartialPropertyTests	graph saves against a real SQLite or the SDK compiler (ORML-330)
 Neemle.OrmLite.Tests.Integration.GraphSaving.SaveProviderRollbackTests	graph saves against a real SQLite or the SDK compiler (ORML-330)
 Neemle.OrmLite.Tests.Integration.GraphSaving.SaveProviderSuccessTests	graph saves against a real SQLite or the SDK compiler (ORML-330)
+Neemle.OrmLite.Tests.Integration.Signing.HiddenKeyFileTests	section 803 reviewer test: the key scan finds a hidden signing key (ORML-636)
 Neemle.OrmLite.Tests.Integration.Query.BindOrderTests	migrated from tests/Tests by the m2a slice (ORML-329)
 Neemle.OrmLite.Tests.Integration.Query.CountParityQueryTests	migrated from tests/Tests by the m2a slice (ORML-329)
 Neemle.OrmLite.Tests.Integration.Query.SqliteEnumReadAndInListTests	migrated from tests/Tests by the m2a slice (ORML-329)
@@ -281,3 +282,4 @@ Neemle.OrmLite.Tests.Integration.JsonbColumns.SqliteJsonbMappingTests	migrated f
 Neemle.OrmLite.Tests.Integration.JsonbColumns.SqliteJsonbValueTests	migrated from tests/Tests by the m2a slice (ORML-329)
 Neemle.OrmLite.Tests.Integration.Query.LikeEscapingQueryTests	migrated from tests/Tests by the m2a slice (ORML-329)
 Neemle.OrmLite.Tests.Integration.Purity.LegacyCompileSurfaceTests	section 803 test class of the m2a slice (ORML-329)
+Neemle.OrmLite.Tests.Integration.Joins.JoinGeneratedOrdinalTests	the generated join codecs read the supplied ordinal (ORML-332)
