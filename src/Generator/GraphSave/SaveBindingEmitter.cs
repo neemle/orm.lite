@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using Microsoft.CodeAnalysis.CSharp;
 using Neemle.CSharpComposer;
 using Neemle.CSharpComposer.Model;
 using Entity = Neemle.OrmLite.Generator.OrmGenerator.Entity;
@@ -28,7 +27,7 @@ internal static class SaveBindingEmitter
         var entity = Cs.Type(e.Full);
         var bound = ArrayOf(Cs.Generic(Runtime + "GraphSaveRelationBinding", entity),
             relations.Select(r => r.Binding));
-        var binding = New(Cs.Generic(Runtime + "GraphSaveEntityBinding", entity, Cs.Type(key.Cs)),
+        var binding = Syn.Create(Cs.Generic(Runtime + "GraphSaveEntityBinding", entity, Cs.Type(key.Cs)),
             Cs.Id("Descriptor"), Cs.Id("Values"), Selector(Cs.Id("e").Dot("@" + key.Name)), Cs.Id("Map"), bound);
         var register = Syn.Qualified(Runtime + "GraphSaveModel").Dot("Register").Of(binding);
         return new CsMethod(Cs.Void, "RegisterSave")
@@ -37,9 +36,6 @@ internal static class SaveBindingEmitter
             Body = new CsBody(Cs.Statement(register)),
         };
     }
-
-    internal static CsExpression New(CsType type, params CsExpression[] arguments) =>
-        new(ExpressionKind.New, "", new Values<CsExpression>(arguments)) { Type = type };
 
     internal static CsExpression ArrayOf(CsType element, IEnumerable<CsExpression> items) =>
         new(ExpressionKind.Array, "", Values<CsExpression>.Empty)
@@ -50,9 +46,4 @@ internal static class SaveBindingEmitter
 
     internal static CsExpression Selector(CsExpression body) =>
         Cs.Lambda(body, Cs.LambdaParameter("e")) with { IsStatic = true };
-
-    internal static CsExpression Literal(string value) =>
-        new(ExpressionKind.Literal, Text(value), Values<CsExpression>.Empty);
-
-    internal static string Text(string value) => SymbolDisplay.FormatLiteral(value, true);
 }

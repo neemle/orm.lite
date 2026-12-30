@@ -13,11 +13,6 @@ internal static class PolicyCode
     internal const string Options = Runtime + "RelationReadOptions options, " + Token + " ct = default";
     internal static string Identifier(string value) => SyntaxFacts.GetKeywordKind(value) != SyntaxKind.None
         || SyntaxFacts.GetContextualKeywordKind(value) != SyntaxKind.None ? "@" + value : value;
-    internal static string Literal(string value) => SymbolDisplay.FormatLiteral(value, true);
-
-    internal static CsExpression LiteralNode(string value) =>
-        new(ExpressionKind.Literal, Literal(value), Values<CsExpression>.Empty);
-
     internal static CsExpression Property(string name) => Cs.Id("e").Dot(Identifier(name));
 
     internal static CsMethod Method(

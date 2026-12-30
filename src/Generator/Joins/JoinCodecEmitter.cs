@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using Microsoft.CodeAnalysis.CSharp;
 using Neemle.CSharpComposer;
 using Neemle.CSharpComposer.Model;
 using Entity = Neemle.OrmLite.Generator.OrmGenerator.Entity;
@@ -34,13 +33,9 @@ internal static class JoinCodecEmitter
                 ? Syn.SymChoose(Syn.SymCall(Syn.Sym("r"), "IsDBNull", Syn.Sym("o")), Syn.SymNull, read) : read;
             var body = new CsBody { Tree = Cs.Tree(Syn.SymReturn(value)) };
             var map = Cs.Lambda(body, Cs.LambdaParameter("r"), Cs.LambdaParameter("o")) with { IsStatic = true };
-            var name = new CsExpression(ExpressionKind.Literal,
-                SymbolDisplay.FormatLiteral(property.Name, true), Values<CsExpression>.Empty);
+            var name = Syn.Spelled(property.Name);
             var entityType = Cs.Type(entity.Full);
-            var binding = new CsExpression(ExpressionKind.New, "", new Values<CsExpression>(new[] { name, map }))
-            {
-                Type = Cs.Generic(Runtime + "JoinColumnBinding", entityType, type),
-            };
+            var binding = Syn.Create(Cs.Generic(Runtime + "JoinColumnBinding", entityType, type), name, map);
             yield return Cs.Statement(Syn.Qualified(Runtime + "JoinModel").Dot("RegisterColumn")
                 .OfTypes(entityType, type).Of(Cs.Id(entity.Type + "Orm").Dot("Descriptor"), binding));
         }

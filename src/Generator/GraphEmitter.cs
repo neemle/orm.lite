@@ -121,6 +121,5 @@ internal static class GraphEmitter
         Cs.LambdaParameter("e"), Cs.LambdaParameter("value"));
 
     private static CsExpression New(string name, CsType[] types, CsExpression[] arguments) =>
-        new(ExpressionKind.New, "", new Values<CsExpression>(arguments))
-        { Type = types.Length == 0 ? Syn.Lite(name) : Cs.Generic(Syn.LiteNamespace + name, types) };
+        Syn.Create(types.Length == 0 ? Syn.Lite(name) : Cs.Generic(Syn.LiteNamespace + name, types), arguments);
 }

@@ -12,14 +12,14 @@ internal static class ForeignKeyEmitter
     {
         foreach (var key in entity.ForeignKeys)
         {
-            var target = New("ForeignKeyTarget", Str(key.TargetTable), Str(key.TargetColumn));
-            descriptor = descriptor.Dot("ForeignKey").Of(New("ForeignKeyDescriptor",
+            var target = CreateLite("ForeignKeyTarget", Str(key.TargetTable), Str(key.TargetColumn));
+            descriptor = descriptor.Dot("ForeignKey").Of(CreateLite("ForeignKeyDescriptor",
                 Str(key.Name), Str(key.Column), target, Action(key.Action)));
         }
         foreach (var intent in entity.ForeignKeyIntents.Where(i => i.End is not null))
             descriptor = descriptor.Dot("LinkForeignKey").Of(Str(intent.Navigation),
                 Static("LinkForeignKeyEnd", intent.End == 0 ? "Source" : "Target"),
-                New("LinkForeignKeyDeclaration", Str(intent.Name), Action(intent.Action)));
+                CreateLite("LinkForeignKeyDeclaration", Str(intent.Name), Action(intent.Action)));
         return descriptor;
     }
 
@@ -27,7 +27,4 @@ internal static class ForeignKeyEmitter
     {
         0 => "NoAction", 1 => "Restrict", 2 => "Cascade", _ => "SetNull",
     });
-
-    private static CsExpression New(string type, params CsExpression[] args) =>
-        new CsExpression(ExpressionKind.New, "", new Values<CsExpression>(args)) { Type = Lite(type) };
 }

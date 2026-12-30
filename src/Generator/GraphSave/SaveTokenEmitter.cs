@@ -20,7 +20,7 @@ internal static class SaveTokenEmitter
         {
             Modifiers = new Values<string>(new[] { "public", "static" }),
             Accessors = new Values<CsAccessor>(new[] { new CsAccessor("get") }),
-            Initializer = SaveBindingEmitter.New(type),
+            Initializer = Syn.Create(type),
         };
         var constructor = new CsConstructor(container) { Modifiers = new Values<string>(new[] { "internal" }) };
         yield return new CsTypeDeclaration(TypeKind.Class, container)
@@ -36,7 +36,7 @@ internal static class SaveTokenEmitter
         var source = Cs.Type(entity.Full);
         var target = Cs.Type(relation.Target);
         var edge = Syn.Qualified(SaveBindingEmitter.Runtime + "SaveRelations").Dot("Edge")
-            .OfTypes(source, target).Of(SaveBindingEmitter.Literal(relation.Name));
+            .OfTypes(source, target).Of(Syn.Spelled(relation.Name));
         return new CsProperty(Cs.Generic(SaveBindingEmitter.Runtime + "SaveRelation", source, target),
             "@" + relation.Name)
         {
