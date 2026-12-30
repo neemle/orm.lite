@@ -1,4 +1,4 @@
-namespace Neemle.OrmLite.Tests.Unit.Orphans;
+namespace Neemle.OrmLite.Tests.Orphans;
 
 internal sealed class OrphanReadRow<TMarker>
 {

@@ -293,3 +293,8 @@ Neemle.OrmLite.Tests.Integration.Orphans.OrphanStaleAuthorityTests	orphan writes
 Neemle.OrmLite.Tests.Integration.Joins.JoinGeneratedOrdinalTests	the generated join codecs read the supplied ordinal (ORML-332)
 Neemle.OrmLite.Tests.Integration.Orphans.OrphanGeneratedSafetyTests	unsafe accessors of an SDK-compiled consumer get no orphan admission (ORML-637)
 Neemle.OrmLite.Tests.Integration.Joins.SqliteJoinConsumerTests	an SDK-compiled consumer reads its joined columns from a real SQLite file (ORML-332)
+Neemle.OrmLite.Tests.Integration.Orphans.SqliteOrphanGeneratedBindingTests	an SDK-compiled nullable owned foreign key resolves a typed collection (ORML-637)
+Neemle.OrmLite.Tests.Integration.Orphans.SqliteOrphanGraphOriginTests	graph reads of orphan rows on a real SQLite file (ORML-637)
+Neemle.OrmLite.Tests.Integration.Orphans.SqliteOrphanLateOriginTests	reads around a late orphan registration on a real SQLite file (ORML-637)
+Neemle.OrmLite.Tests.Integration.Orphans.SqliteOrphanMaterializerTests	full and partial read paths of orphan rows on a real SQLite file (ORML-637)
+Neemle.OrmLite.Tests.Integration.Orphans.SqliteOrphanRegistrationReadTests	a read under a replaced descriptor on a real SQLite file (ORML-637)
