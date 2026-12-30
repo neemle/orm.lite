@@ -14,7 +14,8 @@ if (args.Length != 0)
 
 var root = FindRoot();
 var golden = Path.Combine(root, GoldenSources.GoldenDirectory.Replace('/', Path.DirectorySeparatorChar));
-if (GoldenSources.FixtureRefusal(root) is { } missing)
+var (missing, fixtures) = GoldenSources.ReadFixtures(root);
+if (missing is not null)
 {
     Console.Error.WriteLine("capture refused, no golden was changed: " + missing);
     return 1;
@@ -23,7 +24,7 @@ if (GoldenSources.FixtureRefusal(root) is { } missing)
 List<(string Name, string Text)> actual;
 try
 {
-    actual = GoldenSources.Generate(root);
+    actual = GoldenSources.Generate(fixtures);
 }
 catch (Xunit.Sdk.XunitException e)
 {
@@ -31,7 +32,7 @@ catch (Xunit.Sdk.XunitException e)
     return 1;
 }
 
-if (GoldenSources.CaptureRefusal(root, actual) is { } refusal)
+if (GoldenSources.CaptureRefusal(fixtures, actual) is { } refusal)
 {
     Console.Error.WriteLine("capture refused, no golden was changed: " + refusal);
     return 1;

@@ -66,6 +66,10 @@ public static class GeneratedCodeEquivalence
 {
     private static readonly CSharpParseOptions Parse = new(LanguageVersion.Latest);
 
+    private const int ShownLength = 120;
+
+    private const int ShownContext = 40;
+
     // The words whose verbatim `@` changes what the code means; see the remarks above.
     private static readonly HashSet<string> SpelledWords = new(StringComparer.Ordinal)
         { "var", "nint", "nuint", "unmanaged", "notnull", "nameof", "_", "field" };
@@ -85,7 +89,8 @@ public static class GeneratedCodeEquivalence
             Unit? l = i < left.Count ? left[i] : null;
             Unit? r = i < right.Count ? right[i] : null;
             if (l is { } a && r is { } b && a.Kind == b.Kind && a.Text == b.Text) continue;
-            return "not the same code: golden " + Describe(golden, l) + ", generated " + Describe(generated, r);
+            var parting = (l?.Shown ?? "").AsSpan().CommonPrefixLength(r?.Shown ?? "");
+            return "not the same code: golden " + Describe(golden, l, parting) + ", generated " + Describe(generated, r, parting);
         }
         return null;
     }
@@ -206,10 +211,15 @@ public static class GeneratedCodeEquivalence
         return builder.ToString();
     }
 
-    private static string Describe(SyntaxTree tree, Unit? unit) =>
-        unit is not { } u ? "<end of file>" : "line " + (tree.GetText().Lines.GetLinePosition(u.Position).Line + 1) + " `" + Clip(u.Shown) + "`";
+    private static string Describe(SyntaxTree tree, Unit? unit, int parting) =>
+        unit is not { } u ? "<end of file>" : "line " + (tree.GetText().Lines.GetLinePosition(u.Position).Line + 1) + " `" + Clip(u.Shown, parting) + "`";
 
-    private static string Clip(string text) => text.Length <= 120 ? text : text[..120] + "...";
+    private static string Clip(string text, int parting)
+    {
+        if (text.Length <= ShownLength) return text;
+        var start = Math.Clamp(parting - ShownContext, 0, text.Length - ShownLength);
+        return (start > 0 ? "..." : "") + text.Substring(start, ShownLength) + (start + ShownLength < text.Length ? "..." : "");
+    }
 
     // Kind and Text are what is compared; Shown and Position only say where a difference is.
     private readonly record struct Unit(SyntaxKind Kind, string Text, string Shown, int Position);

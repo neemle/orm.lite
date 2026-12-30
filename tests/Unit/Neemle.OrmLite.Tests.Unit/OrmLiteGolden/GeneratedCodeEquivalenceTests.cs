@@ -87,6 +87,17 @@ public sealed class GeneratedCodeEquivalenceTests
         Assert.Equal(same, GeneratedCodeEquivalence.Difference(generated, golden) is null);
     }
 
+    [Fact(DisplayName = "a late difference in a long disabled stretch is shown on both sides")]
+    public void A_late_difference_is_inside_the_shown_snippet()
+    {
+        var head = "#if OFF\n" + new string('x', 200);
+
+        var difference = GeneratedCodeEquivalence.Difference(head + "left\n#endif\n", head + "right\n#endif\n");
+
+        Assert.Contains("left", difference, StringComparison.Ordinal);
+        Assert.Contains("right", difference, StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "a source that does not parse is never the same code")]
     public void An_unparsable_source_is_not_equivalent()
     {
