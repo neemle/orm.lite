@@ -26,26 +26,21 @@ internal sealed class OrphanReadDatabase : IAsyncDisposable, IOrmDiagnosticsSink
 
     private static DataTable Answer(StatementSeen seen)
     {
-        var keys = seen.Values.Values.SelectMany(Keys).ToHashSet();
-        var masked = seen.Text.Contains("NULL AS \"name\"", StringComparison.OrdinalIgnoreCase);
         var table = new DataTable();
         table.Columns.Add("id", typeof(Guid));
         table.Columns.Add("parent_id", typeof(Guid));
         table.Columns.Add("name", typeof(string));
-        foreach (var (id, parent, name) in Scripted(seen.Text, keys))
-            table.Rows.Add(id, parent, masked ? DBNull.Value : name);
+        var keys = seen.Values.Values.SelectMany(Keys).ToHashSet();
+        var at = seen.Text.IndexOf("WHERE", StringComparison.OrdinalIgnoreCase);
+        var filter = at < 0 ? "" : seen.Text[at..];
+        var related = seen.Text.Contains("u1_links", StringComparison.Ordinal)
+            || filter.Contains("parent_id", StringComparison.Ordinal);
+        var masked = seen.Text.Contains("NULL AS \"name\"", StringComparison.OrdinalIgnoreCase);
+        if (!related && keys.Contains(Root))
+            table.Rows.Add(Root, DBNull.Value, masked ? DBNull.Value : "root");
+        if (keys.Contains(related ? Root : Child))
+            table.Rows.Add(Child, Root, masked ? DBNull.Value : "child");
         return table;
-    }
-
-    private static (Guid Id, object Parent, string Name)[] Scripted(string sql, HashSet<Guid> keys)
-    {
-        (Guid Id, object Parent, string Name) root = (Root, DBNull.Value, "root");
-        (Guid Id, object Parent, string Name) child = (Child, Root, "child");
-        var at = sql.IndexOf("WHERE", StringComparison.OrdinalIgnoreCase);
-        var related = sql.Contains("u1_links", StringComparison.Ordinal)
-            || (at >= 0 && sql[at..].Contains("parent_id", StringComparison.Ordinal));
-        if (related) return keys.Contains(Root) ? [child] : [];
-        return new[] { root, child }.Where(row => keys.Contains(row.Id)).ToArray();
     }
 
     private static IEnumerable<Guid> Keys(object? value) => value switch

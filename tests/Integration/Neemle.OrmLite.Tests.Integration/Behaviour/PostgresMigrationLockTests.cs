@@ -8,6 +8,8 @@ namespace Neemle.OrmLite.Tests.Integration.Behaviour;
 
 public sealed class PostgresMigrationLockTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
+    private const long LockKey = 727274;
+
     private const string History = "SELECT to_regclass('schema_migrations')::text";
 
     private OrmContext Ctx => fixture.Context;
@@ -20,23 +22,11 @@ public sealed class PostgresMigrationLockTests(PostgresFixture fixture) : IClass
             [new CreateTable("lk_t", NodeList.Of([new ColumnDef("id", new TypeRef(ColumnType.Text), false, true)]))]),
     ];
 
-    private static async Task ExecAsync(DbConnection connection, IReadOnlyList<Statement> statements)
-    {
-        foreach (var statement in statements)
-        {
-            await using var command = connection.CreateCommand();
-            command.CommandText = statement.Text;
-            foreach (var parameter in statement.Parameters) command.AddParam(parameter.Name, parameter.Value);
-            await command.ExecuteNonQueryAsync();
-        }
-    }
-
-    private static async Task<long> HeldLockAsync(DbConnection connection)
+    private static async Task ExecAsync(DbConnection connection, string statement)
     {
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT objid::bigint FROM pg_locks WHERE locktype = 'advisory' AND granted "
-            + "AND pid = pg_backend_pid()";
-        return Convert.ToInt64(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture);
+        command.CommandText = statement;
+        await command.ExecuteNonQueryAsync();
     }
 
     private async Task<object?> ScalarAsync(string statement)
@@ -45,10 +35,10 @@ public sealed class PostgresMigrationLockTests(PostgresFixture fixture) : IClass
         return rows[0][0];
     }
 
-    private async Task WaitForWaiterAsync(long key)
+    private async Task WaitForWaiterAsync()
     {
         var waiting = "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted "
-            + $"AND objid = {key} "
+            + $"AND objid = {LockKey} "
             + "AND database = (SELECT oid FROM pg_database WHERE datname = current_database())";
         for (var attempt = 0; attempt < 200; attempt++)
         {
@@ -64,19 +54,17 @@ public sealed class PostgresMigrationLockTests(PostgresFixture fixture) : IClass
     {
         fixture.RequireAvailable();
         await using var holder = await Ctx.DataSource.OpenConnectionAsync();
-        var plan = Ctx.Provider.Planner!.PlanRun(Ctx.Provider);
-        await ExecAsync(holder, plan.Acquire);
-        var key = await HeldLockAsync(holder);
+        await ExecAsync(holder, $"SELECT pg_advisory_lock({LockKey})");
         var run = Task.Run(() => MigrationRunner.RunAsync(Ctx.DataSource, Ctx.Provider, Contributions()));
         try
         {
-            await WaitForWaiterAsync(key);
+            await WaitForWaiterAsync();
             Assert.False(run.IsCompleted);
             Assert.Null(await ScalarAsync(History));
         }
         finally
         {
-            await ExecAsync(holder, plan.Release);
+            await ExecAsync(holder, $"SELECT pg_advisory_unlock({LockKey})");
         }
 
         await run;
