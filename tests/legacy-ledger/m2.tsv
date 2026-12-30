@@ -72,6 +72,6 @@ Neemle.OrmLite.Tests.ScopeDisposalOrderTests	unit	Neemle.OrmLite.Tests.Unit.Regi
 Neemle.OrmLite.Tests.Signing.PublicKeyBlobTests	integration	Neemle.OrmLite.Tests.Integration.Signing.PublicKeyBlobScanTests	1	1	split of 16 cases
 Neemle.OrmLite.Tests.Signing.PublicKeyBlobTests	unit	Neemle.OrmLite.Tests.Unit.Signing.PublicKeyBlobTests	15	15	split of 16 cases
 -	unit	Neemle.OrmLite.Tests.Unit.Gates.TierExclusiveFixtureTests	0	1	listed delta: new section 803 test class, no legacy class
--	legacy	Neemle.OrmLite.Tests.Gates.MigratedFixtureExclusionTests	0	2	listed delta: new section 803 test class, stays in tests/Tests
+-	legacy	Neemle.OrmLite.Tests.MigratedFixtureExclusionTests	0	2	listed delta: new section 803 test class, stays in tests/Tests (namespace follows its folder since ORML-639)
 -	integration	Neemle.OrmLite.Tests.Integration.Purity.LegacyCompileSurfaceTests	0	1	listed delta: new section 803 test class, no legacy class
 -	integration	Neemle.OrmLite.Tests.Integration.Signing.HiddenKeyFileTests	0	1	listed delta: new section 803 test class, no legacy class
