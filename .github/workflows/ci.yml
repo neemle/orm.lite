@@ -85,6 +85,10 @@ jobs:
         run: dotnet run scripts/DependencyAudit.cs -- self-test
       - name: Check that the tier overlap check refuses what it is meant to refuse
         run: dotnet run scripts/TierOverlap.cs -- self-test
+      - name: Check that the capability check refuses what it is meant to refuse
+        run: dotnet run scripts/CapabilityCheck.cs -- self-test
+      - name: Check that the capability inventory agrees with the code, the demo, its README and the gap list
+        run: dotnet run scripts/CapabilityCheck.cs -- source
       - name: Verify Git-derived tagged and development versions
         run: dotnet run scripts/GitVersionCheck.cs
       - name: Build the solution in Release with every warning an error
