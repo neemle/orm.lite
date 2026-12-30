@@ -1,6 +1,6 @@
 # Sites of src/Generator that turn emitted C# text into a Roslyn tree (CSharpSyntaxTree.Parse*, SyntaxFactory.Parse*)
 # or reformat one (NormalizeWhitespace) instead of building it through Neemle.CSharpComposer (ORML-150).
-# The Composer-only gate (tests/Tests/Gates/GeneratorComposerOnlyTests) refuses every Composer escape; these Roslyn
+# The Composer-only gate (tests/Unit/Neemle.OrmLite.Tests.Unit/Gates/GeneratorComposerOnlyTests) refuses every Composer escape; these Roslyn
 # sites are the recorded exceptions to building through Composer, each with its reason, and
 # GeneratorRoslynParseCensusTests keeps this list exact: a site that is not listed fails, a count that differs fails,
 # and a listed site that is gone fails, so a new site needs a line and a reason here and a converted one takes its line

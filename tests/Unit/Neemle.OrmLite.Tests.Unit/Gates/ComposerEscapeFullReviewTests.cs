@@ -8,7 +8,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Xunit;
 
-namespace Neemle.OrmLite.Tests.Gates;
+namespace Neemle.OrmLite.Tests.Unit.Gates;
 
 // Admitted reviewer tests, kept as regression guards (provenance: ORML-147, §803 FULL, round 1). Committed with their
 // assertions unchanged. F2_Reflective_escape_must_be_reported (reflection by string name) is left out: that gap is

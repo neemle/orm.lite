@@ -1,6 +1,7 @@
+using Neemle.OrmLite.Tests.Gates;
 using Xunit;
 
-namespace Neemle.OrmLite.Tests.Gates;
+namespace Neemle.OrmLite.Tests.Unit.Gates;
 
 public sealed class NoSqlTokenGateTests
 {
@@ -27,7 +28,7 @@ public sealed class NoSqlTokenGateTests
 
     private static Dictionary<string, int> Recorded()
     {
-        var path = Path.Combine(RuntimeSources.LibraryRoot(), "tests", "Tests", Baseline);
+        var path = Path.Combine(RuntimeSources.LibraryRoot(), "tests", "Unit", "Neemle.OrmLite.Tests.Unit", Baseline);
         var recorded = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var line in File.ReadAllLines(path).Where(l => l.Length > 0))
         {

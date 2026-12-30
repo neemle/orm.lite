@@ -1,2 +1,12 @@
 class	tier	destination	legacy cases	new cases	note
 Neemle.OrmLite.Tests.Corpus.CorpusGoldenTests	Unit	Neemle.OrmLite.Tests.Corpus.CorpusGoldenTests	3	3	moved; the namespace stays, its partial classes and the golden text name it
+Neemle.OrmLite.Tests.Gates.ComposerConditionalAttackTests	Unit	Neemle.OrmLite.Tests.Unit.Gates.ComposerConditionalAttackTests	1	1	moved
+Neemle.OrmLite.Tests.Gates.ComposerEscapeConfigurationTests	Unit	Neemle.OrmLite.Tests.Unit.Gates.ComposerEscapeConfigurationTests	12	12	moved
+Neemle.OrmLite.Tests.Gates.ComposerEscapeFullReviewTests	Unit	Neemle.OrmLite.Tests.Unit.Gates.ComposerEscapeFullReviewTests	4	4	moved
+Neemle.OrmLite.Tests.Gates.ComposerUpgradeAttackTests	Unit	Neemle.OrmLite.Tests.Unit.Gates.ComposerUpgradeAttackTests	3	3	moved
+Neemle.OrmLite.Tests.Gates.GeneratorComposerOnlyTests	Unit	Neemle.OrmLite.Tests.Unit.Gates.GeneratorComposerOnlyTests	10	10	moved
+Neemle.OrmLite.Tests.Gates.JsonColumnAttributeNameTests	Unit	Neemle.OrmLite.Tests.Unit.Gates.JsonColumnAttributeNameTests	6	6	moved
+Neemle.OrmLite.Tests.Gates.NoSqlTokenGateTests	Unit	Neemle.OrmLite.Tests.Unit.Gates.NoSqlTokenGateTests	14	14	moved
+Neemle.OrmLite.Tests.Gates.ProviderLiteralShapeGateTests	Unit	Neemle.OrmLite.Tests.Unit.Gates.ProviderLiteralShapeGateTests	5	5	moved
+Neemle.OrmLite.Tests.Gates.RawSqlRatchetTests	Unit	Neemle.OrmLite.Tests.Unit.Gates.RawSqlRatchetTests	6	6	moved
+Neemle.OrmLite.Tests.Gates.TestHostRuntimeTests	Legacy	Neemle.OrmLite.Tests.Gates.TestHostRuntimeTests	1	1	stays in the legacy suite until ORML-337 deletes it (owner, 2026-12-25)

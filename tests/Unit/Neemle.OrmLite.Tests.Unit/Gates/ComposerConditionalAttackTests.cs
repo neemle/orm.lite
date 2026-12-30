@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using Xunit;
 
-namespace Neemle.OrmLite.Tests.Gates;
+namespace Neemle.OrmLite.Tests.Unit.Gates;
 
 // Admitted reviewer test, kept as a regression guard (provenance: ORML-143, §803 FULL, round 2, finding F3; fixed under
 // ORML-147). Committed unchanged.

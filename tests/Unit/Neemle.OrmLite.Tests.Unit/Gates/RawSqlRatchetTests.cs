@@ -3,9 +3,10 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Neemle.OrmLite.Tests.Gates;
 using Xunit;
 
-namespace Neemle.OrmLite.Tests.Gates;
+namespace Neemle.OrmLite.Tests.Unit.Gates;
 
 public sealed class RawSqlRatchetTests
 {
@@ -47,7 +48,7 @@ public sealed class RawSqlRatchetTests
 
     private static Dictionary<string, int> Recorded()
     {
-        var path = Path.Combine(RuntimeSources.LibraryRoot(), "tests", "Tests", Baseline);
+        var path = Path.Combine(RuntimeSources.LibraryRoot(), "tests", "Unit", "Neemle.OrmLite.Tests.Unit", Baseline);
         return File.ReadAllLines(path).Where(l => l.Length > 0).Select(l => l.Split('|'))
             .ToDictionary(s => s[0], s => int.Parse(s[1], System.Globalization.CultureInfo.InvariantCulture), StringComparer.Ordinal);
     }
