@@ -23,3 +23,31 @@ Neemle.OrmLite.Tests.OneToOne.OneToOneReviewLinkNameTests	Unit	Neemle.OrmLite.Te
 Neemle.OrmLite.Tests.OneToOne.OneToOneReviewSecurityTests	Integration	Neemle.OrmLite.Tests.Integration.OneToOne.OneToOneReviewSecurityTests	2	2	ReviewSecurityDatabase builds its diagnostics through OrmLite.OpenAsync, no internal constructor
 Neemle.OrmLite.Tests.OneToOne.OneToOneRuntimeTests	Integration	Neemle.OrmLite.Tests.Integration.OneToOne.OneToOneRuntimeTests	2	2	
 Neemle.OrmLite.Tests.RelationLoadingOwnerCleanup.OwnerCleanupTests	Unit	Neemle.OrmLite.Tests.Unit.RelationLoadingOwnerCleanup.OwnerCleanupTests	3	3	
+Neemle.OrmLite.Tests.Orphans.GuardNativeProducerTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.GuardNativeProducerTests	8	8	
+Neemle.OrmLite.Tests.Orphans.OrdinarySchemaGuardTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.OrdinarySchemaGuardTests	4	4	
+Neemle.OrmLite.Tests.Orphans.OrphanAttackReviewTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.OrphanAttackReviewTests	5	5	split of 6 cases
+Neemle.OrmLite.Tests.Orphans.OrphanAttackReviewTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanAttackReviewRenderingTests	1	2	split of 6 cases; the released F5 runs its two rows
+Neemle.OrmLite.Tests.Orphans.OrphanCalculatedCopyTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanCalculatedCopyTests	1	1	
+Neemle.OrmLite.Tests.Orphans.OrphanCaseFoldTriggerTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.OrphanCaseFoldTriggerTests	2	2	
+Neemle.OrmLite.Tests.Orphans.OrphanGeneratedBindingTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanGeneratedBindingTests	1	1	the registration is internal; the consumer is compiled in process
+Neemle.OrmLite.Tests.Orphans.OrphanGeneratedBindingTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.SqliteOrphanGeneratedBindingTests	0	1	listed delta: the SDK compiler half of the split, public API only
+Neemle.OrmLite.Tests.Orphans.OrphanGeneratedSafetyTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.OrphanGeneratedSafetyTests	6	6	SDK C# 13 compile and real SQLite; public API only
+Neemle.OrmLite.Tests.Orphans.OrphanGeneratedSafetyTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanGeneratedSafetyRegistrationTests	0	4	listed delta: the Runtime internals of the four cases without partial properties, compiled in process
+Neemle.OrmLite.Tests.Orphans.OrphanGraphOriginTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanGraphOriginTests	3	3	provenance is internal; rows come from an ADO.NET double
+Neemle.OrmLite.Tests.Orphans.OrphanGraphOriginTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.SqliteOrphanGraphOriginTests	0	3	listed delta: the real SQLite half of the split, public API only
+Neemle.OrmLite.Tests.Orphans.OrphanGuardFailureContractTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanGuardFailureContractTests	2	2	
+Neemle.OrmLite.Tests.Orphans.OrphanGuardSessionContractTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanGuardSessionContractTests	6	6	
+Neemle.OrmLite.Tests.Orphans.OrphanGuardSessionFaultTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanGuardSessionFaultTests	6	6	
+Neemle.OrmLite.Tests.Orphans.OrphanGuardSurfaceTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanGuardSurfaceTests	3	3	
+Neemle.OrmLite.Tests.Orphans.OrphanLateOriginTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanLateOriginTests	5	5	provenance is internal; rows come from an ADO.NET double
+Neemle.OrmLite.Tests.Orphans.OrphanLateOriginTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.SqliteOrphanLateOriginTests	0	5	listed delta: the real SQLite half of the split, public API only
+Neemle.OrmLite.Tests.Orphans.OrphanLoadedTypeTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanLoadedTypeTests	1	1	a class fixture takes the fixture migrations out of the process registry
+Neemle.OrmLite.Tests.Orphans.OrphanMaterializerTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanMaterializerTests	10	10	provenance is internal; rows come from an ADO.NET double
+Neemle.OrmLite.Tests.Orphans.OrphanMaterializerTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.SqliteOrphanMaterializerTests	0	10	listed delta: the real SQLite half of the split, public API only
+Neemle.OrmLite.Tests.Orphans.OrphanRegistrationTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanRegistrationTests	11	11	refusals are internal; rows come from an ADO.NET double
+Neemle.OrmLite.Tests.Orphans.OrphanRegistrationTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.SqliteOrphanRegistrationReadTests	0	1	listed delta: the real SQLite half of the split, public API only
+Neemle.OrmLite.Tests.Orphans.OrphanReplacementGuardTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.OrphanReplacementGuardTests	8	8	
+Neemle.OrmLite.Tests.Orphans.OrphanReplacementProviderTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.OrphanReplacementProviderTests	8	8	
+Neemle.OrmLite.Tests.Orphans.OrphanRoundTwoEvidenceTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.OrphanRoundTwoEvidenceTests	13	13	split of 16 cases
+Neemle.OrmLite.Tests.Orphans.OrphanRoundTwoEvidenceTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanRoundTwoEvidenceRenderingTests	3	3	split of 16 cases
+Neemle.OrmLite.Tests.Orphans.OrphanStaleAuthorityTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.OrphanStaleAuthorityTests	10	10	the stale context opens through OrmLite.OpenAsync and a registered provider factory; OrmDiagnostics is internal

@@ -16,6 +16,8 @@ public sealed class StatementDatabase
 
     public List<StatementSeen> Commands { get; } = [];
 
+    public Func<StatementSeen, object?>? Route { get; init; }
+
     public int Opened => _connections;
 
     public int Begun { get; private set; }
@@ -45,7 +47,7 @@ public sealed class StatementDatabase
     internal object? Next(StatementSeen seen)
     {
         Commands.Add(seen);
-        var answer = _answers.Count > 0 ? _answers.Dequeue() : null;
+        var answer = _answers.Count > 0 ? _answers.Dequeue() : Route?.Invoke(seen);
         if (answer is Exception failure) throw failure;
         return answer;
     }
