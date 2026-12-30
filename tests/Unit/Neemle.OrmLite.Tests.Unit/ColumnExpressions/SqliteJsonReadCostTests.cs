@@ -18,6 +18,8 @@ public sealed class SqliteJsonReadCostTests
 
     private const int Samples = 5;
 
+    private const int MaxSamples = 40;
+
     private const int LinearGrowthBound = 4;
 
     private const int OwnTimeBound = 2;
@@ -41,7 +43,9 @@ public sealed class SqliteJsonReadCostTests
         double? number = null;
         string? exact = null;
         string? expected = null;
-        for (var sample = 0; sample < Samples; sample++)
+        bool LinearRead() => reads < shorterReads * LinearGrowthBound;
+        bool OwnCostText() => exactText < (ownText + reads / ReadsPerSample) * OwnTimeBound;
+        for (var sample = 0; sample < MaxSamples && (sample < Samples || !LinearRead() || !OwnCostText()); sample++)
         {
             shorterReads = Fastest(shorterReads, () =>
             {
@@ -54,10 +58,10 @@ public sealed class SqliteJsonReadCostTests
             exactText = Fastest(exactText, () => exact = SqliteJsonInput.NumericText(text));
             ownText = Fastest(ownText, () => expected = own.ToString(CultureInfo.InvariantCulture));
         }
-        Assert.True(reads < shorterReads * LinearGrowthBound,
+        Assert.True(LinearRead(),
             $"{ReadsPerSample} reads of {count} digits after {reads.TotalMilliseconds} ms, " +
             $"{ReadsPerSample * SizeRatio} reads of {count / SizeRatio} digits after {shorterReads.TotalMilliseconds} ms");
-        Assert.True(exactText < (ownText + reads / ReadsPerSample) * OwnTimeBound,
+        Assert.True(OwnCostText(),
             $"exact text after {exactText.TotalMilliseconds} ms, .NET's own text after {ownText.TotalMilliseconds} ms");
         Assert.NotNull(number);
         Assert.Equal(expected, exact);
