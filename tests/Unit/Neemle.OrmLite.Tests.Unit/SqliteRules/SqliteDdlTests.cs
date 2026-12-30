@@ -1,6 +1,5 @@
 using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Sqlite;
-using Neemle.OrmLite.Tests.Nodes;
 using Xunit;
 
 namespace Neemle.OrmLite.Tests.Unit.SqliteRules;
