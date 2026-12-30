@@ -1,5 +1,6 @@
 using Xunit;
 using Neemle.OrmLite.Nodes;
+using Neemle.OrmLite.Tests.Orphans;
 
 namespace Neemle.OrmLite.Tests.Unit.Orphans;
 

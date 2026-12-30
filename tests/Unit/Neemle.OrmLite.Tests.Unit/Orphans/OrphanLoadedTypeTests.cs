@@ -4,7 +4,7 @@ using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
 namespace Neemle.OrmLite.Tests.Unit.Orphans;
 
 [Collection("Graph")]
-public sealed class OrphanLoadedTypeTests : IClassFixture<OrphanMigrationRegistryCleanup>
+public sealed class OrphanLoadedTypeTests
 {
     private const string Source = """
         [Table("u1_loaded_parent")]
@@ -31,6 +31,7 @@ public sealed class OrphanLoadedTypeTests : IClassFixture<OrphanMigrationRegistr
         Assert.Empty(diagnostics);
         var first = GeneratedModel.Of(compilation);
         var second = GeneratedModel.Of(compilation);
+        using var cleanup = new OrphanMigrationRegistryCleanup(first.Token);
         first.RunModuleInitializer(); second.RunModuleInitializer();
         var parentA = Entity(first, "LoadedParent"); var childA = Entity(first, "LoadedChild");
         var parentB = Entity(second, "LoadedParent"); var childB = Entity(second, "LoadedChild");

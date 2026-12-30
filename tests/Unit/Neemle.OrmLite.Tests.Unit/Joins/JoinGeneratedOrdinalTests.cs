@@ -1,7 +1,7 @@
 using System.Data;
 using Xunit;
 
-namespace Neemle.OrmLite.Tests.Integration.Joins;
+namespace Neemle.OrmLite.Tests.Unit.Joins;
 
 [Collection("Graph")]
 public sealed class JoinGeneratedOrdinalTests

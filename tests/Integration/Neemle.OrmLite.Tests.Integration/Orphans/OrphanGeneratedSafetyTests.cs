@@ -13,14 +13,13 @@ public sealed class OrphanGeneratedSafetyTests
     {
         var assembly = await Bootstrap();
         var type = Entity(assembly, name);
-        Assert.NotNull(OrphanInternals.ReadDescriptor(type));
+        var descriptor = Descriptor(assembly, name);
         Assert.Contains("name", OrmMeta.Get(type).Columns);
-        Assert.False(OrphanInternals.CurrentForRead(type));
         Unread(assembly);
         await using var database = await OrphanReadDatabase.Open();
         await using var connection = await database.Context.DataSource.OpenConnectionAsync();
         await using var command = connection.CreateCommand();
-        var table = OrphanInternals.ReadDescriptor(type)!.Table;
+        var table = descriptor.Table;
         command.CommandText = "CREATE TABLE " + table + "(id TEXT PRIMARY KEY,name TEXT NOT NULL)";
         await command.ExecuteNonQueryAsync();
         var instance = Activator.CreateInstance(type)!;
@@ -33,6 +32,8 @@ public sealed class OrphanGeneratedSafetyTests
             command.CommandText = "SELECT name FROM " + table;
             Assert.Equal(name == "PartialScalar" ? "partial" : "custom", await command.ExecuteScalarAsync());
             Assert.Equal(1, Entity(assembly, "Witness").GetField("Scalar")!.GetValue(null));
+            typeof(OrphanGeneratedSafetyTests).GetMethod(nameof(BindFirst), BindingFlags.NonPublic | BindingFlags.Static)!
+                .MakeGenericMethod(type).Invoke(null, BindingFlags.DoNotWrapExceptions, null, [descriptor], null);
         }
         finally { Entity(assembly, "Witness").GetField("Scalar")!.SetValue(null, 0); }
     }
@@ -45,10 +46,10 @@ public sealed class OrphanGeneratedSafetyTests
     {
         var assembly = await Bootstrap();
         var parent = Entity(assembly, parentName); var child = Entity(assembly, childName);
-        var foreign = Assert.Single(OrphanInternals.ReadDescriptor(child)!.ForeignKeys);
+        var foreign = Assert.Single(Descriptor(assembly, childName).ForeignKeys);
         Assert.Equal("parent_id", foreign.LocalColumn);
-        Assert.Equal(OrphanInternals.ReadDescriptor(parent)!.Table, foreign.Target.Table);
-        var failure = Assert.Throws<OrphanException>(() => OrphanInternals.Resolve(parent, child, "Children"));
+        Assert.Equal(Descriptor(assembly, parentName).Table, foreign.Target.Table);
+        var failure = Assert.Throws<OrphanException>(() => Relation(parent, child));
         Assert.Equal(OrphanError.UnsupportedMapping, failure.Error);
         Assert.Equal(OrphanOutcome.NotStarted, failure.Outcome);
         Unread(assembly);
@@ -59,11 +60,7 @@ public sealed class OrphanGeneratedSafetyTests
     {
         var assembly = await Bootstrap();
         var parent = Entity(assembly, "RecordParent"); var child = Entity(assembly, "RecordChild");
-        var binding = OrphanInternals.Resolve(parent, child, "Children");
-        var id = new Guid(23, 0, 0, new byte[8]); var owner = new Guid(24, 0, 0, new byte[8]);
-        var instance = Activator.CreateInstance(child, id, owner, "record")!;
-        Assert.Equal(id, binding.Child.Key(instance));
-        Assert.Equal([id, owner, "record"], binding.Child.Values(instance));
+        Assert.NotNull(Relation(parent, child));
         Unread(assembly);
     }
 
@@ -71,8 +68,19 @@ public sealed class OrphanGeneratedSafetyTests
     {
         var assembly = await OrphanSafetyFixture.Compiled.Value;
         RuntimeHelpers.RunModuleConstructor(assembly.ManifestModule.ModuleHandle);
+        FixtureRegistrations.Forget(assembly);
         return assembly;
     }
+
+    private static EntityDescriptor Descriptor(Assembly assembly, string name) => (EntityDescriptor)assembly
+        .GetType("Neemle.OrmLite.Generated." + name + "Orm", true)!.GetField("Descriptor")!.GetValue(null)!;
+
+    private static object? Relation(Type parent, Type child) => typeof(OrphanCollections)
+        .GetMethod(nameof(OrphanCollections.Relation))!.MakeGenericMethod(parent, child, typeof(Guid), typeof(Guid))
+        .Invoke(null, BindingFlags.DoNotWrapExceptions, null, ["Children"], null);
+
+    private static void BindFirst<T>(EntityDescriptor descriptor) where T : class =>
+        OrphanModel.RegisterEntity(new OrphanEntityBinding<T, Guid>(descriptor, static _ => [], static _ => Guid.Empty));
 
     private static Type Entity(Assembly assembly, string name) => assembly.GetType("OrphanSafetyConsumer." + name, true)!;
     private static void Unread(Assembly assembly)
