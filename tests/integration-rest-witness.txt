@@ -292,3 +292,4 @@ Neemle.OrmLite.Tests.Integration.Orphans.OrphanRoundTwoEvidenceTests	reviewer or
 Neemle.OrmLite.Tests.Integration.Orphans.OrphanStaleAuthorityTests	orphan writes bind the exact parent on real SQLite and PostgreSQL (ORML-637)
 Neemle.OrmLite.Tests.Integration.Joins.JoinGeneratedOrdinalTests	the generated join codecs read the supplied ordinal (ORML-332)
 Neemle.OrmLite.Tests.Integration.Orphans.OrphanGeneratedSafetyTests	unsafe accessors of an SDK-compiled consumer get no orphan admission (ORML-637)
+Neemle.OrmLite.Tests.Integration.Joins.SqliteJoinConsumerTests	an SDK-compiled consumer reads its joined columns from a real SQLite file (ORML-332)
