@@ -4,3 +4,9 @@
 # (a witness class with tests in two parts is listed in both). The rules of the former list hold unchanged:
 # Tests of the Integration tier (tests/Integration/Neemle.OrmLite.Tests.Integration) that are skipped ON PURPOSE, one
 # per line: <class>.<test method> TAB <reason>. The CI step gives them their PostgreSQL, so any other skip is a fault.
+# IndexSuite.cs, the Skip.IfNot(Sqlite, ...) test: PostgreSQL accepts any collation name and the server refuses an
+# unknown one, so the by-name refusal exists on SQLite only.
+Neemle.OrmLite.Tests.Integration.Behaviour.PostgresIndexTests.An_unknown_sqlite_collation_is_refused_by_name	SQLite-only by design
+# ScalarSuite.cs, Skip.IfNot sqlite: PostgreSQL hands a boolean over as Boolean, so reading it as a number is refused
+# there; the test pins the SQLite reading only.
+Neemle.OrmLite.Tests.Integration.Behaviour.PostgresScalarTests.A_bool_column_read_as_a_number_returns_one_on_sqlite	SQLite-only
