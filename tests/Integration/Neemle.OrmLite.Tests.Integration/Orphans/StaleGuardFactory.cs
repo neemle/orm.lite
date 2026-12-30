@@ -1,13 +1,10 @@
 using System.Data.Common;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace Neemle.OrmLite.Tests.Integration.Orphans;
 
 internal sealed class StaleGuardFactory(IProviderFactory inner, string sql, object?[] values) : IProviderFactory
 {
-    public string Id { get; } = "orphan-stale-" + inner.Id + "-"
-        + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', values.Prepend(sql)))));
+    public string Id { get; } = "orphan-stale-" + Guid.NewGuid().ToString("N");
     public ISqlProvider CreateProvider(OrmLiteOptions options) =>
         new StaleGuardProvider(inner.CreateProvider(options), sql, values);
     public DbDataSource CreateDataSource(OrmLiteOptions options, DbLaneKind lane) =>
