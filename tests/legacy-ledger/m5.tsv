@@ -26,7 +26,7 @@ Neemle.OrmLite.Tests.RelationLoadingOwnerCleanup.OwnerCleanupTests	Unit	Neemle.O
 Neemle.OrmLite.Tests.Orphans.GuardNativeProducerTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.GuardNativeProducerTests	8	8	
 Neemle.OrmLite.Tests.Orphans.OrdinarySchemaGuardTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.OrdinarySchemaGuardTests	4	4	
 Neemle.OrmLite.Tests.Orphans.OrphanAttackReviewTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.OrphanAttackReviewTests	5	5	split of 6 cases
-Neemle.OrmLite.Tests.Orphans.OrphanAttackReviewTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanAttackReviewRenderingTests	1	1	split of 6 cases
+Neemle.OrmLite.Tests.Orphans.OrphanAttackReviewTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanAttackReviewRenderingTests	1	2	split of 6 cases; the released F5 runs its two rows
 Neemle.OrmLite.Tests.Orphans.OrphanCalculatedCopyTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanCalculatedCopyTests	1	1	
 Neemle.OrmLite.Tests.Orphans.OrphanCaseFoldTriggerTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.OrphanCaseFoldTriggerTests	2	2	
 Neemle.OrmLite.Tests.Orphans.OrphanGeneratedBindingTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanGeneratedBindingTests	1	1	the consumer is compiled in process with the generator, not by a child csc
