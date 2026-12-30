@@ -1,9 +1,8 @@
 // Provenance (§3.3): ORML-113, FULL, round 1 (§803) - reviewer-authored, screened by QA (triage e45e083a).
-// F1 (SEC-113-02) and F2 (SEC-113-01) are committed with assertions unchanged. F5 is HELD (§803.8): it
-// carries a Skip naming the item that owes its redesign (ORML-177) and is allow-listed in
-// tests/unit-allowlist.txt; it is not weakened. F3 exercised the in-flight check of the row-history guard and went with it
-// (ORML-175). The reviewer withdrew F4, so it is not committed. The only edits are
-// this header, the HELD Skip marker and the removal of F4 with the one using only it needed.
+// F1 (SEC-113-02), F2 (SEC-113-01) and F5 are committed with assertions unchanged; F5 was HELD (§803.8) until
+// ORML-177 built the orphan emitters through Composer. F3 exercised the in-flight check of the row-history guard and
+// went with it (ORML-175). The reviewer withdrew F4, so it is not committed. The only edits are
+// this header and the removal of F4 with the one using only it needed.
 using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Diagnostics;

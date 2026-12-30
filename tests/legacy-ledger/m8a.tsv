@@ -1,1 +1,2 @@
 class	tier	destination	legacy cases	new cases	note
+Neemle.OrmLite.Tests.Corpus.CorpusGoldenTests	Unit	Neemle.OrmLite.Tests.Corpus.CorpusGoldenTests	3	3	moved; the namespace stays, its partial classes and the golden text name it

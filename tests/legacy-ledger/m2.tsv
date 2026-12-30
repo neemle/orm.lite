@@ -39,6 +39,39 @@ Neemle.OrmLite.Tests.QueryResolutionTests	unit	Neemle.OrmLite.Tests.Unit.Query.Q
 Neemle.OrmLite.Tests.ReturningConflictAndClockRenderingTests	unit	Neemle.OrmLite.Tests.Unit.Rendering.ReturningConflictAndClockRenderingTests	14	14	moved whole
 Neemle.OrmLite.Tests.TypedParityTests	unit	Neemle.OrmLite.Tests.Unit.Query.TypedParityTests	4	4	moved whole
 Neemle.OrmLite.Tests.WhereInCallbackIdentityTests	unit	Neemle.OrmLite.Tests.Unit.Query.WhereInCallbackIdentityTests	4	4	moved whole
+Neemle.OrmLite.Tests.CalculatedAccessTests	unit	Neemle.OrmLite.Tests.Unit.Calculated.CalculatedAccessTests	7	7	moved whole
+Neemle.OrmLite.Tests.CalculatedAliasTests	unit	Neemle.OrmLite.Tests.Unit.Calculated.CalculatedAliasTests	2	2	moved whole
+Neemle.OrmLite.Tests.CalculatedDeclarationTests	unit	Neemle.OrmLite.Tests.Unit.Calculated.CalculatedDeclarationTests	9	9	moved whole
+Neemle.OrmLite.Tests.CalculatedFieldTests	integration	Neemle.OrmLite.Tests.Integration.Calculated.CalculatedFieldTests	1	1	split of 4 cases
+Neemle.OrmLite.Tests.CalculatedFieldTests	unit	Neemle.OrmLite.Tests.Unit.Calculated.CalculatedFieldRenderingTests	3	3	split of 4 cases
+Neemle.OrmLite.Tests.CalculatedMaskingTests	unit	Neemle.OrmLite.Tests.Unit.Calculated.CalculatedMaskingTests	2	2	moved whole
+Neemle.OrmLite.Tests.CalculatedMetadataTests	unit	Neemle.OrmLite.Tests.Unit.Calculated.CalculatedMetadataTests	9	9	moved whole
+Neemle.OrmLite.Tests.CalculatedPostgresTests	integration	Neemle.OrmLite.Tests.Integration.Calculated.CalculatedPostgresTests	1	1	moved whole
+Neemle.OrmLite.Tests.CapabilityDiagnosticsTests	unit	Neemle.OrmLite.Tests.Unit.Generated.CapabilityDiagnosticsTests	29	29	moved whole
+Neemle.OrmLite.Tests.DisposalRobustnessTests	integration	Neemle.OrmLite.Tests.Integration.Registry.DisposalRobustnessTests	4	4	moved whole
+Neemle.OrmLite.Tests.GeneratedRepositoryExecutionTests	unit	Neemle.OrmLite.Tests.Unit.Generated.GeneratedRepositoryExecutionTests	10	10	moved whole
+Neemle.OrmLite.Tests.GeneratedRepositoryPostgresTests	integration	Neemle.OrmLite.Tests.Integration.Generated.GeneratedRepositoryPostgresTests	3	3	moved whole
+Neemle.OrmLite.Tests.GeneratedRepositorySqliteTests	integration	Neemle.OrmLite.Tests.Integration.Generated.GeneratedRepositorySqliteTests	4	4	moved whole
+Neemle.OrmLite.Tests.GeneratedTextHygieneTests	unit	Neemle.OrmLite.Tests.Unit.Generated.GeneratedTextHygieneTests	2	2	moved whole
+Neemle.OrmLite.Tests.GeneratorInputRobustnessTests	unit	Neemle.OrmLite.Tests.Unit.Generated.GeneratorInputRobustnessTests	15	15	moved whole
+Neemle.OrmLite.Tests.GeneratorQualityTests	unit	Neemle.OrmLite.Tests.Unit.Generated.GeneratorQualityTests	6	6	moved whole
+Neemle.OrmLite.Tests.GlobalNamespaceEntityTests	integration	Neemle.OrmLite.Tests.Integration.Generated.SqliteGlobalNamespaceEntityTests	1	1	split of 3 cases
+Neemle.OrmLite.Tests.GlobalNamespaceEntityTests	unit	Neemle.OrmLite.Tests.Unit.Generated.GlobalNamespaceEntityRenderingTests	2	2	split of 3 cases
+Neemle.OrmLite.Tests.KeylessEntityGeneratorTests	unit	Neemle.OrmLite.Tests.Unit.Generated.KeylessEntityGeneratorTests	3	3	moved whole
+Neemle.OrmLite.Tests.MigrateAsyncTests	integration	Neemle.OrmLite.Tests.Integration.Registry.SqliteMigrateAsyncTests	4	4	split of 7 cases
+Neemle.OrmLite.Tests.MigrateAsyncTests	unit	Neemle.OrmLite.Tests.Unit.Registry.MigrateAsyncRegistrationTests	3	3	split of 7 cases; the two refusals raised before any command run on doubles
+Neemle.OrmLite.Tests.MigrationBuilderDataTests	unit	Neemle.OrmLite.Tests.Unit.Registry.MigrationBuilderDataTests	8	8	moved whole
+Neemle.OrmLite.Tests.OrmLiteOptionsBindingTests	integration	Neemle.OrmLite.Tests.Integration.Registry.OrmLiteOptionsFileBindingTests	4	4	split of 12 cases
+Neemle.OrmLite.Tests.OrmLiteOptionsBindingTests	unit	Neemle.OrmLite.Tests.Unit.Registry.OrmLiteOptionsBindingTests	8	8	split of 12 cases
+Neemle.OrmLite.Tests.OrmLiteRuntimeVisibilityRosterTests	unit	Neemle.OrmLite.Tests.Unit.Registry.OrmLiteRuntimeVisibilityRosterTests	1	1	moved whole
+Neemle.OrmLite.Tests.OrmMetaConcurrentRegistrationTests	unit	Neemle.OrmLite.Tests.Unit.Registry.OrmMetaConcurrentRegistrationTests	2	2	moved whole
+Neemle.OrmLite.Tests.ProviderRegistryEdgeTests	integration	Neemle.OrmLite.Tests.Integration.Registry.SqliteProviderRegistryEdgeTests	1	1	split of 5 cases
+Neemle.OrmLite.Tests.ProviderRegistryEdgeTests	unit	Neemle.OrmLite.Tests.Unit.Registry.ProviderRegistryEdgeTests	4	4	split of 5 cases
+Neemle.OrmLite.Tests.RegistrationOwnershipTests	unit	Neemle.OrmLite.Tests.Unit.Registry.RegistrationOwnershipTests	5	5	moved whole
+Neemle.OrmLite.Tests.ScopeDisposalOrderTests	unit	Neemle.OrmLite.Tests.Unit.Registry.ScopeDisposalOrderTests	5	5	moved whole
+Neemle.OrmLite.Tests.Signing.PublicKeyBlobTests	integration	Neemle.OrmLite.Tests.Integration.Signing.PublicKeyBlobScanTests	1	1	split of 16 cases
+Neemle.OrmLite.Tests.Signing.PublicKeyBlobTests	unit	Neemle.OrmLite.Tests.Unit.Signing.PublicKeyBlobTests	15	15	split of 16 cases
 -	unit	Neemle.OrmLite.Tests.Unit.Gates.TierExclusiveFixtureTests	0	1	listed delta: new section 803 test class, no legacy class
 -	legacy	Neemle.OrmLite.Tests.Gates.MigratedFixtureExclusionTests	0	2	listed delta: new section 803 test class, stays in tests/Tests
 -	integration	Neemle.OrmLite.Tests.Integration.Purity.LegacyCompileSurfaceTests	0	1	listed delta: new section 803 test class, no legacy class
+-	integration	Neemle.OrmLite.Tests.Integration.Signing.HiddenKeyFileTests	0	1	listed delta: new section 803 test class, no legacy class
