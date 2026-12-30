@@ -10,8 +10,6 @@ namespace Neemle.OrmLite.Tests.Integration.UrlOptions;
 // key is echoed only when it is a plain name, so no part of a credential reaches a message. Both providers share the code.
 public sealed class UrlQueryGuardTests
 {
-    private static readonly string[] Secrets = ["hunter2", "abc", "x@host"];
-
     private static DbDataSource Source(string provider, string url)
     {
         var options = new OrmLiteOptions { Provider = provider, Url = url };
@@ -21,34 +19,34 @@ public sealed class UrlQueryGuardTests
     }
 
     [Theory(DisplayName = "a query that holds an @ is refused naming OrmLite:Url without echoing any part of it, for a misplaced ? in the password")]
-    [InlineData("postgres", "postgres://u:12?hunter2@host/db")]
-    [InlineData("postgres", "postgres://u:12?abc=x@host/db")]
-    [InlineData("postgres", "postgres://a:b@u:12?x@host/db")]
-    [InlineData("sqlite", "sqlite:///tmp/a.db?abc=x@host")]
-    [InlineData("sqlite", "sqlite:///tmp/a.db?hunter2@host")]
+    [InlineData("postgres", "postgres://{user}:12?{password}@host/db")]
+    [InlineData("postgres", "postgres://{user}:12?{tail}={password}@host/db")]
+    [InlineData("postgres", "postgres://{user}:{password}@{tail}:12?{password}@host/db")]
+    [InlineData("sqlite", "sqlite:///tmp/a.db?{tail}={password}@host")]
+    [InlineData("sqlite", "sqlite:///tmp/a.db?{password}@host")]
     public void An_at_in_the_query_is_refused_without_an_echo(string provider, string url)
     {
-        var refused = Assert.Throws<InvalidOperationException>(() => Source(provider, url));
+        var refused = Assert.Throws<InvalidOperationException>(() => Source(provider, GeneratedCredentials.Fill(url)));
 
         Assert.Contains("OrmLite:Url", refused.Message, StringComparison.Ordinal);
         Assert.Contains("%40", refused.Message, StringComparison.Ordinal);
-        foreach (var secret in Secrets)
-            Assert.DoesNotContain(secret, refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(GeneratedCredentials.Password, refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(GeneratedCredentials.Tail, refused.Message, StringComparison.Ordinal);
     }
 
     [Theory(DisplayName = "an @ in the path is refused naming OrmLite:Url without echoing any part of it, for an unescaped / in a password that starts with port-shaped digits")]
-    [InlineData("postgres://u:12/hunter2@host")]
-    [InlineData("postgres://u:5432/hunter2@host/")]
-    [InlineData("postgres://u:12/abc@host")]
-    [InlineData("postgres://a:b@u:12/x@host")]
+    [InlineData("postgres://{user}:12/{password}@host")]
+    [InlineData("postgres://{user}:5432/{password}@host/")]
+    [InlineData("postgres://{user}:12/{tail}@host")]
+    [InlineData("postgres://{user}:{password}@{tail}:12/{password}@host")]
     public void An_at_in_the_path_is_refused_without_an_echo(string url)
     {
-        var refused = Assert.Throws<InvalidOperationException>(() => Source("postgres", url));
+        var refused = Assert.Throws<InvalidOperationException>(() => Source("postgres", GeneratedCredentials.Fill(url)));
 
         Assert.Contains("OrmLite:Url", refused.Message, StringComparison.Ordinal);
         Assert.Contains("%40", refused.Message, StringComparison.Ordinal);
-        foreach (var secret in Secrets)
-            Assert.DoesNotContain(secret, refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(GeneratedCredentials.Password, refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(GeneratedCredentials.Tail, refused.Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "an @ written %40 in the database name is accepted and decoded")]
