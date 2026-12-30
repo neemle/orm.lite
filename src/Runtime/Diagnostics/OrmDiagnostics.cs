@@ -268,9 +268,13 @@ internal static class DbCommandDiagnostics
 
     private static Task<int> GraphSaveNonQuery(DbCommand command, CancellationToken ct) =>
         Lease(command) is { } lease
-            ? lease.Diagnostics.RunGraphSaveAsync(new GraphSaveDiagnosticRun(command, StatementKind.Write, lease),
-                () => command.ExecuteNonQueryAsync(ct), static n => n)
+            ? LeasedGraphSaveNonQuery(command, lease, ct)
             : command.ExecuteNonQueryAsync(ct);
+
+    private static Task<int> LeasedGraphSaveNonQuery(
+        DbCommand command, GatedDataSource.Lease lease, CancellationToken ct) =>
+        lease.Diagnostics.RunGraphSaveAsync(new GraphSaveDiagnosticRun(command, StatementKind.Write, lease),
+            () => command.ExecuteNonQueryAsync(ct), static n => n);
 
     internal static Task<object?> RunGraphSaveScalarAsync(this DbCommand command, CancellationToken ct) =>
         Lease(command) is { } lease

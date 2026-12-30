@@ -22,14 +22,7 @@ public sealed class SoftDeleteDb : IAsyncLifetime
 
     private SqliteConnection _connection = null!;
 
-    static SoftDeleteDb()
-    {
-        var soft = new SoftDeleteMeta("DeletedAt");
-        OrmMeta.Register<SoftRoot>(SoftRoot.Table, SoftRoot.Column, SoftRoot.Columns, soft);
-        OrmMeta.Register<SoftChild>(SoftChild.Table, SoftChild.Column, SoftChild.Columns, soft);
-        OrmMeta.Register<SoftOther>(SoftOther.Table, SoftOther.Column, SoftOther.Columns, soft);
-        OrmMeta.Register<SoftReferrer>(SoftReferrer.Table, SoftReferrer.Column, SoftReferrer.Columns);
-    }
+    static SoftDeleteDb() => SoftRegistrations.Register();
 
     public OrmContext Ctx { get; private set; } = null!;
 

@@ -187,10 +187,11 @@ public sealed class PostgresPoolOptionsDataSourceTests
     [Fact(DisplayName = "the refusal shows no password")]
     public void A_refusal_does_not_echo_the_password()
     {
-        var options = Options(set: o => { o.Password = "s3cret-pw"; o.MaxPoolSize = 0; });
+        var password = Guid.NewGuid().ToString("N");
+        var options = Options(set: o => { o.Password = password; o.MaxPoolSize = 0; });
 
         var refused = Assert.Throws<InvalidOperationException>(() => Source(options));
 
-        Assert.DoesNotContain("s3cret-pw", refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(password, refused.Message, StringComparison.Ordinal);
     }
 }

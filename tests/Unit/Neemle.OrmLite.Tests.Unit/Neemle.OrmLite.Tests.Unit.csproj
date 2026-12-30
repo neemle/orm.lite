@@ -53,13 +53,19 @@
     <!-- An ordinary reference: the tests drive the generator over fixture sources and read its output; it never runs as an
          analyzer over this project. -->
     <ProjectReference Include="../../../src/Generator/Generator.csproj" />
+    <ProjectReference Include="../../Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj"
+                      ReferenceOutputAssembly="false" Private="false" ExcludeAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="OrmLiteGolden/Fixtures/**" />
+    <Compile Remove="Corpus/GeneratorFixtures/**" />
   </ItemGroup>
 
   <!-- tests/Common is the source-only folder of the helpers the tiers share (no project file of its own). It is compiled into
        this assembly, so the analyzer covers it as well: a helper there is engine-free by construction. -->
   <ItemGroup>
-    <!-- FixtureJob.cs serves the Integration tier only, so this tier leaves it out. -->
-    <Compile Include="../../Common/**/*.cs" Exclude="../../Common/FixtureJob.cs" LinkBase="Common" />
+    <Compile Include="../../Common/**/*.cs" LinkBase="Common" />
   </ItemGroup>
 
   <!-- The ONE engine list, tests/engine-apis.txt, is the ban of this assembly: the target that hands it to the analyzer

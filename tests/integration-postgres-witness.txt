@@ -117,6 +117,12 @@ Neemle.OrmLite.Tests.Integration.Behaviour.PostgresRunValidationTests	server onl
 Neemle.OrmLite.Tests.Integration.Behaviour.PostgresMigrationLockTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Integration.Behaviour.PostgresConcurrentRunnerTests	server only, skipped by the fixture
 Neemle.OrmLite.Tests.Integration.Behaviour.PostgresClosureUnaryTests	server only: closure unary executed suite, skipped by the fixture without a server
+Neemle.OrmLite.Tests.Integration.Diagnostics.PostgresLoggingTests	diagnostics settings, reports and redaction (ORML-335)
+Neemle.OrmLite.Tests.Integration.Diagnostics.PostgresParameterRedactionTests	diagnostics settings, reports and redaction (ORML-335)
+Neemle.OrmLite.Tests.Integration.Nodes.PostgresMigrationSetTests	server only, skipped by the PostgresFact attribute (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.Final.FinalPostgresTests	stream diagnostics, borrowed failure and reader conflict on a real PostgreSQL (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.PostgresStreamingTests	stream parity and lifetime on a real PostgreSQL (ORML-332)
+Neemle.OrmLite.Tests.Integration.Streaming.Sdet.SdetPostgresTests	the streaming provider suite on a real PostgreSQL (ORML-332)
 Neemle.OrmLite.Tests.Integration.ForeignKeys.PostgresForeignKeyTests	foreign keys on a real PostgreSQL (ORML-331)
 Neemle.OrmLite.Tests.Integration.ForeignKeys.Final.FinalPostgresTests	foreign keys on a real PostgreSQL (ORML-331)
 Neemle.OrmLite.Tests.Integration.ForeignKeys.Sdet.SdetPostgresMatrixTests	foreign keys on a real PostgreSQL (ORML-331)
@@ -137,3 +143,8 @@ Neemle.OrmLite.Tests.Integration.Graph.Security.GraphHostileReadTests	graph read
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockQualifiedNamesTests	a run lock wait resolves no operator or type through the search path (ORML-591)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockLifecycleTests	a waiting run lock takes short transactions on one backend and releases the lock (ORML-591)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockElapsedTimeoutTests	a run lock wait measures a one day lock_timeout as elapsed time (ORML-591)
+Neemle.OrmLite.Tests.Integration.Generated.GeneratedRepositoryPostgresTests	server only, skipped by the PostgresFact attribute
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockSessionSettingsTests	a successful run leaves the session lock_timeout as it was (ORML-591)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockMultipleSliceTimeoutTests	a lock_timeout longer than one wait slice keeps its error and its duration (ORML-591)
+Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockRepeatedTimeoutTests	repeated run lock timeouts reuse one healthy backend (ORML-591)
+Neemle.OrmLite.Tests.Integration.SqliteRules.ProviderSelectionTests	its reset check names PostgreSQL and so runs in this part (ORML-638)

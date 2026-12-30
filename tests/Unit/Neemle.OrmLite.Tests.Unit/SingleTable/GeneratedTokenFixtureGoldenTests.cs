@@ -44,6 +44,15 @@ public sealed class GeneratedTokenFixtureGoldenTests(ITestOutputHelper output)
         Assert.Empty(run.Output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
     }
 
+    [Theory(DisplayName = "each added fixture compiles under the generator configuration whose tokens are pinned")]
+    [MemberData(nameof(Names))]
+    public void The_pinned_source_compiles(string name)
+    {
+        var compiled = GeneratorRun.Compiled(GeneratedTokenFixtures.Sources[name]);
+
+        Assert.Empty(compiled.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+    }
+
     [Fact(DisplayName = "every line of the added golden names a fixture and every fixture has its line")]
     public void The_golden_and_the_fixtures_match() =>
         Assert.Equal(GeneratedTokenFixtures.Sources.Keys, Recorded().Select(line => line.Split('\t')[0]));

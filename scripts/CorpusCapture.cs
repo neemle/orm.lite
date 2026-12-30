@@ -1,7 +1,8 @@
 #:property EnableAotAnalyzer=false
 #:property EnableTrimAnalyzer=false
 #:property PublishAot=false
-#:project ../tests/Tests/Tests.csproj
+#:project ../tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj
+using Neemle.OrmLite.Tests;
 using Neemle.OrmLite.Tests.Corpus;
 
 if (args.Length < 1)
@@ -41,7 +42,7 @@ int Capture(string sourceRoot, string targetRoot)
         foreach (var member in CorpusIndex.Unaccounted) Console.Error.WriteLine("  " + member);
         return 3;
     }
-    CorpusCatalog.Write(targetRoot, result);
+    Write(targetRoot, result);
     Console.WriteLine("captured " + result.Entries.Count + " entries into " + Path.Combine(targetRoot, CorpusCatalog.GoldenDirectory));
     return 0;
 }
@@ -59,4 +60,27 @@ int Check(string sourceRoot)
     foreach (var problem in problems) Console.Error.WriteLine(problem);
     Console.WriteLine(problems.Count == 0 ? "corpus matches: " + result.Entries.Count + " entries" : problems.Count + " difference(s)");
     return problems.Count == 0 ? 0 : 1;
+}
+
+void Write(string root, CorpusResult result)
+{
+    var directory = Path.Combine(root, CorpusCatalog.GoldenDirectory.Replace('/', Path.DirectorySeparatorChar));
+    // A generated source whose golden is still the same code keeps its pinned text, so a formatting change of the
+    // generator never churns the corpus.
+    var kept = new Dictionary<string, string>(StringComparer.Ordinal);
+    foreach (var entry in result.Entries.Where(CorpusCatalog.IsGeneratedSource))
+    {
+        var path = CorpusCatalog.PathOf(root, entry);
+        if (!File.Exists(path)) continue;
+        var pinned = File.ReadAllText(path);
+        if (GeneratedCodeEquivalence.AreEquivalent(pinned, entry.Text)) kept[CorpusCatalog.RelativeOf(entry)] = pinned;
+    }
+    if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+    foreach (var entry in result.Entries)
+    {
+        var path = CorpusCatalog.PathOf(root, entry);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, kept.GetValueOrDefault(CorpusCatalog.RelativeOf(entry), entry.Text), new System.Text.UTF8Encoding(false));
+    }
+    File.WriteAllText(Path.Combine(root, CorpusCatalog.IndexFile.Replace('/', Path.DirectorySeparatorChar)), result.Index, new System.Text.UTF8Encoding(false));
 }
