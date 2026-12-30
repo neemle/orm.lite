@@ -34,6 +34,7 @@ internal static class MaterializedViewDemo
         finally { if (scratch is not null) await scratch.DisposeAsync(); }
         ok &= scratch?.CleanupSucceeded == true;
         Console.WriteLine(ok ? "materialized-views ok; scratch removed" : "materialized-views FAILED");
+        Console.WriteLine($"26. materialized views: {(ok ? "ok" : "FAILED")}");
         return ok ? 0 : 1;
     }
 

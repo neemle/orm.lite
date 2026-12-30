@@ -464,11 +464,13 @@ jobs:
             11.0.x
       - name: Pack the three packages into the local feed (nothing is published)
         run: dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts -m:1
-      - name: Run the demo on SQLite with no service and no setting
+      - name: Run the demo and every area on SQLite with no service and no setting
         shell: bash
         run: |
-          dotnet run --project demo -c Release | tee demo.log
+          dotnet run --project demo -c Release -- all | tee demo.log
           grep -qx 'demo ok' demo.log
+      - name: Check that the SQLite log holds the line of every named chapter
+        run: dotnet run scripts/CapabilityCheck.cs -- output demo.log
 
   demo-postgres:
     name: 4 demo-postgres
@@ -492,9 +494,13 @@ jobs:
         run: docker compose -f demo/compose.yaml up -d --wait --wait-timeout 120
       - name: Pack the three packages into the local feed (nothing is published)
         run: dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts -m:1
-      - name: Run the demo, soft delete and history included, on a fresh PostgreSQL database, changing only the provider block
+      - name: Run the demo and every area on a fresh PostgreSQL database, changing only the provider block
         shell: bash
+        env:
+          ORMLITE_GRAPH_POSTGRES: Host=127.0.0.1;Port=${{ env.OrmLite__Port }};Username=postgres;Database=postgres
         run: |
           dotnet build demo -c Release --no-incremental
-          dotnet run --project demo -c Release --no-build | tee demo.log
+          dotnet run --project demo -c Release --no-build -- all | tee demo.log
           grep -qx 'demo ok' demo.log
+      - name: Check that the PostgreSQL log holds the line of every named chapter
+        run: dotnet run scripts/CapabilityCheck.cs -- output demo.log

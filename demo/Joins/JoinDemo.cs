@@ -26,6 +26,7 @@ internal static class JoinDemo
         finally { if (scratch is not null) await scratch.DisposeAsync(); }
         ok &= scratch?.CleanupSucceeded == true;
         Console.WriteLine(ok ? "joins chapter ok; scratch removed" : "joins chapter FAILED");
+        Console.WriteLine($"19. typed joined reads: {(ok ? "ok" : "FAILED")}");
         return ok ? 0 : 1;
     }
 }

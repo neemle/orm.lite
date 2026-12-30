@@ -33,6 +33,8 @@
 using Case = (string Name, string Kind, string A, string B, string Expect);
 using Node = (int Line, int Col, string Key, string Value, int Parent);
 
+const string OutputCheck = "dotnet run scripts/CapabilityCheck.cs -- output demo.log";
+
 if (args.Length == 1 && args[0] == "self-test") return SelfTest();
 if (args.Length is >= 1 and <= 4 && args[0] == "check") return Check(args[1..]);
 Console.Error.WriteLine("usage: WorkflowShape.cs check [<ci.yml> [<tests-compose> [<demo-compose>]]] | self-test");
@@ -81,6 +83,7 @@ List<string> Judge(string text, string compose, string demoCompose)
     if (test < 0) f.Add("there is no job `test` under `jobs`");
     else TestJob(n, test, ServiceNames(compose), f);
     DemoPostgres(n, Kid(n, jobs, "demo-postgres"), f);
+    DemoSqlite(n, Kid(n, jobs, "demo-sqlite"), f);
     AotSmoke(n, Kid(n, jobs, "aot-smoke"), f);
     return f;
 }
@@ -664,6 +667,21 @@ void DemoPostgres(List<Node> n, int job, List<string> f)
     var demo = Find(n, steps, "grep -qx 'demo ok'");
     if (job >= 0 && up < 0) f.Add("job demo-postgres has no step running `-f demo/compose.yaml up -d --wait`");
     if (job >= 0 && demo < 0) f.Add("job demo-postgres no longer checks `grep -qx 'demo ok'`");
+    if (job >= 0) DemoOutput(n, steps, "demo-postgres", f);
+}
+
+void DemoSqlite(List<Node> n, int job, List<string> f)
+{
+    if (job < 0) f.Add("there is no job `demo-sqlite` under `jobs`");
+    else DemoOutput(n, Kids(n, Kid(n, job, "steps")), "demo-sqlite", f);
+}
+
+void DemoOutput(List<Node> n, List<int> steps, string job, List<string> f)
+{
+    var output = Find(n, steps, OutputCheck);
+    if (output < 0) f.Add($"job {job} has no step running `{OutputCheck}`");
+    else if (output <= Find(n, steps, "grep -qx 'demo ok'"))
+        f.Add($"job {job}: the step `{OutputCheck}` must come after the demo run");
 }
 
 // ---- self-test: a passing fixture, one mutated negative per assertion, and positive controls for the reader ----
@@ -834,6 +852,13 @@ env:
   DOTNET_NOLOGO: "1"
 jobs:
 """ + "\n" + FxTest() + FxAot() + """
+  demo-sqlite:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          dotnet run --project demo | tee demo.log
+          grep -qx 'demo ok' demo.log
+      - run: dotnet run scripts/CapabilityCheck.cs -- output demo.log
   demo-postgres:
     runs-on: ubuntu-latest
     steps:
@@ -841,6 +866,7 @@ jobs:
       - run: |
           dotnet run --project demo | tee demo.log
           grep -qx 'demo ok' demo.log
+      - run: dotnet run scripts/CapabilityCheck.cs -- output demo.log
 """ + "\n";
 
 string Apply(string part, string op, string a, string b)
@@ -972,6 +998,12 @@ List<Case> ServiceCases() => Cases("""
     demo without its compose step~drop@demo~-f demo/compose.yaml up~~job demo-postgres has no step running
     demo without its check~drop@demo~grep -qx~~no longer checks
     no demo job~sub~  demo-postgres:~  demo-pg:~there is no job `demo-postgres`
+    demo without its output check~drop@demo~CapabilityCheck.cs -- output~~job demo-postgres has no step running
+    demo output check before the demo run~before@demo~CapabilityCheck.cs -- output~- run: docker compose~job \
+    demo-postgres: the step
+    sqlite demo without its output check~sub~      - run: dotnet run scripts/CapabilityCheck.cs -- output \
+    demo.log\n  demo-postgres:~  demo-postgres:~job demo-sqlite has no step running
+    no sqlite demo job~sub~  demo-sqlite:~  demo-lite:~there is no job `demo-sqlite`
     no test job~sub~  test:~  tests:~there is no job `test`
     ext compose image with a patch~sub@compose~postgres:19-alpine~postgres:19.1-alpine~postgres-ext image
     ext compose image with a minor~sub@compose~postgres:19-alpine~postgres:19.0-alpine~postgres-ext image

@@ -162,9 +162,11 @@ if (string.Equals(options.Provider, "sqlite", StringComparison.OrdinalIgnoreCase
 // On SQLite with no file configured, make a temporary database file (removed at the end). Does nothing otherwise.
 using var scratch = ScratchDatabase.IfNoneConfigured(options);
 bool ok;
+string provider;
 // Open the database. `await using` closes the library's connections when the block ends.
 await using (var db = await OrmLite.OpenAsync(options))
 {
+    provider = db.Provider.Id;
     // Create or upgrade the schema: runs the generated baseline (the tables of the [Table] classes that are Managed),
     // the generated indexes, then every [Migration] (0100_..., 0200_... to 0280_...) in version order, then the generated
     // reconciliations. A migration that is already recorded is skipped, so this is safe to run again.
@@ -266,5 +268,6 @@ await using (var db = await OrmLite.OpenAsync(options))
 
 // The scratch folder (if one was made) must be gone too.
 ok = scratch.Remove() && ok;
+if (args is ["all"]) ok = await EveryArea.RunAsync(provider) && ok;
 Console.WriteLine(ok ? "demo ok" : "demo FAILED");
 return ok ? 0 : 1;

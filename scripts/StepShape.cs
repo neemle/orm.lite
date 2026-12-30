@@ -24,6 +24,8 @@ using Step = (
     System.Collections.Generic.Dictionary<string, string> Keys,
     System.Collections.Generic.Dictionary<string, string> Env);
 
+const string OutputCheck = "dotnet run scripts/CapabilityCheck.cs -- output demo.log";
+
 if (args.Length == 1 && args[0] == "self-test") return SelfTest();
 if (args.Length is 1 or 2 && args[0] == "check") return Check(args.Length == 2 ? args[1] : ".github/workflows/ci.yml");
 Console.Error.WriteLine("usage: StepShape.cs check [<ci.yml>] | self-test");
@@ -47,7 +49,7 @@ List<string> Judge(string text)
     var f = new List<string>();
     var lines = text.Split('\n').Select(l => l.TrimEnd('\r'))
         .Where(l => l.Trim().Length > 0 && !l.TrimStart().StartsWith('#')).ToList();
-    var steps = ReadSteps(lines, f);
+    var steps = ReadSteps(lines, "test", f);
     var runs = steps.Select(s => s.Keys.GetValueOrDefault("run") ?? "").ToList();
     if (!runs.Any(r => Has(r, "dotnet test"))) f.Add("job test has no step running `dotnet test`");
     foreach (var i in Enumerable.Range(0, runs.Count).Where(i => Has(runs[i], "dotnet test")))
@@ -66,6 +68,7 @@ List<string> Judge(string text)
     foreach (var i in Enumerable.Range(0, runs.Count).Where(i => Has(runs[i], "dotnet test") && !zones.Contains(i)))
         MainStep(lines, steps[i], (i + 1, runs[i]), f);
     Cascade(lines, steps, runs, f);
+    DemoLegs(lines, f);
     return f;
 }
 
@@ -88,11 +91,11 @@ List<string> Region(List<string> lines, string header, int indent)
     return body;
 }
 
-List<Step> ReadSteps(List<string> lines, List<string> f)
+List<Step> ReadSteps(List<string> lines, string job, List<string> f)
 {
     var steps = new List<Step>();
     string? open = null;
-    foreach (var raw in Region(Region(lines, "  test:", 2), "    steps:", 4))
+    foreach (var raw in Region(Region(lines, "  " + job + ":", 2), "    steps:", 4))
     {
         var dash = raw.StartsWith("      - ", StringComparison.Ordinal);
         if (dash) steps.Add((new Dictionary<string, string>(), new Dictionary<string, string>()));
@@ -102,7 +105,7 @@ List<Step> ReadSteps(List<string> lines, List<string> f)
         else if (Indent(line) > 8 && open is not null) Child(steps[^1], open, line.Trim());
         else f.Add("cannot be read: " + raw.Trim());
     }
-    if (steps.Count == 0) f.Add("job test has no steps at `  test:` / `    steps:` / `      - `");
+    if (steps.Count == 0) f.Add($"job {job} has no steps at `  {job}:` / `    steps:` / `      - `");
     return steps;
 }
 
@@ -125,6 +128,17 @@ void Child(Step step, string key, string text)
     var colon = text.IndexOf(':');
     if (key == "env" && colon > 0) step.Env[text[..colon]] = text[(colon + 1)..].Trim();
     else step.Keys[key] = (step.Keys.GetValueOrDefault(key, "") + " " + text).Trim();
+}
+
+void DemoLegs(List<string> lines, List<string> f)
+{
+    foreach (var job in new[] { "demo-sqlite", "demo-postgres" })
+    {
+        var own = ReadSteps(lines, job, f).Where(s => s.Keys.GetValueOrDefault("run") == OutputCheck).ToList();
+        if (own.Count != 1)
+            f.Add($"job {job} must have exactly one step running only `{OutputCheck}`, it has {own.Count}");
+        else if (own[0].Keys.ContainsKey("if")) f.Add($"job {job}: the output check step has an `if:`");
+    }
 }
 
 // ---- assertions on the zone step and its gate ----
@@ -457,6 +471,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo done
+  demo-sqlite:
+    runs-on: ubuntu-latest
+    steps:
+      - name: OutputSqlite
+        run: dotnet run scripts/CapabilityCheck.cs -- output demo.log
+  demo-postgres:
+    runs-on: ubuntu-latest
+    steps:
+      - name: OutputPostgres
+        run: dotnet run scripts/CapabilityCheck.cs -- output demo.log
 """;
 
 string Apply(string text, Case c)
@@ -615,6 +639,12 @@ List<Case> CaseTable() =>
     the integration failure shutdown that a cancelled start skips~sub~steps.integration-session.outcome != 'skipped'~steps.integration-session.outcome == 'success'~end the integration session on failure too
     the integration session without its id~drop~id: integration-session~~needs `id: integration-session`
     the integration shutdown without its id~drop~id: integration-shutdown~~needs `id: integration-shutdown`
+    sqlite output check removed~cut~- name: OutputSqlite~  demo-postgres:~demo-sqlite must have exactly one
+    postgres check gone~sub~OutputPostgres\n        run: ~OutputPostgres\n        run: echo ~demo-postgres must have
+    a masked output check~sub~-- output demo.log~-- output demo.log || true~demo-sqlite must have exactly one
+    an if on the SQLite output check~ins~- name: OutputSqlite~        if: always()~demo-sqlite: the output check
+    an if on the PostgreSQL output check~ins~- name: OutputPostgres~        if: always()~demo-postgres: the output check
+    no SQLite demo job~sub~  demo-sqlite:~  demo-lite:~job demo-sqlite has no steps
     """.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split('~'))
         .Select(p => (p[0].Trim(), p[1], p[2].Replace("\\n", "\n").Replace("{T}", "~"),
             p[3].Replace("\\n", "\n").Replace("{T}", "~"), p[4])).ToList();
