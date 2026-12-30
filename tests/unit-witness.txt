@@ -585,7 +585,6 @@ Neemle.OrmLite.Tests.Unit.Joins.JoinDslPredicateTests	the join predicate shapes 
 Neemle.OrmLite.Tests.Unit.Joins.JoinExecutionFaultTests	faults and cancellation of a joined read clean up and keep the cause (ORML-332)
 Neemle.OrmLite.Tests.Unit.Joins.JoinExecutionOwnershipTests	owned and borrowed connections of a joined read (ORML-332)
 Neemle.OrmLite.Tests.Unit.Joins.JoinFailureContractTests	join failures publish no secret of their cause (ORML-332)
-Neemle.OrmLite.Tests.Unit.Joins.JoinGeneratedOrdinalTests	the generated join codecs read the supplied ordinal (ORML-332)
 Neemle.OrmLite.Tests.Unit.Joins.JoinLeftVisitorTests	a visitor without LeftJoin fails closed before any IO (ORML-332)
 Neemle.OrmLite.Tests.Unit.Joins.JoinLimitsContractTests	join limits accept positive caps and refuse the rest (ORML-332)
 Neemle.OrmLite.Tests.Unit.Joins.JoinedRowContractTests	a joined row discloses a cell only to its own slot (ORML-332)

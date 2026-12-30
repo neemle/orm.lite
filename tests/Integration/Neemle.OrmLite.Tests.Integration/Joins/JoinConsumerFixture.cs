@@ -1,4 +1,4 @@
-namespace Neemle.OrmLite.Tests.Unit.Joins;
+namespace Neemle.OrmLite.Tests.Integration.Joins;
 
 internal static class JoinConsumerFixture
 {
