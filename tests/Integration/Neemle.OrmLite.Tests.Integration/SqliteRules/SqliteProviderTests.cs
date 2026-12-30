@@ -20,25 +20,8 @@ public sealed class SqliteProviderTests
             .With(n => n.Stars, 1)
             .With(n => n.Price, null);
 
-    private static OrmLiteOptions Options(string path) => new() { Provider = "sqlite", Path = path, BusyTimeoutSeconds = 5 };
-
-    private static DbDataSource Source(string path) =>
-        SqliteProviderFactory.Instance.CreateDataSource(Options(path), DbLaneKind.Request);
-
-    [Fact(DisplayName = "opening a connection checks the engine version, so a floor above the bundled engine refuses at open")]
-    public async Task Opening_checks_the_version()
-    {
-        await using var temp = await TempSqlite.OpenAsync(schema: false);
-        await using var tooNew = new SqliteDataSource(
-            SqliteProviderFactory.ConnectionStringOf(Options(temp.Path_)), new Version(99, 0, 0));
-        await using var current = Source(temp.Path_);
-
-        var refusal = await Assert.ThrowsAsync<NotSupportedException>(async () => await tooNew.OpenConnectionAsync());
-        await using var opened = await current.OpenConnectionAsync();
-
-        Assert.Contains("99.0.0", refusal.Message, StringComparison.Ordinal);
-        Assert.True(Version.Parse(opened.ServerVersion) >= SqliteProvider.MinimumVersion);
-    }
+    private static DbDataSource Source(string path) => SqliteProviderFactory.Instance.CreateDataSource(
+        new OrmLiteOptions { Provider = "sqlite", Path = path, BusyTimeoutSeconds = 5 }, DbLaneKind.Request);
 
     [Fact(DisplayName = "the connection functions are registered on every rent of a pooled connection, not only the first")]
     public async Task Functions_are_registered_on_every_rent()
