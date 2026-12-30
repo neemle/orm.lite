@@ -5,6 +5,7 @@ using Neemle.OrmLite.Tests.Unit.SoftDelete.Fixtures;
 
 namespace Neemle.OrmLite.Tests.Unit.SoftDelete.History;
 
+[Collection("GraphRegistry")]
 [DropsFixtureMigrations]
 public sealed class HistoryEmissionTests
 {

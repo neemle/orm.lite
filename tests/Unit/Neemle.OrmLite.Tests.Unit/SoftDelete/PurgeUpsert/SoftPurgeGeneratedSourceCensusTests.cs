@@ -8,6 +8,7 @@ using Neemle.OrmLite.Tests.Unit.SoftDelete.Fixtures;
 
 namespace Neemle.OrmLite.Tests.Unit.SoftDelete.PurgeUpsert;
 
+[Collection("GraphRegistry")]
 [DropsFixtureMigrations]
 public sealed partial class SoftPurgeGeneratedSourceCensusTests
 {

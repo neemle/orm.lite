@@ -17,9 +17,6 @@ public sealed class SqliteDatabaseKeyTests : IDisposable
     private static string? Key(string source, string? dataDirectory = null) =>
         SqliteDatabaseKey.Of("Data Source=" + source, dataDirectory);
 
-    private static SqliteDataSource Source(string connectionString) =>
-        new(connectionString, SqliteProvider.MinimumVersion);
-
     private bool VolumeIgnoresCase()
     {
         File.WriteAllText(At("probe.tmp"), "x");
@@ -109,62 +106,13 @@ public sealed class SqliteDatabaseKeyTests : IDisposable
         Assert.Equal(Path.GetFullPath(loopA), Key(loopA), ignoreCase: true);
     }
 
-    [Fact(DisplayName = "a data source fixes a relative name to an absolute path when created, others stay as given")]
-    public async Task A_data_source_pins_its_path()
-    {
-        await using var relative = Source("Data Source=pinned-rel.db;Pooling=False");
-        await using var memory = Source("Data Source=:memory:");
-        await using var uri = Source("Data Source=file:x?mode=memory&cache=shared");
-
-        var pinned = new SqliteConnectionStringBuilder(relative.ConnectionString);
-
-        Assert.Equal(Path.GetFullPath("pinned-rel.db"), pinned.DataSource);
-        Assert.False(pinned.Pooling);
-        Assert.Equal("Data Source=:memory:", memory.ConnectionString);
-        Assert.Equal("Data Source=file:x?mode=memory&cache=shared", uri.ConnectionString);
-    }
-
     [Fact(DisplayName = "a connection made by the data source opens the pinned absolute path, not the raw name")]
     public async Task A_connection_uses_the_pinned_path()
     {
-        await using var relative = Source("Data Source=pinned-conn.db");
+        await using var relative = SqliteProviderFactory.Instance.CreateDataSource(
+            new OrmLiteOptions { Provider = "sqlite", ConnectionString = "Data Source=pinned-conn.db" }, DbLaneKind.Request);
         await using var connection = relative.CreateConnection();
 
         Assert.Equal(Path.GetFullPath("pinned-conn.db"), connection.DataSource);
-    }
-
-    [Theory(DisplayName = "a relative file: URI is made absolute when the data source is created, tail kept")]
-    [InlineData("file:uri-rel.db", "uri-rel.db", "")]
-    [InlineData("file:uri-rel.db?mode=rwc#frag", "uri-rel.db", "?mode=rwc#frag")]
-    [InlineData("file:a%23b.db", "a#b.db", "")]
-    [InlineData("file:a%25b.db?cache=private", "a%b.db", "?cache=private")]
-    public async Task A_relative_uri_is_pinned(string uri, string name, string tail)
-    {
-        await using var source = Source("Data Source=" + uri);
-
-        var pinned = new SqliteConnectionStringBuilder(source.ConnectionString).DataSource;
-
-        Assert.StartsWith("file:", pinned, StringComparison.Ordinal);
-        Assert.EndsWith(tail, pinned, StringComparison.Ordinal);
-        Assert.Equal(Key(Path.GetFullPath(name)), Key(pinned));
-    }
-
-    [Fact(DisplayName = "the key of a data source is that of its pinned path, is stable and is absent for memory")]
-    public async Task A_data_source_has_one_key()
-    {
-        await using var relative = Source("Data Source=pinned-key.db");
-        await using var memory = Source("Data Source=:memory:");
-
-        Assert.Equal(SqliteDatabaseKey.Of(relative.ConnectionString), SqliteDatabaseKey.Of(relative));
-        Assert.Same(SqliteDatabaseKey.Of(relative), SqliteDatabaseKey.Of(relative));
-        Assert.Null(SqliteDatabaseKey.Of(memory));
-    }
-
-    [Fact(DisplayName = "pinning expands the data directory macro into the absolute path")]
-    public void Pinning_expands_the_macro()
-    {
-        var pinned = new SqliteConnectionStringBuilder(SqliteDatabaseKey.Pin("Data Source=|DataDirectory|a.db", _root));
-
-        Assert.Equal(At("a.db"), pinned.DataSource);
     }
 }
