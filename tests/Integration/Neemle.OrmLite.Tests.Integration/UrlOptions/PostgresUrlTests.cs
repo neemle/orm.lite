@@ -90,32 +90,32 @@ public sealed class PostgresUrlTests
     }
 
     [Theory(DisplayName = "OrmLite.OpenAsync refuses a bad postgres URL naming OrmLite:Url before any connection, and shows no password")]
-    [InlineData("mysql://app:s3cret%2Fpw@127.0.0.1:1/app", null)]
-    [InlineData("not a url s3cret", null)]
-    [InlineData("postgres://app:s3cret%2Fpw@127.0.0.1:1/app#frag", null)]
-    [InlineData("postgres://app:s3cret%2Fpw@127.0.0.1:1/a/b", null)]
-    [InlineData("postgres://app:s3cret%2Fpw@127.0.0.1:1/app?foo=1", "foo")]
-    [InlineData("postgres://app:s3cret%2Fpw@127.0.0.1:1/app?=1", null)]
-    [InlineData("postgres://app:s3cret%2Fpw@127.0.0.1:1/app?sslmode", "sslmode")]
-    [InlineData("postgres://app:s3cret%2Fpw@127.0.0.1:1/app?sslmode=require&sslmode=prefer", "sslmode")]
-    [InlineData("postgres://app:s3cret%2Fpw@127.0.0.1:1/app?sslmode=sometimes", "sslmode")]
-    [InlineData("postgres://app:s3cret%2Fpw@127.0.0.1:1/app?max_pool_size=0", "max_pool_size")]
-    [InlineData("postgres://app:s3cret%2Fpw@127.0.0.1:1/app?min_pool_size=-1", "min_pool_size")]
-    [InlineData("postgres://app:s3cret%2Fpw@127.0.0.1:1/app?command_timeout=soon", "command_timeout")]
+    [InlineData("mysql://{user}:{password}%2F{tail}@127.0.0.1:1/app", null)]
+    [InlineData("not a url {password}", null)]
+    [InlineData("postgres://{user}:{password}%2F{tail}@127.0.0.1:1/app#frag", null)]
+    [InlineData("postgres://{user}:{password}%2F{tail}@127.0.0.1:1/a/b", null)]
+    [InlineData("postgres://{user}:{password}%2F{tail}@127.0.0.1:1/app?foo=1", "foo")]
+    [InlineData("postgres://{user}:{password}%2F{tail}@127.0.0.1:1/app?=1", null)]
+    [InlineData("postgres://{user}:{password}%2F{tail}@127.0.0.1:1/app?sslmode", "sslmode")]
+    [InlineData("postgres://{user}:{password}%2F{tail}@127.0.0.1:1/app?sslmode=require&sslmode=prefer", "sslmode")]
+    [InlineData("postgres://{user}:{password}%2F{tail}@127.0.0.1:1/app?sslmode=sometimes", "sslmode")]
+    [InlineData("postgres://{user}:{password}%2F{tail}@127.0.0.1:1/app?max_pool_size=0", "max_pool_size")]
+    [InlineData("postgres://{user}:{password}%2F{tail}@127.0.0.1:1/app?min_pool_size=-1", "min_pool_size")]
+    [InlineData("postgres://{user}:{password}%2F{tail}@127.0.0.1:1/app?command_timeout=soon", "command_timeout")]
     public async Task A_bad_url_is_refused(string url, string? key)
     {
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            OrmLite.OpenAsync(new OrmLiteOptions { Provider = "postgres", Url = url }));
+            OrmLite.OpenAsync(new OrmLiteOptions { Provider = "postgres", Url = GeneratedCredentials.Fill(url) }));
 
         Assert.Contains("OrmLite:Url", refused.Message, StringComparison.Ordinal);
         if (key is not null) Assert.Contains($"'{key}'", refused.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("s3cret", refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(GeneratedCredentials.Password, refused.Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "a Url beside a ConnectionString or a discrete option, or a typed option the URL carries, is refused by name")]
     public async Task Conflicting_settings_are_refused()
     {
-        const string url = "postgres://app:s3cret%2Fpw@127.0.0.1:1/app";
+        var url = GeneratedCredentials.Fill("postgres://{user}:{password}%2F{tail}@127.0.0.1:1/app");
         var withHost = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             OrmLite.OpenAsync(new OrmLiteOptions { Provider = "postgres", Url = url, Host = "other" }));
         var withString = await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -132,32 +132,32 @@ public sealed class PostgresUrlTests
         Assert.Contains("OrmLite:ApplicationName", typed.Message, StringComparison.Ordinal);
         Assert.Contains("MinPoolSize", order.Message, StringComparison.Ordinal);
         Assert.Contains("Pooling", unpooled.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("s3cret", withHost.Message + withString.Message + typed.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(GeneratedCredentials.Password, withHost.Message + withString.Message + typed.Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "OrmLite.OpenAsync refuses a URL whose misplaced ? turns the password into the query, and a key that is not a plain name, without echoing either")]
     public async Task A_password_in_the_query_is_not_echoed()
     {
         var shifted = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            OrmLite.OpenAsync(Options("postgres://u:12?hunter2@127.0.0.1:1/db")));
+            OrmLite.OpenAsync(Options(GeneratedCredentials.Fill("postgres://{user}:12?{password}@127.0.0.1:1/db"))));
         var named = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            OrmLite.OpenAsync(Options("postgres://u:12?hunter2=x@127.0.0.1:1/db")));
+            OrmLite.OpenAsync(Options(GeneratedCredentials.Fill("postgres://{user}:12?{password}={tail}@127.0.0.1:1/db"))));
         var keyed = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            OrmLite.OpenAsync(Options("postgres://u:12@127.0.0.1:1/db?hunter2%20x=1")));
+            OrmLite.OpenAsync(Options(GeneratedCredentials.Fill("postgres://{user}:{tail}@127.0.0.1:1/db?{password}%20x=1"))));
 
         Assert.Contains("OrmLite:Url", shifted.Message, StringComparison.Ordinal);
         Assert.Contains("OrmLite:Url", named.Message, StringComparison.Ordinal);
         Assert.Contains("OrmLite:Url", keyed.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("hunter2", shifted.Message + named.Message + keyed.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(GeneratedCredentials.Password, shifted.Message + named.Message + keyed.Message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "OrmLite.OpenAsync refuses a URL whose unescaped / in the password turns its tail into the database name, before any connection and without echoing it")]
     public async Task A_password_tail_in_the_path_is_not_echoed()
     {
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            OrmLite.OpenAsync(Options("postgres://u:12/hunter2@host")));
+            OrmLite.OpenAsync(Options(GeneratedCredentials.Fill("postgres://{user}:12/{password}@host"))));
 
         Assert.Contains("OrmLite:Url", refused.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("hunter2", refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(GeneratedCredentials.Password, refused.Message, StringComparison.Ordinal);
     }
 }
