@@ -39,7 +39,7 @@ internal sealed class OneToOneLoader(Entity entity, OneToOneModel pair, bool uni
     private IEnumerable<CsStatement> Statements()
     {
         yield return Cs.Statement(Syn.Qualified(Runtime + "OneToOneReadGuard").Dot("Require")
-            .Of(Cs.Id("e"), Literal(Navigation)));
+            .Of(Cs.Id("e"), Syn.Spelled(Navigation)));
         yield return Cs.Statement(Cs.Id("ct").Dot("ThrowIfCancellationRequested").Of());
         if (Owner && pair.Nullable) yield return Absent();
         yield return new CsStatement(StatementKind.Local, Cs.Await(Lookup()), "value") { IsVar = true };
@@ -58,12 +58,12 @@ internal sealed class OneToOneLoader(Entity entity, OneToOneModel pair, bool uni
     private CsExpression Lookup()
     {
         var scope = unit
-            ? New("OneToOneReadScope", Cs.Id("db"), Cs.Id("unit").Dot("Connection"), Cs.Id("unit").Dot("Transaction"))
-            : New("OneToOneReadScope", Cs.Id("db"), Cs.Id("conn"), Syn.Null);
+            ? Syn.CreateLite("OneToOneReadScope", Cs.Id("db"), Cs.Id("unit").Dot("Connection"), Cs.Id("unit").Dot("Transaction"))
+            : Syn.CreateLite("OneToOneReadScope", Cs.Id("db"), Cs.Id("conn"), Syn.Null);
         var direction = Owner ? "OwnerToPrincipal" : "PrincipalToOwner";
         var column = Owner ? pair.PrincipalKeyColumn : pair.ForeignKeyColumn;
         var orm = Cs.Id(Target + "Orm");
-        var target = New("OneToOneLookupTarget", orm.Dot("Descriptor"), Literal(column), Literal(Navigation),
+        var target = Syn.CreateLite("OneToOneLookupTarget", orm.Dot("Descriptor"), Syn.Spelled(column), Syn.Spelled(Navigation),
             Syn.Qualified(Runtime + "OneToOneDirection").Dot(direction));
         var key = Owner && pair.NullableValue
             ? Member(Property).Dot("Value")
@@ -76,13 +76,7 @@ internal sealed class OneToOneLoader(Entity entity, OneToOneModel pair, bool uni
         return Syn.Qualified(Runtime + "OneToOneRows").Dot("ReadAsync").Of(scope, lookup, Cs.Id("ct"));
     }
 
-    private static CsExpression New(string type, params CsExpression[] arguments) =>
-        new(ExpressionKind.New, "", new Values<CsExpression>(arguments)) { Type = Syn.Lite(type) };
-
     private static CsExpression Member(string name) => Cs.Id("e").Dot(Identifier(name));
-
-    private static CsExpression Literal(string value) =>
-        new(ExpressionKind.Literal, SymbolDisplay.FormatLiteral(value, true), Values<CsExpression>.Empty);
 
     private static string Identifier(string value) => SyntaxFacts.GetKeywordKind(value) == SyntaxKind.None
         ? value : "@" + value;

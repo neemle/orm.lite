@@ -33,6 +33,10 @@ public sealed class BuiltNamesParityTests
                     select new { doubled, matches } into projected
                     select projected;
         Report(value => value);
+        foreach (var idle in items) { }
+        try { } catch (System.Exception unused) { }
+        if (limit is var spare) { }
+        var trailing = from source in items select source into leftover select 1;
         void Nested()
         {
         }

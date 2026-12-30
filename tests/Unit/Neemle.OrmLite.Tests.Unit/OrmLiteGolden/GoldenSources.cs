@@ -30,10 +30,12 @@ public static class GoldenSources
             .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
     ];
 
-    public static List<(string Name, string Text)> Generate(string root)
+    public static List<(string Name, string Text)> Generate(string root) => Generate(PinnedSources(root).ToList());
+
+    public static List<(string Name, string Text)> Generate(IReadOnlyList<(string Path, string Text)> fixtures)
     {
         var parse = new CSharpParseOptions(LanguageVersion.Latest);
-        var compilation = Compile(root, parse);
+        var compilation = Compile(fixtures, parse);
         var result = CSharpGeneratorDriver
             .Create([new OrmGenerator().AsSourceGenerator()], parseOptions: parse)
             .RunGeneratorsAndUpdateCompilation(compilation, out _, out _)
@@ -42,9 +44,9 @@ public static class GoldenSources
         return result.Results.SelectMany(r => r.GeneratedSources).Select(s => (s.HintName, s.SourceText.ToString())).ToList();
     }
 
-    private static CSharpCompilation Compile(string root, CSharpParseOptions parse) => CSharpCompilation.Create(
+    private static CSharpCompilation Compile(IReadOnlyList<(string Path, string Text)> fixtures, CSharpParseOptions parse) => CSharpCompilation.Create(
         FixtureAssemblyName,
-        PinnedSources(root)
+        fixtures
             .OrderBy(s => s.Path, StringComparer.Ordinal)
             .Select(s => CSharpSyntaxTree.ParseText(s.Text, parse, s.Path))
             .Append(CSharpSyntaxTree.ParseText(ImplicitUsings, parse, "ImplicitUsings.cs")),
@@ -52,21 +54,29 @@ public static class GoldenSources
         new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
             nullableContextOptions: NullableContextOptions.Enable));
 
-    public static string? FixtureRefusal(string root)
+    public static string? FixtureRefusal(string root) => ReadFixtures(root).Refusal;
+
+    public static (string? Refusal, IReadOnlyList<(string Path, string Text)> Fixtures) ReadFixtures(string root)
     {
         foreach (var directory in PinnedFixtureDirectories.Select(d => FixturesDirectory + "/" + d + "/"))
             if (!Directory.Exists(Path.Combine(root, directory.Replace('/', Path.DirectorySeparatorChar))))
-                return "no fixture source in " + directory;
-        var sources = PinnedSources(root).Select(s => s.Path).ToList();
+                return ("no fixture source in " + directory, []);
+        var fixtures = PinnedSources(root).ToList();
         foreach (var directory in PinnedFixtureDirectories.Select(d => FixturesDirectory + "/" + d + "/"))
-            if (!sources.Any(p => p.StartsWith(directory, StringComparison.Ordinal)))
-                return "no fixture source in " + directory;
-        return null;
+            if (!fixtures.Any(f => f.Path.StartsWith(directory, StringComparison.Ordinal)))
+                return ("no fixture source in " + directory, []);
+        return (null, fixtures);
     }
 
     public static string? CaptureRefusal(string root, IReadOnlyCollection<(string Name, string Text)> generated)
     {
-        if (FixtureRefusal(root) is { } refusal) return refusal;
+        var (refusal, fixtures) = ReadFixtures(root);
+        return refusal ?? CaptureRefusal(fixtures, generated);
+    }
+
+    public static string? CaptureRefusal(
+        IReadOnlyList<(string Path, string Text)> fixtures, IReadOnlyCollection<(string Name, string Text)> generated)
+    {
         if (!generated.Any(g => g.Name.StartsWith(EntityOutputPrefix, StringComparison.Ordinal)))
             return "the generator produced no " + EntityOutputPrefix + "*.g.cs source";
         var parse = new CSharpParseOptions(LanguageVersion.Latest);
@@ -85,7 +95,7 @@ public static class GoldenSources
             trees.Add(tree);
         }
         using var stream = new MemoryStream();
-        var emitted = Compile(root, parse).AddSyntaxTrees(trees).Emit(stream);
+        var emitted = Compile(fixtures, parse).AddSyntaxTrees(trees).Emit(stream);
         return emitted.Success
             ? null
             : "the generated sources do not emit with the fixtures: "

@@ -75,7 +75,7 @@ internal static class PolicyLoaderEmitter
         var other = Cs.Id(link.OtherType + "Orm");
         var read = new CsExpression(ExpressionKind.New, "", new Values<CsExpression>(new[]
         {
-            Cs.Id("Descriptor"), LiteralNode(link.Nav), Property(key.Name), other.Dot("Descriptor"), other.Dot("Map"),
+            Cs.Id("Descriptor"), Syn.Spelled(link.Nav), Property(key.Name), other.Dot("Descriptor"), other.Dot("Map"),
         })) { Type = Cs.Generic(Runtime + "LinkedRead", Cs.Type(link.OtherFull)) };
         var load = Syn.Qualified(Runtime + "OrmExec").Dot("LoadLinkedAsync")
             .Of(Cs.Id("db"), Cs.Id("conn"), read, Cs.Id("options"), Cs.Id("ct"));

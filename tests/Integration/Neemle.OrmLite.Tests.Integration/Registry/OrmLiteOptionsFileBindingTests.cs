@@ -9,7 +9,7 @@ public sealed class OrmLiteOptionsFileBindingTests : IDisposable
 
     private readonly string _folder = Directory.CreateTempSubdirectory("ormlite-options-").FullName;
 
-    private readonly List<string> _variables = [];
+    private readonly Dictionary<string, string?> _variables = new(StringComparer.Ordinal);
 
     private readonly string _baseFile = Path.Combine(AppContext.BaseDirectory, OrmLiteOptions.DefaultSettingsFile);
 
@@ -19,7 +19,7 @@ public sealed class OrmLiteOptionsFileBindingTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var name in _variables) Environment.SetEnvironmentVariable(name, null);
+        foreach (var (name, previous) in _variables) Environment.SetEnvironmentVariable(name, previous);
         if (_original is null) File.Delete(_baseFile);
         else File.WriteAllBytes(_baseFile, _original);
         Directory.Delete(_folder, true);
@@ -27,7 +27,7 @@ public sealed class OrmLiteOptionsFileBindingTests : IDisposable
 
     private void Env(string name, string value)
     {
-        _variables.Add(name);
+        _variables.TryAdd(name, Environment.GetEnvironmentVariable(name));
         Environment.SetEnvironmentVariable(name, value);
     }
 

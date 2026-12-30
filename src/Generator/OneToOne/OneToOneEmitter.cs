@@ -15,19 +15,16 @@ internal static class OneToOneEmitter
     {
         foreach (var p in entity.OneToOnePairs.Where(p => p.OwnerFull == entity.Full))
         {
-            var owner = New("OneToOneOwner", Syn.Str(p.OwnerFull), Syn.Str(p.Intent.ForeignKey),
+            var owner = Syn.CreateLite("OneToOneOwner", Syn.Str(p.OwnerFull), Syn.Str(p.Intent.ForeignKey),
                 Syn.Str(p.ForeignKeyColumn));
-            var target = New("OneToOneTarget", Syn.Str(p.PrincipalFull), Syn.Str(p.PrincipalKeyColumn),
+            var target = Syn.CreateLite("OneToOneTarget", Syn.Str(p.PrincipalFull), Syn.Str(p.PrincipalKeyColumn),
                 Syn.Str(p.Intent.Navigation), Syn.Str(p.Intent.Inverse));
-            var constraints = New("OneToOneConstraints", Syn.Str(p.ForeignKeyName), Syn.Str(p.Intent.UniqueName),
+            var constraints = Syn.CreateLite("OneToOneConstraints", Syn.Str(p.ForeignKeyName), Syn.Str(p.Intent.UniqueName),
                 Cs.Id("Nodes").Dot("ReferentialAction").Dot(Action(p.Action)));
-            descriptor = descriptor.Dot("OneToOne").Of(New("OneToOneDescriptor", owner, target, constraints));
+            descriptor = descriptor.Dot("OneToOne").Of(Syn.CreateLite("OneToOneDescriptor", owner, target, constraints));
         }
         return descriptor;
     }
-
-    private static CsExpression New(string type, params CsExpression[] values) =>
-        new(ExpressionKind.New, "", new Values<CsExpression>(values)) { Type = Syn.Lite(type) };
 
     private static string Action(int action) => action switch
     { 0 => "NoAction", 1 => "Restrict", 2 => "Cascade", _ => "SetNull" };

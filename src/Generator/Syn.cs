@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.CodeAnalysis.CSharp;
 using Neemle.CSharpComposer;
 using Neemle.CSharpComposer.Model;
 
@@ -30,6 +31,14 @@ internal static class Syn
     internal static CsExpression Flag(bool value) => Cs.Literal(value);
 
     internal static CsExpression Null => Cs.Literal(null!);
+
+    internal static CsExpression Spelled(string value) =>
+        new(ExpressionKind.Literal, SymbolDisplay.FormatLiteral(value, true), Values<CsExpression>.Empty);
+
+    internal static CsExpression Create(CsType type, params CsExpression[] arguments) =>
+        new(ExpressionKind.New, "", new Values<CsExpression>(arguments)) { Type = type };
+
+    internal static CsExpression CreateLite(string type, params CsExpression[] arguments) => Create(Lite(type), arguments);
 
     internal static CsExpression[] Strs(IEnumerable<string> values) => values.Select(Str).ToArray();
 

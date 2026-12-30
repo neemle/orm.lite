@@ -7,16 +7,16 @@ public sealed class OrmLiteOptionsBindingTests : IDisposable
 {
     private const string Section = "OrmLiteBindingTest";
 
-    private readonly List<string> _variables = [];
+    private readonly Dictionary<string, string?> _variables = new(StringComparer.Ordinal);
 
     public void Dispose()
     {
-        foreach (var name in _variables) Environment.SetEnvironmentVariable(name, null);
+        foreach (var (name, previous) in _variables) Environment.SetEnvironmentVariable(name, previous);
     }
 
     private void Env(string name, string value)
     {
-        _variables.Add(name);
+        _variables.TryAdd(name, Environment.GetEnvironmentVariable(name));
         Environment.SetEnvironmentVariable(name, value);
     }
 

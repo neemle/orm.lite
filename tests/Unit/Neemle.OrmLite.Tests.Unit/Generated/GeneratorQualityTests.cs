@@ -13,8 +13,6 @@ public sealed class GeneratorQualityTests
 
     private static int counter;
 
-    public GeneratorQualityTests() => _ = typeof(OrmContext).Assembly;
-
     private static string Entity(string name, string table, string extra = "") =>
         $"[Table(\"{table}\")] public class {name} {{ [Key] public Guid Id {{ get; set; }} {extra} }}\n";
 
@@ -26,7 +24,10 @@ public sealed class GeneratorQualityTests
     {
         var references = AppDomain.CurrentDomain.GetAssemblies()
             .Where(a => !a.IsDynamic && !string.IsNullOrEmpty(a.Location))
-            .Select(a => (MetadataReference)MetadataReference.CreateFromFile(a.Location))
+            .Select(a => a.Location)
+            .Append(typeof(OrmContext).Assembly.Location)
+            .Distinct(StringComparer.Ordinal)
+            .Select(location => (MetadataReference)MetadataReference.CreateFromFile(location))
             .ToList();
         var trees = files.Select(f => CSharpSyntaxTree.ParseText(Header + f.Text, path: f.Path));
         return CSharpCompilation.Create(

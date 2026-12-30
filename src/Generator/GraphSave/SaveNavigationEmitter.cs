@@ -51,11 +51,11 @@ internal static class SaveNavigationEmitter
     {
         var (name, kind, owner, foreignKey) = relation;
         var runtime = SaveBindingEmitter.Runtime;
-        var shape = SaveBindingEmitter.New(Syn.Lite("GraphSaveRelationShape"), SaveBindingEmitter.Literal(name),
+        var shape = Syn.Create(Syn.Lite("GraphSaveRelationShape"), Syn.Spelled(name),
             Syn.Qualified(runtime + "GraphSaveRelationKind").Dot(kind),
             Syn.Qualified(runtime + "GraphSaveForeignKeyOwner").Dot(owner),
-            foreignKey is null ? Syn.Null : SaveBindingEmitter.Literal(foreignKey));
-        var binding = SaveBindingEmitter.New(
+            foreignKey is null ? Syn.Null : Syn.Spelled(foreignKey));
+        var binding = Syn.Create(
             Cs.Generic(runtime + "GraphSaveRelationBinding", Cs.Type(source.Full), Cs.Type(target.Full)),
             shape, SaveBindingEmitter.Selector(Targets(Cs.Id("e").Dot("@" + name), Cs.Type(target.Full), kind)));
         return new SaveNavigation(name, target.Full, binding);
@@ -65,7 +65,7 @@ internal static class SaveNavigationEmitter
     {
         if (kind != "Reference")
             return Cs.Binary(CsOperator.Coalesce, member,
-                SaveBindingEmitter.New(Cs.Generic("global::System.Collections.Generic.List", target)));
+                Syn.Create(Cs.Generic("global::System.Collections.Generic.List", target)));
         var present = new CsExpression(ExpressionKind.Is, "", new Values<CsExpression>(new[] { member }))
         {
             Pattern = new CsPattern(PatternKind.Recursive) { HasProperties = true, Name = "target" },

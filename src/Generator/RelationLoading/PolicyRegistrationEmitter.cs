@@ -16,9 +16,9 @@ internal static class PolicyRegistrationEmitter
     {
         if (entity.LoadingPolicy is not { } policy || !Registers(entity)) return null;
         var values = policy.Limits.Select(value => Cs.Literal(value)).ToArray();
-        var limits = New("GraphLimits",
-            New("GraphTraversalLimits", values.Take(3).ToArray()),
-            New("GraphWorkLimits", values.Skip(3).ToArray()));
+        var limits = Syn.CreateLite("GraphLimits",
+            Syn.CreateLite("GraphTraversalLimits", values.Take(3).ToArray()),
+            Syn.CreateLite("GraphWorkLimits", values.Skip(3).ToArray()));
         var policies = policy.Declarations.Select(d => Syn.Qualified(Runtime + "RelationPolicy")
             .OfTypes(Cs.Type(entity.Full)).Dot("For").Of(
                 Cs.Id("Paths").Dot(Identifier(d.Navigation)),
@@ -27,7 +27,4 @@ internal static class PolicyRegistrationEmitter
             .Of([limits, .. policies]);
         return Method(Cs.Void, "RegisterPolicies", ["internal", "static"], new CsBody(Cs.Statement(register)));
     }
-
-    private static CsExpression New(string type, params CsExpression[] arguments) =>
-        new(ExpressionKind.New, "", new Values<CsExpression>(arguments)) { Type = Syn.Lite(type) };
 }

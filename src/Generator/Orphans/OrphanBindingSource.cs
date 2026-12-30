@@ -1,4 +1,3 @@
-using Microsoft.CodeAnalysis.CSharp;
 using Neemle.CSharpComposer;
 using Neemle.CSharpComposer.Model;
 using Entity = Neemle.OrmLite.Generator.OrmGenerator.Entity;
@@ -31,12 +30,9 @@ internal static class OrphanBindingSource
     {
         var shape = new CsExpression(ExpressionKind.New, "", new Values<CsExpression>(new[]
         {
-            Text(collection.Navigation), Text(collection.OwnerProperty),
+            Syn.Spelled(collection.Navigation), Syn.Spelled(collection.OwnerProperty),
         })) { Type = Syn.Lite("OrphanCollectionShape") };
         return Cs.Statement(Syn.Qualified(Runtime + "OrphanModel").Dot("RegisterCollection")
             .Of(Cs.Id(parent).Call(), Cs.Id(child).Call(), shape));
     }
-
-    private static CsExpression Text(string value) =>
-        new(ExpressionKind.Literal, SymbolDisplay.FormatLiteral(value, true), Values<CsExpression>.Empty);
 }
