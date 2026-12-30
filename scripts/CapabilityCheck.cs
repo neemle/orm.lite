@@ -1,7 +1,10 @@
 #:property EnableAotAnalyzer=false
 #:property EnableTrimAnalyzer=false
 #:property PublishAot=false
+using System.Text;
 using System.Text.RegularExpressions;
+using Row = (string Id, string Kind, string Name, string Chapters, string Exception, string Evidence);
+using Case = (string Name, (string File, string From, string To)[] Edits, string Expect);
 
 const string InventoryFile = "tests/capability-inventory.tsv";
 const string GapsFile = "tests/capability-gaps.txt";
@@ -13,6 +16,8 @@ const string ReadmeSection = "## What the demo shows";
 const string Header = "id\tkind\tname\tdocs\tchapters\tsurface\texception\tevidence";
 const string None = "-";
 const string ChapterId = "[1-9][0-9]*[a-z]{0,2}";
+const string Pins = "pins";
+const string Removed = "<removed>";
 
 if (args is ["source"]) return Source();
 if (args is ["output", var log]) return Output(log);
@@ -25,39 +30,15 @@ string[] ExceptionKeys() =>
 
 string[] ApprovedGaps() =>
 [
-    "capability.session-lock",
-    "capability.array-parameter",
-    "capability.null-safe-equality",
-    "capability.key-preserving-row-lock",
-    "capability.interval-arithmetic",
-    "capability.named-lock",
-    "capability.index-nulls-ordering",
-    "capability.index-collation",
-    "capability.vacuum",
-    "capability.analyze",
-    "capability.reindex",
-    "capability.integrity-check",
-    "capability.transaction-isolation",
-    "capability.materialized-view",
-    "capability.typed-json-key-index",
-    "capability.exclusive-maintenance",
-    "capability.online-index",
-    "feature.pool-options",
-    "feature.connection-urls",
-    "feature.replica-reads",
-    "feature.provider-extension",
-    "feature.enum-columns",
-    "feature.calculated-fields",
-    "feature.upsert",
-    "feature.streaming",
-    "feature.joins",
-    "feature.relation-loading",
-    "feature.one-to-one",
-    "feature.graph-save",
-    "feature.orphans",
-    "feature.trash-list",
-    "feature.identifier-limits",
-    "feature.schema-diff",
+    "capability.session-lock", "capability.array-parameter", "capability.null-safe-equality",
+    "capability.key-preserving-row-lock", "capability.interval-arithmetic", "capability.named-lock",
+    "capability.index-nulls-ordering", "capability.index-collation", "capability.vacuum", "capability.analyze",
+    "capability.reindex", "capability.integrity-check", "capability.transaction-isolation",
+    "capability.materialized-view", "capability.typed-json-key-index", "capability.exclusive-maintenance",
+    "capability.online-index", "feature.pool-options", "feature.connection-urls", "feature.replica-reads",
+    "feature.provider-extension", "feature.enum-columns", "feature.calculated-fields", "feature.upsert",
+    "feature.streaming", "feature.joins", "feature.relation-loading", "feature.one-to-one", "feature.graph-save",
+    "feature.orphans", "feature.trash-list", "feature.identifier-limits", "feature.schema-diff",
     "feature.development-schema-sync",
 ];
 
@@ -70,10 +51,11 @@ string Root()
 
 int Source()
 {
-    var fails = Judge(Disk(Root()));
+    var fails = Judge(Disk(Root()), ApprovedGaps());
     foreach (var message in fails) Console.Error.WriteLine("FAIL: " + message);
     if (fails.Count == 0)
-        Console.WriteLine("PASS: the capability inventory agrees with the enum, the manifests, the demo and its README.");
+        Console.WriteLine("PASS: the capability inventory agrees with the enum, the manifests, the demo "
+            + "and its README.");
     return fails.Count == 0 ? 0 : 1;
 }
 
@@ -117,7 +99,7 @@ List<Row> Rows(Tree tree, List<string> f)
     {
         var cells = line.Split('\t');
         if (cells.Length != 8) f.Add($"{InventoryFile}: a row has {cells.Length} cells, not 8: {line}");
-        else rows.Add(new Row(cells[0], cells[1], cells[2], cells[4], cells[6], cells[7]));
+        else rows.Add((cells[0], cells[1], cells[2], cells[4], cells[6], cells[7]));
     }
     return rows;
 }
@@ -125,13 +107,13 @@ List<Row> Rows(Tree tree, List<string> f)
 List<string> Named(List<Row> rows) => rows.Where(r => r.Chapters != None)
     .SelectMany(r => r.Chapters.Split(',')).Distinct().ToList();
 
-List<string> Judge(Tree tree)
+List<string> Judge(Tree tree, IEnumerable<string> approved)
 {
     var f = new List<string>();
     var rows = Rows(tree, f);
     if (rows.Count == 0) return f;
     var gaps = Lines(tree.Read(GapsFile) ?? "");
-    Gaps(gaps, f);
+    Gaps(gaps, approved, f);
     Completeness(rows, gaps, f);
     Printed(rows, tree, f);
     Census(rows, tree, f);
@@ -140,28 +122,84 @@ List<string> Judge(Tree tree)
     return f;
 }
 
-void Gaps(List<string> gaps, List<string> f)
+void Gaps(List<string> gaps, IEnumerable<string> approved, List<string> f)
 {
-    foreach (var id in gaps.Except(ApprovedGaps()))
+    foreach (var id in gaps.Except(approved))
         f.Add($"{GapsFile} holds `{id}`, which is not an approved gap: the list only shrinks");
+    foreach (var id in approved.Except(gaps))
+        f.Add($"the approved gap `{id}` is no line of {GapsFile}: a closed gap loses its pin in the same change");
 }
 
 void Completeness(List<Row> rows, List<string> gaps, List<string> f)
 {
     foreach (var row in rows.Where(r => r.Exception != None && !ExceptionKeys().Contains(r.Exception)))
         f.Add($"{row.Id}: `{row.Exception}` is not one of the five named exceptions");
+    foreach (var row in rows.Where(r => r.Exception != None
+                 && (r.Kind != "exception" || r.Id != "exception." + r.Exception)))
+        f.Add($"{row.Id}: the key `{row.Exception}` needs kind `exception` and the id `exception.{row.Exception}`");
     foreach (var row in rows.Where(r => r.Kind == "exception" && r.Exception == None))
         f.Add($"{row.Id}: an exception row names no exception key");
     foreach (var row in rows.Where(r => r.Chapters == None && r.Exception == None && !gaps.Contains(r.Id)))
         f.Add($"{row.Id}: no chapter, no named exception and no line on {GapsFile}");
 }
 
+string Stripped(string text)
+{
+    var kept = new StringBuilder();
+    Code(text, 0, kept, false);
+    return kept.ToString();
+}
+
+int Code(string text, int at, StringBuilder kept, bool hole)
+{
+    var comment = new Regex(@"\G(//[^\n]*|/\*[\s\S]*?(\*/|\z))");
+    var literal = new Regex("\\G((\"{3,})[\\s\\S]*?\\2|@\"([^\"]|\"\")*\"|"
+        + "\"(\\\\.|[^\"\\\\\n])*\"|'(\\\\.|[^'\\\\\n])+')");
+    var interpolation = new Regex("\\G(\\$@|@\\$|\\$)\"(?!\"\")");
+    var depth = 0;
+    while (at < text.Length)
+    {
+        if (comment.Match(text, at) is { Success: true } note) { kept.Append(' '); at += note.Length; }
+        else if (interpolation.Match(text, at) is { Success: true } open) at = Interpolated(text, open, kept);
+        else if (literal.Match(text, at) is { Success: true } whole) { kept.Append(whole.Value); at += whole.Length; }
+        else if (hole && depth == 0 && text[at] == '}') return at;
+        else
+        {
+            depth += text[at] == '{' ? 1 : text[at] == '}' ? -1 : 0;
+            kept.Append(text[at++]);
+        }
+    }
+    return at;
+}
+
+int Interpolated(string text, Match open, StringBuilder kept)
+{
+    var part = new Regex(open.Value.Contains('@')
+        ? "\\G(\\{\\{|\"\"|[^\"{])"
+        : "\\G(\\{\\{|\\\\.|[^\"\\\\{])");
+    kept.Append(open.Value);
+    var at = open.Index + open.Length;
+    while (at < text.Length)
+    {
+        if (part.Match(text, at) is { Success: true } plain) { kept.Append(plain.Value); at += plain.Length; }
+        else if (text[at] == '{')
+        {
+            kept.Append('{');
+            at = Code(text, at + 1, kept, true);
+        }
+        else
+        {
+            kept.Append(text[at]);
+            return at + 1;
+        }
+    }
+    return at;
+}
+
 void Printed(List<Row> rows, Tree tree, List<string> f)
 {
     var printed = tree.Demo
-        .SelectMany(path => Lines(tree.Read(path) ?? "")
-            .Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal))
-            .SelectMany(l => Regex.Matches(l, "\"(" + ChapterId + ")\\. "))
+        .SelectMany(path => Regex.Matches(Stripped(tree.Read(path) ?? ""), "\"(" + ChapterId + ")\\. ")
             .Select(m => (Id: m.Groups[1].Value, Path: path)))
         .Distinct()
         .ToLookup(x => x.Id, x => x.Path);
@@ -173,20 +211,24 @@ void Printed(List<Row> rows, Tree tree, List<string> f)
 
 List<string> EnumValues(string text)
 {
-    var code = string.Join('\n', Lines(text).Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)));
-    var body = Regex.Match(code, @"enum\s+Capability\s*\{(?<body>[^}]*)\}").Groups["body"].Value;
+    var body = Regex.Match(Stripped(text), @"enum\s+Capability\s*\{(?<body>[^}]*)\}").Groups["body"].Value;
     return body.Split(',').Select(v => v.Split('=')[0].Trim()).Where(v => v.Length > 0).ToList();
 }
 
-Dictionary<string, string> Levels(Tree tree, string manifest) => Lines(tree.Read(manifest) ?? "")
-    .Select(l => l.Split('=')).Where(p => p.Length == 2).ToDictionary(p => p[0], p => p[1], StringComparer.Ordinal);
+Dictionary<string, string> Levels(Tree tree, string manifest, List<string> f)
+{
+    var levels = new Dictionary<string, string>(StringComparer.Ordinal);
+    foreach (var parts in Lines(tree.Read(manifest) ?? "").Select(l => l.Split('=')).Where(p => p.Length == 2))
+        if (!levels.TryAdd(parts[0], parts[1])) f.Add($"the manifest {manifest} states {parts[0]} more than once");
+    return levels;
+}
 
 void Census(List<Row> rows, Tree tree, List<string> f)
 {
     var values = EnumValues(tree.Read(EnumFile) ?? "");
     if (values.Count == 0) f.Add(EnumFile + " holds no Capability value that can be read");
-    var sqlite = Levels(tree, SqliteManifest);
-    var postgres = Levels(tree, PostgresManifest);
+    var sqlite = Levels(tree, SqliteManifest, f);
+    var postgres = Levels(tree, PostgresManifest, f);
     var providers = rows.Where(r => r.Kind == "provider").ToList();
     foreach (var value in values.Concat(providers.Select(r => r.Name)).Distinct())
     {
@@ -204,16 +246,28 @@ void Census(List<Row> rows, Tree tree, List<string> f)
     }
 }
 
-void Table(List<Row> rows, Tree tree, List<string> f)
+List<string> Listed(Tree tree, List<string> f)
 {
-    var listed = Lines(tree.Read(ReadmeFile) ?? "")
+    var cells = Lines(tree.Read(ReadmeFile) ?? "")
         .SkipWhile(l => l != ReadmeSection).Skip(1)
         .TakeWhile(l => !l.StartsWith("## ", StringComparison.Ordinal))
+        .Select(l => l.TrimStart())
         .Where(l => l.StartsWith('|'))
-        .Select(l => l.Split('|')[1].Trim())
-        .SelectMany(cell => cell.Split(" and "))
-        .Where(id => Regex.IsMatch(id, "^" + ChapterId + "$"))
-        .ToList();
+        .Skip(2)
+        .Select(l => l.Split('|')[1].Trim());
+    var listed = new List<string>();
+    foreach (var cell in cells)
+    {
+        var ids = cell.Split(" and ");
+        if (ids.All(id => Regex.IsMatch(id, "^" + ChapterId + "$"))) listed.AddRange(ids);
+        else f.Add($"the chapter table of {ReadmeFile} has the cell `{cell}`, which is not a chapter id");
+    }
+    return listed;
+}
+
+void Table(List<Row> rows, Tree tree, List<string> f)
+{
+    var listed = Listed(tree, f);
     if (listed.Count == 0)
     {
         f.Add($"{ReadmeFile} has no chapter table below `{ReadmeSection}`");
@@ -274,6 +328,7 @@ Dictionary<string, string> Fixture() => new(StringComparer.Ordinal)
     ["demo/Graph/Graph.cs"] = "Console.WriteLine($\"16a. graph\");\n",
     ["tests/PackConsumer/Consumer.csproj.template"] = "",
     ["scripts/PackCheck.cs"] = "",
+    [Pins] = "capability.session-lock\nfeature.joins\n",
 };
 
 Tree Memory(Dictionary<string, string> files) => new(
@@ -281,72 +336,151 @@ Tree Memory(Dictionary<string, string> files) => new(
     p => files.ContainsKey(p)
         || files.Keys.Any(k => k.StartsWith(p + "/", StringComparison.Ordinal)
             && k.Contains(".csproj", StringComparison.Ordinal)),
-    files.Keys.Where(k => k.StartsWith("demo/", StringComparison.Ordinal) && k.EndsWith(".cs", StringComparison.Ordinal))
+    files.Keys
+        .Where(k => k.StartsWith("demo/", StringComparison.Ordinal) && k.EndsWith(".cs", StringComparison.Ordinal))
         .Order(StringComparer.Ordinal).ToList());
 
-int SelfTest()
+Case[] GapCases() =>
+[
+    ("the good fixture", [], ""),
+    ("a row with no chapter, exception or gap line", [(GapsFile, "feature.joins\n", "")],
+        "feature.joins: no chapter, no named exception and no line"),
+    ("a closed gap whose pin is removed",
+        [(GapsFile, "feature.joins\n", ""), (InventoryFile, "joins\td\t-", "joins\td\t2"),
+            (Pins, "feature.joins\n", "")], ""),
+    ("a closed gap whose pin stays",
+        [(GapsFile, "feature.joins\n", ""), (InventoryFile, "joins\td\t-", "joins\td\t2")],
+        "the approved gap `feature.joins` is no line"),
+    ("a gap reopened after its pin is gone", [(Pins, "feature.joins\n", "")],
+        "`feature.joins`, which is not an approved gap"),
+    ("an added gap", [(GapsFile, "", "feature.sharding\n")], "`feature.sharding`, which is not an approved gap"),
+    ("no gap list while a row has no chapter", [(GapsFile, "", Removed)], "feature.joins: no chapter"),
+];
+
+Case[] PrintCases() =>
+[
+    ("a chapter that no demo source prints", [("demo/Graph/Graph.cs", "16a. ", "16b. ")],
+        "chapter 16a is named by the inventory and no demo source prints it"),
+    ("a chapter printed only in a commented line", [("demo/Graph/Graph.cs", "Console", "// Console")],
+        "chapter 16a is named by the inventory and no demo source prints it"),
+    ("a chapter printed only in a block comment",
+        [("demo/Graph/Graph.cs", "Console", "/* Console"), ("demo/Graph/Graph.cs", "\n", " */\n")],
+        "chapter 16a is named by the inventory and no demo source prints it"),
+    ("a print after strings that hold comment marks",
+        [("demo/Graph/Graph.cs", "Console", "var u = \"//\" + \"/*\" + @\"\\\" + '\"' + \"//\"; Console")], ""),
+    ("a print after comment marks in a verbatim and a raw string",
+        [("demo/Graph/Graph.cs", "Console", "var u = @\"a \"\"/*\" + \"\"\"\" /* \"\"\"; Console")], ""),
+    ("a print after comment marks inside an interpolation hole",
+        [("demo/Graph/Graph.cs", "Console", "var u = $\"{(1 > 0 ? \"//\" : \"/*\")}\"; Console")], ""),
+    ("one printed id in two demo sources", [("demo/Program.cs", "", "Console.WriteLine(\"16a. again\");\n")],
+        "chapter id 16a is printed by more than one demo source"),
+];
+
+Case[] CensusCases() =>
+[
+    ("a Capability value with no provider row", [(EnumFile, "SessionLock,", "SessionLock,\n    Gamma,")],
+        "the Capability value Gamma has no provider row"),
+    ("a value after a block comment with a brace", [(EnumFile, "SessionLock,", "SessionLock,\n /* } */ Gamma,")],
+        "the Capability value Gamma has no provider row"),
+    ("a value after a trailing comment with a brace", [(EnumFile, "SessionLock,", "SessionLock, // }\n Gamma,")],
+        "the Capability value Gamma has no provider row"),
+    ("a second provider row of one value",
+        [(InventoryFile, "", "capability.alpha-two\tprovider\tAlpha\td\t1\t-\t-\tsqlite=Native postgres=None\n")],
+        "Alpha has 2 provider rows"),
+    ("a value that the PostgreSQL manifest does not list", [(PostgresManifest, "SessionLock=Native\n", "")],
+        "ormlite.capabilities.postgres.txt has no level for SessionLock"),
+    ("a value that the SQLite manifest does not list", [(SqliteManifest, "SessionLock=None\n", "")],
+        "ormlite.capabilities.sqlite.txt has no level for SessionLock"),
+    ("a manifest key stated twice", [(SqliteManifest, "", "Alpha=Native\n")],
+        "ormlite.capabilities.sqlite.txt states Alpha more than once"),
+    ("a level changed in a manifest only", [(SqliteManifest, "Alpha=Native", "Alpha=Emulated")],
+        "the provider row Alpha states `sqlite=Native postgres=None`"),
+    ("an enum that cannot be read", [(EnumFile, "enum Capability", "enum Other")], "holds no Capability value"),
+];
+
+Case[] TableCases() =>
+[
+    ("an inventory chapter that the README table lacks", [(ReadmeFile, "2 and 16a", "2")],
+        "chapter 16a is named by the inventory and is no row of the chapter table"),
+    ("a README row that the inventory does not name", [(ReadmeFile, "| 1 | a |\n", "| 1 | a |\n| 3 | c |\n")],
+        "lists chapter 3 and no inventory row names chapter 3"),
+    ("an indented README row", [(ReadmeFile, "| 1 | a |\n", "| 1 | a |\n  | 3 | c |\n")],
+        "lists chapter 3 and no inventory row names chapter 3"),
+    ("a README cell that is no chapter id", [(ReadmeFile, "| 1 | a |\n", "| 1 | a |\n| **3** | c |\n")],
+        "has the cell `**3**`, which is not a chapter id"),
+    ("a chapter listed twice", [(ReadmeFile, "| 1 | a |\n", "| 1 | a |\n| 1 | c |\n")],
+        "lists chapter 1 more than once"),
+    ("no chapter table", [(ReadmeFile, "## What the demo shows", "## Other")], "has no chapter table"),
+];
+
+Case[] ExceptionCases() =>
+[
+    ("an exception whose script is gone", [("scripts/PackCheck.cs", "", Removed)],
+        "the alternative evidence `scripts/PackCheck.cs` does not exist"),
+    ("an exception whose project is gone", [("tests/PackConsumer/Consumer.csproj.template", "", Removed)],
+        "the alternative evidence `tests/PackConsumer` does not exist"),
+    ("an exception with no evidence", [(InventoryFile, "tests/PackConsumer scripts/PackCheck.cs", "-")],
+        "the exception holds no alternative evidence"),
+    ("a sixth exception key",
+        [(InventoryFile, "", "exception.sixth\texception\tsixth\td\t-\t-\tsixth\tscripts/PackCheck.cs\n")],
+        "`sixth` is not one of the five named exceptions"),
+    ("a feature row that carries a key",
+        [(InventoryFile, "d\t2\t-\t-\t-", "d\t2\t-\tpackaging\tscripts/PackCheck.cs")],
+        "feature.extra: the key `packaging` needs kind `exception`"),
+    ("a key on a row of another id", [(InventoryFile, "exception.packaging", "exception.other")],
+        "exception.other: the key `packaging` needs kind `exception`"),
+    ("an exception row with no key", [(InventoryFile, "-\tpackaging\ttests", "-\t-\ttests")],
+        "an exception row names no exception key"),
+    ("an inventory without its header", [(InventoryFile, "id\tkind", "id\tsort")], "header line"),
+    ("a row with a wrong cell count", [(InventoryFile, "", "feature.short\tfeature\n")], "cells, not 8"),
+];
+
+(string Name, (string File, string From, string To)[] Edits, string? Log, string Expect)[] OutputCases()
 {
-    var cases = new (string Name, (string File, string From, string? To)[] Edits, string Expect)[]
+    const string full = "1. a\n2. b\n16a. c\n";
+    return
+    [
+        ("a log with every chapter line", [], full, ""),
+        ("a log without one chapter line", [], "1. a\n2. b\n", "chapter 16a: no line of the log"),
+        ("a chapter id inside a line", [], "1. a\n2. b\nx 16a. c\n", "chapter 16a: no line of the log"),
+        ("a longer id in place of a shorter one", [], "11. a\n2. b\n16a. c\n", "chapter 1: no line of the log"),
+        ("no log file", [], null, "the log file does not exist"),
+        ("a log judged without the header", [(InventoryFile, "id\tkind", "id\tsort")], full, "header line"),
+        ("a log judged with a short row", [(InventoryFile, "", "feature.short\tfeature\n")], full, "cells, not 8"),
+        ("an inventory that names no chapter",
+            [(InventoryFile, "1,16a", "-"), (InventoryFile, "d\t2", "d\t-")], full, "names no chapter"),
+    ];
+}
+
+Dictionary<string, string> Edited((string File, string From, string To)[] edits, List<string> absent)
+{
+    var files = Fixture();
+    foreach (var (file, from, to) in edits)
     {
-        ("the good fixture", [], ""),
-        ("a row with no chapter, exception or gap line", [(GapsFile, "feature.joins\n", "")],
-            "feature.joins: no chapter, no named exception and no line"),
-        ("a removed gap whose row got a chapter",
-            [(GapsFile, "feature.joins\n", ""), (InventoryFile, "joins\td\t-", "joins\td\t2")], ""),
-        ("an added gap", [(GapsFile, "", "feature.sharding\n")], "`feature.sharding`, which is not an approved gap"),
-        ("no gap list while a row has no chapter", [(GapsFile, "", null)], "feature.joins: no chapter"),
-        ("a chapter that no demo source prints", [("demo/Graph/Graph.cs", "16a. ", "16b. ")],
-            "chapter 16a is named by the inventory and no demo source prints it"),
-        ("a chapter printed only in a commented line", [("demo/Graph/Graph.cs", "Console", "// Console")],
-            "chapter 16a is named by the inventory and no demo source prints it"),
-        ("one printed id in two demo sources", [("demo/Program.cs", "", "Console.WriteLine(\"16a. again\");\n")],
-            "chapter id 16a is printed by more than one demo source"),
-        ("a Capability value with no provider row", [(EnumFile, "SessionLock,", "SessionLock,\n    Gamma,")],
-            "the Capability value Gamma has no provider row"),
-        ("a second provider row of one value",
-            [(InventoryFile, "", "capability.alpha-two\tprovider\tAlpha\td\t1\t-\t-\tsqlite=Native postgres=None\n")],
-            "Alpha has 2 provider rows"),
-        ("a value that a manifest does not list", [(PostgresManifest, "SessionLock=Native\n", "")],
-            "ormlite.capabilities.postgres.txt has no level for SessionLock"),
-        ("a level changed in a manifest only", [(SqliteManifest, "Alpha=Native", "Alpha=Emulated")],
-            "the provider row Alpha states `sqlite=Native postgres=None`"),
-        ("an enum that cannot be read", [(EnumFile, "enum Capability", "enum Other")], "holds no Capability value"),
-        ("an inventory chapter that the README table lacks", [(ReadmeFile, "2 and 16a", "2")],
-            "chapter 16a is named by the inventory and is no row of the chapter table"),
-        ("a README row that the inventory does not name", [(ReadmeFile, "| 1 | a |\n", "| 1 | a |\n| 3 | c |\n")],
-            "lists chapter 3 and no inventory row names chapter 3"),
-        ("no chapter table", [(ReadmeFile, "## What the demo shows", "## Other")], "has no chapter table"),
-        ("an exception whose script is gone", [("scripts/PackCheck.cs", "", null)],
-            "the alternative evidence `scripts/PackCheck.cs` does not exist"),
-        ("an exception whose project is gone", [("tests/PackConsumer/Consumer.csproj.template", "", null)],
-            "the alternative evidence `tests/PackConsumer` does not exist"),
-        ("a sixth exception key",
-            [(InventoryFile, "", "exception.sixth\texception\tsixth\td\t-\t-\tsixth\tscripts/PackCheck.cs\n")],
-            "`sixth` is not one of the five named exceptions"),
-        ("an inventory without its header", [(InventoryFile, "id\tkind", "id\tsort")], "header line"),
-    };
-    var failed = 0;
-    foreach (var c in cases)
-    {
-        var files = Fixture();
-        foreach (var (file, from, to) in c.Edits)
-        {
-            if (to is null) files.Remove(file);
-            else if (from.Length == 0) files[file] += to;
-            else if (files[file].Contains(from, StringComparison.Ordinal)) files[file] = files[file].Replace(from, to);
-            else failed += Expect(c.Name, [$"the fixture {file} does not hold `{from}`"], "");
-        }
-        failed += Expect(c.Name, Judge(Memory(files)), c.Expect);
+        if (to == Removed) files.Remove(file);
+        else if (from.Length == 0) files[file] += to;
+        else if (files[file].Contains(from, StringComparison.Ordinal)) files[file] = files[file].Replace(from, to);
+        else absent.Add($"the fixture {file} does not hold `{from}`");
     }
-    var logs = new (string Name, string? Log, string Expect)[]
-    {
-        ("a log with every chapter line", "1. a\n2. b\n16a. c\n", ""),
-        ("a log without one chapter line", "1. a\n2. b\n", "chapter 16a: no line of the log"),
-        ("a chapter id inside a line", "1. a\n2. b\nx 16a. c\n", "chapter 16a: no line of the log"),
-        ("a longer id in place of a shorter one", "11. a\n2. b\n16a. c\n", "chapter 1: no line of the log"),
-        ("no log file", null, "the log file does not exist"),
-    };
-    foreach (var c in logs) failed += Expect(c.Name, JudgeOutput(Memory(Fixture()), c.Log), c.Expect);
+    return files;
+}
+
+int SourceCase(Case c)
+{
+    var absent = new List<string>();
+    var files = Edited(c.Edits, absent);
+    return Expect(c.Name, absent, "") + Expect(c.Name, Judge(Memory(files), Lines(files[Pins])), c.Expect);
+}
+
+int OutputCase((string Name, (string File, string From, string To)[] Edits, string? Log, string Expect) c)
+{
+    var absent = new List<string>();
+    var files = Edited(c.Edits, absent);
+    return Expect(c.Name, absent, "") + Expect(c.Name, JudgeOutput(Memory(files), c.Log), c.Expect);
+}
+
+int DiskCases()
+{
     var root = Path.Combine(Path.GetTempPath(), "capability-" + Guid.NewGuid().ToString("N"));
     try
     {
@@ -356,15 +490,23 @@ int SelfTest()
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, text);
         }
-        failed += Expect("the good tree on disk", Judge(Disk(root)), "");
+        var pins = Lines(Fixture()[Pins]);
+        var failed = Expect("the good tree on disk", Judge(Disk(root), pins), "");
         File.Delete(Path.Combine(root, "tests/PackConsumer/Consumer.csproj.template"));
-        failed += Expect("a project removed on disk", Judge(Disk(root)),
+        return failed + Expect("a project removed on disk", Judge(Disk(root), pins),
             "the alternative evidence `tests/PackConsumer` does not exist");
     }
     finally
     {
         if (Directory.Exists(root)) Directory.Delete(root, true);
     }
+}
+
+int SelfTest()
+{
+    Case[] cases = [.. GapCases(), .. PrintCases(), .. CensusCases(), .. TableCases(), .. ExceptionCases()];
+    var logs = OutputCases();
+    var failed = cases.Sum(SourceCase) + logs.Sum(OutputCase) + DiskCases();
     Console.WriteLine($"self-test: {cases.Length + logs.Length + 2} cases, {failed} failed");
     return failed == 0 ? 0 : 1;
 }
@@ -377,7 +519,5 @@ int Expect(string name, List<string> fails, string expect)
             + (fails.Count == 0 ? "none" : string.Join(" | ", fails)));
     return ok ? 0 : 1;
 }
-
-record Row(string Id, string Kind, string Name, string Chapters, string Exception, string Evidence);
 
 record Tree(Func<string, string?> Read, Func<string, bool> Exists, List<string> Demo);
