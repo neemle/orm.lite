@@ -132,6 +132,7 @@ Neemle.OrmLite.Tests.Integration.Graph.Security.GraphHostileReadTests	graph read
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockQualifiedNamesTests	a run lock wait resolves no operator or type through the search path (ORML-591)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockLifecycleTests	a waiting run lock takes short transactions on one backend and releases the lock (ORML-591)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockElapsedTimeoutTests	a run lock wait measures a one day lock_timeout as elapsed time (ORML-591)
+Neemle.OrmLite.Tests.Integration.Generated.GeneratedRepositoryPostgresTests	server only, skipped by the PostgresFact attribute
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockSessionSettingsTests	a successful run leaves the session lock_timeout as it was (ORML-591)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockMultipleSliceTimeoutTests	a lock_timeout longer than one wait slice keeps its error and its duration (ORML-591)
 Neemle.OrmLite.Tests.Integration.Migrations.PostgresRunLockRepeatedTimeoutTests	repeated run lock timeouts reuse one healthy backend (ORML-591)
