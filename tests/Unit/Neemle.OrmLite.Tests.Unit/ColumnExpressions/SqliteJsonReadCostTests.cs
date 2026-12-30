@@ -12,7 +12,9 @@ public sealed class SqliteJsonReadCostTests
 {
     private const long NumericBudgetMilliseconds = 250;
 
-    private const int SizeRatio = 32;
+    private const int SizeRatio = 8;
+
+    private const int WideSizeRatio = 32;
 
     private const int ReadsPerSample = 8;
 
@@ -34,22 +36,28 @@ public sealed class SqliteJsonReadCostTests
     {
         var text = prefix + new string(digit, count);
         var shorter = prefix + new string(digit, count / SizeRatio);
+        var shortest = prefix + new string(digit, count / WideSizeRatio);
         var bitsPerDigit = prefix switch { "0x" => 4, "0o" => 3, _ => 1 };
         var own = (BigInteger.One << (bitsPerDigit * count)) - 1;
         var shorterReads = TimeSpan.MaxValue;
+        var shortestReads = TimeSpan.MaxValue;
         var reads = TimeSpan.MaxValue;
         var exactText = TimeSpan.MaxValue;
         var ownText = TimeSpan.MaxValue;
         double? number = null;
         string? exact = null;
         string? expected = null;
-        bool LinearRead() => reads < shorterReads * LinearGrowthBound;
+        bool LinearRead() => reads < shorterReads * LinearGrowthBound && reads < shortestReads * LinearGrowthBound;
         bool OwnCostText() => exactText < (ownText + reads / ReadsPerSample) * OwnTimeBound;
         for (var sample = 0; sample < MaxSamples && (sample < Samples || !LinearRead() || !OwnCostText()); sample++)
         {
             shorterReads = Fastest(shorterReads, () =>
             {
                 for (var i = 0; i < ReadsPerSample * SizeRatio; i++) SqliteJsonInput.Numeric(shorter);
+            });
+            shortestReads = Fastest(shortestReads, () =>
+            {
+                for (var i = 0; i < ReadsPerSample * WideSizeRatio; i++) SqliteJsonInput.Numeric(shortest);
             });
             reads = Fastest(reads, () =>
             {
@@ -60,7 +68,8 @@ public sealed class SqliteJsonReadCostTests
         }
         Assert.True(LinearRead(),
             $"{ReadsPerSample} reads of {count} digits after {reads.TotalMilliseconds} ms, " +
-            $"{ReadsPerSample * SizeRatio} reads of {count / SizeRatio} digits after {shorterReads.TotalMilliseconds} ms");
+            $"{ReadsPerSample * SizeRatio} reads of {count / SizeRatio} digits after {shorterReads.TotalMilliseconds} ms, " +
+            $"{ReadsPerSample * WideSizeRatio} reads of {count / WideSizeRatio} digits after {shortestReads.TotalMilliseconds} ms");
         Assert.True(OwnCostText(),
             $"exact text after {exactText.TotalMilliseconds} ms, .NET's own text after {ownText.TotalMilliseconds} ms");
         Assert.NotNull(number);
