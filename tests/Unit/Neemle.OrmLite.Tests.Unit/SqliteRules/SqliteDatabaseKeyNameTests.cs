@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+using System.Data.Common;
 using Neemle.OrmLite.Sqlite;
 using Xunit;
 
@@ -101,6 +101,9 @@ public sealed class SqliteDatabaseKeyNameTests
     }
 
 
+    private static DbConnectionStringBuilder Parsed(string connectionString) =>
+        new() { ConnectionString = connectionString };
+
     private static SqliteDataSource Source(string connectionString) =>
         new(connectionString, SqliteProvider.MinimumVersion);
 
@@ -111,10 +114,10 @@ public sealed class SqliteDatabaseKeyNameTests
         using var memory = Source("Data Source=:memory:");
         using var uri = Source("Data Source=file:x?mode=memory&cache=shared");
 
-        var pinned = new SqliteConnectionStringBuilder(relative.ConnectionString);
+        var pinned = Parsed(relative.ConnectionString);
 
-        Assert.Equal(Path.GetFullPath("pinned-rel.db"), pinned.DataSource);
-        Assert.False(pinned.Pooling);
+        Assert.Equal(Path.GetFullPath("pinned-rel.db"), (string)pinned["Data Source"]);
+        Assert.False(bool.Parse((string)pinned["Pooling"]));
         Assert.Equal("Data Source=:memory:", memory.ConnectionString);
         Assert.Equal("Data Source=file:x?mode=memory&cache=shared", uri.ConnectionString);
     }
@@ -128,7 +131,7 @@ public sealed class SqliteDatabaseKeyNameTests
     {
         using var source = Source("Data Source=" + uri);
 
-        var pinned = new SqliteConnectionStringBuilder(source.ConnectionString).DataSource;
+        var pinned = (string)Parsed(source.ConnectionString)["Data Source"];
 
         Assert.StartsWith("file:", pinned, StringComparison.Ordinal);
         Assert.EndsWith(tail, pinned, StringComparison.Ordinal);
@@ -149,8 +152,8 @@ public sealed class SqliteDatabaseKeyNameTests
     [Fact(DisplayName = "pinning expands the data directory macro into the absolute path")]
     public void Pinning_expands_the_macro()
     {
-        var pinned = new SqliteConnectionStringBuilder(SqliteDatabaseKey.Pin("Data Source=|DataDirectory|a.db", _root));
+        var pinned = Parsed(SqliteDatabaseKey.Pin("Data Source=|DataDirectory|a.db", _root));
 
-        Assert.Equal(At("a.db"), pinned.DataSource);
+        Assert.Equal(At("a.db"), (string)pinned["Data Source"]);
     }
 }
