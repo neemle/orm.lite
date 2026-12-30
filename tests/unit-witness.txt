@@ -842,3 +842,4 @@ Neemle.OrmLite.Tests.Unit.Orphans.OrphanLoadedTypeTests	separate load contexts k
 Neemle.OrmLite.Tests.Unit.Orphans.OrphanMaterializerTests	full and partial read paths tag orphan provenance on doubles (ORML-637)
 Neemle.OrmLite.Tests.Unit.Orphans.OrphanRegistrationTests	orphan registration refusals (ORML-637)
 Neemle.OrmLite.Tests.Unit.Orphans.OrphanRoundTwoEvidenceRenderingTests	cancellation wrapping and orphan statement order without an engine (ORML-637)
+Neemle.OrmLite.Tests.Unit.Orphans.OrphanAttackReviewRenderingTests	the orphan emitters parse no generated C# (ORML-113 F5, ORML-637)
