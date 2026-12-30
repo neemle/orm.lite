@@ -12,7 +12,7 @@ public sealed class SqliteJsonReadCostTests
 {
     private const long NumericBudgetMilliseconds = 250;
 
-    private const int SizeRatio = 8;
+    private const int SizeRatio = 32;
 
     private const int ReadsPerSample = 8;
 
