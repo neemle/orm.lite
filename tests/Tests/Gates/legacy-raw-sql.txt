@@ -1,7 +1,7 @@
-tests/Tests/Corpus/Cases/DdlBuilderCases.cs|3
-tests/Tests/Corpus/Cases/RefusalCases.cs|1
-tests/Tests/Corpus/GeneratorFixtures/Diagnostics/Declarations.cs|4
-tests/Tests/Corpus/GeneratorFixtures/Entities/Migrations.cs|1
+tests/Unit/Neemle.OrmLite.Tests.Unit/Corpus/Cases/DdlBuilderCases.cs|3
+tests/Unit/Neemle.OrmLite.Tests.Unit/Corpus/Cases/RefusalCases.cs|1
+tests/Unit/Neemle.OrmLite.Tests.Unit/Corpus/GeneratorFixtures/Diagnostics/Declarations.cs|4
+tests/Unit/Neemle.OrmLite.Tests.Unit/Corpus/GeneratorFixtures/Entities/Migrations.cs|1
 tests/Unit/Neemle.OrmLite.Tests.Unit/Nodes/DdlOperationTests.cs|3
 tests/Unit/Neemle.OrmLite.Tests.Unit/Nodes/MigrationReversibilityTests.cs|1
 tests/Integration/Neemle.OrmLite.Tests.Integration/Nodes/PostgresMigrationSetTests.cs|1

@@ -716,6 +716,7 @@ Neemle.OrmLite.Tests.Unit.QueryTerminalState.FirstRowWireTests	the first-row rea
 Neemle.OrmLite.Tests.Unit.QueryTerminalState.QueryStateWriteStructuralTests	no terminal of Query.cs writes the scope or the paging (ORML-328)
 Neemle.OrmLite.Tests.Unit.QueryTerminalState.TerminalCensusDriftGuardTests	every terminal of Query<T> is in the no-write census or excluded by name (ORML-328)
 Neemle.OrmLite.Tests.Unit.QueryTerminalState.TerminalCensusRenderingTests	no terminal writes the query it is called on, on PostgreSQL text recorded by doubles (ORML-328)
+Neemle.OrmLite.Tests.Corpus.CorpusGoldenTests	the corpus goldens equal the live output (ORML-334)
 Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedTokenFixtureGoldenTests	token golden over the added fixtures: loaders, thresholds, names and diagnostic ids (ORML-632)
 Neemle.OrmLite.Tests.Unit.SingleTable.GeneratedLineWidthTests	no generated line over 120 characters except the ones main leaves (ORML-625)
 Neemle.OrmLite.Tests.Unit.WriteModel.GraphSaveTokenNameTests	a consumer name equal to __GraphSaveTokens gives the token container the suffixed name, loaders inserted after the render included (ORML-626)

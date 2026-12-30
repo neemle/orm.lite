@@ -6,9 +6,9 @@ public sealed record CorpusResult(IReadOnlyList<CorpusEntry> Entries, string Ind
 
 public static partial class CorpusCatalog
 {
-    public const string GoldenDirectory = "tests/Tests/Corpus/Goldens";
+    public const string GoldenDirectory = "tests/Unit/Neemle.OrmLite.Tests.Unit/Corpus/Goldens";
 
-    public const string IndexFile = "tests/Tests/Corpus/INDEX.md";
+    public const string IndexFile = "tests/Unit/Neemle.OrmLite.Tests.Unit/Corpus/INDEX.md";
 
     public const string GoldenSuffix = ".golden";
 
@@ -73,29 +73,6 @@ public static partial class CorpusCatalog
         else if (!string.Equals(File.ReadAllText(indexPath), result.Index, StringComparison.Ordinal))
             problems.Add("INDEX.md: " + FirstDifference(File.ReadAllText(indexPath), result.Index));
         return problems;
-    }
-
-    public static void Write(string root, CorpusResult result)
-    {
-        var directory = Path.Combine(root, GoldenDirectory.Replace('/', Path.DirectorySeparatorChar));
-        // A generated source whose golden is still the same code keeps its pinned text, so a formatting change of the
-        // generator never churns the corpus.
-        var kept = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var entry in result.Entries.Where(IsGeneratedSource))
-        {
-            var path = PathOf(root, entry);
-            if (!File.Exists(path)) continue;
-            var pinned = File.ReadAllText(path);
-            if (GeneratedCodeEquivalence.AreEquivalent(pinned, entry.Text)) kept[RelativeOf(entry)] = pinned;
-        }
-        if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
-        foreach (var entry in result.Entries)
-        {
-            var path = PathOf(root, entry);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, kept.GetValueOrDefault(RelativeOf(entry), entry.Text), new System.Text.UTF8Encoding(false));
-        }
-        File.WriteAllText(Path.Combine(root, IndexFile.Replace('/', Path.DirectorySeparatorChar)), result.Index, new System.Text.UTF8Encoding(false));
     }
 
     private static string FirstDifference(string pinned, string captured)
