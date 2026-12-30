@@ -98,6 +98,37 @@ public sealed class GeneratedCodeEquivalenceTests
         Assert.Contains("right", difference, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Repeated_text_length_difference_is_visible()
+    {
+        var head = "#if OFF\n" + new string('x', 200);
+        var difference = GeneratedCodeEquivalence.Difference(
+            head + "xa\n#endif\n",
+            head + "a\n#endif\n");
+
+        Assert.NotNull(difference);
+        var parts = difference!.Split('`');
+        Assert.NotEqual(parts[1], parts[3]);
+    }
+
+    [Fact]
+    public void Clipped_difference_preserves_valid_unicode()
+    {
+        var head = "#if OFF\n" + new string('x', 160)
+            + "\U0001F600" + new string('x', 39);
+        var tail = new string('z', 100) + "\n#endif\n";
+        var difference = GeneratedCodeEquivalence.Difference(
+            head + "L" + tail,
+            head + "R" + tail);
+
+        Assert.NotNull(difference);
+        var encoding = new System.Text.UTF8Encoding(false, true);
+        Assert.Null(Record.Exception(() =>
+        {
+            encoding.GetByteCount(difference!);
+        }));
+    }
+
     [Fact(DisplayName = "a source that does not parse is never the same code")]
     public void An_unparsable_source_is_not_equivalent()
     {
