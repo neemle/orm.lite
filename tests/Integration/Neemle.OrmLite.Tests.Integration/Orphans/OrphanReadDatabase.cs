@@ -1,7 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Sqlite;
 
-namespace Neemle.OrmLite.Tests.Orphans;
+namespace Neemle.OrmLite.Tests.Integration.Orphans;
 
 internal sealed class OrphanReadDatabase : IAsyncDisposable, IOrmDiagnosticsSink
 {

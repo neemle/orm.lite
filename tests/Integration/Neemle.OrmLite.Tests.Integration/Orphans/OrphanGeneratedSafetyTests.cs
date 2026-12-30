@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using Xunit;
 
-namespace Neemle.OrmLite.Tests.Orphans;
+namespace Neemle.OrmLite.Tests.Integration.Orphans;
 
 [Collection("Graph")]
 public sealed class OrphanGeneratedSafetyTests
@@ -13,14 +13,14 @@ public sealed class OrphanGeneratedSafetyTests
     {
         var assembly = await Bootstrap();
         var type = Entity(assembly, name);
-        Assert.NotNull(OrmMeta.ReadDescriptor(type));
+        Assert.NotNull(OrphanInternals.ReadDescriptor(type));
         Assert.Contains("name", OrmMeta.Get(type).Columns);
-        Assert.False(OrphanModel.CurrentForRead(type));
+        Assert.False(OrphanInternals.CurrentForRead(type));
         Unread(assembly);
         await using var database = await OrphanReadDatabase.Open();
         await using var connection = await database.Context.DataSource.OpenConnectionAsync();
         await using var command = connection.CreateCommand();
-        var table = OrmMeta.ReadDescriptor(type)!.Table;
+        var table = OrphanInternals.ReadDescriptor(type)!.Table;
         command.CommandText = "CREATE TABLE " + table + "(id TEXT PRIMARY KEY,name TEXT NOT NULL)";
         await command.ExecuteNonQueryAsync();
         var instance = Activator.CreateInstance(type)!;
@@ -45,10 +45,10 @@ public sealed class OrphanGeneratedSafetyTests
     {
         var assembly = await Bootstrap();
         var parent = Entity(assembly, parentName); var child = Entity(assembly, childName);
-        var foreign = Assert.Single(OrmMeta.ReadDescriptor(child)!.ForeignKeys);
+        var foreign = Assert.Single(OrphanInternals.ReadDescriptor(child)!.ForeignKeys);
         Assert.Equal("parent_id", foreign.LocalColumn);
-        Assert.Equal(OrmMeta.ReadDescriptor(parent)!.Table, foreign.Target.Table);
-        var failure = Assert.Throws<OrphanException>(() => OrphanModel.Resolve(parent, child, "Children"));
+        Assert.Equal(OrphanInternals.ReadDescriptor(parent)!.Table, foreign.Target.Table);
+        var failure = Assert.Throws<OrphanException>(() => OrphanInternals.Resolve(parent, child, "Children"));
         Assert.Equal(OrphanError.UnsupportedMapping, failure.Error);
         Assert.Equal(OrphanOutcome.NotStarted, failure.Outcome);
         Unread(assembly);
@@ -59,7 +59,7 @@ public sealed class OrphanGeneratedSafetyTests
     {
         var assembly = await Bootstrap();
         var parent = Entity(assembly, "RecordParent"); var child = Entity(assembly, "RecordChild");
-        var binding = OrphanModel.Resolve(parent, child, "Children");
+        var binding = OrphanInternals.Resolve(parent, child, "Children");
         var id = new Guid(23, 0, 0, new byte[8]); var owner = new Guid(24, 0, 0, new byte[8]);
         var instance = Activator.CreateInstance(child, id, owner, "record")!;
         Assert.Equal(id, binding.Child.Key(instance));

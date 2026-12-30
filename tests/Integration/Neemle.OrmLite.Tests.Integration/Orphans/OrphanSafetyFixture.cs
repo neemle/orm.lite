@@ -1,6 +1,6 @@
 using System.Reflection;
 
-namespace Neemle.OrmLite.Tests.Orphans;
+namespace Neemle.OrmLite.Tests.Integration.Orphans;
 
 internal static class OrphanSafetyFixture
 {

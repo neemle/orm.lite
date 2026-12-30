@@ -30,7 +30,7 @@ Neemle.OrmLite.Tests.Orphans.OrphanAttackReviewTests	Unit	Neemle.OrmLite.Tests.U
 Neemle.OrmLite.Tests.Orphans.OrphanCalculatedCopyTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanCalculatedCopyTests	1	1	
 Neemle.OrmLite.Tests.Orphans.OrphanCaseFoldTriggerTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.OrphanCaseFoldTriggerTests	2	2	
 Neemle.OrmLite.Tests.Orphans.OrphanGeneratedBindingTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanGeneratedBindingTests	1	1	the consumer is compiled in process with the generator, not by a child csc
-Neemle.OrmLite.Tests.Orphans.OrphanGeneratedSafetyTests	legacy	Neemle.OrmLite.Tests.Orphans.OrphanGeneratedSafetyTests	6	6	open owner question: needs the SDK C# 13 compiler (child process) and Runtime internals at once; stays in tests/Tests
+Neemle.OrmLite.Tests.Orphans.OrphanGeneratedSafetyTests	Integration	Neemle.OrmLite.Tests.Integration.Orphans.OrphanGeneratedSafetyTests	6	6	SDK C# 13 compile as before; Runtime internals are read by reflection
 Neemle.OrmLite.Tests.Orphans.OrphanGraphOriginTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanGraphOriginTests	3	3	rows come from an ADO.NET double instead of a SQLite file
 Neemle.OrmLite.Tests.Orphans.OrphanGuardFailureContractTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanGuardFailureContractTests	2	2	
 Neemle.OrmLite.Tests.Orphans.OrphanGuardSessionContractTests	Unit	Neemle.OrmLite.Tests.Unit.Orphans.OrphanGuardSessionContractTests	6	6	
