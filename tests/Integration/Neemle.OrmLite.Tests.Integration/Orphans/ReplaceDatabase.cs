@@ -57,7 +57,7 @@ internal sealed class ReplaceDatabase : IAsyncDisposable, IOrmDiagnosticsSink
     // one statement run inside the scope after the guard verified. Built the way OrmLite.OpenAsync builds a context.
     internal Task<OrmContext> StaleContextAsync(string sql, params object?[] values)
     {
-        var factory = new StaleGuardFactory(ProviderRegistry.Resolve(_options), sql, values);
+        var factory = StaleGuardFactory.For(ProviderRegistry.Resolve(_options), sql, values);
         ProviderRegistry.Register(factory);
         var options = new OrmLiteOptions
         {
