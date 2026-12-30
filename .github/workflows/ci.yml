@@ -450,7 +450,6 @@ jobs:
 
   demo-sqlite:
     name: 4 demo-sqlite
-    needs: package
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hel1-small"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
@@ -474,7 +473,6 @@ jobs:
 
   demo-postgres:
     name: 4 demo-postgres
-    needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

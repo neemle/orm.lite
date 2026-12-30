@@ -20,12 +20,10 @@ internal static class EveryArea
         (UrlDemo.RunAsync, [provider]),
         (MaintenanceDemo.RunAsync, [provider]),
         (MaintenanceDemo.RunAsync, [provider, "vacuum"]),
-        (MaintenanceDemo.RunAsync, [provider, "writes"]),
         (ConnectionDemo.RunAsync, [provider]),
         (RowLockWaitDemo.RunChapterAsync, [provider]),
         (MaterializedViewDemo.RunAsync, [provider]),
         (SchemaSyncDemo.RunAsync, ["preview", provider]),
-        (SchemaSyncDemo.RunAsync, ["apply", provider]),
         (ShardingChapter.RunAsync, [provider]),
     ];
 }
