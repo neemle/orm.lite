@@ -1,7 +1,7 @@
 // Provenance (ORML-329, FULL, round 2, finding SIZE02): a reviewer-authored test under section 803.8.
 using Xunit;
 
-namespace Neemle.OrmLite.Tests.Gates;
+namespace Neemle.OrmLite.Tests;
 
 public sealed class MigratedFixtureExclusionTests
 {

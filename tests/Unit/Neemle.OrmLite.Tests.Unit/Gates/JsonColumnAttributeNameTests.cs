@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Neemle.OrmLite.Tests.Gates;
+namespace Neemle.OrmLite.Tests.Unit.Gates;
 
 // ORML-397 (5): the name of the attribute that the package registers as a JsonLite root is defined once, as
 // JsonCodecBinding.AttributeName in the generator. The sites that cannot share a constant (the package's targets, two

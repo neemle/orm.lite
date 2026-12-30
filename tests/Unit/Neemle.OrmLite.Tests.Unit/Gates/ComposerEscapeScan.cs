@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-namespace Neemle.OrmLite.Tests.Gates;
+namespace Neemle.OrmLite.Tests.Unit.Gates;
 
 // Finds the Composer escapes the generator must not use: a Raw* call, parsing text into a document (Parse, ParseTree)
 // or reformatting one (Reformat). What it guarantees: every such call that the generator compiles, in any configuration
@@ -135,7 +135,7 @@ internal static class ComposerEscapeScan
             {
                 throw new InvalidOperationException("The Generator project's " + configuration
                     + " preprocessor symbols are missing from the test assembly; see ReadGeneratorDefineConstants in "
-                    + "tests/Tests/Tests.csproj.");
+                    + "tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj.");
             }
         }
 

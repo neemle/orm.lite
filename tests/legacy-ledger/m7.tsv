@@ -61,20 +61,17 @@ Neemle.OrmLite.Tests.SoftDelete.Writes.SoftDeleteQueryWriteTests	Integration	Nee
 Neemle.OrmLite.Tests.SoftDelete.Writes.SoftDeleteQueryWriteTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.Writes.SoftDeleteQueryWriteRenderingTests	0	6	split: the six rendered cases
 Neemle.OrmLite.Tests.SqliteRules.ProviderSelectionTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.ProviderSelectionTests	17	8	split; public API only
 Neemle.OrmLite.Tests.SqliteRules.ProviderSelectionTests	Unit	Neemle.OrmLite.Tests.Unit.SqliteRules.ProviderSettingsTests	0	10	split: the connection-string cases, read with DbConnectionStringBuilder; listed delta +1: the explicit string case is kept in Unit and its refusal in Integration
-Neemle.OrmLite.Tests.SqliteRules.SqliteDataDirectoryTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteDataDirectoryTests	2	1	split; public API only
-Neemle.OrmLite.Tests.SqliteRules.SqliteDataDirectoryTests	Legacy	Neemle.OrmLite.Tests.SqliteRules.SqliteDataDirectoryTests	0	1	kept in the legacy suite unchanged (AC-m7b.2 open): needs Sqlite internals and a real file or engine
+Neemle.OrmLite.Tests.SqliteRules.SqliteDataDirectoryTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteDataDirectoryTests	2	2	split; public API, and the Sqlite grant for 1 case that needs an internal and a real file or engine (ORML-161 v5)
 Neemle.OrmLite.Tests.SqliteRules.SqliteDataSourceProbeTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteDataSourceProbeTests	4	4	moved; public API only
-Neemle.OrmLite.Tests.SqliteRules.SqliteDatabaseKeyTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteDatabaseKeyTests	33	1	split; public API only
+Neemle.OrmLite.Tests.SqliteRules.SqliteDatabaseKeyTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteDatabaseKeyTests	33	6	split; public API, and the Sqlite grant for 5 cases that need an internal and a real file or engine (ORML-161 v5)
 Neemle.OrmLite.Tests.SqliteRules.SqliteDatabaseKeyTests	Unit	Neemle.OrmLite.Tests.Unit.SqliteRules.SqliteDatabaseKeyNameTests	0	27	split: the key and pinning cases that write no file and open nothing
-Neemle.OrmLite.Tests.SqliteRules.SqliteDatabaseKeyTests	Legacy	Neemle.OrmLite.Tests.SqliteRules.SqliteDatabaseKeyTests	0	5	kept in the legacy suite unchanged (AC-m7b.2 open): needs Sqlite internals and a real file or engine
 Neemle.OrmLite.Tests.SqliteRules.SqliteDdlTests	Unit	Neemle.OrmLite.Tests.Unit.SqliteRules.SqliteDdlTests	7	7	moved
 Neemle.OrmLite.Tests.SqliteRules.SqliteFootprintRosterTests	Unit	Neemle.OrmLite.Tests.Unit.SqliteRules.SqliteFootprintRosterTests	5	5	moved
 Neemle.OrmLite.Tests.SqliteRules.SqliteGateSpellingTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteGateSpellingTests	4	4	moved
 Neemle.OrmLite.Tests.SqliteRules.SqliteInnocuousFunctionTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteInnocuousFunctionTests	3	3	moved
 Neemle.OrmLite.Tests.SqliteRules.SqliteMigrationPlannerTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteMigrationPlannerTests	17	17	moved; public API only
-Neemle.OrmLite.Tests.SqliteRules.SqliteProviderTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteProviderTests	52	18	split; public API only
+Neemle.OrmLite.Tests.SqliteRules.SqliteProviderTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteProviderTests	52	19	split; public API, and the Sqlite grant for 1 case that needs an internal and a real file or engine (ORML-161 v5)
 Neemle.OrmLite.Tests.SqliteRules.SqliteProviderTests	Unit	Neemle.OrmLite.Tests.Unit.SqliteRules.SqliteProviderRulesTests	0	33	split: the engine-free version, matching, codec and key cases
-Neemle.OrmLite.Tests.SqliteRules.SqliteProviderTests	Legacy	Neemle.OrmLite.Tests.SqliteRules.SqliteProviderTests	0	1	kept in the legacy suite unchanged (AC-m7b.2 open): needs Sqlite internals and a real file or engine
 Neemle.OrmLite.Tests.SqliteRules.SqliteRebuildTriggerTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteRebuildTriggerTests	3	3	moved
 Neemle.OrmLite.Tests.SqliteRules.SqliteSerializerTests	Unit	Neemle.OrmLite.Tests.Unit.SqliteRules.SqliteSerializerTests	13	13	moved
 Neemle.OrmLite.Tests.SqliteRules.SqliteSqlTextTests	Unit	Neemle.OrmLite.Tests.Unit.SqliteRules.SqliteSqlTextTests	16	16	moved

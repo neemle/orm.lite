@@ -1,6 +1,7 @@
+using Neemle.OrmLite.Tests.Gates;
 using Xunit;
 
-namespace Neemle.OrmLite.Tests.Gates;
+namespace Neemle.OrmLite.Tests.Unit.Gates;
 
 public sealed class ProviderLiteralShapeGateTests
 {

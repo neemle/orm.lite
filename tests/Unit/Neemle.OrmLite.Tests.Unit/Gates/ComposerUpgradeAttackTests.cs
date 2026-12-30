@@ -1,6 +1,6 @@
 using Xunit;
 
-namespace Neemle.OrmLite.Tests.Gates;
+namespace Neemle.OrmLite.Tests.Unit.Gates;
 
 // Admitted reviewer test, kept as a regression guard (provenance: ORML-143, §803 FULL, round 1; tracked as ORML-147).
 // Committed with its assertions unchanged; only the sibling test the review refused was left out.

@@ -1,6 +1,6 @@
 using Xunit;
 
-namespace Neemle.OrmLite.Tests.Gates;
+namespace Neemle.OrmLite.Tests.Unit.Gates;
 
 // The composer-only gate sees what the generator compiles in each configuration it is built in, and only that.
 public sealed class ComposerEscapeConfigurationTests

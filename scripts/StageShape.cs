@@ -102,6 +102,7 @@ string[] StaticTokens() =>
     "dotnet run scripts/CoverageGate.cs -- self-test",
     "dotnet run scripts/DependencyAudit.cs -- self-test",
     "dotnet run scripts/TierOverlap.cs -- self-test",
+    "dotnet run scripts/CapabilityCheck.cs -- self-test", "dotnet run scripts/CapabilityCheck.cs -- source",
     "dotnet build Neemle.OrmLite.slnx -c Release -warnaserror",
     "dotnet run scripts/TierOverlap.cs -- check",
     "dotnet run scripts/DependencyAudit.cs -- check",
@@ -492,6 +493,8 @@ jobs:
       - run: dotnet run scripts/CoverageGate.cs -- self-test
       - run: dotnet run scripts/DependencyAudit.cs -- self-test
       - run: dotnet run scripts/TierOverlap.cs -- self-test
+      - run: dotnet run scripts/CapabilityCheck.cs -- self-test
+      - run: dotnet run scripts/CapabilityCheck.cs -- source
       - run: dotnet build Neemle.OrmLite.slnx -c Release -warnaserror
       - run: dotnet run scripts/TierOverlap.cs -- check
       - run: dotnet run scripts/DependencyAudit.cs -- check
@@ -768,6 +771,9 @@ string CaseTable() => """
     the audit check narrowed to one project~sub~      - run: dotnet run scripts/DependencyAudit.cs -- check~      - run: dotnet run scripts/DependencyAudit.cs -- check src/Core/Core.csproj~must run exactly that command
     the audit check in a block that swallows its exit code~sub~      - run: dotnet run scripts/DependencyAudit.cs -- check~      - run: |\n          set +e\n          dotnet run scripts/DependencyAudit.cs -- check\n          true~must run exactly that command
     a build that is not strict~sub~ -c Release -warnaserror~ -c Release~Release -warnaserror`
+    the capability check before its self-test~before~CapabilityCheck.cs -- source~CapabilityCheck.cs -- self-test~must come after
+    an if on the capability check~ins~CapabilityCheck.cs -- source~        if: always()~a gate that can be skipped
+    the capability check masked~sub~CapabilityCheck.cs -- source~CapabilityCheck.cs -- source || true~masks the exit code
     the ReadmeCheck source first~before~ReadmeCheck.cs -- source~ReadmeCheck.cs -- self-test~must come after
     the gate of the test job before the tests~before~check TestResults/tests.trx~- name: Test~must come after
     the harness step before the first gate~before~Roslyn14.csproj~- name: Gate ports~must come after
