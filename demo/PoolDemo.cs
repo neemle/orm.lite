@@ -29,7 +29,7 @@ internal static class PoolDemo
         }
         var ok = args[0] == "sqlite" ? await SqliteAsync() : await PostgresAsync();
         Console.WriteLine(ok ? "pool chapter ok" : "pool chapter FAILED");
-        Console.WriteLine($"22. pool and timeout options: {(ok ? "ok" : "FAILED")}");
+        if (args.Length == 0) Console.WriteLine($"22. pool and timeout options: {(ok ? "ok" : "FAILED")}");
         return ok ? 0 : 1;
     }
 
