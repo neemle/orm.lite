@@ -1,9 +1,11 @@
 using Microsoft.CodeAnalysis;
 using Xunit;
 using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
+using Neemle.OrmLite.Tests.Unit.SoftDelete.Fixtures;
 
 namespace Neemle.OrmLite.Tests.Unit.SoftDelete.Registry;
 
+[DropsFixtureMigrations]
 public sealed class LabelOwnersEmissionTests
 {
     private const string Members =

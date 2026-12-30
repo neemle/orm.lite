@@ -1,9 +1,11 @@
 using Neemle.OrmLite;
 using Xunit;
 using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
+using Neemle.OrmLite.Tests.Unit.SoftDelete.Fixtures;
 
 namespace Neemle.OrmLite.Tests.Unit.SoftDelete.History;
 
+[DropsFixtureMigrations]
 public sealed class HistoryEmissionTests
 {
     private const string Plain = "[Key] public Guid Id { get; set; } public string Name { get; set; } = \"\"; public DateTime? DeletedAt { get; set; }";

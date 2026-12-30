@@ -1,8 +1,10 @@
 using Xunit;
 using static Neemle.OrmLite.Tests.MigrationReversibility.MigrationGeneratorRun;
+using Neemle.OrmLite.Tests.Unit.SoftDelete.Fixtures;
 
 namespace Neemle.OrmLite.Tests.Unit.SoftDelete.Tenant;
 
+[DropsFixtureMigrations]
 public sealed class SoftTenantEmissionTests
 {
     private const string Plain = "[Key] public Guid Id { get; set; } public string Name { get; set; } = \"\"; public DateTime? DeletedAt { get; set; }";

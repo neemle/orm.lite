@@ -159,4 +159,12 @@ public sealed class SqliteDatabaseKeyTests : IDisposable
         Assert.Same(SqliteDatabaseKey.Of(relative), SqliteDatabaseKey.Of(relative));
         Assert.Null(SqliteDatabaseKey.Of(memory));
     }
+
+    [Fact(DisplayName = "pinning expands the data directory macro into the absolute path")]
+    public void Pinning_expands_the_macro()
+    {
+        var pinned = new SqliteConnectionStringBuilder(SqliteDatabaseKey.Pin("Data Source=|DataDirectory|a.db", _root));
+
+        Assert.Equal(At("a.db"), pinned.DataSource);
+    }
 }

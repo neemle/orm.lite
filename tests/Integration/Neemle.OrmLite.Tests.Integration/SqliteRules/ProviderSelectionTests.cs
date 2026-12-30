@@ -61,6 +61,21 @@ public sealed class ProviderSelectionTests
         Assert.Contains("sqlite", ProviderRegistry.Installed);
     }
 
+    [Fact(DisplayName = "the sqlite connection string carries foreign keys, recursive triggers and a finite timeout, and honours the options")]
+    public void The_sqlite_connection_string_is_complete()
+    {
+        var builder = new SqliteConnectionStringBuilder(SqliteProviderFactory.ConnectionStringOf(
+            new OrmLiteOptions { Path = "x.db", BusyTimeoutSeconds = 7, Pooling = false }));
+
+        Assert.Equal("x.db", builder.DataSource);
+        Assert.True(builder.ForeignKeys);
+        Assert.True(builder.RecursiveTriggers);
+        Assert.Equal(7, builder.DefaultTimeout);
+        Assert.False(builder.Pooling);
+        Assert.Equal(SqliteOpenMode.ReadWriteCreate, builder.Mode);
+        Assert.Equal(30, new SqliteConnectionStringBuilder(SqliteProviderFactory.ConnectionStringOf(new OrmLiteOptions { Path = "x.db" })).DefaultTimeout);
+    }
+
     [Fact(DisplayName = "an explicit connection string is kept, and a timeout of zero in it is refused when the data source is gated")]
     public async Task An_explicit_connection_string_is_validated()
     {

@@ -4,9 +4,11 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Xunit;
+using Neemle.OrmLite.Tests.Unit.SoftDelete.Fixtures;
 
 namespace Neemle.OrmLite.Tests.Unit.SoftDelete.PurgeUpsert;
 
+[DropsFixtureMigrations]
 public sealed partial class SoftPurgeGeneratedSourceCensusTests
 {
     private const string SoftEntity =

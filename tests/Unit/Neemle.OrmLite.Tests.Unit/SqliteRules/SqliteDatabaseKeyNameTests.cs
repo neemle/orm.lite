@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Sqlite;
 using Xunit;
 
@@ -98,13 +97,5 @@ public sealed class SqliteDatabaseKeyNameTests
     {
         Assert.Equal(Key("file:a"), Key("file:a%00b.db"));
         Assert.Equal(Key("file:a"), Key("file:a%00b.db?mode=rwc"));
-    }
-
-    [Fact(DisplayName = "pinning expands the data directory macro into the absolute path")]
-    public void Pinning_expands_the_macro()
-    {
-        var pinned = new SqliteConnectionStringBuilder(SqliteDatabaseKey.Pin("Data Source=|DataDirectory|a.db", _root));
-
-        Assert.Equal(At("a.db"), pinned.DataSource);
     }
 }

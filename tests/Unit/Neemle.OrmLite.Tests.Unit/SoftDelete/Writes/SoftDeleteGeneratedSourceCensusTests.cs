@@ -1,8 +1,10 @@
 using Neemle.OrmLite.Tests.MigrationReversibility;
 using Xunit;
+using Neemle.OrmLite.Tests.Unit.SoftDelete.Fixtures;
 
 namespace Neemle.OrmLite.Tests.Unit.SoftDelete.Writes;
 
+[DropsFixtureMigrations]
 public sealed class SoftDeleteGeneratedSourceCensusTests
 {
     private const string SoftEntity =
