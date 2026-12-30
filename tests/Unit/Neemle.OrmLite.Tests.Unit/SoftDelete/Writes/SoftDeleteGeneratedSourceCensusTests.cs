@@ -4,6 +4,7 @@ using Neemle.OrmLite.Tests.Unit.SoftDelete.Fixtures;
 
 namespace Neemle.OrmLite.Tests.Unit.SoftDelete.Writes;
 
+[Collection("GraphRegistry")]
 [DropsFixtureMigrations]
 public sealed class SoftDeleteGeneratedSourceCensusTests
 {

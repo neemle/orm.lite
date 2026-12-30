@@ -1,7 +1,7 @@
 using System.Data.Common;
 using Neemle.OrmLite.Nodes;
 
-namespace Neemle.OrmLite.Tests.Unit.Orphans;
+namespace Neemle.OrmLite.Tests.Orphans;
 
 internal static class OrphanReadModel<TMarker>
 {

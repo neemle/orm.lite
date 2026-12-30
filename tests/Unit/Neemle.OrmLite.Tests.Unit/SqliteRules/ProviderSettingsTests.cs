@@ -63,4 +63,31 @@ public sealed class ProviderSettingsTests
         Assert.Equal("a", builder["Host"]);
         Assert.Equal("two", builder["Database"]);
     }
+
+
+    [Fact(DisplayName = "the sqlite connection string carries foreign keys, recursive triggers and a finite timeout, and honours the options")]
+    public void The_sqlite_connection_string_is_complete()
+    {
+        var builder = Parsed(new OrmLiteOptions { Path = "x.db", BusyTimeoutSeconds = 7, Pooling = false });
+
+        Assert.Equal("x.db", (string)builder["Data Source"]);
+        Assert.True(bool.Parse((string)builder["Foreign Keys"]));
+        Assert.True(bool.Parse((string)builder["Recursive Triggers"]));
+        Assert.Equal("7", (string)builder["Default Timeout"]);
+        Assert.False(bool.Parse((string)builder["Pooling"]));
+        Assert.Equal("ReadWriteCreate", (string)builder["Mode"]);
+        Assert.Equal("30", (string)Parsed(new OrmLiteOptions { Path = "x.db" })["Default Timeout"]);
+    }
+
+    [Fact(DisplayName = "an explicit connection string is kept")]
+    public void An_explicit_connection_string_is_kept()
+    {
+        var kept = Parsed(new OrmLiteOptions { ConnectionString = "Data Source=y.db;Default Timeout=9;Foreign Keys=False" });
+
+        Assert.Equal("9", (string)kept["Default Timeout"]);
+        Assert.False(bool.Parse((string)kept["Foreign Keys"]));
+    }
+
+    private static DbConnectionStringBuilder Parsed(OrmLiteOptions options) =>
+        new() { ConnectionString = SqliteProviderFactory.ConnectionStringOf(options) };
 }

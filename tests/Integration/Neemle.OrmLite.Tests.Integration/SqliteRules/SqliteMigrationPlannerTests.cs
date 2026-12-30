@@ -1,7 +1,6 @@
 using System.Data.Common;
 using System.Globalization;
 using Neemle.OrmLite.Nodes;
-using Neemle.OrmLite.Sqlite;
 using Neemle.OrmLite.Tests.Behaviour;
 using Xunit;
 
@@ -114,7 +113,7 @@ public sealed class SqliteMigrationPlannerTests(SqliteFixture fixture) : IClassF
         await SeedParentAndChildrenAsync("sg", 30);
         await using var connection = await Ctx.DataSource.OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        await using var unit = new SqliteMigrationUnit((SqliteProvider)Ctx.Provider, connection, false);
+        await using var unit = await Ctx.Provider.Planner!.BeginUnitAsync(connection, [], CancellationToken.None);
 
         var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             unit.PlanAsync(new AddColumn("sg_parent", Col("stamped_at", ColumnType.Timestamp, false, false, Defaults.Now)), transaction, CancellationToken.None));
@@ -133,8 +132,8 @@ public sealed class SqliteMigrationPlannerTests(SqliteFixture fixture) : IClassF
             return Convert.ToString(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture)!;
         }
 
-        var unit = new SqliteMigrationUnit((SqliteProvider)Ctx.Provider, connection, true);
-        await unit.PrepareAsync(CancellationToken.None);
+        var unit = await Ctx.Provider.Planner!.BeginUnitAsync(connection,
+            [new AddForeignKey("fk_unit", "unit_child", Cols("parent_id"), "unit_parent", Cols("id"))], CancellationToken.None);
         var during = await Pragma();
         await unit.DisposeAsync();
 

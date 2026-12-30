@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sqlite;
 using Neemle.OrmLite.Tests.SqliteRules;
@@ -61,29 +60,9 @@ public sealed class ProviderSelectionTests
         Assert.Contains("sqlite", ProviderRegistry.Installed);
     }
 
-    [Fact(DisplayName = "the sqlite connection string carries foreign keys, recursive triggers and a finite timeout, and honours the options")]
-    public void The_sqlite_connection_string_is_complete()
+    [Fact(DisplayName = "a timeout of zero in an explicit connection string is refused when the data source is gated")]
+    public async Task A_timeout_of_zero_is_refused()
     {
-        var builder = new SqliteConnectionStringBuilder(SqliteProviderFactory.ConnectionStringOf(
-            new OrmLiteOptions { Path = "x.db", BusyTimeoutSeconds = 7, Pooling = false }));
-
-        Assert.Equal("x.db", builder.DataSource);
-        Assert.True(builder.ForeignKeys);
-        Assert.True(builder.RecursiveTriggers);
-        Assert.Equal(7, builder.DefaultTimeout);
-        Assert.False(builder.Pooling);
-        Assert.Equal(SqliteOpenMode.ReadWriteCreate, builder.Mode);
-        Assert.Equal(30, new SqliteConnectionStringBuilder(SqliteProviderFactory.ConnectionStringOf(new OrmLiteOptions { Path = "x.db" })).DefaultTimeout);
-    }
-
-    [Fact(DisplayName = "an explicit connection string is kept, and a timeout of zero in it is refused when the data source is gated")]
-    public async Task An_explicit_connection_string_is_validated()
-    {
-        var kept = new SqliteConnectionStringBuilder(SqliteProviderFactory.ConnectionStringOf(
-            new OrmLiteOptions { ConnectionString = "Data Source=y.db;Default Timeout=9;Foreign Keys=False" }));
-
-        Assert.Equal(9, kept.DefaultTimeout);
-        Assert.False(kept.ForeignKeys);
         var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             OrmLite.OpenAsync(new OrmLiteOptions { Provider = "sqlite", ConnectionString = "Data Source=z.db;Default Timeout=0" }));
         Assert.Contains("wait forever", refusal.Message, StringComparison.Ordinal);
@@ -97,7 +76,8 @@ public sealed class ProviderSelectionTests
         var refusal = Assert.Throws<InvalidOperationException>(() => PostgresProvider.Instance.ValidateDataSource("request", source));
 
         Assert.Contains("No Reset On Close", refusal.Message, StringComparison.Ordinal);
-        using var own = new SqliteDataSource("Data Source=a.db;Default Timeout=5", SqliteProvider.MinimumVersion);
+        using var own = SqliteProviderFactory.Instance.CreateDataSource(
+            new OrmLiteOptions { Provider = "sqlite", ConnectionString = "Data Source=a.db;Default Timeout=5" }, DbLaneKind.Request);
         SqliteProvider.Instance.ValidateDataSource("request", own);
     }
 

@@ -10,7 +10,8 @@ Neemle.OrmLite.Tests.Joins.JoinDslPredicateTests	Unit	Neemle.OrmLite.Tests.Unit.
 Neemle.OrmLite.Tests.Joins.JoinExecutionFaultTests	Unit	Neemle.OrmLite.Tests.Unit.Joins.JoinExecutionFaultTests	13	13	
 Neemle.OrmLite.Tests.Joins.JoinExecutionOwnershipTests	Unit	Neemle.OrmLite.Tests.Unit.Joins.JoinExecutionOwnershipTests	5	5	
 Neemle.OrmLite.Tests.Joins.JoinFailureContractTests	Unit	Neemle.OrmLite.Tests.Unit.Joins.JoinFailureContractTests	5	5	
-Neemle.OrmLite.Tests.Joins.JoinGeneratedOrdinalTests	Integration	Neemle.OrmLite.Tests.Integration.Joins.JoinGeneratedOrdinalTests	14	14	the consumer stays compiled by the SDK compiler; the registrations are read by reflection
+Neemle.OrmLite.Tests.Joins.JoinGeneratedOrdinalTests	Unit	Neemle.OrmLite.Tests.Unit.Joins.JoinGeneratedOrdinalTests	14	14	the registrations are internal; the fixture is compiled in process
+Neemle.OrmLite.Tests.Joins.JoinGeneratedOrdinalTests	Integration	Neemle.OrmLite.Tests.Integration.Joins.SqliteJoinConsumerTests	0	1	listed delta: the SDK compiler and real SQLite half of the split, public API only
 Neemle.OrmLite.Tests.Joins.JoinLeftVisitorTests	Unit	Neemle.OrmLite.Tests.Unit.Joins.JoinLeftVisitorTests	4	4	
 Neemle.OrmLite.Tests.Joins.JoinLimitsContractTests	Unit	Neemle.OrmLite.Tests.Unit.Joins.JoinLimitsContractTests	13	13	
 Neemle.OrmLite.Tests.Joins.JoinedRowContractTests	Unit	Neemle.OrmLite.Tests.Unit.Joins.JoinedRowContractTests	9	9	

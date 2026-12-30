@@ -28,7 +28,7 @@ public sealed class SqliteDataSourceProbeTests
     public void The_refusal_names_the_offending_lane()
     {
         using var plain = new CountingSqliteDataSource(Database, new StatementRecorder());
-        using var own = new SqliteDataSource("Data Source=" + Database, SqliteProvider.MinimumVersion);
+        using var own = Own("Data Source=" + Database);
 
         var refusal = Assert.Throws<InvalidOperationException>(
             () => new GatedDataSource(SqliteProvider.Instance, own, own, plain));
@@ -39,8 +39,7 @@ public sealed class SqliteDataSourceProbeTests
     [Fact(DisplayName = "a sqlite source of the library connections passes the probe")]
     public void A_library_source_passes()
     {
-        using var own = new SqliteDataSource(
-            "Data Source=" + Database + ";Default Timeout=5", SqliteProvider.MinimumVersion);
+        using var own = Own("Data Source=" + Database + ";Default Timeout=5");
 
         SqliteProvider.Instance.ValidateDataSource("request", own);
         _ = new GatedDataSource(SqliteProvider.Instance, own, own, own);
@@ -53,6 +52,9 @@ public sealed class SqliteDataSourceProbeTests
 
         Assert.Throws<InvalidOperationException>(() => SqliteProvider.Instance.ValidateDataSource("request", blank));
     }
+
+    private static DbDataSource Own(string connectionString) => SqliteProviderFactory.Instance.CreateDataSource(
+        new OrmLiteOptions { Provider = "sqlite", ConnectionString = connectionString }, DbLaneKind.Request);
 
     private sealed class BlankSource : DbDataSource
     {

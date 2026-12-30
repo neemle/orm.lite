@@ -53,7 +53,8 @@ public sealed class SqliteDataDirectoryTests
         WithDataDirectoryAsync(async directory =>
         {
             var name = "Data Source=|DataDirectory|z.db;Pooling=False";
-            var source = new SqliteDataSource(name, SqliteProvider.MinimumVersion);
+            var source = SqliteProviderFactory.Instance.CreateDataSource(
+                new OrmLiteOptions { Provider = "sqlite", ConnectionString = name }, DbLaneKind.Request);
             await using (source)
             {
                 await using var connection = source.CreateConnection();

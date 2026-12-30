@@ -3,15 +3,15 @@ using System.Reflection;
 
 namespace Neemle.OrmLite.Tests.Unit.Orphans;
 
-public sealed class OrphanMigrationRegistryCleanup : IDisposable
+internal sealed class OrphanMigrationRegistryCleanup(string token) : IDisposable
 {
-    private readonly IReadOnlyList<string> _registered = OrmMigrationRegistry.Tokens;
+    private readonly bool _present = OrmMigrationRegistry.Tokens.Contains(token);
 
     public void Dispose()
     {
+        if (_present) return;
         var sources = (ConcurrentDictionary<string, Func<IReadOnlyList<MigrationContribution>>>)
             typeof(OrmMigrationRegistry).GetField("Sources", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
-        foreach (var token in OrmMigrationRegistry.Tokens.Except(_registered, StringComparer.Ordinal).ToList())
-            sources.TryRemove(token, out _);
+        sources.TryRemove(token, out _);
     }
 }
