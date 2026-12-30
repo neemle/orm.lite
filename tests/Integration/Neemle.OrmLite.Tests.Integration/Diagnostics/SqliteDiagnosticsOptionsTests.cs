@@ -8,17 +8,18 @@ public sealed class SqliteDiagnosticsOptionsTests
     [Fact(DisplayName = "the diagnostics settings load from a JSON block and an environment variable overrides one of them")]
     public void Json_block_and_environment_overlay()
     {
-        var directory = Directory.CreateTempSubdirectory("ormlite-diag-");
-        var path = Path.Combine(directory.FullName, "settings.json");
-        File.WriteAllText(path, """{ "OrmLiteDiag": { "Provider": "sqlite", "Diagnostics": { "SlowThresholdMilliseconds": 200, "StatementLevel": "Trace" } } }""");
         var inherited = Environment.GetEnvironmentVariables().Keys.Cast<string>()
             .Where(name => name.StartsWith("OrmLiteDiag__", StringComparison.OrdinalIgnoreCase))
             .ToDictionary(name => name, Environment.GetEnvironmentVariable);
         var variable = "OrmLiteDiag__Diagnostics__StatementLevel";
-        foreach (var name in inherited.Keys) Environment.SetEnvironmentVariable(name, null);
-        Environment.SetEnvironmentVariable(variable, "Warning");
+        var directory = Directory.CreateTempSubdirectory("ormlite-diag-");
         try
         {
+            var path = Path.Combine(directory.FullName, "settings.json");
+            File.WriteAllText(path, """{ "OrmLiteDiag": { "Provider": "sqlite", "Diagnostics": { "SlowThresholdMilliseconds": 200, "StatementLevel": "Trace" } } }""");
+            foreach (var name in inherited.Keys) Environment.SetEnvironmentVariable(name, null);
+            Environment.SetEnvironmentVariable(variable, "Warning");
+
             var options = OrmLiteOptions.FromJsonFile(path, "OrmLiteDiag");
             Assert.Equal(OrmLogLevel.Trace, options.Diagnostics.StatementLevel);
             Assert.Equal(200, options.Diagnostics.SlowThresholdMilliseconds);
