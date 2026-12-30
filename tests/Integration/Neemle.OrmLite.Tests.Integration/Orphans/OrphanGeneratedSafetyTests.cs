@@ -72,7 +72,7 @@ public sealed class OrphanGeneratedSafetyTests
         var result = await (Task<OrphanResult>)typeof(OrphanGeneratedSafetyTests)
             .GetMethod(nameof(InsertOwnedAsync), BindingFlags.NonPublic | BindingFlags.Static)!
             .MakeGenericMethod(parent, child)
-            .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [database.Context, owner, instance], null)!;
+            .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [database.Context, owner, id, instance], null)!;
 
         Assert.Equal((OrphanOutcome.Committed, 1), (result.Outcome, result.Inserted));
         await using var connection = await database.Context.DataSource.OpenConnectionAsync();
@@ -85,13 +85,13 @@ public sealed class OrphanGeneratedSafetyTests
         Unread(assembly);
     }
 
-    private static async Task<OrphanResult> InsertOwnedAsync<TParent, TChild>(OrmContext context, Guid owner, TChild child)
+    private static async Task<OrphanResult> InsertOwnedAsync<TParent, TChild>(OrmContext context, Guid owner, Guid id, TChild child)
         where TParent : class where TChild : class
     {
         var relation = OrphanCollections.Relation<TParent, TChild, Guid, Guid>("Children");
         await using var replacement = await OrphanCollections.BeginAsync(context, relation, owner,
             new OrphanOptions(new OrphanLimits(20, 20, 20, 20, 400), OrphanMode.Delete));
-        return await replacement.ApplyAsync(new OrphanReplacementRequest<TChild, Guid>([],
+        return await replacement.ApplyAsync(new OrphanReplacementRequest<TChild, Guid>([id],
             OrphanPresentWrites<TChild>.None.Insert(child)));
     }
 
