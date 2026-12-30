@@ -60,8 +60,39 @@ public sealed class OrphanGeneratedSafetyTests
     {
         var assembly = await Bootstrap();
         var parent = Entity(assembly, "RecordParent"); var child = Entity(assembly, "RecordChild");
-        Assert.NotNull(Relation(parent, child));
+        var owner = new Guid(24, 0, 0, new byte[8]); var id = new Guid(23, 0, 0, new byte[8]);
+        await using var database = await OrphanReadDatabase.Open();
+        var schema = OrmSchema.Of("orphan_record", Descriptor(assembly, "RecordParent"), Descriptor(assembly, "RecordChild"));
+        await database.Context.MigrateAsync(schema.Contributions());
+        var orm = assembly.GetType("Neemle.OrmLite.Generated.RecordParentOrm", true)!;
+        await (Task)orm.GetMethod("InsertAsync", [typeof(OrmContext), parent])!.Invoke(null,
+            [database.Context, Activator.CreateInstance(parent, owner)])!;
+        var instance = Activator.CreateInstance(child, id, owner, "record")!;
+
+        var result = await (Task<OrphanResult>)typeof(OrphanGeneratedSafetyTests)
+            .GetMethod(nameof(InsertOwnedAsync), BindingFlags.NonPublic | BindingFlags.Static)!
+            .MakeGenericMethod(parent, child)
+            .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [database.Context, owner, instance], null)!;
+
+        Assert.Equal((OrphanOutcome.Committed, 1), (result.Outcome, result.Inserted));
+        await using var connection = await database.Context.DataSource.OpenConnectionAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id, parent_id, name FROM " + Descriptor(assembly, "RecordChild").Table;
+        await using var reader = await command.ExecuteReaderAsync();
+        Assert.True(await reader.ReadAsync());
+        Assert.Equal((id, owner, "record"), (reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2)));
+        Assert.False(await reader.ReadAsync());
         Unread(assembly);
+    }
+
+    private static async Task<OrphanResult> InsertOwnedAsync<TParent, TChild>(OrmContext context, Guid owner, TChild child)
+        where TParent : class where TChild : class
+    {
+        var relation = OrphanCollections.Relation<TParent, TChild, Guid, Guid>("Children");
+        await using var replacement = await OrphanCollections.BeginAsync(context, relation, owner,
+            new OrphanOptions(new OrphanLimits(20, 20, 20, 20, 400), OrphanMode.Delete));
+        return await replacement.ApplyAsync(new OrphanReplacementRequest<TChild, Guid>([],
+            OrphanPresentWrites<TChild>.None.Insert(child)));
     }
 
     private static async Task<Assembly> Bootstrap()
