@@ -282,4 +282,4 @@ Neemle.OrmLite.Tests.Integration.JsonbColumns.SqliteJsonbMappingTests	migrated f
 Neemle.OrmLite.Tests.Integration.JsonbColumns.SqliteJsonbValueTests	migrated from tests/Tests by the m2a slice (ORML-329)
 Neemle.OrmLite.Tests.Integration.Query.LikeEscapingQueryTests	migrated from tests/Tests by the m2a slice (ORML-329)
 Neemle.OrmLite.Tests.Integration.Purity.LegacyCompileSurfaceTests	section 803 test class of the m2a slice (ORML-329)
-Neemle.OrmLite.Tests.Integration.Joins.JoinGeneratedOrdinalTests	the generated join codecs read the supplied ordinal (ORML-332)
+Neemle.OrmLite.Tests.Integration.Joins.SqliteJoinConsumerTests	an SDK-compiled consumer reads its joined columns from a real SQLite file (ORML-332)
