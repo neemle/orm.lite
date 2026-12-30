@@ -35,3 +35,46 @@ Neemle.OrmLite.Tests.LiveOnlyIndex.IndexSetHashGeneratorTests	Unit	Neemle.OrmLit
 Neemle.OrmLite.Tests.LiveOnlyIndex.LiveOnlyGuardIndexGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.LiveOnlyGuardIndexGeneratorTests	3	3	moved
 Neemle.OrmLite.Tests.LiveOnlyIndex.LiveOnlyIndexGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.LiveOnlyIndexGeneratorTests	9	9	moved
 Neemle.OrmLite.Tests.LiveOnlyIndex.LiveOnlyUpsertTargetTests	Unit	Neemle.OrmLite.Tests.Unit.LiveOnlyIndex.LiveOnlyUpsertTargetTests	9	9	moved
+Neemle.OrmLite.Tests.SoftDelete.CrossEntity.SoftDeleteTOtherPathTests	Integration	Neemle.OrmLite.Tests.Integration.SoftDelete.CrossEntity.SoftDeleteTOtherPathTests	6	5	split: the engine-free member census
+Neemle.OrmLite.Tests.SoftDelete.CrossEntity.SoftDeleteTOtherPathTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.CrossEntity.SoftDeleteTOtherCensusTests	0	1	split: the engine-free member census
+Neemle.OrmLite.Tests.SoftDelete.CrossEntity.TOtherJsonOrderRenderTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.CrossEntity.TOtherJsonOrderRenderTests	4	4	moved
+Neemle.OrmLite.Tests.SoftDelete.EscapeScope.RootEscapeDoesNotReachTOtherTests	Integration	Neemle.OrmLite.Tests.Integration.SoftDelete.EscapeScope.RootEscapeDoesNotReachTOtherTests	5	3	split: the two rendered JSON order cases
+Neemle.OrmLite.Tests.SoftDelete.EscapeScope.RootEscapeDoesNotReachTOtherTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.EscapeScope.RootEscapeDoesNotReachTOtherRenderingTests	0	2	split: the two rendered JSON order cases
+Neemle.OrmLite.Tests.SoftDelete.EscapeScope.WhereInSubRootEscapeTests	Integration	Neemle.OrmLite.Tests.Integration.SoftDelete.EscapeScope.WhereInSubRootEscapeTests	2	2	moved
+Neemle.OrmLite.Tests.SoftDelete.History.HistoryEmissionTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.History.HistoryEmissionTests	1	1	moved
+Neemle.OrmLite.Tests.SoftDelete.PurgeUpsert.SoftPurgeGeneratedSourceCensusTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.PurgeUpsert.SoftPurgeGeneratedSourceCensusTests	6	6	moved
+Neemle.OrmLite.Tests.SoftDelete.PurgeUpsert.SoftPurgeTests	Integration	Neemle.OrmLite.Tests.Integration.SoftDelete.PurgeUpsert.SoftPurgeTests	5	2	split: the three rendered cases
+Neemle.OrmLite.Tests.SoftDelete.PurgeUpsert.SoftPurgeTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.PurgeUpsert.SoftPurgeRenderingTests	0	3	split: the three rendered cases
+Neemle.OrmLite.Tests.SoftDelete.PurgeUpsert.SoftUpsertRenderTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.PurgeUpsert.SoftUpsertRenderTests	7	7	moved
+Neemle.OrmLite.Tests.SoftDelete.Reads.SoftDeleteRootReadCensusTests	Integration	Neemle.OrmLite.Tests.Integration.SoftDelete.Reads.SoftDeleteRootReadCensusTests	29	29	moved whole: the read-path census reads the executed path catalogue of Integration Support
+Neemle.OrmLite.Tests.SoftDelete.Registry.LabelOwnersEmissionTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.Registry.LabelOwnersEmissionTests	14	14	moved
+Neemle.OrmLite.Tests.SoftDelete.Registry.PinnedStatusEmissionTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.Registry.PinnedStatusEmissionTests	11	11	moved
+Neemle.OrmLite.Tests.SoftDelete.Render.QueryPrivateMemberReflectionGuardTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.Render.QueryPrivateMemberReflectionGuardTests	3	3	moved; its own source path follows the new location
+Neemle.OrmLite.Tests.SoftDelete.Render.QueryWhereSlotStructuralTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.Render.QueryWhereSlotStructuralTests	2	2	moved
+Neemle.OrmLite.Tests.SoftDelete.Render.SoftDeleteDeclarationGeneratorTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.Render.SoftDeleteDeclarationGeneratorTests	9	9	moved
+Neemle.OrmLite.Tests.SoftDelete.Render.SoftDeleteRootRenderTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.Render.SoftDeleteRootRenderTests	8	8	moved
+Neemle.OrmLite.Tests.SoftDelete.Tenant.DefaultTenantOptionTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.Tenant.DefaultTenantOptionTests	10	10	moved
+Neemle.OrmLite.Tests.SoftDelete.Tenant.SoftDeclarationRefusalTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.Tenant.SoftDeclarationRefusalTests	12	12	moved
+Neemle.OrmLite.Tests.SoftDelete.Tenant.SoftTenantEmissionTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.Tenant.SoftTenantEmissionTests	7	7	moved
+Neemle.OrmLite.Tests.SoftDelete.Writes.SoftDeleteGeneratedSourceCensusTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.Writes.SoftDeleteGeneratedSourceCensusTests	4	4	moved
+Neemle.OrmLite.Tests.SoftDelete.Writes.SoftDeleteQueryWriteTests	Integration	Neemle.OrmLite.Tests.Integration.SoftDelete.Writes.SoftDeleteQueryWriteTests	14	8	split: the six rendered cases
+Neemle.OrmLite.Tests.SoftDelete.Writes.SoftDeleteQueryWriteTests	Unit	Neemle.OrmLite.Tests.Unit.SoftDelete.Writes.SoftDeleteQueryWriteRenderingTests	0	6	split: the six rendered cases
+Neemle.OrmLite.Tests.SqliteRules.ProviderSelectionTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.ProviderSelectionTests	17	8	split; public API only
+Neemle.OrmLite.Tests.SqliteRules.ProviderSelectionTests	Unit	Neemle.OrmLite.Tests.Unit.SqliteRules.ProviderSettingsTests	0	10	split: the connection-string cases, read with DbConnectionStringBuilder; listed delta +1: the explicit string case is kept in Unit and its refusal in Integration
+Neemle.OrmLite.Tests.SqliteRules.SqliteDataDirectoryTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteDataDirectoryTests	2	1	split; public API only
+Neemle.OrmLite.Tests.SqliteRules.SqliteDataDirectoryTests	Legacy	Neemle.OrmLite.Tests.SqliteRules.SqliteDataDirectoryTests	0	1	kept in the legacy suite unchanged (AC-m7b.2 open): needs Sqlite internals and a real file or engine
+Neemle.OrmLite.Tests.SqliteRules.SqliteDataSourceProbeTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteDataSourceProbeTests	4	4	moved; public API only
+Neemle.OrmLite.Tests.SqliteRules.SqliteDatabaseKeyTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteDatabaseKeyTests	33	1	split; public API only
+Neemle.OrmLite.Tests.SqliteRules.SqliteDatabaseKeyTests	Unit	Neemle.OrmLite.Tests.Unit.SqliteRules.SqliteDatabaseKeyNameTests	0	27	split: the key and pinning cases that write no file and open nothing
+Neemle.OrmLite.Tests.SqliteRules.SqliteDatabaseKeyTests	Legacy	Neemle.OrmLite.Tests.SqliteRules.SqliteDatabaseKeyTests	0	5	kept in the legacy suite unchanged (AC-m7b.2 open): needs Sqlite internals and a real file or engine
+Neemle.OrmLite.Tests.SqliteRules.SqliteDdlTests	Unit	Neemle.OrmLite.Tests.Unit.SqliteRules.SqliteDdlTests	7	7	moved
+Neemle.OrmLite.Tests.SqliteRules.SqliteFootprintRosterTests	Unit	Neemle.OrmLite.Tests.Unit.SqliteRules.SqliteFootprintRosterTests	5	5	moved
+Neemle.OrmLite.Tests.SqliteRules.SqliteGateSpellingTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteGateSpellingTests	4	4	moved
+Neemle.OrmLite.Tests.SqliteRules.SqliteInnocuousFunctionTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteInnocuousFunctionTests	3	3	moved
+Neemle.OrmLite.Tests.SqliteRules.SqliteMigrationPlannerTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteMigrationPlannerTests	17	17	moved; public API only
+Neemle.OrmLite.Tests.SqliteRules.SqliteProviderTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteProviderTests	52	18	split; public API only
+Neemle.OrmLite.Tests.SqliteRules.SqliteProviderTests	Unit	Neemle.OrmLite.Tests.Unit.SqliteRules.SqliteProviderRulesTests	0	33	split: the engine-free version, matching, codec and key cases
+Neemle.OrmLite.Tests.SqliteRules.SqliteProviderTests	Legacy	Neemle.OrmLite.Tests.SqliteRules.SqliteProviderTests	0	1	kept in the legacy suite unchanged (AC-m7b.2 open): needs Sqlite internals and a real file or engine
+Neemle.OrmLite.Tests.SqliteRules.SqliteRebuildTriggerTests	Integration	Neemle.OrmLite.Tests.Integration.SqliteRules.SqliteRebuildTriggerTests	3	3	moved
+Neemle.OrmLite.Tests.SqliteRules.SqliteSerializerTests	Unit	Neemle.OrmLite.Tests.Unit.SqliteRules.SqliteSerializerTests	13	13	moved
+Neemle.OrmLite.Tests.SqliteRules.SqliteSqlTextTests	Unit	Neemle.OrmLite.Tests.Unit.SqliteRules.SqliteSqlTextTests	16	16	moved
