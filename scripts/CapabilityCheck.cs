@@ -30,8 +30,7 @@ string[] ExceptionKeys() =>
 
 string[] ApprovedGaps() =>
 [
-    "capability.session-lock", "capability.array-parameter", "capability.null-safe-equality",
-    "capability.key-preserving-row-lock", "capability.interval-arithmetic", "capability.named-lock",
+    "capability.array-parameter", "capability.null-safe-equality", "capability.interval-arithmetic",
     "capability.index-nulls-ordering", "capability.index-collation", "capability.integrity-check",
     "capability.typed-json-key-index", "capability.exclusive-maintenance", "capability.online-index",
     "feature.provider-extension", "feature.enum-columns", "feature.calculated-fields", "feature.upsert",

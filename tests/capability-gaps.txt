@@ -1,9 +1,6 @@
-capability.session-lock
 capability.array-parameter
 capability.null-safe-equality
-capability.key-preserving-row-lock
 capability.interval-arithmetic
-capability.named-lock
 capability.index-nulls-ordering
 capability.index-collation
 capability.integrity-check

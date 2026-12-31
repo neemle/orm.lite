@@ -2,17 +2,17 @@ id	kind	name	docs	chapters	surface	exception	evidence
 capability.partial-index	provider	PartialIndex	docs/migrations.md#partial-indexes	17k,17t	-	-	sqlite=Native postgres=Native
 capability.alter-constraint	provider	AlterConstraint	docs/migrations.md#conditional-constraints-add-if-absent-drop-if-present	8,17s,17v,17y	Neemle.OrmLite.Nodes.AddConstraint Neemle.OrmLite.Nodes.DropConstraint Neemle.OrmLite.Nodes.TableConstraintDef	-	sqlite=Emulated postgres=Native
 capability.object-marker	provider	ObjectMarker	docs/providers.md#capability-matrix	14	-	-	sqlite=Emulated postgres=Native
-capability.session-lock	provider	SessionLock	docs/providers.md#capability-matrix	-	Neemle.OrmLite.AdvisorySessionLocks Neemle.OrmLite.AdvisorySessionLease Neemle.OrmLite.Nodes.SessionLock Neemle.OrmLite.Nodes.SessionLockOp	-	sqlite=None postgres=Native
+capability.session-lock	provider	SessionLock	docs/providers.md#capability-matrix	28a	Neemle.OrmLite.AdvisorySessionLocks Neemle.OrmLite.AdvisorySessionLease Neemle.OrmLite.Nodes.SessionLock Neemle.OrmLite.Nodes.SessionLockOp	-	sqlite=None postgres=Native
 capability.array-parameter	provider	ArrayParameter	docs/providers.md#capability-matrix	-	Neemle.OrmLite.Nodes.AnyOf	-	sqlite=Emulated postgres=Native
 capability.null-safe-equality	provider	NullSafeEquality	docs/queries.md#ordering-and-null-values	-	Neemle.OrmLite.Nodes.NullSafeEquals	-	sqlite=Native postgres=Native
 capability.aggregate-filter	provider	AggregateFilter	docs/providers.md#capability-matrix	11,16	Neemle.OrmLite.Nodes.CountFiltered	-	sqlite=Native postgres=Native
 capability.row-lock	provider	RowLock	docs/queries.md#lock-rows-in-a-unit-of-work	17,17g,17j	Neemle.OrmLite.Nodes.RowLock Neemle.OrmLite.Nodes.RowLockStrength	-	sqlite=Emulated postgres=Native
-capability.key-preserving-row-lock	provider	KeyPreservingRowLock	docs/queries.md#lock-rows-in-a-unit-of-work	-	-	-	sqlite=Emulated postgres=Native
+capability.key-preserving-row-lock	provider	KeyPreservingRowLock	docs/queries.md#lock-rows-in-a-unit-of-work	28c	-	-	sqlite=Emulated postgres=Native
 capability.json-document	provider	JsonDocument	docs/entities.md#json-columns-as-typed-properties	13,17e,17q,17aa,17z	-	-	sqlite=Emulated postgres=Native
 capability.upsert	provider	Upsert	docs/migrations.md#insert-rows-from-a-select	17x	Neemle.OrmLite.Nodes.Conflict Neemle.OrmLite.Nodes.ConflictUpdate	-	sqlite=Native postgres=Native
 capability.returning	provider	Returning	docs/entities.md#keys-versions-and-lifecycle-hooks	17b	Neemle.OrmLite.Nodes.Returning	-	sqlite=Native postgres=Native
 capability.interval-arithmetic	provider	IntervalArithmetic	docs/providers.md#capability-matrix	-	Neemle.OrmLite.Nodes.ClockPlusMinutes	-	sqlite=Emulated postgres=Native
-capability.named-lock	provider	NamedLock	docs/providers.md#capability-matrix	-	Neemle.OrmLite.Nodes.NamedLock Neemle.OrmLite.Nodes.NamedLockKind	-	sqlite=Emulated postgres=Native
+capability.named-lock	provider	NamedLock	docs/providers.md#capability-matrix	28b	Neemle.OrmLite.Nodes.NamedLock Neemle.OrmLite.Nodes.NamedLockKind	-	sqlite=Emulated postgres=Native
 capability.catalog-guard	provider	CatalogGuard	docs/migrations.md#conditional-constraints-add-if-absent-drop-if-present	17s,17v,17y	Neemle.OrmLite.Nodes.ReconcileIndex Neemle.OrmLite.Nodes.ReconcileIndexes	-	sqlite=Emulated postgres=Native
 capability.exact-decimal	provider	ExactDecimal	docs/providers.md#decimals-and-json-documents	17,17t	-	-	sqlite=Emulated postgres=Native
 capability.index-nulls-ordering	provider	IndexNullsOrdering	docs/providers.md#capability-matrix	-	Neemle.OrmLite.Nodes.NullsPlacement	-	sqlite=None postgres=Native
