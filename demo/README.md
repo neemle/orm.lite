@@ -393,6 +393,10 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 29a | `Db.AnyOf` passes a collection as one array parameter on PostgreSQL and one per value on SQLite (`predicates`, [PredicateOperatorsDemo.cs](PredicateOperatorsDemo.cs)) |
 | 29b | `Db.NullSafeEquals` matches a missing value with a null and a key with its row ([PredicateOperatorsDemo.cs](PredicateOperatorsDemo.cs)) |
 | 29c | `SetNowPlusMinutes` writes the server clock plus an interval ([PredicateOperatorsDemo.cs](PredicateOperatorsDemo.cs)) |
+| 30a | an index term with `NullsFirst()`, read back from the catalog; SQLite refuses it by name (`index-options`, [IndexOptionsDemo.cs](IndexOptionsDemo.cs)) |
+| 30b | an index term with `Collate(...)`, read back from the catalog ([IndexOptionsDemo.cs](IndexOptionsDemo.cs)) |
+| 30c | an index over a JSON member read as a number on SQLite; PostgreSQL refuses it by name ([IndexOptionsDemo.cs](IndexOptionsDemo.cs)) |
+| 30d | `CreateIndexConcurrently` lets an insert pass while it builds on PostgreSQL; SQLite refuses it by name ([IndexOptionsDemo.cs](IndexOptionsDemo.cs)) |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
 the sink received.

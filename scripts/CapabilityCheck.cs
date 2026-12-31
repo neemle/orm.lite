@@ -30,11 +30,10 @@ string[] ExceptionKeys() =>
 
 string[] ApprovedGaps() =>
 [
-    "capability.index-nulls-ordering", "capability.index-collation", "capability.integrity-check",
-    "capability.typed-json-key-index", "capability.exclusive-maintenance", "capability.online-index",
-    "feature.provider-extension", "feature.enum-columns", "feature.calculated-fields", "feature.upsert",
-    "feature.streaming", "feature.relation-loading", "feature.one-to-one", "feature.trash-list",
-    "feature.identifier-limits", "feature.schema-diff",
+    "capability.integrity-check", "capability.exclusive-maintenance", "feature.provider-extension",
+    "feature.enum-columns", "feature.calculated-fields", "feature.upsert", "feature.streaming",
+    "feature.relation-loading", "feature.one-to-one", "feature.trash-list", "feature.identifier-limits",
+    "feature.schema-diff",
 ];
 
 string Root()

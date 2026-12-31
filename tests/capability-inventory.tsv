@@ -15,8 +15,8 @@ capability.interval-arithmetic	provider	IntervalArithmetic	docs/providers.md#cap
 capability.named-lock	provider	NamedLock	docs/providers.md#capability-matrix	28b	Neemle.OrmLite.Nodes.NamedLock Neemle.OrmLite.Nodes.NamedLockKind	-	sqlite=Emulated postgres=Native
 capability.catalog-guard	provider	CatalogGuard	docs/migrations.md#conditional-constraints-add-if-absent-drop-if-present	17s,17v,17y	Neemle.OrmLite.Nodes.ReconcileIndex Neemle.OrmLite.Nodes.ReconcileIndexes	-	sqlite=Emulated postgres=Native
 capability.exact-decimal	provider	ExactDecimal	docs/providers.md#decimals-and-json-documents	17,17t	-	-	sqlite=Emulated postgres=Native
-capability.index-nulls-ordering	provider	IndexNullsOrdering	docs/providers.md#capability-matrix	-	Neemle.OrmLite.Nodes.NullsPlacement	-	sqlite=None postgres=Native
-capability.index-collation	provider	IndexCollation	docs/providers.md#capability-matrix	-	-	-	sqlite=Native postgres=Native
+capability.index-nulls-ordering	provider	IndexNullsOrdering	docs/providers.md#capability-matrix	30a	Neemle.OrmLite.Nodes.NullsPlacement	-	sqlite=None postgres=Native
+capability.index-collation	provider	IndexCollation	docs/providers.md#capability-matrix	30b	-	-	sqlite=Native postgres=Native
 capability.index-expression	provider	IndexExpression	docs/migrations.md#index-a-json-key-or-search-inside-a-document	17q,17aa	-	-	sqlite=Native postgres=Native
 capability.common-table-expression	provider	CommonTableExpression	docs/queries.md#name-a-read-common-table-expressions	17f	-	-	sqlite=Native postgres=Native
 capability.row-lock-wait	provider	RowLockWait	docs/queries.md#do-not-wait-for-a-locked-row	17g	Neemle.OrmLite.LockWait	-	sqlite=None postgres=Native
@@ -31,12 +31,12 @@ capability.materialized-view	provider	MaterializedView	docs/migrations.md#materi
 capability.sequence	provider	Sequence	docs/migrations.md#sequences	17l	Neemle.OrmLite.Nodes.CreateSequence Neemle.OrmLite.Nodes.DropSequence Neemle.OrmLite.Nodes.NextValue Neemle.OrmLite.SequenceExhaustedException Neemle.OrmLite.UnknownSequenceException	-	sqlite=Emulated postgres=Native
 capability.object-comment	provider	ObjectComment	docs/migrations.md#table-and-column-comments	17n	Neemle.OrmLite.Nodes.SetComment Neemle.OrmLite.Nodes.PriorComment	-	sqlite=None postgres=Native
 capability.stored-function	provider	StoredFunction	docs/migrations.md#drop-a-trigger-or-a-function	17o	Neemle.OrmLite.Nodes.DropFunction Neemle.OrmLite.Nodes.DropTrigger	-	sqlite=None postgres=Native
-capability.typed-json-key-index	provider	TypedJsonKeyIndex	docs/migrations.md#index-a-json-key-or-search-inside-a-document	-	-	-	sqlite=Emulated postgres=None
+capability.typed-json-key-index	provider	TypedJsonKeyIndex	docs/migrations.md#index-a-json-key-or-search-inside-a-document	30c	-	-	sqlite=Emulated postgres=None
 capability.inverted-index	provider	InvertedIndex	docs/migrations.md#index-a-json-key-or-search-inside-a-document	17q	Neemle.OrmLite.IndexMethod Neemle.OrmLite.InvertedOperatorClass Neemle.OrmLite.Nodes.OpClass	-	sqlite=None postgres=Native
 capability.alter-column	provider	AlterColumn	docs/migrations.md#change-a-column	17r	Neemle.OrmLite.ColumnAlteration Neemle.OrmLite.Nodes.AlterColumn	-	sqlite=Emulated postgres=Native
 capability.exclusive-maintenance	provider	ExclusiveMaintenance	docs/maintenance.md#exclusive-access	-	Neemle.OrmLite.ExclusiveRequest Neemle.OrmLite.ExclusiveScope	-	sqlite=Native postgres=Native
 capability.generated-uuid	provider	GeneratedUuid	docs/migrations.md#insert-rows-from-a-select	17x	Neemle.OrmLite.Nodes.NewUuid	-	sqlite=Emulated postgres=Native
-capability.online-index	provider	OnlineIndex	docs/migrations.md#build-an-index-without-blocking-writes-postgresql	-	-	-	sqlite=None postgres=Native
+capability.online-index	provider	OnlineIndex	docs/migrations.md#build-an-index-without-blocking-writes-postgresql	30d	-	-	sqlite=None postgres=Native
 feature.connect	feature	Open a provider from settings	docs/configuration.md#connection-options	1	Neemle.OrmLite.OrmLite Neemle.OrmLite.OrmContext Neemle.OrmLite.OrmLiteOptions Neemle.OrmLite.Postgres.PostgresProvider Neemle.OrmLite.Postgres.PostgresProviderFactory Neemle.OrmLite.Sqlite.SqliteProvider Neemle.OrmLite.Sqlite.SqliteProviderFactory	-	-
 feature.pool-options	feature	Pool and timeout options	docs/configuration.md#pool-and-timeout-options	22	-	-	-
 feature.connection-urls	feature	Connection URLs	docs/configuration.md#connection-urls	23	-	-	-

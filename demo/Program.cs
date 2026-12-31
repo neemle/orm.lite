@@ -143,6 +143,7 @@ if (args.FirstOrDefault() == "schema-sync") return await SchemaSyncDemo.RunAsync
 if (args.FirstOrDefault() == "shard") return await ShardingChapter.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "locks") return await LockScopesDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "predicates") return await PredicateOperatorsDemo.RunAsync(args.Skip(1).ToArray());
+if (args.FirstOrDefault() == "index-options") return await IndexOptionsDemo.RunAsync(args.Skip(1).ToArray());
 
 // The settings: provider and credentials come from appsettings.json (next to the program) and OrmLite__* environment
 // variables, never from code.
