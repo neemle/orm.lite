@@ -28,10 +28,7 @@ return 2;
 string[] ExceptionKeys() =>
     ["generator-diagnostics", "manifest-refusals", "build-properties", "nativeaot", "packaging"];
 
-string[] ApprovedGaps() =>
-[
-    "feature.schema-diff",
-];
+string[] ApprovedGaps() => [];
 
 string Root()
 {

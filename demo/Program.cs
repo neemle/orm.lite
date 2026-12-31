@@ -150,6 +150,7 @@ if (args.FirstOrDefault() == "write-features") return await WriteFeaturesDemo.Ru
 if (args.FirstOrDefault() == "relation-loading") return await RelationLoadingDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "streaming") return await StreamingDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "provider-extension") return await ProviderExtensionDemo.RunAsync(args.Skip(1).ToArray());
+if (args.FirstOrDefault() == "schema-diff") return await SchemaDiffDemo.RunAsync(args.Skip(1).ToArray());
 
 // The settings: provider and credentials come from appsettings.json (next to the program) and OrmLite__* environment
 // variables, never from code.
