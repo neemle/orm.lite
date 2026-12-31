@@ -28,5 +28,6 @@ internal static class EveryArea
         (SchemaSyncDemo.RunAsync, ["apply", provider]),
         (ShardingChapter.RunAsync, [provider]),
         (LockScopesDemo.RunAsync, [provider]),
+        (PredicateOperatorsDemo.RunAsync, [provider]),
     ];
 }

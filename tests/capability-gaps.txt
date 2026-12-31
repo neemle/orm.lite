@@ -1,6 +1,3 @@
-capability.array-parameter
-capability.null-safe-equality
-capability.interval-arithmetic
 capability.index-nulls-ordering
 capability.index-collation
 capability.integrity-check
