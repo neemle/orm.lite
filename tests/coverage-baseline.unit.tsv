@@ -1,0 +1,1657 @@
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.AccessRules	NavigationIssue(Microsoft.CodeAnalysis.IPropertySymbol, Microsoft.CodeAnalysis.IAssemblySymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.Buildability	IsUnbuildable(Neemle.OrmLite.Generator.OrmGenerator.Entity)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.Buildability.<>c	<SetsRequiredMembers>b__6_0(Microsoft.CodeAnalysis.AttributeData)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities	ColumnTypeNeeds(Microsoft.CodeAnalysis.Operations.IInvocationOperation)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities	IsRuntime(Microsoft.CodeAnalysis.IMethodSymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities	IsRuntimeNode(Microsoft.CodeAnalysis.INamedTypeSymbol)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities	IsRuntimeType(Microsoft.CodeAnalysis.ITypeSymbol, string, int)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities	JsonKeyNeeds(Microsoft.CodeAnalysis.Operations.IInvocationOperation)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities.<>c	<ColumnTypeNeeds>b__28_0(Microsoft.CodeAnalysis.Operations.IArgumentOperation)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities.<>c	<ConstraintAddNeeds>b__23_0(Microsoft.CodeAnalysis.Operations.IArgumentOperation)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities.<>c	<IsMaterializedAsView>b__33_1(System.Collections.Generic.KeyValuePair<string, Microsoft.CodeAnalysis.TypedConstant>)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities.<>c	<IsMaterializedLiteral>b__32_0(Microsoft.CodeAnalysis.Operations.ISimpleAssignmentOperation)	0	3
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities.<>c	<JsonKeyNeeds>b__21_0(Microsoft.CodeAnalysis.Operations.IArgumentOperation)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities.<>c__DisplayClass25_0	<IsConstantArgument>b__0(Microsoft.CodeAnalysis.Operations.IArgumentOperation)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.BuilderCapabilities.<>c__DisplayClass28_0	<ColumnTypeNeeds>b__1(Microsoft.CodeAnalysis.IFieldSymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.CapabilityAnalyzer	CapabilityName(Microsoft.CodeAnalysis.AttributeData)	0	3
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.CapabilityAnalyzer.<>c	<NeedsOf>b__8_0(Microsoft.CodeAnalysis.AttributeData)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.CapabilityAnalyzer.<>c__DisplayClass9_0	<CapabilityName>b__0(Microsoft.CodeAnalysis.IFieldSymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.CapabilityDiagnostics.<ColumnNeeds>d__17	MoveNext()	1	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.CapabilityDiagnostics.<IndexFeatures>d__16	MoveNext()	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.CapabilityDiagnostics.<IndexNeeds>d__15	MoveNext()	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.CapabilityManifest	Parse(Microsoft.CodeAnalysis.AdditionalText, System.Threading.CancellationToken)	1	4
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.CustomFieldsAnalyzer	Check(Microsoft.CodeAnalysis.Diagnostics.OperationAnalysisContext)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.DescriptorEmitter	IsLowerOrDigit(char)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.DescriptorEmitter	ValueOf(Neemle.OrmLite.Generator.OrmGenerator.CondDef)	1	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EntityNaming.<>c__DisplayClass11_0	<Renamed>b__0(Neemle.OrmLite.Generator.OneToOneModel)	5	0
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EntityNaming.<>c__DisplayClass8_0	<SharedSegments>b__0(string[])	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EntityOrder.<>c	<Of>b__0_1(Neemle.OrmLite.Generator.OrmGenerator.Entity)	0	3
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EntityOrder.<>c	<Of>b__0_2(Neemle.OrmLite.Generator.OrmGenerator.Entity)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EntityScan	EntityMeta(Microsoft.CodeAnalysis.INamedTypeSymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EntityScan	KeyOf(Microsoft.CodeAnalysis.IPropertySymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EntityScan	ManyToManyOf(Microsoft.CodeAnalysis.IPropertySymbol, Microsoft.CodeAnalysis.INamedTypeSymbol, Microsoft.CodeAnalysis.AttributeData)	0	3
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EntityScan	Visit(Microsoft.CodeAnalysis.IPropertySymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EquatableArray<T>	Equals(object)	1	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EquatableArray<T>	GetHashCode()	3	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EquatableArray<T>	System.Collections.IEnumerable.GetEnumerator()	1	0
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ExternalMappingReader	Read(Microsoft.CodeAnalysis.INamedTypeSymbol, Microsoft.CodeAnalysis.Compilation)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	Add(string, Neemle.OrmLite.Generator.ForeignKeyModel, Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.ForeignKeyIntent)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	Endpoint(Neemle.OrmLite.Generator.OrmGenerator.Entity, string, Neemle.OrmLite.Generator.ForeignKeyIntent)	2	3
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	Error(Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.ForeignKeyIntent, string)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	Link(Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.ForeignKeyIntent)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	LinkIssue(Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OrmGenerator.ManyToMany, Neemle.OrmLite.Generator.ForeignKeyIntent)	0	4
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	LinkKeys(Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.ForeignKeyIntent)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	Reference(Neemle.OrmLite.Generator.OrmGenerator.Entity, string, string, Neemle.OrmLite.Generator.ForeignKeyIntent)	1	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	SupportedLink(Neemle.OrmLite.Generator.OrmGenerator.ManyToMany, Neemle.OrmLite.Generator.ForeignKeyIntent, System.ValueTuple<Neemle.OrmLite.Generator.OrmGenerator.Prop, Neemle.OrmLite.Generator.OrmGenerator.Prop>)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	ValidateJoin(Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OrmGenerator.ManyToMany, System.Collections.Generic.Dictionary<string, string>)	5	8
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	ValidateTables()	0	4
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyReader	Intent(Microsoft.CodeAnalysis.IPropertySymbol, Microsoft.CodeAnalysis.AttributeData, bool)	0	8
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyReader	ReadProperty(Microsoft.CodeAnalysis.IPropertySymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.GeneratorGuard	FirstLine(System.Exception)	3	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.GeneratorGuard	Run(Microsoft.CodeAnalysis.SourceProductionContext, string, System.Action)	6	0
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.GraphEmitter	CollectionBinding(Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OrmGenerator.Collection)	2	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.GraphSave.SaveBindingEmitter	SafeSoft(Neemle.OrmLite.Generator.OrmGenerator.SoftDeclaration)	0	9
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.GraphSave.SaveSafetyReader.<>c__DisplayClass4_0	<TrivialSyntax>b__0(Microsoft.CodeAnalysis.SyntaxReference)	1	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.IdentifierDiagnostics.<>c__DisplayClass3_0	<ForeignKeyNamesFit>b__0(string)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.IdentifierDiagnostics.<NamesOf>d__2	MoveNext()	0	4
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.IndexDiagnostics	ReportIndexDeclarations(Microsoft.CodeAnalysis.SourceProductionContext, Neemle.OrmLite.Generator.OrmGenerator.Entity)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.IndexDiagnostics	ReportIndexProblems(Microsoft.CodeAnalysis.SourceProductionContext, Neemle.OrmLite.Generator.OrmGenerator.Entity)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.IndexFilters	Compared(System.Text.RegularExpressions.Match, Neemle.OrmLite.Generator.OrmGenerator.Prop, System.Collections.Generic.List<string>)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.IndexFilters	Fits(string, Neemle.OrmLite.Generator.OrmGenerator.Prop)	1	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.IndexFilters	OperatorName(string)	4	4
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.IndexInputs	WrittenTerms(Microsoft.CodeAnalysis.AttributeData)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.IndexInputs.<>c	<WrittenTerms>b__1_0(Microsoft.CodeAnalysis.TypedConstant)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.IndexTerms	Parse(string, System.Collections.Generic.List<Neemle.OrmLite.Generator.OrmGenerator.Prop>, System.Collections.Generic.List<string>)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.IndexTerms.Modifiers	TakeNulls(string[], string, ref int)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.JsonTypeShape	NameOf(Microsoft.CodeAnalysis.INamedTypeSymbol)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.JsonTypeShape	Of(Microsoft.CodeAnalysis.ITypeSymbol)	1	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.KeyLoss	AccessWord(Microsoft.CodeAnalysis.Accessibility)	3	3
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.KeyLoss	ReasonOf(Microsoft.CodeAnalysis.IPropertySymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.LoaderEmitter	AddRemove(Neemle.CSharpComposer.Builders.TypeBuilder<Neemle.CSharpComposer.Builders.FileBuilder>, Neemle.OrmLite.Generator.OrmGenerator.Prop, Neemle.OrmLite.Generator.OrmGenerator.ManyToMany)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.MigrationGenerator	ReadReversibility(Microsoft.CodeAnalysis.AttributeData)	0	4
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.MigrationGenerator.<>c	<Initialize>b__0_1(Microsoft.CodeAnalysis.GeneratorAttributeSyntaxContext, System.Threading.CancellationToken)	0	6
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.MigrationGenerator.<>c__DisplayClass14_0	<ReadReversibility>b__0(Microsoft.CodeAnalysis.IFieldSymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.MigrationScan	IsHelper(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)	0	3
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.MigrationScan	RootOf(Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)	1	0
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.MigrationScan	UpMethod(Microsoft.CodeAnalysis.INamedTypeSymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.MigrationScan.<>c	<UpMethod>b__26_0(Microsoft.CodeAnalysis.IMethodSymbol)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.MigrationScan.Tally	AddHelper(Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax, string)	2	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.MigrationShape	IsDeclaration(Microsoft.CodeAnalysis.SyntaxNode)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.MigrationShape	IssueOf(Microsoft.CodeAnalysis.INamedTypeSymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.MigrationShape	Reachable(Microsoft.CodeAnalysis.Accessibility)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.NavigationAudit	Report(System.Action<Microsoft.CodeAnalysis.Diagnostic>, System.Collections.Immutable.ImmutableArray<Neemle.OrmLite.Generator.OrmGenerator.Entity>)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.NavigationAudit.<>c__DisplayClass11_0	<Covers>b__0(Neemle.OrmLite.Generator.OrmGenerator.MemberIssue)	1	0
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.NavigationFacts	Widens(string, string)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneAnalysis	Add(Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OneToOneIntent, System.ValueTuple<Neemle.OrmLite.Generator.OrmGenerator.Prop, Neemle.OrmLite.Generator.OrmGenerator.Prop>, Neemle.OrmLite.Generator.ForeignKeyIntent)	1	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneAnalysis	Columns(Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OneToOneIntent)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneAnalysis	Inverse(Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OneToOneIntent)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneAnalysis	Key(Neemle.OrmLite.Generator.OrmGenerator.Entity)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneAnalysis	Names(Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OneToOneIntent)	1	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneAnalysis.<>c	<Key>b__22_1(Neemle.OrmLite.Generator.OrmGenerator.Prop)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneAnalysis.<>c__DisplayClass17_0	<Add>b__0(Neemle.OrmLite.Generator.OneToOneModel)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneAnalysis.<>c__DisplayClass18_0	<Constraint>b__0(Neemle.OrmLite.Generator.ForeignKeyIntent)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneAnalysis.<>c__DisplayClass19_0	<Names>b__1(Neemle.OrmLite.Generator.OrmGenerator.IndexDef)	2	0
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneAnalysis.<>c__DisplayClass19_0	<Names>b__4(string)	2	4
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneEmitter	Action(int)	0	3
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneLoader	Identifier(string)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneReader	Argument(Microsoft.CodeAnalysis.AttributeData, int)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneReader	Assignable(Microsoft.CodeAnalysis.IPropertySymbol)	0	3
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneReader	Attributes(Microsoft.CodeAnalysis.IPropertySymbol, Microsoft.CodeAnalysis.AttributeData, Microsoft.CodeAnalysis.AttributeData)	0	4
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneReader	ReadProperty(Microsoft.CodeAnalysis.IPropertySymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneReader	Reference(Microsoft.CodeAnalysis.IPropertySymbol, Microsoft.CodeAnalysis.AttributeData)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OneToOneReader	Visit(Neemle.OrmLite.Generator.EntityScan, Microsoft.CodeAnalysis.IPropertySymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OrmGenerator	AsmToken(Microsoft.CodeAnalysis.Compilation)	0	3
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.OrmGenerator.<>c	<ReadInputs>b__7_0(Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptionsProvider, System.Threading.CancellationToken)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.Orphans.OrphanBootstrapEmitter	Initialize()	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.Orphans.OrphanCollectionReader	Valid(Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.OrmGenerator.Collection)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.Orphans.OrphanSafetyReader.<>c__DisplayClass3_0	<Trivial>b__0(Microsoft.CodeAnalysis.SyntaxReference)	1	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.PolicyCode	Identifier(string)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.PolicyDiagnostics	Target(Neemle.OrmLite.Generator.OrmGenerator.Entity, string)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.PolicyDiagnostics.<Issues>d__2	MoveNext()	2	4
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.PolicySourceEmitter.<Insertions>d__7	MoveNext()	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ProviderManifest	Equals(Neemle.OrmLite.Generator.ProviderManifest)	1	6
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ProviderManifest	GetHashCode()	1	0
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ProviderManifest.<>c__DisplayClass12_0	<Equals>b__0(System.Collections.Generic.KeyValuePair<string, string>)	1	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ProviderSet	.cctor()	1	0
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.RelationPolicyReader	Is(Microsoft.CodeAnalysis.AttributeData, string)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.RelationPolicyReader	ReadProperty(Microsoft.CodeAnalysis.IPropertySymbol, System.Collections.Generic.List<Neemle.OrmLite.Generator.PolicyDeclaration>, System.Collections.Generic.List<Neemle.OrmLite.Generator.PolicyIssue>)	2	4
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ShapeDiagnostics	Placed(Microsoft.CodeAnalysis.Location, Neemle.OrmLite.Generator.OrmGenerator.Entity)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ShapeDiagnostics	ReportCompositeKey(Microsoft.CodeAnalysis.SourceProductionContext, Neemle.OrmLite.Generator.OrmGenerator.Entity)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ShapeDiagnostics	ReportTypeIssues(Microsoft.CodeAnalysis.SourceProductionContext, System.Collections.Immutable.ImmutableArray<Neemle.OrmLite.Generator.OrmGenerator.Entity>)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.SingleTableReader.<>c__DisplayClass22_0	<Stripped>b__1(string)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.SingleTableReader.<>c__DisplayClass22_1	<Stripped>b__2(Neemle.OrmLite.Generator.OrmGenerator.Prop)	1	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.SoftDeleteReader	ReadColumnList(Microsoft.CodeAnalysis.AttributeData, string, System.Collections.Generic.List<Neemle.OrmLite.Generator.OrmGenerator.Prop>, bool)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.SoftDeleteReader	SoftDeleteDeclaration(Microsoft.CodeAnalysis.INamedTypeSymbol)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.SymbolFacts	AttributeLocation(Microsoft.CodeAnalysis.AttributeData, Microsoft.CodeAnalysis.INamedTypeSymbol)	0	4
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.SymbolFacts	DeclaredNearer(Microsoft.CodeAnalysis.ISymbol, Microsoft.CodeAnalysis.ISymbol, Microsoft.CodeAnalysis.INamedTypeSymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.SymbolFacts	IsInherited(Microsoft.CodeAnalysis.AttributeData)	1	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.SymbolFacts	IsNullable(Microsoft.CodeAnalysis.IPropertySymbol)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.SymbolFacts	NumericShape(Microsoft.CodeAnalysis.ISymbol)	0	2
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.SymbolFacts.<>c	<NamedInt>b__18_1(System.Collections.Generic.KeyValuePair<string, Microsoft.CodeAnalysis.TypedConstant>)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.SymbolFacts.<>c__DisplayClass16_0	<NamedBool>b__0(System.Collections.Generic.KeyValuePair<string, Microsoft.CodeAnalysis.TypedConstant>)	0	1
+Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.TableNameAudit	Report(Microsoft.CodeAnalysis.SourceProductionContext, Neemle.OrmLite.Generator.OrmGenerator.Entity, string, string)	0	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog	ActionOf(string)	8	8
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog	KeyNumbers(object, object)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog	KindOf(string)	0	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog	Numbers(string)	1	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog	ParentOf(string, string)	8	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<>c	<ColumnsAsync>b__22_1(object[])	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<>c	<ForeignKeysAsync>b__27_0(Neemle.OrmLite.CatalogForeignKey)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<>c	<ForeignKeysAsync>b__27_1(Neemle.OrmLite.Postgres.PostgresCatalog.Attribute)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<>c	<ForeignKeysAsync>b__27_2(Neemle.OrmLite.Postgres.PostgresCatalog.Attribute)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<>c	<ForeignKeysAsync>b__27_3(Neemle.OrmLite.Postgres.PostgresCatalog.Attribute)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<>c	<ForeignKeysAsync>b__27_4(Neemle.OrmLite.Postgres.PostgresCatalog.Attribute)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<>c	<IndexesAsync>b__24_1(Neemle.OrmLite.Postgres.PostgresCatalog.Attribute)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<>c	<IndexesAsync>b__24_2(Neemle.OrmLite.Postgres.PostgresCatalog.Attribute)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<>c	<IndexesAsync>b__24_3(object[])	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<>c	<IndexesAsync>b__24_5(Neemle.OrmLite.CatalogIndex)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<>c__DisplayClass24_0	<IndexesAsync>b__4(object[])	6	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<>c__DisplayClass24_0	<IndexesAsync>g__ColumnOf|0(short)	1	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<>c__DisplayClass27_0	<ForeignKeysAsync>b__5(short)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<>c__DisplayClass27_1	<ForeignKeysAsync>b__6(short)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<ForeignKeysAsync>d__27	MoveNext()	9	7
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresCatalog.<ViewAsync>d__14	MoveNext()	0	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresHistoryLayout	Column(Neemle.OrmLite.SchemaObservedColumn, string, int, Neemle.OrmLite.SchemaDefaultKind)	0	5
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresHistoryLayout	Core(Neemle.OrmLite.SchemaObservedColumn, string, int)	0	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresHistoryLayout	Known<T>(Neemle.OrmLite.SchemaFact<T>, T)	0	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresHistoryLayout	Valid(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.SchemaObservedColumn>)	0	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresLowering	CollisionCheck(Neemle.OrmLite.Nodes.ReconcileIndex, System.Collections.Generic.IReadOnlyList<string>)	0	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresLowering	ColumnOf(Neemle.OrmLite.Nodes.Node)	1	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresLowering	DuplicateKey(Neemle.OrmLite.Nodes.ConvertToLiveOnlyIndex, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Nodes.Node>)	0	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresMetadataResources	Failure(System.Exception, System.Collections.Generic.IReadOnlyList<System.Exception>, System.Threading.CancellationToken)	11	14
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresMetadataResources.<FinishAsync>d__2	MoveNext()	2	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresNames	ObjectName(string)	0	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresNames	Parts(string, string)	0	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog	.ctor(Neemle.OrmLite.Postgres.PostgresProvider, Neemle.OrmLite.OrphanGuardSession)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog	LockAsync(Neemle.OrmLite.Postgres.PostgresOrphanTable, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog	ReadColumn(Neemle.OrmLite.EntityDescriptor, System.Data.Common.DbDataReader)	6	4
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog	ReadIndex(System.Data.Common.DbDataReader)	5	8
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog	Safe(string)	1	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<>c	<AcquireAsync>b__4_0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<>c	<IncomingAsync>b__12_0(System.ValueTuple<string, string>)	1	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<>c	<IncomingAsync>b__12_1(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<>c	<IndexEffectsAsync>b__15_0(bool)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<>c	<OwnerAsync>b__9_0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<>c	<PlainEffectsAsync>b__14_0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<>c	<ResolveAsync>b__5_0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<>c	<TriggersAsync>b__11_0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<>c	<TriggersAsync>b__11_1(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<>c__DisplayClass7_0	<ColumnsAsync>b__0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<AcquireAsync>d__4	MoveNext()	13	6
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<ColumnsAsync>d__7	MoveNext()	6	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<IncomingAsync>d__12	MoveNext()	5	6
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<IndexEffectsAsync>d__15	MoveNext()	5	6
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<OwnerAsync>d__9	MoveNext()	8	8
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<PlainEffectsAsync>d__14	MoveNext()	5	4
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<ResolveAsync>d__5	MoveNext()	6	6
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<TriggersAsync>d__11	MoveNext()	6	8
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanCatalog.<VerifyAsync>d__10	MoveNext()	5	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanDefaults	Coercion(int, int)	2	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanDefaults	Constant(Neemle.OrmLite.Nodes.ColumnType, string)	10	10
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanDefaults	Literal(int, int, string)	4	4
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanDefaults	Numeric(string, int, int)	1	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanDefaults	Validate(Neemle.OrmLite.EntityDescriptor, string, string)	5	10
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanDefaults	Zero(int, int)	2	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanDefaults.<>c__DisplayClass0_0	<Validate>b__0(Neemle.OrmLite.ColumnDescriptor)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanLease	.ctor(Neemle.OrmLite.OrphanGuardSession, Neemle.OrmLite.Postgres.PostgresOrphanCatalog, System.Collections.Generic.IReadOnlyList<object>)	3	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanLease	DisposeAsync()	2	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanLease	get_StatementsUsed()	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanLease.<VerifyEffectsAsync>d__8	MoveNext()	6	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanPredicates	Matches(string, int, long, int, long)	3	8
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresOrphanTable	.ctor(long, string, bool)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProvider	BeginDiffApplyAsync(System.Data.Common.DbConnection, Neemle.OrmLite.SchemaDiffInspection, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProvider	ClassifyConstraintViolation(System.Data.Common.DbException)	0	5
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProvider	DatabaseKeyOf(System.Data.Common.DbDataSource)	0	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProvider	SetsFlag(string, string)	0	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProvider.<>c__DisplayClass45_0	<BeginDiffApplyAsync>b__0()	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProvider.<AcquireAsync>d__0	MoveNext()	13	6
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProvider.<BeginMigrationUnitAsync>d__41	MoveNext()	0	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProvider.<Neemle-OrmLite-ISqlProvider-EnsureCommittableAsync>d__2	MoveNext()	6	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProviderFactory	ApplyPool(Npgsql.NpgsqlConnectionStringBuilder, Neemle.OrmLite.OrmLiteOptions)	6	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProviderFactory	ApplySession(Npgsql.NpgsqlConnectionStringBuilder, Neemle.OrmLite.OrmLiteOptions)	8	4
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProviderFactory	BaseBuilder(Neemle.OrmLite.OrmLiteOptions)	2	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProviderFactory	CreateDataSource(Neemle.OrmLite.OrmLiteOptions, Neemle.OrmLite.DbLaneKind)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProviderFactory	CreateExclusiveDataSource(Neemle.OrmLite.OrmLiteOptions)	2	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProviderFactory	CreateProvider(Neemle.OrmLite.OrmLiteOptions)	3	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProviderFactory	CreateReplicaDataSource(Neemle.OrmLite.OrmLiteOptions)	5	6
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProviderFactory	DefaultMaxActive(System.Data.Common.DbDataSource)	1	4
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProviderFactory	PoolSizeSource(Npgsql.NpgsqlConnectionStringBuilder, Neemle.OrmLite.OrmLiteOptions)	0	6
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProviderFactory	Register()	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProviderFactory	RequireAtLeast(int, int, string)	4	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProviderFactory	RequirePool(Npgsql.NpgsqlConnectionStringBuilder, Neemle.OrmLite.OrmLiteOptions)	9	5
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProviderFactory	RequireUnset(System.Data.Common.DbConnectionStringBuilder, string, string)	5	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresProviderFactory.<InitializeAsync>d__8	MoveNext()	3	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaEntry.<RunAsync>d__0<T>	MoveNext()	5	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaForeignKeys.<ReadAsync>d__0	MoveNext()	0	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaHistory.<ReadAsync>d__0	MoveNext()	6	8
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaInspect	GuardedAsync(System.Data.Common.DbConnection, System.Data.Common.DbTransaction, Neemle.OrmLite.SchemaDiffInspection, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaInspect.<CoreAsync>d__2	MoveNext()	2	5
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaInspect.<InspectAsync>d__0	MoveNext()	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaInventory.<>c	<ReadAsync>b__1_0(object[])	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaInventory.<ReadAsync>d__1	MoveNext()	0	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaRead	Fingerprint(System.Collections.Generic.IEnumerable<object>)	0	3
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaRead	Object()	1	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaRead.<ExecuteAsync>d__11	MoveNext()	0	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaRead.<RowsAsync>d__10	MoveNext()	2	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaSession	.ctor(Neemle.OrmLite.Postgres.PostgresProvider, System.Data.Common.DbConnection, Neemle.OrmLite.SchemaDiffInspection)	2	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaSession	CreateAsync(Neemle.OrmLite.Postgres.PostgresProvider, System.Data.Common.DbConnection, Neemle.OrmLite.SchemaDiffInspection, System.Threading.CancellationToken)	2	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaSession	DisposeAsync()	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaSession	GuardAndInspectAsync(System.Data.Common.DbTransaction, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaSession	PlanStrictCreateAsync(Neemle.OrmLite.Nodes.CreateTable, System.Data.Common.DbTransaction, System.Threading.CancellationToken)	3	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaSession	RestoreAndVerifyAsync(System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaSession.<>c__DisplayClass10_0	<PlanStrictCreateAsync>b__0()	11	10
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaSession.<>c__DisplayClass7_0	<GuardAndInspectAsync>b__0()	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaSession.<GuardAsync>d__8	MoveNext()	10	6
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaSession.<LockAsync>d__9	MoveNext()	8	4
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaTable	Missing(string)	3	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaTable.<ReadAsync>d__2	MoveNext()	6	7
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaTypes	Default(string)	4	30
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaTypes	Numeric(string)	7	14
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaTypes	Parse(string)	3	5
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresScriptRules	Fits(string)	0	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSerializer	Visit(Neemle.OrmLite.Nodes.ColumnDef)	0	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSerializer	Visit(Neemle.OrmLite.Nodes.SessionLock)	1	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSerializer	Visit(Neemle.OrmLite.Postgres.PgComment)	2	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSerializer	Visit(Neemle.OrmLite.Postgres.PgCreateTrigger)	1	1
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresServerVersion.<RequireAsync>d__3	MoveNext()	5	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresUrl	.cctor()	9	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresUrl	Apply(Npgsql.NpgsqlConnectionStringBuilder, string, string)	6	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresUrl	Credentials(string)	4	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresUrl	Parse(string)	23	24
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresUrl	Whole(string, string, int)	4	4
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresUrl.<>c	<.cctor>b__7_0(Npgsql.NpgsqlConnectionStringBuilder, string, string)	4	2
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresUrl.<>c	<.cctor>b__7_1(Npgsql.NpgsqlConnectionStringBuilder, string, string)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresUrl.<>c	<.cctor>b__7_2(Npgsql.NpgsqlConnectionStringBuilder, string, string)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresUrl.<>c	<.cctor>b__7_3(Npgsql.NpgsqlConnectionStringBuilder, string, string)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresUrl.<>c	<.cctor>b__7_4(Npgsql.NpgsqlConnectionStringBuilder, string, string)	1	0
+Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresUrl.<>c	<.cctor>b__7_5(Npgsql.NpgsqlConnectionStringBuilder, string, string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Admission.<WaitAsync>d__10	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.AdmissionPlan	Default(Neemle.OrmLite.DbLaneKind)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.AdmissionPlan	Explicit(Neemle.OrmLite.DbLaneKind)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.AdmissionSlot	Release()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.AdvisorySessionLease.<DisposeAsync>d__4	MoveNext()	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.AdvisorySessionLocks.<TryLeaseAsync>d__2	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.AggregateClauses	DecimalOf(object)	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.AggregateClauses	IsExact(Neemle.OrmLite.Nodes.Node)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.BorrowedStreamLease	DisposeAsync()	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.CapabilitySet	Of(Neemle.OrmLite.Capability)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.CatalogForeignKey	.ctor(string, System.Collections.Generic.IReadOnlyList<string>, string, System.Collections.Generic.IReadOnlyList<string>, Neemle.OrmLite.Nodes.ReferentialAction, Neemle.OrmLite.Nodes.ReferentialAction)	7	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.CatalogIndex	.ctor(string, bool, bool, System.Collections.Generic.IReadOnlyList<string>, string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.CatalogStatements	TrashBranch(Neemle.OrmLite.ISoftEntry, Neemle.OrmLite.SoftTrashFilter, System.Guid)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.CatalogStatements	TrashListed(Neemle.OrmLite.ISoftEntry, Neemle.OrmLite.SoftTrashFilter)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.CatalogView	.ctor(string, string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ClauseGuard	Advice(Neemle.OrmLite.ClauseRule, Neemle.OrmLite.QueryClauses)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ClauseGuard	LockReason(Neemle.OrmLite.ClauseRule)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ClauseGuard	Reason(Neemle.OrmLite.ClauseRule)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ClosureUnary	ByRefLike(System.Type, System.Type)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ClosureUnary	Handles(System.Linq.Expressions.UnaryExpression)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ColumnAttribute	.ctor(string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ColumnSums	DeclaredScale(System.Linq.Expressions.Expression, Neemle.OrmLite.Nodes.ColumnRef)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ConstraintViolationException	get_SqlState()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.CustomFieldKinds	Canonical(object, System.Type, string)	1	11
+Neemle.OrmLite.Runtime	Neemle.OrmLite.CustomFieldValues	HasOffset(string)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.CustomFieldValues	Read<T>(Neemle.JsonLite.JsonLiteValue)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.CustomFieldValues	TypeName<T>()	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.DatabaseGate	get_RegistryCount()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.DatabaseGate.<EnterAsync>d__16	MoveNext()	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Db	JsonArrayContainsString(Neemle.OrmLite.Jsonb, string, string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Db	JsonHasKey(Neemle.OrmLite.Jsonb, string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Db	JsonKeyEquals(Neemle.OrmLite.Jsonb, string, string, Neemle.OrmLite.JsonValueOrder)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Db	MovedFieldContains(Neemle.OrmLite.Jsonb, Neemle.OrmLite.MovedFieldKey, string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Db	MovedFieldEquals<TValue>(Neemle.OrmLite.Jsonb, Neemle.OrmLite.MovedFieldKey, TValue)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Db	MovedFieldIsNull(Neemle.OrmLite.Jsonb, Neemle.OrmLite.MovedFieldKey)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Db	NullSafeEquals<TValue>(TValue, TValue)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics	GraphSaveNonQuery(System.Data.Common.DbCommand, System.Threading.CancellationToken)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics	LeasedGraphSaveNonQuery(System.Data.Common.DbCommand, Neemle.OrmLite.GatedDataSource.Lease, System.Threading.CancellationToken)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics	LeasedGraphSaveScalar(System.Data.Common.DbCommand, Neemle.OrmLite.GatedDataSource.Lease, System.Threading.CancellationToken)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics	RunGraphSaveScalarAsync(System.Data.Common.DbCommand, System.Threading.CancellationToken)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics.<>c	<LeasedGraphSaveNonQuery>b__9_1(int)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics.<>c	<LeasedGraphSaveScalar>b__11_1(object)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics.<>c__DisplayClass11_0	<LeasedGraphSaveScalar>b__0()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics.<>c__DisplayClass6_0.<<RunMaintenanceAsync>g__Answer|0>d<T>	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics.<>c__DisplayClass9_0	<LeasedGraphSaveNonQuery>b__0()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.DbLaneScope	Acquire()	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.DdlLiterals	TypeName(System.Type)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.DevelopmentSyncBaseline.<>c__DisplayClass4_1	<Strict>b__1(Neemle.OrmLite.Nodes.Node)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.EntityDescriptor	Of(string, string, bool)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.EntityDescriptor	get_SetColumns()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.EntityProjection	Selected(Neemle.OrmLite.EntityDescriptor, string)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.EntityStatements	CreateIndex(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.IndexDescriptor)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.EntityStatements	LoadLinked(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.ManyToManyDescriptor, object, Neemle.OrmLite.EntityDescriptor)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.EntityStatements	ValueOf(Neemle.OrmLite.EntityDescriptor, System.Collections.Generic.IReadOnlyList<object>, Neemle.OrmLite.ColumnDescriptor)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.EntityStatements	VersionedTable(Neemle.OrmLite.EntityDescriptor)	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.EntityStatements.<>c__DisplayClass32_0	<CreateIndex>b__3(Neemle.OrmLite.ColumnDescriptor)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.EnumOrdering	Symbol(Neemle.OrmLite.Nodes.CompareOp)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ExclusiveScope.<RunAsync>d__12<T>	MoveNext()	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ForeignKeyAttribute	.ctor(string, Neemle.OrmLite.Nodes.ReferentialAction)	3	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ForeignKeyBaseline	AddJoin(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.Nodes.CreateTable, System.Collections.Generic.IEnumerable<Neemle.OrmLite.EntityDescriptor>, System.Collections.Generic.Dictionary<string, Neemle.OrmLite.Nodes.CreateTable>, System.Collections.Generic.Dictionary<string, Neemle.OrmLite.EntityDescriptor>)	3	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ForeignKeyBaseline	Entities(System.Collections.Generic.IEnumerable<Neemle.OrmLite.EntityDescriptor>)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ForeignKeyValidation	GuidLink(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.ManyToManyDescriptor)	1	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ForeignKeyValidation	Link(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.EntityDescriptor.LinkIntent, System.Collections.Generic.IReadOnlyDictionary<string, Neemle.OrmLite.EntityDescriptor>)	4	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ForeignKeyValidation	Shape(Neemle.OrmLite.EntityDescriptor)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ForeignKeyValidation	Unicode(string)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GateRegistry<T>	Added()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource	.ctor(Neemle.OrmLite.ISqlProvider, System.Data.Common.DbDataSource, System.Data.Common.DbDataSource, System.Data.Common.DbDataSource)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource	Checked(Neemle.OrmLite.ISqlProvider, System.Data.Common.DbDataSource, string)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource	LaneSource(Neemle.OrmLite.DbLaneKind)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource	OpenGraphSaveConnectionAsync(System.Threading.CancellationToken)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource	OriginatesFrom(System.Data.Common.DbConnection, Neemle.OrmLite.GatedDataSource)	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource	get_ConnectionString()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource	get_ExclusiveSource()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.<>c__DisplayClass43_0	<OpenGraphSaveConnectionAsync>b__0(System.Data.Common.DbConnection)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.<OpenLeasedConnectionAsync>d__40	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.<OpenMetadataConnectionAsync>d__41	MoveNext()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.<OpenStreamConnectionAsync>d__42	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.GatedCommand	.ctor(Neemle.OrmLite.GatedDataSource, Neemle.OrmLite.DbLaneKind, System.Data.Common.DbConnection, string)	3	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.GatedCommand	Cancel()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.GatedCommand	Dispose(bool)	5	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.GatedCommand	get_CommandTimeout()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.GatedCommand	get_CommandType()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.GatedCommand	get_DesignTimeVisible()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.GatedCommand	get_UpdatedRowSource()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.GatedCommand	set_CommandText(string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.GatedCommand	set_CommandTimeout(int)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.GatedCommand	set_CommandType(System.Data.CommandType)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.GatedCommand	set_DesignTimeVisible(bool)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.GatedCommand	set_UpdatedRowSource(System.Data.UpdateRowSource)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.GatedCommand.<ExecuteDbDataReaderAsync>d__45	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.Lease	OnStateChange(object, System.Data.StateChangeEventArgs)	6	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.Lease	OriginatesFrom(Neemle.OrmLite.GatedDataSource)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.Lease	ReleaseStream()	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.Lease	ReleaseTicket()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource.Lease	get_IsCurrent()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphBudgetCounter	Row(bool)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphBudgetCounter	Statement()	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphCollectionBinding.<LoadAsync>d__21<TSource, TTarget, TKey>	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphCollectionBinding<TSource, TTarget, TKey>	Group(System.Collections.Generic.IEnumerable<object>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphCollectionBinding<TSource, TTarget, TKey>	Validate(Neemle.OrmLite.IGraphEntityBinding, Neemle.OrmLite.IGraphEntityBinding)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphCollectionBinding<TSource, TTarget, TKey>	get_SourceKeyType()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphCollectionBinding<TSource, TTarget, TKey>	get_TargetKeyType()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphEntityBinding.<>c<T>	<SameDescriptor>b__26_0(Neemle.OrmLite.CalculatedDescriptor)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphEntityBinding<T>	Invalid()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphEntityBinding<T>	Neemle.OrmLite.IGraphEntityBinding.Key(object)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphEntityBinding<T>	Neemle.OrmLite.IGraphEntityBinding.ReadKey(System.Data.Common.DbDataReader, int)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphEntitySnapshot	Projection(System.Collections.Generic.IReadOnlyDictionary<string, Neemle.OrmLite.Nodes.Node>)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphEntitySnapshot.<>c	<Projection>b__25_1(Neemle.OrmLite.CalculatedDescriptor)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphEntitySnapshot.<>c__DisplayClass25_0	<Projection>b__2(Neemle.OrmLite.CalculatedDescriptor)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphExecutor.<ExecuteAsync>d__0<T>	MoveNext()	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphFrontier	ColumnsMatch(Neemle.OrmLite.IGraphEntityBinding, string, Neemle.OrmLite.IGraphEntityBinding, string)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphFrontier	Filter(Neemle.OrmLite.Nodes.Select, string, object[], long)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphFrontier	NextOrdinal(Neemle.OrmLite.Nodes.Node)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphFrontier	Typed<T>(object)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphKeyBinding<T, TKey>	Equivalent(Neemle.OrmLite.GraphKeyBinding<T>)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphKeyBinding<T, TKey>	Read(System.Data.Common.DbDataReader, int)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphKeyBinding<T, TKey>	Read(T)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphKeyBinding<T, TKey>	Supports(Neemle.OrmLite.Nodes.ColumnType)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphKeyComparer<TKey>	Equals(object, object)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphKeyComparer<TKey>	GetHashCode(object)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLimitExceededException	.ctor(Neemle.OrmLite.GraphBudget, long)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding.<>c<TSource, TTarget, TSourceKey, TTargetKey>	<LoadAsync>b__22_1(object)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding.<>c<TSource, TTarget, TSourceKey, TTargetKey>	<LoadAsync>b__22_2(System.ValueTuple<TSourceKey, TTargetKey>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding.<>c<TSource, TTarget, TSourceKey, TTargetKey>	<LoadAsync>b__22_3(System.ValueTuple<TSourceKey, TTargetKey>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding.<>c<TSource, TTarget, TSourceKey, TTargetKey>	<LoadAsync>b__22_4(System.ValueTuple<TSourceKey, TTargetKey>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding.<>c__DisplayClass22_0<TSource, TTarget, TSourceKey, TTargetKey>	<LoadAsync>b__0(TSource)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding.<>c__DisplayClass22_0<TSource, TTarget, TSourceKey, TTargetKey>	<LoadAsync>b__7(TTargetKey)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding.<>c__DisplayClass22_0<TSource, TTarget, TSourceKey, TTargetKey>	<LoadAsync>b__8(TTargetKey)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding.<>c__DisplayClass22_1<TSource, TTarget, TSourceKey, TTargetKey>	<LoadAsync>b__5()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding.<>c__DisplayClass22_2<TSource, TTarget, TSourceKey, TTargetKey>	<LoadAsync>b__6()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding.<>c__DisplayClass22_3<TSource, TTarget, TSourceKey, TTargetKey>	<LoadAsync>b__9()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding.<LoadAsync>d__22<TSource, TTarget, TSourceKey, TTargetKey>	MoveNext()	15	18
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding<TSource, TTarget, TSourceKey, TTargetKey>	CaptureSourceKey(TSource)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding<TSource, TTarget, TSourceKey, TTargetKey>	Validate(Neemle.OrmLite.IGraphEntityBinding, Neemle.OrmLite.IGraphEntityBinding)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding<TSource, TTarget, TSourceKey, TTargetKey>	get_SourceColumn()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding<TSource, TTarget, TSourceKey, TTargetKey>	get_SourceKeyType()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding<TSource, TTarget, TSourceKey, TTargetKey>	get_TargetColumn()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkBinding<TSource, TTarget, TSourceKey, TTargetKey>	get_TargetKeyType()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkReader	Checked<TKey>(object)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkReader	Keys<TSourceKey, TTargetKey>(System.Data.Common.DbDataReader, Neemle.OrmLite.IGraphEntityBinding, Neemle.OrmLite.IGraphEntityBinding)	2	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkReader.<>c__0<TSource, TSourceKey, TTargetKey>	<ReadAsync>b__0_0(System.Nullable<System.ValueTuple<TSourceKey, TTargetKey>>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkReader.<>c__0<TSource, TSourceKey, TTargetKey>	<ReadAsync>b__0_1(System.Nullable<System.ValueTuple<TSourceKey, TTargetKey>>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkReader.<>c__DisplayClass0_0<TSource, TSourceKey, TTargetKey>	<ReadAsync>b__2(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphLinkReader.<ReadAsync>d__0<TSource, TSourceKey, TTargetKey>	MoveNext()	13	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphModel	Register<T>(Neemle.OrmLite.GraphEntityBinding<T>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphNavigationBinding<TSource>	Neemle.OrmLite.IGraphNavigationBinding.get_Link()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphNavigationBinding<TSource>	Neemle.OrmLite.IGraphNavigationBinding.get_SourceKeyType()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphNavigationBinding<TSource>	Neemle.OrmLite.IGraphNavigationBinding.get_TargetKeyType()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphNavigationBinding<TSource>	get_Link()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphPath<TRoot, TCurrent>	.ctor()	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphPlanner	AddNode<T>(Neemle.OrmLite.GraphExecutionPlan<T>, System.Collections.Generic.List<Neemle.OrmLite.GraphPlanNode>, Neemle.OrmLite.GraphEntitySnapshot, Neemle.OrmLite.IGraphNavigationBinding, Neemle.OrmLite.GraphRegistrySnapshot)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphPlanner	Bound(long, long, Neemle.OrmLite.GraphBudget)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphPlanner	Build<T>(Neemle.OrmLite.GraphQueryState<T>, Neemle.OrmLite.GraphRequest<T>)	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphPlanner	BuildPaths<T>(Neemle.OrmLite.GraphExecutionPlan<T>, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.GraphPath<T>>, Neemle.OrmLite.GraphRegistrySnapshot)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphPlanner	CheckCapacity(int, int)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphPlanner	CheckRoot<T>(Neemle.OrmLite.GraphExecutionPlan<T>)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphPlanner	PolicyNode<T>(Neemle.OrmLite.GraphExecutionPlan<T>, Neemle.OrmLite.GraphEntitySnapshot, Neemle.OrmLite.IGraphNavigationBinding)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphPlanner.<>c__DisplayClass5_0<T>	<AddNode>b__0(Neemle.OrmLite.GraphPlanNode)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphReadContext	SourceKey<T>(object, Neemle.OrmLite.IGraphNavigationBinding, System.Func<T>)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphReferenceBinding.<LoadAsync>d__20<TSource, TTarget, TKey>	MoveNext()	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphReferenceBinding<TSource, TTarget, TKey>	Equivalent(Neemle.OrmLite.IGraphNavigationBinding)	0	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphReferenceBinding<TSource, TTarget, TKey>	Validate(Neemle.OrmLite.IGraphEntityBinding, Neemle.OrmLite.IGraphEntityBinding)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphReferenceBinding<TSource, TTarget, TKey>	get_SourceKeyType()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphReferenceBinding<TSource, TTarget, TKey>	get_TargetKeyType()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphRegistrationLease	Dispose()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSave	SaveAsync<T>(Neemle.OrmLite.OrmContext, Neemle.OrmLite.GraphSaveRequest<T>, System.Threading.CancellationToken)	3	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveAcquire.<>c__DisplayClass15_0	<FailedAsync>b__0()	1	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveAcquire.<>c__DisplayClass15_0	<FailedAsync>b__1()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveAcquire.<>c__DisplayClass15_0	<FailedAsync>b__2()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveAcquire.<>c__DisplayClass15_0	<FailedAsync>b__3()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveAcquire.<FailedAsync>d__15	MoveNext()	14	10
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveBudget	.ctor(Neemle.OrmLite.GraphSaveLimits)	2	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveCanceledException	ToString()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveColumns	Find(Neemle.OrmLite.EntityDescriptor, string)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveColumns	Physical(Neemle.OrmLite.EntityDescriptor, string)	3	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveCommands	Count(int, Neemle.OrmLite.GraphSaveStatement)	2	10
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveCommands.<AnchorAsync>d__1	MoveNext()	3	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveCommands.<RunAsync>d__0	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveCompile	All(Neemle.OrmLite.GraphSavePrepared, Neemle.OrmLite.ISqlProvider)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveCompile	Capacity(Neemle.OrmLite.Statement, Neemle.OrmLite.ISqlProvider)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveDeduplication	ValidateOwnership(System.Collections.Generic.IEnumerable<Neemle.OrmLite.GraphSaveNode>, System.Collections.Generic.IReadOnlyDictionary<Neemle.OrmLite.GraphSaveNode, Neemle.OrmLite.GraphSaveNode>)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveDependencies	Physical(Neemle.OrmLite.GraphSaveNode, System.Collections.Generic.IReadOnlyDictionary<Neemle.OrmLite.GraphSaveNode, Neemle.OrmLite.GraphSaveNode>, System.Collections.Generic.IReadOnlyDictionary<Neemle.OrmLite.GraphSaveNode, System.Collections.Generic.HashSet<Neemle.OrmLite.GraphSaveNode>>)	6	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveDependencies.<>c__DisplayClass1_0	<Physical>b__0(Neemle.OrmLite.GraphSaveNode)	3	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveDescriptors	Freeze(Neemle.OrmLite.EntityDescriptor)	2	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveDescriptors	SafeSoft(Neemle.OrmLite.SoftDeletion)	0	13
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveDescriptors	SameSoft(Neemle.OrmLite.SoftDeletion, Neemle.OrmLite.SoftDeletion)	0	9
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveDiagnosticError	.ctor()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveDiagnosticError	ToString()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveDiagnosticOutcome	.ctor(System.TimeSpan, System.Nullable<int>, bool)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveDiagnosticRun	.ctor(System.Data.Common.DbCommand, Neemle.OrmLite.StatementKind, Neemle.OrmLite.GatedDataSource.Lease)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveEntityBinding.<>c<T, TKey>	<Neemle.OrmLite.IGraphSaveEntity.Equivalent>b__26_0(System.ValueTuple<Neemle.OrmLite.IGraphSaveRelation, Neemle.OrmLite.IGraphSaveRelation>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveEntityBinding<T, TKey>	.ctor(Neemle.OrmLite.EntityDescriptor, System.Func<T, object[]>, System.Func<T, TKey>, System.Func<System.Data.Common.DbDataReader, T>, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.GraphSaveRelationBinding<T>>)	2	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveEntityBinding<T, TKey>	Neemle.OrmLite.IGraphSaveEntity.Key(object)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveEntityBinding<T, TKey>	Neemle.OrmLite.IGraphSaveEntity.Values(object)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveFailure	Wrap(System.Exception, Neemle.OrmLite.GraphSaveOutcome, Neemle.OrmLite.GraphSaveResult)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveForeignKeys	Assign(Neemle.OrmLite.GraphSaveNode, Neemle.OrmLite.GraphSaveNode, int, Neemle.OrmLite.GraphSaveKeyBinding)	2	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveForeignKeys	Bind(Neemle.OrmLite.GraphSaveSnapshot)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveIdentity	Equals(Neemle.OrmLite.GraphSaveIdentity)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveIdentity	Equals(object)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveIntents	With<T>(T, Neemle.OrmLite.GraphSaveIntent)	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveKeyBytes	Encode(object)	5	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveKeyBytes	Integer(long)	3	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveKeyBytes	Other(object)	10	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveKeyBytes	Text(string)	4	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveKeyComparer<TKey>	GetHashCode(object)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveLinks	Capture(Neemle.OrmLite.GraphSaveSnapshot)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveModel	Edge(System.Type, System.Type, string)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveModel	Register<T, TKey>(Neemle.OrmLite.GraphSaveEntityBinding<T, TKey>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveModel	Resolve(System.Type)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveNode	.ctor(object, Neemle.OrmLite.IGraphSaveEntity, Neemle.OrmLite.GraphSaveIntent)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveNodeOrder	Compare(Neemle.OrmLite.GraphSaveNode, Neemle.OrmLite.GraphSaveNode)	0	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveOpen.<>c__DisplayClass1_0	<LeaseAsync>b__0()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveOpen.<ConnectionAsync>d__0	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveOpen.<LeaseAsync>d__1	MoveNext()	12	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveOwnedCleanup	First(System.Exception, System.Exception)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveOwnedCleanup.<DisposeAsync>d__0	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSavePermissions	Allow<TSource, TTarget>(Neemle.OrmLite.SaveRelation<TSource, TTarget>, Neemle.OrmLite.GraphSaveRule)	2	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSavePreflight	Prepare<T>(Neemle.OrmLite.GraphSaveRequest<T>, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSavePreflight	Validate<T>(Neemle.OrmLite.GraphSaveRequest<T>)	1	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveRefusal	Intent(Neemle.OrmLite.GraphSaveIntent)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveRelationBinding<T, TTarget>	.ctor(Neemle.OrmLite.GraphSaveRelationShape, System.Func<T, System.Collections.Generic.IReadOnlyList<TTarget>>)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveRelationBinding<T, TTarget>	Neemle.OrmLite.IGraphSaveRelation.Capture(object, System.Action)	3	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveRelationBinding<T, TTarget>	Neemle.OrmLite.IGraphSaveRelation.Equivalent(Neemle.OrmLite.IGraphSaveRelation)	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveRelationChecks	Link(Neemle.OrmLite.IGraphSaveEntity, Neemle.OrmLite.IGraphSaveEntity, Neemle.OrmLite.IGraphSaveRelation)	1	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveRelationChecks	Validate(Neemle.OrmLite.IGraphSaveEntity, Neemle.OrmLite.IGraphSaveEntity, Neemle.OrmLite.IGraphSaveRelation)	2	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveResult	BoundForeignKey<T, TKey>(T, string)	1	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveResult	WasWritten<T>(T)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveSession	.ctor(Neemle.OrmLite.UnitOfWork)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveShapes	Accepts(Neemle.OrmLite.Nodes.ColumnType, System.Type)	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveShapes	Key(System.Type, Neemle.OrmLite.ColumnDescriptor)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveShapes	Other(Neemle.OrmLite.Nodes.ColumnType, System.Type)	9	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveShapes	Relation(Neemle.OrmLite.GraphSaveRelationShape)	2	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveValues	Validate(Neemle.OrmLite.EntityDescriptor, object[])	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphSaveValues	ValidateValue(Neemle.OrmLite.ColumnDescriptor, object)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphStatementRunner.<ReadAsync>d__0<T>	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphVisibility	Require(Neemle.OrmLite.GraphEntitySnapshot, string, string, System.Collections.Generic.IReadOnlyDictionary<string, Neemle.OrmLite.Nodes.Node>)	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphVisibility.<>c__DisplayClass0_0	<Require>b__0(Neemle.OrmLite.ColumnDescriptor)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GraphVisibilityException	.ctor(string, string)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GroupKeyReader	.ctor(System.Data.Common.DbDataReader, string)	3	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GroupKeyReader	IsEnum<TValue>()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GroupKeyReader	Read<TValue>(int)	3	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GroupRow<TKey>	.ctor(object, TKey, object[])	5	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GroupRow<TKey>	Get<TValue>(Neemle.OrmLite.AggregateRef<TValue>)	3	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GroupValue	DecimalAverage(Neemle.OrmLite.Nodes.Node, int)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.GroupValue	Read<TValue>(System.Data.Common.DbDataReader, int)	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Grouping.<>c__DisplayClass28_0<T, TKey>	<ToListAsync>b__1(System.Func<System.Data.Common.DbDataReader, object>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Grouping.<>c__DisplayClass29_0<T, TKey, TValue>	<Add>b__0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Grouping<T, TKey>	<ToListAsync>b__28_0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ISqlProvider	CreateCatalog(System.Data.Common.DbConnection, System.Data.Common.DbTransaction)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.InValues	Of(Neemle.OrmLite.RenderState, object, System.Type)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.IndexAttribute	.ctor(string[])	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.IndexCondition	get_Identity()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.IndexDescriptor	get_IsKey()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.InsertManyChunks.<RunAsync>d__1	MoveNext()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.InsertManyChunks.<RunInTransactionOnAsync>d__3	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.InverseOneToOneAttribute	.ctor(string)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinAliases	Reserved(string)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinAliases	Validate(string, Neemle.OrmLite.ISqlProvider, Neemle.OrmLite.JoinError)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinColumn<TValue>	Compare(Neemle.OrmLite.JoinColumn<TValue>, Neemle.OrmLite.JoinPredicateKind)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinColumn<TValue>	GreaterThan(Neemle.OrmLite.JoinColumn<TValue>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinColumn<TValue>	LessThan(Neemle.OrmLite.JoinColumn<TValue>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinColumn<TValue>	NotEqual(Neemle.OrmLite.JoinColumn<TValue>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinCompilationContext	Column(Neemle.OrmLite.JoinColumnReference, bool)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinCompilationContext	OutputName(int)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinEntityMetadata	.ctor(System.Type, Neemle.OrmLite.EntityDescriptor)	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinEntityMetadata	Current()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinEntityMetadata	Descriptor(Neemle.OrmLite.EntityDescriptor)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinEntityMetadata	Property(string)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinEntityMetadata	get_Columns()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinEntityRegistration	Add(Neemle.OrmLite.IJoinColumnBinding)	2	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinEntityRegistration	Snapshot()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinExpressionCompiler	CompareSource(Neemle.OrmLite.Nodes.Compare, Neemle.OrmLite.QueryJoinSnapshot)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinExpressionCompiler	Null(Neemle.OrmLite.Nodes.Node)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinExpressionCompiler	NullComparison(Neemle.OrmLite.Nodes.CompareOp, Neemle.OrmLite.Nodes.Node)	6	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinExpressionCompiler	Operand(Neemle.OrmLite.Nodes.Node, Neemle.OrmLite.QueryJoinSnapshot)	4	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinExpressionCompiler	Operation(Neemle.OrmLite.JoinPredicateKind)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinExpressionCompiler	Predicate(Neemle.OrmLite.JoinPredicate)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinExpressionCompiler	Source(Neemle.OrmLite.Nodes.Node, Neemle.OrmLite.QueryJoinSnapshot)	4	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinExpressionCompiler	SourceLeaf(Neemle.OrmLite.Nodes.Node, Neemle.OrmLite.QueryJoinSnapshot)	4	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinExpressionCompiler	TypedLeaf(Neemle.OrmLite.JoinPredicate)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinInput.<>c	<.ctor>b__0_0()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinModel	RegisterColumn<T, TValue>(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.JoinColumnBinding<T, TValue>)	3	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinPlanChecks	Full(Neemle.OrmLite.JoinQueryPlan)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinPlanChecks	Paging(Neemle.OrmLite.JoinQueryPlan)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinPlanChecks	Right(Neemle.OrmLite.QueryJoinSnapshot)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinPlanChecks	Source(Neemle.OrmLite.QueryJoinSnapshot)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinPlanChecks	Sources(Neemle.OrmLite.JoinQueryPlan)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinPredicate	Columns(Neemle.OrmLite.JoinColumnReference, Neemle.OrmLite.JoinColumnReference, Neemle.OrmLite.JoinPredicateKind)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinPredicate	Combine(Neemle.OrmLite.JoinPredicateKind, Neemle.OrmLite.JoinPredicate)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinPredicateScope	Edge(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.QueryJoinSnapshot>, Neemle.OrmLite.QueryJoinSnapshot, Neemle.OrmLite.JoinPredicate, int)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinPredicateScope	Read(Neemle.OrmLite.JoinPredicate, int)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinProjectionCompiler	Build(Neemle.OrmLite.JoinSelection)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinProjectionCompiler	Project(Neemle.OrmLite.JoinSelectionEntry)	1	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinQuery	OrderBy<TValue>(Neemle.OrmLite.JoinColumn<TValue>, bool)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinQuery	Skip(int)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinQuery	Take(int)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinQuery	ThenBy<TValue>(Neemle.OrmLite.JoinColumn<TValue>, bool)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinQuery	ToListAsync(Neemle.OrmLite.JoinSelection, System.Threading.CancellationToken)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinQueryPlan	.ctor(Neemle.OrmLite.QueryJoinSnapshot, Neemle.OrmLite.JoinLimits)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinQueryPlan	Append<T>(Neemle.OrmLite.JoinSource<T>, Neemle.OrmLite.JoinPredicate, bool)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinQueryPlan	From<T>(Neemle.OrmLite.JoinSource<T>, Neemle.OrmLite.JoinLimits)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinQueryPlan	Skip(int)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinQueryPlan	Take(int)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinQueryPlan	ThenBy<T>(Neemle.OrmLite.JoinColumn<T>, bool)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinQueryPlan	Where(Neemle.OrmLite.JoinPredicate)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinQueryPlan	WithOrder<T>(Neemle.OrmLite.JoinColumn<T>, bool, bool)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinQueryPlan	get_EffectiveOffset()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinReadException	.ctor(Neemle.OrmLite.JoinError, System.Exception)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinReadFailures	Observed(System.Exception, System.Threading.CancellationToken, Neemle.OrmLite.StreamCleanup)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinRegisteredColumn<TValue>	Decode(Neemle.OrmLite.JoinDecodeInput)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinResourceCapture	Validate(Neemle.OrmLite.JoinInput)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinResultEntry	For<TValue>(Neemle.OrmLite.JoinSlot<TValue>, Neemle.OrmLite.JoinCell<TValue>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinResultEntry	Read<TValue>(Neemle.OrmLite.JoinSlot<TValue>)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinScalarTypes	Binding(System.Type, Neemle.OrmLite.ColumnDescriptor)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinSelection	Append<TValue>(Neemle.OrmLite.JoinColumn<TValue>, string, bool)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinSlot<TValue>	.ctor(object)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinSource<T>	Column<TValue>(System.Linq.Expressions.Expression<System.Func<T, TValue>>)	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinSource<T>	Unwrap(System.Linq.Expressions.Expression)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinSourceComparison	Constant(Neemle.OrmLite.Nodes.Node, Neemle.OrmLite.IJoinColumnBinding, bool)	3	9
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinSourceComparison	Validate(Neemle.OrmLite.Nodes.Compare, Neemle.OrmLite.JoinEntityMetadata, System.Collections.Generic.IReadOnlyDictionary<string, Neemle.OrmLite.IJoinColumnBinding>)	3	10
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinSourceNodes	Order(Neemle.OrmLite.Nodes.Node, Neemle.OrmLite.JoinEntityMetadata, System.Collections.Generic.IReadOnlyDictionary<string, Neemle.OrmLite.IJoinColumnBinding>)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinSourceNodes	Validate(Neemle.OrmLite.Nodes.Select, Neemle.OrmLite.JoinEntityMetadata)	3	10
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinWhereNodes	Column(Neemle.OrmLite.Nodes.ColumnRef, Neemle.OrmLite.JoinEntityMetadata, System.Collections.Generic.IReadOnlyDictionary<string, Neemle.OrmLite.IJoinColumnBinding>)	2	13
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinWhereNodes	Operand(Neemle.OrmLite.Nodes.Node, Neemle.OrmLite.JoinEntityMetadata, System.Collections.Generic.IReadOnlyDictionary<string, Neemle.OrmLite.IJoinColumnBinding>)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinWhereNodes	Term(Neemle.OrmLite.Nodes.Node, Neemle.OrmLite.JoinEntityMetadata, System.Collections.Generic.IReadOnlyDictionary<string, Neemle.OrmLite.IJoinColumnBinding>)	5	11
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinedReadCompiler	Build(Neemle.OrmLite.JoinQueryPlan, Neemle.OrmLite.JoinSelection)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinedRow	.ctor(object, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.JoinResultEntry>)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JoinedRow.<>c__DisplayClass2_0	<.ctor>b__0(Neemle.OrmLite.JoinResultEntry)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JsonClauses	RemoveCustomField(System.Linq.Expressions.LambdaExpression, string)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JsonClauses	RequireRemoveThenMergeArguments(System.Linq.Expressions.LambdaExpression, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.MovedFieldKey>, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.MovedFieldKey>, Neemle.OrmLite.Jsonb)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JsonClauses	SetCustomField(System.Linq.Expressions.LambdaExpression, string, Neemle.JsonLite.JsonLiteValue)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JsonEscapes	Decode(string)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JsonEscapes	Simple(char)	3	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JsonKey	Equals(object)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JsonKey	GetHashCode()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.JsonKey	ToString()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Jsonb	SameElement(System.Text.Json.JsonElement, System.Text.Json.JsonElement)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Jsonb	SameNumber(string, string)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Jsonb	TryCanonicalise(string, out bool, out string, out long)	0	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Jsonb	TryParse(string, out Neemle.OrmLite.Jsonb)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.LabelWords	Fold(System.ReadOnlySpan<char>, System.Span<char>, out int, out int)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.LinkForeignKeyAttribute	.ctor(Neemle.OrmLite.LinkForeignKeyEnd, string, Neemle.OrmLite.Nodes.ReferentialAction)	4	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.LoadingScope	.ctor(Neemle.OrmLite.ScopeBinding)	4	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.LoadingScope	Bind(Neemle.OrmLite.OrmContext, Neemle.OrmLite.UnitOfWork, Neemle.OrmLite.LoadingScopeOptions)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.LoadingScope	Bind(Neemle.OrmLite.OrmContext, System.Data.Common.DbConnection, System.Data.Common.DbTransaction, Neemle.OrmLite.LoadingScopeOptions)	6	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.LoadingScope	Detach<T>(T)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.LoadingScope	OnStateChange(object, System.Data.StateChangeEventArgs)	3	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.LoadingScope	RetryAsync<T, TTarget>(T, Neemle.OrmLite.GraphPath<T, TTarget>, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.LoadingScope	ValidateOptions(Neemle.OrmLite.OrmContext, Neemle.OrmLite.LoadingScopeOptions)	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.LoadingScope.<>c__DisplayClass16_0	<.ctor>b__0()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.LoadingScope.<>c__DisplayClass16_0	<.ctor>b__1()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.LoadingScope.<OpenAsync>d__17	MoveNext()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.LoggedParameter	.ctor(string, string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ManyToManyAttribute	.ctor(string, string, string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.MigrationAttribute	.ctor(string, Neemle.OrmLite.Reversibility)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.MigrationBuilder	DeleteData(string, string, object[])	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.MigrationBuilder	TermNode(string, int, Neemle.OrmLite.IndexTerm)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.MigrationOps	Audit(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Nodes.Node>, Neemle.OrmLite.Reversibility, bool)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.MigrationRunner.<ApplyUnitAsync>d__26	MoveNext()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.MigrationRunner.<InTransactionAsync>d__33<T>	MoveNext()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.MigrationStatementTimeout	For(System.Data.Common.DbConnection)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.MovedFieldKey	.ctor(string)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.MovedFieldKey	Equals(Neemle.OrmLite.MovedFieldKey)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.MovedFieldKey	Equals(object)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.MovedFieldKey	GetHashCode()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.MovedFieldKey	ToString()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.NoScope	LiveTerm(Neemle.OrmLite.Nodes.TableRef, Neemle.OrmLite.Nodes.Node)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.NoScope	get_Base()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.NoScope	get_Lead()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Nodes.CreateIndex	ReadsText(Neemle.OrmLite.Nodes.Node)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Nodes.NamedParam	Equals(Neemle.OrmLite.Nodes.NamedParam)	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Nodes.NamedParam	GetHashCode()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Nodes.NodeList	Equals(object)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Nodes.ParamValues	HashOf(object)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.NumericAttribute	.ctor(int, int)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneAttribute	.ctor(string, string)	3	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneBaseline	AddOwner(Neemle.OrmLite.EntityDescriptor, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.EntityDescriptor>, System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<Neemle.OrmLite.ForeignKeyDescriptor>>, System.Collections.Generic.List<Neemle.OrmLite.Nodes.CreateIndex>, System.Collections.Generic.HashSet<string>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneBaseline.<>c	<Create>b__1_7(Neemle.OrmLite.IndexDescriptor)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneCardinalityException	.ctor(string, string)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneLookup<T, TKey>	.ctor(Neemle.OrmLite.OneToOneLookupTarget, TKey, System.Func<System.Data.Common.DbDataReader, T>)	6	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneLookupTarget	.ctor(Neemle.OrmLite.EntityDescriptor, string, string, Neemle.OrmLite.OneToOneDirection)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneLookupValidation	KeyMatches(System.Type, Neemle.OrmLite.Nodes.ColumnType)	9	10
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneLookupValidation	Relations(Neemle.OrmLite.OneToOneLookupTarget)	6	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneLookupValidation	Require<T, TKey>(Neemle.OrmLite.OneToOneLookup<T, TKey>)	12	16
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneLookupValidation	TextKey(System.Type)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneLookupValidation.<>c	<Relations>b__1_0(Neemle.OrmLite.EntityDescriptor)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneLookupValidation.<>c__DisplayClass0_0<T, TKey>	<Require>b__0(Neemle.OrmLite.ColumnDescriptor)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneLookupValidation.<>c__DisplayClass1_0	<Relations>b__1(Neemle.OrmLite.OneToOneDescriptor)	2	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneLookupValidation.<>c__DisplayClass1_0	<Relations>b__2(Neemle.OrmLite.OneToOneDescriptor)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneProvenance	.cctor()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneProvenance	MarkIfEligible(object, System.Delegate, bool)	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneProvenance	Require(object, string)	8	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneReadCleanup.<AttemptAsync>d__1	MoveNext()	3	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneReadCleanup.<DisposeAsync>d__0	MoveNext()	5	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneReadGuard	Eligible(System.Type, System.Delegate)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneReadGuard	Register<T>(System.Func<System.Data.Common.DbDataReader, T>)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneReadGuard	Require(object, string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneReadGuard	get_Descriptors()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneReadMap.<>c__DisplayClass1_0<T>	<Wrap>b__0(System.Data.Common.DbDataReader)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneReadScope	.ctor(Neemle.OrmLite.OrmContext, System.Data.Common.DbConnection, System.Data.Common.DbTransaction)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneRows	RequireResources(Neemle.OrmLite.OneToOneReadScope)	6	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneRows	Tree<T, TKey>(Neemle.OrmLite.OneToOneLookup<T, TKey>)	6	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneRows.<ExecuteAsync>d__3<T, TKey>	MoveNext()	10	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneRows.<ReadAsync>d__0<T, TKey>	MoveNext()	9	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneRows.<StageAsync>d__4<T, TKey>	MoveNext()	7	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneUniqueAttribute	.ctor(string)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneValidation	Inverses(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.EntityDescriptor>)	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneValidation	Names(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.OneToOneDescriptor)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneValidation	Record(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.OneToOneDescriptor)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneVisibilityTag	.ctor(bool)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmContext.<PingAsync>d__25	MoveNext()	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmDiagnostics	Describe(System.Data.Common.DbParameterCollection)	4	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmDiagnostics	Emit(Neemle.OrmLite.TransactionEvent)	6	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmDiagnostics	Report(Neemle.OrmLite.OrmDiagnostics.StatementRun, System.TimeSpan, System.Nullable<int>, System.Exception)	2	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmDiagnostics	ReportGraphSave(Neemle.OrmLite.GraphSaveDiagnosticRun, Neemle.OrmLite.GraphSaveDiagnosticOutcome)	13	20
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmDiagnostics	Sampled()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmDiagnostics	get_Provider()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmDiagnostics.<RunGraphSaveAsync>d__24<T>	MoveNext()	14	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmEnum	RowKey(System.Data.Common.DbDataReader, string)	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec	CompileEntity(Neemle.OrmLite.OrmContext, Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.Nodes.Node)	1	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec	LinkOf(Neemle.OrmLite.EntityDescriptor, string)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec	LoadLinkedAsync<T>(Neemle.OrmLite.OrmContext, System.Data.Common.DbConnection, Neemle.OrmLite.LinkedRead<T>)	3	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec	LoadLinkedAsync<T>(Neemle.OrmLite.OrmContext, System.Data.Common.DbConnection, Neemle.OrmLite.LinkedRead<T>, Neemle.OrmLite.RelationReadOptions, System.Threading.CancellationToken)	4	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec	RequirePolicyDescriptor<T>(Neemle.OrmLite.EntityDescriptor, System.Func<System.Data.Common.DbDataReader, T>, string)	5	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec	VersionedDeleteAsync(Neemle.OrmLite.OrmContext, System.Data.Common.DbConnection, Neemle.OrmLite.EntityDescriptor, object)	4	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec.<>c	<CompileEntity>b__41_0(Neemle.OrmLite.ColumnDescriptor)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec.<>c	<CompileEntity>b__41_1(Neemle.OrmLite.ColumnDescriptor)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec.<DeleteAsync>d__10	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec.<DeleteAsync>d__11	MoveNext()	4	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec.<GetAsync>d__8<T>	MoveNext()	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec.<GetAsync>d__9<T>	MoveNext()	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec.<InsertAsync>d__1	MoveNext()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec.<InsertAsync>d__2	MoveNext()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec.<InsertCoreAsync>d__3	MoveNext()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec.<LoadLinkedAsync>d__13<T>	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec.<RunEntityWriteAsync>d__44	MoveNext()	4	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec.<UpdateAsync>d__4	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec.<UpdateAsync>d__5	MoveNext()	4	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmExec.<VersionedUpdateAsync>d__42	MoveNext()	3	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmLite.<OpenAsync>d__0	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmLiteAdmissionOptions	Overlay(Neemle.OrmLite.OrmLiteAdmissionOptions)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmLiteDiagnosticsOptions	Apply(string, string, string)	0	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmLiteDiagnosticsOptions	Overlay(Neemle.OrmLite.OrmLiteDiagnosticsOptions)	0	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmLiteDiagnosticsOptions	Validate()	5	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmLiteDiagnosticsOptions	get_Reports()	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmLiteDiagnosticsOptions	set_SlowThreshold(System.TimeSpan)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmLiteOptions	Apply(string, string, string)	0	21
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmLiteOptions	Flatten(string, System.Text.Json.JsonElement, System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>>)	6	12
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmLiteOptions	FromJsonFile(string, string, bool)	7	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmLiteOptions	IsSegment(string, string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmLiteOptions	Overlay(Neemle.OrmLite.OrmLiteOptions)	0	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmLiteOptions.<SectionsOf>d__9	MoveNext()	8	12
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmMaintenance.<AcquireStepsAsync>d__18	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmMaintenance.<RunAsync>d__9<T>	MoveNext()	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmMeta	IsView(System.Type)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmMeta	ReadDescriptor(System.Type)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmMeta	SoftTypedEntries()	5	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmMeta	TryGetSoftEntryByToken(string, out Neemle.OrmLite.ISoftEntry)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmMeta.<>c	<SoftTypedEntries>b__18_0(Neemle.OrmLite.ISoftEntry, Neemle.OrmLite.ISoftEntry)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmMeta.<>c__DisplayClass20_0	<TryGetSoftEntryByToken>b__0(Neemle.OrmLite.ISoftEntry)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmSchema	get_HasSoftDeletion()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrmSchema.<>c	<get_HasSoftDeletion>b__11_0(Neemle.OrmLite.EntityDescriptor)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanApply.<RunAsync>d__0<TChild, TKey>	MoveNext()	5	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanAuthority.<>c<TKey>	<Copy>b__0_0(TKey)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanAuthority<TKey>	Copy(Neemle.OrmLite.OrphanOperation, Neemle.OrmLite.IOrphanGuardLease)	1	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanBegin	Start<TChild, TKey>(Neemle.OrmLite.OrphanOperation, System.Threading.CancellationToken)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanBegin.<EnabledAsync>d__1<TChild, TKey>	MoveNext()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanCanceledException	.ctor(Neemle.OrmLite.OrphanOutcome, System.Threading.CancellationToken, System.Exception)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanCollections	Relation<TParent, TChild, TParentKey, TChildKey>(string)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanCommandExecution.<RunAsync>d__0	MoveNext()	6	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanCounts	get_IsEmpty()	1	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanCounts	get_IsValid()	0	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanDescriptorCopy	Copy(Neemle.OrmLite.EntityDescriptor)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanDescriptorCopy	CopyIndexes(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.EntityDescriptor)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanDescriptorCopy	CopySoft(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.SoftDeletion)	2	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanDescriptorCopy.<>c	<CopyIndexes>b__1_0(Neemle.OrmLite.IndexCondition)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanDescriptorEquality	Protection(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.EntityDescriptor)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanDescriptorEquality	Relations(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.EntityDescriptor)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanDescriptorEquality	SameSoft(Neemle.OrmLite.SoftDeletion, Neemle.OrmLite.SoftDeletion)	0	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanDescriptorEquality	SoftLists(Neemle.OrmLite.SoftDeletion, Neemle.OrmLite.SoftDeletion)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanDescriptorEquality.<>c	<Protection>b__3_0(System.ValueTuple<Neemle.OrmLite.IndexDescriptor, Neemle.OrmLite.IndexDescriptor>)	0	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanEntityBinding<T, TKey>	.ctor(Neemle.OrmLite.EntityDescriptor, System.Func<T, object[]>, System.Func<T, TKey>)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanEntityBinding<T, TKey>	Admit(object)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanEntityBinding<T, TKey>	Neemle.OrmLite.IOrphanEntity.Key(object)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanEntityBinding<T, TKey>	Neemle.OrmLite.IOrphanEntity.ReadKey(System.Data.Common.DbDataReader, int)	6	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanEntityBinding<T, TKey>	Neemle.OrmLite.IOrphanEntity.Values(object)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanEntityBinding<T, TKey>	ValidateValues(object[])	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanException	.ctor(Neemle.OrmLite.OrphanError, Neemle.OrmLite.OrphanOutcome, System.Exception, Neemle.OrmLite.OrphanResult)	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanFailure	At(Neemle.OrmLite.OrphanOutcome, System.Nullable<Neemle.OrmLite.OrphanError>, Neemle.OrmLite.OrphanResult)	1	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanFailure	Observe(System.Exception, System.Threading.CancellationToken)	0	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanFailure	Retain(System.Exception, System.Collections.Generic.IReadOnlyList<System.Exception>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanFinish.<AbandonAsync>d__3	MoveNext()	7	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanFinish.<CommitAsync>d__1	MoveNext()	8	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanFinish.<CommitFailureAsync>d__2	MoveNext()	7	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanFinish.<FailedAsync>d__0	MoveNext()	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardColumn	.ctor(string, string, bool, bool, bool)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardColumns	Type(string)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardColumns	Validate(Neemle.OrmLite.ISqlProvider, Neemle.OrmLite.EntityDescriptor, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.OrphanGuardColumn>)	10	14
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardColumns.<>c__DisplayClass0_0	<Validate>b__0(Neemle.OrmLite.OrphanGuardColumn)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardFailure	Safe(System.Exception, System.Threading.CancellationToken)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardKeys	Child(System.Data.Common.DbDataReader, Neemle.OrmLite.OrphanGuardShape)	4	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardKeys.<>c__DisplayClass0_0	<ObserveAsync>b__0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardKeys.<>c__DisplayClass0_0	<ObserveAsync>b__1(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardKeys.<ObserveAsync>d__0	MoveNext()	10	10
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardRequest	.ctor(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.EntityDescriptor, string, object, Neemle.OrmLite.OrphanLimits)	2	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardSession	Command(Neemle.OrmLite.Statement, System.Threading.CancellationToken)	4	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardSession	Reserve()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardSession	ValidateInputs(System.Data.Common.DbConnection, System.Data.Common.DbTransaction, Neemle.OrmLite.OrphanGuardRequest)	3	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardSession.<ExecuteAsync>d__13	MoveNext()	6	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardSession.<ReadAsync>d__14<T>	MoveNext()	0	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardShape	.ctor(Neemle.OrmLite.OrphanGuardRequest)	3	9
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanGuardShape	Mode(Neemle.OrmLite.OrphanMode)	3	9
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanKeyComparer<TKey>	Equals(object, object)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanKeyComparer<TKey>	GetHashCode(object)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanKeyOrder<TKey>	Compare(TKey, TKey)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanLimits	.ctor(int, int, int, int, int)	1	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanMapperWitness	Current(System.Type)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanMapperWitness	Mapped(System.Type, Neemle.OrmLite.IGraphEntityBinding)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanMetadata	.ctor(Neemle.OrmLite.EntityDescriptor)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanMetadata	Equivalent(Neemle.OrmLite.OrphanMetadata)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanModel	CurrentForRead(System.Type)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanModel	GuardEntity(Neemle.OrmLite.EntityDescriptor)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanModel	RegisterCollection<TParent, TChild, TParentKey, TChildKey>(Neemle.OrmLite.OrphanEntityBinding<TParent, TParentKey>, Neemle.OrmLite.OrphanEntityBinding<TChild, TChildKey>, Neemle.OrmLite.OrphanCollectionShape)	2	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanModel	RegisterEntity<T, TKey>(Neemle.OrmLite.OrphanEntityBinding<T, TKey>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanObservation<TKey>	.ctor(System.Collections.Generic.IReadOnlyList<TKey>, bool)	2	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanOpen.<PlainAsync>d__1	MoveNext()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanOpen.<RunAsync>d__0	MoveNext()	4	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanOperation	.ctor(Neemle.OrmLite.OrmContext, Neemle.OrmLite.IOrphanCollection, object, Neemle.OrmLite.OrphanOptions)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanOperation	EnabledGuard()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanOperation	Validate()	2	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanOptions	.ctor(Neemle.OrmLite.OrphanLimits, Neemle.OrmLite.OrphanMode, Neemle.OrmLite.OrphanTransactionMode)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanPayloadCapture	Copy<TChild, TKey>(Neemle.OrmLite.OrphanOperation, Neemle.OrmLite.OrphanPresentWrite<TChild>)	3	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanPlan.<>c<TChild, TKey>	<Build>b__0_2(Neemle.OrmLite.OrphanFrozenWrite<TKey>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanPlan<TChild, TKey>	Build(Neemle.OrmLite.OrphanOperation, System.Collections.Generic.IReadOnlyList<TKey>, Neemle.OrmLite.OrphanReplacementRequest<TChild, TKey>)	3	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanPlan<TChild, TKey>	Desired(System.Collections.Generic.IReadOnlyList<TKey>, int)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanPlan<TChild, TKey>	Membership(Neemle.OrmLite.OrphanFrozenWrite<TKey>, System.Collections.Generic.HashSet<TKey>, System.Collections.Generic.HashSet<TKey>)	4	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanPlan<TChild, TKey>	Present(Neemle.OrmLite.OrphanOperation, Neemle.OrmLite.OrphanPresentWrites<TChild>, System.Collections.Generic.HashSet<TKey>, System.Collections.Generic.HashSet<TKey>)	1	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanPlannedResult	Build<TKey>(Neemle.OrmLite.OrphanMode, Neemle.OrmLite.OrphanPrepared<TKey>)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanPlannedResult.<>c__0<TKey>	<Build>b__0_0(Neemle.OrmLite.OrphanFrozenWrite<TKey>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanPresentWrites<T>	Add(T, Neemle.OrmLite.OrphanPresentIntent)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanPresentWrites<T>	Insert(T)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanRelationMetadata	Owner(Neemle.OrmLite.IOrphanEntity, Neemle.OrmLite.IOrphanEntity, Neemle.OrmLite.OrphanCollectionShape)	2	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanRelationMetadata	SameKeyShape(Neemle.OrmLite.ColumnDescriptor, Neemle.OrmLite.ColumnDescriptor)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanRelationMetadata	ValidateForeignKey(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.OrphanCollectionShape, Neemle.OrmLite.ColumnDescriptor)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanReplacement.<ApplyCoreAsync>d__13<TChild, TChildKey>	MoveNext()	6	9
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanReplacement.<DisposeCoreAsync>d__15<TChild, TChildKey>	MoveNext()	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanReplacement<TChild, TChildKey>	ApplyAsync(Neemle.OrmLite.OrphanReplacementRequest<TChild, TChildKey>, System.Threading.CancellationToken)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanReplacement<TChild, TChildKey>	DisposeAsync()	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanReplacementRequest<TChild, TChildKey>	.ctor(System.Collections.Generic.IReadOnlyList<TChildKey>, Neemle.OrmLite.OrphanPresentWrites<TChild>)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanResult	.ctor(Neemle.OrmLite.OrphanOutcome, bool, Neemle.OrmLite.OrphanCounts)	1	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanScalarTypes	Immutable(object)	0	19
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanScalarTypes	Supports<TKey>(Neemle.OrmLite.Nodes.ColumnType)	7	9
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanScalarTypes	TemporalOrJson(Neemle.OrmLite.Nodes.ColumnType, object)	5	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanScalarTypes	Value(Neemle.OrmLite.ColumnDescriptor, object)	4	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanStatementBudget	ObserveGuard(int)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanStatementBudget	Require(int)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanStatements	Build<TKey>(Neemle.OrmLite.OrphanOperation, Neemle.OrmLite.OrphanPrepared<TKey>)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanStatements	Candidate(Neemle.OrmLite.OrphanOperation, object)	4	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanStatements	Compile(Neemle.OrmLite.OrphanOperation, Neemle.OrmLite.Nodes.Node, Neemle.OrmLite.OrphanError)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanUnitAcquire	AbandonTrace()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanUnitAcquire	Active()	2	10
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanUnitAcquire	CurrentTrace()	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanUnitAcquire	EndTrace()	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanUnitAcquire	ReleaseConnectionLease()	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanUnitAcquire.<>c__DisplayClass46_0	<CleanAsync>b__0()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanUnitAcquire.<>c__DisplayClass47_0	<UnattachedAsync>b__0()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanUnitAcquire.<CleanAsync>d__46	MoveNext()	2	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanUnitAcquire.<RollbackAsync>d__42	MoveNext()	0	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanUnitAcquire.<UnattachedAsync>d__47	MoveNext()	7	12
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanValueEquality	Same(System.Collections.Generic.IReadOnlyList<object>, System.Collections.Generic.IReadOnlyList<object>)	4	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OrphanValueEquality	Value(object, object)	2	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OwnedCollection<TParent, TChild, TParentKey, TChildKey>	Neemle.OrmLite.IOrphanCollection.Equivalent(Neemle.OrmLite.IOrphanCollection)	2	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OwnedCollection<TParent, TChild, TParentKey, TChildKey>	Neemle.OrmLite.IOrphanCollection.ValidateCurrent()	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ParameterRedactor	IsBcrypt(string)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyAttachment	SourceKey(Neemle.OrmLite.IGraphNavigationBinding)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyAttachment	Validate(object)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyBoundFirstReader.<ReadAsync>d__0<T>	MoveNext()	10	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyBoundFirstReader<T>	Bind(Neemle.OrmLite.GraphQueryState<T>, System.Data.Common.DbConnection, Neemle.OrmLite.RelationReadOptions)	13	10
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyCleanup	Retain(System.Exception, System.Exception)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyDemand	.ctor()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyDemandRunner.<RunAsync>d__0	MoveNext()	14	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyDemandWork	.ctor(object, Neemle.OrmLite.IGraphNavigationBinding, Neemle.OrmLite.PolicyAttachment, long)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyLifetime	Add(Neemle.OrmLite.LoadingScope)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyMaterializer	Linked<T>(Neemle.OrmLite.OrmContext, System.Data.Common.DbConnection, Neemle.OrmLite.LinkedRead<T>, Neemle.OrmLite.RelationReadOptions)	6	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyMaterializer.<>c__DisplayClass1_0<T>	<Linked>b__0(Neemle.OrmLite.ManyToManyDescriptor)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyMaterializer.<GetAsync>d__0<T>	MoveNext()	5	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyModel	Equivalent(Neemle.OrmLite.PolicyModel)	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyModel.<>c	<get_Eager>b__8_0(System.Collections.Generic.KeyValuePair<Neemle.OrmLite.IGraphNavigationBinding, Neemle.OrmLite.RelationLoadMode>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyModel.<>c	<get_Eager>b__8_1(System.Collections.Generic.KeyValuePair<Neemle.OrmLite.IGraphNavigationBinding, Neemle.OrmLite.RelationLoadMode>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyModel.<>c__DisplayClass9_0	<Equivalent>b__0(System.Collections.Generic.KeyValuePair<Neemle.OrmLite.IGraphNavigationBinding, Neemle.OrmLite.RelationLoadMode>)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyOperation<T>	Node(Neemle.OrmLite.IGraphEntityBinding, Neemle.OrmLite.IGraphNavigationBinding)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyOperation<T>	get_Limits()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyOriginWitness	Invalid()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyOriginWitness	Observe(object, System.Data.StateChangeEventArgs)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyOriginWitness	RequireSource(Neemle.OrmLite.OrmContext)	2	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyOriginWitness	RequireUnit(System.Data.Common.DbConnection, System.Data.Common.DbTransaction)	2	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyOrigins	Record(System.Data.Common.DbConnection, Neemle.OrmLite.OrmContext, Neemle.OrmLite.UnitOfWork)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyOrigins	Require(System.Data.Common.DbConnection, Neemle.OrmLite.OrmContext, System.Data.Common.DbTransaction)	3	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyOrigins	RequireGate(System.Data.Common.DbConnection, Neemle.OrmLite.OrmContext)	6	10
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyPlainReader.<ReadAsync>d__0<T>	MoveNext()	6	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyPlainReader.<ReadBoundAsync>d__1<T>	MoveNext()	12	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyPreflight	Validate(Neemle.OrmLite.IPolicyOperation, Neemle.OrmLite.IGraphEntityBinding)	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyPublication	get_Empty()	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyReader.<FirstAsync>d__1<T>	MoveNext()	3	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyReader.<ReadAsync>d__3<T>	MoveNext()	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyReader<T>	SnapshotAsync(Neemle.OrmLite.GraphQueryState<T>, Neemle.OrmLite.RelationReadOptions, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicySession<T>	<ReadsNamedRead>b__7_0(Neemle.OrmLite.Nodes.CommonTable)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyTraversal	Visit(object, Neemle.OrmLite.IGraphNavigationBinding)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyTraversal.<>c__DisplayClass6_0	<EdgeAsync>b__0(object)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyTraversal.<DemandAsync>d__8	MoveNext()	7	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyTraversal.<EagerAsync>d__5	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyTraversal.<EdgeAsync>d__6	MoveNext()	13	10
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyWork	Publish(Neemle.OrmLite.PolicyDemandWork)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PolicyWork	SourceKey(object, Neemle.OrmLite.IGraphNavigationBinding)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PredicateTranslator	CallDbCustomField(System.Linq.Expressions.MethodCallExpression)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PredicateTranslator	Comparison(System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, Neemle.OrmLite.Nodes.CompareOp)	0	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PredicateTranslator	CustomFieldAgainstZero(System.Linq.Expressions.Expression, System.Linq.Expressions.Expression, Neemle.OrmLite.Nodes.CompareOp)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PredicateTranslator	Eval(System.Linq.Expressions.Expression)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PredicateTranslator	MovedFieldResolved(System.Linq.Expressions.MethodCallExpression)	5	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PredicateTranslator	RequireJsonColumn(System.Linq.Expressions.MethodCallExpression)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PredicateTranslator	StripQuote(System.Linq.Expressions.Expression)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PredicateTranslator	Translate(System.Linq.Expressions.Expression)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PredicateTranslator	TranslateBinary(System.Linq.Expressions.BinaryExpression)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.PredicateTranslator	TranslateJsonKeyEquals(System.Linq.Expressions.MethodCallExpression)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ProviderRegistry	Find(string)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ProviderRegistry	Register(Neemle.OrmLite.IProviderFactory)	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ProviderRegistry	Resolve(Neemle.OrmLite.OrmLiteOptions)	6	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Query.<>c<T>	<Definition>b__173_0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Query.<>c__115<T, TKey>	<GroupBy>b__115_0(Neemle.OrmLite.GroupKeyReader)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Query.<>c__116<T, TFirst, TSecond>	<GroupBy>b__116_0(Neemle.OrmLite.GroupKeyReader)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Query.<>c__117<T, TFirst, TSecond, TThird>	<GroupBy>b__117_0(Neemle.OrmLite.GroupKeyReader)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Query.<>c__126<T, TOther>	<WhereIn>b__126_0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.QueryJoinCapture	Capture<T>(Neemle.OrmLite.Query<T>, string)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.QueryPolicyReads.<FirstAsync>d__1<T>	MoveNext()	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.QueryStreamCapture	Validate(Neemle.OrmLite.Statement, Neemle.OrmLite.StreamBinding)	3	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.QueryStreamCapture.<>c__DisplayClass4_0<TCol>	<ScalarMap>b__0(System.Data.Common.DbDataReader)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.QueryStreamEnumerator.<DisposeCoreAsync>d__35<T>	MoveNext()	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.QueryStreamEnumerator<T>	Fault(Neemle.OrmLite.QueryStreamStopReason, System.Exception, System.Collections.Generic.IReadOnlyList<System.Exception>)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.QueryStreamEnumerator<T>	Publish(T, System.Threading.CancellationToken)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ReferenceAttribute	.ctor(string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.RelationLoadAttribute	.ctor(Neemle.OrmLite.RelationLoadMode)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.RelationPolicies	Build<T>(Neemle.OrmLite.GraphLimits, Neemle.OrmLite.RelationPolicy<T>[])	2	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.RelationPolicies	Invalid()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.RelationPolicies	Register<T>(Neemle.OrmLite.GraphLimits, Neemle.OrmLite.RelationPolicy<T>[])	2	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.RelationPolicies.<>c__4<T>	<Build>b__4_0(Neemle.OrmLite.RelationPolicy<T>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.RelationPolicy<T>	.ctor(Neemle.OrmLite.IGraphNavigationBinding, Neemle.OrmLite.RelationLoadMode)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.RelationPolicy<T>	For<TTarget>(Neemle.OrmLite.GraphPath<T, TTarget>, Neemle.OrmLite.RelationLoadMode)	3	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.RelationQueryExtensions	FirstOrDefaultAsync<T>(Neemle.OrmLite.Query<T>, Neemle.OrmLite.RelationReadOptions, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.RelationQueryExtensions	FirstOrDefaultAsync<T>(Neemle.OrmLite.Query<T>, System.Data.Common.DbConnection, Neemle.OrmLite.RelationReadOptions, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.RelationScopeException	.ctor(Neemle.OrmLite.RelationScopeError, string)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.RenderState	RequireKey(string)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.RowResolver	RawNameOf<T>(Neemle.OrmLite.PredicateTranslator, System.Linq.Expressions.Expression<System.Func<T, object>>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScalarValue	IsFinite(object)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScalarValue	Moment(string, System.Globalization.CultureInfo)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaAfterProjection	AddedEffects(Neemle.OrmLite.SchemaObservedTableFacts, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Nodes.AddColumn>, string)	4	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaAfterProjection	Column(Neemle.OrmLite.ColumnDescriptor, string, bool)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaAfterProjection.<>c	<AddedEffects>b__2_0(Neemle.OrmLite.Nodes.AddColumn)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaAfterProjection.<>c	<AddedEffects>b__2_1(Neemle.OrmLite.SchemaObjectStamp)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	Cancel()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	Dispose(bool)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	ExecuteDbDataReader(System.Data.CommandBehavior)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	ExecuteDbDataReaderAsync(System.Data.CommandBehavior, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	ExecuteNonQuery()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	ExecuteScalar()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	ExecuteScalarAsync(System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	Prepare()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	PrepareAsync(System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	get_CommandText()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	get_CommandTimeout()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	get_CommandType()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	get_DbTransaction()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	get_DesignTimeVisible()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	get_UpdatedRowSource()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	set_CommandTimeout(int)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	set_CommandType(System.Data.CommandType)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	set_DbConnection(System.Data.Common.DbConnection)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	set_DesignTimeVisible(bool)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetCommand	set_UpdatedRowSource(System.Data.UpdateRowSource)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetConnection	BeginDbTransaction(System.Data.IsolationLevel)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetConnection	ChangeDatabase(string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetConnection	Close()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetConnection	DisposeAsync()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetConnection	Open()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetConnection	get_ConnectionString()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetConnection	get_ConnectionTimeout()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetConnection	get_DataSource()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetConnection	get_Database()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetConnection	get_ServerVersion()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetConnection	get_State()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaBudgetConnection	set_ConnectionString(string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaCompareAdd	Effects(Neemle.OrmLite.SchemaObservedTable)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaCompareAdd.<>c	<Effects>b__1_0(Neemle.OrmLite.SchemaObjectStamp)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaCompareAdd.<>c	<Effects>b__1_1(Neemle.OrmLite.SchemaObjectStamp)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaCompareAdd.<>c	<Effects>b__1_2(Neemle.OrmLite.SchemaObjectStamp)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaCompareAdd.<>c	<Effects>b__1_3(Neemle.OrmLite.SchemaObjectStamp)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaCompareAdd.<>c__DisplayClass1_0	<Effects>b__4(Neemle.OrmLite.SchemaObjectStamp)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaCompareColumns	Existing(Neemle.OrmLite.SchemaCompareState, string, Neemle.OrmLite.ColumnDescriptor, Neemle.OrmLite.SchemaObservedColumn, int, bool)	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaCompareState	Operation(Neemle.OrmLite.Nodes.Node)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaCompareState	Table(Neemle.OrmLite.Nodes.Node)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaCreatedInventory	Facts(Neemle.OrmLite.SchemaDesiredTable, string)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaCreatedInventory	Postgres(Neemle.OrmLite.SchemaDesiredTable)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaCreatedInventory	Sqlite(Neemle.OrmLite.SchemaDesiredTable)	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiff	Compare(Neemle.OrmLite.SchemaDiffTarget, Neemle.OrmLite.SchemaDiffObservation, bool)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiff	Lineage(Neemle.OrmLite.SchemaCompareState)	2	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiff.<>c	<Lineage>b__5_0(Neemle.OrmLite.SchemaObservedTable)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffArtifact	get_DownProofRequired()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffArtifact	get_Reversibility()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffBudget	Statement()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffBudget	Validate(Neemle.OrmLite.SchemaDiffLimits)	1	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffCanceledException	.ctor(System.Exception, System.Threading.CancellationToken, System.Collections.Generic.IReadOnlyList<System.Exception>, Neemle.OrmLite.SchemaDiffApplyResult)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffCanceledException	ToString()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffException	ToString()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffFailures	Wrap(System.Exception, System.Collections.Generic.IReadOnlyList<System.Exception>, System.Threading.CancellationToken, Neemle.OrmLite.SchemaDiffApplyResult)	3	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffFixtureRunner	CreateState(Neemle.OrmLite.OrmContext, Neemle.OrmLite.SchemaDiffFixtureRequest)	5	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffFixtureRunner.<CleanupAsync>d__3	MoveNext()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffFixtureRunner.<RunAsync>d__0	MoveNext()	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffFixtureRunner.<RunUnitsAsync>d__2	MoveNext()	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffNames	Limited<T>(System.Collections.Generic.IEnumerable<T>, int)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffNames	Required(string)	2	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffObservation	FromFacts(Neemle.OrmLite.SchemaObservationIdentity, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.SchemaObservedTable>, Neemle.OrmLite.SchemaObservationHistory, Neemle.OrmLite.SchemaDiffInspection)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaDiffSnapshot	Capture(Neemle.OrmLite.SchemaDiffTarget)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFact<T>	Copy(System.Func<T, T>)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFactCopies	History(Neemle.OrmLite.SchemaObservationHistory, int)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFactCopies	Table(Neemle.OrmLite.SchemaObservedTable, Neemle.OrmLite.SchemaDiffBudget)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureChecks	After(Neemle.OrmLite.SchemaFixtureState, Neemle.OrmLite.SchemaDiffObservation)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureChecks	Anchors(Neemle.OrmLite.SchemaFixtureState, System.Collections.Generic.IReadOnlyList<string>)	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureChecks	Automatic(string)	4	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureChecks	Fresh(Neemle.OrmLite.SchemaFixtureState, Neemle.OrmLite.SchemaDiffObservation)	9	14
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureChecks	Initial(Neemle.OrmLite.SchemaFixtureState, Neemle.OrmLite.SchemaDiffObservation)	2	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureChecks	Progress(Neemle.OrmLite.SchemaFixtureState, Neemle.OrmLite.SchemaDiffObservation)	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureChecks	RefuseCoveredRevert(Neemle.OrmLite.SchemaFixtureState, Neemle.OrmLite.SchemaDiffObservation)	1	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureChecks	Repeat(Neemle.OrmLite.SchemaFixtureState, Neemle.OrmLite.SchemaDiffObservation, bool)	8	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureChecks	Upgrade(Neemle.OrmLite.SchemaFixtureState, Neemle.OrmLite.SchemaDiffObservation)	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureChecks.<>c	<Fresh>b__4_0(Neemle.OrmLite.SchemaObservedTable)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureChecks.<>c	<Fresh>b__4_2(string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureChecks.<>c__DisplayClass2_0	<Repeat>b__0(Neemle.OrmLite.MigrationContribution)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureChecks.<>c__DisplayClass4_0	<Fresh>b__1(Neemle.OrmLite.MigrationContribution)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureChecks.<>c__DisplayClass6_0	<Anchors>b__0(string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureCommands.<ExecuteAsync>d__0	MoveNext()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureMutation	Expected(Neemle.OrmLite.SchemaFixtureState, Neemle.OrmLite.SchemaFixtureWork, Neemle.OrmLite.SchemaDiffObservation)	3	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureMutation	History(Neemle.OrmLite.SchemaDiffObservation, Neemle.OrmLite.SchemaDiffObservation, Neemle.OrmLite.SchemaFixtureWork)	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureMutation.<PlansAsync>d__1	MoveNext()	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixturePlan	.ctor(Neemle.OrmLite.OrmContext, Neemle.OrmLite.SchemaDiffFixtureRequest, Neemle.OrmLite.SchemaDiffArtifact, System.Collections.Generic.IReadOnlyList<string>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixturePlan	Create(Neemle.OrmLite.OrmContext, Neemle.OrmLite.SchemaDiffFixtureRequest)	4	9
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixturePlan	Review(Neemle.OrmLite.SchemaDiffFixtureRequest, Neemle.OrmLite.SchemaDiffArtifact)	2	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureSchedule	Build(Neemle.OrmLite.SchemaFixtureState)	13	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureState	Bind(Neemle.OrmLite.SchemaDiffObservation)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureState	Validate(Neemle.OrmLite.SchemaDiffObservation)	3	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureStatements	Same(Neemle.OrmLite.Statement, Neemle.OrmLite.Statement)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFixtureStatements	Same(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Statement>, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Statement>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical	Canonical(Neemle.OrmLite.SchemaDiffObservation)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical	Canonical(Neemle.OrmLite.SchemaObservedTable, Neemle.OrmLite.SchemaDesiredTable, string)	13	18
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical	Equal(Neemle.OrmLite.SchemaFact<System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.SchemaObjectStamp>>, Neemle.OrmLite.SchemaFact<System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.SchemaObjectStamp>>)	2	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical	Inventory(Neemle.OrmLite.SchemaFact<System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.SchemaObjectStamp>>, System.Collections.Generic.IReadOnlyDictionary<string, string>)	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical	Pair(System.Collections.Generic.Dictionary<string, string>, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.SchemaObjectStamp>, string, Neemle.OrmLite.ColumnDescriptor, string)	7	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical	Same(Neemle.OrmLite.SchemaFixtureState, Neemle.OrmLite.SchemaDiffObservation)	4	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical	Validate(Neemle.OrmLite.SchemaDiffObservation)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical.<>c	<Equal>b__6_0(Neemle.OrmLite.SchemaObjectStamp)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical.<>c	<Equal>b__6_1(Neemle.OrmLite.SchemaObjectStamp)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical.<>c	<Equal>b__6_2(Neemle.OrmLite.SchemaObjectStamp)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical.<>c	<Equal>b__6_3(Neemle.OrmLite.SchemaObjectStamp)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical.<>c	<Inventory>b__5_1(Neemle.OrmLite.SchemaObjectStamp)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical.<>c	<Inventory>b__5_2(Neemle.OrmLite.SchemaObjectStamp)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical.<>c__DisplayClass2_0	<Canonical>b__0(Neemle.OrmLite.SchemaObservedTable)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical.<>c__DisplayClass2_1	<Canonical>b__1(Neemle.OrmLite.SchemaDesiredTable)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical.<>c__DisplayClass3_0	<Canonical>b__0(Neemle.OrmLite.ColumnDescriptor)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical.<>c__DisplayClass4_0	<Pair>b__0(Neemle.OrmLite.SchemaObjectStamp)	2	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaFreshPhysical.<>c__DisplayClass5_0	<Inventory>b__0(Neemle.OrmLite.SchemaObjectStamp)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaLocalRoles	Default(string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaNodeCopies	Column(Neemle.OrmLite.Nodes.Node)	1	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaNodeCopies	Default(Neemle.OrmLite.Nodes.Node)	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaNodeCopies	Down(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Nodes.Node>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaNodeCopies	Operation(Neemle.OrmLite.Nodes.Node)	1	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaObservationDigest.<>c__DisplayClass2_0	<Column>b__0(Neemle.OrmLite.SchemaStorageType)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaObserve.<RunAsync>d__0	MoveNext()	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaPhysicalTypes	Default(Neemle.OrmLite.ColumnDescriptor)	3	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaPhysicalTypes	Postgres(Neemle.OrmLite.ColumnDescriptor)	3	7
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaPhysicalTypes	Sqlite(Neemle.OrmLite.ColumnDescriptor)	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaPhysicalTypes	Target(Neemle.OrmLite.ColumnDescriptor, string)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaRecipeIdentity	Node(Neemle.OrmLite.SchemaDiffCanonical, Neemle.OrmLite.Nodes.Node)	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaRecipeValidation	Copy(Neemle.OrmLite.SchemaDiffRecipe)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaRecipeValidation	Scope(Neemle.OrmLite.SchemaDiffScope, Neemle.OrmLite.SchemaDiffScope)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaRecipeValidation	Validate(Neemle.OrmLite.SchemaDiffRecipe)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaRecipeValidation	ValidateManifest(Neemle.OrmLite.SchemaDiffManifest, Neemle.OrmLite.SchemaDiffObservation)	1	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaRecipeValidation	ValidatePhysical(Neemle.OrmLite.SchemaDiffRecipe, Neemle.OrmLite.SchemaDiffReport, Neemle.OrmLite.SchemaDiffTarget)	2	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaResourceCleanup.<DisposeAsync>d__0	MoveNext()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaSnapshotCopies	Entity(Neemle.OrmLite.SchemaDesiredTable)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaSourceBuilder	Finish(Neemle.OrmLite.SchemaDiffIdentity, string)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaSourceBuilder	Text(string)	0	9
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaSourceFacts	Column(Neemle.OrmLite.SchemaSourceBuilder, Neemle.OrmLite.SchemaObservedColumn)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaSourceNames	Identifier(string)	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaSourceNames	Validate(Neemle.OrmLite.SchemaDiffIdentity)	1	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaSourceNames.<>c	<Identifier>b__1_0(char)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaSourceNodes	Default(Neemle.OrmLite.Nodes.Node)	6	8
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaSourceNodes	Plain(Neemle.OrmLite.SchemaSourceBuilder, Neemle.OrmLite.Nodes.ColumnDef)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaSourceNodes	Write(Neemle.OrmLite.SchemaSourceBuilder, Neemle.OrmLite.Nodes.Node)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaStatementBudget	Issue()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaStrictDdl	Compile(Neemle.OrmLite.Nodes.CreateTable, Neemle.OrmLite.ISqlProvider)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaTargetCopies	Entity(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.SchemaDiffLimits)	6	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaTargetCopies	Soft(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.SoftDeletion, Neemle.OrmLite.SchemaDiffLimits)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaTargetIdentity	Same(Neemle.OrmLite.SchemaDiffSnapshot, Neemle.OrmLite.SchemaDiffSnapshot)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaUnitExecution	Failure(System.Exception, System.Threading.CancellationToken)	5	12
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaUnitExecution	FailureOutcome()	7	16
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaUnitExecution	Record()	1	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaUnitExecution.<>c	<FailureOutcome>b__38_0(Neemle.OrmLite.SchemaDiffUnitResult)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaUnitExecution.<CleanupAsync>d__34	MoveNext()	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaUnitExecution.<RollbackAsync>d__35	MoveNext()	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SchemaUnitExecution.<RunAsync>d__33	MoveNext()	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeAttachments	Attach(object, Neemle.OrmLite.IGraphEntityBinding, Neemle.OrmLite.IPolicySession)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeAttachments	Demand<T, TTarget>(T, Neemle.OrmLite.GraphPath<T, TTarget>, bool, System.Threading.CancellationToken)	14	12
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeAttachments	Detach(object)	3	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeAttachments	Edge<T, TTarget>(Neemle.OrmLite.GraphPath<T, TTarget>)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeAttachments	Get(object)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeAttachments	Published(Neemle.OrmLite.PolicyPublication)	7	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeAttachments	SourceKey(object, Neemle.OrmLite.IGraphNavigationBinding)	5	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeAttachments	State<T, TTarget>(T, Neemle.OrmLite.GraphPath<T, TTarget>)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeAttachments	Validate(Neemle.OrmLite.PolicyParticipant)	1	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeAttachments	Validate(object, long)	4	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeAttachments	ValidateKnown(object)	3	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeAttachments.<>c__DisplayClass12_0	<RunDemandAsync>b__0(System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeAttachments.<RunDemandAsync>d__12	MoveNext()	13	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeBinding	Match<T>(Neemle.OrmLite.GraphQueryState<T>)	1	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeBinding	Validate()	3	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeClock	Tick(object)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeScheduler	RunAsync<T>(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>>, System.Threading.CancellationToken)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeScheduler	Validate()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeScheduler	get_IsAttached()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ScopeScheduler	get_Stopping()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SecretLabels	IsEscapedSeparator(string, int)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SecretLabels	IsSkippable(char)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SecretLabels	Terminator(string, int)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SelectClauses	set_Limit(System.Nullable<int>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SelectClauses	set_Offset(System.Nullable<int>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SelectSource.<>c	<Aliases>b__18_0(Neemle.OrmLite.Nodes.Node)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SequenceStatements.<DrawAsync>d__8	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardBinding<T>	Create(Neemle.OrmLite.EntityDescriptor, System.Func<System.Data.Common.DbDataReader, T>, System.Func<T, object[]>, Neemle.OrmLite.ShardKeys<T>)	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardMappingValidator	Validate(Neemle.OrmLite.EntityDescriptor, string, string)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardMigrationBinding	Declares(Neemle.OrmLite.Nodes.CreateTable, Neemle.OrmLite.ColumnDescriptor, Neemle.OrmLite.ColumnDescriptor)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardMigrationBinding	Require(Neemle.OrmLite.ShardMigrationPlan, Neemle.OrmLite.ISqlProvider, Neemle.OrmLite.EntityDescriptor, System.ValueTuple<Neemle.OrmLite.ColumnDescriptor, Neemle.OrmLite.ColumnDescriptor>)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardMigrationBinding.<>c__DisplayClass1_0	<Declares>b__1(Neemle.OrmLite.Nodes.ColumnDef)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardMigrationPlans	CheckOperations(string, Neemle.OrmLite.MigrationContribution, Neemle.OrmLite.ISqlProvider)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardMigrationPlans	Scoped(string, Neemle.OrmLite.Nodes.Node)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardMigrationReport.<>c	<get_Complete>b__8_0(Neemle.OrmLite.ShardSlotReport)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardSnapshots	Freeze(Neemle.OrmLite.ShardLayout)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardSnapshots	RefuseOtherOptions(Neemle.OrmLite.OrmLiteOptions)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardSnapshots.<>c	<Freeze>b__0_0(Neemle.OrmLite.ShardSlot)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardStatements	Get<T>(Neemle.OrmLite.ShardBinding<T>, long, System.Guid)	3	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardStatements	Insert<T>(Neemle.OrmLite.ShardBinding<T>, object[])	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardStatements	Update<T>(Neemle.OrmLite.ShardBinding<T>, long, System.Guid, object[])	9	6
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardStatements.<>c__3<T>	<Get>b__3_0(Neemle.OrmLite.ColumnDescriptor)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardedTable.<>c__DisplayClass7_0.<<InsertAsync>b__0>d<T>	MoveNext()	3	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardedTable.<>c__DisplayClass8_0.<<GetAsync>b__0>d<T>	MoveNext()	3	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardedTable.<>c__DisplayClass9_0<T>	<UpdateAsync>b__0(Neemle.OrmLite.UnitOfWork)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardedTable.<RequireSchemaAsync>d__18<T>	MoveNext()	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardedTable.<RunAsync>d__15<T, TResult>	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardedTable<T>	Checked(T, long, System.Guid)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardedTable<T>	InsertAsync(T, System.Threading.CancellationToken)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ShardedTable<T>	UpdateAsync(long, System.Guid, T, System.Threading.CancellationToken)	4	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SoftEntry.<>c<T>	<WriteQuery>b__36_0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SoftEntry<T>	Accept<TResult>(Neemle.OrmLite.ISoftEntryVisitor<TResult>)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SoftEntry<T>	TypeColumnOfOwner(string)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SoftEntry<T>	WriteQuery(Neemle.OrmLite.OrmContext, Neemle.OrmLite.UnitOfWork)	3	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SoftEntry<T>	get_ClrType()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SoftEntry<T>	get_EntityToken()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SoftTrashRead	Instant(System.Data.Common.DbDataReader, int)	8	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SoftTrashRead.<ListAsync>d__3	MoveNext()	8	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.SoftTrashRow	.ctor(string, string, System.Guid, string, System.Nullable<System.Guid>, System.DateTime, System.Nullable<System.Guid>, string, System.Nullable<long>, System.Nullable<System.DateTime>)	3	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.Statement	Written(Neemle.OrmLite.ISqlProvider, Neemle.OrmLite.Nodes.Node, Neemle.OrmLite.StatementKind, System.Nullable<Neemle.OrmLite.QueryScope>, bool, Neemle.OrmLite.VersionAccess, out System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.VersionedUse>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StatementCommand	Create(System.Data.Common.DbDataSource, System.Data.Common.DbConnection, System.Data.Common.DbTransaction, Neemle.OrmLite.Statement)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StatementExecutor	Bind(System.Data.Common.DbCommand)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StatementExecutor	On(System.Data.Common.DbConnection, System.Data.Common.DbTransaction)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StatementExecutor	RowOf(System.Data.Common.DbDataReader, int)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StatementExecutor.<NonQueryAsync>d__18	MoveNext()	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StatementShape.<>c	<SlotsOf>b__14_1(System.Reflection.PropertyInfo)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StatementSite.<>c	<Executor>b__21_0(string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StreamCursor.<OpenAsync>d__15<T>	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StreamCursor<T>	get_Reader()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StreamMappingFailure	ToString()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StreamOpenFailure	ToString()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StreamParameterValues	Copy(object)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StreamParameterValues	ScalarType(System.Type)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StreamResourceChecks	Validate(Neemle.OrmLite.StreamBinding, Neemle.OrmLite.StreamBorrowed)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StreamTokens	Dispose(System.Threading.CancellationTokenSource, Neemle.OrmLite.StreamCleanup)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StreamTokens	Effective()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.StringLike	IgnoresCase(System.Linq.Expressions.MethodCallExpression, System.Func<System.Linq.Expressions.Expression, object>)	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TableAttribute	.ctor(string)	2	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TableBuilder.<>c__DisplayClass11_0	<AttachCheck>b__0(Neemle.OrmLite.Nodes.Node)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TableReadPlanner.<>c__DisplayClass0_0	<PlanAsync>b__0(Neemle.OrmLite.CatalogColumn)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TableReadPlanner.<PlanAsync>d__0	MoveNext()	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TableScopes	LiveTerm(Neemle.OrmLite.Nodes.TableRef, Neemle.OrmLite.Nodes.Node)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TableScopes	Versioned(Neemle.OrmLite.Nodes.TableRef, bool)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TransactionEvent	.ctor(Neemle.OrmLite.OrmLogLevel, string, Neemle.OrmLite.TransactionPhase, long, long, System.TimeSpan, int)	8	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TransactionTrace	.ctor(Neemle.OrmLite.GatedDataSource.Lease)	5	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TransactionTrace	Abandon()	3	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TransactionTrace	Begin(System.Data.Common.DbConnection)	4	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TransactionTrace	Commit()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TransactionTrace	Count()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TransactionTrace	Dispose()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TransactionTrace	Emit(Neemle.OrmLite.TransactionPhase)	3	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TransactionTrace	Finish(Neemle.OrmLite.TransactionPhase)	4	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.TypedStatements	Vouched(Neemle.OrmLite.StatementSite, Neemle.OrmLite.Statement, bool)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.UnitOfWork	<DisposeAsync>b__32_0()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.UnitOfWork	TransactionOn(System.Data.Common.DbConnection)	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.UnitOfWork.<>c__DisplayClass15_0	<BeginCoreAsync>b__0()	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.UnitOfWork.<BeginCoreAsync>d__15	MoveNext()	1	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.UnitOfWork.<CommitAsync>d__30	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.UpsertSet	ToJsonDocumentParam(string, int)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedGuard	Linked(string, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Nodes.RenameTable>)	6	12
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedGuard	Named(Neemle.OrmLite.Nodes.TableRef, string)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedGuard	Owns(Neemle.OrmLite.Nodes.TableRef, Neemle.OrmLite.Nodes.Node)	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedGuard	RefuseUnscoped(Neemle.OrmLite.Nodes.Node)	5	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedGuard	Uses(Neemle.OrmLite.Nodes.Node)	8	20
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedGuard.<>c	<RequireCurrentSafeAsync>b__22_0(Neemle.OrmLite.CatalogColumn)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedGuard.<>c	<Uses>b__18_0(Neemle.OrmLite.Nodes.TableRef)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedGuard.<RequireCurrentSafeAsync>d__22	MoveNext()	8	11
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedGuard.<Sources>d__19	MoveNext()	3	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedRunner	Bind(System.Data.Common.DbCommand, Neemle.OrmLite.Statement)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedRunner.<InOwnTransactionAsync>d__1	MoveNext()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedRunner.<InSavepointAsync>d__2	MoveNext()	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedRunner.<RunAsync>d__0	MoveNext()	2	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedRunner.<StepsAsync>d__6	MoveNext()	0	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedWrite	KeyMatch(System.Collections.Generic.IReadOnlyList<string>, System.Collections.Generic.IReadOnlyList<object[]>, int)	20	20
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedWrite	Purge(Neemle.OrmLite.ISqlProvider, string, System.Collections.Generic.IReadOnlyList<string>, Neemle.OrmLite.Nodes.Delete, int, Neemle.OrmLite.QueryScope)	9	2
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedWrite	VersionMatch(System.Collections.Generic.IReadOnlyList<string>, System.Collections.Generic.IReadOnlyList<object[]>, int)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedWrite.<>c	<KeyMatch>b__14_0(object[])	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedWrite.<>c	<Purge>b__10_1(string)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.VersionedWrite.<>c__DisplayClass10_0	<Purge>b__0(System.Collections.Generic.IReadOnlyList<object[]>)	3	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ViewColumns<TSource, TView>	Build()	1	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ViewColumns<TSource, TView>	Table<TTable>()	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.ViewDefinitions	Text(Neemle.OrmLite.ISqlProvider, Neemle.OrmLite.Nodes.CreateView)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.WriteCompiler	KeysOf()	0	5
+Neemle.OrmLite.Runtime	Neemle.OrmLite.WriteCompiler	QueryWrite(string, Neemle.OrmLite.Nodes.Node, Neemle.OrmLite.QueryScope)	2	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.WriteCompiler	Restore(Neemle.OrmLite.Nodes.Node)	0	3
+Neemle.OrmLite.Runtime	Neemle.OrmLite.WriteCompiler	Write(Neemle.OrmLite.Nodes.Node, Neemle.OrmLite.QueryScope)	1	4
+Neemle.OrmLite.Runtime	Neemle.OrmLite.WriteStatements	ConflictAssignments(System.Collections.Generic.IReadOnlyDictionary<string, object>, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.UpsertSet>, System.Collections.Generic.List<object>)	0	1
+Neemle.OrmLite.Runtime	Neemle.OrmLite.WriteStatements	ReturningOf(System.Collections.Generic.IReadOnlyList<string>)	2	1
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.OrphanGuardSql	Bound(string, object)	1	0
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.OrphanGuardSql	Children(Neemle.OrmLite.ISqlProvider, Neemle.OrmLite.OrphanGuardShape, string, Neemle.OrmLite.Sql.OrphanGuardTables)	6	0
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.OrphanGuardSql	Live(Neemle.OrmLite.ISqlProvider, Neemle.OrmLite.EntityDescriptor)	1	2
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.OrphanGuardSql	Name(Neemle.OrmLite.ISqlProvider, string)	1	0
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.OrphanGuardSql	Parent(Neemle.OrmLite.ISqlProvider, Neemle.OrmLite.OrphanGuardShape, string, Neemle.OrmLite.Sql.OrphanGuardTables)	4	0
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.OrphanGuardTables	.ctor(string, string)	1	0
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.SqlWriter	Blank()	1	0
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Captured(System.Action)	0	1
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Changes(Neemle.OrmLite.Nodes.TableRef)	0	1
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	FunctionName(Neemle.OrmLite.Nodes.Fn)	1	1
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	OperatorOf(Neemle.OrmLite.Nodes.CompareOp)	1	1
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Project(Neemle.OrmLite.Nodes.NodeList, Neemle.OrmLite.Nodes.TableRef)	0	1
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Stray(Neemle.OrmLite.Nodes.TableRef)	0	1
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Visit(Neemle.OrmLite.Nodes.Aggregate)	1	1
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Visit(Neemle.OrmLite.Nodes.Conflict)	0	1
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Visit(Neemle.OrmLite.Nodes.ConvertForeignKeyAction)	1	0
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Visit(Neemle.OrmLite.Nodes.ConvertToLiveOnlyIndex)	1	0
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Visit(Neemle.OrmLite.Nodes.Exists)	0	1
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Visit(Neemle.OrmLite.Nodes.InsertData)	0	1
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Visit(Neemle.OrmLite.Nodes.NamedParam)	0	3
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Visit(Neemle.OrmLite.Nodes.ReconcileIndex)	1	0
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Visit(Neemle.OrmLite.Nodes.Script)	1	0
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Visit(Neemle.OrmLite.Nodes.SessionLock)	1	0
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	Visit(Neemle.OrmLite.Nodes.TypeRef)	1	2
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	WriteReferentialAction(Neemle.OrmLite.Nodes.ReferentialAction)	1	0
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	WriteSource(Neemle.OrmLite.Nodes.TableRef)	0	1
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer	WriteTrashLabel(string)	3	0
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.StandardSerializer.<>c	<Visit>b__145_0(Neemle.OrmLite.StatementParameter)	1	0
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.UrlSettings	IsPlainName(string)	1	4
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.UrlSettings	RefuseBeside(Neemle.OrmLite.OrmLiteOptions)	13	6
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.UrlSettings.<>c	<IsPlainName>b__2_0(char)	1	6
+Neemle.OrmLite.Sql	Neemle.OrmLite.Sql.UrlSettings.<Pairs>d__1	MoveNext()	20	18
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.FileId	ToString()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.IFileIdProbe	get_Active()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.JsonBoolNode	.ctor(bool)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.LinuxShardProbe	.cctor()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.LinuxShardProbe	.ctor()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.LinuxShardProbe	MountInfo()	4	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.LinuxShardProbe	Stat(string)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.MacFileApi	GetAttrList(string, ref Neemle.OrmLite.Sqlite.MacFileApi.AttrList, System.Span<byte>, native uint, native uint)	13	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.MacFileApi	Query(string, System.Span<byte>)	8	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteCommand	CreateParameter()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteCommand	get_CommandText()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteCommand	get_CommandTimeout()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteCommand	set_CommandText(string)	3	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteCommand	set_CommandTimeout(int)	3	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteCommand	set_InitialTimeout(int)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteConnection	.ctor(string, System.Version)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteConnection	BeginDbTransaction(System.Data.IsolationLevel)	3	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteConnection	BeginMetadataTransaction()	3	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteConnection	BeginWriteTransaction(System.Data.IsolationLevel)	4	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteConnection	Close()	4	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteConnection	CreateCommand()	7	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteConnection	Open()	7	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteConnection	OwnsWriteTransaction(System.Data.Common.DbTransaction)	2	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteConnection	Prepare()	11	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteConnection	Track(Microsoft.Data.Sqlite.SqliteTransaction)	3	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteConnection	get_InTransaction()	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteParameter	get_Value()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.OrmSqliteParameter	set_Value(object)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.RebuildEdit	EditColumn(string, System.Func<Neemle.OrmLite.Sqlite.TableDefinition, string>)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.RebuildEdit	RequireForeignKey(string)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.RebuildEdit	StoredColumn(string)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.RebuildEdit.<>c__DisplayClass27_0	<StoredColumn>b__0(Neemle.OrmLite.Sqlite.TableDefinition)	0	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.RebuildEntry	get_IsForeignKey()	0	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog	ActionOfKey(string, System.Collections.Generic.IReadOnlyList<string>, string)	7	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_0(Neemle.OrmLite.CatalogForeignKey)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_1(Neemle.OrmLite.CatalogForeignKey)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_10(Neemle.OrmLite.Sqlite.TableColumn)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_11(Neemle.OrmLite.Sqlite.TableColumn)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_12(System.ValueTuple<string, string>)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_2(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_3(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_4(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_5(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_6(string)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_8(string)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<ForeignKeysAsync>b__22_9(Neemle.OrmLite.Sqlite.TableColumn)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<IndexesAsync>b__20_0(Neemle.OrmLite.CatalogIndex)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<IndexesAsync>b__20_1(Neemle.OrmLite.Sqlite.SchemaObject)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<IndexesAsync>b__20_2(Neemle.OrmLite.Sqlite.SchemaObject)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<IndexesAsync>b__20_3(Neemle.OrmLite.Sqlite.SchemaObject)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<IndexesAsync>b__20_4(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<IndexesAsync>b__20_5(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<IndexesAsync>b__20_6(object[])	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c	<TableColumnsAsync>b__9_0(object[])	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c__DisplayClass14_0	<ViewAsync>b__0(Neemle.OrmLite.Sqlite.SchemaObject)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<>c__DisplayClass22_0	<ForeignKeysAsync>b__7(Neemle.OrmLite.Sqlite.ForeignKeyText)	2	6
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<ForeignKeysAsync>d__22	MoveNext()	27	26
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<IndexesAsync>d__20	MoveNext()	11	6
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<ViewAsync>d__14	MoveNext()	3	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnReaders	RefuseInDefinitions(System.Collections.Generic.IEnumerable<Neemle.OrmLite.Sqlite.TableDefinition>, string, string)	0	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnReaders	RefuseReferences(Neemle.OrmLite.Sqlite.SchemaObject, string, string, string)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	Adjacent(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqlToken>, int)	0	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	ChangeType(Neemle.OrmLite.Sqlite.ColumnParts, Neemle.OrmLite.Nodes.TypeRef, Neemle.OrmLite.Nodes.TypeRef, Neemle.OrmLite.Sqlite.SqliteProvider, string, string)	0	3
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	Clause(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqlToken>, ref int, System.Func<string, System.NotSupportedException>)	0	8
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	Closing(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqlToken>, int, System.Func<string, System.NotSupportedException>)	1	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	DecimalBound(Neemle.OrmLite.Sqlite.ColumnParts)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	IsExponent(Neemle.OrmLite.Sqlite.SqlToken)	1	10
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	NumberEnd(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqlToken>, int)	0	3
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	References(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqlToken>, ref int, System.Func<string, System.NotSupportedException>)	0	21
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDataSource	CreateDbConnection()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDataSource.<DisposeAsyncCore>d__6	MoveNext()	4	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDataSourceName	DropDriveSlash(string)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDataSourceName	EscapedPath(string)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDataSourceName	Expand(string, string)	0	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDataSourceName	Pinned(Microsoft.Data.Sqlite.SqliteConnectionStringBuilder, string)	0	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDataSourceName	PinnedUri(string)	0	3
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDataSourceName	PlainFile(Microsoft.Data.Sqlite.SqliteConnectionStringBuilder, string)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDataSourceName	UriPath(string)	0	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDataSourceProbe	Require(string, System.Data.Common.DbDataSource)	9	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDatabaseKey	Pin(string, string)	2	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDecimal	Fits(string, long, long)	8	14
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDecimal	Register(Microsoft.Data.Sqlite.SqliteConnection, SQLitePCL.sqlite3)	9	10
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDecimal.<>c	<Register>b__11_0(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDecimal.<>c	<Register>b__11_1(Neemle.OrmLite.Sqlite.SqliteDecimalTotal.Sum, SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDecimal.<>c	<Register>b__11_2(Neemle.OrmLite.Sqlite.SqliteDecimalTotal.Sum)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDecimal.<>c	<Register>b__11_3(System.ValueTuple<Neemle.OrmLite.Sqlite.SqliteDecimalTotal.Sum, long>, SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDecimal.<>c	<Register>b__11_4(System.ValueTuple<Neemle.OrmLite.Sqlite.SqliteDecimalTotal.Sum, long>)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDispositions	NativeAddable(Neemle.OrmLite.Nodes.ColumnDef)	1	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteDispositions	Of(Neemle.OrmLite.Nodes.Node)	2	3
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteEngineAggregate.Running<TState>	.ctor(TState)	2	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteEngineAggregate<TState>	.ctor(TState, System.Func<TState, SQLitePCL.sqlite3_value[], TState>, System.Func<TState, object>)	2	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteEngineAggregate<TState>	Final(SQLitePCL.sqlite3_context, object)	8	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteEngineAggregate<TState>	Register(SQLitePCL.sqlite3, string, int)	2	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteEngineAggregate<TState>	Step(SQLitePCL.sqlite3_context, object, SQLitePCL.sqlite3_value[])	11	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteEngineFunctions	Check(string, int)	3	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteEngineFunctions	Run(SQLitePCL.sqlite3_context, SQLitePCL.sqlite3_value[], System.Func<SQLitePCL.sqlite3_value[], object>)	6	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteEngineFunctions	Scalar(SQLitePCL.sqlite3, string, int, System.Func<SQLitePCL.sqlite3_value[], object>)	3	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteEngineFunctions.<>c__DisplayClass1_0	<Scalar>b__0(SQLitePCL.sqlite3_context, object, SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteEngineValues	LongOf(SQLitePCL.sqlite3_value)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteEngineValues	TextOf(SQLitePCL.sqlite3_value)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteEngineValues	ValueOf(SQLitePCL.sqlite3_value)	6	8
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteEngineValues	Write(SQLitePCL.sqlite3_context, object)	10	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteFileIdentity	Aliases(string, string, string)	6	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteFileIdentity	Enter(string, string, System.Collections.Generic.Stack<string>, ref int)	7	5
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteFileIdentity	Flip(string)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteFileIdentity	IsCaseInsensitive(string)	1	3
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteFileIdentity	LinkTarget(string)	4	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteFileIdentity	ResolveLinks(string)	0	5
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteFileIdentity.<>c__DisplayClass9_0	<Aliases>b__0(string)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteFileIds	Added()	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteFootprints.<>c	<Lowered>b__2_0(Neemle.OrmLite.Nodes.Node)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteFunctions	CaseFoldedLike(string, string, string)	0	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteFunctions	Register(SQLitePCL.sqlite3)	4	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteFunctions.<>c	<Register>b__4_0(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteHistoryLayout	Column(Neemle.OrmLite.SchemaObservedColumn, string, int, Neemle.OrmLite.SchemaDefaultKind)	4	10
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteHistoryLayout	Core(Neemle.OrmLite.SchemaObservedColumn, string, int)	2	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteHistoryLayout	Known<T>(Neemle.OrmLite.SchemaFact<T>, T)	2	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteHistoryLayout	Valid(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.SchemaObservedColumn>)	2	8
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteHistoryLayout.<>c	<Valid>b__0_0(Neemle.OrmLite.SchemaObservedColumn)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteHistoryLayout.<>c	<Valid>b__0_1(Neemle.OrmLite.SchemaObservedColumn)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteIndexText	IsClause(System.Collections.Generic.List<Neemle.OrmLite.Sqlite.SqlToken>, int)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	.cctor()	4	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	Add(SQLitePCL.sqlite3, string, int, System.Func<SQLitePCL.sqlite3_value[], object>)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	ArrayContains(string, string, string)	0	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	AsText(object)	4	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	BooleanValue(object)	1	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	BuildObject(string, object)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	ConcatDocuments(string, string)	12	16
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	DoubleValue(object)	7	8
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	EpochMilliseconds(string)	8	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	ExtractText(string, string)	0	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	FieldValue(string, string, string)	3	14
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	InstantMicroseconds(string)	6	6
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	IntegerOrZero(object)	2	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	IsInstantText(string)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	KeyExists(string, string)	0	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	NormalizeText(string)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	NumericText(object)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	NumericValue(object)	3	5
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	Register(SQLitePCL.sqlite3)	16	30
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions	RemoveKey(string, string)	3	6
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_0(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_1(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_10(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_11(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_12(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_13(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_14(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_2(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_3(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_4(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_5(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_6(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_7(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_8(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c	<Register>b__20_9(SQLitePCL.sqlite3_value[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c__DisplayClass25_0	<ArrayContains>b__0(Neemle.OrmLite.Sqlite.JsonValueNode)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c__DisplayClass27_0	<RemoveKey>b__0(System.Collections.Generic.KeyValuePair<string, Neemle.OrmLite.Sqlite.JsonValueNode>)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonFunctions.<>c__DisplayClass27_0	<RemoveKey>b__1(Neemle.OrmLite.Sqlite.JsonValueNode)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonInput	Boolean(string)	13	38
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonInput	CleanDecimal(string, bool)	1	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonInput	DecimalValue(string, bool)	0	8
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonInput	Echo(string)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonInput	FitsWholeDigits(System.Numerics.BigInteger)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonInput	Float8(string)	0	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonInput	HexOnly(string)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonInput	Int32(string)	0	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonModel	CanonicalNumber(string)	10	16
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonModel	Convert(System.Text.Json.JsonElement)	3	3
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonModel	Parse(string)	2	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonModel	ParseShallow(string)	2	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonModel	Text(Neemle.OrmLite.Sqlite.JsonValueNode)	2	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonModel	TopLevel(System.Text.Json.JsonElement)	1	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonModel	Walk(System.Text.Json.JsonElement)	4	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonModel	Write(Neemle.OrmLite.Sqlite.JsonValueNode, System.Text.StringBuilder)	8	7
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteJsonModel	WriteString(string, System.Text.StringBuilder)	14	8
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMetadataResources	Failure(System.Exception, System.Collections.Generic.IReadOnlyList<System.Exception>, System.Threading.CancellationToken)	11	14
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMetadataResources.<FinishAsync>d__2	MoveNext()	2	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationPlanner	Check(Neemle.OrmLite.Nodes.Node)	1	5
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit	Bound(Neemle.OrmLite.Nodes.DropColumn, string)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit	ColumnOf(Neemle.OrmLite.Nodes.Node)	6	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit	DecimalTermColumn(Neemle.OrmLite.Nodes.Node)	7	16
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit	PlanCreateView(Neemle.OrmLite.Nodes.CreateView)	5	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit	RequireEnforcementOff(string)	3	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit	SoftColumnKey(string)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit	get_Owner()	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<LiveOnlyIndexAsync>b__14_0(string)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<LiveOnlyIndexAsync>b__14_2(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<ReconcileAsync>b__72_1(Neemle.OrmLite.Sqlite.TableColumn)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<RefuseCollisionAsync>b__76_0(Neemle.OrmLite.Nodes.ColumnRef)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<RefuseCollisionAsync>b__76_2(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<RefuseConstraintBoundAsync>b__33_1(Neemle.OrmLite.Sqlite.SchemaObject)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<RefuseDecimalTermAsync>b__74_0(Neemle.OrmLite.Sqlite.TableDefinition)	1	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<RefuseDecimalTermAsync>b__74_1(Neemle.OrmLite.Sqlite.TableDefinition)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c	<RefuseDecimalTermAsync>b__74_2(Neemle.OrmLite.Sqlite.SqlToken)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass10_0	<RefuseAmbiguousAsync>b__0(Neemle.OrmLite.Sqlite.SchemaObject)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass12_0	<SoftDeleteColumnAsync>b__0(Neemle.OrmLite.Sqlite.TableColumn)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass14_0	<LiveOnlyIndexAsync>b__1(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass32_0	<DropColumnAsync>b__0(Neemle.OrmLite.Sqlite.TableColumn)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass32_1	<DropColumnAsync>b__1(Neemle.OrmLite.Sqlite.SchemaObject)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass33_0	<RefuseConstraintBoundAsync>b__0(object[])	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass72_0	<ReconcileAsync>b__0(Neemle.OrmLite.Nodes.ColumnRef)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass72_0	<ReconcileAsync>b__3(Neemle.OrmLite.Sqlite.SchemaObject)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass72_1	<ReconcileAsync>b__2(string)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<>c__DisplayClass76_0	<RefuseCollisionAsync>b__1(string)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<AddColumnAsync>d__31	MoveNext()	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<CreateIndexAsync>d__73	MoveNext()	3	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<DisposeAsync>d__22	MoveNext()	2	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<DropColumnAsync>d__32	MoveNext()	14	8
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<DropTableAsync>d__35	MoveNext()	4	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<DropViewAsync>d__38	MoveNext()	4	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<LiveOnlyIndexAsync>d__14	MoveNext()	20	14
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<PlanValidatedAsync>d__28	MoveNext()	5	9
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<RebuildAsync>d__65	MoveNext()	2	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<ReconcileAsync>d__71	MoveNext()	4	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<ReconcileAsync>d__72	MoveNext()	12	8
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<RefuseAmbiguousAsync>d__10	MoveNext()	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<RefuseCollisionAsync>d__76	MoveNext()	10	16
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<RefuseConstraintBoundAsync>d__33	MoveNext()	13	22
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<RefuseDecimalTermAsync>d__74	MoveNext()	10	12
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<RenameTableAsync>d__51	MoveNext()	0	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<SoftDeleteColumnAsync>d__12	MoveNext()	20	6
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteMigrationUnit.<VerifyAsync>d__23	MoveNext()	7	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteNode	Accept(Neemle.OrmLite.Nodes.INodeVisitor)	1	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog	.ctor(Neemle.OrmLite.Sqlite.SqliteProvider, Neemle.OrmLite.OrphanGuardSession)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog	ReadColumn(Neemle.OrmLite.EntityDescriptor, System.Data.Common.DbDataReader)	3	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog	Safe(string)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog.<>c	<AcquireAsync>b__3_0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog.<>c	<IncomingAsync>b__9_0(System.ValueTuple<string, string>)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog.<>c	<IncomingAsync>b__9_1(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog.<>c	<ObjectsAsync>b__6_0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog.<>c	<RefuseTempAsync>b__7_0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog.<>c	<VerifyAsync>b__8_0(Neemle.OrmLite.Sqlite.SqliteOrphanObject)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog.<>c__DisplayClass4_0	<ColumnsAsync>b__0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog.<AcquireAsync>d__3	MoveNext()	7	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog.<ColumnsAsync>d__4	MoveNext()	5	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog.<IncomingAsync>d__9	MoveNext()	5	6
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog.<ObjectsAsync>d__6	MoveNext()	2	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog.<RefuseTempAsync>d__7	MoveNext()	4	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanCatalog.<VerifyAsync>d__8	MoveNext()	7	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanDefaults	Constant(Neemle.OrmLite.Nodes.ColumnType, string)	8	10
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanDefaults	Validate(Neemle.OrmLite.EntityDescriptor, string, string)	5	10
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanDefaults.<>c__DisplayClass0_0	<Validate>b__0(Neemle.OrmLite.ColumnDescriptor)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanDefinitions	ForeignKeys(Neemle.OrmLite.EntityDescriptor, bool)	3	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanDefinitions	IndexText(Neemle.OrmLite.Sqlite.SqliteProvider, Neemle.OrmLite.Nodes.CreateIndex, bool)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanDefinitions	Table(Neemle.OrmLite.Sqlite.SqliteProvider, Neemle.OrmLite.EntityDescriptor, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqliteOrphanObject>)	10	8
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanDefinitions.<>c	<Table>b__1_0(Neemle.OrmLite.Sqlite.SqliteOrphanObject)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanDefinitions.<>c__DisplayClass1_0	<Table>b__1(bool)	2	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanDefinitions.<>c__DisplayClass2_0	<ForeignKeys>b__0(Neemle.OrmLite.ForeignKeyDescriptor)	3	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanLease	.ctor(Neemle.OrmLite.OrphanGuardSession, Neemle.OrmLite.Sqlite.SqliteOrphanCatalog, System.Collections.Generic.IReadOnlyList<object>)	3	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanLease	DisposeAsync()	2	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanLease	get_StatementsUsed()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteOrphanLease.<VerifyEffectsAsync>d__8	MoveNext()	6	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider	BeginDiffApplyAsync(System.Data.Common.DbConnection, Neemle.OrmLite.SchemaDiffInspection, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider	BeginMigrationUnitAsync(System.Data.Common.DbConnection, System.Data.Common.DbDataSource, Neemle.OrmLite.MigrationOptions, System.Threading.CancellationToken)	7	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider	ClassifyConstraintViolation(System.Data.Common.DbException)	0	3
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider	EnterWriteAsync(System.Data.Common.DbDataSource, System.Threading.CancellationToken)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider	InspectAsync(System.Data.Common.DbConnection, Neemle.OrmLite.SchemaDiffInspection, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider	Neemle.OrmLite.IMaintenanceProvider.RequiresAsyncDispatch(Neemle.OrmLite.MaintenanceOperation)	1	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider	ValidateDataSource(string, System.Data.Common.DbDataSource)	9	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider	get_BusyTimeout()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider.<>c__DisplayClass1_0	<InspectAsync>b__0()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider.<>c__DisplayClass2_0	<BeginDiffApplyAsync>b__0()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider.<AcquireAsync>d__0	MoveNext()	14	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider.<BeginAsync>d__40	MoveNext()	1	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider.<BeginTableScopeAsync>d__54	MoveNext()	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider.<Passing>d__42	MoveNext()	9	3
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider.PassedLease	.ctor(System.IAsyncDisposable, Neemle.OrmLite.WriterPass)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider.PassedLease	DisposeAsync()	2	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider.UnitWait	.ctor(Neemle.OrmLite.Sqlite.OrmSqliteConnection, System.IAsyncDisposable, System.Nullable<int>)	6	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider.UnitWait	DisposeAsync()	2	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProvider.UnitWait.<EnterAsync>d__4	MoveNext()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory	AdmitAsync(Neemle.OrmLite.ShardSnapshot, Neemle.OrmLite.Sqlite.ISqliteShardProbe, System.Threading.CancellationToken)	7	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory	AdmitAsync(Neemle.OrmLite.ShardSnapshot, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory	BaseBuilder(Neemle.OrmLite.OrmLiteOptions)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory	BusyTimeoutOf(Neemle.OrmLite.OrmLiteOptions)	9	5
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory	ConnectionStringOf(Neemle.OrmLite.OrmLiteOptions)	3	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory	CreateDataSource(Neemle.OrmLite.OrmLiteOptions, Neemle.OrmLite.DbLaneKind)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory	CreateProvider(Neemle.OrmLite.OrmLiteOptions)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory	DefaultMaxActive(System.Data.Common.DbDataSource)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory	Register()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory	Unpooled(string)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory	get_AdmissionPerDatabase()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteProviderFactory.<InitializeAsync>d__9	MoveNext()	8	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteRebuildObjects.<>c__DisplayClass17_0	<Depends>b__0(string)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaAdmission.<>c	<ValidateAsync>b__0_1(object[])	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaAdmission.<>c	<ValidateAsync>b__0_2(object[])	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaAdmission.<>c__DisplayClass0_0	<ValidateAsync>b__3(object[])	3	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaAdmission.<ValidateAsync>d__0	MoveNext()	2	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaColumns	Column(object[], Neemle.OrmLite.Sqlite.ParsedTable, string)	9	6
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaColumns.<>c	<RowidAliasAsync>b__1_0(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaColumns.<>c	<RowidAliasAsync>b__1_1(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaColumns.<>c__DisplayClass0_0	<ReadAsync>b__0(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaColumns.<>c__DisplayClass2_0	<Column>b__0(Neemle.OrmLite.Sqlite.TableDefinition)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaColumns.<ReadAsync>d__0	MoveNext()	6	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaColumns.<RowidAliasAsync>d__1	MoveNext()	7	12
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaDefinition	Collation(Neemle.OrmLite.Sqlite.TableDefinition)	9	12
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaDefinition	Identity(Neemle.OrmLite.Sqlite.TableDefinition)	2	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaDefinition	IsVirtual(string)	1	6
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaDefinition	Parse(string)	4	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaDefinition	Stamp(Neemle.OrmLite.Sqlite.TableDefinition)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaDefinition.<>c	<Identity>b__4_0(Neemle.OrmLite.Sqlite.SqlToken)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaDefinition.<>c	<IsVirtual>b__0_0(Neemle.OrmLite.Sqlite.SqlToken)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaDefinition.<>c	<IsVirtual>b__0_1(Neemle.OrmLite.Sqlite.SqlToken)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaDefinition.<>c	<Stamp>b__3_0(Neemle.OrmLite.Sqlite.SqlToken)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaDefinition.<>c__DisplayClass2_0	<Collation>b__0(int)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaEntry.<RunAsync>d__0<T>	MoveNext()	7	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaForeignKeys	Action(object)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaForeignKeys	Clause(string, System.Collections.Generic.IReadOnlyList<string>, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqlToken>, int)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaForeignKeys	One(object[][], System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqliteSchemaForeignKeys.Written>, out Neemle.OrmLite.SchemaFact<System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.SchemaObservedForeignKey>>)	0	3
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaForeignKeys.<ReadAsync>d__7	MoveNext()	7	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInspect	Empty(Neemle.OrmLite.SchemaFact<System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.SchemaObjectStamp>>)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInspect	GuardedAsync(System.Data.Common.DbConnection, System.Data.Common.DbTransaction, Neemle.OrmLite.SchemaDiffInspection, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInspect.<>c	<CoreAsync>b__2_0(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInspect.<>c	<HistoryAsync>b__3_0(object[])	2	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInspect.<>c	<HistoryAsync>b__3_1(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInspect.<CoreAsync>d__2	MoveNext()	14	6
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInspect.<HistoryAsync>d__3	MoveNext()	14	12
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInspect.<HistoryLayoutAsync>d__4	MoveNext()	6	6
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInspect.<InspectAsync>d__0	MoveNext()	14	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInventory	Constraints(Neemle.OrmLite.Sqlite.ParsedTable)	5	8
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInventory	PrimaryFingerprint(object[], System.Collections.Generic.IReadOnlyList<object[]>, object[], System.Collections.Generic.IEnumerable<object>)	7	16
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInventory.<>c	<Constraints>b__1_0(Neemle.OrmLite.Sqlite.TableDefinition)	1	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInventory.<>c	<Constraints>b__1_1(Neemle.OrmLite.Sqlite.TableDefinition)	2	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInventory.<>c	<Constraints>b__1_2(Neemle.OrmLite.Sqlite.SqlToken)	1	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInventory.<>c	<IndexesAsync>b__2_1(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInventory.<>c	<PrimaryFingerprint>b__3_0(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInventory.<>c	<ReadAsync>b__0_1(object[])	2	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInventory.<>c__DisplayClass0_0	<ReadAsync>b__0(object[])	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInventory.<>c__DisplayClass2_0	<IndexesAsync>b__0(object[])	2	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInventory.<IndexesAsync>d__2	MoveNext()	16	6
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaInventory.<ReadAsync>d__0	MoveNext()	7	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaRead	Fingerprint(System.Collections.Generic.IEnumerable<object>)	7	10
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaRead	Hash(string)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaRead	Object()	3	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaRead	Parameter(string, object)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaRead	get_Connection()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaRead.<ExecuteAsync>d__11	MoveNext()	4	7
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaRead.<RowsAsync>d__10	MoveNext()	2	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaReferences.<>c	<ReadAsync>b__0_1(object[])	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaReferences.<>c__DisplayClass0_0	<ReadAsync>b__0(object[])	2	6
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaReferences.<>c__DisplayClass0_0	<ReadAsync>b__2(object[])	2	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaReferences.<ReadAsync>d__0	MoveNext()	15	14
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaSession	.ctor(Neemle.OrmLite.Sqlite.SqliteProvider, System.Data.Common.DbConnection, Neemle.OrmLite.SchemaDiffInspection, int, Microsoft.Data.Sqlite.SqliteConnection)	3	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaSession	DisposeAsync()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaSession	GuardAndInspectAsync(System.Data.Common.DbTransaction, System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaSession	PlanStrictCreateAsync(Neemle.OrmLite.Nodes.CreateTable, System.Data.Common.DbTransaction, System.Threading.CancellationToken)	3	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaSession	RestoreAndVerifyAsync(System.Threading.CancellationToken)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaSession.<>c__DisplayClass11_0	<PlanStrictCreateAsync>b__0()	11	10
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaSession.<>c__DisplayClass12_0	<RestoreAndVerifyAsync>b__0()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaSession.<>c__DisplayClass9_0	<GuardAndInspectAsync>b__0()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaSession.<CreateAsync>d__8	MoveNext()	4	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaSession.<GuardAsync>d__10	MoveNext()	6	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaSession.<ReadAsync>d__15	MoveNext()	5	6
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaSession.<RestoreAndRetireAsync>d__13	MoveNext()	12	6
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaSession.<RestoreAsync>d__14	MoveNext()	7	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaTable.<>c	<ReadAsync>b__0_0(object[])	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaTable.<>c__DisplayClass0_0	<ReadAsync>b__1(object[])	2	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaTable.<MissingAsync>d__1	MoveNext()	5	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaTable.<ReadAsync>d__0	MoveNext()	15	12
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaTypes	Default(string)	11	36
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSchemaTypes	Parse(string)	3	3
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSerializer	TextOf(object)	1	3
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSerializer	Visit(Neemle.OrmLite.Nodes.AddConstraint)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSerializer	Visit(Neemle.OrmLite.Nodes.AddForeignKey)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSerializer	Visit(Neemle.OrmLite.Nodes.Aggregate)	6	3
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSerializer	Visit(Neemle.OrmLite.Nodes.ConstraintColumnsOf)	9	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSerializer	Visit(Neemle.OrmLite.Nodes.DropForeignKey)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSerializer	Visit(Neemle.OrmLite.Nodes.TypeRef)	1	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSerializer	WriteCastType(Neemle.OrmLite.Nodes.CastType)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSessionCommands.<NativeAsync>d__1	MoveNext()	10	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSessionCommands.<RunAsync>d__0	MoveNext()	10	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardAdmission	Adopt(Neemle.OrmLite.Sqlite.SqliteShardFile)	6	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardAdmission	ValidateDirectory()	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardFiles	CreateExclusively(Neemle.OrmLite.Sqlite.SqliteShardFile)	9	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardHost	Current()	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardReads.<RowsAsync>d__0<T>	MoveNext()	9	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots	.ctor(Neemle.OrmLite.ShardSnapshot, Neemle.OrmLite.Sqlite.SqliteShardAdmission)	6	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots	ContextOf(Neemle.OrmLite.Sqlite.SqliteDataSource)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots	GateWait(int)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots	Source(string, Microsoft.Data.Sqlite.SqliteOpenMode)	6	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots	get_SqlProvider()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<>c	<.ctor>b__4_0(Neemle.OrmLite.Sqlite.SqliteShardFile)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<>c	<HistoryAsync>b__14_0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<BeginAsync>d__7	MoveNext()	13	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<BeginUnitAsync>d__8	MoveNext()	4	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<CreateAsync>d__10	MoveNext()	13	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<DisposeAsync>d__13	MoveNext()	9	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<HistoryAsync>d__14	MoveNext()	5	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<InspectAsync>d__9	MoveNext()	11	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<MigrateAsync>d__11	MoveNext()	7	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardStamp	.cctor()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardStamp	Create(Neemle.OrmLite.ShardSnapshot, int)	13	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardStamp	Map(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardStamp	Mismatch(int, string)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardStamp	Read()	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardStamp	Require(System.Collections.Generic.IReadOnlyList<System.ValueTuple<string, long, long, long>>, Neemle.OrmLite.ShardSnapshot, int)	5	12
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardStamp.<>c	<Create>b__2_0(string)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardStamp.<>c	<Read>b__3_0(string)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSqlText	ActionOf(string)	3	3
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSqlText	Define(string, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqlToken>, int, int)	0	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSqlText	IsWithoutRowid(string)	0	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSqlText	List(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqlToken>, ref int)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSqlText	ParseForeignKey(Neemle.OrmLite.Sqlite.TableDefinition)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSqlText	Tokenize(string)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteSqlText	TryParseForeignKey(Neemle.OrmLite.Sqlite.TableDefinition)	4	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteStatx	Query(string, System.Span<byte>)	1	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteStatx	Stat(string)	6	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteUrl	.cctor()	10	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteUrl	Apply(Microsoft.Data.Sqlite.SqliteConnectionStringBuilder, string, string)	4	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteUrl	Parse(string)	16	22
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteUrl	Pick<T>(System.Collections.Generic.Dictionary<string, T>, string, string)	4	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteValueCodec	Timestamp(System.DateTime)	0	1
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteWriterGate	IsGateWait(Microsoft.Data.Sqlite.SqliteException)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteWriterGate	get_GateCount()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.TransactionControl	.cctor()	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.TransactionControl	Is(string)	6	8
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.WindowsFileApi	CloseHandle(native int)	6	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.WindowsFileApi	CreateFile(string, uint, uint, native int, uint, uint, native int)	7	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.WindowsFileApi	Failed()	2	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.WindowsFileApi	GetFileInformationByHandleEx(native int, int, System.Span<byte>, uint)	8	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.WindowsFileApi	Query(string, System.Span<byte>)	6	4

@@ -200,10 +200,6 @@ jobs:
         id: unit-shutdown
         timeout-minutes: 5
         run: .tools/dotnet-coverage shutdown unit
-      - name: Write the Unit baseline rows of this leg (temporary, removed before merge)
-        run: dotnet run scripts/CoverageGate.cs -- baseline TestResults/unit.cobertura.xml > TestResults/coverage-baseline.unit.tsv
-      - name: Print the Unit coverage table of this leg (temporary, removed before merge)
-        run: dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode report
       - name: Refuse a Unit coverage worse than the baseline, a wrong assembly set or missing branch data
         run: >-
           dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode ratchet
