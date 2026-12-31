@@ -33,4 +33,16 @@ public sealed class OneToOneSingleTableBaselineTests
         var unique = Assert.Single(baseline.OfType<CreateIndex>());
         Assert.Equal(("uq_stf", "stf_d", true), (unique.Index, unique.Table, unique.Unique));
     }
+
+    [Fact(DisplayName = "a pair on a discriminated descriptor with no family root still builds its baseline")]
+    public void A_pair_without_a_family_root_builds_its_baseline()
+    {
+        var dependent = Dependent().Discriminator("kind", "special");
+
+        var baseline = OrmSchema.Of("StfRootless", Principal(), dependent).Baseline();
+
+        var table = Assert.Single(baseline.OfType<CreateTable>(), t => t.Table == "stf_d");
+        Assert.Single(table.Constraints!);
+        Assert.Single(baseline.OfType<CreateIndex>());
+    }
 }
