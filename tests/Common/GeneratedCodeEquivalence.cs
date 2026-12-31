@@ -217,8 +217,11 @@ public static class GeneratedCodeEquivalence
     private static string Clip(string text, int parting)
     {
         if (text.Length <= ShownLength) return text;
-        var start = Math.Clamp(parting - ShownContext, 0, text.Length - ShownLength);
-        return (start > 0 ? "..." : "") + text.Substring(start, ShownLength) + (start + ShownLength < text.Length ? "..." : "");
+        var start = Math.Max(parting - ShownContext, 0);
+        if (start > 0 && start < text.Length && char.IsLowSurrogate(text[start])) start--;
+        var end = Math.Min(start + ShownLength, text.Length);
+        if (end < text.Length && char.IsLowSurrogate(text[end])) end--;
+        return (start > 0 ? "..." : "") + text[start..end] + (end < text.Length ? "..." : "");
     }
 
     // Kind and Text are what is compared; Shown and Position only say where a difference is.

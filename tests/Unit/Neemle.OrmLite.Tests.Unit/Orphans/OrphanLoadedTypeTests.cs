@@ -29,9 +29,8 @@ public sealed class OrphanLoadedTypeTests
     {
         var (diagnostics, _, compilation) = Run(Source);
         Assert.Empty(diagnostics);
-        var first = GeneratedModel.Of(compilation);
-        var second = GeneratedModel.Of(compilation);
-        using var cleanup = new OrphanMigrationRegistryCleanup(first.Token);
+        var first = GeneratedModel.Of(compilation, unlisted: true);
+        var second = GeneratedModel.Of(compilation, unlisted: true);
         first.RunModuleInitializer(); second.RunModuleInitializer();
         var parentA = Entity(first, "LoadedParent"); var childA = Entity(first, "LoadedChild");
         var parentB = Entity(second, "LoadedParent"); var childB = Entity(second, "LoadedChild");
