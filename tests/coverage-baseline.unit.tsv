@@ -34,7 +34,6 @@ Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EntityScan	Visit(Microsoft.Cod
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EquatableArray<T>	Equals(object)	1	2
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EquatableArray<T>	GetHashCode()	3	2
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.EquatableArray<T>	System.Collections.IEnumerable.GetEnumerator()	1	0
-Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ExternalMappingReader	Read(Microsoft.CodeAnalysis.INamedTypeSymbol, Microsoft.CodeAnalysis.Compilation)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	Add(string, Neemle.OrmLite.Generator.ForeignKeyModel, Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.ForeignKeyIntent)	0	1
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	Endpoint(Neemle.OrmLite.Generator.OrmGenerator.Entity, string, Neemle.OrmLite.Generator.ForeignKeyIntent)	2	3
 Neemle.OrmLite.Generator	Neemle.OrmLite.Generator.ForeignKeyAnalysis	Error(Neemle.OrmLite.Generator.OrmGenerator.Entity, Neemle.OrmLite.Generator.ForeignKeyIntent, string)	0	2
@@ -1291,10 +1290,9 @@ Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteCatalog.<ViewAsync>d__14	MoveN
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnReaders	RefuseInDefinitions(System.Collections.Generic.IEnumerable<Neemle.OrmLite.Sqlite.TableDefinition>, string, string)	0	4
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnReaders	RefuseReferences(Neemle.OrmLite.Sqlite.SchemaObject, string, string, string)	0	1
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	Adjacent(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqlToken>, int)	0	2
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	ChangeType(Neemle.OrmLite.Sqlite.ColumnParts, Neemle.OrmLite.Nodes.TypeRef, Neemle.OrmLite.Nodes.TypeRef, Neemle.OrmLite.Sqlite.SqliteProvider, string, string)	0	3
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	ChangeType(Neemle.OrmLite.Sqlite.ColumnParts, Neemle.OrmLite.Nodes.TypeRef, Neemle.OrmLite.Nodes.TypeRef, Neemle.OrmLite.Sqlite.SqliteProvider, string, string)	0	2
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	Clause(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqlToken>, ref int, System.Func<string, System.NotSupportedException>)	0	8
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	Closing(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqlToken>, int, System.Func<string, System.NotSupportedException>)	1	1
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	DecimalBound(Neemle.OrmLite.Sqlite.ColumnParts)	0	1
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	IsExponent(Neemle.OrmLite.Sqlite.SqlToken)	1	10
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	NumberEnd(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqlToken>, int)	0	3
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteColumnText	References(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Sqlite.SqlToken>, ref int, System.Func<string, System.NotSupportedException>)	0	21
@@ -1606,20 +1604,21 @@ Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardAdmission	ValidateDirecto
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardFiles	CreateExclusively(Neemle.OrmLite.Sqlite.SqliteShardFile)	9	2
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardHost	Current()	0	1
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardReads.<RowsAsync>d__0<T>	MoveNext()	9	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots	.cctor()	1	0
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots	.ctor(Neemle.OrmLite.ShardSnapshot, Neemle.OrmLite.Sqlite.SqliteShardAdmission)	6	2
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots	ContextOf(Neemle.OrmLite.Sqlite.SqliteDataSource)	1	0
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots	GateWait(int)	1	0
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots	Source(string, Microsoft.Data.Sqlite.SqliteOpenMode)	6	0
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots	get_SqlProvider()	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<>c	<.ctor>b__4_0(Neemle.OrmLite.Sqlite.SqliteShardFile)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<>c	<HistoryAsync>b__14_0(System.Data.Common.DbDataReader)	1	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<BeginAsync>d__7	MoveNext()	13	4
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<BeginUnitAsync>d__8	MoveNext()	4	0
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<CreateAsync>d__10	MoveNext()	13	2
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<DisposeAsync>d__13	MoveNext()	9	4
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<HistoryAsync>d__14	MoveNext()	5	2
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<InspectAsync>d__9	MoveNext()	11	4
-Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<MigrateAsync>d__11	MoveNext()	7	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<>c	<.ctor>b__5_0(Neemle.OrmLite.Sqlite.SqliteShardFile)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<>c	<HistoryAsync>b__15_0(System.Data.Common.DbDataReader)	1	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<BeginAsync>d__8	MoveNext()	13	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<BeginUnitAsync>d__9	MoveNext()	4	0
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<CreateAsync>d__11	MoveNext()	13	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<DisposeAsync>d__14	MoveNext()	9	4
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<HistoryAsync>d__15	MoveNext()	5	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<InspectAsync>d__10	MoveNext()	11	2
+Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardSlots.<MigrateAsync>d__12	MoveNext()	7	2
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardStamp	.cctor()	1	0
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardStamp	Create(Neemle.OrmLite.ShardSnapshot, int)	13	2
 Neemle.OrmLite.Sqlite	Neemle.OrmLite.Sqlite.SqliteShardStamp	Map(System.Data.Common.DbDataReader)	1	0
