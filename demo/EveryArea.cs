@@ -27,5 +27,15 @@ internal static class EveryArea
         (SchemaSyncDemo.RunAsync, ["preview", provider]),
         (SchemaSyncDemo.RunAsync, ["apply", provider]),
         (ShardingChapter.RunAsync, [provider]),
+        (LockScopesDemo.RunAsync, [provider]),
+        (PredicateOperatorsDemo.RunAsync, [provider]),
+        (IndexOptionsDemo.RunAsync, [provider]),
+        (MaintenanceChecksDemo.RunAsync, [provider]),
+        (ValueMappingDemo.RunAsync, [provider]),
+        (WriteFeaturesDemo.RunAsync, [provider]),
+        (RelationLoadingDemo.RunAsync, [provider]),
+        (StreamingDemo.RunAsync, [provider]),
+        (ProviderExtensionDemo.RunAsync, [provider]),
+        (SchemaDiffDemo.RunAsync, [provider]),
     ];
 }
