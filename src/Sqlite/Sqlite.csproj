@@ -15,7 +15,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="$(OrmLiteRoot).Tests" Key="$(OrmLitePublicKey)" />
     <InternalsVisibleTo Include="$(OrmLiteRoot).Tests.Unit" Key="$(OrmLitePublicKey)" />
     <!-- The one grant of the Integration tier: its real-file sharding tests read the admission primitives (ORML-133). -->
     <InternalsVisibleTo Include="$(OrmLiteRoot).Tests.Integration" Key="$(OrmLitePublicKey)" />

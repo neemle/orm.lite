@@ -13,13 +13,12 @@ public sealed class OrmLiteRuntimeVisibilityRosterTests
         // ORML-367: the SQL writer reaches the one text-defect detector of the runtime (TextDefects).
         "Neemle.OrmLite.Sql",
         "Neemle.OrmLite.Sqlite",
-        "Neemle.OrmLite.Tests",
         // ORML-324: the Unit tier is the one tier that gets InternalsVisibleTo (closed set, Unit Gates/InternalsGrantTests).
         "Neemle.OrmLite.Tests.Unit",
     ];
 
     [Fact(DisplayName = "the runtime assembly grants InternalsVisibleTo to exactly the Neemle.OrmLite.Postgres, "
-        + "Neemle.OrmLite.Sql, Neemle.OrmLite.Sqlite, Neemle.OrmLite.Tests and Neemle.OrmLite.Tests.Unit assemblies, "
+        + "Neemle.OrmLite.Sql, Neemle.OrmLite.Sqlite and Neemle.OrmLite.Tests.Unit assemblies, "
         + "each by the key of the library")]
     public void The_runtime_exposes_its_internals_to_exactly_the_two_providers_and_the_library_test_assembly()
     {

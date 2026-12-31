@@ -377,7 +377,6 @@ int SelfTest()
     var solution = new[] { "src/Core/Core.csproj", "src/Generator/Generator.csproj", "src/Postgres/Postgres.csproj",
         "src/Runtime/Runtime.csproj", "src/Sql/Sql.csproj", "src/Sqlite/Sqlite.csproj",
         "tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj",
-        "tests/Ports.Tests/Ports.Tests.csproj", "tests/Tests/Tests.csproj",
         "tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj" };
     var clean = Fixture("list-clean.json");
     // real captures

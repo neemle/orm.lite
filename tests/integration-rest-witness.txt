@@ -281,7 +281,6 @@ Neemle.OrmLite.Tests.Integration.Query.SqliteInsertManyChunkingTests	migrated fr
 Neemle.OrmLite.Tests.Integration.JsonbColumns.SqliteJsonbMappingTests	migrated from tests/Tests by the m2a slice (ORML-329)
 Neemle.OrmLite.Tests.Integration.JsonbColumns.SqliteJsonbValueTests	migrated from tests/Tests by the m2a slice (ORML-329)
 Neemle.OrmLite.Tests.Integration.Query.LikeEscapingQueryTests	migrated from tests/Tests by the m2a slice (ORML-329)
-Neemle.OrmLite.Tests.Integration.Purity.LegacyCompileSurfaceTests	section 803 test class of the m2a slice (ORML-329)
 Neemle.OrmLite.Tests.Integration.SoftDelete.CrossEntity.SoftDeleteTOtherPathTests	a soft entity as TOther is executed without its deleted row; the TOther member census (ORML-638)
 Neemle.OrmLite.Tests.Integration.SoftDelete.EscapeScope.RootEscapeDoesNotReachTOtherTests	the root escape does not reach TOther (ORML-638)
 Neemle.OrmLite.Tests.Integration.SoftDelete.EscapeScope.WhereInSubRootEscapeTests	the WhereIn sub-root escape on real SQLite (ORML-638)

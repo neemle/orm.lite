@@ -28,12 +28,6 @@
       "path": "/w/repo/tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj"
     },
     {
-      "path": "/w/repo/tests/Ports.Tests/Ports.Tests.csproj"
-    },
-    {
-      "path": "/w/repo/tests/Tests/Tests.csproj"
-    },
-    {
       "path": "/w/repo/tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj"
     }
   ]

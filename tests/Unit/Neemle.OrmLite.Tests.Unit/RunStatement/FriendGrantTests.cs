@@ -11,7 +11,7 @@ namespace Neemle.OrmLite.Tests.Unit.RunStatement;
 
 /// <summary>
 /// ORML-378: the grants of InternalsVisibleTo between the library's assemblies name a key, so an assembly that is merely named
-/// like a friend (the unsigned assembly of a consumer called Neemle.OrmLite.Tests, say) sees no internal member of the library,
+/// like a friend sees no internal member of the library,
 /// and the stamp of a Statement cannot be set by a friend either: it has no setter that is not private.
 /// </summary>
 public sealed class FriendGrantTests
@@ -24,7 +24,7 @@ public sealed class FriendGrantTests
         typeof(SqliteProvider).Assembly,
     ];
 
-    public static TheoryData<string> Friends => ["Neemle.OrmLite.Tests", "Neemle.OrmLite.Sqlite", "Neemle.OrmLite.Postgres"];
+    public static TheoryData<string> Friends => ["Neemle.OrmLite.Sqlite", "Neemle.OrmLite.Postgres"];
 
     private static string KeyOf(Assembly assembly) => Convert.ToHexString(assembly.GetName().GetPublicKey()!).ToLowerInvariant();
 

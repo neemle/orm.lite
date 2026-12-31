@@ -10,7 +10,7 @@
 // output, every test step of the tier connected to it, then shutdown and the coverage gate in report mode, with no merge;
 // every
 // `dotnet test` step caps xUnit at one thread (the parallel run was killed for memory); the
-// data-literal tests of the legacy suite and of each tier run once more under a non-UTC TZ, each with a TRX and a gate
+// data-literal tests of each tier run once more under a non-UTC TZ, each with a TRX and a gate
 // of its own and no coverage (the default UTC runner cannot tell the Local to UTC conversion of a moment from none); the Roslyn 4.14 harness of the Unit tier (ORML-356)
 // is exactly one step with the TRX `unit-roslyn14.trx` and no filter, no PostgreSQL variable and no `if:`, followed by a
 // gate on its own two lists. scripts/StageShape.cs requires the two steps that
@@ -61,7 +61,7 @@ List<string> Judge(string text)
     var zones = Enumerable.Range(0, steps.Count).Where(i => steps[i].Env.ContainsKey("TZ")).ToList();
     if (lines.Count(l => l.TrimStart().StartsWith("TZ:", StringComparison.Ordinal)) != zones.Count)
         f.Add("TZ is set outside the env of a step of job test");
-    if (zones.Count != 3) f.Add($"job test must have exactly three steps with env TZ, it has {zones.Count}");
+    if (zones.Count != 2) f.Add($"job test must have exactly two steps with env TZ, it has {zones.Count}");
     else Zones(steps, runs, zones, f);
     Harness(steps, runs, f);
     Sessions(steps, runs, f);
@@ -148,10 +148,8 @@ void Zones(List<Step> steps, List<string> runs, List<int> zones, List<string> f)
     const string filter = "--filter \"FullyQualifiedName~DataLiteral|FullyQualifiedName~LocalZoneInForce\"";
     var unit = zones.Where(i => Has(runs[i], "dotnet test tests/Unit/")).ToList();
     var integration = zones.Where(i => Has(runs[i], "dotnet test tests/Integration/")).ToList();
-    var legacy = zones.Except(unit).Except(integration).ToList();
     var kinds = new (string Who, List<int> Found, string Trx, string After, string Lists, string[] Tokens)[]
     {
-        ("zone", legacy, "zone", "tests", "the main run", ["--filter"]),
         ("Unit zone", unit, "unit-zone", "unit", "the Unit tier", [filter, "--results-directory TestResults"]),
         ("Integration zone", integration, "integration-zone", "integration-rest", "the Integration tier",
             [filter, "--results-directory TestResults"]),
@@ -222,7 +220,7 @@ void Need(string run, string who, string[] tokens, List<string> f)
     foreach (var token in tokens.Where(t => !Has(run, t))) f.Add(who + " lacks `" + token + "`");
 }
 
-// ---- assertions on the main test step: a stall fails the step, and the log names the last test (ORML-78) ----
+// ---- assertions on a test step: a stall fails the step, and the log names the last test (ORML-78) ----
 
 int Minutes(string? value) => int.TryParse(value, out var minutes) ? minutes : -1;
 
@@ -346,25 +344,6 @@ jobs:
         with:
           dotnet-version: ${{ matrix.dotnet }}
       - run: dotnet build X
-      - name: Test
-        timeout-minutes: 15
-        env:
-          ORMLITE_TEST_POSTGRES: Host=127.0.0.1;Port=55433;Username=postgres
-        run: >-
-          dotnet test X --no-build --logger "trx;LogFileName=tests.trx" --logger "console;verbosity=detailed"
-          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 10m --blame-hang-dump-type mini
-          -- xUnit.MaxParallelThreads=1
-      - run: dotnet run scripts/SkipGate.cs -- check TestResults/tests.trx tests/skip-allowlist.txt --require-postgres w
-      - name: Zone
-        env:
-          TZ: Pacific/Auckland
-        run: >-
-          dotnet test X --no-build --filter DataLiteral --logger "trx;LogFileName=zone.trx"
-          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 10m --blame-hang-dump-type mini
-          -- xUnit.MaxParallelThreads=1
-      - run: >-
-          dotnet run scripts/SkipGate.cs -- check TestResults/zone.trx tests/zone-allowlist.txt
-          --require-postgres tests/zone-witness.txt
       - name: Unit
         timeout-minutes: 10
         run: >-
@@ -537,11 +516,11 @@ List<Case> CaseTable() =>
     no thread cap~sub~ -- xUnit.MaxParallelThreads=1~~lacks `-- xUnit.MaxParallelThreads=1`
     a thread cap of two~sub~MaxParallelThreads=1~MaxParallelThreads=2~lacks `-- xUnit.MaxParallelThreads=1`
     no test step~sub~dotnet test~dotnet echo~has no step running `dotnet test`
-    no zone step~sub~TZ: Pacific/Auckland~ZONE: Pacific/Auckland~exactly three steps with env TZ
+    no zone step~sub~TZ: Pacific/Auckland~ZONE: Pacific/Auckland~exactly two steps with env TZ
     zone set to UTC~sub~TZ: Pacific/Auckland~TZ: UTC~sets TZ to `UTC`
-    zone on the main step too~ins~ORMLITE_TEST_POSTGRES:~          TZ: Pacific/Auckland~exactly three steps with env TZ
-    no Unit zone step~cut~- name: UnitZone~session-id integration~exactly three steps with env TZ
-    no Integration zone step~cut~- name: IntegrationZone~- name: Keep~exactly three steps with env TZ
+    zone on a part step too~ins~ORMLITE_TEST_POSTGRES:~          TZ: Pacific/Auckland~exactly two steps with env TZ
+    no Unit zone step~cut~- name: UnitZone~session-id integration~exactly two steps with env TZ
+    no Integration zone step~cut~- name: IntegrationZone~- name: Keep~exactly two steps with env TZ
     a second Unit zone step for the Integration one~sub~dotnet test tests/Integration/~dotnet test tests/Unit/~exactly one Unit zone step, it has 2
     no Unit zone gate~drop~check TestResults/unit-zone.trx~~no step after the Unit zone step runs
     no Integration zone gate~drop~check TestResults/integration-zone.trx~~no step after the Integration zone step runs
@@ -555,17 +534,15 @@ List<Case> CaseTable() =>
     the Integration zone gate without the witnesses~sub~ --require-postgres tests/integration-zone-witness.txt~~lacks `--require-postgres tests/integration-zone-witness.txt`
     an if on the Unit zone step~ins~- name: UnitZone~        if: always()~a zone step has an `if:`
     zone at job level~ins~    runs-on: ubuntu-latest~    env:\n      TZ: Pacific/Auckland~TZ is set outside the env
-    no zone gate~drop~check TestResults/zone.trx~~no step after the zone step runs
-    zone step before the skip gate~before~--require-postgres w~- run: >-~after the skip gate step
-    zone step without a filter~sub~ --filter DataLiteral~~lacks `--filter`
-    zone step on the main TRX~sub~LogFileName=zone.trx~LogFileName=tests.trx~lacks `LogFileName=zone.trx`
-    zone gate without the allow-list~sub~tests/zone-allowlist.txt~x.txt~lacks `tests/zone-allowlist.txt`
-    zone gate without the witnesses~sub~ --require-postgres tests/zone-witness.txt~~lacks `--require-postgres tests/z
-    an if on the zone step~ins~TZ: Pacific/Auckland~        if: always()~a zone step has an `if:`
-    no step timeout~drop~timeout-minutes: 15~~needs a numeric `timeout-minutes` of 1 to 25
-    a step timeout of twenty-six~sub~timeout-minutes: 15~timeout-minutes: 26~needs a numeric `timeout-minutes` of 1 to 25
-    a step timeout of sixteen is allowed now~sub~timeout-minutes: 15~timeout-minutes: 16~
-    a step timeout that is no number~sub~timeout-minutes: 15~timeout-minutes: soon~needs a numeric `timeout-minutes`
+    a Unit zone step without a filter~sub~\n          --filter "FullyQualifiedName{T}DataLiteral|FullyQualifiedName{T}LocalZoneInForce"\n          --logger "trx;LogFileName=unit-zone~\n          --logger "trx;LogFileName=unit-zone~the Unit zone step lacks `--filter
+    an Integration zone step on the rest TRX~sub~LogFileName=integration-zone.trx~LogFileName=integration-rest.trx~the Integration zone step lacks `LogFileName=integration-zone.trx`
+    the Integration zone gate without the allow-list~sub~tests/integration-zone-allowlist.txt~x.txt~lacks `tests/integration-zone-allowlist.txt`
+    the Unit zone gate without the witnesses~sub~ --require-postgres tests/unit-zone-witness.txt~~lacks `--require-postgres tests/unit-zone-witness.txt`
+    an if on the Integration zone step~ins~- name: IntegrationZone~        if: always()~a zone step has an `if:`
+    no step timeout~sub~- name: Unit\n        timeout-minutes: 10~- name: Unit~(a test step) needs a numeric `timeout-minutes` of 1 to 25
+    a step timeout of twenty-six~sub~- name: Unit\n        timeout-minutes: 10~- name: Unit\n        timeout-minutes: 26~needs a numeric `timeout-minutes` of 1 to 25
+    a step timeout of sixteen is allowed now~sub~- name: Unit\n        timeout-minutes: 10~- name: Unit\n        timeout-minutes: 16~
+    a step timeout that is no number~sub~- name: Unit\n        timeout-minutes: 10~- name: Unit\n        timeout-minutes: soon~needs a numeric `timeout-minutes`
     a job timeout below the step timeout~sub~timeout-minutes: 60~timeout-minutes: 10~must be below the timeout-minutes
     no job timeout~drop~timeout-minutes: 60~~must be below the timeout-minutes of job test (-1)
     a job timeout of thirty~sub~timeout-minutes: 60~timeout-minutes: 30~the timeout-minutes of job test must be at least 45
@@ -583,7 +560,7 @@ List<Case> CaseTable() =>
     a part without a filter~sub~ --filter F~~lacks `--filter`
     the crash dump is a full core dump~sub~ --blame-crash-dump-type mini~~lacks `--blame-crash-dump-type mini`
     the hang dump is a full core dump~sub~ --blame-hang-dump-type mini~~lacks `--blame-hang-dump-type mini`
-    the zone step lacks the hang dump type~sub~--blame-hang-timeout 10m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-~--blame-hang-timeout 10m\n          -- xUnit.MaxParallelThreads=1\n      - run: >-~lacks `--blame-hang-dump-type mini`
+    the Unit zone step lacks the hang dump type~sub~--blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - name: UnitZoneGate~--blame-hang-timeout 5m\n          -- xUnit.MaxParallelThreads=1\n      - name: UnitZoneGate~lacks `--blame-hang-dump-type mini`
     a part without --no-build~sub~I --no-build --filter F --logger "trx;LogFileName=integration-postgres.trx"~I --filter F --logger "trx;LogFileName=integration-postgres.trx"~lacks `--no-build`
     no integration shutdown~drop~shutdown integration~~exactly one step `.tools/dotnet-coverage shutdown integration`
     a session that writes another file~sub~--output TestResults/integration.cobertura.xml~--output TestResults/x.xml~lacks `--output TestResults/integration.cobertura.xml`
@@ -610,7 +587,7 @@ List<Case> CaseTable() =>
     a second harness step~sub~      - name: IntegrationConsumer~      - name: Again\n        run: dotnet test X --logger "trx;LogFileName=unit-roslyn14.trx"\n      - name: IntegrationConsumer~exactly one step with `LogFileName=unit-roslyn14.trx`
     no harness gate~drop~check TestResults/unit-roslyn14.trx~~no step after the harness step runs
     a harness gate before its step~sub~      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          .tools/dotnet-coverage connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n~      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          .tools/dotnet-coverage connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n~no step after the harness step runs
-    the thread cap off the harness step only~sub~--blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--blame-hang-dump-type mini\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~step 10 runs dotnet test and lacks `-- xUnit.MaxParallelThreads=1`
+    the thread cap off the harness step only~sub~--blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--blame-hang-dump-type mini\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~step 6 runs dotnet test and lacks `-- xUnit.MaxParallelThreads=1`
     the harness TRX renamed~sub~LogFileName=unit-roslyn14.trx~LogFileName=unit-r14.trx~exactly one step with `LogFileName=unit-roslyn14.trx`
     the harness allow-list renamed~sub~tests/unit-roslyn14-allowlist.txt~tests/unit-allowlist.txt~lacks `tests/unit-roslyn14-allowlist.txt`
     the harness witness list renamed~sub~--require-postgres tests/unit-roslyn14-witness.txt~--require-postgres tests/unit-witness.txt~lacks `--require-postgres tests/unit-roslyn14-witness.txt`
@@ -622,7 +599,7 @@ List<Case> CaseTable() =>
     the PostgreSQL variable on the harness step~ins~- name: Harness~        env:\n          ORMLITE_TEST_POSTGRES: Host=a~the harness step sets ORMLITE_TEST_POSTGRES
     an if on the harness step~ins~- name: Harness~        if: always()~the harness step has an `if:`
     an if on the harness gate~sub~      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~      - if: false\n        run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~the harness gate step has an `if:`
-    no step timeout on the harness step~sub~- name: Harness\n        timeout-minutes: 10~- name: Harness~step 10 (a test step) needs a numeric `timeout-minutes` of 1 to 25
+    no step timeout on the harness step~sub~- name: Harness\n        timeout-minutes: 10~- name: Harness~step 6 (a test step) needs a numeric `timeout-minutes` of 1 to 25
     the harness step before the Unit gate~sub~      - name: Unit\n        timeout-minutes: 10\n        run: >-\n          .tools/dotnet-coverage connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt\n          --require-postgres tests/unit-witness.txt\n      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          .tools/dotnet-coverage connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n~      - name: Harness\n        timeout-minutes: 10\n        run: >-\n          .tools/dotnet-coverage connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit-roslyn14.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt\n          --require-postgres tests/unit-roslyn14-witness.txt\n      - name: Unit\n        timeout-minutes: 10\n        run: >-\n          .tools/dotnet-coverage connect unit\n          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build\n          --logger "trx;LogFileName=unit.trx" --logger "console;verbosity=detailed"\n          --results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt\n          --require-postgres tests/unit-witness.txt\n~the harness step must come after the skip gate step of the Unit tier
     no Unit gate at all~sub~          dotnet run scripts/SkipGate.cs -- check TestResults/unit.trx tests/unit-allowlist.txt\n~          dotnet run scripts/SkipGate.cs -- check TestResults/unit-x.trx tests/unit-allowlist.txt\n~the harness step must come after the skip gate step of the Unit tier
     the crash blame flag off the harness step only~sub~--results-directory TestResults\n          --blame-crash --blame-crash-dump-type mini --blame-hang-timeout 5m --blame-hang-dump-type mini\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~--results-directory TestResults\n          --blame-hang-timeout 5m\n          -- xUnit.MaxParallelThreads=1\n      - run: >-\n          dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx~the harness step lacks `--blame-crash`
