@@ -38,7 +38,8 @@ internal static class StreamingDemo
         await cursor.DisposeAsync();
         var stopped = await cursor.Completion.WaitAsync(TimeSpan.FromSeconds(10));
         var released = stopped is { Reason: QueryStreamStopReason.Disposed, RowsYielded: 1, CleanupSucceeded: true }
-            && await NoteOrm.Query(db).CountAsync().WaitAsync(TimeSpan.FromSeconds(10)) == 5;
+            && await NoteOrm.Query(db).Where(n => n.Title.StartsWith("stream ")).CountAsync()
+                .WaitAsync(TimeSpan.FromSeconds(10)) == 5;
         var all = new List<string>();
         await foreach (var body in stream) all.Add(body);
         var ok = first && early && released && string.Concat(all) == "abcde";
