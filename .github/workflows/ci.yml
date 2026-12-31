@@ -205,7 +205,7 @@ jobs:
       - name: Print the sha256 of the Unit baseline rows of this leg (temporary, removed before merge)
         run: sha256sum TestResults/coverage-baseline.unit.tsv
       - name: Keep the product assemblies of this build for the IL census (temporary, removed before merge)
-        run: find src -path '*/bin/Release/*' -name 'Neemle.OrmLite.*.dll' -exec cp -t TestResults {} +
+        run: find src -path '*/bin/Release/*' -name 'Neemle.OrmLite.*.dll' -exec cp {} TestResults/ \;
       - name: Refuse a Unit coverage worse than the baseline, a wrong assembly set or missing branch data
         run: >-
           dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode ratchet
