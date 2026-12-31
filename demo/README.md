@@ -404,6 +404,8 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 32c | a 64-byte table name is refused by name on PostgreSQL and accepted on SQLite ([ValueMappingDemo.cs](ValueMappingDemo.cs)) |
 | 33a | `UpsertAsync` inserts, updates with an increment and does nothing on a conflicting title (`write-features`, [WriteFeaturesDemo.cs](WriteFeaturesDemo.cs)) |
 | 33b | `SoftTrashRead.ListAsync` lists the deleted draft of one tenant and nothing for another ([WriteFeaturesDemo.cs](WriteFeaturesDemo.cs)) |
+| 34a | relations loaded eagerly by the model, suppressed for one read and loaded on demand in a scope (`relation-loading`, [RelationLoadingDemo.cs](RelationLoadingDemo.cs)) |
+| 34b | a one-to-one pair loads from either side and a second dependent is refused ([RelationLoadingDemo.cs](RelationLoadingDemo.cs)) |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
 the sink received.

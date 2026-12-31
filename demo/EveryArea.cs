@@ -33,5 +33,6 @@ internal static class EveryArea
         (MaintenanceChecksDemo.RunAsync, [provider]),
         (ValueMappingDemo.RunAsync, [provider]),
         (WriteFeaturesDemo.RunAsync, [provider]),
+        (RelationLoadingDemo.RunAsync, [provider]),
     ];
 }

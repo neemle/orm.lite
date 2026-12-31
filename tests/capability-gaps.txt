@@ -1,5 +1,3 @@
 feature.provider-extension
 feature.streaming
-feature.relation-loading
-feature.one-to-one
 feature.schema-diff

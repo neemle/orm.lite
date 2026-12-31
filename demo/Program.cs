@@ -147,6 +147,7 @@ if (args.FirstOrDefault() == "index-options") return await IndexOptionsDemo.RunA
 if (args.FirstOrDefault() == "maintenance-checks") return await MaintenanceChecksDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "value-mapping") return await ValueMappingDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "write-features") return await WriteFeaturesDemo.RunAsync(args.Skip(1).ToArray());
+if (args.FirstOrDefault() == "relation-loading") return await RelationLoadingDemo.RunAsync(args.Skip(1).ToArray());
 
 // The settings: provider and credentials come from appsettings.json (next to the program) and OrmLite__* environment
 // variables, never from code.
