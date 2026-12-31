@@ -30,7 +30,6 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
-    <PackageReference Include="coverlet.collector" Version="6.0.2" />
     <!-- The engine list as a compile-time ban (see the target below). GeneratePathProperty: the Purity tests load this
          analyzer to prove that planted violations are refused, and read its path from the assembly metadata. -->
     <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="3.3.4" PrivateAssets="all"

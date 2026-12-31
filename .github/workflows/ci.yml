@@ -200,8 +200,14 @@ jobs:
         id: unit-shutdown
         timeout-minutes: 5
         run: .tools/dotnet-coverage shutdown unit
-      - name: Report the coverage of the Unit tier and refuse a wrong assembly set or missing branch data
+      - name: Write the Unit baseline rows of this leg (temporary, removed before merge)
+        run: dotnet run scripts/CoverageGate.cs -- baseline TestResults/unit.cobertura.xml > TestResults/coverage-baseline.unit.tsv
+      - name: Print the Unit coverage table of this leg (temporary, removed before merge)
         run: dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode report
+      - name: Refuse a Unit coverage worse than the baseline, a wrong assembly set or missing branch data
+        run: >-
+          dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode ratchet
+          --stale fail --baseline tests/coverage-baseline.unit.tsv
       - name: Run the data-literal tests of the Unit tier again under a non-UTC time zone
         timeout-minutes: 10
         env:
