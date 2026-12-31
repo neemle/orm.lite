@@ -30,7 +30,7 @@ string[] ExceptionKeys() =>
 
 string[] ApprovedGaps() =>
 [
-    "feature.provider-extension", "feature.schema-diff",
+    "feature.schema-diff",
 ];
 
 string Root()
