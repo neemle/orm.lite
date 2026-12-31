@@ -455,7 +455,13 @@ int SelfTest()
     Case("the branch row of A.M fully covered is stale", "check fewerRows --tier unit --mode ratchet --baseline base", 1, Rt + " A M()");
     files["shrink"] = Five(Rt, Cls("B", Meth("Z", L(1, 0), L(4, 1)), Meth("Y", L(2, 0), L(3, 1))) + Cls("A", Meth("M", Br(1, 1, 1, 2))));
     files["bigBase"] = Rt + "\tB\tZ()\t2\t0\n" + Rt + "\tB\tY()\t1\t0\n" + Rt + "\tA\tM()\t0\t1\n";
-    Case("an uncovered count that shrinks, not to zero, passes", "check shrink --tier unit --mode ratchet --baseline bigBase", 0);
+    Case("an uncovered line count that shrinks, not to zero, is stale and fails", "check shrink --tier unit --mode ratchet --baseline bigBase", 1,
+        "shrank, lower it to 1 lines, 0 branches): " + Rt + " B Z()");
+    files["bigBranchBase"] = Rt + "\tA\tM()\t0\t2\n" + Rt + "\tB\tY()\t1\t0\n" + Rt + "\tB\tZ()\t1\t0\n";
+    Case("an uncovered branch count that shrinks, not to zero, is stale and fails", "check mixedA --tier unit --mode ratchet --baseline bigBranchBase", 1,
+        "shrank, lower it to 0 lines, 1 branches): " + Rt + " A M()");
+    Case("--stale report prints the shrunk row and passes", "check shrink --tier unit --mode ratchet --baseline bigBase --stale report", 0,
+        "report: stale baseline row (its uncovered count shrank", inOutput: true);
     Case("ratchet keeps the assembly check", "check fourAssemblies --tier unit --mode ratchet --baseline base", 1, "lacks the assembly");
     files["emptyBase"] = "";
     Case("an assembly with zero branches fails ratchet", "check noBranch --tier unit --mode ratchet --baseline emptyBase", 1, Rt + " has zero branches");
