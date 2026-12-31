@@ -11,8 +11,8 @@ internal static class OneToOneBaseline
     {
         OneToOneValidation.Records(entities);
         ForeignKeyBaseline.ValidateEntities(entities);
-        var extra = entities.Where(e => e.DiscriminatorValue is null)
-            .ToDictionary(e => e.Table, _ => new List<ForeignKeyDescriptor>(), StringComparer.Ordinal);
+        var extra = entities.Select(e => e.Table).Distinct(StringComparer.Ordinal)
+            .ToDictionary(table => table, _ => new List<ForeignKeyDescriptor>(), StringComparer.Ordinal);
         var unique = new List<CreateIndex>();
         var names = entities.SelectMany(e => e.Indexes.Select(i => i.Name))
             .Concat(entities.SelectMany(e => e.ForeignKeys.Select(k => k.Name)))
