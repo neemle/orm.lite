@@ -406,6 +406,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 33b | `SoftTrashRead.ListAsync` lists the deleted draft of one tenant and nothing for another ([WriteFeaturesDemo.cs](WriteFeaturesDemo.cs)) |
 | 34a | relations loaded eagerly by the model, suppressed for one read and loaded on demand in a scope (`relation-loading`, [RelationLoadingDemo.cs](RelationLoadingDemo.cs)) |
 | 34b | a one-to-one pair loads from either side and a second dependent is refused ([RelationLoadingDemo.cs](RelationLoadingDemo.cs)) |
+| 35 | `StreamProjectAsync` hands over the first row before the rest and releases the connection on an early stop (`streaming`, [StreamingDemo.cs](StreamingDemo.cs)) |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
 the sink received.

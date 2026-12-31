@@ -34,5 +34,6 @@ internal static class EveryArea
         (ValueMappingDemo.RunAsync, [provider]),
         (WriteFeaturesDemo.RunAsync, [provider]),
         (RelationLoadingDemo.RunAsync, [provider]),
+        (StreamingDemo.RunAsync, [provider]),
     ];
 }

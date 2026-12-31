@@ -1,3 +1,2 @@
 feature.provider-extension
-feature.streaming
 feature.schema-diff

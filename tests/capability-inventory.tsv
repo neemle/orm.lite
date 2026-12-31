@@ -61,7 +61,7 @@ feature.typed-statements	feature	Typed statements run on a context or a unit of 
 feature.name-predicates	feature	Name-based predicates and values	docs/migrations.md#name-based-predicates-and-values	17t	Neemle.OrmLite.ColumnPredicate Neemle.OrmLite.ColumnValue	-	-
 feature.hierarchy	feature	Tree reads and named reads	docs/queries.md#walk-a-tree-ancestors-and-descendants	17f	Neemle.OrmLite.Cte Neemle.OrmLite.CteQueries Neemle.OrmLite.Nodes.With Neemle.OrmLite.Nodes.CommonTable Neemle.OrmLite.Nodes.UnionAll	-	-
 feature.units-of-work	feature	Units of work	docs/queries.md#lock-rows-in-a-unit-of-work	9,17	Neemle.OrmLite.UnitOfWork Neemle.OrmLite.TransactionAbortedException	-	-
-feature.streaming	feature	Streaming query rows	docs/streaming.md#consume-rows-with-await-foreach	-	Neemle.OrmLite.QueryStream*	-	-
+feature.streaming	feature	Streaming query rows	docs/streaming.md#consume-rows-with-await-foreach	35	Neemle.OrmLite.QueryStream*	-	-
 feature.table-reads	feature	Read a table by name	docs/queries.md#read-a-table-by-name	17z	Neemle.OrmLite.TableColumnInfo Neemle.OrmLite.TableValueKind Neemle.OrmLite.TableRead* Neemle.OrmLite.TableOrder Neemle.OrmLite.TableRow Neemle.OrmLite.TableSchema	-	-
 feature.joins	feature	Typed joined reads	demo/README.md#typed-joined-reads	19	Neemle.OrmLite.Join* Neemle.OrmLite.QueryJoinExtensions	-	-
 feature.relations	feature	Declared relations	docs/relations.md#2-declare-the-relations	16a	Neemle.OrmLite.ReferenceAttribute Neemle.OrmLite.ManyToManyAttribute Neemle.OrmLite.ManyToManyDescriptor Neemle.OrmLite.LinkedRead	-	-
