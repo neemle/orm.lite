@@ -54,6 +54,8 @@ internal static class SqliteColumnText
 
     private static readonly string[] Conflicts = ["ROLLBACK", "ABORT", "FAIL", "IGNORE", "REPLACE"];
 
+    private static readonly Func<ColumnClause, bool> DecimalClause = IsDecimalBound;
+
     internal static bool Starts(SqlToken token) => Starters.Any(token.IsWord);
 
     /// <summary>Splits the stored text of one column definition; refuses what the allow-list does not cover.</summary>
@@ -326,7 +328,7 @@ internal static class SqliteColumnText
     // The decimal clauses of a column by what they are (kind and detail, in any case and order), not by how they were
     // written: a quoted collation name, a CONSTRAINT prefix or other spacing is the same clause.
     private static string[] DecimalBound(ColumnParts parts) =>
-        [.. parts.Clauses.Where(IsDecimalBound).Select(c => c.Kind + ":" + (c.Kind == ColumnClauseKind.Collate ? AsciiLower(c.Detail) : c.Detail)).Order(StringComparer.Ordinal)];
+        [.. parts.Clauses.Where(DecimalClause).Select(c => c.Kind + ":" + (c.Kind == ColumnClauseKind.Collate ? AsciiLower(c.Detail) : c.Detail)).Order(StringComparer.Ordinal)];
 
     private static bool ChangeType(ColumnParts parts, TypeRef? from, TypeRef to, SqliteProvider provider, string name, string where)
     {
@@ -337,8 +339,8 @@ internal static class SqliteColumnText
             parts.Type = probe.Type;
             changed = true;
         }
-        var bound = probe.Clauses.Where(IsDecimalBound).ToList();
-        var old = parts.Clauses.Where(IsDecimalBound).ToList();
+        var bound = probe.Clauses.Where(DecimalClause).ToList();
+        var old = parts.Clauses.Where(DecimalClause).ToList();
         if (from is { Kind: ColumnType.Decimal } || old.Count > 0)
         {
             if (old.Select(c => c.Text).SequenceEqual(bound.Select(c => c.Text), StringComparer.Ordinal)) return changed;
