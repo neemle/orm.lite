@@ -24,7 +24,8 @@ internal static class WriteFeaturesDemo
 
     private static async Task<bool> UpsertAsync(OrmContext db)
     {
-        await NoteOrm.Query(db).UpsertAsync(Draft("first"), [n => n.Title], OnConflict.DoUpdate);
+        await NoteOrm.Query(db).UpsertAsync(Draft("first"), [n => n.Title], OnConflict.DoUpdate,
+            [UpsertSet<Note>.Inserted(n => n.Body)]);
         await NoteOrm.Query(db).UpsertAsync(Draft("second"), [n => n.Title], OnConflict.DoUpdate,
             [UpsertSet<Note>.Inserted(n => n.Body), UpsertSet<Note>.Increment(n => n.Stars, 1)]);
         await NoteOrm.Query(db).UpsertAsync(Draft("third"), [n => n.Title], OnConflict.DoNothing);
