@@ -387,6 +387,28 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 25 | transaction isolation and reads from a replica, PostgreSQL only; SQLite refuses the configuration (`connections`, [ConnectionDemo.cs](ConnectionDemo.cs)) |
 | 26 | materialized views on PostgreSQL, refused by name on SQLite (`materialized-views`, [MaterializedViews/MaterializedViewDemo.cs](MaterializedViews/MaterializedViewDemo.cs)) |
 | 27 | development schema sync (`schema-sync`, [SchemaSync/SchemaSyncDemo.cs](SchemaSync/SchemaSyncDemo.cs)) |
+| 28a | an advisory session lease held by one context is refused to a second until released; SQLite refuses it by name (`locks`, [LockScopesDemo.cs](LockScopesDemo.cs)) |
+| 28b | a named lock makes a second unit of work that asks for the same name wait for the first; on SQLite the one writer makes any second unit wait, whatever the name ([LockScopesDemo.cs](LockScopesDemo.cs)) |
+| 28c | `ForNoKeyUpdate`: PostgreSQL still admits a referencing insert; on SQLite the one writer makes it wait ([LockScopesDemo.cs](LockScopesDemo.cs)) |
+| 29a | `Db.AnyOf` passes a collection as one array parameter on PostgreSQL and one per value on SQLite (`predicates`, [PredicateOperatorsDemo.cs](PredicateOperatorsDemo.cs)) |
+| 29b | `Db.NullSafeEquals` matches a missing value with a null and a key with its row ([PredicateOperatorsDemo.cs](PredicateOperatorsDemo.cs)) |
+| 29c | `SetNowPlusMinutes` writes the server clock plus an interval ([PredicateOperatorsDemo.cs](PredicateOperatorsDemo.cs)) |
+| 30a | an index term with `NullsFirst()`, read back from the catalog; SQLite refuses it by name (`index-options`, [IndexOptionsDemo.cs](IndexOptionsDemo.cs)) |
+| 30b | an index term with `Collate(...)`, read back from the catalog ([IndexOptionsDemo.cs](IndexOptionsDemo.cs)) |
+| 30c | an index over a JSON member read as a number on SQLite; PostgreSQL refuses it by name ([IndexOptionsDemo.cs](IndexOptionsDemo.cs)) |
+| 30d | `CreateIndexConcurrently` lets an insert pass while it builds on PostgreSQL; SQLite refuses it by name ([IndexOptionsDemo.cs](IndexOptionsDemo.cs)) |
+| 31a | `CheckIntegrityAsync` reads the whole database on SQLite; PostgreSQL refuses it by name (`maintenance-checks`, [MaintenanceChecksDemo.cs](MaintenanceChecksDemo.cs)) |
+| 31b | while an exclusive scope is held, a read from a second context waits for it to end ([MaintenanceChecksDemo.cs](MaintenanceChecksDemo.cs)) |
+| 32a | an enum column is stored by member name and an unknown stored name is refused by name (`value-mapping`, [ValueMappingDemo.cs](ValueMappingDemo.cs)) |
+| 32b | `[CalculatedLower]` reads `lower(title)` and ignores an assigned value ([ValueMappingDemo.cs](ValueMappingDemo.cs)) |
+| 32c | a 64-byte table name is refused by name on PostgreSQL and accepted on SQLite ([ValueMappingDemo.cs](ValueMappingDemo.cs)) |
+| 33a | `UpsertAsync` inserts, updates with an increment and does nothing on a conflicting title (`write-features`, [WriteFeaturesDemo.cs](WriteFeaturesDemo.cs)) |
+| 33b | `SoftTrashRead.ListAsync` lists the deleted draft of one tenant and nothing for another ([WriteFeaturesDemo.cs](WriteFeaturesDemo.cs)) |
+| 34a | relations loaded eagerly by the model, suppressed for one read and loaded on demand in a scope (`relation-loading`, [RelationLoadingDemo.cs](RelationLoadingDemo.cs)) |
+| 34b | a one-to-one pair loads from either side and a second dependent is refused ([RelationLoadingDemo.cs](RelationLoadingDemo.cs)) |
+| 35 | `StreamProjectAsync` hands over the first row before the rest and releases the connection on an early stop (`streaming`, [StreamingDemo.cs](StreamingDemo.cs)) |
+| 36 | a registered provider of your own, whose node visitor caps a `Take` of a real query (`provider-extension`, [ProviderExtensionDemo.cs](ProviderExtensionDemo.cs)) |
+| 37 | `SchemaDiff.ObserveAsync` and `Compare` name the added column and the new table between a deployed schema and the model (`schema-diff`, [SchemaDiffDemo.cs](SchemaDiffDemo.cs)) |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
 the sink received.
