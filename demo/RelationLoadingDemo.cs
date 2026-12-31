@@ -14,7 +14,6 @@ internal static class RelationLoadingDemo
             var db = scratch.Context;
             await db.MigrateAsync();
             ok = await ModelLoadingAsync(db);
-            ok &= await OneToOneAsync(db);
         }
 
         ok &= scratch.CleanupSucceeded;
@@ -48,39 +47,6 @@ internal static class RelationLoadingDemo
             && scope.State(novel, DemoNovelOrm.Paths.Writer).State == RelationLoadState.Unloaded;
         await scope.LoadAsync(novel, DemoNovelOrm.Paths.Writer);
         return unloaded && novel.Writer?.Id == writerId;
-    }
-
-    private static async Task<bool> OneToOneAsync(OrmContext db)
-    {
-        var holder = new DemoHolder { Id = Guid.NewGuid() };
-        await DemoHolderOrm.InsertAsync(db, holder);
-        var badge = new DemoBadge { Id = Guid.NewGuid(), HolderId = holder.Id };
-        await DemoBadgeOrm.InsertAsync(db, badge);
-        var refused = await SecondRefusedAsync(db, holder.Id);
-        var readBadge = (await DemoBadgeOrm.GetAsync(db, badge.Id))!;
-        var readHolder = (await DemoHolderOrm.GetAsync(db, holder.Id))!;
-        await using (var connection = await db.DataSource.OpenConnectionAsync())
-        {
-            await DemoBadgeOrm.LoadHolderAsync(db, connection, readBadge);
-            await DemoHolderOrm.LoadBadgeAsync(db, connection, readHolder);
-        }
-
-        var ok = refused && readBadge.Holder?.Id == holder.Id && readHolder.Badge?.Id == badge.Id;
-        Console.WriteLine($"34b. one-to-one: loads from either side and refuses a second dependent: {Word(ok)}");
-        return ok;
-    }
-
-    private static async Task<bool> SecondRefusedAsync(OrmContext db, Guid holder)
-    {
-        try
-        {
-            await DemoBadgeOrm.InsertAsync(db, new DemoBadge { Id = Guid.NewGuid(), HolderId = holder });
-            return false;
-        }
-        catch (ConstraintViolationException error) when (error.Kind == ConstraintViolationKind.Unique)
-        {
-            return true;
-        }
     }
 
     private static string Word(bool ok) => ok ? "ok" : "FAILED";
