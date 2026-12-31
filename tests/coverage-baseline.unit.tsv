@@ -637,7 +637,7 @@ Neemle.OrmLite.Runtime	Neemle.OrmLite.Nodes.ParamValues	HashOf(object)	0	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.NumericAttribute	.ctor(int, int)	1	0
 Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneAttribute	.ctor(string, string)	3	0
 Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneBaseline	AddOwner(Neemle.OrmLite.EntityDescriptor, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.EntityDescriptor>, System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<Neemle.OrmLite.ForeignKeyDescriptor>>, System.Collections.Generic.List<Neemle.OrmLite.Nodes.CreateIndex>, System.Collections.Generic.HashSet<string>)	0	1
-Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneBaseline.<>c	<Create>b__1_7(Neemle.OrmLite.IndexDescriptor)	1	0
+Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneBaseline.<>c	<Create>b__1_8(Neemle.OrmLite.IndexDescriptor)	1	0
 Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneCardinalityException	.ctor(string, string)	2	0
 Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneLookup<T, TKey>	.ctor(Neemle.OrmLite.OneToOneLookupTarget, TKey, System.Func<System.Data.Common.DbDataReader, T>)	6	0
 Neemle.OrmLite.Runtime	Neemle.OrmLite.OneToOneLookupTarget	.ctor(Neemle.OrmLite.EntityDescriptor, string, string, Neemle.OrmLite.OneToOneDirection)	2	0
