@@ -160,13 +160,27 @@ int Code(string text, int at, StringBuilder kept, bool hole)
         else if (interpolation.Match(text, at) is { Success: true } open) at = Interpolated(text, open, kept);
         else if (literal.Match(text, at) is { Success: true } whole) { kept.Append(whole.Value); at += whole.Length; }
         else if (hole && depth == 0 && text[at] == '}') return at;
+        else if (hole && depth == 0 && Formats(text, at)) return Format(text, at, kept);
         else
         {
-            depth += text[at] == '{' ? 1 : text[at] == '}' ? -1 : 0;
+            depth += Nesting(text[at]);
             kept.Append(text[at++]);
         }
     }
     return at;
+}
+
+int Nesting(char c) => c is '{' or '(' or '[' ? 1 : c is '}' or ')' or ']' ? -1 : 0;
+
+bool Formats(string text, int at) =>
+    text[at] == ':' && text[at - 1] != ':' && (at + 1 >= text.Length || text[at + 1] != ':');
+
+int Format(string text, int at, StringBuilder kept)
+{
+    var close = text.IndexOf('}', at);
+    var end = close < 0 ? text.Length : close;
+    kept.Append(text, at, end - at);
+    return end;
 }
 
 int Interpolated(string text, Match open, StringBuilder kept)
@@ -243,17 +257,21 @@ void Census(List<Row> rows, Tree tree, List<string> f)
     }
 }
 
-List<string> Listed(Tree tree, List<string> f)
-{
-    var cells = Lines(tree.Read(ReadmeFile) ?? "")
+List<string> TableLines(string text) =>
+    text.Split('\n').Select(l => l.Trim())
         .SkipWhile(l => l != ReadmeSection).Skip(1)
         .TakeWhile(l => !l.StartsWith("## ", StringComparison.Ordinal))
-        .Select(l => l.TrimStart())
-        .Where(l => l.StartsWith('|'))
-        .Skip(2)
-        .Select(l => l.Split('|')[1].Trim());
+        .SkipWhile(l => !l.StartsWith('|'))
+        .TakeWhile(l => l.Length > 0 && !l.StartsWith('#'))
+        .ToList();
+
+List<string> Listed(Tree tree, List<string> f)
+{
+    var rows = TableLines(tree.Read(ReadmeFile) ?? "").Skip(2).ToList();
+    foreach (var row in rows.Where(r => !r.StartsWith('|')))
+        f.Add($"the chapter table of {ReadmeFile} has a row without a leading pipe: `{row}`");
     var listed = new List<string>();
-    foreach (var cell in cells)
+    foreach (var cell in rows.Where(r => r.StartsWith('|')).Select(r => r.Split('|')[1].Trim()))
     {
         var ids = cell.Split(" and ");
         if (ids.All(id => Regex.IsMatch(id, "^" + ChapterId + "$"))) listed.AddRange(ids);
@@ -369,6 +387,19 @@ Case[] PrintCases() =>
         [("demo/Graph/Graph.cs", "Console", "var u = @\"a \"\"/*\" + \"\"\"\" /* \"\"\"; Console")], ""),
     ("a print after comment marks inside an interpolation hole",
         [("demo/Graph/Graph.cs", "Console", "var u = $\"{(1 > 0 ? \"//\" : \"/*\")}\"; Console")], ""),
+    ("a print after verbatim strings that end in a backslash",
+        [("demo/Graph/Graph.cs", "Console", "var u = @\"\\\" + \"/*\"; Console")], ""),
+    ("a print after a $@ string that ends in a backslash",
+        [("demo/Graph/Graph.cs", "Console", "var u = $@\"\\\" + \"/*\"; Console")], ""),
+    ("a print after a @$ string that ends in a backslash",
+        [("demo/Graph/Graph.cs", "Console", "var u = @$\"\\\" + \"/*\"; Console")], ""),
+    ("a print after a block comment mark in a format clause",
+        [("demo/Graph/Graph.cs", "Console", "var u = $\"{1:/*}\"; Console")], ""),
+    ("a print after a line comment mark in a format clause",
+        [("demo/Graph/Graph.cs", "Console", "var u = $\"{(1 > 0 ? 1 : 2),3:0//}\"; Console")], ""),
+    ("a commented print after a qualified name in a hole",
+        [("demo/Graph/Graph.cs", "Console", "var u = $\"{global::System.Math.PI}\"; // Console")],
+        "chapter 16a is named by the inventory and no demo source prints it"),
     ("one printed id in two demo sources", [("demo/Program.cs", "", "Console.WriteLine(\"16a. again\");\n")],
         "chapter id 16a is printed by more than one demo source"),
 ];
@@ -408,6 +439,10 @@ Case[] TableCases() =>
     ("a chapter listed twice", [(ReadmeFile, "| 1 | a |\n", "| 1 | a |\n| 1 | c |\n")],
         "lists chapter 1 more than once"),
     ("no chapter table", [(ReadmeFile, "## What the demo shows", "## Other")], "has no chapter table"),
+    ("a README row without a leading pipe", [(ReadmeFile, "| 1 | a |\n", "| 1 | a |\n3 | c |\n")],
+        "has a row without a leading pipe"),
+    ("a pipe in a subsection after the table", [(ReadmeFile, "\n## Next", "\n### More\n\ncat a | sort\n\n## Next")], ""),
+    ("a heading right after the table", [(ReadmeFile, "| b |\n\n", "| b |\n### More | less\n\n")], ""),
 ];
 
 Case[] ExceptionCases() =>
