@@ -397,6 +397,8 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 30b | an index term with `Collate(...)`, read back from the catalog ([IndexOptionsDemo.cs](IndexOptionsDemo.cs)) |
 | 30c | an index over a JSON member read as a number on SQLite; PostgreSQL refuses it by name ([IndexOptionsDemo.cs](IndexOptionsDemo.cs)) |
 | 30d | `CreateIndexConcurrently` lets an insert pass while it builds on PostgreSQL; SQLite refuses it by name ([IndexOptionsDemo.cs](IndexOptionsDemo.cs)) |
+| 31a | `CheckIntegrityAsync` reads the whole database on SQLite; PostgreSQL refuses it by name (`maintenance-checks`, [MaintenanceChecksDemo.cs](MaintenanceChecksDemo.cs)) |
+| 31b | while an exclusive scope is held, a read from a second context waits for it to end ([MaintenanceChecksDemo.cs](MaintenanceChecksDemo.cs)) |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
 the sink received.

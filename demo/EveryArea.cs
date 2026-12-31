@@ -30,5 +30,6 @@ internal static class EveryArea
         (LockScopesDemo.RunAsync, [provider]),
         (PredicateOperatorsDemo.RunAsync, [provider]),
         (IndexOptionsDemo.RunAsync, [provider]),
+        (MaintenanceChecksDemo.RunAsync, [provider]),
     ];
 }

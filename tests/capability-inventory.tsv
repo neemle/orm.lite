@@ -24,7 +24,7 @@ capability.checkpoint	provider	Checkpoint	docs/maintenance.md#checkpoint	17u	Nee
 capability.vacuum	provider	Vacuum	docs/maintenance.md#vacuum	24	Neemle.OrmLite.VacuumRequest Neemle.OrmLite.VacuumResult	-	sqlite=Native postgres=Native
 capability.analyze	provider	Analyze	docs/maintenance.md#analyze	24	Neemle.OrmLite.AnalyzeRequest	-	sqlite=Native postgres=Native
 capability.reindex	provider	Reindex	docs/maintenance.md#reindex	24	Neemle.OrmLite.ReindexRequest	-	sqlite=Native postgres=Native
-capability.integrity-check	provider	IntegrityCheck	docs/maintenance.md#integrity-check	-	Neemle.OrmLite.IntegrityCheckRequest Neemle.OrmLite.IntegrityCheckResult Neemle.OrmLite.IntegrityFinding	-	sqlite=Native postgres=None
+capability.integrity-check	provider	IntegrityCheck	docs/maintenance.md#integrity-check	31a	Neemle.OrmLite.IntegrityCheckRequest Neemle.OrmLite.IntegrityCheckResult Neemle.OrmLite.IntegrityFinding	-	sqlite=Native postgres=None
 capability.transaction-isolation	provider	TransactionIsolation	docs/queries.md#isolation-level-of-a-unit-of-work	25	-	-	sqlite=Native postgres=Native
 capability.migration-timeouts	provider	MigrationTimeouts	docs/migrations.md#limit-how-long-a-migration-waits-or-runs	17j	-	-	sqlite=Emulated postgres=Native
 capability.materialized-view	provider	MaterializedView	docs/migrations.md#materialized-views-postgresql	26	Neemle.OrmLite.MaterializedViews	-	sqlite=None postgres=Native
@@ -34,7 +34,7 @@ capability.stored-function	provider	StoredFunction	docs/migrations.md#drop-a-tri
 capability.typed-json-key-index	provider	TypedJsonKeyIndex	docs/migrations.md#index-a-json-key-or-search-inside-a-document	30c	-	-	sqlite=Emulated postgres=None
 capability.inverted-index	provider	InvertedIndex	docs/migrations.md#index-a-json-key-or-search-inside-a-document	17q	Neemle.OrmLite.IndexMethod Neemle.OrmLite.InvertedOperatorClass Neemle.OrmLite.Nodes.OpClass	-	sqlite=None postgres=Native
 capability.alter-column	provider	AlterColumn	docs/migrations.md#change-a-column	17r	Neemle.OrmLite.ColumnAlteration Neemle.OrmLite.Nodes.AlterColumn	-	sqlite=Emulated postgres=Native
-capability.exclusive-maintenance	provider	ExclusiveMaintenance	docs/maintenance.md#exclusive-access	-	Neemle.OrmLite.ExclusiveRequest Neemle.OrmLite.ExclusiveScope	-	sqlite=Native postgres=Native
+capability.exclusive-maintenance	provider	ExclusiveMaintenance	docs/maintenance.md#exclusive-access	31b	Neemle.OrmLite.ExclusiveRequest Neemle.OrmLite.ExclusiveScope	-	sqlite=Native postgres=Native
 capability.generated-uuid	provider	GeneratedUuid	docs/migrations.md#insert-rows-from-a-select	17x	Neemle.OrmLite.Nodes.NewUuid	-	sqlite=Emulated postgres=Native
 capability.online-index	provider	OnlineIndex	docs/migrations.md#build-an-index-without-blocking-writes-postgresql	30d	-	-	sqlite=None postgres=Native
 feature.connect	feature	Open a provider from settings	docs/configuration.md#connection-options	1	Neemle.OrmLite.OrmLite Neemle.OrmLite.OrmContext Neemle.OrmLite.OrmLiteOptions Neemle.OrmLite.Postgres.PostgresProvider Neemle.OrmLite.Postgres.PostgresProviderFactory Neemle.OrmLite.Sqlite.SqliteProvider Neemle.OrmLite.Sqlite.SqliteProviderFactory	-	-

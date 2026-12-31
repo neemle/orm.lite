@@ -1,5 +1,3 @@
-capability.integrity-check
-capability.exclusive-maintenance
 feature.provider-extension
 feature.enum-columns
 feature.calculated-fields
