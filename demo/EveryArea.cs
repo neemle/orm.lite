@@ -31,5 +31,6 @@ internal static class EveryArea
         (PredicateOperatorsDemo.RunAsync, [provider]),
         (IndexOptionsDemo.RunAsync, [provider]),
         (MaintenanceChecksDemo.RunAsync, [provider]),
+        (ValueMappingDemo.RunAsync, [provider]),
     ];
 }

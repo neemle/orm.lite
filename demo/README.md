@@ -399,6 +399,9 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 30d | `CreateIndexConcurrently` lets an insert pass while it builds on PostgreSQL; SQLite refuses it by name ([IndexOptionsDemo.cs](IndexOptionsDemo.cs)) |
 | 31a | `CheckIntegrityAsync` reads the whole database on SQLite; PostgreSQL refuses it by name (`maintenance-checks`, [MaintenanceChecksDemo.cs](MaintenanceChecksDemo.cs)) |
 | 31b | while an exclusive scope is held, a read from a second context waits for it to end ([MaintenanceChecksDemo.cs](MaintenanceChecksDemo.cs)) |
+| 32a | an enum column is stored by member name and an unknown stored name is refused by name (`value-mapping`, [ValueMappingDemo.cs](ValueMappingDemo.cs)) |
+| 32b | `[CalculatedLower]` reads `lower(title)` and ignores an assigned value ([ValueMappingDemo.cs](ValueMappingDemo.cs)) |
+| 32c | a 64-byte table name is refused by name on PostgreSQL and accepted on SQLite ([ValueMappingDemo.cs](ValueMappingDemo.cs)) |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
 the sink received.

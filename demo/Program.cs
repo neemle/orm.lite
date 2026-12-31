@@ -145,6 +145,7 @@ if (args.FirstOrDefault() == "locks") return await LockScopesDemo.RunAsync(args.
 if (args.FirstOrDefault() == "predicates") return await PredicateOperatorsDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "index-options") return await IndexOptionsDemo.RunAsync(args.Skip(1).ToArray());
 if (args.FirstOrDefault() == "maintenance-checks") return await MaintenanceChecksDemo.RunAsync(args.Skip(1).ToArray());
+if (args.FirstOrDefault() == "value-mapping") return await ValueMappingDemo.RunAsync(args.Skip(1).ToArray());
 
 // The settings: provider and credentials come from appsettings.json (next to the program) and OrmLite__* environment
 // variables, never from code.
