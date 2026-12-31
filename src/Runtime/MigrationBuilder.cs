@@ -9,6 +9,8 @@ namespace Neemle.OrmLite;
 
     public sealed partial class MigrationBuilder
     {
+        private static readonly Func<object?, Node> LiteralOf = DdlLiterals.Of;
+
         private readonly List<Node> _ops = new List<Node>();
         private readonly ISqlProvider _provider;
 
@@ -459,7 +461,7 @@ namespace Neemle.OrmLite;
             if (rows.Length == 0) throw new ArgumentException("InsertData needs at least one row.", nameof(rows));
             if (columns.Length == 0)
                 throw new ArgumentException("InsertData needs at least one column.", nameof(columns));
-            var data = rows.Select(r => (Node)new DataRow(NodeList.Of(r.Select(DdlLiterals.Of))));
+            var data = rows.Select(r => (Node)new DataRow(NodeList.Of(r.Select(LiteralOf))));
             return Add(new InsertData(table, DdlLiterals.Columns(columns), NodeList.Of(data)));
         }
 
@@ -480,7 +482,7 @@ namespace Neemle.OrmLite;
                     "DeleteData cannot match a null value: an IN list never matches NULL, "
                     + "so the delete would silently skip it.",
                     nameof(values));
-            return Add(new DeleteData(table, column, NodeList.Of(values.Select(DdlLiterals.Of))));
+            return Add(new DeleteData(table, column, NodeList.Of(values.Select(LiteralOf))));
         }
 
         public Query<T> From<T>() => ViewDefinitions.Source<T>(_provider);

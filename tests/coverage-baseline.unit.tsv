@@ -155,9 +155,7 @@ Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresHistoryLayout	Column(Nee
 Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresHistoryLayout	Core(Neemle.OrmLite.SchemaObservedColumn, string, int)	0	2
 Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresHistoryLayout	Known<T>(Neemle.OrmLite.SchemaFact<T>, T)	0	1
 Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresHistoryLayout	Valid(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.SchemaObservedColumn>)	0	2
-Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresLowering	CollisionCheck(Neemle.OrmLite.Nodes.ReconcileIndex, System.Collections.Generic.IReadOnlyList<string>)	0	1
 Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresLowering	ColumnOf(Neemle.OrmLite.Nodes.Node)	1	1
-Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresLowering	DuplicateKey(Neemle.OrmLite.Nodes.ConvertToLiveOnlyIndex, System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Nodes.Node>)	0	1
 Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresMetadataResources	Failure(System.Exception, System.Collections.Generic.IReadOnlyList<System.Exception>, System.Threading.CancellationToken)	11	14
 Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresMetadataResources.<FinishAsync>d__2	MoveNext()	2	2
 Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresNames	ObjectName(string)	0	2
@@ -330,7 +328,6 @@ Neemle.OrmLite.Runtime	Neemle.OrmLite.ForeignKeyValidation	GuidLink(Neemle.OrmLi
 Neemle.OrmLite.Runtime	Neemle.OrmLite.ForeignKeyValidation	Link(Neemle.OrmLite.EntityDescriptor, Neemle.OrmLite.EntityDescriptor.LinkIntent, System.Collections.Generic.IReadOnlyDictionary<string, Neemle.OrmLite.EntityDescriptor>)	4	5
 Neemle.OrmLite.Runtime	Neemle.OrmLite.ForeignKeyValidation	Shape(Neemle.OrmLite.EntityDescriptor)	0	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.ForeignKeyValidation	Unicode(string)	1	3
-Neemle.OrmLite.Runtime	Neemle.OrmLite.GateRegistry<T>	Added()	0	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource	.ctor(Neemle.OrmLite.ISqlProvider, System.Data.Common.DbDataSource, System.Data.Common.DbDataSource, System.Data.Common.DbDataSource)	0	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource	Checked(Neemle.OrmLite.ISqlProvider, System.Data.Common.DbDataSource, string)	0	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.GatedDataSource	LaneSource(Neemle.OrmLite.DbLaneKind)	1	1
@@ -620,7 +617,6 @@ Neemle.OrmLite.Runtime	Neemle.OrmLite.LoadingScope.<OpenAsync>d__17	MoveNext()	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.LoggedParameter	.ctor(string, string)	1	0
 Neemle.OrmLite.Runtime	Neemle.OrmLite.ManyToManyAttribute	.ctor(string, string, string)	1	0
 Neemle.OrmLite.Runtime	Neemle.OrmLite.MigrationAttribute	.ctor(string, Neemle.OrmLite.Reversibility)	1	0
-Neemle.OrmLite.Runtime	Neemle.OrmLite.MigrationBuilder	DeleteData(string, string, object[])	0	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.MigrationBuilder	TermNode(string, int, Neemle.OrmLite.IndexTerm)	0	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.MigrationOps	Audit(System.Collections.Generic.IReadOnlyList<Neemle.OrmLite.Nodes.Node>, Neemle.OrmLite.Reversibility, bool)	0	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.MigrationRunner.<ApplyUnitAsync>d__26	MoveNext()	1	2

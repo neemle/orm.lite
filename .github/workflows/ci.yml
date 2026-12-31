@@ -133,6 +133,8 @@ jobs:
           dotnet-version: ${{ matrix.dotnet }}
       - name: Print the SDK and the runtimes this leg runs on
         run: dotnet --info
+      - name: Apply the mutant that the new sweep test must catch (temporary, removed before merge)
+        run: sed -i 's/if (Interlocked.CompareExchange(ref _sweeping, 1, 0) != 0) return;/Interlocked.CompareExchange(ref _sweeping, 1, 0);/' src/Runtime/GateRegistry.cs
       - name: Build the solution in Release (every project the tests use)
         timeout-minutes: 15
         run: dotnet build Neemle.OrmLite.slnx -c Release
