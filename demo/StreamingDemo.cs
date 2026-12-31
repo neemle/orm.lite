@@ -1,5 +1,6 @@
 using Neemle.OrmLite;
 using Neemle.OrmLite.Generated;
+using static OrmLiteDemo.DemoResult;
 
 namespace OrmLiteDemo;
 
@@ -46,6 +47,4 @@ internal static class StreamingDemo
         Console.WriteLine($"35. streaming: the first of 5 rows arrives alone and an early stop releases: {Word(ok)}");
         return ok;
     }
-
-    private static string Word(bool ok) => ok ? "ok" : "FAILED";
 }

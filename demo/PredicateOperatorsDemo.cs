@@ -1,5 +1,6 @@
 using Neemle.OrmLite;
 using Neemle.OrmLite.Generated;
+using static OrmLiteDemo.DemoResult;
 
 namespace OrmLiteDemo;
 
@@ -78,6 +79,4 @@ internal static class PredicateOperatorsDemo
         await LedgerEntryOrm.InsertAsync(db, entry);
         return entry.Id;
     }
-
-    private static string Word(bool ok) => ok ? "ok" : "FAILED";
 }

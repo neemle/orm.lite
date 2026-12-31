@@ -1,5 +1,6 @@
 using Neemle.OrmLite;
 using Neemle.OrmLite.Generated;
+using static OrmLiteDemo.DemoResult;
 
 #pragma warning disable ORMLITE016
 
@@ -49,20 +50,23 @@ internal static class MaintenanceChecksDemo
         await NoteOrm.InsertAsync(db, note);
         await using var other = await DemoContexts.OpenBesideAsync(db);
         var request = new ExclusiveRequest { Timeout = TimeSpan.FromSeconds(10) };
-        Task<Note?> read;
+        Note? found = null;
+        Task read;
         bool waited;
         await using (var scope = await db.Maintenance.AcquireExclusiveAsync(request))
         {
-            read = Task.Run(() => NoteOrm.GetAsync(other, note.Id));
-            waited = await Task.WhenAny(read, Task.Delay(TimeSpan.FromSeconds(1))) != read;
+            read = await DemoContention.StartAsync(async reached =>
+            {
+                reached();
+                found = await NoteOrm.GetAsync(other, note.Id);
+            });
+            waited = await DemoContention.StaysAsync(read);
             await scope.Maintenance.AnalyzeAsync(new AnalyzeRequest { Table = NoteOrm.Descriptor });
         }
 
-        var found = await read.WaitAsync(TimeSpan.FromSeconds(10));
+        await read.WaitAsync(DemoContention.Bound);
         var ok = waited && found?.Body == "kept";
         Console.WriteLine($"31b. exclusive maintenance: a read from another context waits for the scope: {Word(ok)}");
         return ok;
     }
-
-    private static string Word(bool ok) => ok ? "ok" : "FAILED";
 }

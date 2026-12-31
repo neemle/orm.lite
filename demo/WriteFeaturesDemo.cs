@@ -1,5 +1,6 @@
 using Neemle.OrmLite;
 using Neemle.OrmLite.Generated;
+using static OrmLiteDemo.DemoResult;
 
 namespace OrmLiteDemo;
 
@@ -61,6 +62,4 @@ internal static class WriteFeaturesDemo
             throw new InvalidOperationException("Draft is not registered as a soft-delete entity");
         return SoftTrashRead.ListAsync(db, [entry], tenant, new SoftTrashFilter(), 0, 10);
     }
-
-    private static string Word(bool ok) => ok ? "ok" : "FAILED";
 }

@@ -1,5 +1,6 @@
 using Neemle.OrmLite;
 using Neemle.OrmLite.Generated;
+using static OrmLiteDemo.DemoResult;
 
 namespace OrmLiteDemo;
 
@@ -39,6 +40,4 @@ internal static class ProviderExtensionDemo
         Console.WriteLine($"36. provider of your own: its visitor turns Take(4) into {own.Count} rows: {Word(ok)}");
         return ok;
     }
-
-    private static string Word(bool ok) => ok ? "ok" : "FAILED";
 }

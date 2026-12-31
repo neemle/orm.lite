@@ -1,6 +1,7 @@
 using Neemle.OrmLite;
 using Neemle.OrmLite.Generated;
 using Neemle.OrmLite.Nodes;
+using static OrmLiteDemo.DemoResult;
 
 namespace OrmLiteDemo;
 
@@ -95,6 +96,4 @@ internal static class RelationLoadingDemo
             return true;
         }
     }
-
-    private static string Word(bool ok) => ok ? "ok" : "FAILED";
 }

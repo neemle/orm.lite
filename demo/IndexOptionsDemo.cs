@@ -1,6 +1,7 @@
 using Neemle.OrmLite;
 using Neemle.OrmLite.Generated;
 using Neemle.OrmLite.Nodes;
+using static OrmLiteDemo.DemoResult;
 
 #pragma warning disable ORMLITE016
 
@@ -63,7 +64,7 @@ internal static class IndexOptionsDemo
                 IndexTerm.JsonKeyOf("doc", "size", JsonValueOrder.Number));
         var version = Version("9103_demo_typed", create);
         var ok = sqlite
-            ? await CreatedAsync(db, version, "ix_demo_typed", "size")
+            ? await CreatedAsync(db, version, "ix_demo_typed", "orm_json_number")
             : await RefusedAsync(db, version, Capability.TypedJsonKeyIndex);
         var what = sqlite ? "built over the number read" : "refused by name";
         Console.WriteLine($"30c. typed JSON key index: {what}: {Word(ok)}");
@@ -91,9 +92,12 @@ internal static class IndexOptionsDemo
         await using (var writing = await UnitOfWork.BeginAsync(db))
         {
             await LedgerAccountOrm.Query(db).On(writing).InsertManyAsync([Account("older writer")]);
-            build = Task.Run(() => other.MigrateAsync([online]));
-            await Task.Delay(TimeSpan.FromSeconds(2));
-            waited = !build.IsCompleted;
+            build = await DemoContention.StartAsync(reached =>
+            {
+                reached();
+                return other.MigrateAsync([online]);
+            });
+            waited = await DemoContention.SeesLockWaitAsync(db) && await DemoContention.StaysAsync(build);
             var during = Task.Run(() => LedgerAccountOrm.Query(db).InsertManyAsync([Account("during")]));
             await during.WaitAsync(TimeSpan.FromSeconds(5));
             await writing.CommitAsync();
@@ -137,6 +141,4 @@ internal static class IndexOptionsDemo
         var indexes = await db.Provider.CreateCatalog(connection).IndexesAsync(table);
         return indexes.FirstOrDefault(i => i.Name == index)?.Definition ?? "";
     }
-
-    private static string Word(bool ok) => ok ? "ok" : "FAILED";
 }

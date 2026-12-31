@@ -388,7 +388,7 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 26 | materialized views on PostgreSQL, refused by name on SQLite (`materialized-views`, [MaterializedViews/MaterializedViewDemo.cs](MaterializedViews/MaterializedViewDemo.cs)) |
 | 27 | development schema sync (`schema-sync`, [SchemaSync/SchemaSyncDemo.cs](SchemaSync/SchemaSyncDemo.cs)) |
 | 28a | an advisory session lease held by one context is refused to a second until released; SQLite refuses it by name (`locks`, [LockScopesDemo.cs](LockScopesDemo.cs)) |
-| 28b | a named lock makes a second unit of work that asks for the same name wait for the first ([LockScopesDemo.cs](LockScopesDemo.cs)) |
+| 28b | a named lock makes a second unit of work that asks for the same name wait for the first; on SQLite the one writer makes any second unit wait, whatever the name ([LockScopesDemo.cs](LockScopesDemo.cs)) |
 | 28c | `ForNoKeyUpdate`: PostgreSQL still admits a referencing insert; on SQLite the one writer makes it wait ([LockScopesDemo.cs](LockScopesDemo.cs)) |
 | 29a | `Db.AnyOf` passes a collection as one array parameter on PostgreSQL and one per value on SQLite (`predicates`, [PredicateOperatorsDemo.cs](PredicateOperatorsDemo.cs)) |
 | 29b | `Db.NullSafeEquals` matches a missing value with a null and a key with its row ([PredicateOperatorsDemo.cs](PredicateOperatorsDemo.cs)) |

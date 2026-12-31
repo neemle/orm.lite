@@ -1,6 +1,7 @@
 using Neemle.OrmLite;
 using Neemle.OrmLite.Generated;
 using Npgsql;
+using static OrmLiteDemo.DemoResult;
 
 #pragma warning disable ORMLITE016
 
@@ -71,26 +72,29 @@ internal static class LockScopesDemo
 
     private static async Task<bool> NamedLockAsync(OrmContext db, OrmContext other)
     {
+        var sqlite = db.Provider.Id == "sqlite";
         await using var holding = await UnitOfWork.BeginAsync(db);
         await holding.LockAsync("demo-report");
-        var waited = await WaitsForAsync(holding, async () =>
+        var waited = await WaitsForAsync(db, holding, async reached =>
         {
+            if (sqlite) reached();
             await using var unit = await UnitOfWork.BeginAsync(other);
+            reached();
             await unit.LockAsync("demo-report");
             await unit.CommitAsync();
         });
-        var result = waited ? "ok" : "FAILED";
-        Console.WriteLine($"28b. named lock: a second unit asking for the same name waits: {result}");
+        Console.WriteLine($"28b. named lock: a second unit asking for the same name waits: {Word(waited)}");
         return waited;
     }
 
-    private static async Task<bool> WaitsForAsync(UnitOfWork holding, Func<Task> contend)
+    private static async Task<bool> WaitsForAsync(OrmContext db, UnitOfWork holding, Func<Action, Task> contend)
     {
-        var contender = Task.Run(contend);
-        var waited = await Task.WhenAny(contender, Task.Delay(TimeSpan.FromSeconds(1))) != contender;
+        var contender = await DemoContention.StartAsync(contend);
+        var seen = db.Provider.Id == "sqlite" || await DemoContention.SeesLockWaitAsync(db);
+        var waited = seen && await DemoContention.StaysAsync(contender);
         await holding.CommitAsync();
         await holding.DisposeAsync();
-        await contender.WaitAsync(TimeSpan.FromSeconds(10));
+        await contender.WaitAsync(DemoContention.Bound);
         return waited;
     }
 
@@ -100,13 +104,19 @@ internal static class LockScopesDemo
         var parent = new ForeignKeyParent { Id = Guid.NewGuid() };
         await ForeignKeyParentOrm.InsertAsync(db, parent);
         var child = new ForeignKeyChild { Id = Guid.NewGuid(), ParentId = parent.Id };
+        Task Insert(Action reached)
+        {
+            reached();
+            return ForeignKeyChildOrm.InsertAsync(other, child);
+        }
+
         bool ok;
         await using (var holding = await UnitOfWork.BeginAsync(db))
         {
             var held = await ForeignKeyParentOrm.Query(db).On(holding).Where(p => p.Id == parent.Id)
                 .ForNoKeyUpdate().FirstOrDefaultAsync();
             ok = held is not null && (sqlite
-                ? await WaitsForAsync(holding, () => ForeignKeyChildOrm.InsertAsync(other, child))
+                ? await WaitsForAsync(db, holding, Insert)
                 : await PassesAsync(other, child));
         }
 
@@ -119,8 +129,13 @@ internal static class LockScopesDemo
 
     private static async Task<bool> PassesAsync(OrmContext other, ForeignKeyChild child)
     {
-        await ForeignKeyChildOrm.InsertAsync(other, child).WaitAsync(TimeSpan.FromSeconds(10));
-        var parent = child.ParentId.GetValueOrDefault();
+        await ForeignKeyChildOrm.InsertAsync(other, child).WaitAsync(DemoContention.Bound);
+        return await SecondLockerRefusedAsync(other, child.ParentId.GetValueOrDefault())
+            .WaitAsync(DemoContention.Bound);
+    }
+
+    private static async Task<bool> SecondLockerRefusedAsync(OrmContext other, Guid parent)
+    {
         await using var contender = await UnitOfWork.BeginAsync(other);
         try
         {

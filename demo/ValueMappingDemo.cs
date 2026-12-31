@@ -1,6 +1,7 @@
 using Neemle.OrmLite;
 using Neemle.OrmLite.Generated;
 using Neemle.OrmLite.Nodes;
+using static OrmLiteDemo.DemoResult;
 
 namespace OrmLiteDemo;
 
@@ -102,6 +103,4 @@ internal static class ValueMappingDemo
         Console.WriteLine($"32c. identifier limit: a 64-byte table name is {what}: {Word(ok)}");
         return ok;
     }
-
-    private static string Word(bool ok) => ok ? "ok" : "FAILED";
 }
