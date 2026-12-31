@@ -81,7 +81,8 @@ internal static class LockScopesDemo
             await unit.RowsAsync(take, _ => true);
             await unit.CommitAsync();
         });
-        Console.WriteLine($"28b. named lock: a second unit asking for the same name waits: {(waited ? "ok" : "FAILED")}");
+        var result = waited ? "ok" : "FAILED";
+        Console.WriteLine($"28b. named lock: a second unit asking for the same name waits: {result}");
         return waited;
     }
 

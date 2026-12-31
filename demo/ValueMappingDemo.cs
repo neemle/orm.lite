@@ -64,7 +64,8 @@ internal static class ValueMappingDemo
     {
         var read = await DemoTicketOrm.GetAsync(db, id);
         var ok = read?.LowerTitle == "mixed" && read.State == TicketState.Open;
-        Console.WriteLine($"32b. calculated field: LowerTitle reads '{read?.LowerTitle}', not what was assigned: {Word(ok)}");
+        Console.WriteLine(
+            $"32b. calculated field: LowerTitle reads '{read?.LowerTitle}', not what was assigned: {Word(ok)}");
         return ok;
     }
 

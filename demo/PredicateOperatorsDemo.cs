@@ -49,7 +49,8 @@ internal static class PredicateOperatorsDemo
         var none = await MatchingAsync(db, null);
         var one = await MatchingAsync(db, parent.Id);
         var ok = none.SequenceEqual([orphan.Id]) && one.SequenceEqual([owned.Id]);
-        Console.WriteLine($"29b. Db.NullSafeEquals: null finds the row with no parent, a key finds its row: {Word(ok)}");
+        Console.WriteLine(
+            $"29b. Db.NullSafeEquals: null finds the row with no parent, a key finds its row: {Word(ok)}");
         return ok;
     }
 

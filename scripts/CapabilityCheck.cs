@@ -432,7 +432,8 @@ Case[] TableCases() =>
     ("no chapter table", [(ReadmeFile, "## What the demo shows", "## Other")], "has no chapter table"),
     ("a README row without a leading pipe", [(ReadmeFile, "| 1 | a |\n", "| 1 | a |\n3 | c |\n")],
         "has a row without a leading pipe"),
-    ("a pipe in a subsection after the table", [(ReadmeFile, "\n## Next", "\n### More\n\ncat a | sort\n\n## Next")], ""),
+    ("a pipe in a subsection after the table",
+        [(ReadmeFile, "\n## Next", "\n### More\n\ncat a | sort\n\n## Next")], ""),
     ("a heading right after the table", [(ReadmeFile, "| b |\n\n", "| b |\n### More | less\n\n")], ""),
 ];
 

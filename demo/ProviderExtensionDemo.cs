@@ -17,7 +17,8 @@ internal static class ProviderExtensionDemo
         }
 
         ok &= scratch.CleanupSucceeded;
-        Console.WriteLine(ok ? "provider-extension chapter ok; scratch removed" : "provider-extension chapter FAILED");
+        Console.WriteLine(
+            ok ? "provider-extension chapter ok; scratch removed" : "provider-extension chapter FAILED");
         return ok ? 0 : 1;
     }
 
@@ -35,7 +36,7 @@ internal static class ProviderExtensionDemo
         var own = await NoteOrm.Query(capped).OrderBy(n => n.Title).Take(4).ToListAsync();
         var ok = plain.Count == 4 && own.Count == CappedSerializer.Cap
             && own.Select(n => n.Id).SequenceEqual(plain.Take(CappedSerializer.Cap).Select(n => n.Id));
-        Console.WriteLine($"36. provider of your own: its node visitor turns Take(4) into {own.Count} rows: {Word(ok)}");
+        Console.WriteLine($"36. provider of your own: its visitor turns Take(4) into {own.Count} rows: {Word(ok)}");
         return ok;
     }
 
