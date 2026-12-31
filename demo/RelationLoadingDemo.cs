@@ -1,5 +1,6 @@
 using Neemle.OrmLite;
 using Neemle.OrmLite.Generated;
+using Neemle.OrmLite.Nodes;
 
 namespace OrmLiteDemo;
 
@@ -13,12 +14,24 @@ internal static class RelationLoadingDemo
         {
             var db = scratch.Context;
             await db.MigrateAsync();
+            await CreateTablesAsync(db);
             ok = await ModelLoadingAsync(db);
         }
 
         ok &= scratch.CleanupSucceeded;
         Console.WriteLine(ok ? "relation-loading chapter ok; scratch removed" : "relation-loading chapter FAILED");
         return ok ? 0 : 1;
+    }
+
+    private static Task CreateTablesAsync(OrmContext db)
+    {
+        var create = new MigrationBuilder(db.Provider)
+            .CreateTable("demo_writers", t => t.Column("id", ColumnType.Uuid, false, true)
+                .Column("name", ColumnType.Text, false))
+            .CreateTable("demo_novels", t => t.Column("id", ColumnType.Uuid, false, true)
+                .Column("writer_id", ColumnType.Uuid, false));
+        return db.MigrateAsync(
+            [MigrationContribution.Of("9300_demo_writers", Reversibility.Reversible, create.Nodes)]);
     }
 
     private static async Task<bool> ModelLoadingAsync(OrmContext db)

@@ -14,6 +14,7 @@ internal static class ValueMappingDemo
         {
             var db = scratch.Context;
             await db.MigrateAsync();
+            await CreateTableAsync(db);
             var ticket = new DemoTicket
             {
                 Id = Guid.NewGuid(), Title = "MiXeD", State = TicketState.Closed, LowerTitle = "assigned",
@@ -27,6 +28,16 @@ internal static class ValueMappingDemo
         ok &= scratch.CleanupSucceeded;
         Console.WriteLine(ok ? "value-mapping chapter ok; scratch removed" : "value-mapping chapter FAILED");
         return ok ? 0 : 1;
+    }
+
+    private static Task CreateTableAsync(OrmContext db)
+    {
+        var create = new MigrationBuilder(db.Provider).CreateTable("demo_tickets", t => t
+            .Column("id", ColumnType.Uuid, false, true)
+            .Column("title", ColumnType.Text, false)
+            .Column("state", ColumnType.Text, false));
+        return db.MigrateAsync(
+            [MigrationContribution.Of("9199_demo_tickets", Reversibility.Reversible, create.Nodes)]);
     }
 
     private static async Task<bool> EnumAsync(OrmContext db, DemoTicket ticket)

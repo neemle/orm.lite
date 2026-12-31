@@ -8,7 +8,7 @@ public enum TicketState
     Closed,
 }
 
-[Table("demo_tickets")]
+[Table("demo_tickets", Managed = false)]
 public sealed class DemoTicket
 {
     [Key] public Guid Id { get; set; }
