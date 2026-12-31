@@ -402,6 +402,8 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 32a | an enum column is stored by member name and an unknown stored name is refused by name (`value-mapping`, [ValueMappingDemo.cs](ValueMappingDemo.cs)) |
 | 32b | `[CalculatedLower]` reads `lower(title)` and ignores an assigned value ([ValueMappingDemo.cs](ValueMappingDemo.cs)) |
 | 32c | a 64-byte table name is refused by name on PostgreSQL and accepted on SQLite ([ValueMappingDemo.cs](ValueMappingDemo.cs)) |
+| 33a | `UpsertAsync` inserts, updates with an increment and does nothing on a conflicting title (`write-features`, [WriteFeaturesDemo.cs](WriteFeaturesDemo.cs)) |
+| 33b | `SoftTrashRead.ListAsync` lists the deleted draft of one tenant and nothing for another ([WriteFeaturesDemo.cs](WriteFeaturesDemo.cs)) |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
 the sink received.

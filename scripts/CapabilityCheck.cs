@@ -30,8 +30,8 @@ string[] ExceptionKeys() =>
 
 string[] ApprovedGaps() =>
 [
-    "feature.provider-extension", "feature.upsert", "feature.streaming", "feature.relation-loading",
-    "feature.one-to-one", "feature.trash-list", "feature.schema-diff",
+    "feature.provider-extension", "feature.streaming", "feature.relation-loading", "feature.one-to-one",
+    "feature.schema-diff",
 ];
 
 string Root()
