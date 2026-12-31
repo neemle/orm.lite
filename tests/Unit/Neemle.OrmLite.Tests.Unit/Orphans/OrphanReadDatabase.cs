@@ -33,12 +33,12 @@ internal sealed class OrphanReadDatabase : IAsyncDisposable, IOrmDiagnosticsSink
         var keys = seen.Values.Values.SelectMany(Keys).ToHashSet();
         var at = seen.Text.IndexOf("WHERE", StringComparison.OrdinalIgnoreCase);
         var filter = at < 0 ? "" : seen.Text[at..];
-        var linked = seen.Text.Contains("u1_links", StringComparison.Ordinal);
-        var byOwner = !linked && filter.Contains("parent_id", StringComparison.Ordinal);
+        var related = seen.Text.Contains("u1_links", StringComparison.Ordinal)
+            || filter.Contains("parent_id", StringComparison.Ordinal);
         var masked = seen.Text.Contains("NULL AS \"name\"", StringComparison.OrdinalIgnoreCase);
-        if (!linked && !byOwner && keys.Contains(Root))
+        if (!related && keys.Contains(Root))
             table.Rows.Add(Root, DBNull.Value, masked ? DBNull.Value : "root");
-        if (keys.Contains(linked || byOwner ? Root : Child))
+        if (keys.Contains(related ? Root : Child))
             table.Rows.Add(Child, Root, masked ? DBNull.Value : "child");
         return table;
     }

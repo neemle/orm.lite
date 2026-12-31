@@ -49,10 +49,8 @@ public sealed class OrphanGeneratedSafetyRegistrationTests
 
     private static Assembly Load()
     {
-        var model = GeneratedModel.Of(MappingGenerator.WithGlobal("", OrphanSafetySource.Source).Output);
-        var registered = OrmMigrationRegistry.Tokens;
+        var model = GeneratedModel.Of(MappingGenerator.WithGlobal("", OrphanSafetySource.Source).Output, unlisted: true);
         model.RunModuleInitializer();
-        if (!registered.Contains(model.Token)) OrmMigrationRegistry.Register(model.Token, static () => []);
         return model.Class("CustomScalarOrm").Assembly;
     }
 
