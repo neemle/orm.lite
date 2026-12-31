@@ -37,6 +37,7 @@ internal static class SchemaSyncDemo
         finally { if (scratch is not null) await scratch.DisposeAsync(); }
         ok &= scratch?.CleanupSucceeded == true;
         Console.WriteLine(ok ? "schema-sync ok; scratch removed" : "schema-sync FAILED");
+        if (verb == "apply") Console.WriteLine($"27. development schema sync: {(ok ? "ok" : "FAILED")}");
         return ok ? 0 : 1;
     }
 

@@ -36,6 +36,8 @@ using Case = (string Name, string Op, string A, string B, string Expect);
 using Stage = (string Job, string Name, string Needs, string[] Tokens);
 using Gate = (string Id, string Job, string Project, string Trx, string AllowList, string Witness);
 
+const string OutputCheck = "dotnet run scripts/CapabilityCheck.cs -- output demo.log";
+
 if (args.Length == 1 && args[0] == "self-test") return SelfTest();
 if (args.Length is 1 or 2 && args[0] == "check") return Check(args.Length == 2 ? args[1] : ".github/workflows/ci.yml");
 Console.Error.WriteLine("usage: StageShape.cs check [<ci.yml>] | self-test");
@@ -63,9 +65,9 @@ Stage[] Stages() =>
     ("test", "2 test (.NET ${{ matrix.dotnet }})", "static", TestTokens()),
     ("package", "3 package", "test", PackageTokens()),
     ("aot-smoke", "3 aot-smoke (.NET ${{ matrix.dotnet }})", "test", new[] { "dotnet publish tests/AotSmoke" }),
-    ("demo-sqlite", "4 demo-sqlite", "package", new[] { "grep -qx 'demo ok'" }),
+    ("demo-sqlite", "4 demo-sqlite", "package", new[] { "grep -qx 'demo ok'", OutputCheck }),
     ("demo-postgres", "4 demo-postgres", "package",
-        new[] { "docker compose -f demo/compose.yaml up -d --wait", "grep -qx 'demo ok'" }),
+        new[] { "docker compose -f demo/compose.yaml up -d --wait", "grep -qx 'demo ok'", OutputCheck }),
 ];
 
 string[] TestTokens() =>
@@ -209,20 +211,18 @@ void Required(List<List<string>> steps, Stage stage, List<string> f)
         if (at[k] < 0) f.Add("job " + stage.Job + " has no step running `" + stage.Tokens[k] + "`");
         else if (k > 0 && at[k - 1] >= at[k])
             f.Add($"job {stage.Job}: the step `{stage.Tokens[k]}` must come after `{stage.Tokens[k - 1]}`");
-    if (stage.Job == "static")
-        foreach (var k in Enumerable.Range(0, at.Length).Where(k => at[k] >= 0))
-            foreach (var c in Commands(steps[at[k]]).Where(c => Masks(c, stage.Tokens[k])))
-                f.Add($"job {stage.Job}: the command `{c}` masks the exit code of `{stage.Tokens[k]}`");
-    if (stage.Job == "static")
-        foreach (var k in Enumerable.Range(0, at.Length).Where(k => at[k] >= 0))
-            if (Commands(steps[at[k]]) is var commands && (commands.Count != 1 || commands[0] != stage.Tokens[k]))
-                f.Add($"job {stage.Job}: the step for `{stage.Tokens[k]}` must run exactly that command, found: "
-                    + Join(commands));
-    if (stage.Job == "static")
-        foreach (var s in at.Where(s => s >= 0).Where(s => steps[s].Any(l => l.StartsWith("        shell:",
-                     StringComparison.Ordinal))))
-            f.Add($"job {stage.Job}: a step that runs a required token has a `shell:` key, which can replace the "
-                + "shell that runs it");
+    var held = Enumerable.Range(0, at.Length)
+        .Where(k => at[k] >= 0 && (stage.Job == "static" || stage.Tokens[k] == OutputCheck)).ToList();
+    foreach (var k in held)
+        foreach (var c in Commands(steps[at[k]]).Where(c => Masks(c, stage.Tokens[k])))
+            f.Add($"job {stage.Job}: the command `{c}` masks the exit code of `{stage.Tokens[k]}`");
+    foreach (var k in held)
+        if (Commands(steps[at[k]]) is var commands && (commands.Count != 1 || commands[0] != stage.Tokens[k]))
+            f.Add($"job {stage.Job}: the step for `{stage.Tokens[k]}` must run exactly that command, found: "
+                + Join(commands));
+    foreach (var k in held.Where(k => steps[at[k]].Any(l => l.StartsWith("        shell:", StringComparison.Ordinal))))
+        f.Add($"job {stage.Job}: a step that runs a required token has a `shell:` key, which can replace the "
+            + "shell that runs it");
     foreach (var s in at.Where(s => s >= 0))
         if (steps[s].FirstOrDefault(l => l.StartsWith("        if:", StringComparison.Ordinal)) is { } c
             && c.Trim() != "if: success()")
@@ -618,6 +618,7 @@ jobs:
       - run: |
           dotnet run --project demo -c Release | tee demo.log
           grep -qx 'demo ok' demo.log
+      - run: dotnet run scripts/CapabilityCheck.cs -- output demo.log
   demo-postgres:
     name: 4 demo-postgres
     needs: package
@@ -627,6 +628,7 @@ jobs:
       - run: |
           dotnet run --project demo -c Release --no-build | tee demo.log
           grep -qx 'demo ok' demo.log
+      - run: dotnet run scripts/CapabilityCheck.cs -- output demo.log
 """;
 
 string Join(IEnumerable<string> items) => string.Join(" | ", items);
@@ -787,6 +789,21 @@ string CaseTable() => """
     no retention days~drop~retention-days: 7~~needs a `retention-days:` of 1 to 14
     retention days of ninety~sub~retention-days: 7~retention-days: 90~needs a `retention-days:` of 1 to 14
     retention days that is no number~sub~retention-days: 7~retention-days: soon~needs a `retention-days:` of 1 to 14
+    the output check removed from the SQLite demo~sub~
+    +      - run: dotnet run scripts/CapabilityCheck.cs -- output demo.log\n  demo-postgres:
+    +~  demo-postgres:~job demo-sqlite has no step running `dotnet run scripts/CapabilityCheck.cs
+    + -- output demo.log`
+    the output check removed from the PostgreSQL demo~sub~
+    +--no-build | tee demo.log\n          grep -qx 'demo ok' demo.log\n      - run: dotnet
+    +~--no-build | tee demo.log\n          grep -qx 'demo ok' demo.log\n      - run: echo
+    +~job demo-postgres has no step running `dotnet run scripts/CapabilityCheck.cs -- output demo.log`
+    the output check before its demo run~beforestep~CapabilityCheck.cs -- output~grep -qx~must come after
+    an if on the output check~ins~CapabilityCheck.cs -- output~        if: always()~a gate that can be skipped
+    the output check masked~sub~-- output demo.log~-- output demo.log || true~masks the exit code of
+    the output check with a shell that never runs it~ins~CapabilityCheck.cs -- output~        shell: cat
+    +~has a `shell:` key
+    the output check reading another log~sub~-- output demo.log~-- output other.log
+    +~no step running `dotnet run scripts/CapabilityCheck.cs -- output demo.log`
     """;
 
 // The gate rows of ORML-296 (R1 to R4), by hand. Every operand is typed as the fixture types it. The row `the unit gate

@@ -24,6 +24,7 @@ internal static class GraphSaveDemo
         finally { if (scratch is not null) await scratch.DisposeAsync(); }
         ok &= scratch?.CleanupSucceeded == true;
         Console.WriteLine(ok ? "graph-save chapter ok; scratch removed" : "graph-save chapter FAILED");
+        Console.WriteLine($"20. save an explicit related graph: {(ok ? "ok" : "FAILED")}");
         return ok ? 0 : 1;
     }
 

@@ -11,6 +11,7 @@ internal static class ConnectionDemo
         var provider = args.FirstOrDefault() ?? "sqlite";
         var ok = provider == "postgres" ? await PostgresAsync() : await SqliteAsync(provider);
         Console.WriteLine(ok ? "connections chapter ok; scratch removed" : "connections chapter FAILED");
+        Console.WriteLine($"25. isolation and replica reads: {(ok ? "ok" : "FAILED")}");
         return ok ? 0 : 1;
     }
 

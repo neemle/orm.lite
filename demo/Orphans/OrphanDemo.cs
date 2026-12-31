@@ -27,6 +27,7 @@ internal static class OrphanDemo
         finally { if (scratch is not null) await scratch.DisposeAsync(); }
         ok &= scratch?.CleanupSucceeded == true;
         Console.WriteLine(ok ? "orphans chapter ok; scratch removed" : "orphans chapter FAILED");
+        Console.WriteLine($"21. replace an owned collection: {(ok ? "ok" : "FAILED")}");
         return ok ? 0 : 1;
     }
     private static async Task RunCasesAsync(OrmContext db)

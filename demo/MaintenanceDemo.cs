@@ -27,6 +27,7 @@ internal static class MaintenanceDemo
 
         ok &= scratch.CleanupSucceeded;
         Console.WriteLine(ok ? "maintenance chapter ok; scratch removed" : "maintenance chapter FAILED");
+        if (args is [_, "writes"]) Console.WriteLine($"24. maintenance: {(ok ? "ok" : "FAILED")}");
         return ok ? 0 : 1;
     }
 

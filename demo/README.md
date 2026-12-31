@@ -378,6 +378,15 @@ the message. The last line is `url chapter ok` or `url chapter FAILED` (exit cod
 | 17aa | custom fields: a `CustomFields` property is one hidden JSON column; a string, an int, a decimal that keeps its scale, a date, a list and a nested `JsonLiteValue` are set and read back typed, `SetCustomField` and `RemoveCustomField` change one key in one `UPDATE` and leave the others, and a read that does not fit and a bad field name are refused by name; a second line filters and orders by a field with `Db.CustomField<T>`, `CustomFieldHas` and `CustomFieldContains`, a field that is absent or of another kind reading as `NULL`; a third line indexes two of the fields in a migration with `IndexTerm.CustomFieldOf<T>`, plans the reads over the indexes and drops them by the revert ([CustomFieldsDemo.cs](CustomFieldsDemo.cs)) |
 | 17ab | sharding: six customers land in the file their key selects (a plain SQLite driver counts the rows of each file), the same Guid in two files is two rows, a wrong routing key in the same bucket finds nothing, a second table reads the rows, a migration is applied to every file and repeated as a no-op, and a one-slot layout, an empty key and absent files are refused; PostgreSQL prints the refusal of the same open and the unchanged ordinary insert, read and delete; a host outside the admitted file-identity profile prints one refusal line ([ShardingDemo.cs](ShardingDemo.cs)) |
 | 18 | the diagnostics sink (`SlowQueryReport.cs`) prints how many statements reached it and the slowest three |
+| 19 | typed INNER and LEFT joins over two to four sources (`joins`, [Joins/JoinDemo.cs](Joins/JoinDemo.cs)) |
+| 20 | save an explicit related graph (`graph-save`, [GraphSave/GraphSaveDemo.cs](GraphSave/GraphSaveDemo.cs)) |
+| 21 | replace an owned collection (`orphans`, [Orphans/OrphanDemo.cs](Orphans/OrphanDemo.cs)) |
+| 22 | pool and timeout options (`pool`, [PoolDemo.cs](PoolDemo.cs)) |
+| 23 | the whole connection as one URL (`url`, [UrlDemo.cs](UrlDemo.cs)) |
+| 24 | checkpoint, VACUUM, ANALYZE and REINDEX (`maintenance`, [MaintenanceDemo.cs](MaintenanceDemo.cs)) |
+| 25 | transaction isolation and reads from a replica, PostgreSQL only; SQLite refuses the configuration (`connections`, [ConnectionDemo.cs](ConnectionDemo.cs)) |
+| 26 | materialized views on PostgreSQL, refused by name on SQLite (`materialized-views`, [MaterializedViews/MaterializedViewDemo.cs](MaterializedViews/MaterializedViewDemo.cs)) |
+| 27 | development schema sync (`schema-sync`, [SchemaSync/SchemaSyncDemo.cs](SchemaSync/SchemaSyncDemo.cs)) |
 
 The `Diagnostics` block of `appsettings.json` asks for every statement and flags those over 5 ms; chapter 18 shows what
 the sink received.

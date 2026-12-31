@@ -25,6 +25,7 @@ internal static class UrlDemo
         }
         var ok = args[0] == "sqlite" ? await SqliteAsync() : await PostgresAsync();
         Console.WriteLine(ok ? "url chapter ok" : "url chapter FAILED");
+        Console.WriteLine($"23. connection URLs: {(ok ? "ok" : "FAILED")}");
         return ok ? 0 : 1;
     }
 

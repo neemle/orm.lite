@@ -50,8 +50,12 @@ internal static class ShardingChapter
         return ok ? 0 : 1;
     }
 
-    internal static Task<bool> RunAsync(OrmContext db) =>
-        db.Provider.Id == "sqlite" ? SqliteAsync() : PostgresAsync(db);
+    internal static async Task<bool> RunAsync(OrmContext db)
+    {
+        var ok = db.Provider.Id == "sqlite" ? await SqliteAsync() : await PostgresAsync(db);
+        Console.WriteLine($"17ab. sharding: {(ok ? "ok" : "FAILED")}");
+        return ok;
+    }
 
     private static ShardBinding<ShardOrder> Binding() => ShardBinding<ShardOrder>.Create(
         ShardOrderOrm.Descriptor, ShardOrderOrm.Map, ShardOrderOrm.Values,
