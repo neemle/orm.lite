@@ -1,6 +1,5 @@
 using Neemle.OrmLite;
 using Neemle.OrmLite.Generated;
-using Neemle.OrmLite.Nodes;
 using Npgsql;
 
 #pragma warning disable ORMLITE016
@@ -72,13 +71,12 @@ internal static class LockScopesDemo
 
     private static async Task<bool> NamedLockAsync(OrmContext db, OrmContext other)
     {
-        var take = new Select([new NamedLock(NamedLockKind.Exclusive, new Param(0, "demo-report"))]);
         await using var holding = await UnitOfWork.BeginAsync(db);
-        await holding.RowsAsync(take, _ => true);
+        await holding.LockAsync("demo-report");
         var waited = await WaitsForAsync(holding, async () =>
         {
             await using var unit = await UnitOfWork.BeginAsync(other);
-            await unit.RowsAsync(take, _ => true);
+            await unit.LockAsync("demo-report");
             await unit.CommitAsync();
         });
         var result = waited ? "ok" : "FAILED";
@@ -91,6 +89,7 @@ internal static class LockScopesDemo
         var contender = Task.Run(contend);
         var waited = await Task.WhenAny(contender, Task.Delay(TimeSpan.FromSeconds(1))) != contender;
         await holding.CommitAsync();
+        await holding.DisposeAsync();
         await contender.WaitAsync(TimeSpan.FromSeconds(10));
         return waited;
     }
