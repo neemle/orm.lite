@@ -1,9 +1,0 @@
-# Classes that only run against a real PostgreSQL server, one per line: <class> TAB <reason>.
-# With --require-postgres the skip gate fails when a class listed here is absent from the TRX or has no Passed result,
-# which catches an unset or blank variable, a service that is not usable, and a deleted or renamed class.
-# Every class here must be server-only: each of its tests is skipped when the variable is unset. A class that
-# also runs without a server (PostgresRulesTests, for one) must not be listed, no gate can see that mistake.
-# Both skip mechanisms are covered: the fixture (RequireAvailable) and the PostgresFact attribute.
-# Written by hand from the test source, never captured from a run. Class names are compared byte for byte.
-# Exception: Neemle.OrmLite.Tests.DataLiterals.LocalZoneInForceTests is not server-only; it keeps this list non-empty until the legacy suite is deleted (ORML-337).
-Neemle.OrmLite.Tests.DataLiterals.LocalZoneInForceTests	proves the declared zone is in force in the test host and keeps this list non-empty until the legacy suite is removed (ORML-328, ORML-337)

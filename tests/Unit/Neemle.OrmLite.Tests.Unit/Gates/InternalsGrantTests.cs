@@ -3,8 +3,7 @@ using System.Xml.Linq;
 namespace Neemle.OrmLite.Tests.Unit.Gates;
 
 // ORML-324 (ORML-161 AD8 with its amendment A1): the InternalsVisibleTo grants of the four product projects are a CLOSED set,
-// read from the project files. Every project grants the Unit assembly; the legacy Neemle.OrmLite.Tests grants stay only where
-// they exist today and only until the legacy deletion; Runtime grants Sql, Sqlite and Postgres (Sql since ORML-367, for
+// read from the project files. Every project grants the Unit assembly; Runtime grants Sql, Sqlite and Postgres (Sql since ORML-367, for
 // the one text-defect detector it shares) and Sql grants Sqlite and Postgres; and ONE named exception,
 // Sqlite to Neemle.OrmLite.Tests.Integration (ORML-133, the sharding statx tests). Any other grant, any Integration grant on
 // Runtime, Sql or Postgres, a second Integration grant and a grant without the strong-name key fail.
@@ -12,16 +11,15 @@ public sealed class InternalsGrantTests
 {
     private const string Root = "$(OrmLiteRoot).";
     private const string Unit = Root + "Tests.Unit";
-    private const string Legacy = Root + "Tests";
     private const string Integration = Root + "Tests.Integration";
 
     // project -> every grant allowed besides the Unit grant, which each of them must carry
     internal static readonly IReadOnlyDictionary<string, string[]> Allowed = new Dictionary<string, string[]>
     {
-        ["Runtime"] = [Legacy, Root + "Sql", Root + "Sqlite", Root + "Postgres"],
+        ["Runtime"] = [Root + "Sql", Root + "Sqlite", Root + "Postgres"],
         ["Sql"] = [Root + "Postgres", Root + "Sqlite"],
-        ["Sqlite"] = [Legacy, Integration],
-        ["Postgres"] = [Legacy],
+        ["Sqlite"] = [Integration],
+        ["Postgres"] = [],
         // Core and Generator grant no assembly at all: nothing but their public surface is shared
         ["Core"] = [],
         ["Generator"] = [],
@@ -84,7 +82,7 @@ public sealed class InternalsGrantTests
     private const string K = "$(OrmLitePublicKey)";
 
     [Fact(DisplayName = "a synthetic project file inside the closed set passes")]
-    public void A_closed_file_passes() => Assert.Empty(Judge("Sqlite", Project((Legacy, K), (Unit, K), (Integration, K))));
+    public void A_closed_file_passes() => Assert.Empty(Judge("Sqlite", Project((Unit, K), (Integration, K))));
 
     [Theory(DisplayName = "a planted grant outside the closed set fails")]
     [InlineData("Runtime", "$(OrmLiteRoot).Tests.Unit.Ports", "outside the closed set")]
@@ -92,6 +90,9 @@ public sealed class InternalsGrantTests
     [InlineData("Sqlite", "SomeoneElse", "outside the closed set")]
     [InlineData("Postgres", "$(OrmLiteRoot).Sqlite", "outside the closed set")]
     [InlineData("Sql", "$(OrmLiteRoot).Tests", "outside the closed set")]
+    [InlineData("Runtime", "$(OrmLiteRoot).Tests", "outside the closed set")]
+    [InlineData("Sqlite", "$(OrmLiteRoot).Tests", "outside the closed set")]
+    [InlineData("Postgres", "$(OrmLiteRoot).Tests", "outside the closed set")]
     public void A_grant_to_another_assembly_fails(string project, string name, string expected) =>
         Assert.Contains(Judge(project, Project((Unit, K), (name, K))), f => f.Contains(expected, StringComparison.Ordinal));
 
@@ -112,11 +113,11 @@ public sealed class InternalsGrantTests
 
     [Fact(DisplayName = "a project without the Unit grant fails")]
     public void A_missing_unit_grant_fails() =>
-        Assert.Contains(Judge("Runtime", Project((Legacy, K))), f => f.Contains("no grant to the Unit assembly", StringComparison.Ordinal));
+        Assert.Contains(Judge("Runtime", Project((Root + "Sql", K))), f => f.Contains("no grant to the Unit assembly", StringComparison.Ordinal));
 
     [Fact(DisplayName = "a grant without the strong-name key fails")]
     public void A_grant_without_the_key_fails() =>
-        Assert.Contains(Judge("Postgres", Project((Unit, null), (Legacy, K))), f => f.Contains("lacks Key", StringComparison.Ordinal));
+        Assert.Contains(Judge("Postgres", Project((Unit, null))), f => f.Contains("lacks Key", StringComparison.Ordinal));
 
     // ---- every spelling of a grant, in every file that could hold one ----
 

@@ -15,14 +15,6 @@ tests/Unit/Neemle.OrmLite.Tests.Unit/Corpus/INDEX.md -text
 tests/unit-witness.txt merge=union
 # unit tier skips: one `<class>.<method> TAB <reason>` per HELD test, a `#` comment above it names the owing item
 tests/unit-allowlist.txt merge=union
-# legacy mixed suite (tests/Tests) witness: one `<class> TAB <reason>` per server-only class
-tests/skip-witness.txt merge=union
-# legacy mixed suite (tests/Tests) skips: one `<class>.<method> TAB <reason>` per skip on purpose
-tests/skip-allowlist.txt merge=union
-# zone step witness: one `<class> TAB <reason>` per class the zone gate requires to pass
-tests/zone-witness.txt merge=union
-# zone step skips: one `<class>.<method> TAB <reason>` per skip the zone gate allows
-tests/zone-allowlist.txt merge=union
 # ports project witness: one `<class> TAB <reason>` per class the ports gate requires to pass
 tests/unit-ports-witness.txt merge=union
 # ports project skips: one `<class>.<method> TAB <reason>` per skip the ports gate allows

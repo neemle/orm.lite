@@ -3,15 +3,13 @@
 #:property PublishAot=false
 // Tier-root structure guard check (ORML-317, ORML-161 AD3). build/TestTierGuard.targets, imported by the root
 // Directory.Build.targets, fails the build of a test project (IsTestProject) that is not under tests/Unit/ or
-// tests/Integration/ and not in the closed legacy set {tests/Tests}, and fails the build when a
-// legacy entry has no project. This script proves that on planted projects and on the real ones.
+// tests/Integration/. This script proves that on planted projects and on the real ones.
 //   self-test   builds a throwaway copy of the guard in a temporary folder outside the repository (the working tree is
-//               never written) and expects: the two tier projects and the legacy project pass; a test project
+//               never written) and expects: the two tier projects pass; a test project
 //               directly under tests/, one under demo/ and one under examples/ fail with the message naming the two
 //               tier roots; a test project that is not a test project (no IsTestProject) outside the tiers passes;
-//               a legacy entry without a project fails (the stale-entry case); the real Directory.Build.targets
-//               imports the guard and the target keys on IsTestProject
-//   check       the tier projects (found under the two tier folders) and the legacy projects (read from the targets file) pass the real guard and really are
+//               the real Directory.Build.targets imports the guard and the target keys on IsTestProject
+//   check       the tier projects (found under the two tier folders) pass the real guard and really are
 //               test projects (so the guard is not vacuous for them); no other project of the repository (the four
 //               NativeAOT consumers, PackConsumer, demo/) mentions Microsoft.NET.Test.Sdk or IsTestProject
 //   dotnet run scripts/TierRootGuard.cs -- self-test | check          exit 0 pass, 1 failure, 2 usage
@@ -28,23 +26,13 @@ const string Stub = """
       </PropertyGroup>
     </Project>
     """;
-// Neither list is written here: the legacy set is read from the OrmLiteLegacyTestProjects property of the targets file (the one
-// place that holds it), and the tier projects are the project files found under the two tier folders.
-string[] LegacyProjects = LegacyFolders().Select(f => f + "/" + Path.GetFileName(f) + ".csproj").ToArray();
+// The list is not written here: the tier projects are the project files found under the two tier folders.
 string[] TierProjects = TierFolders.SelectMany(TierProjectsOf).ToArray();
 
 if (args.Length == 1 && args[0] == "self-test") return SelfTest();
 if (args.Length == 1 && args[0] == "check") return Check();
 Console.Error.WriteLine("usage: TierRootGuard.cs self-test | check");
 return 2;
-
-string[] LegacyFolders()
-{
-    var targets = System.Xml.Linq.XDocument.Load(Path.Combine(Root(), "build", "TestTierGuard.targets"));
-    var value = targets.Descendants("OrmLiteLegacyTestProjects").Select(e => e.Value).SingleOrDefault()
-        ?? throw new InvalidOperationException("build/TestTierGuard.targets holds no OrmLiteLegacyTestProjects property");
-    return value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-}
 
 IEnumerable<string> TierProjectsOf(string tierFolder)
 {
@@ -92,7 +80,7 @@ void Plant(string root, string folder, bool isTest) =>
 
 // a throwaway root that holds the real root Directory.Build.targets and the real build/ folder, so the real import
 // line and the real target are what is exercised; the projects in it are empty stubs
-string NewRoot(string real, bool withLegacy)
+string NewRoot(string real)
 {
     var root = Path.Combine(Path.GetTempPath(), "tierroot-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(root);
@@ -102,7 +90,6 @@ string NewRoot(string real, bool withLegacy)
         File.Copy(f, Path.Combine(root, "build", Path.GetFileName(f)));
     Plant(root, "tests/Unit/Neemle.OrmLite.Tests.Unit", true);
     Plant(root, "tests/Integration/Neemle.OrmLite.Tests.Integration", true);
-    if (withLegacy) Plant(root, "tests/Tests", true);
     return root;
 }
 
@@ -114,16 +101,16 @@ int SelfTest()
     var before = Directory.GetFileSystemEntries(real, "*", SearchOption.TopDirectoryOnly).Length;
     try
     {
-        var full = NewRoot(real, true);
+        var full = NewRoot(real);
         roots.Add(full);
-        // passing: the two tier projects and the legacy project, and a non-test project outside the tiers
+        // passing: the two tier projects, and a non-test project outside the tiers
         Plant(full, "demo/NotATest", false);
         foreach (var ok in new[] { "tests/Unit/Neemle.OrmLite.Tests.Unit", "tests/Integration/Neemle.OrmLite.Tests.Integration",
-                     "tests/Tests", "demo/NotATest" })
+                     "demo/NotATest" })
             Expect(full, ok, true, null, "accepted: " + ok);
         // refused: a test project outside both roots, under tests/, demo/ and examples/ (and a deeper tests/ folder)
         foreach (var bad in new[] { "tests/Planted", "demo/Planted", "examples/Planted", "tests/Other/Planted",
-                     "tests/UnitX/Planted", "tests/Ports.Tests" })
+                     "tests/UnitX/Planted", "tests/Ports.Tests", "tests/Tests" })
         {
             Plant(full, bad, true);
             Expect(full, bad, false, "outside the two tier roots tests/Unit/ and tests/Integration/", "refused: " + bad);
@@ -131,11 +118,6 @@ int SelfTest()
         // a project in a tier is accepted at any depth below the root
         Plant(full, "tests/Unit/Deeper/Sub/Sub", true);
         Expect(full, "tests/Unit/Deeper/Sub/Sub", true, null, "accepted: tests/Unit/Deeper/Sub");
-        // the stale legacy entry: tests/Tests has no project, so every test project fails, naming the entry
-        var stale = NewRoot(real, false);
-        roots.Add(stale);
-        Expect(stale, "tests/Unit/Neemle.OrmLite.Tests.Unit", false, "tests/Tests/Tests.csproj of the closed set",
-            "refused: a legacy entry without a project");
         // the root file really imports the guard, and the target is keyed on IsTestProject
         var targets = File.ReadAllText(Path.Combine(real, "Directory.Build.targets"));
         if (!targets.Contains("<Import Project=\"build/TestTierGuard.targets\" />", StringComparison.Ordinal))
@@ -181,7 +163,7 @@ int Check()
     var failures = new List<string>();
     foreach (var tier in TierFolders)
         if (!TierProjectsOf(tier).Any()) failures.Add("the tier folder " + tier + " holds no test project");
-    foreach (var project in TierProjects.Concat(LegacyProjects))
+    foreach (var project in TierProjects)
     {
         var path = Path.Combine(root, project);
         if (!File.Exists(path)) { failures.Add("the test project " + project + " does not exist"); continue; }
@@ -191,7 +173,7 @@ int Check()
         else if (output.Trim() != "true")
             failures.Add(project + " is not a test project (IsTestProject is not true), so the guard says nothing about it: " + output.Trim());
     }
-    var known = TierProjects.Concat(LegacyProjects).Select(p => Path.GetFullPath(Path.Combine(root, p))).ToHashSet();
+    var known = TierProjects.Select(p => Path.GetFullPath(Path.Combine(root, p))).ToHashSet();
     foreach (var file in Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories))
     {
         var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
@@ -200,9 +182,9 @@ int Check()
         // a test framework reference counts as much as the SDK: an xunit.v3 project needs no Microsoft.NET.Test.Sdk, so the
         // guard target (keyed on IsTestProject) would never see it
         if (NamesATestProject(text))
-            failures.Add(relative + " names Microsoft.NET.Test.Sdk, IsTestProject or a test framework but is not one of the tier or legacy test projects");
+            failures.Add(relative + " names Microsoft.NET.Test.Sdk, IsTestProject or a test framework but is not one of the tier test projects");
     }
     foreach (var f in failures) Console.Error.WriteLine("FAIL: " + f);
-    if (failures.Count == 0) Console.WriteLine("PASS: the tier and legacy test projects pass the structure guard and no other project is a test project.");
+    if (failures.Count == 0) Console.WriteLine("PASS: the tier test projects pass the structure guard and no other project is a test project.");
     return failures.Count == 0 ? 0 : 1;
 }

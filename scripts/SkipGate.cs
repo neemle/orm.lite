@@ -8,8 +8,8 @@
 //   dotnet run scripts/SkipGate.cs -- check <trx> <allow-list> [--require-postgres <witness-list>]
 //                                                     exit 0 pass, 1 gate failure, 2 usage
 //   dotnet run scripts/SkipGate.cs -- self-test       no server and no TRX needed; every rule has a negative case
-// Allow-list (tests/skip-allowlist.txt): `<class>.<test method>` TAB `<reason>`, `#` comments and blank lines allowed.
-// Witness list (tests/skip-witness.txt):  `<class>` TAB `<reason>`; hand-written, never captured from a run.
+// Allow-list: `<class>.<test method>` TAB `<reason>`, `#` comments and blank lines allowed.
+// Witness list:  `<class>` TAB `<reason>`; hand-written, never captured from a run.
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;

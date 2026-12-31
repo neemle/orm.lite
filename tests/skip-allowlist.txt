@@ -1,5 +1,0 @@
-# Tests that are skipped ON PURPOSE, one per line: <class>.<test method> TAB <reason>.
-# The skip gate (scripts/SkipGate.cs) fails the test job on any skipped test that is not listed here, and on any
-# listed test that did not skip. A test that can run on PostgreSQL never belongs here: fix it or file a bug.
-# Written by hand from the test source, never captured from a run. Class and method are compared byte for byte.
-# Each entry's full explanation sits in the '#' lines above it; the reason on the entry line is a short label.
