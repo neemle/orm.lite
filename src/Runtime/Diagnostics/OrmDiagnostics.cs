@@ -327,7 +327,7 @@ internal sealed class TransactionTrace : IDisposable
 
     internal static TransactionTrace? Begin(DbConnection connection)
     {
-        if (!OrmDiagnostics.Possible || GatedDataSource.LeaseOf(connection) is not { Diagnostics.Active: true } lease) return null;
+        if (!OrmDiagnostics.Possible || GatedDataSource.LeaseOf(connection) is not { } lease) return null;
         var trace = new TransactionTrace(lease);
         lease.Transaction = trace;
         trace.Emit(TransactionPhase.Begin);
