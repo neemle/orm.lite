@@ -254,7 +254,6 @@ Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics.<>c	<LeasedGraphSaveS
 Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics.<>c__DisplayClass11_0	<LeasedGraphSaveScalar>b__0()	1	0
 Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics.<>c__DisplayClass6_0.<<RunMaintenanceAsync>g__Answer|0>d<T>	MoveNext()	0	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics.<>c__DisplayClass9_0	<LeasedGraphSaveNonQuery>b__0()	1	0
-Neemle.OrmLite.Runtime	Neemle.OrmLite.DbLaneScope	Acquire()	1	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.DdlLiterals	TypeName(System.Type)	0	2
 Neemle.OrmLite.Runtime	Neemle.OrmLite.DevelopmentSyncBaseline.<>c__DisplayClass4_1	<Strict>b__1(Neemle.OrmLite.Nodes.Node)	0	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.EntityDescriptor	Of(string, string, bool)	0	2
