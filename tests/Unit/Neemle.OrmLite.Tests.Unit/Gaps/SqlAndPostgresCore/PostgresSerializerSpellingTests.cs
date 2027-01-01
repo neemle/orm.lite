@@ -76,6 +76,21 @@ public sealed class PostgresSerializerSpellingTests
             text);
     }
 
+    [Theory(DisplayName = "a strict create constraint is named by its role and a digest of table, column and role, the same on every call")]
+    [InlineData("gap_t", "a", "f3433b5bf30dfca8bf1d900774b97cb72cba95b4", "74510fac75599135de56403c29a618effd8921b2")]
+    [InlineData("gap_t", "b", "08468fd881b3669e3c6c8ccc7859889610dae910", "d93db5b0bd9475aed99d586609ebeb5a080630ea")]
+    [InlineData("gap_u", "a", "f52869fab5491f9c4b7f627550e0ec7ee0fbc822", "4e69dfc38303090016a10a271655f19dda89a983")]
+    public void Strict_constraint_names_are_fixed(string table, string column, string notNull, string key)
+    {
+        var create = new CreateTable(table, [new ColumnDef(column, new TypeRef(ColumnType.Int64), false, true)]);
+        var expected =
+            $"CREATE TABLE \"{table}\" (\"{column}\" bigint CONSTRAINT \"__orml_sd_nn_{notNull}\" NOT NULL "
+            + $"CONSTRAINT \"__orml_sd_pk_{key}\" PRIMARY KEY)";
+
+        Assert.Equal(expected, new PostgresSerializer().SerializeStrictCreate(create).Text);
+        Assert.Equal(expected, new PostgresSerializer().SerializeStrictCreate(create).Text);
+    }
+
     [Fact(DisplayName = "a strict create keeps the identity and the default of a column")]
     public void A_strict_create_keeps_identity_and_default()
     {

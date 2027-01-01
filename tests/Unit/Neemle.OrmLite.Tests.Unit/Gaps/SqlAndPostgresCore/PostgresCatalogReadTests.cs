@@ -185,6 +185,32 @@ public sealed class PostgresCatalogReadTests
             AttributesOfParent("fk_z_editor"), AttributesOfParent("fk_a_author"));
     }
 
+    [Fact(DisplayName = "a constraint name the catalogue returns is quoted as a literal when its parent is read, its apostrophe doubled")]
+    public async Task A_name_from_the_catalogue_is_escaped()
+    {
+        var database = new FakeDatabase()
+            .Answer(Attributes((1, "id", "uuid", true)))
+            .Answer(FakeDatabase.Rows(Key("owner's_fk", [1], [1], "people", "a", "a")))
+            .Answer(Attributes((1, "id", "uuid", true)));
+
+        var key = Assert.Single(await Catalog(database).ForeignKeysAsync("docs"));
+
+        Assert.Equal("owner's_fk", key.Name);
+        AssertRead(database, AttributesOfDocs, ForeignKeysOfDocs, AttributesOfParent("owner''s_fk"));
+    }
+
+    [Fact(DisplayName = "a constraint name asked for is quoted as a literal, its apostrophe doubled")]
+    public async Task A_name_asked_for_is_escaped()
+    {
+        var database = new FakeDatabase();
+
+        await Catalog(database).ConstraintAsync("docs", "owner's_fk");
+
+        AssertRead(database,
+            "SELECT c.contype::text FROM \"pg_constraint\" c WHERE c.conrelid = to_regclass('\"docs\"') "
+            + "AND c.conname = 'owner''s_fk' AND c.contype IN ('p', 'f', 'u', 'c', 'x', 't', 'n')");
+    }
+
     [Theory(DisplayName = "each referential action letter reads as its own action on delete and on update")]
     [InlineData("c", ReferentialAction.Cascade)]
     [InlineData("n", ReferentialAction.SetNull)]

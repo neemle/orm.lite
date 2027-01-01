@@ -26,6 +26,8 @@ internal sealed class RecordingScope : IScopeSource
 
     public void Change(TableRef table, bool folded) => Seen.Add("change " + table.Table);
 
+    internal List<(string Table, IReadOnlyList<Node> Columns)> Projected { get; } = [];
+
     public void Project(TableRef table, bool folded, IReadOnlyList<Node> columns) =>
-        Seen.Add("project " + table.Table + " " + columns.Count);
+        Projected.Add((table.Table, [.. columns]));
 }

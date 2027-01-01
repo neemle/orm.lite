@@ -59,13 +59,15 @@ public sealed class SerializerScopeTests
     [Fact(DisplayName = "a select reports the columns it takes from its source, and a fragment of it reports nothing")]
     public void A_select_projects_its_source()
     {
-        var select = new Select([new ColumnRef("id")], new TableRef("gap_t"));
+        var select = new Select([new ColumnRef("id"), new ColumnRef("note")], new TableRef("gap_t"));
         var scope = new RecordingScope();
 
         Scoped(select, scope);
 
-        Assert.Contains("project gap_t 1", scope.Seen);
-        Assert.Equal("SELECT \"id\" FROM \"gap_t\"", Serializer().Fragment(select));
+        var (table, columns) = Assert.Single(scope.Projected);
+        Assert.Equal("gap_t", table);
+        Assert.Equal([new ColumnRef("id"), new ColumnRef("note")], columns);
+        Assert.Equal("SELECT \"id\", \"note\" FROM \"gap_t\"", Serializer().Fragment(select));
     }
 
     [Fact(DisplayName = "the source of an insert from a select is reported as read, and a fragment of it writes the same text")]
@@ -96,13 +98,13 @@ public sealed class SerializerScopeTests
     [Fact(DisplayName = "a live conflict target takes the scope's live term of the insert's table")]
     public void A_live_target_takes_the_live_term()
     {
-        var scope = new RecordingScope { Live = new IsNull(new ColumnRef("deleted_at")) };
+        var scope = new RecordingScope { Live = new IsNull(new ColumnRef("retired_at")) };
 
         var text = Scoped(LiveUpsert(), scope);
 
         Assert.Contains("live gap_t", scope.Seen);
         Assert.Equal(
-            "INSERT INTO \"gap_t\" (\"id\") VALUES (1) ON CONFLICT (\"id\") WHERE \"deleted_at\" IS NULL DO NOTHING",
+            "INSERT INTO \"gap_t\" (\"id\") VALUES (1) ON CONFLICT (\"id\") WHERE \"retired_at\" IS NULL DO NOTHING",
             text);
     }
 
