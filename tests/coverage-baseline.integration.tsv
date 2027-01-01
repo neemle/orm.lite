@@ -554,7 +554,6 @@ Neemle.OrmLite.Runtime	Neemle.OrmLite.DbActor.DbActorScope	get_IsDisposed()	1	0
 Neemle.OrmLite.Runtime	Neemle.OrmLite.DbActorValue	User(System.Guid)	1	0
 Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics	RunGraphSaveScalarAsync(System.Data.Common.DbCommand, System.Threading.CancellationToken)	0	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.DbCommandDiagnostics.<>c__DisplayClass6_0.<<RunMaintenanceAsync>g__Answer|0>d<T>	MoveNext()	0	1
-Neemle.OrmLite.Runtime	Neemle.OrmLite.DbLaneScope	Acquire()	1	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.DdlCompiler	Check(Neemle.OrmLite.Nodes.Node, Neemle.OrmLite.ISqlProvider, System.Lazy<System.Func<Neemle.OrmLite.Nodes.Node, System.Nullable<System.ValueTuple<string, string>>>>)	4	4
 Neemle.OrmLite.Runtime	Neemle.OrmLite.DdlLiterals	NoNul(string)	0	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.DdlLiterals	Number(object)	9	7

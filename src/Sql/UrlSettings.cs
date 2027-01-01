@@ -17,6 +17,7 @@ internal static class UrlSettings
                 $"{option} has an @ in its query; a user or password containing ? or @ must be percent-encoded "
                 + "(%3F, %40), as must an @ in a query value.");
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        var read = new List<(string Key, string Value)>();
         if (query.Length <= 1) yield break;
         foreach (var segment in query[1..].Split('&'))
         {
@@ -31,8 +32,9 @@ internal static class UrlSettings
                 throw new InvalidOperationException($"{option} query option '{key}' has no value.");
             if (!seen.Add(key))
                 throw new InvalidOperationException($"{option} carries the query option '{key}' twice.");
-            yield return (key, value);
+            read.Add((key, value));
         }
+        foreach (var pair in read) yield return pair;
     }
 
     private static bool IsPlainName(string key) =>

@@ -39,6 +39,7 @@ public sealed class DbLaneScope : IDisposable
 {
     private readonly DbLaneScope? _previous;
     private int _held;
+    private readonly Lock _peakGate = new();
     private int _peak;
     private int _disposed;
 
@@ -61,12 +62,9 @@ public sealed class DbLaneScope : IDisposable
     internal void Acquire()
     {
         var held = Interlocked.Increment(ref _held);
-        var peak = Volatile.Read(ref _peak);
-        while (held > peak)
+        lock (_peakGate)
         {
-            var seen = Interlocked.CompareExchange(ref _peak, held, peak);
-            if (seen == peak) return;
-            peak = seen;
+            if (held > _peak) _peak = held;
         }
     }
 
