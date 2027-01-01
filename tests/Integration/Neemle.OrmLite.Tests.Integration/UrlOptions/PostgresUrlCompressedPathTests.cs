@@ -11,6 +11,9 @@ public sealed class PostgresUrlCompressedPathTests
     [Theory(DisplayName = "a data source is not built from a cut password that path compression would hide")]
     [InlineData("postgres://{user}:12/{password}@db.example/../app")]
     [InlineData("postgres://{user}:12/{password}@db.example/%2E%2E/app")]
+    [InlineData("postgres:\\\\{user}:12/{password}@db.example/../app")]
+    [InlineData("postgres:/\\{user}:12/{password}@db.example/../app")]
+    [InlineData("postgres:\\/{user}:12/{password}@db.example/../app")]
     public void A_compressed_path_hides_no_credential(string template)
     {
         var message = Refused(GeneratedCredentials.Fill(template));

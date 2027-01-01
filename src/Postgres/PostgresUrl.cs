@@ -63,7 +63,8 @@ internal static class PostgresUrl
 
     private static bool WrittenPathHoldsAt(string url)
     {
-        var written = url.Split('?')[0];
+        var query = url.IndexOf('?', StringComparison.Ordinal);
+        var written = (query < 0 ? url : url[..query]).Replace('\\', '/');
         var authority = written.IndexOf("://", StringComparison.Ordinal);
         var path = authority < 0 ? -1 : written.IndexOf('/', authority + 3);
         return path >= 0 && written.IndexOf('@', path) >= 0;
@@ -87,7 +88,8 @@ internal static class PostgresUrl
     }
 
     private static int Whole(string key, string value, int least) =>
-        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed >= least
+        !value.Contains('\0', StringComparison.Ordinal)
+        && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed >= least
             ? parsed
             : throw new InvalidOperationException(
                 $"{Option} query option '{key}' is not a whole number of at least {least}.");

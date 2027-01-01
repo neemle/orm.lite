@@ -14,6 +14,9 @@ public sealed class PostgresUrlWrittenPathTests
     [InlineData("postgres://{0}:12/{1}@db.example/%2e%2e")]
     [InlineData("postgres://{0}:12/{1}@db.example\\..\\app")]
     [InlineData("postgresql://{0}:12/{1}@db.example/../app?sslmode=require")]
+    [InlineData("postgres:\\\\{0}:12/{1}@db.example/../app")]
+    [InlineData("postgres:/\\{0}:12/{1}@db.example/../app")]
+    [InlineData("postgres:\\/{0}:12/{1}@db.example/../app")]
     public void A_compressed_path_hides_no_credential(string template)
     {
         var (user, secret) = (FreshCredential.New(), FreshCredential.New());

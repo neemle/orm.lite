@@ -110,7 +110,7 @@ public sealed partial class PostgresCatalog(ISqlProvider provider, DbConnection 
         vector.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(short.Parse).ToList();
 
     // The key columns of an index: indkey lists them and then the INCLUDE columns, indnkeyatts counts the key ones.
-    private static IReadOnlyList<short> KeyNumbers(object? vector, object? keyCount) =>
+    private static List<short> KeyNumbers(object? vector, object? keyCount) =>
         Numbers((string)vector!).Take(Convert.ToInt32(keyCount, CultureInfo.InvariantCulture)).ToList();
 
     public async Task<IReadOnlyList<CatalogColumn>> ColumnsAsync(string table, CancellationToken ct = default)
@@ -121,8 +121,7 @@ public sealed partial class PostgresCatalog(ISqlProvider provider, DbConnection 
             [new PgCast(Name("i.indkey"), "text"), new PgCast(Name("i.indnkeyatts"), "int4")],
             new TableRef("pg_index", "i"),
             new Where([Eq(Name("i.indrelid"), ToRegclass(table)), Name("i.indisprimary")]));
-        var primary = (await RowsAsync(key, ct)).Select(r => KeyNumbers(r[0], r[1])).FirstOrDefault() ?? [];
-        var positions = primary.ToList();
+        var positions = (await RowsAsync(key, ct)).Select(r => KeyNumbers(r[0], r[1])).FirstOrDefault() ?? [];
         return attributes
             .Select(a => new CatalogColumn(a.Name, a.Type, !a.NotNull, positions.IndexOf(a.Number) + 1))
             .ToList();
