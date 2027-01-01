@@ -43,6 +43,11 @@ jobs:
           sudo unshare --net -- sh -c 'ip link set lo up; ip -brief addr; ip route;
           if curl -s --max-time 5 http://169.254.169.254/ || curl -s --max-time 5 https://github.com/;
           then echo "network reachable"; exit 1; else echo "no route out"; fi'
+      - name: Print how System.Uri splits a postgres URL
+        timeout-minutes: 5
+        run: >-
+          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
+          --filter FullyQualifiedName~UriSeparatorProbeTests --logger 'console;verbosity=detailed'
       - name: Run each proposed test alone, with no network
         timeout-minutes: 10
         run: |
