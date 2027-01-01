@@ -213,7 +213,6 @@ Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaTable.<ReadAsync>d
 Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaTypes	Default(string)	4	30
 Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaTypes	Numeric(string)	7	14
 Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSchemaTypes	Parse(string)	3	5
-Neemle.OrmLite.Postgres	Neemle.OrmLite.Postgres.PostgresSerializer	Visit(Neemle.OrmLite.Nodes.ColumnDef)	0	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.Admission.<WaitAsync>d__10	MoveNext()	0	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.AdmissionPlan	Default(Neemle.OrmLite.DbLaneKind)	1	1
 Neemle.OrmLite.Runtime	Neemle.OrmLite.AdmissionPlan	Explicit(Neemle.OrmLite.DbLaneKind)	1	1

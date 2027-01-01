@@ -139,6 +139,12 @@ public sealed class PostgresCatalogReadTests
     [InlineData("z", null)]
     [InlineData("pk", null)]
     [InlineData(null, null)]
+    [InlineData("a", null)]
+    [InlineData("d", null)]
+    [InlineData("m", null)]
+    [InlineData("o", null)]
+    [InlineData("s", null)]
+    [InlineData("w", null)]
     public async Task Constraint_letters_are_decoded(string? letter, CatalogConstraintKind? kind)
     {
         var database = new FakeDatabase().Answer(FakeDatabase.Rows([("contype", letter)]));
