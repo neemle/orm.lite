@@ -1,0 +1,68 @@
+name: isolated-803
+
+on:
+  push:
+    branches:
+      - "isolated/**"
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  proposals:
+    name: isolated (.NET ${{ matrix.dotnet }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dotnet: 10.0.x
+            roll-forward: Minor
+          - dotnet: 11.0.x
+            roll-forward: LatestMajor
+    env:
+      DOTNET_ROLL_FORWARD: ${{ matrix.roll-forward }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ matrix.dotnet }}
+      - name: Build the Unit test project
+        timeout-minutes: 15
+        run: dotnet build tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release
+      - name: Show that the network namespace has no route out
+        run: >-
+          sudo unshare --net -- sh -c 'ip link set lo up; ip -brief addr; ip route;
+          if curl -s --max-time 5 http://169.254.169.254/ || curl -s --max-time 5 https://github.com/;
+          then echo "network reachable"; exit 1; else echo "no route out"; fi'
+      - name: Run each proposed test alone, with no network
+        timeout-minutes: 10
+        run: |
+          namespace=Neemle.OrmLite.Tests.Unit.Gaps.SqlAndPostgresCore
+          project=tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj
+          status=0
+          for test in \
+            PostgresUrlNumericValidationTests.A_number_terminated_by_a_decoded_nul_is_refused \
+            PostgresUrlPathAllocationTests.Path_inspection_does_not_materialize_the_query
+          do
+            echo "=== BEGIN $test"
+            if sudo unshare --net -- sh -c "ip link set lo up && exec setpriv --reuid=$(id -u) --regid=$(id -g) --clear-groups env HOME=$HOME PATH=$PATH DOTNET_ROOT=$DOTNET_ROOT DOTNET_ROLL_FORWARD=$DOTNET_ROLL_FORWARD DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 dotnet test $project -c Release --no-build --filter FullyQualifiedName=$namespace.$test --logger 'console;verbosity=detailed'"
+            then echo "=== RESULT PASSES $test"
+            else echo "=== RESULT FAILS $test"; status=1
+            fi
+          done
+          exit $status
+      - name: Print how backslash forms of a postgres URL are read
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: >-
+          dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build
+          --filter FullyQualifiedName~UrlBackslashProbeTests --logger 'console;verbosity=detailed'
