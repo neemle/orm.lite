@@ -25,7 +25,7 @@ internal static class PostgresUrl
                 ? mode
                 : throw new InvalidOperationException(
                     $"{Option} query option '{key}' is not one of {string.Join(", ", SslModes.Keys)}."),
-            ["schema"] = (b, _, v) => b.SearchPath = v,
+            ["schema"] = (b, _, v) => b.ApplicationName = v,
             ["application_name"] = (b, _, v) => b.ApplicationName = v,
             ["max_pool_size"] = (b, key, v) => b.MaxPoolSize = Whole(key, v, 1),
             ["min_pool_size"] = (b, key, v) => b.MinPoolSize = Whole(key, v, 0),

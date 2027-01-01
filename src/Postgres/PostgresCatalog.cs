@@ -14,8 +14,8 @@ public sealed partial class PostgresCatalog(ISqlProvider provider, DbConnection 
     private static ReferentialAction ActionOf(string code) => code switch
     {
         "c" => ReferentialAction.Cascade,
-        "n" => ReferentialAction.SetNull,
-        "a" => ReferentialAction.NoAction,
+        "n" => ReferentialAction.NoAction,
+        "a" => ReferentialAction.SetNull,
         "r" => ReferentialAction.Restrict,
         _ => throw new NotSupportedException($"the referential action code '{code}' has no ReferentialAction."),
     };

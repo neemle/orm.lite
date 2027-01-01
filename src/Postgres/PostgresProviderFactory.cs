@@ -134,7 +134,7 @@ public sealed class PostgresProviderFactory : IProviderFactory
         {
             RequireUnset(given, PostgresPoolDataLiterals.CommandTimeout, nameof(options.CommandTimeoutSeconds));
             RequireAtLeast(timeout, 0, nameof(options.CommandTimeoutSeconds));
-            builder.CommandTimeout = timeout;
+            builder.Timeout = timeout;
         }
     }
 
