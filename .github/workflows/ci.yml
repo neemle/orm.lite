@@ -316,6 +316,33 @@ jobs:
       - name: Report the coverage of the Integration tier and refuse a wrong assembly set or missing branch data
         run: >-
           dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode report
+      # TEMPORARY (ORML-327, AC-V2.1), to be removed before merge.
+      - name: Print the hits of the consumer-build generator lines and the Integration baseline rows (temporary)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("TestResults/integration.cobertura.xml").getroot()
+          wanted = [("src/Generator/JsonLiteDiagnostics.cs", range(33, 38)),
+                    ("src/Generator/SoftDeleteDiagnostics.cs", [138]),
+                    ("src/Generator/ShapeDiagnostics.cs", [99])]
+          for path, numbers in wanted:
+              classes = [c for c in root.iter("class") if c.get("filename", "").replace("\\", "/").endswith(path)]
+              for number in numbers:
+                  found = False
+                  for cls in classes:
+                      for method in cls.iter("method"):
+                          for line in method.iter("line"):
+                              if int(line.get("number")) != number:
+                                  continue
+                              found = True
+                              print("GATE", path, number, "hits=" + line.get("hits"), cls.get("name"), method.get("name"))
+                  if not found:
+                      print("GATE", path, number, "no line element")
+          PY
+          echo "BASELINE-BEGIN"
+          dotnet run scripts/CoverageGate.cs -- baseline TestResults/integration.cobertura.xml
+          echo "BASELINE-END"
       - name: Run the data-literal tests of the Integration tier again under a non-UTC time zone
         timeout-minutes: 10
         env:
