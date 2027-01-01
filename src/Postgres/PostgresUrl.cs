@@ -34,7 +34,8 @@ internal static class PostgresUrl
 
     internal static NpgsqlConnectionStringBuilder Parse(string url)
     {
-        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
+        var text = url.Trim();
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri)
             || uri.Scheme is not ("postgres" or "postgresql") || uri.Fragment.Length > 0)
             throw new InvalidOperationException(
                 $"{Option} is not a postgres URL: use postgres://user:password@host:port/database?option=value "
@@ -46,7 +47,7 @@ internal static class PostgresUrl
         if (user.Length > 0) builder.Username = user;
         if (password is not null) builder.Password = password;
         // The '@' that ends a userinfo lies after the first '/', so a password tail read as the path still holds it.
-        if (uri.AbsolutePath.Contains('@', StringComparison.Ordinal))
+        if (uri.AbsolutePath.Contains('@', StringComparison.Ordinal) || WrittenPathHoldsAt(text))
             throw new InvalidOperationException(
                 $"{Option} has an @ in its database name; a user or password containing / or @ must be "
                 + "percent-encoded (%2F, %40), as must an @ in a database name.");
@@ -58,6 +59,14 @@ internal static class PostgresUrl
         foreach (var (key, value) in UrlSettings.Pairs(uri.Query, Option))
             Apply(builder, key, value);
         return builder;
+    }
+
+    private static bool WrittenPathHoldsAt(string url)
+    {
+        var written = url.Split('?')[0];
+        var authority = written.IndexOf("://", StringComparison.Ordinal);
+        var path = authority < 0 ? -1 : written.IndexOf('/', authority + 3);
+        return path >= 0 && written.IndexOf('@', path) >= 0;
     }
 
     private static (string User, string? Password) Credentials(string info)

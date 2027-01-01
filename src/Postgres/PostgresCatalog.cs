@@ -122,8 +122,9 @@ public sealed partial class PostgresCatalog(ISqlProvider provider, DbConnection 
             new TableRef("pg_index", "i"),
             new Where([Eq(Name("i.indrelid"), ToRegclass(table)), Name("i.indisprimary")]));
         var primary = (await RowsAsync(key, ct)).Select(r => KeyNumbers(r[0], r[1])).FirstOrDefault() ?? [];
+        var positions = primary.ToList();
         return attributes
-            .Select(a => new CatalogColumn(a.Name, a.Type, !a.NotNull, primary.ToList().IndexOf(a.Number) + 1))
+            .Select(a => new CatalogColumn(a.Name, a.Type, !a.NotNull, positions.IndexOf(a.Number) + 1))
             .ToList();
     }
 

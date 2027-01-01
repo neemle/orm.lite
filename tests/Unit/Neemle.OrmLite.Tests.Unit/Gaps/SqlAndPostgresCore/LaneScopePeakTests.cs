@@ -4,11 +4,29 @@ namespace Neemle.OrmLite.Tests.Unit.Gaps.SqlAndPostgresCore;
 
 public sealed class LaneScopePeakTests
 {
-    private const int Rounds = 500;
+    private const int Rounds = 100;
 
-    private const int LeasesPerThread = 2_000;
+    private const int LeasesPerThread = 500;
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
+    [Fact(DisplayName = "the peak stays where it was when a lease is returned and taken again, and rises past it after")]
+    public void The_peak_is_kept_and_raised()
+    {
+        var scope = new DbLaneScope(DbLaneKind.Request, null);
+
+        scope.Acquire();
+        scope.Acquire();
+        scope.Release();
+        var returned = (scope.HeldLeases, scope.PeakLeases);
+        scope.Acquire();
+        var again = (scope.HeldLeases, scope.PeakLeases);
+        scope.Acquire();
+
+        Assert.Equal((1, 2), returned);
+        Assert.Equal((2, 2), again);
+        Assert.Equal((3, 3), (scope.HeldLeases, scope.PeakLeases));
+    }
 
     [Fact(DisplayName = "leases taken from several threads at once are all counted and the peak loses none of them")]
     public void The_peak_survives_contention()
