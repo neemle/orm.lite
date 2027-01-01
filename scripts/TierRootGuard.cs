@@ -8,8 +8,9 @@
 //               never written) and expects: the two tier projects pass; a test project
 //               directly under tests/, one under demo/ and one under examples/ fail with the message naming the two
 //               tier roots; a test project that is not a test project (no IsTestProject) outside the tiers passes;
-//               the real Directory.Build.targets imports the guard and the target keys on IsTestProject
-//   check       the tier projects (found under the two tier folders) pass the real guard and really are
+//               the real Directory.Build.targets imports the guard and the target keys on IsTestProject; a test project
+//               of the Integration tier that references a Neemle.OrmLite package fails with ORMTIER002
+//   check      the tier projects (found under the two tier folders) pass the real guard and really are
 //               test projects (so the guard is not vacuous for them); no other project of the repository (the four
 //               NativeAOT consumers, PackConsumer, demo/) mentions Microsoft.NET.Test.Sdk or IsTestProject
 //   dotnet run scripts/TierRootGuard.cs -- self-test | check          exit 0 pass, 1 failure, 2 usage
@@ -118,6 +119,18 @@ int SelfTest()
         // a project in a tier is accepted at any depth below the root
         Plant(full, "tests/Unit/Deeper/Sub/Sub", true);
         Expect(full, "tests/Unit/Deeper/Sub/Sub", true, null, "accepted: tests/Unit/Deeper/Sub");
+        // ORMTIER002: an Integration test project never references a package of the library; JsonLite is not one
+        var planted = 0;
+        foreach (var (package, pass) in new[] { ("Neemle.OrmLite", false), ("Neemle.OrmLite.Sqlite", false),
+                     ("neemle.ormlite", false), ("Neemle.JsonLite", true) })
+        {
+            var folder = "tests/Integration/Reference" + planted++;
+            Plant(full, folder, true);
+            var project = Path.Combine(full, folder, Path.GetFileName(folder) + ".csproj");
+            File.WriteAllText(project, File.ReadAllText(project).Replace("</Project>",
+                "<ItemGroup><PackageReference Include=\"" + package + "\" /></ItemGroup></Project>", StringComparison.Ordinal));
+            Expect(full, folder, pass, "ORMTIER002", (pass ? "accepted" : "refused") + ": a reference to " + package);
+        }
         // the root file really imports the guard, and the target is keyed on IsTestProject
         var targets = File.ReadAllText(Path.Combine(real, "Directory.Build.targets"));
         if (!targets.Contains("<Import Project=\"build/TestTierGuard.targets\" />", StringComparison.Ordinal))
