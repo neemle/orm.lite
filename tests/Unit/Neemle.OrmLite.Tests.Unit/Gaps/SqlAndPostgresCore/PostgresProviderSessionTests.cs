@@ -7,7 +7,9 @@ public sealed class PostgresProviderSessionTests
 {
     [Theory(DisplayName = "the server version is asked once and a server of major 16 or newer is accepted")]
     [InlineData("160000")]
+    [InlineData("170000")]
     [InlineData("180001")]
+    [InlineData("190000")]
     public async Task A_new_enough_server_is_accepted(string version)
     {
         var database = new FakeDatabase().Answer(version);
@@ -47,14 +49,14 @@ public sealed class PostgresProviderSessionTests
 
         Assert.Same(connection, unit.Transaction.Connection);
         Assert.Null(unit.Release);
-        Assert.Equal(connection.Commands, connection.Executed);
+        Assert.Equal(connection.Commands, connection.Executed.Select(c => c.Command));
         Assert.All(connection.Executed, command =>
         {
-            Assert.Equal("SELECT set_config(@n, @v, true)", command.CommandText);
+            Assert.Equal("SELECT set_config(@n, @v, true)", command.Text);
             Assert.Same(unit.Transaction, command.Transaction);
-            Assert.Equal(["n", "v"], command.Bound.Select(p => p.Name));
+            Assert.Equal(["n", "v"], command.Parameters.Select(p => p.Name));
         });
-        var sent = connection.Executed.Select(c => $"{c.Bound[0].Value}={c.Bound[1].Value}/{c.CommandTimeout}");
+        var sent = connection.Executed.Select(c => $"{c.Parameters[0].Value}={c.Parameters[1].Value}/{c.Timeout}");
         Assert.Equal(expected ?? "", string.Join(';', sent));
     }
 

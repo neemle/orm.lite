@@ -36,10 +36,12 @@ public sealed class PostgresUrlOptionTests
         Assert.Equal(11, built.Count);
     }
 
-    [Fact(DisplayName = "a URL that names a host only sets the host only, with either scheme")]
-    public void A_bare_url_sets_the_host_only()
+    [Theory(DisplayName = "a URL that names a host only sets the host only, with either scheme")]
+    [InlineData("postgres")]
+    [InlineData("postgresql")]
+    public void A_bare_url_sets_the_host_only(string scheme)
     {
-        var built = Built("postgresql://db.example");
+        var built = Built(scheme + "://db.example");
 
         Assert.Single(built.Keys.Cast<object>());
         Assert.Equal("db.example", built["Host"]);

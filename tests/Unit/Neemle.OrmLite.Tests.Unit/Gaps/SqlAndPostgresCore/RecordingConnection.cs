@@ -8,7 +8,7 @@ internal sealed class RecordingConnection : DbConnection
 {
     internal List<RecordingCommand> Commands { get; } = [];
 
-    internal List<RecordingCommand> Executed { get; } = [];
+    internal List<SentCommand> Executed { get; } = [];
 
     [System.Diagnostics.CodeAnalysis.AllowNull]
     public override string ConnectionString { get; set; } = "recording";
@@ -50,6 +50,13 @@ internal sealed class RecordingConnection : DbConnection
     }
 }
 
+internal sealed record SentCommand(
+    RecordingCommand Command,
+    string Text,
+    int Timeout,
+    DbTransaction? Transaction,
+    IReadOnlyList<(string Name, object? Value)> Parameters);
+
 internal sealed class RecordingCommand(RecordingConnection connection) : DbCommand
 {
     private readonly FakeParameterCollection _parameters = new();
@@ -71,9 +78,6 @@ internal sealed class RecordingCommand(RecordingConnection connection) : DbComma
 
     protected override DbTransaction? DbTransaction { get; set; }
 
-    internal IReadOnlyList<(string Name, object? Value)> Bound =>
-        _parameters.Cast<DbParameter>().Select(p => (p.ParameterName, p.Value)).ToList();
-
     public override void Cancel() => throw new NotSupportedException();
 
     public override void Prepare() => throw new NotSupportedException();
@@ -82,7 +86,9 @@ internal sealed class RecordingCommand(RecordingConnection connection) : DbComma
 
     public override int ExecuteNonQuery()
     {
-        ((RecordingConnection)Connection!).Executed.Add(this);
+        var parameters = _parameters.Cast<DbParameter>().Select(p => (p.ParameterName, p.Value)).ToList();
+        ((RecordingConnection)Connection!).Executed.Add(
+            new SentCommand(this, CommandText, CommandTimeout, Transaction, parameters));
         return 1;
     }
 

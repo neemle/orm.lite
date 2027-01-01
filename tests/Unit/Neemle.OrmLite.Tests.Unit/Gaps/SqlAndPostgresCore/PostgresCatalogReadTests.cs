@@ -185,6 +185,22 @@ public sealed class PostgresCatalogReadTests
             AttributesOfParent("fk_z_editor"), AttributesOfParent("fk_a_author"));
     }
 
+    [Fact(DisplayName = "foreign keys are listed in ordinal name order, a capital before a small letter")]
+    public async Task Foreign_keys_are_ordered_ordinally()
+    {
+        var database = new FakeDatabase()
+            .Answer(Attributes((1, "id", "uuid", true)))
+            .Answer(FakeDatabase.Rows(
+                Key("fk_a", [1], [1], "people", "a", "a"),
+                Key("FK_b", [1], [1], "people", "a", "a")))
+            .Answer(Attributes((1, "id", "uuid", true)))
+            .Answer(Attributes((1, "id", "uuid", true)));
+
+        var keys = await Catalog(database).ForeignKeysAsync("docs");
+
+        Assert.Equal(["FK_b", "fk_a"], keys.Select(k => k.Name));
+    }
+
     [Fact(DisplayName = "a constraint name the catalogue returns is quoted as a literal when its parent is read, its apostrophe doubled")]
     public async Task A_name_from_the_catalogue_is_escaped()
     {

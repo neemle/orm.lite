@@ -16,9 +16,11 @@ public sealed class PostgresFactorySettingsTests
     {
         var built = Built(new OrmLiteOptions
         {
-            Host = "h", MaxPoolSize = 8, MinPoolSize = 2, ApplicationName = "billing", CommandTimeoutSeconds = 45,
+            Host = "typed.example", MaxPoolSize = 8, MinPoolSize = 2, ApplicationName = "billing",
+            CommandTimeoutSeconds = 45,
         });
 
+        Assert.Equal("typed.example", built["Host"]);
         Assert.Equal("8", built["Maximum Pool Size"]);
         Assert.Equal("2", built["Minimum Pool Size"]);
         Assert.Equal("billing", built["Application Name"]);
@@ -57,6 +59,7 @@ public sealed class PostgresFactorySettingsTests
             case "MaxPoolSize": options.MaxPoolSize = value; break;
             case "MinPoolSize": options.MinPoolSize = value; break;
             case "CommandTimeoutSeconds": options.CommandTimeoutSeconds = value; break;
+            default: throw new ArgumentOutOfRangeException(nameof(option), option, null);
         }
 
         Assert.Equal($"OrmLite:{option} is {value}, and a value below {floor} is refused.", Refused(options));
@@ -82,6 +85,7 @@ public sealed class PostgresFactorySettingsTests
             case "MinPoolSize": options.MinPoolSize = 1; break;
             case "ApplicationName": options.ApplicationName = "new"; break;
             case "CommandTimeoutSeconds": options.CommandTimeoutSeconds = 9; break;
+            default: throw new ArgumentOutOfRangeException(nameof(option), option, null);
         }
         var keyword = carried[..carried.IndexOf('=', StringComparison.Ordinal)];
 

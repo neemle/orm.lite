@@ -59,6 +59,8 @@ public sealed class UrlSettingsTests
     [Theory(DisplayName = "a query that holds an @ is refused before any key is read, so no part of a credential is echoed")]
     [InlineData("?{0}@host=1")]
     [InlineData("?a=1&pw={0}@host")]
+    [InlineData("?&pw={0}@host")]
+    [InlineData("?a&pw={0}@host")]
     public void An_at_sign_in_the_query_is_refused_first(string template)
     {
         var secret = FreshCredential.New();
@@ -89,6 +91,7 @@ public sealed class UrlSettingsTests
             case "Database": options.Database = "d"; break;
             case "Username": options.Username = FreshCredential.New(); break;
             case "Password": options.Password = FreshCredential.New(); break;
+            default: throw new ArgumentOutOfRangeException(nameof(option), option, null);
         }
 
         var refusal = Assert.Throws<InvalidOperationException>(() => UrlSettings.RefuseBeside(options));

@@ -63,6 +63,19 @@ public sealed class PostgresNameAndScriptRuleTests
             refusal.Message, StringComparison.Ordinal);
     }
 
+    [Theory(DisplayName = "the length of a constraint name is counted in bytes: 63 are kept and refused here, 64 are cut and are not")]
+    [InlineData(31, "k", true)]
+    [InlineData(32, "", false)]
+    public void A_name_is_measured_in_bytes(int twoByteLetters, string tail, bool refused)
+    {
+        var name = new string('é', twoByteLetters) + tail;
+        var script = new Script([new RenameTable("old", "t"), new DropForeignKey(name, "t")]);
+
+        var refusal = Record.Exception(() => PostgresScriptRules.Refuse(script));
+
+        Assert.Equal(refused ? typeof(NotSupportedException) : null, refusal?.GetType());
+    }
+
     [Fact(DisplayName = "a drop of a constraint name the server would cut names no object it kept, and is not refused here")]
     public void A_drop_of_an_over_long_name_is_not_refused_by_the_script_rule()
     {
