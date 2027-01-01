@@ -99,6 +99,7 @@ public sealed class PostgresProviderSessionTests
     [InlineData("Host=h;Username=u", "1:h:5432/u")]
     [InlineData("Database=app", null)]
     [InlineData("not a connection string", null)]
+    [InlineData("Host=h;Port=abc", null)]
     public void The_database_key(string connectionString, string? key)
     {
         using var source = new ConnectionStringSource(connectionString);
