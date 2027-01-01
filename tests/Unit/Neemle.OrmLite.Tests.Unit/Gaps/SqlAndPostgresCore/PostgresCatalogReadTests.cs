@@ -51,6 +51,26 @@ public sealed class PostgresCatalogReadTests
         Assert.All(database.Executed, e => Assert.Empty(e.Values));
     }
 
+    [Fact]
+    [Trait("Provenance", "ORML-341 FULL R2 MUT-08")]
+    public async Task Same_named_parents_can_have_different_columns()
+    {
+        var database = new FakeDatabase()
+            .Answer(Attributes(
+                (1, "author_id", "uuid", true),
+                (2, "editor_id", "uuid", true)))
+            .Answer(FakeDatabase.Rows(
+                Key("fk_author", [1], [1], "people", "a", "a"),
+                Key("fk_editor", [2], [1], "people", "a", "a")))
+            .Answer(Attributes((1, "author_key", "uuid", true)))
+            .Answer(Attributes((1, "editor_key", "uuid", true)));
+
+        var keys = await Catalog(database).ForeignKeysAsync("docs");
+
+        Assert.Equal(["author_key"], keys[0].ReferencedColumns);
+        Assert.Equal(["editor_key"], keys[1].ReferencedColumns);
+    }
+
     [Theory(DisplayName = "a view is read by name among views and materialized views, with its comment as the marker")]
     [InlineData("v1")]
     [InlineData(null)]
@@ -245,16 +265,33 @@ public sealed class PostgresCatalogReadTests
         Assert.Equal(action, key.OnUpdate);
     }
 
-    [Fact(DisplayName = "a referential action letter that has no action is refused, not read as another one")]
-    public async Task An_unknown_action_letter_is_refused()
+    [Theory(DisplayName = "a letter with no ReferentialAction, SET DEFAULT or an unknown one, is refused on delete and on update")]
+    [InlineData("d", "a", "d")]
+    [InlineData("a", "d", "d")]
+    [InlineData("z", "a", "z")]
+    [InlineData("a", "z", "z")]
+    public async Task An_action_without_a_mapping_is_refused(string onDelete, string onUpdate, string letter)
     {
         var database = new FakeDatabase()
             .Answer(Attributes((1, "id", "uuid", true)))
-            .Answer(FakeDatabase.Rows(Key("fk", [1], [1], "people", "d", "a")))
+            .Answer(FakeDatabase.Rows(Key("fk", [1], [1], "people", onDelete, onUpdate)))
             .Answer(Attributes((1, "id", "uuid", true)));
 
         var refusal = await Assert.ThrowsAsync<NotSupportedException>(() => Catalog(database).ForeignKeysAsync("docs"));
 
-        Assert.Equal("the referential action code 'd' has no ReferentialAction.", refusal.Message);
+        Assert.Equal($"the referential action code '{letter}' has no ReferentialAction.", refusal.Message);
+    }
+
+    [Fact(DisplayName = "a primary-key position is looked up by the column's catalogue number, which a dropped column leaves a gap in")]
+    public async Task A_dropped_column_leaves_the_key_positions_right()
+    {
+        var database = new FakeDatabase()
+            .Answer(Attributes((1, "id", "uuid", true), (3, "tenant", "bigint", true)))
+            .Answer(FakeDatabase.Rows([("indkey", "3"), ("indnkeyatts", 1)]));
+
+        var columns = await Catalog(database).ColumnsAsync("docs");
+
+        Assert.Equal(
+            [new CatalogColumn("id", "uuid", false, 0), new CatalogColumn("tenant", "bigint", false, 1)], columns);
     }
 }

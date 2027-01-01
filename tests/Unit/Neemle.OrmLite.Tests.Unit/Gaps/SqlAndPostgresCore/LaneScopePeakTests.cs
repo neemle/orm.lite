@@ -10,6 +10,25 @@ public sealed class LaneScopePeakTests
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
+    [Fact]
+    [Trait("Provenance", "ORML-341 FULL R2 MUT-01")]
+    public void Reacquiring_below_the_previous_peak_keeps_that_peak()
+    {
+        var scope = new DbLaneScope(DbLaneKind.Request, null);
+
+        scope.Acquire();
+        scope.Acquire();
+        scope.Acquire();
+        scope.Release();
+        scope.Release();
+
+        Assert.Equal((1, 3), (scope.HeldLeases, scope.PeakLeases));
+
+        scope.Acquire();
+
+        Assert.Equal((2, 3), (scope.HeldLeases, scope.PeakLeases));
+    }
+
     [Fact(DisplayName = "the peak stays where it was when a lease is returned and taken again, and rises past it after")]
     public void The_peak_is_kept_and_raised()
     {
@@ -19,11 +38,15 @@ public sealed class LaneScopePeakTests
         scope.Acquire();
         scope.Release();
         var returned = (scope.HeldLeases, scope.PeakLeases);
+        scope.Release();
+        scope.Acquire();
+        var below = (scope.HeldLeases, scope.PeakLeases);
         scope.Acquire();
         var again = (scope.HeldLeases, scope.PeakLeases);
         scope.Acquire();
 
         Assert.Equal((1, 2), returned);
+        Assert.Equal((1, 2), below);
         Assert.Equal((2, 2), again);
         Assert.Equal((3, 3), (scope.HeldLeases, scope.PeakLeases));
     }

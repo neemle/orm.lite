@@ -94,6 +94,28 @@ public sealed class PostgresFactorySettingsTests
             Refused(options));
     }
 
+    [Theory(DisplayName = "a keyword that the Url already set is refused beside the same typed option")]
+    [InlineData("MaxPoolSize", "max_pool_size=4", "Maximum Pool Size")]
+    [InlineData("MinPoolSize", "min_pool_size=4", "Minimum Pool Size")]
+    [InlineData("ApplicationName", "application_name=old", "Application Name")]
+    [InlineData("CommandTimeoutSeconds", "command_timeout=4", "Command Timeout")]
+    public void A_value_given_by_the_url_and_an_option_is_refused(string option, string carried, string keyword)
+    {
+        var options = new OrmLiteOptions { Url = "postgres://h?" + carried };
+        switch (option)
+        {
+            case "MaxPoolSize": options.MaxPoolSize = 9; break;
+            case "MinPoolSize": options.MinPoolSize = 1; break;
+            case "ApplicationName": options.ApplicationName = "new"; break;
+            case "CommandTimeoutSeconds": options.CommandTimeoutSeconds = 9; break;
+            default: throw new ArgumentOutOfRangeException(nameof(option), option, null);
+        }
+
+        Assert.Equal(
+            $"OrmLite:{option} is set and the ConnectionString carries '{keyword}' as well; set it in one place.",
+            Refused(options));
+    }
+
     [Theory(DisplayName = "a pool size has no pool to size while pooling is off, and the refusal names who set it")]
     [InlineData("OrmLite:MaxPoolSize", null, 3, null)]
     [InlineData("OrmLite:MinPoolSize", null, null, 1)]
@@ -165,6 +187,8 @@ public sealed class PostgresFactorySettingsTests
     [InlineData("Host=h;Maximum Pool Size=7", 7)]
     [InlineData("Host=h", 100)]
     [InlineData("Host=h;Pooling=false;Maximum Pool Size=7", null)]
+    [InlineData("not a connection string", null)]
+    [InlineData("Host=h;Port=abc", null)]
     public void The_default_limit_follows_the_pool(string connectionString, int? limit)
     {
         using var source = new ConnectionStringSource(connectionString);

@@ -72,6 +72,33 @@ public sealed class PostgresUrlOptionTests
         Assert.Equal($"{head}:{middle}:{tail}", password["Password"]);
     }
 
+    [Fact(DisplayName = "a password keeps every colon after the first one, which ends the user name")]
+    public void A_password_keeps_its_colons()
+    {
+        var name = FreshCredential.New();
+        var (head, tail) = (FreshCredential.New(), FreshCredential.New());
+
+        var built = Built($"postgres://{name}:{head}:{tail}@h");
+
+        Assert.Equal(name, built["Username"]);
+        Assert.Equal($"{head}:{tail}", built["Password"]);
+    }
+
+    [Theory(DisplayName = "an option name in another case is not a mapped option")]
+    [InlineData("SSLMODE")]
+    [InlineData("Schema")]
+    public void Option_names_are_case_sensitive(string key) =>
+        Assert.StartsWith(
+            $"OrmLite:Url carries the query option '{key}', which is not mapped;",
+            Refused($"postgres://h?{key}=disable"), StringComparison.Ordinal);
+
+    [Theory(DisplayName = "the shape of the whole query is judged before any option: a later defect of shape wins")]
+    [InlineData("sslmode=invalid&", "OrmLite:Url has an empty query option.")]
+    [InlineData("unknown=1&a", "OrmLite:Url query option 'a' has no value.")]
+    [InlineData("max_pool_size=0&a=1&a=2", "OrmLite:Url carries the query option 'a' twice.")]
+    public void A_defect_of_shape_wins_over_a_defect_of_meaning(string query, string message) =>
+        Assert.Equal(message, Refused("postgres://h?" + query));
+
     [Fact(DisplayName = "a URL without a host leaves the host to be refused by name")]
     public void A_url_without_a_host_needs_one() =>
         Assert.Equal("provider 'postgres' needs OrmLite:Host (or OrmLite:ConnectionString).", Refused("postgres:///db"));

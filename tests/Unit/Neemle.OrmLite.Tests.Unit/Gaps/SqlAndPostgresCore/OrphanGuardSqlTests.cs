@@ -18,6 +18,21 @@ public sealed class OrphanGuardSqlTests
         Assert.Equal(new StatementParameter(0, "owner", GuardNativeModel.Key(1)), Assert.Single(statement.Parameters));
     }
 
+    [Fact]
+    [Trait("Provenance", "ORML-341 FULL R2 MUT-03")]
+    public void A_parent_observation_can_have_no_lock_suffix()
+    {
+        var shape = new OrphanGuardShape(
+            OrdinaryOrphanProfiles.Request(false));
+
+        var statement = OrphanGuardSql.Parent(
+            Provider, shape, "", Tables);
+
+        AssertOwnerRead(
+            "SELECT \"id\" FROM \"app\".\"parents\" WHERE \"id\" = @owner",
+            statement);
+    }
+
     [Fact(DisplayName = "the parent observation selects the parent's key by the bound key, with the provider's lock suffix")]
     public void The_parent_row_is_read()
     {
