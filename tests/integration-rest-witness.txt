@@ -311,3 +311,4 @@ Neemle.OrmLite.Tests.Integration.Orphans.SqliteOrphanGraphOriginTests	graph read
 Neemle.OrmLite.Tests.Integration.Orphans.SqliteOrphanLateOriginTests	reads around a late orphan registration on a real SQLite file (ORML-637)
 Neemle.OrmLite.Tests.Integration.Orphans.SqliteOrphanMaterializerTests	full and partial read paths of orphan rows on a real SQLite file (ORML-637)
 Neemle.OrmLite.Tests.Integration.Orphans.SqliteOrphanRegistrationReadTests	a read under a replaced descriptor on a real SQLite file (ORML-637)
+Neemle.OrmLite.Tests.Integration.FileIds.SqliteFileIdSweepTests	a sweep of the file-id registry over real files reaches every outcome for an entry on every run (ORML-327)
