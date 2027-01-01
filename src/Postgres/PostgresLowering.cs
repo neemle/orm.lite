@@ -130,6 +130,8 @@ internal static class PostgresLowering
         return new Script(L(create, marker));
     }
 
+    private static readonly Func<Node, string> KeyColumnOf = ColumnOf;
+
     private static string ColumnOf(Node term) => term switch
     {
         ColumnRef c => c.Column,
@@ -188,7 +190,7 @@ internal static class PostgresLowering
 
     private static PgQuery DuplicateKey(ConvertToLiveOnlyIndex n, IReadOnlyList<Node> terms)
     {
-        var columns = terms.Select(ColumnOf).Distinct(StringComparer.Ordinal).ToList();
+        var columns = terms.Select(KeyColumnOf).Distinct(StringComparer.Ordinal).ToList();
         var texts = terms.Select(t => (Node)new PgCast(t, "text"));
         return new PgQuery(
             L(Call("concat_ws", [S(PostgresDdlDataLiterals.ListSeparator), .. texts])),
@@ -282,7 +284,7 @@ internal static class PostgresLowering
         var statements = new List<Node> { new PgSetLocal(PostgresDdlDataLiterals.LockTimeoutSetting, S(PostgresDdlDataLiterals.LockTimeoutValue)) };
         foreach (var item in n.Indexes.Cast<ReconcileIndex>())
         {
-            var columns = item.GuardColumns.Select(ColumnOf).ToList();
+            var columns = item.GuardColumns.Select(KeyColumnOf).ToList();
             statements.Add(Drift(item, columns));
             statements.Add(new PgBlock(
                 "reconcile",
@@ -414,7 +416,7 @@ internal static class PostgresLowering
 
     private static PgBlock CollisionCheck(ReconcileIndex item, IReadOnlyList<string> guarded)
     {
-        var keys = item.CollisionKeys!.Select(ColumnOf).ToList();
+        var keys = item.CollisionKeys!.Select(KeyColumnOf).ToList();
         var loop = PostgresNames.Splice(
             PostgresDdlDataLiterals.CollisionLoopTemplate,
             PostgresNames.Text(PostgresNames.Ident(item.Create.Table).Text),

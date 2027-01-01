@@ -29,6 +29,8 @@ internal static class ExternalMappingReader
 
     private const string ColumnAttribute = "Neemle.OrmLite.ExternalColumnAttribute";
 
+    private static readonly Func<AttributeData, bool> OrmAttribute = IsOrmAttribute;
+
     internal sealed record Mapping(Entity? Entity, string Model, Location Marker, string? Attributed,
         EquatableArray<MappingIssue> Issues);
 
@@ -72,7 +74,7 @@ internal static class ExternalMappingReader
                  && Buildability.BoundConstructor(model, AccessRules.Reaches(model, compilation.Assembly)) is null)
             issues.Add(Issue(at, "the parameterless constructor of '" + name + "' is not accessible from this "
                 + "assembly, so the generated code cannot build it from a row"));
-        var attributed = model.GetAttributes().FirstOrDefault(IsOrmAttribute);
+        var attributed = model.GetAttributes().FirstOrDefault(OrmAttribute);
         var entity = issues.Count == 0
             ? EntityReader.ReadEntity(model, false, new ExternalShape(table, columns), compilation.Assembly)
                 with { Location = at, Marker = new ExternalMarker(NamespaceOf(marker), marker.Name) }
@@ -101,7 +103,7 @@ internal static class ExternalMappingReader
         foreach (var twice in columns.GroupBy(c => c.Property).Where(g => g.Count() > 1))
             yield return Issue(at, "'" + model.Name + "." + twice.Key + "' has more than one [ExternalColumn]");
         foreach (var property in properties)
-            foreach (var attribute in EffectiveAttrs(property).Where(IsOrmAttribute))
+            foreach (var attribute in EffectiveAttrs(property).Where(OrmAttribute))
                 yield return Issue(at, "'" + model.Name + "." + property.Name + "' carries ["
                     + attribute.AttributeClass!.Name.Replace("Attribute", "") + "], an ORM attribute, at "
                     + Where(LocationOf(property)) + "; a model mapped by [ExternalMapping] "

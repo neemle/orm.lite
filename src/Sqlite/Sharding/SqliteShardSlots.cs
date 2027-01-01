@@ -11,6 +11,8 @@ namespace Neemle.OrmLite.Sqlite;
 /// </summary>
 internal sealed class SqliteShardSlots : IShardSlots
 {
+    private static readonly Func<DbDataReader, (string Set, long Slot, long Version, long Count)> StampMap = SqliteShardStamp.Map;
+
     private readonly ShardSnapshot _snapshot;
 
     private readonly SqliteShardAdmission _admission;
@@ -35,7 +37,7 @@ internal sealed class SqliteShardSlots : IShardSlots
         var unit = await BeginUnitAsync(slot, ct);
         try
         {
-            var rows = await unit.RowsAsync(SqliteShardStamp.Read(), SqliteShardStamp.Map, ct);
+            var rows = await unit.RowsAsync(SqliteShardStamp.Read(), StampMap, ct);
             SqliteShardStamp.Require(rows, _snapshot, slot);
             return unit;
         }
@@ -72,7 +74,7 @@ internal sealed class SqliteShardSlots : IShardSlots
         await using var connection = await source.OpenConnectionAsync(ct);
         try
         {
-            var stamp = await SqliteShardReads.RowsAsync(connection, SqliteShardStamp.Read(), SqliteShardStamp.Map, ct);
+            var stamp = await SqliteShardReads.RowsAsync(connection, SqliteShardStamp.Read(), StampMap, ct);
             SqliteShardStamp.Require(stamp, _snapshot, slot);
             return new ShardSlotState(true, await HistoryAsync(connection, ct));
         }

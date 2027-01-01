@@ -79,7 +79,7 @@ string[] TestTokens() =>
     ".tools/dotnet-coverage connect unit 'dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj",
     "dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx",
     ".tools/dotnet-coverage shutdown unit",
-    "dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode report",
+    "dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode ratchet --stale fail --baseline tests/coverage-baseline.unit.tsv",
     "dotnet test",
     ".tools/dotnet-coverage collect --server-mode --background --session-id integration",
     ".tools/dotnet-coverage connect integration",
@@ -512,7 +512,7 @@ jobs:
       - run: .tools/dotnet-coverage connect unit 'dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit.Roslyn14/Neemle.OrmLite.Tests.Unit.Roslyn14.csproj -c Release --no-build --logger "trx;LogFileName=unit-roslyn14.trx"'
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/unit-roslyn14.trx tests/unit-roslyn14-allowlist.txt --require-postgres tests/unit-roslyn14-witness.txt
       - run: .tools/dotnet-coverage shutdown unit
-      - run: dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode report
+      - run: dotnet run scripts/CoverageGate.cs -- check TestResults/unit.cobertura.xml --tier unit --mode ratchet --stale fail --baseline tests/coverage-baseline.unit.tsv
       - name: Run unit zone
         run: >-
           dotnet test tests/Unit/Neemle.OrmLite.Tests.Unit/Neemle.OrmLite.Tests.Unit.csproj -c Release --no-build

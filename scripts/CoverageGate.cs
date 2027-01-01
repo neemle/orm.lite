@@ -13,10 +13,11 @@
 // Modes. hard: fails below 100 percent on lines, branches and methods (and classes for --tier integration) over the
 //   five assemblies; it refuses --baseline. ratchet: compares the uncovered counts with the baseline file (keyed
 //   assembly, class, method) and fails when an uncovered line or branch count rises, when a method that is not in the
-//   baseline is uncovered, and (--stale fail, the default) when a baseline row is now fully covered or its method is gone,
-//   because stale rows must be deleted so that the file only shrinks; --stale report prints those rows and leaves the
-//   exit code to the other checks (local reading only: a CI step pins the default). report: prints a table per assembly
-//   and never fails on the numbers below 100 percent.
+//   baseline is uncovered, and (--stale fail, the default) when a baseline row is stale: its method is now fully covered
+//   or gone, or an uncovered count of it shrank; stale rows must be deleted or lowered so that the file only shrinks and
+//   keeps no room for a later rise. --stale report prints those rows and leaves the exit code to the other checks (local
+//   reading only: a CI step pins the default). report: prints a table per assembly and never fails on the numbers below
+//   100 percent.
 // The report must hold the five assemblies Neemle.OrmLite.Runtime, Sql, Sqlite, Postgres and Generator and no other
 // (so that a settings typo cannot shrink the denominator, and a sixth assembly is a decision, not a drift), and each of
 // them must have at least one branch (a report without branch data is not a measurement); every mode refuses both.
@@ -194,6 +195,9 @@ Dictionary<string, (int Lines, int Branches)> ReadBaseline(string text)
             f.Add("uncovered lines rose from " + old.Lines + " to " + m.UncoveredLines + ": " + m.Key.Replace('\t', ' '));
         else if (m.UncoveredBranches > old.Branches)
             f.Add("uncovered branches rose from " + old.Branches + " to " + m.UncoveredBranches + ": " + m.Key.Replace('\t', ' '));
+        else if (m.UncoveredLines < old.Lines || m.UncoveredBranches < old.Branches)
+            stale.Add("stale baseline row (its uncovered count shrank, lower it to " + m.UncoveredLines + " lines, " + m.UncoveredBranches + " branches): "
+                + m.Key.Replace('\t', ' '));
     }
     var open = r.Methods.Where(m => m.UncoveredLines > 0 || m.UncoveredBranches > 0).Select(m => m.Key).ToHashSet();
     foreach (var key in baseline.Keys.Where(k => !open.Contains(k)).OrderBy(k => k, StringComparer.Ordinal))
@@ -455,7 +459,13 @@ int SelfTest()
     Case("the branch row of A.M fully covered is stale", "check fewerRows --tier unit --mode ratchet --baseline base", 1, Rt + " A M()");
     files["shrink"] = Five(Rt, Cls("B", Meth("Z", L(1, 0), L(4, 1)), Meth("Y", L(2, 0), L(3, 1))) + Cls("A", Meth("M", Br(1, 1, 1, 2))));
     files["bigBase"] = Rt + "\tB\tZ()\t2\t0\n" + Rt + "\tB\tY()\t1\t0\n" + Rt + "\tA\tM()\t0\t1\n";
-    Case("an uncovered count that shrinks, not to zero, passes", "check shrink --tier unit --mode ratchet --baseline bigBase", 0);
+    Case("an uncovered line count that shrinks, not to zero, is stale and fails", "check shrink --tier unit --mode ratchet --baseline bigBase", 1,
+        "shrank, lower it to 1 lines, 0 branches): " + Rt + " B Z()");
+    files["bigBranchBase"] = Rt + "\tA\tM()\t0\t2\n" + Rt + "\tB\tY()\t1\t0\n" + Rt + "\tB\tZ()\t1\t0\n";
+    Case("an uncovered branch count that shrinks, not to zero, is stale and fails", "check mixedA --tier unit --mode ratchet --baseline bigBranchBase", 1,
+        "shrank, lower it to 0 lines, 1 branches): " + Rt + " A M()");
+    Case("--stale report prints the shrunk row and passes", "check shrink --tier unit --mode ratchet --baseline bigBase --stale report", 0,
+        "report: stale baseline row (its uncovered count shrank", inOutput: true);
     Case("ratchet keeps the assembly check", "check fourAssemblies --tier unit --mode ratchet --baseline base", 1, "lacks the assembly");
     files["emptyBase"] = "";
     Case("an assembly with zero branches fails ratchet", "check noBranch --tier unit --mode ratchet --baseline emptyBase", 1, Rt + " has zero branches");
