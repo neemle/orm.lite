@@ -21,4 +21,25 @@
            Text="The test project $(MSBuildProjectName) ($(_OrmLiteTierPath)) is outside the two tier roots tests/Unit/ and tests/Integration/. A test project belongs to exactly one tier, and the tier is its folder; move it under one of them." />
   </Target>
 
+  <!-- The Integration tier builds against the projects of src/, and its consumer builds (ConsumerBuild/) restore the
+       packed library in a temporary folder of their own (ORML-327, ORML-161 AD7). A test project of the tier therefore
+       never references a Neemle.OrmLite package itself: a packed copy would stand beside the sources the tier measures.
+       Neemle.JsonLite is another library and is not concerned. This target hooks the guard above as well, so that
+       scripts/TierRootGuard.cs proves both with one MSBuild call. -->
+  <Target Name="OrmLiteIntegrationPackageGuard" BeforeTargets="BeforeBuild;OrmLiteTestTierGuard"
+          Condition="'$(IsTestProject)' == 'true'">
+    <PropertyGroup>
+      <_OrmLiteRepositoryRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))</_OrmLiteRepositoryRoot>
+      <_OrmLiteProjectPath>$([MSBuild]::MakeRelative('$(_OrmLiteRepositoryRoot)', '$(MSBuildProjectDirectory)/').Replace('\', '/'))</_OrmLiteProjectPath>
+    </PropertyGroup>
+    <ItemGroup>
+      <_OrmLitePackedReference Include="@(PackageReference)"
+                               Condition="$([System.String]::Copy('%(Identity)').StartsWith('Neemle.OrmLite', System.StringComparison.OrdinalIgnoreCase))" />
+    </ItemGroup>
+
+    <Error Code="ORMTIER002"
+           Condition="'@(_OrmLitePackedReference)' != '' And $(_OrmLiteProjectPath.StartsWith('tests/Integration/', System.StringComparison.Ordinal))"
+           Text="The test project $(MSBuildProjectName) of the Integration tier references the packed library (@(_OrmLitePackedReference, ', ')). The tier builds against the projects of src/; only the consumer builds, in their temporary folders, restore the packages." />
+  </Target>
+
 </Project>

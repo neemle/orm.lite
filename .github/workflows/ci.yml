@@ -313,9 +313,10 @@ jobs:
         id: integration-shutdown
         timeout-minutes: 10
         run: .tools/dotnet-coverage shutdown integration
-      - name: Report the coverage of the Integration tier and refuse a wrong assembly set or missing branch data
+      - name: Refuse an Integration coverage worse than the baseline, a wrong assembly set or missing branch data
         run: >-
-          dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode report
+          dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode ratchet
+          --stale fail --baseline tests/coverage-baseline.integration.tsv
       - name: Run the data-literal tests of the Integration tier again under a non-UTC time zone
         timeout-minutes: 10
         env:

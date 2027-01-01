@@ -8,7 +8,8 @@
 // timeout of 20 to 25 minutes and its own TRX `integration-<part>.trx` (the filters themselves are
 // scripts/WorkflowShape.cs); each tier collects coverage in one dotnet-coverage server-mode session with cobertura
 // output, every test step of the tier connected to it, then shutdown and the coverage gate (Unit: ratchet against
-// tests/coverage-baseline.unit.tsv, stale rows fail; Integration: report mode), with no merge; every
+// tests/coverage-baseline.unit.tsv, Integration: ratchet against tests/coverage-baseline.integration.tsv, stale rows
+// fail in both), with no merge; every
 // `dotnet test` step caps xUnit at one thread (the parallel run was killed for memory); the
 // data-literal tests of each tier run once more under a non-UTC TZ, each with a TRX and a gate
 // of its own and no coverage (the default UTC runner cannot tell the Local to UTC conversion of a moment from none); the Roslyn 4.14 harness of the Unit tier (ORML-356)
@@ -280,7 +281,7 @@ void Sessions(List<Step> steps, List<string> runs, List<string> f)
         var starts = all.Where(i => Has(runs[i], "--session-id " + tier + " ")).ToList();
         var shutdown = ".tools/dotnet-coverage shutdown " + tier;
         var ends = all.Where(i => runs[i] == shutdown).ToList();
-        var mode = tier == "unit" ? "ratchet --stale fail --baseline tests/coverage-baseline.unit.tsv" : "report";
+        var mode = $"ratchet --stale fail --baseline tests/coverage-baseline.{tier}.tsv";
         var report = $"dotnet run scripts/CoverageGate.cs -- check TestResults/{tier}.cobertura.xml --tier {tier} --mode {mode}";
         var gates = all.Where(i => runs[i] == report).ToList();
         if (starts.Count != 1)
@@ -419,7 +420,7 @@ jobs:
       - run: dotnet run scripts/SkipGate.cs -- check TestResults/integration-rest.trx a --require-postgres b
       - run: .tools/dotnet-coverage shutdown integration
         id: integration-shutdown
-      - run: dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode report
+      - run: dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode ratchet --stale fail --baseline tests/coverage-baseline.integration.tsv
       - name: IntegrationZone
         env:
           TZ: Pacific/Auckland
@@ -580,7 +581,7 @@ List<Case> CaseTable() =>
     no unit shutdown~drop~shutdown unit~~exactly one step `.tools/dotnet-coverage shutdown unit`
     a Unit step after the unit shutdown~before~shutdown unit~- name: Unit~every unit test step must run between
     no unit coverage report~drop~CoverageGate.cs -- check TestResults/unit~~--tier unit --mode ratchet --stale fail --baseline tests/coverage-baseline.unit.tsv`, it has 0
-    a report in another mode~sub~--tier integration --mode report~--tier integration --mode hard~--tier integration --mode report`, it has 0
+    a report in another mode~sub~--tier integration --mode ratchet --stale fail --baseline tests/coverage-baseline.integration.tsv~--tier integration --mode report~--tier integration --mode ratchet --stale fail --baseline tests/coverage-baseline.integration.tsv`, it has 0
     a masked unit report~sub~--tier unit --mode ratchet --stale fail --baseline tests/coverage-baseline.unit.tsv~--tier unit --mode ratchet --stale fail --baseline tests/coverage-baseline.unit.tsv || true~--tier unit --mode ratchet --stale fail --baseline tests/coverage-baseline.unit.tsv`, it has 0
     a unit report before the shutdown~before~CoverageGate.cs -- check TestResults/unit~shutdown unit~the unit coverage report must come after
     no console logger~sub~ --logger "console;verbosity=detailed"~~lacks `--logger "console;verbosity=detailed"`

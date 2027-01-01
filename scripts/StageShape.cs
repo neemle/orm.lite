@@ -73,6 +73,7 @@ Stage[] Stages() =>
 string[] TestTokens() =>
 [
     "dotnet build",
+    "dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts",
     ".tools/dotnet-coverage collect --server-mode --background --session-id unit",
     ".tools/dotnet-coverage connect unit",
     "dotnet run scripts/SkipGate.cs -- check",
@@ -86,7 +87,7 @@ string[] TestTokens() =>
     .. new[] { "consumer", "postgres", "rest" }
         .Select(p => $"dotnet run scripts/SkipGate.cs -- check TestResults/integration-{p}.trx"),
     ".tools/dotnet-coverage shutdown integration",
-    "dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode report",
+    "dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode ratchet --stale fail --baseline tests/coverage-baseline.integration.tsv",
 ];
 
 string[] StaticTokens() =>
@@ -489,6 +490,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: dotnet build Neemle.OrmLite.slnx -c Release
+      - name: Pack the feed
+        run: dotnet pack Neemle.OrmLite.slnx -c Release -o artifacts -m:1
       - run: .tools/dotnet-coverage collect --server-mode --background --session-id unit
       - name: Run ports
         run: >-
@@ -547,7 +550,7 @@ jobs:
           dotnet run scripts/SkipGate.cs -- check TestResults/integration-rest.trx
           tests/integration-rest-allowlist.txt --require-postgres tests/integration-rest-witness.txt
       - run: .tools/dotnet-coverage shutdown integration
-      - run: dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode report
+      - run: dotnet run scripts/CoverageGate.cs -- check TestResults/integration.cobertura.xml --tier integration --mode ratchet --stale fail --baseline tests/coverage-baseline.integration.tsv
       - name: Run integration zone
         run: >-
           dotnet test tests/Integration/Neemle.OrmLite.Tests.Integration/Neemle.OrmLite.Tests.Integration.csproj
