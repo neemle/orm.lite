@@ -94,17 +94,20 @@ public sealed class PostgresProviderSessionTests
     }
 
     [Theory(DisplayName = "the database key is the lower-cased host, the port and the database the session would reach")]
-    [InlineData("Host=DB.Example;Port=6000;Database=app;Username=u;Password=S3cret", "10:db.example:6000/app")]
+    [InlineData("Host=DB.Example;Port=6000;Database=app;Username={0};Password={1}", "10:db.example:6000/app")]
     [InlineData("Host=h;Database=app", "1:h:5432/app")]
-    [InlineData("Host=h;Username=u", "1:h:5432/u")]
+    [InlineData("Host=h;Username={0}", "1:h:5432/{0}")]
     [InlineData("Database=app", null)]
     [InlineData("not a connection string", null)]
     [InlineData("Host=h;Port=abc", null)]
-    public void The_database_key(string connectionString, string? key)
+    public void The_database_key(string template, string? expected)
     {
-        using var source = new ConnectionStringSource(connectionString);
+        var (user, password) = (FreshCredential.New(), FreshCredential.New());
+        using var source = new ConnectionStringSource(string.Format(template, user, password));
 
-        Assert.Equal(key, PostgresProvider.Instance.DatabaseKeyOf(source));
+        var key = PostgresProvider.Instance.DatabaseKeyOf(source);
+
+        Assert.Equal(expected is null ? null : string.Format(expected, user), key);
     }
 
     [Fact(DisplayName = "a source that names neither database nor user is keyed on a mark no database name can be")]

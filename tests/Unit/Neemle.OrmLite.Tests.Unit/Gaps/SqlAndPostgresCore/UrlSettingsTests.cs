@@ -57,14 +57,16 @@ public sealed class UrlSettingsTests
     }
 
     [Theory(DisplayName = "a query that holds an @ is refused before any key is read, so no part of a credential is echoed")]
-    [InlineData("?S3cretTail@host=1")]
-    [InlineData("?a=1&pw=S3cretTail@host")]
-    public void An_at_sign_in_the_query_is_refused_first(string query)
+    [InlineData("?{0}@host=1")]
+    [InlineData("?a=1&pw={0}@host")]
+    public void An_at_sign_in_the_query_is_refused_first(string template)
     {
-        var refusal = Assert.Throws<InvalidOperationException>(() => Read(query));
+        var secret = FreshCredential.New();
+
+        var refusal = Assert.Throws<InvalidOperationException>(() => Read(string.Format(template, secret)));
 
         Assert.StartsWith("OrmLite:Url has an @ in its query;", refusal.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("S3cretTail", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, refusal.Message, StringComparison.Ordinal);
     }
 
     [Theory(DisplayName = "a Url beside any other way to say where the database is, is refused naming both")]
@@ -85,8 +87,8 @@ public sealed class UrlSettingsTests
             case "Host": options.Host = "a"; break;
             case "Port": options.Port = 1; break;
             case "Database": options.Database = "d"; break;
-            case "Username": options.Username = "u"; break;
-            case "Password": options.Password = "p"; break;
+            case "Username": options.Username = FreshCredential.New(); break;
+            case "Password": options.Password = FreshCredential.New(); break;
         }
 
         var refusal = Assert.Throws<InvalidOperationException>(() => UrlSettings.RefuseBeside(options));

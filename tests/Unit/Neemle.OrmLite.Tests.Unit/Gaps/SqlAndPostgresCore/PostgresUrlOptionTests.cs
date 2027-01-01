@@ -15,13 +15,17 @@ public sealed class PostgresUrlOptionTests
     [Fact(DisplayName = "every part of a postgres URL lands on its own driver keyword, decoded")]
     public void A_full_url_is_mapped()
     {
-        var built = Built("  postgres://us%40er:p%3Aw@db.example:6543/app%20db?sslmode=verify-full&schema=s1"
+        var user = $"{FreshCredential.New()}@{FreshCredential.New()}";
+        var password = $"{FreshCredential.New()}:{FreshCredential.New()}";
+
+        var built = Built($"  postgres://{Uri.EscapeDataString(user)}:{Uri.EscapeDataString(password)}"
+            + "@db.example:6543/app%20db?sslmode=verify-full&schema=s1"
             + "&application_name=ap%20p&max_pool_size=7&min_pool_size=2&command_timeout=9  ");
 
         Assert.Equal("db.example", built["Host"]);
         Assert.Equal("6543", built["Port"]);
-        Assert.Equal("us@er", built["Username"]);
-        Assert.Equal("p:w", built["Password"]);
+        Assert.Equal(user, built["Username"]);
+        Assert.Equal(password, built["Password"]);
         Assert.Equal("app db", built["Database"]);
         Assert.Equal("VerifyFull", built["SSL Mode"]);
         Assert.Equal("s1", built["Search Path"]);
@@ -54,13 +58,16 @@ public sealed class PostgresUrlOptionTests
     [Fact(DisplayName = "a user without a password and a password without a user are each set alone")]
     public void Credentials_are_split_at_the_first_colon()
     {
-        var user = Built("postgres://bob@h");
-        var password = Built("postgres://:s%3Acret:tail@h");
+        var name = FreshCredential.New();
+        var (head, middle, tail) = (FreshCredential.New(), FreshCredential.New(), FreshCredential.New());
 
-        Assert.Equal("bob", user["Username"]);
+        var user = Built($"postgres://{name}@h");
+        var password = Built($"postgres://:{head}%3A{middle}:{tail}@h");
+
+        Assert.Equal(name, user["Username"]);
         Assert.False(user.ContainsKey("Password"));
         Assert.False(password.ContainsKey("Username"));
-        Assert.Equal("s:cret:tail", password["Password"]);
+        Assert.Equal($"{head}:{middle}:{tail}", password["Password"]);
     }
 
     [Fact(DisplayName = "a URL without a host leaves the host to be refused by name")]
@@ -68,24 +75,30 @@ public sealed class PostgresUrlOptionTests
         Assert.Equal("provider 'postgres' needs OrmLite:Host (or OrmLite:ConnectionString).", Refused("postgres:///db"));
 
     [Theory(DisplayName = "a text that is not a postgres URL is refused without being repeated")]
-    [InlineData("S3cretTail")]
-    [InlineData("mysql://u:S3cretTail@h/db")]
-    [InlineData("postgres://u:S3cretTail@h/db#part")]
-    public void A_foreign_url_is_refused(string url)
+    [InlineData("{1}")]
+    [InlineData("mysql://{0}:{1}@h/db")]
+    [InlineData("postgres://{0}:{1}@h/db#part")]
+    public void A_foreign_url_is_refused(string template)
     {
-        var message = Refused(url);
+        var (user, secret) = (FreshCredential.New(), FreshCredential.New());
+
+        var message = Refused(string.Format(template, user, secret));
 
         Assert.StartsWith("OrmLite:Url is not a postgres URL:", message, StringComparison.Ordinal);
-        Assert.DoesNotContain("S3cretTail", message, StringComparison.Ordinal);
+        Assert.DoesNotContain(user, message, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, message, StringComparison.Ordinal);
     }
 
     [Fact(DisplayName = "an @ in the database name is a cut password and is refused without being repeated")]
     public void An_at_sign_in_the_database_name_is_refused()
     {
-        var message = Refused("postgres://u:12/S3cretTail@h/db");
+        var (user, secret) = (FreshCredential.New(), FreshCredential.New());
+
+        var message = Refused($"postgres://{user}:12/{secret}@h/db");
 
         Assert.StartsWith("OrmLite:Url has an @ in its database name;", message, StringComparison.Ordinal);
-        Assert.DoesNotContain("S3cretTail", message, StringComparison.Ordinal);
+        Assert.DoesNotContain(user, message, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, message, StringComparison.Ordinal);
     }
 
     [Theory(DisplayName = "a database name holds no slash, written or encoded")]
@@ -107,7 +120,9 @@ public sealed class PostgresUrlOptionTests
     [Fact(DisplayName = "an sslmode that is no such word is refused with the words that are, not with the value")]
     public void An_unknown_sslmode_is_refused()
     {
-        var message = Refused("postgres://h?sslmode=S3cretTail");
+        var secret = FreshCredential.New();
+
+        var message = Refused($"postgres://h?sslmode={secret}");
 
         Assert.Equal(
             "OrmLite:Url query option 'sslmode' is not one of disable, allow, prefer, require, verify-ca, verify-full.",
