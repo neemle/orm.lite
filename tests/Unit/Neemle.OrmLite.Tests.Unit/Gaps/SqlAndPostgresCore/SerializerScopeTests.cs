@@ -135,13 +135,13 @@ public sealed class SerializerScopeTests
         var node = new PgIf(
             new Compare(CompareOp.Equal, new ColumnRef("a"), new NamedParam("x", 1)),
             [new PgExecuteStatement(inner)],
-            [new Compare(CompareOp.Equal, new ColumnRef("d"), new NamedParam("y", 2))]);
+            [new Compare(CompareOp.Equal, new ColumnRef("d"), new NamedParam("y", 3))]);
 
         var written = Serializer().Serialize(node);
 
         Assert.Equal(
             "IF \"a\" = @x THEN EXECUTE '(\"b\" = @x AND \"c\" = @y)'; ELSE \"d\" = @y; END IF", written.Text);
         Assert.Equal(
-            [new StatementParameter(0, "x", 1), new StatementParameter(1, "y", 2)], written.Parameters);
+            [new StatementParameter(0, "x", 1), new StatementParameter(1, "y", 3)], written.Parameters);
     }
 }

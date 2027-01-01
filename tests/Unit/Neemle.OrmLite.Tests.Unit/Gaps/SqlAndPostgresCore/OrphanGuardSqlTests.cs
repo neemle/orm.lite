@@ -1,3 +1,4 @@
+using Neemle.OrmLite.Nodes;
 using Neemle.OrmLite.Postgres;
 using Neemle.OrmLite.Sql;
 using Neemle.OrmLite.Tests.Orphans;
@@ -25,6 +26,18 @@ public sealed class OrphanGuardSqlTests
         var statement = OrphanGuardSql.Parent(Provider, shape, " FOR UPDATE", Tables);
 
         AssertOwnerRead("SELECT \"id\" FROM \"app\".\"parents\" WHERE \"id\" = @owner FOR UPDATE", statement);
+    }
+
+    [Fact(DisplayName = "the parent observation of a soft-deleting parent reads it only while it is live, before the lock suffix")]
+    public void Only_a_live_parent_is_read()
+    {
+        var shape = new OrphanGuardShape(SoftDeletingParent.Request());
+
+        var statement = OrphanGuardSql.Parent(Provider, shape, " FOR UPDATE", Tables);
+
+        AssertOwnerRead(
+            "SELECT \"id\" FROM \"app\".\"parents\" WHERE \"id\" = @owner AND \"deleted_at\" IS NULL FOR UPDATE",
+            statement);
     }
 
     [Fact(DisplayName = "the children observation selects key and owner by the bound key, in key order, one past the limit")]
@@ -65,4 +78,43 @@ public sealed class OrphanGuardSqlTests
 
     [Fact(DisplayName = "a column name is quoted by the provider, its quote doubled")]
     public void Names_are_quoted() => Assert.Equal("\"we\"\"ird\"", OrphanGuardSql.Name(Provider, "we\"ird"));
+
+    private sealed class SoftDeletingParent
+    {
+        private static readonly EntityDescriptor Parents =
+            EntityDescriptor.Of(nameof(SoftDeletingParent), "gap_soft_parents", true)
+                .Property("Id", "id", ColumnType.Uuid, false, true)
+                .Property("DeletedAt", "deleted_at", ColumnType.Timestamp, true, false)
+                .SoftDelete("DeletedAt", "deleted_at", "gap_soft_parents");
+
+        private static readonly EntityDescriptor Children =
+            EntityDescriptor.Of(nameof(SoftParentChild), "gap_soft_parent_children", true)
+                .Property("Id", "id", ColumnType.Uuid, false, true)
+                .Property("ParentId", "parent_id", ColumnType.Uuid, true, false)
+                .ForeignKey(new("fk_gap_soft_parent", "parent_id", new("gap_soft_parents", "id"), ReferentialAction.Restrict));
+
+        static SoftDeletingParent()
+        {
+            OrmMeta.Register<SoftDeletingParent>(Parents);
+            OrmMeta.Register<SoftParentChild>(Children);
+            OrphanModel.RegisterEntity(new OrphanEntityBinding<SoftDeletingParent, Guid>(Parents,
+                static row => [row.Id, row.DeletedAt], static row => row.Id));
+            OrphanModel.RegisterEntity(new OrphanEntityBinding<SoftParentChild, Guid>(Children,
+                static row => [row.Id, row.ParentId], static row => row.Id));
+        }
+
+        public Guid Id { get; set; }
+
+        public DateTime? DeletedAt { get; set; }
+
+        internal static OrphanGuardRequest Request() =>
+            new(Parents, Children, "ParentId", GuardNativeModel.Key(1), new(10, 10, 10, 10, 500));
+    }
+
+    private sealed class SoftParentChild
+    {
+        public Guid Id { get; set; }
+
+        public Guid? ParentId { get; set; }
+    }
 }
