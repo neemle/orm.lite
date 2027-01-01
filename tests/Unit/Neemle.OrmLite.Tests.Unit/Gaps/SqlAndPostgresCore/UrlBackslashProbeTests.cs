@@ -16,6 +16,18 @@ public sealed class UrlBackslashProbeTests(ITestOutputHelper output)
     [InlineData("postgres:/{0}:12/{1}@h/../app")]
     [InlineData("postgres:///{0}:12/{1}@h/../app")]
     [InlineData("postgres:////{0}:12/{1}@h/../app")]
+    [InlineData("postgres:\t//{0}:12/{1}@h/../app")]
+    [InlineData("postgres:/\t/{0}:12/{1}@h/../app")]
+    [InlineData("postgres:\r\n//{0}:12/{1}@h/../app")]
+    [InlineData("postgres: //{0}:12/{1}@h/../app")]
+    [InlineData("postgres:\uFF0F\uFF0F{0}:12/{1}@h/../app")]
+    [InlineData("postgres:\uFF3C\uFF3C{0}:12/{1}@h/../app")]
+    [InlineData("postgres:%2F%2F{0}:12/{1}@h/../app")]
+    [InlineData("postgres:%5C%5C{0}:12/{1}@h/../app")]
+    [InlineData("\uFEFFpostgres:\\\\{0}:12/{1}@h/../app")]
+    [InlineData("postgres://{0}:12\uFF0F{1}@h/../app")]
+    [InlineData("postgres://{0}:12/{1}\uFF20h/../app")]
+    [InlineData("postgres:a")]
     public void Show(string template)
     {
         var (user, secret) = (FreshCredential.New(), FreshCredential.New());
