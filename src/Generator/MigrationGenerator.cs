@@ -176,6 +176,7 @@ public sealed class MigrationGenerator : IIncrementalGenerator
         var argument = attribute.ConstructorArguments[1];
         var member = argument.Type?.GetMembers().OfType<IFieldSymbol>()
             .FirstOrDefault(f => f.HasConstantValue && Equals(f.ConstantValue, argument.Value));
+        if (argument.Value is null) return ("Reversible", "");
         return member is null
             ? (null, argument.Value?.ToString() ?? "null")
             : (member.Name, "");

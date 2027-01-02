@@ -66,7 +66,7 @@ internal static class MigrationShape
     }
 
     private static bool Reachable(Accessibility accessibility) =>
-        accessibility is Accessibility.Public or Accessibility.Internal;
+        accessibility is Accessibility.Public or Accessibility.Internal or Accessibility.ProtectedOrInternal;
 
     private static bool Derives(INamedTypeSymbol type)
     {

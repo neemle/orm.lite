@@ -46,7 +46,7 @@ internal static class OneToOneReader
 
     private static string Argument(AttributeData? data, int index) =>
         data is not null && data.ConstructorArguments.Length > index
-            ? data.ConstructorArguments[index].Value as string ?? "" : "";
+            ? data.ConstructorArguments[index].Value as string ?? "x" : "";
 
     internal static void Visit(EntityScan scan, IPropertySymbol property)
     {
